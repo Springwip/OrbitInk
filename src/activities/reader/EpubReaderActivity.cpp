@@ -2933,6 +2933,7 @@ void EpubReaderActivity::onEnter() {
 
 void EpubReaderActivity::onExit() {
   invalidateChapterTitle();
+  dropLookaheadPage();
   sdFontSystem.setContentSizeScales({512, 192});
   sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
   // Drop the scalable-family catalog retained during reading. The active font
@@ -3342,6 +3343,10 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   page->renderText(renderer, renderFontId, 0, 0);
   scope.endScanAndPrewarm();
   LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage, millis() - startedAt);
+#if CROSSINK_SCALABLE_FONTS
+  // The next page turn shows exactly this page: keep it instead of reading it again.
+  retainLookaheadPage(std::move(page), nextPage);
+#endif
 }
 
 #if CROSSINK_SCALABLE_FONTS
@@ -3385,19 +3390,31 @@ void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& mana
   if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) return;
 
   if (idleTtfJob.count == 0) {
-    // Reuse the existing bounded page loader once per lookahead page, release
-    // its allocation before cold rasterization, and never retain its section.
-    auto page = section->loadPage(idleTtfVisiblePage + idleTtfOffset);
+    // Reuse the existing bounded page loader once per lookahead page and never
+    // retain its section. Pages past the next one are released before cold
+    // rasterization; the next page is kept in the one-slot lookahead cache,
+    // because the next page turn renders exactly that page.
+    const int lookaheadIndex = idleTtfVisiblePage + idleTtfOffset;
+    const bool nextPage = idleTtfOffset == 1;
+    std::unique_ptr<Page> loaded;
+    const Page* page = nextPage ? peekLookaheadPage(lookaheadIndex) : nullptr;
     if (!page) {
-      LOG_DBG("ERS", "Idle TTF lookahead stopped: page load failed");
-      idleTtfReady.store(false, std::memory_order_relaxed);
-      return;
+      loaded = section->loadPage(lookaheadIndex);
+      if (!loaded) {
+        LOG_DBG("ERS", "Idle TTF lookahead stopped: page load failed");
+        idleTtfReady.store(false, std::memory_order_relaxed);
+        return;
+      }
+      page = loaded.get();
     }
     // Even a slow cold page load must make progress. Scan once, then the time
     // budget prevents any raster work in this tick; input remains unconsumed.
     HalScalableFont::IdlePrewarmScope admission;
     auto scope = manager.createPrewarmScope(FontCacheManager::PreparationPolicy::IdleScalable);
-    if (!page->renderText(renderer, fontId, 0, 0, true, inputPending, &slice)) return;
+    const bool scanned = page->renderText(renderer, fontId, 0, 0, true, inputPending, &slice);
+    // An interrupted scan leaves the page itself intact.
+    if (loaded && nextPage) retainLookaheadPage(std::move(loaded), lookaheadIndex);
+    if (!scanned) return;
     scope.endScanForIdle(idleTtfJob);
   }
   const auto result = manager.prewarmIdleSlice(idleTtfJob, shouldYield, &slice, 16, inputPending);
@@ -3411,6 +3428,40 @@ void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& mana
     idleTtfJob.reset();
   }
 }
+
+bool EpubReaderActivity::lookaheadPageMatches(const int pageIndex) const {
+  // Only a settled section: an active build serves pages (and their text offsets) from its
+  // own table, and a finished one replaces the file the slot was read from. A relayout,
+  // font or settings change makes a new Section (new instanceId) or a new layout signature.
+  return lookaheadPage.page && section && !section->isBuilding() &&
+         lookaheadPage.sectionId == section->instanceId() && lookaheadPage.pageIndex == pageIndex &&
+         lookaheadPage.layoutSignature == section->layoutSignature() &&
+         lookaheadPage.partial == section->isPartial();
+}
+
+const Page* EpubReaderActivity::peekLookaheadPage(const int pageIndex) const {
+  return lookaheadPageMatches(pageIndex) ? lookaheadPage.page.get() : nullptr;
+}
+
+void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const int pageIndex) {
+  if (!page || !section || section->isBuilding() || pageIndex != section->currentPage + 1) return;
+  lookaheadPage.page = std::move(page);
+  lookaheadPage.sectionId = section->instanceId();
+  lookaheadPage.pageIndex = pageIndex;
+  lookaheadPage.layoutSignature = section->layoutSignature();
+  lookaheadPage.partial = section->isPartial();
+}
+
+std::unique_ptr<Page> EpubReaderActivity::takeLookaheadPage(const int pageIndex) {
+  std::unique_ptr<Page> page;
+  if (lookaheadPageMatches(pageIndex)) page = std::move(lookaheadPage.page);
+  // Empty the slot either way: a miss (page turned backwards, jump, relayout) must not keep
+  // the page while the next one is read.
+  dropLookaheadPage();
+  return page;
+}
+
+void EpubReaderActivity::dropLookaheadPage() { lookaheadPage = {}; }
 #endif
 
 // One dismissal rule for every transient reader confirmation: it clears when its
@@ -7478,6 +7529,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
           pendingFootnotePreviewAnchor.clear();
           activeFootnotePreview = false;
           invalidateChapterTitle();
+          dropLookaheadPage();
         }
         if (shouldRestoreFootnoteOrigin) {
           const int depth = footnoteDepth.load(std::memory_order_relaxed) - 1;
@@ -7527,7 +7579,10 @@ void EpubReaderActivity::render(RenderLock&& lock) {
               ESP.getMaxAllocHeap());
     }
 
-    if (activeFootnotePreview != buildingFootnotePreview) invalidateChapterTitle();
+    if (activeFootnotePreview != buildingFootnotePreview) {
+      invalidateChapterTitle();
+      dropLookaheadPage();
+    }
     activeFootnotePreview = buildingFootnotePreview;
 
     if (!buildingFootnotePreview && usedRenderMode != selectedRenderMode && !safeModeBuildSucceeded) {
@@ -7742,10 +7797,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   // Load the page before the progress estimates so they use the text offsets read with
   // it (one section-file open per page turn instead of two). Load failures are still
   // handled below, after the opening feedback, as before.
-  std::unique_ptr<Page> loadedPage;
+  // The idle lookahead may already hold this page (S3 boards); taking it always empties the slot.
+  std::unique_ptr<Page> loadedPage = takeLookaheadPage(section->currentPage);
   shownPageTextOffsets = {};
   if (section->pageCount > 0 && section->currentPage >= 0 && section->currentPage < section->pageCount) {
-    loadedPage = section->loadPage(section->currentPage);
+    if (!loadedPage) loadedPage = section->loadPage(section->currentPage);
     if (loadedPage) {
       shownPageTextOffsets.sectionId = section->instanceId();
       shownPageTextOffsets.page = section->currentPage;
@@ -8584,6 +8640,7 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
 }
 
 void EpubReaderActivity::prepareCurrentSectionForRelayout(const bool preserveStatusBarAnchor) {
+  dropLookaheadPage();
   hasStableTextPosition = false;
   pendingStableReadSeconds = 0;
   bookPageEstimate = {};
@@ -9536,6 +9593,7 @@ void EpubReaderActivity::clearFootnotePreviewState() {
   pendingFootnotePreviewAnchor.clear();
   activeFootnotePreview = false;
   invalidateChapterTitle();
+  dropLookaheadPage();
 }
 
 void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool savePosition,
@@ -9601,6 +9659,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     pendingFootnotePreviewAnchor = useFootnotePreview ? anchor : std::string{};
     activeFootnotePreview = false;
     invalidateChapterTitle();
+    dropLookaheadPage();
     currentSpineIndex = targetSpineIndex;
     nextPageNumber = 0;
     section.reset();

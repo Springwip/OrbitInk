@@ -222,6 +222,26 @@ class EpubReaderActivity final : public Activity {
   int idleTtfFont = 0;
   uint8_t idleTtfOffset = 1;
   void idlePrewarmTtf(int fontId, FontCacheManager& manager);
+  // One-slot cache of the page after the visible one, filled by the idle lookahead that
+  // loads it anyway to prewarm glyphs, and taken by the next render() instead of a second
+  // SD read. S3 boards only: on the C3 a held page (a few KB of internal heap) would sit
+  // through menus, dictionary and Wi-Fi sync flows whose heap floors are already tight.
+  struct LookaheadPage {
+    std::unique_ptr<Page> page;
+    uint32_t sectionId = 0;
+    int pageIndex = -1;
+    uint32_t layoutSignature = 0;
+    bool partial = false;
+  };
+  LookaheadPage lookaheadPage;
+  bool lookaheadPageMatches(int pageIndex) const;
+  const Page* peekLookaheadPage(int pageIndex) const;
+  void retainLookaheadPage(std::unique_ptr<Page> page, int pageIndex);
+  std::unique_ptr<Page> takeLookaheadPage(int pageIndex);
+  void dropLookaheadPage();
+#else
+  static std::unique_ptr<Page> takeLookaheadPage(int) { return nullptr; }
+  static void dropLookaheadPage() {}
 #endif
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
