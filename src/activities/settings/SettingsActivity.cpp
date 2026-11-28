@@ -1076,7 +1076,8 @@ void SettingsActivity::onEnter() {
   if (!isFileBrowserView()) {
     // Dictionary names and paths are needed only while the full settings tree
     // is open. Keep the catalog out of the lightweight File Browser editor.
-    dictionaryRegistry.discover();
+    // PSRAM boards keep it between visits (see onExit), so the card is walked once.
+    dictionaryRegistry.discoverIfNeeded();
   }
 
   selectedCategoryIndex = isFileBrowserView() ? 3 : 0;
@@ -1140,7 +1141,8 @@ void SettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
 void SettingsActivity::onExit() {
   if (touchscreenRecovery) mappedInput.setTouchscreenRecoveryOverride(false);
   if (!isFileBrowserView()) {
-    dictionaryRegistry.clear();
+    // A few hundred bytes of names and paths; the C3 gives them back.
+    if (!psramHeapAvailable()) dictionaryRegistry.clear();
     sdFontSystem.releaseRegistry();
   }
   // Child Settings returns to the reader's panel; ordinary Settings still

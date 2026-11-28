@@ -21,6 +21,16 @@ class DictionaryRegistry {
  public:
   // Scan the SD card, populate entries_ (sorted by folder name). Returns true if any found.
   bool discover();
+  // discover() unless a complete scan is already held and nothing marked it dirty since.
+  // Dictionaries only reach the card through the web transfer or USB Drive, which both end
+  // in a restart, or leave it through a File Browser delete, which calls markDirty().
+  void discoverIfNeeded() {
+    if (!scanned_) {
+      discover();
+    } else {
+      refreshIfDirty();
+    }
+  }
   // Read-only discovery for lookups. Returns true on a complete scan, including an empty catalog.
   bool scan(const DictLookupCallbacks& callbacks);
   void clear();
@@ -46,6 +56,7 @@ class DictionaryRegistry {
   std::vector<DictionaryEntry> entries_;  // sorted alphabetically by name
   std::string root_;                      // active dictionary root dir on the SD card
   std::atomic<bool> dirty_{false};
+  bool scanned_ = false;  // entries_ hold a complete discover() result
 };
 
 // Global dictionary registry instance (defined in main.cpp).

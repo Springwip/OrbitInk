@@ -20,12 +20,14 @@ static constexpr const char* DICT_ROOT_CANDIDATES[] = {
 };
 
 bool DictionaryRegistry::discover() {
-  if (!scan({}) || entries_.empty()) return false;
+  scanned_ = scan({});
+  if (!scanned_ || entries_.empty()) return false;
   maybeAutoSelectDefaultDictionary();
   return true;
 }
 
 bool DictionaryRegistry::scan(const DictLookupCallbacks& callbacks) {
+  scanned_ = false;
   entries_.clear();
   entries_.reserve(16);
   root_.clear();
@@ -192,6 +194,7 @@ bool DictionaryRegistry::scan(const DictLookupCallbacks& callbacks) {
 }
 
 void DictionaryRegistry::clear() {
+  scanned_ = false;
   std::vector<DictionaryEntry>().swap(entries_);
   std::string().swap(root_);
 }

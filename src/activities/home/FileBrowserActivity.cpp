@@ -46,6 +46,7 @@
 #include "sync/SyncIds.h"
 #include "sync/SyncPending.h"
 #include "util/BookMoveUtils.h"
+#include "util/DictionaryRegistry.h"
 
 namespace fui = freeink::ui;
 
@@ -321,7 +322,13 @@ void FileBrowserActivity::onFrontlightPanelClosed() {
 
 void FileBrowserActivity::loadFilesLocked() {
   swipeDelete.close();
-  markFinishedRowsStale();
+  // Keys are full paths, so entries stay true across a reload of the same directory;
+  // what changes a book's status (ToggleCompleted, stats, the frontlight panel) marks
+  // the rows stale itself.
+  if (finishedCacheDirectory != basepath) {
+    markFinishedRowsStale();
+    finishedCacheDirectory = basepath;
+  }
   usingIndex = false;
   clearIndexNameCache();
   fileListMemoryLimited = false;
@@ -517,6 +524,7 @@ void FileBrowserActivity::promptDeleteFile(const std::string& fullPath, const st
     BookSyncFile::onDeleted(fullPath);
     ImageFolderIndex::invalidateForPath(fullPath.c_str());
     sdFontSystem.markRegistryDirtyForPath(fullPath.c_str());
+    dictionaryRegistry.markDirty();  // Settings keeps its dictionary scan otherwise
 
     if (isPinnedSleepFavorite(fullPath)) {
       unpinSleepFavorite();
@@ -562,6 +570,7 @@ void FileBrowserActivity::promptDeleteDirectory(const std::string& fullPath, con
     }
     ImageFolderIndex::invalidateForPath(dirPath.c_str());
     sdFontSystem.markRegistryDirtyForPath(dirPath.c_str());
+    dictionaryRegistry.markDirty();
 
     // One id-map rewrite for the whole folder, not one per book.
     SyncIds::removeUnder(dirPath);
@@ -901,6 +910,7 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
               pendingCompletedFeedback = true;
               completedFeedbackShowTime = millis();
             }
+            markFinishedRowsStale();
             {
               RenderLock lock(*this);
               loadFilesLocked();
@@ -1022,6 +1032,7 @@ void FileBrowserActivity::renameFile(const std::string& oldPath, const std::stri
   ImageFolderIndex::invalidateForPath(newPath.c_str());
   sdFontSystem.markRegistryDirtyForPath(oldPath.c_str());
   sdFontSystem.markRegistryDirtyForPath(newPath.c_str());
+  dictionaryRegistry.markDirty();
   {
     RenderLock lock(*this);
     loadFilesLocked();

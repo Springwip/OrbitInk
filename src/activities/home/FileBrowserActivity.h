@@ -96,6 +96,9 @@ class FileBrowserActivity final : public Activity {
   // change a book's status run on the main loop and only raise the stale flag.
   FinishedBookCache finishedCache;
   std::atomic<bool> finishedRowsStale{false};
+  // The directory finishedCache was last kept for: reloading the same one (after a
+  // delete, rename, hidden-files toggle or Settings) keeps it. Main loop, RenderLock held.
+  std::string finishedCacheDirectory;
   void markFinishedRowsStale() { finishedRowsStale.store(true, std::memory_order_release); }
   bool isFinishedBook(const std::string& entry, const std::string& fullPath);
 
