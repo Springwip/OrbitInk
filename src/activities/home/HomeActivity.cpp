@@ -182,12 +182,40 @@ float loadRecentBookProgress(const RecentBook& book) {
                                                 : RecentBookProgress::loadPercent(book);
 }
 
+// The last chapter title Home read, so coming back from the same chapter skips the
+// metadata load (book.bin header, strings and lookup table) before the first paint. The
+// title only depends on book.bin and the spine index; book.bin's size stands in for its
+// identity, since a rebuild for a changed file rewrites it.
+struct ChapterTitleMemo {
+  std::string cachePath;
+  int spineIndex = -1;
+  size_t bookBinSize = 0;
+  std::string title;
+};
+ChapterTitleMemo chapterTitleMemo;
+
 std::string loadEpubHighlightedChapterTitle(const RecentBook& book) {
   const std::string cachePath = getRecentBookCachePath(book);
   EpubReaderUtils::Progress progress;
   if (!EpubReaderUtils::loadProgressPath(cachePath + "/progress.bin", progress, "HOME")) {
     return {};
   }
+
+  // 0 when book.bin cannot be opened (an interrupted swap load() recovers, say): no memo then.
+  size_t bookBinSize = 0;
+  {
+    HalFile bookBin = Storage.open((cachePath + "/book.bin").c_str(), O_RDONLY);
+    if (bookBin) {
+      bookBinSize = bookBin.size();
+      bookBin.close();
+    }
+  }
+  ChapterTitleMemo& memo = chapterTitleMemo;
+  if (bookBinSize > 0 && memo.spineIndex == progress.spineIndex && memo.bookBinSize == bookBinSize &&
+      memo.cachePath == cachePath) {
+    return memo.title;
+  }
+  memo.spineIndex = -1;  // stays unset unless the load below succeeds
 
   // This metadata owner contains several strings and file handles. Keep it off
   // the small activity stack, and never parse/index a book just to paint Home.
@@ -198,8 +226,14 @@ std::string loadEpubHighlightedChapterTitle(const RecentBook& book) {
   }
   if (!metadata->load() || progress.spineIndex >= metadata->getSpineCount()) return {};
   const int tocIndex = metadata->getSpineEntry(progress.spineIndex).tocIndex;
-  if (tocIndex < 0 || tocIndex >= metadata->getTocCount()) return {};
-  return metadata->getTocEntry(tocIndex).title;
+  std::string title;
+  if (tocIndex >= 0 && tocIndex < metadata->getTocCount()) title = metadata->getTocEntry(tocIndex).title;
+  if (bookBinSize == 0) return title;
+  memo.cachePath = cachePath;
+  memo.spineIndex = progress.spineIndex;
+  memo.bookBinSize = bookBinSize;
+  memo.title = title;
+  return title;
 }
 
 void updateRecentBookCover(const RecentBook& book) {
@@ -841,9 +875,10 @@ void HomeActivity::onEnter() {
   const bool isCarouselTheme =
       static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::LYRA_CAROUSEL;
 
-  // Check if any books have bookmarks (directory scan only, no file parsing)
-  hasBookmarks = BookmarkStore::hasAnyBookmarks();
-  hasClippings = ClippingStore::hasAnyClippings();
+  // Two directory listings that only the menus' Saved Items row needs. The BookOrbit
+  // Home's pages never show it, only its fallback menu, so there they wait for that menu.
+  savedItemsFlagsKnown = false;
+  if (!bookOrbitUi) ensureSavedItemsFlags();
 
   selectorIndex = 0;
   lastCarouselBookIndex = 0;
@@ -941,6 +976,7 @@ void HomeActivity::onEnter() {
   }
 
   if (usesMinimalHomeInteraction() && initialMenuItem == HomeMenuItem::PLUGINS && hasPlugins) {
+    ensureSavedItemsFlags();
     minimalMenuOpen = true;
     const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
     minimalMenuIndex = findMenuActionIndex(menuItems, HomeMenuAction::Plugins);
@@ -1137,7 +1173,16 @@ bool HomeActivity::waitingForInitialFrontRelease() {
   return false;
 }
 
+void HomeActivity::ensureSavedItemsFlags() {
+  if (savedItemsFlagsKnown) return;
+  // Directory scans only, no file parsing.
+  hasBookmarks = BookmarkStore::hasAnyBookmarks();
+  hasClippings = ClippingStore::hasAnyClippings();
+  savedItemsFlagsKnown = true;
+}
+
 void HomeActivity::openMinimalMenu() {
+  ensureSavedItemsFlags();
   const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
   minimalMenuOpen = true;
   minimalMenuIndex = std::max(0, findMenuActionIndex(menuItems, lastMinimalMenuAction));

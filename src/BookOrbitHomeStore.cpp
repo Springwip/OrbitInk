@@ -95,7 +95,13 @@ void forEachCover(const BookOrbitHomeSnapshot& snapshot, const CoverSizes& sizes
   }
 }
 
+// Set once the cover directory was found without a pending JPEG. Only fetchMissingCovers()
+// writes those, so until it runs again each Home entry skips the directory walk, which
+// grows with every cover ever shown.
+bool coversKnownDecoded = false;
+
 void fetchMissingCovers(const BookOrbitHomeSnapshot& snapshot, const StopCheck shouldStop, const CoverSizes& sizes) {
+  coversKnownDecoded = false;
   Storage.mkdir(COVER_DIR);
   int fetched = 0;
   bool stopped = false;
@@ -417,8 +423,12 @@ bool loadShelfOptions(std::vector<BookOrbitHomeShelfSource>& out) {
 }
 
 bool hasPendingCovers() {
+  if (coversKnownDecoded) return false;
   HalFile dir = Storage.open(COVER_DIR);
-  if (!dir || !dir.isDirectory()) return false;
+  if (!dir || !dir.isDirectory()) {
+    coversKnownDecoded = true;
+    return false;
+  }
   bool pending = false;
   char name[48];
   HalFile entry;
@@ -428,6 +438,7 @@ bool hasPendingCovers() {
     pending = length > 4 && strcmp(name + length - 4, ".jpg") == 0;
   }
   dir.close();
+  coversKnownDecoded = !pending;
   return pending;
 }
 

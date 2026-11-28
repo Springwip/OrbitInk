@@ -62,6 +62,8 @@ class HomeActivity final : public Activity {
   bool hasReadingStats = false;
   bool hasBookmarks = false;
   bool hasClippings = false;
+  // hasBookmarks and hasClippings were read this entry (see ensureSavedItemsFlags()).
+  bool savedItemsFlagsKnown = false;
   bool hasPlugins = false;
   bool minimalMenuOpen = false;
   bool minimalSuppressInitialFrontRelease = false;
@@ -124,6 +126,8 @@ class HomeActivity final : public Activity {
   void onReadingStatsOpen();
   void onSavedItemsOpen();
 
+  // Reads hasBookmarks and hasClippings once per entry, before a menu that lists them.
+  void ensureSavedItemsFlags();
   int getMenuItemCount() const;
   bool storeCoverBuffer();    // Store frame buffer for cover image
   bool restoreCoverBuffer();  // Restore frame buffer from stored cover
