@@ -2754,7 +2754,7 @@ void loop() {
     if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
-      waitForInput(50);
+      waitForInput(HalPowerManager::IDLE_INPUT_WAIT_MS);
     } else {
       // Short delay to prevent tight loop while still being responsive
       waitForInput(inputPollDelayMs);
