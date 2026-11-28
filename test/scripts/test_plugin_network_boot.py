@@ -92,6 +92,8 @@ bool failAllocation = false;
 unsigned allocations = 0, restarts = 0;
 NetworkBootTarget destination = NetworkBootTarget::OTA;
 bool silentRestart() { events.push_back("home"); return true; }
+// Boards other than the EEGO A4 never open a network screen in place.
+bool networkScreenCanOpenInPlace() { return false; }
 bool silentRestartToNetwork(NetworkBootTarget target, uint32_t payload) {
   ++restarts;
   destination = target;

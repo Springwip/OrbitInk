@@ -62,6 +62,7 @@ struct LibraryActivity {
   int gridCoverWidth = 100, gridCoverHeight = 100;
   int gridPageStart = 0, loadedGridPageStart = -1, nextGridCoverRow = -1;
   bool gridCoverAdded = false;
+  bool gridCoversStale = false;  // set when a thumbnail replaced a cached cover
   int redraws = 0;
   std::vector<bool> covers;
   std::vector<int> attempted;

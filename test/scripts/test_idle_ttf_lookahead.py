@@ -49,7 +49,7 @@ struct FontCacheManager {
 };
 struct Renderer { bool present = true; bool hasFrameBuffer() { return present; } };
 struct Page {
-  bool renderText(Renderer&, int, int, int, bool, bool (*stop)(void*), void* ctx) { return !stop(ctx); }
+  bool renderText(Renderer&, int, int, int, bool, bool (*stop)(void*), void* ctx) const { return !stop(ctx); }
 };
 struct Section {
   int currentPage = 0, pageCount = 10, loads = 0;
@@ -67,6 +67,10 @@ struct EpubReaderActivity {
   Renderer renderer;
   struct Input { bool pending = false; bool hasPendingActivity() const { return pending; } } mappedInput;
   FontCacheManager::IdleScalableJob idleTtfJob;
+  // One-slot lookahead cache: counted here, its reuse is covered by the reader itself.
+  int retained = 0;
+  const Page* peekLookaheadPage(int) const { return nullptr; }
+  void retainLookaheadPage(std::unique_ptr<Page>, int) { ++retained; }
   void idlePrewarmTtf(int, FontCacheManager&);
 };
 '''
