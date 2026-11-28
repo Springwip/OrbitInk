@@ -117,6 +117,13 @@ class ActivityManager {
   // with requestUpdateAndWait(), but stale/asynchronous notifications must wait.
   bool enteringActivity = false;
   bool entryRenderRequested = false;
+#if CROSSINK_PERF_TRACE
+  // Field timing for perf comparisons (eego_a4-debug): onEnter cost and the time
+  // from entering an activity until its first render() returns.
+  unsigned long perfEnterStartedMs = 0;
+  unsigned long perfEnterMs = 0;
+  bool perfFirstFramePending = false;
+#endif
 #if CROSSINK_APP_CAP_TOUCH
   bool touchHardwareAvailable = false;
 #endif

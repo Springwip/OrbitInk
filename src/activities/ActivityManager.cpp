@@ -557,7 +557,21 @@ void ActivityManager::renderTaskLoop() {
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       BatteryDiagnosticLog::beginDisplayFrame();
 #endif
+#if CROSSINK_PERF_TRACE
+      const unsigned long perfRenderStartedMs = millis();
+#endif
       currentActivity->render(std::move(lock));
+#if CROSSINK_PERF_TRACE
+      // render() includes the panel waits of synchronous refreshes.
+      const unsigned long perfNowMs = millis();
+      if (perfFirstFramePending) {
+        perfFirstFramePending = false;
+        LOG_INF("PERF", "%s first frame: onEnter=%lu ms, enter->frame=%lu ms", currentActivity->name.c_str(),
+                perfEnterMs, perfNowMs - perfEnterStartedMs);
+      } else {
+        LOG_INF("PERF", "%s render: %lu ms", currentActivity->name.c_str(), perfNowMs - perfRenderStartedMs);
+      }
+#endif
 #if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
       BatteryDiagnosticLog::finishDisplayFrame();
 #endif
@@ -988,8 +1002,15 @@ void ActivityManager::enterCurrentActivity() {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
+#if CROSSINK_PERF_TRACE
+  perfEnterStartedMs = millis();
+#endif
   currentActivity->onEnter();
   RenderLock lock;
+#if CROSSINK_PERF_TRACE
+  perfEnterMs = millis() - perfEnterStartedMs;
+  perfFirstFramePending = true;
+#endif
   mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   enteringActivity = false;
   entryRenderRequested = false;

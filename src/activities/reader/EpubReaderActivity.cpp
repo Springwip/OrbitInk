@@ -111,6 +111,19 @@
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
 
+// Per-page render timing: debug builds (LOG_LEVEL >= 2) log it at DBG, and perf
+// trace builds (CROSSINK_PERF_TRACE, eego_a4-debug) at INF for field comparisons.
+#if defined(ENABLE_SERIAL_LOG) && (LOG_LEVEL >= 2 || CROSSINK_PERF_TRACE)
+#define CROSSINK_READER_RENDER_TIMING 1
+#if CROSSINK_PERF_TRACE
+#define READER_RENDER_TIMING_LOG LOG_INF
+#else
+#define READER_RENDER_TIMING_LOG LOG_DBG
+#endif
+#else
+#define CROSSINK_READER_RENDER_TIMING 0
+#endif
+
 namespace {
 // The caller owns RenderLock. The main-loop idle hook cannot acquire it while
 // a foreground reader build is running (CrossPoint #4524). Call only between
@@ -8671,7 +8684,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                                         const int orientedMarginRight, const int orientedMarginBottom,
                                         const int orientedMarginLeft, const bool updatePanel) {
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
-#if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
+#if CROSSINK_READER_RENDER_TIMING
   // Log after presentation so serial output does not delay the first pixels.
   // The final stage includes AA rendering, upload, panel waits and history.
   struct RenderTiming {
@@ -8682,7 +8695,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     bool composed = false;
     ~RenderTiming() {
       if (composed)
-        LOG_DBG("ERS", "Page render ms: preview=%lu fonts=%lu draw=%lu display=%lu total=%lu", previewDone - started,
+        READER_RENDER_TIMING_LOG("ERS", "Page render ms: preview=%lu fonts=%lu draw=%lu display=%lu total=%lu", previewDone - started,
                 fontsDone - previewDone, bwDone - fontsDone, millis() - bwDone, millis() - started);
     }
   } timing;
@@ -8703,7 +8716,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     }
   }
 #endif
-#if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
+#if CROSSINK_READER_RENDER_TIMING
   timing.previewDone = millis();
 #endif
   // Font prewarm: scan pass accumulates text, then prewarm, then real render.
@@ -8738,7 +8751,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     }
   }
 
-#if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
+#if CROSSINK_READER_RENDER_TIMING
   timing.fontsDone = millis();
 #endif
 #if CROSSINK_APP_CAP_TOUCH
@@ -8856,7 +8869,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   }
   composePageBuffer();
   renderStatusBar();
-#if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
+#if CROSSINK_READER_RENDER_TIMING
   timing.bwDone = millis();
   timing.composed = true;
 #endif
