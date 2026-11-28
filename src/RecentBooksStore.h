@@ -14,6 +14,9 @@ struct RecentBook {
   std::string author;
   std::string coverBmpPath;
   CoverState coverState = CoverState::Unknown;
+  // In memory only, never saved: the book's cache directory as Home resolved it once on
+  // entry (legacy migration included), so its helpers skip the SD probes. Empty: unknown.
+  std::string cachePath;
 
   bool operator==(const RecentBook& other) const { return path == other.path; }
 };

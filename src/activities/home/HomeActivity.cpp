@@ -144,6 +144,7 @@ bool hasHeapForCarouselFrameCache() {
 }
 
 std::string getRecentBookCachePath(const RecentBook& book) {
+  if (!book.cachePath.empty()) return book.cachePath;  // resolved once by loadRecentBooks()
   if (FsHelpers::hasEpubExtension(book.path)) {
     return Epub::resolveCachePathForFilePath(book.path, "/.crosspoint");
   }
@@ -219,7 +220,8 @@ bool hasThumbnailPlaceholder(const std::string& coverBmpPath) {
 
 std::string getReusableCoverPath(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return Epub(book.path, "/.crosspoint").getThumbBmpPath();
+    return book.cachePath.empty() ? Epub(book.path, "/.crosspoint").getThumbBmpPath()
+                                  : Epub(book.path, Epub::ResolvedCachePath{book.cachePath}).getThumbBmpPath();
   }
   if (FsHelpers::hasXtcExtension(book.path)) {
     return Xtc(book.path, "/.crosspoint").getThumbBmpPath();
@@ -574,6 +576,9 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
       continue;
     }
 
+    // Once per entry: every helper below and the BookOrbit Home's tiles reuse it instead of
+    // probing /.crosspoint for the new and legacy cache directories again.
+    book.cachePath = getRecentBookCachePath(book);
     ensureReusableCoverPath(book);
     recentBooks.push_back(book);
   }
@@ -1274,13 +1279,14 @@ void HomeActivity::loadBookOrbitThumbnails() {
   const int count = std::min(static_cast<int>(recentBooks.size()), BookOrbitHomeUi::MAX_BOOKS);
   for (int i = 0; i < count; i++) {
     RecentBook& book = recentBooks[static_cast<size_t>(i)];
-    if (book.coverState == RecentBook::CoverState::Missing || !Storage.exists(book.path.c_str())) continue;
+    // loadRecentBooks() left out missing files; a load below fails cleanly on one deleted since.
+    if (book.coverState == RecentBook::CoverState::Missing) continue;
     const Rect slot = bookOrbitUi->coverSlot(i);
     const std::string path = BookOrbitHomeUi::coverPath(book, slot.width, slot.height);
     if (path.empty() || Storage.exists(path.c_str())) continue;
     showLoadingProgress(100 * i / count);
     if (FsHelpers::hasEpubExtension(book.path)) {
-      Epub epub(book.path, "/.crosspoint");
+      Epub epub(book.path, Epub::ResolvedCachePath{getRecentBookCachePath(book)});
       if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
         LOG_ERR("HOME", "Cannot load EPUB cache for thumbnail: %s", book.path.c_str());
         continue;

@@ -36,7 +36,10 @@ constexpr int kBigValueBaseline = 34;  // from kBigValueTop
 std::string BookOrbitHomeTiles::coverPath(const RecentBook& book, const int width, const int height) {
   if (book.coverBmpPath.empty()) return {};
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(width, height);
+    // Home resolves every recent book's cache path once on entry (RecentBook::cachePath).
+    return book.cachePath.empty()
+               ? Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(width, height)
+               : Epub(book.path, Epub::ResolvedCachePath{book.cachePath}).getAdaptiveThumbBmpPath(width, height);
   }
   return UITheme::getCoverThumbPath(book.coverBmpPath, width, height);
 }
@@ -166,9 +169,10 @@ void BookOrbitHomeTiles::drawCover(const RecentBook& book, const Rect& slot, con
 }
 
 void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const bool onBlack) const {
-  if (path[0] != '\0' && Storage.exists(path)) {
-    HalFile file;
-    if (Storage.openFileForRead("HOME", path, file)) {
+  if (path[0] != '\0') {
+    // A missing cover fails the open quietly: no exists() probe before it.
+    HalFile file = Storage.open(path, O_RDONLY);
+    if (file) {
       Bitmap bitmap(file);
       if (bitmap.parseHeaders() == BmpReaderError::Ok) {
         const Rect fitted = fittedBitmapRect(bitmap, slot);

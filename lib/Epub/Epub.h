@@ -133,6 +133,12 @@ class Epub {
   };
 
   explicit Epub(std::string filepath, const std::string& cacheDir);
+  // For a caller that already ran resolveCachePathForFilePath() for this file (legacy
+  // migration included) and kept the result: skips the constructor's two SD probes.
+  struct ResolvedCachePath {
+    const std::string& path;
+  };
+  Epub(std::string filepath, ResolvedCachePath cache) : filepath(std::move(filepath)), cachePath(cache.path) {}
   ~Epub() = default;
   static uint64_t legacyCachePathHash(const std::string& filepath);
   static std::string cachePathForFilePath(const std::string& filepath, const std::string& cacheDir);
