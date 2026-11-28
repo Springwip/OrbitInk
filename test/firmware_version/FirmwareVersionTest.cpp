@@ -75,17 +75,4 @@ TEST(FirmwareVersionTest, IsAConsistentOrderAcrossReleaseTags) {
   }
 }
 
-// The A4 performance builds put their own counter in a fourth version segment
-// (<upstream>.<n>+bookorbit.<k>-a4perf), so each of them updates over the one before,
-// over the official build it started from, and over a later merge of the fork's releases.
-TEST(FirmwareVersionTest, OrdersA4PerfBuildsByTheirFourthSegment) {
-  EXPECT_EQ(compare("v2.0.0.1+bookorbit.1-a4perf", "2.0.0+bookorbit.1-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.0.0.1+bookorbit.1-a4perf", "2.0.0.1-bookorbit.1-a4perf-eego_a4"), 0);
-  EXPECT_EQ(compare("v2.0.0.2+bookorbit.1-a4perf", "2.0.0.1-bookorbit.1-a4perf-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.0.0.3+bookorbit.2-a4perf", "2.0.0.2-bookorbit.1-a4perf-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.0.1.4+bookorbit.1-a4perf", "2.0.0.3-bookorbit.2-a4perf-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.0.0.2+bookorbit.1-a4perf-rc1", "2.0.0.1-bookorbit.1-a4perf-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.0.0.2+bookorbit.1-a4perf", "v2.0.0.2+bookorbit.1-a4perf-rc1"), 1);
-}
-
 }  // namespace

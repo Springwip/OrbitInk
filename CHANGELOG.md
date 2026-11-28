@@ -5,13 +5,11 @@ records only its own additions. Each release states the CrossInk version it is b
 on; for everything inherited from upstream, see the
 [CrossInk changelog](https://github.com/uxjulia/CrossInk/blob/main/CHANGELOG.md).
 
-## [v2.0.0.1+bookorbit.1-a4perf] - 2026-11-28
+## [Unreleased]
 
-Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.1. First release of the EEGO A4 performance line.
+Based on CrossInk v2.0.0.
 
 ### Changed
-
-- This firmware has its own version, `2.0.0.1+bookorbit.1-a4perf`, and Check for Updates now looks for new versions in this line's releases ([Springwip/crosspoint-bookorbit](https://github.com/Springwip/crosspoint-bookorbit/releases)) instead of CrossInk BookOrbit's, so an update can no longer replace it with a build without these changes.
 
 - The EEGO A4 is noticeably more responsive. Page turns read the chapter's cache once instead of two or three times, keep the chapter title in memory, reuse the next page prepared while you read, and draw both shades of anti-aliased text in one pass. The glyph cache holds four times more letters and no longer empties itself all at once when full. BookOrbit highlights are read once per chapter instead of on every page.
 - On the EEGO A4, BookOrbit Home opens faster: the year of reading is read in two passes instead of about 740 small ones, each book's cache folder is looked up once, and saved-item checks and the chapter title no longer delay the first frame. Covers stay in memory, so moving through the Library's "Recently read" grid or back to a Home page no longer reloads them from the card.
