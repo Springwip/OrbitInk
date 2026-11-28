@@ -3,6 +3,8 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include "GrayscalePlanes.h"
+
 namespace ReaderUtils {
 // Lazy PSRAM storage, reused for page turns and released with its reader.
 struct DeferredGrayscalePlanes {
@@ -60,16 +62,7 @@ bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh,
     renderer.displayGrayscaleBaseAsync(HalDisplay::FAST_REFRESH);
   }
   pagesUntilFullRefresh--;
-  bool ok = true;
-  for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
-    if (!ok) break;
-    renderer.setRenderMode(mode);
-    renderer.beginStripTarget(mode == GfxRenderer::GRAYSCALE_LSB ? lsb.get() : msb.get(), 0,
-                              renderer.getDisplayHeight());
-    renderer.clearScreen(0x00);
-    ok = renderPlane();
-    renderer.endStripTarget();
-  }
+  bool ok = renderGrayscalePlanes(renderer, lsb.get(), msb.get(), renderPlane);
   renderer.setRenderMode(GfxRenderer::BW);
   if (!combined) renderer.waitRefreshComplete();
   if (ok) {

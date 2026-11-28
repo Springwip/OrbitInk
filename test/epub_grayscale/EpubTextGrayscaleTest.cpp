@@ -8,6 +8,7 @@
 
 #include <array>
 
+#include "DeferredGrayscale.h"
 #include "Epub/converters/DirectPixelWriter.h"
 #include "lib/Epub/Epub/blocks/ImageBlock.cpp"
 
@@ -326,6 +327,108 @@ TEST(EpubTextGrayscaleTest, RealTextRasterMatchesFullAndStripTargets) {
           renderer.setFontCacheManager(nullptr);
           renderer.removeFont(1);
         }
+}
+
+TEST(EpubTextGrayscaleTest, GrayPairPlanesMatchSeparatePlanePasses) {
+  for (const auto [width, height] : {std::pair{800, 481}, std::pair{768, 552}})
+    for (bool sd : {false, true})
+      for (int orientation = 0; orientation < 4; ++orientation) {
+        SCOPED_TRACE(testing::Message() << width << ' ' << sd << ' ' << orientation);
+        fakeheap::reset(true);
+        Storage.reset();
+        RasterFont fixture(14);
+        SdCardFont sdFont;
+        HalDisplay display(width, height);
+        GfxRenderer renderer(display);
+        renderer.begin();
+        if (sd) {
+          Storage.put("font.cpfont", fixture.file());
+          ASSERT_TRUE(sdFont.load("font.cpfont"));
+          renderer.insertFont(1, EpdFontFamily(sdFont.getEpdFont()));
+          renderer.registerSdCardFont(1, &sdFont);
+        } else
+          renderer.insertFont(1, EpdFontFamily(&fixture.font));
+        renderer.setOrientation(GfxRenderer::Orientation(orientation));
+        FontCacheManager cache(renderer.getFontMap(), renderer.getSdCardFonts());
+        renderer.setFontCacheManager(&cache);
+        const std::vector<std::string> words = {"Abc", "e\u0301", "שלום", "سلام", "一", "\U0001F642", " "};
+        const std::vector<int16_t> offsets = {0, 65, 120, 190, 260, 290, 330};
+        const std::vector<EpdFontFamily::Style> styles = {
+            EpdFontFamily::REGULAR, EpdFontFamily::BOLD,    EpdFontFamily::ITALIC, EpdFontFamily::BOLD_ITALIC,
+            EpdFontFamily::REGULAR, EpdFontFamily::REGULAR, EpdFontFamily::REGULAR};
+        const auto bw = display.bw;
+        // Plain text (0) and black word backgrounds (4) render in one pass.
+        // Decorations, small caps and sup/sub draw through pixel/shape paths
+        // and must fall back transparently.
+        for (int feature = 0; feature < 5; ++feature) {
+          auto variants = styles;
+          for (auto& style : variants)
+            style = EpdFontFamily::Style(style | (feature == 1   ? EpdFontFamily::UNDERLINE
+                                                  : feature == 2 ? EpdFontFamily::SMALL_CAPS
+                                                  : feature == 3 ? EpdFontFamily::SUP
+                                                                 : 0));
+          const std::array<int, 6> lineY = {-8, 65, 159, 230, 390, 470};
+          std::vector<std::unique_ptr<TextBlock>> lines;
+          for (size_t i = 0; i < lineY.size(); ++i) {
+            lines.emplace_back(new TextBlock(
+                words, offsets, variants, {}, {}, std::vector<uint16_t>(words.size(), 6),
+                feature == 4 ? std::vector<uint8_t>{0, 0, 0, TextBlock::WORD_FLAG_BACKGROUND_BLACK, 0, 0, 0}
+                             : std::vector<uint8_t>{},
+                {}, BlockStyle{}));
+            ASSERT_TRUE(lines.back()->valid());
+          }
+          auto draw = [&] {
+            for (size_t i = 0; i < lines.size(); ++i) lines[i]->render(renderer, 1, 7, lineY[i], true);
+            return true;
+          };
+          {
+            auto scan = cache.createPrewarmScope();
+            draw();
+            scan.endScanAndPrewarm();
+          }
+          for (uint8_t darkness : {0, 1, 2}) {
+            SCOPED_TRACE(testing::Message() << "feature=" << feature << " darkness=" << int(darkness));
+            const GfxRenderer::TextDarknessScope darknessScope(renderer, darkness);
+            std::array<std::vector<uint8_t>, 2> expected{std::vector<uint8_t>(display.bw.size()),
+                                                         std::vector<uint8_t>(display.bw.size())};
+            for (int plane = 0; plane < 2; ++plane) {
+              renderer.setRenderMode(plane ? GfxRenderer::GRAYSCALE_MSB : GfxRenderer::GRAYSCALE_LSB);
+              renderer.beginStripTarget(expected[plane].data(), 0, display.height);
+              renderer.clearScreen(0);
+              draw();
+              renderer.endStripTarget();
+            }
+            // Darker text can promote light gray into both planes.
+            if (darkness == 0) ASSERT_NE(expected[0], expected[1]);
+            ASSERT_TRUE(std::any_of(expected[1].begin(), expected[1].end(), [](uint8_t b) { return b != 0; }));
+            std::vector<uint8_t> lsb(display.bw.size(), 0x5a), msb(display.bw.size(), 0xa5);
+            renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
+            renderer.beginGrayPairTarget(lsb.data(), msb.data(), display.height);
+            renderer.clearScreen(0);
+            draw();
+            const bool exact = renderer.endGrayPairTarget();
+            // Black word backgrounds are BW-only, so they leave the pair exact.
+            if (feature == 0 || feature == 4)
+              EXPECT_TRUE(exact);
+            else
+              EXPECT_FALSE(exact);
+            if (exact) {
+              EXPECT_EQ(lsb, expected[0]);
+              EXPECT_EQ(msb, expected[1]);
+            }
+            std::fill(lsb.begin(), lsb.end(), 0x5a);
+            std::fill(msb.begin(), msb.end(), 0xa5);
+            ASSERT_TRUE(ReaderUtils::renderGrayscalePlanes(renderer, lsb.data(), msb.data(), draw));
+            EXPECT_EQ(lsb, expected[0]);
+            EXPECT_EQ(msb, expected[1]);
+            EXPECT_EQ(display.bw, bw);
+            EXPECT_EQ(renderer.getWriteTarget(), display.bw.data());
+            renderer.setRenderMode(GfxRenderer::BW);
+          }
+        }
+        renderer.setFontCacheManager(nullptr);
+        renderer.removeFont(1);
+      }
 }
 }  // namespace
 

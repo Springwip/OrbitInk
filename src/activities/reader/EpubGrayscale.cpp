@@ -10,6 +10,8 @@
 #include <algorithm>
 #include <cstring>
 
+#include "GrayscalePlanes.h"
+
 namespace EpubGrayscale {
 
 HeapByteBuffer allocateScratch(const int widthBytes, const int height, size_t& size, bool& inPsram) {
@@ -143,8 +145,18 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
       LOG_INF("EPS", "Using PSRAM grayscale planes: bytes=%u count=%u", static_cast<unsigned>(planeBytes),
               msbPlaneBuf ? 2U : 1U);
     }
-    if (!renderPlaneToBuffer(GfxRenderer::GRAYSCALE_LSB, lsbPlaneBuf.get())) return failedImageReplay();
-    if (msbPlaneBuf && !renderPlaneToBuffer(GfxRenderer::GRAYSCALE_MSB, msbPlaneBuf.get())) return failedImageReplay();
+    if (msbPlaneBuf && !needsImageGrayscale) {
+      // Text only: both planes from one page traversal when the pair is exact.
+      if (!ReaderUtils::renderGrayscalePlanes(renderer, lsbPlaneBuf.get(), msbPlaneBuf.get(), [&]() {
+            page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+            return true;
+          }))
+        return failedImageReplay();
+    } else {
+      if (!renderPlaneToBuffer(GfxRenderer::GRAYSCALE_LSB, lsbPlaneBuf.get())) return failedImageReplay();
+      if (msbPlaneBuf && !renderPlaneToBuffer(GfxRenderer::GRAYSCALE_MSB, msbPlaneBuf.get()))
+        return failedImageReplay();
+    }
 
     renderer.waitRefreshComplete();
     renderer.writeGrayscalePlaneStrip(true, lsbPlaneBuf.get(), 0, displayHeight);

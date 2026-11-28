@@ -80,6 +80,7 @@ int scaled75SourceEnd(const int dst, const int srcLimit) {
 
 void draw2BitFontPixel(const GfxRenderer& renderer, const GfxRenderer::RenderMode renderMode, const int x, const int y,
                        uint8_t raw, const bool pixelState) {
+  renderer.markGrayPairTainted();  // the plane decision below is per render mode
   if (renderMode != GfxRenderer::BW) raw = textDarkness::coverage(raw, renderer.getTextDarkness());
   const uint8_t bmpVal = 3 - raw;
   if (renderer.grayPlanesAreAbsolute() && renderMode != GfxRenderer::BW) {
@@ -972,7 +973,9 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
 
   // Writes go to the framebuffer, or to the strip scratch in tiled grayscale
   // mode; getWriteOriginY()/getWriteRows() bound the rows that exist there.
-  glyphBitmap::Target target{getWriteTarget(), panelWidth, panelWidthBytes, getWriteOriginY(), getWriteRows(), {}};
+  // Read the target directly: a glyph is the one write the gray pair handles.
+  glyphBitmap::Target target{
+      _stripActive ? _stripBuf : frameBuffer, panelWidth, panelWidthBytes, getWriteOriginY(), getWriteRows(), {}};
   // Rotate the glyph origin once, then derive the two physical axes by
   // rotating its neighbours along each logical axis. Together these encode
   // the text rotation and the panel orientation as one orthogonal transform.
@@ -986,6 +989,17 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   physical.dyX = nextX - physical.x;
   physical.dyY = nextY - physical.y;
 
+#if CROSSINK_GFX_GRAY_PAIR
+  if (grayPairMsb_) {
+    if (mode != GRAYSCALE_LSB) {
+      grayPairTainted_ = true;
+      return;
+    }
+    glyphBitmap::drawGrayPair(bitmap, width, height, twoBit, state, target, grayPairMsb_, clip, absoluteGrayPlanes,
+                              textDarkness_);
+    return;
+  }
+#endif
   const glyphBitmap::Plane plane = mode == BW              ? glyphBitmap::Plane::BW
                                    : mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB
                                                            : glyphBitmap::Plane::GrayLSB;
@@ -1002,6 +1016,7 @@ bool GfxRenderer::isPixelBlack(const int x, const int y) const {
     return false;
   }
 
+  markGrayPairTainted();
   const uint8_t* target = frameBuffer;
   uint32_t rowY = static_cast<uint32_t>(phyY);
   if (_stripActive) {
@@ -1069,6 +1084,8 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
 
   // Tiled grayscale: redirect writes to the strip scratch and clip to the
   // current band. Single predictable branch on the hot per-pixel path.
+  // A pixel's plane decision was made by its caller for one render mode.
+  markGrayPairTainted();
   uint8_t* target = frameBuffer;
   uint32_t rowY = static_cast<uint32_t>(phyY);
   if (_stripActive) {
@@ -2193,6 +2210,7 @@ void GfxRenderer::drawLegacyIcon(const uint8_t bitmap[], const int x, const int 
 
 bool GfxRenderer::drawBitmap(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight,
                              const float cropX, const float cropY, const bool monochromeMask) const {
+  markGrayPairTainted();
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return false;
   // For 1-bit bitmaps, use optimized 1-bit rendering path (no crop support for 1-bit)
   if (bitmap.is1Bit() && cropX == 0.0f && cropY == 0.0f) {
@@ -2371,6 +2389,7 @@ void GfxRenderer::preserveImagePolarity(const int x, const int y, const int widt
 
 void GfxRenderer::drawPerspectiveBitmap(const Bitmap& bitmap, const int x, const int y, const int w, const int hL,
                                         const int hR) const {
+  markGrayPairTainted();
   if (fontCacheManager_ && fontCacheManager_->isScanning()) return;
   if (w <= 0 || hL <= 0 || hR <= 0) return;
 
@@ -2500,6 +2519,9 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
   if (_stripActive) {
     // Clear only the active band's scratch, not the shared framebuffer.
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#if CROSSINK_GFX_GRAY_PAIR
+    if (grayPairMsb_) memset(grayPairMsb_, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
+#endif
     return;
   }
   display.clearScreen(color);
@@ -2516,7 +2538,26 @@ void GfxRenderer::beginStripTarget(uint8_t* scratch, int stripY0, int stripRows)
   _stripActive = true;
 }
 
+#if CROSSINK_GFX_GRAY_PAIR
+void GfxRenderer::beginGrayPairTarget(uint8_t* lsb, uint8_t* msb, const int rows) const {
+  assert(msb != nullptr && msb != lsb && renderMode == GRAYSCALE_LSB);
+  beginStripTarget(lsb, 0, rows);
+  grayPairMsb_ = msb;
+  grayPairTainted_ = false;
+}
+
+bool GfxRenderer::endGrayPairTarget() const {
+  const bool exact = grayPairMsb_ && !grayPairTainted_;
+  endStripTarget();
+  return exact;
+}
+#endif
+
 void GfxRenderer::endStripTarget() const {
+#if CROSSINK_GFX_GRAY_PAIR
+  grayPairMsb_ = nullptr;
+  grayPairTainted_ = false;
+#endif
   _stripActive = false;
   _stripBuf = nullptr;
   _stripY0 = 0;
@@ -2582,6 +2623,7 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
 }
 
 void GfxRenderer::invertScreen() const {
+  markGrayPairTainted();
   for (uint32_t i = 0; i < frameBufferSize; i++) {
     frameBuffer[i] = ~frameBuffer[i];
   }

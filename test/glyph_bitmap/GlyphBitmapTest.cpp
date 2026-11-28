@@ -176,3 +176,47 @@ TEST(GlyphBitmap, StrongerTextRetainsGrayEdgesAndSolidCores) {
     for (uint8_t ink = 1; ink < 3; ++ink) EXPECT_GE(textDarkness::coverage(ink, level), ink);
   }
 }
+
+TEST(GlyphBitmap, GrayPairMatchesSeparateLsbAndMsbDraws) {
+  for (uint8_t darkness : {0, 1, 2}) {
+    for (bool absolute : {false, true}) {
+      for (int orientation = 0; orientation < 4; ++orientation) {
+        for (int rotation = 0; rotation < 2; ++rotation) {
+          for (bool twoBit : {false, true}) {
+            for (bool state : {false, true}) {
+              for (int width : {1, 7, 31}) {
+                for (const auto [origin, rows] : {std::pair{0, 32}, std::pair{7, 11}}) {
+                  SCOPED_TRACE(::testing::Message() << int(darkness) << absolute << orientation << rotation << twoBit
+                                                    << state << width << ',' << origin);
+                  const auto [dxX, dxY, dyX, dyY] = AXES[rotation];
+                  const int x = 9, y = 11, height = 13;
+                  std::vector<uint8_t> bitmap((width * height * (twoBit ? 2 : 1) + 7) / 8);
+                  for (size_t i = 0; i < bitmap.size(); ++i) bitmap[i] = static_cast<uint8_t>(i * 73 + 0x1b);
+                  const auto [px, py] = physical(orientation, x, y);
+                  const auto [xx, xy] = physical(orientation, x + dxX, y + dxY);
+                  const auto [yx, yy] = physical(orientation, x + dyX, y + dyY);
+                  const glyphBitmap::Frame logical{x, y, dxX, dxY, dyX, dyY};
+                  glyphBitmap::Clip local{0, 0, width, height};
+                  glyphBitmap::clipToRect(logical, 2, 3, 28, 25, local);
+                  std::vector<uint8_t> seed(rows * STRIDE);
+                  for (size_t i = 0; i < seed.size(); ++i) seed[i] = static_cast<uint8_t>(i * 53 + 0xa5);
+                  auto lsb = seed, msb = seed, pairLsb = seed, pairMsb = seed;
+                  const glyphBitmap::Frame frame{px, py, xx - px, xy - py, yx - px, yy - py};
+                  glyphBitmap::draw(bitmap.data(), width, height, twoBit, Plane::GrayLSB, state,
+                                    {lsb.data(), PANEL_WIDTH, STRIDE, origin, rows, frame}, local, absolute, darkness);
+                  glyphBitmap::draw(bitmap.data(), width, height, twoBit, Plane::GrayMSB, state,
+                                    {msb.data(), PANEL_WIDTH, STRIDE, origin, rows, frame}, local, absolute, darkness);
+                  glyphBitmap::drawGrayPair(bitmap.data(), width, height, twoBit, state,
+                                            {pairLsb.data(), PANEL_WIDTH, STRIDE, origin, rows, frame}, pairMsb.data(),
+                                            local, absolute, darkness);
+                  EXPECT_EQ(pairLsb, lsb);
+                  EXPECT_EQ(pairMsb, msb);
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

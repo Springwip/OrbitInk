@@ -32,6 +32,16 @@ namespace glyphBitmap {
 struct Frame;
 }
 
+// Single-pass gray-plane rendering needs two whole planes, which only PSRAM
+// boards retain; C3 builds compile the pair target out entirely.
+#ifndef CROSSINK_GFX_GRAY_PAIR
+#if defined(FREEINK_FB_PSRAM) || defined(BOARD_HAS_PSRAM) || defined(SIMULATOR) || defined(CROSSINK_MEMORY_TEST)
+#define CROSSINK_GFX_GRAY_PAIR 1
+#else
+#define CROSSINK_GFX_GRAY_PAIR 0
+#endif
+#endif
+
 // Color representation: uint8_t mapped to 4x4 Bayer matrix dithering levels
 // 0 = transparent, 1-16 = gray levels (white to black)
 enum Color : uint8_t { Clear = 0x00, White = 0x01, LightGray = 0x05, DarkGray = 0x0A, Black = 0x10 };
@@ -110,6 +120,13 @@ class GfxRenderer {
   mutable int _stripY0 = 0;
   mutable int _stripRows = 0;
   mutable bool _stripActive = false;
+#if CROSSINK_GFX_GRAY_PAIR
+  // Gray-pair target: _stripBuf holds the LSB plane and grayPairMsb_ the MSB
+  // plane. Only unscaled glyph bitmaps know both planes' output; any other
+  // write or read taints the pass, and the caller re-renders per plane.
+  mutable uint8_t* grayPairMsb_ = nullptr;
+  mutable bool grayPairTainted_ = false;
+#endif
   mutable uint64_t textCullGeneration_ = 0;
   mutable uint32_t textBoundsLookupFailures_ = 0;
   mutable int* textBounds_ = nullptr;  // two physical row bounds, owned by the line render
@@ -274,6 +291,16 @@ class GfxRenderer {
 
   void beginStripTarget(uint8_t* scratch, int stripY0, int stripRows) const;
   void endStripTarget() const;
+#if CROSSINK_GFX_GRAY_PAIR
+  // Render both gray planes in one traversal: call with render mode
+  // GRAYSCALE_LSB, draw, then endGrayPairTarget(). It returns true when both
+  // planes are exactly what separate LSB and MSB passes would have produced;
+  // false means something other than an unscaled glyph touched the target
+  // (shapes, scaled glyphs, images, pixel reads) and the planes must be
+  // re-rendered one at a time.
+  void beginGrayPairTarget(uint8_t* lsb, uint8_t* msb, int rows) const;
+  bool endGrayPairTarget() const;
+#endif
   bool glyphIntersectsStrip(int x0, int y0, int x1, int y1) const;
   // One immutable page replay, under the renderer's RenderLock. Bounds must not
   // survive font/layout changes or the next page turn. No heap allocation.
@@ -291,7 +318,15 @@ class GfxRenderer {
   void endTextBounds() const;
   void recordTextBounds(int x0, int y0, int x1, int y1) const;
   bool isStripTargetActive() const { return _stripActive; }
-  uint8_t* getWriteTarget() const { return _stripActive ? _stripBuf : frameBuffer; }
+  uint8_t* getWriteTarget() const {
+    markGrayPairTainted();
+    return _stripActive ? _stripBuf : frameBuffer;
+  }
+  void markGrayPairTainted() const {
+#if CROSSINK_GFX_GRAY_PAIR
+    if (grayPairMsb_) grayPairTainted_ = true;
+#endif
+  }
   int getWriteOriginY() const { return _stripActive ? _stripY0 : 0; }
   int getWriteRows() const { return _stripActive ? _stripRows : panelHeight; }
 
