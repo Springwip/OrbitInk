@@ -2246,14 +2246,21 @@ bool EpubReaderActivity::estimateRemainingTimeLeftPages(const bool bookEstimate,
   return remainingPages > 0.0f;
 }
 
-void EpubReaderActivity::refreshStableTextProgress() {
+void EpubReaderActivity::refreshStableTextProgress(const PageTextOffsets* shownOffsets) {
   hasStableTextPosition = false;
   if (!epub || !section || activeFootnotePreview || section->currentPage < 0 || !epub->hasStablePageNumbers()) {
     pendingStableReadSeconds = 0;
     return;
   }
   uint32_t textLength = 0;
-  const auto offset = section->getReferenceTextOffsetForPage(section->currentPage, textLength);
+  std::optional<uint32_t> offset;
+  if (shownOffsets && shownOffsets->hasReference) {
+    // render() just loaded the current page; its LUT entries came with it.
+    offset = shownOffsets->reference;
+    textLength = shownOffsets->referenceTextLength;
+  } else {
+    offset = section->getReferenceTextOffsetForPage(section->currentPage, textLength);
+  }
   hasStableTextPosition = offset && epub->resolveReferenceTextProgress(currentSpineIndex, *offset, textLength,
                                                                        stableTextPosition, stableTextTotal);
   stableTextSpine = currentSpineIndex;
@@ -7708,8 +7715,22 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
   applyDeferredReposition();
 
+  // Load the page before the progress estimates so they use the text offsets read with
+  // it (one section-file open per page turn instead of two). Load failures are still
+  // handled below, after the opening feedback, as before.
+  std::unique_ptr<Page> loadedPage;
+  shownPageTextOffsets = {};
+  if (section->pageCount > 0 && section->currentPage >= 0 && section->currentPage < section->pageCount) {
+    loadedPage = section->loadPage(section->currentPage);
+    if (loadedPage) {
+      shownPageTextOffsets.sectionId = section->instanceId();
+      shownPageTextOffsets.page = section->currentPage;
+      shownPageTextOffsets.offsets = loadedPage->textOffsets;
+    }
+  }
+
   if (!activeFootnotePreview) {
-    refreshStableTextProgress();
+    refreshStableTextProgress(loadedPage ? &loadedPage->textOffsets : nullptr);
     refreshBookPageEstimate();
     refreshChapterGroupEstimate(viewportWidth, viewportHeight);
   }
@@ -7744,9 +7765,9 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   }
 
   {
-    // Unified page read: the in-progress build's in-RAM table if it has reached the page,
-    // otherwise the on-disk file (finalized section, or a partial from a previous session).
-    auto p = section->loadPage(section->currentPage);
+    // Unified page read (above): the in-progress build's in-RAM table if it has reached the
+    // page, otherwise the on-disk file (finalized section, or a partial from a previous session).
+    auto p = std::move(loadedPage);
     if (!p) {
       pageLoadRetryCount++;
       if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
@@ -8076,6 +8097,17 @@ bool EpubReaderActivity::isRelayoutCatchUpComplete() const {
   return positionResolved;
 }
 
+std::optional<uint32_t> EpubReaderActivity::visibleTextOffsetForPage(const uint16_t page) const {
+  if (!section) return std::nullopt;
+  // The page render() last loaded carries its LUT entry; any other page (or a section
+  // replaced since) asks the section, which opens its file.
+  if (shownPageTextOffsets.offsets.hasVisible && shownPageTextOffsets.sectionId == section->instanceId() &&
+      shownPageTextOffsets.page == static_cast<int>(page)) {
+    return shownPageTextOffsets.offsets.visible;
+  }
+  return section->getVisibleTextOffsetForPage(page);
+}
+
 bool EpubReaderActivity::applyDeferredReposition() {
   if ((!cachedVisibleTextOffset && cachedChapterTotalPageCount == 0) || !section) {
     return false;
@@ -8181,7 +8213,7 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   // its offsets must never be attached to the reading-origin save.
   if (!activeFootnotePreview && section && spineIndex == currentSpineIndex && currentPage >= 0 &&
       currentPage < section->pageCount) {
-    visibleTextOffset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage));
+    visibleTextOffset = visibleTextOffsetForPage(static_cast<uint16_t>(currentPage));
   }
   if (section && section->isBuilding() && spineIndex == currentSpineIndex) {
     // Free lazy-build cache files before opening progress.bin; X4/SdFat can reject
@@ -8518,7 +8550,7 @@ void EpubReaderActivity::cacheCurrentSectionPosition() {
 
   if (section->currentPage >= 0 && section->currentPage < section->pageCount) {
     const uint16_t currentPage = static_cast<uint16_t>(section->currentPage);
-    cachedVisibleTextOffset = section->getVisibleTextOffsetForPage(currentPage);
+    cachedVisibleTextOffset = visibleTextOffsetForPage(currentPage);
     if (const auto position = section->getParagraphPositionForPage(currentPage)) {
       cachedPageParagraphIndex = position->index;
       cachedPageParagraphOffset = position->offset;

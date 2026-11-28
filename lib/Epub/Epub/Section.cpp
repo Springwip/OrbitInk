@@ -12,6 +12,8 @@
 #include <PrintSerialization.h>
 #include <Serialization.h>
 
+#include <cstring>
+
 #include "Epub/ReferencePageNavigation.h"
 #include "Epub/css/CssParser.h"
 #include "Page.h"
@@ -156,12 +158,18 @@ Section::Section(const std::shared_ptr<Epub>& epub, const int spineIndex, GfxRen
   epubOwner = epub;
 }
 
+namespace {
+uint32_t nextSectionInstanceId = 0;
+}  // namespace
+
 Section::Section(Epub& epub, const int spineIndex, GfxRenderer& renderer, const char* cacheSuffix)
     : epub(&epub),
       spineIndex(spineIndex),
       renderer(renderer),
       filePath(chapterDirectory(epub, "/layout", spineIndex) + "/" + std::to_string(spineIndex) +
-               (cacheSuffix ? cacheSuffix : "") + ".bin") {
+               (cacheSuffix ? cacheSuffix : "") + ".bin"),
+      // Never 0, so a zero key never matches a live section.
+      instanceId_(++nextSectionInstanceId == 0 ? ++nextSectionInstanceId : nextSectionInstanceId) {
   recoverSectionCacheBackup(filePath);
 }
 
@@ -1520,20 +1528,29 @@ std::unique_ptr<Page> Section::loadPageDuringBuild(const int page) {
     return nullptr;
   }
 
+  std::unique_ptr<Page> pageData;
   if (!file) {
     HalFile tmp;
     if (!Storage.openFileForRead("SCT", build_->tmpSectionPath, tmp) || !tmp.seek(pos)) {
       return nullptr;
     }
-    return Page::deserialize(tmp);
+    pageData = Page::deserialize(tmp);
+  } else {
+    const uint32_t writePos = file.position();
+    if (!file.seek(pos)) {
+      return nullptr;
+    }
+    pageData = Page::deserialize(file);
+    file.seek(writePos);
   }
-
-  const uint32_t writePos = file.position();
-  if (!file.seek(pos)) {
-    return nullptr;
+  if (pageData) {
+    // Same values getTextOffsetForPage() serves from the build's page table.
+    const auto& entry = build_->pageIndex[static_cast<size_t>(page)];
+    pageData->textOffsets.visible = entry.visibleTextOffset;
+    pageData->textOffsets.reference = entry.referenceTextOffset;
+    pageData->textOffsets.hasVisible = true;
+    pageData->textOffsets.hasReference = true;
   }
-  auto pageData = Page::deserialize(file);
-  file.seek(writePos);
   return pageData;
 }
 
@@ -1546,19 +1563,62 @@ std::unique_ptr<Page> Section::loadPageAt(const int page) const {
     return nullptr;
   }
 
-  if (!f.seek(HEADER_SIZE - sizeof(uint32_t) * 5)) {
+  // The header ends with the page count and six LUT offsets; one read covers the
+  // page LUT offset (5th from the end) and the text-offset LUT offset (last).
+  constexpr size_t TAIL_SIZE = sizeof(uint16_t) + sizeof(uint32_t) * 6;
+  static_assert(HEADER_SIZE >= TAIL_SIZE, "section header tail");
+  uint8_t tail[TAIL_SIZE];
+  if (!f.seek(HEADER_SIZE - TAIL_SIZE) || f.read(tail, TAIL_SIZE) != static_cast<int>(TAIL_SIZE)) {
     return nullptr;
   }
-  uint32_t lutOffset;
-  if (!serialization::tryReadPod(f, lutOffset) || !f.seek(lutOffset + sizeof(uint32_t) * page)) {
+  uint16_t count = 0;
+  uint32_t lutOffset = 0;
+  uint32_t textLutOffset = 0;
+  memcpy(&count, tail, sizeof(count));
+  memcpy(&lutOffset, tail + TAIL_SIZE - sizeof(uint32_t) * 5, sizeof(lutOffset));
+  memcpy(&textLutOffset, tail + TAIL_SIZE - sizeof(uint32_t), sizeof(textLutOffset));
+  if (!f.seek(lutOffset + sizeof(uint32_t) * page)) {
     return nullptr;
   }
   uint32_t pagePos;
-  if (!serialization::tryReadPod(f, pagePos) || !f.seek(pagePos)) {
+  if (!serialization::tryReadPod(f, pagePos)) {
     return nullptr;
   }
 
-  return Page::deserialize(f);
+  // Read this page's text offsets with the same handle, under the same checks as
+  // getTextOffsetForPage(), so the reader does not reopen the file for progress.
+  PageTextOffsets offsets;
+  if (page < count && textLutOffset >= HEADER_SIZE) {
+    const uint32_t fileSize = f.size();
+    const uint64_t visibleEntry = static_cast<uint64_t>(textLutOffset) + static_cast<uint32_t>(page) * sizeof(uint32_t);
+    if (visibleEntry + sizeof(uint32_t) <= fileSize && f.seek(visibleEntry) &&
+        serialization::tryReadPod(f, offsets.visible)) {
+      offsets.hasVisible = true;
+    }
+    const uint64_t referenceStart = static_cast<uint64_t>(textLutOffset) + count * sizeof(uint32_t);
+    const uint64_t referenceEntry = referenceStart + static_cast<uint32_t>(page) * sizeof(uint32_t);
+    if (referenceEntry + sizeof(uint32_t) <= fileSize && f.seek(referenceEntry) &&
+        serialization::tryReadPod(f, offsets.reference)) {
+      offsets.hasReference = true;
+      if (!partial_) {
+        const uint64_t end = referenceStart + count * sizeof(uint32_t);
+        if (end + sizeof(uint32_t) > fileSize || !f.seek(end) ||
+            !serialization::tryReadPod(f, offsets.referenceTextLength)) {
+          offsets.hasReference = false;
+          offsets.referenceTextLength = 0;
+        }
+      }
+    }
+  }
+
+  if (!f.seek(pagePos)) {
+    return nullptr;
+  }
+  auto pageData = Page::deserialize(f);
+  if (pageData) {
+    pageData->textOffsets = offsets;
+  }
+  return pageData;
   // No f.close() needed -- DESTRUCTOR_CLOSES_FILE=1 handles it at scope exit
 }
 

@@ -2,6 +2,7 @@
 #include <BookOrbitStatsQueue.h>
 #include <Epub.h>
 #include <Epub/FootnoteEntry.h>
+#include <Epub/Page.h>
 #include <Epub/Section.h>
 #include <Memory.h>
 
@@ -243,7 +244,17 @@ class EpubReaderActivity final : public Activity {
   bool hasStableTextPosition = false;
   int stableTextSpine = -1;
   int stableTextPage = -1;
-  void refreshStableTextProgress();
+  // Pass the current page's offsets when the caller just loaded it; null asks the section.
+  void refreshStableTextProgress(const PageTextOffsets* shownOffsets = nullptr);
+  // Text offsets of the page render() last loaded, read with the page in one file open.
+  // Keyed by Section::instanceId() so a replaced section never matches.
+  struct ShownPageTextOffsets {
+    uint32_t sectionId = 0;
+    int page = -1;
+    PageTextOffsets offsets;
+  };
+  ShownPageTextOffsets shownPageTextOffsets;
+  std::optional<uint32_t> visibleTextOffsetForPage(uint16_t page) const;
   uint32_t sessionReadingSeconds = 0;
   DailyReadingStats::Session dailyReadingSession;
   ReadingSessionDates readingSessionDates;

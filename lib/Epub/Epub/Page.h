@@ -194,6 +194,19 @@ class PageTableFragment final : public PageElement {
   uint16_t getHeight() const;
 };
 
+// A page's entries in the section's text-offset LUTs. Not serialized with the page:
+// Section::loadPage* fills it while the section file is already open, so the reader
+// can resolve progress for the page it shows without opening the file again.
+struct PageTextOffsets {
+  uint32_t visible = 0;
+  uint32_t reference = 0;
+  // The section's reference text length; 0 for partial files and in-progress builds,
+  // exactly as Section::getReferenceTextOffsetForPage reports it.
+  uint32_t referenceTextLength = 0;
+  bool hasVisible = false;
+  bool hasReference = false;
+};
+
 class Page {
  public:
   struct PublisherPageMarker {
@@ -207,6 +220,7 @@ class Page {
   std::vector<std::unique_ptr<PageElement>> elements;
   std::vector<FootnoteEntry> footnotes;
   std::vector<PublisherPageMarker> publisherPageMarkers;
+  PageTextOffsets textOffsets;
   static constexpr uint16_t MAX_FOOTNOTES_PER_PAGE = EPUB_MAX_FOOTNOTES_PER_PAGE;
   static constexpr uint8_t INITIAL_FOOTNOTE_RESERVE = 2;
   static constexpr uint8_t MAX_PUBLISHER_PAGE_MARKERS_PER_PAGE = 8;

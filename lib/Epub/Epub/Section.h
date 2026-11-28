@@ -92,6 +92,9 @@ class Section {
   uint32_t partialTotalBytes_ = 0;
   std::string activeBuildTmpSectionPath_;
 
+  // Distinguishes Section objects that happen to reuse an address, so a caller can key
+  // values cached from one section's pages without matching a later one.
+  const uint32_t instanceId_;
   uint32_t baseLayoutSignature_ = 0;
   bool publisherFontsEnabled_ = false;
   uint32_t publisherFontFaces_ = 0;
@@ -120,6 +123,7 @@ class Section {
   }
   uint16_t pageCount = 0;
   int currentPage = 0;
+  uint32_t instanceId() const { return instanceId_; }
 
   explicit Section(const std::shared_ptr<Epub>& epub, int spineIndex, GfxRenderer& renderer,
                    const char* cacheSuffix = "");
