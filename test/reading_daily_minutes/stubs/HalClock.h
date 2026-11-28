@@ -1,5 +1,7 @@
 #pragma once
 
+#include <cstdio>  // the real HalClock.h brings snprintf to ReadingStatsUtils.cpp
+
 #include <cstdint>
 
 // Only what ReadingStatsUtils and ReadingDailyMinutes ask of the clock. Starts as a board

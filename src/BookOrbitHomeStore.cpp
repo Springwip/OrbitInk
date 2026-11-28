@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -486,8 +487,36 @@ YearReader::~YearReader() {
   if (file) file.close();
 }
 
+void YearReader::preload(const uint32_t fromDay, const uint16_t count) {
+  buffered.reset();
+  bufferedCount = 0;
+  if (dayCount == 0 || !file) return;
+  // Only the part of the request inside the snapshot's window is on the card.
+  const uint32_t lastWanted = fromDay + count;  // exclusive
+  const uint32_t start = std::max(fromDay, firstDay);
+  const uint32_t end = std::min<uint32_t>(lastWanted, firstDay + dayCount);
+  if (start >= end) return;
+  const uint16_t days = static_cast<uint16_t>(end - start);
+  auto buffer = makeUniqueNoThrow<uint16_t[]>(days);
+  if (!buffer) {
+    LOG_ERR("BookOrbit", "No heap to buffer %u year days, reading in place", days);
+    return;
+  }
+  const size_t bytes = days * sizeof(uint16_t);
+  const size_t offset = HEADER_SIZE + sizeof(BookOrbitHomeSnapshot) + (start - firstDay) * sizeof(uint16_t);
+  if (!file.seekSet(offset) || file.read(reinterpret_cast<uint8_t*>(buffer.get()), bytes) != static_cast<int>(bytes)) {
+    return;
+  }
+  buffered = std::move(buffer);
+  bufferedFirst = start;
+  bufferedCount = days;
+}
+
 uint16_t YearReader::minutes(const uint32_t dayIndex) {
   if (dayCount == 0 || dayIndex < firstDay || dayIndex - firstDay >= dayCount) return 0;
+  if (buffered && dayIndex >= bufferedFirst && dayIndex - bufferedFirst < bufferedCount) {
+    return buffered[dayIndex - bufferedFirst];
+  }
   uint16_t value = 0;
   const size_t offset = HEADER_SIZE + sizeof(BookOrbitHomeSnapshot) + (dayIndex - firstDay) * sizeof(value);
   if (!file.seekSet(offset) ||

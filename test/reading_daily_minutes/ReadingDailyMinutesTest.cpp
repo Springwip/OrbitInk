@@ -213,3 +213,27 @@ TEST_F(ReadingDailyMinutesTest, ARebuildWithoutAFileCreatesNone) {
   }
   EXPECT_FALSE(Storage.exists(PATH));
 }
+
+TEST_F(ReadingDailyMinutesTest, OneReaderServesEveryDayOfTheWindow) {
+  // Ten minutes and more on each of 40 days, the last of them the newest.
+  const uint32_t last = dayOf(2026, 10, 19);
+  for (uint32_t i = 0; i < 40; i++) {
+    ReadingStatsDateTime start;
+    ASSERT_TRUE(readingStatsDateFromDayIndex(last - 39 + i, start.date));
+    start.hour = 12;
+    ReadingDailyMinutes::record(&start, 600 + i * 60);
+  }
+  {
+    ReadingDailyMinutes::PendingRebuild rebuild;
+    rebuild.add(last, 120);
+  }
+
+  ReadingDailyMinutes::Reader reader;
+  for (uint32_t day = last - ReadingDailyMinutes::DAYS - 5; day <= last + 5; day++) {
+    const bool recorded = day <= last && last - day < 40;
+    const uint16_t expected = recorded ? static_cast<uint16_t>(10 + (day - (last - 39))) : 0;
+    EXPECT_EQ(reader.minutes(day), expected) << day;
+    EXPECT_EQ(reader.pendingMinutes(day), day == last ? 2 : 0) << day;
+    EXPECT_EQ(reader.minutes(day), minutesOn(day)) << day;
+  }
+}

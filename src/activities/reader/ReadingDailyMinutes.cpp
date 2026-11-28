@@ -1,6 +1,7 @@
 #include "ReadingDailyMinutes.h"
 
 #include <Logging.h>
+#include <Memory.h>
 
 #include <algorithm>
 #include <cstring>
@@ -169,23 +170,35 @@ bool reset() { return !Storage.exists(PATH) || Storage.remove(PATH); }
 
 Reader::Reader() : file(Storage.open(PATH, O_RDONLY)) {
   valid = file && file.size() == FILE_SIZE && readHeader(file, lastDay, buckets);
+  if (!valid) return;
+  // The two columns sit back to back right after the header (readHeader left the file there).
+  constexpr size_t bytes = 2 * DAYS * SLOT_SIZE;
+  slots = makeUniqueNoThrow<uint16_t[]>(2 * DAYS);
+  if (slots && file.read(reinterpret_cast<uint8_t*>(slots.get()), bytes) == static_cast<int>(bytes)) {
+    file.close();
+    return;
+  }
+  slots.reset();  // keep reading in place
 }
 
 Reader::~Reader() {
   if (file) file.close();
 }
 
-uint16_t Reader::minutes(const uint32_t dayIndex) {
+uint16_t Reader::slot(const uint32_t dayIndex, const bool pending) {
+  if (!valid || !inWindow(lastDay, dayIndex)) return 0;
   uint16_t units = 0;
-  if (!valid || !inWindow(lastDay, dayIndex) || !readSlot(file, dayIndex, units)) return 0;
+  if (slots) {
+    units = slots[(pending ? DAYS : 0) + dayIndex % DAYS];
+  } else if (!readSlot(file, dayIndex, units, pending ? Column::Pending : Column::Total)) {
+    return 0;
+  }
   return static_cast<uint16_t>(units * SECONDS_PER_UNIT / 60);
 }
 
-uint16_t Reader::pendingMinutes(const uint32_t dayIndex) {
-  uint16_t units = 0;
-  if (!valid || !inWindow(lastDay, dayIndex) || !readSlot(file, dayIndex, units, Column::Pending)) return 0;
-  return static_cast<uint16_t>(units * SECONDS_PER_UNIT / 60);
-}
+uint16_t Reader::minutes(const uint32_t dayIndex) { return slot(dayIndex, false); }
+
+uint16_t Reader::pendingMinutes(const uint32_t dayIndex) { return slot(dayIndex, true); }
 
 PendingRebuild::PendingRebuild() : file(Storage.open(PATH, O_RDWR)) {
   std::array<uint32_t, READING_TIME_BUCKET_COUNT> buckets{};

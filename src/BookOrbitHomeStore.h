@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 /**
@@ -119,13 +120,21 @@ class YearReader {
   YearReader(const YearReader&) = delete;
   YearReader& operator=(const YearReader&) = delete;
 
+  // Reads the days from fromDay on, count of them, into RAM in one go, so minutes()
+  // over them no longer seeks the card once per day. Days it cannot buffer (out of the
+  // snapshot's window, or no heap) are still read in place.
+  void preload(uint32_t fromDay, uint16_t count);
+
   // 0 when the day is out of the snapshot's window.
   uint16_t minutes(uint32_t dayIndex);
 
  private:
   HalFile file;
+  std::unique_ptr<uint16_t[]> buffered;
   uint32_t firstDay = 0;
+  uint32_t bufferedFirst = 0;
   uint16_t dayCount = 0;
+  uint16_t bufferedCount = 0;
 };
 
 }  // namespace BookOrbitHomeStore

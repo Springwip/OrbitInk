@@ -5,6 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 #include "ReadingStatsUtils.h"
 
@@ -36,7 +37,9 @@ void recordSession(uint32_t seconds);
 // Forgets every recorded day. Returns false when the file could not be removed.
 bool reset();
 
-// Keeps the file open across lookups, for callers walking many days.
+// Reads both day columns once (about 1.5 KB) and serves lookups from RAM, for callers
+// walking many days: the BookOrbit Home's year otherwise cost two SD seeks per day. When
+// that buffer cannot be had, the file stays open and each lookup reads in place.
 class Reader {
  public:
   Reader();
@@ -52,7 +55,10 @@ class Reader {
   const std::array<uint32_t, READING_TIME_BUCKET_COUNT>& timeOfDaySeconds() const { return buckets; }
 
  private:
+  uint16_t slot(uint32_t dayIndex, bool pending);
+
   HalFile file;
+  std::unique_ptr<uint16_t[]> slots;  // DAYS totals, then DAYS pending times
   std::array<uint32_t, READING_TIME_BUCKET_COUNT> buckets{};
   uint32_t lastDay = 0;
   bool valid = false;

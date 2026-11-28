@@ -53,6 +53,7 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
 
   ReadingDailyMinutes::Reader daily;
   BookOrbitHomeStore::YearReader server;
+  if (snapshot) server.preload(yearFirstDay, yearCellCount);
   // Boards with a clock chip also fill these from before the daily file existed.
   for (size_t i = 0; i < timeOfDaySeconds.size(); i++) {
     timeOfDaySeconds[i] = std::max(timeOfDaySeconds[i], daily.timeOfDaySeconds()[i]);
