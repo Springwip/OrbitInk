@@ -697,6 +697,24 @@ size_t clipLooseSkipLen(const char* cursor) {
   return 0;
 }
 
+// Writes the loose matcher's normalized form of a NUL-terminated text (whitespace and
+// hyphens dropped) to out, which must hold strlen(text) bytes; returns its length. The output
+// never outgrows the input, so out may be text itself.
+size_t writeLooseClippingNeedle(const char* text, char* out) {
+  size_t length = 0;
+  for (const char* cursor = text; *cursor != '\0';) {
+    const size_t skip = clipLooseSkipLen(cursor);
+    if (skip > 0) {
+      cursor += skip;
+      continue;
+    }
+    out[length++] = *cursor++;
+  }
+  return length;
+}
+
+bool findLooseClippingNeedleOnPage(const Page& page, std::string_view needle, ClippingPageMatch& match);
+
 /**
  * Codepoint-level fallback for findClippingTextOnPage.
  *
@@ -712,15 +730,13 @@ size_t clipLooseSkipLen(const char* cursor) {
  */
 bool findClippingTextOnPageLoose(const Page& page, const std::string& clippingText, ClippingPageMatch& match) {
   std::string needle;
-  needle.reserve(clippingText.size());
-  for (const char* cursor = clippingText.c_str(); *cursor != '\0';) {
-    const size_t skip = clipLooseSkipLen(cursor);
-    if (skip > 0) {
-      cursor += skip;
-      continue;
-    }
-    needle.push_back(*cursor++);
-  }
+  needle.resize(clippingText.size());
+  needle.resize(writeLooseClippingNeedle(clippingText.c_str(), &needle[0]));
+  return findLooseClippingNeedleOnPage(page, needle, match);
+}
+
+// The search half of findClippingTextOnPageLoose, for an already normalized needle.
+bool findLooseClippingNeedleOnPage(const Page& page, const std::string_view needle, ClippingPageMatch& match) {
   if (needle.empty()) return false;
 
   // Transient and bounded: one page of text (~1KB) plus one word index per kept byte, built
@@ -2934,6 +2950,7 @@ void EpubReaderActivity::onEnter() {
 void EpubReaderActivity::onExit() {
   invalidateChapterTitle();
   dropLookaheadPage();
+  releaseClippingNeedles();
   sdFontSystem.setContentSizeScales({512, 192});
   sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
   // Drop the scalable-family catalog retained during reading. The active font
@@ -9137,6 +9154,65 @@ bool EpubReaderActivity::handleTouchFootnoteLink(const int touchX, const int tou
 }
 #endif
 
+void EpubReaderActivity::releaseClippingNeedles() const { clippingNeedles = {}; }
+
+bool EpubReaderActivity::clippingLooseNeedle(const size_t index, const Clipping& clipping, std::string& scratch,
+                                             std::string_view& needle) const {
+  auto& cache = clippingNeedles;
+  const uint32_t revision = ClippingStore::revision();
+  if (cache.spine != currentSpineIndex || cache.revision != revision) {
+    releaseClippingNeedles();
+    cache.spine = currentSpineIndex;
+    cache.revision = revision;
+  }
+  for (uint8_t i = 0; i < cache.count; ++i) {
+    if (cache.entries[i].clippingIndex == index) {
+      needle = std::string_view(reinterpret_cast<const char*>(cache.arena.get()) + cache.entries[i].offset,
+                                cache.entries[i].length);
+      return true;
+    }
+  }
+  if (!CLIPPINGS.readClippingText(clipping, scratch)) return false;
+
+  if (!cache.arena && !cache.allocationTried) {
+    // Sized once per spine visit to this spine's downloaded texts (RAM-only record walk),
+    // capped: PSRAM boards keep them in PSRAM, the C3 holds at most a couple of texts in
+    // internal heap and reads any further ones from SD on each draw, as before.
+    cache.allocationTried = true;
+    size_t need = 0;
+    for (const Clipping& candidate : CLIPPINGS.getClippings()) {
+      if (candidate.spineIndex == static_cast<uint16_t>(currentSpineIndex) && !candidate.orphaned &&
+          candidate.wordCount == 0)
+        need += candidate.textLength;
+    }
+    const bool psram = psramHeapAvailable();
+    need = std::min(need, psram ? ClippingNeedleCache::PSRAM_CAPACITY : ClippingNeedleCache::INTERNAL_CAPACITY);
+    if (need > 0) {
+      cache.arena = psram ? makePsramByteBufferNoThrow(need) : makeDefaultByteBufferNoThrow(need);
+      if (cache.arena) {
+        cache.capacity = static_cast<uint32_t>(need);
+      } else {
+        LOG_DBG("CLIP", "Highlight text cache unavailable (%u bytes); reading texts per draw",
+                static_cast<unsigned>(need));
+      }
+    }
+  }
+
+  if (cache.arena && cache.count < ClippingNeedleCache::MAX_ENTRIES && index <= UINT16_MAX &&
+      scratch.size() <= cache.capacity - cache.used) {
+    char* out = reinterpret_cast<char*>(cache.arena.get()) + cache.used;
+    const size_t length = writeLooseClippingNeedle(scratch.c_str(), out);
+    cache.entries[cache.count++] = {static_cast<uint16_t>(index), static_cast<uint16_t>(length), cache.used};
+    cache.used += static_cast<uint32_t>(length);
+    needle = std::string_view(out, length);
+    return true;
+  }
+  // No room: normalize in place (the output never outgrows the input).
+  scratch.resize(writeLooseClippingNeedle(scratch.c_str(), &scratch[0]));
+  needle = scratch;
+  return true;
+}
+
 void EpubReaderActivity::drawClippingHighlights(const Page& page, const int fontId, const int orientedMarginTop,
                                                 const int orientedMarginLeft) const {
   if (!section || !CLIPPINGS.hasClippings() || renderer.getRenderMode() != GfxRenderer::BW) {
@@ -9175,8 +9251,9 @@ void EpubReaderActivity::drawClippingHighlights(const Page& page, const int font
       // only its text places it. Use the codepoint matcher alone, whose partial overlaps must
       // coincide with both a page edge and a text edge; the strict word-token matcher would
       // accept repeated three-token runs anywhere in the chapter.
-      found =
-          CLIPPINGS.readClippingText(clipping, clippingText) && findClippingTextOnPageLoose(page, clippingText, match);
+      std::string_view needle;
+      found = clippingLooseNeedle(index, clipping, clippingText, needle) &&
+              findLooseClippingNeedleOnPage(page, needle, match);
     }
     if (found) {
       matches[matchCount++] = match;

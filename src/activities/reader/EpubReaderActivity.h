@@ -18,6 +18,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "BookLoadingFeedback.h"
@@ -46,6 +47,8 @@
 #if CROSSINK_APP_CAP_TOUCH
 #include "activities/reader/ReaderPinchGesture.h"
 #endif
+
+struct Clipping;
 
 struct ToastRect {
   int x = 0;
@@ -463,6 +466,32 @@ class EpubReaderActivity final : public Activity {
   bool ensureGrayscaleStripScratch();
   void releaseGrayscaleStripScratch(bool force = false);
   void drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;
+  // Loose-matcher needles of BookOrbit-downloaded highlights (wordCount == 0) in one spine,
+  // so a render reads each text from SD once per spine visit instead of on every draw. Keyed
+  // by spine and ClippingStore::revision() (indices and text offsets are stable within one).
+  struct ClippingNeedleCache {
+    static constexpr uint8_t MAX_ENTRIES = 32;
+    static constexpr size_t PSRAM_CAPACITY = 32U * 1024U;
+    static constexpr size_t INTERNAL_CAPACITY = 2U * 1024U;
+    struct Entry {
+      uint16_t clippingIndex;
+      uint16_t length;
+      uint32_t offset;
+    };
+    HeapByteBuffer arena;
+    uint32_t capacity = 0;
+    uint32_t used = 0;
+    uint32_t revision = 0;
+    int spine = -1;
+    bool allocationTried = false;
+    uint8_t count = 0;
+    std::array<Entry, MAX_ENTRIES> entries{};
+  };
+  mutable ClippingNeedleCache clippingNeedles;
+  // False only when the text could not be read; needle then views the cache or scratch.
+  bool clippingLooseNeedle(size_t index, const Clipping& clipping, std::string& scratch,
+                           std::string_view& needle) const;
+  void releaseClippingNeedles() const;
   void renderStatusBar() const;
   void refreshChapterGroupEstimate(uint16_t viewportWidth, uint16_t viewportHeight);
   bool resolveChapterGroupPageProgress(int& currentPage, int& pageCount, float& chapterProgress,

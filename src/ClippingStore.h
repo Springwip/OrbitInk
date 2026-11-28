@@ -197,6 +197,10 @@ class ClippingStore {
   bool saveToFile();
   void clearAll();
 
+  // Changes whenever the loaded records or any store file may have changed (load, unload,
+  // every rewrite, migrations): text offsets and record indices are only stable within one
+  // revision, so readers caching clipping texts key them by it.
+  static uint32_t revision() { return revision_; }
   bool hasClippings() const { return !clippings.empty(); }
   size_t clippingCount() const { return clippings.size(); }
   const Clipping* clippingAt(size_t index) const;
@@ -248,6 +252,7 @@ class ClippingStore {
 
  private:
   static ClippingStore instance;
+  static uint32_t revision_;
 
   ClippingRecords clippings;
   std::string bookFilePath;

@@ -316,6 +316,7 @@ bool writeOrphans(const std::string& stateDir, const std::vector<OrphanRef>& ref
 }  // namespace
 
 ClippingStore ClippingStore::instance;
+uint32_t ClippingStore::revision_ = 0;
 
 bool ClippingStore::loadForBook(const std::string& filePath, const std::string& title, const std::string& author,
                                 const std::string& bookType) {
@@ -328,6 +329,7 @@ bool ClippingStore::loadForBookOrbitSync(const std::string& filePath, const size
 
 bool ClippingStore::loadForBook(const std::string& filePath, const std::string& title, const std::string& author,
                                 const std::string& bookType, const size_t spare, const bool checkHeap) {
+  ++revision_;
   loaded = false;
   dirty = false;
   clippings.release();
@@ -399,6 +401,7 @@ bool ClippingStore::loadForBook(const std::string& filePath, const std::string& 
 }
 
 void ClippingStore::unload() {
+  ++revision_;
   if (dirty) saveToFile();
   clippings.release();
   bookFilePath.clear();
@@ -995,6 +998,7 @@ bool ClippingStore::mergeFromSync(const std::string& path, const Clipping& clipp
 }
 
 bool ClippingStore::writeToFile(const Rewrite& rewrite) {
+  ++revision_;
   if (storeFilePath.empty() || bookTitle.size() > MAX_HEADER_FIELD_BYTES ||
       bookAuthor.size() > MAX_HEADER_FIELD_BYTES || bookFilePath.size() > MAX_HEADER_FIELD_BYTES) {
     LOG_ERR("CLIP", "Invalid clipping store metadata");
@@ -1223,6 +1227,7 @@ ClippingStore::ClippedBookStep ClippingStore::nextClippedEpub(uint64_t& position
 }
 
 void ClippingStore::deleteForFilePath(const std::string& filePath, const std::string& bookType) {
+  ++revision_;
   // The content-keyed name needs the book file to still be readable; deleting a whole
   // directory removes the files before this runs, so that store can be left behind as an
   // orphan there. The path-keyed name is always computable and removed either way.
@@ -1241,6 +1246,7 @@ void ClippingStore::deleteForFilePath(const std::string& filePath, const std::st
 bool ClippingStore::migrateForFilePath(const std::string& oldFilePath, const std::string& newFilePath,
                                        const std::string& title, const std::string& author,
                                        const std::string& bookType) {
+  ++revision_;
   // A content-keyed store needs no move: same content, same name. This call now only folds
   // a legacy path-keyed store into the new book location's store, refreshing its header.
   const std::string oldStorePath = legacyStoreFilePathForBook(oldFilePath, bookType);
@@ -1313,6 +1319,7 @@ bool ClippingStore::hasStoredStateForFilePath(const std::string& filePath, const
 bool ClippingStore::beginRenameMigration(const std::string& oldFilePath, const std::string& newFilePath,
                                          const std::string& title, const std::string& author,
                                          const std::string& bookType, RenameMigration& migration) {
+  ++revision_;
   migration = {};
   if (bookType != "epub") {
     LOG_ERR("CLIP", "Unknown clipping book type for rename migration: %s", bookType.c_str());
@@ -1390,6 +1397,7 @@ bool ClippingStore::beginRenameMigration(const std::string& oldFilePath, const s
 }
 
 bool ClippingStore::commitRenameMigration(RenameMigration& migration) {
+  ++revision_;
   if (!migration.active) return true;
   SyncFiles::removeAll(syncPathForStore(migration.sourcePath).c_str());
   bool ok = true;
@@ -1407,6 +1415,7 @@ bool ClippingStore::commitRenameMigration(RenameMigration& migration) {
 }
 
 bool ClippingStore::rollbackRenameMigration(RenameMigration& migration) {
+  ++revision_;
   if (!migration.active) return true;
   bool ok = true;
   if (Storage.exists(migration.destinationPath.c_str()) && !Storage.remove(migration.destinationPath.c_str())) {
@@ -1424,6 +1433,7 @@ bool ClippingStore::rollbackRenameMigration(RenameMigration& migration) {
 
 bool ClippingStore::markOrphanedChapters(const std::string& filePath, const uint8_t* chapterChanged,
                                          const size_t chapterCount) {
+  ++revision_;
   const std::string storePath = storeFilePathForBook(filePath, "epub");
   if (storePath.empty() || !Storage.exists(storePath.c_str())) return true;  // no highlights to mark
 
