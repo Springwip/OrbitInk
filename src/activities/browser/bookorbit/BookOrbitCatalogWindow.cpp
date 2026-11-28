@@ -1,5 +1,7 @@
 #include "BookOrbitCatalogWindow.h"
 
+#include <Memory.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -8,11 +10,15 @@ using Entry = BookOrbitCatalogEntry;
 
 // Reserved once for the session, so the rows never move through doubling reallocations
 // that would leave holes next to the TLS buffers.
-constexpr size_t WINDOW_ROWS = (BookOrbitCatalogWindow::MAX_PAGES + 1) * BookOrbitCatalogClient::PAGE_SIZE;
+size_t windowRows() {
+  return static_cast<size_t>(BookOrbitCatalogWindow::maxPages() + 1) * BookOrbitCatalogClient::PAGE_SIZE;
+}
 }  // namespace
 
+int BookOrbitCatalogWindow::maxPages() { return psramHeapAvailable() ? PSRAM_MAX_PAGES : MAX_PAGES; }
+
 void BookOrbitCatalogWindow::reset(const size_t rows, const int firstRow) {
-  const size_t wanted = std::max(rows, WINDOW_ROWS);
+  const size_t wanted = std::max(rows, windowRows());
   if (entries.capacity() > wanted) {
     // Free the large block first, so the smaller one can be carved out of it.
     std::vector<Entry>().swap(entries);
@@ -35,7 +41,7 @@ Entry* BookOrbitCatalogWindow::at(const int row) { return const_cast<Entry*>(std
 
 size_t BookOrbitCatalogWindow::placePage(const PageLoad load, const size_t count, const uint16_t page) {
   // An exact reserve: insert() would otherwise double the block. Only a listing whose
-  // pages or screen are larger than WINDOW_ROWS planned for gets here.
+  // pages or screen are larger than windowRows() planned for gets here.
   if (entries.size() + count > entries.capacity()) entries.reserve(entries.size() + count);
   Entry blank;
   blank.type = Entry::Type::BOOK;
@@ -51,7 +57,7 @@ size_t BookOrbitCatalogWindow::placePage(const PageLoad load, const size_t count
 }
 
 void BookOrbitCatalogWindow::dropPagesBefore(const int keepFrom, const int incoming) {
-  while (!entries.empty() && entries.back().page - entries.front().page + 1 + incoming > MAX_PAGES) {
+  while (!entries.empty() && entries.back().page - entries.front().page + 1 + incoming > maxPages()) {
     const uint16_t page = entries.front().page;
     const auto pageEnd =
         std::find_if(entries.begin(), entries.end(), [page](const Entry& entry) { return entry.page != page; });
@@ -64,7 +70,7 @@ void BookOrbitCatalogWindow::dropPagesBefore(const int keepFrom, const int incom
 
 int BookOrbitCatalogWindow::dropPagesAfter(const int keepThrough, const int incoming) {
   int lastPage = 0;
-  while (!entries.empty() && entries.back().page - entries.front().page + 1 + incoming > MAX_PAGES) {
+  while (!entries.empty() && entries.back().page - entries.front().page + 1 + incoming > maxPages()) {
     const uint16_t page = entries.back().page;
     const auto pageStart = std::find_if(entries.rbegin(), entries.rend(), [page](const Entry& entry) {
                              return entry.page != page;

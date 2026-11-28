@@ -58,7 +58,12 @@ constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_DELETE = 4;
 constexpr fui::ActionId ACTION_SETTINGS = 2;
 constexpr fui::ActionId ACTION_SELECT_DIRECTORY = 3;
+// Entries a directory lists from RAM before the browser switches to its SD index. PSRAM
+// boards hold ten times more: a large folder then scrolls without an index read per row,
+// and hasHeapForFileEntryAppend() still stops the list early (falling back to the index).
 constexpr size_t INDEX_THRESHOLD = 200;
+constexpr size_t PSRAM_INDEX_THRESHOLD = 2000;
+size_t indexThreshold() { return psramHeapAvailable() ? PSRAM_INDEX_THRESHOLD : INDEX_THRESHOLD; }
 constexpr size_t MAX_VIRTUAL_LIST_ENTRIES = static_cast<size_t>(std::numeric_limits<int16_t>::max());
 constexpr uint32_t FILE_BROWSER_APPEND_MIN_FREE_AFTER_ALLOC = 48U * 1024U;
 constexpr uint32_t FILE_BROWSER_APPEND_MIN_MAX_ALLOC_AFTER_ALLOC = 16U * 1024U;
@@ -263,6 +268,13 @@ bool FileBrowserActivity::loadFilesIntoVector(size_t cap, bool& overflow) {
     }
 
     if (!hasHeapForFileEntryAppend(files, entryLen)) {
+      if (cap > INDEX_THRESHOLD && files.size() >= INDEX_THRESHOLD) {
+        // Past what a C3 lists from RAM: let the index take over, as on the C3.
+        LOG_INF("FileBrowser", "Low heap after %u entries; using the index", static_cast<unsigned>(files.size()));
+        overflow = true;
+        file.close();
+        break;
+      }
       fileListMemoryLimited = true;
       LOG_ERR("FileBrowser", "Low heap while loading %s (entries=%u free=%u maxAlloc=%u)", basepath.c_str(),
               static_cast<unsigned>(files.size()), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
@@ -317,7 +329,7 @@ void FileBrowserActivity::loadFilesLocked() {
   if (fileIndex) fileIndex->close();
 
   bool overflow = false;
-  if (!loadFilesIntoVector(INDEX_THRESHOLD, overflow)) {
+  if (!loadFilesIntoVector(indexThreshold(), overflow)) {
     return;
   }
 

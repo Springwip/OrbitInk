@@ -28,8 +28,12 @@ class BookOrbitCatalogWindow {
   // extend the window by one page at either end.
   enum class PageLoad : uint8_t { Open, Append, Prepend };
 
-  // Server pages a book or facet listing keeps in memory.
+  // Server pages a book or facet listing keeps in memory: MAX_PAGES on boards without
+  // PSRAM (the C3's TLS heap, above), PSRAM_MAX_PAGES where the rows' strings can live in
+  // PSRAM, so scrolling back over a few screens reuses them instead of refetching.
   static constexpr int MAX_PAGES = 2;
+  static constexpr int PSRAM_MAX_PAGES = 8;
+  static int maxPages();
 
   // Empties the rows for a new listing that will hold about `rows`, its first row in
   // memory numbered `firstRow`, and forgets its letters. Gives back a larger block a
@@ -54,7 +58,7 @@ class BookOrbitCatalogWindow {
   // Room for `count` blank rows of page `page`, at the front for Prepend and at the end
   // otherwise; returns the index of the first.
   size_t placePage(PageLoad load, size_t count, uint16_t page);
-  // Drop whole pages from the front while the window holds more than MAX_PAGES (counting
+  // Drop whole pages from the front while the window holds more than maxPages() (counting
   // `incoming` pages about to join it) and the page lies wholly before row keepFrom.
   void dropPagesBefore(int keepFrom, int incoming);
   // The same from the end, for pages wholly after row keepThrough. Returns the last page
