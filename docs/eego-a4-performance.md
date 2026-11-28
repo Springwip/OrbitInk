@@ -49,7 +49,7 @@ pio device monitor -b 115200
 
 `eego_a4-debug` adds a 250 ms delay at boot so early USB serial lines are not lost;
 leave it out of boot-time comparisons, or compare two debug builds. The SD Card
-Firmware Update (`Settings > System`) also installs `firmware-eego_a4-debug.bin`.
+Firmware Update (`Settings > System`) also installs the debug build (it is also named `firmware-eego_a4.bin`).
 Relevant log lines:
 
 - `[PERF] <Activity> first frame: onEnter=X ms, enter->frame=Y ms`: opening Home,
