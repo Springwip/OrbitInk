@@ -365,8 +365,11 @@ void logMemoryStats(const char* phase) {
 #endif
 }
 
-// Retain only a successfully reconciled Library across real deep-sleep wakes.
-// Consume the pair on every boot, including resets that preserve RTC memory.
+// Retain only a successfully reconciled Library across real deep-sleep wakes and
+// across this firmware's own silent restarts (network boots, heap-defrag and
+// page-build restarts), which would otherwise rescan the whole card on the next
+// Library visit. Consume the pair on every boot, including resets that preserve
+// RTC memory.
 RTC_NOINIT_ATTR library::ScanSleepToken libraryScanSleepToken;
 
 // Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
@@ -468,6 +471,9 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
 #ifdef SIMULATOR
   if (isNetworkBootTargetValue(target) && simulatorInterceptNetworkRestart(target, payload)) return true;
 #endif
+  // Carry the Library index's freshness across the restart, like deep sleep does.
+  // A storage handoff (USB Drive) let a host rewrite the card: always rescan then.
+  libraryScanSleepToken.save(!restoreUsbSerial && !library::libraryIndexNeedsRefresh());
   silentRebootTarget = target | SILENT_REBOOT_FRONTLIGHT_VALID;
   if (Frontlight.isOn()) silentRebootTarget |= SILENT_REBOOT_FRONTLIGHT_ON;
   silentRebootPayload = payload;
@@ -1735,7 +1741,10 @@ void setup() {
 #else
   constexpr bool usbSleepWake = false;
 #endif
-  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP)) library::restoreLibraryIndexAfterSleep();
+  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
+                                    (rawResetReason == ESP_RST_SW && silentRebootMagic == SILENT_REBOOT_MAGIC))) {
+    library::restoreLibraryIndexAfterSleep();
+  }
 
 #ifdef ENABLE_SERIAL_LOG
 #ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
