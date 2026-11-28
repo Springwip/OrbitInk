@@ -27,6 +27,10 @@
 
 #include <algorithm>
 
+#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
+#include <esp_heap_caps.h>
+#endif
+
 #include "AppCapabilities.h"
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
@@ -78,8 +82,37 @@ uint32_t fileTransferBootPayload(const NetworkMode mode, const bool returnToRead
   return static_cast<uint32_t>(mode) | (returnToReader ? FILE_TRANSFER_RETURN_TO_READER : 0);
 }
 
+// Network screens normally start from a minimal network boot: on the C3, Wi-Fi
+// plus TLS needs internal blocks that a used heap no longer has. The EEGO A4
+// (ESP32-S3, 8 MB PSRAM) puts large allocations in PSRAM, so when the internal
+// heap still has room the screen opens in place and the entry reboot (~1.5-3 s)
+// is skipped. Leaving still restarts, exactly as after a network boot. The
+// thresholds are deliberately generous; below them the reboot remains the path.
+constexpr size_t NETWORK_IN_PLACE_MIN_INTERNAL_FREE = 100 * 1024;
+constexpr size_t NETWORK_IN_PLACE_MIN_INTERNAL_BLOCK = 40 * 1024;
+
+bool networkScreenCanOpenInPlace() {
+#if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
+  if (!psramFound()) return false;
+  constexpr uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  const size_t freeInternal = heap_caps_get_free_size(caps);
+  const size_t largestInternal = heap_caps_get_largest_free_block(caps);
+  const bool ok =
+      freeInternal >= NETWORK_IN_PLACE_MIN_INTERNAL_FREE && largestInternal >= NETWORK_IN_PLACE_MIN_INTERNAL_BLOCK;
+  LOG_INF("ACT", "Network screen %s (internal free=%u largest=%u)", ok ? "opens in place" : "needs a network boot",
+          static_cast<unsigned>(freeInternal), static_cast<unsigned>(largestInternal));
+  return ok;
+#else
+  return false;
+#endif
+}
+
 void restartToFileTransfer(const NetworkMode mode, const std::string& returnBookPath) {
-  silentRestartToNetwork(NetworkBootTarget::FILE_TRANSFER, fileTransferBootPayload(mode, !returnBookPath.empty()));
+  const uint32_t payload = fileTransferBootPayload(mode, !returnBookPath.empty());
+  // In place, the activity runs exactly as after a network boot (networkBootReady),
+  // so its exit takes the same restart back to Home or the reader.
+  if (networkScreenCanOpenInPlace() && activityManager.resumeFileTransferFromNetworkBoot(payload)) return;
+  silentRestartToNetwork(NetworkBootTarget::FILE_TRANSFER, payload);
 }
 
 std::string fileNameFromPath(const std::string& path) {
@@ -1099,7 +1132,7 @@ void ActivityManager::goToLibrary() {
 
 bool ActivityManager::goToPlugins(const bool networkBootReady) {
 #ifndef SIMULATOR
-  if (!networkBootReady) {
+  if (!networkBootReady && !networkScreenCanOpenInPlace()) {
     // Hub installation and catalog parsing need the same clean heap as OPDS.
     silentRestartToNetwork(NetworkBootTarget::PLUGINS);
     return true;
@@ -1194,7 +1227,7 @@ bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool netw
   return false;
 #else
 #ifndef SIMULATOR
-  if (!networkBootReady) {
+  if (!networkBootReady && !networkScreenCanOpenInPlace()) {
     silentRestartToNetwork(NetworkBootTarget::OPDS, serverIndex);
     return true;
   }
