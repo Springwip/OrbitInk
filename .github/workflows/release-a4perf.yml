@@ -1,0 +1,133 @@
+name: Release (A4 perf, OTA)
+
+# Publishes a release of the EEGO A4 performance line that readers find through
+# Settings > System > Check for Updates (CROSSINK_OTA_RELEASE_URL in platformio.ini).
+#
+# Run from the Actions tab with the version from platformio.ini's [crossink] section,
+# e.g. 2.0.0.1+bookorbit.1-a4perf. Bump its fourth segment for every release: the
+# updater only installs a version that compares newer than the installed one.
+# A version containing -rc goes out as a pre-release, seen only by readers with
+# Include Release Candidates on.
+#
+# The updater reads the GitHub API without credentials: the repository (or at least
+# its releases) has to be public for readers to see the release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version (e.g. 2.0.0.1+bookorbit.1-a4perf)"
+        required: true
+        type: string
+      also_x3_x4:
+        description: "Also build the X3/X4 firmware"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      release_version: ${{ steps.version.outputs.release_version }}
+      asset_version: ${{ steps.version.outputs.asset_version }}
+      environments: ${{ steps.version.outputs.environments }}
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve and check the version
+        id: version
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+          ALSO_X3_X4: ${{ inputs.also_x3_x4 }}
+        run: |
+          set -euo pipefail
+          VERSION="${INPUT_VERSION#v}"
+          # <major>.<minor>.<patch>.<n>+bookorbit.<k>-a4perf[-rcN]
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+\+bookorbit\.[0-9]+-a4perf(-rc[0-9]*)?$'; then
+            echo "::error::Version must look like 2.0.0.1+bookorbit.1-a4perf (got '$VERSION')"
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists; bump the fourth segment"
+            exit 1
+          fi
+          # scripts/rename_firmware.py turns anything outside [A-Za-z0-9._-] into '-'.
+          ASSET_VERSION="$(printf '%s' "$VERSION" | sed 's/[^A-Za-z0-9._-]\{1,\}/-/g')"
+          if [ "$ALSO_X3_X4" = "true" ]; then ENVS='["eego_a4","default"]'; else ENVS='["eego_a4"]'; fi
+          {
+            echo "release_version=$VERSION"
+            echo "asset_version=$ASSET_VERSION"
+            echo "environments=$ENVS"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        environment: ${{ fromJSON(needs.prepare.outputs.environments) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      # Same pinned pioarduino core for both build passes (see the action).
+      - uses: ./.github/actions/setup-platformio
+        with:
+          cache-scope: ${{ matrix.environment }}
+
+      - name: Configure release version
+        env:
+          RELEASE_VERSION: ${{ needs.prepare.outputs.release_version }}
+        run: |
+          sed -i "/^\[crossink\]$/,/^\[/s/^version = .*/version = $RELEASE_VERSION/" platformio.ini
+          grep -n '^version = ' platformio.ini
+
+      - name: Build ${{ matrix.environment }}
+        env:
+          CROSSINK_RELEASE_VERSION: ${{ needs.prepare.outputs.release_version }}
+        run: |
+          set -euo pipefail
+          pio run -j1 -e "${{ matrix.environment }}" | tee pio.log
+          grep -E "RAM:\s|Flash:\s" pio.log | sed 's/^/- /' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v7
+        with:
+          name: release-firmware-${{ matrix.environment }}
+          # rename_firmware.py: firmware-<device>-v<asset version>.bin for release builds.
+          path: .pio/build/${{ matrix.environment }}/firmware-*-v${{ needs.prepare.outputs.asset_version }}.bin
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    env:
+      RELEASE_VERSION: ${{ needs.prepare.outputs.release_version }}
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          pattern: release-firmware-*
+          merge-multiple: true
+          path: release-firmware
+
+      - name: List release files
+        run: ls -l release-firmware
+
+      # Not a draft: /releases/latest, which the updater reads, ignores drafts.
+      # GitHub records each asset's sha256 digest, which the updater checks after download.
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: v${{ env.RELEASE_VERSION }}
+          name: v${{ env.RELEASE_VERSION }}
+          target_commitish: ${{ github.sha }}
+          draft: false
+          prerelease: ${{ contains(env.RELEASE_VERSION, '-rc') }}
+          body: |
+            EEGO A4 performance build, based on CrossInk BookOrbit (see CHANGELOG.md and docs/eego-a4-performance.md).
+            Install over the air (Settings > System > Check for Updates) or copy the `.bin` to the SD card and use Settings > System > SD Card Firmware Update.
+          files: release-firmware/*.bin
