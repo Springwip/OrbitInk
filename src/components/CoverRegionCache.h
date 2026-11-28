@@ -1,0 +1,68 @@
+#pragma once
+
+#include <Memory.h>
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+
+class GfxRenderer;
+
+// PSRAM snapshots of covers already drawn into the framebuffer, so a repaint copies them
+// back instead of reading and decoding their BMPs from the SD card again.
+//
+// Unlike HomeCoverCache, a restore only writes the rect's own pixels: the framebuffer
+// stores 8 pixels per byte, and a raw region copy would also bring back whatever sat
+// beside the cover in its edge bytes when it was stored (a selection ring, a title that
+// changed since). store() therefore records a bit mask of the rect alongside the pixels.
+//
+// Owners create one only when psramHeapAvailable(); the pool is allocated on the first
+// store() and freed with the object. Every call runs on the render task.
+class CoverRegionCache {
+ public:
+  static constexpr size_t MAX_SLOTS = 12;
+
+  explicit CoverRegionCache(GfxRenderer& renderer) : renderer(renderer) {}
+  CoverRegionCache(const CoverRegionCache&) = delete;
+  CoverRegionCache& operator=(const CoverRegionCache&) = delete;
+
+  // Forgets every cover (the pool is kept).
+  void invalidate();
+  // Paints the cover stored under key back where it was drawn; false: draw it, then store().
+  bool restore(uint32_t key);
+  // Records what the framebuffer now shows in the rect under key, which must stand for
+  // everything that decides those pixels (keyFor()). Store real covers only, never a
+  // placeholder for a file that may appear later under the same path.
+  void store(uint32_t key, int x, int y, int width, int height);
+
+  // FNV-1a of a cover path and the slot it is drawn into; extra tells other drawing apart.
+  static uint32_t keyFor(const char* path, int x, int y, int width, int height, uint32_t extra = 0);
+
+ private:
+  struct Entry {
+    int16_t x = 0;
+    int16_t y = 0;
+    int16_t width = 0;
+    int16_t height = 0;
+    uint32_t key = 0;
+    size_t offset = 0;  // pixels at offset, then the rect's mask
+    size_t bytes = 0;   // per half
+    bool valid = false;
+  };
+
+  Entry* find(uint32_t key);
+  bool ensurePool();
+  bool sameView();
+
+  GfxRenderer& renderer;
+  HeapByteBuffer pool;
+  HeapByteBuffer scratch;
+  size_t poolCapacity = 0;
+  size_t poolUsed = 0;
+  size_t scratchCapacity = 0;
+  std::array<Entry, MAX_SLOTS> entries{};
+  int orientation = -1;
+  bool inverted = false;
+  bool poolFailed = false;
+  uint8_t nextVictim = 0;
+};

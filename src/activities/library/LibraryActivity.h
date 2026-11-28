@@ -5,6 +5,7 @@
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
 
+#include <atomic>
 #include <memory>
 #include <string>
 
@@ -13,6 +14,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "activities/home/FinishedBookCache.h"
+#include "components/CoverRegionCache.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
 #include "util/ButtonNavigator.h"
@@ -74,6 +76,12 @@ class LibraryActivity final : public Activity {
   bool gridCoverAdded = false;
   int16_t gridCoverWidth = 0;
   int16_t gridCoverHeight = 0;
+  // The grid page's drawn covers, so moving the selection does not decode up to nine BMPs
+  // again. PSRAM boards only; read and written by the render task.
+  std::unique_ptr<CoverRegionCache> gridCovers;
+  int gridCoversPageStart = -1;
+  // Set by the main loop when it wrote a thumbnail; the render task then drops its copies.
+  std::atomic<bool> gridCoversStale{false};
   int gridProgressRow = -1;
   float gridProgress = -1.0f;
   bool uiReady = false;

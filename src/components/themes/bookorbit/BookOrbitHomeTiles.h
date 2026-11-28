@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 
+class CoverRegionCache;
 class GfxRenderer;
 struct RecentBook;
 struct Rect;
@@ -14,7 +15,9 @@ struct Icon;
 // bars and charts, covers, and the title row over each page.
 class BookOrbitHomeTiles {
  public:
-  explicit BookOrbitHomeTiles(GfxRenderer& renderer) : renderer(renderer) {}
+  // covers, when set, keeps drawn covers so a page turn back does not decode them again.
+  explicit BookOrbitHomeTiles(GfxRenderer& renderer, CoverRegionCache* covers = nullptr)
+      : renderer(renderer), covers(covers) {}
 
   // Empty when the book has no cover file to draw.
   static std::string coverPath(const RecentBook& book, int width, int height);
@@ -41,4 +44,5 @@ class BookOrbitHomeTiles {
 
  private:
   GfxRenderer& renderer;
+  CoverRegionCache* covers;
 };

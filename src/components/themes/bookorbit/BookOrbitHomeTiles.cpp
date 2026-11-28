@@ -11,6 +11,7 @@
 #include "BookOrbitHomeLayout.h"
 #include "BookOrbitHomeText.h"
 #include "RecentBooksStore.h"
+#include "components/CoverRegionCache.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/listIcons.h"
@@ -169,6 +170,9 @@ void BookOrbitHomeTiles::drawCover(const RecentBook& book, const Rect& slot, con
 }
 
 void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const bool onBlack) const {
+  const uint32_t key =
+      covers != nullptr ? CoverRegionCache::keyFor(path, slot.x, slot.y, slot.width, slot.height, onBlack) : 0;
+  if (path[0] != '\0' && covers != nullptr && covers->restore(key)) return;
   if (path[0] != '\0') {
     // A missing cover fails the open quietly: no exists() probe before it.
     HalFile file = Storage.open(path, O_RDONLY);
@@ -180,6 +184,7 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
         renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
         renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, !onBlack);
         file.close();
+        if (covers != nullptr) covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height);
         return;
       }
       file.close();

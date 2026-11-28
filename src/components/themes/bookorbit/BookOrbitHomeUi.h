@@ -3,6 +3,7 @@
 #include <HalDisplay.h>
 
 #include <cstdint>
+#include <memory>
 #include <string>
 
 #include "BookOrbitHomeLayout.h"
@@ -10,6 +11,7 @@
 #include "BookOrbitHomeStops.h"
 #include "components/themes/BaseTheme.h"
 
+class CoverRegionCache;
 class GfxRenderer;
 class MappedInputManager;
 struct BookOrbitHomePageContext;
@@ -34,6 +36,7 @@ class BookOrbitHomeUi final {
   static constexpr int TAP_NEXT_PAGE = 101;
 
   BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager& mappedInput);
+  ~BookOrbitHomeUi();
 
   // Reads what the pages show and lays them out. Call again when that data changed;
   // the next render() repaints the page.
@@ -71,6 +74,8 @@ class BookOrbitHomeUi final {
   BookOrbitHomeModel model;
   BookOrbitHomeLayout::Grid layout;
   BookOrbitHomeStops stops;
+  // The covers of the pages already painted, on PSRAM boards (null elsewhere).
+  std::unique_ptr<CoverRegionCache> covers;
   bool showRing = false;
 
   // What the framebuffer holds, owned by the render task.

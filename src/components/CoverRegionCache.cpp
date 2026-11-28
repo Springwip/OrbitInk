@@ -1,0 +1,130 @@
+#include "CoverRegionCache.h"
+
+#include <GfxRenderer.h>
+#include <Logging.h>
+
+#include <algorithm>
+
+#include "CrossPointSettings.h"
+
+uint32_t CoverRegionCache::keyFor(const char* path, const int x, const int y, const int width, const int height,
+                                  const uint32_t extra) {
+  uint32_t hash = 2166136261u;
+  const auto mix = [&hash](const uint32_t value) {
+    for (int shift = 0; shift < 32; shift += 8) hash = (hash ^ ((value >> shift) & 0xFFu)) * 16777619u;
+  };
+  for (const char* c = path; *c != '\0'; ++c) hash = (hash ^ static_cast<uint8_t>(*c)) * 16777619u;
+  mix(static_cast<uint32_t>(x));
+  mix(static_cast<uint32_t>(y));
+  mix(static_cast<uint32_t>(width));
+  mix(static_cast<uint32_t>(height));
+  mix(extra);
+  return hash;
+}
+
+CoverRegionCache::Entry* CoverRegionCache::find(const uint32_t key) {
+  for (Entry& entry : entries) {
+    if (entry.valid && entry.key == key) return &entry;
+  }
+  return nullptr;
+}
+
+void CoverRegionCache::invalidate() {
+  poolUsed = 0;
+  entries.fill(Entry{});
+}
+
+bool CoverRegionCache::ensurePool() {
+  if (pool) return true;
+  if (poolFailed) return false;
+  // Covers on one screen never overlap, so two screens' worth hold those of two pages; each
+  // region may widen by one byte per physical row. Pixels and mask take one budget each.
+  const int maxSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
+  const size_t screen = renderer.getRegionByteSize(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+  poolCapacity = 2 * (2 * screen + MAX_SLOTS * static_cast<size_t>(maxSide));
+  scratchCapacity = screen + static_cast<size_t>(maxSide);
+  pool = makePsramByteBufferNoThrow(poolCapacity);
+  scratch = makePsramByteBufferNoThrow(scratchCapacity);
+  if (!pool || !scratch) {
+    LOG_ERR("COVER", "PSRAM cover cache unavailable (%u + %u bytes); drawing from SD", unsigned(poolCapacity),
+            unsigned(scratchCapacity));
+    pool.reset();
+    scratch.reset();
+    poolFailed = true;
+    return false;
+  }
+  return true;
+}
+
+bool CoverRegionCache::sameView() {
+  const int nowOrientation = static_cast<int>(renderer.getOrientation());
+  const bool nowInverted = SETTINGS.screenInverted != 0;
+  if (nowOrientation == orientation && nowInverted == inverted) return true;
+  invalidate();
+  orientation = nowOrientation;
+  inverted = nowInverted;
+  return false;
+}
+
+bool CoverRegionCache::restore(const uint32_t key) {
+  if (!pool || !sameView()) return false;
+  const Entry* const found = find(key);
+  if (found == nullptr) return false;
+  const Entry& entry = *found;
+  const int x = entry.x;
+  const int y = entry.y;
+  const int width = entry.width;
+  const int height = entry.height;
+  const size_t needed = renderer.getRegionByteSize(x, y, width, height);
+  if (needed == 0 || needed > entry.bytes || needed > scratchCapacity) return false;
+  uint8_t* const current = scratch.get();
+  const uint8_t* const pixels = pool.get() + entry.offset;
+  const uint8_t* const mask = pixels + entry.bytes;
+  if (!renderer.copyRegionToBuffer(x, y, width, height, current, needed)) return false;
+  for (size_t i = 0; i < needed; i++) current[i] = static_cast<uint8_t>((current[i] & ~mask[i]) | pixels[i]);
+  return renderer.copyBufferToRegion(x, y, width, height, current, needed);
+}
+
+void CoverRegionCache::store(const uint32_t key, const int x, const int y, const int width, const int height) {
+  if (!ensurePool()) return;
+  sameView();
+  // The same key again, else a free entry, else the next one in turn.
+  Entry* target = find(key);
+  for (size_t i = 0; target == nullptr && i < entries.size(); i++) {
+    if (!entries[i].valid) target = &entries[i];
+  }
+  if (target == nullptr) {
+    target = &entries[nextVictim];
+    nextVictim = static_cast<uint8_t>((nextVictim + 1) % entries.size());
+  }
+  Entry& entry = *target;
+  entry.valid = false;
+  const size_t needed = renderer.getRegionByteSize(x, y, width, height);
+  if (needed == 0 || needed > scratchCapacity) return;
+  if (needed > entry.bytes) {
+    if (2 * needed > poolCapacity - poolUsed) return;
+    entry.offset = poolUsed;
+    entry.bytes = needed;
+    poolUsed += 2 * needed;
+  }
+  uint8_t* const original = scratch.get();
+  uint8_t* const pixels = pool.get() + entry.offset;
+  uint8_t* const mask = pixels + entry.bytes;
+  if (!renderer.copyRegionToBuffer(x, y, width, height, original, needed)) return;
+  // The rect's own bits are the ones a black fill and a white fill set differently.
+  renderer.fillRect(x, y, width, height, true);
+  renderer.copyRegionToBuffer(x, y, width, height, mask, needed);
+  renderer.fillRect(x, y, width, height, false);
+  renderer.copyRegionToBuffer(x, y, width, height, pixels, needed);
+  for (size_t i = 0; i < needed; i++) {
+    mask[i] ^= pixels[i];
+    pixels[i] = original[i] & mask[i];
+  }
+  if (!renderer.copyBufferToRegion(x, y, width, height, original, needed)) return;
+  entry.x = static_cast<int16_t>(x);
+  entry.y = static_cast<int16_t>(y);
+  entry.width = static_cast<int16_t>(width);
+  entry.height = static_cast<int16_t>(height);
+  entry.key = key;
+  entry.valid = true;
+}

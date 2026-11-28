@@ -10,6 +10,7 @@
 #include "BookOrbitHomePages.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/CoverRegionCache.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -24,7 +25,11 @@ constexpr int kTopBarHeight = 22;
 }  // namespace
 
 BookOrbitHomeUi::BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager& mappedInput)
-    : renderer(renderer), mappedInput(mappedInput) {}
+    : renderer(renderer), mappedInput(mappedInput) {
+  if (psramHeapAvailable()) covers = makeUniqueNoThrow<CoverRegionCache>(renderer);
+}
+
+BookOrbitHomeUi::~BookOrbitHomeUi() = default;
 
 void BookOrbitHomeUi::begin(const Source& source) {
   showRing = !mappedInput.hasTouch();
@@ -33,6 +38,7 @@ void BookOrbitHomeUi::begin(const Source& source) {
   // which costs the C3 about 500 bytes of flash per such file.
   model.load(source, SETTINGS.shouldTrackReadingStats());
   layout = BookOrbitHomeLayout::grid(renderer);
+  if (covers) covers->invalidate();
 
   stops.reset(model.snapshot != nullptr, model.showStats);
   const BookOrbitHomePageContext context = pageContext();
@@ -48,8 +54,8 @@ void BookOrbitHomeUi::begin(const Source& source) {
 }
 
 BookOrbitHomePageContext BookOrbitHomeUi::pageContext() const {
-  return BookOrbitHomePageContext{renderer,          BookOrbitHomeTiles(renderer), model, layout, showRing,
-                                  stops.pageCount(), stops.currentPageIndex()};
+  return BookOrbitHomePageContext{renderer,          BookOrbitHomeTiles(renderer, covers.get()), model, layout,
+                                  showRing,          stops.pageCount(),                         stops.currentPageIndex()};
 }
 
 Rect BookOrbitHomeUi::coverSlot(const int bookIndex) const {

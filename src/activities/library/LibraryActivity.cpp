@@ -124,6 +124,8 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_DELETE, &LibraryActivity::onDeleteEvent, this);
     app.on(ACTION_CONTROL, &LibraryActivity::onControlEvent, this);
     app.setScreen(&LibraryActivity::listScreen, this);
+    if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
+    gridCoversPageStart = -1;
     // The index survives a firmware reflash, but its first boot reconciliation
     // can still take time. Show feedback whenever that scan is due.
     scanCancelledThisVisit = false;
@@ -165,6 +167,7 @@ void LibraryActivity::onExit() {
   index.close();
   filterBits.reset();
   filterRanks.reset();
+  gridCovers.reset();  // ActivityManager calls onExit() with the RenderLock held
   Activity::onExit();
 }
 
@@ -1463,6 +1466,10 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
           subtitleScratch.c_str(), style);
   }
 
+  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
+    gridCovers->invalidate();
+    gridCoversPageStart = gridPageStart;
+  }
   const int visible = std::min(GRID_PAGE_SIZE, count - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {
     const int row = gridPageStart + slot;
@@ -1478,14 +1485,19 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
       const RecentBook* recent = recentBookForPath(rowScratch.path);
       if (recent && !recent->coverBmpPath.empty()) {
         const std::string path = UITheme::getCoverThumbPath(recent->coverBmpPath, coverWidth, coverHeight);
-        if (!path.empty() && Storage.exists(path.c_str())) {
-          FsFile file;
-          if (Storage.openFileForRead("LIB", path, file)) {
+        const uint32_t key = CoverRegionCache::keyFor(path.c_str(), x, y, coverWidth, coverHeight);
+        if (!path.empty() && gridCovers && gridCovers->restore(key)) {
+          drawn = true;
+        } else if (!path.empty()) {
+          // A missing thumbnail fails the open quietly: no exists() probe before it.
+          HalFile file = Storage.open(path.c_str(), O_RDONLY);
+          if (file) {
             Bitmap bitmap(file);
             if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0)
               drawn = renderer.drawBitmap(bitmap, x, y, coverWidth, coverHeight);
             file.close();
           }
+          if (drawn && gridCovers) gridCovers->store(key, x, y, coverWidth, coverHeight);
         }
       }
     }
@@ -1530,7 +1542,10 @@ void LibraryActivity::loadGridPageCovers() {
     nextGridCoverRow = gridPageStart;
     gridCoverAdded = false;
   }
-  if (nextGridCoverRow < pageEnd && loadGridCover(nextGridCoverRow++)) gridCoverAdded = true;
+  if (nextGridCoverRow < pageEnd && loadGridCover(nextGridCoverRow++)) {
+    gridCoverAdded = true;
+    gridCoversStale = true;  // a thumbnail may have replaced one already drawn under its path
+  }
   if (nextGridCoverRow >= pageEnd) {
     loadedGridPageStart = gridPageStart;
     nextGridCoverRow = -1;
