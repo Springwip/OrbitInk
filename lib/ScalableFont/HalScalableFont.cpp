@@ -373,7 +373,7 @@ struct Runtime {
       return false;
     }
     tier = *chosen;
-    LOG_DBG("TTF", "Glyph cache: %u pixel bytes, %u slots", unsigned(tier.pixelBytes), unsigned(tier.pixelSlots));
+    LOG_INF("TTF", "Glyph cache: %u pixel bytes, %u slots", unsigned(tier.pixelBytes), unsigned(tier.pixelSlots));
     workspace = std::move(w);
     freeink::font::FtFont::MemoryCallbacks memory{&allocator, FixedArenaAllocator::allocate,
                                                   FixedArenaAllocator::deallocate, FixedArenaAllocator::reallocate};

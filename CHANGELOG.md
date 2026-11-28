@@ -5,6 +5,19 @@ records only its own additions. Each release states the CrossInk version it is b
 on; for everything inherited from upstream, see the
 [CrossInk changelog](https://github.com/uxjulia/CrossInk/blob/main/CHANGELOG.md).
 
+## [Unreleased]
+
+Based on CrossInk v2.0.0.
+
+### Changed
+
+- The EEGO A4 is noticeably more responsive. Page turns read the chapter's cache once instead of two or three times, keep the chapter title in memory, reuse the next page prepared while you read, and draw both shades of anti-aliased text in one pass. The glyph cache holds four times more letters and no longer empties itself all at once when full. BookOrbit highlights are read once per chapter instead of on every page.
+- On the EEGO A4, BookOrbit Home opens faster: the year of reading is read in two passes instead of about 740 small ones, each book's cache folder is looked up once, and saved-item checks and the chapter title no longer delay the first frame. Covers stay in memory, so moving through the Library's "Recently read" grid or back to a Home page no longer reloads them from the card.
+- The Library no longer re-scans the whole card after the reader restarts itself (network screens, memory clean-ups); it still does after a USB Drive session or when books changed.
+- On the EEGO A4, File Transfer, Plugins and OPDS open without restarting first when memory allows, saving a few seconds each time. Leaving them still restarts, as before.
+- On the EEGO A4, the SD card no longer waits for the screen to finish refreshing, and the reader stays at full speed for 3 seconds after a touch instead of 1, so a tap right after a pause answers sooner.
+- On boards with PSRAM, the BookOrbit catalog keeps 8 pages in memory instead of 2, the file browser lists up to 2000 files without building an index, the dictionary list is scanned once per boot, and the file browser's "finished" badges are kept when a folder is reloaded.
+
 ## [v2.0.0+bookorbit.1] - 2026-11-26
 
 Based on CrossInk v2.0.0.
