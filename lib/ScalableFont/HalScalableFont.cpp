@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <iterator>
 #include <new>
 
 #include "FixedArenaAllocator.h"
@@ -27,10 +28,24 @@ constexpr auto Pool = MemoryPool::Psram;
 // The eight built-in faces and four streamed ChareInk faces need more than
 // 1 MiB in a warm preview; retain smaller arenas for fragmented PSRAM heaps.
 constexpr size_t WorkspaceOptions[] = {1280 * 1024, 1024 * 1024, 768 * 1024};
-constexpr size_t PixelBytes = 512 * 1024;
-constexpr size_t PixelCacheSlots = 512;
-constexpr size_t MetricCacheSlots = 512;
-constexpr size_t KerningCacheSlots = 512;
+// Glyph caches: coverage pixels plus 4-way metric/kerning/pixel tables. The
+// large tier keeps several chapters' worth of glyphs (all styles, body and
+// heading sizes) resident on 8 MiB PSRAM boards; it is chosen only when PSRAM
+// still leaves room for SD font faces afterwards, otherwise the original
+// 512 KiB/512-slot tier is used. Slot counts must stay multiples of four.
+struct CacheTier {
+  size_t pixelBytes;
+  size_t pixelSlots;
+  size_t metricSlots;
+  size_t kerningSlots;
+};
+constexpr CacheTier CacheTiers[] = {{2 * 1024 * 1024, 4096, 4096, 4096}, {512 * 1024, 512, 512, 512}};
+// PSRAM that must remain free after the workspace and a large cache tier:
+// resident SD faces, the reader's 1 MiB reserve and the gray planes.
+constexpr size_t LargeCacheTierHeadroom = 3 * 1024 * 1024;
+// Pixel eviction granularity: the ring reclaims 1/8 of the arena at a time
+// instead of discarding every cached glyph when it fills.
+constexpr size_t PixelEvictionSegments = 8;
 constexpr uint32_t AdapterRevision = 10;
 constexpr uint32_t SfntChecksumMagic = 0xB1B0AFBAu;
 // Unicode ends at 0x10FFFF, so the high bit safely marks a shaped glyph ID in
@@ -96,7 +111,8 @@ const char* initFailureName(const freeink::font::FtFont::InitFailure failure) {
 
 struct PixelEntry {
   uint64_t key = 0;
-  size_t offset = 0;
+  uint32_t offset = 0;
+  uint32_t bytes = 0;
 };
 
 struct MetricEntry {
@@ -104,17 +120,27 @@ struct MetricEntry {
   EpdGlyph glyph{};
 };
 
+// Keyed by codepoint pair so a hit skips both FT_Get_Char_Index lookups.
 struct KerningEntry {
   uint64_t leftKey = 0;
-  uint32_t rightGlyph = 0;
+  uint32_t right = 0;
   int8_t value = 0;
 };
 
-constexpr size_t PixelTableBytes = alignSize(sizeof(PixelEntry) * PixelCacheSlots, alignof(std::max_align_t));
-constexpr size_t MetricTableBytes = alignSize(sizeof(MetricEntry) * MetricCacheSlots, alignof(std::max_align_t));
-constexpr size_t KerningTableBytes = alignSize(sizeof(KerningEntry) * KerningCacheSlots, alignof(std::max_align_t));
-constexpr size_t CacheTableBytes = PixelTableBytes + MetricTableBytes + KerningTableBytes;
-constexpr size_t PixelArenaBytes = CacheTableBytes + PixelBytes;
+constexpr size_t pixelTableBytes(const CacheTier& tier) {
+  return alignSize(sizeof(PixelEntry) * tier.pixelSlots, alignof(std::max_align_t));
+}
+constexpr size_t metricTableBytes(const CacheTier& tier) {
+  return alignSize(sizeof(MetricEntry) * tier.metricSlots, alignof(std::max_align_t));
+}
+constexpr size_t kerningTableBytes(const CacheTier& tier) {
+  return alignSize(sizeof(KerningEntry) * tier.kerningSlots, alignof(std::max_align_t));
+}
+constexpr size_t cacheTableBytes(const CacheTier& tier) {
+  return pixelTableBytes(tier) + metricTableBytes(tier) + kerningTableBytes(tier);
+}
+constexpr size_t pixelArenaBytes(const CacheTier& tier) { return cacheTableBytes(tier) + tier.pixelBytes; }
+static_assert(CacheTiers[0].pixelBytes <= UINT32_MAX, "pixel offsets are 32-bit");
 struct Runtime;
 Runtime* liveRuntime = nullptr;
 struct Runtime {
@@ -128,7 +154,11 @@ struct Runtime {
   MetricEntry* metricEntries = nullptr;
   KerningEntry* kerningEntries = nullptr;
   uint8_t* pixelData = nullptr;
-  size_t pixelUsed = 0;
+  CacheTier tier = CacheTiers[1];
+  // Ring arena: [pixelHead, pixelFreeEnd) is free; entries elsewhere stay live
+  // until the free region sweeps over them.
+  size_t pixelHead = 0;
+  size_t pixelFreeEnd = 0;
   bool idlePrewarm = false;
   bool bitmapAdmissionRefused = false;
   uint32_t nextCacheId = 1;
@@ -162,16 +192,40 @@ struct Runtime {
   }
 
   void clearPixels() {
-    pixelUsed = 0;
+    pixelHead = 0;
+    pixelFreeEnd = tier.pixelBytes;
     if (pixelEntries)
-      for (size_t i = 0; i < PixelCacheSlots; ++i) pixelEntries[i] = PixelEntry{};
+      for (size_t i = 0; i < tier.pixelSlots; ++i) pixelEntries[i] = PixelEntry{};
   }
 
   void clearMetrics() {
     if (metricEntries)
-      for (size_t i = 0; i < MetricCacheSlots; ++i) metricEntries[i] = MetricEntry{};
+      for (size_t i = 0; i < tier.metricSlots; ++i) metricEntries[i] = MetricEntry{};
     if (kerningEntries)
-      for (size_t i = 0; i < KerningCacheSlots; ++i) kerningEntries[i] = KerningEntry{};
+      for (size_t i = 0; i < tier.kerningSlots; ++i) kerningEntries[i] = KerningEntry{};
+  }
+
+  // Reserve bytes in the ring, evicting the oldest segment(s) as needed.
+  // Only glyphs whose pixels overlap the reclaimed region are dropped.
+  size_t reservePixels(const size_t bytes) {
+    const size_t segment = std::max<size_t>(tier.pixelBytes / PixelEvictionSegments, 1);
+    while (pixelFreeEnd - pixelHead < bytes) {
+      if (pixelFreeEnd >= tier.pixelBytes) {
+        // The unused tail holds no live entries; restart the lap at zero.
+        pixelHead = 0;
+        pixelFreeEnd = 0;
+        continue;
+      }
+      const size_t end = std::min(pixelFreeEnd + segment, tier.pixelBytes);
+      for (size_t i = 0; i < tier.pixelSlots; ++i) {
+        auto& entry = pixelEntries[i];
+        if (entry.key && entry.offset < end && entry.offset + entry.bytes > pixelFreeEnd) entry = PixelEntry{};
+      }
+      pixelFreeEnd = end;
+    }
+    const size_t offset = pixelHead;
+    pixelHead += bytes;
+    return offset;
   }
 
   void clearCaches() {
@@ -182,7 +236,7 @@ struct Runtime {
   bool glyphMetrics(freeink::font::FtFont& font, const uint32_t cacheId, const uint32_t glyphOrCodepoint,
                     const uint8_t points, EpdGlyph& glyph) {
     const uint64_t key = cacheKey(cacheId, glyphOrCodepoint, points);
-    auto& entry = cacheEntry(metricEntries, cacheIndex(cacheId, glyphOrCodepoint, points, MetricCacheSlots), key);
+    auto& entry = cacheEntry(metricEntries, cacheIndex(cacheId, glyphOrCodepoint, points, tier.metricSlots), key);
     if (entry.key == key) {
       glyph = entry.glyph;
       return true;
@@ -212,28 +266,35 @@ struct Runtime {
     return true;
   }
 
-  int8_t kerning(freeink::font::FtFont& font, const uint32_t cacheId, const uint32_t leftGlyph,
-                 const uint32_t rightGlyph, const uint8_t points) {
-    if (!leftGlyph || !rightGlyph) return 0;
-    const uint64_t leftKey = cacheKey(cacheId, leftGlyph, points);
-    auto& entry = kerningEntries[(leftGlyph * 31u + rightGlyph * 17u + points * 7u + cacheId) % KerningCacheSlots];
-    if (entry.leftKey == leftKey && entry.rightGlyph == rightGlyph) return entry.value;
+  // Codepoints are the cache key; glyph IDs are resolved only on a miss.
+  template <typename GlyphIdFn>
+  int8_t kerning(freeink::font::FtFont& font, const uint32_t cacheId, const uint32_t left, const uint32_t right,
+                 const uint8_t points, GlyphIdFn&& glyphId) {
+    if (!left || !right) return 0;
+    const uint64_t leftKey = cacheKey(cacheId, left, points);
+    auto& entry = kerningEntries[(left * 31u + right * 17u + points * 7u + cacheId) % tier.kerningSlots];
+    if (entry.leftKey == leftKey && entry.right == right) return entry.value;
 
-    const auto measured = font.kerningGlyphs26_6(leftGlyph, rightGlyph, scalableFontPixelSize26_6(points));
-    const auto value = int8_t(std::clamp<int32_t>(round26_6To16(measured), -128, 127));
-    if (!idlePrewarm || entry.leftKey == 0) entry = {leftKey, rightGlyph, value};
+    const uint32_t leftGlyph = glyphId(left);
+    const uint32_t rightGlyph = glyphId(right);
+    int8_t value = 0;
+    if (leftGlyph && rightGlyph) {
+      const auto measured = font.kerningGlyphs26_6(leftGlyph, rightGlyph, scalableFontPixelSize26_6(points));
+      value = int8_t(std::clamp<int32_t>(round26_6To16(measured), -128, 127));
+    }
+    if (!idlePrewarm || entry.leftKey == 0) entry = {leftKey, right, value};
     return value;
   }
 
   const uint8_t* packedBitmap(freeink::font::FtFont& font, const uint32_t cacheId, uint32_t glyphOrCodepoint,
                               uint8_t points, uint8_t width, uint8_t height) {
     const uint64_t key = cacheKey(cacheId, glyphOrCodepoint, points);
-    auto& entry = cacheEntry(pixelEntries, cacheIndex(cacheId, glyphOrCodepoint, points, PixelCacheSlots), key);
+    auto& entry = cacheEntry(pixelEntries, cacheIndex(cacheId, glyphOrCodepoint, points, tier.pixelSlots), key);
     if (entry.key == key) return pixelData + entry.offset;
     const size_t bytes = (size_t(width) * height + 3) / 4;
     // Speculation must not evict nearer pages or flush the shared arena. Check
     // before rasterization so cache pressure also bounds wasted CPU work.
-    if (idlePrewarm && (entry.key != 0 || bytes > PixelBytes - pixelUsed)) {
+    if (idlePrewarm && (entry.key != 0 || bytes > pixelFreeEnd - pixelHead)) {
       bitmapAdmissionRefused = true;
       return nullptr;
     }
@@ -246,10 +307,11 @@ struct Runtime {
     lastBitmapWidth = bitmap ? bitmap->width : 0;
     lastBitmapHeight = bitmap ? bitmap->height : 0;
     if (!bitmap || bitmap->width != width || bitmap->height != height) return nullptr;
-    if (!bytes || bytes > PixelBytes) return nullptr;
-    if (pixelUsed + bytes > PixelBytes) clearPixels();
+    if (!bytes || bytes > tier.pixelBytes) return nullptr;
+    // Eviction may clear this entry's slot; the reference stays valid.
+    const size_t offset = reservePixels(bytes);
 
-    auto* dest = pixelData + pixelUsed;
+    auto* dest = pixelData + offset;
     std::memset(dest, 0, bytes);
     for (unsigned y = 0; y < bitmap->height; ++y) {
       const uint8_t* row = bitmap->pixels + size_t(y) * bitmap->width;
@@ -262,8 +324,7 @@ struct Runtime {
         dest[index / 4] |= coverage << (6 - (index % 4) * 2);
       }
     }
-    entry = {key, pixelUsed};
-    pixelUsed += bytes;
+    entry = {key, uint32_t(offset), uint32_t(bytes)};
     return dest;
   }
 
@@ -275,9 +336,26 @@ struct Runtime {
     HeapByteBuffer w;
     HeapByteBuffer p;
     size_t workspaceBytes = 0;
+    const CacheTier& small = CacheTiers[std::size(CacheTiers) - 1];
+    const CacheTier* chosen = &small;
     for (const size_t candidate : WorkspaceOptions) {
       w = makeAlignedByteBufferNoThrow(candidate, Pool);
-      if (w) p = makeAlignedByteBufferNoThrow(PixelArenaBytes, Pool);
+      if (w) {
+        // Larger tiers only when PSRAM keeps its headroom afterwards; the
+        // smallest tier is the original budget and is always attempted.
+        for (const CacheTier& tier : CacheTiers) {
+          if (&tier != &small) {
+            const auto heap = byteHeapSnapshot(Pool);
+            const size_t bytes = pixelArenaBytes(tier);
+            if (heap.free < bytes + LargeCacheTierHeadroom || heap.largest < bytes) continue;
+          }
+          p = makeAlignedByteBufferNoThrow(pixelArenaBytes(tier), Pool);
+          if (p) {
+            chosen = &tier;
+            break;
+          }
+        }
+      }
       if (w && p) {
         workspaceBytes = candidate;
         break;
@@ -291,9 +369,11 @@ struct Runtime {
       const auto heap = byteHeapSnapshot(Pool);
       LOG_ERR("TTF", "Cannot allocate font arenas (tried %u/%u/%u + %u bytes; pool free=%u largest=%u)",
               unsigned(WorkspaceOptions[0]), unsigned(WorkspaceOptions[1]), unsigned(WorkspaceOptions[2]),
-              unsigned(PixelArenaBytes), unsigned(heap.free), unsigned(heap.largest));
+              unsigned(pixelArenaBytes(small)), unsigned(heap.free), unsigned(heap.largest));
       return false;
     }
+    tier = *chosen;
+    LOG_DBG("TTF", "Glyph cache: %u pixel bytes, %u slots", unsigned(tier.pixelBytes), unsigned(tier.pixelSlots));
     workspace = std::move(w);
     freeink::font::FtFont::MemoryCallbacks memory{&allocator, FixedArenaAllocator::allocate,
                                                   FixedArenaAllocator::deallocate, FixedArenaAllocator::reallocate};
@@ -306,9 +386,9 @@ struct Runtime {
     pixels = std::move(p);
     beginError = FontLoadError::None;
     pixelEntries = reinterpret_cast<PixelEntry*>(pixels.get());
-    metricEntries = reinterpret_cast<MetricEntry*>(pixels.get() + PixelTableBytes);
-    kerningEntries = reinterpret_cast<KerningEntry*>(pixels.get() + PixelTableBytes + MetricTableBytes);
-    pixelData = pixels.get() + CacheTableBytes;
+    metricEntries = reinterpret_cast<MetricEntry*>(pixels.get() + pixelTableBytes(tier));
+    kerningEntries = reinterpret_cast<KerningEntry*>(pixels.get() + pixelTableBytes(tier) + metricTableBytes(tier));
+    pixelData = pixels.get() + cacheTableBytes(tier);
     clearCaches();
     return true;
   }
@@ -983,11 +1063,11 @@ bool HalScalableFont::covers(void* ctx, uint32_t cp) {
 int8_t HalScalableFont::kerning(void* ctx, uint32_t a, uint32_t b) {
   ScalableFontAccess access;
   auto& s = *static_cast<Size*>(ctx);
-  const auto glyph = [&](uint32_t cp) {
+  const auto glyph = [&](uint32_t cp) -> uint32_t {
     const auto ligature = cp >= 0xfb00 && cp <= 0xfb04 ? s.owner->ligatureGlyphs_[cp - 0xfb00] : 0;
     return ligature ? ligature : s.owner->font_.glyphId(cp);
   };
-  return runtime().kerning(s.owner->font_, s.owner->cacheId_, glyph(a), glyph(b), s.points);
+  return runtime().kerning(s.owner->font_, s.owner->cacheId_, a, b, s.points, glyph);
 }
 uint32_t HalScalableFont::ligature(void* ctx, uint32_t a, uint32_t b) {
   ScalableFontAccess access;

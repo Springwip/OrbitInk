@@ -137,6 +137,41 @@ int main(int argc, char** argv) {
     // Normal foreground rasterization is still allowed after the scope exits.
     assert(builtin[1].probeGlyph('Z', ScalableContentMaxPointSize));
   }
+  // A full pixel arena reclaims its oldest region only: the glyph rasterized
+  // just before the arena wrapped stays resident afterwards.
+  {
+    {
+      // Closing a face clears the shared caches, so every lookup below is cold.
+      HalScalableFont reset;
+      assert(reset.openMemory(bytes[0].data(), bytes[0].size()));
+    }
+    const uint8_t* previousPixels = nullptr;
+    EpdGlyph previousGlyph{};
+    const EpdFontData* previousData = nullptr;
+    bool wrapped = false;
+    for (uint8_t points = ScalableContentMaxPointSize; points >= ScalableContentMinPointSize && !wrapped; --points) {
+      for (size_t face = 0; face < builtin.size() && !wrapped; ++face) {
+        const auto* data = builtin[face].atSize(points)->data;
+        for (uint32_t cp = 33; cp < 127 && !wrapped; ++cp) {
+          const auto* g = data->dynamicGlyphHandler(data->glyphMissCtx, cp);
+          assert(g);
+          if (!g->width || !g->height) continue;
+          const EpdGlyph glyph = *g;
+          const auto* pixels = data->bitmapHandler(data->glyphMissCtx, &glyph);
+          assert(pixels);
+          if (previousPixels && pixels < previousPixels) {
+            wrapped = true;
+            assert(previousData->bitmapHandler(previousData->glyphMissCtx, &previousGlyph) == previousPixels);
+          }
+          previousPixels = pixels;
+          previousGlyph = glyph;
+          previousData = data;
+        }
+      }
+    }
+    assert(wrapped);
+    std::printf("TTF ring eviction: newest glyph survives arena wrap\n");
+  }
   freeink::font::FtFont::RenderOptions options;
   options.hinting = freeink::font::FtFont::HintingMode::Auto;
   size_t doubleRoundedSteps = 0;
