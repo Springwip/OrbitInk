@@ -622,6 +622,16 @@ class EpubReaderActivity final : public Activity {
   float getCurrentBookProgressPercent() const;
   // Caller holds RenderLock. Matches the status bar's chapter-group title.
   std::string currentChapterTitle() const;
+  // The TOC entry of the current chapter group's title spine, memoized per spine because
+  // the lookup reads book.bin. Cleared on book open/close and footnote preview changes.
+  struct ChapterTitleMemo {
+    int spine = -1;
+    int tocIndex = -1;
+    std::string title;
+  };
+  mutable ChapterTitleMemo chapterTitleMemo;
+  int chapterTitleTocIndex(const std::string*& title) const;
+  void invalidateChapterTitle();
   void initializeCompletionPromptTrigger();
   bool isAtOrPastCompletionTrigger() const;
   bool shouldQueueCompletionPromptOnChapterExit() const;

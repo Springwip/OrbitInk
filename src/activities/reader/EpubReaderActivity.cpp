@@ -2752,6 +2752,7 @@ bool EpubReaderActivity::usesMenuButtonOrientation() const {
 void EpubReaderActivity::onEnter() {
   Activity::onEnter();
   pageLoadRetryCount = 0;
+  invalidateChapterTitle();
   touchReaderDrawerState = initialReaderDrawerState(mappedInput.hasTouchHardware());
 
   MemoryBudget::logEpubHeapPools("reader enter");
@@ -2931,6 +2932,7 @@ void EpubReaderActivity::onEnter() {
 }
 
 void EpubReaderActivity::onExit() {
+  invalidateChapterTitle();
   sdFontSystem.setContentSizeScales({512, 192});
   sdFontSystem.setSettingsPersistenceCallback(nullptr, nullptr);
   // Drop the scalable-family catalog retained during reading. The active font
@@ -5302,14 +5304,34 @@ bool EpubReaderActivity::getFrontlightPanelBookDetails(FrontlightPanelBookDetail
   return true;
 }
 
-std::string EpubReaderActivity::currentChapterTitle() const {
-  if (!epub) return {};
+int EpubReaderActivity::chapterTitleTocIndex(const std::string*& title) const {
   int titleSpineIndex = currentSpineIndex;
   int groupLastSpineIndex = currentSpineIndex;
   epub->resolveChapterGroupRange(currentSpineIndex, titleSpineIndex, groupLastSpineIndex);
-  const int tocIndex = epub->getTocIndexForSpineIndex(titleSpineIndex);
+  // The TOC lookup reads book.bin, and a page render draws the status bar several times:
+  // keep the last title spine's answer (cleared by invalidateChapterTitle()).
+  if (titleSpineIndex != chapterTitleMemo.spine) {
+    chapterTitleMemo.tocIndex = epub->getTocIndexForSpineIndex(titleSpineIndex);
+    chapterTitleMemo.title =
+        chapterTitleMemo.tocIndex != -1 ? epub->getTocItem(chapterTitleMemo.tocIndex).title : std::string{};
+    chapterTitleMemo.spine = titleSpineIndex;
+  }
+  title = &chapterTitleMemo.title;
+  return chapterTitleMemo.tocIndex;
+}
+
+void EpubReaderActivity::invalidateChapterTitle() {
+  chapterTitleMemo.spine = -1;
+  chapterTitleMemo.tocIndex = -1;
+  chapterTitleMemo.title.clear();
+}
+
+std::string EpubReaderActivity::currentChapterTitle() const {
+  if (!epub) return {};
+  const std::string* title = nullptr;
+  const int tocIndex = chapterTitleTocIndex(title);
   if (tocIndex < 0 || tocIndex >= epub->getTocItemsCount()) return {};
-  return epub->getTocItem(tocIndex).title;
+  return *title;
 }
 
 void EpubReaderActivity::onFrontlightPanelOpened() {
@@ -7455,6 +7477,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         if (buildingFootnotePreview) {
           pendingFootnotePreviewAnchor.clear();
           activeFootnotePreview = false;
+          invalidateChapterTitle();
         }
         if (shouldRestoreFootnoteOrigin) {
           const int depth = footnoteDepth.load(std::memory_order_relaxed) - 1;
@@ -7504,6 +7527,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
               ESP.getMaxAllocHeap());
     }
 
+    if (activeFootnotePreview != buildingFootnotePreview) invalidateChapterTitle();
     activeFootnotePreview = buildingFootnotePreview;
 
     if (!buildingFootnotePreview && usedRenderMode != selectedRenderMode && !safeModeBuildSucceeded) {
@@ -9260,13 +9284,9 @@ void EpubReaderActivity::renderStatusBar() const {
 #endif
   else if (uses(ReaderStatusBarItem::TitleChapter)) {
     chapterTitle = tr(STR_UNNAMED);
-    int titleSpineIndex = currentSpineIndex;
-    int groupLastSpineIndex = currentSpineIndex;
-    epub->resolveChapterGroupRange(currentSpineIndex, titleSpineIndex, groupLastSpineIndex);
-    const int tocIndex = epub->getTocIndexForSpineIndex(titleSpineIndex);
-    if (tocIndex != -1) {
-      const auto tocItem = epub->getTocItem(tocIndex);
-      chapterTitle = tocItem.title;
+    const std::string* title = nullptr;
+    if (chapterTitleTocIndex(title) != -1) {
+      chapterTitle = *title;
     }
   }
 
@@ -9515,6 +9535,7 @@ std::string EpubReaderActivity::footnotePreviewCacheSuffix(const EpubRenderMode 
 void EpubReaderActivity::clearFootnotePreviewState() {
   pendingFootnotePreviewAnchor.clear();
   activeFootnotePreview = false;
+  invalidateChapterTitle();
 }
 
 void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool savePosition,
@@ -9579,6 +9600,7 @@ void EpubReaderActivity::navigateToHref(const std::string& hrefStr, const bool s
     pendingAnchor = anchor;
     pendingFootnotePreviewAnchor = useFootnotePreview ? anchor : std::string{};
     activeFootnotePreview = false;
+    invalidateChapterTitle();
     currentSpineIndex = targetSpineIndex;
     nextPageNumber = 0;
     section.reset();
