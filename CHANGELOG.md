@@ -54,6 +54,9 @@ build.
 - File Transfer: uploads fall back to the regular route when an HTTPS proxy blocks the
   WebSocket, and **Optimize & Upload** repairs common malformed EPUB markup that stops a
   book from indexing (CrossPoint #4684, #4686 via CrossInk).
+- Plugins: network requests before sleep are capped, failed requests and sign-in retries
+  included, so remaining events wait for the next connection instead of delaying sleep
+  (CrossPoint #3908 via CrossInk).
 
 #### Installing over CrossPoint BookOrbit
 
