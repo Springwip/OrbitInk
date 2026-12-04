@@ -49,6 +49,8 @@ build.
   sleeps never wait for a measurement. Before, a single reading taken at the first wake
   was kept for good, and a failed one left the panel on the stock value that blurs
   static pages on some panel batches.
+- Reading: closing a dictionary definition no longer re-indexes the chapter when the
+  reader's font sizes can be restored (CrossInk #1001).
 
 #### Installing over CrossPoint BookOrbit
 
