@@ -51,6 +51,9 @@ build.
   static pages on some panel batches.
 - Reading: closing a dictionary definition no longer re-indexes the chapter when the
   reader's font sizes can be restored (CrossInk #1001).
+- File Transfer: uploads fall back to the regular route when an HTTPS proxy blocks the
+  WebSocket, and **Optimize & Upload** repairs common malformed EPUB markup that stops a
+  book from indexing (CrossPoint #4684, #4686 via CrossInk).
 
 #### Installing over CrossPoint BookOrbit
 
