@@ -54,7 +54,8 @@ class BookOrbitHomeModel {
   // BookOrbitHomeUi::begin()).
   void load(const BookOrbitHomeSource& source, bool trackedStats);
 
-  // What the card holds, for the pages that show it: load() leaves it unread.
+  // What the card holds, for the pages that show it: load() leaves it unread, and a
+  // second call before the next load() reads nothing.
   void loadCard();
 
   // The server book behind an OpenCatalogBook stop.
@@ -91,4 +92,5 @@ class BookOrbitHomeModel {
   void computeRows();
 
   std::array<float, BookOrbitHomeLayout::kMaxBooks> bookProgress{};
+  bool cardLoaded = false;
 };

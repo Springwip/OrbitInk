@@ -45,6 +45,13 @@ class BookOrbitHomeUi final {
   // Reads what the pages show and lays them out. Call again when that data changed;
   // the next render() repaints the page.
   void begin(const Source& source);
+  // The pages changed on the card and nothing they show did: reads the pages and lays
+  // them out again, leaving what begin() read from the card as it is. Under the render
+  // lock, like begin().
+  void reloadPages();
+  // A cover file was written since the covers were painted: all are drawn from the card
+  // again. On the render task, or under the render lock.
+  void coversChanged();
 
   // The portal's preview: that page of those pages, painted into the framebuffer only.
   // The caller holds the render lock and sends the framebuffer.
@@ -141,7 +148,8 @@ class BookOrbitHomeUi final {
   static std::string coverPath(const RecentBook& book, int width, int height);
 
  private:
-  void layOut(const Source& source);
+  void loadModel(const Source& source);
+  void layOut();
   BookOrbitHomePageContext pageContext() const;
   bool pageShown(int page) const;
   BookOrbitHomeTile tileAt(int page, int slot) const;

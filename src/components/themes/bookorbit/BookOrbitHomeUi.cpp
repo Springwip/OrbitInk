@@ -64,25 +64,41 @@ BookOrbitHomeUi::~BookOrbitHomeUi() = default;
 
 void BookOrbitHomeUi::begin(const Source& source) {
   BookOrbitHomePages::load(config);
-  layOut(source);
+  loadModel(source);
+  layOut();
+}
+
+void BookOrbitHomeUi::reloadPages() {
+  BookOrbitHomePages::load(config);
+  layOut();
+}
+
+void BookOrbitHomeUi::coversChanged() {
+  if (covers) covers->invalidate();
+  repaintRequested = true;
 }
 
 void BookOrbitHomeUi::drawPreview(const Source& source, const BookOrbitHomePages::Config& shown, const int page) {
   config = shown;
-  layOut(source);
+  loadModel(source);
+  layOut();
   stops.showPage(page);
   paintPage(page);
   if (auto* fontCache = renderer.getFontCacheManager()) fontCache->clearCache();
 }
 
-void BookOrbitHomeUi::layOut(const Source& source) {
-  showRing = !mappedInput.hasTouch();
+void BookOrbitHomeUi::loadModel(const Source& source) {
   // SETTINGS is read here and in render(), never in the model: GCC inlines a store's
   // getInstance(), static constructor and all, into a file that calls it only once,
   // which costs the C3 about 500 bytes of flash per such file.
   model.load(source, SETTINGS.shouldTrackReadingStats());
+}
+
+// The covers already painted stay: their keys hold the file and the place each was drawn
+// at, so a cover laid out elsewhere is simply another one (CoverRegionCache::keyFor()).
+void BookOrbitHomeUi::layOut() {
+  showRing = !mappedInput.hasTouch();
   layout = BookOrbitHomeLayout::grid(renderer);
-  if (covers) covers->invalidate();
 
   editedPage = -1;
   drawnLayout = -1;

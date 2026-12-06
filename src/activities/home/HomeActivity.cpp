@@ -1324,9 +1324,10 @@ void HomeActivity::openBookOrbitCustomize(const int selectedMove) {
 }
 
 // The pages changed on the card: lay them out again, and prepare the covers they now
-// draw. Called under the render lock.
+// draw. What they show did not change, so nothing else is read again. Called under the
+// render lock.
 void HomeActivity::reloadBookOrbitPages() {
-  beginBookOrbitUi();
+  bookOrbitUi->reloadPages();
   recentsLoaded = false;
 }
 
@@ -1862,6 +1863,7 @@ void HomeActivity::loadBookOrbitThumbnails() {
     total += plannedBooks(plan.sizes[static_cast<size_t>(s)], first);
   }
   int done = 0;
+  bool coversWritten = false;
   for (int s = 0; s < plan.count; s++) {
     const CoverPlan::Size& size = plan.sizes[static_cast<size_t>(s)];
     int first = 0;
@@ -1873,6 +1875,7 @@ void HomeActivity::loadBookOrbitThumbnails() {
       const std::string path = BookOrbitHomeUi::coverPath(book, size.width, size.height);
       if (path.empty() || Storage.exists(path.c_str())) continue;
       showLoadingProgress(100 * done / total);
+      coversWritten = true;
       if (FsHelpers::hasEpubExtension(book.path)) {
         Epub epub(book.path, Epub::ResolvedCachePath{RecentBookData::cachePath(book)});
         if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
@@ -1895,7 +1898,10 @@ void HomeActivity::loadBookOrbitThumbnails() {
   if (BookOrbitHomeStore::hasPendingCovers(plan)) {
     showLoadingProgress(100);
     BookOrbitHomeStore::decodePendingCovers(nullptr, plan);
+    coversWritten = true;
   }
+  // The painted covers outlive begin(), and a file now stands where none did.
+  if (coversWritten) bookOrbitUi->coversChanged();
   recentsLoaded = true;
   recentsLoading = false;
   // The popup is still in the framebuffer, and BookOrbitHomeUi repaints when it finds that.

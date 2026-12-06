@@ -69,6 +69,7 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
     if (snapshot && !BookOrbitHomeStore::load(*snapshot)) snapshot.reset();
   }
 
+  cardLoaded = false;
   cardBookCount = -1;
   serverBookCount = 0;
   cardTotalBytes = 0;
@@ -153,6 +154,8 @@ void BookOrbitHomeModel::computeRows() {
 }
 
 void BookOrbitHomeModel::loadCard() {
+  if (cardLoaded) return;
+  cardLoaded = true;
   // Only the index header is read: the count as of the Library's last scan, no card walk.
   if (Storage.exists(library::libraryIndexPath())) {
     library::LibraryIndexFile index;
