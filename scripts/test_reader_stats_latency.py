@@ -89,6 +89,7 @@ struct Reader {
   IntervalSink dailyReadingSession,readingSessionJournal;
   uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0;
   unsigned long pageShownAtMs=1000;
+  int panelPage=-1;  // reset by the EPUB render prologue
   bool activeFootnotePreview=false,acceptTime=true;
   bool currentPageReadingSecondsForStats(uint32_t& seconds,const char*)const {
     seconds=pageShownAtMs && acceptTime ? (nowMs-pageShownAtMs)/1000 : 0;return seconds>0;

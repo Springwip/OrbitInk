@@ -87,6 +87,7 @@ struct Reader {
   bool saveReadingProgress(){assert(lockHeld);return !progressFails;}
   bool flushQueuedProgress(){assert(lockHeld);return !progressFails;}
   bool saveProgress(int,int,int){assert(lockHeld);return !progressFails;}
+  void flushDeferredEntryStorage(){assert(lockHeld);}  // entry writes still pending before a restart
   bool saveLinkStack(){assert(lockHeld);return !linksFail;}
   void flushPendingSyncMark(){}
   void flushBookOrbitReadingEvents(){}  // this fork's BookOrbit page events, flushed before restarts
