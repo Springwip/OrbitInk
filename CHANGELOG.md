@@ -17,6 +17,7 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 - On the EEGO A4, File Transfer, Plugins and OPDS open without restarting first when memory allows, saving a few seconds each time. Leaving them still restarts, as before.
 - On the EEGO A4, the SD card no longer waits for the screen to finish refreshing, and the reader stays at full speed for 3 seconds after a touch instead of 1, so a tap right after a pause answers sooner.
 - On boards with PSRAM, the BookOrbit catalog keeps 8 pages in memory instead of 2, the file browser lists up to 2000 files without building an index, the dictionary list is scanned once per boot, and the file browser's "finished" badges are kept when a folder is reloaded.
+- On boards with PSRAM (EEGO A4, X4 Pro, Sticky), the reader wastes less time around the page itself. Coming back to the reader menu from one of its screens, or opening the light panel again, no longer refreshes the whole page first only to draw the menu over it. A book that was opened before shows its first page without the "Loading" notice, unless opening takes more than a second. Saving the reading position waits for a pause instead of delaying the next page turn, the reader menu no longer re-reads the dictionary list from the card every time, and each page is found in its chapter with fewer card accesses. The position is still saved before sleep, on exit and before any restart.
 ## [v2.0.0+bookorbit.2] - 2026-12-01
 
 Based on CrossInk v2.0.0.
