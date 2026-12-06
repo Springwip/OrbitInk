@@ -168,6 +168,13 @@ class EpubReaderActivity final : public Activity {
   // uses pagesUntilFullRefresh independently.
   bool cleanImageBasePending = false;
   bool skipRecentBookUpdateOnEntry = false;
+  // PSRAM boards: onEnter()'s app-state and Recent Books writes wait until the
+  // first frame is out. flushDeferredEntryStorage() runs them from the first
+  // loop() after that render, before any input is handled, and from every path
+  // that leaves the reader or touches Recent Books earlier. It takes no lock.
+  std::atomic<bool> entryStoragePending{false};
+  std::atomic<bool> entryRenderFinished{false};
+  void flushDeferredEntryStorage();
   int cachedSpineIndex = 0;
   int cachedChapterPageNumber = 0;
   int cachedTocIndex = -1;  // resolved against the old layout before a settings-driven reset

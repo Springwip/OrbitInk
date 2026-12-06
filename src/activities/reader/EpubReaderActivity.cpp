@@ -2933,31 +2933,41 @@ void EpubReaderActivity::onEnter() {
   statsCheckpointRevision = 0;
   dailyReadingSession.reset();
   readingSessionDates.reset();
+#if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
   if (BOOKORBIT_STORE.hasCredentials() && epub) {
     // Diagnostic breadcrumb: shows whether previously queued sessions survived to
-    // this open — the key evidence when sessions go missing before a sync.
+    // this open — the key evidence when sessions go missing before a sync. Counting
+    // them reads the queue from SD, so only verbose builds pay for it.
     LOG_INF("BookOrbit", "Stats queue holds %u events at book open",
             (unsigned)BookOrbitStatsQueue::queuedCount(BookContentId::bookStateDir(epub->getPath())));
   }
+#endif
 
   globalStats = GlobalReadingStats::load();
 
   initializeCompletionPromptTrigger();
 
-  // Save current epub as last opened epub and add to recent books
+  // Save current epub as last opened epub and add to recent books. With PSRAM the
+  // two stores are written once the first page is out (see flushDeferredEntryStorage).
   APP_STATE.openEpubPath = epub->getPath();
-  APP_STATE.saveToFile();
-  const RecentBook::CoverState coverState =
-      epub->hasCoverImage() ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing;
-  if (!skipRecentBookUpdateOnEntry) {
-    RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
-                                 coverState == RecentBook::CoverState::Missing ? "" : epub->getThumbBmpPath(),
-                                 coverState);
-  }
+  entryRenderFinished.store(false, std::memory_order_relaxed);
+  entryStoragePending.store(true, std::memory_order_relaxed);
+  if (!psramHeapAvailable()) flushDeferredEntryStorage();
 
   showOpeningFeedback();
   // Trigger first update
   requestUpdate();
+}
+
+void EpubReaderActivity::flushDeferredEntryStorage() {
+  if (!entryStoragePending.exchange(false, std::memory_order_relaxed) || !epub) return;
+  APP_STATE.saveToFile();
+  if (skipRecentBookUpdateOnEntry) return;
+  const RecentBook::CoverState coverState =
+      epub->hasCoverImage() ? RecentBook::CoverState::Unknown : RecentBook::CoverState::Missing;
+  RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(),
+                               coverState == RecentBook::CoverState::Missing ? "" : epub->getThumbBmpPath(),
+                               coverState);
 }
 
 void EpubReaderActivity::onExit() {
@@ -3035,6 +3045,8 @@ void EpubReaderActivity::onExit() {
 
 void EpubReaderActivity::openReaderMenu() {
   clearPendingManualPageTurns();
+  // Screens reached from the menu can restart the device without returning here.
+  flushDeferredEntryStorage();
   int chapterPage = 0;
   int chapterPageCount = 0;
   bool chapterPageCountEstimated = false;
@@ -3663,6 +3675,14 @@ void EpubReaderActivity::flushPendingSyncMark() {
 }
 
 void EpubReaderActivity::loop() {
+  if (entryStoragePending.load(std::memory_order_relaxed) && entryRenderFinished.load(std::memory_order_relaxed)) {
+    // Before this loop acts on input (open a child screen, leave, restart), and
+    // serialized against the render task's SD use. A render already running again
+    // (a retry, a long build) keeps the lock: try again on the next pass rather
+    // than block the Back key that cancels it.
+    RenderLock lock(RenderLock::Mode::Try);
+    if (lock.ownsLock()) flushDeferredEntryStorage();
+  }
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
@@ -3929,6 +3949,8 @@ void EpubReaderActivity::loop() {
   // this UI state only when the end screen is reached.
   if (atEndOfBook) {
     RenderLock lock(*this);
+    // The entry's own Recent Books update must precede the removal below.
+    flushDeferredEntryStorage();
     if (!endOfBookOptions) {
       endOfBookOptions = makeUniqueNoThrow<EndOfBookOptions>(renderer);
       if (!endOfBookOptions) {
@@ -6685,6 +6707,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
       stats.finishedDate = now.date;
     }
   }
+  flushDeferredEntryStorage();  // The entry's own Recent Books update must come first.
   if (isCompleted) {
     completionPromptShown = true;
     if (SETTINGS.removeReadBooksFromRecents) {
@@ -7131,6 +7154,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     EpubReaderActivity& reader;
     ~FlushStatsOnReturn() { reader.flushDeferredReadingStats(false); }
   } flushStats{*this};
+  // Entry storage deferred by onEnter() may run once this first render is over.
+  struct MarkEntryRenderFinished {
+    std::atomic<bool>& finished;
+    ~MarkEntryRenderFinished() { finished.store(true, std::memory_order_relaxed); }
+  } markEntryRenderFinished{entryRenderFinished};
 
 #if CROSSINK_SCALABLE_FONTS
   if (epub)
@@ -7229,6 +7257,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
       LOG_ERR("ERS", "Skipping silent restart because reading stats could not be saved");
       return false;
     }
+    flushDeferredEntryStorage();  // The restart resumes the book named in the saved app state.
     armSilentRestartReaderPageBuild(epub->getPath(), static_cast<uint16_t>(currentSpineIndex),
                                     static_cast<uint16_t>(targetPage), automaticPageTurnActive);
     lowMemoryPartialRestartAttempted = true;
@@ -8384,6 +8413,8 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
 }
 
 bool EpubReaderActivity::saveReadingProgress() {
+  // Every exit, sleep and restart path flushes progress through here.
+  flushDeferredEntryStorage();
   const bool preview = activeFootnotePreview || !pendingFootnotePreviewAnchor.empty();
   const auto progress = EpubLinkReturnState::readingProgress(
       savedPositions, footnoteDepth, preview, progressSaveDebouncer, lastSavedSpineIndex, lastSavedPageCount);
