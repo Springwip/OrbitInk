@@ -76,7 +76,10 @@ T podAt(const uint8_t* bytes) {
 
 // A save writes TMP_PATH and swaps it in through a backup, so a failure at any step leaves
 // the previous index in place (open() restores the backup after a power loss).
+uint32_t rewrites = 0;  // since the boot (BookOrbitDownloadIndex::revision())
+
 bool replaceIndex() {
+  rewrites++;
   const bool replacing = Storage.exists(INDEX_PATH);
   if (replacing) {
     Storage.remove(BACKUP_PATH);  // leftover from an interrupted save
@@ -449,16 +452,18 @@ bool dropsIndex(const uint32_t index, const Record&, Reader&, const void* contex
 
 }  // namespace
 
-void BookOrbitDownloadIndex::lookupAll(const int64_t* bookIds, const size_t n,
+bool BookOrbitDownloadIndex::lookupAll(const int64_t* bookIds, const size_t n,
                                        void (*found)(size_t i, const std::string& path, void* context), void* context) {
-  if (bookIds == nullptr || n == 0 || found == nullptr) return;
+  if (bookIds == nullptr || n == 0 || found == nullptr) return true;
   Reader in;
-  if (in.open() != Reader::State::Open) return;
+  const Reader::State state = in.open();
+  // No index, or another server's: nothing is recorded, which is an answer.
+  if (state != Reader::State::Open) return state != Reader::State::Failed;
   // n is a page of books at most: runtime-sized, so neither stack nor static storage fits.
   auto matches = makeUniqueNoThrow<Match[]>(n);
   if (!matches) {
     LOG_ERR("BODI", "Out of memory looking up %u books", static_cast<unsigned>(n));
-    return;
+    return false;
   }
   uint32_t index = 0;
   Record record{};
@@ -469,7 +474,7 @@ void BookOrbitDownloadIndex::lookupAll(const int64_t* bookIds, const size_t n,
       matches[i].record = record;
     }
   }
-  if (in.failed()) return;
+  if (in.failed()) return false;
 
   bool anyStale = false;
   std::string path;
@@ -486,12 +491,14 @@ void BookOrbitDownloadIndex::lookupAll(const int64_t* bookIds, const size_t n,
       anyStale = true;
     }
   }
-  if (!anyStale || in.failed()) return;
+  if (in.failed()) return false;
+  if (!anyStale) return true;
   const Matches stale{matches.get(), n};
   Edit edit;
   edit.drops = dropsStale;
   edit.context = &stale;
   if (!rewrite(in, edit)) LOG_ERR("BODI", "Dropped stale download entries were not saved");
+  return true;
 }
 
 bool BookOrbitDownloadIndex::lookup(const int64_t bookId, std::string& outPath) {
@@ -640,6 +647,8 @@ void BookOrbitDownloadIndex::relocate(const std::string& oldPath, const std::str
 }
 
 uint32_t BookOrbitDownloadIndex::pathHash(const std::string& path) { return pathHashOf(path); }
+
+uint32_t BookOrbitDownloadIndex::revision() { return serverCrc() + rewrites; }
 
 size_t BookOrbitDownloadIndex::recordedCount() {
   Reader in;

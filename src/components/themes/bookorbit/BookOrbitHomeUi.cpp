@@ -107,19 +107,24 @@ void BookOrbitHomeUi::layOut() {
   inputs.stats = model.showStats;
   inputs.badge = snapshot && snapshot->badgeThreshold > 0;
   inputs.highlight = snapshot && snapshot->highlightText[0] != '\0';
-  bool showsCard = false;
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
     const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(i)];
     for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, page.layout); slot++) {
-      showsCard = showsCard || page.widgets[slot] == Widget::Card;
+      loadDataFor(page.widgets[slot]);
     }
   }
-  if (showsCard) model.loadCard();
 
   buildStops();
   repaintRequested = true;
+}
+
+// What only some widgets show is read from the card once a page shows one of them; the
+// model reads each once per load.
+void BookOrbitHomeUi::loadDataFor(const Widget widget) {
+  if (widget == Widget::Card) model.loadCard();
+  if (widget == Widget::AlsoReading || widget == Widget::Shelf) model.loadServerBooks();
 }
 
 // The page being edited has a stop per slot instead of its widgets' own, and the page a
@@ -338,6 +343,7 @@ void BookOrbitHomeUi::setSlotWidget(const int slot, const Widget widget) {
   BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
   page.widgets[slot] = widget;
   page.shelves[slot] = 0;
+  loadDataFor(widget);
   repaintRequested = true;
 }
 
@@ -404,6 +410,7 @@ bool BookOrbitHomeUi::setSlotShelf(const int slot, const BookOrbitHomeShelfSourc
   BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
   page.widgets[slot] = Widget::Shelf;
   page.shelves[slot] = static_cast<uint8_t>(shelf);
+  loadDataFor(Widget::Shelf);
   repaintRequested = true;
   return true;
 }

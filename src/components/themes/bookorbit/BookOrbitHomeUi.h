@@ -150,6 +150,7 @@ class BookOrbitHomeUi final {
  private:
   void loadModel(const Source& source);
   void layOut();
+  void loadDataFor(BookOrbitHomePages::Widget widget);
   BookOrbitHomePageContext pageContext() const;
   bool pageShown(int page) const;
   BookOrbitHomeTile tileAt(int page, int slot) const;

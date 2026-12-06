@@ -27,8 +27,9 @@ namespace BookOrbitDownloadIndex {
 // Visits each of the n books whose recorded file is still there, unchanged: found(i, path,
 // context), with i the book's position in bookIds. One pass over the index; entries whose
 // file is gone or was replaced are dropped, in one rewrite. found must not call back into
-// the index.
-void lookupAll(const int64_t* bookIds, size_t n, void (*found)(size_t i, const std::string& path, void* context),
+// the index. False when the index could not be read through (no memory, a failed read):
+// the books not visited are then unknown rather than absent.
+bool lookupAll(const int64_t* bookIds, size_t n, void (*found)(size_t i, const std::string& path, void* context),
                void* context);
 
 // lookupAll() for one book: its recorded path, or false.
@@ -72,6 +73,11 @@ void relocate(const std::string& oldPath, const std::string& newPath);
 // Hash of a path as the index stores it (32-bit FNV-1a), for callers keeping their own
 // record of paths beside it.
 uint32_t pathHash(const std::string& path);
+
+// Changes whenever the index was rewritten since the boot, or is asked about for another
+// server: a caller that keeps an answer for later may trust it while this stands and no
+// book file changed (library::libraryPathRevision()).
+uint32_t revision();
 
 // Downloads recorded for the configured server, without checking their files: a book
 // deleted outside the catalog stays counted until a lookup finds it gone.

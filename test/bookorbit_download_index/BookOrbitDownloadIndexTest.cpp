@@ -331,3 +331,34 @@ TEST_F(BookOrbitDownloadIndexTest, RestoresTheBackupAfterAnInterruptedSave) {
   EXPECT_EQ(lookup(1), bookPath(1));
   EXPECT_TRUE(Storage.exists(INDEX_PATH));
 }
+
+// What a caller keeping a lookup's answer watches: any rewrite, and another server.
+TEST_F(BookOrbitDownloadIndexTest, RevisionFollowsRewritesAndTheServer) {
+  putBook(bookPath(1), 100);
+  const uint32_t empty = BookOrbitDownloadIndex::revision();
+  BookOrbitDownloadIndex::record(1, bookPath(1));
+  const uint32_t recorded = BookOrbitDownloadIndex::revision();
+  EXPECT_NE(recorded, empty);
+
+  EXPECT_EQ(lookup(1), bookPath(1));
+  EXPECT_EQ(BookOrbitDownloadIndex::revision(), recorded);  // a lookup that drops nothing reads only
+
+  Storage.remove(bookPath(1).c_str());
+  EXPECT_EQ(lookup(1), "<none>");  // drops the stale entry
+  const uint32_t dropped = BookOrbitDownloadIndex::revision();
+  EXPECT_NE(dropped, recorded);
+
+  const std::string server = BOOKORBIT_STORE.serverUrl;
+  BOOKORBIT_STORE.serverUrl = "https://other.example.test";
+  EXPECT_NE(BookOrbitDownloadIndex::revision(), dropped);
+  BOOKORBIT_STORE.serverUrl = server;
+}
+
+TEST_F(BookOrbitDownloadIndexTest, LookupAllSaysWhenItReadTheIndexThrough) {
+  const int64_t book = 1;
+  const auto ignore = [](size_t, const std::string&, void*) {};
+  EXPECT_TRUE(BookOrbitDownloadIndex::lookupAll(&book, 1, ignore, nullptr));  // no index: nothing recorded
+  putBook(bookPath(1), 100);
+  BookOrbitDownloadIndex::record(1, bookPath(1));
+  EXPECT_TRUE(BookOrbitDownloadIndex::lookupAll(&book, 1, ignore, nullptr));
+}

@@ -32,6 +32,59 @@ struct OnCard {
 static_assert(OnCard::BOOKS <= 32, "one bit per book");
 static_assert(OnCard::SHELF_BOOKS <= 8, "one bit per shelf entry");
 
+// The last answer, for the boot: asking again reads the whole index and opens every
+// matched book for its size, half a second for a full set of shelves. It stands while the
+// same books are asked about, the index was not rewritten and no book file was added,
+// moved or removed (library::libraryPathRevision(), which every such change advances).
+// The three paths are a few dozen bytes of heap, kept between two Homes.
+struct OnCardMemo {
+  bool valid = false;
+  uint32_t books = 0;
+  uint32_t indexRevision = 0;
+  uint32_t pathRevision = 0;
+  uint32_t found = 0;
+  std::string continuePaths[OnCard::CONTINUE];
+};
+OnCardMemo onCardMemo;
+
+uint32_t booksHash(const OnCard& asked) {
+  uint32_t hash = 2166136261u;
+  const auto mix = [&hash](const uint64_t value) {
+    for (int shift = 0; shift < 64; shift += 8) hash = (hash ^ static_cast<uint8_t>(value >> shift)) * 16777619u;
+  };
+  mix(asked.count);
+  mix(asked.continueCount);
+  for (size_t i = 0; i < asked.count; i++) mix(static_cast<uint64_t>(asked.ids[i]));
+  return hash;
+}
+
+void lookUpOnCard(OnCard& onCard) {
+  const uint32_t books = booksHash(onCard);
+  const uint32_t indexRevision = BookOrbitDownloadIndex::revision();
+  const uint32_t pathRevision = library::libraryPathRevision();
+  OnCardMemo& memo = onCardMemo;
+  if (memo.valid && memo.books == books && memo.indexRevision == indexRevision && memo.pathRevision == pathRevision) {
+    onCard.found = memo.found;
+    for (size_t i = 0; i < onCard.continueCount; i++) onCard.continuePaths[i] = memo.continuePaths[i];
+    return;
+  }
+  // An index that could not be read through is asked again by the next load.
+  memo.valid = BookOrbitDownloadIndex::lookupAll(
+      onCard.ids, onCard.count,
+      [](const size_t i, const std::string& path, void* context) {
+        auto& on = *static_cast<OnCard*>(context);
+        on.found |= 1u << i;
+        if (i < on.continueCount) on.continuePaths[i] = path;
+      },
+      &onCard);
+  memo.books = books;
+  // Read again: the lookup rewrites the index when it drops entries whose file is gone.
+  memo.indexRevision = BookOrbitDownloadIndex::revision();
+  memo.pathRevision = pathRevision;
+  memo.found = onCard.found;
+  for (size_t i = 0; i < OnCard::CONTINUE; i++) memo.continuePaths[i] = onCard.continuePaths[i];
+}
+
 // Counting the used space froze Home at every start on slow FAT32 cards (#110), so only
 // exFAT cards get a storage bar (see CardSpace). The card is asked once per boot; every
 // download and file transfer ends in a restart, which renews it.
@@ -70,6 +123,7 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
   }
 
   cardLoaded = false;
+  serverBooksLoaded = false;
   cardBookCount = -1;
   serverBookCount = 0;
   cardTotalBytes = 0;
@@ -105,8 +159,14 @@ void BookOrbitHomeModel::computeRows() {
   }
 
   shelfOnCard.fill(0);
+}
+
+void BookOrbitHomeModel::loadServerBooks() {
+  if (serverBooksLoaded) return;
+  serverBooksLoaded = true;
   if (!snapshot) return;
 
+  const int localBooks = data.books != nullptr ? static_cast<int>(data.books->size()) : 0;
   const auto isRecentBook = [this, localBooks](const char* title, const std::string& path) {
     for (int i = 0; i < localBooks; i++) {
       const RecentBook& book = (*data.books)[static_cast<size_t>(i)];
@@ -125,14 +185,7 @@ void BookOrbitHomeModel::computeRows() {
     const int books = std::min<int>(snapshot->shelves[s].count, OnCard::SHELF_BOOKS);
     for (int b = 0; b < books; b++) onCard.ids[onCard.count++] = snapshot->shelves[s].books[b].id;
   }
-  BookOrbitDownloadIndex::lookupAll(
-      onCard.ids, onCard.count,
-      [](const size_t i, const std::string& path, void* context) {
-        auto& on = *static_cast<OnCard*>(context);
-        on.found |= 1u << i;
-        if (i < on.continueCount) on.continuePaths[i] = path;
-      },
-      &onCard);
+  lookUpOnCard(onCard);
 
   for (int i = 0; i < continueCount && rowCount < static_cast<int>(rows.size()); i++) {
     const BookOrbitHomeBook& book = snapshot->continueReading[i];

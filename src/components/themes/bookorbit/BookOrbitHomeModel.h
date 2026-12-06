@@ -54,6 +54,12 @@ class BookOrbitHomeModel {
   // BookOrbitHomeUi::begin()).
   void load(const BookOrbitHomeSource& source, bool trackedStats);
 
+  // The server's books being read elsewhere, after the local rows, and which of the
+  // snapshot's books are on the card, for the pages that list them (Also Reading, a
+  // shelf): load() leaves both unread, with the local rows only, and a second call before
+  // the next load() reads nothing.
+  void loadServerBooks();
+
   // What the card holds, for the pages that show it: load() leaves it unread, and a
   // second call before the next load() reads nothing.
   void loadCard();
@@ -93,4 +99,5 @@ class BookOrbitHomeModel {
 
   std::array<float, BookOrbitHomeLayout::kMaxBooks> bookProgress{};
   bool cardLoaded = false;
+  bool serverBooksLoaded = false;
 };
