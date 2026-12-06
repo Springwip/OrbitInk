@@ -7,7 +7,7 @@ on; for everything inherited from upstream, see the
 
 ## [Unreleased]
 
-Based on CrossInk v2.0.0.
+Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
 ### Changed
 
@@ -17,6 +17,24 @@ Based on CrossInk v2.0.0.
 - On the EEGO A4, File Transfer, Plugins and OPDS open without restarting first when memory allows, saving a few seconds each time. Leaving them still restarts, as before.
 - On the EEGO A4, the SD card no longer waits for the screen to finish refreshing, and the reader stays at full speed for 3 seconds after a touch instead of 1, so a tap right after a pause answers sooner.
 - On boards with PSRAM, the BookOrbit catalog keeps 8 pages in memory instead of 2, the file browser lists up to 2000 files without building an index, the dictionary list is scanned once per boot, and the file browser's "finished" badges are kept when a folder is reloaded.
+## [v2.0.0+bookorbit.2] - 2026-12-01
+
+Based on CrossInk v2.0.0.
+
+### Added
+
+- The BookOrbit Home theme's pages can be customised from **Menu > Customize**. **Edit this page** rearranges the page on screen: choose one of eleven layouts and the widget in each slot, any widget fitting any slot. **Reset this page** brings back its original tiles. Pages can be added after the one on screen, up to five, empty or like the Library and Statistics pages, then named, renamed, moved and deleted, Home excepted (a name another page already has gets a number, "Library 2"); up to five layouts of your own can be drawn tile by tile in **Layouts**, a tile starting on any cell, then named and chosen like the eleven others; and **Restore the default pages** brings back the original three. Each shelf lists its own source, chosen in the same list: Discover, Recently added, Want to Read, or one of your collections or SmartScopes, picked from the lists BookOrbit Sync > Home > Refresh lists fetched; the pages list up to six different shelves together, and saving a new one syncs Home straight away. These menus come in every language pack except Belarusian, Bulgarian, Kazakh, Persian, Russian and Ukrainian: their packs are nearly at the reader's 64 KB limit, so only the **Customize** entry is translated there and the menus behind it show in English. See the [BookOrbit Home guide](docs/bookorbit-home.md).
+- The web portal has a **Home Screen** tab that edits the BookOrbit Home's pages and layouts from a computer or phone: everything **Menu > Customize** does, restoring the default pages included, with a preview the reader draws itself, with its own data, as you go. Two pages or two layouts cannot share a name. See [Web Interface](docs/webserver.md#home-screen).
+
+### Changed
+
+- The BookOrbit Home theme's pages now sit on a grid of 4 columns by 6 rows, the groundwork for choosing what each page shows. The Statistics page lines up with it: the year's heatmap gets a taller tile and the tiles under it are slightly shorter. Without reading stats, Home shows Also reading over two rows instead of three and what the card holds at the bottom; the covers of books being read elsewhere come back, at their new size, with the next sync. Every tile can now be drawn at five sizes, from one cell to a full-width band of two rows, a larger size showing more: the streak's calendar, a box per book of the yearly goal, the hours by moment of the day, the catalog split into links to its authors and series. Today's pages keep their look, except that Home's BookOrbit tile without reading stats also names the account, and the Days chart weighs each weekday by minutes per day rather than its total over the year. Each tile draws its covers at its own size, and the covers a sync fetches now stay on the SD card, so a tile shown at a new size gets them without waiting for the next sync; covers fetched before this version come back at a new size with the next sync.
+- BookOrbit Sync > Home keeps only **Refresh lists**: the Library page's top and bottom shelves are now chosen in **Menu > Customize**, like every other shelf. Until the page is customised, it keeps listing the ones chosen before. Home shows no server data after the update until its next sync.
+
+### Fixed
+
+- A bookmark keeps its chapter title intact when the title is too long for the reader to store in full (past about 23 letters in Cyrillic or Greek, or 15 characters in Chinese or Japanese). The cut could fall in the middle of a character, which the bookmark list showed as a stray symbol and BookOrbit, which uses the chapter as the bookmark's title, stored as `�`. Bookmarks saved before this update show correctly on the reader too; those already synced keep their old title on BookOrbit ([#131](https://github.com/agosez/CrossInk-Bookorbit/issues/131)).
+- The BookOrbit Home theme's progress bars now have round ends, instead of a pointed tip in the middle of each end.
 
 ## [v2.0.0+bookorbit.1] - 2026-11-26
 
