@@ -90,6 +90,13 @@ class Activity {
   // A backdrop-only render must not make a paused reader count overlay time as
   // reading time. Readers clear that transient render timestamp here.
   virtual void onBackdropRenderedForOverlay() {}
+  // Called on the render task, with the render lock held, in place of render()
+  // when ActivityManager needs this activity only as the backdrop of a
+  // partial-screen overlay that paints and refreshes the panel right after.
+  // Compose the frame into the framebuffer without updating the panel and
+  // return true, or return false (framebuffer contents then unspecified) to
+  // get an ordinary render().
+  virtual bool renderBackdropForOverlay(RenderLock&) { return false; }
   virtual bool allowPowerAsConfirmInReaderMode() const { return false; }
   virtual bool allowGlobalHomeGesture() const { return true; }
   // Activities with a modal can keep global gestures from acting behind it.

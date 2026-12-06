@@ -7088,11 +7088,42 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
 }
 
 // TODO: Failure handling
+bool EpubReaderActivity::renderBackdropForOverlay(RenderLock&) {
+  // Boards without PSRAM keep the complete render they have always had here.
+  if (!psramHeapAvailable()) return false;
+  // Only the page render() last put on the panel qualifies: everything render()
+  // resolves or records (jumps, relayout, build catch-up, progress, statistics,
+  // refresh cadence) is then already settled, and this pass changes none of it.
+  if (!epub || !section || panelPage < 0 || panelPage != section->currentPage ||
+      panelPageSectionId != section->instanceId() || section->currentPage >= static_cast<int>(section->pageCount) ||
+      currentSpineIndex < 0 || currentSpineIndex >= epub->getSpineItemsCount()) {
+    return false;
+  }
+  if (activeFootnotePreview || !pendingFootnotePreviewAnchor.empty() || !pendingAnchor.empty() || pendingPageJump ||
+      pendingPercentJump || pendingRelayoutReposition || cachedVisibleTextOffset || cachedChapterTotalPageCount != 0 ||
+      pendingTtfRenderRelayout || progressSaveRequiredAfterRelayout || pendingScreenshot ||
+      quickActionsPopup.isActive() || (activeSectionFontId && !renderer.getFontMap().count(activeSectionFontId))) {
+    return false;
+  }
+#if CROSSINK_SCALABLE_FONTS
+  // The page prewarm below reuses the glyph caches an idle lookahead job relies on.
+  idleTtfReady.store(false, std::memory_order_relaxed);
+  idleTtfJob.reset();
+#endif
+  // Black-and-white composition in RAM: no panel refresh, no grayscale pass and
+  // no refresh-cadence change. The overlay refreshes the panel with this frame
+  // beneath it, and the pop back to the reader runs a complete render().
+  if (!restoreCurrentPageBufferAfterSilentIndex()) return false;
+  pageBufferStale.store(false, std::memory_order_relaxed);
+  return true;
+}
+
 void EpubReaderActivity::render(RenderLock&& lock) {
 #if CROSSINK_SCALABLE_FONTS
   idleTtfReady.store(false, std::memory_order_relaxed);
   idleTtfJob.reset();
 #endif
+  panelPage = -1;
   // Also drain on error/end screens and early returns, while the render lock
   // still protects the session. Normal pages drain before starting their timer.
   struct FlushStatsOnReturn {
@@ -7931,6 +7962,8 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     }
     pageBufferStale.store(false, std::memory_order_relaxed);
     lastRenderCompleteMs = millis();
+    panelPageSectionId = section->instanceId();
+    panelPage = section->currentPage;
 #if CROSSINK_SCALABLE_FONTS
     idleTtfSection = section.get();
     idleTtfSpine = currentSpineIndex;

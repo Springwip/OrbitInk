@@ -215,6 +215,11 @@ class EpubReaderActivity final : public Activity {
   void applyKeptPosition(const KeptPosition::Offer& offer);
   unsigned long pageShownAtMs = 0UL;
   unsigned long lastRenderCompleteMs = 0UL;
+  // The page the last complete render() put on the panel (section instance and
+  // page), or page -1 when that render ended on anything else. A backdrop-only
+  // render may recompose exactly this page without refreshing the panel.
+  uint32_t panelPageSectionId = 0;
+  int panelPage = -1;
 #if CROSSINK_SCALABLE_FONTS
   // One fixed ~2 KiB job replaces retaining deserialized pages across loop ticks.
   FontCacheManager::IdleScalableJob idleTtfJob;
@@ -782,6 +787,7 @@ class EpubReaderActivity final : public Activity {
   void onFrontlightPanelOpened() override;
   void onFrontlightPanelClosed() override;
   void onBackdropRenderedForOverlay() override { pageShownAtMs = 0UL; }
+  bool renderBackdropForOverlay(RenderLock&) override;
   void persistGlobalSettings() override { saveGlobalSettingsPreservingBookOverrides(); }
   bool onFrontlightGlobalSettingsOpened() override { return beginGlobalSettingsEdit(); }
   void onFrontlightGlobalSettingsClosed() override { endGlobalSettingsEdit(); }

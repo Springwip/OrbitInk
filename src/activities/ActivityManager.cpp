@@ -560,7 +560,13 @@ void ActivityManager::renderTaskLoop() {
 #if CROSSINK_PERF_TRACE
       const unsigned long perfRenderStartedMs = millis();
 #endif
-      currentActivity->render(std::move(lock));
+      // An overlay is about to paint over this frame and refresh the panel
+      // itself: an activity that can compose its frame in RAM skips the refresh.
+      const bool backdropOnly = backdropRenderRequested;
+      backdropRenderRequested = false;
+      if (!backdropOnly || !currentActivity->renderBackdropForOverlay(lock)) {
+        currentActivity->render(std::move(lock));
+      }
 #if CROSSINK_PERF_TRACE
       // render() includes the panel waits of synchronous refreshes.
       const unsigned long perfNowMs = millis();
@@ -764,7 +770,7 @@ void ActivityManager::processPendingActivities() {
     } else if (pendingActivity) {
       if (pendingAction == PendingAction::Push && pendingActivity->requiresFreshBackdrop()) {
         if (restoredActivityNeedsRender.load()) {
-          const RequestUpdateResult redraw = requestUpdateAndWait();
+          const RequestUpdateResult redraw = requestBackdropRenderAndWait();
           if (redraw != RequestUpdateResult::Rendered) {
             LOG_ERR("ACT", "Could not restore source backdrop before opening %s", pendingActivity->name.c_str());
           }
@@ -896,7 +902,7 @@ bool ActivityManager::restoreBackdropBehindCurrentOverlay() {
     stackActivities.pop_back();
   }
 
-  const RequestUpdateResult redraw = requestUpdateAndWait();
+  const RequestUpdateResult redraw = requestBackdropRenderAndWait();
   if (redraw == RequestUpdateResult::Rendered && currentActivity) {
     currentActivity->onBackdropRenderedForOverlay();
   } else {
@@ -1626,7 +1632,18 @@ void ActivityManager::requestUpdate(bool immediate) {
     requestedUpdate = true;
   }
 }
-RequestUpdateResult ActivityManager::requestUpdateAndWait() {
+RequestUpdateResult ActivityManager::requestUpdateAndWait() { return requestUpdateAndWait(false); }
+
+RequestUpdateResult ActivityManager::requestBackdropRenderAndWait() {
+  const RequestUpdateResult result = requestUpdateAndWait(true);
+  // The request is for this one render of this activity. Never let it reach a
+  // later render, which must update the panel.
+  RenderLock lock;
+  backdropRenderRequested = false;
+  return result;
+}
+
+RequestUpdateResult ActivityManager::requestUpdateAndWait(const bool backdropOnly) {
   if (!renderTaskHandle) {
     return RequestUpdateResult::Rejected;
   }
@@ -1663,6 +1680,7 @@ RequestUpdateResult ActivityManager::requestUpdateAndWait() {
     RenderLock lock;
     // onEnter explicitly promises that its state is ready for this one render.
     entryRenderRequested = enteringActivity;
+    backdropRenderRequested = backdropOnly;
   }
   xTaskNotify(renderTaskHandle, 1, eIncrement);
   ulTaskNotifyTake(pdTRUE, portMAX_DELAY);

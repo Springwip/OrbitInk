@@ -117,6 +117,9 @@ class ActivityManager {
   // with requestUpdateAndWait(), but stale/asynchronous notifications must wait.
   bool enteringActivity = false;
   bool entryRenderRequested = false;
+  // Guarded by RenderLock. The next render only has to supply the pixels behind
+  // a partial-screen overlay, so the activity may skip its panel refresh.
+  bool backdropRenderRequested = false;
 #if CROSSINK_PERF_TRACE
   // Field timing for perf comparisons (eego_a4-debug): onEnter cost and the time
   // from entering an activity until its first render() returns.
@@ -266,6 +269,12 @@ class ActivityManager {
   // Returns Rejected when a synchronous render would be unsafe, such as from the render task,
   // while another task is already waiting, or while holding a RenderLock.
   RequestUpdateResult requestUpdateAndWait();
+
+ private:
+  RequestUpdateResult requestUpdateAndWait(bool backdropOnly);
+  // Main-loop only, without RenderLock: render the current activity as the
+  // backdrop of an overlay that repaints the panel itself.
+  RequestUpdateResult requestBackdropRenderAndWait();
 };
 
 extern ActivityManager activityManager;  // singleton, to be defined in main.cpp
