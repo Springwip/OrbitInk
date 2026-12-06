@@ -1,4 +1,6 @@
 #pragma once
+#include <Memory.h>
+
 #include <functional>
 #include <memory>
 #include <optional>
@@ -112,6 +114,23 @@ class Section {
   // partial/finalized file stays readable while a rebuild is in progress.
   std::string binTmpPath() const { return filePath + ".part"; }
   std::unique_ptr<Page> loadPageAt(int page) const;
+  // Finalized section on a PSRAM board: the page-offset LUT and both text-offset
+  // LUTs of the file at filePath, read once so a page load is open + one seek
+  // instead of header -> LUT -> text LUTs -> page. Only the tables are kept, never
+  // the file handle. Dropped wherever that file can change (load, build start,
+  // commit, clear); a partial or building section never uses it.
+  struct PageTable {
+    HeapByteBuffer entries;  // count page offsets, then visible, then reference text offsets
+    uint32_t fileSize = 0;
+    uint32_t referenceTextLength = 0;
+    uint16_t count = 0;
+    bool unavailable = false;  // One attempt per file; loadPageAt() keeps reading the LUTs from SD.
+  };
+  mutable PageTable pageTable_;
+  bool pageTableUsable() const { return pageTable_.entries && !build_ && !partial_; }
+  bool cachePageTable(HalFile& f, uint16_t count, uint32_t lutOffset, uint32_t textLutOffset) const;
+  std::unique_ptr<Page> loadPageWithTable(HalFile& f, int page) const;
+  void dropPageTable() const { pageTable_ = {}; }
   std::optional<uint32_t> getTextOffsetForPage(uint16_t page, bool reference, uint32_t* textLength) const;
   // Read a page already laid out by the in-progress build (page < build LUT size), from
   // the partially-written tmp .bin without disturbing the build's write cursor.

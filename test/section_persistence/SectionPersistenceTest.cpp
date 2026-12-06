@@ -562,6 +562,88 @@ TEST_F(SectionPersistenceTest, ReferenceCoordinatesSurviveCompletePartialAndLive
   }
 }
 
+#if defined(CROSSINK_SECTION_PAGE_TABLE_HOST_TEST)
+TEST_F(SectionPersistenceTest, PageTableServesTheFilesOffsetsAndFollowsTheFile) {
+  SectionHarness harness;
+  harness.begin();
+  harness.appendPages(65);
+  harness.section.build_->parser->referenceTextOffset = 1000;
+  ASSERT_TRUE(harness.commit(kFullVersion));
+  harness.finishSuccessfulCommit();
+
+  Section reopened(harness.epub, 0, harness.renderer);
+  ASSERT_TRUE(reopened.loadSectionFile(harness.spec));
+  const int pages[] = {0, 1, 63, 64};
+
+  // Per-page reads from the file, as on a board without PSRAM.
+  reopened.pageTable_.unavailable = true;
+  std::vector<PageTextOffsets> fromFile;
+  for (const int page : pages) {
+    const auto loaded = reopened.loadPage(page);
+    ASSERT_NE(loaded, nullptr);
+    fromFile.push_back(loaded->textOffsets);
+  }
+  EXPECT_FALSE(reopened.pageTableUsable());
+  EXPECT_EQ(fromFile[3].visible, 64U * 17U);
+  EXPECT_EQ(fromFile[3].reference, 64U * 13U);
+  EXPECT_EQ(fromFile[3].referenceTextLength, 1000U);
+
+  // The first load reads the tables; every load then matches the file's values.
+  reopened.dropPageTable();
+  for (int pass = 0; pass < 2; ++pass) {
+    for (size_t i = 0; i < fromFile.size(); ++i) {
+      const auto loaded = reopened.loadPage(pages[i]);
+      ASSERT_NE(loaded, nullptr);
+      EXPECT_TRUE(reopened.pageTableUsable());
+      EXPECT_EQ(loaded->textOffsets.visible, fromFile[i].visible);
+      EXPECT_EQ(loaded->textOffsets.reference, fromFile[i].reference);
+      EXPECT_EQ(loaded->textOffsets.referenceTextLength, fromFile[i].referenceTextLength);
+      EXPECT_EQ(loaded->textOffsets.hasVisible, fromFile[i].hasVisible);
+      EXPECT_EQ(loaded->textOffsets.hasReference, fromFile[i].hasReference);
+    }
+  }
+  EXPECT_EQ(reopened.loadPage(65), nullptr);
+
+  // Reloading the header, clearing the cache and starting a build all drop the table.
+  ASSERT_TRUE(reopened.loadSectionFile(harness.spec));
+  EXPECT_FALSE(reopened.pageTableUsable());
+  ASSERT_NE(reopened.loadPage(0), nullptr);
+  EXPECT_TRUE(reopened.pageTableUsable());
+
+  // Another build replaces the file under this object: the size no longer matches,
+  // so the table is dropped and the load goes back to the file.
+  SectionHarness shorter;
+  shorter.begin();
+  shorter.appendPages(3);
+  ASSERT_TRUE(shorter.commit(kFullVersion));
+  shorter.finishSuccessfulCommit();
+  EXPECT_NE(reopened.loadPage(0), nullptr);
+  EXPECT_FALSE(reopened.pageTableUsable());
+
+  EXPECT_TRUE(reopened.clearCache());
+  EXPECT_FALSE(reopened.pageTableUsable());
+  EXPECT_EQ(reopened.loadPage(0), nullptr);
+}
+
+TEST_F(SectionPersistenceTest, PageTableIsNotUsedForPartialOrBuildingSections) {
+  SectionHarness harness;
+  harness.begin();
+  harness.appendPages(65);
+  ASSERT_TRUE(harness.commit(kPartialVersion, 100, 200));
+  harness.finishSuccessfulCommit();
+
+  Section reopened(harness.epub, 0, harness.renderer);
+  ASSERT_TRUE(reopened.loadSectionFile(harness.spec));
+  ASSERT_TRUE(reopened.isPartial());
+  const auto loaded = reopened.loadPage(64);
+  ASSERT_NE(loaded, nullptr);
+  EXPECT_EQ(loaded->textOffsets.visible, 64U * 17U);
+  EXPECT_EQ(loaded->textOffsets.referenceTextLength, 0U);
+  EXPECT_FALSE(reopened.pageTableUsable());
+  EXPECT_EQ(reopened.pageTable_.entries, nullptr);
+}
+#endif
+
 TEST_F(SectionPersistenceTest, PreviousReferenceLessCachesAreRejected) {
   for (const uint8_t version : {uint8_t{98}, uint8_t{0xD3}}) {
     Storage.reset();

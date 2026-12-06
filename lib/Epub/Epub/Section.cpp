@@ -341,6 +341,7 @@ bool Section::writeSectionFileHeader(const ReaderRenderSpec& spec) {
 }
 
 bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
+  dropPageTable();
   if (!Storage.openFileForRead("SCT", filePath, file)) {
     return false;
   }
@@ -510,6 +511,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
 
 // Your updated class method (assuming you are using the 'SD' object, which is a wrapper for a specific filesystem)
 bool Section::clearCache() const {
+  dropPageTable();
   const std::string tmpBin = binTmpPath();
   if (Storage.exists(tmpBin.c_str())) {
     Storage.remove(tmpBin.c_str());
@@ -552,6 +554,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
   const auto htmlPath = htmlDir + "/" + std::to_string(spineIndex) + ".html";
   const auto tmpHtmlPath = htmlDir + "/.tmp_" + std::to_string(spineIndex) + ".html";
   const auto tmpSectionPath = filePath + ".tmp";
+  dropPageTable();  // This build replaces the file at filePath.
   activeBuildTmpSectionPath_ = tmpSectionPath;
   struct ClearActiveBuildTmpPath {
     std::string& path;
@@ -900,6 +903,7 @@ bool Section::createSectionFile(const ReaderRenderSpec& spec, const std::functio
 
 bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions buildOptions,
                          const std::function<void()>& popupFn) {
+  dropPageTable();  // A rebuild or extension replaces the file at filePath.
   const int fontId = spec.fontId;
   const float lineCompression = spec.lineCompression;
   const bool extraParagraphSpacing = spec.extraParagraphSpacing;
@@ -1340,6 +1344,7 @@ uint64_t Section::estimatedNonImageProjectionUnits() const {
 // the total page count. The parser must still be alive (anchors are read from it).
 // On failure the tmp is removed and any pre-existing file at filePath is left intact.
 bool Section::commitBuildFile(const uint8_t version, const uint32_t bytesConsumed, const uint32_t totalBytes) {
+  dropPageTable();
   const bool asPartial = (version == SECTION_FILE_PARTIAL_VERSION);
 
   const auto failCommit = [this]() {
@@ -1489,6 +1494,7 @@ void Section::suspendBuild() {
 
 void Section::abandonBuild() {
   if (!build_) return;
+  dropPageTable();
   if (build_->parser) {
     build_->parser->abortParse();
   }
@@ -1554,6 +1560,86 @@ std::unique_ptr<Page> Section::loadPageDuringBuild(const int page) {
   return pageData;
 }
 
+namespace {
+// 12 bytes per page: at most 48 KB of PSRAM for one section.
+constexpr uint16_t PAGE_TABLE_MAX_PAGES = 4096;
+
+bool pageTableSupported() {
+#if defined(CROSSINK_SECTION_PAGE_TABLE_HOST_TEST)
+  return true;
+#else
+  return psramHeapAvailable();
+#endif
+}
+
+HeapByteBuffer allocatePageTable(const size_t bytes) {
+#if defined(CROSSINK_SECTION_PAGE_TABLE_HOST_TEST)
+  return makeHeapByteBufferNoThrow(bytes);
+#else
+  return makePsramByteBufferNoThrow(bytes);
+#endif
+}
+}  // namespace
+
+// Read the three LUTs of a finalized file into PSRAM. Any doubt about the file
+// (count mismatch, LUTs outside it, short read) or a failed allocation leaves
+// the section on the per-page SD reads, which apply their own checks.
+bool Section::cachePageTable(HalFile& f, const uint16_t count, const uint32_t lutOffset,
+                             const uint32_t textLutOffset) const {
+  if (pageTable_.unavailable || build_ || partial_ || !pageTableSupported()) return false;
+  pageTable_.unavailable = true;
+  if (count == 0 || count != pageCount || count > PAGE_TABLE_MAX_PAGES || lutOffset < HEADER_SIZE ||
+      textLutOffset < HEADER_SIZE) {
+    return false;
+  }
+  const uint32_t fileSize = f.size();
+  const size_t lutBytes = static_cast<size_t>(count) * sizeof(uint32_t);
+  if (static_cast<uint64_t>(lutOffset) + lutBytes > fileSize ||
+      static_cast<uint64_t>(textLutOffset) + 2 * lutBytes + sizeof(uint32_t) > fileSize) {
+    return false;
+  }
+  HeapByteBuffer entries = allocatePageTable(3 * lutBytes);
+  if (!entries) {
+    LOG_DBG("SCT", "No PSRAM for the page table (%u pages); reading LUTs from SD", count);
+    return false;
+  }
+  // The reference text length directly follows the two text-offset LUTs.
+  uint32_t referenceTextLength = 0;
+  if (!f.seek(lutOffset) || f.read(entries.get(), lutBytes) != static_cast<int>(lutBytes) || !f.seek(textLutOffset) ||
+      f.read(entries.get() + lutBytes, 2 * lutBytes) != static_cast<int>(2 * lutBytes) ||
+      !serialization::tryReadPod(f, referenceTextLength)) {
+    return false;
+  }
+  pageTable_.entries = std::move(entries);
+  pageTable_.fileSize = fileSize;
+  pageTable_.referenceTextLength = referenceTextLength;
+  pageTable_.count = count;
+  pageTable_.unavailable = false;
+  return true;
+}
+
+std::unique_ptr<Page> Section::loadPageWithTable(HalFile& f, const int page) const {
+  const auto entry = [this](const size_t index) {
+    uint32_t value = 0;
+    memcpy(&value, pageTable_.entries.get() + index * sizeof(uint32_t), sizeof(value));
+    return value;
+  };
+  const size_t index = static_cast<size_t>(page);
+  if (!f.seek(entry(index))) {
+    return nullptr;
+  }
+  auto pageData = Page::deserialize(f);
+  if (pageData) {
+    // The values loadPageAt() reads from a finalized file's text-offset LUTs.
+    pageData->textOffsets.visible = entry(pageTable_.count + index);
+    pageData->textOffsets.reference = entry(2U * pageTable_.count + index);
+    pageData->textOffsets.referenceTextLength = pageTable_.referenceTextLength;
+    pageData->textOffsets.hasVisible = true;
+    pageData->textOffsets.hasReference = true;
+  }
+  return pageData;
+}
+
 // Read a page from the committed file at filePath (finalized section or partial from a
 // previous session). Uses a local handle so it is safe while a build holds the member
 // `file` open on the tmp .bin.
@@ -1561,6 +1647,12 @@ std::unique_ptr<Page> Section::loadPageAt(const int page) const {
   HalFile f;
   if (!Storage.openFileForRead("SCT", filePath, f)) {
     return nullptr;
+  }
+  if (pageTableUsable()) {
+    if (pageTable_.fileSize == f.size() && page < pageTable_.count) {
+      return loadPageWithTable(f, page);
+    }
+    dropPageTable();  // Not the file the table was read from.
   }
 
   // The header ends with the page count and six LUT offsets; one read covers the
@@ -1577,6 +1669,9 @@ std::unique_ptr<Page> Section::loadPageAt(const int page) const {
   memcpy(&count, tail, sizeof(count));
   memcpy(&lutOffset, tail + TAIL_SIZE - sizeof(uint32_t) * 5, sizeof(lutOffset));
   memcpy(&textLutOffset, tail + TAIL_SIZE - sizeof(uint32_t), sizeof(textLutOffset));
+  if (cachePageTable(f, count, lutOffset, textLutOffset) && page < pageTable_.count) {
+    return loadPageWithTable(f, page);
+  }
   if (!f.seek(lutOffset + sizeof(uint32_t) * page)) {
     return nullptr;
   }
