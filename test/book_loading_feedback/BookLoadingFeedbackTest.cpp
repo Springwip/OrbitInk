@@ -4,6 +4,7 @@
 #include "components/UITheme.h"
 
 TestTheme GUI;
+unsigned long testNowMs = 5000;
 
 int main() {
   GfxRenderer renderer;
@@ -47,4 +48,30 @@ int main() {
   assert(renderer.clears == 4);
   renderer.available = true;
   assert(!feedback.showIfPending(renderer));
+
+  // A quiet open keeps Loading back until the delay, counted from start(), has passed.
+  feedback.start();
+  feedback.showOnlyIfSlow(1000);
+  testNowMs += 999;
+  assert(!feedback.showIfPending(renderer));
+  BookLoadingFeedback quietHandoff = feedback;  // The delay survives the reader handoff.
+  testNowMs += 1;
+  assert(quietHandoff.showIfPending(renderer));
+  assert(GUI.draws == 5);
+  assert(!quietHandoff.showIfPending(renderer));
+
+  // A fast open finishes without ever drawing the notice.
+  feedback.finish();
+  testNowMs += 5000;
+  assert(!feedback.showIfPending(renderer));
+  assert(GUI.draws == 5);
+
+  // Indexing is never held back, and a new open starts without the delay.
+  feedback.start();
+  feedback.showOnlyIfSlow(1000);
+  feedback.showIndexing(renderer);
+  assert(GUI.draws == 6);
+  feedback.start();
+  assert(feedback.showIfPending(renderer));
+  assert(GUI.draws == 7);
 }

@@ -26,6 +26,12 @@ bool ReaderActivity::isTxtFile(const std::string& path) {
          FsHelpers::hasMarkdownExtension(path);  // Treat .md as txt files (until we have a markdown reader)
 }
 
+namespace {
+// A cached EPUB reaches its first page quickly on PSRAM boards, and the Loading
+// notice alone is a blocking panel refresh. Hold it back unless the open drags.
+constexpr uint16_t CACHED_OPEN_NOTICE_DELAY_MS = 1000;
+}  // namespace
+
 static bool isImagePreviewFile(const std::string& path) {
   return FsHelpers::hasBmpExtension(path) || FsHelpers::hasPngExtension(path);
 }
@@ -71,6 +77,10 @@ ReaderActivity::EpubOpenResult ReaderActivity::loadEpub(const std::string& path)
     // The popup replaces the restored Quick Resume frame, so the reader must clean it.
     allowFastInitialRefresh = false;
     openingFeedback.showIndexing(renderer);
+  } else if (psramHeapAvailable()) {
+    // Later stages (here after the load, then the reader's entry and first
+    // render) still show the notice once the delay has passed.
+    openingFeedback.showOnlyIfSlow(CACHED_OPEN_NOTICE_DELAY_MS);
   }
   if (openingFeedback.showIfPending(renderer)) allowFastInitialRefresh = false;
   // Lend the framebuffer's 48 KB for every EPUB load: even a cached book may
