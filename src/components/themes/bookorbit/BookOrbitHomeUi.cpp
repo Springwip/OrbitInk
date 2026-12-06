@@ -614,6 +614,10 @@ std::string BookOrbitHomeUi::coverPath(const RecentBook& book, const int width, 
   return BookOrbitHomeTiles::coverPath(book, width, height);
 }
 
+bool BookOrbitHomeUi::coverPainted(const char* path) const {
+  return covers && covers->holdsFile(CoverRegionCache::fileKey(path));
+}
+
 uint32_t BookOrbitHomeUi::framebufferHash() const {
   // FNV-1a over 32-bit words: well under a millisecond for 48 KB. It lets render() trust
   // the framebuffer without tracking everything else that can draw into it (popups,

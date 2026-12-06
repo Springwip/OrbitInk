@@ -39,11 +39,16 @@ class CoverRegionCache {
   bool restore(uint32_t key);
   // Records what the framebuffer now shows in the rect under key, which must stand for
   // everything that decides those pixels (keyFor()). Store real covers only, never a
-  // placeholder for a file that may appear later under the same path.
-  void store(uint32_t key, int x, int y, int width, int height);
+  // placeholder for a file that may appear later under the same path. file, when set, is
+  // the fileKey() of the cover's file, for holdsFile().
+  void store(uint32_t key, int x, int y, int width, int height, uint32_t file = 0);
+  // Whether a cover drawn from that file is held: the file was there when it was painted.
+  bool holdsFile(uint32_t file) const;
 
   // FNV-1a of a cover path and the slot it is drawn into; extra tells other drawing apart.
   static uint32_t keyFor(const char* path, int x, int y, int width, int height, uint32_t extra = 0);
+  // FNV-1a of a cover path alone, never 0.
+  static uint32_t fileKey(const char* path);
 
  private:
   struct Entry {
@@ -52,6 +57,7 @@ class CoverRegionCache {
     int16_t width = 0;
     int16_t height = 0;
     uint32_t key = 0;
+    uint32_t file = 0;
     size_t offset = 0;  // pixels at offset, then the rect's mask
     size_t bytes = 0;   // per half
     uint32_t used = 0;  // the clock at its last store() or restore()

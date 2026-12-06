@@ -6,6 +6,7 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -53,6 +54,12 @@ struct OptionsHeader {
 static_assert(sizeof(OptionsHeader) == 8, "bookorbit_home_shelves.bin starts with 8 bytes");
 
 static_assert(sizeof(BookOrbitHomeShelfSource) == 67, "bookorbit_home_shelves.bin holds 67-byte entries");
+
+// The covers the last decodePendingCovers() left nothing to do for, as coversKey() names
+// them; 0 for none. Kept for the boot, so the next Home does not ask the card about each
+// cover at each size again. Written on the render task (Home) and on the loop task (the
+// syncs), never both at once.
+std::atomic<uint32_t> settledCovers{0};
 
 bool writeHeader(HalFile& file) {
   uint8_t header[HEADER_SIZE];
@@ -335,6 +342,7 @@ bool hasHeapForFetch() {
 bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
   // The sleep sync comes here after the book's own exchanges. Everything below is
   // retried by the next sync, so short of heap it can simply wait for one.
+  settledCovers.store(0);  // covers come and go below
   if (!hasHeapForFetch()) {
     LOG_INF("BookOrbit", "Leaving the Home snapshot for the next sync (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
             ESP.getMaxAllocHeap());
@@ -519,9 +527,28 @@ std::unique_ptr<BookOrbitHomeSnapshot> loadForCovers() {
 }
 }  // namespace
 
+namespace {
+// Names every cover file the plan draws from this snapshot: a new cover version, another
+// book on a shelf or another size is another key.
+uint32_t coversKey(const BookOrbitHomeSnapshot& snapshot, const CoverPlan& plan) {
+  uint32_t hash = 2166136261u;
+  const auto mix = [&hash](const uint32_t value) {
+    for (int shift = 0; shift < 32; shift += 8) hash = (hash ^ ((value >> shift) & 0xFFu)) * 16777619u;
+  };
+  forEachCover(snapshot, plan, [&](const BookOrbitHomeBook& book, const int width, const int height) {
+    mix(static_cast<uint32_t>(book.id));
+    mix(book.coverVersion);
+    mix(static_cast<uint32_t>(width));
+    mix(static_cast<uint32_t>(height));
+  });
+  return hash != 0 ? hash : 1;
+}
+}  // namespace
+
 bool hasPendingCovers(const CoverPlan& plan) {
   const auto snapshot = loadForCovers();
   if (!snapshot) return false;
+  if (settledCovers.load() == coversKey(*snapshot, plan)) return false;
   bool pending = false;
   forEachCover(*snapshot, plan, [&](const BookOrbitHomeBook& book, const int width, const int height) {
     if (pending) return;
@@ -535,32 +562,50 @@ bool hasPendingCovers(const CoverPlan& plan) {
   return pending;
 }
 
-void decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan) {
-  const auto snapshot = loadForCovers();
-  if (!snapshot) return;
+bool decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan, const BookOrbitHomeSnapshot* loaded,
+                         void (*beforeDecoding)(void* context), void* context) {
+  std::unique_ptr<BookOrbitHomeSnapshot> own;
+  if (loaded == nullptr) {
+    own = loadForCovers();
+    if (!own) return false;
+    loaded = own.get();
+  }
+  const uint32_t key = coversKey(*loaded, plan);
+  if (settledCovers.load() == key) return false;
 
-  forEachCover(*snapshot, plan, [&](const BookOrbitHomeBook& book, const int width, const int height) {
-    if (shouldStop != nullptr && shouldStop()) return;
+  bool waiting = false;  // a cover this pass left for a later one
+  bool announced = false;
+  bool wrote = false;
+  forEachCover(*loaded, plan, [&](const BookOrbitHomeBook& book, const int width, const int height) {
+    if (shouldStop != nullptr && shouldStop()) {
+      waiting = true;
+      return;
+    }
     char path[64];
     coverPath(book, width, height, path, sizeof(path));
     if (Storage.exists(path)) return;
     char jpegPath[64];
     jpegCoverPath(book, jpegPath, sizeof(jpegPath));
-    if (!Storage.exists(jpegPath)) return;
+    // No JPEG is the common case for a cover a sync has yet to fetch: the open fails
+    // quietly, with no exists() probe before it.
+    HalFile jpeg = Storage.open(jpegPath);
+    if (!jpeg) return;
     if (ESP.getMaxAllocHeap() < MIN_MAX_ALLOC_FOR_DECODE) {
       LOG_INF("BookOrbit", "Cover decode waits for more heap (maxAlloc=%u)", ESP.getMaxAllocHeap());
+      jpeg.close();
+      waiting = true;
       return;
     }
-    HalFile jpeg;
+    if (!announced && beforeDecoding != nullptr) beforeDecoding(context);
+    announced = true;
     HalFile bmp;
     bool decoded = false;
-    if (Storage.openFileForRead("BookOrbit", jpegPath, jpeg)) {
-      if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
-        decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
-        bmp.close();
-      }
-      jpeg.close();
+    if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
+      decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
+      bmp.close();
     }
+    jpeg.close();
+    wrote = wrote || decoded;
     // With the heap it asked for, a failed decode means a bad file: a retry would fail
     // the same way, and the next sync can fetch it again. A good one stays for the other
     // sizes, today's and those of a page changed later.
@@ -570,6 +615,9 @@ void decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan) {
       Storage.remove(jpegPath);
     }
   });
+  // Every cover now has its BMP or no JPEG to make one from, which only a sync changes.
+  settledCovers.store(waiting ? 0 : key);
+  return wrote;
 }
 
 YearReader::YearReader() {

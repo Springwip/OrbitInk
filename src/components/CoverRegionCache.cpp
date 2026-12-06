@@ -23,6 +23,20 @@ uint32_t CoverRegionCache::keyFor(const char* path, const int x, const int y, co
   return hash;
 }
 
+uint32_t CoverRegionCache::fileKey(const char* path) {
+  uint32_t hash = 2166136261u;
+  for (const char* c = path; *c != '\0'; ++c) hash = (hash ^ static_cast<uint8_t>(*c)) * 16777619u;
+  return hash != 0 ? hash : 1;
+}
+
+bool CoverRegionCache::holdsFile(const uint32_t file) const {
+  if (file == 0) return false;
+  for (const Entry& entry : entries) {
+    if (entry.valid && entry.file == file) return true;
+  }
+  return false;
+}
+
 CoverRegionCache::Entry* CoverRegionCache::find(const uint32_t key) {
   for (Entry& entry : entries) {
     if (entry.valid && entry.key == key) return &entry;
@@ -134,7 +148,8 @@ bool CoverRegionCache::restore(const uint32_t key) {
   return true;
 }
 
-void CoverRegionCache::store(const uint32_t key, const int x, const int y, const int width, const int height) {
+void CoverRegionCache::store(const uint32_t key, const int x, const int y, const int width, const int height,
+                             const uint32_t file) {
   if (!ensurePool()) return;
   sameView();
   const size_t needed = renderer.getRegionByteSize(x, y, width, height);
@@ -170,6 +185,7 @@ void CoverRegionCache::store(const uint32_t key, const int x, const int y, const
   entry.width = static_cast<int16_t>(width);
   entry.height = static_cast<int16_t>(height);
   entry.key = key;
+  entry.file = file;
   entry.used = ++clock;
   entry.valid = true;
 }

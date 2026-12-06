@@ -1873,7 +1873,8 @@ void HomeActivity::loadBookOrbitThumbnails() {
       // loadRecentBooks() left out missing files; a load below fails cleanly on one deleted since.
       if (book.coverState == RecentBook::CoverState::Missing) continue;
       const std::string path = BookOrbitHomeUi::coverPath(book, size.width, size.height);
-      if (path.empty() || Storage.exists(path.c_str())) continue;
+      // A cover the paint just drew from this file needs no probe of the card.
+      if (path.empty() || bookOrbitUi->coverPainted(path.c_str()) || Storage.exists(path.c_str())) continue;
       showLoadingProgress(100 * done / total);
       coversWritten = true;
       if (FsHelpers::hasEpubExtension(book.path)) {
@@ -1894,11 +1895,14 @@ void HomeActivity::loadBookOrbitThumbnails() {
   }
   // Server covers at a size not decoded yet: a sync had no heap for them, or a page draws
   // them at a new size. Wi-Fi is off here, and nothing but a thumbnail generation
-  // competes for the heap.
-  if (BookOrbitHomeStore::hasPendingCovers(plan)) {
-    showLoadingProgress(100);
-    BookOrbitHomeStore::decodePendingCovers(nullptr, plan);
-    coversWritten = true;
+  // competes for the heap. One pass over the snapshot Home already holds; the store skips
+  // it when the last pass found every cover in place.
+  if (const BookOrbitHomeSnapshot* snapshot = bookOrbitUi->snapshot()) {
+    auto showDecoding = [&showLoadingProgress] { showLoadingProgress(100); };
+    using ShowDecoding = decltype(showDecoding);
+    const bool decoded = BookOrbitHomeStore::decodePendingCovers(
+        nullptr, plan, snapshot, [](void* context) { (*static_cast<ShowDecoding*>(context))(); }, &showDecoding);
+    coversWritten = coversWritten || decoded;
   }
   // The painted covers outlive begin(), and a file now stands where none did.
   if (coversWritten) bookOrbitUi->coversChanged();

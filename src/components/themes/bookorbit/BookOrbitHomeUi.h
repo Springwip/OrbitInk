@@ -146,6 +146,12 @@ class BookOrbitHomeUi final {
 
   // Empty when the book has no cover file to draw.
   static std::string coverPath(const RecentBook& book, int width, int height);
+  // Whether a cover held from an earlier paint was drawn from that file, which was
+  // therefore on the card. On the render task.
+  bool coverPainted(const char* path) const;
+  // The server's snapshot as begin() read it; null without one. On the render task, or
+  // under the render lock.
+  const BookOrbitHomeSnapshot* snapshot() const { return model.snapshot.get(); }
 
  private:
   void loadModel(const Source& source);

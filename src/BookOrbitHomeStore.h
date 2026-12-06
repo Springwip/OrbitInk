@@ -146,7 +146,14 @@ bool hasPendingCovers(const CoverPlan& plan);
 // decoder needs about 53 KB of contiguous heap, which never exists beside Wi-Fi on the
 // C3, so this runs with the radio off; a size it has no room for waits for the next call.
 // The JPEG stays on the card, so a page drawing the cover at a new size needs no sync.
-void decodePendingCovers(StopCheck shouldStop, const CoverPlan& plan);
+//
+// One pass checks and decodes. loaded is the snapshot when the caller holds it, which
+// saves reading it; beforeDecoding, when set, is called once before the first decode (a
+// progress popup). True when a BMP was written. A pass that left nothing to do is
+// remembered for the boot: the next call for the same covers returns at once, without
+// touching the card, until a sync fetches covers.
+bool decodePendingCovers(StopCheck shouldStop, const CoverPlan& plan, const BookOrbitHomeSnapshot* loaded = nullptr,
+                         void (*beforeDecoding)(void* context) = nullptr, void* context = nullptr);
 
 // Where a book's cover is drawn from at this size.
 void coverPath(const BookOrbitHomeBook& book, int width, int height, char* out, size_t outSize);

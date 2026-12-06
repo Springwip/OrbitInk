@@ -251,7 +251,9 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
         renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
         renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, !onBlack);
         file.close();
-        if (covers != nullptr) covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height);
+        if (covers != nullptr) {
+          covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height, CoverRegionCache::fileKey(path));
+        }
         return;
       }
       file.close();
