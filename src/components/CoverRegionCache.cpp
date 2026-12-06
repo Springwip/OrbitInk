@@ -4,6 +4,7 @@
 #include <Logging.h>
 
 #include <algorithm>
+#include <cstring>
 
 #include "CrossPointSettings.h"
 
@@ -31,17 +32,63 @@ CoverRegionCache::Entry* CoverRegionCache::find(const uint32_t key) {
 
 void CoverRegionCache::invalidate() {
   poolUsed = 0;
+  clock = 0;
+  paintStart = 0;
   entries.fill(Entry{});
+}
+
+CoverRegionCache::Entry* CoverRegionCache::oldest() {
+  Entry* found = nullptr;
+  for (Entry& entry : entries) {
+    if (entry.valid && (found == nullptr || entry.used < found->used)) found = &entry;
+  }
+  return found;
+}
+
+// Closes the gaps the forgotten covers left, the kept ones moving down in pool order.
+void CoverRegionCache::compact() {
+  size_t end = 0;
+  for (;;) {
+    Entry* next = nullptr;
+    for (Entry& entry : entries) {
+      if (entry.valid && entry.offset >= end && (next == nullptr || entry.offset < next->offset)) next = &entry;
+    }
+    if (next == nullptr) break;
+    if (next->offset != end) {
+      memmove(pool.get() + end, pool.get() + next->offset, 2 * next->bytes);
+      next->offset = end;
+    }
+    end += 2 * next->bytes;
+  }
+  poolUsed = end;
+}
+
+// Pool room for the entry's two halves. A full pool first closes its gaps, then gives up
+// the covers used longest ago, those of earlier paints. Before one of this paint would go,
+// the new cover is left out: a paint's covers do not overlap, so they fit unless a cover
+// is drawn in several places, and dropping one would only make the next paint decode it.
+bool CoverRegionCache::reserve(Entry& entry, const size_t needed) {
+  while (2 * needed > poolCapacity - poolUsed) {
+    compact();
+    if (2 * needed <= poolCapacity - poolUsed) break;
+    Entry* const victim = oldest();
+    if (victim == nullptr || victim->used > paintStart) return false;
+    victim->valid = false;
+  }
+  entry.offset = poolUsed;
+  entry.bytes = needed;
+  poolUsed += 2 * needed;
+  return true;
 }
 
 bool CoverRegionCache::ensurePool() {
   if (pool) return true;
   if (poolFailed) return false;
-  // Covers on one screen never overlap, so two screens' worth hold those of two pages; each
-  // region may widen by one byte per physical row. Pixels and mask take one budget each.
+  // Covers on one screen never overlap, so three screens' worth hold those of three pages;
+  // each region may widen by one byte per physical row. Pixels and mask take one budget each.
   const int maxSide = std::max(renderer.getScreenWidth(), renderer.getScreenHeight());
   const size_t screen = renderer.getRegionByteSize(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
-  poolCapacity = 2 * (2 * screen + MAX_SLOTS * static_cast<size_t>(maxSide));
+  poolCapacity = 2 * (3 * screen + MAX_SLOTS * static_cast<size_t>(maxSide));
   scratchCapacity = screen + static_cast<size_t>(maxSide);
   pool = makePsramByteBufferNoThrow(poolCapacity);
   scratch = makePsramByteBufferNoThrow(scratchCapacity);
@@ -68,9 +115,9 @@ bool CoverRegionCache::sameView() {
 
 bool CoverRegionCache::restore(const uint32_t key) {
   if (!pool || !sameView()) return false;
-  const Entry* const found = find(key);
+  Entry* const found = find(key);
   if (found == nullptr) return false;
-  const Entry& entry = *found;
+  Entry& entry = *found;
   const int x = entry.x;
   const int y = entry.y;
   const int width = entry.width;
@@ -82,31 +129,28 @@ bool CoverRegionCache::restore(const uint32_t key) {
   const uint8_t* const mask = pixels + entry.bytes;
   if (!renderer.copyRegionToBuffer(x, y, width, height, current, needed)) return false;
   for (size_t i = 0; i < needed; i++) current[i] = static_cast<uint8_t>((current[i] & ~mask[i]) | pixels[i]);
-  return renderer.copyBufferToRegion(x, y, width, height, current, needed);
+  if (!renderer.copyBufferToRegion(x, y, width, height, current, needed)) return false;
+  entry.used = ++clock;
+  return true;
 }
 
 void CoverRegionCache::store(const uint32_t key, const int x, const int y, const int width, const int height) {
   if (!ensurePool()) return;
   sameView();
-  // The same key again, else a free entry, else the next one in turn.
+  const size_t needed = renderer.getRegionByteSize(x, y, width, height);
+  if (needed == 0 || needed > scratchCapacity) return;
+  // The same key again, else a free entry, else the one used longest ago.
   Entry* target = find(key);
   for (size_t i = 0; target == nullptr && i < entries.size(); i++) {
     if (!entries[i].valid) target = &entries[i];
   }
-  if (target == nullptr) {
-    target = &entries[nextVictim];
-    nextVictim = static_cast<uint8_t>((nextVictim + 1) % entries.size());
-  }
+  if (target == nullptr) target = oldest();
   Entry& entry = *target;
+  // Its own room again when the cover fits it (the same key, at the same place), else it
+  // is forgotten and its room goes back to the pool.
+  const bool fits = entry.valid && entry.key == key && needed <= entry.bytes;
   entry.valid = false;
-  const size_t needed = renderer.getRegionByteSize(x, y, width, height);
-  if (needed == 0 || needed > scratchCapacity) return;
-  if (needed > entry.bytes) {
-    if (2 * needed > poolCapacity - poolUsed) return;
-    entry.offset = poolUsed;
-    entry.bytes = needed;
-    poolUsed += 2 * needed;
-  }
+  if (!fits && !reserve(entry, needed)) return;
   uint8_t* const original = scratch.get();
   uint8_t* const pixels = pool.get() + entry.offset;
   uint8_t* const mask = pixels + entry.bytes;
@@ -126,5 +170,6 @@ void CoverRegionCache::store(const uint32_t key, const int x, const int y, const
   entry.width = static_cast<int16_t>(width);
   entry.height = static_cast<int16_t>(height);
   entry.key = key;
+  entry.used = ++clock;
   entry.valid = true;
 }

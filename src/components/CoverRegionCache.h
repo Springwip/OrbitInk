@@ -18,9 +18,14 @@ class GfxRenderer;
 //
 // Owners create one only when psramHeapAvailable(); the pool is allocated on the first
 // store() and freed with the object. Every call runs on the render task.
+//
+// A full cache gives up the cover used longest ago, and never one of the paint under way
+// while an older one is left: an owner that paints several screens from one cache calls
+// beginPaint() at the start of each.
 class CoverRegionCache {
  public:
-  static constexpr size_t MAX_SLOTS = 12;
+  // The covers of about three screens, which is also what the pool holds.
+  static constexpr size_t MAX_SLOTS = 32;
 
   explicit CoverRegionCache(GfxRenderer& renderer) : renderer(renderer) {}
   CoverRegionCache(const CoverRegionCache&) = delete;
@@ -28,6 +33,8 @@ class CoverRegionCache {
 
   // Forgets every cover (the pool is kept).
   void invalidate();
+  // A full paint starts: what it stores or restores outlives the covers of earlier paints.
+  void beginPaint() { paintStart = clock; }
   // Paints the cover stored under key back where it was drawn; false: draw it, then store().
   bool restore(uint32_t key);
   // Records what the framebuffer now shows in the rect under key, which must stand for
@@ -47,10 +54,14 @@ class CoverRegionCache {
     uint32_t key = 0;
     size_t offset = 0;  // pixels at offset, then the rect's mask
     size_t bytes = 0;   // per half
+    uint32_t used = 0;  // the clock at its last store() or restore()
     bool valid = false;
   };
 
   Entry* find(uint32_t key);
+  Entry* oldest();
+  bool reserve(Entry& entry, size_t needed);
+  void compact();
   bool ensurePool();
   bool sameView();
 
@@ -64,5 +75,6 @@ class CoverRegionCache {
   int orientation = -1;
   bool inverted = false;
   bool poolFailed = false;
-  uint8_t nextVictim = 0;
+  uint32_t clock = 0;
+  uint32_t paintStart = 0;
 };

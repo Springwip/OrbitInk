@@ -748,6 +748,7 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
 }
 
 void BookOrbitHomeUi::paintPage(const int page) {
+  if (covers) covers->beginPaint();
   renderer.clearScreen();
   drawTopBar();
   drawTitle(page);
