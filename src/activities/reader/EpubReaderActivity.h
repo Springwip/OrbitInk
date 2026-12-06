@@ -446,6 +446,17 @@ class EpubReaderActivity final : public Activity {
   int lastSavedPage = -1;
   int lastSavedPageCount = -1;
   ReaderProgressSaveDebouncer progressSaveDebouncer;
+  // PSRAM boards: a debounced save that comes due inside render() is handed to the
+  // next idle loop, so its SD writes do not hold RenderLock against the following
+  // page turn. The debouncer stays pending meanwhile, which is what every
+  // synchronous flush (exit, sleep, restart, sync) saves from.
+  std::atomic<bool> idleProgressSaveDue{false};
+  // Renders that handed their due save to the idle loop since the last save.
+  // Past the limit the save runs in render() again, as it does without PSRAM.
+  uint8_t progressSaveDeferredRenders = 0;
+  static constexpr uint8_t MAX_DEFERRED_PROGRESS_SAVE_RENDERS = 3;
+  static constexpr unsigned long IDLE_PROGRESS_SAVE_QUIET_MS = 400;
+  void saveDueProgressWhenIdle();
   // Records this book on the sync pending-push list once per reading session.
   // saveProgress() can run on the render task (low-heap restart), so it only
   // flags the mark; the main loop and onExit() write it.

@@ -4204,6 +4204,7 @@ void EpubReaderActivity::loop() {
     if (drainPendingManualPageTurn()) {
       return;
     }
+    saveDueProgressWhenIdle();
     checkpointReadingStatsWhenIdle();
     idlePrewarmNextPage();
     return;
@@ -8373,6 +8374,10 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
     const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
     progressSaveDebouncer.markPersisted(positionKey, static_cast<uint32_t>(pageCount));
+    if (!progressSaveDebouncer.hasPending()) {
+      idleProgressSaveDue.store(false, std::memory_order_relaxed);
+      progressSaveDeferredRenders = 0;
+    }
     pendingSyncDue.store(true, std::memory_order_relaxed);
   }
   return saved;
@@ -8407,7 +8412,27 @@ bool EpubReaderActivity::queueProgressSave(const int spineIndex, const int curre
   if (!progressSaveDebouncer.observe(positionKey, static_cast<uint32_t>(pageCount)) && !forceSave) {
     return true;
   }
+  if (!forceSave && psramHeapAvailable() && progressSaveDeferredRenders < MAX_DEFERRED_PROGRESS_SAVE_RENDERS) {
+    ++progressSaveDeferredRenders;
+    idleProgressSaveDue.store(true, std::memory_order_relaxed);
+    return true;
+  }
   return saveProgress(spineIndex, currentPage, pageCount);
+}
+
+void EpubReaderActivity::saveDueProgressWhenIdle() {
+  if (!idleProgressSaveDue.load(std::memory_order_relaxed)) return;
+  RenderLock lock(RenderLock::Mode::Try);
+  if (!lock.ownsLock() || mappedInput.hasPendingActivity() || pendingManualPageTurns.hasPending()) return;
+  // Someone flipping through pages keeps the lock free; save in the first pause.
+  if (lastRenderCompleteMs != 0 && millis() - lastRenderCompleteMs < IDLE_PROGRESS_SAVE_QUIET_MS) return;
+  idleProgressSaveDue.store(false, std::memory_order_relaxed);
+  progressSaveDeferredRenders = 0;
+  // The debouncer's pending position, exactly what a flush on exit would write.
+  if (!saveReadingProgress()) {
+    LOG_ERR("ERS", "Failed to save debounced reader progress while idle");
+    pendingSyncSaveError = true;  // Reported by the next render, like a failed save inside one.
+  }
 }
 
 namespace {
