@@ -45,6 +45,13 @@ class CoverRegionCache {
   // Whether a cover drawn from that file is held: the file was there when it was painted.
   bool holdsFile(uint32_t file) const;
 
+  // The files a paint found missing or unreadable, by fileKey(): their placeholder then
+  // costs no failed open on each later paint. The owner forgets them whenever a cover
+  // file may have appeared; invalidate() does too.
+  void noteMissing(uint32_t file);
+  bool knownMissing(uint32_t file) const;
+  void forgetMissing();
+
   // FNV-1a of a cover path and the slot it is drawn into; extra tells other drawing apart.
   static uint32_t keyFor(const char* path, int x, int y, int width, int height, uint32_t extra = 0);
   // FNV-1a of a cover path alone, never 0.
@@ -78,6 +85,8 @@ class CoverRegionCache {
   size_t poolUsed = 0;
   size_t scratchCapacity = 0;
   std::array<Entry, MAX_SLOTS> entries{};
+  std::array<uint32_t, 16> missing{};  // 0: free; the oldest goes first
+  uint8_t nextMissing = 0;
   int orientation = -1;
   bool inverted = false;
   bool poolFailed = false;

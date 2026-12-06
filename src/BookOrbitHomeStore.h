@@ -158,10 +158,12 @@ bool decodePendingCovers(StopCheck shouldStop, const CoverPlan& plan, const Book
 // Where a book's cover is drawn from at this size.
 void coverPath(const BookOrbitHomeBook& book, int width, int height, char* out, size_t outSize);
 
-// The server's reading minutes per day, read in place.
+// The server's reading minutes per day, read in place. loaded is the snapshot load() just
+// read, which says where its days are: the file is opened once, when the first day is
+// read, and not at all for a null snapshot or one without days.
 class YearReader {
  public:
-  YearReader();
+  explicit YearReader(const BookOrbitHomeSnapshot* loaded);
   ~YearReader();
   YearReader(const YearReader&) = delete;
   YearReader& operator=(const YearReader&) = delete;
@@ -175,7 +177,10 @@ class YearReader {
   uint16_t minutes(uint32_t dayIndex);
 
  private:
+  bool openFile();
+
   HalFile file;
+  bool opened = false;
   std::unique_ptr<uint16_t[]> buffered;
   uint32_t firstDay = 0;
   uint32_t bufferedFirst = 0;

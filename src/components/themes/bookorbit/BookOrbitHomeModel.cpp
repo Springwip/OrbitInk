@@ -210,7 +210,11 @@ void BookOrbitHomeModel::loadCard() {
   if (cardLoaded) return;
   cardLoaded = true;
   // Only the index header is read: the count as of the Library's last scan, no card walk.
-  if (Storage.exists(library::libraryIndexPath())) {
+  // The index's own open logs a missing file, so a card the Library never scanned is
+  // probed first; once a boot has seen the index, it is opened without the probe.
+  static bool indexSeen = false;
+  if (indexSeen || Storage.exists(library::libraryIndexPath())) {
+    indexSeen = true;
     library::LibraryIndexFile index;
     if (index.open(library::libraryIndexPath())) cardBookCount = index.bookCount();
   }

@@ -49,6 +49,22 @@ void CoverRegionCache::invalidate() {
   clock = 0;
   paintStart = 0;
   entries.fill(Entry{});
+  forgetMissing();
+}
+
+void CoverRegionCache::noteMissing(const uint32_t file) {
+  if (file == 0 || knownMissing(file)) return;
+  missing[nextMissing] = file;
+  nextMissing = static_cast<uint8_t>((nextMissing + 1) % missing.size());
+}
+
+bool CoverRegionCache::knownMissing(const uint32_t file) const {
+  return file != 0 && std::find(missing.begin(), missing.end(), file) != missing.end();
+}
+
+void CoverRegionCache::forgetMissing() {
+  missing.fill(0);
+  nextMissing = 0;
 }
 
 CoverRegionCache::Entry* CoverRegionCache::oldest() {

@@ -52,7 +52,7 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
   yearCellCount = static_cast<uint16_t>(todayIndex - yearFirstDay + 1);
 
   ReadingDailyMinutes::Reader daily;
-  BookOrbitHomeStore::YearReader server;
+  BookOrbitHomeStore::YearReader server(snapshot);
   if (snapshot) server.preload(yearFirstDay, yearCellCount);
   // Boards with a clock chip also fill these from before the daily file existed.
   for (size_t i = 0; i < timeOfDaySeconds.size(); i++) {

@@ -253,8 +253,9 @@ const BookOrbitHomeShelf* findShelf(const BookOrbitHomeSnapshot& snapshot, const
 }
 
 bool load(BookOrbitHomeSnapshot& out) {
-  HalFile file;
-  if (!Storage.exists(PATH) || !Storage.openFileForRead("BookOrbit", PATH, file)) return false;
+  // No snapshot before the first sync: the open fails quietly, with no exists() probe.
+  HalFile file = Storage.open(PATH);
+  if (!file) return false;
   const bool ok =
       readHeader(file) && file.read(reinterpret_cast<uint8_t*>(&out), sizeof(out)) == static_cast<int>(sizeof(out));
   file.close();
@@ -473,8 +474,8 @@ namespace {
 // Each saved option in turn, read one at a time: no list of them all waits in RAM.
 template <typename Visitor>
 bool forEachShelfOption(Visitor visit) {
-  HalFile file;
-  if (!Storage.exists(OPTIONS_PATH) || !Storage.openFileForRead("BookOrbit", OPTIONS_PATH, file)) return false;
+  HalFile file = Storage.open(OPTIONS_PATH);
+  if (!file) return false;
   OptionsHeader header;
   bool ok = file.read(reinterpret_cast<uint8_t*>(&header), sizeof(header)) == static_cast<int>(sizeof(header)) &&
             header.magic == OPTIONS_MAGIC && header.version == OPTIONS_VERSION && header.count <= MAX_SHELF_OPTIONS;
@@ -620,17 +621,20 @@ bool decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan, cons
   return wrote;
 }
 
-YearReader::YearReader() {
-  if (!Storage.exists(PATH) || !Storage.openFileForRead("BookOrbit", PATH, file) || !readHeader(file)) return;
-  uint32_t first = 0;
-  uint16_t count = 0;
-  if (file.seekSet(HEADER_SIZE + offsetof(BookOrbitHomeSnapshot, yearFirstDay)) &&
-      file.read(reinterpret_cast<uint8_t*>(&first), sizeof(first)) == static_cast<int>(sizeof(first)) &&
-      file.seekSet(HEADER_SIZE + offsetof(BookOrbitHomeSnapshot, yearDayCount)) &&
-      file.read(reinterpret_cast<uint8_t*>(&count), sizeof(count)) == static_cast<int>(sizeof(count))) {
-    firstDay = first;
-    dayCount = count;
+YearReader::YearReader(const BookOrbitHomeSnapshot* loaded) {
+  if (loaded == nullptr) return;
+  firstDay = loaded->yearFirstDay;
+  dayCount = loaded->yearDayCount;
+}
+
+// load() checked the header of this file a moment ago, so the days are read where the
+// loaded snapshot says they are.
+bool YearReader::openFile() {
+  if (!opened) {
+    opened = true;
+    file = Storage.open(PATH);
   }
+  return static_cast<bool>(file);
 }
 
 YearReader::~YearReader() {
@@ -640,12 +644,13 @@ YearReader::~YearReader() {
 void YearReader::preload(const uint32_t fromDay, const uint16_t count) {
   buffered.reset();
   bufferedCount = 0;
-  if (dayCount == 0 || !file) return;
+  if (dayCount == 0) return;
   // Only the part of the request inside the snapshot's window is on the card.
   const uint32_t lastWanted = fromDay + count;  // exclusive
   const uint32_t start = std::max(fromDay, firstDay);
   const uint32_t end = std::min<uint32_t>(lastWanted, firstDay + dayCount);
   if (start >= end) return;
+  if (!openFile()) return;
   const uint16_t days = static_cast<uint16_t>(end - start);
   auto buffer = makeUniqueNoThrow<uint16_t[]>(days);
   if (!buffer) {
@@ -669,7 +674,7 @@ uint16_t YearReader::minutes(const uint32_t dayIndex) {
   }
   uint16_t value = 0;
   const size_t offset = HEADER_SIZE + sizeof(BookOrbitHomeSnapshot) + (dayIndex - firstDay) * sizeof(value);
-  if (!file.seekSet(offset) ||
+  if (!openFile() || !file.seekSet(offset) ||
       file.read(reinterpret_cast<uint8_t*>(&value), sizeof(value)) != static_cast<int>(sizeof(value))) {
     return 0;
   }

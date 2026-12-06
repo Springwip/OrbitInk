@@ -74,10 +74,27 @@ T podAt(const uint8_t* bytes) {
   return value;
 }
 
-// A save writes TMP_PATH and swaps it in through a backup, so a failure at any step leaves
-// the previous index in place (open() restores the backup after a power loss).
 uint32_t rewrites = 0;  // since the boot (BookOrbitDownloadIndex::revision())
 
+uint32_t currentRevision() { return serverCrc() + rewrites; }
+
+// How many downloads the index held when it was last opened, and the revision it had:
+// recordedCount() answers from here while that revision stands.
+struct Counted {
+  bool known = false;
+  uint32_t revision = 0;
+  uint32_t count = 0;
+};
+Counted counted;
+
+void rememberCount(const uint32_t count) {
+  counted.known = true;
+  counted.revision = currentRevision();
+  counted.count = count;
+}
+
+// A save writes TMP_PATH and swaps it in through a backup, so a failure at any step leaves
+// the previous index in place (open() restores the backup after a power loss).
 bool replaceIndex() {
   rewrites++;
   const bool replacing = Storage.exists(INDEX_PATH);
@@ -182,13 +199,20 @@ class Reader {
     fileSize = 0;
     first = end = 0;
     rewind();
-    // A save interrupted between its two renames leaves the previous index as the backup.
-    if (!Storage.exists(INDEX_PATH) && Storage.exists(BACKUP_PATH)) {
-      LOG_INF("BODI", "Restoring download index from backup");
-      Storage.rename(BACKUP_PATH, INDEX_PATH);
-    }
     for (int attempt = 0; attempt < 2; attempt++) {
-      if (!Storage.openFileForRead("BODI", INDEX_PATH, file)) return State::Missing;
+      // Opened quietly, with no exists() probe before it: the backup is only looked for
+      // when the index does not open. A save interrupted between its two renames leaves
+      // the previous index as the backup; the rename never overwrites an index.
+      file = Storage.open(INDEX_PATH);
+      if (!file && attempt == 0 && Storage.exists(BACKUP_PATH)) {
+        LOG_INF("BODI", "Restoring download index from backup");
+        Storage.rename(BACKUP_PATH, INDEX_PATH);
+        file = Storage.open(INDEX_PATH);
+      }
+      if (!file) {
+        rememberCount(0);
+        return State::Missing;
+      }
       char magic[sizeof(INDEX_MAGIC)] = {};
       uint32_t crc = 0;
       // Only the two known layouts count as readable, so a CRC mismatch on them really is
@@ -224,6 +248,7 @@ class Reader {
       // A card moved from a device that kept more entries: its oldest ones are past the cap.
       first = stored > MAX_ENTRIES ? stored - MAX_ENTRIES : 0;
       rewind();
+      rememberCount(recordCount());
       return State::Open;
     }
     return State::Failed;
@@ -648,9 +673,11 @@ void BookOrbitDownloadIndex::relocate(const std::string& oldPath, const std::str
 
 uint32_t BookOrbitDownloadIndex::pathHash(const std::string& path) { return pathHashOf(path); }
 
-uint32_t BookOrbitDownloadIndex::revision() { return serverCrc() + rewrites; }
+uint32_t BookOrbitDownloadIndex::revision() { return currentRevision(); }
 
 size_t BookOrbitDownloadIndex::recordedCount() {
+  // Home asks right after a lookup opened the index: no second open for the count.
+  if (counted.known && counted.revision == currentRevision()) return counted.count;
   Reader in;
   return in.open() == Reader::State::Open ? in.recordCount() : 0;
 }

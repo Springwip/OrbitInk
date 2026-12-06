@@ -65,6 +65,8 @@ BookOrbitHomeUi::~BookOrbitHomeUi() = default;
 void BookOrbitHomeUi::begin(const Source& source) {
   BookOrbitHomePages::load(config);
   loadModel(source);
+  // Whatever changed the data may have brought a cover that was missing.
+  if (covers) covers->forgetMissing();
   layOut();
 }
 

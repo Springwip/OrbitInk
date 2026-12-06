@@ -237,10 +237,14 @@ void BookOrbitHomeTiles::drawCover(const RecentBook& book, const Rect& slot, con
 }
 
 void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const bool onBlack) const {
+  const bool hasPath = path[0] != '\0';
   const uint32_t key =
       covers != nullptr ? CoverRegionCache::keyFor(path, slot.x, slot.y, slot.width, slot.height, onBlack) : 0;
-  if (path[0] != '\0' && covers != nullptr && covers->restore(key)) return;
-  if (path[0] != '\0') {
+  if (hasPath && covers != nullptr && covers->restore(key)) return;
+  const uint32_t fileKey = hasPath && covers != nullptr ? CoverRegionCache::fileKey(path) : 0;
+  // A file an earlier paint found missing is not asked for again until Home says covers
+  // may have appeared: each failed open is a directory lookup on the card.
+  if (hasPath && !(covers != nullptr && covers->knownMissing(fileKey))) {
     // A missing cover fails the open quietly: no exists() probe before it.
     HalFile file = Storage.open(path, O_RDONLY);
     if (file) {
@@ -251,13 +255,12 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
         renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
         renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, !onBlack);
         file.close();
-        if (covers != nullptr) {
-          covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height, CoverRegionCache::fileKey(path));
-        }
+        if (covers != nullptr) covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height, fileKey);
         return;
       }
       file.close();
     }
+    if (covers != nullptr) covers->noteMissing(fileKey);
   }
   renderer.fillRect(slot.x, slot.y, slot.width, slot.height, false);
   renderer.drawRect(slot.x, slot.y, slot.width, slot.height, !onBlack);

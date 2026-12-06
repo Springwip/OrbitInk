@@ -76,6 +76,11 @@ class HalStorage {
     return true;
   }
 
+  // The quiet open: an empty file when there is none.
+  HalFile open(const std::string& path) {
+    const auto found = files_.find(path);
+    return found == files_.end() ? HalFile() : HalFile(found->second);
+  }
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
     const auto found = files_.find(path);
     if (found == files_.end()) return false;

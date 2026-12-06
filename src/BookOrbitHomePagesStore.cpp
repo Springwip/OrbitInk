@@ -493,12 +493,9 @@ bool sameName(const char* a, const char* b) {
 
 bool load(Config& out) {
   clear(out);
-  if (!Storage.exists(PATH)) return false;
-  HalFile file;
-  if (!Storage.openFileForRead("HOME", PATH, file)) {
-    LOG_ERR("HOME", "Cannot open the Home pages");
-    return false;
-  }
+  // No file is the default pages: the open fails quietly, with no exists() probe before it.
+  HalFile file = Storage.open(PATH);
+  if (!file) return false;
   uint8_t header[HEADER_SIZE];
   const int read = file.read(header, sizeof(header));
   uint32_t magic = 0;
