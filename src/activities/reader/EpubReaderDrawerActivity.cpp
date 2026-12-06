@@ -564,7 +564,9 @@ void EpubReaderDrawerActivity::onExit() {
     LOG_DBG("ERDM", "Button preview released: free=%u maxAlloc=%u", heap.freeHeap, heap.maxAllocHeap);
     (void)heap;
   }
-  dictionaryRegistry.clear();
+  // A few hundred bytes of names and paths: PSRAM boards keep the scan for the
+  // next drawer or Settings visit, the C3 gives them back (as Settings does).
+  if (!psramHeapAvailable()) dictionaryRegistry.clear();
   // The reader remains active beneath this drawer. Keep the small catalog for
   // its resident scalable family so reopening Font Size avoids an SD rescan.
 #if CROSSINK_SCALABLE_FONTS
@@ -670,7 +672,14 @@ void EpubReaderDrawerActivity::showTtfRenderingOptions(const RowId row) {
 #endif
 
 void EpubReaderDrawerActivity::discoverDictionaries() {
-  dictionaryRegistry.discover();
+  // The drawer opens on every menu press. With PSRAM, reuse the per-boot scan
+  // Settings shares (a File Browser delete marks it dirty; web and USB transfers
+  // end in a restart) instead of walking the dictionary folders each time.
+  if (psramHeapAvailable()) {
+    dictionaryRegistry.discoverIfNeeded();
+  } else {
+    dictionaryRegistry.discover();
+  }
   dictionaryLabels.clear();
   dictionaryPaths.clear();
   dictionaryLabels.reserve(dictionaryRegistry.getEntries().size() + 1);
