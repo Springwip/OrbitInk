@@ -2,9 +2,12 @@
 from pathlib import Path
 import runpy
 import unittest
+import contextlib
+import io
 import os
 import re
 import subprocess
+import tempfile
 from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,5 +179,59 @@ class BuildIdentityTest(unittest.TestCase):
                 _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
                 values = dict(d for d in defines if isinstance(d, tuple))
                 self.assertIn(expected, values["CROSSINK_SUPPORT_VERSION"])
+
+    def test_ota_token_reaches_only_the_updater_through_a_build_dir_header(self):
+        function = MODULE["inject_ota_token"]
+        token = "github_pat_" + "Ab0_" * 10
+
+        class TokenEnv(Env):
+            def __init__(self, build_dir):
+                super().__init__("eego_a4")
+                self.build_dir = build_dir
+                self.paths = []
+            def subst(self, value): return value.replace("$BUILD_DIR", self.build_dir)
+            def Append(self, **kwargs):
+                super().Append(**kwargs)
+                self.paths.extend(kwargs.get("CPPPATH", []))
+            def Clone(self):
+                copy = TokenEnv(self.build_dir)
+                copy.defines = list(self.defines)
+                return copy
+            def Object(self, node): return self
+
+        with tempfile.TemporaryDirectory() as build_dir:
+            header = Path(build_dir) / "ota_token" / "OtaToken.generated.h"
+            output = io.StringIO()
+            with patch.dict(os.environ, {"CROSSINK_OTA_TOKEN": token + "\n"}), contextlib.redirect_stdout(output):
+                env = TokenEnv(build_dir)
+                function(env)
+            self.assertNotIn(token, output.getvalue())
+            self.assertEqual(header.read_text(), f'#pragma once\n#define CROSSINK_OTA_TOKEN "{token}"\n')
+            self.assertEqual(header.stat().st_mode & 0o077, 0)
+            # Nothing global: the token is not a define, and other sources get neither path nor marker.
+            self.assertEqual((env.defines, env.paths), ([], []))
+            (callback, pattern), = env.middleware
+            self.assertEqual(pattern, "*src/network/OtaUpdater.cpp")
+            scoped = callback(env, "OtaUpdater.cpp")
+            self.assertEqual(scoped.defines, ["CROSSINK_OTA_TOKEN_HEADER"])
+            self.assertEqual(scoped.paths, [str(header.parent)])
+
+            # An unset secret arrives empty: no token, and the previous build's header goes away.
+            for unset in ("", "  "):
+                header.write_text("stale")
+                with patch.dict(os.environ, {"CROSSINK_OTA_TOKEN": unset}):
+                    env = TokenEnv(build_dir)
+                    function(env)
+                self.assertEqual(env.middleware, [])
+                self.assertFalse(header.exists())
+
+            for invalid in ("tooshort", token + '"', token + " " + token, "a" * 256):
+                with patch.dict(os.environ, {"CROSSINK_OTA_TOKEN": invalid}):
+                    env = TokenEnv(build_dir)
+                    with self.assertRaises(ValueError) as raised:
+                        function(env)
+                self.assertNotIn(invalid, str(raised.exception))
+                self.assertEqual(env.middleware, [])
+                self.assertFalse(header.exists())
 
 if __name__ == "__main__": unittest.main()
