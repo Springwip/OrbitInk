@@ -8,6 +8,10 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
 ### Changed
 
+- **Check for Updates** now offers the firmware published in this repository instead of CrossInk BookOrbit's, so an over-the-air update keeps the EEGO A4 work. The repository is private: release builds carry a read-only token to fetch its releases, which means those firmware files must not be shared publicly, and a firmware built without the token finds no update. See [Over-the-air updates](docs/installation.md#over-the-air-updates), which also covers renewing the token.
+- Versions gain a fourth number, this repository's own release counter: `2.0.0.1+bookorbit.2` is its first release on CrossInk BookOrbit v2.0.0+bookorbit.2.
+- What's New names this repository's releases page for the full changelog.
+
 - The EEGO A4 is noticeably more responsive. Page turns read the chapter's cache once instead of two or three times, keep the chapter title in memory, reuse the next page prepared while you read, and draw both shades of anti-aliased text in one pass. The glyph cache holds four times more letters and no longer empties itself all at once when full. BookOrbit highlights are read once per chapter instead of on every page.
 - On the EEGO A4, BookOrbit Home opens faster: the year of reading is read in two passes instead of about 740 small ones, each book's cache folder is looked up once, and saved-item checks and the chapter title no longer delay the first frame. Covers stay in memory, so moving through the Library's "Recently read" grid or back to a Home page no longer reloads them from the card.
 - The Library no longer re-scans the whole card after the reader restarts itself (network screens, memory clean-ups); it still does after a USB Drive session or when books changed.

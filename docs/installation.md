@@ -17,9 +17,36 @@ for those readers.
 
 ## Firmware Files
 
-This repository does not currently publish firmware releases. For the EEGO A4 development line, build the `eego_a4` environment using the [development guide](./development/getting-started.md). Use only an image built for the exact device model. The [performance notes](./eego-a4-performance.md) also describe the debug build and SD card update path.
+Firmware comes from this repository's own releases, as `firmware-eego_a4-v<version>.bin` and `firmware-x3-x4-v<version>.bin`, or from a build of the `eego_a4` or `default` environment made with the [development guide](./development/getting-started.md). The repository is private, so its releases page only opens for accounts with access to it. Use only an image built for the exact device model. The [performance notes](./eego-a4-performance.md) also describe the debug build and SD card update path.
 
-The instructions below are inherited installation methods; verify device-specific support before flashing. The [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases) do **not** contain this repository's downstream A4 changes. The inherited OTA configuration also points to upstream, not to Springwip's repository. Do not use OTA to update a downstream build if you intend to retain its optimizations.
+The instructions below are inherited installation methods; verify device-specific support before flashing. The [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases) do **not** contain this repository's downstream A4 changes.
+
+## Over-the-air updates
+
+`Settings > System > Check for Updates` reads the releases **published** in this repository and offers the newest one for the device. A draft is invisible to readers: the release workflow creates a draft, and nothing is offered until it is published. A release candidate (a pre-release) is only offered when **Include Release Candidates** is on.
+
+### The update token
+
+The repository is private, so a reader has to identify itself to GitHub to see a release and download its firmware. It does so with a token that is put into the firmware when it is built:
+
+- The token is a fine-grained personal access token limited to this repository, with one permission: **Contents: Read-only**. It cannot write anything.
+- It is stored as the `OTA_READ_TOKEN` Actions secret (`Settings > Secrets and variables > Actions`). The release, release-candidate and manual firmware workflows pass it to the build; CI builds do not get it.
+- A firmware built without it (a local build, or one made while the secret is not set) works normally but finds no update. Give a local build the token with `CROSSINK_OTA_TOKEN=<token> pio run -e eego_a4`.
+- **Firmware files built with the token contain it in clear.** Keep the `.bin` files, the release assets and the workflow artifacts (`firmware.elf` too) inside this private repository; never post one in a public place. If a file leaks, revoke the token on GitHub and follow the renewal steps below.
+
+### Renewing the token
+
+Fine-grained tokens expire. Each release carries the value the secret had when it was built, so a reader keeps the token of the firmware it runs:
+
+1. Create the new token **before** the old one expires, and store it in `OTA_READ_TOKEN`.
+2. Publish a release. It is built with the new token.
+3. Let every reader install it over the air while the old token still works.
+
+A reader that missed that window is told the update failed, because GitHub no longer accepts its token. Install a current firmware once from the SD card ([SD Card Firmware Update](#sd-card-firmware-update)); over-the-air updates work again from there.
+
+### Version numbers
+
+A version reads `2.0.0.1+bookorbit.2`: the CrossInk version (`2.0.0`), then this repository's own release counter (`.1`), then the CrossInk BookOrbit release it is based on (`+bookorbit.2`). The fourth number goes up by one with each release published here and is never reset: after merging a newer CrossInk BookOrbit release, `2.0.0.3+bookorbit.2` becomes for example `2.0.1.4+bookorbit.1`. Readers compare the four numbers first, so each release is seen as newer than the previous one. The version is set in `platformio.ini` (`[crossink] version`); the release workflow is started with that version, plus `-rc1`, `-rc2`... for a release candidate.
 
 ## Web Installation via USB
 
