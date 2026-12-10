@@ -1,9 +1,6 @@
 # Changelog
 
-This repository is a fork of [CrossInk](https://github.com/uxjulia/CrossInk) and
-records only its own additions. Each release states the CrossInk version it is based
-on; for everything inherited from upstream, see the
-[CrossInk changelog](https://github.com/uxjulia/CrossInk/blob/main/CHANGELOG.md).
+This changelog tracks the CrossPoint BookOrbit development line maintained by Springwip. The current baseline is CrossInk BookOrbit v2.0.0+bookorbit.2, based on CrossInk v2.0.0. The Unreleased section records downstream A4/PSRAM work and selected upstream ports; individual commit messages identify imported changes. Earlier entries are preserved as inherited CrossInk BookOrbit history, not releases published by this repository. See the [immediate upstream changelog](https://github.com/agosez/CrossInk-Bookorbit/blob/main/CHANGELOG.md) and [CrossInk changelog](https://github.com/uxjulia/CrossInk/blob/main/CHANGELOG.md) for their respective histories.
 
 ## [Unreleased]
 
@@ -28,6 +25,10 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 - A book now opens at the position saved by a recent KOReader version on another device. These versions write positions in a slightly different form that the reader did not recognise, so it fell back to the book's percentage and could land several pages away; highlights and bookmarks made there are placed correctly too. A position at the very start of a chapter opens that chapter's first page.
 - Syncing from inside a book while its chapter is still being indexed no longer risks failing to save the reading position: the reader closes the chapter's indexing files first.
 - A possible crash when the Wi-Fi connection gets or loses its address is fixed.
+
+## Inherited upstream release history
+
+The versions below were published by the upstream project, not by Springwip.
 
 ## [v2.0.0+bookorbit.2] - 2026-12-01
 
