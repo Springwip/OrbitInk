@@ -41,6 +41,7 @@ void ReleaseJsonParser::reset() {
   clearRelease();
   currentAssetName[0] = '\0';
   currentAssetUrl[0] = '\0';
+  currentAssetApiUrl[0] = '\0';
   currentAssetSha256[0] = '\0';
   currentAssetSize = 0;
 }
@@ -53,12 +54,14 @@ bool ReleaseJsonParser::foundTag() const { return current.tagFound; }
 bool ReleaseJsonParser::foundFirmware() const { return current.firmwareFound; }
 const char* ReleaseJsonParser::getTagName() const { return current.tagName; }
 const char* ReleaseJsonParser::getFirmwareUrl() const { return current.firmwareUrl; }
+const char* ReleaseJsonParser::getFirmwareApiUrl() const { return current.firmwareApiUrl; }
 size_t ReleaseJsonParser::getFirmwareSize() const { return current.firmwareSize; }
 const char* ReleaseJsonParser::getFirmwareSha256() const { return current.firmwareSha256; }
 
 void ReleaseJsonParser::clearRelease() {
   current.tagName[0] = '\0';
   current.firmwareUrl[0] = '\0';
+  current.firmwareApiUrl[0] = '\0';
   current.firmwareSha256[0] = '\0';
   current.firmwareSize = 0;
   current.tagFound = false;
@@ -76,12 +79,14 @@ void ReleaseJsonParser::commitAsset() {
       assetMatcher != nullptr ? assetMatcher(currentAssetName) : strcmp(currentAssetName, "firmware.bin") == 0;
   if (!current.firmwareFound && matchesFirmware) {
     memcpy(current.firmwareUrl, currentAssetUrl, sizeof(current.firmwareUrl));
+    memcpy(current.firmwareApiUrl, currentAssetApiUrl, sizeof(current.firmwareApiUrl));
     memcpy(current.firmwareSha256, currentAssetSha256, sizeof(current.firmwareSha256));
     current.firmwareSize = currentAssetSize;
     current.firmwareFound = true;
   }
   currentAssetName[0] = '\0';
   currentAssetUrl[0] = '\0';
+  currentAssetApiUrl[0] = '\0';
   currentAssetSha256[0] = '\0';
   currentAssetSize = 0;
 }
@@ -108,6 +113,8 @@ void ReleaseJsonParser::sOnKey(void* ctx, const char* key, size_t len) {
           self->lastKey = LastKey::ASSET_NAME;
         else if (len == 20 && memcmp(key, "browser_download_url", 20) == 0)
           self->lastKey = LastKey::ASSET_URL;
+        else if (len == 3 && memcmp(key, "url", 3) == 0)
+          self->lastKey = LastKey::ASSET_API_URL;
         else if (len == 4 && memcmp(key, "size", 4) == 0)
           self->lastKey = LastKey::ASSET_SIZE;
         else if (len == 6 && memcmp(key, "sha256", 6) == 0)
@@ -140,6 +147,12 @@ void ReleaseJsonParser::sOnString(void* ctx, const char* value, size_t len) {
     case LastKey::ASSET_URL:
       if (self->position == Position::IN_ASSET_OBJECT && self->assetDepth == 1)
         safeCopy(self->currentAssetUrl, sizeof(self->currentAssetUrl), value, len);
+      break;
+    case LastKey::ASSET_API_URL:
+      // A cut-off address would name another asset or none: keep it whole or not at all.
+      if (self->position == Position::IN_ASSET_OBJECT && self->assetDepth == 1 &&
+          len < sizeof(self->currentAssetApiUrl))
+        safeCopy(self->currentAssetApiUrl, sizeof(self->currentAssetApiUrl), value, len);
       break;
     case LastKey::ASSET_SHA256:
       if (self->position == Position::IN_ASSET_OBJECT && self->assetDepth == 1)
@@ -186,6 +199,7 @@ void ReleaseJsonParser::sOnObjectStart(void* ctx) {
       self->assetDepth = 1;
       self->currentAssetName[0] = '\0';
       self->currentAssetUrl[0] = '\0';
+      self->currentAssetApiUrl[0] = '\0';
       self->currentAssetSha256[0] = '\0';
       self->currentAssetSize = 0;
       self->lastKey = LastKey::NONE;

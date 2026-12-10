@@ -26,6 +26,13 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "mbedtls/sha256.h"
 #include "network/HttpDownloader.h"
 #include "network/WifiPowerSaveGuard.h"
+#include "util/UrlUtils.h"
+
+// A build given CROSSINK_OTA_TOKEN gets it from a header in the build directory, never on
+// the compiler command line (scripts/git_branch.py, inject_ota_token).
+#ifdef CROSSINK_OTA_TOKEN_HEADER
+#include "OtaToken.generated.h"
+#endif
 
 namespace {
 #ifndef CROSSINK_OTA_RELEASE_URL
@@ -118,6 +125,156 @@ extern esp_err_t esp_crt_bundle_attach(void* conf);
 }
 
 size_t totalBytesReceived = 0;
+
+// GitHub answers a private repository's release requests 404 when the request carries no
+// token or one that cannot read it, 401 for a token it no longer accepts and 403 when it
+// refuses the caller (rate limit, revoked access). Logs what to look at and returns true for
+// those. The token itself is never logged.
+bool isGithubAccessDenied(const char* request, const int status) {
+  if (status != 401 && status != 403 && status != 404) return false;
+#ifdef CROSSINK_OTA_TOKEN
+  LOG_ERR("OTA", "%s answered HTTP %d: the update token may have expired or lost access to the releases%s", request,
+          status, status == 404 ? ", or nothing is published" : "");
+#else
+  LOG_ERR("OTA", "%s answered HTTP %d: this build has no update token, or nothing is published", request, status);
+#endif
+  return true;
+}
+
+// What every GitHub API request sends. With a token, the request authenticates and pins the
+// API version; without one it is the anonymous request this firmware always made.
+esp_err_t setGithubRequestHeaders(esp_http_client_handle_t client, const char* accept) {
+  esp_err_t err = esp_http_client_set_header(client, "User-Agent", AppVersion::userAgent());
+#ifdef CROSSINK_OTA_TOKEN
+  if (err == ESP_OK) err = esp_http_client_set_header(client, "Authorization", "Bearer " CROSSINK_OTA_TOKEN);
+  if (err == ESP_OK) err = esp_http_client_set_header(client, "Accept", accept);
+  if (err == ESP_OK) err = esp_http_client_set_header(client, "X-GitHub-Api-Version", "2022-11-28");
+#else
+  (void)accept;
+#endif
+  return err;
+}
+
+#ifdef CROSSINK_OTA_TOKEN
+// A signed asset address runs to about 600-1200 characters; anything longer is refused.
+constexpr size_t OTA_SIGNED_URL_CAPACITY = 2048;
+
+struct LocationCapture {
+  char* value = nullptr;
+  size_t capacity = 0;
+  bool tooLong = false;
+};
+
+// esp_http_client hands response headers to the event handler only; it keeps none of them.
+esp_err_t asset_location_event_handler(esp_http_client_event_t* event) {
+  if (event->event_id != HTTP_EVENT_ON_HEADER || event->header_key == nullptr || event->header_value == nullptr) {
+    return ESP_OK;
+  }
+  if (strcasecmp(event->header_key, "Location") != 0) return ESP_OK;
+
+  auto* capture = static_cast<LocationCapture*>(event->user_data);
+  const size_t length = strlen(event->header_value);
+  if (length >= capture->capacity) {
+    capture->tooLong = true;
+    return ESP_OK;
+  }
+  memcpy(capture->value, event->header_value, length + 1);
+  return ESP_OK;
+}
+
+// True when `url` is HTTPS on the host the release check itself talks to. The token only
+// ever goes there, whatever address a release answer names.
+bool isOnReleaseApiHost(const char* url) {
+  constexpr size_t schemeLength = sizeof("https://") - 1;
+  if (!startsWith(latestReleaseUrl, "https://")) return false;
+  const char* hostEnd = strchr(latestReleaseUrl + schemeLength, '/');
+  if (hostEnd == nullptr) return false;
+  // Through the '/' that ends the host, so "api.github.com.example" does not pass.
+  return strncmp(url, latestReleaseUrl, static_cast<size_t>(hostEnd - latestReleaseUrl) + 1) == 0;
+}
+
+enum class AssetLocation {
+  SIGNED_URL,  // `downloadUrl` holds a short-lived address that needs no credentials.
+  DIRECT,      // GitHub serves the bytes from the asset address itself, to an authenticated GET.
+  DENIED,
+  FAILED,
+  OOM,
+};
+
+// A private repository's asset is fetched in two steps: an authenticated GET on its API
+// address, which GitHub answers 302 with a signed address on its storage host, then a plain
+// GET there. The storage host rejects a request that still carries the Authorization header,
+// so the redirect is not followed here: the Location is read, this connection is closed and
+// everything it allocated is freed before the download opens its own.
+AssetLocation resolveAssetDownloadUrl(const std::string& assetApiUrl, std::string& downloadUrl) {
+  if (!isOnReleaseApiHost(assetApiUrl.c_str())) {
+    LOG_ERR("OTA", "Refusing to send the update token to %s", UrlUtils::forLog(assetApiUrl).c_str());
+    return AssetLocation::FAILED;
+  }
+
+  // Fallible and gone when this function returns; the handshake below needs the heap more.
+  auto location = makeUniqueNoThrow<char[]>(OTA_SIGNED_URL_CAPACITY);
+  if (!location) {
+    LOG_ERR("OTA", "OOM for the asset redirect (%zu bytes)", OTA_SIGNED_URL_CAPACITY);
+    return AssetLocation::OOM;
+  }
+  location[0] = '\0';
+  LocationCapture capture;
+  capture.value = location.get();
+  capture.capacity = OTA_SIGNED_URL_CAPACITY;
+
+  esp_http_client_config_t config = {};
+  config.url = assetApiUrl.c_str();
+  config.event_handler = asset_location_event_handler;
+  config.user_data = &capture;
+  // Same sizes as the release check: 4096 for GitHub's response headers, and a request of
+  // about 600 bytes with the longest token in 1024.
+  config.buffer_size = 4096;
+  config.buffer_size_tx = 1024;
+  config.disable_auto_redirect = true;
+  config.crt_bundle_attach = esp_crt_bundle_attach;
+
+  LOG_INF("OTA", "Resolving firmware asset: heap=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  esp_http_client_handle_t client = esp_http_client_init(&config);
+  if (!client) {
+    LOG_ERR("OTA", "HTTP Client Handle Failed");
+    return AssetLocation::FAILED;
+  }
+
+  esp_err_t err = setGithubRequestHeaders(client, "application/octet-stream");
+  // open + fetch_headers stops after the response headers: no redirect is followed and no
+  // body is read, whatever the answer.
+  if (err == ESP_OK) err = esp_http_client_open(client, 0);
+  int status = 0;
+  if (err == ESP_OK) {
+    if (esp_http_client_fetch_headers(client) < 0) err = ESP_FAIL;
+    status = esp_http_client_get_status_code(client);
+  }
+  // Closes the connection and frees the TLS session and both buffers.
+  esp_http_client_cleanup(client);
+  if (err != ESP_OK) {
+    LOG_ERR("OTA", "Asset request failed: %s", esp_err_to_name(err));
+    return AssetLocation::FAILED;
+  }
+
+  if (isGithubAccessDenied("Asset request", status)) return AssetLocation::DENIED;
+  if (status == 200) return AssetLocation::DIRECT;
+  if (status != 302 && status != 301 && status != 307 && status != 308) {
+    LOG_ERR("OTA", "Asset request answered HTTP %d", status);
+    return AssetLocation::FAILED;
+  }
+  if (capture.tooLong || !startsWith(location.get(), "https://")) {
+    LOG_ERR("OTA", "Asset redirect has no usable Location (%s)", capture.tooLong ? "too long" : "missing or not HTTPS");
+    return AssetLocation::FAILED;
+  }
+
+  // The one copy the download needs; the query string is the signature, so it is not logged.
+  downloadUrl.assign(location.get());
+  LOG_INF("OTA", "Firmware asset is at %s (%zu-character address)", UrlUtils::forLog(downloadUrl).c_str(),
+          downloadUrl.size());
+  return AssetLocation::SIGNED_URL;
+}
+#endif
 
 struct OtaInstallContext {
   size_t* processedSize = nullptr;
@@ -275,7 +432,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     return INTERNAL_UPDATE_ERROR;
   }
 
-  esp_err = esp_http_client_set_header(client_handle, "User-Agent", AppVersion::userAgent());
+  esp_err = setGithubRequestHeaders(client_handle, "application/vnd.github+json");
   if (esp_err != ESP_OK) {
     LOG_ERR("OTA", "esp_http_client_set_header Failed : %s", esp_err_to_name(esp_err));
     esp_http_client_cleanup(client_handle);
@@ -289,13 +446,17 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     return HTTP_ERROR;
   }
 
+  const int releaseStatus = esp_http_client_get_status_code(client_handle);
   esp_err = esp_http_client_cleanup(client_handle);
   if (esp_err != ESP_OK) {
     LOG_ERR("OTA", "esp_http_client_cleanup Failed : %s", esp_err_to_name(esp_err));
     return INTERNAL_UPDATE_ERROR;
   }
 
-  LOG_DBG("OTA", "Response received: %zu bytes total", totalBytesReceived);
+  LOG_DBG("OTA", "Response received: HTTP %d, %zu bytes total", releaseStatus, totalBytesReceived);
+  // GitHub's error answers are JSON objects without a tag: name the cause here instead of
+  // reporting a release that could not be parsed.
+  if (isGithubAccessDenied("Release check", releaseStatus)) return releaseStatus == 404 ? NO_UPDATE : HTTP_ERROR;
 
   // A list leaves the parser on its last release; the one to offer is the newest kept above.
   // Any other answer to the list request (GitHub's rate-limit message, say) is an object and
@@ -323,7 +484,17 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     return NO_UPDATE;
   }
 
+#ifdef CROSSINK_OTA_TOKEN
+  // browser_download_url does not take a token: with one, the asset is fetched through its
+  // API address (installUpdate resolves it into a signed download address).
+  if (release->firmwareApiUrl[0] == '\0') {
+    LOG_ERR("OTA", "Release %s gives no API address for its %s asset", latestVersion.c_str(), firmwareAssetStem);
+    return JSON_PARSE_ERROR;
+  }
+  otaUrl = release->firmwareApiUrl;
+#else
   otaUrl = release->firmwareUrl;
+#endif
   otaSha256 = release->firmwareSha256;
   otaSize = release->firmwareSize;
   totalSize = otaSize;
@@ -414,10 +585,31 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback onProgres
   // manifest supplied a digest that pins the firmware bytes. Older HTTPS
   // releases without a digest retain the verified esp_http_client path.
   if (hasManifestSha256) downloadOptions.transport = HttpDownloader::Transport::WOLFSSL;
-  LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", otaUrl.c_str(), ESP.getFreeHeap(),
-          ESP.getMaxAllocHeap());
+#ifdef CROSSINK_OTA_TOKEN
+  // otaUrl is the asset's API address. Ask GitHub for the signed address behind it first;
+  // that request is over and its buffers are freed before the download below starts.
+  std::string signedUrl;
+  const AssetLocation assetLocation = resolveAssetDownloadUrl(otaUrl, signedUrl);
+  if (assetLocation == AssetLocation::OOM) return OOM_ERROR;
+  if (assetLocation == AssetLocation::DENIED || assetLocation == AssetLocation::FAILED) return HTTP_ERROR;
+  if (isCancellationRequested()) return CANCELLED_ERROR;
+  // GitHub may also serve the asset itself instead of redirecting. That download carries the
+  // token, so it goes over the certificate-checked transport; HttpDownloader sends these
+  // headers to the asset's own origin only, never to a host it is redirected to.
+  std::vector<HttpDownloader::Header> directHeaders;
+  if (assetLocation == AssetLocation::DIRECT) {
+    directHeaders = {{"Authorization", "Bearer " CROSSINK_OTA_TOKEN}, {"Accept", "application/octet-stream"}};
+    downloadOptions.headers = &directHeaders;
+    downloadOptions.transport = HttpDownloader::Transport::ESP_HTTP;
+  }
+  const std::string& downloadUrl = assetLocation == AssetLocation::DIRECT ? otaUrl : signedUrl;
+#else
+  const std::string& downloadUrl = otaUrl;
+#endif
+  LOG_INF("OTA", "Staging firmware download: url=%s heap=%u maxAlloc=%u", UrlUtils::forLog(downloadUrl).c_str(),
+          ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   const auto transferResult = HttpDownloader::downloadToFile(
-      otaUrl, OTA_STAGE_PATH,
+      downloadUrl, OTA_STAGE_PATH,
       [&](const size_t downloaded, const size_t total) {
         if (stagingWork == 0 && total > 0) {
           stagingWork = total;

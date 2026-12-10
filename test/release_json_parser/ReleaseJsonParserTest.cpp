@@ -1075,6 +1075,186 @@ void testResetForgetsReleaseList() {
 }
 
 // ============================================================================
+// Private repository: the asset's API "url" is what gets downloaded
+// ============================================================================
+
+// GET /repos/Springwip/crosspoint-bookorbit/releases/latest as GitHub answers it with a
+// token, trimmed to two assets. In each asset "url" comes first, before "name", and the
+// uploader object nested in it has a "url" of its own.
+static const char* kPrivateRelease = R"({
+  "url": "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/301234567",
+  "assets_url": "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/301234567/assets",
+  "html_url": "https://github.com/Springwip/crosspoint-bookorbit/releases/tag/v2.0.0.2%2Bbookorbit.2",
+  "id": 301234567,
+  "author": {"login": "github-actions[bot]", "id": 41898282, "url": "https://api.github.com/users/github-actions%5Bbot%5D"},
+  "tag_name": "v2.0.0.2+bookorbit.2",
+  "target_commitish": "5df7c6b6a1b2c3d4e5f60718293a4b5c6d7e8f90",
+  "name": "v2.0.0.2+bookorbit.2",
+  "draft": false,
+  "immutable": false,
+  "prerelease": false,
+  "assets": [
+    {
+      "url": "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/assets/412345001",
+      "id": 412345001,
+      "node_id": "RA_kwDOQabcde4YlBnp",
+      "name": "firmware-x3-x4-v2.0.0.2-bookorbit.2.bin",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+        "type": "Bot"
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 6471232,
+      "digest": "sha256:1111111111111111111111111111111111111111111111111111111111111111",
+      "download_count": 0,
+      "created_at": "2026-12-10T16:00:00Z",
+      "updated_at": "2026-12-10T16:00:03Z",
+      "browser_download_url": "https://github.com/Springwip/crosspoint-bookorbit/releases/download/v2.0.0.2%2Bbookorbit.2/firmware-x3-x4-v2.0.0.2-bookorbit.2.bin"
+    },
+    {
+      "url": "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/assets/412345002",
+      "id": 412345002,
+      "node_id": "RA_kwDOQabcde4YlBnq",
+      "name": "firmware-eego_a4-v2.0.0.2-bookorbit.2.bin",
+      "label": "",
+      "uploader": {
+        "login": "github-actions[bot]",
+        "id": 41898282,
+        "url": "https://api.github.com/users/github-actions%5Bbot%5D",
+        "type": "Bot"
+      },
+      "content_type": "application/octet-stream",
+      "state": "uploaded",
+      "size": 6098944,
+      "digest": "sha256:2222222222222222222222222222222222222222222222222222222222222222",
+      "download_count": 0,
+      "created_at": "2026-12-10T16:00:04Z",
+      "updated_at": "2026-12-10T16:00:07Z",
+      "browser_download_url": "https://github.com/Springwip/crosspoint-bookorbit/releases/download/v2.0.0.2%2Bbookorbit.2/firmware-eego_a4-v2.0.0.2-bookorbit.2.bin"
+    }
+  ],
+  "tarball_url": "https://api.github.com/repos/Springwip/crosspoint-bookorbit/tarball/v2.0.0.2+bookorbit.2",
+  "body": "Release notes"
+})";
+
+static bool matchesEegoA4(const char* name) { return strncmp(name, "firmware-eego_a4-", 17) == 0; }
+static bool matchesX3X4(const char* name) { return strncmp(name, "firmware-x3-x4-", 15) == 0; }
+
+static const char kX3X4ApiUrl[] =
+    "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/assets/412345001";
+static const char kEegoA4ApiUrl[] =
+    "https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/assets/412345002";
+
+void testPrivateReleaseKeepsTheMatchingAssetsApiUrl() {
+  printf("testPrivateReleaseKeepsTheMatchingAssetsApiUrl...\n");
+
+  // The wanted asset is the second one: the first asset's "url" must not stick.
+  ReleaseJsonParser second(matchesEegoA4);
+  second.feed(kPrivateRelease, strlen(kPrivateRelease));
+  ASSERT_TRUE(second.foundFirmware());
+  ASSERT_STREQ(second.getTagName(), "v2.0.0.2+bookorbit.2");
+  ASSERT_STREQ(second.getFirmwareApiUrl(), kEegoA4ApiUrl);
+  ASSERT_STREQ(second.release().firmwareApiUrl, kEegoA4ApiUrl);
+  ASSERT_STREQ(second.getFirmwareUrl(),
+               "https://github.com/Springwip/crosspoint-bookorbit/releases/download/v2.0.0.2%2Bbookorbit.2/"
+               "firmware-eego_a4-v2.0.0.2-bookorbit.2.bin");
+  ASSERT_EQ(second.getFirmwareSize(), 6098944u);
+  ASSERT_STREQ(second.getFirmwareSha256(), "2222222222222222222222222222222222222222222222222222222222222222");
+
+  // The wanted asset is the first one: the asset read after it must not replace its "url".
+  ReleaseJsonParser first(matchesX3X4);
+  first.feed(kPrivateRelease, strlen(kPrivateRelease));
+  ASSERT_TRUE(first.foundFirmware());
+  ASSERT_STREQ(first.getFirmwareApiUrl(), kX3X4ApiUrl);
+  ASSERT_EQ(first.getFirmwareSize(), 6471232u);
+  ASSERT_STREQ(first.getFirmwareSha256(), "1111111111111111111111111111111111111111111111111111111111111111");
+
+  printf("  passed\n");
+  PASS();
+}
+
+void testPrivateReleaseChunkedEveryBoundary() {
+  printf("testPrivateReleaseChunkedEveryBoundary...\n");
+
+  for (size_t chunk : {1u, 7u, 64u, 1000u}) {
+    ReleaseJsonParser p(matchesEegoA4);
+    feedChunked(p, kPrivateRelease, chunk);
+    ASSERT_TRUE(p.foundFirmware());
+    ASSERT_STREQ(p.getFirmwareApiUrl(), kEegoA4ApiUrl);
+  }
+
+  printf("  passed\n");
+  PASS();
+}
+
+void testAssetWithoutApiUrlLeavesItEmpty() {
+  printf("testAssetWithoutApiUrlLeavesItEmpty...\n");
+
+  // The matching asset has no "url": the one of the asset before it must not be reported.
+  static const char* noUrl = R"({"tag_name":"v1.0.0","assets":[
+    {"url":"https://api.github.com/repos/o/r/releases/assets/1","name":"notes.txt","size":1},
+    {"name":"firmware.bin","size":2,"browser_download_url":"https://example.com/firmware.bin"}]})";
+  ReleaseJsonParser p;
+  p.feed(noUrl, strlen(noUrl));
+  ASSERT_TRUE(p.foundFirmware());
+  ASSERT_STREQ(p.getFirmwareApiUrl(), "");
+  ASSERT_STREQ(p.getFirmwareUrl(), "https://example.com/firmware.bin");
+
+  // One that does not fit is dropped rather than cut short: a truncated address would
+  // name another asset.
+  const std::string longUrl = "https://api.github.com/repos/o/r/releases/assets/" + std::string(200, '9');
+  const std::string tooLong =
+      R"({"tag_name":"v1.0.0","assets":[{"url":")" + longUrl + R"(","name":"firmware.bin","size":2}]})";
+  ReleaseJsonParser q;
+  q.feed(tooLong.c_str(), tooLong.size());
+  ASSERT_TRUE(q.foundFirmware());
+  ASSERT_STREQ(q.getFirmwareApiUrl(), "");
+
+  printf("  passed\n");
+  PASS();
+}
+
+struct VisitedApiUrls {
+  std::vector<std::string> tags;
+  std::vector<std::string> apiUrls;
+};
+
+static void collectApiUrl(void* ctx, const ReleaseJsonParser::Release& release) {
+  auto* visited = static_cast<VisitedApiUrls*>(ctx);
+  visited->tags.emplace_back(release.tagName);
+  visited->apiUrls.emplace_back(release.firmwareApiUrl);
+}
+
+void testReleaseListReportsEachReleasesOwnApiUrl() {
+  printf("testReleaseListReportsEachReleasesOwnApiUrl...\n");
+
+  // GET /releases?per_page=5: the release above, then an older one whose only asset is for
+  // another device. Its "url" must not be reported, nor the first release's again.
+  const std::string list = std::string("[") + kPrivateRelease +
+                           R"(,{"tag_name":"v2.0.0.1+bookorbit.2","assets":[
+        {"url":"https://api.github.com/repos/Springwip/crosspoint-bookorbit/releases/assets/400000001",
+         "name":"firmware-x3-x4-v2.0.0.1-bookorbit.2.bin","size":5}]}])";
+
+  VisitedApiUrls visited;
+  ReleaseJsonParser p(matchesEegoA4, collectApiUrl, &visited);
+  p.feed(list.c_str(), list.size());
+  ASSERT_TRUE(p.isReleaseList());
+  ASSERT_EQ(visited.tags.size(), 1u);
+  ASSERT_STREQ(visited.tags[0].c_str(), "v2.0.0.2+bookorbit.2");
+  ASSERT_STREQ(visited.apiUrls[0].c_str(), kEegoA4ApiUrl);
+  // The parser is left on the last release, which offered this device nothing.
+  ASSERT_TRUE(!p.foundFirmware());
+  ASSERT_STREQ(p.getFirmwareApiUrl(), "");
+
+  printf("  passed\n");
+  PASS();
+}
+
+// ============================================================================
 
 int main() {
   printf("=== ReleaseJsonParser Tests ===\n\n");
@@ -1120,6 +1300,10 @@ int main() {
   testEmptyReleaseList();
   testSingleReleaseIsNotAList();
   testResetForgetsReleaseList();
+  testPrivateReleaseKeepsTheMatchingAssetsApiUrl();
+  testPrivateReleaseChunkedEveryBoundary();
+  testAssetWithoutApiUrlLeavesItEmpty();
+  testReleaseListReportsEachReleasesOwnApiUrl();
 
   printf("\n=== Results: %d passed, %d failed ===\n", testsPassed, testsFailed);
   return testsFailed > 0 ? 1 : 0;
