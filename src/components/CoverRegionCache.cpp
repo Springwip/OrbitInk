@@ -66,9 +66,9 @@ void CoverRegionCache::forgetMissing() {
 
 CoverRegionCache::Entry* CoverRegionCache::oldest() {
   Entry* found = nullptr;
-  // A minimum search, not a predicate test.
-  // cppcheck-suppress useStlAlgorithm
   for (Entry& entry : entries) {
+    // A minimum search, not a predicate test.
+    // cppcheck-suppress useStlAlgorithm
     if (entry.valid && (found == nullptr || entry.used < found->used)) found = &entry;
   }
   return found;
@@ -79,8 +79,8 @@ void CoverRegionCache::compact() {
   size_t end = 0;
   for (;;) {
     Entry* next = nullptr;
-    // cppcheck-suppress useStlAlgorithm
     for (Entry& entry : entries) {
+      // cppcheck-suppress useStlAlgorithm
       if (entry.valid && entry.offset >= end && (next == nullptr || entry.offset < next->offset)) next = &entry;
     }
     if (next == nullptr) break;
