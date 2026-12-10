@@ -54,14 +54,6 @@ jobs:
         include:
           - environment: default
             firmware: firmware-x3-x4
-          - environment: sticky
-            firmware: firmware-sticky
-          - environment: x4-pro
-            firmware: firmware-x4-pro
-          - environment: x4-classic
-            firmware: firmware-x4-classic
-          - environment: picco
-            firmware: firmware-picco
           - environment: eego_a4
             firmware: firmware-eego_a4
     steps:
@@ -229,8 +221,4 @@ jobs:
             release-firmware/language-template/english_template.yaml
             release-firmware/language-template/language-template.json
             release-firmware/firmware-x3-x4-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-sticky-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-x4-pro-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-x4-classic-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-picco-v${{ env.ASSET_VERSION }}.bin
             release-firmware/firmware-eego_a4-v${{ env.ASSET_VERSION }}.bin
