@@ -82,7 +82,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [default, x4-pro, x4-classic, sticky, eego_a4, eego_a4-debug]
+        # This repository targets the Xteink X3/X4 and the EEGO A4. The other inherited
+        # devices stay buildable (platformio.ini) but are not built here.
+        environment: [default, eego_a4, eego_a4-debug]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -118,22 +120,6 @@ jobs:
           name: firmware-x3-x4
           path: |
             .pio/build/default/firmware-x3-x4.bin
-          if-no-files-found: error
-
-      - name: Upload X4 Pro firmware artifact
-        if: matrix.environment == 'x4-pro'
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-x4-pro
-          path: .pio/build/x4-pro/firmware-x4-pro.bin
-          if-no-files-found: error
-
-      - name: Upload X4 Classic firmware artifact
-        if: matrix.environment == 'x4-classic'
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-x4-classic
-          path: .pio/build/x4-classic/firmware-x4-classic.bin
           if-no-files-found: error
 
   integration:
