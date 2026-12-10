@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "ChapterXPathResolver.h"
+#include "KOReaderXPath.h"
 #include "ProgressMapper.h"
 #include "XmlParserUtils.h"
 
@@ -108,6 +109,65 @@ TEST_F(KOReaderLongChapter, PreservesReoptimizationReasonForMissingSourceMap) {
   EXPECT_FALSE(mapped.valid);
   EXPECT_TRUE(mapped.xpath.empty());
   EXPECT_TRUE(mapped.needsReoptimization);
+}
+
+TEST(KOReaderXPathResolver, AcceptsPlainAndIndexedBodiesFromSync) {
+  for (const auto* root : {"/body", "/body[1]"}) {
+    for (const auto* body : {"/body", "/body[1]"}) {
+      auto xpath = std::string(root) + "/DocFragment[2]" + body + "/div[1]/p[3]/text()[1].4";
+      normalizeEpubBodies(xpath);
+      EXPECT_EQ(xpath, "/body/DocFragment[2]/body/div[1]/p[3]/text()[1].4");
+    }
+  }
+  // Only the two unique bodies lose their index; other paths and indices stay as they are.
+  for (const auto* untouched : {"", "/body[2]/DocFragment[1]/body[1]/p[1]", "/body/DocFragment[3]/body[2]/p[1]",
+                                "/body/DocFragment[3]", "/body[1]", "/html/body[1]/DocFragment[1]/body[1]"}) {
+    std::string xpath = untouched;
+    normalizeEpubBodies(xpath);
+    EXPECT_EQ(xpath, untouched);
+  }
+  std::string chapterStart = "/body[1]/DocFragment[12]/body[1].0";
+  normalizeEpubBodies(chapterStart);
+  EXPECT_EQ(chapterStart, "/body/DocFragment[12]/body.0");
+}
+
+TEST(KOReaderXPathResolver, LocatesHighlightsWithIndexedBodies) {
+  int spine = -1;
+  uint16_t paragraph = 0;
+  ASSERT_TRUE(ProgressMapper::parseXPointerLocation("/body[1]/DocFragment[8]/body[1]/div[2]/p[4]/text()[1].96", spine,
+                                                    paragraph));
+  EXPECT_EQ(spine, 7);
+  EXPECT_EQ(paragraph, 4);
+  ASSERT_TRUE(
+      ProgressMapper::parseXPointerLocation("/body/DocFragment[8]/body/div[2]/p[4]/text()[1].96", spine, paragraph));
+  EXPECT_EQ(spine, 7);
+  EXPECT_EQ(paragraph, 4);
+}
+
+TEST_F(KOReaderLongChapter, IndexedBodiesResolveToTheSamePageAsPlainOnes) {
+  const auto plain =
+      ProgressMapper::toCrossPoint(epub, {"/body/DocFragment[1]/body/section[1]/p[472]/text()[1].1", 0.98f}, 0, 480);
+  const auto indexed = ProgressMapper::toCrossPoint(
+      epub, {"/body[1]/DocFragment[1]/body[1]/section[1]/p[472]/text()[1].1", 0.98f}, 0, 480);
+  EXPECT_TRUE(indexed.valid);
+  EXPECT_EQ(indexed.spineIndex, plain.spineIndex);
+  EXPECT_EQ(indexed.pageNumber, plain.pageNumber);
+  EXPECT_EQ(indexed.hasParagraphIndex, plain.hasParagraphIndex);
+  EXPECT_EQ(indexed.paragraphIndex, plain.paragraphIndex);
+  // A wrong percentage must not matter: the indexed XPointer is what places the page.
+  const auto misleading = ProgressMapper::toCrossPoint(
+      epub, {"/body[1]/DocFragment[1]/body[1]/section[1]/p[472]/text()[1].1", 0.10f}, 0, 480);
+  EXPECT_EQ(misleading.pageNumber, plain.pageNumber);
+}
+
+TEST_F(KOReaderLongChapter, ChapterStartWithZeroOffsetOpensTheFirstPage) {
+  for (const auto* xpath :
+       {"/body/DocFragment[1]/body.0", "/body[1]/DocFragment[1]/body[1].0", "/body/DocFragment[1]/body"}) {
+    // The percentage points near the chapter's end; the chapter-start position wins.
+    const auto position = ProgressMapper::toCrossPoint(epub, {xpath, 0.9f}, 0, 480);
+    EXPECT_EQ(position.spineIndex, 0) << xpath;
+    EXPECT_EQ(position.pageNumber, 0) << xpath;
+  }
 }
 
 TEST(KOReaderXPathResolver, ResolvesExactOffsetWithFullAncestry) {

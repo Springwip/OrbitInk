@@ -9,6 +9,7 @@
 #include "ChapterXPathResolver.h"
 #include "Epub/Section.h"
 #include "Epub/htmlEntities.h"
+#include "KOReaderXPath.h"
 #include "Utf8.h"
 
 namespace {
@@ -87,7 +88,8 @@ bool isChapterStartXPath(const std::string& xpath) {
     return false;
   }
   size_t bodyContentStart = docBodyPos + strlen(kDocBody);
-  if (bodyContentStart == xpath.size()) {
+  // "…/body" and "…/body.0" both sit before the chapter's first node.
+  if (bodyContentStart == xpath.size() || xpath.compare(bodyContentStart, std::string::npos, ".0") == 0) {
     return true;
   }
   if (xpath[bodyContentStart] != '/') {
@@ -975,6 +977,9 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
                                                 const PositionCoordinateSpace coordinateSpace) {
   CrossPointPosition result{};
   KOReaderPosition mappedKoPos = koPos;
+  // Every remote position (KOReader sync, BookOrbit, Nearby, USB) is mapped here: accept
+  // the indexed bodies newer KOReader versions write.
+  normalizeEpubBodies(mappedKoPos.xpath);
   // Percentage-only records have no source locator to translate. They use the
   // approximate whole-book fallback below; real source XPaths still require a map.
   if (coordinateSpace == PositionCoordinateSpace::SourceDocument && !mappedKoPos.xpath.empty()) {
@@ -1101,7 +1106,11 @@ CrossPointPosition ProgressMapper::toCrossPoint(const std::shared_ptr<Epub>& epu
   return result;
 }
 
-bool ProgressMapper::parseXPointerLocation(const std::string& xpath, int& outSpineIndex, uint16_t& outParagraphIndex) {
+bool ProgressMapper::parseXPointerLocation(const std::string& received, int& outSpineIndex,
+                                           uint16_t& outParagraphIndex) {
+  // Highlights and bookmarks made in a newer KOReader carry indexed bodies too.
+  std::string xpath = received;
+  normalizeEpubBodies(xpath);
   const int docFrag = parseIndex(xpath, "/body/DocFragment[");
   if (docFrag < 1) return false;
 
