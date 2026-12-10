@@ -1,8 +1,7 @@
 #pragma once
 
-#include <cstdio>  // the real HalClock.h brings snprintf to ReadingStatsUtils.cpp
-
 #include <cstdint>
+#include <cstdio>  // the real HalClock.h brings snprintf to ReadingStatsUtils.cpp
 
 // Only what ReadingStatsUtils and ReadingDailyMinutes ask of the clock. Starts as a board
 // without a clock chip: getDateTime fails while the system clock is set.

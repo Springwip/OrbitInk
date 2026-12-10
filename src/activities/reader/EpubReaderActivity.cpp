@@ -3485,9 +3485,8 @@ bool EpubReaderActivity::lookaheadPageMatches(const int pageIndex) const {
   // Only a settled section: an active build serves pages (and their text offsets) from its
   // own table, and a finished one replaces the file the slot was read from. A relayout,
   // font or settings change makes a new Section (new instanceId) or a new layout signature.
-  return lookaheadPage.page && section && !section->isBuilding() &&
-         lookaheadPage.sectionId == section->instanceId() && lookaheadPage.pageIndex == pageIndex &&
-         lookaheadPage.layoutSignature == section->layoutSignature() &&
+  return lookaheadPage.page && section && !section->isBuilding() && lookaheadPage.sectionId == section->instanceId() &&
+         lookaheadPage.pageIndex == pageIndex && lookaheadPage.layoutSignature == section->layoutSignature() &&
          lookaheadPage.partial == section->isPartial();
 }
 
@@ -8805,8 +8804,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     bool composed = false;
     ~RenderTiming() {
       if (composed)
-        READER_RENDER_TIMING_LOG("ERS", "Page render ms: preview=%lu fonts=%lu draw=%lu display=%lu total=%lu", previewDone - started,
-                fontsDone - previewDone, bwDone - fontsDone, millis() - bwDone, millis() - started);
+        READER_RENDER_TIMING_LOG("ERS", "Page render ms: preview=%lu fonts=%lu draw=%lu display=%lu total=%lu",
+                                 previewDone - started, fontsDone - previewDone, bwDone - fontsDone, millis() - bwDone,
+                                 millis() - started);
     }
   } timing;
 #endif
