@@ -9,6 +9,8 @@
 #include "BackgroundBuildMemoryGuard.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <FontCacheManager.h>
+
+#include "IdleTtfLookahead.h"
 #endif
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
@@ -232,13 +234,12 @@ class EpubReaderActivity final : public Activity {
   FontCacheManager::IdleScalableJob idleTtfJob;
   std::atomic<bool> idleTtfReady{false};
   const Section* idleTtfSection = nullptr;
-  int idleTtfSpine = -1;
-  int idleTtfVisiblePage = -1;
+  // Which pages to prepare next: ahead of the visible one, or behind it after a backward turn.
+  IdleTtfLookahead idleTtfLookahead;
   int idleTtfFont = 0;
-  uint8_t idleTtfOffset = 1;
   void idlePrewarmTtf(int fontId, FontCacheManager& manager);
   // One-slot cache of the page after the visible one, filled by the idle lookahead that
-  // loads it anyway to prewarm glyphs, and taken by the next render() instead of a second
+  // loads it anyway to prewarm glyphs when reading forward, and taken by the next render() instead of a second
   // SD read. S3 boards only: on the C3 a held page (a few KB of internal heap) would sit
   // through menus, dictionary and Wi-Fi sync flows whose heap floors are already tight.
   struct LookaheadPage {

@@ -19,7 +19,8 @@ assert render.index("idleTtfReady.store(false") < render.index("idleTtfReady.sto
 header = (root / "src/activities/reader/EpubReaderActivity.h").read_text()
 request = header[header.index("void requestUpdate(bool immediate"):]
 assert request.index("idleTtfReady.store(false") < request.index("Activity::requestUpdate(immediate)")
-code = r'''
+lookahead = (root / "src/activities/reader/IdleTtfLookahead.h").read_text()
+code = lookahead.replace("#pragma once", "") + r'''
 #include <atomic>
 #include <cassert>
 #include <cstdint>
@@ -52,17 +53,23 @@ struct Page {
   bool renderText(Renderer&, int, int, int, bool, bool (*stop)(void*), void* ctx) const { return !stop(ctx); }
 };
 struct Section {
-  int currentPage = 0, pageCount = 10, loads = 0;
+  int currentPage = 0, pageCount = 10, loads = 0, lastLoaded = -1;
   bool building = false, failed = false;
   bool isBuilding() { return building; }
-  std::unique_ptr<Page> loadPage(int) { ++loads; return failed ? nullptr : std::make_unique<Page>(); }
+  std::unique_ptr<Page> loadPage(int index) { ++loads; lastLoaded = index; return failed ? nullptr : std::make_unique<Page>(); }
 };
 struct EpubReaderActivity {
   std::unique_ptr<Section> section = std::make_unique<Section>();
   std::atomic<bool> idleTtfReady{true}, pageBufferStale{false};
   const Section* idleTtfSection = section.get();
-  int currentSpineIndex = 0, idleTtfSpine = 0, idleTtfVisiblePage = 0, idleTtfFont = 1;
-  uint8_t idleTtfOffset = 1;
+  int currentSpineIndex = 0, idleTtfFont = 1;
+  IdleTtfLookahead idleTtfLookahead;
+  EpubReaderActivity() { idleTtfLookahead.presented(0, 0, section->pageCount); }
+  // What render() does once a page is on the panel.
+  void present(int page) {
+    section->currentPage = page;
+    idleTtfLookahead.presented(currentSpineIndex, page, section->pageCount);
+  }
   bool activeFootnotePreview = false, automaticPageTurnActive = false;
   Renderer renderer;
   struct Input { bool pending = false; bool hasPendingActivity() const { return pending; } } mappedInput;
@@ -94,13 +101,44 @@ int main() {
   blocked([](auto& r) { r.activeFootnotePreview = true; });
   blocked([](auto& r) { r.automaticPageTurnActive = true; });
   blocked([](auto& r) { r.mappedInput.pending = true; });
-  blocked([](auto& r) { r.idleTtfOffset = 6; });
+  blocked([](auto& r) { for (int i = 0; i < 5; ++i) r.idleTtfLookahead.advance(); });
   blocked([](auto& r) { r.section->pageCount = 1; });
   edge = true; blocked([](auto&) {}); edge = false;
   MemoryBudget::heap = false; blocked([](auto&) {}); MemoryBudget::heap = true;
   EpubReaderActivity r; FontCacheManager f;
   for (int i = 0; i < 10; ++i) r.idlePrewarmTtf(1, f);
-  assert(f.slices == 5 && r.section->loads == 5 && r.idleTtfOffset == 6);
+  assert(f.slices == 5 && r.section->loads == 5 && r.section->lastLoaded == 5);
+  // Only the page after the visible one is offered to the one-slot page cache.
+  assert(r.retained == 1);
+  // A backward page turn prepares the pages before the new one, and keeps none.
+  EpubReaderActivity back; back.present(7);
+  back.idleTtfLookahead.noteTurn(false, 0, 6); back.present(6);
+  for (int i = 0; i < 10; ++i) back.idlePrewarmTtf(1, f);
+  assert(back.section->loads == 5 && back.section->lastLoaded == 1 && back.retained == 0);
+  // It stops at the chapter's first page.
+  EpubReaderActivity start; start.present(3);
+  start.idleTtfLookahead.noteTurn(false, 0, 2); start.present(2);
+  for (int i = 0; i < 10; ++i) start.idlePrewarmTtf(1, f);
+  assert(start.section->loads == 2 && start.section->lastLoaded == 0);
+  // Entering the previous chapter backwards lands on its last page and keeps going back.
+  EpubReaderActivity previous; previous.currentSpineIndex = 1; previous.present(0);
+  previous.currentSpineIndex = 0; previous.idleTtfLookahead.noteTurn(false, 0, -1); previous.present(9);
+  previous.idlePrewarmTtf(1, f);
+  assert(previous.section->lastLoaded == 8);
+  // A jump to an earlier page, a repaint of page zero and a forward turn all read forward.
+  EpubReaderActivity jump; jump.present(7); jump.present(4);
+  jump.idlePrewarmTtf(1, f); assert(jump.section->lastLoaded == 5);
+  EpubReaderActivity first; first.present(1);
+  first.idleTtfLookahead.noteTurn(false, 0, 0); first.present(0);
+  first.idlePrewarmTtf(1, f); assert(first.section->lastLoaded == 1);
+  EpubReaderActivity forward; forward.present(7);
+  forward.idleTtfLookahead.noteTurn(false, 0, 6); forward.present(6);
+  forward.idleTtfLookahead.noteTurn(true, 0, 7); forward.present(7);
+  forward.idlePrewarmTtf(1, f); assert(forward.section->lastLoaded == 8);
+  // A repaint of the same page keeps the direction.
+  EpubReaderActivity repaint; repaint.present(7);
+  repaint.idleTtfLookahead.noteTurn(false, 0, 6); repaint.present(6); repaint.present(6);
+  repaint.idlePrewarmTtf(1, f); assert(repaint.section->lastLoaded == 5);
   EpubReaderActivity failed; failed.section->failed = true;
   failed.idlePrewarmTtf(1, f); assert(!failed.idleTtfReady && failed.section->loads == 1);
   failed.idlePrewarmTtf(1, f); assert(failed.section->loads == 1);
@@ -108,7 +146,7 @@ int main() {
   raster.idlePrewarmTtf(1, f); assert(!raster.idleTtfReady && raster.idleTtfJob.count == 0);
   EpubReaderActivity resumed; f.result = FontCacheManager::IdleResult::Yielded;
   resumed.idlePrewarmTtf(1, f); resumed.idlePrewarmTtf(1, f);
-  assert(resumed.section->loads == 1 && resumed.idleTtfOffset == 1);
+  assert(resumed.section->loads == 1 && resumed.idleTtfLookahead.targetPage(10) == 1);
 }
 '''
 with tempfile.TemporaryDirectory(prefix="crossink-idle-guards-") as tmp:
