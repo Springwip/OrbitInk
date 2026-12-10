@@ -11,23 +11,20 @@ nav_order: 2
 - Xteink X4 Pro
 - Xteink X4 Classic
 - Seeed Studio Sticky
+- EEGO Reader A4 (primary development target)
 - BOOX Picco (USB installation only, see [BOOX Picco](#boox-picco))
 
 ## Firmware Files
 
-Every path below starts from a `firmware-*.bin` downloaded from **this fork's**
-[releases page](https://github.com/agosez/CrossInk-Bookorbit/releases) — one file per
-device model. CrossInk's own web installer and update feeds only carry upstream builds,
-which have no BookOrbit support. Once this fork is installed,
-`Settings > System > Check for Updates` follows this fork's releases, so later versions
-arrive over the air. Turn on `Settings > System > Include Release Candidates` to be
-offered the test builds published ahead of each release as well.
+This repository does not currently publish firmware releases. For the EEGO A4 development line, build the `eego_a4` environment using the [development guide](./development/getting-started.md). Use only an image built for the exact device model. The [performance notes](./eego-a4-performance.md) also describe the debug build and SD card update path.
+
+The instructions below are inherited installation methods; verify device-specific support before flashing. The [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases) do **not** contain this repository's downstream A4 changes. The inherited OTA configuration also points to upstream, not to Springwip's repository. Do not use OTA to update a downstream build if you intend to retain its optimizations.
 
 ## Web Installation via USB
 
 #### For new installs and updates.
 
-1. Download the `firmware-*.bin` for your device from the releases page.
+1. Obtain the correct `firmware-*.bin` for your device (see [Firmware Files](#firmware-files)).
 2. Open the [CrossPoint flash tools](https://crosspointreader.com/#flash-tools), select
    your device model and choose the custom-firmware option.
 3. Give it the downloaded `firmware-*.bin` and start the flash, keeping the reader
@@ -41,7 +38,7 @@ Picco keeps its factory recovery software next to a single application slot, so 
 has no Wi-Fi or SD card firmware update: each version is installed over USB, and
 only into that slot.
 
-1. Download `firmware-picco-v<version>.bin` from the releases page.
+1. Obtain the matching `firmware-picco-v<version>.bin` (see [Firmware Files](#firmware-files)).
 2. Connect Picco over USB. From the stock firmware, hold Power and Volume Up (+)
    together for more than 10 seconds to enter serial flash mode; a Picco already
    running CrossInk usually does not need this.
@@ -89,7 +86,7 @@ removed.
 
 #### For a device that already runs CrossInk (upstream or this fork). Works on USB-locked devices.
 
-1. Download the `firmware-*.bin` for your device from the releases page.
+1. Obtain the correct `firmware-*.bin` for your device (see [Firmware Files](#firmware-files)).
 2. Place it anywhere on the SD card.
 3. Go to `Settings > System > SD Card Firmware Update`, navigate to the `.bin` file and
    update.
@@ -116,8 +113,7 @@ Install `esptool`:
 pip3 install esptool
 ```
 
-Download the `firmware-*.bin` file from the
-[releases page](https://github.com/agosez/CrossInk-Bookorbit/releases), then connect
+Obtain the correct `firmware-*.bin` (see [Firmware Files](#firmware-files)), then connect
 your device with USB-C.
 
 Find the device port:

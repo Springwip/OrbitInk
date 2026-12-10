@@ -5,6 +5,8 @@ nav_order: 11
 
 # Languages
 
+The on-device language and hyphenation system is inherited from CrossInk. This repository does not currently publish its own release archives or language packs. For local builds, verify pack compatibility; the upstream release links below are reference sources, not Springwip release channels.
+
 CrossInk includes English. You can download other menu languages on the reader
 or install them from your SD card. You can also edit a translation or create your
 own.
@@ -43,7 +45,7 @@ Keep a separate copy of any translation you want to save.
 ## Install a language from SD
 
 1. Download `crossink-languages-<version>.zip` for your firmware from the
-   [releases page](https://github.com/agosez/CrossInk-Bookorbit/releases).
+   [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases).
 2. Unzip it and copy the `.crossink/languages` folder to the root of your SD
    card. You only need the language files you want. Turn on **Show hidden files**
    in your file manager if you cannot see the `.crossink` folder.
