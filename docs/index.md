@@ -17,7 +17,7 @@ The project currently has no published releases of its own. The inherited OTA fe
 - [User Guide](./user-guide.md)
 - [Installation](./installation.md)
 - [SD Card Fonts](./sd-card-fonts.md)
-- [Scalable Fonts (Sticky, X4 Classic, X4 Pro)](./scalable-fonts.md)
+- [Scalable Fonts (EEGO A4)](./scalable-fonts.md)
 - [Reader Features](./reader-features.md)
 - [BookOrbit integration](./bookorbit-integration.md)
 - [BookOrbit Home](./bookorbit-home.md)
@@ -31,7 +31,6 @@ The project currently has no published releases of its own. The inherited OTA fe
 - [Data Cache](./data-cache.md)
 - [Languages](./languages.md)
 - [Plugins](./sd-plugins.md)
-- [BOOX Picco](./picco.md)
 - [Web Server Guide](./webserver.md)
 - [Troubleshooting](./troubleshooting.md)
 
