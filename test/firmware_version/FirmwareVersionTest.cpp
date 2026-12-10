@@ -60,6 +60,33 @@ TEST(FirmwareVersionTest, LeavesWorkflowCandidateTagsOutOfTheOrder) {
   EXPECT_EQ(compare("v1.6.1+bookorbit.5", "rc-1.6.1-bookorbit.5-a2b44bd"), 0);
 }
 
+// This repository numbers its own releases in a fourth segment, ahead of the base's
+// '+bookorbit.N': <CrossInk version>.<own counter>+bookorbit.<base counter>. The counter keeps
+// growing across base changes, and an EEGO A4 names itself with the '-eego_a4' suffix.
+TEST(FirmwareVersionTest, OrdersThisRepositorysReleasesByTheFourthSegment) {
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2", "2.0.0.1-bookorbit.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.0.0.1+bookorbit.2", "2.0.0.2-bookorbit.2-eego_a4"), -1);
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2", "2.0.0.2-bookorbit.2-eego_a4"), 0);
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2", "2.0.0.2-bookorbit.2"), 0);
+  // A dev build keeps the '+' and compares equal to the release it was cut from.
+  EXPECT_EQ(compare("v2.0.0.1+bookorbit.2", "2.0.0.1+bookorbit.2-dev+main"), 0);
+  // The base's own counter moved along with ours.
+  EXPECT_EQ(compare("v2.0.0.3+bookorbit.3", "2.0.0.2-bookorbit.2-eego_a4"), 1);
+  // A new base version wins over any counter of the previous one.
+  EXPECT_EQ(compare("v2.0.1.4+bookorbit.1", "2.0.0.3-bookorbit.3"), 1);
+  EXPECT_EQ(compare("v2.0.0.3+bookorbit.3", "2.0.1.4-bookorbit.1-eego_a4"), -1);
+  // The first release with a fourth segment is newer than the three-segment one before it.
+  EXPECT_EQ(compare("v2.0.0.1+bookorbit.2", "2.0.0-bookorbit.2-eego_a4"), 1);
+}
+
+TEST(FirmwareVersionTest, OffersACandidateOfTheNextFourthSegmentThenItsFinal) {
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2-rc1", "2.0.0.1-bookorbit.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2-rc2", "2.0.0.2-bookorbit.2-rc1-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2", "2.0.0.2-bookorbit.2-rc2-eego_a4"), 1);
+  // A device on the final is never taken back to one of its candidates.
+  EXPECT_EQ(compare("v2.0.0.2+bookorbit.2-rc2", "2.0.0.2-bookorbit.2-eego_a4"), -1);
+}
+
 // The release-list check keeps whichever listed tag compares highest, so the order has to
 // hold between any two of them, not only against the installed firmware.
 TEST(FirmwareVersionTest, IsAConsistentOrderAcrossReleaseTags) {
