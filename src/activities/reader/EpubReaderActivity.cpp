@@ -5071,6 +5071,10 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
         // here raced the render task's, which flushed the build file this task had just closed
         // (HalFile::flush asserting on a null impl -- a panic mid-sync, seen on an X3).
         RenderLock lock(*this);
+        // A still-indexing chapter keeps its temp file and the chapter HTML open. Mapping the
+        // position below reopens the book, and SdFat can refuse a further open meanwhile:
+        // close them first. The build resumes from its saved offset if the reader comes back.
+        if (section) section->releaseBuildFile();
         const int currentPage = section ? section->currentPage : nextPageNumber;
         // estimatedTotalPages, never pageCount: with incremental indexing pageCount is only
         // the built-so-far watermark, and a partial total inflates the uploaded percentage.
@@ -10107,6 +10111,9 @@ bool EpubReaderActivity::checkpointReadingStatsBeforeRestart() {
 bool EpubReaderActivity::saveProgressBeforeRestart() {
   // Silent network-mode restarts skip onExit(); coordinate with the render task.
   RenderLock lock(*this);
+  // The stats checkpoint opens SD files even when the page position is already saved, so
+  // close a still-indexing chapter's handles before the first write, not only in saveProgress().
+  if (section) section->releaseBuildFile();
   bool saved = checkpointReadingStatsBeforeRestart();
   if (!saveReadingProgress()) {
     LOG_ERR("READER", "Failed to save progress before restart");

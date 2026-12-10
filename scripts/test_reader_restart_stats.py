@@ -46,7 +46,10 @@ struct RenderLock {
   ~RenderLock(){lockHeld=false;}
 };
 struct Book {std::string getPath()const{return "/book.epub";} std::string getCachePath()const{return "/cache";}};
-struct Journal {bool checkpoint(){assert(lockHeld);return !journalFails;}};
+int steps=0, buildFileReleaseStep=0, statsCheckpointStep=0;
+struct Journal {bool checkpoint(){assert(lockHeld);statsCheckpointStep=++steps;return !journalFails;}};
+// A chapter still being indexed: its files must be closed before the first checkpoint write.
+struct BuildingSection {void releaseBuildFile(){assert(lockHeld);buildFileReleaseStep=++steps;}};
 struct Manager {
   void goToCalibreWireless(const std::string&){++transfers;}
   void goToJoinNetworkFileTransfer(const std::string&){++transfers;}
@@ -64,6 +67,7 @@ struct Reader {
   bool progressFails=false,linksFail=false,lowMemoryPartialRestartAttempted=false,automaticPageTurnActive=false;
   int currentSpineIndex=0,resumes=0,updates=0;
   Journal readingSessionJournal;
+  BuildingSection building; BuildingSection* section=&building;
   Reader(){setReadingInterval({{2026,10,23},12,0,0},60);}
   void setReadingInterval(ReadingStatsDateTime start,uint32_t seconds){
     readingSessionDates.reset();
@@ -108,6 +112,7 @@ void reset(){
  bookFails=globalFails=dailyFails=journalFails=s_blockDestructiveSave=restartFails=false;
  bookWrites=globalWrites=dailyFlushes=restarts=armed=transfers=0;
  savedBook={};savedGlobal={};assert(!lockHeld);
+ steps=buildFileReleaseStep=statsCheckpointStep=0;
 }
 '''
 
@@ -175,6 +180,8 @@ int main(){
   assert(savedGlobal.totalReadingSeconds==65 && savedGlobal.totalSessions==1);
  }
  // An old snapshot with the same counts must not hide a failed global write.
+ reset();EpubReaderActivity indexing;assert(indexing.saveProgressBeforeRestart());
+ assert(buildFileReleaseStep>0 && buildFileReleaseStep<statsCheckpointStep);
  reset();EpubReaderActivity stale;assert(stale.saveProgressBeforeRestart());
  globalFails=true;stale.globalStats.totalPagesTurned=9;
  assert(!stale.saveProgressBeforeRestart());
