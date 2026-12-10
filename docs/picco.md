@@ -49,4 +49,4 @@ CrossInk's Wi-Fi and SD-card firmware-update options are unavailable on Picco.
 Use the supported Picco USB installation method for updates too.
 
 To install this fork's Picco firmware, follow
-[Installation > BOOX Picco](./installation.md#boox-picco).
+[Installation > BOOX Picco](https://github.com/agosez/CrossInk-Bookorbit/blob/main/docs/installation.md#boox-picco) in CrossInk BookOrbit.
