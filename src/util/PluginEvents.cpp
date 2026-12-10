@@ -86,12 +86,14 @@ bool writeOutbox(const std::string& path, const char* bytes, size_t size) {
 
 namespace pluginevents {
 
-void refreshSubscriptions() {
+void refreshSubscriptions() { refreshSubscriptions(PluginLocations::scanPlugins()); }
+
+void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered) {
   std::lock_guard<std::mutex> guard(outboxMutex);
   for (auto& sub : subscribers) sub = Subscriber{};
 
   size_t slot = 0;
-  for (const auto& entry : PluginLocations::scanPlugins()) {
+  for (const auto& entry : discovered) {
     if (!entry.hasDevice) continue;
     if (slot >= MAX_EVENT_PLUGINS) {
       LOG_ERR("PEVT", "subscription table full; ignoring %s", entry.name.c_str());

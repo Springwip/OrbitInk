@@ -198,8 +198,7 @@ void readPluginMetadata(const std::string& path, PluginRef& ref, const bool clas
 }
 }  // namespace
 
-std::vector<PluginRef> discoverPlugins() {
-  const auto entries = PluginLocations::scanPlugins();
+std::vector<PluginRef> discoverPlugins(const std::vector<PluginLocations::Entry>& entries) {
   std::vector<PluginRef> plugins;
   plugins.reserve(entries.size());
   for (const auto& e : entries) {
@@ -524,11 +523,14 @@ void PluginCatalogActivity::downloadItem(int index) {
 }
 
 void PluginCatalogActivity::enterPluginPicker() {
-  pluginevents::refreshSubscriptions();
+  // One walk of the SD plugin roots feeds both the event-subscription table and the
+  // picker list, which therefore also describe the same state of the card.
+  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPlugins();
+  pluginevents::refreshSubscriptions(entries);
   Storage.remove(BROWSE_TMP_PATH);
   pendingWork = Work::None;
   closeRouting();
-  installedPlugins = discoverPlugins();
+  installedPlugins = discoverPlugins(entries);
   // Disclose which device events each plugin receives (and so what reading
   // activity it can send off the device). Events precede the optional summary.
   static constexpr StrId EVENT_LABELS[] = {StrId::STR_EVENT_BOOK_OPEN, StrId::STR_EVENT_BOOK_CLOSE,
