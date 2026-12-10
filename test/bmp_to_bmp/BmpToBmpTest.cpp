@@ -1,3 +1,4 @@
+#include <Bitmap.h>
 #include <BmpToBmpConverter.h>
 #include <HalStorage.h>
 #include <Print.h>
@@ -157,6 +158,38 @@ TEST_F(BmpToBmpTest, PreservesNativeGrayLevelsWhenResizing) {
   const Output out = convert(bytes, true, 128, 32);
   for (int y = 0; y < 32; ++y)
     for (int x = 0; x < 128; ++x) EXPECT_EQ(level(out, x, y), 1);
+}
+
+TEST_F(BmpToBmpTest, ReusedBitmapReadsAWiderImageAfterANarrowOne) {
+  // Home's cover cache parses every cover through one Bitmap: a narrow 1bpp cover sizes
+  // the read-ahead window first, then a 24bpp cover has wider rows. 200 rows of 152 bytes
+  // also cross several window refills that end in the middle of a row.
+  struct Shape {
+    int width, height;
+    bool oneBit;
+  };
+  HalFile file(std::vector<uint8_t>{});
+  Bitmap bitmap(file);
+  for (const auto& shape : {Shape{32, 16, true}, Shape{50, 200, false}, Shape{226, 20, false}}) {
+    file = HalFile(splitBmp(shape.width, shape.height, true, shape.oneBit));
+    ASSERT_EQ(bitmap.parseHeaders(), BmpReaderError::Ok);
+    ASSERT_EQ(bitmap.rewindToData(), BmpReaderError::Ok);
+    std::vector<uint8_t> rowBuffer(bitmap.getRowBytes());
+    std::vector<uint8_t> data((bitmap.getWidth() + 3) / 4), black, white;
+    for (int y = 0; y < bitmap.getHeight(); ++y) {
+      ASSERT_EQ(bitmap.readNextRow(data.data(), rowBuffer.data()), BmpReaderError::Ok) << "row " << y;
+      // Top half black, bottom half white: every row must be the one at this position.
+      auto& expected = y < shape.height / 2 ? black : white;
+      if (expected.empty()) expected = data;
+      EXPECT_EQ(data, expected) << "row " << y;
+    }
+    EXPECT_NE(black, white);
+    // A rewind after a partly consumed window starts again from the first row.
+    ASSERT_EQ(bitmap.rewindToData(), BmpReaderError::Ok);
+    ASSERT_EQ(bitmap.readNextRow(data.data(), rowBuffer.data()), BmpReaderError::Ok);
+    EXPECT_EQ(data, black);
+    bitmap.releaseRowWindow();
+  }
 }
 
 TEST_F(BmpToBmpTest, RejectsInvalidSourceAndTruncatedRows) {

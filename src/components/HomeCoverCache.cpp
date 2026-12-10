@@ -64,6 +64,8 @@ bool HomeCoverCache::paint(fui::Rect rect, size_t index, const std::string& path
       drawn = renderer.drawBitmap(coverBitmap, x, y, rect.width, rect.height, cropX, cropY);
     }
     coverFile.close();
+    // This Bitmap lives as long as Home: do not keep its read-ahead window between covers.
+    coverBitmap.releaseRowWindow();
   }
   if (!drawn) {
     renderer.fillRect(rect.x, rect.y, rect.width, rect.height, false);

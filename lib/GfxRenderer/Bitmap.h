@@ -6,6 +6,7 @@
 #include <memory>
 
 #include "BitmapHelpers.h"
+#include "RowWindow.h"
 
 #pragma pack(push, 1)
 struct BmpHeader {
@@ -85,12 +86,16 @@ class Bitmap {
   int getRowBytes() const { return rowBytes; }
   bool is1Bit() const { return bpp == 1; }
   uint16_t getBpp() const { return bpp; }
+  // Frees the read-ahead window. For a Bitmap that outlives the file it reads (Home's
+  // cover cache), so the window is not held while nothing is being drawn.
+  void releaseRowWindow() const { rowWindow_.release(); }
 
  private:
   static uint16_t readLE16(HalFile& f);
   static uint32_t readLE32(HalFile& f);
   uint8_t pixelLuminance(const uint8_t* row, int x) const;
   BmpReaderError readAveragedRow(uint8_t* rowBuffer) const;
+  bool readSequentialRow(uint8_t* rowBuffer) const;
 
   HalFile& file;
   bool dithering = false;
@@ -116,4 +121,15 @@ class Bitmap {
 
   mutable AtkinsonDitherer* atkinsonDitherer = nullptr;
   mutable FloydSteinbergDitherer* fsDitherer = nullptr;
+
+  // Read-ahead window over the raw pixel rows (see RowWindow.h): one file
+  // read serves many rows, so a per-row read's FS-call overhead stops
+  // dominating cover-tile draws. Rule: any code that moves the file must
+  // drop the window first: parseHeaders(), rewindToData(), readRowGray() and
+  // the resampling reader do. The window grows when a reused bitmap parses
+  // wider rows. rowWindowFailed latches until the next parseHeaders() after
+  // an allocation failure and falls back to per-row reads (the behaviour
+  // before the window).
+  mutable RowWindow rowWindow_;
+  mutable bool rowWindowFailed = false;
 };
