@@ -18,6 +18,17 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 - On the EEGO A4, the SD card no longer waits for the screen to finish refreshing, and the reader stays at full speed for 3 seconds after a touch instead of 1, so a tap right after a pause answers sooner.
 - On boards with PSRAM, the BookOrbit catalog keeps 8 pages in memory instead of 2, the file browser lists up to 2000 files without building an index, the dictionary list is scanned once per boot, and the file browser's "finished" badges are kept when a folder is reloaded.
 - On boards with PSRAM (EEGO A4, X4 Pro, Sticky), the reader wastes less time around the page itself. Coming back to the reader menu from one of its screens, or opening the light panel again, no longer refreshes the whole page first only to draw the menu over it. A book that was opened before shows its first page without the "Loading" notice, unless opening takes more than a second. Saving the reading position waits for a pause instead of delaying the next page turn, the reader menu no longer re-reads the dictionary list from the card every time, and each page is found in its chapter with fewer card accesses. The position is still saved before sleep, on exit and before any restart.
+- With a scalable (TTF) font on boards with PSRAM, the reader now prepares the pages in the direction you are reading: after turning back a page, it gets the previous pages ready instead of the next ones, so paging backward is as quick as paging forward.
+- The Library scan is faster on cards with many folders: it no longer reopens each folder after visiting one of its subfolders.
+- Covers, sleep images and other BMP pictures load faster: the reader fetches about a hundred rows of pixels from the SD card at a time instead of one.
+- The Plugins screen opens faster: it reads the plugin folders on the card once instead of twice.
+
+### Fixed
+
+- A book now opens at the position saved by a recent KOReader version on another device. These versions write positions in a slightly different form that the reader did not recognise, so it fell back to the book's percentage and could land several pages away; highlights and bookmarks made there are placed correctly too. A position at the very start of a chapter opens that chapter's first page.
+- Syncing from inside a book while its chapter is still being indexed no longer risks failing to save the reading position: the reader closes the chapter's indexing files first.
+- A possible crash when the Wi-Fi connection gets or loses its address is fixed.
+
 ## [v2.0.0+bookorbit.2] - 2026-12-01
 
 Based on CrossInk v2.0.0.
