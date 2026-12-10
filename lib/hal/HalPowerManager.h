@@ -55,13 +55,10 @@ class HalPowerManager {
   // Touch boards: a tap cannot wake the input wait (no touch IRQ on e.g. the EEGO
   // A4), so stay at full clock through short reading pauses, as CrossPoint does.
   static constexpr unsigned long IDLE_POWER_SAVING_MS = 3000;  // ms
-  // Idle input wait at low clock. Buttons still wake it at once through their ISR.
-  static constexpr uint32_t IDLE_INPUT_WAIT_MS = 20;  // ms
 #else
   static constexpr unsigned long IDLE_POWER_SAVING_MS = 1000;  // ms
-  static constexpr uint32_t IDLE_INPUT_WAIT_MS = 50;  // ms
 #endif
-  static constexpr unsigned long BATTERY_POLL_MS = 30000;      // ms
+  static constexpr unsigned long BATTERY_POLL_MS = 30000;  // ms
 
   void begin();
 

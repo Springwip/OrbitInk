@@ -2379,6 +2379,15 @@ static void idleDisplayWhileAwake() {
 #endif
 }
 
+// Idle input wait at low clock. Buttons wake it at once through their ISR; touch
+// has no interrupt on e.g. the EEGO A4, so touch boards poll more often. Kept here
+// rather than in HalPowerManager, which the simulator replaces with its own.
+#if CROSSINK_APP_CAP_TOUCH
+static constexpr uint32_t IDLE_INPUT_WAIT_MS = 20;
+#else
+static constexpr uint32_t IDLE_INPUT_WAIT_MS = 50;
+#endif
+
 void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
@@ -2754,7 +2763,7 @@ void loop() {
     if (millis() - lastActivityTime >= HalPowerManager::IDLE_POWER_SAVING_MS) {
       // If we've been inactive for a while, increase the delay to save power
       powerManager.setPowerSaving(true);  // Lower CPU frequency after extended inactivity
-      waitForInput(HalPowerManager::IDLE_INPUT_WAIT_MS);
+      waitForInput(IDLE_INPUT_WAIT_MS);
     } else {
       // Short delay to prevent tight loop while still being responsive
       waitForInput(inputPollDelayMs);
