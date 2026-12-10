@@ -11,9 +11,10 @@ The aim is simple: less waiting, fewer unnecessary storage operations, and a rea
 | | |
 | --- | --- |
 | Primary device | **EEGO Reader A4** (ESP32-S3, 8 MB PSRAM, 768 × 552 e-ink display) |
+| Additional release targets | Xteink X3 and X4 (shared firmware build) |
 | Development focus | Reader responsiveness, efficient memory use, storage access and BookOrbit integration |
 | Current development baseline | CrossInk v2.0.0 / CrossInk BookOrbit v2.0.0+bookorbit.2 |
-| Distribution | Source available in this repository to authorized users; no project releases published yet |
+| Distribution | [GitHub Releases](https://github.com/Springwip/crosspoint-bookorbit/releases) for EEGO A4 and X3/X4; first release pending |
 | License | [MIT](LICENSE), with applicable third-party licenses |
 
 ## What makes this project different
@@ -28,6 +29,7 @@ The EEGO A4 performance line adapts the firmware to the capabilities of its hard
 | Storage | Fewer repeated microSD lookups, bulk reads, retained library indexes and independent display/SD bus access on the A4 |
 | Home and library | Cached covers and reading data, deferred metadata work, faster navigation and fewer full scans |
 | Connectivity | Selected network screens open without a restart on the A4 when sufficient memory is available |
+| E-ink display | Updated FreeInk SDK with automatic panel VCOM calibration on the A4, improving static-page clarity on the tested device |
 
 These improvements are documented in the [EEGO A4 performance notes](docs/eego-a4-performance.md) and the [changelog](CHANGELOG.md). They describe implementation changes, not guaranteed speed or battery-life improvements on every device. The latest A4 work is recorded under **Unreleased**.
 
@@ -51,16 +53,25 @@ BookOrbit uses its KOReader-compatible API; a sufficiently recent server and KOR
 | Device | Status in this repository |
 | --- | --- |
 | **EEGO Reader A4** | Primary development and optimization target |
-| Xteink X3 / X4 | Inherited build target; tighter flash and RAM limits |
-| Xteink X4 Pro / X4 Classic | Inherited build targets |
-| Seeed reTerminal Sticky | Inherited build target |
-| BOOX Picco | Inherited build target; USB-only installation |
+| Xteink X3 / X4 | Additional release targets; shared build with tighter flash and RAM limits |
 
-A build target is not a claim of physical testing or release validation. Some optimizations require PSRAM, and device-specific features vary. The X3/X4 build omits OPDS due to flash constraints; the standalone KOReader Sync provider was removed upstream in the BookOrbit line, although BookOrbit itself uses the compatible API.
+X4 Pro, X4 Classic, Seeed reTerminal Sticky and BOOX Picco remain inherited source/build targets, but are no longer included in this project's release or release-candidate workflows.
+
+Release or build targeting is not a claim of physical testing or release validation. Some optimizations require PSRAM, and device-specific features vary. The X3/X4 build omits OPDS due to flash constraints; the standalone KOReader Sync provider was removed upstream in the BookOrbit line, although BookOrbit itself uses the compatible API.
 
 ## Installation and development
 
-**There is currently no release published by this repository.** Do not install a binary from another project expecting it to contain this repository's A4 improvements.
+The [GitHub Releases page](https://github.com/Springwip/crosspoint-bookorbit/releases) is the distribution point for this project. The [stable release workflow](.github/workflows/release.yml) and [release-candidate workflow](.github/workflows/release_candidate.yml) are configured to produce two firmware builds:
+
+| Release asset (stable naming) | Device |
+| --- | --- |
+| `firmware-eego_a4-v<version>.bin` | EEGO Reader A4 |
+| `firmware-x3-x4-v<version>.bin` | Xteink X3 / X4 |
+| `crossink-languages-<version>.zip` | Matching SD-card language and hyphenation packs |
+
+The first release is pending. Until a matching release is published, build from source. Do not use another project's binary expecting it to include this repository's A4 improvements.
+
+Independent over-the-air language catalog publication requires a signing secret and GitHub Pages. Without that configuration, the release workflows skip catalog publication and still package the SD-card language archive. The firmware retains its inherited download catalog.
 
 To build the primary target from source with PlatformIO, follow the [development setup](docs/development/getting-started.md), including the required SDK dependencies, then run:
 
@@ -70,7 +81,7 @@ pio run -e eego_a4
 
 For hardware-specific flashing and recovery precautions, consult the [installation guide](docs/installation.md). The inherited OTA configuration still points to CrossInk BookOrbit's upstream release feed; it is not an independent update channel for this project. Avoid using it to update a local build if you intend to retain the A4 performance changes.
 
-The build configuration and on-device product names remain inherited for now. No firmware or distribution settings are changed by this documentation update.
+On-device product names and the firmware version baseline remain inherited for now. Release binaries and OTA updates are separate: the release workflows target this repository, while the inherited OTA feed still targets upstream.
 
 ## Documentation
 
