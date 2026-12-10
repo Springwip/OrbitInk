@@ -77,6 +77,8 @@ class CoverRegionCache {
   void compact();
   bool ensurePool();
   bool sameView();
+  // The pool as bytes: cppcheck cannot see through HeapByteBuffer and takes get() for void*.
+  uint8_t* poolBytes() const { return static_cast<uint8_t*>(pool.get()); }
 
   GfxRenderer& renderer;
   HeapByteBuffer pool;

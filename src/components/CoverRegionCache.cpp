@@ -31,17 +31,14 @@ uint32_t CoverRegionCache::fileKey(const char* path) {
 
 bool CoverRegionCache::holdsFile(const uint32_t file) const {
   if (file == 0) return false;
-  for (const Entry& entry : entries) {
-    if (entry.valid && entry.file == file) return true;
-  }
-  return false;
+  const auto holds = [file](const Entry& entry) { return entry.valid && entry.file == file; };
+  return std::any_of(entries.begin(), entries.end(), holds);
 }
 
 CoverRegionCache::Entry* CoverRegionCache::find(const uint32_t key) {
-  for (Entry& entry : entries) {
-    if (entry.valid && entry.key == key) return &entry;
-  }
-  return nullptr;
+  const auto matches = [key](const Entry& entry) { return entry.valid && entry.key == key; };
+  const auto found = std::find_if(entries.begin(), entries.end(), matches);
+  return found == entries.end() ? nullptr : &*found;
 }
 
 void CoverRegionCache::invalidate() {
@@ -69,6 +66,8 @@ void CoverRegionCache::forgetMissing() {
 
 CoverRegionCache::Entry* CoverRegionCache::oldest() {
   Entry* found = nullptr;
+  // A minimum search, not a predicate test.
+  // cppcheck-suppress useStlAlgorithm
   for (Entry& entry : entries) {
     if (entry.valid && (found == nullptr || entry.used < found->used)) found = &entry;
   }
@@ -80,12 +79,13 @@ void CoverRegionCache::compact() {
   size_t end = 0;
   for (;;) {
     Entry* next = nullptr;
+    // cppcheck-suppress useStlAlgorithm
     for (Entry& entry : entries) {
       if (entry.valid && entry.offset >= end && (next == nullptr || entry.offset < next->offset)) next = &entry;
     }
     if (next == nullptr) break;
     if (next->offset != end) {
-      memmove(pool.get() + end, pool.get() + next->offset, 2 * next->bytes);
+      memmove(poolBytes() + end, poolBytes() + next->offset, 2 * next->bytes);
       next->offset = end;
     }
     end += 2 * next->bytes;
@@ -155,7 +155,7 @@ bool CoverRegionCache::restore(const uint32_t key) {
   const size_t needed = renderer.getRegionByteSize(x, y, width, height);
   if (needed == 0 || needed > entry.bytes || needed > scratchCapacity) return false;
   uint8_t* const current = scratch.get();
-  const uint8_t* const pixels = pool.get() + entry.offset;
+  const uint8_t* const pixels = poolBytes() + entry.offset;
   const uint8_t* const mask = pixels + entry.bytes;
   if (!renderer.copyRegionToBuffer(x, y, width, height, current, needed)) return false;
   for (size_t i = 0; i < needed; i++) current[i] = static_cast<uint8_t>((current[i] & ~mask[i]) | pixels[i]);
@@ -183,7 +183,7 @@ void CoverRegionCache::store(const uint32_t key, const int x, const int y, const
   entry.valid = false;
   if (!fits && !reserve(entry, needed)) return;
   uint8_t* const original = scratch.get();
-  uint8_t* const pixels = pool.get() + entry.offset;
+  uint8_t* const pixels = poolBytes() + entry.offset;
   uint8_t* const mask = pixels + entry.bytes;
   if (!renderer.copyRegionToBuffer(x, y, width, height, original, needed)) return;
   // The rect's own bits are the ones a black fill and a white fill set differently.

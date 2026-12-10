@@ -104,11 +104,11 @@ void BookOrbitHomeUi::layOut() {
 
   editedPage = -1;
   drawnLayout = -1;
-  const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
+  const BookOrbitHomeSnapshot* serverSnapshot = model.snapshot.get();
   BookOrbitHomePages::DefaultInputs inputs;
   inputs.stats = model.showStats;
-  inputs.badge = snapshot && snapshot->badgeThreshold > 0;
-  inputs.highlight = snapshot && snapshot->highlightText[0] != '\0';
+  inputs.badge = serverSnapshot && serverSnapshot->badgeThreshold > 0;
+  inputs.highlight = serverSnapshot && serverSnapshot->highlightText[0] != '\0';
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     pages[static_cast<size_t>(i)] = BookOrbitHomePages::shownPage(config, i, inputs);
     if (!pageShown(i)) continue;
