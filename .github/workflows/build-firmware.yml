@@ -7,16 +7,13 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Device / PlatformIO environment"
+        description: "Device: eego_a4, its measurement build, or default (Xteink X3/X4)"
         type: choice
         default: eego_a4
         options:
           - eego_a4
           - eego_a4-debug
           - default
-          - x4-pro
-          - x4-classic
-          - sticky
 
 permissions:
   contents: read
