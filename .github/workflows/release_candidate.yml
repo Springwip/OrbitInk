@@ -75,6 +75,8 @@ jobs:
           CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
           CROSSINK_RC_BRANCH: ${{ env.RC_BRANCH_RAW }}
           CROSSINK_RC_HASH: ${{ env.RC_HASH_SHORT }}
+          # Read-only token for this private repository's releases; see release.yml.
+          CROSSINK_OTA_TOKEN: ${{ secrets.OTA_READ_TOKEN }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
       - name: Upload firmware artifact
@@ -84,6 +86,9 @@ jobs:
           path: .pio/build/${{ matrix.environment }}/${{ matrix.firmware }}-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin
           if-no-files-found: error
 
+      # firmware.elf holds the update token in clear when OTA_READ_TOKEN is set, like the
+      # firmware itself. These artifacts are only as private as this repository: do not
+      # attach them to a public issue or share them outside it.
       - name: Upload matching symbols and configuration
         uses: actions/upload-artifact@v7
         with:
