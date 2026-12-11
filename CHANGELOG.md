@@ -66,10 +66,6 @@ build.
   no longer jumps ahead again after a restart.
 - Plugin catalog: a failed reinstall of a dictionary or other bundle logs the step that
   failed; the installed copy is still left untouched.
-- Plugin catalog: reinstalling a dictionary no longer copies the installed files that the
-  download replaces, which kept the screen at 0 % for minutes before the download began.
-  The quick index of a replaced dictionary is rebuilt on the next lookup instead of being
-  carried over, and a cancelled reinstall is no longer logged as an error.
 
 #### Installing over CrossPoint BookOrbit
 

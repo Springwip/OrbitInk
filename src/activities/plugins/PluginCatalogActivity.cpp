@@ -1153,7 +1153,7 @@ HttpDownloader::DownloadError PluginCatalogActivity::downloadBundle(const Item& 
     self->onDownloadProgress(0, 0);
     return self->cancelDownload;
   };
-  if (!PluginBundle::prepare(directory, cancelled, this, &item.files))
+  if (!PluginBundle::prepare(directory, cancelled, this))
     return cancelDownload ? HttpDownloader::ABORTED : HttpDownloader::FILE_ERROR;
   ScopedCleanup cleanup{[&] { PluginBundle::discard(directory); }};
   std::string base = item.base;
