@@ -38,4 +38,5 @@ Galerie en local :
 ```sh
 pio run -e metalio-4plus-simulator
 python3 scripts/simulator_gallery.py   # captures dans .pio/gallery/
+python3 scripts/metalio_readme_gallery.py   # galerie du README, avec un serveur BookOrbit jetable (Docker)
 ```

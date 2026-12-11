@@ -33,6 +33,7 @@ in the history of `lib/I18n/translations/` in this repository.
 | Expat | MIT | `lib/expat/` |
 | OPDS parser portions | See `LICENSE.FreeInk` | `lib/OpdsParser/` |
 | JSZip | MIT or GPLv3 (used under MIT) | `src/network/html/js/jszip.min.js` |
+| EPDiy, Metalio E-Ink 4 Plus port (`beta` branch only, `metalio_eink4plus` build) | LGPL-3.0, MIT (CloudZao), Apache-2.0 (gray waveforms) | `lib/EpdiyMetalio/` (see its `README.md` and `LICENSE`) |
 
 Libraries fetched at build time by PlatformIO (Arduino-ESP32, ESP-IDF, SdFat, wolfSSL,
 JPEGDEC, PNGdec, AnimatedGIF, ArduinoJson, WebSockets and others) keep their own

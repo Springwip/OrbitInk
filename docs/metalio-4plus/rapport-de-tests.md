@@ -29,7 +29,10 @@ BookOrbit, explorateur de fichiers, bibliothèque, menu Transferts, Réglages, p
   297 ppi. Vérification visuelle de chaque capture.
 - ✅ Les images de livres s'affichent correctement. Avant correctif, elles étaient corrompues au-delà de 64 Ko de
   framebuffer ; le rendu de la même page sur le profil X4 Pro (retiré depuis) a servi de référence.
-- ⚠️ Les écrans qui ont besoin d'un serveur BookOrbit ne sont pas encore capturés.
+- ✅ Écrans connectés à BookOrbit capturés (11 décembre 2026) par `scripts/metalio_readme_gallery.py`, contre un
+  serveur BookOrbit jetable (Docker) : accueil BookOrbit synchronisé, bibliothèque, statistiques, lecture,
+  dictionnaire, catalogue distant, personnalisation de l'accueil, réglages. 8 écrans sur 8, montrés dans le README
+  de la branche (`docs/images/metalio-4plus/`). Ce script tourne en local, pas encore en CI.
 
 ## Test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`)
 
