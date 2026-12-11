@@ -85,3 +85,8 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   (`report.txt`) and deletes the diagnostics files.
 - The web portal home page shows the same diagnostics, generates the report and
   downloads the report and the journal.
+- Download missing books, in the sort menu of every BookOrbit catalog list (collection,
+  SmartScope, series, author, shelf, search): the reader fetches the list's books that are
+  not on the card yet, up to 30 per run, one after another, then reports how many it got.
+  A book already at the server's path is recorded instead of downloaded again, and the run
+  stops when the card is full.

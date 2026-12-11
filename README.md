@@ -2,9 +2,9 @@
 
 <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
 
-# OrbitInk
+# OrbitInk Next
 
-**Two readers. One library. One continuous reading experience.**
+**Development branch `develop/orbitink-next`**
 
 Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
@@ -12,118 +12,135 @@ Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
 ---
 
-## Designed around reading
+> **This is not the reference version of OrbitInk.** This branch holds the OrbitInk Next
+> functional program while it is being built. Nothing here is in `main` or in a release,
+> and nothing here has run on a device yet. The official presentation of OrbitInk lives in
+> the README of `main`.
 
-OrbitInk is a personal E-Ink firmware centered on reading comfort, responsiveness, offline access and seamless synchronization with [BookOrbit](https://github.com/bookorbit/bookorbit).
+## Purpose
 
-Its purpose is deliberately narrow: create a coherent reading experience across two carefully selected devices, without the maintenance burden of supporting unrelated hardware.
+OrbitInk is a strictly personal firmware for two readers, the EEGO Reader A4 and the
+Metalio E-Ink 4 Plus, built around reading and synchronization with a self-hosted
+[BookOrbit](https://github.com/bookorbit/bookorbit) server. It offers no support and seeks
+no community.
 
-> Read more. Wait less. Stay in sync.
+OrbitInk Next adds features in six lots, in the order their technical dependencies call
+for. Each lot is developed on this branch, measured against `beta`, documented, and only
+merged with the owner's explicit approval.
 
-## Philosophy
-
-| Principle | Purpose |
+| Branch | Role |
 | --- | --- |
-| **Read** | Put the reading experience first. |
-| **Sync** | Keep reading progress and statistics consistent. |
-| **Optimize** | Make effective use of each device's hardware. |
-| **Simplify** | Reduce unnecessary complexity and distractions. |
-| **Own** | Keep control of the personal reading ecosystem. |
+| `main` | Validated firmware, official presentation |
+| `beta` | Experimental integrations and the Metalio E-Ink 4 Plus port; this branch starts from it and merges it regularly |
+| `develop/orbitink-next` | This program |
 
-## Hardware
+## Status of the six lots
 
-| Device | Development status |
-| --- | --- |
-| **EEGO Reader A4** | Primary device; migration and regression validation |
-| **Metalio E-Ink 4 Plus** | Second device; adaptation and physical validation pending |
+Status words used below: **Planned**, **In development**, **Implemented**, **Automated
+tests**, **Simulator** (checked with the firmware's real renderer in the simulator),
+**Device** (checked on physical hardware), **In main**, **Released**.
 
-OrbitInk targets these two devices exclusively. A common software foundation will support dedicated hardware modules and separate firmware binaries.
-
-## Reading experience
-
-The initial firmware scope includes the following capabilities, subject to migration and validation:
-
-- EPUB reading with configurable typography and layouts.
-- Responsive page rendering and library navigation.
-- Memory-aware caching of glyphs, covers and metadata.
-- Reduced unnecessary microSD operations.
-- Offline reading and local reading statistics.
-- Device-specific display and performance optimizations.
-
-Reliability, reading comfort and battery life take priority over feature count.
-
-## Connected by BookOrbit
-
-BookOrbit is the central service in the OrbitInk ecosystem.
-
-| Capability | Intended scope |
-| --- | --- |
-| Reading progress | Bidirectional synchronization and conflict handling |
-| Reading statistics | Session uploads, goals and streaks |
-| Remote library | Browse and download EPUBs, authors, series, collections and SmartScopes |
-| Home dashboard | Customizable pages, widgets and layouts |
-| Web configuration | Dashboard configuration and preview |
-| Offline mode | Downloaded books, cached data and deferred synchronization |
-
-Connected features use BookOrbit's KOReader-compatible API and require a compatible server and credentials. Standalone reading remains a fundamental requirement.
-
-The personal ecosystem also includes KOReader-compatible reading devices and BookOrbit for iOS, currently used for audiobook listening. Native audiobook playback on the Metalio is a future research area, subject to hardware and API validation. No separate text-to-speech server is required.
-
-## Visual identity
-
-OrbitInk takes its visual cues from ink, paper and editorial typography. Its interface is intended to be calm, readable, monochrome-first and adapted to each display.
-
-| Color | Hex | Purpose |
+| Lot | Scope | Status |
 | --- | --- | --- |
-| Ink Black | `#202020` | Primary text and symbols |
-| Paper White | `#F3F2ED` | Brand background |
-| Graphite | `#626262` | Secondary information |
-| Silver | `#CCCCCC` | Dividers and subtle boundaries |
+| 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
+| 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | In development (2a implemented · Simulator) |
+| 3. Performance & Power | Measured comparisons, power presets | Planned |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | Planned |
+| 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | Planned |
+| 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
-The open book and orbital path represent reading and continuity. The visual system favors clarity, efficient E-Ink rendering and minimal visual noise. Actual display tones depend on the device's rendering capabilities.
+The full audit and technical roadmap (in French) is in
+[docs/orbitink-next/feuille-de-route.md](docs/orbitink-next/feuille-de-route.md).
 
-## Development priorities
+### Lot 1 — OrbitInk Diagnostics
 
-| Priority | Focus |
+Settings > System > Diagnostics.
+
+| Feature | Status |
 | --- | --- |
-| P0 | Stability and data integrity |
-| P0 | Accurate BookOrbit synchronization and statistics |
-| P0 | Preservation of EEGO A4 performance |
-| P1 | Common architecture and Metalio adaptation |
-| P1 | Interface refinement and power efficiency |
-| P1 | Independent build, update and recovery workflows |
-| P2 | Device-specific enhancements |
-| P2 | Native audiobook playback research |
+| Optional SD journal, off by default; level, size (256 KB, 1 MB or 4 MB over three rotating files), buffered writes, anonymization on by default | Implemented · Automated tests · Simulator |
+| Start and sleep history with battery readings | Implemented · Simulator (no battery in the simulator) |
+| Diagnostics Center: memory, firmware space, SD card, VCOM state, battery, BookOrbit sync state, last start, last benchmark | Implemented · Simulator |
+| Reproducible benchmarks (SD, CPU, PSRAM, screen refresh) | Implemented · Simulator (host figures, not device figures) |
+| Anonymized report; deletion of the diagnostics files | Implemented · Simulator |
+| Web portal card, report generation and downloads | Implemented · Simulator |
 
-## Roadmap
+Details, measurements and the device checklist:
+[docs/orbitink-next/lot1-diagnostics.md](docs/orbitink-next/lot1-diagnostics.md).
 
-- [ ] Establish the firmware foundation and verify existing capabilities.
-- [ ] Apply OrbitInk branding across the firmware and web interface.
-- [ ] Consolidate the codebase around the two hardware targets.
-- [ ] Establish independent compilation, testing and update workflows.
-- [ ] Adapt the interface to the Metalio display and controls.
-- [ ] Complete physical validation, performance and power measurements.
-- [ ] Document installation and recovery procedures.
-- [ ] Prepare the first stable release.
+<p>
+<img src="docs/orbitink-next/images/sim-a4-diagnostics-center.png" alt="Diagnostics Center, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-metalio-diagnostics-center.png" alt="Diagnostics Center, Metalio E-Ink 4 Plus simulator" width="240">
+</p>
 
-## Development model
+*Simulator captures: EEGO A4 profile (left) and Metalio E-Ink 4 Plus profile (right).*
 
-| Branch | Purpose |
+### Lot 2 — BookOrbit Advanced
+
+| Feature | Status |
 | --- | --- |
-| `main` | Stable, validated firmware |
-| `beta` | Development and experimental integrations |
+| 2a. Download missing books: from any BookOrbit list (collection, SmartScope, series, author, shelf, search), fetch the books not yet on the card, up to 30 per run | Implemented · Simulator, against a mock BookOrbit server |
+| 2b. Sync history on the device | Planned |
+| 2c. Reading continuity: open a book read elsewhere at its remote position | Planned |
+| 2d. Cloud settings | Planned; needs a device-settings endpoint BookOrbit does not have (documented server requirement, no invented API) |
 
-Development is driven by personal requirements rather than broad hardware coverage or public adoption. External improvements are evaluated selectively for relevance, security, performance and stability.
+Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbit.md).
 
-## Builds and releases
+<p>
+<img src="docs/orbitink-next/images/sim-a4-download-missing.png" alt="Sort menu with Download missing books, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-a4-download-missing-result.png" alt="Download missing books result, EEGO A4 simulator" width="240">
+</p>
 
-OrbitInk is currently in its initial development phase. No stable firmware release is announced at this stage.
+*Simulator captures, EEGO A4 profile.*
 
-Device-specific binaries, installation instructions, recovery procedures and update channels will be documented after verification. Do not install unvalidated builds or use unverified update feeds.
+## Measurements
+
+Release builds compared with `beta` 3414592, measured in the build environment, not on a
+device.
+
+| | EEGO A4 | Metalio E-Ink 4 Plus |
+| --- | --- | --- |
+| Firmware image, `beta` | 6,017,808 B | 6,092,432 B |
+| After lot 1 | 6,049,808 B (+32,000 B) | 6,125,760 B (+33,328 B) |
+| After lot 2a | 6,052,320 B (+2,512 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 501,280 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +552 B | +552 B |
+
+The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
+Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
+headroom on the EEGO A4, and lot 6 adds nothing to the EEGO A4 build.
+
+## Tests
+
+- Native unit tests for the diagnostics library; translation completeness test.
+- The complete native suite shows no new failure against `beta`; the failures that remain
+  also fail on `beta` (see the lot documents).
+- Simulator runs on the EEGO A4 and Metalio E-Ink 4 Plus profiles, and a mock BookOrbit
+  server for lot 2a.
+- No physical validation yet: each lot document lists what must be checked on a device.
+
+## Next steps
+
+1. Lot 2: sync history on the device, reading continuity, the cloud-settings server
+   requirement.
+2. Merge `beta` once `main` and `beta` are synchronized.
+3. Lots 3, 4 and 5, then the lot 6 study.
+4. Device checks on the EEGO A4 for each finished lot.
+
+## Building
+
+PlatformIO environments: `eego_a4`, `eego_a4-debug`, `metalio_eink4plus` (beta, must not be
+flashed before the Metalio on-arrival checks), `simulator`, `metalio-4plus-simulator`. See
+[docs/development/getting-started.md](docs/development/getting-started.md).
+
+Do not install builds from this branch on a reader you depend on.
 
 ## Licensing
 
-OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). Copyright notices and third-party attributions are listed in [NOTICE.md](NOTICE.md). OrbitInk is an independently maintained personal project and is not affiliated with BookOrbit.
+OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). It builds on the
+projects credited, with their copyright notices and third-party attributions, in
+[NOTICE.md](NOTICE.md). OrbitInk is an independently maintained personal project and is not
+affiliated with BookOrbit.
 
 ---
 
@@ -132,7 +149,5 @@ OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). Copyright n
 **ORBITINK**
 
 *Your reading. In sync.*
-
-Maintained by **Springwip**
 
 </div>
