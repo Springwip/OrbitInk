@@ -1,0 +1,34 @@
+name: metalio-probe
+
+on:
+  push:
+    branches: [tools/metalio-probe]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Suite de tests (lanceur, environnement isolé)
+        env:
+          METALIO_PYTHON: python
+        run: ./metalio-probe tests
+      - name: Répétition générale en simulation
+        env:
+          METALIO_PYTHON: python
+        run: ./metalio-probe --simulation --oui --duree-journal 1 --sortie "$RUNNER_TEMP/simulation"
+      - name: Aucun résultat dans l'arbre de travail
+        run: |
+          test -z "$(git status --porcelain)"
+          ! find . -path ./.venv -prune -o \( -name '*.bin' -o -name 'metalio-4plus-*' \) -print | grep .

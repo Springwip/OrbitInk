@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# Lanceur de metalio-probe : prépare un environnement Python isolé puis lance l'assistant.
+#   ./metalio-probe                 assistant interactif (liseuse branchée)
+#   ./metalio-probe --simulation    démonstration sur un appareil simulé
+#   ./metalio-probe --analyser F    réanalyse hors ligne d'une sauvegarde
+#   ./metalio-probe tests           installe les outils de test et lance la suite
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+VENV="$HERE/.venv"
+STAMP="$VENV/.requirements.sha256"
+
+find_python() {
+  local c v
+  for c in "${METALIO_PYTHON:-}" python3.13 python3.12 python3.11 python3.10 \
+           /opt/homebrew/bin/python3 /usr/local/bin/python3 python3; do
+    [ -n "$c" ] || continue
+    command -v "$c" >/dev/null 2>&1 || continue
+    v="$("$c" -c 'import sys; print("%d %d" % sys.version_info[:2])' 2>/dev/null)" || continue
+    set -- $v
+    if [ "$1" -eq 3 ] && [ "$2" -ge 10 ]; then
+      command -v "$c"
+      return 0
+    fi
+  done
+  return 1
+}
+
+hash_of() {
+  if command -v shasum >/dev/null 2>&1; then cat "$@" | shasum -a 256 | cut -d' ' -f1
+  else cat "$@" | sha256sum | cut -d' ' -f1; fi
+}
+
+PY="$(find_python)" || {
+  echo "Python 3.10 ou plus récent est introuvable." >&2
+  echo "Sur macOS : brew install python@3.12   (ou l'installeur de python.org)." >&2
+  echo "Le Python 3.9 livré par Apple ne convient pas à esptool 5." >&2
+  exit 2
+}
+
+REQS=("$HERE/requirements.txt")
+MODE="run"
+if [ "${1:-}" = "tests" ]; then MODE="tests"; REQS+=("$HERE/requirements-dev.txt"); shift; fi
+WANT="$(hash_of "${REQS[@]}")"
+
+FULL="$(hash_of "$HERE/requirements.txt" "$HERE/requirements-dev.txt")"
+HAVE="$(cat "$STAMP" 2>/dev/null || true)"
+# Un environnement préparé pour les tests contient déjà tout ce qu'il faut pour l'assistant.
+if [ "$MODE" = "run" ] && [ "$HAVE" = "$FULL" ]; then WANT="$FULL"; fi
+if [ ! -x "$VENV/bin/python" ] || [ "$HAVE" != "$WANT" ]; then
+  echo "Préparation de l'environnement isolé ($VENV) avec $PY…"
+  "$PY" -m venv "$VENV"
+  "$VENV/bin/python" -m pip install --disable-pip-version-check -q --upgrade pip
+  "$VENV/bin/python" -m pip install --disable-pip-version-check -q -r "${REQS[${#REQS[@]}-1]}"
+  echo "$WANT" > "$STAMP"
+fi
+
+cd "$HERE"
+if [ "$MODE" = "tests" ]; then
+  exec "$VENV/bin/python" -m pytest -q "$@" tests
+fi
+exec "$VENV/bin/python" -m metalio_probe "$@"
