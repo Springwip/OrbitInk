@@ -21,3 +21,13 @@
         <span class="value" id="free-heap"></span>
       </div>
     </div>
+<div class="card" id="diagnostics-card">
+      <h2>Diagnostics</h2>
+      <div id="diagnostics-rows"><div class="info-row"><span class="label">Loading…</span></div></div>
+      <div class="diagnostics-actions">
+        <button class="btn-small btn-add" id="diag-report-btn" onclick="generateDiagnosticsReport()">Generate report</button>
+        <a class="btn-small" id="diag-report-link" href="/api/diagnostics/file?name=report" hidden>Download report</a>
+        <a class="btn-small" id="diag-journal-link" href="/api/diagnostics/file?name=journal" hidden>Download journal</a>
+      </div>
+      <p class="diagnostics-note">The SD journal is set under Settings, System. Reports are anonymized.</p>
+    </div>

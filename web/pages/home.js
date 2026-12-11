@@ -18,3 +18,67 @@ async function fetchStatus() {
 
     // Fetch status on page load
     fetchStatus();
+
+    function diagnosticsRow(label, value) {
+      const row = document.createElement('div');
+      row.className = 'info-row';
+      const name = document.createElement('span');
+      name.className = 'label';
+      name.textContent = label;
+      const text = document.createElement('span');
+      text.className = 'value';
+      text.textContent = value;
+      row.append(name, text);
+      return row;
+    }
+
+    function kib(bytes) {
+      return Number.isFinite(bytes) ? Math.round(bytes / 1024).toLocaleString() + ' KiB' : 'N/A';
+    }
+
+    async function fetchDiagnostics() {
+      const rows = document.getElementById('diagnostics-rows');
+      try {
+        const response = await fetch('/api/diagnostics');
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const d = await response.json();
+        rows.replaceChildren(
+          diagnosticsRow('SD journal', d.journal.enabled
+            ? 'On, ' + kib(d.journal.writtenBytes) + ' written' + (d.journal.droppedLines ? ', ' + d.journal.droppedLines + ' lines dropped' : '')
+            : 'Off'),
+          diagnosticsRow('Internal RAM free / largest', kib(d.memory.internalFree) + ' / ' + kib(d.memory.internalLargest)),
+          diagnosticsRow('PSRAM free / largest', d.memory.psramTotal ? kib(d.memory.psramFree) + ' / ' + kib(d.memory.psramLargest) : 'None'),
+          diagnosticsRow('Firmware image / slot', d.firmware.imageBytes ? kib(d.firmware.imageBytes) + ' / ' + kib(d.firmware.slotBytes) + ' (' + d.firmware.slot + ')' : 'N/A'),
+          diagnosticsRow('VCOM', d.vcom),
+          diagnosticsRow('Battery', d.battery.known ? d.battery.percent + '%' + (d.battery.millivolts ? ', ' + d.battery.millivolts + ' mV' : '') : 'N/A'),
+          diagnosticsRow('BookOrbit sync', d.sync.configured
+            ? d.sync.booksWaiting + ' book(s) waiting, ' + d.sync.parked + ' position(s) parked'
+            : 'No account'),
+          diagnosticsRow('Last start', d.start.reset + (d.start.wake ? ', wake ' + d.start.wake : '')),
+          diagnosticsRow('Last benchmark', d.lastBenchmark || 'None')
+        );
+        document.getElementById('diag-journal-link').hidden = !d.files.journal;
+        document.getElementById('diag-report-link').hidden = !d.files.report;
+      } catch (error) {
+        rows.replaceChildren(diagnosticsRow('Diagnostics', 'Unavailable'));
+        console.error('Error fetching diagnostics:', error);
+      }
+    }
+
+    async function generateDiagnosticsReport() {
+      const button = document.getElementById('diag-report-btn');
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/diagnostics/report', { method: 'POST' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        await fetchDiagnostics();
+        window.location.href = document.getElementById('diag-report-link').href;
+      } catch (error) {
+        console.error('Error generating the report:', error);
+        alert('The report could not be generated. Check the SD card.');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
+    fetchDiagnostics();

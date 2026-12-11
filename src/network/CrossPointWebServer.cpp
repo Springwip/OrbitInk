@@ -23,6 +23,7 @@
 #include <wolfssl/options.h>
 #include <wolfssl/wolfcrypt/hash.h>
 
+#include "diagnostics/Diagnostics.h"
 #include "util/FirmwareIdentity.h"
 #ifdef SIMULATOR
 #include <ArduinoJsonStringCompat.h>
@@ -443,6 +444,9 @@ void CrossPointWebServer::begin() {
         pluginFsUpload.error = "file transfer in progress";
       });
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
+  server->on("/api/diagnostics", HTTP_GET, [this] { handleDiagnostics(); });
+  server->on("/api/diagnostics/report", HTTP_POST, [this] { handleDiagnosticsReport(); });
+  server->on("/api/diagnostics/file", HTTP_GET, [this] { handleDiagnosticsFile(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
   server->on("/download", HTTP_GET, [this] { handleDownload(); });
 
@@ -792,6 +796,89 @@ void CrossPointWebServer::handleNotFound() const {
   server->send(404, "text/plain", message);
 }
 
+void CrossPointWebServer::handleDiagnostics() const {
+  // ~600 B snapshot: heap rather than the web handler's stack.
+  auto snapshot = makeUniqueNoThrow<Diagnostics::Snapshot>();
+  if (!snapshot) {
+    server->send(503, "text/plain", "Out of memory");
+    return;
+  }
+  Diagnostics::capture(*snapshot);
+  const auto& s = *snapshot;
+  JsonDocument doc;
+  doc["journal"]["enabled"] = s.journal.active;
+  doc["journal"]["writtenBytes"] = s.journal.writtenBytes;
+  doc["journal"]["droppedLines"] = s.journal.droppedLines;
+  doc["memory"]["internalFree"] = s.hardware.internalFree;
+  doc["memory"]["internalLargest"] = s.hardware.internalLargest;
+  doc["memory"]["psramTotal"] = s.hardware.psramTotal;
+  doc["memory"]["psramFree"] = s.hardware.psramFree;
+  doc["memory"]["psramLargest"] = s.hardware.psramLargest;
+  doc["firmware"]["imageBytes"] = s.appBytes;
+  doc["firmware"]["slotBytes"] = s.appPartitionBytes;
+  doc["firmware"]["slot"] = s.runningSlot ? s.runningSlot : "";
+  char vcom[64];
+  Diagnostics::describeVcom(s.vcom, vcom, sizeof(vcom));
+  doc["vcom"] = vcom;
+  doc["battery"]["known"] = s.batteryKnown;
+  doc["battery"]["percent"] = s.batteryPercent;
+  doc["battery"]["millivolts"] = s.batteryMillivolts;
+  doc["sync"]["configured"] = s.bookOrbitConfigured;
+  doc["sync"]["booksWaiting"] = s.booksWaiting;
+  doc["sync"]["parked"] = s.parkedPositions;
+  doc["start"]["reset"] = Diagnostics::resetReasonName(s.resetReason);
+  doc["start"]["wake"] = s.wakeRoute ? s.wakeRoute : "";
+  doc["lastBenchmark"] = s.lastBench;
+  doc["files"]["journal"] = Storage.exists(DiagnosticsLog::LOG_PATH);
+  doc["files"]["report"] = Storage.exists(Diagnostics::REPORT_PATH);
+  String body;
+  serializeJson(doc, body);
+  server->send(200, "application/json", body);
+}
+
+// The diagnostics files live under the hidden /.crosspoint folder, which /download refuses
+// unless Show Hidden Files is on. Serve them by name from a fixed list instead.
+void CrossPointWebServer::handleDiagnosticsFile() const {
+  struct Entry {
+    const char* name;
+    const char* path;
+    const char* contentType;
+  };
+  static constexpr Entry FILES[] = {
+      {"report", Diagnostics::REPORT_PATH, "text/plain"},     {"journal", DiagnosticsLog::LOG_PATH, "text/plain"},
+      {"journal1", DiagnosticsLog::LOG_PATH_1, "text/plain"}, {"journal2", DiagnosticsLog::LOG_PATH_2, "text/plain"},
+      {"power", Diagnostics::POWER_PATH, "text/csv"},         {"bench", Diagnostics::BENCH_PATH, "text/csv"},
+  };
+  const String name = server->arg("name");
+  for (const auto& entry : FILES) {
+    if (name != entry.name) continue;
+    if (strcmp(entry.name, "journal") == 0) DiagnosticsLog::flush();
+    HalFile file = Storage.open(entry.path, O_RDONLY);
+    if (!file) {
+      server->send(404, "text/plain", "Not found");
+      return;
+    }
+    const char* slash = strrchr(entry.path, '/');
+    streamAttachment(file, String(slash ? slash + 1 : entry.path), entry.contentType);
+    return;
+  }
+  server->send(400, "text/plain", "Unknown file");
+}
+
+void CrossPointWebServer::handleDiagnosticsReport() const {
+  switch (Diagnostics::exportReport()) {
+    case Diagnostics::ExportResult::Saved:
+      server->send(200, "application/json", "{\"file\":\"/api/diagnostics/file?name=report\"}");
+      return;
+    case Diagnostics::ExportResult::OutOfMemory:
+      server->send(503, "text/plain", "Out of memory");
+      return;
+    default:
+      server->send(500, "text/plain", "Report could not be written");
+      return;
+  }
+}
+
 void CrossPointWebServer::handleStatus() const {
   // Get correct IP based on AP vs STA mode
   const String ipAddr = apMode ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
@@ -1074,9 +1161,13 @@ void CrossPointWebServer::handleDownload() const {
     filename = nameBuf;
   }
 
+  streamAttachment(file, filename, contentType.c_str());
+}
+
+void CrossPointWebServer::streamAttachment(HalFile& file, const String& filename, const char* contentType) const {
   server->setContentLength(file.size());
   server->sendHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
-  server->send(200, contentType.c_str(), "");
+  server->send(200, contentType, "");
 
   NetworkClient client = server->client();
   const size_t chunkSize = 4096;
@@ -2082,6 +2173,8 @@ void CrossPointWebServer::handlePostSettings() {
     return;
   }
 
+  // The portal edits the diagnostics settings too: turn the journal on or off to match.
+  Diagnostics::applySettings();
   LOG_DBG("WEB", "Applied %d setting(s)", applied);
   server->send(200, "text/plain", String("Applied ") + String(applied) + " setting(s)");
   sdFontSystem.releaseRegistry();

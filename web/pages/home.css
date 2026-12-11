@@ -32,3 +32,19 @@ h2 {
         font-size: 0.85em;
         font-weight: 600;
       }
+.diagnostics-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+.diagnostics-actions a.btn-small {
+        text-decoration: none;
+        color: var(--title-color);
+        border: 1px solid var(--border-color);
+      }
+.diagnostics-note {
+        color: var(--label-color);
+        font-size: 0.85em;
+        margin-bottom: 0;
+      }
