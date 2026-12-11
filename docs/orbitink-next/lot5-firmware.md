@@ -193,3 +193,30 @@ La vérification lit l'emplacement par blocs de 4 Ko (tampon libéré ensuite) :
 Limites : seulement deux emplacements (version précédente unique) ; si le chargeur
 d'amorçage refusait l'image choisie, il démarre l'autre emplacement valide (comportement
 ESP-IDF, non vérifié sur l'A4).
+
+### 5c — Compatibilité des données avec la version précédente (vérification)
+
+Demande de Joel (11/12/2026) : vérifier qu'un retour à la version précédente garde les
+données persistantes, les réglages, les caches et les langues.
+
+Lecture du code (`develop/orbitink-next` à 5193d8f contre `main` à 28defb8) :
+
+| Donnée | Résultat |
+| --- | --- |
+| Réglages (`crossink-settings.json`) | Mêmes clés écrites des deux côtés. Les réglages propres à Next (journal de diagnostic) sont des clés JSON en plus : une version plus ancienne les ignore ; si elle réenregistre ses réglages, elle les perd et Next reprend ses valeurs par défaut (journal éteint, anonymisation active). Aucun réglage commun ne change de sens. |
+| Pages d'accueil BookOrbit (`bookorbit_home_pages.bin`, version 4) | Format inchangé. La mise en page « Essentiel » (n° 11) est inconnue d'une version antérieure : une page *personnalisée* qui l'utilise y est ignorée et remplacée par son modèle ; les pages par défaut prennent simplement l'ancien accueil. |
+| Caches EPUB, index de bibliothèque, statistiques, `.qidx` des dictionnaires | Aucune version de format modifiée par Next : réutilisés tels quels. |
+| Fichiers ajoutés par Next (`/.crosspoint/diagnostics/`, `power.csv`, `bench.csv`, `/.crosspoint/backups/`, `/.crossink/server.txt`) | Ignorés par une version antérieure, retrouvés au retour. |
+| Langue | `main` comme `beta` ont l'anglais et le français intégrés : rien à télécharger. Une version encore plus ancienne sans français intégré cherche le paquet sur la carte et, s'il manque, s'affiche en anglais en gardant le choix « français » (comportement de `main`). |
+
+Essai au simulateur (`eego-a4-simulator`, même carte de test pour les deux binaires) :
+Next en français, dictionnaire choisi et indexé, livre ouvert puis avancé ; puis le binaire
+de `main` (28defb8) sur la même carte : démarrage sans erreur autre que les journaux de
+langue habituels, accueil en français (ancienne mise en page), livre rouvert à la même
+page (chapitre 1, 1/4), recherche dans le dictionnaire immédiate avec le `.qidx` construit
+par Next ; puis retour à Next : accueil « Essentiel », même page. Réglages identiques à
+l'octet après l'aller-retour.
+
+Limites : essai sur `main` seulement, pas sur une version plus ancienne ; le simulateur
+n'a pas d'emplacements OTA, le basculement lui-même reste à vérifier sur l'A4 (procédure
+de la section 5c).

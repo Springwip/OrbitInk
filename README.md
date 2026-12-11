@@ -141,6 +141,7 @@ counters read zero. The design reference is [docs/design-system.md](docs/design-
 | 5a. BookOrbit server compatibility in the Diagnostics Center, the report and the web portal, from the server's own `plugin/version` answer | Implemented · Automated tests · Simulator |
 | 5b. Settings copy before each firmware update (OTA and SD card) and on demand, restorable from Settings > System > Settings Backups | Implemented · Automated tests · Simulator |
 | 5c. Previous Version: boot the firmware kept in the other OTA slot after the same image checks as an update file (Settings > System) | Implemented · Simulator (screen only); the slot switch itself needs the device |
+| 5c. Data compatibility with the previous version: settings, Home pages, caches, dictionary indexes and languages read back by `main` and again by this branch on the same card | Checked · Simulator (round trip with `main` 28defb8); see the lot 5 doc for what an older version drops |
 | Update channels; orphan caches; release notes per device | Planned |
 
 Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.md).
@@ -174,7 +175,8 @@ device.
 | After lot 4d | 6,091,488 B (+5,392 B) | not rebuilt yet |
 | After lot 4e | 6,093,280 B (+1,792 B) | not rebuilt yet |
 | After merging `beta` (5efe31b) | 6,135,744 B (+42,464 B, from `beta`: French built in, French hyphenation) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 417,856 B | 427,840 B (after lot 1) |
+| Tabular figures (5193d8f) | 6,135,584 B (−160 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 418,016 B | 427,840 B (after lot 1) |
 | Static RAM change since `beta` | +768 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.

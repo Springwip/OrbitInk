@@ -264,3 +264,26 @@ analyseur de chapitres M4B, client `playback-state`, machine d'états du lecteur
 - Clé d'API BookOrbit sur l'appareil pour l'audio (Lot 6).
 - Tout changement de partitionnement (non prévu).
 - Fusion de `develop/orbitink-next` dans `beta` puis `main`.
+
+## 11. Après OrbitInk Next : rationalisation des thèmes (perspective, rien d'engagé)
+
+Décision de Joel (11/12/2026) : quand l'interface OrbitInk sera aboutie et aura la parité
+fonctionnelle avec les thèmes existants, étudier une interface OrbitInk native et
+personnalisable, éventuellement avec plusieurs préréglages graphiques reposant sur les mêmes
+composants. **Aucune suppression maintenant.**
+
+Préalable, à faire plus tard : un inventaire des thèmes hérités (`src/components/themes/` :
+BaseTheme, Lyra, Minimal, RoundedRaff, Dashboard, et les thèmes BookOrbit), avec pour
+chacun :
+
+- coût flash (symboles par fichier objet dans le `.map` de `eego_a4`) et RAM ;
+- dépendances (polices, icônes générées, réglages, écrans qui testent le thème actif) ;
+- fonctions propres (mises en page, widgets, écrans de veille, réglages qui n'existent
+  que sous ce thème) et ce qu'il faudrait reprendre dans l'interface OrbitInk avant de
+  pouvoir l'enlever ;
+- usage réel par Joel.
+
+Puis, thème par thème, décider s'il reste, devient un préréglage de l'interface OrbitInk,
+est externalisé ou supprimé, seulement si le gain technique (flash, maintenance, tests)
+le justifie. Les réglages déjà enregistrés sur la carte doivent rester lisibles (un thème
+retiré retombe sur l'interface OrbitInk).
