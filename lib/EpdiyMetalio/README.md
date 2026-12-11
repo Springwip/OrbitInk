@@ -24,3 +24,8 @@ rebuild them with a modified version of the library.
   `CMakeLists.txt`; `font.c` is excluded from the build (`library.json`).
 - Added `metalio_sd_hold_default.c`, a weak default for the SD pin-hold release hook the board file calls.
 - `output_lcd/lcd_driver.c`: two LCD clock calls take the LCD group id in Arduino-ESP32 4.0 / ESP-IDF 6.1.1.
+- `bus/metalio_i2c1.c`: on the Metalio E-Ink 4 Plus every I2C device (expander, PMIC, touch, RTC, gauge, IMU) shares
+  SDA0/SCL1. When Arduino's `Wire` has already opened that bus on I2C0, the library reuses it instead of starting a
+  second controller on the same pins, never deletes it and never touches I2C1's registers. Weak
+  `metalio_i2c1_external_lock*()` hooks let the firmware share one lock with its own I2C users. **Not verified on
+  hardware.**

@@ -11,6 +11,11 @@ extern "C" {
 #endif
 
 /* One shared synchronous I2C1 bus. All *_locked calls require this mutex. */
+/* OrbitInk: weak hooks; when external_lock_available() returns true, the lock calls below use them instead of
+   the private mutex. */
+bool metalio_i2c1_external_lock_available(void);
+bool metalio_i2c1_external_lock(int timeout_ms);
+void metalio_i2c1_external_unlock(void);
 bool metalio_i2c1_lock(int timeout_ms);
 bool metalio_i2c1_lock_for_flash(int timeout_ms);
 void metalio_i2c1_unlock(void);

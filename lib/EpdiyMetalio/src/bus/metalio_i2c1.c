@@ -11,6 +11,9 @@ static StaticSemaphore_t s_mu_storage;
 static SemaphoreHandle_t s_mu;
 static portMUX_TYPE s_init_mux = portMUX_INITIALIZER_UNLOCKED;
 static i2c_master_bus_handle_t s_bus;
+/* OrbitInk: true when s_bus is the bus Arduino's Wire opened on I2C0 (same pins); it is then never deleted and
+   I2C1's registers are never touched. */
+static bool s_shared;
 static gpio_num_t s_sda, s_scl;
 #define DEVICE_SLOTS 16
 static struct { uint8_t addr; i2c_master_dev_handle_t handle; } s_devices[DEVICE_SLOTS];
@@ -25,14 +28,21 @@ static void ensure_mu(void) {
     portEXIT_CRITICAL(&s_init_mux);
 }
 
+/* OrbitInk: the firmware overrides these to share one lock with its own I2C users (touch, RTC, gauge, IMU and
+   the button expander sit on the same pins). The defaults keep the vendor's private mutex. */
+__attribute__((weak)) bool metalio_i2c1_external_lock(int timeout_ms) { (void)timeout_ms; return false; }
+__attribute__((weak)) bool metalio_i2c1_external_lock_available(void) { return false; }
+__attribute__((weak)) void metalio_i2c1_external_unlock(void) {}
+
 bool metalio_i2c1_lock(int timeout_ms) {
+    if (metalio_i2c1_external_lock_available()) return metalio_i2c1_external_lock(timeout_ms);
     ensure_mu();
     const TickType_t ticks = timeout_ms < 0 ? portMAX_DELAY : pdMS_TO_TICKS(timeout_ms);
     return s_mu != NULL && xSemaphoreTake(s_mu, ticks) == pdTRUE;
 }
 
 static void quiet_idle_interrupts(void) {
-    if (s_bus == NULL) return; // Do not touch a gated/deleted peripheral.
+    if (s_bus == NULL || s_shared) return; // Do not touch a gated/deleted or unused peripheral.
     /* All transfers are synchronous and share s_mu. The new driver rearms its
        event mask at each transfer/probe; keep the existing flash drain barrier. */
     i2c_ll_disable_intr_mask(I2C_LL_GET_HW(I2C_NUM_1), I2C_LL_INTR_MASK);
@@ -46,6 +56,10 @@ bool metalio_i2c1_lock_for_flash(int timeout_ms) {
 }
 
 void metalio_i2c1_unlock(void) {
+    if (metalio_i2c1_external_lock_available()) {
+        metalio_i2c1_external_unlock();
+        return;
+    }
     if (s_mu != NULL) {
         quiet_idle_interrupts();
         xSemaphoreGive(s_mu);
@@ -85,7 +99,14 @@ esp_err_t metalio_i2c1_init(gpio_num_t sda, gpio_num_t scl) {
     esp_err_t err = ESP_OK;
     if (s_bus != NULL) {
         err = (s_sda == sda && s_scl == scl) ? ESP_OK : ESP_ERR_INVALID_STATE;
+    } else if (i2c_master_get_bus_handle(I2C_NUM_0, &s_bus) == ESP_OK && s_bus != NULL) {
+        /* OrbitInk: Arduino's Wire already drives these pins on I2C0. Share its bus instead of opening a second
+           controller on the same wires; the firmware's board profile guarantees the pins match. */
+        s_shared = true;
+        s_sda = sda; s_scl = scl;
+        ESP_LOGI("MetalioI2C", "sharing the I2C0 bus opened by Wire (SDA=%d SCL=%d)", sda, scl);
     } else {
+        s_bus = NULL;
         recover_i2c_bus_pins(sda, scl);
         const i2c_master_bus_config_t config = {
             .i2c_port = I2C_NUM_1,
@@ -119,7 +140,10 @@ esp_err_t metalio_i2c1_deinit(void) {
             if (err != ESP_OK) break;
             s_devices[i].handle = NULL;
         }
-        if (err == ESP_OK) {
+        if (err == ESP_OK && s_shared) {
+            s_bus = NULL;  // the bus belongs to Wire
+            s_shared = false;
+        } else if (err == ESP_OK) {
             quiet_idle_interrupts();
             err = i2c_del_master_bus(s_bus);
             if (err == ESP_OK) {
