@@ -4,7 +4,7 @@
 
 A personal E-Ink firmware focused on reading performance, simplicity and seamless integration with BookOrbit.
 
-OrbitInk is the successor to [CrossPoint BookOrbit](https://github.com/Springwip/crosspoint-bookorbit). It builds on the CrossPoint Reader family while pursuing an independent identity, a deliberately narrow hardware scope and device-specific optimizations.
+OrbitInk builds on the CrossPoint Reader family while pursuing an independent identity, a deliberately narrow hardware scope and device-specific optimizations.
 
 ## Project status
 
