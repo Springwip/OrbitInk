@@ -23,6 +23,7 @@
 #include <exception>
 #include <filesystem>
 
+#include "AppCapabilities.h"
 #include "AssetDownloadSmokeTest.h"
 #include "BookFontSystem.h"
 #include "BookmarkListSmokeTest.h"
@@ -7808,7 +7809,8 @@ class SimulatorSmokeTest {
         if (HyphenationPackStore::isInstalled("de") != (stage == 1)) fail("Hyphenation boot selection mismatch");
         if (!HyphenationPackStore::hasSource("de")) fail("Hyphenation source was removed");
         if (!Hyphenator::patternIdentity("en")) fail("Built-in English unavailable");
-        if (stage == 0 && HyphenationPackStore::install("fr") != hyphenation_pack::Result::Invalid)
+        if (!Hyphenator::patternIdentity("fr")) fail("Built-in French unavailable");
+        if (stage == 0 && HyphenationPackStore::install("es") != hyphenation_pack::Result::Invalid)
           fail("A renamed pack bypassed language identity validation");
         if (stage == 1) {
           Hyphenator::setPreferredLanguage("GER");
@@ -8474,7 +8476,11 @@ class SimulatorSmokeTest {
         if (APP_STATE.releaseNotesSeen != 0) fail("Leaving Release Notes from Settings changed the seen revision");
         // Saved German that is not installed (upgrade from built-in translations) gets one-click Update,
         // until an update was tried for this revision. English and unknown custom codes never do.
+#if ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
         if (!releaseNotesOfferLanguageUpdate("DE", "EN", 0)) fail("Saved but inactive German should offer Update");
+#else
+        if (releaseNotesOfferLanguageUpdate("DE", "EN", 0)) fail("Language downloads are off: no Update offer");
+#endif
         if (releaseNotesOfferLanguageUpdate("DE", "EN", RELEASE_NOTES_REVISION))
           fail("Update must not be offered again after it was tried");
         if (releaseNotesOfferLanguageUpdate("EN", "EN", 0)) fail("English must not offer Update");
@@ -8511,8 +8517,18 @@ class SimulatorSmokeTest {
           captureStatusBarScreen("release-notes-download-languages");
         }
         activityManager.goHome();
+#if ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
         queueStep("Home before What's New Update", SmokeStep::Start, 4);
         releaseNotesPhase = 9;
+#else
+        // No language catalog: What's New never offers a language download (phases 9-12).
+        queueStep("Home after What's New Install Languages", SmokeStep::Start, 4);
+#if CROSSINK_APP_CAP_TOUCH
+        releaseNotesPhase = 13;
+#else
+        releaseNotesPhase = 17;
+#endif
+#endif
         break;
       }
       case 9:

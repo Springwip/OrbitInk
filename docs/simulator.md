@@ -53,6 +53,24 @@ Place EPUB books in `./fs_/books/` relative to the project root. That maps to th
 
 The mouse drives the touchscreen.
 
+## README Gallery
+
+The screenshots in the README's Interface section (`docs/images/screenshots/`) come from this
+profile. To regenerate them after a UI change:
+
+```sh
+pio run -e eego-a4-simulator   # after test/integration/ci/patch_simulator_package.py eego-a4-simulator
+python3 scripts/readme_gallery.py
+python3 scripts/readme_gallery.py --down   # remove the throwaway BookOrbit server
+```
+
+The script starts a private BookOrbit server with Docker (the integration suite's compose file,
+project `orbitink-gallery`, port 3999), seeds it with the invented books of
+`scripts/readme_gallery_data.py`, lets the firmware sync its Home from it, fills in the reading
+figures a fresh server lacks, then plays one input script per screen under `xvfb-run`. The web
+portal is captured with Node Playwright. `--reuse-card --only <shot>` retakes one screen from the
+last reference card. Everything shown is fictional and drawn by the firmware itself.
+
 ## Cache Note
 
 On first open of an EPUB, an **Indexing...** popup appears while the section cache is built in `.crosspoint/`.

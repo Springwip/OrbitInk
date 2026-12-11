@@ -31,6 +31,20 @@
 #error "CROSSINK_APP_CAP_OPDS must be 0 or 1"
 #endif
 
+// Online interface-language packs (Download Languages, What's New "Update <language>").
+// Off by default: OrbitInk builds English and French into the firmware and publishes no
+// language catalog (docs/development/localization-policy.md). With it off, the Settings
+// row is hidden, What's New never offers a language download, and the language list it
+// opens only switches between built-in languages. SD-card YAML files still work.
+// Hyphenation pack downloads are not affected.
+#ifndef ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
+#define ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS 0
+#endif
+
+#if ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS != 0 && ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS != 1
+#error "ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS must be 0 or 1"
+#endif
+
 // Native simulator BoardConfig deliberately has no FREEINK_CAP_TOUCH macro.
 // Firmware builds must keep the app and SDK capability selections in lockstep.
 #if !defined(SIMULATOR)

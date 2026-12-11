@@ -196,6 +196,39 @@ jobs:
         if: always()
         run: docker compose -f test/integration/docker-compose.yml down -v
 
+  # Interface translations (English, French, European Portuguese): completeness, printf
+  # contracts, encoding, residual English, CrossInk mentions, text drawn without tr(),
+  # built-in and pack size limits, then the language cache and pack generator tests.
+  translations:
+    name: Translations
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Check translations
+        run: python3 scripts/check_translations.py
+
+      - name: Test the translation checker and generators
+        run: |
+          python3 test/scripts/test_check_translations.py
+          python3 test/scripts/test_i18n.py
+          python3 test/scripts/test_language_asset_publication.py
+
+      - name: Language cache and pack tests
+        # GCC 15 reports a false -Warray-bounds in LanguageCacheTest's undersized-
+        # partition case: the inlined write path it flags is never reached, because
+        # put() refuses a partition smaller than three slots before writing (the test
+        # checks that no mutation happened). Keep it a warning, not an error.
+        run: |
+          cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
+          cmake --build build/language-cache -j"$(nproc)"
+          ctest --test-dir build/language-cache --output-on-failure
+
   # This job is used as the PR required actions check, allows for changes to other steps in the future without breaking
   # PR requirements.
   test-status:
@@ -205,6 +238,7 @@ jobs:
       - clang-format
       - cppcheck
       - integration
+      - translations
     if: always()
     runs-on: ubuntu-latest
     steps:

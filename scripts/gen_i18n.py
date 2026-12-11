@@ -149,7 +149,9 @@ def load_translations(
             if code in parsed:
                 raise ValueError(f"Duplicate built-in language code {code}")
             parsed[code] = data
-    missing = selected - parsed.keys()
+    # "All languages" (builtin None) keeps every frozen identity: a language without a
+    # source in this repository simply inherits English. An explicit list still fails.
+    missing = selected - parsed.keys() if builtin is not None else set()
     if missing:
         raise ValueError(f"Missing built-in translation source(s): {', '.join(sorted(missing))}")
     keys = [key for key in english if not key.startswith("_")]
@@ -171,6 +173,21 @@ def load_translations(
             row.append(value)
         translations[key] = row
     return languages, names, keys, translations, inherited
+
+
+def published_languages(translations_dir: str) -> List[str]:
+    """Codes of the languages this repository publishes as downloadable packs.
+
+    English is built in; every other language is published exactly when it has a
+    source file in the translations directory (scripts/generate_language_template.py
+    builds the download catalog from the same files). Only the identity line is read.
+    """
+    codes = {"EN"}
+    for path in sorted(Path(translations_dir).glob("*.yaml")):
+        match = re.search(rb'^_language_code:\s*"([A-Za-z0-9_-]+)"\s*$', path.read_bytes(), re.MULTILINE)
+        if match:
+            codes.add(match.group(1).decode("ascii").upper())
+    return [code for code, _ in known_languages() if code in codes]
 
 
 def known_languages():
@@ -423,6 +440,7 @@ def generate_keys_header(
     output_path: str,
     verbose: bool = False,
     builtin: Optional[Set[str]] = None,
+    published: Optional[List[str]] = None,
 ) -> None:
     """Generate I18nKeys.h.
 
@@ -462,6 +480,18 @@ def generate_keys_header(
     lines.append("constexpr bool isLanguageBuiltIn(Language lang) {")
     lines.append("  switch (lang) {")
     for code in compiled:
+        lines.append(f"    case Language::{code}:")
+    lines.append("      return true;")
+    lines.append("    default:")
+    lines.append("      return false;")
+    lines.append("  }")
+    lines.append("}")
+    lines.append("")
+
+    lines.append("// Languages offered by Download Languages: the packs this repository publishes.")
+    lines.append("constexpr bool isLanguagePublished(Language lang) {")
+    lines.append("  switch (lang) {")
+    for code in (published if published is not None else languages):
         lines.append(f"    case Language::{code}:")
     lines.append("      return true;")
     lines.append("    default:")
@@ -975,6 +1005,7 @@ def main(
             str(out / "I18nKeys.h"),
             verbose,
             builtin,
+            published_languages(translations_dir),
         )
         generate_strings_header(
             languages, language_names, str(out / "I18nStrings.h"), verbose, builtin

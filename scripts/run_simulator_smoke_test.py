@@ -374,7 +374,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             packs.mkdir(parents=True, exist_ok=True)
             data = pack_bytes("de")
             (packs / "hyph-de.cphyph").write_bytes(data)
-            (packs / "hyph-fr.cphyph").write_bytes(data)  # mismatched header identity
+            (packs / "hyph-es.cphyph").write_bytes(data)  # mismatched header identity
             env["CROSSINK_SIMULATOR_SMOKE_HYPHENATION"] = "1"
             env["CROSSINK_HYPHENATION_SMOKE_UI"] = code if args.language_file else "EN"
         if args.hyphenation_captures:

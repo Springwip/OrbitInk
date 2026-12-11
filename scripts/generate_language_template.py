@@ -144,7 +144,8 @@ def generate(version, source_commit=None, status="local-fixture"):
         "englishSourceSha256": sha256(source_bytes), "keysetSha256": keyset_hash,
         "template": {"filename": "english_template.yaml", "sha256": sha256(template)},
         "limits": LIMITS,
-        "languages": languages,
+        # Only the languages this repository publishes: English plus each source file.
+        "languages": [item for item in languages if item["code"] == "EN" or "translation" in item],
         "entries": entries,
     }
     data = (json.dumps(contract, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
