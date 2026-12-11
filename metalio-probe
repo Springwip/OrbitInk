@@ -48,7 +48,7 @@ HAVE="$(cat "$STAMP" 2>/dev/null || true)"
 # Un environnement préparé pour les tests contient déjà tout ce qu'il faut pour l'assistant.
 if [ "$MODE" = "run" ] && [ "$HAVE" = "$FULL" ]; then WANT="$FULL"; fi
 if [ ! -x "$VENV/bin/python" ] || [ "$HAVE" != "$WANT" ]; then
-  echo "Préparation de l'environnement isolé ($VENV) avec $PY…"
+  echo "Préparation de l'environnement isolé (${VENV}) avec ${PY}..."
   "$PY" -m venv "$VENV"
   "$VENV/bin/python" -m pip install --disable-pip-version-check -q --upgrade pip
   "$VENV/bin/python" -m pip install --disable-pip-version-check -q -r "${REQS[${#REQS[@]}-1]}"
