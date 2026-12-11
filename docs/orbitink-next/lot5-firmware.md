@@ -71,7 +71,7 @@ minimale pour le firmware : le verdict ne couvre que `sidecarState`.
 | Besoin | Statut |
 | --- | --- |
 | Canaux de mise à jour | Planifié (aujourd'hui : « Inclure les pré-versions » et mise à jour par carte SD) |
-| Caches orphelins | Planifié |
+| Caches orphelins | Implémenté (5d) |
 | Nouveautés par appareil | Planifié |
 
 ## 5b — Sauvegarde des réglages avant mise à jour, avec restauration
@@ -220,3 +220,63 @@ l'octet après l'aller-retour.
 Limites : essai sur `main` seulement, pas sur une version plus ancienne ; le simulateur
 n'a pas d'emplacements OTA, le basculement lui-même reste à vérifier sur l'A4 (procédure
 de la section 5c).
+
+## 5d — Caches des livres retirés
+
+Statut : Implémenté · Simulateur. Appareil : à valider.
+
+Quand un livre est supprimé ou déplacé hors de la carte, son cache de lecture
+(`/.crosspoint/epub_<hash>/` : sections mises en page, images, table des matières) reste en
+place. Réglages > Système > Fichiers et cache > **Caches des livres retirés** les retrouve
+et libère l'espace :
+
+1. Recherche : chaque `/.crosspoint/epub_*` qui a enregistré le chemin de son livre
+   (fichier de chemin de progression écrit par la synchro) est orphelin si ce chemin
+   n'existe plus sur la carte. La taille comptée est celle des fichiers dérivés seulement.
+2. Écran : « 1,2 Mo peuvent être libérés », « Livres absents de la carte : 3 », « La
+   progression et les statistiques sont conservées. », boutons **Libérer** et **Annuler**.
+3. Libération : `clearBookCachePreservingUserState()` (la fonction déjà utilisée par
+   « Vider le cache » du livre) supprime les fichiers dérivés et garde progression, chemin
+   de progression, statistiques, état de synchro, historique du dictionnaire et réglages du
+   livre. Un livre remis sur la carte au même chemin se rouvre à la même page.
+
+Journal : `[ORPHAN] Found N caches, B bytes` puis `[ORPHAN] Cleaned N caches, B bytes,
+F failed`.
+
+Code : `src/util/OrphanCaches.{h,cpp}` (parcours unique pour la recherche et la
+libération), `src/activities/settings/OrphanCachesActivity.{h,cpp}`,
+`ProgressBookIterator::recordedPath()`, `isBookUserStateFileName()` dans
+`BookCacheUtils`.
+
+Mesures (EEGO A4, build de production) : image 6 145 312 o (+5 120 o par rapport au lot
+4i), RAM statique +24 o. Aucune mémoire hors de l'écran ; la recherche lit les dossiers un
+par un sur la boucle principale (pas de tâche ni de tampon).
+
+Essai au simulateur (`eego-a4-simulator`, carte de test avec trois tomes d'une série) :
+tome 3 ouvert, puis retiré de la carte ; recherche : 1 cache (635 o) ; libération : fichiers
+dérivés supprimés, progression, statistiques, synchro et chemin conservés ; nouvelle
+recherche : aucun cache ; les 14 fichiers des caches des autres livres intacts ; tome 3
+remis sur la carte : il se rouvre. Test de fumée du simulateur complet : réussi.
+
+![Caches des livres retirés, simulateur EEGO A4](images/sim-a4-orphan-caches.png)
+
+*Capture du simulateur `eego-a4-simulator` : trouvés, libérés, retour dans Fichiers et
+cache, nouvelle recherche.*
+
+À vérifier sur l'appareil :
+
+1. Ouvrir un livre, le supprimer de la carte (portail web ou ordinateur), lancer Caches
+   des livres retirés : le livre est compté, la taille est plausible.
+2. Libérer, puis relancer : « Aucun cache de livre retiré ».
+3. Remettre le livre au même chemin : il se rouvre à la même page ; Statistiques garde son
+   temps de lecture ; la synchro BookOrbit reprend sans doublon.
+4. Durée de la recherche avec une grande bibliothèque (plusieurs centaines de caches) :
+   la noter dans le journal de diagnostic.
+
+Limites : seulement les caches EPUB qui ont un fichier de chemin de progression (écrit à
+la première synchro ou sauvegarde de progression) ; un cache sans ce fichier n'est pas
+compté, faute de pouvoir savoir à quel livre il appartient. Les caches XTC et TXT ne sont
+pas traités. Un livre renommé ou déplacé est vu comme retiré (son ancien cache est libéré,
+le nouveau chemin crée un nouveau cache, comme avant). Les fichiers de progression et de
+statistiques des livres retirés restent sur la carte : quelques centaines d'octets par
+livre.

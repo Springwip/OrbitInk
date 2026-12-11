@@ -175,6 +175,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   Choosing a dictionary in the settings or for one book, or installing one from the plugin
   catalog, now builds its index right away with a progress bar, so the first lookup in a
   book is fast. Lookups and the index files are unchanged.
+- Caches of Removed Books, under Settings > System > Files & Cache: finds the reading
+  caches of books that are no longer on the card, shows how much space they take, and
+  frees it on request. Reading progress, statistics and sync state are kept, so a book
+  copied back opens at the same place.
 - French translations of every OrbitInk Next string.
 
 #### Changed

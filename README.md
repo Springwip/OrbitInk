@@ -146,15 +146,17 @@ counters read zero. The design reference is [docs/design-system.md](docs/design-
 | 5b. Settings copy before each firmware update (OTA and SD card) and on demand, restorable from Settings > System > Settings Backups | Implemented · Automated tests · Simulator |
 | 5c. Previous Version: boot the firmware kept in the other OTA slot after the same image checks as an update file (Settings > System) | Implemented · Simulator (screen only); the slot switch itself needs the device |
 | 5c. Data compatibility with the previous version: settings, Home pages, caches, dictionary indexes and languages read back by `main` and again by this branch on the same card | Checked · Simulator (round trip with `main` 28defb8); see the lot 5 doc for what an older version drops |
-| Update channels; orphan caches; release notes per device | Planned |
+| 5d. Caches of Removed Books: find the reading caches of books no longer on the card and free them, keeping progress, statistics and sync state (Settings > System > Files & Cache) | Implemented · Simulator |
+| Update channels; release notes per device | Planned |
 
 Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.md).
 
 <img src="docs/orbitink-next/images/sim-a4-server-compat.png" alt="Diagnostics Center with the BookOrbit server row, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-settings-backups.png" alt="Settings Backups list, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-settings-restore.png" alt="Restore confirmation, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-a4-orphan-caches.png" alt="Caches of Removed Books, EEGO A4 simulator" width="480">
 
-*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): BookOrbit server row (mock server), settings backups and restore confirmation.*
+*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): BookOrbit server row (mock server), settings backups and restore confirmation, caches of removed books (found, freed, scanned again).*
 
 ## Measurements
 
@@ -184,8 +186,9 @@ device.
 | After lot 4g | 6,138,288 B (+2,608 B) | not rebuilt yet |
 | After lot 4h | 6,139,376 B (+1,088 B) | not rebuilt yet |
 | After lot 4i | 6,140,192 B (+816 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 413,408 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +776 B | +552 B (after lot 1) |
+| After lot 5d | 6,145,312 B (+5,120 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 408,288 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +800 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
