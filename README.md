@@ -36,6 +36,23 @@ Its purpose is deliberately narrow: create a coherent reading experience across 
 
 > Read more. Wait less. Stay in sync.
 
+## Acknowledgements — built on the work of others
+
+OrbitInk would not exist without the incredible work of the developers, contributors and communities behind these open-source projects:
+
+- [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) — the foundational e-reader firmware and reading experience.
+- [CrossInk](https://github.com/uxjulia/CrossInk) — firmware enhancements, features and technical improvements.
+- [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) — the integration of BookOrbit into the e-reader experience.
+- [BookOrbit](https://github.com/bookorbit/bookorbit) — the self-hosted reading ecosystem at the heart of my personal setup.
+
+OrbitInk incorporates and adapts code, ideas, features and technical approaches from these projects. It is not a firmware written entirely from scratch, nor do I claim ownership of the original work of their contributors.
+
+My goal is simply to bring these remarkable contributions together, adapt them to my own devices and refine the experience for my personal needs.
+
+A sincere thank you to everyone who contributes their time, expertise and creativity to these projects, and who makes their work available to others.
+
+OrbitInk is independently maintained and is not an official release of, endorsed by, or affiliated with these projects. Their teams are not responsible for providing support for OrbitInk. Original copyright notices and applicable license obligations are preserved in [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).
+
 ## Philosophy
 
 | Principle | Purpose |
