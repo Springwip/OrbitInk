@@ -10,14 +10,14 @@ class GfxRenderer;
 namespace LyraCarouselMetrics {
 constexpr ThemeMetrics makeValues() {
   ThemeMetrics v = LyraMetrics::values;
-  v.listRowHeight = 35;
-  v.menuRowHeight = 64;
-  v.menuSpacing = 8;
+  v.listRowHeight = ORBITINK_UI_PX(35);
+  v.menuRowHeight = ORBITINK_UI_PX(64);
+  v.menuSpacing = ORBITINK_UI_PX(8);
   v.homeTopPadding = 28;
   v.homeCoverHeight = 600;
   v.homeCoverTileHeight = 660;
   v.homeRecentBooksCount = 3;
-  v.keyboardKeyHeight = 56;
+  v.keyboardKeyHeight = ORBITINK_UI_PX(56);
   v.keyboardCenteredText = true;
   return v;
 }

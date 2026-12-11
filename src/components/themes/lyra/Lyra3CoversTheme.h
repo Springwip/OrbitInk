@@ -9,10 +9,10 @@ class GfxRenderer;
 namespace Lyra3CoversMetrics {
 constexpr ThemeMetrics values = [] {
   ThemeMetrics v = LyraMetrics::values;
-  v.menuRowHeight = 46;
+  v.menuRowHeight = ORBITINK_UI_PX(46);
   v.homeCoverTileHeight = 300;
   v.homeRecentBooksCount = 3;
-  v.keyboardKeyHeight = 56;
+  v.keyboardKeyHeight = ORBITINK_UI_PX(56);
   v.keyboardCenteredText = true;
   return v;
 }();
