@@ -22,6 +22,7 @@ class BundleTest : public testing::Test {
     std::filesystem::create_directories(bundle_test::root / ".crosspoint");
     bundle_test::renameCalls = bundle_test::failRename = 0;
     bundle_test::failJournalClose = false;
+    bundle_test::failStageWrite = false;
     subscriptionRefreshes = 0;
     write(std::string(dest) + "/plugin.js", "old script");
     write(std::string(dest) + "/token.json", "saved login");
@@ -89,5 +90,21 @@ TEST_F(BundleTest, CancelledStagingLeavesOriginalIntact) {
   EXPECT_FALSE(PluginBundle::prepare(dest, [](void*) { return true; }, nullptr));
   EXPECT_EQ(read(std::string(dest) + "/plugin.js"), "old script");
   EXPECT_FALSE(Storage.exists(PluginBundle::stagingPath(dest).c_str()));
+}
+TEST_F(BundleTest, FullCardWhileStagingKeepsInstalledDictionary) {
+  // Reinstalling a dictionary copies the installed folder first; a full card fails that copy.
+  write(std::string(dest) + "/french.idx", std::string(5000, 'i'));
+  write(std::string(dest) + "/french.qidx.tmp", "left by an interrupted index build");
+  bundle_test::failStageWrite = true;
+  EXPECT_FALSE(PluginBundle::prepare(dest, nullptr, nullptr));
+  EXPECT_EQ(read(std::string(dest) + "/plugin.js"), "old script");
+  EXPECT_EQ(read(std::string(dest) + "/french.idx"), std::string(5000, 'i'));
+  EXPECT_FALSE(Storage.exists(PluginBundle::stagingPath(dest).c_str()));
+  // The next attempt starts clean and succeeds once there is room.
+  bundle_test::failStageWrite = false;
+  stage();
+  ASSERT_TRUE(PluginBundle::publish(dest));
+  EXPECT_EQ(read(std::string(dest) + "/plugin.js"), "new script");
+  EXPECT_EQ(read(std::string(dest) + "/french.idx"), std::string(5000, 'i'));
 }
 }  // namespace

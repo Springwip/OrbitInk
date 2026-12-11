@@ -26,9 +26,19 @@ bool removeTree(const std::string& path) { return !Storage.exists(path.c_str()) 
 // One reusable heap buffer avoids a large buffer in every recursion frame.
 bool copyTree(const std::string& from, const std::string& to, uint8_t* buffer, unsigned depth, unsigned& entries,
               Cancel cancel, void* context) {
-  if (depth > MAX_DEPTH || !Storage.mkdir(to.c_str())) return false;
+  // Each failure names its step: a dictionary reinstall failed here on an EEGO A4 with
+  // only "Could not stage existing bundle" to go on (2026-12-11).
+  if (depth > MAX_DEPTH) {
+    LOG_ERR("PLUG", "Stage: %s nests deeper than %u folders", from.c_str(), MAX_DEPTH);
+    return false;
+  }
+  if (!Storage.mkdir(to.c_str())) {
+    LOG_ERR("PLUG", "Stage: could not create %s", to.c_str());
+    return false;
+  }
   HalFile source = Storage.open(from.c_str());
   if (!source || !source.isDirectory()) {
+    LOG_ERR("PLUG", "Stage: could not open folder %s", from.c_str());
     source.close();
     return false;
   }
@@ -37,6 +47,13 @@ bool copyTree(const std::string& from, const std::string& to, uint8_t* buffer, u
     char name[128];
     const size_t length = file.getName(name, sizeof(name));
     if (++entries > MAX_FILES || length == 0 || length >= sizeof(name) - 1 || (cancel && cancel(context))) {
+      if (entries > MAX_FILES) {
+        LOG_ERR("PLUG", "Stage: %s holds more than %u entries", from.c_str(), MAX_FILES);
+      } else if (length == 0 || length >= sizeof(name) - 1) {
+        LOG_ERR("PLUG", "Stage: unreadable or over-long name in %s", from.c_str());
+      } else {
+        LOG_INF("PLUG", "Stage: cancelled in %s", from.c_str());
+      }
       file.close();
       ok = false;
       break;
@@ -53,11 +70,21 @@ bool copyTree(const std::string& from, const std::string& to, uint8_t* buffer, u
       size_t copied = 0;
       while (ok && copied < fileBytes) {
         if (cancel && cancel(context)) {
+          LOG_INF("PLUG", "Stage: cancelled copying %s", child.c_str());
           ok = false;
           break;
         }
         const auto read = file.read(buffer, std::min(COPY_BUFFER, fileBytes - copied));
-        if (read <= 0 || dest.write(buffer, read) != static_cast<size_t>(read)) {
+        if (read <= 0) {
+          LOG_ERR("PLUG", "Stage: read failed in %s at %u of %u bytes", child.c_str(), static_cast<unsigned>(copied),
+                  static_cast<unsigned>(fileBytes));
+          ok = false;
+          break;
+        }
+        if (dest.write(buffer, read) != static_cast<size_t>(read)) {
+          // Usually a full card: staging copies the whole installed folder first.
+          LOG_ERR("PLUG", "Stage: write failed to %s at %u of %u bytes", output.c_str(), static_cast<unsigned>(copied),
+                  static_cast<unsigned>(fileBytes));
           ok = false;
           break;
         }
@@ -65,11 +92,17 @@ bool copyTree(const std::string& from, const std::string& to, uint8_t* buffer, u
       }
       const bool sourceClosed = file.close();
       const bool destClosed = dest.close();
+      if (ok && (!sourceClosed || !destClosed)) {
+        LOG_ERR("PLUG", "Stage: could not close %s", destClosed ? child.c_str() : output.c_str());
+      }
       ok = ok && sourceClosed && destClosed;
     }
     if (!ok) break;
   }
-  ok = !FsHelpers::directoryIterationFailed(source) && ok;
+  if (FsHelpers::directoryIterationFailed(source)) {
+    LOG_ERR("PLUG", "Stage: listing %s failed", from.c_str());
+    ok = false;
+  }
   return source.close() && ok;
 }
 }  // namespace
