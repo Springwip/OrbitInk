@@ -107,4 +107,47 @@ TEST_F(BundleTest, FullCardWhileStagingKeepsInstalledDictionary) {
   EXPECT_EQ(read(std::string(dest) + "/plugin.js"), "new script");
   EXPECT_EQ(read(std::string(dest) + "/french.idx"), std::string(5000, 'i'));
 }
+TEST_F(BundleTest, ReinstallLeavesBundleFilesToTheDownload) {
+  // Reinstalling the French dictionary copied every installed file before downloading the
+  // same files again: minutes of card writes with no progress on an EEGO A4.
+  write(std::string(dest) + "/french.idx", "old index");
+  write(std::string(dest) + "/french.dict.dz", "old definitions");
+  write(std::string(dest) + "/french.qidx", "index of the old french.idx");
+  write(std::string(dest) + "/french.syn.qidx", "index of the old french.syn");
+  write(std::string(dest) + "/notes/user.txt", "kept");
+  const std::vector<std::string> bundle{"plugin.js", "french.idx", "french.dict.dz", "french.syn", "notes/missing.txt"};
+  ASSERT_TRUE(PluginBundle::prepare(dest, nullptr, nullptr, &bundle));
+  const std::string stage = PluginBundle::stagingPath(dest);
+  EXPECT_FALSE(Storage.exists((stage + "/plugin.js").c_str()));
+  EXPECT_FALSE(Storage.exists((stage + "/french.idx").c_str()));
+  EXPECT_FALSE(Storage.exists((stage + "/french.dict.dz").c_str()));
+  // Quick indexes of re-downloaded indexes are stale and get rebuilt on the next lookup.
+  EXPECT_FALSE(Storage.exists((stage + "/french.qidx").c_str()));
+  EXPECT_FALSE(Storage.exists((stage + "/french.syn.qidx").c_str()));
+  // Files the bundle does not ship are carried over.
+  EXPECT_EQ(read(stage + "/token.json"), "saved login");
+  EXPECT_EQ(read(stage + "/notes/user.txt"), "kept");
+  // Until publish, the installed dictionary is untouched.
+  EXPECT_EQ(read(std::string(dest) + "/french.idx"), "old index");
+  write(stage + "/plugin.js", "new script");
+  write(stage + "/french.idx", "new index");
+  write(stage + "/french.dict.dz", "new definitions");
+  ASSERT_TRUE(PluginBundle::publish(dest));
+  EXPECT_EQ(read(std::string(dest) + "/french.idx"), "new index");
+  EXPECT_EQ(read(std::string(dest) + "/french.dict.dz"), "new definitions");
+  EXPECT_FALSE(Storage.exists((std::string(dest) + "/french.qidx").c_str()));
+  EXPECT_EQ(read(std::string(dest) + "/token.json"), "saved login");
+}
+TEST_F(BundleTest, FailedReinstallDownloadKeepsInstalledDictionary) {
+  write(std::string(dest) + "/french.idx", "old index");
+  write(std::string(dest) + "/french.qidx", "index of the old french.idx");
+  const std::vector<std::string> bundle{"plugin.js", "french.idx"};
+  ASSERT_TRUE(PluginBundle::prepare(dest, nullptr, nullptr, &bundle));
+  write(PluginBundle::stagingPath(dest) + "/french.idx", "partial");
+  PluginBundle::discard(dest);  // download failed or was cancelled
+  EXPECT_EQ(read(std::string(dest) + "/french.idx"), "old index");
+  EXPECT_EQ(read(std::string(dest) + "/french.qidx"), "index of the old french.idx");
+  EXPECT_EQ(read(std::string(dest) + "/plugin.js"), "old script");
+  EXPECT_FALSE(Storage.exists(PluginBundle::stagingPath(dest).c_str()));
+}
 }  // namespace

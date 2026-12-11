@@ -202,6 +202,58 @@ TEST_F(DictionaryLookup, CancelledIndexBuildLeavesNoIndexAndRetries) {
   ASSERT_TRUE(Dictionary::prepareQuickIndex());
   EXPECT_EQ(lookup("mot12999").headword, "mot12999");
 }
+TEST_F(DictionaryLookup, QuickIndexOnCardIsReusedAfterRestart) {
+  // The index lives only on the card: after a restart nothing in memory remembers it.
+  std::vector<std::string> words;
+  for (int i = 0; i < 4000; ++i) words.push_back("mot" + std::to_string(10000 + i));
+  index(words);
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  const std::string built = files["/test.qidx"];
+  const size_t idxSize = files["/test.idx"].size();
+  // Restart: forget every in-process path and counter, keep only the card.
+  Dictionary::clearLookupDictPathOverride();
+  Dictionary::setLookupDictPathOverride("/test");
+  bytesRead.clear();
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_EQ(bytesRead["/test.idx"], 0u) << "a valid .qidx must not trigger a rescan";
+  EXPECT_EQ(lookup("mot13999").headword, "mot13999");
+  EXPECT_EQ(lookup("mot10000").headword, "mot10000");
+  EXPECT_LT(bytesRead["/test.idx"], idxSize / 8) << "lookups must seek through the .qidx samples";
+  EXPECT_EQ(files["/test.qidx"], built);
+  EXPECT_FALSE(files.count("/test.qidx.tmp"));
+}
+TEST_F(DictionaryLookup, MissingOptionalIndexFilesFallBackWithoutErrors) {
+  // The French dictionary ships without .ifo, .idx.oft, .idx.oft.cspt or .syn.
+  std::vector<std::string> words;
+  for (int i = 0; i < 600; ++i) words.push_back("mot" + std::to_string(10000 + i));
+  index(words);
+  ASSERT_FALSE(files.count("/test.ifo"));
+  // Without any accelerator, a lookup still succeeds by linear scan and misses cleanly.
+  EXPECT_EQ(lookup("mot10599").headword, "mot10599");
+  const auto miss = lookup("absent");
+  EXPECT_FALSE(miss.found);
+  EXPECT_FALSE(miss.readError);
+  // Preparing builds only the headword quick index; no synonym file means no synonym index.
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_TRUE(files.count("/test.qidx"));
+  EXPECT_FALSE(files.count("/test.syn.qidx"));
+  EXPECT_FALSE(files.count("/test.idx.oft"));
+  EXPECT_FALSE(files.count("/test.idx.oft.cspt"));
+  EXPECT_EQ(lookup("mot10599").headword, "mot10599");
+  // A .qidx that goes missing later (deleted by hand) is rebuilt, not fatal.
+  files.erase("/test.qidx");
+  EXPECT_EQ(lookup("mot10300").headword, "mot10300");
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_TRUE(files.count("/test.qidx"));
+  // A synonym file added later gets its own index on the next preparation.
+  std::string syn = "alias";
+  syn.push_back('\0');
+  be32(syn, 7);
+  files["/test.syn"] = syn;
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_TRUE(files.count("/test.syn.qidx"));
+  EXPECT_EQ(Dictionary::resolveAltForm("alias").headword, "mot10007");
+}
 TEST_F(DictionaryLookup, AcceleratorBoundariesPreserveOriginalIndexOrdering) {
   for (const std::string accelerator : {"", "oft", "cspt", "qidx"}) {
     for (const size_t boundary : {16u, 32u, 256u, 512u}) {
