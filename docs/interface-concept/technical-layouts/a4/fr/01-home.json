@@ -128,10 +128,11 @@
         "width": 26,
         "height": 26
       },
-      "icon": "battery",
-      "asset": "assets/icons/26/battery.svg",
-      "role": "Batterie",
-      "fill": "#202020"
+      "icon": "battery_full",
+      "asset": "assets/icons/26/battery_full.svg",
+      "role": "84% fixture: three segments; dynamic level per battery.md",
+      "fill": "#202020",
+      "segmentCount": 3
     },
     {
       "id": "status-rule",
@@ -1685,5 +1686,6 @@
       "exception": "",
       "focusOrder": 9
     }
-  ]
+  ],
+  "batteryStateContract": "assets/icons/battery.md"
 }

@@ -80,7 +80,7 @@
         "height": 25
       },
       "icon": "wifi",
-      "asset": "assets/icons/20/wifi.svg",
+      "asset": "assets/icons/26/wifi.svg",
       "role": "Wi-Fi",
       "fill": "#202020"
     },
@@ -128,10 +128,11 @@
         "width": 32,
         "height": 32
       },
-      "icon": "battery",
-      "asset": "assets/icons/26/battery.svg",
-      "role": "Batterie",
-      "fill": "#202020"
+      "icon": "battery_full",
+      "asset": "assets/icons/32/battery_full.svg",
+      "role": "84% fixture: three segments; dynamic level per battery.md",
+      "fill": "#202020",
+      "segmentCount": 3
     },
     {
       "id": "status-rule",
@@ -227,7 +228,7 @@
         "height": 32
       },
       "icon": "sync",
-      "asset": "assets/icons/26/sync.svg",
+      "asset": "assets/icons/32/sync.svg",
       "role": "Synchroniser",
       "fill": "#202020"
     },
@@ -543,7 +544,7 @@
         "height": 25
       },
       "icon": "play",
-      "asset": "assets/icons/20/play.svg",
+      "asset": "assets/icons/26/play.svg",
       "role": "Lecture",
       "fill": "#202020"
     },
@@ -641,7 +642,7 @@
         "height": 33
       },
       "icon": "calendar",
-      "asset": "assets/icons/26/calendar.svg",
+      "asset": "assets/icons/32/calendar.svg",
       "role": "Calendrier",
       "fill": "#202020"
     },
@@ -879,7 +880,7 @@
         "height": 33
       },
       "icon": "streak",
-      "asset": "assets/icons/26/streak.svg",
+      "asset": "assets/icons/32/streak.svg",
       "role": "Série",
       "fill": "#202020"
     },
@@ -1096,7 +1097,7 @@
         "height": 32
       },
       "icon": "goal",
-      "asset": "assets/icons/26/goal.svg",
+      "asset": "assets/icons/32/goal.svg",
       "role": "Objectif",
       "fill": "#202020"
     },
@@ -1428,7 +1429,7 @@
         "height": 32
       },
       "icon": "chevron_right",
-      "asset": "assets/icons/26/chevron_right.svg",
+      "asset": "assets/icons/32/chevron_right.svg",
       "role": "Élément suivant",
       "fill": "#202020"
     },
@@ -1624,7 +1625,7 @@
         "height": 32
       },
       "icon": "chevron_right",
-      "asset": "assets/icons/26/chevron_right.svg",
+      "asset": "assets/icons/32/chevron_right.svg",
       "role": "Élément suivant",
       "fill": "#202020"
     },
@@ -1664,7 +1665,7 @@
         "height": 32
       },
       "icon": "success",
-      "asset": "assets/icons/26/success.svg",
+      "asset": "assets/icons/32/success.svg",
       "role": "Réussite",
       "fill": "#202020"
     },
@@ -1753,7 +1754,7 @@
         "height": 32
       },
       "icon": "home",
-      "asset": "assets/icons/26/home.svg",
+      "asset": "assets/icons/32/home.svg",
       "role": "Accueil",
       "fill": "#202020"
     },
@@ -1802,7 +1803,7 @@
         "height": 32
       },
       "icon": "library",
-      "asset": "assets/icons/26/library.svg",
+      "asset": "assets/icons/32/library.svg",
       "role": "Bibliothèque",
       "fill": "#202020"
     },
@@ -1851,7 +1852,7 @@
         "height": 32
       },
       "icon": "catalog",
-      "asset": "assets/icons/26/catalog.svg",
+      "asset": "assets/icons/32/catalog.svg",
       "role": "Catalogue BookOrbit",
       "fill": "#202020"
     },
@@ -1900,7 +1901,7 @@
         "height": 32
       },
       "icon": "settings",
-      "asset": "assets/icons/26/settings.svg",
+      "asset": "assets/icons/32/settings.svg",
       "role": "Réglages",
       "fill": "#202020"
     },
@@ -2144,5 +2145,6 @@
       "exception": "",
       "focusOrder": 11
     }
-  ]
+  ],
+  "batteryStateContract": "assets/icons/battery.md"
 }
