@@ -38,6 +38,7 @@
 #include "TtfRenderOptionsActivity.h"
 #endif
 #include "AssetDownloadActivity.h"
+#include "DictionaryIndexActivity.h"
 #include "FirmwareRollbackActivity.h"
 #include "FrontlightTimePickerActivity.h"
 #include "KOReaderSettingsActivity.h"
@@ -68,6 +69,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
 #include "fontIds.h"
+#include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
 
@@ -661,12 +663,30 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
         SETTINGS.saveToFile();
         rebuildSettingsLists();
         requestUpdate();
+        if (settingKeyIs(selectedSetting, "dictionary")) indexChosenDictionary();
       },
       note);
   if (setting.valuePtr == &CrossPointSettings::menuNavigation) {
     menuNavigationNote.apply(optionPopup);
   }
   requestUpdate();
+}
+
+void SettingsActivity::indexChosenDictionary() {
+  // A dictionary without a desktop or quick index is indexed right after it is chosen,
+  // rather than at its first lookup in a book. Back on that screen leaves the work to the
+  // first lookup, as before.
+  const std::string path = Dictionary::readConfiguredDictPath();
+  if (path.empty() || !Dictionary::needsQuickIndexIn(path)) return;
+  // Path format: <root>/<folder>/<stem>; the folder names the dictionary.
+  std::string name = path.substr(0, path.find_last_of('/'));
+  name = name.substr(name.find_last_of('/') + 1);
+  auto indexing = makeUniqueNoThrow<DictionaryIndexActivity>(renderer, mappedInput, path, std::move(name));
+  if (!indexing) {
+    LOG_ERR("SET", "OOM: DictionaryIndexActivity; the first lookup will index");
+    return;
+  }
+  startActivityForResult(std::move(indexing), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 namespace {
@@ -1557,6 +1577,7 @@ void SettingsActivity::toggleCurrentSetting() {
     const uint8_t totalValues = static_cast<uint8_t>(optionCount);
     const uint8_t cur = setting.valueGetter();
     setting.valueSetter((cur + 1) % totalValues);
+    if (settingKeyIs(setting, "dictionary")) indexChosenDictionary();
   } else if (setting.type == SettingType::VALUE && setting.valuePtr != nullptr) {
     const int8_t currentValue = SETTINGS.*(setting.valuePtr);
     if (currentValue + setting.valueRange.step > setting.valueRange.max) {

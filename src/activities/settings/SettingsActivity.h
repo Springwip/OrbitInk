@@ -351,6 +351,7 @@ class SettingsActivity final : public Activity {
   bool currentSettingUsesOptionMenu(const SettingInfo& setting) const;
   void openEnumOptionPicker(const SettingInfo& setting);
   void maybePromptKeepClockInSleep(bool clockShownBefore);
+  void indexChosenDictionary();
   void openScreenMarginPicker(const SettingInfo& setting);
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();

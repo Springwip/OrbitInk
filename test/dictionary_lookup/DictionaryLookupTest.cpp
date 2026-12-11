@@ -363,3 +363,102 @@ TEST_F(DictionaryLookup, ReadErrorsAndCancellationDoNotBecomeFallbackHits) {
   EXPECT_FALSE(Dictionary::locate("שָׁלוֹם", callbacks).found);
 }
 }  // namespace
+
+// OrbitInk Next lot 4: indexing a dictionary when it is chosen or installed, with progress
+// and a way to stop, before its first lookup.
+namespace {
+struct IndexEvents {
+  std::vector<std::pair<uint32_t, uint32_t>> progress;
+  uint32_t stopAfter = 0;  // stop once this many bytes are scanned; 0 never stops
+};
+void recordIndexProgress(void* ctx, const uint32_t done, const uint32_t total) {
+  static_cast<IndexEvents*>(ctx)->progress.emplace_back(done, total);
+}
+bool stopIndexing(void* ctx) {
+  const auto* events = static_cast<IndexEvents*>(ctx);
+  return events->stopAfter > 0 && !events->progress.empty() && events->progress.back().first >= events->stopAfter;
+}
+DictLookupCallbacks indexCallbacks(IndexEvents& events) {
+  DictLookupCallbacks cbs;
+  cbs.ctx = &events;
+  cbs.onIndexProgress = recordIndexProgress;
+  cbs.shouldCancel = stopIndexing;
+  return cbs;
+}
+}  // namespace
+
+TEST_F(DictionaryLookup, IndexingReportsProgressOverTheWholeIndexOnce) {
+  std::vector<std::string> words;
+  for (int i = 0; i < 6000; ++i) words.push_back("mot" + std::to_string(100000 + i));
+  index(words);
+  const auto size = static_cast<uint32_t>(files["/test.idx"].size());
+  ASSERT_GT(size, 64u * 1024u);
+  EXPECT_TRUE(Dictionary::needsQuickIndexIn("/test"));
+
+  IndexEvents events;
+  ASSERT_TRUE(Dictionary::prepareQuickIndexIn("/test", indexCallbacks(events)));
+  ASSERT_GE(events.progress.size(), size / (32u * 1024u));
+  for (size_t i = 0; i < events.progress.size(); ++i) {
+    EXPECT_EQ(events.progress[i].second, size);
+    if (i > 0) EXPECT_GT(events.progress[i].first, events.progress[i - 1].first);
+  }
+  EXPECT_EQ(events.progress.back().first, size);
+  EXPECT_FALSE(Dictionary::needsQuickIndexIn("/test"));
+
+  // Already indexed: nothing to scan, nothing reported, the lookup works.
+  IndexEvents again;
+  ASSERT_TRUE(Dictionary::prepareQuickIndexIn("/test", indexCallbacks(again)));
+  EXPECT_TRUE(again.progress.empty());
+  EXPECT_EQ(lookup("mot105999").headword, "mot105999");
+}
+
+TEST_F(DictionaryLookup, SynonymsCountInTheSameProgress) {
+  std::vector<std::string> words;
+  for (int i = 0; i < 3000; ++i) words.push_back("mot" + std::to_string(100000 + i));
+  index(words);
+  std::string syn;
+  for (int i = 0; i < 3000; ++i) {
+    syn += "alt" + std::to_string(100000 + i);
+    syn.push_back('\0');
+    be32(syn, static_cast<uint32_t>(i));
+  }
+  files["/test.syn"] = syn;
+  const auto total = static_cast<uint32_t>(files["/test.idx"].size() + syn.size());
+  IndexEvents events;
+  ASSERT_TRUE(Dictionary::prepareQuickIndexIn("/test", indexCallbacks(events)));
+  for (const auto& step : events.progress) EXPECT_EQ(step.second, total);
+  EXPECT_EQ(events.progress.back().first, total);
+  EXPECT_TRUE(files.count("/test.syn.qidx"));
+  EXPECT_FALSE(Dictionary::needsQuickIndexIn("/test"));
+}
+
+TEST_F(DictionaryLookup, StoppedIndexingLeavesNoIndexAndTheFirstLookupFinishesIt) {
+  std::vector<std::string> words;
+  for (int i = 0; i < 6000; ++i) words.push_back("mot" + std::to_string(100000 + i));
+  index(words);
+  IndexEvents events;
+  events.stopAfter = 32u * 1024u;
+  EXPECT_FALSE(Dictionary::prepareQuickIndexIn("/test", indexCallbacks(events)));
+  EXPECT_FALSE(files.count("/test.qidx"));
+  EXPECT_FALSE(files.count("/test.qidx.tmp"));
+  EXPECT_TRUE(Dictionary::needsQuickIndexIn("/test"));
+  // As before this lot: the first lookup builds the index and finds the word.
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_EQ(lookup("mot100042").headword, "mot100042");
+}
+
+TEST_F(DictionaryLookup, DesktopIndexNeedsNoQuickIndex) {
+  index({"alpha", "beta", "gamma"}, "oft");
+  EXPECT_FALSE(Dictionary::needsQuickIndexIn("/test"));
+  EXPECT_FALSE(Dictionary::needsQuickIndexIn(""));
+}
+
+TEST_F(DictionaryLookup, BasePathInFolderNeedsExactlyOneIdx) {
+  files["/.dictionaries/fr/dict-data.idx"] = "x";
+  files["/.dictionaries/fr/dict-data.ifo"] = "x";
+  files["/.dictionaries/fr/._dict-data.idx"] = "x";  // macOS metadata
+  EXPECT_EQ(Dictionary::basePathInFolder("/.dictionaries/fr"), "/.dictionaries/fr/dict-data");
+  files["/.dictionaries/fr/other.idx"] = "x";
+  EXPECT_EQ(Dictionary::basePathInFolder("/.dictionaries/fr"), "");
+  EXPECT_EQ(Dictionary::basePathInFolder("/.dictionaries/none"), "");
+}

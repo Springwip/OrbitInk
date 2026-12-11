@@ -30,6 +30,10 @@ struct DictLookupCallbacks {
   void* ctx = nullptr;
   void (*onProgress)(void* ctx, int percent) = nullptr;
   bool (*shouldCancel)(void* ctx) = nullptr;
+  // Building a quick index on a dictionary's first use: bytes scanned out of all the
+  // bytes this preparation has to scan (the .idx, then the .syn). Called every 32 KB and
+  // at the end of each file; never called when nothing needs building.
+  void (*onIndexProgress)(void* ctx, uint32_t done, uint32_t total) = nullptr;
 };
 
 // Metadata parsed from a StarDict .ifo file.
@@ -151,6 +155,12 @@ class Dictionary {
   static DictLocation locateWithStemVariantsIn(const std::string& folderPath, const std::string& word,
                                                bool* matchedStem, const DictLookupCallbacks& cbs);
   static bool prepareQuickIndexIn(const std::string& folderPath, const DictLookupCallbacks& cbs);
+  // True when prepareQuickIndexIn would have to scan this dictionary first: neither a
+  // desktop index (.oft/.cspt) nor a valid .qidx is on the card for its .idx or .syn.
+  static bool needsQuickIndexIn(const std::string& folderPath);
+  // The dictionary base path (folder + "/" + the .idx stem) of a folder holding exactly
+  // one .idx, or empty.
+  static std::string basePathInFolder(const std::string& folder);
 
   // Look up word in .idx (via .idx.oft if present). Returns definition or empty string.
   static std::string lookup(const std::string& word, const DictLookupCallbacks& cbs = {},
@@ -234,10 +244,19 @@ class Dictionary {
                                      uint32_t idxFileSize, uint32_t* startByte, uint32_t* endByte,
                                      uint32_t* matchedSample = nullptr);
 
+  // What a dictionary's preparation has left to scan: the .idx and .syn sizes when each
+  // still needs a quick index, else 0.
+  struct QuickIndexPlan {
+    uint32_t idxBytes = 0;
+    uint32_t synBytes = 0;
+    uint8_t suffixBytes = 8;
+  };
+  static QuickIndexPlan planQuickIndex(const std::string& folderPath);
+  static bool quickIndexReady(const std::string& sourcePath, const std::string& indexPath);
   static bool ensureQuickIndex(const std::string& sourcePath, const std::string& indexPath, uint8_t suffixBytes,
-                               const DictLookupCallbacks& cbs);
+                               const DictLookupCallbacks& cbs, uint32_t progressBase = 0, uint32_t progressTotal = 0);
   static bool buildQuickIndex(HalFile& idx, uint32_t idxFileSize, uint8_t suffixBytes, const char* qidxPath,
-                              const DictLookupCallbacks& cbs);
+                              const DictLookupCallbacks& cbs, uint32_t progressBase = 0, uint32_t progressTotal = 0);
 
   // Resolve the byte range in src to scan for target. Tries .cspt first; on miss or
   // absence, falls back to .oft. Callers must initialize *startByte=0, *endByte=srcFileSize

@@ -10,12 +10,15 @@
 #include <memory>
 
 #include "CrossPointSettings.h"
+#include "DictionaryIndexActivity.h"
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
+#include "Memory.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 
 namespace fui = freeink::ui;
@@ -243,6 +246,20 @@ void DictionarySelectActivity::finishSelection() {
     ActivityResult result;
     result.isCancelled = true;
     setResult(std::move(result));
+    finish();
+    return;
+  }
+  // A dictionary without a desktop or quick index is indexed now, rather than at its first
+  // lookup in a book. Back on that screen leaves the work to the first lookup.
+  const std::string chosen = folderForIndex(selectedIndex);
+  if (!chosen.empty() && Dictionary::needsQuickIndexIn(chosen)) {
+    auto indexing = makeUniqueNoThrow<DictionaryIndexActivity>(renderer, mappedInput, chosen,
+                                                               std::string(nameForIndex(selectedIndex)));
+    if (indexing) {
+      startActivityForResult(std::move(indexing), [this](const ActivityResult&) { finish(); });
+      return;
+    }
+    LOG_ERR("DSEL", "OOM: DictionaryIndexActivity; the first lookup will index");
   }
   finish();
 }

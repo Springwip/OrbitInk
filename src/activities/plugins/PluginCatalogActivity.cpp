@@ -41,6 +41,7 @@
 #include "network/HttpDownloader.h"
 #include "network/ProtectedPaths.h"
 #include "util/BookCacheUtils.h"
+#include "util/Dictionary.h"
 #include "util/FirmwareIdentity.h"
 #include "util/PluginBundle.h"
 #include "util/PluginEvents.h"
@@ -49,6 +50,7 @@
 #include "util/PluginPickerLayout.h"
 #include "util/QrUtils.h"
 #include "util/StringUtils.h"
+#include "util/TaskWatchdog.h"
 
 namespace fui = freeink::ui;
 
@@ -1175,7 +1177,34 @@ HttpDownloader::DownloadError PluginCatalogActivity::downloadBundle(const Item& 
   }
   if (!PluginBundle::publish(directory)) return HttpDownloader::FILE_ERROR;
   sdFontSystem.markRegistryDirtyForPath(directory.c_str());
+  indexInstalledDictionary(directory);
   return HttpDownloader::OK;
+}
+
+// A dictionary bundle is indexed as soon as it is installed, on the same progress screen,
+// so that its first lookup in a book does not wait for it. Back stops the indexing only:
+// the dictionary stays installed and its first lookup builds what is missing.
+void PluginCatalogActivity::indexInstalledDictionary(const std::string& directory) {
+  const std::string base = Dictionary::basePathInFolder(directory);
+  if (base.empty() || !Storage.exists((base + ".ifo").c_str()) || !Dictionary::needsQuickIndexIn(base)) return;
+  {
+    RenderLock lock;
+    statusMessage = tr(STR_DICT_INDEX_TITLE);
+    downloadProgress = downloadTotal = 0;
+  }
+  DictLookupCallbacks cbs;
+  cbs.ctx = this;
+  cbs.onIndexProgress = [](void* ctx, const uint32_t done, const uint32_t total) {
+    resetTaskWatchdogIfSubscribed();
+    static_cast<PluginCatalogActivity*>(ctx)->onDownloadProgress(done, total);
+  };
+  cbs.shouldCancel = [](void* ctx) { return static_cast<PluginCatalogActivity*>(ctx)->cancelDownload; };
+  const unsigned long start = millis();
+  const bool ready = Dictionary::prepareQuickIndexIn(base, cbs);
+  LOG_INF("PCAT", "Index at install for %s: %s in %lu ms", base.c_str(),
+          ready ? "ready" : (cancelDownload ? "stopped" : "failed"), millis() - start);
+  // Stopping the indexing is not a cancelled download: the bundle is in place.
+  cancelDownload = false;
 }
 
 HttpDownloader::DownloadError PluginCatalogActivity::downloadBook(const Item& item) {

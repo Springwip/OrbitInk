@@ -240,6 +240,7 @@ class PluginCatalogActivity final : public CatalogActivity {
   void showItemDetails(int itemIndex);
   void downloadItem(int itemIndex);
   HttpDownloader::DownloadError downloadBundle(const Item& item);
+  void indexInstalledDictionary(const std::string& directory);
   HttpDownloader::DownloadError downloadBook(const Item& item);
   void beginAuth();
   void pollAuth();
