@@ -48,7 +48,7 @@ diagnostic.
 
 ![Centre de diagnostic, ligne Serveur BookOrbit, simulateur EEGO A4](images/sim-a4-server-compat.png)
 
-*Capture du simulateur, profil EEGO A4, serveur factice.*
+*Capture du simulateur `eego-a4-simulator` (552×768, thème BookOrbit), serveur factice.*
 
 Mesures : image EEGO A4 6 068 208 o (+2 912 o par rapport au lot 4b), RAM statique +8 o.
 
@@ -118,7 +118,7 @@ sauvegarde, le simulateur redémarre.
 ![Liste des sauvegardes, simulateur EEGO A4](images/sim-a4-settings-backups.png)
 ![Confirmation de restauration, simulateur EEGO A4](images/sim-a4-settings-restore.png)
 
-*Captures du simulateur, profil EEGO A4.*
+*Captures du simulateur `eego-a4-simulator` (552×768, thème BookOrbit).*
 
 Mesures : image EEGO A4 6 076 176 o (+7 968 o par rapport au lot 5a), RAM statique +24 o.
 Une sauvegarde : quelques fichiers de moins de 10 Ko, tampon de 1 Ko libéré à la fin ; la
@@ -174,7 +174,7 @@ est présente une fois dans l'image.
 
 ![Version précédente, simulateur EEGO A4](images/sim-a4-previous-version.png)
 
-*Capture du simulateur, profil EEGO A4 (pas d'emplacement OTA dans le simulateur).*
+*Capture du simulateur `eego-a4-simulator` (552×768, thème BookOrbit ; pas d'emplacement OTA dans le simulateur).*
 
 Mesures : image EEGO A4 6 081 440 o (+5 264 o par rapport au lot 5b), RAM statique +24 o.
 La vérification lit l'emplacement par blocs de 4 Ko (tampon libéré ensuite) : environ

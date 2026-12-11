@@ -75,7 +75,7 @@ Mesures : image EEGO A4 6 059 296 o (+6 976 o par rapport au lot 2a), RAM statiq
 +48 o. Pendant l'affichage : 60 entrées de 104 o (6,1 Ko) et un tampon de 8 Ko le temps de
 la lecture.
 
-Capture : `docs/orbitink-next/images/sim-a4-sync-history.png` (simulateur EEGO A4, journal
+Capture : `docs/orbitink-next/images/sim-a4-sync-history.png` (simulateur `eego-a4-simulator`, journal
 d'exemple).
 
 À valider sur l'appareil : contenu après une vraie synchro BookOrbit, heure locale avec

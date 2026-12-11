@@ -31,7 +31,7 @@ recherche existante dans le dossier.
 Tests : simulateur EEGO A4 avec trois EPUB d'une même série (tomes 1 et 3 dans un
 dossier, tome 2 dans un autre) : fin du tome 1 → « Suite de la série : La Saga, tome 2 »
 puis « Tome 3 » (dossier) ; Valider ouvre le tome 2 ; fin du tome 3 → écran de fin
-simple. Capture : `docs/orbitink-next/images/sim-a4-next-in-series.png`.
+simple. Capture : `docs/orbitink-next/images/sim-a4-next-in-series.png` (simulateur `eego-a4-simulator`, 552×768).
 
 À valider sur l'appareil : une vraie série téléchargée depuis BookOrbit (le serveur écrit
 les métadonnées de série dans l'EPUB ?), durée avec une bibliothèque de plusieurs
@@ -64,7 +64,7 @@ Mesures : image EEGO A4 6 065 296 o (+1 296 o par rapport au lot 4a), RAM statiq
 
 Tests : simulateur EEGO A4 : choix « Fin du chapitre », fermeture du menu, page suivante
 depuis la couverture → « Sleep timer fired », sortie du lecteur, écran de veille.
-Capture : `docs/orbitink-next/images/sim-a4-sleep-timer.png`.
+Capture : `docs/orbitink-next/images/sim-a4-sleep-timer.png` (simulateur `eego-a4-simulator`, 552×768).
 
 À valider sur l'appareil : un minuteur de 15 min ; la reprise au début du chapitre
 suivant au réveil ; aucun déclenchement pendant une synchro.

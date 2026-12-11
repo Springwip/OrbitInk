@@ -73,7 +73,7 @@ Details, measurements and the device checklist:
 <img src="docs/orbitink-next/images/sim-metalio-diagnostics-center.png" alt="Diagnostics Center, Metalio E-Ink 4 Plus simulator" width="240">
 </p>
 
-*Simulator captures: EEGO A4 profile (left) and Metalio E-Ink 4 Plus profile (right).*
+*Simulator captures: `eego-a4-simulator` (552×768, BookOrbit theme, left) and `metalio-4plus-simulator` (right).*
 
 ### Lot 2 — BookOrbit Advanced
 
@@ -93,7 +93,7 @@ Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbi
 <img src="docs/orbitink-next/images/sim-a4-continuity-prompt.png" alt="Position from another reader offered on first open, EEGO A4 simulator" width="240">
 </p>
 
-*Simulator captures, EEGO A4 profile; the sync history shows a sample log, the continuity prompt a position served by the mock server.*
+*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme); the sync history shows a sample log, the continuity prompt a position served by the mock server.*
 
 ### Lot 3 — Performance & Power
 
@@ -107,7 +107,7 @@ Details and the measurement procedure:
 
 <img src="docs/orbitink-next/images/sim-a4-battery-use.png" alt="Diagnostics Center with the Battery use row, EEGO A4 simulator" width="240">
 
-*Simulator capture, EEGO A4 profile: without a battery, the row reads "Not enough data yet".*
+*Simulator capture, `eego-a4-simulator` (552×768, BookOrbit theme): without a battery, the row reads "Not enough data yet".*
 
 ### Lot 4 — Reading Experience
 
@@ -125,7 +125,7 @@ Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md
 <img src="docs/orbitink-next/images/sim-a4-sleep-timer.png" alt="Sleep timer choices in the reader menu, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-dictionary-indexing.png" alt="Dictionary indexing during the first lookup, then the dictionary ready screen, EEGO A4 simulator" width="480">
 
-*Simulator captures, EEGO A4 profile: three test EPUBs of one series; the sleep timer choices.*
+*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): three test EPUBs of one series; the sleep timer choices.*
 
 <img src="docs/orbitink-next/images/sim-a4-home-before-after.png" alt="BookOrbit Home before and after the compact design, EEGO A4 simulator, English and French" width="720">
 
@@ -148,7 +148,7 @@ Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.
 <img src="docs/orbitink-next/images/sim-a4-settings-backups.png" alt="Settings Backups list, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-settings-restore.png" alt="Restore confirmation, EEGO A4 simulator" width="240">
 
-*Simulator captures, EEGO A4 profile: BookOrbit server row (mock server), settings backups and restore confirmation.*
+*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): BookOrbit server row (mock server), settings backups and restore confirmation.*
 
 ## Measurements
 
