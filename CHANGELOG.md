@@ -90,3 +90,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   not on the card yet, up to 30 per run, one after another, then reports how many it got.
   A book already at the server's path is recorded instead of downloaded again, and the run
   stops when the card is full.
+- Sync History, under Settings > System > Diagnostics: the last 60 BookOrbit requests,
+  newest first, with what was synced, the outcome, the local time and the HTTP code, read
+  from the existing `/.crossink/sync.log`.
+- French and European Portuguese (pt-PT) translations of every OrbitInk Next string.

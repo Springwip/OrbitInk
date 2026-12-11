@@ -54,10 +54,45 @@ demanderait de réveiller le Wi-Fi sans l'utilisateur) ; pas de quota en Mo (l'e
 d'une carte FAT32 est trop long à compter) : la limite de 30 livres et l'arrêt sur carte
 pleine en tiennent lieu.
 
-## 2b à 2d — à venir
+## 2b — Historique de synchronisation sur l'appareil
+
+Statut : Implémenté · Tests automatiques · Simulateur. Appareil : à valider.
+
+Réglages > Système > Diagnostic > **Historique de synchro** affiche les 60 dernières
+requêtes BookOrbit, la plus récente en haut : ce qui a été fait (progression reçue ou
+envoyée, progression d'un livre, connexion, création de compte, extraits, statistiques de
+lecture, synchro complète), le résultat (OK, pas de connexion, connexion refusée, erreur
+du serveur, rien sur le serveur, interrompue, etc.), l'heure locale (fuseau des réglages
+de l'horloge) et le code HTTP. Si l'horloge n'était pas réglée, la ligne indique le temps
+écoulé depuis le démarrage.
+
+Source : le journal existant `/.crossink/sync.log`, que les clients de synchro écrivent
+déjà ; aucun nouveau fichier, aucune écriture supplémentaire. L'écran lit les 8 derniers
+Ko du fichier à l'ouverture et libère tout en le quittant. Analyse d'une ligne :
+`lib/SyncLog/SyncLogEntry.h`, couverte par deux tests natifs (`test/diagnostics`).
+
+Mesures : image EEGO A4 6 059 296 o (+6 976 o par rapport au lot 2a), RAM statique
++48 o. Pendant l'affichage : 60 entrées de 104 o (6,1 Ko) et un tampon de 8 Ko le temps de
+la lecture.
+
+Capture : `docs/orbitink-next/images/sim-a4-sync-history.png` (simulateur EEGO A4, journal
+d'exemple).
+
+À valider sur l'appareil : contenu après une vraie synchro BookOrbit, heure locale avec
+le fuseau réglé, durée d'ouverture avec un `sync.log` de plusieurs centaines de Ko.
+
+Limites : lecture seule, sans filtre ; seules les requêtes que le journal garde sont
+visibles (il tourne à sa taille maximale).
+
+## 2c et 2d — à venir
 
 | Fonction | Statut | Remarque |
 | --- | --- | --- |
-| Historique de synchro sur l'appareil | Planifié | `sync.log` existe ; le lot 1 en montre déjà la dernière ligne |
 | Continuité de lecture | Planifié | ouvrir à la position distante un livre lu ailleurs |
 | Paramètres dans le nuage | Planifié | demande un endpoint de stockage de paramètres d'appareil que BookOrbit n'a pas (besoin serveur documenté dans la feuille de route) |
+
+## Langues
+
+Toutes les chaînes des lots 1, 2a et 2b existent en anglais, français et portugais
+européen (pt-PT). Le portail web n'a pas de mécanisme de traduction : sa carte
+Diagnostics reste en anglais, comme le reste du portail.
