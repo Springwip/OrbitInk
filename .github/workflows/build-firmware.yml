@@ -33,10 +33,6 @@ jobs:
           cache-scope: ${{ inputs.environment }}
 
       - name: Build ${{ inputs.environment }}
-        env:
-          # Read-only token for this private repository's releases, so a build made here
-          # can update itself over the air; see release.yml. The .bin contains it.
-          CROSSINK_OTA_TOKEN: ${{ secrets.OTA_READ_TOKEN }}
         run: |
           set -euo pipefail
           pio run -j1 -e "${{ inputs.environment }}" | tee pio.log
@@ -46,11 +42,11 @@ jobs:
         run: |
           set -euo pipefail
           build=".pio/build/${{ inputs.environment }}"
-          # scripts/rename_firmware.py names the image firmware-<device>.bin.
-          source=$(find "$build" -maxdepth 1 -name 'firmware-*.bin' ! -name '*.factory.bin' | head -n1)
+          # scripts/rename_firmware.py names the image orbitink-<device>.bin.
+          source=$(find "$build" -maxdepth 1 -name 'orbitink-*.bin' ! -name '*.factory.bin' | head -n1)
           if [ -z "$source" ]; then source="$build/firmware.bin"; fi
           short_sha=$(git rev-parse --short HEAD)
-          name="firmware-${{ inputs.environment }}-${short_sha}"
+          name="orbitink-${{ inputs.environment }}-${short_sha}"
           mkdir -p out
           cp "$source" "out/${name}.bin"
           echo "name=${name}" >> "$GITHUB_OUTPUT"

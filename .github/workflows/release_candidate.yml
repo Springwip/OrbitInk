@@ -23,7 +23,7 @@ jobs:
       matrix:
         include:
           - environment: eego_a4
-            firmware: firmware-eego_a4
+            firmware: orbitink-eego_a4
     env:
       RC_BRANCH: ${{ github.ref_name }}
       RC_HASH: ${{ inputs.source_commit || github.sha }}
@@ -73,8 +73,6 @@ jobs:
           CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
           CROSSINK_RC_BRANCH: ${{ env.RC_BRANCH_RAW }}
           CROSSINK_RC_HASH: ${{ env.RC_HASH_SHORT }}
-          # Read-only token for this private repository's releases; see release.yml.
-          CROSSINK_OTA_TOKEN: ${{ secrets.OTA_READ_TOKEN }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
       - name: Upload firmware artifact
@@ -84,9 +82,6 @@ jobs:
           path: .pio/build/${{ matrix.environment }}/${{ matrix.firmware }}-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin
           if-no-files-found: error
 
-      # firmware.elf holds the update token in clear when OTA_READ_TOKEN is set, like the
-      # firmware itself. These artifacts are only as private as this repository: do not
-      # attach them to a public issue or share them outside it.
       - name: Upload matching symbols and configuration
         uses: actions/upload-artifact@v7
         with:
@@ -216,7 +211,7 @@ jobs:
           python3 scripts/package_languages.py \
             --version "${{ env.RC_TAG }}" \
             --source-commit "$RC_HASH" --status release-build \
-            --output "release-candidate-firmware/crossink-languages-${{ env.RC_TAG }}.zip" \
+            --output "release-candidate-firmware/orbitink-languages-${{ env.RC_TAG }}.zip" \
             --template-output-dir "release-candidate-firmware/language-template"
 
       - name: Create GitHub RC Prerelease
@@ -234,7 +229,7 @@ jobs:
           draft: true
           prerelease: true
           files: |
-            release-candidate-firmware/crossink-languages-${{ env.RC_TAG }}.zip
+            release-candidate-firmware/orbitink-languages-${{ env.RC_TAG }}.zip
             release-candidate-firmware/language-template/english_template.yaml
             release-candidate-firmware/language-template/language-template.json
-            release-candidate-firmware/firmware-eego_a4-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin
+            release-candidate-firmware/orbitink-eego_a4-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin

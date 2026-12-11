@@ -121,21 +121,9 @@ OrbitInk is currently in its initial development phase. No stable firmware relea
 
 Device-specific binaries, installation instructions, recovery procedures and update channels will be documented after verification. Do not install unvalidated builds or use unverified update feeds.
 
-## Project heritage and credits
-
-OrbitInk is the successor of CrossPoint BookOrbit and keeps its full Git history. It builds on the work of several open-source projects:
-
-- [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader): original e-reader firmware and community.
-- [CrossInk](https://github.com/uxjulia/CrossInk): downstream reader improvements and additional capabilities.
-- [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit): BookOrbit integration and the immediate upstream baseline.
-- [FreeInk SDK](https://github.com/Free-Ink/freeink-sdk): device drivers, board profiles and UI toolkit (Git submodule).
-- [BookOrbit](https://github.com/bookorbit/bookorbit): self-hosted library and reading synchronization server.
-
-Upstream features and imported fixes remain credited to their respective authors in the Git history and the [changelog](CHANGELOG.md). OrbitInk is not an official distribution of any of these projects.
-
 ## Licensing
 
-Applicable license texts, copyright notices and third-party attribution requirements must be retained alongside the corresponding source code. OrbitInk is an independently maintained personal project and is not affiliated with BookOrbit.
+OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). Copyright notices and third-party attributions are listed in [NOTICE.md](NOTICE.md). OrbitInk is an independently maintained personal project and is not affiliated with BookOrbit.
 
 ---
 

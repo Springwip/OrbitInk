@@ -78,15 +78,15 @@ class EegoA4ReleaseTest(unittest.TestCase):
                 payload = b'app-CROSSPOINT-BOARD-V1:eego_a4;'
                 binary.write_bytes(payload)
                 for variables, expected in (
-                    ({}, 'firmware-eego_a4.bin'),
-                    ({'CROSSINK_RELEASE_VERSION': '2.0.0'}, 'firmware-eego_a4-v2.0.0.bin'),
+                    ({}, 'orbitink-eego_a4.bin'),
+                    ({'CROSSINK_RELEASE_VERSION': '2.0.0'}, 'orbitink-eego_a4-v2.0.0.bin'),
                     ({'CROSSINK_RELEASE_VERSION': '1', 'CROSSINK_RC_BRANCH': '2.0.0',
-                      'CROSSINK_RC_HASH': 'abc1234'}, 'firmware-eego_a4-2.0.0-abc1234-RC.bin'),
+                      'CROSSINK_RC_HASH': 'abc1234'}, 'orbitink-eego_a4-2.0.0-abc1234-RC.bin'),
                 ):
                     with patch.dict(os.environ, variables, clear=True):
                         RENAME['rename_firmware'](None, [binary], env)
                     self.assertEqual((build / expected).read_bytes(), payload)
-                stable = build / 'firmware-eego_a4-v2.0.0.bin'
+                stable = build / 'orbitink-eego_a4-v2.0.0.bin'
                 output = build / 'catalog'
                 subprocess.run([sys.executable, str(ROOT / 'scripts/generate_release_catalog.py'),
                                 '--version', '2.0.0', '--repo', 'uxjulia/CrossInk',
@@ -107,10 +107,10 @@ class EegoA4ReleaseTest(unittest.TestCase):
         # release.yml), so the stable firmware is listed once: in the GitHub release files.
         for workflow in ('release.yml', 'release_candidate.yml'):
             content = (ROOT / '.github/workflows' / workflow).read_text()
-            self.assertIn('- environment: eego_a4\n            firmware: firmware-eego_a4', content)
+            self.assertIn('- environment: eego_a4\n            firmware: orbitink-eego_a4', content)
             suffix = ('v${{ env.ASSET_VERSION }}' if workflow == 'release.yml'
                       else '${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC')
-            self.assertEqual(content.count(f'firmware-eego_a4-{suffix}.bin'), 1)
+            self.assertEqual(content.count(f'orbitink-eego_a4-{suffix}.bin'), 1)
         release = (ROOT / '.github/workflows/release.yml').read_text()
         self.assertIn('${{ matrix.firmware }}-v${{ needs.prepare-release.outputs.asset_version }}.bin', release)
 

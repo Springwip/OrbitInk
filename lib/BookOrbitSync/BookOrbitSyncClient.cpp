@@ -37,7 +37,7 @@
 
 // This file intentionally mirrors lib/KOReaderSync/KOReaderSyncClient.cpp rather than
 // sharing its HTTP plumbing. BookOrbit was added as a separate, non-breaking sync
-// provider (see AGENTS.md / SCOPE.md discussion): keeping the two clients independent
+// provider (see SCOPE.md): keeping the two clients independent
 // means BookOrbit support cannot regress the existing generic KOReader sync path.
 
 int BookOrbitSyncClient::lastHttpCode = 0;

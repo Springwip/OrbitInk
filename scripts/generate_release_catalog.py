@@ -23,7 +23,7 @@ DEFAULT_SUPPORTED_DEVICES = {
     'picco': ['picco'],
     'eego_a4': ['eego_a4'],
 }
-FIRMWARE_NAME_PATTERN = re.compile(r'^firmware-(?P<variant>.+?)-v[^/]+\.bin$')
+FIRMWARE_NAME_PATTERN = re.compile(r'^orbitink-(?P<variant>.+?)-v[^/]+\.bin$')
 
 
 def sha256_file(path):

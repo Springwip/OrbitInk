@@ -103,7 +103,7 @@ int main() {
       activity.attemptConnection();
       assert((calls == std::vector<std::string>{"persistent", "station", "reset", "delay",
                                                "scan", "sort", "mac", "hostname", "begin"}));
-      assert(WiFi.hostname == "CrossPoint-Reader-A0A1A2A3A4A5");
+      assert(WiFi.hostname == "OrbitInk-A0A1A2A3A4A5");
       assert(WiFi.ssid == activity.selectedSSID);
       assert(WiFi.password == (encrypted ? activity.enteredPassword : ""));
       assert(activity.connectedIP.empty() && activity.connectionError.empty());
