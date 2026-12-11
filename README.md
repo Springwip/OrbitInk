@@ -45,7 +45,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | Planned |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | In development (4a implemented · Simulator) |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | Planned |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
@@ -109,6 +109,20 @@ Details and the measurement procedure:
 
 *Simulator capture, EEGO A4 profile: without a battery, the row reads "Not enough data yet".*
 
+### Lot 4 — Reading Experience
+
+| Feature | Status |
+| --- | --- |
+| 4a. Next volume of the series on the end-of-book screen, from the Library index, wherever it is filed | Implemented · Simulator |
+| Dictionary indexing progress, cancel, indexing at install | Planned, after `beta` is merged into this branch |
+| Reading timer, sleep at end of chapter, session summary, named reading profiles | Planned |
+
+Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
+
+<img src="docs/orbitink-next/images/sim-a4-next-in-series.png" alt="End of book offering the next volume of the series, EEGO A4 simulator" width="240">
+
+*Simulator capture, EEGO A4 profile, with three test EPUBs of one series.*
+
 ## Measurements
 
 Release builds compared with `beta` 3414592, measured in the build environment, not on a
@@ -122,8 +136,9 @@ device.
 | After lot 2b | 6,059,296 B (+6,976 B) | not rebuilt yet |
 | After lot 2c | 6,060,592 B (+1,296 B) | not rebuilt yet |
 | After lot 3a | 6,062,768 B (+2,176 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 490,832 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +608 B | +552 B (after lot 1) |
+| After lot 4a | 6,064,000 B (+1,232 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 489,600 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +616 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
@@ -147,7 +162,7 @@ translation mechanism yet and stays in English.
 ## Next steps
 
 1. Merge `beta` once `main` and `beta` are synchronized.
-2. Lot 4 (Reading Experience), then lot 5, then the lot 6 study; lot 3b once device measurements exist.
+2. The rest of lot 4 (Reading Experience), then lot 5, then the lot 6 study; lot 3b once device measurements exist.
 3. Device checks on the EEGO A4 for each finished lot.
 
 ## Building

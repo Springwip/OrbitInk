@@ -101,4 +101,6 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - Battery use in the Diagnostics Center, the report and the web portal: how many
   percentage points the battery loses per hour awake and per day asleep, computed from the
   power journal (needs the SD journal on, and at least an hour awake or a day asleep).
+- The end-of-book screen offers the next volume of the book's series first ("Next in
+  series: ..."), found on the card through the Library index wherever it is filed.
 - French translations of every OrbitInk Next string.
