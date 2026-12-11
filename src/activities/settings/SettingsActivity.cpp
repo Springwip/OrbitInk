@@ -965,6 +965,16 @@ void SettingsActivity::selectLanguageDownload() {
     return;
   }
   const bool active = !std::strcmp(code, I18N.getCode());
+#if !ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
+  // No language catalog: every listed language is built in, so a row only switches to it.
+  if (active) {
+    pendingLanguageDownloads = true;  // Already in use: keep the list open.
+  } else {
+    RenderLock lock(*this);
+    languageCatalog->select(source, pendingLanguage);
+  }
+  return;
+#endif
   RenderLock lock(*this);
   const char* choices[] = {tr(STR_ASSET_USE), tr(STR_UPDATE), tr(STR_CANCEL)};
   const int first = active ? 1 : 0;  // The active language only offers Update / Cancel.
