@@ -12,7 +12,7 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parents[1]
 SHORTCUT_KEYS = (
-    'shortPwrBtn', 'longPwrBtn', 'powerChordAction', 'sideButtonChordAction',
+    'shortPwrBtn', 'longPwrBtn', 'powerChordAction',
     'sideButtonUpShort', 'sideButtonUpLong', 'sideButtonDownShort', 'sideButtonDownLong',
     'frontButtonLeftLong', 'frontButtonRightLong', 'longPressMenuAction', 'longPressBackAction',
     'homeButtonTapAction', 'homeButtonDoubleTapAction', 'homeButtonLongPressAction',
@@ -57,6 +57,8 @@ def run(env_name):
                         time.sleep(0.1)
                 assert 'touchReaderControls' not in settings
                 assert 'longPressButtonBehavior' not in settings
+                # Up + Down resets the EEGO A4, so it is never offered as a shortcut.
+                assert 'sideButtonChordAction' not in settings
                 assert len(settings['frontButtonLeftLong']['options']) > 20
                 for key, label in [('frontButtonLeftLong', 'Previous Chapter'),
                                    ('frontButtonRightLong', 'Next Chapter')]:
@@ -78,7 +80,7 @@ def run(env_name):
                 saved = json.loads(settings_file.read_text())
                 assert 'touchReaderControls' not in saved and 'longPressButtonBehavior' not in saved
                 assert saved['disablePageTurnGestures'] == 0
-                print('PASS: retired settings absent; all 23 shortcut settings stream and save the new action')
+                print(f'PASS: retired settings absent; all {len(SHORTCUT_KEYS)} shortcut settings stream and save the new action')
             except BaseException:
                 log.flush()
                 print((work / 'simulator.log').read_text()[-4000:])
@@ -94,5 +96,5 @@ def run(env_name):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--env', default='x4-pro-simulator')
+    parser.add_argument('--env', default='eego-a4-simulator')
     run(parser.parse_args().env)
