@@ -12,6 +12,9 @@
   (CloudZao/Metalio-E-INK4-Plus) et non d'un schéma officiel. Le fabricant distingue les révisions matérielles 1.2,
   1.3 et 1.4 : par exemple XSTL est sur GPIO4 en 1.3/1.4 et MODE sur GPIO19 en 1.4. Le profil suit la 1.4. La
   révision de l'appareil reçu doit être identifiée avant le premier essai.
+- **VCOM générique par défaut.** Le VCOM calibré de chaque dalle est rangé dans la puce Bluetooth, que le firmware
+  ne sait pas encore lire. Sans réglage au build (`ORBITINK_METALIO_VCOM_MV`), le pilote applique la valeur
+  générique du fabricant, 1200 mV. Le contraste et les fantômes peuvent en souffrir.
 - **Bus I²C partagé.** L'alimentation de l'écran (TPS65185 et son expandeur) partage les broches SDA0/SCL1 avec le
   tactile, l'horloge, la jauge et l'accéléromètre. La bibliothèque d'écran réutilise le bus ouvert par le firmware
   et le même verrou. C'est le point le plus délicat à valider sur l'appareil.

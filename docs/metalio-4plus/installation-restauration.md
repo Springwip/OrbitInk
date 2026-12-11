@@ -9,7 +9,8 @@ Le fabricant ne publie ni binaire ni procédure de restauration. Sa mémoire fla
 partitions propres à son firmware : `model`, `resources` et `font_data`. Installer OrbitInk les écrase. La seule
 façon fiable de revenir en arrière est donc une copie complète de la flash, faite **avant** toute installation.
 
-1. Installez esptool 5 ou plus récent (prise en charge de l'ESP32-S31) : `pip install -U esptool`.
+1. Installez esptool 5.7.0 ou plus récent : `pip install -U "esptool>=5.7.0"`. C'est la première version qui identifie
+   complètement l'ESP32-S31, avec sa PSRAM et son fabricant.
 2. Branchez l'appareil en USB-C. Le port série USB/JTAG de l'S31 apparaît, par exemple `/dev/cu.usbmodem*` sur
    macOS.
    - Si le port n'apparaît pas, passez en mode téléchargement : maintenez BOOT (GPIO61) pendant la mise sous tension.
@@ -23,6 +24,13 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 
 4. Rangez ce fichier en deux endroits, par exemple sur le Mac et dans le cloud. Notez sa somme SHA-256
    (`shasum -a 256 metalio-origine-16Mo.bin`).
+5. Relevez le **VCOM calibré** de l'écran, toujours sur le firmware d'origine. Chaque dalle est réglée en usine.
+   - Le fabricant range ce réglage dans la puce Bluetooth séparée, pas dans la flash de l'ESP32-S31 : la
+     sauvegarde de l'étape 3 ne le contient donc pas.
+   - L'outil `metalio-probe` (branche `tools/metalio-probe`) le demande au firmware d'origine par la requête de
+     lecture `@VCOM panel.get`. Notez la valeur en mV et l'identifiant de dalle.
+   - Si le firmware livré ne répond pas à cette requête, notez-le : OrbitInk utilisera alors la valeur générique du
+     fabricant, 1200 mV.
 
 ## 2. Installation de la bêta OrbitInk
 
@@ -34,9 +42,28 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0x0 orbitink-metalio_eink4plus-beta-<commit>.factory.bin
    ```
 
-   L'image `factory` regroupe chargeur, table de partitions et application. Les mises à jour suivantes passeront par
-   Réglages > Système > Mise à jour depuis la carte SD.
-3. Préparez la carte microSD comme pour l'EEGO A4 (dossier `/books`). Les données OrbitInk vivent dans
+   L'image `factory` regroupe chargeur, table de partitions et application. Elle s'écrit à `0x0`, car elle contient
+   déjà le décalage propre à l'ESP32-S31 :
+
+   | Contenu | Adresse en flash |
+   | --- | --- |
+   | Deux secteurs réservés (vides) | `0x0` à `0x1FFF` |
+   | Chargeur (bootloader) | `0x2000` |
+   | Table de partitions | `0x8000` |
+   | Application OrbitInk | `0x10000` |
+
+   Le build beta vérifie à chaque fois que le chargeur est bien à `0x2000` dans l'image. Pour écrire les fichiers
+   séparément, utilisez ces mêmes adresses, jamais `0x0` ou `0x1000` pour le chargeur comme sur d'autres puces ESP32.
+   Les mises à jour suivantes passeront par Réglages > Système > Mise à jour depuis la carte SD.
+3. Si un VCOM calibré a été relevé, compilez avec cette valeur plutôt que d'utiliser l'artefact de la CI :
+
+   ```sh
+   PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_VCOM_MV=<valeur en mV>" pio run -e metalio_eink4plus
+   ```
+
+   La valeur doit être comprise entre 1000 et 3000 mV. Au démarrage, le journal `VCOM ... mV` indique la valeur
+   appliquée. Un VCOM faux ne fait pas de dégât connu, mais il donne un contraste médiocre et plus de fantômes.
+4. Préparez la carte microSD comme pour l'EEGO A4 (dossier `/books`). Les données OrbitInk vivent dans
    `.crosspoint/` sur la carte.
 
 ## 3. Restauration du firmware d'origine
@@ -44,6 +71,9 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 ```sh
 esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0 metalio-origine-16Mo.bin
 ```
+
+Cette image commence à `0x0` et couvre toute la flash, chargeur à `0x2000` compris. Elle s'écrit donc telle quelle.
+OrbitInk n'écrit rien dans la puce Bluetooth : le VCOM calibré y est resté et le firmware d'origine le retrouve.
 
 Après le redémarrage, l'appareil doit retrouver son interface d'origine. En dernier recours, sans sauvegarde : le
 projet du fabricant se compile avec ESP-IDF 6.1 (`idf.py build`, puis `./merge_firmware.sh`), mais la fidélité de

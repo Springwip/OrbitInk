@@ -14,7 +14,10 @@
    et vérifier sa somme SHA-256.
 7. Lire l'identité de la puce : `esptool --chip esp32s31 flash-id`. Noter la taille de flash (16 Mo attendus) et la
    présence de la PSRAM.
-8. Tester une fois la restauration (réécrire la sauvegarde), avant même d'installer OrbitInk.
+8. Relever le VCOM calibré et l'identifiant de dalle avec `metalio-probe`
+   ([procédure](installation-restauration.md#1-sauvegarde-intégrale-du-firmware-dorigine-obligatoire), étape 5).
+   Il n'est pas dans la sauvegarde de la flash.
+9. Tester une fois la restauration (réécrire la sauvegarde), avant même d'installer OrbitInk.
 
 ## Premier démarrage d'OrbitInk
 
@@ -23,7 +26,7 @@ Garder le moniteur série ouvert (`pio device monitor -b 115200`) et relever les
 | Contrôle | Attendu |
 | --- | --- |
 | Démarrage | journaux sans `abort` ni redémarrage en boucle |
-| Écran | journal `EPDiy DRAM base` puis `ready native=1216x684` ; aucune erreur `EPD` ; image nette, sans bandes ni fantômes |
+| Écran | journal `EPDiy DRAM base` puis `ready native=1216x684` ; journal `VCOM ... mV` égal à la valeur relevée ; aucune erreur `EPD` ; image nette, sans bandes ni fantômes |
 | Bus I²C | aucune erreur I²C pendant qu'on touche l'écran et qu'on tourne les pages (alimentation de l'écran et tactile se partagent le bus) |
 | Rafraîchissement | complet et partiel sans artefacts ; noter la durée de chacun |
 | Orientation | portrait et paysage cohérents avec le tactile |

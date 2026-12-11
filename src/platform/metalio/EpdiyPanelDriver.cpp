@@ -38,6 +38,20 @@ constexpr uint16_t kWidthBytes = kWidth / 8;
 // Ambient temperature for the waveform when the PMIC cannot report one.
 constexpr int kDefaultTemperatureC = 25;
 
+// Panel VCOM in millivolts (magnitude; the TPS65185 drives it negative). Each panel is
+// calibrated at the factory and the value is kept in the device's separate Bluetooth chip, not
+// in the ESP32-S31 flash, so a flash backup does not hold it and this firmware cannot read it
+// yet. The library defaults to the maker's generic 1200 mV; a build may set the calibrated value
+// read beforehand with tools/metalio-probe (docs/metalio-4plus/installation-restauration.md).
+#ifndef ORBITINK_METALIO_VCOM_MV
+#define ORBITINK_METALIO_VCOM_MV 0  // 0 = keep the library default
+#endif
+constexpr int kVcomOverrideMv = ORBITINK_METALIO_VCOM_MV;
+// EPD_VCOM_MV in lib/EpdiyMetalio/src/config.h, applied by MetalioEpd_Init().
+constexpr int kMakerDefaultVcomMv = 1200;
+static_assert(kVcomOverrideMv == 0 || (kVcomOverrideMv >= 1000 && kVcomOverrideMv <= 3000),
+              "ORBITINK_METALIO_VCOM_MV must be 0 or within the TPS65185 range used by the maker (1000-3000 mV)");
+
 // Two 1-bit pixels (high bit = left) -> one EPDiy byte (left pixel in the low nibble).
 constexpr uint8_t kPairToNibbles[4] = {0x00, 0xF0, 0x0F, 0xFF};
 
@@ -56,7 +70,15 @@ class EpdiyPanelDriver final : public PanelDriver {
     // Wire must own the shared I2C bus before EPDiy looks for it.
     if (!metalio4plus::ensureBooted(3000)) LOG_ERR("EPD", "I/O expander not ready, display init may fail");
     ready_ = MetalioEpd_Init();
-    if (!ready_) LOG_ERR("EPD", "EPDiy init failed (PMIC not ready)");
+    if (!ready_) {
+      LOG_ERR("EPD", "EPDiy init failed (PMIC not ready)");
+      return;
+    }
+    // The board writes the stored VCOM to the PMIC at every power-on, so setting it after
+    // init takes effect from the first refresh.
+    if (kVcomOverrideMv != 0) epd_set_vcom(static_cast<uint16_t>(kVcomOverrideMv));
+    LOG_INF("EPD", "VCOM %d mV (%s)", kVcomOverrideMv != 0 ? kVcomOverrideMv : kMakerDefaultVcomMv,
+            kVcomOverrideMv != 0 ? "build setting" : "maker default, not the panel's calibration");
   }
 
   void deepSleep(EpdBus& bus) override {

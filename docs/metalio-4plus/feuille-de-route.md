@@ -17,6 +17,7 @@ performances, autonomie, interface, capacités de l'appareil, maintenance.
 
 - Sauvegarde de la flash et contrôles de la [liste de réception](controles-a-reception.md).
 - Mise au point du pilote d'écran : formes d'onde, rafraîchissement partiel, niveaux de gris.
+- Lecture du VCOM calibré dans la puce Bluetooth par le firmware lui-même, pour se passer du réglage au build.
 - Raccordement du tactile, des boutons, de la carte SD, de l'éclairage, de la jauge, de l'horloge et de
   l'accéléromètre.
 - Mesures de mémoire, de vitesse et de consommation en veille.

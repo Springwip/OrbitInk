@@ -51,6 +51,22 @@ jobs:
           cp "$source" "out/${name}.bin"
           # Bootloader, partition table and app in one image, for the first install by cable.
           if [ -f "$build/firmware.factory.bin" ]; then cp "$build/firmware.factory.bin" "out/${name}.factory.bin"; fi
+          # The ESP32-S31 boots from 0x2000 (its first two sectors are reserved) and the factory
+          # image is written at 0x0, so its bootloader (magic 0xE9), partition table (0xAA50) and
+          # app must sit at 0x2000, 0x8000 and 0x10000.
+          if [ "${{ matrix.environment }}" = "metalio_eink4plus" ]; then
+            python3 - "$build/firmware.factory.bin" <<'EOF'
+          import sys
+          image = open(sys.argv[1], "rb").read()
+          checks = {"bootloader": (0x2000, b"\xe9"), "partition table": (0x8000, b"\xaa\x50"), "app": (0x10000, b"\xe9")}
+          for label, (offset, magic) in checks.items():
+              if image[offset:offset + len(magic)] != magic:
+                  sys.exit(f"factory image: no {label} at {offset:#x}")
+          if image[:0x2000].strip(b"\xff"):
+              sys.exit("factory image: the reserved sectors before 0x2000 are not empty")
+          print("factory image layout ok: bootloader 0x2000, partitions 0x8000, app 0x10000")
+          EOF
+          fi
           echo "name=${name}" >> "$GITHUB_OUTPUT"
           {
             echo "## ${{ matrix.environment }} @ ${short_sha}"
