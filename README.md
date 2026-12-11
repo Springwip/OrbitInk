@@ -173,8 +173,9 @@ device.
 | After lot 4c | 6,086,096 B (+2,512 B) | not rebuilt yet |
 | After lot 4d | 6,091,488 B (+5,392 B) | not rebuilt yet |
 | After lot 4e | 6,093,280 B (+1,792 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 460,320 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +744 B | +552 B (after lot 1) |
+| After merging `beta` (5efe31b) | 6,135,744 B (+42,464 B, from `beta`: French built in, French hyphenation) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 417,856 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +768 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
@@ -182,7 +183,8 @@ headroom on the EEGO A4, and lot 6 adds nothing to the EEGO A4 build.
 
 ## Languages
 
-The interface supports English (reference and fallback) and French. Every OrbitInk Next
+The interface supports English (reference and fallback) and French, both built in (from
+`beta`). Every OrbitInk Next
 string is translated into both before a lot is counted as done. The web portal has no
 translation mechanism yet and stays in English.
 

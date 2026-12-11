@@ -50,6 +50,9 @@ This design-only branch is an isolated review reference. The implementation belo
 
 ## Firmware implementation status (OrbitInk Next)
 
+Interface languages are English and French only (owner's decision, December 2026): the PT2
+mentions in the proposal above no longer apply.
+
 First pass, on the `develop/orbitink-next` branch, lot 4c. Checked in the simulator only;
 nothing here is validated on a device yet.
 
