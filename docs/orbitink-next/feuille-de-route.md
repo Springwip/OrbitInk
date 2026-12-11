@@ -84,7 +84,7 @@ Légende : ✅ existe, 🔧 à améliorer, 🆕 nouveau, 🖥️ nécessite une 
 | Profils de lecture nommés, par série | 🆕 | — |
 | Raccourcis et gestes | ✅ | Remappage des boutons, Quick Actions, gestes à deux doigts, appuis longs |
 | Minuteur de lecture, veille en fin de chapitre | 🆕 | Seule la veille automatique par inactivité existe |
-| Bilan de session | 🔧 | Statistiques de session calculées (`ReadingSessionStats`) mais pas d'écran de bilan |
+| Bilan de session | ✅ | Bilan affiché une fois sur l'accueil après la fermeture d'un livre EPUB (lot 4j) |
 | Tome suivant | 🔧 | `EndOfBookOptions` + `NextBookFinder` (ordre des fichiers du dossier) ; à enrichir par la série BookOrbit |
 | Navigation entre livres en cours | 🔧 | Récents, tuile « autres livres en cours » de l'accueil BookOrbit |
 

@@ -429,9 +429,66 @@ du livre, puis les trois onglets en tri « récemment ouverts » et en tri par t
 bibliothèque en tri par titre (chaque livre EPUB lit ses statistiques sur la carte, comme
 le filtre existant), lisibilité de l'onglet actif, appui précis sur les onglets.
 
+## 4j — Bilan de session
+
+Statut : Implémenté · Tests automatiques · Simulateur. Appareil : à valider.
+
+Quand on ferme un livre EPUB après au moins une minute de lecture comptée, l'accueil
+affiche une fois le **bilan de la session** : titre du livre, temps de lecture, pages
+lues, progression (« de 32 % à 41 % ») et temps restant estimé pour finir le livre, ou
+« Terminé » si le livre est marqué terminé. Un appui sur n'importe quel bouton ou sur
+l'écran le ferme et laisse l'accueil tel quel.
+
+Réglage : Réglages > Système > Statistiques de lecture > **Bilan de session** (activé
+par défaut, visible seulement quand les statistiques de lecture sont activées).
+
+Les chiffres sont ceux des statistiques, pas un second calcul :
+
+- temps de lecture : le temps que `commitReadingSession` ajoute aux statistiques pendant
+  la session (pauses et inactivité exclues, même seuil d'inactivité) ;
+- pages lues : les pages avancées après le temps de lecture minimal d'une page
+  (`totalPagesTurned`), donc pas les pages feuilletées ;
+- progression : celle de la première page affichée et celle de la page au moment de
+  fermer ;
+- temps restant : l'estimation du lecteur, enregistrée à la fermeture.
+
+Fonctionnement : le lecteur dépose le bilan en RAM (`SessionSummary`, données statiques,
+aucune allocation, rien sur la carte) ; le gestionnaire d'activités l'affiche par-dessus
+l'accueil seulement, comme « Nouveautés ». Un livre fermé vers la Bibliothèque ou vers
+l'écran de synchronisation le montre au retour à l'accueil. La mise en veille et
+l'ouverture d'un autre livre l'effacent : on ne le voit pas au réveil. L'écran attend que
+le bouton qui a fermé le livre soit relâché avant d'accepter un appui.
+
+Limites : EPUB uniquement (les lecteurs XTC et TXT n'ont pas ce suivi de session) ; une
+session est celle de l'ouverture du livre jusqu'à sa fermeture : un redémarrage du
+lecteur au milieu (changement de police qui recharge le livre) la coupe en deux.
+
+Mesures : image EEGO A4 6 160 512 o (+4 000 o par rapport au lot 5f), RAM statique
++152 o (le bilan en attente et les compteurs du lecteur). Aucun accès à la carte : l'écran
+se dessine en une fois avec des données déjà en mémoire.
+
+Code : `src/activities/reader/SessionSummary.{h,cpp}`,
+`SessionSummaryActivity.{h,cpp}`, `EpubReaderActivity::offerSessionSummary()`,
+`ActivityManager` (affichage par-dessus l'accueil), `SleepActivity` (effacement).
+Chaînes `STR_SESSION_*` (anglais, français).
+
+Tests : `test/session_summary` (6 tests : seuil d'une minute, remise unique, effacement,
+pourcentages) ; simulateur EEGO A4, thème BookOrbit : un livre ouvert depuis l'accueil,
+dix pages tournées en une centaine de secondes, Retour : bilan « 1 min, 9 pages, de 0 % à
+15 %, 17 min restantes », puis un appui ramène l'accueil. Sur une liseuse tactile, une ligne sous le bilan dit comment le
+fermer (les aides des boutons y sont masquées). Test de fumée du simulateur : réussi.
+
+![Bilan de session](images/sim-a4-session-summary.png)
+
+*Captures du simulateur `eego-a4-simulator` (552×768), carte de test de la galerie avec un
+livre d'essai à la place du livre en cours, en anglais et en français.*
+
+À vérifier sur l'A4 : appui pour fermer juste après le bouton Retour (pas de fermeture
+involontaire), temps de lecture cohérent avec l'écran des statistiques du livre.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
 | --- | --- | --- |
-| Bilan de session | Planifié | `ReadingSessionStats` calcule déjà les données |
+| Bilan de session | Implémenté (4j) | |
 | Profils de lecture nommés | Planifié | surcharges par livre existantes |

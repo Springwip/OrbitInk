@@ -45,7 +45,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4i implemented · Simulator) |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4j implemented · Simulator) |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b, 5c implemented · Automated tests · Simulator) |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
@@ -122,8 +122,9 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
-| R2 design conformance (all screens to the `design/orbitink-interface` mockups) | Paused: the design reference is being reworked; conformance will restart from its next version. The R2 Home prototype is kept aside, not on this branch |
-| Session summary, named reading profiles | Planned |
+| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development (gap matrix first; R2 work superseded) |
+| 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
+| Named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
 
@@ -193,8 +194,9 @@ device.
 | After lot 5d | 6,145,312 B (+5,120 B) | not rebuilt yet |
 | After lot 5e | 6,147,504 B (+2,192 B) | not rebuilt yet |
 | After lot 5f | 6,156,528 B (+9,024 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 397,072 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +864 B | +552 B (after lot 1) |
+| After lot 4j | 6,160,512 B (+4,000 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 393,088 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +1,016 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

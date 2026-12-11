@@ -188,6 +188,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   file is intact, running on its backup or unreadable, counts damaged entries, books no
   longer on the card and unreadable book records, and repairs what can be repaired without
   losing readable data. The diagnostic report carries the same check.
+- Session summary: after closing a book, Home shows once what the session brought (reading
+  time, pages read, progress from start to end, time left in the book). Any button or a tap
+  closes it. Settings > System > Reading Stats > Session Summary turns it off.
 - French translations of every OrbitInk Next string.
 
 #### Changed
