@@ -96,7 +96,7 @@ revision are unconfirmed. Tests do not prove real ROM or macOS USB behaviour.
 
 ## Deletion conditions
 
-The branch is deleted **only after Joel's explicit approval**, once:
+The branch is deleted once:
 
 1. the extraction has run and both dumps are identical and verified (`shasum -a 256 -c SHA256SUMS`);
 2. the raw folder is stored in two places outside any Git repository;
