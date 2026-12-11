@@ -61,6 +61,8 @@ nothing here is validated on a device yet.
 | Current book | Light instead of a black card: cover, "Reading", title over two lines, author and chapter, then a progress bar with the percentage and the time left. | none |
 | Compact Home | New built-in layout **Essentials**, now the default Home page: the current book, this week and the streak side by side, the yearly goal, the other books being read and the BookOrbit sync status at the foot. The previous fuller grid stays available as the **Home** layout; customized pages are not changed. | a few hundred bytes |
 
+| Diagnostics Center | Summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the unchanged detailed list; bars only for a known whole, a dash for unavailable values, no "system healthy" banner. | 1,792 B, static RAM +16 B |
+
 Not done yet: the four-destination navigation (kept as an option to evaluate), Library,
-catalog, statistics, reader menu, dictionary, settings and diagnostics screens, and the
+catalog, statistics, reader menu, dictionary and settings screens, and the
 web portal. Each will be compared to its mockup with simulator captures before and after.

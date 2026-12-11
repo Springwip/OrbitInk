@@ -45,7 +45,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a, 4b, 4c, 4d implemented · Simulator) |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4e implemented · Simulator) |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b, 5c implemented · Automated tests · Simulator) |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
@@ -117,6 +117,7 @@ Details and the measurement procedure:
 | 4b. Sleep timer in the reader menu: 15 to 90 minutes, or the end of the chapter | Implemented · Automated tests (menu catalog) · Simulator |
 | 4c. Design system, first screen: compact BookOrbit Home (Essentials layout by default), Inter Bold figures for big numbers, rules instead of boxed tiles, light current-book card | Implemented · Automated tests · Simulator (EEGO A4 and Metalio, English and French) |
 | 4d. Dictionary indexing: progress bar during the first lookup, Back to stop, indexing right after a dictionary is chosen (settings or per book) or installed from the plugin catalog; validated lookup behaviour unchanged | Implemented · Automated tests · Simulator |
+| 4e. Design system, Diagnostics Center: a summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the detailed list; a bar only where the whole is known, a dash where the value is unavailable | Implemented · Simulator |
 | Session summary, named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
@@ -171,8 +172,9 @@ device.
 | After merging `beta` (afd3915) | 6,083,584 B (+2,144 B, from `beta`) | not rebuilt yet |
 | After lot 4c | 6,086,096 B (+2,512 B) | not rebuilt yet |
 | After lot 4d | 6,091,488 B (+5,392 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 462,112 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +728 B | +552 B (after lot 1) |
+| After lot 4e | 6,093,280 B (+1,792 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 460,320 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +744 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

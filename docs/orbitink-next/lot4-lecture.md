@@ -212,6 +212,37 @@ Limites : la barre avance par paliers de 5 % au plus toutes les 1,5 s pour ne pa
 l'indexation par des rafraîchissements ; pas d'estimation du temps restant. L'indexation au
 choix d'un livre précis ne se fait que si ce dictionnaire n'est pas déjà indexé.
 
+## 4e — Design system : centre de diagnostic
+
+Maquette : `docs/interface-concept/mockups/08-diagnostics.svg`. En tête du centre de
+diagnostic, un résumé en quatre tuiles au style de l'accueil (filet, libellé, grand chiffre
+Inter Bold, ligne d'explication) : batterie (niveau, barre, tension ou « En charge »),
+emplacement firmware (part occupée au dixième, barre, Kio libres), RAM interne libre (plus
+grand bloc dessous) et PSRAM libre (barre sur le total). La liste détaillée reste dessous,
+inchangée.
+
+Choix : une barre seulement quand le tout est connu (pas de barre pour la RAM interne, dont
+le total n'est pas remonté) ; une valeur indisponible s'affiche « - », jamais un chiffre
+inventé ; pas de bandeau « Système opérationnel », que rien ne mesure. Les tuiles réutilisent
+le dessin de l'accueil (`BookOrbitHomeTiles`), sans nouveau code de dessin.
+
+| | EEGO A4 |
+| --- | --- |
+| Après 4d | 6 091 488 o |
+| Après 4e | 6 093 280 o (+1 792 o) |
+| RAM statique | +16 o |
+| RAM dynamique | aucune : tuiles dessinées depuis l'instantané existant |
+
+![Centre de diagnostic avec le résumé](images/sim-a4-diagnostics-summary.png)
+
+*Capture du simulateur `eego-a4-simulator` (552×768, thème BookOrbit). Le simulateur ne
+fournit ni RAM, ni PSRAM, ni emplacement firmware : ces tuiles montrent « - » et
+« Simulé ». Seule la batterie a une valeur.*
+
+À vérifier sur l'A4 : les quatre tuiles avec de vraies valeurs (RAM ≈ 150 Kio, PSRAM
+≈ 7 Mio, emplacement firmware ≈ 93 %), lisibilité du chiffre à 1 px de filet, défilement
+de la liste aux boutons, action « Banc d'essai » puis retour sans rémanence.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
