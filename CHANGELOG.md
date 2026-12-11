@@ -27,6 +27,8 @@ build.
   profiles.
 - French is built into the firmware next to English: it needs no download and always
   matches the installed version.
+- French hyphenation is built in, so French books hyphenate without a pack download.
+  With Hyphenation on, their pages are laid out again once when first opened.
 
 #### Changed
 

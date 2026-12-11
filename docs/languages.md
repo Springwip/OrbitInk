@@ -47,8 +47,8 @@ Good to know:
 
 ## Hyphenation packs
 
-English hyphenation is included. **Hyphenation Packs** shows what your firmware
-can download. You can also install compatible packs from SD, even if they are
+English and French hyphenation are built in. **Hyphenation Packs** lists them as
+**Built in** and shows what your firmware can download for other book languages. You can also install compatible packs from SD, even if they are
 not in the download catalog. Finnish is available both over Wi-Fi and in the
 release ZIP.
 
@@ -223,7 +223,7 @@ SD. Keep this file on the card. You do not need to erase the reader to use langu
 
 The original YAML and hyphenation source files can be removed after installation,
 but a replacement SD card needs its own installed packs. If installed packs stop
-loading, OrbitInk falls back to English and built-in hyphenation.
+loading, OrbitInk falls back to English and to built-in English and French hyphenation.
 
 To recover a damaged installed-pack cache, remove only
 `/.crosspoint/asset-cache.bin`, then reinstall your language and hyphenation packs.

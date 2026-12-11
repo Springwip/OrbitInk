@@ -7809,7 +7809,8 @@ class SimulatorSmokeTest {
         if (HyphenationPackStore::isInstalled("de") != (stage == 1)) fail("Hyphenation boot selection mismatch");
         if (!HyphenationPackStore::hasSource("de")) fail("Hyphenation source was removed");
         if (!Hyphenator::patternIdentity("en")) fail("Built-in English unavailable");
-        if (stage == 0 && HyphenationPackStore::install("fr") != hyphenation_pack::Result::Invalid)
+        if (!Hyphenator::patternIdentity("fr")) fail("Built-in French unavailable");
+        if (stage == 0 && HyphenationPackStore::install("es") != hyphenation_pack::Result::Invalid)
           fail("A renamed pack bypassed language identity validation");
         if (stage == 1) {
           Hyphenator::setPreferredLanguage("GER");

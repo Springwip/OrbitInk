@@ -37,7 +37,9 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   **Download Languages** row is hidden and What's New never offers a language
   download. Hyphenation pack downloads are a separate feature and are not affected;
   they still come from CrossInk BookOrbit's catalog, and the same packs ship in the
-  OrbitInk release ZIP for SD installation.
+  OrbitInk release ZIP for SD installation. English and French hyphenation are built
+  in (French patterns cost about 7 KB of flash), so French books need no pack; the
+  French pack in the catalog and ZIP is ignored by OrbitInk.
 - **Frozen registry.** `lib/I18n/languages.json` keeps every historical language
   identity and its order. Never remove or reorder an entry: saved settings store
   indices and codes and keyboard layouts use the codes. A reader set to another

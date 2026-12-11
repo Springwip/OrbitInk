@@ -6,17 +6,20 @@
 
 #include "HyphenationCommon.h"
 #include "generated/hyph-en.trie.h"
+#include "generated/hyph-fr.trie.h"
 
 namespace {
 
 // English hyphenation patterns (3/3 minimum prefix/suffix length)
 LanguageHyphenator englishHyphenator(en_patterns, isLatinLetter, toLowerLatin, 3, 3);
+// French patterns are built in for OrbitInk (~7 KB); 2/2 matches the downloadable pack contract.
+LanguageHyphenator frenchHyphenator(fr_patterns, isLatinLetter, toLowerLatin, 2, 2);
 
 using EntryArray = std::array<LanguageEntry, 11>;
 
 const EntryArray& entries() {
   static const EntryArray kEntries = {{{"english", "en", &englishHyphenator},
-                                       {"french", "fr", nullptr},
+                                       {"french", "fr", &frenchHyphenator},
                                        {"german", "de", nullptr},
                                        {"russian", "ru", nullptr},
                                        {"spanish", "es", nullptr},
