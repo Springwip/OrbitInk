@@ -1,8 +1,8 @@
 # Metalio E-Ink 4 Plus — branche bêta
 
-> **Statut : non utilisable sur l'appareil.** Le firmware compile pour l'ESP32-S31, mais il ne pilote pas encore
-> l'écran parallèle du 4 Plus. Ne le flashez pas avant que le pilote d'écran soit terminé (voir
-> [Limites connues](limites-connues.md)).
+> **Statut : jamais essayé sur l'appareil.** Le firmware compile pour l'ESP32-S31, avec un profil de carte 4 Plus
+> et un pilote d'écran EPDiy, mais rien n'a tourné sur un vrai Metalio. La première installation sera un essai :
+> faites d'abord la sauvegarde intégrale (voir [Installation et restauration](installation-restauration.md)).
 
 Cette branche (`beta`) prépare la prise en charge du Metalio E-Ink 4 Plus dans OrbitInk, à côté de l'EEGO Reader A4.
 Les deux appareils partagent le même code ; chacun a son propre binaire.

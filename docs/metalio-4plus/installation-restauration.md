@@ -1,7 +1,7 @@
 # Installation et restauration
 
-> Tant que le pilote d'écran n'est pas terminé, **n'installez pas** la bêta sur le 4 Plus. Cette page décrit la
-> procédure prévue, à suivre une fois la bêta utilisable.
+> La bêta n'a jamais tourné sur un 4 Plus. Le premier essai ne se fait qu'**après** la sauvegarde intégrale
+> ci-dessous et sa restauration testée une fois.
 
 ## 1. Sauvegarde intégrale du firmware d'origine (obligatoire)
 

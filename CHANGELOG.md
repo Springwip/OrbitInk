@@ -8,7 +8,7 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
 ### Added
 
-- Beta: a first firmware build for the Metalio E-Ink 4 Plus (ESP32-S31), compiled on its own toolchain (Arduino-ESP32 4.0 / ESP-IDF 6.1) so the EEGO A4 build is unchanged. It is not usable yet: the screen driver and the board profile are still to come, and it has not run on a device.
+- Beta: a first firmware build for the Metalio E-Ink 4 Plus (ESP32-S31), compiled on its own toolchain (Arduino-ESP32 4.0 / ESP-IDF 6.1) so the EEGO A4 build is unchanged. It now carries a Metalio E-Ink 4 Plus board profile and the device maker's EPDiy screen driver (black and white for now). It has not run on a device yet.
 - Beta, Metalio E-Ink 4 Plus: the interface is sized for its 297 ppi screen. Menu and Home text is about a third larger, and the BookOrbit Home tiles get matching margins and spacing. Book images no longer come out cut and doubled on this larger screen. Checked in the simulator only.
 
 ### Changed

@@ -9,8 +9,8 @@ performances, autonomie, interface, capacités de l'appareil, maintenance.
 - ✅ Simulateur 1216×684 et galerie de captures produite par le vrai moteur de rendu.
 - ✅ Interface redimensionnée pour 297 ppi : accueil BookOrbit, thèmes, listes, menus, réglages.
 - ✅ Build GitHub Actions de la bêta.
-- ⬜ Profil de carte 4 Plus dans le SDK FreeInk et pilote d'écran EPDiy + TPS65185. Il sera compilé mais pas
-  testable.
+- ✅ Profil de carte 4 Plus dans le SDK FreeInk (patch `0002`) et pilote d'écran EPDiy + TPS65185 du fabricant,
+  compilés et liés, jamais essayés.
 - ⬜ Galerie complétée avec les écrans BookOrbit connectés (serveur de test en CI), le lecteur et les dialogues.
 
 ## Étape 2 — Appareil reçu (début 2027)

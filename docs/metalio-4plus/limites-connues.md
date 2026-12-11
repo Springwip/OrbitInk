@@ -2,11 +2,19 @@
 
 ## Bloquant
 
-- **Écran non piloté.** Le build `metalio_eink4plus` s'appuie provisoirement sur le profil SDK du Metalio E-Ink 4
-  (contrôleur SSD1677 en SPI). Le 4 Plus utilise une dalle ED047TC2 en bus parallèle 8 bits via EPDiy et un PMIC
-  TPS65185. Tant que le pilote EPDiy et le profil de carte 4 Plus ne sont pas en place, l'appareil n'affichera rien.
-- **Brochage non confirmé.** Les broches viennent du projet du fabricant (CloudZao/Metalio-E-INK4-Plus) et non d'un
-  schéma officiel. Elles devront être vérifiées sur l'appareil.
+- **Pilote d'écran jamais essayé.** Le build `metalio_eink4plus` utilise maintenant le profil de carte 4 Plus et
+  le pilote EPDiy du fabricant (`lib/EpdiyMetalio`, LGPL-3.0). L'adaptateur est dans
+  `src/platform/metalio/EpdiyPanelDriver.cpp`. Il compile et il est lié au firmware, mais il n'a jamais tourné.
+  - Le pilote affiche en noir et blanc uniquement. Les modes de rafraîchissement sont provisoires : GC16 en
+    complet, DU en partiel.
+  - Les niveaux de gris des images et l'anticrénelage du texte ne sont pas encore branchés.
+- **Brochage non confirmé, et variable selon la révision.** Les broches viennent du projet du fabricant
+  (CloudZao/Metalio-E-INK4-Plus) et non d'un schéma officiel. Le fabricant distingue les révisions matérielles 1.2,
+  1.3 et 1.4 : par exemple XSTL est sur GPIO4 en 1.3/1.4 et MODE sur GPIO19 en 1.4. Le profil suit la 1.4. La
+  révision de l'appareil reçu doit être identifiée avant le premier essai.
+- **Bus I²C partagé.** L'alimentation de l'écran (TPS65185 et son expandeur) partage les broches SDA0/SCL1 avec le
+  tactile, l'horloge, la jauge et l'accéléromètre. La bibliothèque d'écran réutilise le bus ouvert par le firmware
+  et le même verrou. C'est le point le plus délicat à valider sur l'appareil.
 
 ## Désactivé ou absent
 
@@ -15,10 +23,12 @@
 - **Mise en veille profonde** : la mise en attente individuelle des broches n'existe pas sur l'S31. Une isolation de
   remplacement est compilée (`src/platform/Esp32S31SleepCompat.cpp`), mais la consommation en veille n'a jamais été
   mesurée.
-- **Éclairage chaud/froid, jauge BQ27220, horloge PCF8563, accéléromètre, vibreur** : décrits par le fabricant, pas
-  encore raccordés au HAL d'OrbitInk pour le 4 Plus.
-- **Tactile FT6336U** : la capacité tactile est activée dans le build, mais les broches du 4 Plus (INT sur GPIO5,
-  adresse 0x38) restent à confirmer dans le profil de carte.
+- **Éclairage chaud/froid, jauge BQ27220, horloge PCF8563, accéléromètre, tactile FT6336U** : déclarés dans le
+  profil de carte avec les broches du fabricant. Jamais essayés ; le sens des axes du tactile est à confirmer.
+- **Vibreur et extinction par le bouton d'alimentation** : les commandes de l'expandeur existent dans le profil,
+  mais le firmware ne les utilise pas encore.
+- **Réveil par le bouton d'alimentation** : ce bouton passe par l'expandeur I²C et non par une broche directe. Le
+  réveil depuis la veille profonde reste à concevoir.
 - **Lecture audio** : hors périmètre de cette bêta (voir la feuille de route).
 
 ## Interface

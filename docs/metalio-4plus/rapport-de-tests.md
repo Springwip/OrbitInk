@@ -11,6 +11,9 @@ encore livré. Tout ce qui suit est une validation logicielle.
 | `eego_a4` | ✅ | text 4 164 009 / data 1 880 490 / bss 10 195 363 octets, identiques avant et après l'adaptation de l'interface |
 | `metalio-4plus-simulator` | ✅ | binaire natif Linux |
 | `x4-pro-simulator` | ✅ | profil de référence pour comparer les rendus |
+| `metalio_eink4plus` avec profil 4 Plus et pilote EPDiy | ✅ | application 6 076 106 octets (92,7 %) ; les symboles du pilote EPDiy sont présents dans l'ELF et le pilote SSD1677 provisoire n'y est plus |
+| Patchs SDK `0001` + `0002` | ✅ | s'appliquent dans l'ordre sur une copie propre du SDK épinglé (19a5bcc) |
+| `eego_a4` après le profil 4 Plus | ✅ | text/data/bss toujours 4 164 009 / 1 880 490 / 10 195 363 octets |
 | GitHub Actions « Beta build » | ✅ (run du commit 4b723f6) | les deux firmwares et la galerie à chaque push sur `beta` |
 
 ## Interface au simulateur (1216×684, vrai moteur de rendu)
