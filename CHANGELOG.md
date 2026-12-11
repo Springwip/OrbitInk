@@ -188,3 +188,6 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The Diagnostics Center opens with a summary of four tiles in the same style: battery
   level, firmware slot use, free RAM and free PSRAM, each with a big figure; the detailed
   list stays below.
+- The default Statistics page of the BookOrbit Home starts with this week in big figures
+  and its seven days charted, followed by the records, the year and the highlight of the
+  day. The badge, forecast, moments and weekdays tiles remain available to customized pages.

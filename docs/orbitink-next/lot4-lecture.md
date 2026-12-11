@@ -250,6 +250,41 @@ fournit ni RAM, ni PSRAM, ni emplacement firmware : ces tuiles montrent « - » 
 ≈ 7 Mio, emplacement firmware ≈ 93 %), lisibilité du chiffre à 1 px de filet, défilement
 de la liste aux boutons, action « Banc d'essai » puis retour sans rémanence.
 
+## 4f — Design system : statistiques
+
+Maquette : `docs/interface-concept/mockups/04-statistics.svg`. La page Statistiques par défaut
+(thème BookOrbit) devient : la semaine en grand (total en chiffres Inter Bold, moyenne
+par jour à droite, les sept jours en colonnes avec leurs minutes), puis les records (temps
+total, pages, livres terminés, meilleure série), le relevé de l'année, et le surlignage du
+jour du serveur (ou, sans lui, l'activité de l'appareil). Mise en page existante
+« Lecture » (4×2, 4×1, 4×2, 4×1), aucune nouvelle mise en page.
+
+Ce qui n'est pas repris de la maquette : le sélecteur Semaine / Mois / Année et la
+comparaison « +18 % vs semaine précédente », faute de données par mois et de semaine
+précédente dans ce que l'accueil calcule ; ils supposeraient un nouveau calcul, à décider
+plus tard. Le badge, la date de fin prévue, les moments et les jours de la semaine ne sont
+plus sur la page par défaut mais restent disponibles dans une page personnalisée ; une
+page Statistiques déjà personnalisée ne change pas.
+
+| | EEGO A4 |
+| --- | --- |
+| Après chiffres tabulaires | 6 135 584 o |
+| Après 4f | 6 135 680 o (+96 o) |
+| RAM statique | inchangée |
+
+Tests : `BookOrbitHomePagesTest` mis à jour (23/23 : page par défaut avec et sans
+surlignage). Le scénario d'intégration `HOME_TILE_SYNC` (synchro depuis la tuile BookOrbit)
+visait le deuxième arrêt de l'ancien accueil : avec l'accueil « Essentiel » (4c), la tuile
+BookOrbit est le troisième arrêt ; corrigé dans `test/integration/harness/sim.py`.
+
+![Statistiques avant/après](images/sim-a4-stats-before-after.png)
+
+*Captures du simulateur `eego-a4-simulator` (552×768, thème BookOrbit), données de lecture
+inventées de la galerie (`scripts/readme_gallery.py`) : avant à gauche, après à droite.*
+
+À vérifier sur l'A4 : lisibilité des minutes au-dessus des colonnes, colonne du jour en noir,
+temps d'affichage de la page comparable (journal PERF de `eego_a4-debug`).
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |

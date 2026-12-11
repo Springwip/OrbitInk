@@ -65,7 +65,8 @@ nothing here is validated on a device yet.
 | Compact Home | New built-in layout **Essentials**, now the default Home page: the current book, this week and the streak side by side, the yearly goal, the other books being read and the BookOrbit sync status at the foot. The previous fuller grid stays available as the **Home** layout; customized pages are not changed. | a few hundred bytes |
 
 | Diagnostics Center | Summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the unchanged detailed list; bars only for a known whole, a dash for unavailable values, no "system healthy" banner. | 1,792 B, static RAM +16 B |
+| Statistics | Default page: the week in big figures with the days charted, then records, year and highlight (existing "Reading" layout). No Week/Month/Year selector or week-on-week comparison: the Home does not compute them. | 96 B |
 
 Not done yet: the four-destination navigation (kept as an option to evaluate), Library,
-catalog, statistics, reader menu, dictionary and settings screens, and the
+catalog, reader menu, dictionary and settings screens, and the
 web portal. Each will be compared to its mockup with simulator captures before and after.
