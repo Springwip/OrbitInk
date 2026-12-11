@@ -66,6 +66,12 @@ void logPrintf(const char* level, const char* origin, const char* format, ...);
 #define LOG_INF(origin, format, ...)
 #endif
 
+// Optional secondary destination for formatted log lines (OrbitInk Diagnostics). The sink
+// runs on the logging task, with no lock held: it must only copy the line, never block or
+// touch storage. `line` is null-terminated and ends with the caller's newline.
+using LogSink = void (*)(const char* level, const char* origin, const char* line);
+void setLogSink(LogSink sink);
+
 std::string getLastLogs();
 void clearLastLogs();
 // Serial output continues while retained pre-crash logs are protected during startup.

@@ -1,0 +1,4 @@
+add_executable(DiagnosticsTest DiagnosticsTest.cpp ${REPO_ROOT}/lib/Diagnostics/DiagnosticsText.cpp)
+target_include_directories(DiagnosticsTest PRIVATE ${REPO_ROOT}/lib/Diagnostics)
+target_link_libraries(DiagnosticsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(DiagnosticsTest)
