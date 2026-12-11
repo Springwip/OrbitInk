@@ -43,7 +43,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | Lot | Scope | Status |
 | --- | --- | --- |
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
-| 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | In development (2a, 2b implemented · Simulator) |
+| 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | In development (2a, 2b, 2c implemented · Simulator) |
 | 3. Performance & Power | Measured comparisons, power presets | Planned |
 | 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | Planned |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | Planned |
@@ -81,7 +81,7 @@ Details, measurements and the device checklist:
 | --- | --- |
 | 2a. Download missing books: from any BookOrbit list (collection, SmartScope, series, author, shelf, search), fetch the books not yet on the card, up to 30 per run | Implemented · Simulator, against a mock BookOrbit server |
 | 2b. Sync history on the device: the last 60 BookOrbit requests with outcome, local time and HTTP code | Implemented · Automated tests · Simulator |
-| 2c. Reading continuity: open a book read elsewhere at its remote position | Planned |
+| 2c. Reading continuity: a book downloaded from BookOrbit offers the position it was left at on another reader; tapped on the BookOrbit Home, it opens straight away | Implemented · Simulator, against a mock BookOrbit server. Home path: device check |
 | 2d. Cloud settings | Planned; needs a device-settings endpoint BookOrbit does not have (documented server requirement, no invented API) |
 
 Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbit.md).
@@ -90,9 +90,10 @@ Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbi
 <img src="docs/orbitink-next/images/sim-a4-download-missing.png" alt="Sort menu with Download missing books, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-download-missing-result.png" alt="Download missing books result, EEGO A4 simulator" width="240">
 <img src="docs/orbitink-next/images/sim-a4-sync-history.png" alt="Sync History with a sample log, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-a4-continuity-prompt.png" alt="Position from another reader offered on first open, EEGO A4 simulator" width="240">
 </p>
 
-*Simulator captures, EEGO A4 profile; the sync history shows a sample log.*
+*Simulator captures, EEGO A4 profile; the sync history shows a sample log, the continuity prompt a position served by the mock server.*
 
 ## Measurements
 
@@ -105,7 +106,8 @@ device.
 | After lot 1 | 6,049,808 B (+32,000 B) | 6,125,760 B (+33,328 B) |
 | After lot 2a | 6,052,320 B (+2,512 B) | not rebuilt yet |
 | After lot 2b | 6,059,296 B (+6,976 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 494,304 B | 427,840 B (after lot 1) |
+| After lot 2c | 6,060,592 B (+1,296 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 493,008 B | 427,840 B (after lot 1) |
 | Static RAM change since `beta` | +600 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
@@ -114,9 +116,9 @@ headroom on the EEGO A4, and lot 6 adds nothing to the EEGO A4 build.
 
 ## Languages
 
-The interface supports English (reference and fallback), French (fr-FR) and European
-Portuguese (pt-PT). Every OrbitInk Next string is translated into all three before a lot is
-counted as done. The web portal has no translation mechanism yet and stays in English.
+The interface supports English (reference and fallback) and French. Every OrbitInk Next
+string is translated into both before a lot is counted as done. The web portal has no
+translation mechanism yet and stays in English.
 
 ## Tests
 
@@ -129,7 +131,7 @@ counted as done. The web portal has no translation mechanism yet and stays in En
 
 ## Next steps
 
-1. Lot 2: reading continuity, the cloud-settings server requirement.
+1. Lot 2: the cloud-settings server requirement.
 2. Merge `beta` once `main` and `beta` are synchronized.
 3. Lots 3, 4 and 5, then the lot 6 study.
 4. Device checks on the EEGO A4 for each finished lot.

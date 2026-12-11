@@ -93,4 +93,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - Sync History, under Settings > System > Diagnostics: the last 60 BookOrbit requests,
   newest first, with what was synced, the outcome, the local time and the HTTP code, read
   from the existing `/.crossink/sync.log`.
-- French and European Portuguese (pt-PT) translations of every OrbitInk Next string.
+- Reading continuity: right after a BookOrbit catalog download, the reader asks the sync
+  server where the book was left on another reader and offers that position on the first
+  open ("Continue from 42% (Boox Go Color 7)?"). A book tapped on the BookOrbit Home that
+  has such a position opens straight away once downloaded. Books downloaded from BookOrbit
+  are now offered kept positions even outside a fully synced folder.
+- French translations of every OrbitInk Next string.

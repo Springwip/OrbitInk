@@ -62,8 +62,8 @@ est bien écrite et relue ; seules des mesures sur l'A4 serviront de référence
   clés, IP, MAC, e-mails, empreintes, identifiant d'appareil, noms de fichiers, modules
   sensibles), lignes tronquées, tampon circulaire (débordement compté, découpe aux fins de
   ligne). `LogRetentionTest` toujours vert.
-- `test/scripts/test_i18n.py` vert (les 44 nouvelles chaînes sont en anglais, français et
-  portugais européen pt-PT ; les autres langues reprennent l'anglais, que le firmware ne
+- `test/scripts/test_i18n.py` vert (les 44 nouvelles chaînes sont en anglais et en
+  français ; les autres langues reprennent l'anglais, que le firmware ne
   stocke pas). La carte du portail web reste en anglais : le portail n'a pas de traduction.
 - Suite native complète : aucun nouvel échec. Les 10 échecs restants existent déjà sur
   `beta` (9 dus au GCC 13 du conteneur, et `I18nIntegrationTest` : le fichier biélorusse

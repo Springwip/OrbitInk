@@ -84,15 +84,57 @@ le fuseau réglé, durée d'ouverture avec un `sync.log` de plusieurs centaines 
 Limites : lecture seule, sans filtre ; seules les requêtes que le journal garde sont
 visibles (il tourne à sa taille maximale).
 
-## 2c et 2d — à venir
+## 2c — Continuité de lecture
+
+Statut : Implémenté · Simulateur (serveur BookOrbit simulé). Appareil : à valider.
+
+Un livre téléchargé depuis le catalogue BookOrbit reprend là où il a été lu ailleurs :
+
+1. juste après le téléchargement, Wi-Fi encore actif, l'appareil demande au serveur la
+   position du livre (`GET /syncs/progress/:document`, la requête de Sync Book) ;
+2. s'il y en a une, elle est gardée dans `sync_parked.bin`, le mécanisme existant des
+   positions distantes en attente ;
+3. à la première ouverture, le lecteur propose « Progression trouvée ! Reprendre à 42 %
+   (Boox Go Color 7) ? » avec « Rester ici » ou « Continuer » ; c'est la proposition
+   existante, avec ses règles (rien n'est proposé si l'appareil est déjà plus loin) ;
+4. un livre touché sur l'accueil BookOrbit (« Lu ailleurs », « Continuer la lecture »,
+   étagères) et qui a une position sur le serveur s'ouvre directement après le
+   téléchargement ; sans position, l'accueil revient comme avant.
+
+Changement de règle : jusqu'ici une position gardée n'était proposée que pour un livre
+dans un dossier dont la première synchro complète est faite. Elle l'est désormais aussi
+pour un livre venu du catalogue BookOrbit (`BookOrbitDownloadIndex::hasPath`), qui n'a
+pas été tenu hors synchro volontairement. Aucune nouvelle chaîne à traduire.
+
+Mesures : image EEGO A4 6 060 592 o (+1 296 o par rapport au lot 2b), RAM statique
+inchangée. Coût à l'exécution : une
+requête de progression par téléchargement unitaire ; rien à l'ouverture d'un livre sans
+position gardée.
+
+Tests : simulateur contre le serveur simulé (position 42 % depuis « Boox Go Color 7 »).
+Téléchargement depuis le catalogue, position gardée (journal « Kept remote position
+0.4200 »), proposition affichée à l'ouverture, « Continuer » applique la position
+(chapitre 2, page 2/3), « Rester ici » garde le début et retire la position gardée.
+Captures : `orbitink-next/lot2-captures/` et `docs/orbitink-next/images/`.
+
+À valider sur l'appareil : un vrai livre en cours sur le Boox (KOReader) puis
+téléchargé sur l'A4 ; l'ouverture directe depuis l'accueil BookOrbit, qui n'a pas pu
+être pilotée dans le simulateur (l'accueil y est vide sans instantané du serveur) ; la
+précision de la position avec des polices différentes.
+
+Limites : le téléchargement par lot (2a) ne demande pas les positions (30 requêtes de
+plus), une synchro complète les récupère ; un livre déjà sur la carte garde le
+comportement existant (Sync Book ou synchro complète) ; 32 positions gardées au plus,
+la plus ancienne part.
+
+## 2d — à venir
 
 | Fonction | Statut | Remarque |
 | --- | --- | --- |
-| Continuité de lecture | Planifié | ouvrir à la position distante un livre lu ailleurs |
 | Paramètres dans le nuage | Planifié | demande un endpoint de stockage de paramètres d'appareil que BookOrbit n'a pas (besoin serveur documenté dans la feuille de route) |
 
 ## Langues
 
-Toutes les chaînes des lots 1, 2a et 2b existent en anglais, français et portugais
-européen (pt-PT). Le portail web n'a pas de mécanisme de traduction : sa carte
+Toutes les chaînes des lots 1, 2a, 2b et 2c existent en anglais et en français, les deux
+langues d'interface retenues (Joel, 11 décembre 2026). Le portail web n'a pas de mécanisme de traduction : sa carte
 Diagnostics reste en anglais, comme le reste du portail.
