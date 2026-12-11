@@ -345,6 +345,21 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_OTA_INCLUDE_PRERELEASES, &CrossPointSettings::otaIncludePrereleases,
                           "otaIncludePrereleases", StrId::STR_CAT_SYSTEM));
+  // OrbitInk Diagnostics journal. Debug is offered only where the build compiles debug lines.
+  add(SettingInfo::Toggle(StrId::STR_DIAG_LOG, &CrossPointSettings::diagLogEnabled, "diagLogEnabled",
+                          StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_DIAG_LOG_LEVEL, &CrossPointSettings::diagLogLevel,
+#if LOG_LEVEL >= 2
+                        {StrId::STR_DIAG_LEVEL_ERRORS, StrId::STR_DIAG_LEVEL_INFO, StrId::STR_DIAG_LEVEL_DEBUG},
+#else
+                        {StrId::STR_DIAG_LEVEL_ERRORS, StrId::STR_DIAG_LEVEL_INFO},
+#endif
+                        "diagLogLevel", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_DIAG_LOG_SIZE, &CrossPointSettings::diagLogSize,
+                        {StrId::STR_DIAG_SIZE_256K, StrId::STR_DIAG_SIZE_1M, StrId::STR_DIAG_SIZE_4M}, "diagLogSize",
+                        StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_DIAG_ANONYMIZE, &CrossPointSettings::diagAnonymize, "diagAnonymize",
+                          StrId::STR_CAT_SYSTEM));
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so
   // it stays off the Settings screen (edited from the swipe-down panel).

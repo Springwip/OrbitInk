@@ -50,5 +50,7 @@ bool find(const std::string& hexId, Entry& out);
 bool remove(const std::string& hexId);
 // True when nothing is parked (cheap: lets book open skip hashing).
 bool empty();
+// Parked entries, read-only (OrbitInk Diagnostics).
+uint32_t count();
 void clear();
 }  // namespace SyncParked

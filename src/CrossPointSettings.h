@@ -530,6 +530,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Let Check for Updates offer this fork's release candidates (GitHub pre-releases) as well
   // as its final releases. Off by default: candidates are test builds.
   uint8_t otaIncludePrereleases = 0;
+  // OrbitInk Diagnostics (src/diagnostics, lib/Diagnostics). The SD journal is off by default
+  // in every build; ORBITINK_DIAG_LOG_DEFAULT=1 turns it on in debug builds only.
+#ifndef ORBITINK_DIAG_LOG_DEFAULT
+#define ORBITINK_DIAG_LOG_DEFAULT 0
+#endif
+  uint8_t diagLogEnabled = ORBITINK_DIAG_LOG_DEFAULT;
+  uint8_t diagLogLevel = 1;  // DiagnosticsLog::Level: 0 errors, 1 info, 2 debug (debug builds)
+  uint8_t diagLogSize = 1;   // DiagnosticsLog::SIZE_CHOICES_BYTES index: 256 KB, 1 MB, 4 MB
+  uint8_t diagAnonymize = 1;
   // Set once an NTP sync succeeds. Used to skip re-syncing on every WiFi connect.
   // Resetting to 0 (e.g. via the web UI) forces a re-sync on next WiFi connect.
   uint8_t clockHasBeenSynced = 0;

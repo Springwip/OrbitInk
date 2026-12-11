@@ -16,7 +16,11 @@
 namespace BatteryDiagnosticLog {
 namespace {
 
-constexpr char LOG_PATH[] = "/battery_log.csv";
+// OrbitInk Diagnostics points this at /.crosspoint/diagnostics/power.csv.
+#ifndef CROSSINK_BATTERY_DIAG_LOG_PATH
+#define CROSSINK_BATTERY_DIAG_LOG_PATH "/battery_log.csv"
+#endif
+constexpr char LOG_PATH[] = CROSSINK_BATTERY_DIAG_LOG_PATH;
 constexpr char LEGACY_LOG_HEADER[] = "timestamp,uptime_ms,soc,mv,charging,event\n";
 constexpr char V2_LOG_HEADER[] =
     "timestamp,uptime_ms,soc,mv,charging,event,version,git_sha,git_dirty,device,wake_route\n";

@@ -641,7 +641,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 #else
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 108 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 112 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES +
                                                  (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
                                                  BASE_SETTINGS_EEGO_ENTRIES;
 
@@ -1160,12 +1160,13 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
 
 inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> systemSettings;
-  // Upstream's twelve, plus BookOrbit Sync and Include Release Candidates.
-  systemSettings.reserve(14);
+  // Upstream's twelve, plus BookOrbit Sync, Include Release Candidates and Diagnostics.
+  systemSettings.reserve(15);
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
 #if CROSSINK_APP_CAP_KOREADER_SYNC
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
@@ -1190,6 +1191,17 @@ inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vecto
   std::vector<SettingInfo> settings;
   settings.reserve(1);
   addSettingByKey(settings, allSettings, "wifiTransmitPower");
+  return settings;
+}
+
+inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(5);
+  settings.push_back(SettingInfo::Action(StrId::STR_DIAG_CENTER, SettingAction::DiagnosticsCenter));
+  addSettingByKey(settings, allSettings, "diagLogEnabled");
+  addSettingByKey(settings, allSettings, "diagLogLevel");
+  addSettingByKey(settings, allSettings, "diagLogSize");
+  addSettingByKey(settings, allSettings, "diagAnonymize");
   return settings;
 }
 

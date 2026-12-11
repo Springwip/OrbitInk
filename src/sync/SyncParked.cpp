@@ -278,6 +278,15 @@ bool empty() {
   return !any;
 }
 
+uint32_t count() {
+  uint32_t parked = 0;
+  forEachSlot([&](uint32_t, const bool valid, const Entry&) {
+    if (valid) ++parked;
+    return true;
+  });
+  return parked;
+}
+
 void clear() {
   if (Storage.exists(PATH)) Storage.remove(PATH);
 }

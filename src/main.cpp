@@ -132,6 +132,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
+#include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/UsbSerialJtagHandoff.h"
@@ -477,6 +478,7 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   delay(50);
   // The last popup can read SD fonts. Flush after it, while rendering is
   // quiescent; a successfully detached USB volume must never be reopened here.
+  DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     silentRebootMagic = 0;
     silentRebootTarget = 0;
@@ -1498,7 +1500,7 @@ void enterDeepSleep(bool fromTimeout) {
 static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFrame) {
   // Last chance to sample: startDeepSleep() cuts the SD rail on X3, so nothing
   // can be written again until the next wake.
-  BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Sleep, BoardConfig::ACTIVE.name);
+  Diagnostics::recordSleep();
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
@@ -1992,6 +1994,7 @@ void setup() {
   // Apply brightness and wake policy only after the saved settings are loaded.
   Frontlight.initializeHardware();
   SETTINGS.loadFromFile();
+  Diagnostics::applySettings();
 #if FREEINK_DEVICE_EEGO_A4
   // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
   SETTINGS.disableReaderTouchscreen = 0;
@@ -2007,8 +2010,7 @@ void setup() {
 #endif
   mirrorWakeShortPressToNvs();
   // Needs SETTINGS for the clock's UTC offset, so it cannot run any earlier.
-  BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Wake, BoardConfig::ACTIVE.name,
-                               sleepSyncBoot ? "SleepSync" : wakeupRouteName(wakeupReason));
+  Diagnostics::recordStart(sleepSyncBoot ? "SleepSync" : wakeupRouteName(wakeupReason));
   const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
   I18N.begin(SETTINGS.languageCode, SETTINGS.languageCacheGeneration);
   HyphenationPackStore::begin();
@@ -2417,6 +2419,7 @@ void loop() {
     activityManager.loop();
     return;
   }
+  Diagnostics::service();
 #ifndef SIMULATOR
   // The main task owns calibration. Exclude render-task battery/clock reads
   // during each short SDK step without blocking input behind a busy renderer.

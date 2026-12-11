@@ -27,9 +27,11 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
+#include "DiagnosticsActivity.h"
 #include "FilenameFontSystem.h"
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
+#include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderOptionsActivity.h"
@@ -333,6 +335,7 @@ void SettingsActivity::rebuildSettingsLists() {
   systemSettings.clear();
   systemDeviceSettings.clear();
   systemAdvancedSettings.clear();
+  systemDiagnosticsSettings.clear();
   systemFilesCacheSettings.clear();
   fileBrowserSettings.clear();
   systemReadingStatsSettings.clear();
@@ -379,6 +382,7 @@ void SettingsActivity::rebuildSettingsLists() {
   systemSettings = buildSystemSettingsParentList(allSettings);
   systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
   systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
+  systemDiagnosticsSettings = buildSystemDiagnosticsSettingsList(allSettings);
   systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
   systemReadingStatsSettings = buildSystemReadingStatsSettingsList(allSettings);
   systemGlobalStatsSettings = buildSystemGlobalStatsSettingsList(allSettings);
@@ -494,6 +498,9 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::SystemAdvanced:
           currentSettings = &systemAdvancedSettings;
           break;
+        case SettingAction::SystemDiagnostics:
+          currentSettings = &systemDiagnosticsSettings;
+          break;
         case SettingAction::SystemFilesCache:
           currentSettings = &systemFilesCacheSettings;
           break;
@@ -550,6 +557,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_SYSTEM_DEVICE;
     case SettingAction::SystemAdvanced:
       return StrId::STR_SYSTEM_ADVANCED;
+    case SettingAction::SystemDiagnostics:
+      return StrId::STR_DIAGNOSTICS;
     case SettingAction::SystemFilesCache:
       return StrId::STR_SYSTEM_FILES_CACHE;
     case SettingAction::SystemReadingStats:
@@ -638,6 +647,7 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
             CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, selectedSetting.valuePtr);
           }
           QuickActions::settingChanged(SETTINGS, selectedSetting.valuePtr);
+          Diagnostics::settingChanged(selectedSetting.valuePtr);
         } else if (selectedSetting.valueSetter) {
           selectedSetting.valueSetter(static_cast<uint8_t>(selectedIndex));
         }
@@ -1590,6 +1600,15 @@ void SettingsActivity::toggleCurrentSetting() {
         });
         break;
       }
+      case SettingAction::DiagnosticsCenter: {
+        auto center = makeUniqueNoThrow<DiagnosticsActivity>(renderer, mappedInput);
+        if (!center) {
+          LOG_ERR("SET", "OOM: Diagnostics activity");
+          return;
+        }
+        startActivityForResult(std::move(center), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
       case SettingAction::About: {
         // The bounded activity owns its snapshot and UI host only while open.
         auto about = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
@@ -1739,6 +1758,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ControlsEdgeGestures:
       case SettingAction::SystemDevice:
       case SettingAction::SystemAdvanced:
+      case SettingAction::SystemDiagnostics:
       case SettingAction::SystemFilesCache:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
@@ -1761,6 +1781,7 @@ void SettingsActivity::toggleCurrentSetting() {
     CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, setting.valuePtr);
   }
   QuickActions::settingChanged(SETTINGS, setting.valuePtr);
+  Diagnostics::settingChanged(setting.valuePtr);
   SETTINGS.saveToFile();
   // Apply this while `setting` still refers to the current list; rebuilding
   // below clears its backing vector and invalidates the reference.
