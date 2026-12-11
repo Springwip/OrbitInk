@@ -353,22 +353,30 @@
       ]
     },
     "battery": {
-      "en": "Battery",
-      "fr": "Batterie",
-      "path": "M3 7H20V17H3ZM20 10H22V14H20M6 10H9V14H6ZM11 10H14V14H11Z",
-      "stroke": 1.7,
+      "en": "Battery (generic metric)",
+      "fr": "Batterie (indicateur générique)",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20",
+      "fillPaths": [
+        "M5 9H8.2V15H5Z",
+        "M9.5 9H12.7V15H9.5Z",
+        "M14 9H17.2V15H14Z"
+      ],
+      "stroke": 1.5,
       "files": [
         "16/battery.svg",
         "20/battery.svg",
         "26/battery.svg",
         "32/battery.svg",
         "48/battery.svg"
-      ]
+      ],
+      "segments": 3,
+      "aliasOf": "battery_full"
     },
     "battery_charging": {
-      "en": "Charging",
-      "fr": "En charge",
-      "path": "M2 7H20V17H2ZM20 10H22V14H20M12 8L8 13H12L10 16L16 11H12Z",
+      "en": "Charging indicator (separate glyph)",
+      "fr": "Indicateur de recharge (glyphe séparé)",
+      "path": "M13 2L5 13H11L10 22L19 10H13Z",
+      "fillPaths": [],
       "stroke": 1.7,
       "files": [
         "16/battery_charging.svg",
@@ -909,6 +917,89 @@
         "26/menu.svg",
         "32/menu.svg",
         "48/menu.svg"
+      ]
+    },
+    "battery_empty": {
+      "en": "Empty battery",
+      "fr": "Batterie vide",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20",
+      "fillPaths": [],
+      "stroke": 1.5,
+      "files": [
+        "16/battery_empty.svg",
+        "20/battery_empty.svg",
+        "26/battery_empty.svg",
+        "32/battery_empty.svg",
+        "48/battery_empty.svg"
+      ],
+      "segments": 0
+    },
+    "battery_low": {
+      "en": "Low battery",
+      "fr": "Batterie faible",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20",
+      "fillPaths": [
+        "M5 9H8.2V15H5Z"
+      ],
+      "stroke": 1.5,
+      "files": [
+        "16/battery_low.svg",
+        "20/battery_low.svg",
+        "26/battery_low.svg",
+        "32/battery_low.svg",
+        "48/battery_low.svg"
+      ],
+      "segments": 1
+    },
+    "battery_medium": {
+      "en": "Medium battery",
+      "fr": "Batterie moyenne",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20",
+      "fillPaths": [
+        "M5 9H8.2V15H5Z",
+        "M9.5 9H12.7V15H9.5Z"
+      ],
+      "stroke": 1.5,
+      "files": [
+        "16/battery_medium.svg",
+        "20/battery_medium.svg",
+        "26/battery_medium.svg",
+        "32/battery_medium.svg",
+        "48/battery_medium.svg"
+      ],
+      "segments": 2
+    },
+    "battery_full": {
+      "en": "High battery",
+      "fr": "Batterie haute",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20",
+      "fillPaths": [
+        "M5 9H8.2V15H5Z",
+        "M9.5 9H12.7V15H9.5Z",
+        "M14 9H17.2V15H14Z"
+      ],
+      "stroke": 1.5,
+      "files": [
+        "16/battery_full.svg",
+        "20/battery_full.svg",
+        "26/battery_full.svg",
+        "32/battery_full.svg",
+        "48/battery_full.svg"
+      ],
+      "segments": 3
+    },
+    "battery_unknown": {
+      "en": "Unknown charge",
+      "fr": "Charge inconnue",
+      "path": "M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20 M9 10Q9 8 12 8Q15 8 15 10Q15 12 12 12V13M12 15H12.1",
+      "fillPaths": [],
+      "stroke": 1.5,
+      "files": [
+        "16/battery_unknown.svg",
+        "20/battery_unknown.svg",
+        "26/battery_unknown.svg",
+        "32/battery_unknown.svg",
+        "48/battery_unknown.svg"
       ]
     }
   }

@@ -2,7 +2,7 @@
 
 ![Icon family](gallery.svg)
 
-69 individually drawn vector symbols; each has five SVG exports (16, 20, 26, 32, 48 px). All share a 24×24 viewBox and 1.7-unit rounded stroke. These are editable references, not runtime SVG resources. Use 26px on A4, 32px on Metalio for normal navigation; 16/20 for status only, 48 for large empty states. At actual one-bit size rasterize with deterministic thresholding, inspect silhouettes, adjust pixel hinting if necessary; preserve recognizable geometry. Inverse states derive white strokes on black, not a second embedded font. Touch hit rectangles are independent of icon visual size. The manifest gives exact paths and EN/FR meaning. No icon is a replacement for the official logo in ../branding.
+74 named symbols and states, each exported as a separate SVG at 16, 20, 26, 32 and 48 px. Shared 24×24 viewBox. Normal stroke 1.7 units; battery outline 1.5 units, solid segments. Design vectors only, not runtime SVG resources. Rasterize only used sizes and states to one-bit and inspect at native scale. [Battery states](battery.md). Inverse states derive white on black; separate visual size from touch targets. Official logo remains in ../branding.
 
 | ID | English | French |
 |---|---|---|
@@ -32,8 +32,8 @@
 | [display](26/display.svg) | Display | Affichage |
 | [touch](26/touch.svg) | Touch controls | Commandes tactiles |
 | [controls](26/controls.svg) | Controls | Commandes |
-| [battery](26/battery.svg) | Battery | Batterie |
-| [battery_charging](26/battery_charging.svg) | Charging | En charge |
+| [battery](26/battery.svg) | Battery (generic metric) | Batterie (indicateur générique) |
+| [battery_charging](26/battery_charging.svg) | Charging indicator (separate glyph) | Indicateur de recharge (glyphe séparé) |
 | [wifi](26/wifi.svg) | Wi-Fi | Wi-Fi |
 | [wifi_off](26/wifi_off.svg) | Offline | Hors ligne |
 | [diagnostics](26/diagnostics.svg) | Diagnostics | Diagnostics |
@@ -75,3 +75,8 @@
 | [lock](26/lock.svg) | Lock | Verrouiller |
 | [power](26/power.svg) | Power | Alimentation |
 | [menu](26/menu.svg) | Menu | Menu |
+| [battery_empty](26/battery_empty.svg) | Empty battery | Batterie vide |
+| [battery_low](26/battery_low.svg) | Low battery | Batterie faible |
+| [battery_medium](26/battery_medium.svg) | Medium battery | Batterie moyenne |
+| [battery_full](26/battery_full.svg) | High battery | Batterie haute |
+| [battery_unknown](26/battery_unknown.svg) | Unknown charge | Charge inconnue |
