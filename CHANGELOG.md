@@ -197,3 +197,6 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The BookOrbit catalog opens with Search at the top and its sections grouped under Books,
   Browse (authors, series, collections, smart scopes, libraries) and On this device, each
   with its count right-aligned. Confirm on entry still opens the first section.
+- The Library has All, Not finished and Finished tabs under the sort row. They work with
+  every sort and with search, and the choice is kept. An earlier firmware reads the new
+  Finished-only choice as All.

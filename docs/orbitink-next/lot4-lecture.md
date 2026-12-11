@@ -382,6 +382,53 @@ de la galerie (24 livres inventés) : avant à gauche, après à droite.*
 aux boutons et au doigt, Confirmer dès l'ouverture ouvre bien « Continue reading »,
 recherche atteinte par Haut.
 
+## 4i — Design system : onglets de statut de la Bibliothèque
+
+Maquette : `docs/interface-concept/mockups/02-library.svg`. Sous la ligne « Trier par »,
+trois onglets : **Tous**, **Non terminés**, **Terminés** ; l'onglet actif est plein (noir,
+texte blanc), sans gris tramé. Ils s'appliquent à tous les tris (récemment ouverts, titre,
+auteur, série…) et à la recherche, et le choix est gardé.
+
+Pas de nouveau réglage : les onglets réutilisent le filtre existant « afficher les livres
+terminés » (clé `libraryHideFinishedBooks`), qui gagne une troisième valeur : 0 tous,
+1 masquer les terminés (comme avant), 2 terminés seulement (nouveau). L'interrupteur des
+réglages de la Bibliothèque reste un interrupteur (masquer ou non les terminés).
+Un livre est « terminé » comme ailleurs dans l'application (marqué terminé, statistiques
+du livre).
+
+Retour à la version précédente (5c) : une version d'avant lit la valeur 2 comme invalide,
+revient à « Tous » et réenregistre ; rien d'autre n'est touché.
+
+Ce qui n'est pas repris de la maquette : l'onglet « En cours » au sens « commencé » (le
+filtre existant distingue terminé / non terminé, pas « jamais ouvert »), la grille de
+couvertures par défaut (elle existe pour les livres récemment ouverts, réglage Vue en
+grille) et l'en-tête « Ma collection ». Les onglets sont tactiles uniquement (les deux
+liseuses visées ont un écran tactile) ; aux boutons, le filtre reste dans les réglages de
+la Bibliothèque.
+
+| | EEGO A4 |
+| --- | --- |
+| Après 4h | 6 139 376 o |
+| Après 4i | 6 140 192 o (+816 o) |
+| RAM statique | inchangée |
+
+Tests : le test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`, qui couvre
+l'aller-retour des réglages de la Bibliothèque, mis à jour pour la valeur 3 invalide)
+s'arrête plus tôt, au retour à l'accueil depuis le tiroir du lecteur, avec ce changement
+comme avec le firmware du 4h : défaut antérieur, en cours d'analyse, il ne valide donc
+pas encore ce lot ; `check_translations` et `test_i18n` OK (une clé EN + FR, deux
+reprises de clés existantes). Essai au simulateur : un livre marqué terminé depuis le menu
+du livre, puis les trois onglets en tri « récemment ouverts » et en tri par titre.
+
+![Bibliothèque : onglets de statut](images/sim-a4-library-status-tabs.png)
+
+*Captures du simulateur `eego-a4-simulator` (552×768), carte de test à quatre livres dont
+« La Saga, tome 1 » marqué terminé : avant, puis Tous, Terminés, Non terminés.*
+
+À vérifier sur l'A4 : temps de passage à « Terminés » ou « Non terminés » sur une grande
+bibliothèque en tri par titre (chaque livre EPUB lit ses statistiques sur la carte, comme
+le filtre existant), lisibilité de l'onglet actif, appui précis sur les onglets.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |

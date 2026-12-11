@@ -68,6 +68,7 @@ nothing here is validated on a device yet.
 | Statistics | Default page: the week in big figures with the days charted, then records, year and highlight (existing "Reading" layout). No Week/Month/Year selector or week-on-week comparison: the Home does not compute them. | 96 B |
 | Web portal | Overview on the portal Home: battery, library and BookOrbit cards, recent sync activity from the sync log. No sidebar (tabs kept), no events the device does not log. | 2,608 B, static RAM unchanged |
 | BookOrbit catalog | Root: search row first, sections grouped (Books, Browse, On this device) with right-aligned counts; same list, same navigation. No 2×2 tile grid (two-dimensional navigation in a screen shared with paged listings) and no recent additions with a download button at the root. | 1,088 B, static RAM +8 B |
+| Library | All / Not finished / Finished tabs under the sort row, active tab solid black; the existing finished-books filter gains a finished-only value. No "started" tab (not tracked by the filter), cover grid only where it already exists (recently opened, grid view). Touch only. | 816 B |
 
-Not done yet: the four-destination navigation (kept as an option to evaluate), Library,
+Not done yet: the four-destination navigation (kept as an option to evaluate),
 reader menu, dictionary and settings screens. Each will be compared to its mockup with simulator captures before and after.
