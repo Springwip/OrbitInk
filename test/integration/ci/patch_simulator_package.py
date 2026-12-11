@@ -144,6 +144,26 @@ def patch_env(env: str) -> None:
             '#define WEBSOCKETS_SERVER_CLIENT_MAX 5\n#endif\n', 1)):
         changed.append("WebSockets client limit")
 
+    # 6. Panel size override for profiles the package does not know (the
+    #    Metalio E-Ink 4 Plus, 1216x684): -DSIMULATOR_DISPLAY_WIDTH/HEIGHT on an
+    #    existing profile. Its frame buffer is 103,968 bytes, past what the
+    #    uint16_t row offsets in HalDisplay.cpp can address.
+    if patch(src / "EInkDisplay.h", "SIMULATOR_DISPLAY_WIDTH", lambda t: t.replace(
+            "#if defined(SIMULATOR_DEVICE_X3)\n  static constexpr uint16_t DISPLAY_WIDTH = 792;",
+            "#if defined(SIMULATOR_DISPLAY_WIDTH) && defined(SIMULATOR_DISPLAY_HEIGHT)\n"
+            "  static constexpr uint16_t DISPLAY_WIDTH = SIMULATOR_DISPLAY_WIDTH;\n"
+            "  static constexpr uint16_t DISPLAY_HEIGHT = SIMULATOR_DISPLAY_HEIGHT;\n"
+            "#elif defined(SIMULATOR_DEVICE_X3)\n  static constexpr uint16_t DISPLAY_WIDTH = 792;", 1)):
+        changed.append("panel size override")
+    if patch(src / "HalDisplay.cpp", "const uint32_t destOffset", lambda t: t.replace(
+            "const uint16_t destOffset", "const uint32_t destOffset")):
+        changed.append("32-bit frame buffer offsets")
+    if patch(src / "HalDisplay.cpp", "SIMULATOR_WINDOW_TITLE", lambda t: t.replace(
+            "#if defined(SIMULATOR_DEVICE_STICKY)\nstatic constexpr const char *WINDOW_TITLE",
+            "#if defined(SIMULATOR_WINDOW_TITLE)\nstatic constexpr const char *WINDOW_TITLE = SIMULATOR_WINDOW_TITLE;\n"
+            "#elif defined(SIMULATOR_DEVICE_STICKY)\nstatic constexpr const char *WINDOW_TITLE", 1)):
+        changed.append("window title override")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:
