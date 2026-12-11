@@ -1,5 +1,6 @@
 #include <DiagnosticsRing.h>
 #include <DiagnosticsText.h>
+#include <SyncLogEntry.h>
 #include <gtest/gtest.h>
 
 #include <cstring>
@@ -109,4 +110,29 @@ TEST(DiagnosticsRing, DropsAndCountsWhatDoesNotFit) {
   EXPECT_EQ(ring.used(), 11u);
   diag::LineRing detached;
   EXPECT_FALSE(detached.push("x\n", 2));
+}
+
+TEST(SyncLogEntry, ReadsTheRecordedLineShape) {
+  SyncLogEntry entry;
+  ASSERT_TRUE(
+      SyncLogEntry::parse("utc=1796986834 uptime_ms=12034 PUT /api/v1/progress/batch http=200 result=ok\n", entry));
+  EXPECT_EQ(entry.utc, 1796986834);
+  EXPECT_EQ(entry.uptimeMs, 12034u);
+  EXPECT_STREQ(entry.method, "PUT");
+  EXPECT_STREQ(entry.route, "/api/v1/progress/batch");
+  EXPECT_EQ(entry.http, 200);
+  EXPECT_STREQ(entry.result, "ok");
+  EXPECT_TRUE(entry.clockKnown());
+
+  ASSERT_TRUE(SyncLogEntry::parse("utc=0 uptime_ms=5 GET /users/auth http=-1 result=connection-failed", entry));
+  EXPECT_FALSE(entry.clockKnown());
+  EXPECT_EQ(entry.http, -1);
+  EXPECT_STREQ(entry.result, "connection-failed");
+}
+
+TEST(SyncLogEntry, RejectsOtherShapes) {
+  SyncLogEntry entry;
+  EXPECT_FALSE(SyncLogEntry::parse("utc=12 uptime_ms=5 GET", entry));
+  EXPECT_FALSE(SyncLogEntry::parse("", entry));
+  EXPECT_EQ(entry.route[0], '\0');
 }

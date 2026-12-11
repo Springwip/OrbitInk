@@ -31,6 +31,7 @@
 #include "FilenameFontSystem.h"
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
+#include "SyncHistoryActivity.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
@@ -1607,6 +1608,15 @@ void SettingsActivity::toggleCurrentSetting() {
           return;
         }
         startActivityForResult(std::move(center), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::SyncHistory: {
+        auto history = makeUniqueNoThrow<SyncHistoryActivity>(renderer, mappedInput);
+        if (!history) {
+          LOG_ERR("SET", "OOM: Sync history activity");
+          return;
+        }
+        startActivityForResult(std::move(history), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
       case SettingAction::About: {

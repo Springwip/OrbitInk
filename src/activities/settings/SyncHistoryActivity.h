@@ -1,0 +1,42 @@
+#pragma once
+
+#include <FreeInkApp.h>
+#include <FreeInkUIGfxRenderer.h>
+#include <SyncLogEntry.h>
+
+#include <memory>
+
+#include "activities/Activity.h"
+#include "util/ButtonNavigator.h"
+
+// Settings > System > Diagnostics > Sync History: the last BookOrbit and KOReader sync
+// requests from /.crossink/sync.log, newest first, as what was done and how it ended.
+// Read-only; the log itself is written by the sync clients (lib/SyncLog).
+class SyncHistoryActivity final : public Activity {
+ public:
+  SyncHistoryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  void onEnter() override;
+  void onExit() override;
+  void loop() override;
+  void render(RenderLock&&) override;
+
+  static constexpr int MAX_ENTRIES = 60;
+
+ private:
+  using UiApp = freeink::ui::FreeInkApp<1, 1>;
+  ButtonNavigator buttonNavigator;
+  freeink::ui::GfxRendererTarget uiTarget;
+  UiApp app;
+  // Heap, onEnter to onExit: 60 entries are ~6 KB, too much for a member of every
+  // instance of a screen that is rarely open.
+  std::unique_ptr<SyncLogEntry[]> entries;
+  int count = 0;
+  int topIndex = 0;
+  int visibleRows = 1;
+  char labelBuffer[96]{};
+  char subtitleBuffer[96]{};
+
+  void load();
+  static void screen(UiApp::ScreenType& screen, void* user);
+  static void provideRow(void* user, uint16_t index, freeink::ui::ListItem& item);
+};
