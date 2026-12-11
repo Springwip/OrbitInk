@@ -45,6 +45,8 @@ namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_DELETE = 3;
 constexpr fui::ActionId ACTION_CONTROL = 2;
+// The status tabs (All, Not finished, Finished): touch only, outside the selection order.
+constexpr fui::ActionId ACTION_STATUS = 4;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
 constexpr int HEADER_CONTROL_SIZE = 44;
@@ -123,6 +125,7 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_ROW, &LibraryActivity::onRowEvent, this);
     app.on(ACTION_DELETE, &LibraryActivity::onDeleteEvent, this);
     app.on(ACTION_CONTROL, &LibraryActivity::onControlEvent, this);
+    app.on(ACTION_STATUS, &LibraryActivity::onStatusEvent, this);
     app.setScreen(&LibraryActivity::listScreen, this);
     if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
     gridCoversPageStart = -1;
@@ -329,7 +332,7 @@ void LibraryActivity::resolveRecents() {
       library::foldInto(combined, folded);
       if (!library::matchesQuery(folded, needle)) continue;
     }
-    if (SETTINGS.libraryHideFinishedBooks && BookActions::isBookCompletedForList(book.path)) continue;
+    if (SETTINGS.libraryHideFinishedBooks && excludedByStatus(BookActions::isBookCompletedForList(book.path))) continue;
     recentRows[recentCount++] = static_cast<uint16_t>(row);
   }
 }
@@ -372,6 +375,59 @@ const char* LibraryActivity::sortLabel() const {
       return tr(STR_LIBRARY_DATE_ADDED);
   }
   return tr(STR_LIBRARY_DATE_ADDED);
+}
+
+bool LibraryActivity::excludedByStatus(const bool finished) {
+  switch (SETTINGS.libraryHideFinishedBooks) {
+    case CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED:
+      return finished;
+    case CrossPointSettings::LIBRARY_STATUS_FINISHED:
+      return !finished;
+    default:
+      return false;
+  }
+}
+
+void LibraryActivity::onStatusEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<LibraryActivity*>(user);
+  self->app.clearTapFlash();
+  if (event.value < CrossPointSettings::LIBRARY_STATUS_ALL ||
+      event.value > CrossPointSettings::LIBRARY_STATUS_FINISHED || event.value == SETTINGS.libraryHideFinishedBooks) {
+    return;
+  }
+  SETTINGS.libraryHideFinishedBooks = static_cast<uint8_t>(event.value);
+  if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library status filter");
+  self->finishedCache.clear();
+  self->applyFilter();
+  self->resetViewport();
+  self->requestUpdate();
+}
+
+void LibraryActivity::buildStatusTabs(UiApp::ScreenType& screen) {
+  static constexpr StrId LABELS[] = {StrId::STR_BOOKORBIT_STATUS_ALL, StrId::STR_LIBRARY_STATUS_NOT_FINISHED,
+                                     StrId::STR_BOOKORBIT_STATUS_FINISHED};
+  const int16_t bandHeight = std::max<int16_t>(40, static_cast<int16_t>(screen.theme().rowHeight * 3 / 4));
+  const auto band = screen.take(fui::LayoutAnchor::Top, bandHeight);
+  const int16_t margin = UITheme::getInstance().getMetrics().contentSidePadding;
+  const int16_t gap = 6;
+  const int16_t width = static_cast<int16_t>((band.width - 2 * margin - 2 * gap) / 3);
+  fui::ButtonProps tab;
+  tab.action = ACTION_STATUS;
+  tab.inputMask = fui::InputTouch;
+  tab.text = screen.theme().bodyText;
+  // The active tab filled solid, the others plain: no dithered gray on the 1-bit panel.
+  tab.styles = fui::plainStyles();
+  tab.styles.selected.background = fui::Paint::solid(fui::Color::Black);
+  tab.styles.selected.foreground = fui::Paint::solid(fui::Color::White);
+  tab.styles.selected.radius = 4;
+  for (int i = 0; i < 3; i++) {
+    tab.label = I18N.get(LABELS[i]);
+    tab.value = static_cast<int16_t>(i);
+    tab.state = SETTINGS.libraryHideFinishedBooks == i ? fui::StateSelected : fui::StateNormal;
+    const fui::Rect slot{static_cast<int16_t>(band.x + margin + i * (width + gap)), static_cast<int16_t>(band.y + 4),
+                         width, static_cast<int16_t>(band.height - 8)};
+    screen.button(tab, slot);
+  }
 }
 
 bool LibraryActivity::hasActiveFilter() const {
@@ -568,7 +624,7 @@ void LibraryActivity::applyFilter() {
         }
         cachePath = Xtc(path, "/.crosspoint").getCachePath();
       }
-      if (!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted) continue;
+      if (excludedByStatus(!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted)) continue;
     }
     filterBits[row / 8] |= static_cast<uint8_t>(1u << (row % 8));
     filteredCount++;
@@ -1061,7 +1117,9 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
 
 bool LibraryActivity::isFinishedRow(const int row) {
   // Every recent row passed the same read-only check when the filter was built.
-  if (sort == Sort::RecentlyRead && SETTINGS.libraryHideFinishedBooks) return false;
+  if (sort == Sort::RecentlyRead && SETTINGS.libraryHideFinishedBooks) {
+    return SETTINGS.libraryHideFinishedBooks == CrossPointSettings::LIBRARY_STATUS_FINISHED;
+  }
   // Rows are drawn with only the file name (or the full path for recents).
   if (rowScratch.path.empty() || UITheme::getFileIcon(rowScratch.path) != UIIcon::Book) return false;
   const bool recentRow = sort == Sort::RecentlyRead;
@@ -1337,6 +1395,7 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
                             static_cast<int16_t>(header.y + header.height - controlSize), controlSize, controlSize});
   }
   buildSortHeader(screen);
+  if (mappedInput.hasTouchHardware()) buildStatusTabs(screen);
   // Status lines share the sort row's side padding instead of touching the bezel.
   const int16_t statusPadding = static_cast<int16_t>(metrics.contentSidePadding);
   const fui::Insets statusInsets{0, statusPadding, 0, statusPadding};

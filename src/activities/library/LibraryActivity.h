@@ -146,6 +146,7 @@ class LibraryActivity final : public Activity {
   static void onDeleteEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onControlEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onStatusEvent(const freeink::ui::ActionEvent& event, void* user);
   static void provideRow(void* user, uint16_t row, freeink::ui::ListItem& item);
   void buildListScreen(UiApp::ScreenType& screen);
   void buildGrid(UiApp::ScreenType& screen);
@@ -154,6 +155,9 @@ class LibraryActivity final : public Activity {
   void loadGridProgress();
   bool gridEnabled() const;
   void buildSortHeader(UiApp::ScreenType& screen);
+  void buildStatusTabs(UiApp::ScreenType& screen);
+  // Whether the Library status filter (SETTINGS.libraryHideFinishedBooks) leaves a book out.
+  static bool excludedByStatus(bool finished);
   const char* sortLabel() const;
   library::SortOrder indexOrder() const;
   int rowCount() const;

@@ -42,7 +42,11 @@ void LibrarySettingsActivity::toggle(const int row) {
                                      : CrossPointSettings::RECENT_BOOKS_GRID;
       break;
     case 3:
-      SETTINGS.libraryHideFinishedBooks = !SETTINGS.libraryHideFinishedBooks;
+      // Finished-only (a Library tab) shows finished books too: the toggle hides them.
+      SETTINGS.libraryHideFinishedBooks =
+          SETTINGS.libraryHideFinishedBooks == CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED
+              ? CrossPointSettings::LIBRARY_STATUS_ALL
+              : CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED;
       break;
     case 4:
       SETTINGS.libraryShowSeries = !SETTINGS.libraryShowSeries;
@@ -165,7 +169,7 @@ void LibrarySettingsActivity::provideRow(void*, const uint16_t row, fui::ListIte
       break;
     case 3:
       item.sectionHeading = tr(STR_CAT_DISPLAY);
-      item.toggleChecked = !SETTINGS.libraryHideFinishedBooks;
+      item.toggleChecked = SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED;
       break;
     case 4:
       item.toggleChecked = SETTINGS.libraryShowSeries;

@@ -5265,7 +5265,7 @@ class SimulatorSmokeTest {
     }
     librarySaved["librarySortMethod"] = 99;
     librarySaved["libraryShowTxt"] = 2;
-    librarySaved["libraryHideFinishedBooks"] = 2;
+    librarySaved["libraryHideFinishedBooks"] = 3;
     librarySaved["recentBooksView"] = 2;
     SETTINGS.fromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.librarySortMethod != 3 || SETTINGS.libraryShowTxt != 1 || !SETTINGS.libraryHideFinishedBooks ||

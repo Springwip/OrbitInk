@@ -713,7 +713,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryShowXtc = 1;
   uint8_t libraryShowTxt = 1;
   uint8_t libraryShowMarkdown = 1;
-  uint8_t libraryHideFinishedBooks = 0;
+  // Library status filter, under its historical key: 0 all books, 1 hide finished books,
+  // 2 finished books only (the Library's status tabs).
+  enum LibraryStatusFilter : uint8_t {
+    LIBRARY_STATUS_ALL = 0,
+    LIBRARY_STATUS_NOT_FINISHED = 1,
+    LIBRARY_STATUS_FINISHED = 2
+  };
+  uint8_t libraryHideFinishedBooks = LIBRARY_STATUS_ALL;
   // Hide file extensions in the file browser right-side value column (0 = show, 1 = hide)
   uint8_t hideFileExtension = 0;
   // File browser display row style (0 = one-line theme list, 1 = two-line compact display)
