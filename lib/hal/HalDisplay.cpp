@@ -5,6 +5,10 @@
 
 #include "HalSpiBus.h"
 
+#if !defined(SIMULATOR)
+#include <nvs.h>
+#endif
+
 namespace {
 // Some SDK revisions omit the optional Quick Resume baseline restore API.
 // Keep this check dependent on the display type so those revisions still build.
@@ -201,6 +205,89 @@ bool HalDisplay::isInverted() const { return einkDisplay.isInverted(); }
 void HalDisplay::deepSleep() {
   HalSpiBus::Lock spiLock;
   einkDisplay.deepSleep();
+}
+
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+namespace {
+// The SDK's VCOM history (UcVcom.cpp, freeink-sdk 8e9bf29): a 4-byte blob, a count then
+// the last three valid readings. The SDK has no API for it, so a layout change reads as
+// "incomplete" and the attempt budget below bounds the cost.
+constexpr char SDK_VCOM_NAMESPACE[] = "freeink_epd";
+constexpr char SDK_VCOM_HISTORY_KEY[] = "vcom_hist";
+constexpr uint8_t SDK_VCOM_READINGS = 3;
+struct SdkVcomHistory {
+  uint8_t count;
+  uint8_t readings[SDK_VCOM_READINGS];
+};
+static_assert(sizeof(SdkVcomHistory) == 4, "must match the SDK's VcomHistory blob");
+
+// OrbitInk's own count of measurements run. A failed run (about 9.3 s with the panel
+// powered) records nothing, so stop after twice the readings needed.
+constexpr char VCOM_ATTEMPTS_NAMESPACE[] = "orbitink_vcom";
+constexpr char VCOM_ATTEMPTS_KEY[] = "attempts";
+constexpr uint8_t MAX_VCOM_ATTEMPTS = 2 * SDK_VCOM_READINGS;
+
+uint8_t sdkVcomReadings() {
+  nvs_handle_t handle;
+  if (nvs_open(SDK_VCOM_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return 0;
+  SdkVcomHistory history{};
+  size_t size = sizeof(history);
+  const bool loaded = nvs_get_blob(handle, SDK_VCOM_HISTORY_KEY, &history, &size) == ESP_OK && size == sizeof(history);
+  nvs_close(handle);
+  return loaded && history.count <= SDK_VCOM_READINGS ? history.count : 0;
+}
+
+uint8_t vcomAttempts() {
+  nvs_handle_t handle;
+  if (nvs_open(VCOM_ATTEMPTS_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return 0;
+  uint8_t attempts = 0;
+  if (nvs_get_u8(handle, VCOM_ATTEMPTS_KEY, &attempts) != ESP_OK) attempts = 0;
+  nvs_close(handle);
+  return attempts;
+}
+
+bool storeVcomAttempts(const uint8_t attempts) {
+  nvs_handle_t handle;
+  if (nvs_open(VCOM_ATTEMPTS_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) return false;
+  const bool stored = nvs_set_u8(handle, VCOM_ATTEMPTS_KEY, attempts) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  nvs_close(handle);
+  return stored;
+}
+}  // namespace
+#endif
+
+bool HalDisplay::vcomCalibrationDue() const {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  return sdkVcomReadings() < SDK_VCOM_READINGS && vcomAttempts() < MAX_VCOM_ATTEMPTS;
+#else
+  return false;
+#endif
+}
+
+void HalDisplay::calibrateVcom() {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  const uint8_t attempts = vcomAttempts() + 1;
+  // Count the attempt first: a measurement that hangs or resets the board must not
+  // be retried on every sleep.
+  if (!storeVcomAttempts(attempts)) {
+    LOG_ERR("DISP", "Could not record VCOM attempt; skipping measurement");
+    return;
+  }
+  const uint8_t before = sdkVcomReadings();
+  const unsigned long start = millis();
+  {
+    HalSpiBus::Lock spiLock;
+    einkDisplay.refreshVcom();
+  }
+  const uint8_t after = sdkVcomReadings();
+  if (after > before) {
+    LOG_INF("DISP", "VCOM measured in %lu ms: %u/%u readings (attempt %u)", millis() - start, after, SDK_VCOM_READINGS,
+            attempts);
+  } else {
+    LOG_ERR("DISP", "VCOM measurement rejected after %lu ms: %u/%u readings (attempt %u/%u)", millis() - start, after,
+            SDK_VCOM_READINGS, attempts, MAX_VCOM_ATTEMPTS);
+  }
+#endif
 }
 
 uint8_t* HalDisplay::getFrameBuffer() const { return einkDisplay.getFrameBuffer(); }
