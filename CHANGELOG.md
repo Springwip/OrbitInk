@@ -103,4 +103,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   power journal (needs the SD journal on, and at least an hour awake or a day asleep).
 - The end-of-book screen offers the next volume of the book's series first ("Next in
   series: ..."), found on the card through the Library index wherever it is filed.
+- Sleep timer in the EPUB reader menu: put the reader to sleep after 15 to 90 minutes or
+  at the end of the current chapter. It lives in RAM only and waits for a running
+  download or sync.
 - French translations of every OrbitInk Next string.

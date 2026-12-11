@@ -41,11 +41,42 @@ Limites : seulement les tomes déjà sur la carte ; un tome absent n'est pas enc
 proposé au téléchargement depuis BookOrbit (piste : lien vers la série dans le catalogue,
 le détail du livre BookOrbit donnant `seriesId` et `seriesIndex`).
 
+## 4b — Minuteur de veille
+
+Statut : Implémenté · Tests automatiques (catalogue du menu) · Simulateur. Appareil : à
+valider.
+
+Menu du lecteur EPUB, onglet « … » : **Minuteur de veille**, choix Désactivé, 15, 30,
+45, 60 ou 90 min, ou **Fin du chapitre**. La ligne affiche le temps restant
+(« encore 24 min »). À l'échéance, ou en tournant la dernière page d'un chapitre, la
+liseuse se met en veille comme après le délai d'inactivité : position enregistrée, écran
+de veille, synchro à la veille si elle est activée. Le minuteur vit en RAM seulement :
+une mise en veille ou un redémarrage l'éteint ; un téléchargement ou une synchro en
+cours passe d'abord (le minuteur attend la fin, comme la veille automatique).
+
+Code : `src/util/SleepTimer.{h,cpp}` (état atomique, aucun stockage), vérification dans
+la boucle principale juste avant celle de la veille automatique, signal de fin de
+chapitre au passage d'une section à la suivante dans `EpubReaderActivity`, ligne du menu
+dans `EpubReaderDrawerActivity`. Le test natif du catalogue du menu
+(`test/reader_drawer_model`) est mis à jour pour la nouvelle ligne.
+
+Mesures : image EEGO A4 6 065 296 o (+1 296 o par rapport au lot 4a), RAM statique +16 o.
+
+Tests : simulateur EEGO A4 : choix « Fin du chapitre », fermeture du menu, page suivante
+depuis la couverture → « Sleep timer fired », sortie du lecteur, écran de veille.
+Capture : `docs/orbitink-next/images/sim-a4-sleep-timer.png`.
+
+À valider sur l'appareil : un minuteur de 15 min ; la reprise au début du chapitre
+suivant au réveil ; aucun déclenchement pendant une synchro.
+
+Limites : « Fin du chapitre » suit les sections de l'EPUB (un fichier de l'EPUB peut
+regrouper ou couper des chapitres) ; lecteurs XTC et TXT : minutes seulement (le menu
+n'existe que dans le lecteur EPUB).
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
 | --- | --- | --- |
 | Progression et annulation de l'indexation du dictionnaire, indexation à l'installation | Planifié | sur le code corrigé de `main` (PR #5), après la fusion de `beta` dans cette branche ; comportement validé du dictionnaire inchangé |
-| Minuteur de lecture, veille en fin de chapitre | Planifié | |
 | Bilan de session | Planifié | `ReadingSessionStats` calcule déjà les données |
 | Profils de lecture nommés | Planifié | surcharges par livre existantes |
