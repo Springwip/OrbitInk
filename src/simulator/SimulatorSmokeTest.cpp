@@ -3409,6 +3409,7 @@ class SimulatorSmokeTest {
     RestoreChapterShortcuts,
     ConfigureChapterHomeDoubleTap,
     WaitForChapterSelection,
+    WaitForHomeTapWindow,
     WaitForMenuLongPress,
     ConfigureHomeButtonPowerLock,
     WaitForPowerLongPress,
@@ -3458,6 +3459,7 @@ class SimulatorSmokeTest {
 
   uint8_t savedChapterShortcuts[7]{};
   uint32_t lastInjectedHomeAt = 0;
+  static constexpr uint32_t kHomeDoubleTapWindowMs = 350;  // 300 ms in main.cpp, plus margin
   bool reopenedRuledLayout = false;
   SmokeStep step = SmokeStep::Start;
   int settleFrames = 0;
@@ -11354,8 +11356,8 @@ class SimulatorSmokeTest {
           context.activeReaderBook = true;
           activityManager.pushActivity(
               std::make_unique<FrontlightPanelActivity>(renderer, mappedInputManager, std::move(context)));
-          inputScript = {render("Frontlight before explicit Home", 4), homeTap(), render("Frontlight explicit Home", 8),
-                         assertActivity("Home")};
+          inputScript = {render("Frontlight before explicit Home", 4), homeTap(), waitForHomeTapWindow(),
+                         render("Frontlight explicit Home", 8), assertActivity("Home")};
           scriptIndex = 0;
           inputCompletionStep = SmokeStep::Done;
           step = SmokeStep::ReaderInput;
@@ -11555,6 +11557,13 @@ class SimulatorSmokeTest {
 
   static ScriptAction homeTap() {
     return {ScriptActionType::HomeTap, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
+  }
+
+  // main.cpp holds a Home tap for 300 ms to tell it from a double tap: a
+  // second tap inside that window is a double tap, and a single-tap action only
+  // runs once the window has passed. Wait it out before the next tap or check.
+  static ScriptAction waitForHomeTapWindow() {
+    return {ScriptActionType::WaitForHomeTapWindow, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
   }
 
   static ScriptAction homeLongPress() {
@@ -11987,9 +11996,11 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Reader Font opened from touch reader menu", 4));
         inputScript.push_back(assertActivity("EpubReaderDrawer"));
         inputScript.push_back(homeTap());
+        inputScript.push_back(waitForHomeTapWindow());
         inputScript.push_back(render("Reader Menu root restored by simulated Home key tap", 8));
         inputScript.push_back(assertActivity("EpubReaderDrawer"));
         inputScript.push_back(homeTap());
+        inputScript.push_back(waitForHomeTapWindow());
         inputScript.push_back(render("Reader restored by simulated Home key tap at drawer root", 8));
         inputScript.push_back(assertActivity("EpubReader"));
         inputScript.push_back(homeLongPress());
@@ -12014,6 +12025,7 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Reader restored after Home key menu with touch disabled", 4));
         inputScript.push_back(assertActivity("EpubReader"));
         inputScript.push_back(homeTap());
+        inputScript.push_back(waitForHomeTapWindow());
         inputScript.push_back(render("Home opened from simulated Home key tap", 8));
         inputScript.push_back(assertActivity("Home"));
         inputScript.push_back(enableReaderTouch());
@@ -12496,6 +12508,9 @@ class SimulatorSmokeTest {
       case ScriptActionType::HomeLongPress:
         lastInjectedHomeAt = millis();
         simulatorHomeKeyInput.injectLongPress();
+        break;
+      case ScriptActionType::WaitForHomeTapWindow:
+        if (millis() - lastInjectedHomeAt <= kHomeDoubleTapWindowMs) --scriptIndex;
         break;
       case ScriptActionType::WaitForChapterSelection:
         if (!activityManager.isCurrentActivityNamed("EpubReaderChapterSelection")) {
