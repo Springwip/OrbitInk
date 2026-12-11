@@ -1,6 +1,6 @@
-# CrossPoint Reader — Durable Context
+# Firmware notes
 
-Keep this file focused on repo-specific gotchas that are worth reusing in future sessions.
+Durable repository-specific gotchas worth reusing when working on OrbitInk.
 
 ## FreeInk SDK
 

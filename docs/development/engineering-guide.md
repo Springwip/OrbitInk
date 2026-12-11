@@ -1,9 +1,8 @@
-# CrossInk — Shared Agent Guide
+# OrbitInk — Engineering guide
 
-This is the canonical repo instruction file.
-`CLAUDE.md` should point here so Codex and Claude read the same guidance.
-
-Project: Open-source e-reader firmware for ESP32-C3 and ESP32-S3 devices.
+Engineering rules for OrbitInk, inherited from CrossInk and kept for the EEGO Reader A4
+and the Metalio E-Ink 4 Plus. Hardware sections still describe inherited targets until
+their removal is complete.
 
 ## Architecture And Fast Navigation
 
@@ -53,32 +52,16 @@ SDK.
 
 ## Core Rules
 
-- Role: Senior Embedded Systems Engineer for ESP-IDF / Arduino-ESP32 work.
 - Support both constrained ESP32-C3 devices and PSRAM-equipped ESP32-S3 devices. Keep shared code safe for the C3 unless it is explicitly capability-gated; stability beats features.
 - Cite file paths and line numbers before proposing non-trivial changes.
 - Do not assume ESP-IDF or SDK API availability. Verify in `freeink-sdk/` or the live code.
 - Do not claim performance or memory wins without explaining the mechanism, such as reduced heap churn, flash vs DRAM placement, or smaller stack use.
 - Justify new heap allocations or explain why stack/static storage is not suitable.
-- Explain fixes in plain language where possible, ideally in terms a Node / React developer would follow.
 - After proposing or making a fix, say how to verify it on hardware.
 
-## Persistent Context
+## Firmware Notes
 
-- Read `.claude/CONTEXT.md` at session start for durable repo-specific gotchas.
-- Keep `.claude/CONTEXT.md` short. Add only reusable findings, not turn-by-turn history.
-
-## Repo Skills
-
-- Do not read every `.claude/skills/*/SKILL.md` at session start.
-- Use this section as an index. Read a local skill only when the task clearly matches its folder name or purpose.
-- Current local skills:
-  - `control-flow-clarity`: simplify confusing logic without behavior changes.
-  - `refactor-for-review`: small refactors intended to reduce review risk.
-  - `hal-and-abstractions`: HAL boundaries and platform abstraction work.
-  - `heap-discipline`: memory allocation, lifetime, and fragmentation-sensitive work.
-  - `scope-discipline`: keep changes narrow and avoid unrelated cleanup.
-  - `custom-fonts`: font generation, conversion, and SD/built-in font work.
-- Treat these as task-specific playbooks layered on top of this guide. If a skill conflicts with this file, prefer `AGENTS.md` and note the conflict.
+- [firmware-notes.md](firmware-notes.md) records durable repository-specific gotchas (simulator limits, SD card, TLS and heap findings). Add only reusable findings.
 
 ## Hardware Constraints
 
