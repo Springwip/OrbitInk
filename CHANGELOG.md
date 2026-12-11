@@ -184,6 +184,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   the SD card firmware picker and never goes online.
 - What's New now describes OrbitInk's own features, and each item can be limited to the
   EEGO A4 or the Metalio E-Ink 4 Plus build.
+- Check Sync Data, under Settings > System > Diagnostics: shows whether each BookOrbit sync
+  file is intact, running on its backup or unreadable, counts damaged entries, books no
+  longer on the card and unreadable book records, and repairs what can be repaired without
+  losing readable data. The diagnostic report carries the same check.
 - French translations of every OrbitInk Next string.
 
 #### Changed

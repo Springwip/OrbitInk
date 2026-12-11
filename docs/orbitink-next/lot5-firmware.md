@@ -73,6 +73,7 @@ minimale pour le firmware : le verdict ne couvre que `sidecarState`.
 | Canaux de mise à jour | Implémenté (5e) |
 | Caches orphelins | Implémenté (5d) |
 | Nouveautés par appareil | Implémenté (5e) |
+| Contrôle d'intégrité des fichiers de synchro | Implémenté (5f) |
 
 ## 5b — Sauvegarde des réglages avant mise à jour, avec restauration
 
@@ -342,3 +343,70 @@ ouvre les réglages) alors que l'anglais et le français sont intégrés ; à re
 l'écran des réglages. Aucune capture de l'image Metalio (le simulateur Metalio utilise le
 profil A4 et le type d'appareil `metalio_eink4plus` : il montrerait l'avertissement
 Metalio).
+
+## 5f — Vérification des données de synchro
+
+Statut : Implémenté · Simulateur. Appareil : à valider.
+
+Réglages > Système > Diagnostics > **Vérifier la synchro** (`SyncCheckActivity`,
+`src/sync/SyncCheck.{h,cpp}`). Les fichiers de synchro étaient déjà protégés (CRC32,
+copie `.bak`, reprise d'un `.tmp` complet après coupure), mais rien ne montrait leur état.
+L'écran passe en revue :
+
+| Fichier | Ce qui est montré |
+| --- | --- |
+| `sync_state.bin` (avancement des rattrapages) | Absent, intact, sur sa copie de secours, illisible |
+| `sync_pending.bin` (modifications à envoyer) | Idem, plus le nombre de livres en attente |
+| `sync_ids.bin` (index id de document → livre) | État de l'en-tête, entrées, livres retirés de la carte, entrées endommagées (CRC faux ou fin coupée) |
+| `sync_parked.bin` (positions distantes en attente) | Positions, emplacements endommagés |
+| `<cache>/sync.bin` de chaque livre (`epub_*`, `xtc_*`) | Fiches, fiches illisibles |
+
+**Réparer** n'apparaît que s'il y a quelque chose de réparable, et ne perd aucune donnée
+lisible : compactage de l'index (`SyncIds::compact()`, nouvelle génération : les livres
+retirés et les entrées endommagées partent, les livres présents se réinscrivent à leur
+prochaine synchro), remise à zéro des emplacements de positions endommagés (ils se lisaient
+déjà comme vides), suppression des fiches de livre illisibles (déjà traitées comme
+absentes). Un `sync_state.bin` ou `sync_pending.bin` illisible n'est pas « réparé » :
+le code de synchro sait déjà repartir de zéro (`SyncState::resetAfterPendingLoss()`), et
+l'écran l'annonce (« Les fichiers illisibles seront reconstruits à la prochaine
+synchro »). Aucune requête réseau ; la progression de lecture n'est pas touchée. Le
+contrôle passe par les mêmes lecteurs que la synchro, donc applique la même reprise
+automatique (un `.tmp` complet laissé par une coupure est remis en place).
+
+Le rapport de diagnostic (`report.txt`) contient la même vérification, sans réparation :
+ligne `sync_data problems=… state=… pending=… ids=… ids_entries=… ids_stale=…
+ids_damaged=… parked_damaged=… book_records=… book_records_unreadable=…` dans
+`[bookorbit_sync]`. Journal : `[SYNCCHK] state=… pending=…(n) ids=…(entrées, x stale,
+y damaged) parked=…(z damaged) books=…(w bad)`.
+
+Tests natifs : `SyncIdsTest.InspectReportsEntriesStaleAndDamage`,
+`SyncIdsTest.InspectCountsATornTailAsDamage`, `SyncParkedTest.CountsAndClearsDamagedSlotsOnly`
+(suites SyncIds et SyncParked : 23/23). Test de fumée du simulateur : réussi.
+
+Mesures (EEGO A4, build de production) : image 6 156 528 o (+9 024 o par rapport au lot
+5e : écran, contrôle, 26 chaînes), RAM statique +48 o, marge OTA 397 072 o. Rien en
+mémoire hors de l'écran ; le parcours lit un petit fichier par livre ouvert (de l'ordre
+de la seconde sur une carte de quelques centaines de livres, à mesurer sur l'appareil).
+
+Essai au simulateur (`eego-a4-simulator`, carte de la galerie, un octet de la dernière
+entrée de `sync_ids.bin` inversé) : « Problèmes détectés : 1 », index « 1 endommagé » ;
+Réparer → « Réparation terminée », données intactes (journal : `ids=intact(0, 0 stale,
+1 damaged)` puis `0 damaged`).
+
+![Vérification des données de synchro, simulateur EEGO A4](images/sim-a4-sync-check.png)
+
+*Captures du simulateur `eego-a4-simulator` : index endommagé (EN), après réparation (EN),
+même état en français.*
+
+À vérifier sur l'appareil :
+
+1. Sur la carte réelle, l'écran annonce « Les données de synchro sont intactes » et le
+   nombre de fiches correspond à peu près aux livres ouverts.
+2. Durée du contrôle (journal `[SYNCCHK]`, horodatage) avec la bibliothèque complète.
+3. Après avoir supprimé un livre par USB, « Index des livres » compte « 1 retiré » ;
+   Réparer le retire, et la synchro suivante ne signale aucune erreur.
+4. Exporter le rapport de diagnostic : la ligne `sync_data` est présente.
+
+Limites : les livres TXT n'ont pas de fiche de synchro ; un index enregistré avec une autre
+méthode d'identification (après un changement de réglage) est compté illisible jusqu'à la
+prochaine synchro, qui le recrée de toute façon.

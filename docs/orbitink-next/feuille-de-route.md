@@ -93,11 +93,12 @@ Légende : ✅ existe, 🔧 à améliorer, 🆕 nouveau, 🖥️ nécessite une 
 | Besoin | État | Détail |
 | --- | --- | --- |
 | Canaux OTA | ✅ | Réglage « Canal de mise à jour » : versions stables, versions candidates, manuel (carte SD, aucune requête) — lot 5e |
-| Retour à la version précédente | 🔧 | L'OTA écrit l'emplacement inactif et bascule `otadata` (`OtaBootSwitch`) : la version précédente reste dans l'autre emplacement jusqu'à la mise à jour suivante → rebascule possible sans téléchargement |
-| Sauvegarde / restauration des paramètres | 🔧 | Écriture atomique + `.bak` ; sauvegarde des statistiques (`StatsBackup`) ; pas de copie versionnée avant mise à jour |
+| Retour à la version précédente | ✅ | Réglages > Système > Version précédente : démarre le firmware de l'autre emplacement OTA après vérification de son image (lot 5c) |
+| Sauvegarde / restauration des paramètres | ✅ | Copie datée avant chaque mise à jour, 5 conservées, restauration depuis les réglages (lot 5b) |
 | Caches obsolètes | ✅ | `ClearCacheActivity` ; caches des livres retirés détectés et libérés (lot 5d) |
 | Nouveautés | ✅ | `ReleaseNotes` propres à OrbitInk, avec masque par appareil (lot 5e) |
-| Compatibilité BookOrbit | 🆕 | `GET /api/v1/koreader/plugin/version` disponible (auth KOReader) |
+| Compatibilité BookOrbit | ✅ | Version et capacités du serveur lues par `plugin/version`, affichées dans les diagnostics (lot 5a) |
+| Intégrité des fichiers de synchro | ✅ | Réglages > Système > Diagnostics > Vérifier la synchro, avec réparation sans perte (lot 5f) |
 
 ### Lot 6 — OrbitInk Audio (Metalio seulement)
 
