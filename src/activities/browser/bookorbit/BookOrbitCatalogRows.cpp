@@ -53,43 +53,90 @@ std::string titleWithoutBadge(const Entry& entry) {
   return entry.badgeAt > 0 ? entry.title.substr(0, entry.badgeAt) : entry.title;
 }
 
+namespace {
+// The facet sections (isFacetSection) in the order the root lists them, the way the
+// catalog mockup tiles them.
+constexpr const char* FACET_ORDER[] = {"authors", "series", "collections", "smart-scopes", "libraries"};
+
+// A root row's count, shown in the row's value slot (see rootCount()).
+void setRootCount(Entry& entry, const int count) {
+  if (count >= 0) entry.subtitle = std::to_string(count);
+}
+}  // namespace
+
+bool isRootRow(const Entry& entry) {
+  return entry.page == 0 && (entry.type == Entry::Type::SECTION || entry.type == Entry::Type::FACET_SECTION ||
+                             entry.type == Entry::Type::LOCAL_SECTION);
+}
+
+const char* rootCount(const Entry& entry) {
+  return isRootRow(entry) && !entry.subtitle.empty() ? entry.subtitle.c_str() : nullptr;
+}
+
+const char* rootGroupHeading(const Entry& entry) {
+  switch (entry.type) {
+    case Entry::Type::SECTION:
+      return tr(STR_BOOKORBIT_ROOT_BOOKS);
+    case Entry::Type::FACET_SECTION:
+      return tr(STR_BROWSE);
+    case Entry::Type::LOCAL_SECTION:
+      return tr(STR_BOOKORBIT_ROOT_LOCAL);
+    default:
+      return nullptr;
+  }
+}
+
 void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSection>& sections,
                 const BookOrbitCatalogCounts& counts, const int onDeviceCount, const size_t inProgressCount) {
+  // Search first, as a field at the top of the catalog.
+  Entry search;
+  search.type = Entry::Type::SEARCH;
+  search.title = tr(STR_BOOKORBIT_SEARCH_HINT);
+  rows.push_back(std::move(search));
+  // Books: the server's book sections in its order, then the want-to-read shelf BookOrbit's
+  // own plugin shows, which the server does not list among its sections.
   for (const auto& section : sections) {
+    if (isFacetSection(section.id)) continue;
     Entry entry;
-    entry.type = isFacetSection(section.id) ? Entry::Type::FACET_SECTION : Entry::Type::SECTION;
+    entry.type = Entry::Type::SECTION;
     entry.title = section.title;
-    const int count = sectionCount(counts, section.id);
-    if (count >= 0) addCountBadge(entry, count);
+    setRootCount(entry, sectionCount(counts, section.id));
     entry.sectionId = section.id;
     rows.push_back(std::move(entry));
   }
-  // The want-to-read shelf BookOrbit's own plugin shows, which the server does not list
-  // among its sections. After them, so the rows above keep their places.
   if (counts.wantToRead >= 0) {
     Entry wantToRead;
     wantToRead.type = Entry::Type::SECTION;
     wantToRead.title = tr(STR_BOOKORBIT_WANT_TO_READ);
-    addCountBadge(wantToRead, counts.wantToRead);
+    setRootCount(wantToRead, counts.wantToRead);
     wantToRead.sectionId = BookOrbitCatalogClient::WANT_TO_READ_SHELF;
     rows.push_back(std::move(wantToRead));
   }
+  // Browse: the facet sections the server lists, authors and series first.
+  for (const char* id : FACET_ORDER) {
+    for (const auto& section : sections) {
+      if (section.id != id) continue;
+      Entry entry;
+      entry.type = Entry::Type::FACET_SECTION;
+      entry.title = section.title;
+      setRootCount(entry, sectionCount(counts, section.id));
+      entry.sectionId = section.id;
+      rows.push_back(std::move(entry));
+    }
+  }
+  // On this device: what is already on the SD card.
   Entry onDevice;
   onDevice.type = Entry::Type::LOCAL_SECTION;
   onDevice.title = tr(STR_BOOKORBIT_ON_DEVICE);
-  addCountBadge(onDevice, onDeviceCount);
+  setRootCount(onDevice, onDeviceCount);
   onDevice.sectionId = "on-device";
   rows.push_back(std::move(onDevice));
   Entry inProgress;
   inProgress.type = Entry::Type::LOCAL_SECTION;
   inProgress.title = tr(STR_BOOKORBIT_IN_PROGRESS);
-  addCountBadge(inProgress, static_cast<int>(inProgressCount));
+  setRootCount(inProgress, static_cast<int>(inProgressCount));
   inProgress.sectionId = "in-progress";
   rows.push_back(std::move(inProgress));
-  Entry search;
-  search.type = Entry::Type::SEARCH;
-  search.title = tr(STR_SEARCH);
-  rows.push_back(std::move(search));
 }
 
 size_t collectInProgress(std::vector<Entry>* sink) {

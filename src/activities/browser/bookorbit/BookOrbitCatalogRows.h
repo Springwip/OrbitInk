@@ -13,7 +13,9 @@ struct BookOrbitCatalogEntry {
 
   Type type;
   std::string title;
-  std::string subtitle;  // author, for BOOK/LOCAL_BOOK entries
+  // Author, for BOOK/LOCAL_BOOK entries; the entry count for the root's sections, which the
+  // list shows in the row's value slot (rootCount()).
+  std::string subtitle;
   // Section id (SECTION/FACET_SECTION/LOCAL_SECTION), facet entry id (FACET), or for a
   // BOOK the list section its listing's sort files it under (its series, the day it was
   // added), empty when that sort has none.
@@ -39,16 +41,28 @@ namespace BookOrbitCatalogRows {
 // Root sections that list facets (authors, series...) rather than books.
 bool isFacetSection(const std::string& sectionId);
 
+// A root section row (not a facet entry, a book or Search).
+bool isRootRow(const BookOrbitCatalogEntry& entry);
+
+// The count a root section row shows right-aligned, or nullptr when it has none.
+const char* rootCount(const BookOrbitCatalogEntry& entry);
+
+// The heading of the root group a row belongs to (Books, Browse, On this device), or
+// nullptr for Search and for rows outside the root.
+const char* rootGroupHeading(const BookOrbitCatalogEntry& entry);
+
 // A row's title without the count badge the root and facet listings give it.
 std::string titleWithoutBadge(const BookOrbitCatalogEntry& entry);
 
-// Rows the root holds beyond the server's sections: Want to read, the two on-device lists
-// and Search.
+// Rows the root holds beyond the server's sections: Search, Want to read and the two
+// on-device lists.
 constexpr size_t ROOT_EXTRA_ROWS = 4;
 
-// The root: the server's sections, badged with the counts the server gave (an older
-// server without the dashboard gives none), the want-to-read shelf when the server has
-// one, the On device and In progress lists with their counts, then Search.
+// The root, in three groups under Search: the book sections (the server's, then the
+// want-to-read shelf when the server has one), the facet sections (authors, series,
+// collections, smart scopes, libraries), and the On device and In progress lists. Each
+// section carries the count the server gave (an older server without the dashboard gives
+// none) for the row's value slot.
 void appendRoot(std::vector<BookOrbitCatalogEntry>& rows, const std::vector<BookOrbitCatalogSection>& sections,
                 const BookOrbitCatalogCounts& counts, int onDeviceCount, size_t inProgressCount);
 

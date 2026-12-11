@@ -38,6 +38,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitIcons.h"
 #include "components/icons/libraryIcons.h"
+#include "components/icons/listIcons.h"
 #include "fontIds.h"
 #include "sync/KeptPosition.h"
 
@@ -336,6 +337,9 @@ bool BookOrbitCatalogBrowserActivity::loadRoot(const bool allowNetwork) {
   startListing(sections.size() + BookOrbitCatalogRows::ROOT_EXTRA_ROWS);
   listFreedForDownload = false;
   BookOrbitCatalogRows::appendRoot(window.rows(), sections, counts, localOnDeviceCount, localInProgressCount);
+  // Search heads the screen, but Confirm on entry still opens the first section, as
+  // before Search moved up: Up reaches it.
+  if (window.end() > 1) selectorIndex = 1;
   settleListingState();
   lock.unlock();
   requestUpdate();
@@ -1050,6 +1054,8 @@ bool BookOrbitCatalogBrowserActivity::listOptionsAvailable() const {
 }
 
 bool BookOrbitCatalogBrowserActivity::sectionsShown() const {
+  // The root is always grouped (Books, Browse, On this device).
+  if (navLevel == NavLevel::Root) return true;
   return SETTINGS.libraryListExpanded != 0 && navLevel == NavLevel::Books && !bookList.local;
 }
 
@@ -1548,7 +1554,12 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
     item.label = entry.title.c_str();
     // The subtitle carries the author; without it two same-title search results
     // are indistinguishable.
-    if (!entry.subtitle.empty()) item.subtitle = entry.subtitle.c_str();
+    if (const char* count = BookOrbitCatalogRows::rootCount(entry)) {
+      item.value = count;  // a root section's count, right-aligned
+    } else if (!entry.subtitle.empty()) {
+      item.subtitle = entry.subtitle.c_str();
+    }
+    if (entry.type == EntryType::SEARCH) item.icon = fui::bitmapFromIcon(icon_search_32);
     if (entry.onDevice) item.value = ON_DEVICE_MARKER;
     if (sections) item.sectionHeading = window.heading(i);
     item.actionValue = static_cast<int16_t>(i);

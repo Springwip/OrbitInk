@@ -19,10 +19,12 @@ from sim import (CATALOG_ROOT, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATA
                  presses, run_simulator, sd_card)
 
 
-# The catalog root's rows, from the top: Continue reading, Recently added, Libraries,
-# Collections, SmartScopes, ... and All books, the 8th.
-TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 3) + ["12100:CONFIRM"]
-TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 7) + ["13450:CONFIRM"]
+# The catalog root's rows, from the top: Search, then Books (Continue reading, Recently
+# added, All books, Want to Read), Browse (Authors, Series, Collections, SmartScopes,
+# Libraries) and On this device (On device, In progress). The root opens on Continue
+# reading, the row under Search.
+TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 6, step_ms=300) + ["12700:CONFIRM"]
+TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 2) + ["13450:CONFIRM"]
 
 LISTING_PAGE_LOG = re.compile(r"Listing page (\d+) from (cache|server): (\d+) rows in memory from row (\d+)")
 
@@ -89,9 +91,9 @@ def scenario_catalog_libraries_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 2), "11700:CONFIRM",  # root -> Libraries (3rd row)
-            "14000:CONFIRM",                              # the seeded library -> its books
-            "17000:QUIT",
+            *presses(11000, "DOWN", 8), "13800:CONFIRM",  # root -> Libraries (last of Browse)
+            "16500:CONFIRM",                              # the seeded library -> its books
+            "19500:QUIT",
         ])
         run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
 
@@ -126,7 +128,7 @@ def scenario_catalog_smart_scopes_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 4), "12400:CONFIRM",  # root -> SmartScopes (5th row)
+            *presses(11000, "DOWN", 7), "13450:CONFIRM",  # root -> SmartScopes (4th of Browse)
             "14500:CONFIRM",                              # the seeded scope -> its books
             "17500:QUIT",
         ])
@@ -172,9 +174,9 @@ def scenario_catalog_hides_non_epub() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            "11000:CONFIRM",                           # root -> Continue reading (1st row)
+            "11000:CONFIRM",                           # root -> Continue reading (selected on entry)
             "14000:BACK",                              # back to the root
-            "16000:DOWN", "16350:CONFIRM",             # Recently added (2nd row)
+            "16000:DOWN", "16350:CONFIRM",             # Recently added (next row)
             "19500:QUIT",
         ])
         run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
@@ -602,11 +604,11 @@ def scenario_catalog_sections_and_shelf() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            "13000:DOWN", "13400:CONFIRM",                # Recently added (2nd row)
+            "13000:DOWN", "13400:CONFIRM",                # Recently added (next row)
             "16500:BACK",
-            *presses(18500, "DOWN", 7), "20950:CONFIRM",  # root -> All books (8th row)
+            *presses(18500, "DOWN", 2), "20950:CONFIRM",  # root -> All books (3rd of Books)
             "24000:BACK",
-            *presses(26000, "DOWN", 8), "28800:CONFIRM",  # root -> Want to Read (9th row)
+            *presses(26000, "DOWN", 3), "28800:CONFIRM",  # root -> Want to Read (4th of Books)
             "32000:QUIT",
         ])
         run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
