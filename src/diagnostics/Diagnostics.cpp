@@ -402,6 +402,7 @@ void capture(Snapshot& out) {
   if (out.hardware.sdReady) {
     out.booksWaiting = SyncPending::count();
     out.parkedPositions = SyncParked::count();
+    BookOrbitServerInfo::load(out.server);
     lastLineOf(SyncLog::PATH, out.lastSync, sizeof(out.lastSync));
     lastLineOf(BENCH_PATH, out.lastBench, sizeof(out.lastBench));
 #if CROSSINK_BATTERY_DIAG_LOG
@@ -639,6 +640,14 @@ ExportResult exportReport() {
   w.line("[bookorbit_sync]");
   w.line("account_configured=%d books_waiting=%lu parked_positions=%lu", s.bookOrbitConfigured ? 1 : 0,
          static_cast<unsigned long>(s.booksWaiting), static_cast<unsigned long>(s.parkedPositions));
+  {
+    static constexpr const char* VERDICTS[] = {"not_checked", "no_version_route", "partial", "compatible"};
+    const auto& server = s.server;
+    w.line("server=%s version=\"%s\" capabilities=%u sidecar_state=%d checked_utc=%lld",
+           VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(server))], server.version,
+           static_cast<unsigned>(server.capabilityCount), server.sidecarState ? 1 : 0,
+           static_cast<long long>(server.checkedUtc));
+  }
   w.line("-- last requests (%s)", SyncLog::PATH);
   w.tail(SyncLog::PATH, 2048, tailBuffer, TAIL_BYTES);
   w.line("");

@@ -33,6 +33,7 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitJsonFilter.h"
+#include "BookOrbitServerInfo.h"
 #include "StreamingJsonParser.h"
 
 // This file intentionally mirrors lib/KOReaderSync/KOReaderSyncClient.cpp rather than
@@ -1049,6 +1050,10 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
   if (httpCode == 404) {
     LOG_INF("BookOrbit", "Server lists no capabilities; sidecar state left unstated until reboot");
     s_sidecarStateAnswer = CapabilityAnswer::No;
+    BookOrbitServerInfo::Info info;
+    info.checked = true;
+    info.checkedUtc = static_cast<int64_t>(time(nullptr));
+    BookOrbitServerInfo::save(info);
     return false;
   }
   if (httpCode != 200) {
@@ -1058,6 +1063,7 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
 
   JsonDocument filter;
   filter["capabilities"] = true;
+  filter["serverVersion"] = true;
   JsonDocument doc;
   const DeserializationError error = deserializeJson(doc, body, DeserializationOption::Filter(filter));
   if (error) {
@@ -1065,14 +1071,22 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
     return false;
   }
   bool supported = false;
+  unsigned capabilityCount = 0;
   for (JsonVariantConst name : doc["capabilities"].as<JsonArrayConst>()) {
-    if (std::strcmp(name | "", "sidecarState") == 0) {
-      supported = true;
-      break;
-    }
+    ++capabilityCount;
+    if (std::strcmp(name | "", "sidecarState") == 0) supported = true;
   }
   s_sidecarStateAnswer = supported ? CapabilityAnswer::Yes : CapabilityAnswer::No;
   LOG_INF("BookOrbit", "Server %s sidecar state", supported ? "accepts" : "does not accept");
+  // Kept for Diagnostics (BookOrbit server compatibility), shown offline and after a restart.
+  BookOrbitServerInfo::Info info;
+  info.checked = true;
+  info.checkedUtc = static_cast<int64_t>(time(nullptr));
+  info.hasVersionRoute = true;
+  info.sidecarState = supported;
+  info.capabilityCount = static_cast<uint8_t>(capabilityCount > 255 ? 255 : capabilityCount);
+  BookOrbitServerInfo::setVersion(info, doc["serverVersion"] | "");
+  BookOrbitServerInfo::save(info);
   return supported;
 }
 

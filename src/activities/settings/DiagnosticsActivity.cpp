@@ -24,6 +24,7 @@ enum Row {
   Battery,
   BatteryUse,
   Sync,
+  ServerInfo,
   LastSync,
   LastStart,
   LastBench,
@@ -32,7 +33,8 @@ enum Row {
 constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,   StrId::STR_DIAG_RAM,         StrId::STR_DIAG_PSRAM,
                             StrId::STR_DIAG_FIRMWARE,  StrId::STR_DIAG_SD,          StrId::STR_DIAG_VCOM,
                             StrId::STR_BATTERY,        StrId::STR_DIAG_BATTERY_USE, StrId::STR_BOOKORBIT_SYNC,
-                            StrId::STR_DIAG_LAST_SYNC, StrId::STR_DIAG_LAST_START,  StrId::STR_DIAG_LAST_BENCH};
+                            StrId::STR_DIAG_SERVER,    StrId::STR_DIAG_LAST_SYNC,   StrId::STR_DIAG_LAST_START,
+                            StrId::STR_DIAG_LAST_BENCH};
 static_assert(sizeof(labels) / sizeof(labels[0]) == RowCount);
 
 // Popup choices, in order. Index 0 cancels.
@@ -284,6 +286,24 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
         snprintf(buf, size, tr(STR_DIAG_SYNC_QUEUE_FORMAT), static_cast<unsigned long>(s.booksWaiting),
                  static_cast<unsigned long>(s.parkedPositions));
         item.subtitle = buf;
+      }
+      break;
+    case ServerInfo:
+      switch (BookOrbitServerInfo::verdict(s.server)) {
+        case BookOrbitServerInfo::Verdict::NotChecked:
+          item.subtitle = tr(STR_DIAG_SERVER_NOT_CHECKED);
+          break;
+        case BookOrbitServerInfo::Verdict::NoVersionRoute:
+          item.subtitle = tr(STR_DIAG_SERVER_NO_ROUTE);
+          break;
+        case BookOrbitServerInfo::Verdict::Partial:
+          snprintf(buf, size, tr(STR_DIAG_SERVER_OLD_FORMAT), s.server.version[0] ? s.server.version : "?");
+          item.subtitle = buf;
+          break;
+        case BookOrbitServerInfo::Verdict::Compatible:
+          snprintf(buf, size, tr(STR_DIAG_SERVER_OK_FORMAT), s.server.version[0] ? s.server.version : "?");
+          item.subtitle = buf;
+          break;
       }
       break;
     case LastSync:

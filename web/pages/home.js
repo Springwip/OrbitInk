@@ -40,6 +40,17 @@ async function fetchStatus() {
       return row;
     }
 
+    function serverCompatibility(server) {
+      if (!server) return 'N/A';
+      const version = server.version || '?';
+      switch (server.compatibility) {
+        case 'compatible': return version + ', compatible';
+        case 'partial': return version + ', older than 3.5 (partial)';
+        case 'no_version_route': return 'No version info (server too old?)';
+        default: return 'Not checked yet (next sync)';
+      }
+    }
+
     function kib(bytes) {
       return Number.isFinite(bytes) ? Math.round(bytes / 1024).toLocaleString() + ' KiB' : 'N/A';
     }
@@ -63,6 +74,7 @@ async function fetchStatus() {
           diagnosticsRow('BookOrbit sync', d.sync.configured
             ? d.sync.booksWaiting + ' book(s) waiting, ' + d.sync.parked + ' position(s) parked'
             : 'No account'),
+          diagnosticsRow('BookOrbit server', serverCompatibility(d.sync.server)),
           diagnosticsRow('Last start', d.start.reset + (d.start.wake ? ', wake ' + d.start.wake : '')),
           diagnosticsRow('Last benchmark', d.lastBenchmark || 'None')
         );

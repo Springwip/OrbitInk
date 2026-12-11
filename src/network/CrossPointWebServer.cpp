@@ -828,6 +828,14 @@ void CrossPointWebServer::handleDiagnostics() const {
   doc["sync"]["configured"] = s.bookOrbitConfigured;
   doc["sync"]["booksWaiting"] = s.booksWaiting;
   doc["sync"]["parked"] = s.parkedPositions;
+  {
+    static constexpr const char* VERDICTS[] = {"not_checked", "no_version_route", "partial", "compatible"};
+    doc["sync"]["server"]["compatibility"] = VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(s.server))];
+    doc["sync"]["server"]["version"] = s.server.version;
+    doc["sync"]["server"]["capabilities"] = s.server.capabilityCount;
+    doc["sync"]["server"]["sidecarState"] = s.server.sidecarState;
+    doc["sync"]["server"]["checkedUtc"] = s.server.checkedUtc;
+  }
   doc["start"]["reset"] = Diagnostics::resetReasonName(s.resetReason);
   doc["start"]["wake"] = s.wakeRoute ? s.wakeRoute : "";
   doc["lastBenchmark"] = s.lastBench;

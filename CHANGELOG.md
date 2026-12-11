@@ -106,4 +106,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - Sleep timer in the EPUB reader menu: put the reader to sleep after 15 to 90 minutes or
   at the end of the current chapter. It lives in RAM only and waits for a running
   download or sync.
+- BookOrbit server compatibility in the Diagnostics Center, the report and the web portal:
+  the server version and whether it supports everything this firmware uses, kept on the
+  card from the server's answer at the last sync.
 - French translations of every OrbitInk Next string.

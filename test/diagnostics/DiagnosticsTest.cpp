@@ -1,3 +1,4 @@
+#include <BookOrbitServerInfo.h>
 #include <DiagnosticsRing.h>
 #include <DiagnosticsText.h>
 #include <PowerSummary.h>
@@ -175,4 +176,44 @@ TEST(PowerSummary, SkipsChargingAndUnknownIntervals) {
   EXPECT_EQ(summary.sleepMinutes(), 0u);
   EXPECT_EQ(summary.awakeTenthsPerHour(), -1);  // under an hour: not enough to say
   EXPECT_EQ(summary.sleepTenthsPerDay(), -1);
+}
+
+TEST(BookOrbitServerInfo, RoundTripsTheLineAndKeepsSpacesInTheVersion) {
+  BookOrbitServerInfo::Info info;
+  info.checked = true;
+  info.checkedUtc = 1765450000;
+  info.hasVersionRoute = true;
+  info.sidecarState = true;
+  info.capabilityCount = 10;
+  BookOrbitServerInfo::setVersion(info, "Local build");
+  char line[96];
+  ASSERT_GT(BookOrbitServerInfo::format(info, line, sizeof(line)), 0u);
+  EXPECT_STREQ(line, "utc=1765450000 route=1 caps=10 sidecar=1 version=Local build\n");
+  BookOrbitServerInfo::Info back;
+  ASSERT_TRUE(BookOrbitServerInfo::parse(line, back));
+  EXPECT_STREQ(back.version, "Local build");
+  EXPECT_EQ(back.capabilityCount, 10);
+  EXPECT_EQ(back.checkedUtc, 1765450000);
+  EXPECT_EQ(BookOrbitServerInfo::verdict(back), BookOrbitServerInfo::Verdict::Compatible);
+}
+
+TEST(BookOrbitServerInfo, GradesWhatTheServerSaid) {
+  BookOrbitServerInfo::Info info;
+  EXPECT_EQ(BookOrbitServerInfo::verdict(info), BookOrbitServerInfo::Verdict::NotChecked);
+  ASSERT_TRUE(BookOrbitServerInfo::parse("utc=0 route=0 caps=0 sidecar=0 version=\n", info));
+  EXPECT_EQ(BookOrbitServerInfo::verdict(info), BookOrbitServerInfo::Verdict::NoVersionRoute);
+  ASSERT_TRUE(BookOrbitServerInfo::parse("utc=5 route=1 caps=7 sidecar=0 version=v3.4.2", info));
+  EXPECT_EQ(BookOrbitServerInfo::verdict(info), BookOrbitServerInfo::Verdict::Partial);
+  EXPECT_STREQ(info.version, "v3.4.2");
+}
+
+TEST(BookOrbitServerInfo, RejectsOtherShapesAndCleansTheVersion) {
+  BookOrbitServerInfo::Info info;
+  EXPECT_FALSE(BookOrbitServerInfo::parse("", info));
+  EXPECT_FALSE(BookOrbitServerInfo::parse("route=1 caps=1 sidecar=1 version=x", info));
+  EXPECT_FALSE(BookOrbitServerInfo::parse("utc=1 route=2 caps=1 sidecar=1 version=x", info));
+  EXPECT_FALSE(info.checked);
+  BookOrbitServerInfo::setVersion(info, "v1\x01\xc3\xa9-0123456789012345678901234567890123456789");
+  EXPECT_EQ(std::strlen(info.version), BookOrbitServerInfo::VERSION_CAPACITY - 1);
+  EXPECT_EQ(std::strncmp(info.version, "v1-", 3), 0);
 }
