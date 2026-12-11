@@ -31,6 +31,27 @@ bool isLookupVowelMark(const uint32_t cp) {
   return hebrew || (cp >= 0x064B && cp <= 0x0650) || cp == 0x0652 || cp == 0x0670;
 }
 
+// The index compare folds ASCII only, so a capitalized accented Latin, Greek or
+// Cyrillic word (the first word of a sentence: "Été", "Привет") is retried in
+// lowercase. Adapted from CrossPoint Reader PR #4724. Returns an empty string, with no
+// allocation, when lowercasing changes nothing.
+std::string lowerCasedLookupFallback(const std::string& word) {
+  const auto* cursor = reinterpret_cast<const unsigned char*>(word.c_str());
+  std::string lowered;
+  bool changed = false;
+  char encoded[4];
+  while (*cursor) {
+    const uint32_t cp = utf8NextCodepoint(&cursor);
+    const uint32_t lower = cp >= 0x80 ? utf8ToLower(cp) : cp;
+    if (lower != cp && !changed) {
+      changed = true;
+      lowered.reserve(word.size() + 2);  // a few lowercase forms are one UTF-8 byte longer
+    }
+    lowered.append(encoded, static_cast<size_t>(utf8AppendCodepoint(encoded, lower) - encoded));
+  }
+  return changed ? lowered : std::string();
+}
+
 std::string strippedLookupFallback(const std::string& word) {
   const auto* begin = reinterpret_cast<const unsigned char*>(word.c_str());
   const auto* cursor = begin;
@@ -957,7 +978,12 @@ DictLocation Dictionary::locateInSession(LookupSession& session, const std::stri
   DictLocation result = locateExactInSession(session, word, cbs);
   if (result.found || result.readError || (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx))) return result;
   const std::string fallback = strippedLookupFallback(word);
-  if (!fallback.empty() && fallback != word) result = locateExactInSession(session, fallback, cbs);
+  if (!fallback.empty() && fallback != word) {
+    result = locateExactInSession(session, fallback, cbs);
+    if (result.found || result.readError || (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx))) return result;
+  }
+  const std::string lowered = lowerCasedLookupFallback(word);
+  if (!lowered.empty()) result = locateExactInSession(session, lowered, cbs);
   return result;
 }
 
@@ -1185,7 +1211,12 @@ DictLocation Dictionary::resolveAltFormIn(const std::string& path, const std::st
   auto result = resolveExactAltForm(word, path, cbs);
   if (result.found || result.readError || (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx))) return result;
   const auto stripped = strippedLookupFallback(word);
-  return !stripped.empty() && stripped != word ? resolveExactAltForm(stripped, path, cbs) : result;
+  if (!stripped.empty() && stripped != word) {
+    result = resolveExactAltForm(stripped, path, cbs);
+    if (result.found || result.readError || (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx))) return result;
+  }
+  const auto lowered = lowerCasedLookupFallback(word);
+  return !lowered.empty() ? resolveExactAltForm(lowered, path, cbs) : result;
 }
 
 DictLocation Dictionary::resolveExactAltForm(const std::string& word, const std::string& folderPath,

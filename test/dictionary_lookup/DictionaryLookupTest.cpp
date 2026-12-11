@@ -109,6 +109,23 @@ TEST_F(DictionaryLookup, PreservesNfcCasePreferenceAndStemming) {
   EXPECT_EQ(Dictionary::locateWithStemVariants("running", &stem).headword, "run");
   EXPECT_TRUE(stem);
 }
+TEST_F(DictionaryLookup, CapitalizedNonAsciiWordsRetryInLowercase) {
+  // Adapted from CrossPoint Reader PR #4724: a sentence-initial capital outside A-Z.
+  index({"été", "être", "école", "ωμέγα", "привет", "Ève"});
+  EXPECT_EQ(lookup("Été").headword, "été");
+  EXPECT_EQ(lookup("ÉCOLE").headword, "école");
+  EXPECT_EQ(lookup("Être,").headword, "être");
+  EXPECT_EQ(lookup("Ωμέγα").headword, "ωμέγα");
+  EXPECT_EQ(lookup("Привет").headword, "привет");
+  // An exact capitalized headword still wins over the lowercase retry.
+  EXPECT_EQ(lookup("Ève").headword, "Ève");
+  EXPECT_FALSE(lookup("Étoile").found);
+  std::string syn = "été";
+  syn.push_back('\0');
+  be32(syn, 1);
+  files["/test.syn"] = syn;
+  EXPECT_EQ(Dictionary::resolveAltForm("Été").headword, "école");
+}
 TEST_F(DictionaryLookup, AcceleratorBoundariesPreserveOriginalIndexOrdering) {
   for (const std::string accelerator : {"", "oft", "cspt", "qidx"}) {
     for (const size_t boundary : {16u, 32u, 256u, 512u}) {

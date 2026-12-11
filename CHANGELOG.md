@@ -57,6 +57,9 @@ build.
 - Plugins: network requests before sleep are capped, failed requests and sign-in retries
   included, so remaining events wait for the next connection instead of delaying sleep
   (CrossPoint #3908 via CrossInk).
+- Dictionary: a word that starts with an accented, Greek or Cyrillic capital (`Été`,
+  `Être` at the start of a sentence) is now found under its lowercase headword
+  (CrossPoint #4724).
 
 #### Installing over CrossPoint BookOrbit
 
