@@ -101,6 +101,13 @@ Ce qui change, uniquement dans le thème BookOrbit :
   « Accueil ») ; une page personnalisée n'est pas modifiée. Le portail web liste la nouvelle
   mise en page automatiquement.
 
+- **Chiffres tabulaires** (ajout après validation de Joel) : les chiffres, la virgule, le
+  point et les deux-points sont les formes tabulaires d'Inter (`tnum`), figées dans une
+  copie temporaire de la police avant conversion (`lib/EpdFont/scripts/freeze_tabular_figures.py`,
+  appelé par `convert-builtin-fonts.sh`). Un nombre garde sa largeur quand ses chiffres
+  changent. Coût : −160 o sur l'image A4 (les formes tabulaires n'ont pas de crénage, la
+  table de crénage disparaît ; bitmaps +41 o à 20 pt). Test `DigitsAreTabular`.
+
 Mesures (environnement de build, pas l'appareil) :
 
 | | EEGO A4 |

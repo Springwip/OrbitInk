@@ -183,7 +183,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   default Home page, the "Essentials" layout, with the book being read, this week and the
   streak side by side, the yearly goal, the other books being read and the sync status at
   the foot. Tiles open with a thin rule instead of a rounded box, the current book sits on
-  a light card, and big numbers use Inter Bold figures. The previous grid stays available
+  a light card, and big numbers use Inter Bold tabular figures. The previous grid stays available
   as the "Home" layout, and customized pages are kept as they are.
 - The Diagnostics Center opens with a summary of four tiles in the same style: battery
   level, firmware slot use, free RAM and free PSRAM, each with a big figure; the detailed

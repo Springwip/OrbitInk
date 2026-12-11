@@ -30,6 +30,20 @@ TEST(FiguresFont, CarriesOnlyItsCharacterSet) {
   EXPECT_FALSE(small.hasCodepoint(0x00E9));  // é
 }
 
+// Tabular forms (Inter's tnum): every digit has the same advance, so a number keeps its
+// width as its digits change and figures line up from one tile to the next.
+TEST(FiguresFont, DigitsAreTabular) {
+  for (const auto* font : {&small, &large}) {
+    const EpdGlyph* zero = font->getGlyph('0');
+    ASSERT_NE(zero, nullptr);
+    for (char c = '1'; c <= '9'; ++c) {
+      const EpdGlyph* digit = font->getGlyph(static_cast<unsigned char>(c));
+      ASSERT_NE(digit, nullptr);
+      EXPECT_EQ(digit->advanceX, zero->advanceX) << "digit '" << c << "'";
+    }
+  }
+}
+
 TEST(FiguresFont, BigNumbersAreTallerThanTheUiFont) {
   // Inter 12 bold, the UI font big numbers used before, has an ascender of 25 px.
   EXPECT_GT(figures_20_bold.ascender, 25);
