@@ -52,10 +52,11 @@ constexpr const char* KEY = "bounds";
 ScreenInsets HalScreenCalibration::defaults() {
   // CrossInk's initial calibration is app policy, independent of SDK board
   // geometry. Saved device calibration continues to take precedence.
-#if defined(SIMULATOR)
-  return ScreenInsets{};
-#elif defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+  // Also the EEGO A4 simulator profile, so its layouts match the reader's.
   return ScreenInsets{{{10, 10, 10, 10}}};
+#elif defined(SIMULATOR)
+  return ScreenInsets{};
 #elif (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
     (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC)
   return ScreenInsets{{{9, 7, 3, 7}}};
@@ -65,7 +66,7 @@ ScreenInsets HalScreenCalibration::defaults() {
 }
 
 PanelLayout HalScreenCalibration::panelLayout() {
-#if !defined(SIMULATOR) && defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   // Provisional A4 UI clearances belong to CrossInk, where they can be tuned
   // without changing the layout policy of other SDK consumers.
   PanelLayout layout;

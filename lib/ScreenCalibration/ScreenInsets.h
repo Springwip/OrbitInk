@@ -15,7 +15,7 @@ struct ScreenInsets {
 #endif
 
   // Horizontal clearance at physical portrait top/bottom corners.
-#if !defined(SIMULATOR) && defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   std::array<uint8_t, 2> cornerInsets{{35, 35}};
 #else
   std::array<uint8_t, 2> cornerInsets{{0, 0}};
