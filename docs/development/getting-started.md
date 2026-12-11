@@ -6,7 +6,7 @@ nav_order: 1
 
 # Getting Started
 
-This guide helps you build and run CrossInk locally.
+This guide helps you build and run OrbitInk locally.
 
 ## Prerequisites
 
@@ -14,7 +14,7 @@ This guide helps you build and run CrossInk locally.
 - Python 3.8+
 - `clang-format` 21+ in your `PATH` (CI uses clang-format 21)
 - USB-C cable
-- Xteink X4 or X3 device for hardware testing
+- EEGO Reader A4 for hardware testing
 
 If `./bin/clang-format-fix` fails with either of these errors, install clang-format 21:
 
@@ -49,8 +49,8 @@ The reported major version must be 21 or newer.
 ## Clone and initialize
 
 ```sh
-git clone --recursive https://github.com/uxjulia/CrossInk
-cd CrossInk
+git clone --recursive https://github.com/Springwip/OrbitInk
+cd OrbitInk
 ```
 
 If you already cloned without submodules:

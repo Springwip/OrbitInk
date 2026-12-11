@@ -6,7 +6,7 @@ nav_order: 4
 
 # Testing and Debugging
 
-CrossInk runs on real hardware, so debugging usually combines local build checks, simulator checks, and on-device logs.
+OrbitInk runs on real hardware, so debugging usually combines local build checks, simulator checks, and on-device logs.
 
 ## Local checks
 
@@ -20,7 +20,7 @@ pio run -e simulator
 pio run -e default
 ```
 
-`pio run` without `-e` builds the X3/X4 and Sticky firmware targets from `platformio.ini`. Use it for a comprehensive build check, but prefer explicit environments while iterating.
+`pio run` without `-e` builds the default environments listed in `platformio.ini`. Use it for a comprehensive build check, but prefer explicit environments while iterating.
 
 ## Flash and monitor
 
@@ -49,14 +49,14 @@ On the keyboard diagnostic branch, closing a touch keyboard prints three `KBD`
 summary lines. Counts and timings are collected in memory while typing; no typed
 text, key values, coordinates, or passwords are logged by this diagnostic.
 
-1. Build and flash the diagnostic revision, then connect the X4 Pro with a USB
+1. Build and flash the diagnostic revision, then connect the EEGO A4 with a USB
    data cable. Leave USB Drive mode closed so the firmware serial port is available.
 2. In a terminal in the firmware checkout, run `pio device list`. Find the device's
    USB serial port (on macOS, usually `/dev/cu.usbmodem...`).
 3. Start capture, replacing `PORT` with that port:
 
    ```sh
-   pio device monitor -e x4-pro --port PORT --baud 115200 --filter log2file
+   pio device monitor -e eego_a4 --port PORT --baud 115200 --filter log2file
    ```
 
    The monitor prints the saved log path under `logs/device-monitor-*.log`.

@@ -1,8 +1,7 @@
 # OrbitInk — Engineering guide
 
-Engineering rules for OrbitInk, inherited from CrossInk and kept for the EEGO Reader A4
-and the Metalio E-Ink 4 Plus. Hardware sections still describe inherited targets until
-their removal is complete.
+Engineering rules for OrbitInk, a personal E-Ink firmware for the EEGO Reader A4 and the
+Metalio E-Ink 4 Plus. Project goals and priorities are in [SCOPE.md](../../SCOPE.md).
 
 ## Architecture And Fast Navigation
 
@@ -19,7 +18,7 @@ SDK.
 | Reading | `src/activities/reader/ReaderActivity.h`, the matching `EpubReaderActivity`, `TxtReaderActivity`, or `XtcReaderActivity` | Reader UI, controls, progress, dictionary/clipping flows, and format dispatch. |
 | EPUB engine | `lib/Epub/Epub.{h,cpp}`, `lib/Epub/Epub/` | ZIP/OPF/HTML/CSS parsing, layout, page model, hyphenation, images, and SD cache serialization. |
 | UI and input | `src/components/UITheme.{h,cpp}`, `src/MappedInputManager.{h,cpp}`, `src/QuickActions.{h,cpp}` | App theme policy, logical buttons/gestures, shortcuts, and app-specific touch components. |
-| Hardware boundary | `lib/hal/`, `include/AppCapabilities.h`, `include/DeviceCapabilities.h`, then `freeink-sdk/` | CrossInk HAL wrappers and capability gating; display, storage, input, power, and board drivers live in the SDK. |
+| Hardware boundary | `lib/hal/`, `include/AppCapabilities.h`, `include/DeviceCapabilities.h`, then `freeink-sdk/` | OrbitInk HAL wrappers and capability gating; display, storage, input, power, and board drivers live in the SDK. |
 | Network and transfers | `src/activities/network/`, `src/network/CrossPointWebServer.{h,cpp}` | Wi-Fi flow, web/WebDAV/WebSocket transfer, OTA, Calibre, Nearby, and USB Drive activities. |
 | Persistence | `lib/Serialization/`, `src/*Store.*`, `src/clippings/`, `docs/data-cache.md` | Settings/session data plus per-feature SD stores; EPUB cache is a separate layout/cache concern. |
 
@@ -44,15 +43,15 @@ SDK.
 
 ### Target Selection
 
-- `default`: Xteink X3/X4, ESP32-C3, buttons, SPI SD, no touch/PSRAM/USB Drive.
-- `sticky`: reTerminal Sticky, ESP32-S3, touch, SPI SD, PSRAM framebuffer.
-- `x4-pro`: Xteink X4 Pro, ESP32-S3, touch, SDMMC, PSRAM framebuffer, and USB Drive capability.
-- `simulator`, `simulator-X3`, `sticky-simulator`, and `x4-pro-simulator`: native profiles. Match the simulator profile to the capability/device branch being changed.
+- `eego_a4`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive. `eego_a4-debug` adds performance traces and debug logs.
+- Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
+- `simulator`: native profile for reader and UI checks. A simulator run is not a hardware validation.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
 
 ## Core Rules
 
-- Support both constrained ESP32-C3 devices and PSRAM-equipped ESP32-S3 devices. Keep shared code safe for the C3 unless it is explicitly capability-gated; stability beats features.
+- Never regress the EEGO A4: keep its existing optimizations, and measure on it before claiming a gain. Stability beats features.
+- Keep device-specific code in hardware modules and capability-gated paths so both devices share one code base.
 - Cite file paths and line numbers before proposing non-trivial changes.
 - Do not assume ESP-IDF or SDK API availability. Verify in `freeink-sdk/` or the live code.
 - Do not claim performance or memory wins without explaining the mechanism, such as reduced heap churn, flash vs DRAM placement, or smaller stack use.
@@ -65,11 +64,11 @@ SDK.
 
 ## Hardware Constraints
 
-- ESP32-C3 targets (Xteink X3/X4): single-core RISC-V at 160 MHz, no PSRAM, and about 380 KB usable internal RAM.
-- ESP32-S3R8 targets (Seeed reTerminal Sticky/Xteink X4 Pro): dual-core Xtensa at up to 240 MHz with 8 MB PSRAM. PSRAM is slower than internal DRAM and is not suitable for every DMA, ISR, or latency-sensitive buffer.
-- Current displays use an 800x480 1-bit e-ink framebuffer: `800 * 480 / 8 = 48000` bytes. Use runtime renderer dimensions because orientation and future device profiles may differ.
-- Use one framebuffer only. C3 targets keep it in internal RAM; current S3 targets place it in PSRAM via `FREEINK_FB_PSRAM`.
-- Storage is exposed through SdFat, but the transport is device-specific (SPI SD on X3/X4/Sticky and SDMMC on X4 Pro). On real hardware, only one reader can hold a file open at a time.
+- EEGO Reader A4: dual-core Xtensa ESP32-S3 at up to 240 MHz, 16 MB flash, 8 MB PSRAM; 768x552 display. PSRAM is slower than internal DRAM and is not suitable for every DMA, ISR, or latency-sensitive buffer; abundant PSRAM does not prove that an internal-RAM allocation will succeed.
+- Metalio E-Ink 4 Plus: ESP32-S31 (RISC-V) with a 1216x684 parallel panel; see `beta`.
+- Use runtime renderer dimensions: orientation and device profiles differ.
+- Use one framebuffer only; the EEGO A4 places it in PSRAM via `FREEINK_FB_PSRAM`.
+- Storage is exposed through SdFat. On real hardware, only one reader can hold a file open at a time.
 
 ## Resource Rules
 
@@ -84,7 +83,7 @@ SDK.
 9. `new` is not nothrow on ESP32. With exceptions disabled, bare `new` calls `abort()` on allocation failure instead of returning `nullptr`. Use `new (std::nothrow)` or `makeUniqueNoThrow<T>()` from `lib/Memory/Memory.h` for fallible allocations.
 10. Prefer `makeUniqueNoThrow<T>()` / `makeUniqueNoThrow<T[]>()` for owned heap allocations so cleanup is automatic on early returns.
 11. Use raw `malloc` or `new (std::nothrow)` only when a C or SDK API takes ownership; add a short comment explaining that ownership transfer.
-12. Treat PSRAM as a device capability, not a universal assumption. Keep shared paths within C3 limits or gate S3-only allocations behind the relevant board/capability macro, and handle PSRAM allocation failure.
+12. Treat PSRAM as a device capability, not a universal assumption: gate PSRAM-only allocations behind the relevant board/capability macro, and handle PSRAM allocation failure.
 
 ## HAL And Platform Rules
 
@@ -139,10 +138,8 @@ SDK.
 - For simulator work, build from this firmware repo unless the change belongs in `crossink-simulator` itself.
 - Common validation commands:
   - `pio run -e simulator` for simulator-facing UI/reader work.
-  - `pio run -e default` for the ESP32-C3 X3/X4 firmware.
-  - `pio run -e sticky` for the ESP32-S3 Sticky firmware.
-  - `pio run -e x4-pro` for the ESP32-S3 X4 Pro firmware.
-  - `pio check -e default --fail-on-defect low --fail-on-defect medium --fail-on-defect high` for static analysis.
+  - `pio run -e eego_a4` for the EEGO A4 firmware.
+  - `pio check -e eego_a4 --fail-on-defect low --fail-on-defect medium --fail-on-defect high` for static analysis.
   - `find src lib include test -name "*.cpp" -o -name "*.h" | xargs clang-format -i` for formatting touched C++ files.
 - For crash debugging, check serial logs, internal heap with `ESP.getFreeHeap()` and `ESP.getMaxAllocHeap()`, task stack high-water marks, and whether cache files need clearing. On S3 targets, also inspect PSRAM free space and largest allocatable block; abundant PSRAM does not prove that internal-RAM or DMA-capable allocations can succeed.
 - Hardware verification should mention the concrete device path to test, expected UI/log behavior, and any cache reset needed.
@@ -164,24 +161,16 @@ SDK.
 ## Git Workflow
 
 - Check `git status --short` before edits and before reporting results. Preserve unrelated user changes.
-- When resolving merge, rebase, or cherry-pick conflicts, inspect the relevant commit messages for upstream PR references such as `#2608`. Open the PR in its source repository and read its description and changed files before resolving the conflict so the intended behavior is understood.
-- Do not resolve conflicts by automatically keeping CrossInk's current implementation or by discarding the upstream change wholesale. Preserve or adapt the upstream intent unless it is already fully implemented, would introduce a regression, or would substantially and unjustifiably change CrossInk's UX or behavior. When rejecting an upstream change, state the concrete reason.
-- If a referenced PR cannot be accessed, inspect the source commit diff and nearby history, then report that the PR intent could not be verified instead of guessing.
-- Do not commit unless the user explicitly asks or committing is part of the skill utilized.
+- Changes from other e-reader projects are ported selectively, only when they serve the two devices, the reading engine, BookOrbit, security or stability. Read the source pull request before porting, keep the original author in the commit, and state the reason when a change is rejected.
+- Branches: `main` (stable) and `beta` (development, Metalio). Work branches are short-lived and deleted after merge. Nothing is merged into `main` and no stable release is published without Springwip's approval.
+- Commits are authored as Springwip.
 - Before staging, ensure ignored/generated/local files such as `.pio/`, `*.generated.h`, `compile_commands.json`, and `platformio.local.ini` are not included.
 - Branch names should use repo-style prefixes such as `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, or `chore/`.
 - Suggested commit messages should follow `<type>: <short summary>`, using types like `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`.
 
 ## Changelog
 
-When new features are added or issues are fixed, make sure to add an entry to `CHANGELOG.md` with the user-facing description of the change. Types of changes should have their own section.
-
-This repository is a fork of CrossInk and its changelog records **only this fork's own
-changes**. Do not copy or restore upstream CrossInk entries into it; upstream keeps its
-own changelog, which the file links to. Each release section names the CrossInk version
-it is based on (`Based on CrossInk vX.Y.Z.`), so update that line whenever the fork is
-rebased on a newer upstream release. When an upstream sync conflicts on `CHANGELOG.md`,
-the resolution is to keep this fork's version and drop the incoming upstream sections.
+Add an entry to `CHANGELOG.md` for every user-facing feature or fix, grouped by type of change. The changelog records only OrbitInk's own changes; the pre-OrbitInk history is archived in `docs/history/` and must not be extended. Versions follow SemVer (`0.1.0-alpha.1`, `-beta.N`, `-rc.N`, then `0.1.0`).
 
 ### Changelog Guiding Principles
 

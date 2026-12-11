@@ -1,24 +1,65 @@
 # Project vision and scope
 
-CrossPoint BookOrbit is a downstream firmware in the CrossPoint Reader ecosystem, maintained by Springwip. The EEGO Reader A4 is the primary development target; BookOrbit integration and a responsive offline reading experience define the project direction.
+OrbitInk is a personal E-Ink firmware maintained by Springwip. Its single goal is the
+best possible reading experience on two devices, connected to a self-hosted BookOrbit
+server. It has no commercial or community purpose.
+
+*Your reading. In sync.*
+
+## Devices
+
+| Device | Status |
+| --- | --- |
+| EEGO Reader A4 | Primary device. Every change must keep its existing optimizations and behavior. |
+| Metalio E-Ink 4 Plus | Second device, developed on the `beta` branch. No physical validation before the device arrives (early 2027). |
+
+Support for other readers is being removed. A shared code base serves both devices;
+device-specific behavior lives in isolated hardware modules, and each device gets its
+own firmware binary.
+
+## Ecosystem
+
+- **BookOrbit** is the only server OrbitInk needs for connected features: progress,
+  reading sessions, statistics, highlights, bookmarks, catalog and Home dashboard.
+- **KOReader** interoperability through BookOrbit's KOReader-compatible API must be
+  preserved (a Boox Go Color 7 runs KOReader in the same library).
+- **BookOrbit for iOS** is used for audiobooks. Native audiobook playback on the Metalio
+  may be studied later, depending on its hardware and on BookOrbit's API.
+- No text-to-speech server is available: never make one a dependency.
+- Offline reading is a fundamental requirement; synchronization is deferred and resumed.
 
 ## Priorities
 
-- **Responsiveness:** minimize perceived delays when opening a book, turning pages, opening menus and navigating the library.
-- **Hardware-aware performance:** exploit available PSRAM and independent hardware resources without assuming that every target has the same capabilities.
-- **Reading integrity:** preserve reading positions, annotations, bookmarks and statistics across normal exits, sleep, restarts and synchronization.
-- **BookOrbit integration:** maintain library access, synchronization and dashboard features inherited from the immediate upstream.
-- **Offline usability:** keep core reading independent of a network or server connection.
-- **Maintainability:** integrate upstream improvements selectively, retain attribution, and document hardware-specific decisions and trade-offs.
+1. Stability.
+2. Reliable and exact BookOrbit synchronization.
+3. Accurate reading statistics.
+4. Reading experience.
+5. Performance and responsiveness.
+6. Battery life.
+7. Ergonomics and customization.
+8. Device-specific capabilities.
+9. Ease of maintenance.
 
 ## Boundaries
 
-The project remains a reading-first firmware, not a general-purpose operating system. Features that materially compromise reading responsiveness, stability, data integrity or battery life are outside the primary direction. Do not introduce unnecessary dependencies or background activity.
+OrbitInk is a reading-first firmware, not a general-purpose operating system. Features
+that compromise reading responsiveness, stability, data integrity or battery life are out
+of scope, as are unnecessary dependencies and background activity.
 
-Other inherited device targets may benefit from shared improvements, but build support must not be confused with physical validation. Memory-intensive changes should have appropriate fallbacks on constrained hardware.
+Changes from other open-source e-reader projects are integrated selectively, only when
+they serve the two devices, the reading engine, BookOrbit, security or stability. Their
+licenses and attributions are kept ([NOTICE.md](NOTICE.md)).
 
 ## Evaluating changes
 
-Prefer reproducible measurements on the EEGO A4, native regression tests where available, and explicit documentation of the device targets affected. Performance claims should be supported by measurements; changes that impact persistent reading data require particular care.
+Prefer reproducible measurements on the EEGO A4 and native regression tests. A build or a
+simulator run is not a hardware validation, and must never be presented as one. Changes
+that touch persistent reading data (progress, sessions, statistics, annotations) need a
+migration and a restore path.
 
-See the [performance notes](docs/eego-a4-performance.md), [changelog](CHANGELOG.md) and [README](README.md) for the current implementation and project heritage. The [upstream CrossInk scope](https://github.com/uxjulia/CrossInk/blob/main/SCOPE.md) remains a reference for inherited design decisions.
+## Branches and releases
+
+- `main`: stable firmware.
+- `beta`: development and Metalio integration.
+
+No stable release is published without Springwip's explicit approval.
