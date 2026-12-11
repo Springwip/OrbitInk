@@ -15,7 +15,7 @@ Legend: Shared = intended on both subject to regression/feasibility; Required ex
 | VCOM/UC8279C A4 display path and calibration | Target-only | Required exclusion | Keep existing A4 improvements; no borrowed values |
 | Metalio EPDiy/S31 panel driver, refresh/ghosting fixes | Required exclusion | Target-only / physical validation pending | No Metalio display library in A4 binary |
 | Board-specific touch/input, RTC, battery gauge, USB, sleep | A4 implementation only | Metalio implementation only | Verify board-specific wiring, protocols and power state |
-| Frontlight/warmth and scheduled light | Required exclusion for new lighting features | Research: actual hardware support | Do not introduce A4 lighting controls; verify Metalio channels and SDK |
+| Frontlight/warmth and scheduled light | Conditional: only lit A4 variants | Conditional: verify actual hardware support | Preserve existing A4 lighting and schedule behavior; hide controls when absent; verify each board |
 | Native MP3/M4A/M4B audiobook playback and resume | Required exclusion | Research | No A4 parser/decoder/player for audio |
 | EPUB 3 SMIL Media Overlay playback, synchronized highlights and page turns | Required exclusion | Research | A4 reads text without narration; no extraction/decoding audio |
 | Local TTS, voice model loading, speech controls | Required exclusion | Research | No voice assets/dependencies/tasks in A4; no external TTS server |
@@ -27,7 +27,7 @@ Legend: Shared = intended on both subject to regression/feasibility; Required ex
 | Native audiobook progress upload and audio-session accounting | Required exclusion | Research | A4 text sync may safely ignore unsupported server fields; do not fabricate conversions |
 | Translation, manga/comic-specific features, Anki, games and general-purpose apps | Excluded globally | Excluded globally | Not part of roadmap |
 
-A4 lighting exclusion is a conservative scope decision for new features, not a claim about every A4 hardware variant; verify existing board capabilities before removing anything already supported.
+The [existing A4 hardware guide](https://github.com/Springwip/OrbitInk/blob/28defb8f8e6dc8c9efcc177306eae5bc03dddcd2/docs/development/eego-a4-hardware.md) documents optional LM3630A frontlight probing, with lit/unlit variants. Existing frontlight support and its tests must be preserved. No new lighting capability may be assumed on an unlit device.
 
 ## Build contract
 

@@ -10,7 +10,7 @@ The A4 stabilization/release track continues independently. Keep diagnostics (im
 | --- | --- | --- | --- |
 | 0 | A4 stabilization, existing fixes, release readiness | A4 | Existing physical validation and regression gates; explicit owner release approval |
 | 1 | Implement approved interface, including assets and screen specifications | Both; respect target capabilities | Actual simulator screenshots, navigation and localization checks; physical UI checks when available |
-| 2 | Architecture and capability audit; upstream differential inventory | Both | Map existing modules, dependencies and inherited features; classify each candidate; document baselines and licenses |
+| 2 | Architecture and capability audit; upstream differential inventory | Both | Map existing modules, dependencies and inherited features using [repository organization](REPOSITORY-ORGANIZATION.md); classify each candidate; document baselines and licenses |
 | 3 | Reader Advanced: Matcha-derived dictionary morphology, navigation history, publisher fonts, series, file replacement continuity, EPUB upload optimization, book completion and per-book insights | Both, conditional by feature | No data loss, duplicates or regressions; native tests and target simulator checks; BookOrbit-compatible statistics |
 | 4 | BookOrbit Advanced and Core: offline library, queues, recovery, sync, diagnostics, performance, power and firmware management | Both | Reconnect/conflict tests, migration and restore tests, measurable performance/power baselines |
 | 5 | Metalio hardware foundation: panel driver, refresh, frontlight, touch, storage, RTC, battery, sleep, USB; investigate EchoPoint fixes | Metalio only | Factory backup/recovery, board identification and physical tests; A4 remains unchanged |
@@ -39,7 +39,7 @@ See [upstream register](docs/upstream/README.md) for the detailed selection and 
 - beta: integration and experimental Metalio support; preserve validated A4 behavior.
 - develop/orbitink-next: next programme and staged features.
 - design/orbitink-interface: current design work; coordinate integration without overwriting it.
-- docs/orbitink-vision-roadmap: temporary documentation proposal only.
+- docs/orbitink-vision-roadmap: temporary documentation proposal only; selectively transfer Markdown, never merge tree cleanup.
 - tools/metalio-probe: separate temporary hardware inspection tool.
 
-No permanent module branches. No mass merges of external forks. No release, merge into main, deletion or firmware changes are authorized by this documentation proposal alone.
+See [repository organization](REPOSITORY-ORGANIZATION.md) for the migration and document-transfer protocol. No permanent module branches. No mass merges of external forks. No release, merge into main, deletion or firmware changes are authorized by this documentation proposal alone.

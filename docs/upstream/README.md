@@ -25,7 +25,7 @@ Maintain a register, not automatic fork merges. All candidates require an exact 
 | Position preservation after file replacement | Matcha | Candidate | Candidate | Test editions/changed chapters; no filename-only unsafe matching |
 | End-of-book summary and per-book insights | Matcha | Candidate | Candidate | BookOrbit-backed; no duplicate stats engine |
 | Transparent sleep screen, vocabulary history | Matcha | Deferred | Deferred | Low priority; no learning workflow |
-| Frontlight scheduling | Matcha | Exclude | Research | Only if verified hardware supports it |
+| Frontlight scheduling | Matcha | Conditional (lit variants) | Conditional | Audit existing schedule implementation/tests before considering any import; only when hardware supports it |
 | Translation, language learning, Anki, Asian vertical-layout additions, manga/CBZ panel/OCR | Matcha | Exclude | Exclude | Out of scope |
 | MP3/M4A/M4B playback, speed, chapter seek, position | EchoPoint | Exclude | Research | Validate codec dependencies and outputs |
 | EPUB Media Overlay narration, highlighting and page following | EchoPoint | Exclude | Research | Verify BookOrbit Read Aloud format interoperability |

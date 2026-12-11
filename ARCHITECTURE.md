@@ -1,6 +1,6 @@
 # OrbitInk target architecture
 
-Status: proposed engineering direction, not an implemented refactor. See the [existing implementation](docs/development/architecture.md) for current paths.
+Status: proposed engineering direction, not an implemented refactor. See the [existing implementation](https://github.com/Springwip/OrbitInk/blob/28defb8f8e6dc8c9efcc177306eae5bc03dddcd2/docs/development/architecture.md) for current paths.
 
 ## One source tree, separate firmware builds
 
@@ -19,7 +19,7 @@ flowchart TD
   H --> M[Metalio E-Ink 4 Plus]
 ```
 
-Domains are logical boundaries, not new repositories, permanent branches, or a mandatory filesystem rewrite.
+Domains are logical boundaries, not new repositories, permanent branches, or a mandatory filesystem rewrite. See [repository organization](REPOSITORY-ORGANIZATION.md) for the target tree, current-to-target mapping and migration protocol.
 
 | Domain | Responsibilities | Existing implementation / direction |
 | --- | --- | --- |
