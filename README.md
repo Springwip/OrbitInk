@@ -11,10 +11,10 @@ The aim is simple: less waiting, fewer unnecessary storage operations, and a rea
 | | |
 | --- | --- |
 | Primary device | **EEGO Reader A4** (ESP32-S3, 8 MB PSRAM, 768 × 552 e-ink display) |
-| Additional release targets | Xteink X3 and X4 (shared firmware build) |
+| Future device | **Metalio E-Ink 4 Plus**, prepared on the `beta/metalio-eink4-plus` branch |
 | Development focus | Reader responsiveness, efficient memory use, storage access and BookOrbit integration |
 | Current development baseline | CrossInk v2.0.0 / CrossInk BookOrbit v2.0.0+bookorbit.2 |
-| Distribution | [GitHub Releases](https://github.com/Springwip/crosspoint-bookorbit/releases) for EEGO A4 and X3/X4; first release pending |
+| Distribution | Private [GitHub Releases](https://github.com/Springwip/crosspoint-bookorbit/releases) for the EEGO A4 |
 | License | [MIT](LICENSE), with applicable third-party licenses |
 
 ## What makes this project different
@@ -52,21 +52,18 @@ BookOrbit uses its KOReader-compatible API; a sufficiently recent server and KOR
 
 | Device | Status in this repository |
 | --- | --- |
-| **EEGO Reader A4** | Primary development and optimization target |
-| Xteink X3 / X4 | Additional release targets; shared build with tighter flash and RAM limits |
+| **EEGO Reader A4** | The only firmware target: built, released and tested |
+| Metalio E-Ink 4 Plus | Future target, developed on the `beta/metalio-eink4-plus` branch |
 
-X4 Pro, X4 Classic, Seeed reTerminal Sticky and BOOX Picco remain inherited source/build targets, but are no longer included in this project's release or release-candidate workflows.
-
-Release or build targeting is not a claim of physical testing or release validation. Some optimizations require PSRAM, and device-specific features vary. The X3/X4 build omits OPDS due to flash constraints; the standalone KOReader Sync provider was removed upstream in the BookOrbit line, although BookOrbit itself uses the compatible API.
+This is a personal firmware. Support for the Xteink X3/X4, X4 Pro, X4 Classic, Seeed reTerminal Sticky and BOOX Picco has been dropped: this repository no longer builds or releases firmware for them. Use [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) or [CrossInk](https://github.com/uxjulia/CrossInk) for those readers. Device-specific code inherited for them is being removed in stages.
 
 ## Installation and development
 
-The [GitHub Releases page](https://github.com/Springwip/crosspoint-bookorbit/releases) is the distribution point for this project. The [stable release workflow](.github/workflows/release.yml) and [release-candidate workflow](.github/workflows/release_candidate.yml) are configured to produce two firmware builds:
+The [GitHub Releases page](https://github.com/Springwip/crosspoint-bookorbit/releases) is the distribution point for this project. The [stable release workflow](.github/workflows/release.yml) and [release-candidate workflow](.github/workflows/release_candidate.yml) are configured to produce the EEGO A4 firmware:
 
 | Release asset (stable naming) | Device |
 | --- | --- |
 | `firmware-eego_a4-v<version>.bin` | EEGO Reader A4 |
-| `firmware-x3-x4-v<version>.bin` | Xteink X3 / X4 |
 | `crossink-languages-<version>.zip` | Matching SD-card language and hyphenation packs |
 
 The first release is pending. Until a matching release is published, build from source. Do not use another project's binary expecting it to include this repository's A4 improvements.

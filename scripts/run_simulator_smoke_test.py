@@ -670,7 +670,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--factory-flash", action="store_true",
                         help="Use the reported 80 KiB factory partition; verify it remains unchanged (S3 profiles)")
     parser.add_argument("--book", default=str(DEFAULT_BOOK), help="EPUB fixture to copy into the isolated simulator fs_")
-    parser.add_argument("--env", choices=("simulator", "simulator-X3", "x4-classic-simulator", "sticky-simulator", "x4-pro-simulator"), default="simulator",
+    parser.add_argument("--env", choices=("simulator", "x4-pro-simulator"), default="simulator",
                         help="PlatformIO simulator environment to build and run")
     parser.add_argument("--status-bar-lifecycle", action="store_true", help="Exercise reader settings return and reflow")
     parser.add_argument("--wifi-transmit-power", action="store_true", help="Check Wi-Fi power defaults, device picker and persistence")
@@ -742,9 +742,9 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--window", dest="headless", action="store_false", help="Show the SDL window instead of using dummy video")
     parser.set_defaults(build=True, headless=True)
     args = parser.parse_args()
-    if args.touch_availability and args.env not in ("sticky-simulator", "x4-pro-simulator"):
+    if args.touch_availability and args.env != "x4-pro-simulator":
         parser.error("--touch-availability requires a touch simulator")
-    if args.settings_back and args.env not in ("x4-pro-simulator", "sticky-simulator"):
+    if args.settings_back and args.env != "x4-pro-simulator":
         parser.error("--settings-back requires a touch simulator profile")
     if args.font_browser_return and (not args.font_dir or not args.font_family):
         parser.error("--font-browser-return requires --font-dir and --font-family")
@@ -760,7 +760,7 @@ def parse_args() -> argparse.Namespace:
         parser.error("--asset-save-failure requires a successful translation stage")
     if args.asset_downloads and args.hyphenation:
         parser.error("--asset-downloads and --hyphenation are separate smoke scenarios")
-    if args.c3_font_sizes and args.env not in ("simulator", "simulator-X3") and not (args.font_dir and args.font_family):
+    if args.c3_font_sizes and args.env != "simulator" and not (args.font_dir and args.font_family):
         parser.error("--bitmap-font-sizes on S3 requires --font-dir and --font-family with cpfont fixtures")
     if args.cpfont_heading_sizes and not (args.c3_font_sizes and args.font_dir and args.font_family):
         parser.error("--cpfont-heading-sizes requires --c3-font-sizes, --font-dir and --font-family")

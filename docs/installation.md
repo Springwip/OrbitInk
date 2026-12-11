@@ -7,17 +7,16 @@ nav_order: 2
 
 ## Supported Devices
 
-- EEGO Reader A4 (primary development target)
-- Xteink X3, X4
+- EEGO Reader A4 (the only firmware target)
+- Metalio E-Ink 4 Plus: in preparation on the `beta/metalio-eink4-plus` branch
 
-The Xteink X4 Pro and X4 Classic, the Seeed Studio Sticky and the BOOX Picco remain
-inherited build targets in `platformio.ini`, but this repository neither builds nor
-releases firmware for them. Use [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit)
-for those readers.
+This repository no longer builds or releases firmware for the Xteink X3, X4, X4 Pro and
+X4 Classic, the Seeed Studio Sticky or the BOOX Picco. Use
+[CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) for those readers.
 
 ## Firmware Files
 
-Firmware comes from this repository's own releases, as `firmware-eego_a4-v<version>.bin` and `firmware-x3-x4-v<version>.bin`, or from a build of the `eego_a4` or `default` environment made with the [development guide](./development/getting-started.md). The repository is private, so its releases page only opens for accounts with access to it. Use only an image built for the exact device model. The [performance notes](./eego-a4-performance.md) also describe the debug build and SD card update path.
+Firmware comes from this repository's own releases, as `firmware-eego_a4-v<version>.bin`, or from a build of the `eego_a4` environment made with the [development guide](./development/getting-started.md). The repository is private, so its releases page only opens for accounts with access to it. Use only an image built for the exact device model. The [performance notes](./eego-a4-performance.md) also describe the debug build and SD card update path.
 
 The instructions below are inherited installation methods; verify device-specific support before flashing. The [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases) do **not** contain this repository's downstream A4 changes.
 
@@ -86,36 +85,11 @@ fork is flashed back.
 
 ## Command Line
 
-These instructions are for macOS and Linux, and for the ESP32-C3 devices (X3 and X4).
-For the EEGO A4, use the web installer or the SD Card Firmware Update above.
-
-Install `esptool`:
+From a checkout of this repository, build and flash the EEGO A4 over USB-C with PlatformIO:
 
 ```sh
-pip3 install esptool
+pio run -e eego_a4 -t upload
 ```
 
-Obtain the correct `firmware-*.bin` (see [Firmware Files](#firmware-files)), then connect
-your device with USB-C.
-
-Find the device port:
-
-```sh
-# Linux
-dmesg | grep tty
-
-# macOS
-ls /dev/cu.*
-```
-
-Flash the firmware:
-
-```sh
-# Linux
-esptool.py --chip esp32c3 --port /dev/ttyACM0 --baud 921600 write_flash 0x10000 /path/to/firmware.bin
-
-# macOS
-esptool.py --chip esp32c3 --port /dev/cu.usbmodem2101 --baud 921600 write_flash 0x10000 /path/to/firmware.bin
-```
-
-Replace the port and firmware path with your actual values.
+This writes a build of the local checkout, not a downloaded `.bin`. To install a release
+file, use the web installer or the [SD Card Firmware Update](#sd-card-firmware-update).

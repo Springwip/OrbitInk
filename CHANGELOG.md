@@ -6,6 +6,10 @@ This changelog tracks the CrossPoint BookOrbit development line maintained by Sp
 
 Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
+### Removed
+
+- This firmware now targets only the EEGO Reader A4, with the Metalio E-Ink 4 Plus in preparation. The Xteink X3/X4 firmware (`firmware-x3-x4`) is no longer built or released, so an X3 or X4 running it stops receiving updates. The build configurations for the X4 Pro, X4 Classic, Seeed reTerminal Sticky and BOOX Picco are removed as well; their inherited code will follow in a separate change.
+
 ### Changed
 
 - **Check for Updates** now offers the firmware published in this repository instead of CrossInk BookOrbit's, so an over-the-air update keeps the EEGO A4 work. The repository is private: release builds carry a read-only token to fetch its releases, which means those firmware files must not be shared publicly, and a firmware built without the token finds no update. See [Over-the-air updates](docs/installation.md#over-the-air-updates), which also covers renewing the token.
