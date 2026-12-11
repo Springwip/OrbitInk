@@ -59,7 +59,7 @@ class EndOfBookOptions {
   std::string folder;
   // Written by the render task in loadOnce(), immutable afterwards; the main task only
   // reads it after isLoaded is observed true (acquire), so no further locking is needed.
-  std::vector<std::string> names;
+  std::vector<std::string> names;  // full paths of the suggested books
   // Built once with the suggestions so render() does not allocate on each e-ink refresh.
   std::vector<std::string> rowLabels;
   std::array<freeink::ui::ListItem, MAX_SUGGESTIONS + 1> rowItems{};

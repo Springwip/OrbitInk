@@ -5,6 +5,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <iterator>
 
 #include "CrossPointSettings.h"
@@ -36,11 +37,26 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
     return;
   }
   folder = FsHelpers::extractFolderPath(currentBookPath);
-  names = NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS);
+  // The next volume of the series comes first, wherever it is filed; then the books
+  // after this one in its folder.
+  std::string seriesPath;
+  std::string seriesTitle;
+  const bool hasSeriesNext = NextBookFinder::findNextInSeries(currentBookPath, seriesPath, seriesTitle);
+  if (hasSeriesNext) {
+    names.push_back(seriesPath);
+    char label[160];
+    snprintf(label, sizeof(label), tr(STR_NEXT_IN_SERIES_FORMAT), seriesTitle.c_str());
+    rowLabels.emplace_back(label);
+  }
+  for (std::string& name : NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS)) {
+    if (names.size() >= MAX_SUGGESTIONS) break;
+    std::string path = folder == "/" ? "/" + name : folder + "/" + name;
+    if (hasSeriesNext && path == seriesPath) continue;
+    rowLabels.push_back(displayName(name));
+    names.push_back(std::move(path));
+  }
   selector.store(0, std::memory_order_relaxed);
   if (!names.empty()) {
-    rowLabels.reserve(names.size() + 1);
-    std::transform(names.begin(), names.end(), std::back_inserter(rowLabels), displayName);
     rowLabels.emplace_back(tr(STR_HOME));
     rowCount = static_cast<uint16_t>(rowLabels.size());
     for (uint16_t index = 0; index < rowCount; ++index) {
@@ -66,7 +82,7 @@ std::string EndOfBookOptions::fullPath(const size_t index) const {
   if (index >= names.size()) {
     return {};
   }
-  return folder == "/" ? "/" + names[index] : folder + "/" + names[index];
+  return names[index];
 }
 
 void EndOfBookOptions::onRowEvent(const fui::ActionEvent& event, void* user) {
