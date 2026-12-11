@@ -2,108 +2,66 @@
 
 <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
 
-# OrbitInk · Interface Design
+# OrbitInk · Interface Design R3
 
-**Editorial · Minimal · Connected**
+**Editorial · Minimal · Connected · Book-first**
 
-Permanent design and UX reference for EEGO Reader A4 and Metalio E-Ink 4 Plus.
+Permanent design-only reference for EEGO Reader A4 and Metalio E-Ink 4 Plus.
 
-[Screen specifications](#screen-specifications) · [Design rules](#design-and-engineering-rules) · [Validation](#visual-and-technical-acceptance)
+[Screen index](docs/interface-concept/README.md) · [Design system](docs/design-system.md) · [Icon library](assets/icons/README.md)
 
 </div>
 
 > [!IMPORTANT]
-> **Documentation only.** This branch contains no firmware source, build tools, SDK, executable implementation or releases. All mockups are design references with fictional data, not simulator screenshots or hardware validation. For the firmware, see [main](https://github.com/Springwip/OrbitInk/tree/main).
+> No firmware source or executable implementation. R3 replaces R2 as the active design reference. These are editable vector concepts with fictional data, not simulator screenshots or evidence of physical validation. The official logo is unchanged.
 
-## Design intent
+## Device previews
 
-A distinctive editorial monochrome interface, optimized for small E-Ink displays, reading comfort, BookOrbit integration and customization. The R2 specification is the current design contract. R1 concepts remain available for comparison; R2 supersedes incompatible R1 geometry. Preserve existing features and favor shared, lightweight rendering components.
+| EEGO A4 · 552×768 | Metalio · 684×1216 |
+|---|---|
+| <img src="docs/interface-concept/visual-mockups/a4/en/01-home.svg" width="260" alt="A4 home R3"> | <img src="docs/interface-concept/visual-mockups/metalio/en/01-home.svg" width="260" alt="Metalio home R3"> |
+| [FR](docs/interface-concept/visual-mockups/a4/fr/01-home.svg) | [FR](docs/interface-concept/visual-mockups/metalio/fr/01-home.svg) |
 
-## Interface preview
+| Library | Catalog | Statistics |
+|---|---|---|
+| <img src="docs/interface-concept/visual-mockups/a4/en/02-library.svg" width="200" alt="02-library"> | <img src="docs/interface-concept/visual-mockups/a4/en/03-catalog.svg" width="200" alt="03-catalog"> | <img src="docs/interface-concept/visual-mockups/a4/en/04-statistics.svg" width="200" alt="04-statistics"> |
+| Reader menu | Dictionary | Settings |
+| <img src="docs/interface-concept/visual-mockups/a4/en/05-reader.svg" width="200" alt="05-reader"> | <img src="docs/interface-concept/visual-mockups/a4/en/06-dictionary.svg" width="200" alt="06-dictionary"> | <img src="docs/interface-concept/visual-mockups/a4/en/07-settings.svg" width="200" alt="07-settings"> |
 
-| EEGO Reader A4 | Metalio E-Ink 4 Plus |
-| --- | --- |
-| <img src="docs/interface-concept/annotated-mockups/a4/01-home.svg" width="260" alt="A4 home concept"> | <img src="docs/interface-concept/annotated-mockups/metalio/01-home.svg" width="260" alt="Metalio home concept"> |
-| 552 × 768 · compact home | 684 × 1216 · additional vertical content |
+### Web portal
 
-| Library | BookOrbit catalog | Statistics |
-| --- | --- | --- |
-| <img src="docs/interface-concept/annotated-mockups/a4/02-library.svg" width="200" alt="Library"> | <img src="docs/interface-concept/annotated-mockups/a4/03-catalog.svg" width="200" alt="Catalog"> | <img src="docs/interface-concept/annotated-mockups/a4/04-statistics.svg" width="200" alt="Statistics"> |
-| Reading menu | Dictionary | Settings |
-| <img src="docs/interface-concept/annotated-mockups/a4/05-reader.svg" width="200" alt="Reading menu"> | <img src="docs/interface-concept/annotated-mockups/a4/06-dictionary.svg" width="200" alt="Dictionary"> | <img src="docs/interface-concept/annotated-mockups/a4/07-settings.svg" width="200" alt="Settings"> |
+<img src="docs/interface-concept/visual-mockups/web/desktop/en/14-web-portal.svg" width="100%" alt="Desktop portal R3">
 
-### Local web portal
+[Tablet](docs/interface-concept/visual-mockups/web/tablet/en/14-web-portal.svg) · [Mobile](docs/interface-concept/visual-mockups/web/mobile/en/14-web-portal.svg)
 
-<img src="docs/interface-concept/mockups/09-web-portal.svg" alt="R1 desktop portal concept" width="100%">
+## Icons
 
-*Concepts only. The web preview is the R1 desktop reference; R2 defines responsive desktop, tablet and mobile behavior.*
+<img src="assets/icons/battery-states.svg" width="100%" alt="Three-segment battery levels and charging indicator">
 
-## Device geometry
+[Complete icon gallery](assets/icons/gallery.svg) · [Individual SVGs and manifest](assets/icons/README.md) · [Battery state rules](assets/icons/battery.md)
 
-| Portrait display | EEGO Reader A4 | Metalio E-Ink 4 Plus |
-| --- | ---: | ---: |
-| Native resolution | 552 × 768 px | 684 × 1216 px |
-| Nominal density | 238 ppi | 297 ppi |
-| Derived active area | 58.9 × 82.0 mm | 58.5 × 104.0 mm |
-| Outer margin | 24 px | 30 px |
-| Normal action height target | 76 px | 95 px |
-| Main navigation height | 80 px | 100 px |
+74 named icons/states, five SVG sizes each: 16, 20, 26, 32 and 48 px (370 individual files). The same three-segment battery shell is used for 0, 1, 2 and 3 filled segments; charging separate.
 
-The screens have almost identical physical widths. Metalio gains vertical space, not smaller controls. These nominal targets require validation with actual font metrics, drawable bounds and physical touch tests. [Responsive layout rules](docs/interface-concept/responsive-layouts.md).
+## Reference contents
 
-## Screen specifications
+- 90 individual native device visuals (50 normal device/language combinations and 40 state variants), plus six web layouts.
+- 96 matching JSON geometry files: native coordinates, blocks, text, icon roles, hit targets and focus order.
+- 15 screen/global specifications and shared component, navigation, physical sizing and acceptance documents.
+- EN and FR only; actual reading languages remain independent.
 
-**37 SVG mockups: 12 original concepts and 25 device-specific R2 studies. 15 specification documents.**
+## Geometry and engineering
 
-| Screen | Specification | A4 | Metalio |
-| --- | --- | --- | --- |
-| Home | [Contract](docs/interface-concept/specifications/01-home.md) | [SVG](docs/interface-concept/annotated-mockups/a4/01-home.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/01-home.svg) |
-| Library | [Contract](docs/interface-concept/specifications/02-library.md) | [SVG](docs/interface-concept/annotated-mockups/a4/02-library.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/02-library.svg) |
-| BookOrbit catalog | [Contract](docs/interface-concept/specifications/03-catalog.md) | [SVG](docs/interface-concept/annotated-mockups/a4/03-catalog.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/03-catalog.svg) |
-| Reading statistics | [Contract](docs/interface-concept/specifications/04-statistics.md) | [SVG](docs/interface-concept/annotated-mockups/a4/04-statistics.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/04-statistics.svg) |
-| EPUB reading menu | [Contract](docs/interface-concept/specifications/05-reader.md) | [SVG](docs/interface-concept/annotated-mockups/a4/05-reader.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/05-reader.svg) |
-| Dictionary | [Contract](docs/interface-concept/specifications/06-dictionary.md) | [SVG](docs/interface-concept/annotated-mockups/a4/06-dictionary.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/06-dictionary.svg) |
-| Settings | [Contract](docs/interface-concept/specifications/07-settings.md) | [SVG](docs/interface-concept/annotated-mockups/a4/07-settings.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/07-settings.svg) |
-| Diagnostics | [Contract](docs/interface-concept/specifications/08-diagnostics.md) | [SVG](docs/interface-concept/annotated-mockups/a4/08-diagnostics.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/08-diagnostics.svg) |
-| Annotations | [Contract](docs/interface-concept/specifications/09-annotations.md) | [SVG](docs/interface-concept/annotated-mockups/a4/09-annotations.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/09-annotations.svg) |
-| Keyboard | [Contract](docs/interface-concept/specifications/10-keyboard.md) | [SVG](docs/interface-concept/annotated-mockups/a4/10-keyboard.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/10-keyboard.svg) |
-| Firmware management | [Contract](docs/interface-concept/specifications/11-firmware.md) | [SVG](docs/interface-concept/annotated-mockups/a4/11-firmware.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/11-firmware.svg) |
-| Audio (Metalio only) | [Contract](docs/interface-concept/specifications/12-audio.md) | Not applicable | [SVG](docs/interface-concept/annotated-mockups/metalio/12-audio.svg) |
-| Startup and sleep | [Contract](docs/interface-concept/specifications/13-system.md) | [SVG](docs/interface-concept/annotated-mockups/a4/13-system.svg) | [SVG](docs/interface-concept/annotated-mockups/metalio/13-system.svg) |
-| Web portal | [Contract](docs/interface-concept/specifications/14-web-portal.md) | [Desktop concept](docs/interface-concept/mockups/09-web-portal.svg) | Shared portal |
+| Device | Native pixels | Nominal density | Derived active area |
+|---|---|---|---|
+| A4 | 552×768 | 238 ppi | 58.9×82.0 mm |
+| Metalio | 684×1216 | 297 ppi | 58.5×104.0 mm |
 
-[Full R2 reference index](docs/interface-concept/README.md) · [Original R1 concepts](docs/interface-concept/mockups/)
+Near-identical physical width; Metalio uses extra vertical space. Normal touch targets ~8 mm, 76 reference px. Real font metrics, one-bit output and physical hardware validation required. Use existing rendering primitives and Inter/Inter Bold, shared tokens, no additional framework or runtime SVG renderer. No extra full-screen framebuffer. Preserve OTA margin, user customization and current functions. R3 main nav: Home / Library / BookOrbit / Settings; Stats via Home metrics and existing routes.
 
-## Design and engineering rules
+[Physical geometry](docs/interface-concept/responsive-layouts.md) · [Components](docs/interface-concept/components.md) · [Interactions](docs/interface-concept/interactions.md) · [Visual acceptance](docs/interface-concept/visual-acceptance.md) · [Validation](docs/interface-concept/validation.md)
 
-| Document | Scope |
-| --- | --- |
-| [Global requirements](docs/interface-concept/specifications/00-global-rules.md) | Normative design intent and scope |
-| [Design system](docs/design-system.md) | Visual identity and shared rendering |
-| [Components](docs/interface-concept/components.md) | Layout tokens, control dimensions and states |
-| [Interactions](docs/interface-concept/interactions.md) | Touch, physical buttons, focus and navigation |
-| [Responsive layouts](docs/interface-concept/responsive-layouts.md) | Physical sizing and device adaptation |
-| [Visual acceptance](docs/interface-concept/visual-acceptance.md) | Screen-by-screen conformity |
-| [Validation and rollout](docs/interface-concept/validation.md) | Baselines, measurements, tests and approval |
+## Governance
 
-Use Inter and Inter Bold, existing rendering primitives, shared adaptive metrics and EN/FR/PT2 translations. Preserve reading fonts and reading-language resources, widgets, existing settings and themes. Do not add a GUI framework, runtime SVG renderer or full-screen buffers. The proposed incremental UI flash target is 32 KiB, subject to measured feasibility and approval of justified deviations; no partition changes for visual reasons.
+Permanent documentation-only branch. Implement in [develop/orbitink-next](https://github.com/Springwip/OrbitInk/tree/develop/orbitink-next) or active firmware branch. Reference exact revision or transfer approved design files selectively. Never merge this branch or cherry-pick cleanup commits into firmware. Old R1/R2 graphics removed from current tree, retained in Git history. No code, SDK, workflows or releases here. Maintain actual implementation evidence separately. Personal project shared as-is, no external support or maintenance commitment.
 
-## Visual and technical acceptance
-
-For each screen, record the design revision and implementation commit, compare the previous interface, R2 target and actual simulator capture with identical representative fixtures, and document deviations. Check all supported languages, available physical controls and touch, long strings, normal and large UI scale, relevant empty/loading/error states and native display geometry. Measure flash, RAM/PSRAM, render times, refresh behavior and hardware battery impact. Simulator validation is not physical validation. A4 physical acceptance remains mandatory; Metalio physical acceptance awaits hardware availability. Do not mark unresolved design deviations as complete.
-
-## Branch governance
-
-- This is the permanent independent design reference, maintained without syncing firmware branches.
-- Implement in [develop/orbitink-next](https://github.com/Springwip/OrbitInk/tree/develop/orbitink-next) or the relevant active development branch, using current firmware code.
-- Reference exact design commits or selectively transfer approved design documents and assets. **Never merge this entire branch or cherry-pick its cleanup commit into a firmware branch.** The cleanup intentionally removes firmware files from this tree.
-- Preserve each destination branch's README. Keep this README and the design index aligned with the current design revision.
-- No firmware builds, CI workflows, submodules or releases belong here. Retain the branch beyond OrbitInk Next.
-
-## Personal project and licensing
-
-OrbitInk is a strictly personal project, shared as-is. No external support, feature requests, individual issue follow-up, release schedule or maintenance commitment. Hardware targets: EEGO Reader A4 and Metalio E-Ink 4 Plus only.
-
-OrbitInk builds on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), [CrossInk](https://github.com/uxjulia/CrossInk), [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) and [BookOrbit](https://github.com/bookorbit/bookorbit), and is independent of those projects. Preserve all applicable credits and licenses: [LICENSE](LICENSE) · [NOTICE.md](NOTICE.md).
-
-[Return to the firmware repository](https://github.com/Springwip/OrbitInk/tree/main)
+OrbitInk builds on CrossPoint Reader, CrossInk, CrossInk BookOrbit and BookOrbit. Original [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md) retained. [Firmware main](https://github.com/Springwip/OrbitInk/tree/main).

@@ -1,24 +1,22 @@
-# Component specifications R2
+# Shared components — R3
 
-All dimensions in 552-unit portrait references; see responsive-layouts. Use existing UIThemeTokens.h and FreeInkUI line-height-derived primitives, no new UI framework. Define shared metrics once. In selected states use solid black/white inverse or clear outline/focus; no dither-only indication. Preserve physical focus and touch semantics, visual icon may be 26 px but hit rectangle 76×76 or larger. Non-action indicators do not require hitbox.
+Visual vectors and paired JSON are authoritative for exact per-element rectangles, text baseline targets, color, stroke, icon key, semantic action and focus order. No runtime SVG parser. Reuse OrbitInkTokens, existing primitives and caches. 
 
-| Component | Required structure | Geometry and behavior |
+| Component | Visual rules | Reference geometry |
 |---|---|---|
-| System status | time if available, battery, connectivity when needed | 46px visual band, noninteractive; no fictitious time |
-| Header | title, back when nested, primary action | 42px title em; allow two lines; icon action hit 76×76; reserve width |
-| Main navigation | four destinations, consistent icons + labels, active marker | bottom 80px, 4 equal 126px cells within margins; hidden in reading/context screens; navigation must be reachable by buttons as well as touch |
-| Book resume | cover, title, author, progress, remaining if known | 130×184 cover box, aspect fit; entire section resumes book; title 2 lines minimum; actual time unavailable omit; never stretch cover |
-| Grid tile | cover, title, author, state | 246px wide, 212px pitch; cover 116×150 box; labels wrap and increase tile height if necessary; paginate |
-| List row | title + optional subtitle + optional right state | min 76px, larger if 2 lines; right value reserved, scroll rather than overlap |
-| Category tile | label and actual count | 246×76; row-major focus; count may wrap or be secondary |
-| Segmented selector | 2–3 choices | 76px target height; use stacked/paged alternative if long locale labels do not fit |
-| Metric tile | label + large value + optional detail | 246×108; values 40px em; if long, wrap units or choose detail page |
-| Chart | baseline, labeled period, actual values | simple rectangles/lines; no expensive AA, no invented percentages; 0 values distinct from unavailable |
-| Button | primary filled / secondary outline | min 76px hit height; 22–26px labels, wrap or grow; disabled text + state |
-| Progress | bounded track + numeric status | 7px line; if seekable separate 76px hit area; no fake percentages; static message if unknown |
-| Toggle | label, current on/off, focus | min 76px row; state shown text or unambiguous shape |
-| Dialog | title, reason, actions | fit safe viewport; long content scrollable, confirm/cancel always reachable; destructive default safe |
-| Keyboard | existing layout, cursor, action keys | exceptional small key widths; validate physical accuracy, no overlapping hit boxes |
-| Cover cache | actual thumbnail, fallback | bounded cache, load visible items, avoid new framebuffer and SD scans on draw |
+| Status | time, Wi-Fi, actual percentage, three-segment battery; charging separate | y0–46; see responsive-layouts; icons noninteractive |
+| Header | Inter Bold title, optional subtitle, explicit Back/action | title 40px em; 76×76 actions |
+| Navigation | Home / Library / BookOrbit / Settings; active 4px rule | bottom 80; 4×126 cells; 26px icons and 19px labels |
+| Resume | dark ink card, book art, white title, progress, visual resume pill | x24 y142 w504 h220; entire card is one hit target; no nested duplicate actions |
+| Metric | outlined card, icon, label, strong value, optional chart/dots | 246×116–120; 8px radius; 2px border; no shadow |
+| Goal | icon, actual count, percent, 7px track | x24 y506 w504 h108; action conditional |
+| Cover grid | two columns, original cover aspect fit; title/author/progress | cell 246×192; 108×132 cover box; paginate, never force cropped cover |
+| Categories | icon, label, count, chevron | 246×76; 7px radius; row-major focus |
+| Segments | solid selected and outline others, text contrast | height76; equal width; preserve selection |
+| Buttons | filled primary, outline secondary; clear focus and disabled | normal min76; 5px radius, 23px label; independent 26px icon |
+| Reader | panel not animated, action grid | bottom448 reference; 2 columns×4 rows, 246×76; close76 |
+| List | icon, title, optional secondary, chevron/value | 76–96 row height; 2px divider; no overlap with footer |
+| Keyboard | existing EN/FR layout; explicit space/delete/confirm | 76px row, ~50px ten-key pitch exception; validate physically |
+| Empty/error | semantic icon + heading + explanation + actionable remedy | no decorative clutter, no fake loading percentage |
 
-Inter Bold for numeric emphasis, no additional IBM Plex Mono. Black/white fallback always legible; use subtle separators without low-contrast important text. Existing scale setting remains available. Each control has unique semantic action; no decorative click targets or hidden gestures as sole path.
+Icon geometry and individual exports: [library](../../assets/icons/README.md), [manifest](../../assets/icons/manifest.json), [battery](../../assets/icons/battery.md). Inverse state white on ink. Monochrome text black/white in production, gray only where supported and readable; use dither for surfaces only, never fine text. Use actual Inter/Inter Bold existing licensed resources; new glyph sizes only if measured and justified. No IBM Plex Mono. Exact element rectangles are layout proposals, text clipPaths protect reference SVG canvas but do not authorize clipping at runtime. Apply font-aware wrapping/paging and report deviations.

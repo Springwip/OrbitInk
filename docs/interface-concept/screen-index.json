@@ -1,10 +1,14 @@
 [
   {
     "id": "01-home",
-    "title": "My reading",
+    "title": "Home",
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": [
       "empty",
@@ -18,16 +22,24 @@
       "a4",
       "metalio"
     ],
+    "locales": [
+      "en",
+      "fr"
+    ],
     "variants": [
       "empty"
     ]
   },
   {
     "id": "03-catalog",
-    "title": "BookOrbit",
+    "title": "BookOrbit catalog",
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": [
       "offline"
@@ -40,16 +52,24 @@
       "a4",
       "metalio"
     ],
+    "locales": [
+      "en",
+      "fr"
+    ],
     "variants": [
       "empty"
     ]
   },
   {
     "id": "05-reader",
-    "title": "Reading",
+    "title": "Reader menu",
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": []
   },
@@ -59,6 +79,10 @@
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": [
       "indexing"
@@ -71,6 +95,10 @@
       "a4",
       "metalio"
     ],
+    "locales": [
+      "en",
+      "fr"
+    ],
     "variants": []
   },
   {
@@ -79,6 +107,10 @@
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": [
       "error"
@@ -91,25 +123,37 @@
       "a4",
       "metalio"
     ],
+    "locales": [
+      "en",
+      "fr"
+    ],
     "variants": [
       "empty"
     ]
   },
   {
     "id": "10-keyboard",
-    "title": "Search",
+    "title": "Keyboard",
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": []
   },
   {
     "id": "11-firmware",
-    "title": "Updates",
+    "title": "Firmware",
     "devices": [
       "a4",
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": [
       "error"
@@ -117,21 +161,45 @@
   },
   {
     "id": "12-audio",
-    "title": "Audiobook",
+    "title": "Audio (Metalio only)",
     "devices": [
       "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ],
     "variants": []
   },
   {
     "id": "13-system",
-    "title": "Startup",
+    "title": "Startup / sleep",
     "devices": [
       "a4",
       "metalio"
     ],
+    "locales": [
+      "en",
+      "fr"
+    ],
     "variants": [
       "error"
+    ]
+  },
+  {
+    "id": "14-web-portal",
+    "title": "Web portal",
+    "devices": [
+      "browser"
+    ],
+    "modes": [
+      "desktop",
+      "tablet",
+      "mobile"
+    ],
+    "locales": [
+      "en",
+      "fr"
     ]
   }
 ]
