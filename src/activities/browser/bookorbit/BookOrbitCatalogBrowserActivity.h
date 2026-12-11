@@ -66,7 +66,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // FreeInkApp<24> code is shared with other screens, a second size would cost ~7 KB.
   using UiApp = freeink::ui::FreeInkApp<CROSSINK_APP_CAP_TOUCH ? 26 : 24, 4>;
 
-  enum class BrowserState { CHECK_WIFI, WIFI_SELECTION, LOADING, BROWSING, DOWNLOADING, ERROR, SEARCH_INPUT };
+  // NOTICE: a message over the listing (the outcome of Download missing books); Back or
+  // Confirm returns to the listing.
+  enum class BrowserState { CHECK_WIFI, WIFI_SELECTION, LOADING, BROWSING, DOWNLOADING, ERROR, SEARCH_INPUT, NOTICE };
   // Which listing the BROWSING state currently shows; drives Back navigation.
   enum class NavLevel { Root, FacetList, Books };
 
@@ -131,6 +133,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   bool goHomeAfterCancel = false;
   size_t downloadProgress = 0;
   size_t downloadTotal = 0;
+  // "Book 3 of 12" while Download missing books runs; empty for a single download.
+  std::string batchLabel;
 
   // --- Listing --------------------------------------------------------------------
   BookOrbitCatalogWindow window;
@@ -290,6 +294,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void runPendingDownload(bool wifiConnected);
   // The transfer itself, then the listing it freed is rebuilt. variant: the file's downloadVariant.
   void transferBook(int64_t bookId, int64_t fileId, const std::string& variant, const std::string& finalPath);
+  // Download missing books: the listing's books that are not on the card, one after another
+  // (at most MAX_BATCH_BOOKS a run), then a summary over the rebuilt listing.
+  void downloadMissingBooks();
   // BookOrbitCatalogDownload::Reporter
   void releaseForTransfer() override;
   void reportProgress(size_t downloaded, size_t total, bool redraw) override;

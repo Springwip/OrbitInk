@@ -27,10 +27,12 @@ constexpr SortChoice SORT_CHOICES[] = {
     {"series", StrId::STR_LIBRARY_SERIES, false},
 };
 constexpr int SORT_CHOICE_COUNT = static_cast<int>(std::size(SORT_CHOICES));
-// The sort picker's rows: the direction and the list view above a divider, then the methods.
+// The sort picker's rows: the direction, the list view and the download of the listing's
+// missing books above a divider, then the methods.
 constexpr int SORT_ROW_DIRECTION = 0;
 constexpr int SORT_ROW_LIST_VIEW = 1;
-constexpr int SORT_ROW_FIRST_METHOD = 2;
+constexpr int SORT_ROW_DOWNLOAD_MISSING = 2;
+constexpr int SORT_ROW_FIRST_METHOD = 3;
 // What the server sorts by when a query names no sort (an author's books).
 constexpr int DEFAULT_SORT_CHOICE = 0;
 
@@ -80,6 +82,7 @@ void show(OptionPopup& popup, const Picker picker, const BookOrbitBookQuery& que
     const char* labels[SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT];
     labels[SORT_ROW_DIRECTION] = sortsDescending(query) ? "Z-A" : "A-Z";
     labels[SORT_ROW_LIST_VIEW] = listView.c_str();
+    labels[SORT_ROW_DOWNLOAD_MISSING] = tr(STR_BOOKORBIT_DOWNLOAD_MISSING);
     for (int i = 0; i < SORT_CHOICE_COUNT; i++) labels[SORT_ROW_FIRST_METHOD + i] = I18N.get(SORT_CHOICES[i].label);
     popup.show(tr(STR_LIBRARY_SORT_BY), labels, SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT,
                SORT_ROW_FIRST_METHOD + sortChoiceIndex(query.sort), std::move(onPick));
@@ -100,6 +103,8 @@ Change apply(const Picker picker, const int choice, const BookOrbitBookQuery& cu
     next.readStatus = READ_STATUS_CHOICES[choice].id;
   } else if (choice == SORT_ROW_LIST_VIEW) {
     return Change::ListView;
+  } else if (choice == SORT_ROW_DOWNLOAD_MISSING) {
+    return Change::DownloadMissing;
   } else if (choice == SORT_ROW_DIRECTION) {
     // The direction row. Spelled out only where it departs from the sort's own, so
     // the query, and the cache key built from it, stay the same for the same order.
