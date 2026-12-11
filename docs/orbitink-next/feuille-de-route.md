@@ -92,11 +92,11 @@ Légende : ✅ existe, 🔧 à améliorer, 🆕 nouveau, 🖥️ nécessite une 
 
 | Besoin | État | Détail |
 | --- | --- | --- |
-| Canaux OTA | 🔧 | Réglage « Inclure les pré-versions » (stable / pré-versions) ; manuel = mise à jour par carte SD (`SdFirmwareUpdateActivity`) |
+| Canaux OTA | ✅ | Réglage « Canal de mise à jour » : versions stables, versions candidates, manuel (carte SD, aucune requête) — lot 5e |
 | Retour à la version précédente | 🔧 | L'OTA écrit l'emplacement inactif et bascule `otadata` (`OtaBootSwitch`) : la version précédente reste dans l'autre emplacement jusqu'à la mise à jour suivante → rebascule possible sans téléchargement |
 | Sauvegarde / restauration des paramètres | 🔧 | Écriture atomique + `.bak` ; sauvegarde des statistiques (`StatsBackup`) ; pas de copie versionnée avant mise à jour |
 | Caches obsolètes | ✅ | `ClearCacheActivity` ; caches des livres retirés détectés et libérés (lot 5d) |
-| Nouveautés | 🔧 | `ReleaseNotes` (une table, pas de distinction par appareil) |
+| Nouveautés | ✅ | `ReleaseNotes` propres à OrbitInk, avec masque par appareil (lot 5e) |
 | Compatibilité BookOrbit | 🆕 | `GET /api/v1/koreader/plugin/version` disponible (auth KOReader) |
 
 ### Lot 6 — OrbitInk Audio (Metalio seulement)

@@ -70,9 +70,9 @@ minimale pour le firmware : le verdict ne couvre que `sidecarState`.
 
 | Besoin | Statut |
 | --- | --- |
-| Canaux de mise à jour | Planifié (aujourd'hui : « Inclure les pré-versions » et mise à jour par carte SD) |
+| Canaux de mise à jour | Implémenté (5e) |
 | Caches orphelins | Implémenté (5d) |
-| Nouveautés par appareil | Planifié |
+| Nouveautés par appareil | Implémenté (5e) |
 
 ## 5b — Sauvegarde des réglages avant mise à jour, avec restauration
 
@@ -280,3 +280,65 @@ pas traités. Un livre renommé ou déplacé est vu comme retiré (son ancien ca
 le nouveau chemin crée un nouveau cache, comme avant). Les fichiers de progression et de
 statistiques des livres retirés restent sur la carte : quelques centaines d'octets par
 livre.
+
+## 5e — Canal de mise à jour et nouveautés par appareil
+
+Statut : Implémenté · Simulateur. Appareil : à valider.
+
+### Canal de mise à jour
+
+Réglages > Système > **Canal de mise à jour** remplace l'interrupteur « Inclure les
+versions RC » :
+
+| Valeur | Effet de « Rechercher les mises à jour » |
+| --- | --- |
+| Versions stables (par défaut) | `/releases/latest` : versions finales seulement (inchangé). |
+| Versions candidates | `/releases?per_page=5` : la plus haute version, pré-versions comprises (ancien interrupteur activé). |
+| Manuel (carte SD) | Aucune requête : ouvre directement le choix d'un fichier `.bin` sur la carte, sans Wi-Fi ni redémarrage réseau. |
+
+La valeur reste sous la clé `otaIncludePrereleases` (0, 1, 2) : 0 et 1 gardent leur sens,
+et un firmware plus ancien lit 2 comme une valeur invalide de l'interrupteur et reprend
+« stable » (pas de requête de pré-versions).
+
+### Nouveautés propres à OrbitInk, par appareil
+
+Les nouveautés étaient celles de CrossInk 2.0.0 (dont « seul l'anglais est intégré », faux
+depuis que le français l'est). Elles décrivent maintenant OrbitInk Next : centre de
+diagnostic, reprise entre liseuses et historique de synchro, accueil et bibliothèque,
+outils de lecture, mises à jour plus sûres (sauvegardes, version précédente, canal),
+caches des livres retirés. Chaque élément porte un masque d'appareil
+(`ReleaseNoteItem::devices`) : l'image EEGO A4 montre en plus le calibrage VCOM, l'image
+Metalio E-Ink 4 Plus (`CROSSINK_FIRMWARE_DEVICE_TYPE` = `metalio_eink4plus`) un
+avertissement « noir et blanc seulement ». Le choix se fait à la compilation (une image
+par liseuse) ; les éléments de l'autre appareil sont seulement ignorés à l'affichage.
+`RELEASE_NOTES_REVISION` passe à 2 : l'écran s'affiche une fois au-dessus de l'accueil
+après la mise à jour. L'en-tête montre la version installée (`AppVersion::version()`).
+
+Mesures (EEGO A4, build de production) : image 6 147 504 o (+2 192 o par rapport au lot
+5d), RAM statique +16 o. Rien en mémoire hors des deux écrans.
+
+Essai au simulateur (`eego-a4-simulator`) : « Nouveautés » affiché une fois sur l'accueil
+(révision 1 enregistrée → 2), 3 pages, chemins de menus corrects ; Canal de mise à jour :
+liste des trois valeurs, « Manuel (carte SD) » enregistré (`otaIncludePrereleases`: 2) ;
+« Rechercher les mises à jour » ouvre alors le choix du fichier sur la carte (journal
+`[SET] Manual update channel: opening the SD card update`).
+
+![Nouveautés et canal de mise à jour, simulateur EEGO A4](images/sim-a4-update-channel-notes.png)
+
+*Capture du simulateur `eego-a4-simulator` : nouveautés (page 1), liste des canaux, canal
+manuel choisi, recherche de mise à jour en mode manuel.*
+
+À vérifier sur l'appareil :
+
+1. Après installation, « Nouveautés » s'affiche une fois sur l'accueil, puis plus jamais.
+2. Canal Versions stables : la recherche propose la dernière version finale.
+3. Canal Versions candidates : une pré-version plus récente est proposée.
+4. Canal Manuel : la recherche n'allume pas le Wi-Fi et ouvre la liste des fichiers.
+5. Revenir à la version précédente avec le canal Manuel : l'ancienne version affiche
+   « Inclure les versions RC » désactivé.
+
+Limites : le bouton « Installer des langues » des nouveautés reste celui de CrossInk (il
+ouvre les réglages) alors que l'anglais et le français sont intégrés ; à revoir avec
+l'écran des réglages. Aucune capture de l'image Metalio (le simulateur Metalio utilise le
+profil A4 et le type d'appareil `metalio_eink4plus` : il montrerait l'avertissement
+Metalio).

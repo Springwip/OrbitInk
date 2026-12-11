@@ -179,6 +179,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   caches of books that are no longer on the card, shows how much space they take, and
   frees it on request. Reading progress, statistics and sync state are kept, so a book
   copied back opens at the same place.
+- Update Channel, under Settings > System, replaces Include Release Candidates: Stable
+  releases (default), Release candidates, or Manual (SD card), where Check for Updates opens
+  the SD card firmware picker and never goes online.
+- What's New now describes OrbitInk's own features, and each item can be limited to the
+  EEGO A4 or the Metalio E-Ink 4 Plus build.
 - French translations of every OrbitInk Next string.
 
 #### Changed
