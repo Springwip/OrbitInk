@@ -63,6 +63,12 @@ def shots() -> list[Shot]:
         Shot("home_bookorbit", "BookOrbit Home, no server", {"uiTheme": UI_THEME_BOOKORBIT},
              {"openEpubPath": OPEN_BOOK}),
         Shot("reader_page", "Reader, first page", {"uiTheme": UI_THEME_BOOKORBIT}, reading, at_ms=9000),
+        Shot("browse_files", "Browse Files", {"uiTheme": UI_THEME_LYRA}, None, "7000:CONFIRM", at_ms=9000),
+        Shot("library", "Library", {"uiTheme": UI_THEME_LYRA}, None, "7000:DOWN;8000:CONFIRM", at_ms=10500),
+        Shot("file_transfer", "File Transfer menu", {"uiTheme": UI_THEME_LYRA}, None,
+             "7000:DOWN;7600:DOWN;8400:CONFIRM", at_ms=10500),
+        Shot("settings", "Settings, Display tab", {"uiTheme": UI_THEME_LYRA}, None,
+             "7000:DOWN;7600:DOWN;8200:DOWN;9000:CONFIRM", at_ms=11000),
         Shot("reader_page_next", "Reader, after a page turn", {"uiTheme": UI_THEME_BOOKORBIT}, reading,
              "8000:DOWN", at_ms=11000),
     ]
