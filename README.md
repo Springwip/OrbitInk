@@ -26,6 +26,18 @@ Development priorities, hardware choices and updates are determined solely by my
 
 **Publicly available does not mean publicly maintained.**
 
+## Documentation branch: vision and roadmap
+
+This temporary branch records the proposed architecture and roadmap only. It is based on the stable A4 foundation and does not implement or validate new firmware features. The existing interface design and development branches remain separate.
+
+- [Project vision and scope](SCOPE.md)
+- [Target architecture](ARCHITECTURE.md)
+- [Development roadmap](ROADMAP.md)
+- [Hardware capability contract](docs/development/hardware-capabilities.md)
+- [Upstream candidate register](docs/upstream/README.md)
+
+**A4 is a text-reading target: native audio, narration playback, TTS and their dependencies must be excluded from its firmware builds.** Metalio audio remains conditional on physical validation and BookOrbit API feasibility.
+
 ## About OrbitInk
 
 OrbitInk brings together a responsive EPUB reading experience, offline access and integration with [BookOrbit](https://github.com/bookorbit/bookorbit), my self-hosted reading ecosystem. Its purpose is to make reading comfortable and consistent across two selected devices while keeping maintenance, complexity and power consumption under control.
@@ -121,7 +133,7 @@ OrbitInk Next is a separate development program built on the shared A4 and Metal
 
 Diagnostics are opt-in: SD logging is disabled by default. The first implementation adds approximately 32 kB to the A4 firmware in its development build. Actual power consumption and performance still require measurement on the device.
 
-The roadmap describes personal development goals, not promises to external users. Features may be revised, postponed or abandoned when technical constraints, available memory or personal priorities require it.
+The existing six-lot status above is retained as the baseline; the proposed expanded plan is in [ROADMAP.md](ROADMAP.md). The roadmap describes personal development goals, not promises to external users. Features may be revised, postponed or abandoned when technical constraints, available memory or personal priorities require it.
 
 ## Development and validation model
 
@@ -136,7 +148,7 @@ Short-lived correction and integration branches are removed once their work has 
 
 The project follows several practical rules:
 
-- Monitor CrossPoint Reader, CrossInk, CrossInk BookOrbit and BookOrbit, and selectively integrate relevant improvements rather than automatically following every upstream change.
+- Monitor CrossPoint Reader, FreeInk SDK, CrossInk, CrossInk BookOrbit, BookOrbit, EchoPoint and Matcha Reader, and selectively integrate relevant improvements rather than automatically following every upstream change.
 - Keep device-specific features isolated and monitor flash, RAM, PSRAM, performance and power budgets.
 - Use automated builds, native tests and device-specific simulator integration tests, supplemented by real hardware testing.
 - Preserve the exact validated functional content between physical testing and merging. Additional functional changes require renewed validation.

@@ -39,6 +39,10 @@ Metalio E-Ink 4 Plus, connected to a self-hosted BookOrbit server.
 
 - [EEGO A4 performance notes](./eego-a4-performance.md)
 - [Project scope](../SCOPE.md)
+- [Target architecture](../ARCHITECTURE.md)
+- [Development roadmap](../ROADMAP.md)
+- [Hardware capability contract](./development/hardware-capabilities.md)
+- [Upstream candidate register](./upstream/README.md)
 - [Notices and attributions](../NOTICE.md)
 - [CrossPoint BookOrbit changelog (archive)](./history/crosspoint-bookorbit-changelog.md)
 
