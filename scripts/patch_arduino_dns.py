@@ -27,6 +27,10 @@ def patch_network_manager(env, node):
     if Path(node.srcnode().get_abspath()).resolve() != upstream.resolve():
         return node
     source = upstream.read_text(encoding="utf-8")
+    version = json.loads((framework / "package.json").read_text())["version"]
+    # Arduino 4.0 (ESP32-S31 env) already clears the cache with the TCP/IP core locked.
+    if version == "4.0.0" and "LOCK_TCPIP_CORE();" in source and "dns_clear_cache();" in source:
+        return node
     if json.loads((framework / "package.json").read_text())["version"] != "3.3.11" or source.count(BEFORE) != 1:
         raise RuntimeError("Review the Arduino DNS cache patch for this framework version")
 

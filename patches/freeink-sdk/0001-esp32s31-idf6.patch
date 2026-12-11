@@ -1,0 +1,63 @@
+diff --git a/libs/book/ContentProtection/src/WolfsslCrypto.cpp b/libs/book/ContentProtection/src/WolfsslCrypto.cpp
+index 903aa7d..94e8b37 100644
+--- a/libs/book/ContentProtection/src/WolfsslCrypto.cpp
++++ b/libs/book/ContentProtection/src/WolfsslCrypto.cpp
+@@ -31,10 +31,16 @@
+ #include <wolfssl/wolfcrypt/sha256.h>
+ 
+ #if defined(ESP_PLATFORM)
+-#include <mbedtls/esp_mbedtls_random.h>
++#include <mbedtls/build_info.h>
+ #include <mbedtls/pk.h>
++#if MBEDTLS_VERSION_MAJOR >= 4
++// ESP-IDF 6 (mbedTLS 4): the RSA module is private; keys are made through PSA.
++#include <psa/crypto.h>
++#else
++#include <mbedtls/esp_mbedtls_random.h>
+ #include <mbedtls/rsa.h>
+ #endif
++#endif
+ 
+ #include <stdlib.h>
+ #include <string.h>
+@@ -268,10 +274,25 @@ bool WolfsslCrypto::rsaGenerate(RsaKeyPairDer* out) {
+   mbedtls_pk_context key;
+   mbedtls_pk_init(&key);
+ 
++#if MBEDTLS_VERSION_MAJOR >= 4
++  int rc = static_cast<int>(psa_crypto_init());
++  mbedtls_svc_key_id_t keyId = MBEDTLS_SVC_KEY_ID_INIT;
++  if (rc == 0) {
++    psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
++    psa_set_key_type(&attributes, PSA_KEY_TYPE_RSA_KEY_PAIR);
++    psa_set_key_bits(&attributes, 1024);
++    psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_EXPORT);
++    rc = static_cast<int>(psa_generate_key(&attributes, &keyId));
++    psa_reset_key_attributes(&attributes);
++  }
++  if (rc == 0) rc = mbedtls_pk_copy_from_psa(keyId, &key);
++  psa_destroy_key(keyId);  // a null id is accepted
++#else
+   int rc = mbedtls_pk_setup(&key, mbedtls_pk_info_from_type(MBEDTLS_PK_RSA));
+   if (rc == 0) {
+     rc = mbedtls_rsa_gen_key(mbedtls_pk_rsa(key), mbedtls_esp_random, nullptr, 1024, 65537);
+   }
++#endif
+ 
+   uint8_t pubBuf[192];
+   uint8_t privBuf[1024];
+diff --git a/libs/hardware/PowerManager/src/PowerManager.cpp b/libs/hardware/PowerManager/src/PowerManager.cpp
+index 0f55ee1..47419fb 100644
+--- a/libs/hardware/PowerManager/src/PowerManager.cpp
++++ b/libs/hardware/PowerManager/src/PowerManager.cpp
+@@ -169,7 +169,9 @@ void PowerManager::powerDownRailsForSleep() {
+ 
+ void PowerManager::deepSleep() {
+   esp_sleep_config_gpio_isolate();
+-#if !FREEINK_MCU_C61
++// Chips that hold single IOs in deep sleep (C61, S31) have no all-pads switch:
++// the per-pin gpio_hold_en() calls above already keep the rails parked.
++#if !FREEINK_MCU_C61 && !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP
+   gpio_deep_sleep_hold_en();
+ #endif
+   esp_deep_sleep_start();

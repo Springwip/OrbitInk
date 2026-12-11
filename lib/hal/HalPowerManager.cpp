@@ -223,7 +223,9 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool keepPowerLatched)
   freeink::PowerManager::waitForPowerButtonRelease();
   esp_sleep_config_gpio_isolate();
   freeink::PowerManager::armPowerButtonWakeup();
+#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP  // the S31 holds pins one by one (gpio_hold_en)
   gpio_deep_sleep_hold_en();
+#endif
   esp_deep_sleep_start();
 }
 

@@ -6,6 +6,10 @@ This changelog tracks the CrossPoint BookOrbit development line maintained by Sp
 
 Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
+### Added
+
+- Beta: a first firmware build for the Metalio E-Ink 4 Plus (ESP32-S31), compiled on its own toolchain (Arduino-ESP32 4.0 / ESP-IDF 6.1) so the EEGO A4 build is unchanged. It is not usable yet: the screen driver and the board profile are still to come, and it has not run on a device.
+
 ### Changed
 
 - **Check for Updates** now offers the firmware published in this repository instead of CrossInk BookOrbit's, so an over-the-air update keeps the EEGO A4 work. The repository is private: release builds carry a read-only token to fetch its releases, which means those firmware files must not be shared publicly, and a firmware built without the token finds no update. See [Over-the-air updates](docs/installation.md#over-the-air-updates), which also covers renewing the token.
