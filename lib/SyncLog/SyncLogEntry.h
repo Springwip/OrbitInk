@@ -32,4 +32,21 @@ struct SyncLogEntry {
     out.uptimeMs = static_cast<uint32_t>(uptime);
     return true;
   }
+
+  // Parses a tail of the log, newest line first, into out[0..max). The tail is modified in
+  // place (line ends become NULs) and needs room for a NUL at tail[length]. A cut first line
+  // fails to parse and is skipped.
+  static int parseTailNewestFirst(char* tail, const size_t length, SyncLogEntry* out, const int max) {
+    int count = 0;
+    char* end = tail + length;
+    *end = '\0';
+    while (end > tail && count < max) {
+      if (*(end - 1) == '\n') *--end = '\0';
+      char* lineStart = end;
+      while (lineStart > tail && *(lineStart - 1) != '\n') lineStart--;
+      if (*lineStart && parse(lineStart, out[count])) count++;
+      end = lineStart;
+    }
+    return count;
+  }
 };

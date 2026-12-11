@@ -32,8 +32,12 @@
 #include <FsHelpers.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
+#include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <SyncLog.h>
+#include <SyncLogEntry.h>
 #include <WiFi.h>
 #include <esp_efuse.h>
 #include <esp_efuse_table.h>
@@ -839,6 +843,31 @@ void CrossPointWebServer::handleDiagnostics() const {
   doc["start"]["reset"] = Diagnostics::resetReasonName(s.resetReason);
   doc["start"]["wake"] = s.wakeRoute ? s.wakeRoute : "";
   doc["lastBenchmark"] = s.lastBench;
+  // Library size as of the Library's last scan: the index header only, no card walk.
+  // -1 when the Library has never been opened on this card.
+  {
+    int books = -1;
+    if (Storage.exists(library::libraryIndexPath())) {
+      library::LibraryIndexFile index;
+      if (index.open(library::libraryIndexPath())) books = index.bookCount();
+    }
+    doc["library"]["books"] = books;
+  }
+  // The last sync requests for the portal's recent activity, newest first. Routes and
+  // outcomes are the log's allowlisted words; nothing about the books themselves.
+  {
+    constexpr int RECENT = 6;
+    JsonArray recent = doc["sync"]["recent"].to<JsonArray>();
+    auto entries = makeUniqueNoThrow<SyncLogEntry[]>(RECENT);
+    const int count = entries ? SyncLog::readRecent(entries.get(), RECENT, 2048) : -1;
+    for (int i = 0; i < count; i++) {
+      JsonObject item = recent.add<JsonObject>();
+      item["utc"] = entries[i].clockKnown() ? entries[i].utc : 0;
+      item["method"] = entries[i].method;
+      item["route"] = entries[i].route;
+      item["result"] = entries[i].result;
+    }
+  }
   doc["files"]["journal"] = Storage.exists(DiagnosticsLog::LOG_PATH);
   doc["files"]["report"] = Storage.exists(Diagnostics::REPORT_PATH);
   String body;

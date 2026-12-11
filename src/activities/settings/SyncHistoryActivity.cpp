@@ -107,29 +107,11 @@ void SyncHistoryActivity::onExit() {
 void SyncHistoryActivity::load() {
   count = 0;
   entries = makeUniqueNoThrow<SyncLogEntry[]>(MAX_ENTRIES);
-  auto tail = makeUniqueNoThrow<char[]>(TAIL_BYTES + 1);
-  if (!entries || !tail) {
+  if (!entries) {
     LOG_ERR("SYNCH", "Not enough memory for the sync history");
     return;
   }
-  HalFile file = Storage.open(SyncLog::PATH, O_RDONLY);
-  if (!file) return;  // no sync yet
-  const size_t size = file.size();
-  const size_t start = size > TAIL_BYTES ? size - TAIL_BYTES : 0;
-  file.seek(start);
-  const int read = file.read(tail.get(), TAIL_BYTES);
-  file.close();
-  if (read <= 0) return;
-  tail[read] = '\0';
-  // Walk the lines backwards, newest first; a cut first line fails to parse and is skipped.
-  char* end = tail.get() + read;
-  while (end > tail.get() && count < MAX_ENTRIES) {
-    if (*(end - 1) == '\n') *--end = '\0';
-    char* lineStart = end;
-    while (lineStart > tail.get() && *(lineStart - 1) != '\n') lineStart--;
-    if (*lineStart && SyncLogEntry::parse(lineStart, entries[count])) count++;
-    end = lineStart;
-  }
+  count = std::max(0, SyncLog::readRecent(entries.get(), MAX_ENTRIES, TAIL_BYTES));
   LOG_INF("SYNCH", "%d sync requests read", count);
 }
 

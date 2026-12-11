@@ -48,3 +48,109 @@ h2 {
         font-size: 0.85em;
         margin-bottom: 0;
       }
+.overview-head {
+        margin: 8px 0 12px;
+      }
+.eyebrow {
+        margin: 0;
+        color: var(--label-color);
+        font-size: 0.8em;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+.overview-title {
+        margin: 2px 0 0;
+        font-size: 2em;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+      }
+.summary-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+        gap: 12px;
+        margin: 16px 0;
+      }
+.summary-card {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        padding: 16px 20px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: var(--radius-sm);
+        box-shadow: var(--shadow-sm);
+        min-width: 0;
+      }
+.summary-label {
+        color: var(--label-color);
+        font-size: 0.8em;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+      }
+.summary-value {
+        color: var(--title-color);
+        font-size: 1.9em;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+.summary-note {
+        color: var(--label-color);
+        font-size: 0.85em;
+        min-height: 1.2em;
+      }
+.overview-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+        gap: 16px;
+        align-items: start;
+      }
+.overview-grid > .card {
+        margin: 0;
+      }
+@media (max-width: 720px) {
+        .overview-grid {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+.card-subtitle {
+        margin: -6px 0 4px;
+        color: var(--label-color);
+        font-size: 0.9em;
+      }
+.activity-row {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid var(--border-color);
+      }
+.activity-row:last-child {
+        border-bottom: none;
+      }
+.activity-title {
+        display: block;
+        color: var(--title-color);
+        font-weight: 600;
+      }
+.activity-detail {
+        display: block;
+        color: var(--label-color);
+        font-size: 0.85em;
+      }
+.activity-detail.failed {
+        color: var(--danger-color);
+      }
+.activity-time {
+        color: var(--label-color);
+        font-size: 0.85em;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+#diagnostics-card {
+        margin-top: 16px;
+      }

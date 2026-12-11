@@ -140,6 +140,33 @@ TEST(SyncLogEntry, RejectsOtherShapes) {
   EXPECT_EQ(entry.route[0], '\0');
 }
 
+TEST(SyncLogEntry, ReadsATailNewestFirst) {
+  // A tail cut mid-line, as read from the end of the log, with a blank line.
+  char tail[] =
+      "ptime_ms=1 GET /users/auth http=200 result=ok\n"
+      "utc=1796986800 uptime_ms=100 GET /api/v1/progress/changes http=200 result=ok\n"
+      "\n"
+      "utc=1796986834 uptime_ms=200 PUT /api/v1/progress/batch http=-1 result=connection-failed\n"
+      "utc=1796986900 uptime_ms=300 STATS sync http=0 result=complete\n";
+  SyncLogEntry entries[4];
+  const size_t length = sizeof(tail) - 1;
+  ASSERT_EQ(SyncLogEntry::parseTailNewestFirst(tail, length, entries, 4), 3);
+  EXPECT_STREQ(entries[0].method, "STATS");
+  EXPECT_STREQ(entries[1].result, "connection-failed");
+  EXPECT_STREQ(entries[2].route, "/api/v1/progress/changes");
+}
+
+TEST(SyncLogEntry, TailStopsAtTheRequestedCount) {
+  char tail[] =
+      "utc=1796986800 uptime_ms=100 GET /users/auth http=200 result=ok\n"
+      "utc=1796986834 uptime_ms=200 PUT /api/v1/progress/batch http=200 result=ok";
+  SyncLogEntry entries[1];
+  ASSERT_EQ(SyncLogEntry::parseTailNewestFirst(tail, sizeof(tail) - 1, entries, 1), 1);
+  EXPECT_STREQ(entries[0].route, "/api/v1/progress/batch");
+  char empty[] = "";
+  EXPECT_EQ(SyncLogEntry::parseTailNewestFirst(empty, 0, entries, 1), 0);
+}
+
 TEST(PowerSummary, ParsesMinuteTimestamps) {
   EXPECT_EQ(PowerSummary::parseMinutes("1970-01-01T00:01", 16), 1);
   EXPECT_EQ(PowerSummary::parseMinutes("2026-12-11T10:00", 16) - PowerSummary::parseMinutes("2026-12-10T10:00", 16),

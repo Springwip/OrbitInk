@@ -55,12 +55,115 @@ async function fetchStatus() {
       return Number.isFinite(bytes) ? Math.round(bytes / 1024).toLocaleString() + ' KiB' : 'N/A';
     }
 
+    // Sync log words (lib/SyncLog) as the device's Sync History screen shows them.
+    const SYNC_ROUTES = [
+      ['GET', '/api/v1/progress/changes', 'Progress from server'],
+      [null, '/api/v1/progress/batch', 'Progress to server'],
+      ['GET', '/syncs/progress/:document', 'Book progress from server'],
+      [null, '/syncs/progress', 'Book progress to server'],
+      [null, '/users/auth', 'Sign-in'],
+      [null, '/users/create', 'Account creation'],
+      [null, '/api/v1/clippings', 'Clippings'],
+      [null, '/api/v1/clippings/:document', 'Clippings'],
+      ['STATS', 'sync', 'Reading statistics'],
+    ];
+    const SYNC_RESULTS = {
+      'ok': 'OK', 'complete': 'OK', 'connection-failed': 'no connection', 'authentication-failed': 'sign-in rejected',
+      'unsupported': 'not supported by the server', 'low-memory': 'not enough memory', 'skipped': 'skipped',
+      'server-error': 'server error', 'no-remote-progress': 'nothing on the server', 'storage-error': 'SD card error',
+      'no-credentials': 'no account', 'incomplete': 'interrupted', 'sync-stopped': 'interrupted',
+    };
+
+    function syncRouteLabel(entry) {
+      for (const [method, route, label] of SYNC_ROUTES) {
+        if (entry.route === route && (!method || entry.method === method)) return label;
+      }
+      if (entry.route.startsWith('/api/v1/stats/')) return 'Reading statistics';
+      return 'Sync';
+    }
+
+    function syncResultLabel(result) {
+      if (SYNC_RESULTS[result]) return SYNC_RESULTS[result];
+      if (result.endsWith('-incomplete')) return 'interrupted';
+      return 'invalid reply';
+    }
+
+    function syncSucceeded(result) {
+      return result === 'ok' || result === 'complete' || result === 'skipped' || result === 'no-remote-progress';
+    }
+
+    // The device clock is UTC; the browser shows its own local time.
+    function syncTime(utc) {
+      if (!utc) return 'Clock not set';
+      const when = new Date(utc * 1000);
+      const sameDay = when.toDateString() === new Date().toDateString();
+      return sameDay
+        ? when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+        : when.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' +
+          when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function setSummary(id, value, note) {
+      document.getElementById('summary-' + id).textContent = value;
+      document.getElementById('summary-' + id + '-note').textContent = note || '';
+    }
+
+    function renderSummary(d) {
+      setSummary('battery', d.battery.known ? d.battery.percent + ' %' : 'N/A',
+        d.battery.known && d.battery.awakeTenthsPerHour >= 0
+          ? (d.battery.awakeTenthsPerHour / 10).toFixed(1) + ' %/h while reading'
+          : '');
+      const books = d.library ? d.library.books : -1;
+      setSummary('library', books >= 0 ? books.toLocaleString() + (books === 1 ? ' book' : ' books') : 'N/A',
+        books >= 0 ? 'As of the last Library scan' : 'Open the Library on the device once');
+      const recent = (d.sync && d.sync.recent) || [];
+      const last = recent.find(e => e.utc) || recent[0];
+      const lastNote = last ? 'Last sync ' + syncTime(last.utc) : 'Never synced';
+      if (!d.sync.configured) {
+        setSummary('bookorbit', 'No account', 'Sign in under Settings, BookOrbit');
+      } else if (d.sync.booksWaiting || d.sync.parked) {
+        const waiting = d.sync.booksWaiting + d.sync.parked;
+        setSummary('bookorbit', waiting + ' waiting', lastNote);
+      } else if (last && !syncSucceeded(last.result)) {
+        setSummary('bookorbit', 'Last sync failed', syncResultLabel(last.result) + ', ' + syncTime(last.utc));
+      } else {
+        setSummary('bookorbit', 'Up to date', lastNote);
+      }
+    }
+
+    function renderActivity(recent) {
+      const rows = document.getElementById('activity-rows');
+      if (!recent.length) {
+        rows.replaceChildren(diagnosticsRow('No sync request recorded yet', ''));
+        return;
+      }
+      rows.replaceChildren(...recent.map(entry => {
+        const row = document.createElement('div');
+        row.className = 'activity-row';
+        const text = document.createElement('div');
+        const title = document.createElement('span');
+        title.className = 'activity-title';
+        title.textContent = syncRouteLabel(entry);
+        const detail = document.createElement('span');
+        detail.className = 'activity-detail' + (syncSucceeded(entry.result) ? '' : ' failed');
+        detail.textContent = syncResultLabel(entry.result);
+        text.append(title, detail);
+        const time = document.createElement('span');
+        time.className = 'activity-time';
+        time.textContent = syncTime(entry.utc);
+        row.append(text, time);
+        return row;
+      }));
+    }
+
     async function fetchDiagnostics() {
       const rows = document.getElementById('diagnostics-rows');
       try {
         const response = await fetch('/api/diagnostics');
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const d = await response.json();
+        renderSummary(d);
+        renderActivity((d.sync && d.sync.recent) || []);
         rows.replaceChildren(
           diagnosticsRow('SD journal', d.journal.enabled
             ? 'On, ' + kib(d.journal.writtenBytes) + ' written' + (d.journal.droppedLines ? ', ' + d.journal.droppedLines + ' lines dropped' : '')
@@ -82,6 +185,7 @@ async function fetchStatus() {
         document.getElementById('diag-report-link').hidden = !d.files.report;
       } catch (error) {
         rows.replaceChildren(diagnosticsRow('Diagnostics', 'Unavailable'));
+        document.getElementById('activity-rows').replaceChildren(diagnosticsRow('Recent activity', 'Unavailable'));
         console.error('Error fetching diagnostics:', error);
       }
     }
