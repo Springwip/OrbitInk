@@ -327,8 +327,10 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                          "readingIdleTimeThresholdUnits", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_TRACK_READING_STATS, &CrossPointSettings::trackReadingStats, "trackReadingStats",
                           StrId::STR_CAT_SYSTEM));
-  add(SettingInfo::Toggle(StrId::STR_OTA_INCLUDE_PRERELEASES, &CrossPointSettings::otaIncludePrereleases,
-                          "otaIncludePrereleases", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(
+      StrId::STR_UPDATE_CHANNEL, &CrossPointSettings::otaIncludePrereleases,
+      {StrId::STR_UPDATE_CHANNEL_STABLE, StrId::STR_UPDATE_CHANNEL_CANDIDATES, StrId::STR_UPDATE_CHANNEL_MANUAL},
+      "otaIncludePrereleases", StrId::STR_CAT_SYSTEM));
   // OrbitInk Diagnostics journal. Debug is offered only where the build compiles debug lines.
   add(SettingInfo::Toggle(StrId::STR_DIAG_LOG, &CrossPointSettings::diagLogEnabled, "diagLogEnabled",
                           StrId::STR_CAT_SYSTEM));

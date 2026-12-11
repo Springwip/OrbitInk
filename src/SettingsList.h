@@ -1154,7 +1154,7 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
 
 inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> systemSettings;
-  // Upstream's twelve, plus BookOrbit Sync, Include Release Candidates and Diagnostics.
+  // Upstream's twelve, plus BookOrbit Sync, Update Channel and Diagnostics.
   systemSettings.reserve(15);
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
@@ -1171,7 +1171,7 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
 #endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
-  addSettingByName(systemSettings, allSettings, StrId::STR_OTA_INCLUDE_PRERELEASES);
+  addSettingByName(systemSettings, allSettings, StrId::STR_UPDATE_CHANNEL);
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_FIRMWARE_ROLLBACK, SettingAction::FirmwareRollback));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SETTINGS_BACKUPS, SettingAction::SettingsBackups));

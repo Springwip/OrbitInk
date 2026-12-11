@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "AppVersion.h"
 #include "AssetDownloadActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -177,6 +178,7 @@ void ReleaseNotesActivity::layout() {
   if (updateOffered) addItem(primaryText, tr(STR_LANGUAGE_PACK_OUTDATED), nullptr, 0, nullptr, width);
   for (size_t i = 0; i < RELEASE_NOTES_COUNT; ++i) {
     const ReleaseNoteItem& item = RELEASE_NOTES[i];
+    if (!releaseNoteShown(item)) continue;
     addItem(I18N.get(item.title), item.body == StrId::_COUNT ? nullptr : I18N.get(item.body), item.path,
             item.pathLength, item.literal, width);
   }
@@ -318,8 +320,8 @@ void ReleaseNotesActivity::render(RenderLock&&) {
 
   const int x = contentX;
 
-  char version[16];
-  snprintf(version, sizeof(version), "v%s", RELEASE_NOTES_VERSION);
+  char version[24];
+  snprintf(version, sizeof(version), "v%s", AppVersion::version());
   const char* title = mode == Mode::FirstRun ? tr(STR_WHATS_NEW) : tr(STR_RELEASE_NOTES);
   const Rect header = headerRect();
   if (usesBackHeader()) {

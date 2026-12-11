@@ -529,7 +529,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t keepClockInSleep = 0;
   // Let Check for Updates offer this fork's release candidates (GitHub pre-releases) as well
   // as its final releases. Off by default: candidates are test builds.
-  uint8_t otaIncludePrereleases = 0;
+  // Update channel, under its first name's key so an older firmware still reads it:
+  // 0 stable releases, 1 release candidates too (the old toggle on), 2 manual (SD card only;
+  // an older firmware reads 2 as an invalid toggle and falls back to stable).
+  enum UPDATE_CHANNEL : uint8_t { UPDATE_CHANNEL_STABLE = 0, UPDATE_CHANNEL_CANDIDATES = 1, UPDATE_CHANNEL_MANUAL = 2 };
+  uint8_t otaIncludePrereleases = UPDATE_CHANNEL_STABLE;
   // OrbitInk Diagnostics (src/diagnostics, lib/Diagnostics). The SD journal is off by default
   // in every build; ORBITINK_DIAG_LOG_DEFAULT=1 turns it on in debug builds only.
 #ifndef ORBITINK_DIAG_LOG_DEFAULT

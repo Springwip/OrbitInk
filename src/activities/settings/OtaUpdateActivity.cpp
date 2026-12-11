@@ -60,7 +60,7 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     return;
   }
 
-  updater.setIncludePrereleases(SETTINGS.otaIncludePrereleases != 0);
+  updater.setIncludePrereleases(SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_CANDIDATES);
   const auto res = updater.checkForUpdate();
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);

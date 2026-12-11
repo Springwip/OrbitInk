@@ -1770,6 +1770,12 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<OrphanCachesActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::CheckForUpdates:
+        // The manual channel never goes online for firmware: the check opens the SD card picker.
+        if (SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_MANUAL) {
+          LOG_INF("SET", "Manual update channel: opening the SD card update");
+          startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
+          break;
+        }
         silentRestartToNetwork(NetworkBootTarget::OTA);
         break;
       case SettingAction::SdFirmwareUpdate:
