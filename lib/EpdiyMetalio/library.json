@@ -1,0 +1,12 @@
+{
+  "name": "EpdiyMetalio",
+  "version": "0.0.0",
+  "description": "EPDiy parallel e-paper driver as ported by CloudZao for the Metalio E-Ink 4 Plus (ESP32-S31). LGPL-3.0 / MIT / Apache-2.0, see LICENSE.",
+  "license": "LGPL-3.0-or-later",
+  "platforms": "espressif32",
+  "build": {
+    "includeDir": "src",
+    "srcFilter": ["+<*>", "-<font.c>"],
+    "flags": ["-Isrc/bus", "-Isrc/output_common", "-Isrc/output_lcd", "-Isrc/waveforms", "-Wno-error=format", "-Wno-unused-function", "-Wno-unused-variable"]
+  }
+}
