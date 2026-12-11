@@ -1,5 +1,6 @@
 #include "Dictionary.h"
 
+#include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -35,6 +36,19 @@ bool isLookupVowelMark(const uint32_t cp) {
 // Cyrillic word (the first word of a sentence: "Été", "Привет") is retried in
 // lowercase. Adapted from CrossPoint Reader PR #4724. Returns an empty string, with no
 // allocation, when lowercasing changes nothing.
+// The lookup worker (DictLookup, priority 1, no core affinity) reads the SD card over SPI,
+// which polls without blocking. A scan that never sleeps starves IDLE0 and trips the 5 s
+// task watchdog: building a large dictionary's .qidx on its first lookup did that on an
+// EEGO A4 (2026-12-11). Sleep one tick every `every` steps, as CrossPoint's index builder
+// does every 64 KB.
+void yieldDuringScan(uint32_t& steps, const uint32_t every) {
+  if (++steps < every) return;
+  steps = 0;
+  delay(1);
+}
+constexpr uint32_t SCAN_YIELD_CHUNKS = 32;    // 32 KB of 1 KB reads
+constexpr uint32_t SCAN_YIELD_ENTRIES = 512;  // index entries (word + suffix)
+
 std::string lowerCasedLookupFallback(const std::string& word) {
   const auto* cursor = reinterpret_cast<const unsigned char*>(word.c_str());
   std::string lowered;
@@ -496,12 +510,14 @@ bool Dictionary::buildQuickIndex(HalFile& idx, uint32_t idxFileSize, uint8_t suf
   uint32_t nextEntryOffset = 0;
   uint32_t position = 0;
   uint8_t suffixLeft = 0;
+  uint32_t sinceYield = 0;
 
   while (ok && position < idxFileSize) {
     if (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx)) {
       ok = false;
       break;
     }
+    yieldDuringScan(sinceYield, SCAN_YIELD_CHUNKS);
     const size_t wanted = std::min<size_t>(SCAN_BUFFER_SIZE, idxFileSize - position);
     const int bytesRead = idx.read(buffer.get(), wanted);
     if (bytesRead <= 0) {
@@ -1037,10 +1053,12 @@ DictLocation Dictionary::locateExactInSession(LookupSession& session, const std:
   // The start bound deliberately precedes any case-equivalent samples. Scan
   // until lexical order passes the target so a match exactly on the next
   // accelerator boundary is included too.
+  uint32_t sinceYield = 0;
   while (static_cast<uint32_t>(session.idx.position()) < session.idxFileSize) {
     if (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx)) {
       return result;
     }
+    yieldDuringScan(sinceYield, SCAN_YIELD_ENTRIES);
 
     int len = readWordInto(session.idx, wordBuf, sizeof(wordBuf));
     if (len < 0) {
@@ -1183,8 +1201,10 @@ DictLocation Dictionary::locateByOrdinal(const std::string& folderPath, uint32_t
   }
   uint8_t suffix[12];
   bool ok = idx.seekSet(offset);
+  uint32_t sinceYield = 0;
   while (ok && idx.position() < idxSize) {
     if (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx)) break;
+    yieldDuringScan(sinceYield, SCAN_YIELD_ENTRIES);
     ok = readWordInto(idx, wordBuf, sizeof(wordBuf)) >= 0 && idx.read(suffix, suffixBytes) == suffixBytes;
     if (!ok) break;
     if (toSkip == 0) {
@@ -1255,11 +1275,13 @@ DictLocation Dictionary::resolveExactAltForm(const std::string& word, const std:
   uint32_t fallbackIdx = 0;
   // As with .idx lookup, include a case-equivalent entry that begins exactly
   // on the next accelerator boundary.
+  uint32_t sinceYield = 0;
   while (static_cast<uint32_t>(syn.position()) < synFileSize) {
     if (cbs.shouldCancel && cbs.shouldCancel(cbs.ctx)) {
       syn.close();
       return {};
     }
+    yieldDuringScan(sinceYield, SCAN_YIELD_ENTRIES);
     int len = readWordInto(syn, wordBuf, sizeof(wordBuf));
     uint8_t idxBuf[4];
     if (len < 0 || syn.read(idxBuf, sizeof(idxBuf)) != sizeof(idxBuf)) {
@@ -1656,7 +1678,9 @@ std::vector<std::string> Dictionary::findSimilar(const std::string& word, int ma
   std::vector<Candidate> candidates;
   candidates.reserve(static_cast<size_t>(maxResults) * 4);
 
+  uint32_t sinceYield = 0;
   while (static_cast<uint32_t>(idx.position()) < scanEnd) {
+    yieldDuringScan(sinceYield, SCAN_YIELD_ENTRIES);
     int len = readWordInto(idx, wordBuf, sizeof(wordBuf));
     if (len < 0) break;
 

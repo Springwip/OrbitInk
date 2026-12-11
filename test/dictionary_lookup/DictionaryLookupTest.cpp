@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include <Dictionary.h>
 #include <Utf8.h>
 #include <gtest/gtest.h>
@@ -125,6 +126,81 @@ TEST_F(DictionaryLookup, CapitalizedNonAsciiWordsRetryInLowercase) {
   be32(syn, 1);
   files["/test.syn"] = syn;
   EXPECT_EQ(Dictionary::resolveAltForm("Été").headword, "école");
+}
+TEST_F(DictionaryLookup, LongScansSleepSoTheIdleTaskRuns) {
+  // A first lookup in a large dictionary builds its .qidx in one scan of the .idx. On an
+  // EEGO A4 that scan never slept and the 5 s task watchdog aborted the lookup worker.
+  std::vector<std::string> words;
+  words.reserve(6000);
+  char word[16];
+  for (int i = 0; i < 6000; ++i) {
+    snprintf(word, sizeof(word), "mot%05d", i);
+    words.emplace_back(word);
+  }
+  index(words);
+  ASSERT_GT(files["/test.idx"].size(), 64u * 1024u);
+  delayCalls = 0;
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_GE(delayCalls, files["/test.idx"].size() / (32u * 1024u));
+  // An unprepared dictionary is scanned linearly from its first entry.
+  files.erase("/test.qidx");
+  delayCalls = 0;
+  EXPECT_EQ(lookup("mot05999").headword, "mot05999");
+  EXPECT_GE(delayCalls, 6000u / 512u);
+}
+TEST_F(DictionaryLookup, FirstLookupInUnpreparedDictionaryBuildsItsIndexOnce) {
+  // The French dictionary had neither .idx.oft.cspt nor .qidx: the first lookup builds .qidx.
+  std::vector<std::string> words;
+  for (int i = 0; i < 2000; ++i) words.push_back("mot" + std::to_string(10000 + i));
+  index(words);
+  ASSERT_FALSE(files.count("/test.qidx"));
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  ASSERT_TRUE(files.count("/test.qidx"));
+  EXPECT_FALSE(files.count("/test.qidx.tmp"));
+  const std::string built = files["/test.qidx"];
+  // Successive lookups reuse it, found or not.
+  for (int round = 0; round < 3; ++round) {
+    ASSERT_TRUE(Dictionary::prepareQuickIndex());
+    EXPECT_EQ(lookup("mot11999").headword, "mot11999");
+    EXPECT_EQ(lookup("Mot10000").headword, "mot10000");
+    EXPECT_FALSE(lookup("motinexistant").found);
+    EXPECT_FALSE(lookup("Étoile").found);
+  }
+  EXPECT_EQ(files["/test.qidx"], built);
+}
+TEST_F(DictionaryLookup, CorruptOrTruncatedQuickIndexIsRebuilt) {
+  std::vector<std::string> words;
+  for (int i = 0; i < 1000; ++i) words.push_back("mot" + std::to_string(10000 + i));
+  index(words);
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  const std::string good = files["/test.qidx"];
+  for (const std::string& bad :
+       {std::string(), good.substr(0, 12), good.substr(0, good.size() - 4), std::string(good.size(), '\xff')}) {
+    files["/test.qidx"] = bad;
+    ASSERT_TRUE(Dictionary::prepareQuickIndex());
+    EXPECT_EQ(files["/test.qidx"], good);
+    EXPECT_EQ(lookup("mot10999").headword, "mot10999");
+  }
+  // A leftover .tmp from a build cut short (watchdog, power loss) is overwritten.
+  files.erase("/test.qidx");
+  files["/test.qidx.tmp"] = "partial";
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_EQ(files["/test.qidx"], good);
+  EXPECT_FALSE(files.count("/test.qidx.tmp"));
+}
+TEST_F(DictionaryLookup, CancelledIndexBuildLeavesNoIndexAndRetries) {
+  std::vector<std::string> words;
+  for (int i = 0; i < 3000; ++i) words.push_back("mot" + std::to_string(10000 + i));
+  index(words);
+  int polls = 0;
+  DictLookupCallbacks cbs;
+  cbs.ctx = &polls;
+  cbs.shouldCancel = [](void* ctx) { return ++*static_cast<int*>(ctx) > 3; };
+  EXPECT_FALSE(Dictionary::prepareQuickIndex(cbs));
+  EXPECT_FALSE(files.count("/test.qidx"));
+  EXPECT_FALSE(files.count("/test.qidx.tmp"));
+  ASSERT_TRUE(Dictionary::prepareQuickIndex());
+  EXPECT_EQ(lookup("mot12999").headword, "mot12999");
 }
 TEST_F(DictionaryLookup, AcceleratorBoundariesPreserveOriginalIndexOrdering) {
   for (const std::string accelerator : {"", "oft", "cspt", "qidx"}) {
