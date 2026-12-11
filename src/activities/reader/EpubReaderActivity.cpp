@@ -100,6 +100,7 @@
 #include "clippings/ClippingTextMatcher.h"
 #include "clippings/ClippingsManager.h"
 #include "components/UITheme.h"
+#include "util/SleepTimer.h"
 #if CROSSINK_APP_CAP_TOUCH
 #include "components/TouchHeaderBackButton.h"
 #endif
@@ -7087,6 +7088,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       nextPageNumber = 0;
       currentSpineIndex++;
       section.reset();
+      SleepTimer::chapterEnded();
     }
     hasStableTextPosition = false;
     pendingStableReadSeconds = 0;

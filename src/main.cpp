@@ -137,6 +137,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "util/PluginBundle.h"
+#include "util/SleepTimer.h"
 #ifdef SIMULATOR
 #include <SimulatorLifecycle.h>
 
@@ -2650,6 +2651,14 @@ void loop() {
   if (handleX4ProHomeKeyShortcuts()) {
     // Simulator Home-key events bypass HalGPIO's raw touch activity signal.
     activityManager.notifyUserInput();
+    return;
+  }
+
+  // Background work (a download, a sync) finishes first: the timer stays due meanwhile.
+  if (!activityManager.preventAutoSleep() && SleepTimer::takeDue(millis())) {
+    LOG_INF("SLP", "Sleep timer fired");
+    enterDeepSleep(true);
+    lastActivityTime = millis();  // the simulator's deep sleep returns
     return;
   }
 

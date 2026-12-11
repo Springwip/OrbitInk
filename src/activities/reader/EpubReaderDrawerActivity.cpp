@@ -52,10 +52,19 @@
 #include "util/DictionaryRegistry.h"
 #include "util/FontFamilyLabel.h"
 #include "util/ReaderBookProgress.h"
+#include "util/SleepTimer.h"
 
 namespace fui = freeink::ui;
 
 namespace {
+// A sleep timer choice as the drawer lists it: Off, "30 min", End of chapter.
+std::string sleepTimerChoiceLabel(const uint8_t choice) {
+  if (choice == SleepTimer::OFF) return tr(STR_OFF);
+  if (choice == SleepTimer::END_OF_CHAPTER) return tr(STR_SLEEP_TIMER_END_OF_CHAPTER);
+  char text[24];
+  std::snprintf(text, sizeof(text), tr(STR_SLEEP_TIMER_MINUTES_FORMAT), static_cast<unsigned>(choice));
+  return text;
+}
 constexpr std::array<StrId, 4> WORD_HOLD_LABELS = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK,
                                                    StrId::STR_DICT_USE_GLOBAL};
 
@@ -1851,6 +1860,7 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::PublisherFonts:
     case RowId::RenderMode:
     case RowId::BookWordHoldAction:
+    case RowId::SleepTimer:
       showEnumOptions(row);
       return;
     case RowId::IndexingMethod:
@@ -2125,6 +2135,14 @@ void EpubReaderDrawerActivity::showEnumOptions(const RowId row) {
       raw = {0, 1, 2};
       currentRaw = draft.epubRenderMode;
       break;
+    case RowId::SleepTimer:
+      title = StrId::STR_SLEEP_TIMER;
+      for (const uint8_t choice : SleepTimer::CHOICES) {
+        raw.push_back(choice);
+        labels.emplace_back(sleepTimerChoiceLabel(choice));
+      }
+      currentRaw = SleepTimer::choice();
+      break;
     case RowId::BookWordHoldAction:
       title = StrId::STR_WORD_HOLD_ACTION;
       raw = {CrossPointSettings::WORD_HOLD_USE_GLOBAL, CrossPointSettings::WORD_HOLD_LOOKUP,
@@ -2259,6 +2277,9 @@ void EpubReaderDrawerActivity::selectEnumOption(const int index) {
     case RowId::RenderMode:
       draft.epubRenderMode = value;
       markSettingChanged(ReaderSettingsChangeMask::Relayout);
+      break;
+    case RowId::SleepTimer:
+      SleepTimer::set(value, millis());
       break;
     case RowId::BookWordHoldAction:
       if (value != bookWordHoldAction && saveBookWordHoldAction &&
@@ -3310,6 +3331,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_DELETE_BOOK_STATS);
     case RowId::AutoPageTurn:
       return tr(STR_AUTO_TURN_INTERVAL_SECONDS);
+    case RowId::SleepTimer:
+      return tr(STR_SLEEP_TIMER);
     case RowId::ReadingStats:
       return tr(STR_READING_STATS);
     case RowId::SyncProgress:
@@ -3462,6 +3485,16 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
     case RowId::AutoPageTurn:
       std::snprintf(buffer, bufferSize, "%us", autoPageTurnIntervalSeconds);
       return buffer;
+    case RowId::SleepTimer: {
+      const uint8_t choice = SleepTimer::choice();
+      if (choice == SleepTimer::OFF || choice == SleepTimer::END_OF_CHAPTER) {
+        std::snprintf(buffer, bufferSize, "%s", sleepTimerChoiceLabel(choice).c_str());
+      } else {
+        std::snprintf(buffer, bufferSize, tr(STR_SLEEP_TIMER_LEFT_FORMAT),
+                      static_cast<unsigned>(SleepTimer::minutesLeft(millis())));
+      }
+      return buffer;
+    }
     default:
       return nullptr;
   }
