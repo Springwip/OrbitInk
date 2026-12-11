@@ -41,6 +41,11 @@ build.
   for the Picco, the Sticky, the X4 Classic and the X3. The X4 and X4 Pro code stays
   for now: the simulator's tests run on those two profiles. OrbitInk targets the EEGO
   Reader A4, with the Metalio E-Ink 4 Plus in preparation.
+- Repository material OrbitInk does not use: the community funding and issue templates,
+  the unpublished documentation website (`site/`), the Nix development shell, the
+  font-release workflow that published to another project's storage, a duplicate copy
+  of the Noto Sans Symbols 2 source font, and unreferenced documentation images. The
+  user documentation now describes the EEGO A4 only.
 
 #### Installing over CrossPoint BookOrbit
 

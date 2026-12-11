@@ -34,8 +34,8 @@ on the SD card. Use `--only FamilyA,FamilyB` to generate selected families.
 ## Converting Custom Fonts with Python (Advanced)
 
 This section is for people comfortable with the command line. The steps below
-create `.cpfont` packs. X4 Classic, X4 Pro, and Sticky can use static `.ttf` or
-`.otf` files directly instead.
+create `.cpfont` packs. The EEGO A4 can use static `.ttf` or `.otf` files
+directly instead.
 
 ### Prerequisites
 
@@ -119,7 +119,7 @@ OpenType faces.
 
 ## Fonts embedded in EPUBs
 
-On a PSRAM-equipped reader (such as X4 Pro or Sticky), open a book, then open
+On the EEGO A4 (PSRAM), open a book, then open
 the reader menu → Layout → Publisher fonts:
 
 - **Off**: Use your selected reading font instead of the book's embedded fonts.
@@ -144,8 +144,7 @@ The loader keeps metadata for at most 32 faces and loads a family only when
 layout uses it. Ignored body families consume no font-file budget. Loaded
 faces are limited to 2 MiB each and 4 MiB per book, subject to the existing
 scalable-font memory reserve. Unsupported
-or unavailable faces fall back to the selected reader font. X3/X4 do not
-load embedded fonts. Extracted files live in the book cache and can be
+or unavailable faces fall back to the selected reader font. Extracted files live in the book cache and can be
 removed with that book's cache. Layout caches rebuild when the publisher
 mode or required font data changes. Cached sections remember the families
 requested during their reader session, restore them before reuse, and rebuild

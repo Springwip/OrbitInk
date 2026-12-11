@@ -5,8 +5,8 @@ nav_order: 2
 
 # Touch Navigation
 
-This page covers how to get around OrbitInk with your fingers on touchscreen
-devices (including Sticky, X4 Pro, and EEGO). For turning pages and other
+This page covers how to get around OrbitInk with your fingers on the EEGO A4
+touchscreen. For turning pages and other
 gestures while reading,
 see [Controls](./controls.md) and
 [Touch Reader Controls](./user-guide.md#touch-reader-controls).
@@ -40,10 +40,6 @@ swipe on the main part of the Home screen. You do not need to start at the edge.
 The **Lyra** Home screen has one swipe: swipe **left** to show the next recent
 book. Use the on-screen menu for everything else.
 
-On X4 Pro, start a down-swipe for Settings below the very top edge. A down-swipe
-from the top edge opens the frontlight panel instead. You can still reach
-Settings by tapping the settings icon in that panel.
-
 ### Browse Files
 
 Tap a folder to open it and tap a book to start reading. Touch and hold a book
@@ -72,7 +68,7 @@ Dashboard, or Minimal Home screen to switch to the other recent book.
 
 ## Cover Grid Home
 
-On supported devices such as Sticky and X4 Pro, choose **Settings > Display > UI
+Choose **Settings > Display > UI
 Theme > Cover Grid** for a Home screen with the current book and up to six
 additional covers. Tap a cover to open its book. This is a separate Home theme
 from Library's **Recently Opened View** grid option.
