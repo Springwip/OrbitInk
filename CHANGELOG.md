@@ -41,6 +41,15 @@ build.
   a separate change. OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus
   in preparation.
 
+#### Fixed
+
+- EEGO A4: the screen's VCOM voltage is now the median of three measurements taken
+  as the reader goes to sleep (FreeInk SDK). Until three are recorded, the first sleeps
+  take about 9 seconds longer, behind the "Entering sleep" message; afterwards wakes and
+  sleeps never wait for a measurement. Before, a single reading taken at the first wake
+  was kept for good, and a failed one left the panel on the stock value that blurs
+  static pages on some panel batches.
+
 #### Installing over CrossPoint BookOrbit
 
 CrossPoint BookOrbit 2.0.0.x compares as newer than 0.1.0-alpha.1 and looks for updates

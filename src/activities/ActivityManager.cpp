@@ -1302,6 +1302,16 @@ void ActivityManager::goToReaderAndRunMenuAction(std::string path, const uint8_t
 bool ActivityManager::goToSleep(bool fromTimeout, bool recordForRedraw) {
   // Hold the visible page steady from the first sleep indication through reader saves.
   RenderLock lock;
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  // freeink-sdk 8e9bf29 no longer measures VCOM at wake: the app records the readings
+  // here, one per sleep until three exist, before any sleep frame is drawn. The
+  // measurement lightens the glass; the controller then repaints the next frame in
+  // full, so the sleep screen below covers it.
+  if (display.vcomCalibrationDue()) {
+    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+    display.calibrateVcom();
+  }
+#endif
   const bool readerPage = canSnapshotForSleepOverlay();
   const bool quickResume = SETTINGS.usesQuickResumeSleep(fromTimeout);
   auto sleepActivity = makeUniqueNoThrow<SleepActivity>(
