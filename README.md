@@ -1,123 +1,138 @@
+<div align="center">
+
+<img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
+
 # OrbitInk
 
-**Your reading. In sync.**
+**Two readers. One library. One continuous reading experience.**
 
-A personal E-Ink firmware focused on reading performance, simplicity and seamless integration with BookOrbit.
+Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
-OrbitInk builds on the CrossPoint Reader family while pursuing an independent identity, a deliberately narrow hardware scope and device-specific optimizations.
+</div>
 
-## Project status
+---
 
-OrbitInk is being established as a separate development repository. The migration of the existing firmware, the new visual identity and the Metalio port are planned or in development; no OrbitInk firmware release is announced at this stage.
+## Designed around reading
+
+OrbitInk is a personal E-Ink firmware centered on reading comfort, responsiveness, offline access and seamless synchronization with [BookOrbit](https://github.com/bookorbit/bookorbit).
+
+Its purpose is deliberately narrow: create a coherent reading experience across two carefully selected devices, without the maintenance burden of supporting unrelated hardware.
+
+> Read more. Wait less. Stay in sync.
 
 ## Philosophy
 
-- **Read.** Put the reading experience first.
-- **Sync.** Keep reading progress and statistics consistent across devices.
-- **Optimize.** Make effective use of the capabilities of each supported reader.
-- **Simplify.** Keep the codebase, interface and maintenance scope focused.
-- **Own.** Preserve offline reading and control over the reading ecosystem.
+| Principle | Purpose |
+| --- | --- |
+| **Read** | Put the reading experience first. |
+| **Sync** | Keep reading progress and statistics consistent. |
+| **Optimize** | Make effective use of each device's hardware. |
+| **Simplify** | Reduce unnecessary complexity and distractions. |
+| **Own** | Keep control of the personal reading ecosystem. |
 
-OrbitInk is a personal project, not a general-purpose firmware distribution. Broad hardware compatibility and community support are not project goals.
+## Hardware
 
-## Hardware scope
+| Device | Development status |
+| --- | --- |
+| **EEGO Reader A4** | Primary device; migration and regression validation |
+| **Metalio E-Ink 4 Plus** | Second device; adaptation and physical validation pending |
 
-| Device | Role | Status |
-| --- | --- | --- |
-| EEGO Reader A4 | Primary reading and optimization target | Existing firmware base; migration and regression testing pending |
-| Metalio E-Ink 4 Plus | Second target, with device-specific interface and hardware features | Planned port; physical validation pending |
-
-These are the only intended hardware targets. Xteink and other legacy device targets are outside the future maintenance scope.
-
-Both readers will share a common software foundation, with separate hardware adaptations and firmware builds. Shared components will be retained wherever necessary.
+OrbitInk targets these two devices exclusively. A common software foundation will support dedicated hardware modules and separate firmware binaries.
 
 ## Reading experience
 
-The existing CrossPoint BookOrbit codebase provides the foundation for OrbitInk:
+The initial firmware scope includes the following capabilities, subject to migration and validation:
 
 - EPUB reading with configurable typography and layouts.
-- Page lookahead, cached page tables and reduced storage access.
-- PSRAM-backed glyph and cover caches with low-memory fallbacks.
-- Responsive library navigation and cached metadata.
+- Responsive page rendering and library navigation.
+- Memory-aware caching of glyphs, covers and metadata.
+- Reduced unnecessary microSD operations.
 - Offline reading and local reading statistics.
-- EEGO A4-specific display and application-layer optimizations.
+- Device-specific display and performance optimizations.
 
-Preserving these capabilities and verifying them after migration take precedence over adding new features.
+Reliability, reading comfort and battery life take priority over feature count.
 
-## BookOrbit integration
+## Connected by BookOrbit
 
-[BookOrbit](https://github.com/bookorbit/bookorbit) is the central service for the connected reading experience. The existing firmware integration is intended to carry forward into OrbitInk:
+BookOrbit is the central service in the OrbitInk ecosystem.
 
-- Two-way reading-position, highlight and bookmark synchronization.
-- Reading-session uploads for statistics, streaks and goals.
-- Direct EPUB browsing and downloading from a self-hosted library.
-- Access to authors, series, collections and SmartScopes.
-- Customizable Home dashboard with up to five pages and twenty widgets.
-- Web-based dashboard configuration.
-- Offline access to downloaded books and cached reading data.
+| Capability | Intended scope |
+| --- | --- |
+| Reading progress | Bidirectional synchronization and conflict handling |
+| Reading statistics | Session uploads, goals and streaks |
+| Remote library | Browse and download EPUBs, authors, series, collections and SmartScopes |
+| Home dashboard | Customizable pages, widgets and layouts |
+| Web configuration | Dashboard configuration and preview |
+| Offline mode | Downloaded books, cached data and deferred synchronization |
 
-Connected functionality uses BookOrbit's KOReader-compatible API and requires a compatible server and credentials. Interoperability with KOReader is a priority; this does not imply a separate standalone KOReader synchronization provider.
+Connected features use BookOrbit's KOReader-compatible API and require a compatible server and credentials. Standalone reading remains a fundamental requirement.
 
-BookOrbit is the only planned server dependency for connected features. No external text-to-speech service is required.
+The personal ecosystem also includes KOReader-compatible reading devices and BookOrbit for iOS, currently used for audiobook listening. Native audiobook playback on the Metalio is a future research area, subject to hardware and API validation. No separate text-to-speech server is required.
+
+## Visual identity
+
+OrbitInk takes its visual cues from ink, paper and editorial typography. Its interface is intended to be calm, readable, monochrome-first and adapted to each display.
+
+| Color | Hex | Purpose |
+| --- | --- | --- |
+| Ink Black | `#202020` | Primary text and symbols |
+| Paper White | `#F3F2ED` | Brand background |
+| Graphite | `#626262` | Secondary information |
+| Silver | `#CCCCCC` | Dividers and subtle boundaries |
+
+The open book and orbital path represent reading and continuity. The visual system favors clarity, efficient E-Ink rendering and minimal visual noise. Actual display tones depend on the device's rendering capabilities.
 
 ## Development priorities
 
-| Area | Direction |
+| Priority | Focus |
 | --- | --- |
-| Reliability | Preserve reading data, prevent regressions and handle network interruptions |
-| Synchronization | Accurate progress, statistics and conflict handling |
-| Performance | Optimize rendering, memory allocation and storage access |
-| Power efficiency | Minimize unnecessary display refreshes, network activity and storage operations |
-| Interface | A coherent monochrome identity adapted to each display |
-| Metalio | Selectively integrate upstream hardware support and adapt the BookOrbit interface |
-| Audio | Explore native audiobook playback and BookOrbit audio-progress interoperability later, subject to hardware and API validation |
+| P0 | Stability and data integrity |
+| P0 | Accurate BookOrbit synchronization and statistics |
+| P0 | Preservation of EEGO A4 performance |
+| P1 | Common architecture and Metalio adaptation |
+| P1 | Interface refinement and power efficiency |
+| P1 | Independent build, update and recovery workflows |
+| P2 | Device-specific enhancements |
+| P2 | Native audiobook playback research |
 
 ## Roadmap
 
-- [ ] Migrate the existing firmware and preserve relevant Git history and license notices.
-- [ ] Establish the OrbitInk visual identity across the firmware and web portal.
-- [ ] Reduce the hardware maintenance scope to EEGO A4 and Metalio E-Ink 4 Plus.
-- [ ] Establish independent build, release and update workflows.
+- [ ] Establish the firmware foundation and verify existing capabilities.
+- [ ] Apply OrbitInk branding across the firmware and web interface.
+- [ ] Consolidate the codebase around the two hardware targets.
+- [ ] Establish independent compilation, testing and update workflows.
 - [ ] Adapt the interface to the Metalio display and controls.
-- [ ] Validate both build targets and test rendering and synchronization.
-- [ ] Complete physical device testing, including recovery and power measurements.
-- [ ] Prepare the first stable OrbitInk version.
-
-Audio features are exploratory and are not a prerequisite for the initial stable release.
+- [ ] Complete physical validation, performance and power measurements.
+- [ ] Document installation and recovery procedures.
+- [ ] Prepare the first stable release.
 
 ## Development model
-
-The intended branch structure is:
 
 | Branch | Purpose |
 | --- | --- |
 | `main` | Stable, validated firmware |
-| `beta` | Active development and experimental changes |
+| `beta` | Development and experimental integrations |
 
-Upstream changes will be reviewed and integrated selectively according to their relevance, stability, security and compatibility with the two target devices. Keeping pace with upstream commit counts is not a goal.
+Development is driven by personal requirements rather than broad hardware coverage or public adoption. External improvements are evaluated selectively for relevance, security, performance and stability.
 
-## Builds and updates
+## Builds and releases
 
-No installation instructions or downloadable OrbitInk builds are provided until the migration and build configuration are verified.
+OrbitInk is currently in its initial development phase. No stable firmware release is announced at this stage.
 
-Device-specific binaries, recovery procedures and independent update channels will be documented before release. Existing upstream OTA feeds must not be used to update OrbitInk builds unless explicitly verified as compatible.
-
-## Heritage and credits
-
-OrbitInk is independently maintained by Springwip and builds on the work of:
-
-- [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader) — original firmware and reading engine.
-- [CrossInk](https://github.com/uxjulia/CrossInk) — downstream reader improvements.
-- [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) — BookOrbit integration and inherited firmware baseline.
-- [CrossPoint BookOrbit](https://github.com/Springwip/crosspoint-bookorbit) — predecessor project and EEGO A4-specific optimizations.
-- [BookOrbit](https://github.com/bookorbit/bookorbit) — self-hosted reading ecosystem.
-
-OrbitInk is not an official distribution of these projects. Original contributions and imported code remain credited to their respective authors.
+Device-specific binaries, installation instructions, recovery procedures and update channels will be documented after verification. Do not install unvalidated builds or use unverified update feeds.
 
 ## Licensing
 
-The predecessor firmware is distributed under the MIT license, with applicable third-party licenses. The migration will preserve the original license texts, copyright notices and attribution requirements. The definitive license files will accompany the migrated source code.
+Applicable license texts, copyright notices and third-party attribution requirements must be retained alongside the corresponding source code. OrbitInk is an independently maintained personal project and is not affiliated with BookOrbit.
 
 ---
 
-**Two readers. One library. One continuous reading experience.**
+<div align="center">
+
+**ORBITINK**
+
+*Your reading. In sync.*
+
+Maintained by **Springwip**
+
+</div>
