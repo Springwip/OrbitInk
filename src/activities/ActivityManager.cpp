@@ -1,9 +1,5 @@
 #include "ActivityManager.h"
 
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-#include "util/BatteryDiagnosticLog.h"
-#endif
-
 #include "activities/plugins/PluginCatalogActivity.h"
 
 #if CROSSINK_SCALABLE_FONTS
@@ -554,9 +550,6 @@ void ActivityManager::renderTaskLoop() {
       language_benchmark::beginFrame(currentActivity->name.c_str());
 #endif
       mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::beginDisplayFrame();
-#endif
 #if CROSSINK_PERF_TRACE
       const unsigned long perfRenderStartedMs = millis();
 #endif
@@ -577,9 +570,6 @@ void ActivityManager::renderTaskLoop() {
       } else {
         LOG_INF("PERF", "%s render: %lu ms", currentActivity->name.c_str(), perfNowMs - perfRenderStartedMs);
       }
-#endif
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::finishDisplayFrame();
 #endif
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
       language_benchmark::endFrame();
@@ -1192,17 +1182,6 @@ void ActivityManager::goToBrowser() {
 }
 
 bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // Like OPDS: browse from a minimal network boot, whose heap still has the 16 KB
-  // blocks the catalog's TLS records need page after page (issue #96). Without an
-  // account the browser only shows the setup hint, which needs no restart. The
-  // desktop build has no fragmented heap to clear, and its integration scenarios
-  // drive one restart at most, the download's.
-  if (!networkBootReady && BOOKORBIT_STORE.hasCredentials()) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    return true;
-  }
-#endif
   // Replace (not push): clearing the activity stack under the browser frees the
   // 15-20KB of headroom the TLS session needs on the C3 (see docs/development/firmware-notes.md).
   // The browser exits via goHome, so there is no stack to return to.
@@ -1217,16 +1196,6 @@ bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bo
 }
 
 bool ActivityManager::goToBookOrbitCatalog(BookOrbitCatalogLink link) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // The same network boot as goToBookOrbitCatalog(); the browser it starts reads the
-  // link back. If the link cannot be saved, the catalog opens in place as before.
-  if (BOOKORBIT_STORE.hasCredentials() && BookOrbitCatalogListCache::saveEntryLink(link)) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    // Only returns when deep sleep is already under way, which ends this session anyway.
-    BookOrbitCatalogListCache::discardEntryLink();
-    return true;
-  }
-#endif
   auto browser =
       makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, false, std::move(link));
   if (!browser) {
@@ -1302,6 +1271,16 @@ void ActivityManager::goToReaderAndRunMenuAction(std::string path, const uint8_t
 bool ActivityManager::goToSleep(bool fromTimeout, bool recordForRedraw) {
   // Hold the visible page steady from the first sleep indication through reader saves.
   RenderLock lock;
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  // freeink-sdk 8e9bf29 no longer measures VCOM at wake: the app records the readings
+  // here, one per sleep until three exist, before any sleep frame is drawn. The
+  // measurement lightens the glass; the controller then repaints the next frame in
+  // full, so the sleep screen below covers it.
+  if (display.vcomCalibrationDue()) {
+    GUI.drawPopup(renderer, tr(STR_ENTERING_SLEEP));
+    display.calibrateVcom();
+  }
+#endif
   const bool readerPage = canSnapshotForSleepOverlay();
   const bool quickResume = SETTINGS.usesQuickResumeSleep(fromTimeout);
   auto sleepActivity = makeUniqueNoThrow<SleepActivity>(
@@ -1700,12 +1679,6 @@ RenderLock::~RenderLock() { unlock(); }
 
 void RenderLock::unlock() {
   if (isLocked) {
-#if FREEINK_DEVICE_PICCO
-    // A drawing transaction includes all async/grayscale passes. Shut down
-    // only when its owner releases the lock, including direct toast, screenshot
-    // and Quick Lock updates that bypass the activity render task.
-    display.powerOffBetweenFrames();
-#endif
     xSemaphoreGive(activityManager.renderingMutex);
     isLocked = false;
   }

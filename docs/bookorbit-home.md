@@ -5,7 +5,7 @@ own dashboard. Out of the box it has three pages: **Home**, **Library** and
 **Statistics**. Every page can be rearranged. You can add pages, draw your own layouts,
 and pick what each tile shows, either on the reader or from the web portal.
 
-![The three default pages on an Xteink X4: Home, Library and Statistics](images/bookorbit-home/overview.png)
+![The three default pages (captured on a button reader): Home, Library and Statistics](images/bookorbit-home/overview.png)
 
 _Screenshots taken in the simulator, with invented books, covers and reading data._
 
@@ -25,7 +25,7 @@ _Screenshots taken in the simulator, with invented books, covers and reading dat
 Go to **Settings > Display > UI Theme** and choose **BookOrbit**. The theme works
 without a BookOrbit account. The tiles that need the server then use the reading done on
 the device. With an account (see
-[Setting up your BookOrbit account](../README.md#setting-up-your-bookorbit-account)),
+[Setting up your BookOrbit account](./bookorbit-integration.md#setting-up-your-bookorbit-account)),
 you also get the catalog's shelves, the yearly goal, the next badge, the highlight of the
 day and the reading from your other devices.
 
@@ -290,5 +290,4 @@ Deleting that file has the same effect as **Restore the default pages**. See
 - **The portal says the device uses another theme.** The pages are still saved, but they
   only show once **Settings > Display > UI Theme** is BookOrbit.
 - **The portal's preview says there is not enough memory.** Try again in a moment. The
-  reader draws the preview while its Wi-Fi is on, with little memory to spare on the X3
-  and X4. Saving does not need the preview.
+  reader draws the preview while its Wi-Fi is on, when memory is tight. Saving does not need the preview.

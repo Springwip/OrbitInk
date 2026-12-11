@@ -118,7 +118,7 @@ class BuildIdentityTest(unittest.TestCase):
         globals_ = function.__globals__
         previous = globals_["get_git_short_sha"]
         self.addCleanup(globals_.__setitem__, "get_git_short_sha", previous)
-        for name in ("default", "sticky", "x4-pro", "x4-classic", "eego_a4", "eego_a4-debug", "debug", "sticky-debug", "x4-pro-debug", "test", "gh_release_rc", "x4-pro-simulator"):
+        for name in ("default", "eego_a4", "eego_a4-debug", "debug", "test", "gh_release_rc", "eego-a4-simulator"):
             captures = []
             for sha in ("abc1234", "def5678"):
                 globals_["get_git_short_sha"] = lambda _: sha
@@ -145,7 +145,7 @@ class BuildIdentityTest(unittest.TestCase):
             self.addCleanup(globals_.__setitem__, name, previous)
         globals_["get_crossink_version"] = lambda _: "1.2.3+PRIVATE_BRANCH_PATH"
         globals_["run_git_value"] = lambda *_: "PRIVATE_SDK_PATH"
-        env = Env("x4-pro-simulator")
+        env = Env("eego-a4-simulator")
         function(env)
         _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
         values = dict(d for d in defines if isinstance(d, tuple))
@@ -153,7 +153,7 @@ class BuildIdentityTest(unittest.TestCase):
         self.assertIn("unknown", values["CROSSINK_SDK_SHA"])
         globals_["get_crossink_version"] = lambda _: "1.2.3"
         globals_["run_git_value"] = lambda *_: "a" * 40
-        env = Env("x4-pro-simulator")
+        env = Env("eego-a4-simulator")
         function(env)
         _, defines = env.middleware[0][0](env, "BuildInfo.cpp")
         values = dict(d for d in defines if isinstance(d, tuple))

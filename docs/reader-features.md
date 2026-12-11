@@ -88,7 +88,7 @@ Related docs:
 
 ## Custom Scalable Fonts
 
-On X4 Classic, X4 Pro, and Sticky, you can use your own TrueType
+You can use your own TrueType
 (`.ttf`) or OpenType (`.otf`) fonts. Copy the files into the `/fonts` folder on
 the SD card, either together or in a folder named after the font family. Restart
 the reader or refresh its font list, then choose the family from the font
@@ -330,10 +330,6 @@ Newer versions add reading-streak and time charts, editable stat dates, idle-tim
 filtering, reset controls, and backups. Reading stats can also be shown as a
 sleep screen, including **Minimal Stats**.
 
-> [!NOTE]
-> Date-based stats need a device with a real-time clock (RTC). The X4 does not
-> have one, so it shows less detailed stats than the X3.
-
 For two-device syncing, see [Reading Stats Sync](./reading-stats-sync.md).
 
 ### Turn tracking on or off
@@ -392,11 +388,9 @@ OrbitInk adds reader-focused control options beyond the default button mappings.
 
 Examples include:
 
-- Reader-only front-button actions
-- Front and side button mappings that follow the current orientation
-- Tilt page turns (X3 and Sticky)
+- Side-button mappings that follow the current orientation
 - Shortcut actions on the Power button and button combinations
-- Touch gestures such as pinch to resize the font (touchscreen devices)
+- Touch gestures such as pinch to resize the font
 - Side-button shortcuts for changing font size, chapter, or orientation
 - Quick access to Controls from the Reader Menu's **Settings** tab
 
@@ -417,6 +411,4 @@ On button devices, **Left** and **Right** turn pages, **Up** and **Down** move b
 Covers drawn at a new size are prepared when you save, without the network; a cover the device has not fetched yet comes with the next sync.
 
 Opening Home never uses the network. With a BookOrbit account, the goal, the badge, the highlight of the day, the shelves and reading from your other devices are refreshed by **Sync on Sleep**, or by selecting the BookOrbit tile. That tile shows how old the data is, and a message tells you what the refresh is doing while it runs. Reading on the device counts on Home straight away, books you finish included in the goal; once a sync has sent that reading to BookOrbit, the next refresh shows the server's own numbers. Without an account, every tile that needs one gives way to your own numbers.
-
-Reading time per day needs a date, so on the X4, which has no clock chip, it starts counting once the device has set its clock over Wi-Fi.
 

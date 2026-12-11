@@ -85,6 +85,16 @@ def patch(path: Path, marker: str | tuple[str, ...], transform) -> bool:
     return True
 
 
+def replace_all(text: str, pairs) -> str:
+    """Apply every (old, new) pair once; an anchor that is missing aborts."""
+    for old, new in pairs:
+        if old not in text:
+            raise SystemExit(f"anchor not found: {old[:60]!r}; upstream layout "
+                             "changed, update this patcher")
+        text = text.replace(old, new, 1)
+    return text
+
+
 def patch_env(env: str) -> None:
     src = ROOT / ".pio" / "libdeps" / env / "simulator" / "src"
     if not src.is_dir():
@@ -145,9 +155,9 @@ def patch_env(env: str) -> None:
         changed.append("WebSockets client limit")
 
     # 6. Panel size override for profiles the package does not know (the
-    #    Metalio E-Ink 4 Plus, 1216x684): -DSIMULATOR_DISPLAY_WIDTH/HEIGHT on an
-    #    existing profile. Its frame buffer is 103,968 bytes, past what the
-    #    uint16_t row offsets in HalDisplay.cpp can address.
+    #    EEGO A4, 768x552; the Metalio E-Ink 4 Plus, 1216x684):
+    #    -DSIMULATOR_DISPLAY_WIDTH/HEIGHT. The 4 Plus frame buffer is 103,968
+    #    bytes, past what the uint16_t row offsets in HalDisplay.cpp can address.
     if patch(src / "EInkDisplay.h", "SIMULATOR_DISPLAY_WIDTH", lambda t: t.replace(
             "#if defined(SIMULATOR_DEVICE_X3)\n  static constexpr uint16_t DISPLAY_WIDTH = 792;",
             "#if defined(SIMULATOR_DISPLAY_WIDTH) && defined(SIMULATOR_DISPLAY_HEIGHT)\n"
@@ -164,6 +174,78 @@ def patch_env(env: str) -> None:
             "#elif defined(SIMULATOR_DEVICE_STICKY)\nstatic constexpr const char *WINDOW_TITLE", 1)):
         changed.append("window title override")
 
+    # 7. EEGO A4 board profile (-DSIMULATOR_DEVICE_EEGO_A4). The package only
+    #    knows the Xteink boards and the Sticky, so the A4 build would otherwise
+    #    compile as an X4 or X4 Pro. With this profile the firmware sees
+    #    FREEINK_DEVICE_EEGO_A4=1 and every Xteink flag at 0, and the A4's
+    #    hardware set from the SDK profile (freeink-sdk BoardConfig.h EEGO_A4):
+    #    ESP32-S3 with PSRAM, touch with a Home key, LM3630A frontlight with
+    #    warmth, PCF8563 clock, CW2015 gauge, USB Drive, SPI SD (not SDMMC), no
+    #    tilt sensor. The panel size and window title come from the env flags.
+    if patch(src / "BoardConfig.h", "SIMULATOR_DEVICE_EEGO_A4", lambda t: replace_all(t, (
+            ("#if defined(SIMULATOR_DEVICE_STICKY)\n#define FREEINK_DEVICE_X4 0",
+             "#if defined(SIMULATOR_DEVICE_EEGO_A4)\n"
+             "#define FREEINK_DEVICE_X4 0\n#define FREEINK_DEVICE_X3 0\n"
+             "#define FREEINK_DEVICE_X4PRO 0\n#define FREEINK_DEVICE_X4CLASSIC 0\n"
+             "#define FREEINK_DEVICE_STICKY 0\n#define FREEINK_DEVICE_EEGO_A4 1\n"
+             "#elif defined(SIMULATOR_DEVICE_STICKY)\n#define FREEINK_DEVICE_X4 0"),
+            ("// Keep the simulator's BoardConfig contract aligned with the FreeInk SDK.",
+             "#ifndef FREEINK_DEVICE_EEGO_A4\n#define FREEINK_DEVICE_EEGO_A4 0\n#endif\n\n"
+             "// Keep the simulator's BoardConfig contract aligned with the FreeInk SDK."),
+            ("(FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_STICKY)\n",
+             "(FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_STICKY || \\\n"
+             "   FREEINK_DEVICE_EEGO_A4)\n"),
+            ("#define FREEINK_CAP_TOUCH (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO)",
+             "#define FREEINK_CAP_TOUCH \\\n"
+             "  (FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_EEGO_A4)"),
+            ("#define FREEINK_CAP_FRONTLIGHT (FREEINK_DEVICE_X4PRO)",
+             "#define FREEINK_CAP_FRONTLIGHT (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_EEGO_A4)"),
+            ("#define FREEINK_CAP_WARMLIGHT (FREEINK_DEVICE_X4PRO)",
+             "#define FREEINK_CAP_WARMLIGHT (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_EEGO_A4)"),
+            ("#define FREEINK_CAP_USB_MSC (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC)",
+             "#define FREEINK_CAP_USB_MSC \\\n"
+             "  (FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_EEGO_A4)"),
+            ("#define FREEINK_BATTERY_I2C_GAUGE \\\n  (FREEINK_DEVICE_X3 ||",
+             "#define FREEINK_BATTERY_I2C_GAUGE \\\n  (FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_X3 ||"),
+            ("#define FREEINK_CAP_RTC \\\n  (FREEINK_DEVICE_X3 ||",
+             "#define FREEINK_CAP_RTC \\\n  (FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_X3 ||"),
+            ("  Sticky,\n};", "  Sticky,\n  EegoA4,\n};"),
+            ("inline constexpr BoardProfile STICKY = {Board::Sticky, \"sticky\"};\n",
+             "inline constexpr BoardProfile STICKY = {Board::Sticky, \"sticky\"};\n"
+             "inline constexpr BoardProfile EEGO_A4 = {Board::EegoA4, \"eego_a4\"};\n"),
+            ("#if defined(SIMULATOR_DEVICE_STICKY)\ninline BoardProfile ACTIVE = STICKY;",
+             "#if defined(SIMULATOR_DEVICE_EEGO_A4)\ninline BoardProfile ACTIVE = EEGO_A4;\n"
+             "#elif defined(SIMULATOR_DEVICE_STICKY)\ninline BoardProfile ACTIVE = STICKY;"),
+            ("  case Board::Sticky:\n    ACTIVE = STICKY;\n    return true;\n",
+             "  case Board::Sticky:\n    ACTIVE = STICKY;\n    return true;\n"
+             "  case Board::EegoA4:\n    ACTIVE = EEGO_A4;\n    return true;\n"),
+            ("inline bool hasTouch() { return isX4Pro() || isSticky(); }\n"
+             "inline bool hasHomeKey() { return isX4Pro(); }",
+             "inline bool isEegoA4() { return ACTIVE.board == Board::EegoA4; }\n"
+             "inline bool hasTouch() { return isX4Pro() || isSticky() || isEegoA4(); }\n"
+             "inline bool hasHomeKey() { return isX4Pro() || isEegoA4(); }"),
+            ))):
+        patch(src / "HalGPIO.cpp", "SIMULATOR_DEVICE_EEGO_A4", lambda t: t.replace(
+            "void HalGPIO::begin() {\n#if defined(SIMULATOR_DEVICE_STICKY)",
+            "void HalGPIO::begin() {\n#if defined(SIMULATOR_DEVICE_EEGO_A4)\n"
+            "  _deviceType = DeviceType::X4;\n"
+            "  BoardConfig::selectDevice(BoardConfig::Board::EegoA4);\n"
+            "#elif defined(SIMULATOR_DEVICE_STICKY)", 1))
+        patch(src / "HalClock.cpp", "SIMULATOR_DEVICE_EEGO_A4", lambda t: t.replace(
+            "#if defined(SIMULATOR_DEVICE_X3) || defined(SIMULATOR_DEVICE_X4_PRO) || \\\n",
+            "#if defined(SIMULATOR_DEVICE_EEGO_A4) || defined(SIMULATOR_DEVICE_X3) || \\\n"
+            "    defined(SIMULATOR_DEVICE_X4_PRO) || \\\n", 1))
+        patch(src / "HalFrontlight.cpp", "isEegoA4", lambda t: t.replace(
+            "return BoardConfig::isX4Pro();", "return BoardConfig::isX4Pro() || BoardConfig::isEegoA4();"))
+        changed.append("EEGO A4 board profile")
+
+    # 8. The EEGO A4 reader idles its UC8279C controller between section-build
+    #    steps (HalDisplay::controllerIdle); the host panel has nothing to idle.
+    if patch(src / "HalDisplay.h", "controllerIdle", lambda t: t.replace(
+            "  void deepSleep();\n",
+            "  void deepSleep();\n  void controllerIdle() {}\n", 1)):
+        changed.append("HalDisplay::controllerIdle")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:
@@ -171,7 +253,7 @@ def patch_env(env: str) -> None:
 
 
 def main() -> int:
-    for env in sys.argv[1:] or ["simulator"]:
+    for env in sys.argv[1:] or ["eego-a4-simulator"]:
         patch_env(env)
     return 0
 

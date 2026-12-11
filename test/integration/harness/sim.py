@@ -12,6 +12,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import shutil
 import socket
 import struct
@@ -29,7 +30,15 @@ from kosync import BASE_URL, partial_md5
 ROOT = Path(__file__).resolve().parents[3]
 INTEGRATION = ROOT / "test" / "integration"
 LIBRARY = INTEGRATION / "library"
-PROGRAM = ROOT / ".pio" / "build" / "simulator" / "program"
+# The EEGO A4 profile by default; CROSSINK_SIM_ENV picks another simulator env.
+SIM_ENV = os.environ.get("CROSSINK_SIM_ENV", "eego-a4-simulator")
+PROGRAM = ROOT / ".pio" / "build" / SIM_ENV / "program"
+# The profile's panel in portrait, as the firmware renders and exports it (width, height).
+PANEL = (552, 768)
+DOWNLOAD_STARTED = re.compile(r"(?:Restarting into the download of|Downloading) book (\d+)")
+# A listing's sort and filter: the header's two controls (their centres on the EEGO A4's
+# portrait screen).
+LIST_SORT, LIST_FILTER = "TAP:455,72", "TAP:508,72"
 
 # The simulator's fixed fake MAC (simulator package esp_mac.h) drives both the
 # credential obfuscation and the device id the firmware reports to the server.

@@ -10,6 +10,8 @@ namespace bundle_test {
 inline std::filesystem::path root;
 inline int renameCalls = 0, failRename = 0;
 inline bool failJournalClose = false;
+// Simulates a full card: writes under the staging folder fail.
+inline bool failStageWrite = false;
 inline std::filesystem::path physical(const std::string& path) { return root / path.substr(1); }
 }  // namespace bundle_test
 class HalFile {
@@ -50,6 +52,7 @@ class HalFile {
     return static_cast<int>(stream->gcount());
   }
   size_t write(const void* data, size_t size) {
+    if (bundle_test::failStageWrite && path.find(".plugin-part/") != std::string::npos) return 0;
     stream->write(static_cast<const char*>(data), size);
     return *stream ? size : 0;
   }

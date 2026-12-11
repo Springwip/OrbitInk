@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Check silent-restart light restoration using the X4 Pro simulator's RTC bridge.
+"""Check silent-restart light restoration using the simulator's RTC bridge.
 
-Build first with: pio run -e x4-pro-simulator -j1
+Build first with: pio run -e eego-a4-simulator -j1 (CROSSINK_SIM_ENV picks another
+frontlit simulator build).
 USB's physical storage handoff and reset still require a device check.
 """
 
@@ -13,7 +14,8 @@ import subprocess
 import tempfile
 import time
 
-PROGRAM = Path(__file__).resolve().parents[1] / ".pio/build/x4-pro-simulator/program"
+PROGRAM = (Path(__file__).resolve().parents[1] / ".pio/build" / os.environ.get("CROSSINK_SIM_ENV", "eego-a4-simulator")
+           / "program")
 MAGIC = 0xC1EAB007
 LIGHT_VALID = 1 << 31
 LIGHT_ON = 1 << 30

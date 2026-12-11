@@ -7,55 +7,51 @@ nav_order: 15
 
 OrbitInk can run in the [CrossPoint simulator](https://github.com/uxjulia/crosspoint-simulator), which renders the e-ink display in an SDL2 window. Use it for quick sanity checks without flashing firmware every time.
 
-## Platform Support
+## EEGO A4 profile
 
-The simulator is currently configured for macOS on Apple Silicon.
+`eego-a4-simulator` is the reference simulator environment: the host tests, the smoke test and the BookOrbit integration scenarios run on it. It builds the firmware as the EEGO Reader A4 sees it:
 
-The `platformio.ini` `[env:simulator]` section contains hardcoded `-arch arm64` and Homebrew paths under `/opt/homebrew`.
+- `FREEINK_DEVICE_EEGO_A4=1`, every Xteink device flag at 0, and the A4's capabilities: ESP32-S3 with PSRAM, touch, the Home key, frontlight with warmth, clock, battery gauge and USB Drive;
+- the 768 × 552 panel (552 × 768 in portrait), with the A4's screen insets and corner clearances;
+- the A4's scalable fonts and its `eego_a4` firmware device type.
 
-- Intel Mac users need to remove `-arch arm64` and change Homebrew paths to `/usr/local`.
-- Linux requires similar path changes plus a replacement for `lib/simulator_mock/src/MD5Builder.h`, which uses the macOS-only `CommonCrypto` API.
-- Native Windows is not supported. Use WSL and follow the Linux adjustments.
-
-## Prerequisites
+The simulator package does not know the A4. `test/integration/ci/patch_simulator_package.py` adds the board to the fetched copy (idempotent, a no-op once applied):
 
 ```sh
-# macOS
-brew install sdl2
-
-# Linux (Debian/Ubuntu)
-sudo apt install libsdl2-dev
+pio pkg install -e eego-a4-simulator
+python3 test/integration/ci/patch_simulator_package.py eego-a4-simulator
+pio run -e eego-a4-simulator -t run_simulator
 ```
+
+The physical A4 has only the two page buttons, Power and the touchscreen. The simulator still maps the keyboard's Back, Confirm, Left and Right keys, which the test scripts use for navigation; check touch flows with taps (`TAP:x,y` in an input script, in portrait pixels).
+
+## Platform Support
+
+On Linux/WSL, install SDL2, OpenSSL and wolfSSL, and pass the link flags CI uses:
+
+```sh
+sudo apt install libsdl2-dev libssl-dev libwolfssl-dev pkg-config
+PLATFORMIO_BUILD_FLAGS="-lcrypto -Wl,--allow-multiple-definition" pio run -e eego-a4-simulator
+```
+
+On macOS (Apple Silicon), install `sdl2` with Homebrew. Native Windows is not supported; use WSL.
 
 ## Setup
 
 Place EPUB books in `./fs_/books/` relative to the project root. That maps to the SD-card `/books/` path on device.
 
-## Build And Run
-
-```sh
-pio run -e simulator
-.pio/build/simulator/program
-```
-
-Use the X4 Pro environment to enable its touch, frontlight, and Home-key behavior:
-
-```sh
-pio run -e x4-pro-simulator -t run_simulator
-```
-
 ## Keyboard Controls
 
 | Key | Action |
 | --- | --- |
-| Up / Down | Page back / forward (side buttons) |
-| Left / Right | Left / right front buttons |
-| Return | Confirm / Select |
-| Escape | Back |
+| Up / Down | Page back / forward (the A4's page buttons) |
+| Left / Right | Left / right buttons (simulator only on the A4) |
+| Return | Confirm / Select (simulator only on the A4) |
+| Escape | Back (simulator only on the A4) |
 | P | Power |
-| H | X4 Pro Home key (tap to go Home; hold for 700 ms to toggle the reader menu) |
+| H | Home key (tap to go Home; hold for 700 ms to toggle the reader menu) |
 
-The `H` mapping is active only in `x4-pro-simulator`.
+The mouse drives the touchscreen.
 
 ## Cache Note
 

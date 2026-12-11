@@ -36,11 +36,6 @@ extern GfxRenderer renderer;
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "util/BookCacheUtils.h"
 
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE && !defined(SIMULATOR)
-#define CROSSINK_USB_RX_OVERFLOW_ENABLED
-#include <USBCDC.h>
-#endif
-
 namespace UsbSerialFileTransfer {
 namespace {
 
@@ -73,33 +68,7 @@ std::string usbResumeBook;
 uint32_t usbBookSession = 0;
 bool usbSessionAtHome = false;
 
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-std::atomic<uint32_t> rxDroppedBytes{0};
-
-void onCdcEvent(void*, esp_event_base_t, int32_t eventId, void* eventData) {
-  if (eventId != ARDUINO_USB_CDC_RX_OVERFLOW_EVENT || !eventData) return;
-  const auto* const data = static_cast<const arduino_usb_cdc_event_data_t*>(eventData);
-  rxDroppedBytes.fetch_add(static_cast<uint32_t>(data->rx_overflow.dropped_bytes), std::memory_order_relaxed);
-}
-#endif
-
 // Only native USB exposes the CDC overflow event used to reject incomplete uploads.
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-uint32_t rxOverflowCount() { return rxDroppedBytes.load(std::memory_order_relaxed); }
-
-bool rxOverflowedSince(const uint32_t snapshot, uint32_t& dropped) {
-  const uint32_t current = rxOverflowCount();
-  if (current == snapshot) return false;
-  dropped = current - snapshot;
-  return true;
-}
-
-void writeRxOverflowError(const uint32_t snapshot) {
-  uint32_t dropped = 0;
-  (void)rxOverflowedSince(snapshot, dropped);
-  logSerial.printf("ERR:rx_overflow:dropped=%lu\n", static_cast<unsigned long>(dropped));
-}
-#endif
 
 bool writeRaw(const uint8_t* data, size_t length) {
   if (length == 0) return true;
@@ -450,17 +419,8 @@ void handleMkdir() {
 }
 
 void handleWrite() {
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-  const uint32_t rxOverflowAtStart = rxOverflowCount();
-#endif
   char path[PATH_BUFFER_SIZE];
   if (!readNormalizedPath(path, sizeof(path))) return;
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-  if (rxOverflowCount() != rxOverflowAtStart) {
-    writeRxOverflowError(rxOverflowAtStart);
-    return;
-  }
-#endif
 
   uint8_t sizeBytes[4];
   if (!readExact(sizeBytes, sizeof(sizeBytes), HEADER_TIMEOUT_MS)) {
@@ -468,13 +428,6 @@ void handleWrite() {
     return;
   }
   const uint32_t expectedSize = readLe32(sizeBytes);
-
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-  if (rxOverflowCount() != rxOverflowAtStart) {
-    writeRxOverflowError(rxOverflowAtStart);
-    return;
-  }
-#endif
 
   if (!ensureFileTransferAllowed()) return;
   if (strcmp(path, "/") == 0 || isProtectedPath(path) || protectedpaths::isSensitivePath(path, true, true)) {
@@ -543,15 +496,6 @@ void handleWrite() {
       return;
     }
 
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-    if (rxOverflowCount() != rxOverflowAtStart) {
-      file.close();
-      Storage.remove(TEMP_UPLOAD_PATH);
-      writeRxOverflowError(rxOverflowAtStart);
-      return;
-    }
-#endif
-
     crc = esp_rom_crc32_le(crc, transferBuffer, static_cast<uint32_t>(want));
     if (fileBufferPos + want > FILE_BUFFER_SIZE && !flushFileBuffer()) {
       file.close();
@@ -592,14 +536,6 @@ void handleWrite() {
     writeLine("ERR:write\n");
     return;
   }
-
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-  if (rxOverflowCount() != rxOverflowAtStart) {
-    Storage.remove(TEMP_UPLOAD_PATH);
-    writeRxOverflowError(rxOverflowAtStart);
-    return;
-  }
-#endif
 
   if (expectedSize > 0) {
     // Tell the host the file is saved and ready for its separately written CRC.
@@ -1036,11 +972,7 @@ int relaySyncHttp(void* context, const char* method, const char* endpoint, const
   return status;
 }
 
-void registerUsbCdcOverflowHandler() {
-#if defined(CROSSINK_USB_RX_OVERFLOW_ENABLED)
-  logSerial.onEvent(onCdcEvent);
-#endif
-}
+void registerUsbCdcOverflowHandler() {}
 
 ProcessResult process(bool allowed) {
   UsbProgressSync::expireBookList(allowed);

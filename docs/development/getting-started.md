@@ -62,8 +62,8 @@ git submodule update --init --recursive
 ## Build
 
 ```sh
-pio run -e simulator -j1
-pio run -e default -j1
+pio run -e eego-a4-simulator -j1
+pio run -e eego_a4 -j1
 ```
 
 Always select one environment and use `-j1`. EEGO A4 uses `eego_a4`
@@ -103,10 +103,9 @@ files are validated by CRC before installation.
 The release workflows publish language and hyphenation packs to this fork's
 GitHub Pages site with `scripts/export_pages_language_assets.py`, which signs
 every catalog with the `ASSET_CATALOG_SIGNING_KEY` repository secret (a PEM
-P-256 private key). The firmware refuses an unsigned catalog: on the X3 and X4
-these downloads use the wolfSSL transport, which does not check certificates, so
-the signature, and the SHA-256 digests the catalog lists, are what authenticate
-them.
+P-256 private key). The firmware refuses an unsigned catalog. The EEGO A4
+downloads these assets over a certificate-checked connection, and the
+signature and the SHA-256 digests the catalog lists authenticate them as well.
 
 To serve packs from another host, build with `CROSSINK_ASSET_BASE_URL` set to
 that host and `CROSSINK_ASSET_CATALOG_KEY` set to the public half of your own

@@ -230,51 +230,12 @@ bool append(Event event, const char* deviceName, const char* wakeRoute,
   return ok;
 }
 
-#if FREEINK_DEVICE_PICCO
-bool completionLogged = false;
-struct DisplayReading {
-  int16_t percent = -1;
-  int16_t bottom = -1;
-};
-std::atomic<DisplayReading> frameReading{DisplayReading{}};
-std::atomic<DisplayReading> paintedReading{DisplayReading{}};
-#endif
 }  // namespace
 
 void record(const Event event, const char* deviceName, const char* wakeRoute) {
   HalPowerManager::BatteryDiagnostics sample;
   if (powerManager.getBatteryDiagnostics(sample)) append(event, deviceName, wakeRoute, sample);
 }
-
-#if FREEINK_DEVICE_PICCO
-void noteUsbDisconnected() { completionLogged = false; }
-
-void beginDisplayFrame() { frameReading.store(DisplayReading{}); }
-void noteDisplayPercent(uint16_t percent, int labelBottom) {
-  // If both bars show a percentage, keep the upper label, clear of bottom button hints.
-  const auto current = frameReading.load();
-  if (current.percent < 0 || labelBottom <= current.bottom)
-    frameReading.store({static_cast<int16_t>(percent), static_cast<int16_t>(labelBottom)});
-}
-void retainDisplayAbove(int popupTop) {
-  const auto previous = paintedReading.load();
-  if (previous.percent >= 0 && previous.bottom <= popupTop) frameReading.store(previous);
-}
-void finishDisplayFrame() { paintedReading.store(frameReading.load()); }
-
-void pollChargeComplete(const char* deviceName, const int* sleepDisplayPercent,
-                        const HalPowerManager::ChargerStatus* observed) {
-  HalPowerManager::BatteryDiagnostics sample;
-  if (!powerManager.getBatteryDiagnostics(sample, observed) || !sample.chargeCompleteKnown) return;
-  if (!sample.chargeComplete) {
-    completionLogged = false;
-    return;
-  }
-  if (completionLogged) return;
-  const int percent = sleepDisplayPercent ? *sleepDisplayPercent : paintedReading.load().percent;
-  completionLogged = append(Event::ChargeComplete, deviceName, nullptr, sample, &percent);
-}
-#endif
 
 }  // namespace BatteryDiagnosticLog
 

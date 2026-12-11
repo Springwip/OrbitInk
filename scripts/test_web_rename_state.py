@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the real simulator HTTP rename route with an isolated SD card.
 
-Run after: pio run -e simulator -j1
+Run after: pio run -e eego-a4-simulator -j1
 The fixtures need not contain readable books: rename must preserve their bytes
 and migrate valid bookmark/clipping records without parsing book content.
 """

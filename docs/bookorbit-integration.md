@@ -8,7 +8,7 @@ This guide documents OrbitInk's BookOrbit features. A compatible BookOrbit serve
 
 ## The BookOrbit Home theme
 
-![The BookOrbit Home theme's three pages on an Xteink X4: Home with the current book, streak, week, yearly goal and other books being read; Library with the catalog's Discover and Recently Added shelves and what is on the card; Statistics with a year of reading, a finish date, reading moments, totals and a highlight of the day](./images/bookorbit-home/overview.png)
+![The BookOrbit Home theme's three pages (captured on a button reader; the EEGO A4 lays them out for its larger screen): Home with the current book, streak, week, yearly goal and other books being read; Library with the catalog's Discover and Recently Added shelves and what is on the card; Statistics with a year of reading, a finish date, reading moments, totals and a highlight of the day](./images/bookorbit-home/overview.png)
 
 Choose **BookOrbit** in **Settings → Display → UI Theme**, and Home becomes three pages of tiles modeled on BookOrbit's own dashboard:
 
@@ -160,45 +160,9 @@ for a week.
 
 ### How faithful the timestamps are
 
-**On the X3 this section does not apply**: it has a clock chip, so every page event is
-stamped with the real time and lands exactly where it belongs.
-
-The X4 has no clock chip. Its clock stops whenever the device sleeps, and the firmware can
-only put it back to the last time it knew about at wake — so a page read at 20:00 can be
-recorded as if it happened at 08:20. Rather than upload that, the device records which
-_clock timeline_ each event belongs to and fixes the timestamps at upload time, using the
-error each sync measures against NTP. Two cases:
-
-- **With Settings → System → Device → Keep Clock While Asleep on**, the clock never stops,
-  so the only error is the oscillator's drift — a couple of minutes per 12 h. Each sync
-  measures that drift and spreads it across the events in proportion to when they
-  happened, so sessions land within seconds of reality. Nothing to think about. Note that
-  the drift is only corrected in the _uploaded stats_: the clock **shown** on screen stays
-  a minute or two off until the next WiFi connection resets it.
-- **With the option off**, accuracy depends on you syncing at least once per run — a run
-  being everything between two sleeps. A sync anchors the run's whole timeline, so every
-  session it uploads is placed correctly, including the ones read before it in that run.
-
-The friction points of leaving the option off:
-
-- **A run with no sync in it keeps a wrong timestamp for good.** Its sessions are dated
-  from the last time the device knew, which is where the _previous_ run ended — so they
-  pile up right after it. Read in the morning, sleep, read in the evening and sync only
-  then, and the morning session is the one that lands wrong, possibly on the previous day.
-  That is a real cost on the server side: BookOrbit's streaks and daily charts key off the
-  date, so a misdated session breaks a streak that you did not actually break.
-- **The order and the pacing are always right, only the anchor moves.** Gaps between pages
-  within a run are measured by a timer that keeps running, so a shifted block stays
-  internally exact — a session never appears to last longer or shorter than it did.
-- **It gets worse with each sleep, not with time.** Three runs without a sync means three
-  blocks stacked onto the same anchor, not a gradual smear.
-- **The cheap mitigation is a button.** Bind _BookOrbit Sync_ to the power button under
-  **Settings → Controls** and press it when you put the book down; one sync per run is all
-  the accuracy needs. It is also what drains the queue, so it costs nothing extra.
-  **Sync on Sleep** does the same every time the device sleeps, with no button to press.
-- **A flat battery or a firmware flash loses the clock entirely.** The sessions queued
-  before that still upload correctly as long as a sync happens in the same run, because
-  they are placed relative to that sync rather than by absolute time.
+The EEGO A4 has a battery-backed clock chip, so every page event is stamped with
+the real time and lands exactly where it belongs. **Settings → System → Device →
+Sync Now** sets that clock from the network.
 
 ## Browsing and downloading from the catalog
 
@@ -227,7 +191,7 @@ A server book list (a root section, the books of an author, series, collection, 
 - **Sort** — date added, title, author (by last name), recently read or series. The first row of the picker flips the direction (A-Z or Z-A); a newly picked order starts in its natural direction, newest first for dates.
 - **Filter** — all books, or only those that are unread, being read or finished on your BookOrbit account. The header then names the filter, and its count is the number of matching books.
 
-On the X3 and X4, **Left** opens Sort and **Right** opens Filter while **Up** and **Down** move through the list, as in the Library. On touch devices, the two buttons at the right of the header open them. Your server does the sorting and filtering, so a long list keeps paging exactly. The choice applies to the list you are in; opening a section again shows it in its own order.
+The two buttons at the right of the header open Sort and Filter. Your server does the sorting and filtering, so a long list keeps paging exactly. The choice applies to the list you are in; opening a section again shows it in its own order.
 
 When the Library's **List View** is **Expanded**, a book list is split into sections the way the Library splits its own: by first letter when sorted by title or author (where your server ranks it, by the author's last name), by day when sorted by date added, and by series when sorted by series. The second row of the Sort picker switches the List View between Expanded and Compact without leaving the catalog; it is the Library's setting, so the Library follows.
 
@@ -235,48 +199,19 @@ When the Library's **List View** is **Expanded**, a book list is split into sect
 
 In **On device** and **In progress**, Confirm opens the book in the reader instead of downloading it. **On device** is sorted by file name on the SD card and read a page at a time, so it lists every book, however many the card holds.
 
-On the X3 and X4, the reader restarts briefly before it opens the catalog and before each download, so the secure connection gets the memory it needs; leaving the catalog restarts it once more. A long listing keeps only the pages around the one on screen in memory and reloads the others from the SD card as you scroll back.
+When internal memory is short, the reader restarts briefly before it opens the catalog and before each download, so the secure connection gets the memory it needs; leaving the catalog restarts it once more. A long listing keeps only the pages around the one on screen in memory and reloads the others from the SD card as you scroll back.
 
 > If the catalog reports _"BookOrbit sent an unexpected reply"_, the server answered but not with the catalog API — usually a BookOrbit version without the KOReader catalog endpoints, a wrong server URL, or a reverse proxy/SSO layer intercepting `/api/v1/koreader/plugin/*`.
 
 ---
 
-## Clock on devices without a clock chip
+## Clock in the status bar
 
-The X4 has no battery-backed RTC, so upstream's status-bar clock never appeared on it and
-its settings were hidden. Here the clock reads the device's system clock instead, which is
-refreshed from NTP on every WiFi connection.
-
-To turn it on, open **Settings → Display → Status Bar** and put `Clock` in the left, center
-or right position; to see it while reading, add it to a reader bar under **Settings →
+To show the time, open **Settings → Display → Status Bar** and put `Clock` in the left,
+center or right position; to see it while reading, add it to a reader bar under **Settings →
 Reader → Status Bars**. `Date` works the same way. Then set **Settings → System → Device →
-Clock UTC Offset** and **Clock Format**. The time appears once the device has been connected
-to WiFi at least once — before that there is nothing to display. A clock you had turned on
-with the former **Hide Clock** setting is carried over.
-
-### Keeping the time through sleep, and what it costs
-
-By default the device releases its own power latch when it sleeps, which cuts power to
-everything including the timer that counts wall-clock time. The time is therefore lost at
-every sleep and only comes back at the next WiFi connection. **Settings → System → Device
-→ Keep Clock While Asleep** skips that release, so the board stays powered, the processor
-enters a genuine deep sleep, and the clock keeps running.
-
-It is off by default because it trades standby battery life for an almost always-correct clock (time will drift when device is not connected to WiFi for a long time).
-Before leaving it on, know that:
-
-- **the device no longer powers off completely when it sleeps.** It keeps drawing a small
-  current, so it will slowly discharge in a drawer instead of sitting indefinitely.
-- **the cost has only been spot-checked.** On an X4, twelve hours of sleep with the setting
-  enabled cost about 5% of battery, which extrapolates to roughly ten days of standby.
-  Over the same twelve hours the clock drifted two to three minutes, since it runs on an
-  internal RC oscillator rather than a crystal; the next WiFi connection resets it. Treat
-  both as one measurement rather than a specification, and watch your own battery over a
-  few days before relying on it.
-
-Turning the setting back off restores the stock behaviour exactly.
-
-It also decides how faithful your uploaded reading-session timestamps are — see
-[Reading statistics](#reading-statistics), which is the main reason to leave it on.
+Clock UTC Offset** and **Clock Format**. The EEGO A4 reads its clock chip, so the time
+survives sleep without any extra setting. A clock you had turned on with the former **Hide
+Clock** setting is carried over.
 
 ---

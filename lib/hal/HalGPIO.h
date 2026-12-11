@@ -67,17 +67,8 @@ class HalGPIO {
     unsigned long durationMs = 0;
   };
 
-  enum class DeviceType : uint8_t { X4, X3 };
-
- private:
-  DeviceType _deviceType = DeviceType::X4;
-
- public:
   HalGPIO() = default;
 
-  // Inline device type helpers for cleaner downstream checks
-  inline bool deviceIsX3() const { return _deviceType == DeviceType::X3; }
-  inline bool deviceIsX4() const { return _deviceType == DeviceType::X4; }
   bool isXteinkDevice() const;
 
   // True when the board's page buttons sit on the left/right screen edges

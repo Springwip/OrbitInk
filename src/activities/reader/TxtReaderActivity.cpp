@@ -914,9 +914,6 @@ void TxtReaderActivity::renderPage() {
   if (!deferred) {
     auto request = needsTextGrayscale && renderer.combinesGrayscaleBase() ? ReaderUtils::PageRefresh::GrayscaleBase
                                                                           : ReaderUtils::PageRefresh::Blocking;
-#if FREEINK_DEVICE_PICCO || FREEINK_DEVICE_STICKY
-    if (needsTextGrayscale) request = ReaderUtils::PageRefresh::GrayscaleBase;
-#endif
     ReaderUtils::displayWithRefreshCycle(renderer, pagesUntilFullRefresh, request);
   }
 

@@ -40,7 +40,7 @@ Response:
   "rssi": -45,
   "freeHeap": 123456,
   "uptime": 3600,
-  "device": "X4",
+  "device": "eego_a4",
   "serial": "Not found"
 }
 ```
@@ -53,7 +53,7 @@ Response:
 | `rssi` | number | Wi-Fi RSSI in dBm; `0` in AP mode |
 | `freeHeap` | number | Free heap in bytes |
 | `uptime` | number | Seconds since boot |
-| `device` | string | `"X3"` or `"X4"` hardware detection |
+| `device` | string | Board profile name (`"eego_a4"`; `"Simulator"` in the simulator) |
 | `serial` | string | Device serial number from eFuse, or `"Not found"` when unavailable |
 
 ## Diagnostics API
@@ -426,7 +426,7 @@ lists on the reader then), `423` during a WebSocket upload.
 
 ## OPDS Server API
 
-This fork's Xteink X3/X4 firmware has no OPDS browser, so these endpoints answer 404 there and the web settings page leaves its OPDS section out.
+A build compiled without the OPDS browser (`CROSSINK_APP_CAP_OPDS=0`) answers 404 on these endpoints and the web settings page leaves its OPDS section out. The EEGO A4 build includes it.
 
 ### `GET /api/opds`
 

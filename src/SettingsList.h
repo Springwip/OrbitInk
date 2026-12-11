@@ -645,11 +645,7 @@ inline constexpr size_t BASE_SETTINGS_CAPACITY = 112 + BASE_SETTINGS_SCALABLE_FO
                                                  (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
                                                  BASE_SETTINGS_EEGO_ENTRIES;
 
-#if FREEINK_DEVICE_PICCO
-inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 1;
-#else
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
-#endif
 
 inline size_t getBaseSettingsCapacity() {
   // The four tilt entries are inserted on every board, sensor or not, so saved tilt
@@ -980,9 +976,6 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   if (hasTiltSensitivitySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
   if (hasTiltNextPageOnlySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
   if (hasFrontButtons) addSettingByKey(settings, allSettings, "menuNavigation");
-#if FREEINK_DEVICE_PICCO
-  addSettingByKey(settings, allSettings, "slideSwitchAction");
-#endif
   return settings;
 }
 
@@ -1176,13 +1169,10 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
 #endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
-#if !FREEINK_DEVICE_PICCO
-  // Picco retains the vendor recovery slot and has no spare application slot.
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   addSettingByName(systemSettings, allSettings, StrId::STR_OTA_INCLUDE_PRERELEASES);
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_FIRMWARE_ROLLBACK, SettingAction::FirmwareRollback));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SETTINGS_BACKUPS, SettingAction::SettingsBackups));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));

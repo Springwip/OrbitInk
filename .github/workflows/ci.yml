@@ -152,13 +152,14 @@ jobs:
 
       - name: Apply the simulator cold-build overrides
         # The fetched simulator package needs an include-path fix (see the
-        # example file) and a few HAL shims it does not carry yet.
+        # example file), a few HAL shims it does not carry yet, and the EEGO A4
+        # board profile the scenarios run on.
         run: |
           cp platformio.local.example.ini platformio.local.ini
-          pio pkg install -e simulator
-          python3 test/integration/ci/patch_simulator_package.py
+          pio pkg install -e eego-a4-simulator
+          python3 test/integration/ci/patch_simulator_package.py eego-a4-simulator
 
-      - name: Build the simulator
+      - name: Build the EEGO A4 simulator
         # Two things platformio.ini leaves to macOS. On Linux the simulator
         # package computes MD5 with OpenSSL (CommonCrypto on macOS), which has to
         # be linked. And GNU ld pulls in the package's firmware_link_stubs.o,
@@ -168,7 +169,7 @@ jobs:
         # PlatformIO appends this variable to the environment's build_flags.
         env:
           PLATFORMIO_BUILD_FLAGS: -lcrypto -Wl,--allow-multiple-definition
-        run: pio run -e simulator
+        run: pio run -e eego-a4-simulator
 
       - name: Start the BookOrbit server
         # The book dock is a bind mount: the seeder fills it from the host and

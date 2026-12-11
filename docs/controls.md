@@ -5,29 +5,15 @@ nav_order: 6
 
 # Controls
 
-The **Controls** menu lets you decide what each button does and, on touchscreen
-devices, what each tap and swipe does while you read. You do not need to change
+The **Controls** menu lets you decide what each button does and what each tap
+and swipe does while you read. You do not need to change
 anything to start reading. The defaults work for most people.
 
-To open it, go to **Settings > Controls**. Some entries only appear on devices
-that have the matching hardware:
-
-| Entry | Where it appears |
-| ----- | ---------------- |
-| **Home Button** | Xteink X4 Pro (it has a Home key) |
-| **Power Button** | All devices |
-| **Front Buttons** | Button devices (Xteink X3 and X4) |
-| **Side Buttons** | All devices |
-| **Quick Actions** | All devices |
-| **Taps & Gestures** | Touchscreen devices (Sticky and X4 Pro) |
-| **Tilt Page Turn**, **Tilt Direction** | Devices with a tilt sensor (X3 and Sticky) |
-| **Menu navigation** | Button devices |
+To open it, go to **Settings > Controls**. On the EEGO A4 it holds **Power
+Button**, **Side Buttons** (the two page buttons), **Quick Actions** and **Taps &
+Gestures**.
 
 ## Settings Menu Layout
-
-### Home Button
-
-X4 Pro only. See [Home Button (X4 Pro)](#home-button-x4-pro) below.
 
 ### Power Button
 
@@ -36,30 +22,15 @@ X4 Pro only. See [Home Button (X4 Pro)](#home-button-x4-pro) below.
 - **Power + Up Combo** action
 - **Quick-return from Footnotes** (appears only after you assign **Footnotes** to a button)
 
-### Front Buttons
-
-- **Remap Buttons**
-- **Remap Buttons (Reader)**
-- **Orientation Aware** (**No**, **Nav Buttons**, or **All Buttons**)
-- **Long-press** behavior (in the reader only): **Off**, **Chapter Skip**, **Change Font Size**, or **Orientation Change**
-- **Long-press Back** action (in the reader only)
-- **Long-press Menu** action (in the reader only)
-
-> [!NOTE]
-> Some of these actions could work everywhere, but the front buttons mean
-> different things on different screens. So these actions only apply inside the
-> reader.
-
 ### Side Buttons
 
 - **Orientation Aware**
-- **Up + Down Combo** (X4 and touchscreen devices except EEGO)
 - **Left/Up** short-press and long-press actions
 - **Right/Down** short-press and long-press actions
 
 ### Taps & Gestures
 
-Touchscreen devices only. The two-finger entries need a screen that can
+The two-finger entries need a screen that can
 detect more than one finger at a time.
 
 - **Next Page**
@@ -69,11 +40,6 @@ detect more than one finger at a time.
 - **Tap to Hide Status Bar**
 - **Two-finger Swipe** (multi-touch only)
 - **Edge Gestures**
-
-### Menu navigation
-
-Button devices only. **Directional** is the default. Choose **Legacy** to get
-the older button behavior back in Settings and the Reader Menu.
 
 ### Next Page and Previous Page Gestures
 
@@ -216,14 +182,12 @@ Defaults:
 
 - Power **Short-press**: **Ignore**
 - Power **Long-press**: **Sleep/Wake**
-- **Long-press Back** (button devices, in the reader): **Browse Files**
-- **Long-press Menu** (button devices, in the reader): **Ignore**
 - **Power + Up Combo**: off
 
 Available actions include:
 
 - **Ignore**
-- **Sleep** (also available to the combo shortcuts and the Home button). On the
+- **Sleep** (also available to the combo shortcut). On the
   Power button this appears as **Sleep/Wake**, together with **Sleep** and
   **Wake**, which do only one of the two.
 - **Next Page**, **Previous Page**
@@ -234,7 +198,6 @@ Available actions include:
 - **Refresh Screen**
 - **Change Font**, **Guide Dots**, **Focus Reading**, **Dark Mode**
 - **Auto Page Turn**
-- **Tilt Page Turn** (devices with a tilt sensor)
 - **Sync Book**, **Nearby Position Sync**
 - **Library**, **Browse Files**
 - **File Transfer**, **Calibre Wireless**, **Join a Network**, **Create Hotspot**
@@ -243,13 +206,11 @@ Available actions include:
 - **Create Clipping**, **Look Up Word**
 - **Quick Lock**, **Quick Actions**
 - **Back/Home**, **Home/Reader**
-- **Toggle Frontlight** (devices with a frontlight)
-- **Toggle Touchscreen** (touchscreen devices)
+- **Toggle Frontlight** (units with a frontlight)
+- **Toggle Touchscreen**
 
-Not every list offers every action. For example, **Long-press Back** and
-**Long-press Menu** have no **Next Page**, **Previous Page**, or **Nearby
-Position Sync**, and the **Power + Up Combo** has no **Tilt Page Turn**. Actions
-for hardware your device does not have are hidden.
+Not every list offers every action. Actions for hardware your unit does not
+have, such as the frontlight, are hidden.
 
 Power short- and long-press actions are separate. A short press wakes the
 device only when its **Short-press** action is **Sleep/Wake** or **Wake**.
@@ -257,9 +218,8 @@ device only when its **Short-press** action is **Sleep/Wake** or **Wake**.
 device is awake. Holding Power always wakes a sleeping device. For the full
 startup instructions, see [Power On / Off](./user-guide.md#power-on--off).
 
-Assign **Library** to the Power button, **Long-press Back** or **Long-press
-Menu**, the combo shortcuts, the Home button, or Quick Actions to open the book
-list directly.
+Assign **Library** to the Power button, a side button, the combo shortcut, or
+Quick Actions to open the book list directly.
 
 ## Power + Up Shortcut
 
@@ -272,31 +232,12 @@ It can run most of the same actions as the Power button, including **Quick
 Lock**. The **Power + Volume Down** screenshot shortcut is separate and always
 works.
 
-## Up + Down Shortcut
+## Up + Down
 
-On the Xteink X4 and on touchscreen devices other than EEGO, **Settings >
-Controls > Side Buttons > Up + Down Combo** runs an action when you press both side buttons
-together. It is off by default. On a touchscreen device, if you have turned the
-reader touchscreen off, this combo does something else instead: it opens a menu
-so you can always turn the touchscreen back on.
-
-On **EEGO**, Up + Down is reserved for the device's hardware reset. It is not
-offered as a shortcut or Quick Actions trigger, on the device or in web settings.
-Previously saved Up + Down assignments do not run. If you disable the
-touchscreen, restarting the EEGO re-enables it automatically. This reboot
-recovery behavior applies only to EEGO.
-
-## Home Button (X4 Pro)
-
-The X4 Pro has a Home key. Open **Settings > Controls > Home Button** to set:
-
-- **In Reader**: **Enabled** or **Disabled**. When disabled, the Home key is
-  locked while you read, which helps avoid accidental presses.
-- **Tap** (default **Back/Home**)
-- **Double Tap** (default **Toggle Frontlight**)
-- **Long-press** (default **Reader Menu**)
-
-Each can also run any of the shortcut actions above, plus **Reader Menu**.
+On the **EEGO A4**, pressing both page buttons together is the device's hardware
+reset. It is not offered as a shortcut or Quick Actions trigger, on the device
+or in web settings, and previously saved Up + Down assignments do not run. If
+you disable the touchscreen, restarting the reader re-enables it automatically.
 
 ## Quick Actions Triggers
 
@@ -307,10 +248,8 @@ themselves cannot go in the menu.
 
 A shortcut can only belong to one thing. Choosing a trigger for Quick Actions
 replaces whatever that button press did before. The available triggers are
-short- or long-press Power, **Power + Up Combo**, **Up + Down Combo**, each
-side-button short or long press, and on X4 Pro, **Tap Home**, **Long-Press
-Home**, or **Double Tap Home**. Button devices can also use **Long-press Back**
-and **Long-press Menu**. EEGO does not offer **Up + Down Combo** as a trigger.
+short- or long-press Power, **Power + Up Combo**, and each side-button short or
+long press.
 
 ## Quick Lock
 
