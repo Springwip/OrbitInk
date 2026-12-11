@@ -8,7 +8,7 @@
 
 #include "AppCapabilities.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -32,15 +32,15 @@ const freeink::Icon& shelfIcon(const BookOrbitHomeShelfKind kind) {
     case BookOrbitHomeShelfKind::DISCOVER:
       break;
     case BookOrbitHomeShelfKind::RECENTLY_ADDED:
-      return icon_home_clock_24;
+      return HOME_ICON(clock);
     case BookOrbitHomeShelfKind::WANT_TO_READ:
-      return icon_home_bookmark_24;
+      return HOME_ICON(bookmark);
     case BookOrbitHomeShelfKind::COLLECTION:
-      return icon_home_collection_24;
+      return HOME_ICON(collection);
     case BookOrbitHomeShelfKind::SMART_SCOPE:
-      return icon_home_scope_24;
+      return HOME_ICON(scope);
   }
-  return icon_home_shuffle_24;
+  return HOME_ICON(shuffle);
 }
 
 // A cover of the shelf, with the check of a book already on the card.
@@ -56,7 +56,7 @@ void drawShelfCover(const BookOrbitHomePageContext& context, const BookOrbitHome
   const int markY = slot.y + ORBITINK_UI_PX(3);
   renderer.fillRoundedRect(markX, markY, kMarkSize, kMarkSize, kMarkSize / 2, Color::White);
   renderer.drawRoundedRect(markX, markY, kMarkSize, kMarkSize, 1, kMarkSize / 2, true);
-  drawLucideIcon(renderer, icon_home_check_24, markX, markY);
+  drawLucideIcon(renderer, HOME_ICON(check), markX, markY);
 }
 
 // How many books a tile this size has room for. A one-row tile has them in book rows,
@@ -102,7 +102,7 @@ void drawShelfCell(const BookOrbitHomePageContext& context, const Rect& tile, co
   const BookOrbitHomeTiles& tiles = context.tiles;
   tiles.drawTileFrame(tile);
   tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(6), BookOrbitHomeText::shelfTitle(source),
-                   tile.width - ORBITINK_UI_PX(2) * kPad, true);
+                   tile.width - 2 * kPad, true);
   if (fetched == nullptr || fetched->count == 0) return;
   const BookOrbitHomeShelf& shelf = *fetched;
   // A book row's cover, so that the cell shares its file with the bands.

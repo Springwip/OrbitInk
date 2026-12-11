@@ -18,8 +18,12 @@ constexpr int kGap = ORBITINK_UI_PX(8);
 constexpr int kPad = ORBITINK_UI_PX(12);
 constexpr int kColumns = BookOrbitHomePages::kColumns;
 constexpr int kRowCount = BookOrbitHomePages::kRows;
-constexpr int kIconSize = 24;                 // the icons in tile headers
-constexpr int kBookPad = ORBITINK_UI_PX(13);  // inside the current book's tile
+constexpr int kIconSize = ORBITINK_UI_DENSITY_HIGH ? 32 : 24;
+// The hand-drawn 24 px bitmaps (streak, time of day) have no larger copy: they are
+// centred in the icon's place.
+constexpr int kRawIconSize = 24;
+constexpr int kRawIconInset = (kIconSize - kRawIconSize) / 2;  // the icons in tile headers
+constexpr int kBookPad = ORBITINK_UI_PX(13);                   // inside the current book's tile
 constexpr int kBookRowHeaderHeight = ORBITINK_UI_PX(33);
 constexpr int kBookRowCoverInset = ORBITINK_UI_PX(10);
 constexpr int kShelfCoverTop = ORBITINK_UI_PX(36);

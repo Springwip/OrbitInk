@@ -7,7 +7,7 @@
 
 #include "AppCapabilities.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -41,8 +41,8 @@ void HighlightWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   if (!hasHighlight(context.model)) return;
   const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
   const Size size = at.size();
-  drawLucideIcon(renderer, icon_home_quote_24, tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(6));
-  const int textWidth = tile.width - ORBITINK_UI_PX(2) * kPad;
+  drawLucideIcon(renderer, HOME_ICON(quote), tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(6));
+  const int textWidth = tile.width - 2 * kPad;
   if (size == Size::S1x1) {
     const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
     int y = tile.y + ORBITINK_UI_PX(32);

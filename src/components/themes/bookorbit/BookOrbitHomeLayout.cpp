@@ -20,7 +20,7 @@ constexpr int kShelfBottomReserve = kRingOutset + 4;
 
 int shelfCoverWidth(const Rect& tile, const int count) {
   return std::min((tile.height - kShelfCoverTop - kShelfCaptionHeight - kShelfBottomReserve) * 2 / 3,
-                  (tile.width - ORBITINK_UI_PX(2) * kPad - (count - 1) * kGap) / count);
+                  (tile.width - 2 * kPad - (count - 1) * kGap) / count);
 }
 }  // namespace
 
@@ -66,14 +66,14 @@ Rect bookColumnRect(const Grid& grid, const Rect& tile, const int index, const i
 }
 
 Rect heroCoverRect(const Rect& tile) {
-  const int height = tile.height - ORBITINK_UI_PX(2) * kBookPad;
+  const int height = tile.height - 2 * kBookPad;
   return Rect{tile.x + kBookPad, tile.y + kBookPad, height * 2 / 3, height};
 }
 
 Rect squareHeroCoverRect(const Rect& tile) {
   constexpr int kTextHeight = ORBITINK_UI_PX(52);  // a title and an author under the cover
-  const int height = std::min(tile.height - ORBITINK_UI_PX(2) * kBookPad - kTextHeight,
-                              (tile.width - ORBITINK_UI_PX(2) * kBookPad) / 2 * 3 / 2);
+  const int height = std::min(tile.height - 2 * kBookPad - kTextHeight,
+                              (tile.width - 2 * kBookPad) / 2 * 3 / 2);
   return Rect{tile.x + kBookPad, tile.y + kBookPad, height * 2 / 3, height};
 }
 
@@ -86,7 +86,7 @@ Rect rowCoverRect(const Rect& row) {
 // title's last pixels to end above it, and the neighbouring cover to start clear of it.
 Rect shelfCoverRect(const Rect& tile, const int index, const int count) {
   const int width = shelfCoverWidth(tile, count);
-  const int gap = count > 1 ? (tile.width - ORBITINK_UI_PX(2) * kPad - count * width) / (count - 1) : 0;
+  const int gap = count > 1 ? (tile.width - 2 * kPad - count * width) / (count - 1) : 0;
   return Rect{tile.x + kPad + index * (width + gap), tile.y + kShelfCoverTop, width,
               width * 3 / 2 + kShelfCaptionHeight};
 }

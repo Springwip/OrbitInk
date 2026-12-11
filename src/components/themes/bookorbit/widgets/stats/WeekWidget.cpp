@@ -31,7 +31,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const Size size = at.size();
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, total, nullptr, tr(STR_HOME_THIS_WEEK));
-    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - ORBITINK_UI_PX(2) * kPad, 24},
+    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24},
                           reading.weekMinutes.data(), 7, 6, nullptr, 8);
     return;
   }
@@ -45,7 +45,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char perDay[16];
   formatCompactReadingDuration(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
   snprintf(average, sizeof(average), "%s %s", tr(STR_STATS_DAILY_AVG_LBL), reading.weekTotal > 0 ? perDay : "-");
-  const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - ORBITINK_UI_PX(2) * kPad,
+  const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {
     case Size::S1x1:

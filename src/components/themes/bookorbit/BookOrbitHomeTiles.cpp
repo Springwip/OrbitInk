@@ -132,7 +132,7 @@ void BookOrbitHomeTiles::drawTileHeader(const Rect& tile, const char* title, con
 
 void BookOrbitHomeTiles::drawTileFooter(const Rect& tile, const char* text) const {
   drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26), text,
-             tile.width - ORBITINK_UI_PX(2) * kPad);
+             tile.width - 2 * kPad);
 }
 
 void BookOrbitHomeTiles::drawDot(const int left, const int top, const int radius, const bool filled) const {
@@ -147,7 +147,7 @@ void BookOrbitHomeTiles::drawDot(const int left, const int top, const int radius
 void BookOrbitHomeTiles::drawBigValue(const Rect& tile, const char* value, const char* unit, const int top) const {
   const int y = tile.y + top;
   const int fontId =
-      renderer.getTextWidth(kBigFontId, value, EpdFontFamily::BOLD) <= tile.width - ORBITINK_UI_PX(2) * kPad
+      renderer.getTextWidth(kBigFontId, value, EpdFontFamily::BOLD) <= tile.width - 2 * kPad
           ? kBigFontId
           : UI_12_FONT_ID;
   const int valueY = y + kBigValueBaseline - renderer.getFontAscenderSize(fontId);
@@ -192,8 +192,8 @@ void BookOrbitHomeTiles::drawColumnChart(const Rect& area, const uint32_t* value
                                          const bool labelValues) const {
   const int barWidth = std::min(maxBarWidth, (area.width - (count - 1) * 6) / count);
   const int gap = count > 1 ? (area.width - count * barWidth) / (count - 1) : 0;
-  const int labelHeight = initials != nullptr ? 21 : 0;
-  const int valueHeight = labelValues ? 21 : 0;
+  const int labelHeight = initials != nullptr ? ORBITINK_UI_PX(21) : 0;
+  const int valueHeight = labelValues ? ORBITINK_UI_PX(21) : 0;
   const int base = area.y + area.height - labelHeight;
   const int chartHeight = base - area.y - valueHeight;
   uint32_t highest = 1;
@@ -226,12 +226,12 @@ void BookOrbitHomeTiles::drawMetrics(const Rect& tile, const char* const* values
 void BookOrbitHomeTiles::drawMetricColumns(const Rect& tile, const int valueY, const int ruleTop, const int ruleBottom,
                                            const char* const* values, const char* const* labels,
                                            const int count) const {
-  const int columnWidth = (tile.width - ORBITINK_UI_PX(2) * kPad) / count;
+  const int columnWidth = (tile.width - 2 * kPad) / count;
   for (int i = 0; i < count; i++) {
     const int x = tile.x + kPad + i * columnWidth;
     if (i > 0) renderer.drawLine(x - 9, ruleTop, x - 9, ruleBottom);
     renderer.drawText(UI_12_FONT_ID, x, valueY, values[i], true, EpdFontFamily::BOLD);
-    drawFitted(SMALL_FONT_ID, x, valueY + 30, labels[i], columnWidth - 12);
+    drawFitted(SMALL_FONT_ID, x, valueY + ORBITINK_UI_PX(30), labels[i], columnWidth - ORBITINK_UI_PX(12));
   }
 }
 

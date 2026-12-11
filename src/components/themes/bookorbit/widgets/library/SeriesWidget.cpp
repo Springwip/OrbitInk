@@ -6,7 +6,7 @@
 #include <cstdio>
 
 #include "LinkTile.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -27,7 +27,7 @@ class SeriesWidget final : public BookOrbitHomeWidget {
 
 void SeriesWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
-  drawLink(context, at, tr(STR_HOME_SERIES), icon_home_series_24, snapshot ? snapshot->series : -1, nullptr,
+  drawLink(context, at, tr(STR_HOME_SERIES), HOME_ICON(series), snapshot ? snapshot->series : -1, nullptr,
            tr(STR_BROWSE));
 }
 

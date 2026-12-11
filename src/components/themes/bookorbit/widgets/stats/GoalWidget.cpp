@@ -7,7 +7,7 @@
 
 #include "AppCapabilities.h"
 #include "activities/reader/GlobalReadingStats.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -89,8 +89,8 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   if (!snapshot || snapshot->goalBooks <= 0) {
     char value[12];
     formatCount(model.data.stats ? model.data.stats->completedBooks : 0, value, sizeof(value));
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_trophy_24, value, nullptr, tr(STR_HOME_FINISHED));
-    tiles.drawTileHeader(tile, tr(STR_HOME_FINISHED), &icon_home_trophy_24);
+    if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(trophy), value, nullptr, tr(STR_HOME_FINISHED));
+    tiles.drawTileHeader(tile, tr(STR_HOME_FINISHED), &HOME_ICON(trophy));
     tiles.drawBigValue(tile, value, tr(STR_HOME_BOOKS));
     tiles.drawTileFooter(tile, tr(STR_HOME_ON_THIS_DEVICE));
     return;
@@ -103,9 +103,9 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   if (size == Size::S1x1) {
     char value[24];
     snprintf(value, sizeof(value), "%ld/%d", static_cast<long>(completed), goal);
-    return tiles.drawCell(tile, &icon_home_trophy_24, value, nullptr, title);
+    return tiles.drawCell(tile, &HOME_ICON(trophy), value, nullptr, title);
   }
-  tiles.drawTileHeader(tile, title, &icon_home_trophy_24);
+  tiles.drawTileHeader(tile, title, &HOME_ICON(trophy));
   char value[12];
   snprintf(value, sizeof(value), "%ld", static_cast<long>(completed));
   char unit[32];
@@ -120,7 +120,7 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   }
 
   const float progress = static_cast<float>(completed) / static_cast<float>(goal);
-  const int innerWidth = tile.width - ORBITINK_UI_PX(2) * kPad;
+  const int innerWidth = tile.width - 2 * kPad;
   switch (size) {
     case Size::S1x1:
     case Size::S2x1:

@@ -31,12 +31,12 @@ constexpr int kBookRadius = ORBITINK_UI_PX(12);
 void drawCenteredText(GfxRenderer& renderer, const Rect& tile, const char* text, const bool black) {
   constexpr auto kBold = EpdFontFamily::BOLD;
   const int width = renderer.getTextWidth(UI_12_FONT_ID, text, kBold);
-  if (width <= tile.width - ORBITINK_UI_PX(2) * kPad) {
+  if (width <= tile.width - 2 * kPad) {
     renderer.drawText(UI_12_FONT_ID, tile.x + (tile.width - width) / 2, tile.y + tile.height / 2 - 15, text, black,
                       kBold);
     return;
   }
-  const auto lines = renderer.wrappedText(UI_10_FONT_ID, text, tile.width - ORBITINK_UI_PX(2) * kPad, 3, kBold);
+  const auto lines = renderer.wrappedText(UI_10_FONT_ID, text, tile.width - 2 * kPad, 3, kBold);
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   int y = tile.y + (tile.height - static_cast<int>(lines.size()) * lineHeight) / 2;
   for (const auto& line : lines) {
@@ -134,7 +134,7 @@ void drawBookSquare(const BookOrbitHomePageContext& context, const Rect& tile, c
     tiles.drawFitted(SMALL_FONT_ID, x, slot.y + ORBITINK_UI_PX(72), left, width, false, false);
   }
 
-  const int textWidth = tile.width - ORBITINK_UI_PX(2) * kBookPad;
+  const int textWidth = tile.width - 2 * kBookPad;
   const int y = slot.y + slot.height + ORBITINK_UI_PX(4);
   tiles.drawFitted(UI_10_FONT_ID, tile.x + kBookPad, y, bookTitle(book), textWidth, true, false);
   if (!book.author.empty()) {

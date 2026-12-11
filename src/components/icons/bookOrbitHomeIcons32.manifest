@@ -1,0 +1,20 @@
+# The same icons at 32 px for the high-density UI (Metalio E-Ink 4 Plus). Separate so the 24 px header stays byte-identical.
+# python3 scripts/generate_icons.py --library tabler --manifest src/components/icons/bookOrbitHomeIcons32.manifest --sizes 32 --out src/components/icons/bookOrbitHomeIcons32.h
+home_trophy = trophy
+home_refresh = refresh
+home_cloud_down = cloud-down
+home_calendar = calendar-event
+home_award = award
+home_quote = quote
+home_shuffle = arrows-shuffle
+home_clock = clock
+home_books = books
+home_authors = feather
+home_series = stack-2
+home_card = device-sd-card
+home_check = check
+home_prev = chevron-left
+home_next = chevron-right
+home_bookmark = bookmark
+home_collection = folder-open
+home_scope = aperture

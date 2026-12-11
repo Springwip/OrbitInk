@@ -17,6 +17,8 @@ namespace {
 using Size = BookOrbitHomeSize;
 using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kPad;
+using BookOrbitHomeLayout::kRawIconInset;
+using BookOrbitHomeLayout::kRawIconSize;
 using BookOrbitHomeText::copyInitial;
 
 constexpr int kDotRadius = ORBITINK_UI_PX(7);
@@ -88,12 +90,13 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   const Size size = at.size();
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, value, unit, tr(STR_HOME_STREAK));
-    renderer.drawIcon(StreakIcon, tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(8), kIconSize, kIconSize);
+    renderer.drawIcon(StreakIcon, tile.x + kPad - 2 + kRawIconInset, tile.y + ORBITINK_UI_PX(8) + kRawIconInset,
+                      kRawIconSize, kRawIconSize);
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_STREAK));
-  renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize, tile.y + ORBITINK_UI_PX(7), kIconSize,
-                    kIconSize);
+  renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize + kRawIconInset,
+                    tile.y + ORBITINK_UI_PX(7) + kRawIconInset, kRawIconSize, kRawIconSize);
 
   char best[32];
   snprintf(best, sizeof(best), "%u %s", static_cast<unsigned>(reading.longestStreak), tr(STR_HOME_BEST_STREAK));
@@ -101,7 +104,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
     case Size::S1x1:
     case Size::S2x1:
       tiles.drawBigValue(tile, value, unit);
-      drawSevenDots(context, tile.x + kPad, tile.width - ORBITINK_UI_PX(2) * kPad,
+      drawSevenDots(context, tile.x + kPad, tile.width - 2 * kPad,
                     tile.y + tile.height - ORBITINK_UI_PX(17), false);
       return;
     case Size::S4x1: {
@@ -114,7 +117,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
     case Size::S2x2:
       tiles.drawBigValue(tile, value, unit);
       drawCalendar(context,
-                   Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(70), tile.width - ORBITINK_UI_PX(2) * kPad,
+                   Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(70), tile.width - 2 * kPad,
                         tile.height - ORBITINK_UI_PX(70) - 32},
                    4);
       tiles.drawTileFooter(tile, best);

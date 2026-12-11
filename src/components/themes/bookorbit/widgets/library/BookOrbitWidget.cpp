@@ -8,7 +8,7 @@
 #include <ctime>
 
 #include "AppCapabilities.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -46,7 +46,7 @@ void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
   const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
   const int y = tile.y + ORBITINK_UI_PX(37);
   if (!snapshot) {
-    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, y, tr(STR_HOME_NOT_SYNCED), tile.width - ORBITINK_UI_PX(2) * kPad);
+    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, y, tr(STR_HOME_NOT_SYNCED), tile.width - 2 * kPad);
     return;
   }
   char age[16];
@@ -54,7 +54,7 @@ void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
   if (age[0] == '\0') return;
   char text[32];
   snprintf(text, sizeof(text), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
-  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - ORBITINK_UI_PX(2) * kPad, true);
+  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - 2 * kPad, true);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {
@@ -70,8 +70,8 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   const BookOrbitHomeModel& model = context.model;
   const Size size = at.size();
   if (!model.hasAccount) {
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_books_24, nullptr, nullptr, tr(STR_LIBRARY));
-    tiles.drawTileHeader(tile, tr(STR_LIBRARY), &icon_home_books_24);
+    if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(books), nullptr, nullptr, tr(STR_LIBRARY));
+    tiles.drawTileHeader(tile, tr(STR_LIBRARY), &HOME_ICON(books));
     tiles.drawTileFooter(tile, tr(STR_BROWSE));
     return;
   }
@@ -79,9 +79,9 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   if (size == Size::S1x1) {
     char age[16] = "-";
     if (snapshot) formatSyncAge(*snapshot, age, sizeof(age));
-    return tiles.drawCell(tile, &icon_home_refresh_24, age[0] != '\0' ? age : "-", nullptr, tr(STR_BOOKORBIT));
+    return tiles.drawCell(tile, &HOME_ICON(refresh), age[0] != '\0' ? age : "-", nullptr, tr(STR_BOOKORBIT));
   }
-  tiles.drawTileHeader(tile, tr(STR_BOOKORBIT), &icon_home_refresh_24);
+  tiles.drawTileHeader(tile, tr(STR_BOOKORBIT), &HOME_ICON(refresh));
   drawSyncAge(context, tile);
   tiles.drawTileFooter(tile, tr(STR_HOME_SYNC_NOW));
   if (!snapshot || snapshot->displayName[0] == '\0') return;
@@ -98,7 +98,7 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       break;
   }
   tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(68), snapshot->displayName,
-                   tile.width - ORBITINK_UI_PX(2) * kPad);
+                   tile.width - 2 * kPad);
   if (size != Size::S4x2) return;
   char books[12] = "-";
   if (snapshot->totalBooks >= 0) formatCount(static_cast<uint32_t>(snapshot->totalBooks), books, sizeof(books));

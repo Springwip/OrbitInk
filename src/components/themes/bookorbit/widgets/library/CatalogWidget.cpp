@@ -9,7 +9,7 @@
 #include "AppCapabilities.h"
 #include "LinkTile.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -41,7 +41,7 @@ void catalogParts(const BookOrbitHomeTile& at, Rect parts[3]) {
   if (at.size() == Size::S4x1) {
     const int width = tile.width / 3;
     for (int i = 0; i < 3; i++)
-      parts[i] = Rect{tile.x + i * width, tile.y, i == 2 ? tile.width - ORBITINK_UI_PX(2) * width : width, tile.height};
+      parts[i] = Rect{tile.x + i * width, tile.y, i == 2 ? tile.width - 2 * width : width, tile.height};
     return;
   }
   const int half = tile.height / 2;
@@ -70,19 +70,19 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
   const Size size = at.size();
   if (!catalogHasParts(size)) {
     if (size != Size::S2x2) {
-      return drawLink(context, at, tr(STR_HOME_CATALOG), icon_home_books_24, snapshot->totalBooks, tr(STR_HOME_BOOKS),
+      return drawLink(context, at, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
                       collections);
     }
     tiles.drawTileFrame(tile);
-    drawLinkBody(context, tile, tr(STR_HOME_CATALOG), icon_home_books_24, snapshot->totalBooks, tr(STR_HOME_BOOKS),
+    drawLinkBody(context, tile, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
                  collections);
     // Under the number, what else the catalog is browsed by.
     const struct {
       const freeink::Icon& icon;
       const char* name;
       int32_t value;
-    } rows[] = {{icon_home_authors_24, tr(STR_HOME_AUTHORS), snapshot->authors},
-                {icon_home_series_24, tr(STR_HOME_SERIES), snapshot->series}};
+    } rows[] = {{HOME_ICON(authors), tr(STR_HOME_AUTHORS), snapshot->authors},
+                {HOME_ICON(series), tr(STR_HOME_SERIES), snapshot->series}};
     int y = tile.y + ORBITINK_UI_PX(82);
     for (const auto& row : rows) {
       drawLucideIcon(renderer, row.icon, tile.x + kPad, y);
@@ -106,11 +106,10 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
       renderer.drawLine(tile.x + kPad, part.y, tile.x + tile.width - kPad - 1, part.y);
     }
   }
-  drawLinkBody(context, parts[0], tr(STR_HOME_CATALOG), icon_home_books_24, snapshot->totalBooks, tr(STR_HOME_BOOKS),
+  drawLinkBody(context, parts[0], tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
                collections);
-  drawLinkBody(context, parts[1], tr(STR_HOME_AUTHORS), icon_home_authors_24, snapshot->authors, nullptr,
-               tr(STR_BROWSE));
-  drawLinkBody(context, parts[2], tr(STR_HOME_SERIES), icon_home_series_24, snapshot->series, nullptr, tr(STR_BROWSE));
+  drawLinkBody(context, parts[1], tr(STR_HOME_AUTHORS), HOME_ICON(authors), snapshot->authors, nullptr, tr(STR_BROWSE));
+  drawLinkBody(context, parts[2], tr(STR_HOME_SERIES), HOME_ICON(series), snapshot->series, nullptr, tr(STR_BROWSE));
 }
 
 void CatalogWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,

@@ -20,7 +20,7 @@ void drawLinkBody(const BookOrbitHomePageContext& context, const Rect& area, con
                   const int valueTop) {
   const BookOrbitHomeTiles& tiles = context.tiles;
   tiles.drawFitted(UI_10_FONT_ID, area.x + kPad, area.y + ORBITINK_UI_PX(7), title,
-                   area.width - ORBITINK_UI_PX(3) * kPad - kIconSize, true);
+                   area.width - 3 * kPad - kIconSize, true);
   drawLucideIcon(context.renderer, icon, area.x + area.width - kPad - kIconSize, area.y + ORBITINK_UI_PX(7));
   if (value >= 0) {
     char number[12];

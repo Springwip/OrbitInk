@@ -18,7 +18,7 @@
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
@@ -729,9 +729,9 @@ void BookOrbitHomeUi::drawNavigation(const int page) const {
   // ends the edit; a drawing has only the middle.
   const int currentPage = stops.currentPageIndex();
   const int y = renderer.getScreenHeight() - 40;
-  if (!drawing() && (editing() || currentPage > 0)) drawLucideIcon(renderer, icon_home_prev_24, kMargin + 2, y + 8);
+  if (!drawing() && (editing() || currentPage > 0)) drawLucideIcon(renderer, HOME_ICON(prev), kMargin + 2, y + 8);
   if (!drawing() && (editing() || currentPage < stops.pageCount() - 1)) {
-    drawLucideIcon(renderer, icon_home_next_24, renderer.getScreenWidth() - kMargin - 26, y + 8);
+    drawLucideIcon(renderer, HOME_ICON(next), renderer.getScreenWidth() - kMargin - 26, y + 8);
   }
   char name[BookOrbitHomePages::kNameSize];
   if (editing() || drawing()) {

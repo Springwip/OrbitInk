@@ -6,7 +6,7 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -47,8 +47,8 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char books[12] = "-";
   if (model.cardBookCount >= 0) snprintf(books, sizeof(books), "%ld", static_cast<long>(model.cardBookCount));
   const Size size = at.size();
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_card_24, books, nullptr, tr(STR_HOME_ON_CARD));
-  tiles.drawTileHeader(tile, tr(STR_HOME_ON_CARD), &icon_home_card_24);
+  if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(card), books, nullptr, tr(STR_HOME_ON_CARD));
+  tiles.drawTileHeader(tile, tr(STR_HOME_ON_CARD), &HOME_ICON(card));
   char server[12];
   snprintf(server, sizeof(server), "%ld", static_cast<long>(model.serverBookCount));
   const char* values[] = {books, server};
@@ -71,7 +71,7 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   if (tall) {
     constexpr int kBarHeight = ORBITINK_UI_PX(14);
     tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26) - 10 - kBarHeight,
-                          tile.width - ORBITINK_UI_PX(2) * kPad, kBarHeight, fraction);
+                          tile.width - 2 * kPad, kBarHeight, fraction);
     tiles.drawTileFooter(tile, space);
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(fraction * 100.0f + 0.5f));
@@ -81,7 +81,7 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   }
   constexpr int kBarHeight = ORBITINK_UI_PX(10);
   const int barY = tile.y + tile.height - kPad - kBarHeight;
-  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - ORBITINK_UI_PX(2) * kPad - textWidth - 8, kBarHeight,
+  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - 2 * kPad - textWidth - 8, kBarHeight,
                         fraction);
   renderer.drawText(SMALL_FONT_ID, tile.x + tile.width - kPad - textWidth,
                     barY + (kBarHeight - renderer.getLineHeight(SMALL_FONT_ID)) / 2, space);

@@ -21,6 +21,8 @@ namespace {
 using Size = BookOrbitHomeSize;
 using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kPad;
+using BookOrbitHomeLayout::kRawIconInset;
+using BookOrbitHomeLayout::kRawIconSize;
 using BookOrbitHomeText::formatHours;
 
 // Each moment's bar over its icon. percentAbove writes each moment's share over its bar,
@@ -46,7 +48,7 @@ void drawMoments(const BookOrbitHomePageContext& context, const Rect& tile, cons
   const auto& seconds = context.model.reading.timeOfDaySeconds;
   const uint64_t total = std::accumulate(seconds.begin(), seconds.end(), uint64_t{0});
   const uint32_t highest = std::max<uint32_t>(1, *std::max_element(seconds.begin(), seconds.end()));
-  const int columnWidth = (tile.width - ORBITINK_UI_PX(2) * kPad) / static_cast<int>(seconds.size());
+  const int columnWidth = (tile.width - 2 * kPad) / static_cast<int>(seconds.size());
   constexpr int kLineHeight = ORBITINK_UI_PX(21);
   const int base = tile.y + tile.height - kIconSize - 8 - (style.hours ? kLineHeight : 0);
   const int chartTop = tile.y + ORBITINK_UI_PX(36) + (style.percentAbove ? kLineHeight : 0);
@@ -66,7 +68,7 @@ void drawMoments(const BookOrbitHomePageContext& context, const Rect& tile, cons
       iconX = x + (columnWidth - kIconSize - 4 - percentWidth) / 2;
       renderer.drawText(SMALL_FONT_ID, iconX + kIconSize + 4, base + 6, percent);
     }
-    renderer.drawIcon(momentIcon(i), iconX, base + 4, kIconSize, kIconSize);
+    renderer.drawIcon(momentIcon(i), iconX + kRawIconInset, base + 4 + kRawIconInset, kRawIconSize, kRawIconSize);
     if (style.hours) {
       char hours[16];
       formatHours(seconds[i] / 3600u, hours, sizeof(hours));
@@ -96,8 +98,8 @@ void TimeOfDayWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       tiles.drawCell(tile, nullptr, share, nullptr,
                      total > 0 ? I18n::getInstance().get(kMomentNames[favourite]) : tr(STR_HOME_TIME_OF_DAY));
       if (total > 0)
-        context.renderer.drawIcon(momentIcon(favourite), tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(8), kIconSize,
-                                  kIconSize);
+        context.renderer.drawIcon(momentIcon(favourite), tile.x + kPad - 2 + kRawIconInset,
+                                  tile.y + ORBITINK_UI_PX(8) + kRawIconInset, kRawIconSize, kRawIconSize);
       return;
     }
     case Size::S2x1:

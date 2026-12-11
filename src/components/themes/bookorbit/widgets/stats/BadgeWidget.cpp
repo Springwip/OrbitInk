@@ -6,7 +6,7 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -29,20 +29,20 @@ void BadgeWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
   const Size size = at.size();
   const bool hasBadge = context.model.snapshot && context.model.snapshot->badgeThreshold > 0;
   if (!hasBadge) {
-    if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, "-", nullptr, tr(STR_HOME_NEXT_BADGE));
-    return tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
+    if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(award), "-", nullptr, tr(STR_HOME_NEXT_BADGE));
+    return tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &HOME_ICON(award));
   }
   const BookOrbitHomeSnapshot& snapshot = *context.model.snapshot;
   const float progress = static_cast<float>(snapshot.badgeProgress) / static_cast<float>(snapshot.badgeThreshold);
   char percent[8];
   snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(std::min(1.0f, progress) * 100.0f));
-  if (size == Size::S1x1) return tiles.drawCell(tile, &icon_home_award_24, percent, nullptr, snapshot.badgeName);
+  if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(award), percent, nullptr, snapshot.badgeName);
 
-  tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &icon_home_award_24);
+  tiles.drawTileHeader(tile, tr(STR_HOME_NEXT_BADGE), &HOME_ICON(award));
   char counts[24];
   snprintf(counts, sizeof(counts), tr(STR_HOME_BADGE_PROGRESS_FORMAT), static_cast<unsigned>(snapshot.badgeProgress),
            static_cast<unsigned>(snapshot.badgeThreshold));
-  const int innerWidth = tile.width - ORBITINK_UI_PX(2) * kPad;
+  const int innerWidth = tile.width - 2 * kPad;
   switch (size) {
     case Size::S1x1:
     case Size::S2x1: {

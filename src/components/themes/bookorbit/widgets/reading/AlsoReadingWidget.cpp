@@ -8,7 +8,7 @@
 
 #include "AppCapabilities.h"
 #include "components/UiAppHelpers.h"
-#include "components/icons/bookOrbitHomeIcons.h"
+#include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -104,7 +104,7 @@ void drawBookRow(const BookOrbitHomePageContext& context, const Rect& row, const
   const bool narrow = row.width < 200;
   tiles.drawFitted(narrow ? SMALL_FONT_ID : UI_10_FONT_ID, x, row.y + ORBITINK_UI_PX(4), rowTitle(book), width, true);
   if (!narrow && !book.onCard)
-    drawLucideIcon(context.renderer, icon_home_cloud_down_24, right - 66, row.y + ORBITINK_UI_PX(28));
+    drawLucideIcon(context.renderer, HOME_ICON(cloud_down), right - 66, row.y + ORBITINK_UI_PX(28));
   if (book.progress < 0.0f) return;
   char percent[8];
   formatPercent(book.progress, percent, sizeof(percent));
@@ -130,7 +130,7 @@ void drawAlsoReadingCell(const BookOrbitHomePageContext& context, const Rect& ti
     formatPercent(book.progress, percent, sizeof(percent));
     tiles.drawFitted(SMALL_FONT_ID, x, slot.y, percent, tile.x + tile.width - kPad - x, true);
   }
-  if (!book.onCard) drawLucideIcon(context.renderer, icon_home_cloud_down_24, x, slot.y + slot.height - kIconSize);
+  if (!book.onCard) drawLucideIcon(context.renderer, HOME_ICON(cloud_down), x, slot.y + slot.height - kIconSize);
   tiles.drawTileFooter(tile, rowTitle(book));
 }
 
@@ -154,7 +154,7 @@ void AlsoReadingWidget::draw(const BookOrbitHomePageContext& context, const Book
   const int linkWidth = context.renderer.getTextWidth(SMALL_FONT_ID, link);
   tiles.drawTileFrame(tile);
   tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(7), tr(STR_HOME_ALSO_READING),
-                   tile.width - ORBITINK_UI_PX(3) * kPad - linkWidth, true);
+                   tile.width - 3 * kPad - linkWidth, true);
   // At the title's height, which centres it in the ring alsoReadingLinkRect() draws.
   tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(7), link);
   for (int i = 0; i < alsoReadingRowCount(model, size); i++) {
