@@ -169,6 +169,4 @@ for workflow in ["release.yml", "release_candidate.yml"]:
 # Upstream also copies the template to its GitHub Pages source; this fork attaches it to
 # the release only (see release.yml).
 assert "--template-output-dir \"release-firmware/language-template\"" in (root / ".github/workflows/release.yml").read_text()
-assert "copyDirectoryWithoutMacMetadata" in (root / "site/scripts/sync_site_assets.mjs").read_text()
-assert "docs/languages/template" in (root / "site/scripts/sync_site_assets.mjs").read_text()
 print("Language editor contract passed: exact source/keyset/template hashes, parser limits, schema, immutable normalized starters and release artifacts")

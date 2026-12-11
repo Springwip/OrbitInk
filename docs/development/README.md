@@ -19,6 +19,7 @@ It is written for software developers who may be new to embedded development.
 - [Web server endpoints](../webserver-endpoints.md)
 - [Plugin Development Guide](./plugin-development.md)
 - [EEGO A4 Hardware and Validation](./eego-a4-hardware.md)
+- [Documentation Policy](./documentation-policy.md)
 
 If you are new, start with [Getting Started](./getting-started.md).
 

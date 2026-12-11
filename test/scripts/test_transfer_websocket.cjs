@@ -5,9 +5,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const source = fs.readFileSync(path.join(__dirname, '../../web/pages/files.js'), 'utf8');
 const uploader = source.slice(source.indexOf('function uploadFileWebSocket('), source.indexOf('// Upload file via HTTP'));
-const catchStart = source.indexOf('if (useWebSocket && error.message === "WebSocket connection failed")');
-const fallback = source.slice(catchStart, source.indexOf('\n    }\n  }', catchStart));
+// The WebSocket attempt's catch: rethrows anything but a failure to connect, then retries over HTTP.
+const catchStart = source.indexOf('if (operationCancelled || error.message !== "WebSocket connection failed") throw error;');
+const fallback = source.slice(catchStart, source.indexOf('\n        }\n      } else {', catchStart));
 assert.ok(catchStart >= 0);
+assert.match(fallback, /await uploadFileHTTP\(file, onProgress, null, null\);$/);
 let active = 0;
 const sockets = [];
 class Socket {
@@ -38,16 +40,24 @@ const state = {
   onComplete() { state.completed++; },
   onError(message) { throw new Error(message); },
   uploadFileHTTP: async () => { state.httpUploads++; },
+  operationCancelled: false,
+  methodText: ' [WS]', stageText: 'Uploading', currentIndex: 0, files: [null],
+  progressText: {textContent: ''},
 };
 vm.createContext(state);
-vm.runInContext(uploader + '\nasync function fallbackForTest(error) {' + fallback + '\n}', state);
+// After the try/catch the caller completes the file, as files.js does.
+vm.runInContext(uploader + '\nasync function fallbackForTest(error, file) {' + fallback + '\nonComplete();\n}', state);
 (async () => {
   const one = state.uploadFileWebSocket(state.file).catch(e => e);
   const two = state.uploadFileWebSocket(state.file).catch(e => e);
   assert.equal(active, 2);
   const exhausted = await state.uploadFileWebSocket(state.file).catch(e => e);
   assert.equal(exhausted.message, 'WebSocket connection failed');
-  await state.fallbackForTest(exhausted);
+  await state.fallbackForTest(exhausted, state.file);
+  assert.equal(state.useWebSocket, false);
+  assert.equal(state.methodText, ' [HTTP]');
+  // Any other failure, or a cancelled upload, is not retried over HTTP.
+  await assert.rejects(state.fallbackForTest(new Error('WebSocket closed during upload'), state.file));
   assert.equal(state.httpUploads, 1);
   assert.equal(state.completed, 1);
   sockets[0].close();

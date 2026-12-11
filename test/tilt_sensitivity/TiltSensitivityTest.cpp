@@ -11,11 +11,7 @@ static_assert(TiltSensitivity::HIGH_SENSITIVITY == 2);
 static_assert(LOW == 0 && HIGH == 1);
 
 unsigned long testNow = 0;
-#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
-constexpr float NORMAL_THRESHOLD = 200.0f;
-#else
 constexpr float NORMAL_THRESHOLD = 270.0f;
-#endif
 
 void start(HalTiltSensor& sensor, uint8_t sensitivity) {
   testNow = 0;

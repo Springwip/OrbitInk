@@ -333,7 +333,7 @@ Ordinary delivery is ordered and at least once: services should deduplicate `{ev
 Failed requests retain the queue; successful delivery publishes the remaining tail
 through a recoverable file swap. An overfull outbox drops old events to bound SD use.
 Normal online delivery is throttled to one event every 30 seconds. Sleep subscriptions
-imply a saved-network connection attempt, limited to 10 seconds, and a separate 10-second delivery budget for the newest sleep event of each subscribed plugin (up to eight plugins), before power-down. All sleep screens acknowledge sleep before plugin preparation or network delivery. When sleeping from a book page or Home, Quick Resume, Reading Stats, Dark, Light, and Blank display before network delivery. Sleep modes that use downloaded artwork still wait for delivery before rendering it. After the newest sleep events, the same deadline allows up to four queued non-sleep `connect: true` deliveries total, in queue order within each plugin. A failed request leaves that event and later events for that plugin queued. Other events remain queued. Low-battery sleep leaves events queued. The delivery deadline is a soft limit on hardware: Arduino DNS resolution can block outside the TCP timeout.
+imply a saved-network connection attempt, limited to 10 seconds, and a separate 10-second delivery budget for the newest sleep event of each subscribed plugin (up to eight plugins), before power-down. All sleep screens acknowledge sleep before plugin preparation or network delivery. When sleeping from a book page or Home, Quick Resume, Reading Stats, Dark, Light, and Blank display before network delivery. Sleep modes that use downloaded artwork still wait for delivery before rendering it. After the newest sleep events, CrossInk retries queued non-sleep `connect: true` deliveries in queue order within each plugin. Both passes share four HTTP operations in the same 10-second window: a failed request, password-token refresh, and retry each count. The separate cap of four non-sleep deliveries is unchanged. Internal transport retries do not count separately. A failed request leaves that event and later events for that plugin queued. Other events remain queued. Low-battery sleep leaves events queued. The delivery deadline is a soft limit on hardware: Arduino DNS resolution can block outside the TCP timeout.
 
 Reader sessions count completed forward-page reading intervals (2–1800 seconds),
 emit after at least 10 active seconds, and exclude idle exit time. EPUB, TXT and XTC
@@ -391,8 +391,8 @@ Test on a reader with a disposable SD-card copy before distributing a release:
   are not included in release assets and books stay outside the install folder.
 - If subscribing to events, test offline queueing, retries, duplicate delivery,
   and disabling Plugins. Treat `{event.id}` as an idempotency key at the service.
-- Try an X3/X4 for a broadly compatible plugin; a successful S3 test alone does
-  not prove that catalog size or memory use is suitable for those readers.
+- Test on the EEGO A4 itself; a simulator run alone does not prove that catalog
+  size or memory use is suitable on the device.
 
 Firmware contributors can run the browser host tests without building firmware:
 
@@ -405,8 +405,8 @@ simulator environment, then run the fixture script against that binary:
 
 ```sh
 git submodule update --init --recursive
-pio run -e x4-pro-simulator -j1
-python3 scripts/run_plugin_smoke_test.py --env x4-pro-simulator --output /tmp/crossink-plugin-smoke
+pio run -e eego-a4-simulator -j1
+python3 scripts/run_plugin_smoke_test.py --env eego-a4-simulator --output /tmp/crossink-plugin-smoke
 ```
 
 This suite tests the firmware contract with its own fixture plugins; it does

@@ -13,7 +13,7 @@ Based on CrossInk v2.0.0, through CrossInk BookOrbit v2.0.0+bookorbit.2.
 
 ### Changed
 
-- **Check for Updates** now offers the firmware published in this repository instead of CrossInk BookOrbit's, so an over-the-air update keeps the EEGO A4 work. The repository is private: release builds carry a read-only token to fetch its releases, which means those firmware files must not be shared publicly, and a firmware built without the token finds no update. See [Over-the-air updates](docs/installation.md#over-the-air-updates), which also covers renewing the token.
+- **Check for Updates** now offers the firmware published in this repository instead of CrossInk BookOrbit's, so an over-the-air update keeps the EEGO A4 work. The repository is private: release builds carry a read-only token to fetch its releases, which means those firmware files must not be shared publicly, and a firmware built without the token finds no update. See [Over-the-air updates](../installation.md#over-the-air-updates), which also covers renewing the token.
 - Versions gain a fourth number, this repository's own release counter: `2.0.0.1+bookorbit.2` is its first release on CrossInk BookOrbit v2.0.0+bookorbit.2.
 - What's New names this repository's releases page for the full changelog.
 
@@ -45,8 +45,8 @@ Based on CrossInk v2.0.0.
 
 ### Added
 
-- The BookOrbit Home theme's pages can be customised from **Menu > Customize**. **Edit this page** rearranges the page on screen: choose one of eleven layouts and the widget in each slot, any widget fitting any slot. **Reset this page** brings back its original tiles. Pages can be added after the one on screen, up to five, empty or like the Library and Statistics pages, then named, renamed, moved and deleted, Home excepted (a name another page already has gets a number, "Library 2"); up to five layouts of your own can be drawn tile by tile in **Layouts**, a tile starting on any cell, then named and chosen like the eleven others; and **Restore the default pages** brings back the original three. Each shelf lists its own source, chosen in the same list: Discover, Recently added, Want to Read, or one of your collections or SmartScopes, picked from the lists BookOrbit Sync > Home > Refresh lists fetched; the pages list up to six different shelves together, and saving a new one syncs Home straight away. These menus come in every language pack except Belarusian, Bulgarian, Kazakh, Persian, Russian and Ukrainian: their packs are nearly at the reader's 64 KB limit, so only the **Customize** entry is translated there and the menus behind it show in English. See the [BookOrbit Home guide](docs/bookorbit-home.md).
-- The web portal has a **Home Screen** tab that edits the BookOrbit Home's pages and layouts from a computer or phone: everything **Menu > Customize** does, restoring the default pages included, with a preview the reader draws itself, with its own data, as you go. Two pages or two layouts cannot share a name. See [Web Interface](docs/webserver.md#home-screen).
+- The BookOrbit Home theme's pages can be customised from **Menu > Customize**. **Edit this page** rearranges the page on screen: choose one of eleven layouts and the widget in each slot, any widget fitting any slot. **Reset this page** brings back its original tiles. Pages can be added after the one on screen, up to five, empty or like the Library and Statistics pages, then named, renamed, moved and deleted, Home excepted (a name another page already has gets a number, "Library 2"); up to five layouts of your own can be drawn tile by tile in **Layouts**, a tile starting on any cell, then named and chosen like the eleven others; and **Restore the default pages** brings back the original three. Each shelf lists its own source, chosen in the same list: Discover, Recently added, Want to Read, or one of your collections or SmartScopes, picked from the lists BookOrbit Sync > Home > Refresh lists fetched; the pages list up to six different shelves together, and saving a new one syncs Home straight away. These menus come in every language pack except Belarusian, Bulgarian, Kazakh, Persian, Russian and Ukrainian: their packs are nearly at the reader's 64 KB limit, so only the **Customize** entry is translated there and the menus behind it show in English. See the [BookOrbit Home guide](../bookorbit-home.md).
+- The web portal has a **Home Screen** tab that edits the BookOrbit Home's pages and layouts from a computer or phone: everything **Menu > Customize** does, restoring the default pages included, with a preview the reader draws itself, with its own data, as you go. Two pages or two layouts cannot share a name. See [Web Interface](../webserver.md#home-screen).
 
 ### Changed
 
@@ -64,7 +64,7 @@ Based on CrossInk v2.0.0.
 
 ### Added
 
-- Releases now include a firmware for the BOOX Picco. It installs over USB into the reader's application slot and leaves the factory recovery software untouched; see [Installation](docs/installation.md#boox-picco). As on upstream CrossInk, Picco has no Wi-Fi or SD card firmware update.
+- Releases now include a firmware for the BOOX Picco. It installs over USB into the reader's application slot and leaves the factory recovery software untouched; see [Installation](../installation.md). As on upstream CrossInk, Picco has no Wi-Fi or SD card firmware update.
 
 ### Changed
 

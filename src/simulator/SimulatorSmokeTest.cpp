@@ -1932,9 +1932,7 @@ struct ScreenCalibrationSmokeTest {
               }
               if (tracking && rotation == 0 && index == 2)
                 capture("calibrated-sleep-" + std::to_string(theme) + (inverted ? "-inverted" : ""));
-              if (tracking && !inverted && index == 2 &&
-                  ((theme == CrossPointSettings::MINIMAL && gpio.deviceIsX3() && rotation == 3) ||
-                   (theme == CrossPointSettings::DASHBOARD && rotation == 2)))
+              if (tracking && !inverted && index == 2 && theme == CrossPointSettings::DASHBOARD && rotation == 2)
                 capture("calibrated-sleep-rotated-" + std::to_string(theme));
             }
           }

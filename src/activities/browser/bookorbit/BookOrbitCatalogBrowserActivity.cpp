@@ -1234,57 +1234,18 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   }
 
   if (restartForDownload(bookId, epubFile, title, finalPath)) return;
+  LOG_INF("BookOrbit", "Downloading book %lld in place (row %d, top %d, page %d)", static_cast<long long>(bookId),
+          selectorIndex, topIndex, bookList.page);
   transferBook(bookId, epubFile.id, epubFile.downloadVariant, finalPath);
 }
 
 bool BookOrbitCatalogBrowserActivity::restartForDownload(const int64_t bookId, const BookOrbitCatalogFile& file,
                                                          const std::string& title, const std::string& path) {
-#if FREEINK_MCU_C3
-  // A BookOrbit Home shelf opens the catalog's network boot straight onto its book, and
-  // that session ends on Home without browsing. Only the book's details were fetched, so
-  // the heap is still the clean one a download boot gives: a second restart would only
-  // add a second Wi-Fi connection.
-  if (networkBoot && downloadFromHome) {
-    LOG_INF("BookOrbit", "Downloading book %lld in the catalog's network boot, without restarting",
-            static_cast<long long>(bookId));
-    return false;
-  }
-  BookOrbitDownloadResume resume;
-  resume.bookId = bookId;
-  resume.fileId = file.id;
-  resume.fileVariant = file.downloadVariant;
-  resume.title = title;
-  resume.path = path;
-  resume.listQuery = bookList.query;
-  resume.listDefaultReadStatus = bookList.defaultReadStatus;
-  resume.listTitle = bookList.title;
-  resume.listPage = bookList.page;
-  resume.booksFromFacet = bookList.fromFacet;
-  resume.selectorIndex = selectorIndex;
-  resume.topIndex = topIndex;
-  resume.facetSectionId = facetList.sectionId;
-  resume.facetTitle = facetList.title;
-  resume.facetPage = facetList.page;
-  resume.facetSelectorIndex = facetList.selectorIndex;
-  resume.facetTopIndex = facetList.topIndex;
-  resume.fromHome = downloadFromHome;
-  if (!BookOrbitCatalogListCache::saveDownloadResume(resume)) {
-    LOG_ERR("BookOrbit", "Cannot save the download for its restart; downloading in place");
-    return false;
-  }
-  LOG_INF("BookOrbit", "Restarting into the download of book %lld (row %d, top %d, page %d)",
-          static_cast<long long>(bookId), selectorIndex, topIndex, bookList.page);
-  silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_DOWNLOAD);
-  // Only returns when deep sleep is already under way, which ends this session anyway.
-  BookOrbitCatalogListCache::discardDownloadResume();
-  return true;
-#else
   (void)bookId;
   (void)file;
   (void)title;
   (void)path;
   return false;
-#endif
 }
 
 void BookOrbitCatalogBrowserActivity::runPendingDownload(const bool wifiConnected) {

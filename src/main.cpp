@@ -23,23 +23,15 @@
 #include <Memory.h>
 #include <SPI.h>
 #include <TrustedTime.h>
-
-#include <cstdlib>
-
-#include "sync/ProgressBookIterator.h"
-#include "util/PluginEvents.h"
-#if !defined(SIMULATOR) && !FREEINK_MCU_C3
-#include <XteinkDetect.h>
-#endif
 #include <WallClock.h>
 #include <builtinFonts/all.h>
 #include <uzlib.h>
 
+#include <cstdlib>
+
 #include "AppCapabilities.h"
-#if FREEINK_DEVICE_PICCO
-#include "util/SlideSwitchToggle.h"
-#include "util/UsbSleepWakeToken.h"
-#endif
+#include "sync/ProgressBookIterator.h"
+#include "util/PluginEvents.h"
 
 #ifdef SIMULATOR
 using esp_reset_reason_t = int;
@@ -397,10 +389,6 @@ RTC_NOINIT_ATTR uint32_t silentReaderPageBuildMagic;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildBookHash;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildPackedTarget;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildFlags;
-#if FREEINK_DEVICE_PICCO
-RTC_NOINIT_ATTR UsbSleepWakeToken piccoUsbWakeToken;
-static SlideSwitchToggle piccoSlideSwitch;
-#endif
 constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
 constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
@@ -438,8 +426,7 @@ static bool sleepSyncBoot = false;
 static PowerButtonWakeWatcher sleepSyncWakeWatcher;
 // Set from BOOKORBIT_SLEEP_SYNC_PAYLOAD_QUICK_RESUME.
 static bool sleepSyncAfterQuickResumeSleep = false;
-// Defined after enterDeepSleep(), which upstream's sleep-overlay test expects right after
-// the Picco charge overlay (test/scripts/test_sleep_charge_overlay.py).
+// Defined after enterDeepSleep().
 static void powerDownForDeepSleep(bool monochromeSleepFrame);
 static bool shouldSyncBookOrbitBeforeSleep();
 static void restartIntoSleepSync(bool powerHeldAtSleep, bool isQuickResumeSleep);
@@ -1242,41 +1229,6 @@ static bool loadSleepFrameBuffer() {
   return true;
 }
 
-static bool preflightSleepFrameBuffer() {
-  if (!Storage.exists(SLEEP_FRAME_FILE)) return false;
-
-  HalFile file;
-  if (!Storage.openFileForRead("SLP", SLEEP_FRAME_FILE, file)) {
-    LOG_ERR("SLP", "Failed to open Quick Resume frame for preflight");
-    Storage.remove(SLEEP_FRAME_FILE);
-    return false;
-  }
-
-#ifdef SIMULATOR
-  // The simulator's legacy display stub has no X3 runtime geometry. This path
-  // is unreachable there because it cannot identify a UC8279 X3 profile.
-  const size_t expectedSize = HalDisplay::BUFFER_SIZE;
-#else
-  const size_t expectedSize = EInkDisplay::X3_BUFFER_SIZE;
-#endif
-  const size_t actualSize = file.fileSize();
-  file.close();
-  if (SleepWakePolicy::hasValidSavedFrame(true, actualSize, expectedSize)) return true;
-
-  LOG_ERR("SLP", "Invalid Quick Resume frame: expected=%u actual=%u", static_cast<unsigned>(expectedSize),
-          static_cast<unsigned>(actualSize));
-  Storage.remove(SLEEP_FRAME_FILE);
-  return false;
-}
-
-bool shouldClearX4WakeGhosting() {
-#if FREEINK_DEVICE_X4
-  return gpio.deviceIsX4();
-#else
-  return false;
-#endif
-}
-
 // Wake validation runs before the SD card and its settings file are available.
 // Mirror the one setting that changes its behavior while entering sleep, so a
 // permitted short wake press can pass verification even after the button has
@@ -1338,100 +1290,6 @@ void mirrorWakeShortPressToNvs() {
   nvs_close(handle);
 #endif
 }
-
-#if FREEINK_DEVICE_PICCO
-struct SleepChargeOverlay {
-  HeapByteBuffer frame;
-  Rect strip;
-  bool monochrome = false;
-  int paintedPercent = -1;
-
-#if CROSSINK_BATTERY_DIAG_LOG
-  static void pollChargeComplete(void* context, const HalPowerManager::ChargerStatus& status) {
-    auto* overlay = static_cast<SleepChargeOverlay*>(context);
-    const int percent = overlay ? overlay->paintedPercent : -1;
-    BatteryDiagnosticLog::pollChargeComplete(BoardConfig::ACTIVE.name, &percent, &status);
-  }
-#endif
-
-  static void draw(void* context, bool charging, uint16_t percent) {
-    auto& overlay = *static_cast<SleepChargeOverlay*>(context);
-    std::optional<RenderLock> lock;
-    if (!RenderLock::heldByCurrentTask()) lock.emplace();
-    memcpy(renderer.getFrameBuffer(), overlay.frame.get(), renderer.getBufferSize());
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    renderer.fillRect(overlay.strip.x, overlay.strip.y, overlay.strip.width, overlay.strip.height, false);
-    char text[24];
-    snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
-    const int x = overlay.strip.x + (overlay.strip.width - metrics.batteryWidth -
-                                     renderer.getTextWidth(SMALL_FONT_ID, text) - BaseTheme::batteryPercentSpacing) /
-                                        2;
-    const int textY = overlay.strip.y + 6;
-    const int iconY = textY + 5;
-    // The shared status-bar icon uses USB presence. This strip must distinguish
-    // a plugged-in battery from one that is actively charging.
-    BaseTheme::drawBatteryOutline(renderer, x, iconY, metrics.batteryWidth, metrics.batteryHeight);
-    if (charging) {
-      BaseTheme::drawBatteryLightningBolt(renderer, x + 4, iconY + 2, true);
-    } else {
-      renderer.fillRect(x + 2, iconY + 2, (metrics.batteryWidth - 5) * percent / 100, metrics.batteryHeight - 4, true);
-    }
-    renderer.drawText(SMALL_FONT_ID, x + metrics.batteryWidth + BaseTheme::batteryPercentSpacing, textY, text);
-    if (overlay.monochrome) {
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      overlay.paintedPercent = percent;
-    } else {
-      // Do not flatten grayscale frames when the retained overlay is unavailable.
-      if (renderer.displayRetainedGrayscaleOverlay(overlay.strip.x, overlay.strip.y, overlay.strip.width,
-                                                   overlay.strip.height)) {
-        overlay.paintedPercent = percent;
-      }
-    }
-    memcpy(renderer.getFrameBuffer(), overlay.frame.get(), renderer.getBufferSize());
-  }
-};
-
-static bool holdPiccoUsbSleep(SleepChargeOverlay* overlay = nullptr) {
-  auto draw = overlay ? SleepChargeOverlay::draw : nullptr;
-#if CROSSINK_BATTERY_DIAG_LOG
-  return powerManager.holdWhileUsbPowered(gpio, draw, overlay,
-                                          Storage.ready() ? SleepChargeOverlay::pollChargeComplete : nullptr);
-#else
-  return powerManager.holdWhileUsbPowered(gpio, draw, overlay);
-#endif
-}
-
-static bool holdSleepWhileUsbPowered(bool monochrome = false) {
-  if (!gpio.isUsbConnected()) return false;
-  // One runtime-sized snapshot in PSRAM, only during USB sleep. It restores
-  // the draw buffer after each strip; it is never needed on constrained C3s.
-  int top, right, bottom, left;
-  renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);
-  const int height =
-      std::max(renderer.getLineHeight(SMALL_FONT_ID), UITheme::getInstance().getMetrics().batteryHeight) + 16;
-  SleepChargeOverlay overlay{
-      makePsramByteBufferNoThrow(renderer.getBufferSize()),
-      Rect{left, renderer.getScreenHeight() - bottom - height, renderer.getScreenWidth() - left - right, height},
-      monochrome};
-  if (!overlay.frame) {
-    LOG_ERR("MAIN", "No PSRAM for sleep charge strip; retaining sleep image");
-    return holdPiccoUsbSleep();
-  }
-  memcpy(overlay.frame.get(), renderer.getFrameBuffer(), renderer.getBufferSize());
-  const bool buttonPressed = holdPiccoUsbSleep(&overlay);
-  if (!buttonPressed && overlay.paintedPercent >= 0) {
-    std::optional<RenderLock> lock;
-    if (!RenderLock::heldByCurrentTask()) lock.emplace();
-    if (overlay.monochrome) {
-      renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-    } else if (!renderer.displayRetainedGrayscaleOverlay(overlay.strip.x, overlay.strip.y, overlay.strip.width,
-                                                         overlay.strip.height, true)) {
-      LOG_ERR("MAIN", "Could not restore retained sleep image after USB hold");
-    }
-  }
-  return buttonPressed;
-}
-#endif
 
 void enterDeepSleep(bool fromTimeout) {
 #ifndef SIMULATOR
@@ -1503,17 +1361,7 @@ static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFra
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-  // Preserve writes before a potentially hours-long USB hold, then leave the
-  // card mounted for a charge-complete row until unplug or button wake.
-  const bool storageSynced = !Storage.ready() || !gpio.isUsbConnected() || Storage.syncFilesystem();
-  bool usbWakeRequested = false;
-  if (storageSynced) {
-    Frontlight.setOn(false);
-    usbWakeRequested = holdSleepWhileUsbPowered(monochromeSleepFrame);
-  }
-  const bool storageStopped = storageSynced && Storage.shutdown();
-#elif defined(SIMULATOR)
+#if defined(SIMULATOR)
   const bool storageStopped = syncStorageBeforeTransition();
   if (storageStopped) Storage.shutdown();
 #else
@@ -1534,25 +1382,11 @@ static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFra
     return;
   }
 
-#if FREEINK_DEVICE_PICCO && !CROSSINK_BATTERY_DIAG_LOG
-  // The I2C light retains its state through sleep. Keep the saved preference.
-  Frontlight.setOn(false);
-  const bool usbWakeRequested = holdSleepWhileUsbPowered(monochromeSleepFrame);
-#endif
   putTiltSensorToSleepForDeepSleep();
   display.deepSleep();
   mirrorWakeShortPressToNvs();
   LOG_DBG("MAIN", "Entering deep sleep");
 
-#if FREEINK_DEVICE_PICCO
-  if (usbWakeRequested) {
-    // A short press may already be released after display shutdown. Preserve
-    // the accepted wake through reset instead of depending on its GPIO level.
-    piccoUsbWakeToken.arm();
-    ESP.restart();
-    return;
-  }
-#endif
   powerManager.startDeepSleep(gpio, SETTINGS.keepClockInSleep != 0);
 }
 
@@ -1753,11 +1587,6 @@ void setup() {
     ProgressBookIterator::resetLegacyLookups();
   }
   const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
-#if FREEINK_DEVICE_PICCO
-  const bool usbSleepWake = piccoUsbWakeToken.consume(rawResetReason == ESP_RST_SW);
-#else
-  constexpr bool usbSleepWake = false;
-#endif
   if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
                                     (rawResetReason == ESP_RST_SW && silentRebootMagic == SILENT_REBOOT_MAGIC))) {
     library::restoreLibraryIndexAfterSleep();
@@ -1772,18 +1601,11 @@ void setup() {
   // Web Serial sends file data in 256-byte chunks and waits for a 1-byte ACK.
   // Native USB CDC needs a larger queue because TinyUSB can deliver several
   // chunks before the cooperative transfer loop runs.
-#if !defined(SIMULATOR) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
-  logSerial.setRxBufferSize(4096);
-#else
   logSerial.setRxBufferSize(1024);
-#endif
 #if ARDUINO_USB_MODE
   logSerial.setTxBufferSize(1024);
 #endif
   Serial.begin(115200);
-#if !defined(SIMULATOR) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
-  UsbSerialFileTransfer::registerUsbCdcOverflowHandler();
-#endif
 #if !defined(SIMULATOR) && LOG_SERIAL_HAS_TX_TIMEOUT
   logSerial.setTxTimeoutMs(1);  // This is a load-bearing 1. Do not modify.
 #endif
@@ -1831,27 +1653,18 @@ void setup() {
   }
 
   gpio.begin();
-#if FREEINK_DEVICE_PICCO
-  // Latch the boot position without changing the saved firmware state.
-  piccoSlideSwitch.update(gpio.isToggleSwitchOn());
-#endif
   // Sticky shares Confirm and Power on one GPIO. Emit Power first so the
   // configured shortcut wins; MappedInputManager mirrors it back to Confirm
   // only on screens that explicitly allow the fallback.
   gpio.setSharedConfirmPowerShortPressEmitsPower(true);
   powerManager.begin();
-#if FREEINK_DEVICE_PICCO
-  powerManager.restoreBatteryAfterSleep(usbSleepWake);
-#endif
 
-  const auto wakeupReason =
-      (isSleepSyncWake || usbSleepWake) ? HalGPIO::WakeupReason::PowerButton : gpio.getWakeupReason();
+  const auto wakeupReason = isSleepSyncWake ? HalGPIO::WakeupReason::PowerButton : gpio.getWakeupReason();
 #ifndef SIMULATOR
   const bool shortPressWakes = readWakeShortPressFromNvs();
   const bool keepLatchInSleep = readWakeKeepLatchFromNvs();
   // The sleep sync's watcher has already judged a sleep-sync wake's press.
-  if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !isSleepSyncWake && !usbSleepWake &&
-      !(FREEINK_DEVICE_PICCO && gpio.isUsbConnected()) &&
+  if (wakeupReason == HalGPIO::WakeupReason::PowerButton && !isSleepSyncWake &&
       !gpio.verifyPowerButtonWakeup(shortPressWakes, CrossPointSettings::POWER_BUTTON_LONG_PRESS_MS)) {
     LOG_DBG("MAIN", "Power-button wake not held through verification, sleeping");
     powerManager.startDeepSleep(gpio, keepLatchInSleep);
@@ -1859,14 +1672,8 @@ void setup() {
 #endif
 
 #ifndef SIMULATOR
-  // X4 Pro and X4 Classic both map Up to the GPIO0 boot strap. Use Down for
-  // recovery so holding the recovery chord cannot strand either S3 board in a
-  // boot-mode loop.
-  const auto recoveryButton = (BoardConfig::isX4Pro() || CROSSINK_APP_DEVICE_X4CLASSIC)
-                                  ? MappedInputManager::Button::Down
-                                  : MappedInputManager::Button::Up;
   const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    !FREEINK_DEVICE_PICCO && mappedInputManager.isPressed(recoveryButton);
+                                    mappedInputManager.isPressed(MappedInputManager::Button::Up);
 #else
   const bool recoveryFirmwareMode = false;
 #endif
@@ -1888,27 +1695,14 @@ void setup() {
 #endif
   trustedtime::init();
 
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
-  LOG_INF("MAIN", "Hardware detect: %s", gpio.deviceIsX3() ? "X3" : "X4");
-  LOG_INF("BOOT", "Post-GPIO diagnostic: device=%s usb=%d silentReboot=%d silentTarget=%lu",
-          gpio.deviceIsX3() ? "X3" : "X4", gpio.isUsbConnected() ? 1 : 0, isSilentReboot ? 1 : 0,
-          static_cast<unsigned long>(snapshotTarget));
-#else
 #ifdef SIMULATOR
   LOG_INF("MAIN", "Device: Simulator");
 #else
   LOG_INF("MAIN", "Device: %s", BoardConfig::ACTIVE.name);
 #endif
-#endif
 
   LOG_INF("BOOT", "Wake route: %s", wakeupRouteName(wakeupReason));
   wakePowerReleasePending = wakeupReason == HalGPIO::WakeupReason::PowerButton;
-#if FREEINK_DEVICE_PICCO && !defined(SIMULATOR)
-  // A Picco cold boot can report Other even when Power is physically held.
-  if (wakeupReason == HalGPIO::WakeupReason::Other && gpio.isPowerButtonPhysicallyPressed()) {
-    wakePowerReleasePending = true;
-  }
-#endif
   if (wakePowerReleasePending) {
     mappedInputManager.suppressNextPowerRelease();
     mappedInputManager.suppressNextPowerConfirmRelease();
@@ -1924,29 +1718,6 @@ void setup() {
       break;
 #endif
       LOG_INF("BOOT", "AfterUSBPower route: returning to sleep");
-#if FREEINK_DEVICE_PICCO
-      // Keep the retained screen and use the normal USB sleep/wake path.
-      Frontlight.begin(0, 0, false);
-      putTiltSensorToSleepForDeepSleep();
-#if CROSSINK_BATTERY_DIAG_LOG
-      // A cable-only boot reaches this sleep path before the normal SD mount.
-      if (!Storage.begin()) LOG_ERR("BATLOG", "SD unavailable during USB sleep");
-#endif
-      {
-        const bool buttonPressed = holdPiccoUsbSleep();
-#if CROSSINK_BATTERY_DIAG_LOG
-        if (Storage.ready() && !Storage.shutdown()) {
-          LOG_ERR("BATLOG", "USB sleep SD shutdown failed; continuing normal boot");
-          break;
-        }
-#endif
-        if (buttonPressed) {
-          piccoUsbWakeToken.arm();
-          ESP.restart();
-          return;
-        }
-      }
-#endif
       powerManager.startDeepSleep(gpio);
       return;
     case HalGPIO::WakeupReason::AfterFlash:
@@ -2064,8 +1835,7 @@ void setup() {
   Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
 
   if (recoveryFirmwareMode) {
-    LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)",
-            (BoardConfig::isX4Pro() || CROSSINK_APP_DEVICE_X4CLASSIC) ? "DOWN" : "UP");
+    LOG_INF("MAIN", "Recovery firmware mode (UP + POWER held at boot)");
   }
 
   LOG_DBG("MAIN", "Starting OrbitInk version %s", AppVersion::version());
@@ -2100,21 +1870,13 @@ void setup() {
                             : isSilentReboot   ? BootResume::Silent
                             : skipSplashOnWake ? BootResume::SplashlessWake
                                                : BootResume::Splash;
-  bool isUc8279X3 = false;
-#ifndef SIMULATOR
-  isUc8279X3 = gpio.deviceIsX3() && BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3Uc8279;
-#endif
-  const bool hasValidSleepFrame = resume == BootResume::SplashlessWake && isUc8279X3 && preflightSleepFrameBuffer();
-  const bool shouldRestoreSleepFrame =
-      resume == BootResume::SplashlessWake && (isUc8279X3 ? hasValidSleepFrame : Storage.exists(SLEEP_FRAME_FILE));
+  const bool shouldRestoreSleepFrame = resume == BootResume::SplashlessWake && Storage.exists(SLEEP_FRAME_FILE);
   bool allowFastInitialReaderRefresh = false;
-  bool x4WakeCanFastPaint = false;
-  bool x3WakeNeedsRefresh = false;
   // A retained page is useful opening feedback even when a fast refresh is unavailable.
   bool quickResumeFrameVisible = false;
 
-  setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, isUc8279X3, hasValidSleepFrame),
-                       resume != BootResume::Network, useReaderRenderStack);
+  setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, false, false), resume != BootResume::Network,
+                       useReaderRenderStack);
   logBootHeap("display and font resolver ready");
 
   switch (resume) {
@@ -2127,9 +1889,6 @@ void setup() {
               static_cast<unsigned long>(snapshotTarget), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
       break;
     case BootResume::SplashlessWake:
-      // Like upstream, clean the first Home paint unless a saved frame restores
-      // the controller baseline or the recovery below already clears the panel.
-      x3WakeNeedsRefresh = gpio.deviceIsX3();
       // One-shot flag: re-arm the splash for the next ordinary boot. Save
       // before any painting so a hang in the blocking paint path can't strand
       // us in a splashless-with-no-frame loop on the next boot.
@@ -2137,40 +1896,14 @@ void setup() {
       APP_STATE.saveToFile();
       if (shouldRestoreSleepFrame && loadSleepFrameBuffer()) {
         quickResumeFrameVisible = true;
-        if (gpio.deviceIsX3()) {
-          // begin() clears the X3 controller RAM. Restore the saved frame as
-          // the baseline for the first reader paint without refreshing the panel.
-          renderer.cleanupGrayscaleWithFrameBuffer();
-          allowFastInitialReaderRefresh = true;
-          x3WakeNeedsRefresh = false;
-        }
 #ifndef SIMULATOR
-        else if (display.restoreVisibleFrame()) {
+        if (display.restoreVisibleFrame()) {
           // Quick Resume left this exact frame on the glass. Rebuild the panel's
           // old-image plane so the first Home/reader paint only drives changed
           // pixels, including removal of the sleep moon.
           allowFastInitialReaderRefresh = true;
-          x4WakeCanFastPaint = true;
         }
 #endif
-      } else if (isUc8279X3 && hasValidSleepFrame) {
-        // The frame passed the size preflight but could not be read after display
-        // setup. Do one clean, device-specific recovery rather than painting
-        // differentially against an invalid controller baseline.
-        LOG_ERR("BOOT", "Quick Resume frame load failed; rebuilding UC8279 X3 display baseline");
-        Storage.remove(SLEEP_FRAME_FILE);
-        renderer.clearScreen();
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-        x3WakeNeedsRefresh = false;
-      } else if (shouldClearX4WakeGhosting() && SETTINGS.fadingFix != 0) {
-        LOG_INF("BOOT", "X4 wake: clearing retained sleep image with half refresh");
-        renderer.clearScreen();
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-        // The explicit HALF refresh above has already established a clean panel
-        // baseline, so the reader's first page can use its fast initial cycle
-        // instead of repeating the cleanup waveform.
-        allowFastInitialReaderRefresh = true;
-        x4WakeCanFastPaint = true;
       }
       break;
     case BootResume::Splash:
@@ -2309,20 +2042,13 @@ void setup() {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale
     // openEpubPath + lastSleepFromReader from a prior session.
-    // X4's HALF refresh is the same single-pass clean transition already used
-    // by network screens. Keep X3's existing full refresh behavior unchanged.
-    const auto homeRefreshMode = gpio.deviceIsX3() ? HalDisplay::FULL_REFRESH : HalDisplay::HALF_REFRESH;
-    activityManager.goHome(HomeMenuItem::NONE, homeRefreshMode);
+    // HALF refresh: the same single-pass clean transition used by network screens.
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
   } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
              mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
     // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity
     // crashed (indicated by readerActivityLoadCount > 0)
-    // Use the first Home paint to clean any retained sleep image without a restored baseline.
-    const auto homeRefreshMode = x3WakeNeedsRefresh || (resume == BootResume::SplashlessWake &&
-                                                        shouldClearX4WakeGhosting() && !x4WakeCanFastPaint)
-                                     ? HalDisplay::HALF_REFRESH
-                                     : HalDisplay::FAST_REFRESH;
-    activityManager.goHome(HomeMenuItem::NONE, homeRefreshMode);
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::FAST_REFRESH);
   } else {
     // Clear app state to avoid getting into a boot loop if the epub doesn't load
     const auto path = APP_STATE.openEpubPath;
@@ -2355,37 +2081,6 @@ void setup() {
 #endif
   allowSleepAt = millis() + 2000;
 }
-
-#if FREEINK_DEVICE_PICCO
-static bool handleSlideSwitch() {
-  if (!gpio.hasToggleSwitch() || !piccoSlideSwitch.update(gpio.isToggleSwitchOn())) return false;
-  switch (static_cast<CrossPointSettings::SlideSwitchAction>(SETTINGS.slideSwitchAction)) {
-    case CrossPointSettings::SlideSwitchAction::Light:
-      if (!Frontlight.present()) return false;
-      Frontlight.setOn(!Frontlight.isOn());
-      SETTINGS.frontlightOn = Frontlight.isOn();
-      break;
-    case CrossPointSettings::SlideSwitchAction::NightMode:
-      SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
-      break;
-    case CrossPointSettings::SlideSwitchAction::TouchControls:
-      SETTINGS.disableReaderTouchscreen = SETTINGS.disableReaderTouchscreen ? 0 : 1;
-      break;
-    case CrossPointSettings::SlideSwitchAction::TiltPageTurn:
-      if (!halTiltSensor.isAvailable()) return false;
-      SETTINGS.tiltPageTurn = SETTINGS.tiltPageTurn == CrossPointSettings::TILT_OFF ? CrossPointSettings::TILT_ON
-                                                                                    : CrossPointSettings::TILT_OFF;
-      halTiltSensor.clearPendingEvents();
-      break;
-    default:
-      LOG_ERR("SWITCH", "Unknown slide switch action");
-      return false;
-  }
-  activityManager.persistGlobalSettings();
-  activityManager.requestUpdate();
-  return true;
-}
-#endif
 
 // Adapted from Justin Mitchell, CrossPoint #4494. The A4 driver keeps panel
 // power on for 500 ms after a completed refresh, regardless of input activity.
@@ -2460,13 +2155,6 @@ void loop() {
     return;
   }
 
-#if FREEINK_DEVICE_PICCO
-  bool slideSwitchChanged = false;
-  {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (lock.ownsLock()) slideSwitchChanged = handleSlideSwitch();
-  }
-#endif
   if (!buttonShortcutController.isQuickLocked()) {
     halTiltSensor.update(SETTINGS.tiltPageTurn, SETTINGS.tiltPageTurnDirection, SETTINGS.orientation,
                          activityManager.isReaderActivity(), SETTINGS.tiltSensitivity);
@@ -2497,9 +2185,6 @@ void loop() {
   const bool userInputReceived = gpio.wasAnyPressed() || gpio.wasAnyReleased()
 #if CROSSINK_APP_CAP_TOUCH
                                  || gpio.wasTouchActivity()
-#endif
-#if FREEINK_DEVICE_PICCO
-                                 || slideSwitchChanged
 #endif
                                  || halTiltSensor.hadActivity();
   // Match upstream after all input sources have been sampled, before shortcut returns.
@@ -2708,14 +2393,7 @@ void loop() {
         activityManager.requestUpdate();
       }
       lastBatteryPercent = percent;
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::pollChargeComplete(BoardConfig::ACTIVE.name);
-#endif
     }
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-  } else {
-    BatteryDiagnosticLog::noteUsbDisconnected();
-#endif
   }
 
   // Background delivery must not hold up text entry or wait for a screen

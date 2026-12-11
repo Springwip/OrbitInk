@@ -12,7 +12,7 @@ Légende : ✅ fait et vérifié en logiciel · 🟡 en cours ou provisoire · �
 | Dalle 1216×684 (4,7", 297 ppi ; « E0470A14-AF » selon le fabricant) | bus parallèle 8 bits GPIO8–15, EPDiy | 🟡 pilote EPDiy compilé et lié, noir et blanc, jamais essayé | build |
 | PMIC TPS65185 | derrière l'expandeur TCA9555, bus I²C partagé | 🟡 compilé (code du fabricant) | build |
 | Interface à 1216×684 | polices, marges, icônes, listes, menus | ✅ au simulateur | galerie (9 écrans) |
-| Images de livres > 64 Ko de framebuffer | | ✅ corrigé (index 32 bits) | simulateur, comparaison X4 Pro |
+| Images de livres > 64 Ko de framebuffer | | ✅ corrigé (index 32 bits) | simulateur, comparaison avec un profil de référence |
 | Tactile FT6336U | I²C 0x38, INT GPIO5, reset sur l'expandeur P1.2 | 🟡 dans le profil, axes à confirmer | build |
 | Carte microSD | SDMMC 4 bits, CLK 24, CMD 25, D0–D3 20–23 | 🟡 dans le profil | build |
 | Éclairage avant | froid GPIO6, chaud GPIO7, PWM 20 kHz | 🟡 dans le profil | build |

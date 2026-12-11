@@ -11,8 +11,8 @@ import urllib.request
 
 from formats import listings_by_key
 from server import load_seed, server_with_failing_progress, sim_device, want_to_read_epubs
-from sim import (BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, UI_THEME_BOOKORBIT, SimFs, file_transfer_portal, run_simulator,
-                 sd_card, sleep_sync)
+from sim import (BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, PANEL, UI_THEME_BOOKORBIT, SimFs,
+                 file_transfer_portal, run_simulator, sd_card, sleep_sync)
 
 # /.crosspoint/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46].
@@ -43,6 +43,7 @@ HOME_TEMPLATE = {"home": 0, "library": 1, "stats": 2, "empty": 3}
 HOME_LAYOUT_HOME = 0
 HOME_LAYOUT_LIBRARY = 1
 HOME_LAYOUT_MOSAIC = 5
+HOME_LAYOUT_BANDS = 9
 HOME_FIRST_CUSTOM_LAYOUT = 0x80
 HOME_WIDGET = {"current_book": 1, "also_reading": 2, "streak": 3, "week": 4, "goal": 5, "shelf": 14,
                "bookorbit": 19}
@@ -206,16 +207,18 @@ def scenario_home_theme_refresh() -> None:
         undecoded = [stem for stem in kept if not any(name.startswith(stem + "_") for name in decoded)]
         assert not undecoded, f"covers stayed undecoded with Wi-Fi off: {undecoded}"
 
-        # The Library page in two-by-two tiles: its shelves at a size no page drew yet.
-        write_home_pages(fs, {1: (HOME_LAYOUT_MOSAIC, [(HOME_WIDGET["shelf"], HOME_DEFAULT_TOP_SHELF),
-                                                      (HOME_WIDGET["shelf"], HOME_DEFAULT_BOTTOM_SHELF)])})
+        # The Library page in bands: its top shelf's books in rows, a size no page drew them at
+        # yet. Not two-by-two tiles: on the EEGO A4 those draw the covers as large as the
+        # default shelf does, both being as tall as a tile row allows.
+        write_home_pages(fs, {1: (HOME_LAYOUT_BANDS, [(HOME_WIDGET["shelf"], HOME_DEFAULT_TOP_SHELF),
+                                                     (HOME_WIDGET["shelf"], HOME_DEFAULT_BOTTOM_SHELF)])})
         output = run_simulator(fs, input_script="6000:QUIT", choice="none", timeout_s=20)
         assert "Silent restart" not in output, "Home restarted into the network for its covers"
         added = {path.name for path in covers.glob("*.bmp")} - decoded
         assert added, "Home decoded no cover at the shelves' new size"
         assert all(any(name.startswith(stem + "_") for stem in kept) for name in added), sorted(added)
         sizes = {name.rsplit("_", 1)[1] for name in added}
-        assert len(sizes) == 1, f"the two-by-two shelves drew their covers at {sorted(sizes)}"
+        assert len(sizes) == 1, f"the banded shelves drew their covers at {sorted(sizes)}"
 
 
 # Back opens the menu on its first tile; Customize sits just before Settings, the last one.
@@ -259,6 +262,13 @@ def timed(*steps: str | tuple[str, int], start: int = 3000, gap: int = 900) -> l
     return [*script, f"{at + 2000}:QUIT"]
 
 
+def type_first_key(wait: int) -> list[str | tuple[str, int]]:
+    """The keyboard's first key, typed with the buttons: Down then Up comes back to it. On
+    a touch reader the key focus starts hidden, and a first Confirm only reveals it; a move
+    reveals it too, so the same steps type the key with or without a touchscreen."""
+    return [("DOWN", wait), "UP", "CONFIRM"]
+
+
 def scenario_home_pages_and_layouts() -> None:
     """Customize adds a page after the one on screen, named from the keyboard and opened
     in the editor when it starts empty; renames it; draws a custom layout from the page's
@@ -286,7 +296,7 @@ def scenario_home_pages_and_layouts() -> None:
         # copies its mosaic, whose first tile becomes a 1x1 (four rows up the size list,
         # from 2x2).
         rename = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM",
-                       ("CONFIRM", 1000), "UP", "LEFT", "CONFIRM",
+                       *type_first_key(1000), "UP", "LEFT", "CONFIRM",
                        ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                        "CONFIRM",
                        ("CONFIRM", 400), ("CONFIRM", 1000), ("UP", 600), "UP", "UP", "CONFIRM", ("BACK", 800))
@@ -350,7 +360,7 @@ def scenario_home_move_rename_restore() -> None:
         # types "1" (its first key) after "Custom 1", which Custom 2 is called: a number then
         # sets it apart. OK is Up, then Left from the first key.
         rename = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
-                       ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", ("CONFIRM", 1200), "UP", "LEFT", "CONFIRM")
+                       ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", *type_first_key(1200), "UP", "LEFT", "CONFIRM")
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=40)
         assert "Renaming custom layout 1" in output, "the layout was not renamed"
         names = read_home_custom_layout_names(fs)
@@ -438,8 +448,9 @@ def scenario_home_portal_pages() -> None:
             assert status == 200, (status, reason)
             status, kind, image = post_home_pages(url, body, "/api/home-pages/preview?page=1")
             assert (status, kind) == (200, "image/bmp"), (status, kind, image[:80])
-            # 800 rows of 480 pixels, 60 bytes each, after the 62-byte header and palette.
-            assert image[:2] == b"BM" and len(image) == 62 + 800 * 60, len(image)
+            # One 1-bit row per panel line, padded to 4 bytes, after the 62-byte header and palette.
+            width, height = PANEL
+            assert image[:2] == b"BM" and len(image) == 62 + height * ((width + 31) // 32 * 4), len(image)
 
         entries = read_home_page_entries(fs)
         assert [e["template"] for e in entries] == [0, 3, 2, 1], entries
@@ -483,7 +494,7 @@ def scenario_home_download_returns_home() -> None:
 
         # Library page, then its first stop: the first Discover cover, not on the card yet.
         output = run_simulator(fs, input_script="3000:RIGHT:120;4500:CONFIRM:120", choice="none", timeout_s=60)
-        assert "Restarting into the download of book" in output, "the shelf book did not start a download"
+        assert DOWNLOAD_STARTED.search(output), "the shelf book did not start a download"
         downloaded = output.index("Downloading file")
         after = output[downloaded:]
         assert "Card space read" in after, "Home did not open after the download"

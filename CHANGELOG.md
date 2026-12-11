@@ -21,6 +21,10 @@ build.
   signature "Your reading. In sync." on the sleep screen, and the OrbitInk web portal
   header, footer and page titles.
 - The vector logo and its monochrome variants in `assets/branding/`.
+- An EEGO Reader A4 simulator profile (`eego-a4-simulator`: 768 × 552 panel, touch and
+  Home key, frontlight, clock, USB Drive, the A4's screen insets). The BookOrbit
+  integration tests, the smoke test and CI now run on it instead of the Xteink X4
+  profiles.
 
 #### Changed
 
@@ -37,9 +41,41 @@ build.
 - The read token compiled into update-capable builds: OrbitInk's releases are public.
 - Firmware for the Xteink X3/X4 is no longer built or released, so an X3 or X4 stops
   receiving updates. The build configurations for the X4 Pro, X4 Classic, Seeed
-  reTerminal Sticky and BOOX Picco are removed as well; their inherited code follows in
-  a separate change. OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus
-  in preparation.
+  reTerminal Sticky and BOOX Picco are removed as well, and so is the code compiled only
+  for those devices and for the X4 and X4 Pro, with the `simulator` and
+  `x4-pro-simulator` environments: the tests now run on the EEGO A4 simulator profile.
+  OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus in preparation.
+- Repository material OrbitInk does not use: the community funding and issue templates,
+  the unpublished documentation website (`site/`), the Nix development shell, the
+  font-release workflow that published to another project's storage, a duplicate copy
+  of the Noto Sans Symbols 2 source font, and unreferenced documentation images. The
+  user documentation now describes the EEGO A4 only.
+
+#### Fixed
+
+- EEGO A4: the screen's VCOM voltage is now the median of three measurements taken
+  as the reader goes to sleep (FreeInk SDK). Until three are recorded, the first sleeps
+  take about 9 seconds longer, behind the "Entering sleep" message; afterwards wakes and
+  sleeps never wait for a measurement. Before, a single reading taken at the first wake
+  was kept for good, and a failed one left the panel on the stock value that blurs
+  static pages on some panel batches.
+- Reading: closing a dictionary definition no longer re-indexes the chapter when the
+  reader's font sizes can be restored (CrossInk #1001).
+- File Transfer: uploads fall back to the regular route when an HTTPS proxy blocks the
+  WebSocket, and **Optimize & Upload** repairs common malformed EPUB markup that stops a
+  book from indexing (CrossPoint #4684, #4686 via CrossInk).
+- Plugins: network requests before sleep are capped, failed requests and sign-in retries
+  included, so remaining events wait for the next connection instead of delaying sleep
+  (CrossPoint #3908 via CrossInk).
+- Dictionary: a word that starts with an accented, Greek or Cyrillic capital (`Été`,
+  `Être` at the start of a sentence) is now found under its lowercase headword
+  (CrossPoint #4724).
+- Dictionary: the first lookup in a large dictionary that ships without prepared index
+  files no longer restarts the reader (task watchdog) while it indexes the dictionary.
+- Clock: a BookOrbit or KOReader sync now also sets the reader's clock chip, so the time
+  no longer jumps ahead again after a restart.
+- Plugin catalog: a failed reinstall of a dictionary or other bundle logs the step that
+  failed; the installed copy is still left untouched.
 
 #### Installing over CrossPoint BookOrbit
 
@@ -63,3 +99,10 @@ Work in progress on the `beta` branch only. These builds are not part of
 - The interface is sized for the 297 ppi screen. Menu and Home text is about a third
   larger, and the BookOrbit Home tiles get matching margins and spacing. Book images no
   longer come out cut and doubled on this larger screen. Checked in the simulator only.
+
+#### Changed
+
+- The Metalio E-Ink 4 Plus simulator now runs on the EEGO A4 simulator profile (touch
+  with Home key, warm and cold frontlight, clock, battery gauge) instead of the X4 Pro
+  profile, which main no longer has. The 1216x684 screen gallery renders all nine screens
+  as before. Checked in the simulator only.
