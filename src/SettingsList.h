@@ -642,7 +642,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 #else
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 112 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES +
+inline constexpr size_t BASE_SETTINGS_CAPACITY = 113 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES +
                                                  (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
                                                  BASE_SETTINGS_EEGO_ENTRIES;
 
@@ -1255,11 +1255,12 @@ inline std::vector<SettingInfo> buildFileBrowserSettingsList(const std::vector<S
 
 inline std::vector<SettingInfo> buildSystemReadingStatsSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(3);
+  settings.reserve(4);
   addSettingByName(settings, allSettings, StrId::STR_TRACK_READING_STATS);
   if (!SETTINGS.shouldTrackReadingStats()) return settings;
   settings.push_back(SettingInfo::Submenu(StrId::STR_ALL_TIME_STATS, SettingAction::SystemGlobalStats));
   addSettingByName(settings, allSettings, StrId::STR_IDLE_TIME_THRESHOLD);
+  addSettingByName(settings, allSettings, StrId::STR_SESSION_SUMMARY_SETTING);
   return settings;
 }
 

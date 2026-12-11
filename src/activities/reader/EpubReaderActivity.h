@@ -292,6 +292,12 @@ class EpubReaderActivity final : public Activity {
   ShownPageTextOffsets shownPageTextOffsets;
   std::optional<uint32_t> visibleTextOffsetForPage(uint16_t page) const;
   uint32_t sessionReadingSeconds = 0;
+  // Session summary (lot 4): reading time committed since the book opened, forward pages
+  // read before it, and the progress of the first page shown, in tenths of a percent.
+  uint32_t summarySeconds = 0;
+  uint32_t summaryStartPages = 0;
+  int16_t summaryStartPercentX10 = -1;
+  void offerSessionSummary();
   DailyReadingStats::Session dailyReadingSession;
   ReadingSessionDates readingSessionDates;
   DeferredReadingStatsInterval deferredReadingStats;

@@ -327,6 +327,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                          "readingIdleTimeThresholdUnits", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_TRACK_READING_STATS, &CrossPointSettings::trackReadingStats, "trackReadingStats",
                           StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_SESSION_SUMMARY_SETTING, &CrossPointSettings::sessionSummary, "sessionSummary",
+                          StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(
       StrId::STR_UPDATE_CHANNEL, &CrossPointSettings::otaIncludePrereleases,
       {StrId::STR_UPDATE_CHANNEL_STABLE, StrId::STR_UPDATE_CHANNEL_CANDIDATES, StrId::STR_UPDATE_CHANNEL_MANUAL},

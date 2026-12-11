@@ -782,6 +782,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
   uint8_t trackReadingStats = 1;
+  // Session summary over Home after closing a book (needs reading statistics).
+  uint8_t sessionSummary = 1;
 
   ~CrossPointSettings() = default;
 

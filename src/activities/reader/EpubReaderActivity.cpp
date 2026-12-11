@@ -86,6 +86,7 @@
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
+#include "SessionSummary.h"
 #include "SilentRestart.h"
 #include "WordRef.h"
 #include "activities/home/RecentBookProgress.h"
@@ -1924,6 +1925,7 @@ void EpubReaderActivity::commitReadingStatsSession() {
   readingSessionJournal.flush();
   commitReadingSession(stats, globalStats, sessionReadingSeconds, &readingSessionDates);
   ReadingDailyMinutes::recordSession(sessionReadingSeconds);
+  summarySeconds += sessionReadingSeconds;
   sessionReadingSeconds = 0;
   readingSessionDates.reset();
   statsCheckpointRevision = 0;
@@ -1944,6 +1946,21 @@ void EpubReaderActivity::finalizeReadingStatsOnExit() {
       LOG_ERR("ERS", "Could not finish saving reading history on exit");
     }
   }
+}
+
+// Leaves the session's summary for Home, which shows it once (ActivityManager). Only
+// while the statistics run: they count the reading time it reports.
+void EpubReaderActivity::offerSessionSummary() {
+  if (!epub || !statsTrackingActive || !SETTINGS.sessionSummary) return;
+  SessionSummary::Data data;
+  snprintf(data.title, sizeof(data.title), "%s", epub->getTitle().c_str());
+  data.seconds = summarySeconds;
+  data.pages = stats.totalPagesTurned > summaryStartPages ? stats.totalPagesTurned - summaryStartPages : 0;
+  data.startPercentX10 = summaryStartPercentX10;
+  data.endPercentX10 = section ? SessionSummary::percentX10(getCurrentBookProgressPercent()) : summaryStartPercentX10;
+  data.timeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
+  data.finished = stats.isCompleted;
+  SessionSummary::offer(data);
 }
 
 void EpubReaderActivity::syncStatsTrackingState() {
@@ -2905,6 +2922,10 @@ void EpubReaderActivity::onEnter() {
   // Session count and reading time are committed on exit, or when tracking is
   // turned off, once thresholds are met.
   stats = BookReadingStats::load(epub->getCachePath());
+  SessionSummary::clear();
+  summarySeconds = 0;
+  summaryStartPages = stats.totalPagesTurned;
+  summaryStartPercentX10 = -1;
   lastBookTimeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
   sessionStartPaceMillis = stats.averageForwardPageMillis();
   sessionStartPaceSampleCount = stats.paceSampleCount;
@@ -3002,6 +3023,7 @@ void EpubReaderActivity::onExit() {
   APP_STATE.saveToFile();
 
   finalizeReadingStatsOnExit();
+  offerSessionSummary();
   flushPendingSyncMark();  // before a Read-folder move below renames the entry
   if (epub) {
     flushBookOrbitReadingEvents();
@@ -8027,7 +8049,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_DICT) {
       MemoryBudget::logHeapShape("dict.reader_redrawn");
     }
-    if (!activeFootnotePreview) pluginEvents.rendered(static_cast<int>(getCurrentBookProgressPercent() * 100));
+    if (!activeFootnotePreview) {
+      const float progress = getCurrentBookProgressPercent();
+      pluginEvents.rendered(static_cast<int>(progress * 100));
+      if (summaryStartPercentX10 < 0) summaryStartPercentX10 = SessionSummary::percentX10(progress);
+    }
     pageShownAtMs = activeFootnotePreview ? 0UL : millis();
     startDailyReadingInterval();
   }

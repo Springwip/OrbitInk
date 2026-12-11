@@ -38,6 +38,7 @@
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
+#include "activities/reader/SessionSummary.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -593,6 +594,8 @@ bool selectRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection,
 
 void SleepActivity::onEnter() {
   Activity::onEnter();
+  // A session summary belongs to closing a book, not to waking up.
+  SessionSummary::clear();
   if (pass == SleepScreenPass::Redraw) {
     loadRedrawRecord();
   } else if (pass == SleepScreenPass::RecordForRedraw) {

@@ -60,6 +60,8 @@
 #include "reader/EpubReaderActivity.h"
 #include "reader/GlobalReadingStats.h"
 #include "reader/ReaderActivity.h"
+#include "reader/SessionSummary.h"
+#include "reader/SessionSummaryActivity.h"
 #include "settings/BookOrbitAuthActivity.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
@@ -852,6 +854,20 @@ void ActivityManager::processPendingActivities() {
   if (APP_STATE.hasPendingAlert.load(std::memory_order_acquire) && pendingAction == PendingAction::None) {
     APP_STATE.hasPendingAlert.store(false, std::memory_order_relaxed);
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
+  }
+
+  // The summary of the reading session that just ended, once, over Home only (a book
+  // closed to the Library or to a sync screen shows it when Home comes back).
+  if (SessionSummary::pending() && pendingAction == PendingAction::None && currentActivity &&
+      currentActivity->isHomeActivity()) {
+    SessionSummary::Data summary;
+    if (SessionSummary::take(summary)) {
+      if (auto screen = makeUniqueNoThrow<SessionSummaryActivity>(renderer, mappedInput, summary)) {
+        pushActivity(std::move(screen));
+      } else {
+        LOG_ERR("ACT", "OOM: session summary; skipped");
+      }
+    }
   }
 
   // One-time What's New, only over Home so a wake into a book or a silent reboot into a network screen
