@@ -45,6 +45,32 @@ build.
   a separate change. OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus
   in preparation.
 
+#### Fixed
+
+- EEGO A4: the screen's VCOM voltage is now the median of three measurements taken
+  as the reader goes to sleep (FreeInk SDK). Until three are recorded, the first sleeps
+  take about 9 seconds longer, behind the "Entering sleep" message; afterwards wakes and
+  sleeps never wait for a measurement. Before, a single reading taken at the first wake
+  was kept for good, and a failed one left the panel on the stock value that blurs
+  static pages on some panel batches.
+- Reading: closing a dictionary definition no longer re-indexes the chapter when the
+  reader's font sizes can be restored (CrossInk #1001).
+- File Transfer: uploads fall back to the regular route when an HTTPS proxy blocks the
+  WebSocket, and **Optimize & Upload** repairs common malformed EPUB markup that stops a
+  book from indexing (CrossPoint #4684, #4686 via CrossInk).
+- Plugins: network requests before sleep are capped, failed requests and sign-in retries
+  included, so remaining events wait for the next connection instead of delaying sleep
+  (CrossPoint #3908 via CrossInk).
+- Dictionary: a word that starts with an accented, Greek or Cyrillic capital (`Été`,
+  `Être` at the start of a sentence) is now found under its lowercase headword
+  (CrossPoint #4724).
+- Dictionary: the first lookup in a large dictionary that ships without prepared index
+  files no longer restarts the reader (task watchdog) while it indexes the dictionary.
+- Clock: a BookOrbit or KOReader sync now also sets the reader's clock chip, so the time
+  no longer jumps ahead again after a restart.
+- Plugin catalog: a failed reinstall of a dictionary or other bundle logs the step that
+  failed; the installed copy is still left untouched.
+
 #### Installing over CrossPoint BookOrbit
 
 CrossPoint BookOrbit 2.0.0.x compares as newer than 0.1.0-alpha.1 and looks for updates

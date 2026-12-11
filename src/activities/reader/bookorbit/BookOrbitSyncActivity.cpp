@@ -57,7 +57,11 @@ namespace {
 // used to carry hand-rolled copies of that discipline.
 void syncTimeWithNTP() {
 #ifndef SIMULATOR
-  if (!halClock.syncSystemTimeFromNTP()) {
+  // Write the RTC chip too: every boot adopts the later of the system clock and the chip
+  // (trustedtime::adopt), so a chip left fast pulled the clock ahead again after each sync
+  // that set only the system clock (EEGO A4: -545 s, then -481 s, 2026-12-11).
+  const bool synced = halClock.isAvailable() ? halClock.syncFromNTP() : halClock.syncSystemTimeFromNTP();
+  if (!synced) {
     LOG_DBG("BookOrbit", "NTP sync unavailable, using fallback");
   }
 #endif

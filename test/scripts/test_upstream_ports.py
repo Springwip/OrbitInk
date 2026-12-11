@@ -134,7 +134,7 @@ int main() {
   assert(session.calls.size() == 2);
   session.calls.clear(); session.connectOk = true;
   assert(openClient(&session, temporary, "https://x", headers, 42, [] {return true;}) == nullptr);
-  assert(session.calls.size() == 2);
+  assert(session.calls.empty());  // an expired budget opens no connection (CrossPoint #3908)
   assert(measure("aaaaaaaaaa") == 10); // Previously rounds 170/16 once, giving 11.
   assert(measure("aaaaaaaaaa", 17, EpdFontFamily::REGULAR, 0, 0, 0, 15) == 15);
   assert(measure("a\u0301\ufe0fb\u05b0c") == 3);
