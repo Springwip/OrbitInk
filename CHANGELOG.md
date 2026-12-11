@@ -194,3 +194,6 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The web portal's Home opens with an overview: battery, number of books in the Library and
   BookOrbit status cards, then the recent sync activity with the same wording as the
   device's Sync History.
+- The BookOrbit catalog opens with Search at the top and its sections grouped under Books,
+  Browse (authors, series, collections, smart scopes, libraries) and On this device, each
+  with its count right-aligned. Confirm on entry still opens the first section.

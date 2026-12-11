@@ -335,6 +335,53 @@ puis fermée, nombre de livres égal à celui de la Bibliothèque, heures de l'a
 cohérentes avec l'écran Historique de synchro, carte BookOrbit « N waiting » après une
 lecture hors ligne.
 
+## 4h — Design system : racine du catalogue BookOrbit
+
+Maquette : `docs/interface-concept/mockups/03-catalog.svg`. La racine du catalogue garde
+sa liste (mêmes rangées, même navigation aux boutons et au toucher), réorganisée :
+
+- **Rechercher dans le catalogue** en tête, avec l'icône loupe, comme le champ de la
+  maquette ;
+- trois groupes titrés : **Livres** (les sections de livres du serveur dans son ordre,
+  puis « À lire »), **Parcourir** (auteurs, séries, collections, SmartScopes,
+  bibliothèques, dans cet ordre) et **Sur cet appareil** (« Sur l'appareil », « En cours
+  de lecture ») ; les noms des sections viennent du serveur ;
+- les compteurs passent de « Auteurs (20) » à un chiffre aligné à droite.
+
+À l'ouverture, la sélection est sur la première section (en général « Continue
+reading ») et non sur la recherche : Confirmer ouvre la même liste qu'avant, Haut
+atteint la recherche. Les listes ouvertes depuis la racine, les facettes et leurs
+compteurs ne changent pas.
+
+Ce qui n'est pas repris de la maquette : la grille 2×2 de tuiles (elle demanderait une
+navigation en deux dimensions dans un écran partagé avec les listes paginées, pour un
+gain faible sur l'A4) et « Ajouts récents » avec bouton de téléchargement directement à
+la racine (la section « Recently added » reste à un appui).
+
+| | EEGO A4 |
+| --- | --- |
+| Après 4g | 6 138 288 o |
+| Après 4h | 6 139 376 o (+1 088 o) |
+| RAM statique | +8 o |
+
+Tests : tests d'intégration du catalogue contre un vrai serveur BookOrbit (docker,
+`test/integration`), les scénarios mis à jour pour le nouvel ordre : 10 sur 11 passent ;
+`catalog_sort_filter` échoue de la même façon avec le firmware d'avant ce changement
+(sélecteur de sens du tri), donc sans lien. Aussi passés : `catalog_large_local_list`
+(navigation Haut vers « Sur l'appareil »), `catalog_download_index_migration`,
+`home_download_returns_home`. `home_also_reading_link` échoue aussi avant ce changement
+(le lien « Tout (N) » n'est plus au même arrêt depuis l'accueil Essentiel du 4c) : à
+corriger dans le scénario. `check_translations` et `test_i18n` OK (trois clés EN + FR).
+
+![Catalogue avant/après](images/sim-a4-catalog-before-after.png)
+
+*Captures du simulateur `eego-a4-simulator` (552×768, thème BookOrbit), serveur BookOrbit
+de la galerie (24 livres inventés) : avant à gauche, après à droite.*
+
+À vérifier sur l'A4 : lisibilité des titres de groupe, défilement jusqu'à « En cours de lecture »
+aux boutons et au doigt, Confirmer dès l'ouverture ouvre bien « Continue reading »,
+recherche atteinte par Haut.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |

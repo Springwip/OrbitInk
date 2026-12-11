@@ -45,7 +45,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4g implemented · Simulator) |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4h implemented · Simulator) |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b, 5c implemented · Automated tests · Simulator) |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
@@ -120,6 +120,7 @@ Details and the measurement procedure:
 | 4e. Design system, Diagnostics Center: a summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the detailed list; a bar only where the whole is known, a dash where the value is unavailable | Implemented · Simulator |
 | 4f. Design system, Statistics: the default page shows the week in big figures with its seven days charted, then the records, the year and the highlight of the day | Implemented · Automated tests · Simulator |
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
+| 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | Session summary, named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
@@ -180,8 +181,9 @@ device.
 | Tabular figures (5193d8f) | 6,135,584 B (−160 B) | not rebuilt yet |
 | After lot 4f | 6,135,680 B (+96 B) | not rebuilt yet |
 | After lot 4g | 6,138,288 B (+2,608 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 415,312 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +768 B | +552 B (after lot 1) |
+| After lot 4h | 6,139,376 B (+1,088 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 414,224 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +776 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
