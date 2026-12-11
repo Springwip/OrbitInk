@@ -1,112 +1,123 @@
-# metalio-probe
+# OrbitInk · metalio-probe (temporary tool branch)
 
-Outil **temporaire** de diagnostic matériel de la Metalio E-Ink 4 Plus, en **lecture seule**, pour macOS.
+`tools/metalio-probe` holds a **temporary, read-only hardware diagnostic tool** for the Metalio E-Ink 4 Plus. It
+is used once, when the device arrives, before OrbitInk is installed or the manufacturer firmware is touched.
 
-Il sert une seule fois : à la réception de la liseuse, avant toute installation d'OrbitInk ou modification du
-firmware constructeur. Il réalise deux sauvegardes intégrales de la flash, lit l'identité et la sécurité de
-l'ESP32-S31, analyse hors ligne le contenu, puis produit des rapports.
+This branch is an orphan: it shares no history with `main` or `beta`, contains no OrbitInk firmware code, and
+**must never be merged** into either of them. OrbitInk is a strictly personal project; this tool is not offered as
+a product and comes with no support.
 
-> **Statut : jamais exécuté sur un appareil physique.** Tout a été validé contre un appareil simulé qui parle le
-> protocole du ROM d'Espressif (voir « Tests »). La première exécution réelle sera aussi la première validation.
-> Une commande refusée par la garde arrête l'étape en cours sans rien écrire : c'est le comportement attendu en
-> cas de surprise.
+## Status
 
-Cette branche `tools/metalio-probe` est orpheline : elle ne partage aucun historique avec `main` ou `beta` et ne
-doit jamais y être fusionnée. Elle sera supprimée après accord, une fois les connaissances utiles reportées dans
-la documentation permanente d'OrbitInk (voir [docs/fin-de-vie.md](docs/fin-de-vie.md)).
+| Item | Status |
+| --- | --- |
+| Tool implemented | Yes (v0.1.0) |
+| Automated tests | 124 tests pass on Linux and macOS (GitHub Actions, `macos-latest`) |
+| Simulator validation | Full run against a simulated ESP32-S31 driven by the real esptool 5.7.0 |
+| Physical device validation | **Never run on a real Metalio E-Ink 4 Plus.** The first real run is also its first validation. |
+| Integrated into `main` or `beta` | No, and never will be |
 
-## Démarrage rapide
+## What it does
+
+1. Checks the computer: Python 3.10+, esptool 5.7.0 with the `esp32s31` target, espefuse support, free disk space,
+   and an output folder outside any Git repository.
+2. Records optional manual observations (firmware version shown on screen, board revision, panel label, VCOM
+   shown in settings, Bluetooth and battery values from the test menu).
+3. Detects the USB serial port and helps put the reader into download mode (automatic reset first, then a
+   step-by-step BOOT + power-on guide).
+4. Refuses any chip other than the ESP32-S31.
+5. Reads chip identity and revision, embedded PSRAM, crystal, MAC, ROM security info and every eFuse.
+6. Identifies the flash (JEDEC ID, size, status registers, SFDP).
+7. Makes **two full flash dumps in the same session**, with no manufacturer-firmware reboot in between, compares
+   their SHA-256 and checks them against an MD5 computed by the chip itself.
+8. Analyses the dump offline: bootloader (expected at 0x2000 on the S31), partition table and its difference with
+   the manufacturer's published table, applications, active OTA slot, NVS, coredump, hints in the firmware.
+9. Optionally, after both dumps: reboots into the manufacturer firmware, captures its boot log and sends one
+   read-only `@VCOM panel.get` request (calibrated VCOM and panel ID, stored in the separate Bluetooth chip).
+10. Writes the reports and a manual restore procedure.
+
+Every reported value is tagged **extracted** (read from the device), **deduced** (derived from extracted data),
+**documentation** (manufacturer sources only) or **manual observation**. Unreadable items are listed with the
+reason, followed by technical recommendations for OrbitInk.
+
+## Usage (macOS)
 
 ```sh
 git clone --branch tools/metalio-probe --single-branch https://github.com/Springwip/OrbitInk.git metalio-probe
 cd metalio-probe
-./metalio-probe --simulation   # répétition générale sans liseuse (données inventées)
-./metalio-probe                # le jour J, liseuse branchée
+./metalio-probe --simulation   # dress rehearsal with an invented device
+./metalio-probe                # on arrival, with the reader connected over USB-C
 ```
 
-Le lanceur trouve un Python 3.10+ (Homebrew ou python.org ; le Python 3.9 d'Apple ne convient pas à esptool 5),
-crée l'environnement isolé `.venv/` et y installe les versions figées de `requirements.txt` (esptool 5.7.0).
-C'est le seul moment où le réseau est utilisé ; l'outil lui-même refuse toute connexion réseau.
+The launcher finds Python 3.10+ (Homebrew or python.org; Apple's Python 3.9 is too old for esptool 5), creates an
+isolated `.venv/` and installs the pinned versions from `requirements.txt`. That install is the only network
+access; the tool itself refuses all network connections.
 
-Options utiles : `--port /dev/cu.usbmodemXXXX`, `--sortie DOSSIER`, `--sans-journal`, `--duree-journal 40`,
-`--analyser SAUVEGARDE.bin` (réanalyse hors ligne), `./metalio-probe tests` (suite de tests).
+Useful options: `--port /dev/cu.usbmodemXXXX`, `--sortie DIR` (output root), `--sans-journal` (skip the reboot and
+boot log), `--duree-journal 40`, `--analyser DUMP.bin` (offline re-analysis), `./metalio-probe tests`.
+The interactive prompts and generated reports are in French.
 
-## Déroulé de l'assistant
+## Output
 
-1. **Contrôle préalable** : Python, esptool ≥ 5.7.0 avec la cible `esp32s31`, espefuse S31, espace disque, dossier
-   de sortie hors de tout dépôt Git (par défaut `~/Documents/metalio-probe/`).
-2. **Observations manuelles** (facultatives) : version du firmware affichée, révision de carte, étiquette de la
-   dalle, « Black depth », version Bluetooth et batterie du menu de test. Elles sont marquées « observation
-   manuelle » dans les rapports.
-3. **Port USB** : détection automatique des ports Espressif (`/dev/cu.*`, VID 0x303A).
-4. **Mode téléchargement** : tentative automatique (la puce redémarre dans son ROM, le firmware n'est pas lancé),
-   puis assistance pas à pas pour la combinaison BOOT + mise sous tension si besoin.
-5. **Compatibilité** : refus de toute puce autre que l'ESP32-S31.
-6. **Identité et sécurité** : description et révision de la puce, PSRAM intégrée (eFuse), quartz, MAC,
-   informations de sécurité du ROM, puis tous les eFuses via espefuse.
-7. **Flash** : stub officiel chargé en RAM, identifiant JEDEC, taille, registres d'état, table SFDP.
-8. **Double extraction** : deux lectures intégrales dans la même session (aucun redémarrage du firmware entre
-   elles), SHA-256 de chacune, comparaison, plus le MD5 calculé par la puce elle-même.
-9. **Analyse hors ligne** : bootloader (attendu à 0x2000 sur l'S31), table des partitions et écart avec celle du
-   fabricant, applications (version, ESP-IDF, intégrité), partition OTA active, NVS, coredump, indices dans le
-   firmware.
-10. **Facultatif, après les sauvegardes** : redémarrage sur le firmware constructeur, capture du journal de
-    démarrage et une requête de lecture `@VCOM panel.get` (VCOM calibré et identifiant de dalle, stockés dans la
-    puce Bluetooth). Le firmware s'exécute alors normalement et peut mettre à jour ses propres données.
-11. **Rapports** et procédure de restauration.
+Default location: `~/Documents/metalio-probe/metalio-4plus-YYYYMMDD-HHMMSS/`.
 
-## Ce qui est produit
+| Folder | Content | Share? |
+| --- | --- | --- |
+| `brut/` | both full dumps, `SHA256SUMS`, eFuses, full NVS, chip info, partition table, boot log, VCOM reply | **Never** |
+| `rapports/` | full Markdown and JSON reports (contain MAC and identifiers), `partitions.csv` | Personal use |
+| `partage/` | redacted Markdown and JSON reports, meant to be shared for analysis | Yes |
+| `restauration/` | manual procedure to restore the manufacturer firmware | Personal use |
 
-```
-metalio-4plus-AAAAMMJJ-HHMMSS/
-  brut/          NE PAS PARTAGER : flash-complete-1.bin, flash-complete-2.bin, SHA256SUMS, efuses.json,
-                 nvs-complet.json, puce.json, table-partitions.bin, journal-demarrage.log, vcom.json
-  rapports/      rapport.md, rapport.json (complets : contiennent MAC et identifiants), partitions.csv
-  partage/       rapport-expurge.md, rapport-expurge.json (à transmettre pour analyse)
-  restauration/  PROCEDURE-RESTAURATION.md (manuelle, jamais exécutée par l'outil)
-```
+The redacted report masks MAC addresses, unique IDs, serial number, eFuse key blocks, NVS text and binary values,
+passwords, network names and IP addresses.
 
-Chaque information porte sa provenance : **extrait** (lu sur l'appareil), **déduit** (interprété à partir des
-données extraites), **documentation** (uniquement les sources du fabricant), **observation manuelle**. Le rapport
-liste aussi ce qui n'est pas accessible et pourquoi, et des recommandations techniques pour OrbitInk.
+**Extracted data must never be committed**, not even to this branch: the repository is public. `.gitignore`
+excludes every output name, and the tool refuses an output folder inside a Git repository.
 
-Le rapport expurgé masque les adresses MAC, identifiants uniques, numéro de série, contenu des blocs de clés
-eFuse, valeurs NVS textuelles et binaires, mots de passe et noms de réseau, adresses IP.
+## Read-only precautions
 
-## Lecture seule : comment c'est garanti
+- **Single choke point guard** (`metalio_probe/safety.py`): every packet esptool sends to the chip is decoded
+  before it leaves. Only read commands pass. Flash write and erase, code execution, eFuse burning and unknown
+  commands are refused before a single byte is sent. Register writes are limited to three volatile S31 blocks,
+  the SPI controller may only trigger flash read commands (RDID, RDSR, SFDP, UID), and the eFuse block is never
+  writable.
+- **No write path in the code**: `ReadOnlyDevice` exposes reads only, and a test scans the source and fails if any
+  write, burn or process-spawning call appears.
+- **Manufacturer firmware console**: the only frame the tool can send is `@VCOM {"id":N,"cmd":"panel.get"}`.
+- **No network**: IP connections are blocked in-process; esptool network ports are refused.
+- **Restore is documentation only**: the tool never runs it.
+- Dumps are made read-only on disk; an interrupted dump is renamed `*.incomplet` and never used.
+- If secure download mode, Secure Boot or flash encryption prevents a step, that step stops and the report
+  explains the limitation. No bypass is attempted.
 
-- **Garde au point de passage unique** (`metalio_probe/safety.py`) : chaque trame envoyée par esptool est décodée
-  avant envoi. Seules les commandes de lecture sont admises ; écriture et effacement de flash, exécution de
-  code, gravure d'eFuse et toute commande inconnue sont refusées avant qu'un octet ne parte. Les écritures de
-  registres sont limitées à trois blocs volatils de l'S31, et le contrôleur SPI ne peut déclencher que des
-  commandes flash de lecture (RDID, RDSR, SFDP, UID). Le bloc eFuse est interdit en écriture sans exception.
-- **Pas de fonction d'écriture dans le code** : l'objet `ReadOnlyDevice` n'expose que des lectures ; un test
-  analyse le code source et échoue si une fonction d'écriture, de gravure ou de lancement de processus y apparaît.
-- **Console du firmware** : la seule trame possible est `@VCOM {"id":N,"cmd":"panel.get"}` ; toute autre
-  écriture sur le port est refusée.
-- **Réseau coupé** dans le processus ; ports réseau d'esptool (`rfc2217://`, `socket://`) refusés.
-- **Restauration** : seulement un document ; aucune commande n'est lancée.
-- **Sauvegardes** passées en lecture seule sur le disque ; un fichier interrompu est renommé `*.incomplet`.
+Known limits until the device is in hand: the download-mode key combination, the USB interface the manufacturer
+firmware exposes, the presence of the `@VCOM` service in firmware v2.0.90 and stub behaviour on the real chip
+revision are unconfirmed. Tests do not prove real ROM or macOS USB behaviour.
 
-Protections matérielles : si le mode téléchargement sécurisé, Secure Boot ou le chiffrement de la flash sont
-actifs, l'opération concernée s'arrête et le rapport explique la limitation. L'outil ne tente aucun contournement.
+## Deletion conditions
 
-## Tests
+The branch is deleted **only after Joel's explicit approval**, once:
 
-`./metalio-probe tests` lance 124 tests. Le cœur est un faux port série (`metalio_probe/simulation.py`) qui émule
-le ROM puis le stub d'une ESP32-S31 : le **vrai** esptool 5.7.0 y détecte la puce, charge le stub, lit la flash et
-les eFuses, à travers la même garde que sur l'appareil. Les données y sont inventées.
+1. the extraction has run and both dumps are identical and verified (`shasum -a 256 -c SHA256SUMS`);
+2. the raw folder is stored in two places outside any Git repository;
+3. the results have been analysed and compared with OrbitInk's hardware assumptions;
+4. the firmware has been adapted on `beta`;
+5. the relevant technical knowledge (no personal data, no binaries) is in OrbitInk's permanent documentation;
+6. the tool and restore procedure are archived locally.
 
-Couverture : détection du matériel et des ports, puce inattendue, appareil muet, port absent, coupure pendant
-une extraction, interruption par l'utilisateur, extractions différentes, mode téléchargement sécurisé, Secure
-Boot et chiffrement, chaque chemin d'écriture d'esptool et d'espefuse (bloqué, zéro écriture reçue par le faux
-appareil), concordance des constantes de la garde avec esptool, lecture eFuse sans aucune écriture de registre,
-table des partitions, images validées aussi par le parseur d'esptool, NVS comparée au générateur officiel
-d'Espressif, journaux, rapports, expurgation, empreintes compatibles `shasum -a 256 -c`.
+No file from this tool may remain in `main` or `beta`. Details: [docs/fin-de-vie.md](docs/fin-de-vie.md).
 
-Ce que les tests ne prouvent pas : le comportement réel du ROM de l'S31, de son USB Serial/JTAG sous macOS, de la
-combinaison de touches du mode téléchargement et du firmware constructeur v2.0.90.
+## Further documentation
 
-## Sources
+- [docs/sources-et-verifications.md](docs/sources-et-verifications.md): esptool/espefuse ESP32-S31 support checked
+  version by version, manufacturer sources studied, open questions.
+- [docs/fin-de-vie.md](docs/fin-de-vie.md): end-of-life procedure.
 
-Voir [docs/sources-et-verifications.md](docs/sources-et-verifications.md).
+## Acknowledgements and licence
+
+Built on [esptool and espefuse](https://github.com/espressif/esptool) by Espressif (GPL-2.0-or-later, used as
+installed dependencies, not redistributed). Hardware reference values come from the manufacturer's
+[CloudZao/Metalio-E-INK4-Plus](https://github.com/CloudZao/Metalio-E-INK4-Plus) project (MIT). OrbitInk itself
+builds on CrossPoint Reader and CrossInk; see the `main` branch for full acknowledgements.
+
+This tool is released under the MIT licence (see [LICENSE](LICENSE)).
