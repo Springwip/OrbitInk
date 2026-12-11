@@ -1,5 +1,6 @@
 #include <DiagnosticsRing.h>
 #include <DiagnosticsText.h>
+#include <PowerSummary.h>
 #include <SyncLogEntry.h>
 #include <gtest/gtest.h>
 
@@ -135,4 +136,43 @@ TEST(SyncLogEntry, RejectsOtherShapes) {
   EXPECT_FALSE(SyncLogEntry::parse("utc=12 uptime_ms=5 GET", entry));
   EXPECT_FALSE(SyncLogEntry::parse("", entry));
   EXPECT_EQ(entry.route[0], '\0');
+}
+
+TEST(PowerSummary, ParsesMinuteTimestamps) {
+  EXPECT_EQ(PowerSummary::parseMinutes("1970-01-01T00:01", 16), 1);
+  EXPECT_EQ(PowerSummary::parseMinutes("2026-12-11T10:00", 16) - PowerSummary::parseMinutes("2026-12-10T10:00", 16),
+            1440);
+  EXPECT_EQ(PowerSummary::parseMinutes("2024-03-01T00:00", 16) - PowerSummary::parseMinutes("2024-02-28T00:00", 16),
+            2 * 1440);  // leap day
+  EXPECT_EQ(PowerSummary::parseMinutes("", 0), -1);
+  EXPECT_EQ(PowerSummary::parseMinutes("2026-13-01T00:00", 16), -1);
+}
+
+TEST(PowerSummary, SeparatesAwakeAndSleepDrain) {
+  PowerSummary summary;
+  summary.addLine("timestamp,uptime_ms,soc,mv,charging,event,version");
+  // Two hours awake losing 8 points, a day asleep losing 2, an hour awake losing 4.
+  summary.addLine("2026-12-10T08:00,1200,90,4100,0,wake,0.1.0");
+  summary.addLine("2026-12-10T10:00,7201200,82,4000,0,sleep,0.1.0");
+  summary.addLine("2026-12-11T10:00,900,80,3990,0,wake,0.1.0");
+  summary.addLine("2026-12-11T11:00,3600900,76,3950,0,sleep,0.1.0");
+  EXPECT_EQ(summary.wakes(), 2u);
+  EXPECT_EQ(summary.awakeSeconds(), 3u * 3600);
+  EXPECT_EQ(summary.awakeTenthsPerHour(), 40);  // 12 points over 3 h
+  EXPECT_EQ(summary.sleepMinutes(), 1440u);
+  EXPECT_EQ(summary.sleepTenthsPerDay(), 20);
+}
+
+TEST(PowerSummary, SkipsChargingAndUnknownIntervals) {
+  PowerSummary summary;
+  summary.addLine("2026-12-10T08:00,1000,50,3800,1,wake,0.1.0");  // charging
+  summary.addLine("2026-12-10T09:00,3601000,60,3900,1,sleep,0.1.0");
+  summary.addLine(",500,60,3900,0,wake,0.1.0");  // clock not set: the sleep before is unknown
+  summary.addLine("2026-12-10T10:00,600500,59,3890,0,sleep,0.1.0");
+  summary.addLine("2026-12-10T12:00,800,,,0,wake,0.1.0");  // level unknown
+  summary.addLine("garbage");
+  EXPECT_EQ(summary.awakeSeconds(), 600u);
+  EXPECT_EQ(summary.sleepMinutes(), 0u);
+  EXPECT_EQ(summary.awakeTenthsPerHour(), -1);  // under an hour: not enough to say
+  EXPECT_EQ(summary.sleepTenthsPerDay(), -1);
 }

@@ -19,6 +19,14 @@ async function fetchStatus() {
     // Fetch status on page load
     fetchStatus();
 
+    function batteryUse(b) {
+      const rate = (tenths, unit) => (tenths / 10).toFixed(1) + ' %/' + unit;
+      const parts = [];
+      if (b.awakeTenthsPerHour >= 0) parts.push('awake ' + rate(b.awakeTenthsPerHour, 'h'));
+      if (b.sleepTenthsPerDay >= 0) parts.push('asleep ' + rate(b.sleepTenthsPerDay, 'day'));
+      return parts.length ? parts.join(', ') : 'Not enough data yet (needs the SD journal)';
+    }
+
     function diagnosticsRow(label, value) {
       const row = document.createElement('div');
       row.className = 'info-row';
@@ -51,6 +59,7 @@ async function fetchStatus() {
           diagnosticsRow('Firmware image / slot', d.firmware.imageBytes ? kib(d.firmware.imageBytes) + ' / ' + kib(d.firmware.slotBytes) + ' (' + d.firmware.slot + ')' : 'N/A'),
           diagnosticsRow('VCOM', d.vcom),
           diagnosticsRow('Battery', d.battery.known ? d.battery.percent + '%' + (d.battery.millivolts ? ', ' + d.battery.millivolts + ' mV' : '') : 'N/A'),
+          diagnosticsRow('Battery use', batteryUse(d.battery)),
           diagnosticsRow('BookOrbit sync', d.sync.configured
             ? d.sync.booksWaiting + ' book(s) waiting, ' + d.sync.parked + ' position(s) parked'
             : 'No account'),

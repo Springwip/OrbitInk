@@ -9,6 +9,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <PowerSummary.h>
 #include <SyncLog.h>
 
 #include <cstdarg>
@@ -55,6 +56,53 @@ DiagnosticsLog::Config configFromSettings() {
   config.anonymize = SETTINGS.diagAnonymize != 0;
   return config;
 }
+
+#if CROSSINK_BATTERY_DIAG_LOG
+// Streams one power log through the summary, a line at a time (rows are ~110 bytes).
+void summarizePowerFile(const char* path, PowerSummary& summary, char* chunk, size_t chunkBytes, char* line,
+                        size_t lineBytes) {
+  HalFile file = Storage.open(path, O_RDONLY);
+  if (!file) return;
+  size_t used = 0;
+  bool overflow = false;
+  int read;
+  while ((read = file.read(chunk, chunkBytes)) > 0) {
+    for (int i = 0; i < read; ++i) {
+      const char c = chunk[i];
+      if (c == '\n') {
+        line[used] = '\0';
+        if (!overflow) summary.addLine(line);
+        used = 0;
+        overflow = false;
+      } else if (used + 1 < lineBytes) {
+        line[used++] = c;
+      } else {
+        overflow = true;  // not a row this firmware wrote: skipped
+      }
+    }
+  }
+  file.close();
+}
+
+void summarizePower(Snapshot& out) {
+  // 768 bytes for the walk only; the summary itself is a few counters.
+  constexpr size_t CHUNK = 512, LINE = 256;
+  auto buffer = makeUniqueNoThrow<char[]>(CHUNK + LINE);
+  if (!buffer) {
+    LOG_ERR("DIAG", "No memory to read the power journal");
+    return;
+  }
+  PowerSummary summary;
+  // The rotated file first: its last row and the current file's first row are one interval.
+  summarizePowerFile(POWER_PATH_1, summary, buffer.get(), CHUNK, buffer.get() + CHUNK, LINE);
+  summarizePowerFile(POWER_PATH, summary, buffer.get(), CHUNK, buffer.get() + CHUNK, LINE);
+  out.awakeTenthsPerHour = summary.awakeTenthsPerHour();
+  out.sleepTenthsPerDay = summary.sleepTenthsPerDay();
+  out.awakeSeconds = summary.awakeSeconds();
+  out.sleepMinutes = summary.sleepMinutes();
+  out.wakes = summary.wakes();
+}
+#endif
 
 void recordPower(BatteryDiagnosticLog::Event event, const char* route) {
 #if CROSSINK_BATTERY_DIAG_LOG
@@ -356,6 +404,9 @@ void capture(Snapshot& out) {
     out.parkedPositions = SyncParked::count();
     lastLineOf(SyncLog::PATH, out.lastSync, sizeof(out.lastSync));
     lastLineOf(BENCH_PATH, out.lastBench, sizeof(out.lastBench));
+#if CROSSINK_BATTERY_DIAG_LOG
+    summarizePower(out);
+#endif
   }
   out.journal = DiagnosticsLog::status();
 }
@@ -581,6 +632,9 @@ ExportResult exportReport() {
   w.line("[battery]");
   w.line("known=%d percent=%u millivolts=%u charging=%s", s.batteryKnown ? 1 : 0, s.batteryPercent, s.batteryMillivolts,
          s.chargingKnown ? (s.charging ? "yes" : "no") : "unknown");
+  w.line("awake_seconds=%lu awake_tenths_per_hour=%d sleep_minutes=%lu sleep_tenths_per_day=%d wakes=%u",
+         static_cast<unsigned long>(s.awakeSeconds), s.awakeTenthsPerHour, static_cast<unsigned long>(s.sleepMinutes),
+         s.sleepTenthsPerDay, s.wakes);
   w.line("");
   w.line("[bookorbit_sync]");
   w.line("account_configured=%d books_waiting=%lu parked_positions=%lu", s.bookOrbitConfigured ? 1 : 0,

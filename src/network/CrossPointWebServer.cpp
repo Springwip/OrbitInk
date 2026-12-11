@@ -823,6 +823,8 @@ void CrossPointWebServer::handleDiagnostics() const {
   doc["battery"]["known"] = s.batteryKnown;
   doc["battery"]["percent"] = s.batteryPercent;
   doc["battery"]["millivolts"] = s.batteryMillivolts;
+  doc["battery"]["awakeTenthsPerHour"] = s.awakeTenthsPerHour;
+  doc["battery"]["sleepTenthsPerDay"] = s.sleepTenthsPerDay;
   doc["sync"]["configured"] = s.bookOrbitConfigured;
   doc["sync"]["booksWaiting"] = s.booksWaiting;
   doc["sync"]["parked"] = s.parkedPositions;

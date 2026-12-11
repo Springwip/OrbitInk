@@ -63,6 +63,13 @@ struct Snapshot {
   uint8_t resetReason = 0;
   const char* wakeRoute = nullptr;
   DiagnosticsLog::Status journal;
+  // Battery use from power.csv (PowerSummary): tenths of a point per hour awake and per
+  // day asleep, -1 when there is not enough yet.
+  int awakeTenthsPerHour = -1;
+  int sleepTenthsPerDay = -1;
+  uint32_t awakeSeconds = 0;
+  uint32_t sleepMinutes = 0;
+  uint16_t wakes = 0;
 };
 // Reads the card (sync queues, logs): call from the main task, never while rendering.
 void capture(Snapshot& out);

@@ -14,11 +14,25 @@
 
 namespace fui = freeink::ui;
 namespace {
-enum Row { Journal, Ram, Psram, FirmwareSpace, SdCard, Vcom, Battery, Sync, LastSync, LastStart, LastBench, RowCount };
-constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,    StrId::STR_DIAG_RAM,       StrId::STR_DIAG_PSRAM,
-                            StrId::STR_DIAG_FIRMWARE,   StrId::STR_DIAG_SD,        StrId::STR_DIAG_VCOM,
-                            StrId::STR_BATTERY,         StrId::STR_BOOKORBIT_SYNC, StrId::STR_DIAG_LAST_SYNC,
-                            StrId::STR_DIAG_LAST_START, StrId::STR_DIAG_LAST_BENCH};
+enum Row {
+  Journal,
+  Ram,
+  Psram,
+  FirmwareSpace,
+  SdCard,
+  Vcom,
+  Battery,
+  BatteryUse,
+  Sync,
+  LastSync,
+  LastStart,
+  LastBench,
+  RowCount
+};
+constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,   StrId::STR_DIAG_RAM,         StrId::STR_DIAG_PSRAM,
+                            StrId::STR_DIAG_FIRMWARE,  StrId::STR_DIAG_SD,          StrId::STR_DIAG_VCOM,
+                            StrId::STR_BATTERY,        StrId::STR_DIAG_BATTERY_USE, StrId::STR_BOOKORBIT_SYNC,
+                            StrId::STR_DIAG_LAST_SYNC, StrId::STR_DIAG_LAST_START,  StrId::STR_DIAG_LAST_BENCH};
 static_assert(sizeof(labels) / sizeof(labels[0]) == RowCount);
 
 // Popup choices, in order. Index 0 cancels.
@@ -245,6 +259,24 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
         item.subtitle = buf;
       }
       break;
+    case BatteryUse: {
+      // From the power journal, so only while the SD journal is on.
+      if (s.awakeTenthsPerHour < 0 && s.sleepTenthsPerDay < 0) {
+        item.subtitle = tr(STR_DIAG_BATTERY_USE_UNKNOWN);
+        break;
+      }
+      char awake[48] = "";
+      char asleep[48] = "";
+      if (s.awakeTenthsPerHour >= 0)
+        snprintf(awake, sizeof(awake), tr(STR_DIAG_AWAKE_RATE_FORMAT), s.awakeTenthsPerHour / 10,
+                 s.awakeTenthsPerHour % 10);
+      if (s.sleepTenthsPerDay >= 0)
+        snprintf(asleep, sizeof(asleep), tr(STR_DIAG_ASLEEP_RATE_FORMAT), s.sleepTenthsPerDay / 10,
+                 s.sleepTenthsPerDay % 10);
+      snprintf(buf, size, "%s%s%s", awake, awake[0] && asleep[0] ? ", " : "", asleep);
+      item.subtitle = buf;
+      break;
+    }
     case Sync:
       if (!s.bookOrbitConfigured) {
         item.subtitle = tr(STR_DIAG_SYNC_NO_ACCOUNT);
