@@ -427,6 +427,15 @@ bool clearCacheDirectoryPreservingFiles(const std::string& cachePath, const Pres
 
 }  // namespace
 
+bool isBookUserStateFileName(const char* name) {
+  if (!name) return false;
+  if (isStatsFileName(name)) return true;
+  for (const auto& file : EPUB_USER_STATE_FILES) {
+    if (strcmp(name, file.name) == 0) return true;
+  }
+  return false;
+}
+
 bool isBookCacheDirectoryName(const char* name) {
   if (!name) {
     return false;

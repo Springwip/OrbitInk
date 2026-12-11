@@ -31,6 +31,7 @@
 #include "FilenameFontSystem.h"
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
+#include "OrphanCachesActivity.h"
 #include "SyncHistoryActivity.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
@@ -1764,6 +1765,9 @@ void SettingsActivity::toggleCurrentSetting() {
         break;
       case SettingAction::ClearCache:
         startActivityForResult(std::make_unique<ClearCacheActivity>(renderer, mappedInput), resultHandler);
+        break;
+      case SettingAction::OrphanCaches:
+        startActivityForResult(std::make_unique<OrphanCachesActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::CheckForUpdates:
         silentRestartToNetwork(NetworkBootTarget::OTA);
