@@ -2,6 +2,7 @@
 
 #include <Bitmap.h>
 #include <Epub.h>
+#include <FiguresCharset.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -23,16 +24,13 @@ namespace {
 using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kMargin;
 using BookOrbitHomeLayout::kPad;
-using BookOrbitHomeLayout::kTileRadius;
+using BookOrbitHomeLayout::kRuleWidth;
 using BookOrbitHomeLayout::kTitleRowTop;
 
-// The big numbers. Boards with scalable reader fonts do not carry the built-in Lexend.
-#if CROSSINK_SCALABLE_FONTS
-constexpr int kBigFontId = UI_12_FONT_ID;
-#else
-constexpr int kBigFontId = LEXENDDECA_16_FONT_ID;
-#endif
-constexpr int kBigValueBaseline = ORBITINK_UI_PX(34);  // from the value's top
+// The big numbers: Inter Bold figures (digits and a few signs only). A value with any
+// other character uses the UI font.
+constexpr int kBigFontId = FIGURES_FONT_ID;
+constexpr int kBigValueBaseline = ORBITINK_UI_PX(38);  // from the value's top
 
 // How far in from either end a pill's row starts: the first pixel whose centre falls in the
 // end's half circle, counted in half pixels so that odd and even heights both stay exact.
@@ -117,8 +115,10 @@ void BookOrbitHomeTiles::drawRightAligned(const int fontId, const int right, con
   renderer.drawText(fontId, right - renderer.getTextWidth(fontId, text, style), y, text, true, style);
 }
 
+// A tile opens with a rule across its top, the editorial divider of the OrbitInk design
+// system, in place of a box: less ink, and the grid's gaps still set the tiles apart.
 void BookOrbitHomeTiles::drawTileFrame(const Rect& tile) const {
-  renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, kTileRadius, true);
+  renderer.fillRect(tile.x + kPad, tile.y, tile.width - 2 * kPad, kRuleWidth);
 }
 
 void BookOrbitHomeTiles::drawTileHeader(const Rect& tile, const char* title, const freeink::Icon* icon) const {
@@ -131,8 +131,7 @@ void BookOrbitHomeTiles::drawTileHeader(const Rect& tile, const char* title, con
 }
 
 void BookOrbitHomeTiles::drawTileFooter(const Rect& tile, const char* text) const {
-  drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26), text,
-             tile.width - 2 * kPad);
+  drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26), text, tile.width - 2 * kPad);
 }
 
 void BookOrbitHomeTiles::drawDot(const int left, const int top, const int radius, const bool filled) const {
@@ -144,19 +143,23 @@ void BookOrbitHomeTiles::drawDot(const int left, const int top, const int radius
   }
 }
 
-void BookOrbitHomeTiles::drawBigValue(const Rect& tile, const char* value, const char* unit, const int top) const {
+int BookOrbitHomeTiles::drawBigValue(const Rect& tile, const char* value, const char* unit, const int top) const {
   const int y = tile.y + top;
-  const int fontId =
-      renderer.getTextWidth(kBigFontId, value, EpdFontFamily::BOLD) <= tile.width - 2 * kPad
-          ? kBigFontId
-          : UI_12_FONT_ID;
+  const int fontId = figures_charset::fits(value) &&
+                             renderer.getTextWidth(kBigFontId, value, EpdFontFamily::BOLD) <= tile.width - 2 * kPad
+                         ? kBigFontId
+                         : UI_12_FONT_ID;
   const int valueY = y + kBigValueBaseline - renderer.getFontAscenderSize(fontId);
   renderer.drawText(fontId, tile.x + kPad, valueY, value, true, EpdFontFamily::BOLD);
-  if (unit == nullptr) return;
+  const int valueRight = tile.x + kPad + renderer.getTextWidth(fontId, value, EpdFontFamily::BOLD);
+  if (unit == nullptr) return valueRight;
   // A unit cut short reads worse than none: the caption under a cell says what it counts.
   const int x = tile.x + kPad + renderer.getTextWidth(fontId, value, EpdFontFamily::BOLD) + 5;
-  if (renderer.getTextWidth(UI_10_FONT_ID, unit) > tile.x + tile.width - kPad - x) return;
-  renderer.drawText(UI_10_FONT_ID, x, y + 14, unit);
+  const int unitWidth = renderer.getTextWidth(UI_10_FONT_ID, unit);
+  if (unitWidth > tile.x + tile.width - kPad - x) return valueRight;
+  // On the number's baseline.
+  renderer.drawText(UI_10_FONT_ID, x, y + kBigValueBaseline - renderer.getFontAscenderSize(UI_10_FONT_ID), unit);
+  return x + unitWidth;
 }
 
 void BookOrbitHomeTiles::drawCell(const Rect& tile, const freeink::Icon* icon, const char* value, const char* unit,

@@ -40,9 +40,9 @@ void drawFigureRows(const BookOrbitHomePageContext& context, const Rect& tile, c
     for (int i = 0; i < count; i++) {
       const Rect cell{tile.x + i * columnWidth, band.y, columnWidth, band.height};
       if (i > 0) renderer.drawLine(cell.x, band.y + 16, cell.x, band.y + band.height - 16);
-      const int top = (band.height - 66) / 2;
+      const int top = (band.height - ORBITINK_UI_PX(74)) / 2;
       tiles.drawBigValue(cell, figures.values[first + i], nullptr, top);
-      tiles.drawFitted(UI_10_FONT_ID, cell.x + kPad, cell.y + top + 42, figures.labels[first + i],
+      tiles.drawFitted(UI_10_FONT_ID, cell.x + kPad, cell.y + top + ORBITINK_UI_PX(46), figures.labels[first + i],
                        cell.width - 2 * kPad);
     }
   }

@@ -106,6 +106,8 @@ StrId layoutName(const BookOrbitHomePages::Layout layout) {
       return StrId::STR_HOME_LAYOUT_COLUMNS;
     case Layout::Bands:
       return StrId::STR_HOME_LAYOUT_BANDS;
+    case Layout::Essentials:
+      return StrId::STR_HOME_LAYOUT_ESSENTIALS;
     case Layout::Compact:
     case Layout::Count:
       break;

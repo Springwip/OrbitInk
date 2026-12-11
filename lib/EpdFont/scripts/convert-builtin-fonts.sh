@@ -256,6 +256,15 @@ for size in 14 16; do
 done
 python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Regular.ttf > ../builtinFonts/inter_11_regular.h
 
+# Home figures (OrbitInk design system): Inter Bold digits only, for the big numbers on
+# the BookOrbit Home. 20 pt on the EEGO A4, 28 pt on the high-density Metalio panel.
+for size in 20 28; do
+  python fontconvert.py figures_${size}_bold $size ../builtinFonts/source/Inter/Inter-Bold.ttf \
+    --no-default-intervals --additional-intervals 0x20,0x20 --additional-intervals 0x25,0x25 \
+    --additional-intervals 0x2B,0x3A --additional-intervals 0x3C,0x3C --additional-intervals 0x68,0x68 \
+    --additional-intervals 0x6D,0x6D > ../builtinFonts/figures_${size}_bold.h
+done
+
 echo ""
 echo "Running compression verification..."
 python verify_compression.py ../builtinFonts/

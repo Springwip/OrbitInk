@@ -33,6 +33,8 @@ constexpr int kRingOutset = ORBITINK_UI_PX(4);
 // The tiles' look, shared with the Home menu's tiles (MinimalTheme::drawButtonMenu).
 constexpr int kTileRadius = ORBITINK_UI_PX(10);
 constexpr int kRingWidth = ORBITINK_UI_PX(3);
+// The rule a tile opens with (BookOrbitHomeTiles::drawTileFrame).
+constexpr int kRuleWidth = ORBITINK_UI_DENSITY_HIGH ? 2 : 1;
 constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the status bar
 
 struct Grid {

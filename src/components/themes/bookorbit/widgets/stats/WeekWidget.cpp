@@ -36,6 +36,15 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_THIS_WEEK));
+  if (size == Size::S2x1) {
+    // The week's total as a big number, its days charted beside it.
+    const int valueRight = tiles.drawBigValue(tile, total, nullptr);
+    const int chartX = std::max(valueRight + ORBITINK_UI_PX(16), tile.x + tile.width / 2);
+    tiles.drawColumnChart(Rect{chartX, tile.y + ORBITINK_UI_PX(32), tile.x + tile.width - kPad - chartX,
+                               tile.height - ORBITINK_UI_PX(32) - 4},
+                          reading.weekMinutes.data(), 7, 6, nullptr, 10);
+    return;
+  }
   if (reading.weekTotal > 0)
     tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(7), total, true);
 
@@ -49,8 +58,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
                    tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {
     case Size::S1x1:
-    case Size::S2x1:
-      tiles.drawColumnChart(chart, reading.weekMinutes.data(), 7, 6, initials);
+    case Size::S2x1:  // drawn above
       return;
     case Size::S4x1: {
       const int totalWidth = context.renderer.getTextWidth(UI_10_FONT_ID, total, EpdFontFamily::BOLD);

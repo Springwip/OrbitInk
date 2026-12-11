@@ -121,6 +121,13 @@ constexpr Slot kSlots[] = {
     {2, 4, 1, 1},
     {3, 4, 1, 1},
     {0, 5, 4, 1},
+    // Essentials
+    {0, 0, 4, 2},
+    {0, 2, 2, 1},
+    {2, 2, 2, 1},
+    {0, 3, 4, 1},
+    {0, 4, 4, 1},
+    {0, 5, 4, 1},
 };
 
 struct LayoutSlots {
@@ -128,7 +135,7 @@ struct LayoutSlots {
   uint8_t count;
 };
 constexpr LayoutSlots kLayouts[] = {
-    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14},
+    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14}, {81, 6},
 };
 static_assert(sizeof(kLayouts) / sizeof(kLayouts[0]) == static_cast<size_t>(Layout::Count), "a row per layout");
 static_assert(kLayouts[static_cast<size_t>(Layout::Count) - 1].first +
@@ -411,8 +418,11 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
   using W = Widget;
   switch (origin) {
     case Template::Home:
+      // The compact Home: the book being read, the week and the streak, the goal, the other
+      // books being read and the sync status at the foot. Layout::Home keeps the fuller grid.
       if (inputs.stats)
-        return makePage(Layout::Home, {W::CurrentBook, W::Streak, W::Week, W::Goal, W::BookOrbit, W::AlsoReading});
+        return makePage(Layout::Essentials,
+                        {W::CurrentBook, W::Week, W::Streak, W::Goal, W::AlsoReading, W::BookOrbit});
       return makePage(Layout::Reading, {W::CurrentBook, W::BookOrbit, W::AlsoReading, W::Card});
     case Template::Library: {
       Page library = makePage(Layout::Library, {W::Shelf, W::Shelf, W::Catalog, W::Authors, W::Series, W::Card});

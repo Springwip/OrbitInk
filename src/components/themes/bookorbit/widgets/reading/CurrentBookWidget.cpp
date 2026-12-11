@@ -59,56 +59,57 @@ bool formatTimeLeft(const BookOrbitHomeModel& model, char* out, const size_t out
   return true;
 }
 
-// A white bar across width with the percentage at its end, on the current book's black.
+// A bar across width with the percentage at its end.
 void drawBookProgress(const BookOrbitHomePageContext& context, const int x, const int barY, const int width,
                       const float progress) {
   char percent[8];
   formatPercent(progress, percent, sizeof(percent));
   const int percentWidth = context.renderer.getTextWidth(UI_10_FONT_ID, percent, EpdFontFamily::BOLD);
-  context.tiles.drawProgressBar(x, barY, width - percentWidth - 12, 8, progress / 100.0f, false);
-  context.renderer.drawText(UI_10_FONT_ID, x + width - percentWidth, barY - 8, percent, false, EpdFontFamily::BOLD);
+  context.tiles.drawProgressBar(x, barY, width - percentWidth - 12, 8, progress / 100.0f);
+  context.renderer.drawText(UI_10_FONT_ID, x + width - percentWidth, barY - 8, percent, true, EpdFontFamily::BOLD);
 }
 
-// Today's tile: the cover, the title over two lines, the author and chapter, then the
-// progress, a Resume pill and the time left.
+// Today's tile, as the design system's compact Home sets it: the cover, then what is
+// being read, the title over two lines, the author and chapter; at the foot the progress
+// bar across the text, the percentage under its start and the time left under its end.
 void drawBookFull(const BookOrbitHomePageContext& context, const Rect& tile, const Rect& slot, const RecentBook& book) {
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSource& data = context.model.data;
-  tiles.drawCover(book, slot, true);
+  tiles.drawCover(book, slot, false);
 
-  const int x = slot.x + slot.width + ORBITINK_UI_PX(14);
-  const int width = tile.x + tile.width - ORBITINK_UI_PX(14) - x;
-  int y = tile.y + ORBITINK_UI_PX(11);
-  renderer.drawText(SMALL_FONT_ID, x, y, tr(STR_HOME_READING), false);
-  y += 21;
+  const int x = slot.x + slot.width + ORBITINK_UI_PX(16);
+  const int width = tile.x + tile.width - kPad - x;
+  int y = slot.y - ORBITINK_UI_PX(2);
+  renderer.drawText(SMALL_FONT_ID, x, y, tr(STR_HOME_READING));
+  y += ORBITINK_UI_PX(21);
   for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, bookTitle(book), width, 2, EpdFontFamily::BOLD)) {
-    renderer.drawText(UI_12_FONT_ID, x, y, line.c_str(), false, EpdFontFamily::BOLD);
-    y += 28;
+    renderer.drawText(UI_12_FONT_ID, x, y, line.c_str(), true, EpdFontFamily::BOLD);
+    y += ORBITINK_UI_PX(28);
   }
   y += 1;
   if (!book.author.empty()) {
-    tiles.drawFitted(UI_10_FONT_ID, x, y, book.author.c_str(), width, false, false);
-    y += 25;
+    tiles.drawFitted(UI_10_FONT_ID, x, y, book.author.c_str(), width);
+    y += ORBITINK_UI_PX(25);
   }
   if (data.chapterTitle != nullptr && !data.chapterTitle->empty()) {
-    tiles.drawFitted(SMALL_FONT_ID, x, y, data.chapterTitle->c_str(), width, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, x, y, data.chapterTitle->c_str(), width);
   }
 
-  constexpr int pillHeight = 36;
-  const int pillY = tile.y + tile.height - kBookPad - pillHeight;
-  if (data.currentBookProgress >= 0.0f) drawBookProgress(context, x, pillY - 22, width, data.currentBookProgress);
-
-  const char* resume = tr(STR_HOME_RESUME);
-  const int pillWidth = renderer.getTextWidth(UI_10_FONT_ID, resume, EpdFontFamily::BOLD) + 34;
-  renderer.fillRoundedRect(x, pillY, pillWidth, pillHeight, pillHeight / 2, Color::White);
-  renderer.drawText(UI_10_FONT_ID, x + 17, pillY + 5, resume, true, EpdFontFamily::BOLD);
-
+  const int footY = slot.y + slot.height - renderer.getLineHeight(UI_10_FONT_ID);
+  const int barY = footY - ORBITINK_UI_PX(14);
+  if (data.currentBookProgress >= 0.0f) {
+    tiles.drawProgressBar(x, barY, width, ORBITINK_UI_PX(8), data.currentBookProgress / 100.0f);
+    char percent[8];
+    formatPercent(data.currentBookProgress, percent, sizeof(percent));
+    renderer.drawText(UI_10_FONT_ID, x, footY, percent, true, EpdFontFamily::BOLD);
+  }
   char left[32];
   if (formatTimeLeft(context.model, left, sizeof(left))) {
-    const int leftX = x + pillWidth + 10;
-    tiles.drawFitted(SMALL_FONT_ID, leftX, pillY + 8, left, tile.x + tile.width - ORBITINK_UI_PX(14) - leftX, false,
-                     false);
+    const int leftWidth = renderer.getTextWidth(SMALL_FONT_ID, left);
+    if (leftWidth <= width - ORBITINK_UI_PX(60)) {
+      renderer.drawText(SMALL_FONT_ID, x + width - leftWidth, footY + ORBITINK_UI_PX(3), left);
+    }
   }
 }
 
@@ -118,27 +119,27 @@ void drawBookSquare(const BookOrbitHomePageContext& context, const Rect& tile, c
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSource& data = context.model.data;
-  tiles.drawCover(book, slot, true);
+  tiles.drawCover(book, slot, false);
 
   const int x = slot.x + slot.width + ORBITINK_UI_PX(12);
   const int width = tile.x + tile.width - kBookPad - x;
-  renderer.drawText(SMALL_FONT_ID, x, slot.y, tr(STR_HOME_READING), false);
+  renderer.drawText(SMALL_FONT_ID, x, slot.y, tr(STR_HOME_READING));
   if (data.currentBookProgress >= 0.0f) {
     char percent[8];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
-    renderer.drawText(UI_12_FONT_ID, x, slot.y + ORBITINK_UI_PX(22), percent, false, EpdFontFamily::BOLD);
-    tiles.drawProgressBar(x, slot.y + ORBITINK_UI_PX(58), width, 8, data.currentBookProgress / 100.0f, false);
+    renderer.drawText(UI_12_FONT_ID, x, slot.y + ORBITINK_UI_PX(22), percent, true, EpdFontFamily::BOLD);
+    tiles.drawProgressBar(x, slot.y + ORBITINK_UI_PX(58), width, 8, data.currentBookProgress / 100.0f);
   }
   char left[32];
   if (formatTimeLeft(context.model, left, sizeof(left))) {
-    tiles.drawFitted(SMALL_FONT_ID, x, slot.y + ORBITINK_UI_PX(72), left, width, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, x, slot.y + ORBITINK_UI_PX(72), left, width);
   }
 
   const int textWidth = tile.width - 2 * kBookPad;
   const int y = slot.y + slot.height + ORBITINK_UI_PX(4);
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kBookPad, y, bookTitle(book), textWidth, true, false);
+  tiles.drawFitted(UI_10_FONT_ID, tile.x + kBookPad, y, bookTitle(book), textWidth, true);
   if (!book.author.empty()) {
-    tiles.drawFitted(SMALL_FONT_ID, tile.x + kBookPad, y + 26, book.author.c_str(), textWidth, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, tile.x + kBookPad, y + 26, book.author.c_str(), textWidth);
   }
 }
 
@@ -149,18 +150,18 @@ void drawBookBand(const BookOrbitHomePageContext& context, const Rect& tile, con
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSource& data = context.model.data;
-  tiles.drawCover(book, slot, true);
+  tiles.drawCover(book, slot, false);
 
   const int x = slot.x + slot.width + ORBITINK_UI_PX(12);
   const int width = tile.x + tile.width - kBookPad - x;
   int y = tile.y + ORBITINK_UI_PX(9);
   const auto title = renderer.wrappedText(UI_10_FONT_ID, bookTitle(book), width, wide ? 1 : 2, EpdFontFamily::BOLD);
   for (const auto& line : title) {
-    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str(), false, EpdFontFamily::BOLD);
+    renderer.drawText(UI_10_FONT_ID, x, y, line.c_str(), true, EpdFontFamily::BOLD);
     y += 25;
   }
   if (!book.author.empty() && title.size() < 2) {
-    tiles.drawFitted(SMALL_FONT_ID, x, y, book.author.c_str(), width, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, x, y, book.author.c_str(), width);
     y += 21;
   }
   if (wide) {
@@ -168,11 +169,11 @@ void drawBookBand(const BookOrbitHomePageContext& context, const Rect& tile, con
     int chapterWidth = width;
     if (formatTimeLeft(context.model, left, sizeof(left))) {
       const int leftWidth = renderer.getTextWidth(SMALL_FONT_ID, left);
-      renderer.drawText(SMALL_FONT_ID, x + width - leftWidth, y, left, false);
+      renderer.drawText(SMALL_FONT_ID, x + width - leftWidth, y, left);
       chapterWidth -= leftWidth + 12;
     }
     if (data.chapterTitle != nullptr && !data.chapterTitle->empty()) {
-      tiles.drawFitted(SMALL_FONT_ID, x, y, data.chapterTitle->c_str(), chapterWidth, false, false);
+      tiles.drawFitted(SMALL_FONT_ID, x, y, data.chapterTitle->c_str(), chapterWidth);
     }
   }
   if (data.currentBookProgress >= 0.0f) {
@@ -183,18 +184,18 @@ void drawBookBand(const BookOrbitHomePageContext& context, const Rect& tile, con
 // The cover, and the progress as a bar running up beside it.
 void drawBookCell(const BookOrbitHomePageContext& context, const Rect& tile, const Rect& slot, const RecentBook& book) {
   GfxRenderer& renderer = context.renderer;
-  context.tiles.drawCover(book, slot, true);
+  context.tiles.drawCover(book, slot, false);
   const float progress = context.model.data.currentBookProgress;
   if (progress < 0.0f) return;
   constexpr int kBarWidth = ORBITINK_UI_PX(8);
   const int x = (slot.x + slot.width + tile.x + tile.width - kBarWidth) / 2;
-  renderer.drawRoundedRect(x, slot.y, kBarWidth, slot.height, 1, kBarWidth / 2, false);
+  renderer.drawRoundedRect(x, slot.y, kBarWidth, slot.height, 1, kBarWidth / 2, true);
   const int fill = std::max(kBarWidth, static_cast<int>(static_cast<float>(slot.height - ORBITINK_UI_PX(2)) *
                                                             std::clamp(progress / 100.0f, 0.0f, 1.0f) +
                                                         0.5f));
   if (progress <= 0.0f) return;
   renderer.fillRoundedRect(x + 1, slot.y + slot.height - 1 - fill, kBarWidth - 2, fill, (kBarWidth - 2) / 2,
-                           Color::White);
+                           Color::Black);
 }
 
 // The cover beside the text, as tall as the tile allows; a two-by-two tile keeps two
@@ -214,8 +215,8 @@ class CurrentBookWidget final : public BookOrbitHomeWidget {
 
 void CurrentBookWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const {
   const Rect& tile = at.rect;
-  context.renderer.fillRoundedRect(tile.x, tile.y, tile.width, tile.height, kBookRadius, Color::Black);
-  if (!context.model.hasCurrentBook()) return drawCenteredText(context.renderer, tile, tr(STR_NO_OPEN_BOOK), false);
+  context.tiles.drawTileFrame(tile);
+  if (!context.model.hasCurrentBook()) return drawCenteredText(context.renderer, tile, tr(STR_NO_OPEN_BOOK), true);
   const RecentBook& book = context.model.data.books->front();
   const Rect cover = coverRect(at);
   switch (at.size()) {

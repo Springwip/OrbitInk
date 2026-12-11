@@ -53,3 +53,6 @@
 #include <builtinFonts/inter_14_regular.h>
 #include <builtinFonts/inter_16_bold.h>
 #include <builtinFonts/inter_16_regular.h>
+// The Home's big numbers: Inter Bold digits, %, +, h, m and a few signs only.
+#include <builtinFonts/figures_20_bold.h>
+#include <builtinFonts/figures_28_bold.h>
