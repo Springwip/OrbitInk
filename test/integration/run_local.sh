@@ -25,5 +25,10 @@ docker compose -f test/integration/docker-compose.yml up -d --wait
 [ -f test/integration/library.json ] || python3 test/integration/seed/make_library.py
 python3 test/integration/seed/seed.py
 
-"$PIO" run -e simulator
+# The EEGO A4 profile by default. The fetched simulator package has no A4 board:
+# the patcher adds it (idempotent, a no-op once applied).
+SIM_ENV="${CROSSINK_SIM_ENV:-eego-a4-simulator}"
+"$PIO" pkg install -e "$SIM_ENV"
+python3 test/integration/ci/patch_simulator_package.py "$SIM_ENV"
+"$PIO" run -e "$SIM_ENV"
 python3 test/integration/harness/run_scenarios.py

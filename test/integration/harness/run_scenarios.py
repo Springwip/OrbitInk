@@ -7,7 +7,7 @@ it drives the simulator headless, then asserts on the card (formats.py) and on t
 server through its API (server.py).
 
 Prerequisites: `docker compose -f ../docker-compose.yml up -d`, `seed/seed.py`
-ran green, and `pio run -e simulator` built the binary.
+ran green, and `pio run -e eego-a4-simulator` built the binary.
 """
 
 from __future__ import annotations
@@ -55,7 +55,7 @@ def main() -> int:
     subprocess.run(["pkill", "-9", "-f", str(sim.PROGRAM)], check=False)
 
     if not sim.PROGRAM.exists():
-        print(f"Simulator binary missing: {sim.PROGRAM}\nRun: pio run -e simulator", file=sys.stderr)
+        print(f"Simulator binary missing: {sim.PROGRAM}\nRun: pio run -e {sim.SIM_ENV}", file=sys.stderr)
         return 2
 
     names = sorted(name for name, (area, _) in scenarios.items()
