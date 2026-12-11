@@ -191,3 +191,6 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The default Statistics page of the BookOrbit Home starts with this week in big figures
   and its seven days charted, followed by the records, the year and the highlight of the
   day. The badge, forecast, moments and weekdays tiles remain available to customized pages.
+- The web portal's Home opens with an overview: battery, number of books in the Library and
+  BookOrbit status cards, then the recent sync activity with the same wording as the
+  device's Sync History.

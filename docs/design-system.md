@@ -66,7 +66,7 @@ nothing here is validated on a device yet.
 
 | Diagnostics Center | Summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the unchanged detailed list; bars only for a known whole, a dash for unavailable values, no "system healthy" banner. | 1,792 B, static RAM +16 B |
 | Statistics | Default page: the week in big figures with the days charted, then records, year and highlight (existing "Reading" layout). No Week/Month/Year selector or week-on-week comparison: the Home does not compute them. | 96 B |
+| Web portal | Overview on the portal Home: battery, library and BookOrbit cards, recent sync activity from the sync log. No sidebar (tabs kept), no events the device does not log. | 2,608 B, static RAM unchanged |
 
 Not done yet: the four-destination navigation (kept as an option to evaluate), Library,
-catalog, reader menu, dictionary and settings screens, and the
-web portal. Each will be compared to its mockup with simulator captures before and after.
+catalog, reader menu, dictionary and settings screens. Each will be compared to its mockup with simulator captures before and after.

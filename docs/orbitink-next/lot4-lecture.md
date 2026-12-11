@@ -285,6 +285,56 @@ inventées de la galerie (`scripts/readme_gallery.py`) : avant à gauche, après
 À vérifier sur l'A4 : lisibilité des minutes au-dessus des colonnes, colonne du jour en noir,
 temps d'affichage de la page comparable (journal PERF de `eego_a4-debug`).
 
+## 4g — Design system : vue d'ensemble du portail web
+
+Maquette : `docs/interface-concept/mockups/09-web-portal.svg`. La page d'accueil du portail
+(toujours en anglais) s'ouvre sur « My device / Overview » puis trois cartes de synthèse :
+
+- **Battery** : niveau, et la consommation en lecture quand le journal SD la fournit ;
+- **Library** : nombre de livres d'après le dernier scan de la Bibliothèque (en-tête de
+  l'index `library.idx` seulement, sans parcourir la carte) ; « N/A » tant que la
+  Bibliothèque n'a jamais été ouverte ;
+- **BookOrbit** : « No account », « N waiting » (livres en attente + positions parquées),
+  « Last sync failed » si la dernière requête du journal a échoué, sinon « Up to date »,
+  avec l'heure de la dernière synchro.
+
+Dessous, **Recent activity** : les six dernières requêtes de `/.crossink/sync.log`, les plus
+récentes d'abord, avec les mêmes libellés que l'écran Historique de synchro (2b) et l'heure
+locale du navigateur ; un échec est en rouge. La carte « Device Status » passe à droite, la
+carte Diagnostics reste en dessous, inchangée.
+
+Côté firmware, `/api/diagnostics` ajoute `library.books` et `sync.recent` (méthode, route,
+résultat et heure, uniquement les mots de la liste blanche du journal, rien sur les
+livres). La lecture de la fin du journal est mise en commun : `SyncLog::readRecent()` et
+`SyncLogEntry::parseTailNewestFirst()` servent à la fois au portail (2 Ko lus, 6 entrées,
+≈ 0,6 Ko de tas pendant la requête) et à l'écran Historique de synchro (comportement
+inchangé).
+
+Ce qui n'est pas repris de la maquette : la barre latérale (les onglets actuels restent),
+les événements autres que la synchro (index de bibliothèque, rapport exporté, langue) que
+l'appareil ne journalise pas, et l'aperçu dessiné de l'appareil (la page Home Screen
+montre déjà le vrai rendu).
+
+| | EEGO A4 |
+| --- | --- |
+| Après 4f | 6 135 680 o |
+| Après 4g | 6 138 288 o (+2 608 o, dont 1 713 o de page compressée) |
+| RAM statique | inchangée |
+
+Tests : `DiagnosticsTest` 32/32, dont deux nouveaux (`SyncLogEntry.ReadsATailNewestFirst`,
+`SyncLogEntry.TailStopsAtTheRequestedCount` : ligne coupée, ligne vide, limite).
+
+![Portail : maquette et vue d'ensemble](images/sim-a4-portal-overview.png)
+
+*À gauche la maquette 09 (concept) ; à droite le portail servi par le simulateur
+`eego-a4-simulator` (carte de la galerie, 12 livres inventés), avec un journal de synchro
+de test ajouté pour la capture (dont un échec « no connection »).*
+
+À vérifier sur l'A4 : `/api/diagnostics` répond toujours vite avec la Bibliothèque ouverte
+puis fermée, nombre de livres égal à celui de la Bibliothèque, heures de l'activité
+cohérentes avec l'écran Historique de synchro, carte BookOrbit « N waiting » après une
+lecture hors ligne.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
