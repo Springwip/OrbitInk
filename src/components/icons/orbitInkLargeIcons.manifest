@@ -1,0 +1,10 @@
+# OrbitInk R3 empty and error state illustrations: 48 px on the EEGO A4, 60 px on the Metalio.
+# python3 scripts/generate_icons.py --library orbitink --manifest src/components/icons/orbitInkLargeIcons.manifest --sizes 48,60 --out src/components/icons/orbitInkLargeIcons.h
+oi_book = book
+oi_bookmark = bookmark
+oi_dictionary = dictionary
+oi_library = library
+oi_wifi_off = wifi_off
+oi_error = error
+oi_catalog = catalog
+oi_stats = stats

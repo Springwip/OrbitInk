@@ -1,0 +1,8 @@
+# OrbitInk R3 small glyphs: the status band (Wi-Fi, charging), the Resume pill's play mark and
+# inline chevrons. 20 px on the EEGO A4, 25 px on the Metalio E-Ink 4 Plus.
+# python3 scripts/generate_icons.py --library orbitink --manifest src/components/icons/orbitInkSmallIcons.manifest --sizes 20,25 --out src/components/icons/orbitInkSmallIcons.h
+oi_wifi = wifi
+oi_wifi_off = wifi_off
+oi_battery_charging = battery_charging
+oi_play = play
+oi_chevron_right = chevron_right

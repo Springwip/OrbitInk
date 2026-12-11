@@ -15,6 +15,7 @@ SVG_DIRS = {
     "lucide": PROJECT_ROOT / "freeink-sdk/libs/assets/Icons/lucide/icons",
     "tabler": PROJECT_ROOT / "assets/tabler-icons/icons/outline",
     "tabler-filled": PROJECT_ROOT / "assets/tabler-icons/icons/filled",
+    "orbitink": PROJECT_ROOT / "assets/orbitink-icons",
 }
 STROKE_WIDTH_ATTRIBUTE = re.compile(r'(\bstroke-width\s*=\s*")[^"]*(")')
 
@@ -104,6 +105,9 @@ def main():
     if args.library in ("tabler", "tabler-filled"):
         generated = output.read_text()
         output.write_text(generated.replace("Lucide", "Tabler").replace("lucide:", "tabler:"))
+    elif args.library == "orbitink":
+        generated = output.read_text()
+        output.write_text(generated.replace("Lucide", "OrbitInk").replace("lucide:", "orbitink:"))
 
 
 if __name__ == "__main__":

@@ -6,6 +6,8 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/icons/streak.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -88,6 +90,22 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   snprintf(value, sizeof(value), "%u", static_cast<unsigned>(reading.streak));
   const char* unit = reading.streak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS);
   const Size size = at.size();
+  if (at.editorial && size != Size::S1x1) {
+    // R3 01-home's streak card: the days in a row, then the last seven days as 11 px dots
+    // every 20 px (filled when read, outlined when not), from 13 in and 95 down.
+    using OrbitInkTokens::r3;
+    char days[32];
+    snprintf(days, sizeof(days), "%s %s", value, unit);
+    OrbitInkUi::drawMetricCard(renderer, tile, ORBITINK_ICON(streak), tr(STR_HOME_STREAK), days);
+    const int size11 = OrbitInkTokens::r3Span(469, 11);
+    for (int i = 0; i < 7; i++) {
+      const int left = tile.x + r3(295 + 20 * i) - r3(282);
+      const int top = tile.y + r3(469) - r3(374);
+      const bool read = (reading.lastSevenDays & (1u << i)) != 0;
+      tiles.drawDot(left, top, size11 / 2, read);
+    }
+    return;
+  }
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, value, unit, tr(STR_HOME_STREAK));
     renderer.drawIcon(StreakIcon, tile.x + kPad - 2 + kRawIconInset, tile.y + ORBITINK_UI_PX(8) + kRawIconInset,
@@ -104,8 +122,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
     case Size::S1x1:
     case Size::S2x1:
       tiles.drawBigValue(tile, value, unit);
-      drawSevenDots(context, tile.x + kPad, tile.width - 2 * kPad,
-                    tile.y + tile.height - ORBITINK_UI_PX(17), false);
+      drawSevenDots(context, tile.x + kPad, tile.width - 2 * kPad, tile.y + tile.height - ORBITINK_UI_PX(17), false);
       return;
     case Size::S4x1: {
       const Rect left{tile.x, tile.y, tile.width / 2, tile.height};

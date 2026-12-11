@@ -1132,6 +1132,15 @@ void HomeActivity::loopBookOrbitHome() {
       movePage(-1);
     } else if (tapped == BookOrbitHomeUi::TAP_NEXT_PAGE) {
       movePage(1);
+    } else if (tapped == BookOrbitHomeUi::TAP_NAV_HOME) {
+      bookOrbitUi->showPage(0);
+      requestUpdate();
+    } else if (tapped == BookOrbitHomeUi::TAP_NAV_LIBRARY) {
+      onLibraryOpen();
+    } else if (tapped == BookOrbitHomeUi::TAP_NAV_CATALOG) {
+      activityManager.goToBookOrbitCatalog();
+    } else if (tapped == BookOrbitHomeUi::TAP_NAV_SETTINGS) {
+      activityManager.goToSettings();
     } else if (const auto* stop = bookOrbitUi->stopAt(tapped)) {
       activateBookOrbitStop(*stop);
     }

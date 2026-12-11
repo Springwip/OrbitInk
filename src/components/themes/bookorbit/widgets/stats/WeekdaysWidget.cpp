@@ -51,8 +51,8 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
       formatCompactReadingDuration(averages[static_cast<size_t>(highest)] * 60u, minutes, sizeof(minutes));
     }
     tiles.drawCell(tile, nullptr, minutes, nullptr, I18n::getInstance().get(kDayNames[highest]));
-    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24},
-                          averages.data(), count, highest, nullptr, 8);
+    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24}, averages.data(),
+                          count, highest, nullptr, 8);
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_WEEKDAYS));

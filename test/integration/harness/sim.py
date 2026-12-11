@@ -311,10 +311,10 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
 TO_CATALOG = ["6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
 # The catalog's root, left once built: it counts the books on the card as it builds.
 CATALOG_ROOT = ";".join(TO_CATALOG + ["13000:QUIT"])
-# The BookOrbit Home's tile, the default "Essentials" page's third stop without books (after
-# the current book and the other books being read): Confirm syncs the Home, over two
-# restarts, so such a run can only end on its timeout.
-HOME_TILE_SYNC = "3000:DOWN:120;3600:DOWN:120;4500:CONFIRM:120"
+# The BookOrbit Home's heading sync action (R3 01-home), the default "Essentials" page's
+# second stop (after the current book, or the empty state's Open library): Confirm syncs the
+# Home, over two restarts, so such a run can only end on its timeout.
+HOME_TILE_SYNC = "3000:DOWN:120;4500:CONFIRM:120"
 
 
 # --- the file transfer portal ------------------------------------------------------

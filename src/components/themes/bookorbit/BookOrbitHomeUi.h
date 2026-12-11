@@ -38,6 +38,11 @@ class BookOrbitHomeUi final {
   static constexpr int TAP_PREVIOUS_PAGE = 100;  // the previous layout while editing
   static constexpr int TAP_NEXT_PAGE = 101;      // the next layout while editing
   static constexpr int TAP_DONE = 102;           // ends the edit or the drawing
+  // The main navigation bar (touch boards, R3): Home, Library, BookOrbit, Settings.
+  static constexpr int TAP_NAV_HOME = 103;
+  static constexpr int TAP_NAV_LIBRARY = 104;
+  static constexpr int TAP_NAV_CATALOG = 105;
+  static constexpr int TAP_NAV_SETTINGS = 106;
 
   BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager& mappedInput);
   ~BookOrbitHomeUi();
@@ -171,6 +176,10 @@ class BookOrbitHomeUi final {
   void drawEmptySlot(const BookOrbitHomeTile& tile) const;
   void drawDraft() const;
   void drawTitle(int page) const;
+  bool navBarShown() const;
+  void drawNavBar() const;
+  void drawPageDots(int y) const;
+  void drawEditorialHeading() const;
   void paintPage(int page);
   void drawTopBar() const;
   void drawNavigation(int page) const;
@@ -182,6 +191,8 @@ class BookOrbitHomeUi final {
   const MappedInputManager& mappedInput;
   BookOrbitHomeModel model;
   BookOrbitHomeLayout::Grid layout;
+  BookOrbitHomeLayout::Grid editorialLayout;  // the compact Home's (Layout::Essentials)
+  const BookOrbitHomeLayout::Grid& gridFor(int page) const;
   BookOrbitHomeStops stops;
   // The pages as saved, read in begin(), and what each page shows: the saved pages or
   // today's screens.

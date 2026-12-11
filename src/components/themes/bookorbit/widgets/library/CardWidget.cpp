@@ -81,8 +81,7 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   }
   constexpr int kBarHeight = ORBITINK_UI_PX(10);
   const int barY = tile.y + tile.height - kPad - kBarHeight;
-  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - 2 * kPad - textWidth - 8, kBarHeight,
-                        fraction);
+  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - 2 * kPad - textWidth - 8, kBarHeight, fraction);
   renderer.drawText(SMALL_FONT_ID, tile.x + tile.width - kPad - textWidth,
                     barY + (kBarHeight - renderer.getLineHeight(SMALL_FONT_ID)) / 2, space);
 }

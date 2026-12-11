@@ -7,6 +7,9 @@
 
 #include "AppCapabilities.h"
 #include "activities/reader/GlobalReadingStats.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
+#include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -75,6 +78,49 @@ void drawGoalBar(const BookOrbitHomePageContext& context, const int x, const int
   context.renderer.fillRect(tickX - 1, y - 4, 3, kHeight + 8);
 }
 
+// R3 01-home's annual goal card (24, 506, 504 x 108): icon and label, the count ("34 of 52
+// books") and the percentage on one baseline, the track under them. Without a goal the
+// card counts the books finished on this reader instead, with no percentage nor track: a
+// goal is never made up.
+void drawGoalCard(const BookOrbitHomePageContext& context, const Rect& card) {
+  using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
+  using OrbitInkUi::Align;
+  const GfxRenderer& renderer = context.renderer;
+  const BookOrbitHomeModel& model = context.model;
+  const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
+  const auto dx = [&card](const int x) { return card.x + r3(x) - r3(24); };
+  const auto dy = [&card](const int y) { return card.y + r3(y) - r3(506); };
+  const int right = card.x + card.width - (dx(36) - card.x);
+  OrbitInkUi::drawCard(renderer, card);
+  drawLucideIcon(renderer, ORBITINK_ICON(goal), dx(36), dy(518));
+  const bool hasGoal = snapshot && snapshot->goalBooks > 0;
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{dx(70), dy(513), right - dx(70), r3Span(513, 33)}, dy(536),
+                       hasGoal ? tr(STR_HOME_ANNUAL_GOAL) : tr(STR_HOME_FINISHED_HERE), Align::Start,
+                       EpdFontFamily::BOLD);
+  char count[40];
+  char percent[8] = "";
+  if (hasGoal) {
+    snprintf(count, sizeof(count), tr(STR_HOME_GOAL_COUNT_FORMAT), static_cast<long>(model.reading.goalCompleted),
+             snapshot->goalBooks);
+    const long done = std::max(0L, static_cast<long>(model.reading.goalCompleted));
+    snprintf(percent, sizeof(percent), "%ld%%", std::min(999L, done * 100 / snapshot->goalBooks));
+  } else {
+    formatCount(model.data.stats ? model.data.stats->completedBooks : 0, count, sizeof(count));
+  }
+  const int percentLeft = right - r3Span(441, 73);
+  const int countWidth = (percent[0] ? percentLeft - r3(8) : right) - dx(36);
+  OrbitInkUi::drawText(renderer, OrbitInkUi::valueFont(renderer, TITLE_FONT_ID, count, countWidth),
+                       Rect{dx(36), dy(548), countWidth, r3Span(548, 31)}, dy(571), count, Align::Start,
+                       EpdFontFamily::BOLD);
+  if (!hasGoal) return;
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{percentLeft, dy(548), right - percentLeft, r3Span(548, 31)},
+                       dy(570), percent, Align::End, EpdFontFamily::BOLD);
+  const long done = std::max(0L, static_cast<long>(model.reading.goalCompleted));
+  OrbitInkUi::drawProgress(renderer, Rect{dx(36), dy(592), right - dx(36), r3Span(592, 7)},
+                           static_cast<int>(std::min(1000L, done * 1000 / snapshot->goalBooks)));
+}
+
 class GoalWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -86,6 +132,7 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const BookOrbitHomeModel& model = context.model;
   const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
   const Size size = at.size();
+  if (at.editorial && size != Size::S1x1) return drawGoalCard(context, tile);
   if (!snapshot || snapshot->goalBooks <= 0) {
     char value[12];
     formatCount(model.data.stats ? model.data.stats->completedBooks : 0, value, sizeof(value));

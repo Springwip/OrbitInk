@@ -1,5 +1,6 @@
 #include "BookOrbitHomeUi.h"
 
+#include <Arduino.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
@@ -15,6 +16,9 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/CoverRegionCache.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
+#include "components/OrbitNavBar.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -102,6 +106,7 @@ void BookOrbitHomeUi::loadModel(const Source& source) {
 void BookOrbitHomeUi::layOut() {
   showRing = !mappedInput.hasTouch();
   layout = BookOrbitHomeLayout::grid(renderer);
+  editorialLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, model.hasCurrentBook());
 
   editedPage = -1;
   drawnLayout = -1;
@@ -580,23 +585,35 @@ bool BookOrbitHomeUi::finishDrawing() {
   return true;
 }
 
+const BookOrbitHomeLayout::Grid& BookOrbitHomeUi::gridFor(const int page) const {
+  return pages[static_cast<size_t>(page)].layout == BookOrbitHomePages::Layout::Essentials ? editorialLayout : layout;
+}
+
 BookOrbitHomeTile BookOrbitHomeUi::tileAt(const int page, const int slot) const {
-  return BookOrbitHomeCovers::slotTile(layout, config, pages[static_cast<size_t>(page)], slot);
+  return BookOrbitHomeCovers::slotTile(gridFor(page), config, pages[static_cast<size_t>(page)], slot);
 }
 
 // In slot order, which is the order the buttons walk.
 void BookOrbitHomeUi::addPageStops(const BookOrbitHomePageContext& context, const int page) {
   const auto& shown = pages[static_cast<size_t>(page)];
+  const bool syncAction = gridFor(page).editorial && model.hasAccount;
   for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
     const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
-    if (widget != nullptr) widget->addStops(context, tileAt(page, slot), stops);
+    const BookOrbitHomeTile tile = tileAt(page, slot);
+    if (widget != nullptr && tile.rect.height > 0) widget->addStops(context, tile, stops);
+    // R3 01-home's heading sync action. R3 lists it first; it comes second here so that
+    // Confirm on a fresh Home still resumes the book, as the physical buttons always did.
+    if (slot == 0 && syncAction) {
+      stops.add(OrbitInkUi::headingActionRect(renderer), 0, BookOrbitHomeLayout::kRingOutset,
+                BookOrbitHomeStops::Action::Refresh);
+    }
   }
 }
 
 void BookOrbitHomeUi::coverPlan(BookOrbitHomeStore::CoverPlan& out) const {
   out.clear();
   for (int i = 0; i < config.pageCount; i++) {
-    if (pageShown(i)) BookOrbitHomeCovers::addPage(layout, config, pages[static_cast<size_t>(i)], out);
+    if (pageShown(i)) BookOrbitHomeCovers::addPage(gridFor(i), config, pages[static_cast<size_t>(i)], out);
   }
 }
 
@@ -660,7 +677,9 @@ void BookOrbitHomeUi::render(const HalDisplay::RefreshMode refreshMode) {
         mode = HalDisplay::HALF_REFRESH;
       }
     }
+    const unsigned long paintStart = millis();
     paintPage(page);
+    LOG_DBG("HOME", "Page %d painted in %lu ms", page, millis() - paintStart);
     drawRing(stop, true);
     registerTouchTargets();
     renderer.displayBuffer(mode);
@@ -685,6 +704,24 @@ void BookOrbitHomeUi::registerTouchTargets() const {
     TouchRegistry::getInstance().add(Rect{stop.x, stop.y, stop.width, stop.height}, i, TouchRegistry::Item);
   }
   if (showRing) return;
+  if (navBarShown()) {
+    // The page dots' strip turns the custom pages: its left half back, its right half on
+    // (swipes and the Left/Right buttons still do too).
+    if (stops.pageCount() > 1) {
+      const int stripHeight = OrbitInkTokens::r3(30);
+      const int stripTop = OrbitNavBar::top(renderer) - stripHeight;
+      const int half = renderer.getScreenWidth() / 2;
+      TouchRegistry::getInstance().add(Rect{0, stripTop, half, stripHeight}, TAP_PREVIOUS_PAGE, TouchRegistry::Item);
+      TouchRegistry::getInstance().add(Rect{half, stripTop, renderer.getScreenWidth() - half, stripHeight},
+                                       TAP_NEXT_PAGE, TouchRegistry::Item);
+    }
+    for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+      const Rect cell = OrbitNavBar::cell(renderer, i);
+      TouchRegistry::getInstance().add(Rect{cell.x, cell.y, cell.width, cell.height}, TAP_NAV_HOME + i,
+                                       TouchRegistry::Item);
+    }
+    return;
+  }
   const int footerY = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 40;
   const int footerWidth = renderer.getScreenWidth() / 3;
   if (!drawing()) {
@@ -714,7 +751,36 @@ void BookOrbitHomeUi::drawTopBar() const {
       nullptr);
 }
 
+bool BookOrbitHomeUi::navBarShown() const { return !showRing && !editing() && !drawing(); }
+
+void BookOrbitHomeUi::drawNavBar() const { OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home); }
+
+void BookOrbitHomeUi::drawPageDots(const int y) const {
+  const int pageCount = stops.pageCount();
+  if (pageCount < 2) return;
+  const BookOrbitHomeTiles tiles(renderer);
+  constexpr int kRadius = ORBITINK_UI_PX(4);
+  constexpr int kPitch = ORBITINK_UI_PX(18);
+  int x = (renderer.getScreenWidth() - (pageCount - 1) * kPitch) / 2 - kRadius;
+  for (int i = 0; i < pageCount; i++, x += kPitch)
+    tiles.drawDot(x, y - kRadius, kRadius, i == stops.currentPageIndex());
+}
+
+// R3 01-home's heading: the status band, "My reading" with the greeting under it, and the
+// sync action at the right when there is a BookOrbit account to sync with.
+void BookOrbitHomeUi::drawEditorialHeading() const {
+  OrbitInkUi::drawStatusBand(renderer);
+  OrbitInkUi::drawHeading(renderer, tr(STR_HOME_MY_READING), model.hasToday ? greeting(model.today) : nullptr,
+                          model.hasAccount ? &ORBITINK_ICON(sync) : nullptr);
+}
+
 void BookOrbitHomeUi::drawNavigation(const int page) const {
+  if (navBarShown()) {
+    // Not in R2, which shows one page: the custom pages stay, and these dots say so.
+    drawPageDots(OrbitNavBar::top(renderer) - OrbitInkTokens::r3(10));
+    drawNavBar();
+    return;
+  }
   if (showRing) {
     const auto labels =
         drawing() ? mappedInput.mapLabels(tr(STR_DONE), tr(STR_SELECT), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT))
@@ -780,8 +846,13 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
 void BookOrbitHomeUi::paintPage(const int page) {
   if (covers) covers->beginPaint();
   renderer.clearScreen();
-  drawTopBar();
-  drawTitle(page);
+  const bool editorial = !drawing() && !editing() && gridFor(page).editorial;
+  if (editorial) {
+    drawEditorialHeading();
+  } else {
+    drawTopBar();
+    drawTitle(page);
+  }
   if (drawing()) {
     drawDraft();
   } else {
@@ -789,8 +860,11 @@ void BookOrbitHomeUi::paintPage(const int page) {
     const auto& shown = pages[static_cast<size_t>(page)];
     for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
       const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
+      const BookOrbitHomeTile tile = tileAt(page, slot);
+      // The compact Home leaves out what its canvas has no room for (a zero-height slot).
+      if (tile.rect.height <= 0) continue;
       if (widget != nullptr) {
-        widget->draw(context, tileAt(page, slot));
+        widget->draw(context, tile);
       } else if (editing()) {
         drawEmptySlot(tileAt(page, slot));
       }

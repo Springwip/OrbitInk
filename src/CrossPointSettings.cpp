@@ -969,7 +969,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     displayStatusBar = DisplayStatusBarConfig{};
     const bool legacyClock = doc["showClockOutsideReader"].isNull() ? hideClock != HIDE_CLOCK_ALWAYS
                                                                     : (doc["showClockOutsideReader"].as<int>() != 0);
-    if (legacyClock) displayStatusBar.slots[1] = ReaderStatusBarItem::Clock;
+    // The time sits at the left (DisplayStatusBarConfig); a hidden legacy clock stays hidden.
+    displayStatusBar.slots[0] = legacyClock ? ReaderStatusBarItem::Clock : ReaderStatusBarItem::Empty;
     needsResave = true;
   }
   const JsonVariantConst bars = doc["readerStatusBars"];

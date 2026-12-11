@@ -306,13 +306,15 @@ def card_at(root: Path) -> SimFs:
     return card
 
 
-def run_shot(reference: Path, shot: Shot, out: Path) -> None:
+def run_shot(reference: Path, shot: Shot, out: Path, language: str = "") -> None:
     with tempfile.TemporaryDirectory(prefix="orbitink-shot-") as tmp:
         root = Path(tmp) / "card"
         shutil.copytree(reference, root)
         card = card_at(root)
         if shot.settings:
             card.update_settings(**shot.settings)
+        if language:
+            card.update_settings(language=language)
         if shot.reading:
             book = open_book_path(card)
             card.set_asleep_in_book(book)
@@ -362,6 +364,7 @@ def main() -> int:
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--reuse-card", action="store_true", help="keep the last reference card")
     parser.add_argument("--down", action="store_true", help="stop and delete the gallery server")
+    parser.add_argument("--language", default="", help="interface language of the shots, such as FR (design reviews)")
     args = parser.parse_args()
 
     if args.down:
@@ -378,7 +381,7 @@ def main() -> int:
         build_card(files, reference)
     for shot in shots():
         if not args.only or shot.name in args.only:
-            run_shot(reference, shot, args.out)
+            run_shot(reference, shot, args.out, args.language)
             print(f"ok {shot.name}")
     if not args.only or "portal" in args.only:
         portal_shot(reference, args.out)

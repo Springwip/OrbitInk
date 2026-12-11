@@ -256,18 +256,31 @@ for size in 14 16; do
 done
 python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Regular.ttf > ../builtinFonts/inter_11_regular.h
 
-# Home figures (OrbitInk design system): Inter Bold digits only, for the big numbers on
-# the BookOrbit Home. 20 pt on the EEGO A4, 28 pt on the high-density Metalio panel.
-# Tabular forms (Inter's tnum), so a number keeps its width as its digits change.
+# OrbitInk R3 fonts: Inter Bold with Basic Latin, Latin-1, the French ligatures, the
+# dashes, quotes, bullet and ellipsis (U+2010-2026), the guillemets and the narrow no-break
+# space. Keep in step with
+# lib/EpdFont/DisplayCharset.h.
+#  - display: the screens' titles and big numbers (R3 40 px em), 19 pt on the EEGO A4 and
+#    24 pt on the Metalio (same physical size at 297 ppi). Tabular figures (Inter's tnum),
+#    so a number keeps its width as its digits change.
+#  - title: book titles and secondary values (R3 27-30 px em), 14 pt on the A4, 18 pt on
+#    the Metalio.
+LATIN_TITLE_INTERVALS=(
+  --no-default-intervals --additional-intervals 0x20,0x7E --additional-intervals 0xA0,0xFF
+  --additional-intervals 0x152,0x153 --additional-intervals 0x2010,0x2026 --additional-intervals 0x2039,0x203A
+  --additional-intervals 0x202F,0x202F
+)
 tabular_inter=$(mktemp --suffix=.ttf)
 python freeze_tabular_figures.py ../builtinFonts/source/Inter/Inter-Bold.ttf "$tabular_inter"
-for size in 20 28; do
-  python fontconvert.py figures_${size}_bold $size "$tabular_inter" \
-    --no-default-intervals --additional-intervals 0x20,0x20 --additional-intervals 0x25,0x25 \
-    --additional-intervals 0x2B,0x3A --additional-intervals 0x3C,0x3C --additional-intervals 0x68,0x68 \
-    --additional-intervals 0x6D,0x6D > ../builtinFonts/figures_${size}_bold.h
+for size in 19 24; do
+  python fontconvert.py display_${size}_bold $size "$tabular_inter" "${LATIN_TITLE_INTERVALS[@]}" \
+    > ../builtinFonts/display_${size}_bold.h
 done
 rm -f "$tabular_inter"
+for size in 14 18; do
+  python fontconvert.py title_${size}_bold $size ../builtinFonts/source/Inter/Inter-Bold.ttf \
+    "${LATIN_TITLE_INTERVALS[@]}" > ../builtinFonts/title_${size}_bold.h
+done
 
 echo ""
 echo "Running compression verification..."

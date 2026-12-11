@@ -3896,7 +3896,7 @@ class SimulatorSmokeTest {
       legacy.remove("displayStatusBar");
       legacy["showClockOutsideReader"] = clock;
       SETTINGS.fromJson(legacy.as<JsonVariantConst>());
-      if (SETTINGS.displayStatusBar.slots[1] != (clock ? ReaderStatusBarItem::Clock : ReaderStatusBarItem::Empty) ||
+      if (SETTINGS.displayStatusBar.slots[0] != (clock ? ReaderStatusBarItem::Clock : ReaderStatusBarItem::Empty) ||
           SETTINGS.displayStatusBar.slots[2] != ReaderStatusBarItem::Battery)
         fail("Display clock migration failed");
     }

@@ -30,6 +30,9 @@ struct BookOrbitHomeTile {
   uint8_t columns;
   uint8_t rows;
   const BookOrbitHomeShelfSource* shelf = nullptr;
+  // On the compact Home's editorial grid (mockup 01b): no frame (the page draws the section
+  // rules), an uppercase label, the display font for the big values.
+  bool editorial = false;
 
   BookOrbitHomeSize size() const {
     if (columns >= 4) return rows >= 2 ? BookOrbitHomeSize::S4x2 : BookOrbitHomeSize::S4x1;

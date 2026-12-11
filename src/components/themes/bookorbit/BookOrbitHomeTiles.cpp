@@ -1,8 +1,8 @@
 #include "BookOrbitHomeTiles.h"
 
 #include <Bitmap.h>
+#include <DisplayCharset.h>
 #include <Epub.h>
-#include <FiguresCharset.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -29,7 +29,7 @@ using BookOrbitHomeLayout::kTitleRowTop;
 
 // The big numbers: Inter Bold figures (digits and a few signs only). A value with any
 // other character uses the UI font.
-constexpr int kBigFontId = FIGURES_FONT_ID;
+constexpr int kBigFontId = DISPLAY_FONT_ID;
 constexpr int kBigValueBaseline = ORBITINK_UI_PX(38);  // from the value's top
 
 // How far in from either end a pill's row starts: the first pixel whose centre falls in the
@@ -145,7 +145,7 @@ void BookOrbitHomeTiles::drawDot(const int left, const int top, const int radius
 
 int BookOrbitHomeTiles::drawBigValue(const Rect& tile, const char* value, const char* unit, const int top) const {
   const int y = tile.y + top;
-  const int fontId = figures_charset::fits(value) &&
+  const int fontId = display_charset::fits(value) &&
                              renderer.getTextWidth(kBigFontId, value, EpdFontFamily::BOLD) <= tile.width - 2 * kPad
                          ? kBigFontId
                          : UI_12_FONT_ID;

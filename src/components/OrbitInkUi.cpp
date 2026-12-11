@@ -1,0 +1,241 @@
+#include "OrbitInkUi.h"
+
+#include <DisplayCharset.h>
+#include <GfxRenderer.h>
+#include <HalClock.h>
+#include <HalGPIO.h>
+#include <HalPowerManager.h>
+
+#include <algorithm>
+#include <cstdio>
+#include <string>
+
+#include "CrossPointSettings.h"
+#include "components/OrbitInkFormat.h"
+#include "components/OrbitInkTokens.h"
+#include "components/UiAppHelpers.h"
+#include "fontIds.h"
+#include "network/WifiUtils.h"
+
+namespace OrbitInkUi {
+using namespace OrbitInkTokens;
+
+namespace {
+int alignedX(const Rect& box, const int width, const Align align) {
+  switch (align) {
+    case Align::Center:
+      return box.x + (box.width - width) / 2;
+    case Align::End:
+      return box.x + box.width - width;
+    case Align::Start:
+    default:
+      return box.x;
+  }
+}
+}  // namespace
+
+void drawText(const GfxRenderer& renderer, const int fontId, const Rect& box, const int baseline, const char* text,
+              const Align align, const EpdFontFamily::Style style, const bool black) {
+  if (!text || !text[0] || box.width <= 0) return;
+  int width = renderer.getTextWidth(fontId, text, style);
+  std::string clipped;
+  if (width > box.width) {
+    clipped = renderer.truncatedText(fontId, text, box.width, style);
+    text = clipped.c_str();
+    width = renderer.getTextWidth(fontId, text, style);
+  }
+  renderer.drawText(fontId, alignedX(box, width, align), baseline - renderer.getFontAscenderSize(fontId), text, black,
+                    style);
+}
+
+void drawTextInBox(const GfxRenderer& renderer, const int fontId, const Rect& box, const char* text, const Align align,
+                   const EpdFontFamily::Style style, const bool black) {
+  drawText(renderer, fontId, box, box.y + (box.height * 69 + 50) / 100, text, align, style, black);
+}
+
+int drawWrapped(const GfxRenderer& renderer, const int fontId, const Rect& box, const int firstBaseline,
+                const int lineStep, const char* text, const int maxLines, const Align align,
+                const EpdFontFamily::Style style, const bool black) {
+  if (!text || !text[0] || maxLines <= 0) return 0;
+  const auto lines = renderer.wrappedText(fontId, text, box.width, maxLines, style);
+  int baseline = firstBaseline;
+  for (const auto& line : lines) {
+    drawText(renderer, fontId, box, baseline, line.c_str(), align, style, black);
+    baseline += lineStep;
+  }
+  return static_cast<int>(lines.size());
+}
+
+void drawRule(const GfxRenderer& renderer, const int x, const int y, const int width) {
+  renderer.fillRect(x, y, width, kRule);
+}
+
+void drawCard(const GfxRenderer& renderer, const Rect& rect, const bool selected) {
+  // Focus (physical buttons) thickens the outline instead of inverting the card.
+  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, selected ? 2 * kFrame : kFrame, kCardRadius, true);
+}
+
+void drawProgress(const GfxRenderer& renderer, const Rect& track, const int permille, const bool onDark) {
+  const int clamped = std::clamp(permille, 0, 1000);
+  const int filled = (track.width * clamped + 500) / 1000;
+  const int radius = std::min(2, track.height / 2);
+  if (onDark) {
+    // R3: #626262 track and a white fill on the #202020 card; the track reads as a
+    // dark dithered band, the fill as solid white.
+    renderer.fillRoundedRect(track.x, track.y, track.width, track.height, radius, Color::DarkGray);
+    if (filled > 0) renderer.fillRoundedRect(track.x, track.y, filled, track.height, radius, Color::White);
+    return;
+  }
+  renderer.fillRoundedRect(track.x, track.y, track.width, track.height, radius, Color::LightGray);
+  if (filled > 0) renderer.fillRoundedRect(track.x, track.y, filled, track.height, radius, Color::Black);
+}
+
+void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, const bool primary,
+                const bool selected) {
+  if (primary) {
+    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kButtonRadius, Color::Black);
+    if (selected) {
+      renderer.drawRoundedRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, kButtonRadius, false);
+    }
+  } else {
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, selected ? 2 * kFrame : kFrame, kButtonRadius,
+                             true);
+  }
+  const Rect box{rect.x + r3(8), rect.y, rect.width - 2 * r3(8), rect.height};
+  drawText(renderer, UI_12_FONT_ID, box,
+           rect.y + (rect.height + renderer.getFontAscenderSize(UI_12_FONT_ID) * 7 / 10) / 2, label, Align::Center,
+           EpdFontFamily::BOLD, !primary);
+}
+
+int valueFont(const GfxRenderer& renderer, const int preferred, const char* text, const int width) {
+  if (display_charset::fits(text) && renderer.getTextWidth(preferred, text, EpdFontFamily::BOLD) <= width) {
+    return preferred;
+  }
+  return UI_12_FONT_ID;
+}
+
+void formatDuration(const uint32_t minutes, char* out, const size_t size) {
+  OrbitInkFormat::duration(minutes, out, size);
+}
+
+void drawMetricCard(const GfxRenderer& renderer, const Rect& card, const freeink::Icon& icon, const char* label,
+                    const char* value, const bool selected) {
+  // 01-home week card at (24, 374): icon (36, 386), label box (69, 382, 191 x 34) with its
+  // baseline at 404.6, value box (36, 417, 222 x 46) with its baseline at 450.4.
+  const auto dx = [&card](const int x) { return card.x + r3(x) - r3(24); };
+  const auto dy = [&card](const int y) { return card.y + r3(y) - r3(374); };
+  drawCard(renderer, card, selected);
+  drawLucideIcon(renderer, icon, dx(36), dy(386));
+  const int right = card.x + card.width - (dx(36) - card.x);
+  drawText(renderer, UI_10_FONT_ID, Rect{dx(69), dy(382), right - dx(69), r3Span(382, 34)}, dy(405), label,
+           Align::Start, EpdFontFamily::BOLD);
+  if (!value || !value[0]) return;
+  const int width = right - dx(36);
+  const int font = valueFont(renderer, DISPLAY_FONT_ID, value, width);
+  drawText(renderer, font, Rect{dx(36), dy(417), width, r3Span(417, 46)}, dy(450), value, Align::Start,
+           EpdFontFamily::BOLD);
+}
+
+int batterySegments(const int percent) { return OrbitInkFormat::batterySegments(percent); }
+
+// assets/icons/battery.md, drawn to whole pixels rather than rasterized: the 24-unit shell
+// (2.5-19.5 x 6.5-17.5, terminal 20-22 x 10-14) keeps a white pixel between the shell and
+// each of the three fixed segment slots at both sizes, which the 1-bit SVG raster did not.
+void drawBattery(const GfxRenderer& renderer, const int x, const int y, const int size, const int percent,
+                 const bool black) {
+  const auto u = [size](const int tenths) { return (tenths * size + 120) / 240; };  // 24 units, in tenths
+  const int stroke = std::max(2, (15 * size + 120) / 240);
+  const int left = x + u(25);
+  const int top = y + u(65);
+  const int width = u(195) - u(25);
+  const int height = u(175) - u(65);
+  renderer.drawRoundedRect(left, top, width, height, stroke, std::max(1, u(16)), black);
+  renderer.fillRect(x + u(200), y + u(100), std::max(2, u(220) - u(200)), u(140) - u(100), black);
+  if (!OrbitInkFormat::batteryKnown(percent)) {
+    // Unknown: an empty shell with a dash across it, never 0 %.
+    const int dashWidth = width / 2;
+    renderer.fillRect(left + (width - dashWidth) / 2, top + height / 2 - 1, dashWidth, 2, black);
+    return;
+  }
+  const int innerLeft = left + stroke + 1;
+  const int innerWidth = width - 2 * stroke - 2;
+  const int innerTop = top + stroke + 1;
+  const int innerHeight = height - 2 * stroke - 2;
+  const int segment = (innerWidth - 2) / 3;  // two one-pixel gaps between three slots
+  const int count = batterySegments(percent);
+  for (int i = 0; i < count; i++) {
+    renderer.fillRect(innerLeft + i * (segment + 1), innerTop, segment, innerHeight, black);
+  }
+}
+
+void drawStatusBand(const GfxRenderer& renderer) {
+  const int screenWidth = renderer.getScreenWidth();
+  const int baseline = r3(28);  // R3 status text baseline 27.6
+  char text[16];
+  if (halClock.canDisplayTime() &&
+      halClock.formatCurrentTime(text, sizeof(text), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
+    drawText(renderer, UI_10_FONT_ID, Rect{kMargin, kStatusTextTop, r3Span(24, 130), kStatusTextHeight}, baseline, text,
+             Align::Start, EpdFontFamily::BOLD);
+  }
+  // The right group is anchored to the right margin so a wider panel keeps R3's spacing.
+  // The percentage ends where R3's box ends; Wi-Fi and the charging mark keep R3's places
+  // unless a wider font (the Metalio's) pushes them left, keeping R3's gaps.
+  const int shift = screenWidth - r3(552);
+  const uint16_t percent = powerManager.getBatteryPercentage();
+  if (percent <= 100) {
+    snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
+  } else {
+    snprintf(text, sizeof(text), "-");
+  }
+  const int percentRight = shift + kStatusPercentX + kStatusPercentWidth;
+  const int percentWidth = renderer.getTextWidth(UI_10_FONT_ID, text, EpdFontFamily::BOLD);
+  const int percentLeft = std::min(shift + kStatusPercentX, percentRight - percentWidth);
+  drawText(renderer, UI_10_FONT_ID, Rect{percentLeft, kStatusTextTop, percentRight - percentLeft, kStatusTextHeight},
+           baseline, text, Align::End, EpdFontFamily::BOLD);
+  const int wifiX =
+      std::min(shift + kStatusWifiX, percentLeft - (kStatusPercentX - kStatusWifiX - kSmallIcon) - kSmallIcon);
+  drawLucideIcon(renderer, hasActiveStationWifiConnection() ? ORBITINK_SMALL_ICON(wifi) : ORBITINK_SMALL_ICON(wifi_off),
+                 wifiX, kStatusSmallIconY);
+  if (gpio.isUsbConnected()) {
+    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), wifiX - (kStatusWifiX - kStatusChargingX),
+                   kStatusSmallIconY);
+  }
+  drawBattery(renderer, shift + kStatusBatteryX, kStatusBatteryY, kIcon, percent);
+  drawRule(renderer, kMargin, kStatusRuleY, screenWidth - 2 * kMargin);
+}
+
+Rect headingActionRect(const GfxRenderer& renderer) {
+  return Rect{renderer.getScreenWidth() - r3(552) + kHeaderActionX, kHeaderActionY, kAction, kAction};
+}
+
+void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle, const freeink::Icon* action) {
+  const int width = renderer.getScreenWidth() - 2 * kMargin;
+  const int titleWidth = action ? r3Span(24, 416) : width;
+  drawText(renderer, DISPLAY_FONT_ID, Rect{kMargin, kTitleTop, titleWidth, kTitleHeight}, r3(91), title, Align::Start,
+           EpdFontFamily::REGULAR);
+  if (subtitle && subtitle[0]) {
+    drawText(renderer, UI_10_FONT_ID, Rect{kMargin, kSubtitleTop, width, kSubtitleHeight}, r3(124), subtitle);
+  }
+  if (action) drawLucideIcon(renderer, *action, renderer.getScreenWidth() - r3(552) + r3(477), r3(74));
+}
+
+Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::Icon& icon, const char* heading,
+                    const char* explanation, const char* action) {
+  // R3 01-home-empty, from the illustration's top (168): heading box +62, its baseline
+  // +92; explanation +112 (baseline +151, second line +30); action 400 x 76 at +190.
+  const int screenWidth = renderer.getScreenWidth();
+  const int ref = r3(168);
+  const auto at = [top, ref](const int reference) { return top + r3(reference) - ref; };
+  drawLucideIcon(renderer, icon, (screenWidth - icon.w) / 2, top);
+  drawText(renderer, TITLE_FONT_ID, Rect{r3(32), at(230), screenWidth - 2 * r3(32), r3Span(230, 44)}, at(260), heading,
+           Align::Center);
+  // One line sits in the middle of its 65-high box (baseline 319), two fill it (304, 334).
+  const Rect box{r3(36), at(280), screenWidth - 2 * r3(36), r3Span(280, 65)};
+  const bool oneLine = !explanation || renderer.getTextWidth(UI_10_FONT_ID, explanation) <= box.width;
+  drawWrapped(renderer, UI_10_FONT_ID, box, oneLine ? at(319) : at(304), r3(30), explanation, 2, Align::Center);
+  if (!action || !action[0]) return Rect{0, 0, 0, 0};
+  const Rect button{r3(76), at(358), screenWidth - 2 * r3(76), kAction};
+  drawButton(renderer, button, action, true);
+  return button;
+}
+}  // namespace OrbitInkUi

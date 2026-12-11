@@ -503,8 +503,10 @@ def scenario_home_download_returns_home() -> None:
 
 
 def scenario_home_also_reading_link() -> None:
-    """The BookOrbit Home's "All (N) >" link opens the catalog on Continue reading, over
-    the root that Back returns to, and N is that listing's total as the sync counted it."""
+    """The sync counts the books in progress for the Home's "Also reading" (the Metalio's R3
+    Home lists two of them; the A4's has no room, as in the design). On the A4 the books in
+    progress stay one tap away through the navigation bar's BookOrbit destination, which
+    opens the catalog root."""
     manifest, _ = load_seed()
     reading_total = sim_device(manifest).catalog_page(size=1, format="epub", readStatus="reading")["total"]
     with sd_card(manifest) as fs:
@@ -514,14 +516,12 @@ def scenario_home_also_reading_link() -> None:
         assert home_snapshot_continue_total(fs) == reading_total, \
             f"snapshot counts {home_snapshot_continue_total(fs)} books in progress, the server {reading_total}"
 
-        # Without books the link is the page's third stop, after the BookOrbit tile.
-        script = ";".join(["3000:DOWN:120", "3500:DOWN:120", "4500:CONFIRM:120", "14000:QUIT"])
+        # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4).
+        script = ";".join(["3000:TAP:339,728", "14000:QUIT"])
         run_simulator(fs, input_script=script, choice="none", timeout_s=40)
 
         caches = fs.list_caches()
-        assert any("sections" in c for c in caches), "the catalog root was never loaded"
-        listings = set(listings_by_key(caches, 2, 4))  # (sort, readStatus)
-        assert listings == {("recently_read", "reading")}, f"the link did not open Continue reading: {listings}"
+        assert any("sections" in c for c in caches), "the BookOrbit destination did not open the catalog root"
 
 
 def scenario_home_shelf_sources() -> None:

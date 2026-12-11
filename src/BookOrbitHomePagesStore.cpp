@@ -418,8 +418,8 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
   using W = Widget;
   switch (origin) {
     case Template::Home:
-      // The compact Home: the book being read, the week and the streak, the goal, the other
-      // books being read and the sync status at the foot. Layout::Home keeps the fuller grid.
+      // Layout::Home keeps the fuller grid. R3 01-home: the book to resume, the week and the streak, the annual goal,
+      // the other books being read where the panel has room (the Metalio), the last sync.
       if (inputs.stats)
         return makePage(Layout::Essentials,
                         {W::CurrentBook, W::Week, W::Streak, W::Goal, W::AlsoReading, W::BookOrbit});

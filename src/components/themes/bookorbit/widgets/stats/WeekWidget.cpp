@@ -7,6 +7,8 @@
 
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -20,6 +22,28 @@ using BookOrbitHomeLayout::kPad;
 constexpr int kAverageTop = ORBITINK_UI_PX(48);
 constexpr int kWeekChartTop = ORBITINK_UI_PX(78);
 
+// R3 01-home's week card: the total ("5 h 28", "0 h" for an empty week) and the seven days
+// as bars at the bottom right, 6 wide every 10, the busiest one 35 tall (bottom at 482).
+void drawWeekCard(const BookOrbitHomePageContext& context, const Rect& card) {
+  using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
+  const BookOrbitHomeReadingData& reading = context.model.reading;
+  char total[16];
+  OrbitInkUi::formatDuration(reading.weekTotal, total, sizeof(total));
+  OrbitInkUi::drawMetricCard(context.renderer, card, ORBITINK_ICON(calendar), tr(STR_HOME_THIS_WEEK), total);
+  const uint32_t highest = *std::max_element(reading.weekMinutes.begin(), reading.weekMinutes.end());
+  if (highest == 0) return;
+  const int right = card.x + card.width;
+  const int bottom = card.y + r3(482) - r3(374);
+  for (int day = 0; day < 7; day++) {
+    const uint32_t minutes = reading.weekMinutes[static_cast<size_t>(day)];
+    if (minutes == 0) continue;
+    const int x = right - (r3(270) - r3(187 + 10 * day));
+    const int height = std::max(2, static_cast<int>((minutes * static_cast<uint32_t>(r3(35)) + highest / 2) / highest));
+    context.renderer.fillRect(x, bottom - height, r3Span(187 + 10 * day, 6), height);
+  }
+}
+
 class WeekWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -32,6 +56,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char total[16] = "0";
   if (reading.weekTotal > 0) formatCompactReadingDuration(reading.weekTotal * 60u, total, sizeof(total));
   const Size size = at.size();
+  if (at.editorial && size != Size::S1x1) return drawWeekCard(context, tile);
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, total, nullptr, tr(STR_HOME_THIS_WEEK));
     tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24},
