@@ -16,8 +16,8 @@ If needed, see [Getting Started](./getting-started.md).
 ```sh
 ./bin/clang-format-fix
 pio check --fail-on-defect low --fail-on-defect medium --fail-on-defect high
-pio run -e simulator
-pio run -e default
+pio run -e eego-a4-simulator
+pio run -e eego_a4
 ```
 
 `pio run` without `-e` builds the default environments listed in `platformio.ini`. Use it for a comprehensive build check, but prefer explicit environments while iterating.

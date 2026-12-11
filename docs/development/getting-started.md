@@ -62,8 +62,8 @@ git submodule update --init --recursive
 ## Build
 
 ```sh
-pio run -e simulator -j1
-pio run -e default -j1
+pio run -e eego-a4-simulator -j1
+pio run -e eego_a4 -j1
 ```
 
 Always select one environment and use `-j1`. EEGO A4 uses `eego_a4`

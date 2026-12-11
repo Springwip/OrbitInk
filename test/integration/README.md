@@ -63,7 +63,8 @@ The simulator binary is a plain host process: locally it runs natively
 ## Running locally
 
 Requires a Docker-compatible runtime (Docker Desktop, OrbStack or colima) and
-the `simulator` PlatformIO environment building.
+the `eego-a4-simulator` PlatformIO environment building (the EEGO A4 profile;
+`CROSSINK_SIM_ENV` points the harness at another simulator build).
 
 ```sh
 # everything: server up + seed + build + scenarios (also works as a pre-push hook:
@@ -76,7 +77,9 @@ mkdir -p test/integration/library-dock                 # Linux: before Docker ma
 chmod a+rwx test/integration/library-dock
 docker compose -f test/integration/docker-compose.yml up -d --wait
 python3 test/integration/seed/seed.py                  # idempotent
-pio run -e simulator
+pio pkg install -e eego-a4-simulator                   # first build: fetch the simulator package,
+python3 test/integration/ci/patch_simulator_package.py eego-a4-simulator  # then add the A4 profile
+pio run -e eego-a4-simulator
 python3 test/integration/harness/run_scenarios.py
 
 # one scenario, verbose; one area; every scenario by area, with what it proves

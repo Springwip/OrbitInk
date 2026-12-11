@@ -21,6 +21,10 @@ build.
   signature "Your reading. In sync." on the sleep screen, and the OrbitInk web portal
   header, footer and page titles.
 - The vector logo and its monochrome variants in `assets/branding/`.
+- An EEGO Reader A4 simulator profile (`eego-a4-simulator`: 768 × 552 panel, touch and
+  Home key, frontlight, clock, USB Drive, the A4's screen insets). The BookOrbit
+  integration tests, the smoke test and CI now run on it instead of the Xteink X4
+  profiles.
 
 #### Changed
 
