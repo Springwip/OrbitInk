@@ -36,16 +36,25 @@ Stability, data integrity, accurate reading statistics and responsiveness take p
 
 The BookOrbit home theme brings reading progress, library discovery and reading statistics together in a customizable dashboard.
 
-<div align="center">
-  <img src="docs/images/bookorbit-home/overview.png" alt="BookOrbit home, library and statistics pages" width="95%">
-  <p><em>Home, Library and Statistics.</em></p>
-  <img src="docs/images/bookorbit-home/customize.png" alt="Customizing the BookOrbit dashboard" width="75%">
-  <p><em>Dashboard customization on the reader.</em></p>
-  <img src="docs/images/bookorbit-home/portal.png" alt="BookOrbit dashboard layout and widget configuration in the web portal" width="95%">
-  <p><em>Dashboard configuration and preview in the local web portal.</em></p>
-</div>
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/screenshots/home.png" alt="BookOrbit Home page with the current book, reading streak, week, yearly goal, sync status and other books in progress"><br><em>BookOrbit Home</em></td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/library.png" alt="Library page with the server's Discover and Recently added shelves, catalog totals and the books on the card"><br><em>Library</em></td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/stats.png" alt="Statistics page with a year of reading, finish date forecast, next badge, reading moments, weekdays, totals and highlight of the day"><br><em>Reading statistics</em></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screenshots/reader.png" alt="An EPUB chapter opening in the reader, with the status bar"><br><em>EPUB reading</em></td>
+    <td align="center"><img src="docs/images/screenshots/dictionary.png" alt="A word held on the page and its dictionary definition"><br><em>Dictionary lookup</em></td>
+    <td align="center"><img src="docs/images/screenshots/catalog.png" alt="The BookOrbit server catalog: continue reading, recently added, libraries, collections, authors, series and more"><br><em>BookOrbit remote catalog</em></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/screenshots/customize.png" alt="Editing the Home page on the reader: choosing among the dashboard layouts"><br><em>Dashboard customization</em></td>
+    <td align="center"><img src="docs/images/screenshots/settings.png" alt="Settings, Display tab"><br><em>Settings</em></td>
+    <td align="center"><img src="docs/images/screenshots/portal.png" alt="The local web portal's Home Screen tab: page tabs, layouts, a widget per slot and the reader's own preview of the page"><br><em>Web portal</em></td>
+  </tr>
+</table>
 
-*These are existing simulator captures of the inherited BookOrbit interface with fictional reading data. The reader captures use the earlier X4 simulator profile, not the EEGO A4 or Metalio hardware. They illustrate shared functionality; device-specific captures will replace them as the new simulator profiles and hardware are validated.*
+*Captured from the EEGO Reader A4 simulator profile (`eego-a4-simulator`), not photographed on the device: every screen is drawn by the firmware's own renderer from the current `main`, synced against a throwaway BookOrbit server. The books, text, dictionary and reading figures are fictional. `scripts/readme_gallery.py` regenerates the set. Grayscale, refresh and touch behaviour on the physical A4 can differ slightly.*
 
 ## Hardware
 
