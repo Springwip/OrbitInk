@@ -102,4 +102,33 @@ TEST(FirmwareVersionTest, IsAConsistentOrderAcrossReleaseTags) {
   }
 }
 
+// OrbitInk restarts its numbering at 0.1.0 and ships alpha, beta and rc pre-releases before
+// each final release (0.1.0-alpha.1 < 0.1.0-alpha.2 < 0.1.0-beta.1 < 0.1.0-rc.1 < 0.1.0).
+TEST(FirmwareVersionTest, OrdersOrbitInkPrereleasesByKindThenNumber) {
+  EXPECT_EQ(compare("v0.1.0-alpha.2", "0.1.0-alpha.1-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0-alpha.1", "0.1.0-alpha.1-eego_a4"), 0);
+  EXPECT_EQ(compare("v0.1.0-alpha.1", "0.1.0-alpha.2"), -1);
+  EXPECT_EQ(compare("v0.1.0-beta.1", "0.1.0-alpha.9-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0-rc.1", "0.1.0-beta.3-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0", "0.1.0-rc.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0-alpha.3", "0.1.0-eego_a4"), -1);
+  EXPECT_EQ(compare("v0.2.0-alpha.1", "0.1.0-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0-ALPHA.2", "0.1.0-alpha.1"), 1);
+  // A local build of the alpha compares equal to it.
+  EXPECT_EQ(compare("v0.1.0-alpha.1", "0.1.0-alpha.1-dev+main"), 0);
+}
+
+TEST(FirmwareVersionTest, IsAConsistentOrderAcrossOrbitInkTags) {
+  const std::vector<const char*> ascending = {
+      "v0.1.0-alpha.1", "v0.1.0-alpha.2", "v0.1.0-alpha.10", "v0.1.0-beta.1", "v0.1.0-beta.2",
+      "v0.1.0-rc.1",    "v0.1.0",         "v0.1.1-alpha.1",  "v0.1.1",        "v1.0.0",
+  };
+  for (size_t i = 0; i < ascending.size(); ++i) {
+    for (size_t j = 0; j < ascending.size(); ++j) {
+      const int expected = i == j ? 0 : (i > j ? 1 : -1);
+      EXPECT_EQ(compare(ascending[i], ascending[j]), expected) << ascending[i] << " vs " << ascending[j];
+    }
+  }
+}
+
 }  // namespace
