@@ -69,6 +69,31 @@
 namespace fui = freeink::ui;
 
 namespace {
+// Download Languages lists only the languages this repository publishes packs for
+// (isLanguagePublished, generated from lib/I18n/translations). Rows map to the frozen
+// Language registry, whose indices stay stable for saved settings.
+size_t publishedLanguageCount() {
+  size_t count = 0;
+  for (uint8_t i = 0; i < getLanguageCount(); ++i) count += isLanguagePublished(static_cast<Language>(i));
+  return count;
+}
+int publishedLanguageAt(size_t row) {
+  for (uint8_t i = 0; i < getLanguageCount(); ++i) {
+    if (!isLanguagePublished(static_cast<Language>(i))) continue;
+    if (row-- == 0) return i;
+  }
+  return -1;
+}
+int publishedLanguageRow(int index) {
+  int row = 0;
+  for (int i = 0; i < static_cast<int>(getLanguageCount()); ++i) {
+    if (!isLanguagePublished(static_cast<Language>(i))) continue;
+    if (i == index) return row;
+    ++row;
+  }
+  return 0;  // An unpublished current language (an SD file) highlights English.
+}
+
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_TAB = 2;
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
@@ -879,14 +904,15 @@ void SettingsActivity::openLanguageDownloads() {
   languageDownloadsOpen = true;
   std::snprintf(languageRuntimeNote, sizeof(languageRuntimeNote), "%s %s / %llx", tr(STR_CURRENT_VERSION),
                 I18N.getCode(), static_cast<unsigned long long>(I18N.getGeneration()));
-  // Rows are the firmware's own language table; the shared scratch label is
-  // rebuilt per row, so no per-language storage is kept.
+  // Rows are the published subset of the firmware's language table; the shared
+  // scratch label is rebuilt per row, so no per-language storage is kept.
   optionPopup.showBorrowed(
       StrId::STR_DOWNLOAD_LANGUAGES,
       OptionLabels(
-          this, getLanguageCount(),
-          [](const void* owner, size_t index) {
+          this, publishedLanguageCount(),
+          [](const void* owner, size_t row) {
             const auto* self = static_cast<const SettingsActivity*>(owner);
+            const auto index = static_cast<size_t>(publishedLanguageAt(row));
             const char* code = LANGUAGE_CODES[index];
             const char* status = index == 0                             ? tr(STR_HYPHENATION_BUILT_IN)
                                  : !std::strcmp(code, I18N.getCode())   ? tr(STR_ASSET_CURRENT)
@@ -896,14 +922,15 @@ void SettingsActivity::openLanguageDownloads() {
                           I18N.getLanguageName(static_cast<Language>(index)), code, status);
             return static_cast<const char*>(self->languageDownloadLabel);
           },
-          [](const void* owner, size_t index) {
+          [](const void* owner, size_t row) {
             const auto* self = static_cast<const SettingsActivity*>(owner);
-            const int source = self->languageSourceIndex(LANGUAGE_CODES[index]);
+            const int source = self->languageSourceIndex(LANGUAGE_CODES[publishedLanguageAt(row)]);
             return source >= 0 && self->languageCatalog->disabled(source);
           }),
-      currentIndex,
-      [this](int index) {
+      publishedLanguageRow(currentIndex),
+      [this](int row) {
         languageDownloadsOpen = false;
+        const int index = row >= 0 ? publishedLanguageAt(static_cast<size_t>(row)) : -1;
         if (index > 0 && index < static_cast<int>(getLanguageCount())) {
           languageDownloadRow = index;
           pendingLanguageDownloadAction = true;

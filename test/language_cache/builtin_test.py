@@ -26,7 +26,7 @@ else:
 
 with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
     base = Path(temporary)
-    for setting, expected in [(None, ["EN"]), ("es,fr", ["EN", "ES", "FR"]), ("all", codes)]:
+    for setting, expected in [(None, ["EN"]), ("fr", ["EN", "FR"]), ("all", codes)]:
         build = base / (setting or "default")
         build.mkdir()
         command = [sys.executable, str(root / "scripts/gen_i18n.py"), str(sources), str(build),
@@ -87,7 +87,11 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
         assert any(line.startswith("FR|SD French|0|/.crossink/languages/") for line in choices)
         assert run("install", "FR", 0, "/.crossink/languages/french.yaml") == "FR|1"
         assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
-        assert lookup("FR", "STR_MENU", 1) == "Menu", "Missing cache key uses English"
+        english = generator.parse_yaml_file(str(sources / "english.yaml"))
+        missing = "STR_BROWSE_FILES"
+        assert french[missing] != english[missing]
+        assert lookup("FR", missing, 1) == (french[missing] if "FR" in expected else english[missing]), \
+            "A key missing from the cache uses the built-in translation, then English"
         sample.write_text(sample.read_text().replace("SD TEST FRENCH", "SD REVISED"))
         assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
         assert run("install", "FR", 1, "/.crossink/languages/french.yaml") == "FR|2"
@@ -102,10 +106,12 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
         assert lookup("FR", "STR_SETTINGS_TITLE", 2) == fallback
         flash.unlink()
         # All release sources plus all builtins fit the bounded catalog.
+        published = set()
         for path in sources.glob("*.yaml"):
             if path.name != "english.yaml":
                 shutil.copy2(path, sd / path.name)
-        assert len(run("scan").splitlines()) == len(generator.known_languages())
+                published.add(generator.parse_yaml_file(str(path))["_language_code"])
+        assert len(run("scan").splitlines()) == len(set(expected) | published | {"EN"})
 
     # Invalid options must fail the CLI, not quietly produce English-only output.
     result = subprocess.run(command[:-2] + ["--builtin-langs", "NOT-A-LANGUAGE"], capture_output=True)
@@ -113,12 +119,10 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
     selected_sources = base / "selected-sources"
     selected_sources.mkdir()
     shutil.copy2(sources / "english.yaml", selected_sources)
-    for code in ["FR", "ES"]:
-        filename = "french.yaml" if code == "FR" else "spanish.yaml"
-        shutil.copy2(sources / filename, selected_sources)
+    shutil.copy2(sources / "french.yaml", selected_sources)
     (selected_sources / "unselected.yaml").write_text('not a valid yaml file')
     (selected_sources / "omitted-hebrew.yaml").write_bytes(b'_language_code: "HE"\nSTR_SETTINGS_TITLE: "\xff"\n')
-    generator.load_translations(str(selected_sources), builtin={"EN", "FR", "ES"})
+    generator.load_translations(str(selected_sources), builtin={"EN", "FR"})
     shutil.copy2(selected_sources / "french.yaml", selected_sources / "french-copy.yaml")
     try:
         generator.load_translations(str(selected_sources), builtin={"EN", "FR"})
