@@ -1,0 +1,53 @@
+# Rapport de tests — bêta Metalio E-Ink 4 Plus
+
+Date : 11 décembre 2026. Branche `beta`. **Aucun test n'a été fait sur un Metalio réel** : l'appareil n'est pas
+encore livré. Tout ce qui suit est une validation logicielle.
+
+## Compilation
+
+| Build | Résultat | Détail |
+| --- | --- | --- |
+| `metalio_eink4plus` (ESP32-S31) | ✅ | application 6 049 326 octets sur 6 553 600 (92,3 %), environ 492 Ko de marge |
+| `eego_a4` | ✅ | text 4 164 009 / data 1 880 490 / bss 10 195 363 octets, identiques avant et après l'adaptation de l'interface |
+| `metalio-4plus-simulator` | ✅ | binaire natif Linux |
+| `x4-pro-simulator` | ✅ | profil de référence pour comparer les rendus |
+| GitHub Actions « Beta build » | ✅ (run du commit 4b723f6) | les deux firmwares et la galerie à chaque push sur `beta` |
+
+## Interface au simulateur (1216×684, vrai moteur de rendu)
+
+Galerie de 9 écrans produite par `scripts/simulator_gallery.py` : accueil Lyra (sans livre et avec livre), accueil
+BookOrbit, explorateur de fichiers, bibliothèque, menu Transferts, Réglages, première page de lecture, page suivante.
+
+- ✅ Les textes, marges, lignes de liste, en-têtes, onglets et icônes de l'accueil BookOrbit sont proportionnés à
+  297 ppi. Vérification visuelle de chaque capture.
+- ✅ Les images de livres s'affichent correctement. Avant correctif, elles étaient corrompues au-delà de 64 Ko de
+  framebuffer ; le rendu de la même page sur le profil X4 Pro a servi de référence.
+- ⚠️ Les écrans qui ont besoin d'un serveur BookOrbit ne sont pas encore capturés.
+
+## Test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`)
+
+| Profil | Résultat |
+| --- | --- |
+| `metalio-4plus-simulator` | s'arrête dans le menu du lecteur (« Reader restored by simulated Home key tap at drawer root ») |
+| `x4-pro-simulator` | s'arrête **au même endroit** |
+
+L'arrêt existe aussi sur le profil de référence : il ne vient pas du travail sur le 4 Plus. Le test faisait aussi
+une hypothèse de géométrie : il touchait le bouton tactile du panneau d'éclairage à mi-hauteur d'écran. Il vise
+maintenant la position publiée par le panneau. Toutes les étapes avant cet arrêt passent sur l'écran du Metalio :
+démarrage, navigation, accueil, explorateur, panneau d'éclairage, réglages, lecteur et synchronisation.
+
+## Tests natifs (CTest, `test/`)
+
+2 596 tests sur 2 620 passent. Les 24 restants (14 échecs, 10 non compilés) viennent tous de l'environnement de test
+local (GCC 13, plus strict que la chaîne habituelle). Ils portent sur des fichiers que la branche bêta ne modifie
+pas :
+
+- en-têtes manquants (`snprintf`, `powf`, `uint32_t`) ;
+- avertissements traités comme erreurs (`-Werror`) ;
+- scripts qui cherchent un passage précis dans un fichier source.
+
+## Non vérifiable sans l'appareil
+
+Affichage réel (pilote EPDiy, formes d'onde, rafraîchissements), tactile, boutons, carte SD, éclairage, batterie,
+veille et consommation, Wi-Fi réel, mémoire disponible en fonctionnement. Voir les
+[contrôles à réception](controles-a-reception.md).
