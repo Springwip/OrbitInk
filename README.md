@@ -122,6 +122,7 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
+| R2 design conformance (all screens to the `design/orbitink-interface` mockups) | Paused: the design reference is being reworked; conformance will restart from its next version. The R2 Home prototype is kept aside, not on this branch |
 | Session summary, named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).

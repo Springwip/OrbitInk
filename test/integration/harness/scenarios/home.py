@@ -232,16 +232,16 @@ def scenario_home_customize_page() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
         edit = [*TO_CUSTOMIZE, "7600:CONFIRM:120",  # Edit this page
-                "9600:RIGHT:120",  # Home's layout, then Library's
-                "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets, Streak chosen
-                "13200:DOWN:120", "13800:CONFIRM:120",  # the next one: This week
+                "9600:RIGHT:120",  # Essentials, the default, wraps round to the Home layout
+                "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets: Streak
+                "13200:DOWN:120", "13800:CONFIRM:120",  # the next one: Yearly goal
                 "15600:BACK:120", "18000:QUIT"]
         output = run_simulator(fs, input_script=";".join(edit), choice="none", timeout_s=30)
-        assert "Saving Home page 1: layout 1" in output, "the edit saved no page"
+        assert "Saving Home page 1: layout 0" in output, "the edit saved no page"
         flags, layout, widgets = read_home_pages(fs)[0]
         expected = [HOME_WIDGET[name] for name in
-                    ("current_book", "week", "week", "goal", "bookorbit", "also_reading")]
-        assert (flags, layout, widgets) == (1, HOME_LAYOUT_LIBRARY, expected), (flags, layout, widgets)
+                    ("current_book", "goal", "streak", "goal", "also_reading", "bookorbit")]
+        assert (flags, layout, widgets) == (1, HOME_LAYOUT_HOME, expected), (flags, layout, widgets)
 
         # The popup now offers Reset this page, after Edit.
         reset = [*TO_CUSTOMIZE, "7600:DOWN:120", "8400:CONFIRM:120", "11000:QUIT"]
@@ -307,11 +307,11 @@ def scenario_home_pages_and_layouts() -> None:
         assert layouts[0][:2] == [(0, 0, 1, 1), (2, 0, 2, 2)], layouts[0]
         assert not any(layouts[1:]), layouts
 
-        # Edit this page: six layouts on from the mosaic, Custom 1 follows Compact. Then
+        # Edit this page: seven layouts on from the mosaic, Custom 1 follows Essentials. Then
         # deleting Custom 1 (Layouts, the seventh choice of the page's Customize; Delete
         # this layout comes after Edit its tiles and Rename this layout) is refused.
         apply = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("CONFIRM", 600),
-                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
+                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
                       ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                       "CONFIRM",
                       ("CONFIRM", 400), ("DOWN", 400), "DOWN", "CONFIRM", ("CONFIRM", 400))
@@ -405,7 +405,7 @@ def scenario_home_portal_pages() -> None:
                 offered = json.load(response)
             assert offered["theme"] and offered["preview"], offered
             assert [p["template"] for p in offered["pages"]] == [0, 1, 2], offered["pages"]
-            assert len(offered["builtIn"]) == 11 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
+            assert len(offered["builtIn"]) == 12 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
             assert HOME_WIDGET["shelf"] not in [w["id"] for w in offered["widgets"]], offered["widgets"]
             assert not offered["refresh"], "a hotspot offers to refresh the lists"
             status, _, reason = post_home_pages(url, {}, "/api/home-pages/refresh-lists")
