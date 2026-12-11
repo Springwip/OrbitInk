@@ -5,6 +5,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/UITheme.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/ButtonNavigator.h"
 
@@ -37,6 +38,9 @@ class DiagnosticsActivity final : public Activity {
   bool hasResult = false;
   int topIndex = 0;
   int visibleRows = 1;
+  Rect summary{};  // the four figure tiles over the list, set while laying out the screen
+
+  void drawSummary() const;
 
   void refreshSnapshot();
   void chooseAction();

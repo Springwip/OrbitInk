@@ -11,6 +11,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/bookorbit/BookOrbitHomeTiles.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -43,6 +44,38 @@ constexpr StrId ACTIONS[] = {StrId::STR_CANCEL, StrId::STR_DIAG_RUN_BENCH, StrId
 enum Action { CancelAction, BenchAction, ExportAction, ClearAction };
 
 unsigned long kib(uint64_t bytes) { return static_cast<unsigned long>(bytes / 1024); }
+
+// The summary's tiles: two rows of two, each a rule, a label, a big number and a line
+// under it, in the BookOrbit Home's style (design system: Diagnostics).
+constexpr int kTileHeight = ORBITINK_UI_PX(112);
+constexpr int kTileGap = ORBITINK_UI_PX(8);
+constexpr int kSummaryHeight = 2 * kTileHeight + kTileGap;
+constexpr int kBarTop = ORBITINK_UI_PX(73);
+constexpr int kBarHeight = ORBITINK_UI_PX(7);
+constexpr int kTilePad = ORBITINK_UI_PX(12);
+
+// "92.9" or "92,9": a tenth-precision value in the UI language's decimal mark.
+void formatTenths(char* out, size_t size, uint32_t tenths) {
+  snprintf(out, size, tr(STR_DIAG_TILE_DECIMAL_FORMAT), static_cast<unsigned>(tenths / 10),
+           static_cast<unsigned>(tenths % 10));
+}
+
+struct Tile {
+  const char* label;
+  char value[16];
+  const char* unit;
+  char caption[48];
+  float fraction;  // the bar, or negative for none: only for a real share of a known whole
+};
+
+void drawTile(const BookOrbitHomeTiles& tiles, const Rect& rect, const Tile& tile) {
+  tiles.drawTileHeader(rect, tile.label);
+  tiles.drawBigValue(rect, tile.value, tile.unit);
+  if (tile.fraction >= 0.0f) {
+    tiles.drawProgressBar(rect.x + kTilePad, rect.y + kBarTop, rect.width - 2 * kTilePad, kBarHeight, tile.fraction);
+  }
+  if (tile.caption[0]) tiles.drawTileFooter(rect, tile.caption);
+}
 }  // namespace
 
 DiagnosticsActivity::DiagnosticsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -354,6 +387,13 @@ void DiagnosticsActivity::screen(UiApp::ScreenType& screen, void* user) {
     const char* actionLabels[] = {I18N.get(self.hasResult ? self.result : self.status)};
     TouchActionButtons::draw(self.renderer, actions, actionLabels, 0, selected, uiScaleSpec().bodyFontId);
   }
+  {
+    screen.spacer(static_cast<int16_t>(screen.theme().spaceSm));
+    const auto band = screen.take(fui::LayoutAnchor::Top, kSummaryHeight, screen.theme().spaceSm);
+    // The tiles' text lines up with the list's: their rules start kTilePad inside them.
+    const int inset = std::max(0, screen.theme().listInset + screen.theme().listSidePadding - kTilePad);
+    self.summary = Rect{band.x + inset, band.y, band.width - 2 * inset, band.height};
+  }
   fui::ListProps props;
   props.count = RowCount;
   props.rowProvider = &DiagnosticsActivity::provideRow;
@@ -384,10 +424,89 @@ void DiagnosticsActivity::render(RenderLock&&) {
   uiReady = false;
   renderUiApp(app, uiTarget);
   uiReady = true;
+  drawSummary();
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), I18N.get(status), tr(STR_DIR_UP),
                                             tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   // After the benchmark's test pattern, clear its ghosting once.
   renderer.displayBuffer(fullRefreshNext ? HalDisplay::FULL_REFRESH : HalDisplay::FAST_REFRESH);
   fullRefreshNext = false;
+}
+
+void DiagnosticsActivity::drawSummary() const {
+  if (summary.height < kSummaryHeight) return;
+  const auto& s = snapshot;
+  const auto& h = s.hardware;
+  const char* simulated = tr(STR_ABOUT_SIMULATED);
+  Tile items[4]{};
+
+  Tile& battery = items[0];
+  battery.label = tr(STR_BATTERY);
+  battery.fraction = -1.0f;
+  if (s.batteryKnown) {
+    snprintf(battery.value, sizeof(battery.value), "%u", s.batteryPercent);
+    battery.unit = "%";
+    battery.fraction = static_cast<float>(s.batteryPercent) / 100.0f;
+    if (s.chargingKnown && s.charging) {
+      snprintf(battery.caption, sizeof(battery.caption), "%s", tr(STR_DIAG_CHARGING));
+    } else if (s.batteryMillivolts) {
+      snprintf(battery.caption, sizeof(battery.caption), "%u mV", s.batteryMillivolts);
+    }
+  }
+
+  Tile& firmware = items[1];
+  firmware.label = tr(STR_DIAG_TILE_FIRMWARE);
+  firmware.fraction = -1.0f;
+  if (s.appPartitionBytes && s.appBytes <= s.appPartitionBytes) {
+    const auto tenths = static_cast<uint32_t>((static_cast<uint64_t>(s.appBytes) * 1000 + s.appPartitionBytes / 2) /
+                                              s.appPartitionBytes);
+    formatTenths(firmware.value, sizeof(firmware.value), tenths);
+    firmware.unit = "%";
+    firmware.fraction = static_cast<float>(s.appBytes) / static_cast<float>(s.appPartitionBytes);
+    snprintf(firmware.caption, sizeof(firmware.caption), tr(STR_DIAG_TILE_SLOT_FREE_FORMAT),
+             kib(s.appPartitionBytes - s.appBytes));
+  } else if (h.simulated) {
+    snprintf(firmware.caption, sizeof(firmware.caption), "%s", simulated);
+  }
+
+  Tile& ram = items[2];
+  ram.label = tr(STR_DIAG_TILE_RAM);
+  ram.fraction = -1.0f;  // the internal heap's whole is not reported: no bar
+  if (h.simulated) {
+    snprintf(ram.caption, sizeof(ram.caption), "%s", simulated);
+  } else {
+    snprintf(ram.value, sizeof(ram.value), "%lu", kib(h.internalFree));
+    ram.unit = tr(STR_UNIT_KIB);
+    snprintf(ram.caption, sizeof(ram.caption), tr(STR_DIAG_TILE_LARGEST_FORMAT), kib(h.internalLargest));
+  }
+
+  Tile& psram = items[3];
+  psram.label = tr(STR_DIAG_TILE_PSRAM);
+  psram.fraction = -1.0f;
+  if (h.simulated) {
+    snprintf(psram.caption, sizeof(psram.caption), "%s", simulated);
+  } else if (h.psramTotal) {
+    formatTenths(psram.value, sizeof(psram.value),
+                 static_cast<uint32_t>((static_cast<uint64_t>(h.psramFree) * 10 + 512 * 1024) / (1024 * 1024)));
+    psram.unit = tr(STR_UNIT_MIB);
+    psram.fraction = static_cast<float>(h.psramFree) / static_cast<float>(h.psramTotal);
+    snprintf(psram.caption, sizeof(psram.caption), tr(STR_DIAG_TILE_OF_FORMAT),
+             static_cast<unsigned long>((h.psramTotal + 512 * 1024) / (1024 * 1024)));
+  } else {
+    snprintf(psram.caption, sizeof(psram.caption), "%s", tr(STR_ABOUT_NOT_PRESENT));
+  }
+
+  // A value the device cannot give is a dash, never a made-up figure.
+  for (auto& tile : items) {
+    if (!tile.value[0]) snprintf(tile.value, sizeof(tile.value), "-");
+  }
+  const BookOrbitHomeTiles tiles(renderer);
+  const int columnWidth = (summary.width - kTileGap) / 2;
+  for (int i = 0; i < 4; ++i) {
+    const int column = i % 2;
+    const int row = i / 2;
+    const Rect rect{summary.x + column * (columnWidth + kTileGap), summary.y + row * (kTileHeight + kTileGap),
+                    column == 0 ? columnWidth : summary.width - columnWidth - kTileGap, kTileHeight};
+    drawTile(tiles, rect, items[i]);
+  }
 }
