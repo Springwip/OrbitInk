@@ -12,6 +12,22 @@ Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
 ---
 
+## A personal project, shared as-is
+
+> [!IMPORTANT]
+> **OrbitInk is a strictly personal project, built and maintained for my own reading needs. It is not intended to be a community firmware, a supported product or a project developed for other users.**
+
+I make the source code and any published firmware releases available for anyone who finds them useful. You are welcome to explore, use, modify or fork the code under the applicable licenses. This is an invitation to build on what is available, not an offer of ongoing support.
+
+- **No user support:** I do not provide installation assistance, troubleshooting or individual technical support.
+- **No requests:** I do not accept feature requests, support requests or requests to add devices.
+- **No issue follow-up:** I do not monitor or commit to responding to external bug reports, issues or pull requests.
+- **No maintenance commitment:** There is no promised release schedule, compatibility guarantee or obligation to fix bugs or continue development.
+
+Development priorities, updates and hardware choices are determined solely by my personal needs. Anyone using the firmware does so at their own risk and is responsible for their own installation, backups and recovery.
+
+**Publicly available does not mean publicly maintained.**
+
 ## Designed around reading
 
 OrbitInk is a personal E-Ink firmware centered on reading comfort, responsiveness, offline access and seamless synchronization with [BookOrbit](https://github.com/bookorbit/bookorbit).
@@ -113,13 +129,14 @@ The open book and orbital path represent reading and continuity. The visual syst
 | `main` | Stable, validated firmware |
 | `beta` | Development and experimental integrations |
 
-Development is driven by personal requirements rather than broad hardware coverage or public adoption. External improvements are evaluated selectively for relevance, security, performance and stability.
+Development is driven exclusively by my personal requirements. External improvements may be integrated at my discretion; the roadmap is not a commitment to external users.
 
 ## Builds and releases
 
-OrbitInk is currently in its initial development phase. No stable firmware release is announced at this stage.
+Firmware binaries, when published, are made available on the [GitHub Releases page](https://github.com/Springwip/OrbitInk/releases) for anyone who wishes to use them.
 
-Device-specific binaries, installation instructions, recovery procedures and update channels will be documented after verification. Do not install unvalidated builds or use unverified update feeds.
+Releases are shared as-is, without technical support, guarantees, a fixed publication schedule or a commitment to future updates. Development builds may be incomplete or experimental. Verify the hardware target and installation requirements, back up your data and have a recovery procedure before flashing.
+
 
 ## Licensing
 
