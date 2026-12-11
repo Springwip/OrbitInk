@@ -6,7 +6,7 @@
 
 Compact keyboard optimized for 59 mm width; keys are an explicit exception to the 8 mm general touch target.
 
-Input with cursor, cancel/confirm, four rows of keys, bottom space/backspace/enter, accent/alternate layout access.
+Input with cursor, cancel/confirm, three letter rows plus bottom space/backspace/enter, accent/alternate layout access.
 
 ## Layout contract
 

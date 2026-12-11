@@ -10,7 +10,7 @@ Search as first action; 2×2 category tiles Authors/Series/Collections/SmartScop
 
 ## Layout contract
 
-Coordinates are portrait reference pixels for 552×768 A4; Metalio uses the physical-density conversion and independent vertical layout defined in [responsive layouts](../responsive-layouts.md). header 0–110; search 116–192; category grid 208–368; heading 380–418; recent rows 428–628; more categories on separate page or extra Metalio space; footer bottom 80. Apply actual measured font line height, safe insets and footer clipping. Shared components in [components](../components.md). SVG text sizes are reference em sizes, not a demand for a new font rasterizer. Targets are normative for structure and relative placement; if content does not fit, paginate/reflow, never shrink below readable metrics. Small text and secondary non-action elements must remain distinct from touch targets.
+Coordinates are portrait reference pixels for 552×768 A4; Metalio uses the physical-density conversion and independent vertical layout defined in [responsive layouts](../responsive-layouts.md). header 0–110; search 116–192; category grid 208–368; heading 380–418; recent rows 416–592; explicit All categories action 600–676; footer bottom 80. Apply actual measured font line height, safe insets and footer clipping. Shared components in [components](../components.md). SVG text sizes are reference em sizes, not a demand for a new font rasterizer. Targets are normative for structure and relative placement; if content does not fit, paginate/reflow, never shrink below readable metrics. Small text and secondary non-action elements must remain distinct from touch targets.
 
 ## Interaction contract
 

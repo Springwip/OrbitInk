@@ -6,11 +6,11 @@
 
 Keep book typography untouched. Contextual lower panel, not a new full-screen reader. No decorative dimming or animation.
 
-Book page occupies full display normally; when menu opens, bottom panel with 2×4 action grid (4 columns only if physical target/label fits), position and close. Existing advanced settings remain accessible.
+Book page occupies full display normally; when menu opens, bottom panel with two-column by four-row action grid with 76px targets, position and close. Existing advanced settings remain accessible.
 
 ## Layout contract
 
-Coordinates are portrait reference pixels for 552×768 A4; Metalio uses the physical-density conversion and independent vertical layout defined in [responsive layouts](../responsive-layouts.md). panel bottom 382; close target top-right; actions 2×4; if 76px hit rows cannot fit, enlarge panel or paginate rather than overlap. Reading page remains full screen normally. Apply actual measured font line height, safe insets and footer clipping. Shared components in [components](../components.md). SVG text sizes are reference em sizes, not a demand for a new font rasterizer. Targets are normative for structure and relative placement; if content does not fit, paginate/reflow, never shrink below readable metrics. Small text and secondary non-action elements must remain distinct from touch targets.
+Coordinates are portrait reference pixels for 552×768 A4; Metalio uses the physical-density conversion and independent vertical layout defined in [responsive layouts](../responsive-layouts.md). panel bottom 448 reference px; close target 76×76 top-right; actions two columns × four rows, each 246×76, pitch 80; paginate for larger UI scale rather than overlap. Reading page remains full screen normally. Apply actual measured font line height, safe insets and footer clipping. Shared components in [components](../components.md). SVG text sizes are reference em sizes, not a demand for a new font rasterizer. Targets are normative for structure and relative placement; if content does not fit, paginate/reflow, never shrink below readable metrics. Small text and secondary non-action elements must remain distinct from touch targets.
 
 ## Interaction contract
 
