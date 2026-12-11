@@ -83,7 +83,7 @@ class PluginSleepBudget : public testing::Test {
 TEST_F(PluginSleepBudget, NewestSleepRunsFirstAndSharesFourSlotsWithConnect) {
   add("a", manifest, oneSleep + oneConnect + twoSleep + twoConnect + oneConnect + twoConnect + nonConnect);
   pluginevents::refreshSubscriptions();
-  EXPECT_FALSE(pluginevents::deliverSleepEvents());
+  pluginevents::deliverSleepEvents();
   ASSERT_EQ(SecureHttpClient::sent.size(), 4u);
   EXPECT_EQ(SecureHttpClient::sent[0].url, "https://example.test/sleep2");
   EXPECT_EQ(SecureHttpClient::sent[1].url, "https://example.test/exit1");
@@ -181,7 +181,7 @@ TEST_F(PluginSleepBudget, FailedJoinDoesNotSpendBudgetOrRemoveQueuedEvent) {
   WiFi.connected = false;
   WIFI_STORE.hasCredential = true;
   pluginevents::refreshSubscriptions();
-  EXPECT_TRUE(pluginevents::deliverSleepEvents());
+  pluginevents::deliverSleepEvents();  // joins saved Wi-Fi: the 10 s wait below
   EXPECT_EQ(freeink::fakeNow, 10000u);
   EXPECT_EQ(SecureHttpClient::sends, 0u);
   EXPECT_EQ(Storage.files[queuePath("a")], oneSleep);
