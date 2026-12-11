@@ -45,7 +45,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | In development (4a, 4b implemented · Simulator) |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a, 4b, 4c implemented · Simulator) |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b, 5c implemented · Automated tests · Simulator) |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
@@ -114,8 +114,9 @@ Details and the measurement procedure:
 | Feature | Status |
 | --- | --- |
 | 4a. Next volume of the series on the end-of-book screen, from the Library index, wherever it is filed | Implemented · Simulator |
-| Dictionary indexing progress, cancel, indexing at install | Planned, after `beta` is merged into this branch |
+| Dictionary indexing progress, cancel, indexing at install | Planned (`beta` is now merged into this branch) |
 | 4b. Sleep timer in the reader menu: 15 to 90 minutes, or the end of the chapter | Implemented · Automated tests (menu catalog) · Simulator |
+| 4c. Design system, first screen: compact BookOrbit Home (Essentials layout by default), Inter Bold figures for big numbers, rules instead of boxed tiles, light current-book card | Implemented · Automated tests · Simulator (EEGO A4 and Metalio, English and French) |
 | Session summary, named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
@@ -124,6 +125,12 @@ Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md
 <img src="docs/orbitink-next/images/sim-a4-sleep-timer.png" alt="Sleep timer choices in the reader menu, EEGO A4 simulator" width="240">
 
 *Simulator captures, EEGO A4 profile: three test EPUBs of one series; the sleep timer choices.*
+
+<img src="docs/orbitink-next/images/sim-a4-home-before-after.png" alt="BookOrbit Home before and after the compact design, EEGO A4 simulator, English and French" width="720">
+
+*Simulator captures, `eego-a4-simulator` (552 x 768): BookOrbit Home before (left), then
+the compact Home in English and French. The test card has no reading history, so the
+counters read zero. The design reference is [docs/design-system.md](docs/design-system.md).*
 
 ### Lot 5 — Firmware Management
 
@@ -160,8 +167,10 @@ device.
 | After lot 5a | 6,068,208 B (+2,912 B) | not rebuilt yet |
 | After lot 5b | 6,076,176 B (+7,968 B) | not rebuilt yet |
 | After lot 5c | 6,081,440 B (+5,264 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 472,160 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +688 B | +552 B (after lot 1) |
+| After merging `beta` (afd3915) | 6,083,584 B (+2,144 B, from `beta`) | not rebuilt yet |
+| After lot 4c | 6,086,096 B (+2,512 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 467,504 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +720 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

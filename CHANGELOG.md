@@ -160,3 +160,12 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   update slot, after checking its image like an update file and backing up the settings.
   Every image now carries its OrbitInk version so the other slot can be named.
 - French translations of every OrbitInk Next string.
+
+#### Changed
+
+- The BookOrbit Home follows the new OrbitInk design system (first screen): a compact
+  default Home page, the "Essentials" layout, with the book being read, this week and the
+  streak side by side, the yearly goal, the other books being read and the sync status at
+  the foot. Tiles open with a thin rule instead of a rounded box, the current book sits on
+  a light card, and big numbers use Inter Bold figures. The previous grid stays available
+  as the "Home" layout, and customized pages are kept as they are.

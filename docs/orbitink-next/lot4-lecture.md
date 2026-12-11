@@ -73,6 +73,76 @@ Limites : « Fin du chapitre » suit les sections de l'EPUB (un fichier de l'EPU
 regrouper ou couper des chapitres) ; lecteurs XTC et TXT : minutes seulement (le menu
 n'existe que dans le lecteur EPUB).
 
+## 4c — Design system : accueil compact (premier prototype)
+
+Référence : branche `design/orbitink-interface` (7a00323), documents copiés dans
+[`docs/design-system.md`](../design-system.md) et [`docs/interface-concept/`](../interface-concept/README.md)
+(maquettes SVG : documentation seulement, rien dans le firmware). Analyse de faisabilité
+validée avant implémentation.
+
+Ce qui change, uniquement dans le thème BookOrbit :
+
+- **Chiffres** : sous-ensemble Inter Bold limité à 21 glyphes (chiffres, `% + , - . / : < h m`,
+  espace), 20 pt sur A4 et 28 pt sur Metalio (`lib/EpdFont/builtinFonts/figures_*_bold.h`,
+  `FIGURES_FONT_ID`). `figures_charset::fits()` bascule sur la police d'interface dès qu'une
+  valeur contient un autre caractère (dates « 14 déc. », mots). IBM Plex Mono est écarté :
+  deuxième famille pour quelques chiffres, au même coût. Licence OFL d'Inter ajoutée à
+  `lib/EpdFont/builtinFonts/source/Inter/OFL.txt`.
+- **Tuiles** : un filet en tête de tuile (1 px A4, 2 px Metalio) au lieu d'un cadre arrondi.
+  Un seul point de dessin (`BookOrbitHomeTiles::drawTileFrame`). L'anneau de sélection ne
+  change pas.
+- **Livre en cours** : carte claire au lieu de noire ; « En cours », titre sur deux lignes,
+  auteur, chapitre, puis barre de progression, pourcentage et temps restant. Les espacements
+  passent par `ORBITINK_UI_PX` : sur Metalio, le titre ne chevauche plus la ligne « En cours ».
+- **Semaine (2×1)** : total en grands chiffres, histogramme des sept jours à côté.
+- **Mise en page « Essentiel »** (`Layout::Essentials`), nouvelle page d'accueil par défaut :
+  livre en cours, semaine et série côte à côte, objectif annuel, autres livres en cours,
+  état de la synchro BookOrbit en pied. L'ancienne grille reste disponible (mise en page
+  « Accueil ») ; une page personnalisée n'est pas modifiée. Le portail web liste la nouvelle
+  mise en page automatiquement.
+
+Mesures (environnement de build, pas l'appareil) :
+
+| | EEGO A4 |
+| --- | --- |
+| Image firmware après fusion de `beta` (cb83c23) | 6 083 584 o |
+| Après 4c | 6 086 096 o (+2 512 o) |
+| RAM statique | +40 o (objets `EpdFont`/`EpdFontFamily` des chiffres) |
+| RAM dynamique, tampons | aucun ajout : polices en flash, pas de nouveau tampon d'image |
+
+Performance : non mesurée sur appareil. Le dessin fait moins de pixels noirs (plus de carte
+pleine) et le même nombre d'appels de texte ; la police des chiffres est une police intégrée
+non compressée, sans décompression au rendu.
+
+Tests : `FiguresFontTest` (5 tests : couverture exacte du jeu de caractères aux deux tailles,
+rien de plus, chiffres plus grands que l'ancienne police, valeurs acceptées et refusées) ;
+`BookOrbitHomePagesTest` mis à jour (23/23 : la nouvelle mise en page pave la grille, page
+par défaut). `test_i18n` OK (`STR_HOME_LAYOUT_ESSENTIALS` en anglais et français).
+
+Galerie simulateur (avant à gauche, après en anglais puis en français) :
+
+![Accueil A4 avant/après](images/sim-a4-home-before-after.png)
+
+![Accueil Metalio avant/après](images/sim-metalio-home-before-after.png)
+
+*Captures du simulateur (`eego-a4-simulator`, 552×768, et `metalio-4plus-simulator`,
+680×1212), carte SD de test sans historique de lecture : les compteurs sont à zéro.*
+
+À vérifier sur l'A4 :
+
+1. Accueil BookOrbit (thème BookOrbit) : filets lisibles à 1 px, pas de rémanence de
+   l'ancienne carte noire après un rafraîchissement complet.
+2. Grands chiffres nets (série, semaine, terminés) ; une valeur avec lettres (date de fin
+   prévue) en police d'interface.
+3. Navigation aux boutons : l'anneau de sélection entoure bien chaque tuile ; Confirmer
+   sur le livre en cours rouvre le livre.
+4. Une page d'accueil déjà personnalisée garde sa mise en page.
+5. Temps d'affichage de l'accueil comparable à avant (journal PERF de `eego_a4-debug`).
+
+Limites : premier écran seulement ; bibliothèque, catalogue, statistiques, menu du
+lecteur, dictionnaire, réglages, diagnostics et portail suivront, chacun comparé à sa
+maquette. Barre de navigation à quatre destinations non implémentée (option à évaluer).
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
