@@ -35,13 +35,14 @@ BookOrbit, explorateur de fichiers, bibliothèque, menu Transferts, Réglages, p
 
 | Profil | Résultat |
 | --- | --- |
-| `metalio-4plus-simulator` | s'arrête dans le menu du lecteur (« Reader restored by simulated Home key tap at drawer root ») |
-| `eego-a4-simulator` | s'arrête **au même endroit** (constaté aussi sur l'ancien profil X4 Pro) |
+| `metalio-4plus-simulator` | ✅ réussi en entier (11 décembre 2026, après le commit 28defb8 de main) |
+| `eego-a4-simulator` | ✅ réussi en entier |
 
-L'arrêt existe aussi sur le profil de référence : il ne vient pas du travail sur le 4 Plus. Le test faisait aussi
-une hypothèse de géométrie : il touchait le bouton tactile du panneau d'éclairage à mi-hauteur d'écran. Il vise
-maintenant la position publiée par le panneau. Toutes les étapes avant cet arrêt passent sur l'écran du Metalio :
-démarrage, navigation, accueil, explorateur, panneau d'éclairage, réglages, lecteur et synchronisation.
+Le test s'arrêtait auparavant dans le menu du lecteur (« Reader restored by simulated Home key tap at drawer
+root ») sur tous les profils. C'était un défaut du test : il envoyait deux appuis sur la touche Accueil à environ
+240 ms d'intervalle, ce que le firmware lit à juste titre comme un double appui (fenêtre de 300 ms). Le test attend
+maintenant la fin de cette fenêtre. Le test faisait aussi une hypothèse de géométrie : il touchait le bouton tactile
+du panneau d'éclairage à mi-hauteur d'écran. Il vise maintenant la position publiée par le panneau.
 
 ## Tests natifs (CTest, `test/`)
 
