@@ -7,7 +7,7 @@ nav_order: 1.5
 
 This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Dashboard and Minimal Home-screen gestures, see [Touch Navigation](./touch-navigation.md).
 
-- [CrossInk User Guide](#crossink-user-guide)
+- [OrbitInk User Guide](#orbitink-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
     - [Button Layout](#button-layout)
     - [Taking a Screenshot](#taking-a-screenshot)
@@ -41,7 +41,6 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
     - [Page Turning](#page-turning)
     - [Chapter Navigation](#chapter-navigation)
     - [Auto Page Turn](#auto-page-turn)
-    - [Tilt Page Turn (X3 and Sticky)](#tilt-page-turn-x3-and-sticky)
     - [Touch Reader Controls](#touch-reader-controls)
     - [Slider Controls](#slider-controls)
     - [Footnote Navigation](#footnote-navigation)
@@ -58,30 +57,9 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
 
 ### Button Layout
 
-OrbitInk supports many devices with various button layouts. For the X3/X4 devices with front buttons, by default they will use the following layout from left to right, and this guide will refer to them by those names.
-
-<table>
-  <thead>
-    <tr>
-      <th colspan="4"><center>Default Front Button Mapping</center></th>
-    </tr>
-  </thead>
-  <tbody>
-    <tr>
-      <td>Back</td>
-      <td>Confirm</td>
-      <td>Left</td>
-      <td>Right</td>
-    </tr>
-  </tbody>
-</table>
-
-For devices with buttons on either side of the device, this guide may refer to the buttons as follows:
-
-| Location       | Button Mapping     |
-| -------------- | ------------------ |
-| **Left Side**  | **Left**/**Up**    |
-| **Right Side** | **Right**/**Down** |
+The EEGO A4 has a touchscreen, a **Power** button and two page buttons on the
+side. This guide calls the page buttons **Up** and **Down** (they act as
+**Left**/**Up** and **Right**/**Down** in menus and turn pages in the reader).
 
 Button layout can be customized in **Settings > Controls**.
 
@@ -191,7 +169,7 @@ book or image directly from another nearby OrbitInk reader without joining a
 Wi-Fi network. See [Nearby File Transfer](./nearby-file-transfer.md) for the
 complete sender and receiver workflow.
 
-On X4 Pro, the screen also includes **USB Drive**. This exposes the reader's SD
+The screen also includes **USB Drive**. This exposes the reader's SD
 card to a computer over USB for direct file management. See the
 [USB Drive instructions](./installation.md#usb-drive) for the safe-eject and
 disconnect behavior.
@@ -232,14 +210,12 @@ device model and build.
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
 - **UI Theme**: Set the look of the Home screen and menus (the default is "Lyra"):
-  - "Classic" - The original theme (button devices only)
   - "Minimal" - A minimal theme with a large book cover
   - "Dashboard" - A dashboard-style home layout
   - "Lyra" - A theme with simple icons featuring your current book
   - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
   - "Lyra Carousel" - A carousel-based Lyra home layout
-  - "RoundedRaff" - A rounded theme with additional visual styling (button devices only)
-  - "Cover Grid" (supported devices, such as Sticky and X4 Pro) - Shows the current book and up to six additional book covers; tap a cover to open that book
+  - "Cover Grid" - Shows the current book and up to six additional book covers; tap a cover to open that book
   - "BookOrbit" - Home as pages of tiles, modeled on BookOrbit's dashboard: the
     current book, streak, week and other books being read, then the catalog's
     shelves, then your reading statistics. It works from the SD card and never
@@ -251,8 +227,6 @@ device model and build.
 - **Swap Library/File Browser** (Minimal and Dashboard themes): Swaps the places of **Library** and **Browse Files** in these themes.
 
 - **UI Scale**: **Small** or **Large** menus and text.
-
-- **Sunlight Fading Fix** (button devices): A software fix for white X4 models that may fade in direct sunlight. "OFF" (default) or "ON".
 
 Library display and filtering options are in **Library > Settings**; see [Library Screen](#34-library-screen).
 
@@ -282,8 +256,8 @@ individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Font Options**: Opens a submenu with the font and text spacing choices:
   - **Font Family**: The font used for reading. "Lexend Deca" (default) and "Bitter" are built in; fonts you add to the SD card appear here too (see [Custom Fonts](#39-custom-fonts-sd-card)).
-  - **Font Size**: The sizes depend on your device and font. X3/X4 devices offer 10, 12, 14, and 16 pt. X4 Classic, X4 Pro, and Sticky use scalable fonts with every whole point size from **8-22 pt**; see [Scalable Fonts](./scalable-fonts.md). The default is 14 pt.
-  - **TTF Rendering** (scalable-font devices): Fine-tune how TrueType fonts are drawn.
+  - **Font Size**: Every whole point size from **8-22 pt** (scalable fonts); see [Scalable Fonts](./scalable-fonts.md). The default is 14 pt.
+  - **TTF Rendering**: Fine-tune how TrueType fonts are drawn.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.
   - **Line Spacing**: The gap between lines, as a percentage from 70% to 200% (default 100%).
   - **Word Spacing**: In EPUB books, a slider from -4 (tighter) to +4 (wider) with a live preview; 0 is normal. You can also reach it in the Reader Menu under **Font > Line/Word Spacing**. Changing it reflows the current book, so page positions may change.
@@ -324,7 +298,7 @@ which status-bar items are shown.
 
 #### 3.6.3 Controls
 
-Which entries you see depends on your device. Button devices show **Front Buttons** and **Menu navigation**; touch devices show **Taps & Gestures**; X4 Pro also has **Home Button**; devices with a motion sensor show **Tilt Page Turn** and **Tilt Direction**. For the full reference, see [Controls](./controls.md).
+On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actions** and **Taps & Gestures**. For the full reference, see [Controls](./controls.md).
 
 - **Power Button**: Set what a short press and a long press (about 0.4 seconds) of the Power button do. On supported devices you can also set the **Power + Up Combo** shortcut. Available actions include:
   - "Ignore" (default short-press action) - Do nothing for this press length
@@ -504,7 +478,7 @@ to remove it; saved values are hidden.
 
 ##### Syncing While Reading
 
-Once any of the options above is set up, press **Confirm** while reading to open the Reader Menu and select **Sync Book** (on button devices it is in the **Bookmarks** tab). You can also set **Settings > Controls > Front Buttons > Long-press Menu** to **Sync Book** (or assign **Sync Book** to a Power button action) and hold **Confirm** to start a sync directly.
+Once any of the options above is set up, open the Reader Menu while reading and select **Sync Book**. You can also assign **Sync Book** to a Power button or side-button action to start a sync directly.
 
 - With **Sync Behavior** set to **Ask on conflicts**, OrbitInk asks only when the server's position differs from yours: choose **Apply Remote** to jump to remote progress or **Upload Local** to push current progress. With no remote position it uploads without asking, and matching positions show **Already synced**.
 - With **Sync Behavior** set to **Smart sync**, OrbitInk auto-resolves simple cases: upload when no remote progress exists, confirm and leave both unchanged when local and remote progress are already synchronized, upload when local progress is further ahead, or apply remote when remote progress is further ahead.
@@ -551,8 +525,7 @@ In **Page Overlay** mode, white BMP pixels and transparent PNG pixels let the cu
 > For best results:
 >
 > - Use uncompressed BMP files, preferably with 4-bit or 8-bit indexed BMP.
-> - X4: Use a resolution of 480x800 pixels to match the device's screen resolution.
-> - X3: Use a resolution of 528x792 pixels to match the device's screen resolution.
+> - Use a resolution of 552x768 pixels to match the EEGO A4 screen.
 
 > [!TIP]
 > You can set an image as the sleep screen cover from the image viewer in **[Browse Files](#33-browse-files-screen)**. The viewer asks for confirmation before saving your selection.
@@ -591,7 +564,7 @@ If new images are not being picked, upload them through **File Transfer** or
 **Nearby File Transfer** so the reader notices the change.
 
 > [!TIP]
-> Use an uncompressed BMP at your device's screen resolution for the best result: 480x800 pixels on X4 or 528x792 pixels on X3. Images with other dimensions are centered and scaled down as needed.
+> Use an uncompressed BMP at your device's screen resolution for the best result: 552x768 pixels on the EEGO A4. Images with other dimensions are centered and scaled down as needed.
 
 ---
 
@@ -637,10 +610,6 @@ These are the default side-button holds. Front buttons do nothing on a long pres
 
 Auto Page Turn automatically advances pages at a set interval, useful for hands-free reading. This feature can be enabled and configured from the **[Reader Menu](#5-reader-menu)** while reading an EPUB.
 
-### Tilt Page Turn (X3 and Sticky)
-
-On devices with a motion sensor, currently the **Xteink X3** and **Sticky**, you can turn pages by tilting the device. Turn it on and choose the tilt direction (**Left-Right** or **Forward-Back**) in **Settings > Controls**.
-
 ### Touch Reader Controls
 
 On supported touchscreen devices, touch page turns are enabled by default.
@@ -666,23 +635,8 @@ right third for the previous page. If only one direction allows taps, taps
 across the page turn in that direction. The top and bottom gesture bands are
 reserved for vertical gestures, so taps in those bands do not turn pages.
 
-For **EPUB readers**, vertical gestures depend on the device:
-
-- On **Sticky**, swipe up to open the reader menu. Swipe down to open the
-  reader-details/frontlight panel; use that panel's header to return Home.
-- On **X4 Pro**, swipe up to open the reader menu and swipe down to open the
-  frontlight panel, which also shows chapter pages and book progress while
-  reading. The capacitive Home key returns Home on a short press and
-  opens the reader menu on a long press by default. Configure these actions, or
-  disable the key while reading, in **Settings > Controls > Home Button**.
-- On other touchscreen devices, swipe down to open the reader menu and swipe up
-  to return Home.
-
-**XTC** and **TXT** books have fewer swipe shortcuts. For
-example, Sticky TXT has the down-swipe reader-details/frontlight panel but no
-swipe-to-menu or swipe-to-Home action; on X4 Pro, XTC keeps the swipe-up reader
-menu while its down-swipe frontlight panel is top-edge only, and TXT has no
-swipe-to-menu action. These vertical gestures are separate from the page-turn
+In the **EPUB reader**, swipe down to open the reader menu and swipe up to
+return Home. **XTC** and **TXT** books have fewer swipe shortcuts. These vertical gestures are separate from the page-turn
 settings above.
 
 Choose **Disabled** in **Next Page** or **Previous Page** to stop touch page
@@ -833,4 +787,4 @@ For network, upload, and settings problems, see [Troubleshooting](./troubleshoot
 
 **If the Home screen also fails**, the saved settings or cache may be damaged. Turn the device off, put the SD card in a computer, and delete the `.crosspoint` folder on the SD card. This resets settings, reading progress, bookmarks, and caches (see [Data and Cache](./data-cache.md)). To lose less, delete only `crossink-settings.json`, `settings.json`, `state.json`, or the `epub_*` folders inside `.crosspoint/`.
 
-**If a firmware update went wrong:** Put a working `firmware.bin` on the root of the SD card, turn the device off, then hold **Power** and **Up** while turning it on (use **Down** instead of **Up** on X4 Pro and X4 Classic). OrbitInk opens a screen where you pick the `.bin` file to install. You can also reflash over USB; see [Installation](./installation.md).
+**If a firmware update went wrong:** Put a working `firmware.bin` on the root of the SD card, turn the device off, then hold **Power** and **Up** while turning it on. OrbitInk opens a screen where you pick the `.bin` file to install. You can also reflash over USB; see [Installation](./installation.md).

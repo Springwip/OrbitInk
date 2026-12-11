@@ -41,9 +41,15 @@ build.
 - The read token compiled into update-capable builds: OrbitInk's releases are public.
 - Firmware for the Xteink X3/X4 is no longer built or released, so an X3 or X4 stops
   receiving updates. The build configurations for the X4 Pro, X4 Classic, Seeed
-  reTerminal Sticky and BOOX Picco are removed as well; their inherited code follows in
-  a separate change. OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus
-  in preparation.
+  reTerminal Sticky and BOOX Picco are removed as well, and so is the code compiled only
+  for those devices and for the X4 and X4 Pro, with the `simulator` and
+  `x4-pro-simulator` environments: the tests now run on the EEGO A4 simulator profile.
+  OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus in preparation.
+- Repository material OrbitInk does not use: the community funding and issue templates,
+  the unpublished documentation website (`site/`), the Nix development shell, the
+  font-release workflow that published to another project's storage, a duplicate copy
+  of the Noto Sans Symbols 2 source font, and unreferenced documentation images. The
+  user documentation now describes the EEGO A4 only.
 
 #### Fixed
 

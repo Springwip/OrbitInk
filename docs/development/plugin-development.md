@@ -391,8 +391,8 @@ Test on a reader with a disposable SD-card copy before distributing a release:
   are not included in release assets and books stay outside the install folder.
 - If subscribing to events, test offline queueing, retries, duplicate delivery,
   and disabling Plugins. Treat `{event.id}` as an idempotency key at the service.
-- Try an X3/X4 for a broadly compatible plugin; a successful S3 test alone does
-  not prove that catalog size or memory use is suitable for those readers.
+- Test on the EEGO A4 itself; a simulator run alone does not prove that catalog
+  size or memory use is suitable on the device.
 
 Firmware contributors can run the browser host tests without building firmware:
 
@@ -405,8 +405,8 @@ simulator environment, then run the fixture script against that binary:
 
 ```sh
 git submodule update --init --recursive
-pio run -e x4-pro-simulator -j1
-python3 scripts/run_plugin_smoke_test.py --env x4-pro-simulator --output /tmp/crossink-plugin-smoke
+pio run -e eego-a4-simulator -j1
+python3 scripts/run_plugin_smoke_test.py --env eego-a4-simulator --output /tmp/crossink-plugin-smoke
 ```
 
 This suite tests the firmware contract with its own fixture plugins; it does

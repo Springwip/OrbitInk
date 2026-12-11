@@ -38,15 +38,15 @@ SDK.
 - `lib/EpdFont`, `lib/GfxRenderer`, `lib/FsHelpers`, `lib/Memory`, `lib/I18n`, `lib/Serialization`, `lib/Txt`, and `lib/Xtc` are focused local libraries. Prefer extending the closest existing library over adding a cross-cutting helper.
 - `freeink-sdk/` is a submodule providing the FreeInkUI, HAL-backed device drivers, board profiles, and network primitives. Check its pinned SHA with `git submodule status` before diagnosing or claiming an SDK integration.
 - `test/` is a native CMake/CTest suite with isolated target folders; `test/epubs-src/` contains fixture sources and `test/device/` contains device-oriented checks. `scripts/run_simulator_smoke_test.py` is the broad app-flow regression tripwire.
-- `web/templates/`, `web/pages/`, and `web/assets/` are the editable web portal sources. `site/` is repository website content, not firmware UI.
+- `web/templates/`, `web/pages/`, and `web/assets/` are the editable web portal sources.
 - Do not edit generated outputs: `src/network/html/*.generated.h` (from `scripts/build_web.py`), `lib/I18n/I18nKeys.h`, `I18nStrings.h`, and `I18nStrings.cpp` (from `scripts/gen_i18n.py`), icon headers listed by `src/components/icons/*.manifest` (from `scripts/generate_icons.py`), or EPUB hyphenation tries under `lib/Epub/Epub/hyphenation/generated/`.
 
 ### Target Selection
 
 - `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
 - Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
-- `simulator` (buttons) and `x4-pro-simulator` (touch, USB Drive): native profiles. The simulator has no EEGO A4 profile, so these two are its stand-ins for tests and integration scenarios; match the profile to the capability branch being changed. A simulator run is not a hardware validation.
-- Inherited device code for the X3/X4, X4 Pro/Classic, Sticky and Picco is still in the tree but no longer built; it is being removed in stages.
+- `eego-a4-simulator`: the native EEGO A4 profile that the host tests and integration scenarios run on. A simulator run is not a hardware validation.
+- Code for the Xteink and other dropped readers is removed; the FreeInk SDK still carries their board profiles, which OrbitInk does not build.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
 
 ## Core Rules
@@ -134,10 +134,10 @@ SDK.
 - PlatformIO is the source of truth. Personal overrides belong in `platformio.local.ini`.
 - Host environment may be macOS, Linux, WSL, or Windows Git Bash. Check `uname -s` before recommending platform-specific shell commands.
 - Logging uses `LOG_INF`, `LOG_DBG`, and `LOG_ERR`.
-- The simulator env in this repo is `simulator`.
+- The simulator env in this repo is `eego-a4-simulator`.
 - For simulator work, build from this firmware repo unless the change belongs in `crossink-simulator` itself.
 - Common validation commands:
-  - `pio run -e simulator` for simulator-facing UI/reader work.
+  - `pio run -e eego-a4-simulator` for simulator-facing UI/reader work.
   - `pio run -e eego_a4` for the EEGO A4 firmware.
   - `pio check -e eego_a4 --fail-on-defect low --fail-on-defect medium --fail-on-defect high` for static analysis.
   - `find src lib include test -name "*.cpp" -o -name "*.h" | xargs clang-format -i` for formatting touched C++ files.
@@ -167,6 +167,10 @@ SDK.
 - Before staging, ensure ignored/generated/local files such as `.pio/`, `*.generated.h`, `compile_commands.json`, and `platformio.local.ini` are not included.
 - Branch names should use repo-style prefixes such as `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, or `chore/`.
 - Suggested commit messages should follow `<type>: <short summary>`, using types like `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`.
+
+## Documentation
+
+Documentation is updated with every significant change and per branch, following the [documentation policy](./documentation-policy.md). A batch is not finished until its documentation is.
 
 ## Changelog
 

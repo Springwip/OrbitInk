@@ -740,10 +740,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontlightBrightness = 60;
   uint8_t frontlightWarmth = 50;  // 0 = cool .. 100 = warm
   uint8_t frontlightOn = 0;
-#if FREEINK_DEVICE_PICCO
-  enum class SlideSwitchAction : uint8_t { Light, NightMode, TouchControls, TiltPageTurn };
-  uint8_t slideSwitchAction = static_cast<uint8_t>(SlideSwitchAction::Light);
-#endif
   // When enabled, restore a previously-on light after sleep. A previous off
   // state falls through to a complete schedule.
   uint8_t frontlightRestoreOnWake = 1;

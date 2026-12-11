@@ -2,25 +2,14 @@
 PlatformIO post-build script: copy firmware.bin to convenient artifact names
 in the same build directory.
 
-Default outputs:
-  .pio/build/default/orbitink-x3-x4.bin
-  .pio/build/x4-pro/orbitink-x4-pro.bin
-  .pio/build/x4-classic/orbitink-x4-classic.bin
-  .pio/build/sticky/orbitink-sticky.bin
-  .pio/build/x4-pro/orbitink-x4-pro.bin
+Default output:
+  .pio/build/eego_a4/orbitink-eego_a4.bin
 
-Release-candidate outputs when CROSSINK_RC_ARTIFACTS=1:
-  .pio/build/default/orbitink-x3-x4-<branch>-<hash>-RC.bin
-  .pio/build/sticky/orbitink-sticky-<branch>-<hash>-RC.bin
-  .pio/build/x4-pro/orbitink-x4-pro-<branch>-<hash>-RC.bin
-  .pio/build/x4-classic/orbitink-x4-classic-<branch>-<hash>-RC.bin
+Release-candidate output when CROSSINK_RC_ARTIFACTS=1:
+  .pio/build/eego_a4/orbitink-eego_a4-<branch>-<hash>-RC.bin
 
-Release outputs when CROSSINK_RELEASE_VERSION is set:
-  .pio/build/default/orbitink-x3-x4-v<version>.bin
-  .pio/build/x4-pro/orbitink-x4-pro-v<version>.bin
-  .pio/build/x4-classic/orbitink-x4-classic-v<version>.bin
-  .pio/build/sticky/orbitink-sticky-v<version>.bin
-  .pio/build/x4-pro/orbitink-x4-pro-v<version>.bin
+Release output when CROSSINK_RELEASE_VERSION is set:
+  .pio/build/eego_a4/orbitink-eego_a4-v<version>.bin
 """
 
 import os

@@ -10,9 +10,7 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // --- Display ---
   {
     auto sleepScreen = buildSleepScreenSetting();
-    if (!gpio.deviceIsX3()) {
-      removeEnumRawValue(sleepScreen, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
-    }
+    removeEnumRawValue(sleepScreen, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
     add(std::move(sleepScreen));
   }
   add(SettingInfo::Enum(StrId::STR_SLEEP_COVER_MODE, &CrossPointSettings::sleepScreenCoverMode,
@@ -240,15 +238,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_TILT_PAGE_TURN, &CrossPointSettings::tiltPageTurn, "tiltPageTurn",
                           StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Enum(StrId::STR_TILT_PAGE_TURN_DIRECTION, &CrossPointSettings::tiltPageTurnDirection,
-#if CROSSINK_APP_DEVICE_X4CLASSIC || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-                        // X4 Classic's X-axis has the opposite sign from the original X3 calibration.
-                        // Keep the stored direction, but name its physical motion accurately.
-                        {StrId::STR_TILT_DIRECTION_LEFT_RIGHT_INVERTED, StrId::STR_TILT_DIRECTION_LEFT_RIGHT,
-                         StrId::STR_TILT_DIRECTION_FORWARD_BACK, StrId::STR_TILT_DIRECTION_FORWARD_BACK_INVERTED},
-#else
                         {StrId::STR_TILT_DIRECTION_LEFT_RIGHT, StrId::STR_TILT_DIRECTION_LEFT_RIGHT_INVERTED,
                          StrId::STR_TILT_DIRECTION_FORWARD_BACK, StrId::STR_TILT_DIRECTION_FORWARD_BACK_INVERTED},
-#endif
                         "tiltPageTurnDirection", StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Enum(StrId::STR_TILT_SENSITIVITY, &CrossPointSettings::tiltSensitivity,
                         {StrId::STR_SENSITIVITY_LOW, StrId::STR_SENSITIVITY_NORMAL, StrId::STR_SENSITIVITY_HIGH},
@@ -294,13 +285,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_MENU_NAVIGATION, &CrossPointSettings::menuNavigation,
                         {StrId::STR_MENU_DIRECTIONAL, StrId::STR_MENU_CLASSIC}, "menuNavigation",
                         StrId::STR_CAT_CONTROLS));
-
-#if FREEINK_DEVICE_PICCO
-  add(SettingInfo::Enum(
-      StrId::STR_SLIDE_SWITCH, &CrossPointSettings::slideSwitchAction,
-      {StrId::STR_FRONTLIGHT, StrId::STR_READER_DARK_MODE, StrId::STR_TOGGLE_TOUCHSCREEN, StrId::STR_TILT_PAGE_TURN},
-      "slideSwitchAction", StrId::STR_CAT_CONTROLS));
-#endif
 
   // --- System ---
   add(SettingInfo::Enum(StrId::STR_WIFI_TRANSMIT_POWER, &CrossPointSettings::wifiTransmitPower,

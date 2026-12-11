@@ -61,17 +61,6 @@ enum class Event : uint8_t {
 // deviceName is the runtime board profile name. wakeRoute applies only to a
 // Wake event; pass nullptr for Sleep.
 void record(Event event, const char* deviceName, const char* wakeRoute = nullptr);
-#if FREEINK_DEVICE_PICCO
-void noteUsbDisconnected();
-// Capture the foreground status bar during rendering and publish its value once the paint returns.
-void beginDisplayFrame();
-void noteDisplayPercent(uint16_t percent, int labelBottom);
-void retainDisplayAbove(int popupTop);
-void finishDisplayFrame();
-// Main-loop only. Omit sleepDisplayPercent while awake to use the last completed foreground render.
-void pollChargeComplete(const char* deviceName, const int* sleepDisplayPercent = nullptr,
-                        const HalPowerManager::ChargerStatus* observed = nullptr);
-#endif
 #else
 inline void record(Event, const char* = nullptr, const char* = nullptr) {}
 #endif

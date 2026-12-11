@@ -69,7 +69,7 @@ def check_drawer(program: Path, orientation: int) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--env", choices=("eego-a4-simulator", "x4-pro-simulator"), default="eego-a4-simulator")
+    parser.add_argument("--env", choices=("eego-a4-simulator",), default="eego-a4-simulator")
     args = parser.parse_args()
     program = ROOT / ".pio/build" / args.env / "program"
     for orientation in (1, 3):

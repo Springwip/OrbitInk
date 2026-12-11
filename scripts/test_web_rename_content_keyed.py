@@ -6,7 +6,7 @@ is renamed; scripts/test_web_rename_state.py covers that. This fork names the st
 the book's content, so it needs no move, and the renamed file does not exist yet when the
 rename is prepared: the rename must neither be refused because of the store nor touch it.
 
-Run after: pio run -e simulator -j1
+Run after: pio run -e eego-a4-simulator -j1
 """
 
 from __future__ import annotations

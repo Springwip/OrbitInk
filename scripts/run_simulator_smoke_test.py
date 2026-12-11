@@ -659,8 +659,8 @@ def run_smoke(args: argparse.Namespace) -> int:
     return 0
 
 
-# Touch profiles; the EEGO A4 is the device OrbitInk targets.
-TOUCH_ENVS = ("eego-a4-simulator", "x4-pro-simulator")
+# Touch profiles: the EEGO A4, the device OrbitInk targets.
+TOUCH_ENVS = ("eego-a4-simulator",)
 
 
 def parse_args() -> argparse.Namespace:
@@ -674,7 +674,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--factory-flash", action="store_true",
                         help="Use the reported 80 KiB factory partition; verify it remains unchanged (S3 profiles)")
     parser.add_argument("--book", default=str(DEFAULT_BOOK), help="EPUB fixture to copy into the isolated simulator fs_")
-    parser.add_argument("--env", choices=("eego-a4-simulator", "simulator", "x4-pro-simulator"), default="eego-a4-simulator",
+    parser.add_argument("--env", choices=("eego-a4-simulator",), default="eego-a4-simulator",
                         help="PlatformIO simulator environment to build and run")
     parser.add_argument("--status-bar-lifecycle", action="store_true", help="Exercise reader settings return and reflow")
     parser.add_argument("--wifi-transmit-power", action="store_true", help="Check Wi-Fi power defaults, device picker and persistence")
@@ -764,8 +764,8 @@ def parse_args() -> argparse.Namespace:
         parser.error("--asset-save-failure requires a successful translation stage")
     if args.asset_downloads and args.hyphenation:
         parser.error("--asset-downloads and --hyphenation are separate smoke scenarios")
-    if args.c3_font_sizes and args.env != "simulator" and not (args.font_dir and args.font_family):
-        parser.error("--bitmap-font-sizes on S3 requires --font-dir and --font-family with cpfont fixtures")
+    if args.c3_font_sizes and not (args.font_dir and args.font_family):
+        parser.error("--bitmap-font-sizes requires --font-dir and --font-family with cpfont fixtures")
     if args.cpfont_heading_sizes and not (args.c3_font_sizes and args.font_dir and args.font_family):
         parser.error("--cpfont-heading-sizes requires --c3-font-sizes, --font-dir and --font-family")
     if args.font_cache_identity and not (args.font_dir and args.font_family):

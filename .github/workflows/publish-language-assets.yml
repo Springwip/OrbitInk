@@ -99,7 +99,7 @@ jobs:
           python-version: '3.12'
       - name: Verify release source and build matching assets
         run: python3 scripts/publish_language_assets.py --prepare-release "$RELEASE_TAG" --source-commit "$SOURCE_COMMIT"
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: aws-actions/configure-aws-credentials@v6
         with:
           role-to-assume: ${{ vars.LANGUAGE_ASSETS_AWS_ROLE_ARN }}
           aws-region: us-east-1

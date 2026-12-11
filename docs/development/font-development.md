@@ -34,8 +34,8 @@ on the SD card. Use `--only FamilyA,FamilyB` to generate selected families.
 ## Converting Custom Fonts with Python (Advanced)
 
 This section is for people comfortable with the command line. The steps below
-create `.cpfont` packs. X4 Classic, X4 Pro, and Sticky can use static `.ttf` or
-`.otf` files directly instead.
+create `.cpfont` packs. The EEGO A4 can use static `.ttf` or `.otf` files
+directly instead.
 
 ### Prerequisites
 
@@ -119,7 +119,7 @@ OpenType faces.
 
 ## Fonts embedded in EPUBs
 
-On a PSRAM-equipped reader (such as X4 Pro or Sticky), open a book, then open
+On the EEGO A4 (PSRAM), open a book, then open
 the reader menu → Layout → Publisher fonts:
 
 - **Off**: Use your selected reading font instead of the book's embedded fonts.
@@ -144,8 +144,7 @@ The loader keeps metadata for at most 32 faces and loads a family only when
 layout uses it. Ignored body families consume no font-file budget. Loaded
 faces are limited to 2 MiB each and 4 MiB per book, subject to the existing
 scalable-font memory reserve. Unsupported
-or unavailable faces fall back to the selected reader font. X3/X4 do not
-load embedded fonts. Extracted files live in the book cache and can be
+or unavailable faces fall back to the selected reader font. Extracted files live in the book cache and can be
 removed with that book's cache. Layout caches rebuild when the publisher
 mode or required font data changes. Cached sections remember the families
 requested during their reader session, restore them before reuse, and rebuild
@@ -153,8 +152,8 @@ when font availability changes.
 
 To run the host regression fixture, generate it with
 `python3 scripts/generate_publisher_font_epub.py /tmp/publisher-fonts.epub`, then run
-`CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS=1 python3 scripts/run_simulator_smoke_test.py --env x4-pro-simulator --no-build --book /tmp/publisher-fonts.epub --status-bar-captures /tmp/publisher-font-captures`.
-Build `x4-pro-simulator` first. This checks modes, portrait/landscape layout,
+`CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS=1 python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --book /tmp/publisher-fonts.epub --status-bar-captures /tmp/publisher-font-captures`.
+Build `eego-a4-simulator` first. This checks modes, portrait/landscape layout,
 page-cache round trips, font identity invalidation, saved settings migration,
 menu choices and reader-session cleanup;
 it does not establish physical-device memory or SD-card performance.

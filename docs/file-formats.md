@@ -2453,7 +2453,7 @@ Hardware acceptance: clear only the test book's cache, open legacy/PXC2 variants
 with SD font and AA, visit/revisit image pages and sleep, compare portrait and
 landscape output, and record internal free/largest heap blocks and low-water
 marks. Repeat corrupt sidecars, full/read-only SD, interrupted writes and book
-replacement at the same path on X3/X4, Sticky (SPI SD) and X4 Pro (SDMMC).
+replacement at the same path on the EEGO A4 (SPI SD).
 
 ### CSS rules cache revision 18
 
@@ -2638,8 +2638,7 @@ publication and is restored before settings are loaded or saved.
 
 ### SD-backed cache on PSRAM devices
 
-On PSRAM devices with a missing or undersized `spiffs` partition, including the
-stock Picco layout, OrbitInk uses `/.crosspoint/asset-cache.bin`. The image is
+On PSRAM devices with a missing or undersized `spiffs` partition, OrbitInk uses `/.crosspoint/asset-cache.bin`. The image is
 `0x360000` bytes. The two UI language slots occupy its last 128 KiB. Two
 equal-sized hyphenation banks occupy the preceding bytes.
 
@@ -2803,14 +2802,9 @@ decoded content and are usable by the reader only after its book-open access che
 ## Optional battery diagnostic log (CSV v3)
 
 `/battery_log.csv` is enabled only with `CROSSINK_BATTERY_DIAG_LOG=1` and appends
-one row on wake and sleep. Picco also appends a `charge_complete` row when a
-USB poll first observes charger completion during a boot. It checks once a minute
-while awake and every 30 seconds on the USB sleep screen. A confirmed return to
-charging or a disconnect allows a later completion to be logged again. On the
-sleep screen, this row’s `display_soc` is the last percentage the overlay
-successfully painted. While awake it comes from the status bar in the last
-completed foreground render. The field is empty when that source has no
-numeric battery readout.
+one row on wake and sleep. `display_soc` comes from the status bar in the last
+completed foreground render and is empty when that source has no numeric
+battery readout.
 The v3 header is:
 
 ```text
@@ -2818,14 +2812,13 @@ timestamp,uptime_ms,soc,mv,charging,event,version,git_sha,git_dirty,device,wake_
 ```
 
 `soc` is a fresh backend estimate; `display_soc` is the most recent displayed
-estimate and may be empty before the first UI sample. Picco `mv` is the median
-of three immediate ADC conversions. `usb` and `charge_done` report charger
+estimate and may be empty before the first UI sample. `usb` and `charge_done` report charger
 observations, and `charger_status` is its raw status register in decimal.
 `estimate_state` is 0 unknown, 1 battery, 2 charging, 3 external idle, or 4 full.
 The percentage is an estimate: 100% can appear while the charger is topping
 off. Only `charge_done=1` / `estimate_state=4` indicates observed charger completion.
 `settle_ms` is the remaining transition settling interval. `sample_age_ms` is
-the age of the UI sample, including sleep on Picco; `resumed` marks successful
+the age of the UI sample; `resumed` marks successful
 restoration of its estimator from RTC memory. Unsupported/failed readings are
 empty, not zero. Logging does not advance or force-refresh the UI estimate.
 

@@ -3,9 +3,8 @@ filters and list sections, long listings kept to a window of pages, and download
 the book actions around them.
 
 Browsing never silent-reboots before exit, so input scripts drive it end to end and the
-scenarios assert through the list cache the browser writes for each screen it loaded. A
-download does restart first: the simulator's X4 profile has no PSRAM, so like an X3/X4
-(issue #96) it downloads from a network boot of its own, which the second script drives.
+scenarios assert through the list cache the browser writes for each screen it loaded. The
+EEGO A4 profile downloads in place, without a network boot of its own.
 """
 
 from __future__ import annotations
@@ -16,10 +15,9 @@ from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from server import DROP, load_seed, server_cutting_downloads, sim_device, stall, want_to_read_epubs
-from sim import (CATALOG_ROOT, DOWNLOAD_RESTARTS, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG, SimFs,
+from sim import (CATALOG_ROOT, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG, SimFs,
                  presses, run_simulator, sd_card)
 
-BOOT_TARGET_BOOKORBIT_DOWNLOAD = 34  # NetworkBootTarget::BOOKORBIT_DOWNLOAD, src/SilentRestart.h
 
 # The catalog root's rows, from the top: Continue reading, Recently added, Libraries,
 # Collections, SmartScopes, ... and All books, the 8th.
@@ -214,8 +212,7 @@ def scenario_catalog_download_naming() -> None:
     recomputed here: the test proves the firmware honours the answer. The download
     index records the book, read back in the layout docs/file-formats.md documents.
 
-    Three runs on one card. The download runs, in a network boot of its own on the X3/X4
-    (which restarts into it first), and leaves no resume file behind. A second run proves that "On
+    Three runs on one card. The download runs in place and leaves no resume file behind. A second run proves that "On
     device" still counts the book, which it can only do from the download index. A
     third replaces the index with 135 other books, as if the file had been copied there:
     Confirm on the same row opens the copy without downloading it, and the index records
@@ -235,10 +232,6 @@ def scenario_catalog_download_naming() -> None:
                                after_reboot_script="12000:QUIT")
         started = DOWNLOAD_STARTED.search(output)
         assert started, "the download did not start"
-        if DOWNLOAD_RESTARTS:
-            assert started.group(0).startswith("Restarting"), "the download did not restart first"
-            assert f"Minimal network boot ready: target={BOOT_TARGET_BOOKORBIT_DOWNLOAD}" in output[started.end():], \
-                "no download boot after the restart"
         assert "Downloading file" in output[started.end():], "the download did not run the transfer"
         assert not (fs.crosspoint / "bookorbit_download.json").exists(), "the download was left to resume"
 
@@ -479,11 +472,7 @@ def scenario_catalog_deep_listing() -> None:
     the book selected there. Proves that the rows in memory never exceed three pages,
     that walking back reloads an earlier page in front of the window from the list
     cache, and that the download fetched the book the selection was on. Asserted
-    through the firmware's per-page log line.
-
-    On the X3/X4 the download restarts into a network boot of its own, which must
-    rebuild the window around the book (pages 3 and 4 only): there the book is taken
-    on page 4, and the walk back runs in the download boot."""
+    through the firmware's per-page log line."""
     manifest, _ = load_seed()
     window_rows = 3 * 20  # BookOrbitCatalogWindow::MAX_PAGES + the page on its way in, of PAGE_SIZE rows
 
@@ -492,15 +481,8 @@ def scenario_catalog_deep_listing() -> None:
         # loads can be missed, so the assertions follow the book the log names.
         down = presses(16000, "DOWN", 72, step_ms=400)
         # 45 Previous presses walk back past the window's first row.
-        if DOWNLOAD_RESTARTS:
-            script = [*TO_ALL_BOOKS, *down, "46000:CONFIRM", "60000:QUIT"]  # QUIT: only if no restart dropped it
-            # The download boot rebuilds the listing around the book (pages 3 and 4, rows 40-79).
-            back = presses(12000, "UP", 45, step_ms=400) + ["32000:QUIT"]
-        else:
-            script = [*TO_ALL_BOOKS, *down, *presses(46000, "UP", 45, step_ms=400), "66000:CONFIRM", "80000:QUIT"]
-            back = None
-        output = run_simulator(fs, input_script=";".join(script), choice="apply", timeout_s=120,
-                               after_reboot_script=";".join(back) if back else None)
+        script = [*TO_ALL_BOOKS, *down, *presses(46000, "UP", 45, step_ms=400), "66000:CONFIRM", "80000:QUIT"]
+        output = run_simulator(fs, input_script=";".join(script), choice="apply", timeout_s=120)
 
         marker = DOWNLOAD_STARTED.search(output)
         assert marker, "the deep listing's download did not start"
@@ -526,34 +508,20 @@ def scenario_catalog_deep_listing() -> None:
         landed = re.search(r"Downloading file \d+ -> (\S.*?) \(free=", resumed)
         assert landed and fs.path(landed.group(1)).exists(), "the selected book was not downloaded"
 
-        if not DOWNLOAD_RESTARTS:
-            # Walking back: once the window had moved down the listing, a page from the
-            # cache came back in front of it.
-            deepest = max(range(len(browsed)), key=lambda i: int(browsed[i][1]))
-            walked_back = [(p, source, start) for p, source, _, start in LISTING_PAGE_LOG.findall(before)][deepest + 1:]
-            assert any(source == "cache" and int(start) < int(browsed[deepest][1]) for _, source, start in walked_back), \
-                f"walking back never put an earlier page in front of the window: {walked_back}"
-            return
-
-        assert row >= 60, f"the downloaded book {book_id} is not on page 4 or later (row {row})"
-        restored = [(int(p), int(rows), int(start)) for p, _, rows, start in LISTING_PAGE_LOG.findall(resumed)]
-        last_restore = max(i for i, (p, _, _) in enumerate(restored) if p == row // 20 + 1)
-        _, rows, start = restored[last_restore]
-        assert start <= row < start + rows, \
-            f"the restored window (rows {start}-{start + rows - 1}) does not hold row {row}"
-        walked_back = restored[last_restore + 1:]
-        assert any(start_row < start for _, _, start_row in walked_back), \
+        # Walking back: once the window had moved down the listing, a page from the
+        # cache came back in front of it.
+        deepest = max(range(len(browsed)), key=lambda i: int(browsed[i][1]))
+        walked_back = [(p, source, start) for p, source, _, start in LISTING_PAGE_LOG.findall(before)][deepest + 1:]
+        assert any(source == "cache" and int(start) < int(browsed[deepest][1]) for _, source, start in walked_back), \
             f"walking back never put an earlier page in front of the window: {walked_back}"
 
 
 def scenario_catalog_sort_filter() -> None:
-    """All books is sorted by date added (the sort control: Left on a button-only device,
-    the header's sort icon on a touch one), its direction flipped (the sort control, then
-    the picker's first row) and filtered to the books being read (the filter control:
-    Right, or the header's filter icon). Each change refetches the listing with the
+    """All books is sorted by date added (the header's sort icon), its direction flipped (the sort control, then
+    the picker's first row) and filtered to the books being read (the header's
+    filter icon). Each change refetches the listing with the
     server doing the work, so the rows must be the server's own answer to the same
-    query. The first book of the result is then downloaded; on the X3/X4, the restart
-    before the download must bring back that very listing from the list cache. The steps run in
+    query. The first book of the result is then downloaded. The steps run in
     that order so that losing any part of the query on the way shows: a lost sort or
     direction misses the cache, a lost filter brings back a full page of All books.
     Sorted by date because the seeded books carry no title, author or series
@@ -603,13 +571,6 @@ def scenario_catalog_sort_filter() -> None:
             f"downloaded book {marker.group(1)}, not the first of the filtered listing ({reading_ids[0]})"
         resumed = output[marker.end():]
         assert re.search(r"Downloading file \d+ -> ", resumed), "the book was never downloaded"
-        if not DOWNLOAD_RESTARTS:
-            return
-        # The listing the download boot rebuilds: one page, as many rows as the filter
-        # keeps, from the cache.
-        restored = [(source, int(rows)) for _, source, rows, _ in LISTING_PAGE_LOG.findall(resumed)]
-        assert restored and restored[-1] == ("cache", len(reading_ids)), \
-            f"the download boot rebuilt another listing: {restored} (expected {len(reading_ids)} rows from cache)"
 
 
 WANT_TO_READ_BOOKS = (60, 61)  # library indices outside every seeded range

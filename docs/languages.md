@@ -207,13 +207,11 @@ before downloading an update. Missing translations appear in English.
 
 ## Add missing characters with UI Fallback Font
 
-On supported devices such as the X4 Classic, X4 Pro, and Sticky, **UI Fallback Font**
-can fill in characters missing from the built-in font, such as Chinese characters
+**UI Fallback Font** can fill in characters missing from the built-in font, such as Chinese characters
 in menu text or book titles.
 It also applies to filenames, dialogs, keyboards, chapter lists, bookmarks, and
 other interface text. It keeps characters the built-in font already supports
-and does not change your reading font. This option is unavailable on the X3 and
-X4.
+and does not change your reading font.
 
 1. Copy a static `.ttf` or `.otf` font into a family folder, for example
    `/.crossink/languages/fonts/Noto Sans SC/`.
@@ -242,7 +240,7 @@ font returns when you leave those screens.
 
 ## SD cards and recovery
 
-Some readers, including X4 Pro devices with their factory storage layout, keep
+The EEGO A4 keeps
 installed languages and hyphenation packs in `/.crosspoint/asset-cache.bin` on
 SD. Keep this file on the card. You do not need to erase the reader to use language packs.
 

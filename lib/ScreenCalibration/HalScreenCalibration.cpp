@@ -57,9 +57,6 @@ ScreenInsets HalScreenCalibration::defaults() {
   return ScreenInsets{{{10, 10, 10, 10}}};
 #elif defined(SIMULATOR)
   return ScreenInsets{};
-#elif (defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO) || \
-    (defined(FREEINK_DEVICE_X4CLASSIC) && FREEINK_DEVICE_X4CLASSIC)
-  return ScreenInsets{{{9, 7, 3, 7}}};
 #else
   return ScreenInsets{};
 #endif

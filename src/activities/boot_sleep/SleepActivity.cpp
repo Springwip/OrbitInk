@@ -52,13 +52,6 @@ constexpr int sleepBuildInfoSideMargin = 20;
 
 ImageToneProfile bookCoverToneProfile(const GfxRenderer& renderer) {
   if (SETTINGS.sleepScreenCoverFilter != CrossPointSettings::NO_FILTER) return ImageToneProfile::Legacy;
-#if FREEINK_DEVICE_PICCO
-  const char* controller = display.getControllerName();
-  if (controller && std::string_view(controller) == "SSD2677") {
-    return SETTINGS.sleepScreen == CrossPointSettings::COVER_OVERLAY ? ImageToneProfile::Even
-                                                                     : ImageToneProfile::PiccoCover;
-  }
-#endif
   return imageToneProfile(renderer.supportsAbsoluteGrayscale());
 }
 
@@ -1173,11 +1166,7 @@ void SleepActivity::renderLastScreenSleepScreen() const {
   }
   // Only the moon differs from the displayed frame, so a differential FAST
   // update avoids the flashing clean pass on an inverted night-mode page.
-  if (gpio.deviceIsX3()) {
-    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
-  } else {
-    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-  }
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }
 
 void SleepActivity::renderBlankSleepScreen() const {

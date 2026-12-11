@@ -34,14 +34,11 @@ LIBRARY = INTEGRATION / "library"
 SIM_ENV = os.environ.get("CROSSINK_SIM_ENV", "eego-a4-simulator")
 PROGRAM = ROOT / ".pio" / "build" / SIM_ENV / "program"
 # The profile's panel in portrait, as the firmware renders and exports it (width, height).
-PANEL = {"eego-a4-simulator": (552, 768)}.get(SIM_ENV, (480, 800))
-# A catalog download restarts into a network boot of its own on the X3/X4 (ESP32-C3,
-# BookOrbitCatalogBrowserActivity::restartForDownload); the EEGO A4 downloads in place.
-DOWNLOAD_RESTARTS = SIM_ENV == "simulator"
+PANEL = (552, 768)
 DOWNLOAD_STARTED = re.compile(r"(?:Restarting into the download of|Downloading) book (\d+)")
-# A listing's sort and filter: Left and Right on a button-only reader, the header's two
-# controls on a touch one (their centres on the EEGO A4's portrait screen).
-LIST_SORT, LIST_FILTER = ("LEFT", "RIGHT") if SIM_ENV == "simulator" else ("TAP:455,72", "TAP:508,72")
+# A listing's sort and filter: the header's two controls (their centres on the EEGO A4's
+# portrait screen).
+LIST_SORT, LIST_FILTER = "TAP:455,72", "TAP:508,72"
 
 # The simulator's fixed fake MAC (simulator package esp_mac.h) drives both the
 # credential obfuscation and the device id the firmware reports to the server.

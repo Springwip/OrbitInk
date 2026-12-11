@@ -49,6 +49,9 @@ int main(int argc, char** argv) {
   const char* scenario = argv[1];
   std::fill(std::begin(gpioLevels), std::end(gpioLevels), HIGH);
   std::fill(std::begin(adcLevels), std::end(adcLevels), 4095);
+  // Released buttons: HIGH on active-low inputs, LOW on an active-high Power key.
+  const auto& releasedPins = BoardConfig::ACTIVE.input;
+  if (releasedPins.powerActiveHigh && releasedPins.power >= 0) gpioLevels[releasedPins.power] = LOW;
   InputManager primary;
   beforeInputRead = [] { assert(criticalDepth == 0); };
   InputWake::setSharedConfirmPowerShortPressEmitsPower(true);

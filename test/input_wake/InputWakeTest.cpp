@@ -14,6 +14,8 @@ int main(int argc, char** argv) {
   const auto& board = BoardConfig::ACTIVE;
   std::fill(std::begin(gpioLevels), std::end(gpioLevels), HIGH);
   std::fill(std::begin(adcLevels), std::end(adcLevels), 4095);
+  // Released buttons: HIGH on active-low inputs, LOW on an active-high Power key.
+  if (board.input.powerActiveHigh && board.input.power >= 0) gpioLevels[board.input.power] = LOW;
   if (strcmp(scenario, "timeout-wrap") == 0) fakeNow = UINT32_MAX - 20UL;
   InputManager input;
   input.update();
