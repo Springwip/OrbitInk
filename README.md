@@ -15,6 +15,10 @@
 
 Explore the visual identity and lightweight adaptive interface of OrbitInk for the EEGO Reader A4 and Metalio E-Ink 4 Plus. Preserve the reading experience, BookOrbit integration, personalization and existing recovery behavior. The compact A4 home is the recommended first prototype; the larger Metalio display may use additional content after physical validation.
 
+## R2: normative screen specifications
+
+The design reference now includes device-specific native-resolution layouts and explicit screen contracts, physical-size targets, interaction rules and visual acceptance. [Read the R2 specification index](docs/interface-concept/README.md). R1 mockups remain as historical references; R2 supersedes incompatible geometry. No firmware changes.
+
 ## Design references
 
 | Original A4 concept | Compact A4 proposal |

@@ -1,3 +1,7 @@
+# R2 update — normative companion
+
+The [R2 requirements](interface-concept/specifications/00-global-rules.md), [physical geometry](interface-concept/responsive-layouts.md), [component specifications](interface-concept/components.md) and [visual acceptance](interface-concept/visual-acceptance.md) supersede incompatible R1 values below. Inter/Inter Bold only; no IBM Plex Mono. Retain original rationale as historical context.
+
 # OrbitInk design system — proposal 01
 
 ## Status and intent

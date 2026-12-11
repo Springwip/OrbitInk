@@ -1,37 +1,32 @@
-# OrbitInk interface concept 01
+# OrbitInk interface concept — R2 normative specification
 
-**Design proposal only. No firmware changes.** These original vector mockups illustrate the editorial monochrome direction discussed for OrbitInk Next. All book covers, reading data, status values and device information are illustrative; they are not simulator screenshots or measured results. SVGs are editable design references, not assets to embed into the firmware. The French labels are examples; English, French and European Portuguese (PT2) must be validated independently.
+Design only. No new firmware implementation. [Original R1 gallery and editable source](mockups/) remains available. R2 adds native-size design references, layout/interaction contracts and objective acceptance; it supersedes earlier incompatible dimensions. All data and cover illustrations fictional. Native pixel canvas is not proof of physical usability; simulator font and hardware verification required.
 
-## Gallery
+[Global rules](specifications/00-global-rules.md) · [Physical geometry](responsive-layouts.md) · [Components](components.md) · [Interactions](interactions.md) · [Visual acceptance](visual-acceptance.md) · [Baseline and rollout](validation.md)
 
-| A4 home (original concept) | A4 home (compact proposal) |
-| --- | --- |
-| ![Home](mockups/01-home.svg) | ![Compact home](mockups/01b-home-compact.svg) |
+## Screen specifications
 
-| Local library | Remote catalog |
-| --- | --- |
-| ![Library](mockups/02-library.svg) | ![Catalog](mockups/03-catalog.svg) |
+| Screen | Contract | Native mockup |
+|---|---|---|
+| Accueil | [Specification](specifications/01-home.md) | [a4](annotated-mockups/a4/01-home.svg) / [metalio](annotated-mockups/metalio/01-home.svg) |
+| Bibliothèque | [Specification](specifications/02-library.md) | [a4](annotated-mockups/a4/02-library.svg) / [metalio](annotated-mockups/metalio/02-library.svg) |
+| Catalogue BookOrbit | [Specification](specifications/03-catalog.md) | [a4](annotated-mockups/a4/03-catalog.svg) / [metalio](annotated-mockups/metalio/03-catalog.svg) |
+| Statistiques | [Specification](specifications/04-statistics.md) | [a4](annotated-mockups/a4/04-statistics.svg) / [metalio](annotated-mockups/metalio/04-statistics.svg) |
+| Lecteur EPUB | [Specification](specifications/05-reader.md) | [a4](annotated-mockups/a4/05-reader.svg) / [metalio](annotated-mockups/metalio/05-reader.svg) |
+| Dictionnaire | [Specification](specifications/06-dictionary.md) | [a4](annotated-mockups/a4/06-dictionary.svg) / [metalio](annotated-mockups/metalio/06-dictionary.svg) |
+| Réglages | [Specification](specifications/07-settings.md) | [a4](annotated-mockups/a4/07-settings.svg) / [metalio](annotated-mockups/metalio/07-settings.svg) |
+| Diagnostics | [Specification](specifications/08-diagnostics.md) | [a4](annotated-mockups/a4/08-diagnostics.svg) / [metalio](annotated-mockups/metalio/08-diagnostics.svg) |
+| Annotations | [Specification](specifications/09-annotations.md) | [a4](annotated-mockups/a4/09-annotations.svg) / [metalio](annotated-mockups/metalio/09-annotations.svg) |
+| Clavier | [Specification](specifications/10-keyboard.md) | [a4](annotated-mockups/a4/10-keyboard.svg) / [metalio](annotated-mockups/metalio/10-keyboard.svg) |
+| Firmware | [Specification](specifications/11-firmware.md) | [a4](annotated-mockups/a4/11-firmware.svg) / [metalio](annotated-mockups/metalio/11-firmware.svg) |
+| Audio Metalio | [Specification](specifications/12-audio.md) | [metalio](annotated-mockups/metalio/12-audio.svg) |
+| Démarrage / veille | [Specification](specifications/13-system.md) | [a4](annotated-mockups/a4/13-system.svg) / [metalio](annotated-mockups/metalio/13-system.svg) |
+| Web portal | [Specification](specifications/14-web-portal.md) | [Desktop R1 target](mockups/09-web-portal.svg) |
 
-| Statistics | Reader menu |
-| --- | --- |
-| ![Statistics](mockups/04-statistics.svg) | ![Reader menu](mockups/05-reader-menu.svg) |
+## Primary comparison
 
-| Dictionary | Settings |
-| --- | --- |
-| ![Dictionary](mockups/06-dictionary.svg) | ![Settings](mockups/07-settings.svg) |
+| A4 (552×768) | Metalio (684×1216) |
+|---|---|
+| ![A4](annotated-mockups/a4/01-home.svg) | ![Metalio](annotated-mockups/metalio/01-home.svg) |
 
-| Diagnostics | Metalio adaptive home |
-| --- | --- |
-| ![Diagnostics](mockups/08-diagnostics.svg) | ![Metalio](mockups/10-metalio-home.svg) |
-
-### Web portal
-
-![Web portal](mockups/09-web-portal.svg)
-
-### Shared components
-
-![Component specimens](mockups/11-components.svg)
-
-## Implementation guidance
-
-See [Design system and engineering constraints](../design-system.md) and [Validation and rollout](validation.md). The mockups use native portrait pixel dimensions (A4: 552 × 768; Metalio: 684 × 1216). They do not establish physical readability, supported touch targets or runtime performance. Prefer the compact A4 alternative as the initial implementation target, subject to testing on the device. All concepts are subject to existing feature and hardware constraints.
+The physical widths are almost equal. Metalio uses more vertical space, not smaller physical text. For the original design see [original home](mockups/01-home.svg), [compact R1](mockups/01b-home-compact.svg), and [component specimens](mockups/11-components.svg). R2 mockups are native-dimension layout studies; coordinate specifications in each screen document are the annotations. Additional detailed state variants must be produced during simulator validation, not presented as already implemented.
