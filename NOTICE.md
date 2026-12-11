@@ -1,5 +1,7 @@
 # Notices and attributions
 
+This documentation-only branch retains the project's original license and attribution notices for provenance. Firmware components described below are part of the firmware branches, not bundled in the current design tree. Locations below refer to the firmware repository at [the original design baseline](https://github.com/Springwip/OrbitInk/tree/894f67934bb971b9be8b39b41570d03a26fe3bcd).
+
 OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). Its source code
 derives from the open-source projects below, whose copyright notices and licenses are
 retained. Their contributors are credited in the Git history of this repository.
@@ -14,7 +16,7 @@ retained. Their contributors are credited in the Git history of this repository.
 
 OrbitInk was developed under the name CrossPoint BookOrbit until December 2026. The
 changelog of that period is archived in
-[docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
+[docs/history/crosspoint-bookorbit-changelog.md](https://github.com/Springwip/OrbitInk/blob/894f67934bb971b9be8b39b41570d03a26fe3bcd/docs/history/crosspoint-bookorbit-changelog.md).
 
 ## Bundled and linked components
 

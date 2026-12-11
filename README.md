@@ -2,14 +2,14 @@
 
 <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
 
-# OrbitInk — Interface design workshop
+# OrbitInk — Interface design reference
 
 **Editorial · Minimal · Connected**
 
 </div>
 
 > [!IMPORTANT]
-> This temporary design branch contains proposals and editable vector mockups only. It does not implement a new interface, provide a new firmware release, or claim validated performance. Do not flash it to test the design. The inherited firmware is unchanged.
+> This permanent, documentation-only branch is the reference for OrbitInk interface design. It contains specifications, editable vector mockups, branding resources and licensing notices. It contains no firmware, build system, SDK or executable implementation. Mockups are not simulator screenshots or evidence of validated performance.
 
 ## Purpose
 
@@ -25,13 +25,19 @@ The design reference now includes device-specific native-resolution layouts and 
 | --- | --- |
 | ![Original home](docs/interface-concept/mockups/01-home.svg) | ![Compact home](docs/interface-concept/mockups/01b-home-compact.svg) |
 
-- [Full concept gallery: eight main screens, compact home, Metalio adaptation, web portal and components](docs/interface-concept/README.md)
+- [R2 specification index: 25 native-resolution mockups, 15 specifications, and original R1 concepts](docs/interface-concept/README.md)
 - [Design system and lightweight engineering constraints](docs/design-system.md)
 - [Validation, budgets and rollout](docs/interface-concept/validation.md)
 
 ## Branch role
 
-This branch was created from main at `894f679` to avoid interfering with active OrbitInk Next development. It contains design documents and mockups only. Transfer approved design files selectively to `develop/orbitink-next`; preserve that branch's own README. No firmware implementation, release or merge into main or beta is authorized by this design proposal. Actual screenshots, measured performance and physical validation will follow implementation.
+This permanent branch is the authoritative design reference, independent of the firmware working tree. Its original history starts from `main` at `894f679`; the current tree has been deliberately reduced to documentation and design assets in a normal commit, without rewriting history.
+
+- Maintain specifications and mockups here as the design evolves. No synchronization with the firmware branches is required.
+- Implement approved designs in [develop/orbitink-next](https://github.com/Springwip/OrbitInk/tree/develop/orbitink-next) or the relevant active development branch, using the current firmware code there.
+- Transfer approved design files selectively or reference their exact commit. Do not merge or cherry-pick the cleanup commit into a firmware branch: it removes firmware files from this branch by design. Preserve each destination branch's README.
+- Keep this branch after OrbitInk Next is complete. No firmware builds, releases, CI workflows or submodules belong here.
+- Actual simulator screenshots, measured performance and physical validation belong to implementation evidence; link to their exact revisions when reviewing design conformity.
 
 ## Personal project
 
