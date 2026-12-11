@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="40 -22 204 204" role="img" aria-labelledby="title">
+  <title id="title">OrbitInk</title>
+  <!-- Mark from assets/branding/orbitink-banner.svg: an open book inside an orbit. Monochrome, no gradients, for E-Ink. -->
+  <g fill="none" stroke="#000000" stroke-linejoin="round">
+    <ellipse cx="140" cy="80" rx="94" ry="36" transform="rotate(-32 140 80)" stroke-width="7"/>
+    <path d="M99 39Q119 35 140 49Q161 35 181 39V110Q160 106 140 120Q120 106 99 110Z" fill="#FFFFFF" stroke-width="7"/>
+    <path d="M140 49V120" stroke-width="5"/>
+    <path d="M110 59Q122 59 131 65 M110 74Q122 74 131 80 M149 65Q158 59 170 59 M149 80Q158 74 170 74" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="220" cy="29" r="12" fill="#000000" stroke="#FFFFFF" stroke-width="5"/>
+  </g>
+</svg>
