@@ -219,8 +219,13 @@ jobs:
           python3 test/scripts/test_language_asset_publication.py
 
       - name: Language cache and pack tests
+        # GCC 15 reports a false -Warray-bounds in LanguageCacheTest's undersized-
+        # partition case: the inlined write path it flags is never reached, because
+        # put() refuses a partition smaller than three slots before writing (the test
+        # checks that no mutation happened). Keep it a warning, not an error.
         run: |
-          cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release
+          cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
           cmake --build build/language-cache -j"$(nproc)"
           ctest --test-dir build/language-cache --output-on-failure
 
