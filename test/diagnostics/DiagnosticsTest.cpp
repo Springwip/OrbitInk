@@ -2,6 +2,7 @@
 #include <DiagnosticsRing.h>
 #include <DiagnosticsText.h>
 #include <PowerSummary.h>
+#include <SettingsBackupFormat.h>
 #include <SyncLogEntry.h>
 #include <gtest/gtest.h>
 
@@ -216,4 +217,41 @@ TEST(BookOrbitServerInfo, RejectsOtherShapesAndCleansTheVersion) {
   BookOrbitServerInfo::setVersion(info, "v1\x01\xc3\xa9-0123456789012345678901234567890123456789");
   EXPECT_EQ(std::strlen(info.version), BookOrbitServerInfo::VERSION_CAPACITY - 1);
   EXPECT_EQ(std::strncmp(info.version, "v1-", 3), 0);
+}
+
+TEST(SettingsBackupFormat, RoundTripsTheManifest) {
+  SettingsBackupFormat::Manifest manifest;
+  snprintf(manifest.version, sizeof(manifest.version), "%s", "0.1.0-alpha.1");
+  manifest.utc = 1765450000;
+  manifest.reason = SettingsBackupFormat::Reason::Update;
+  manifest.files = 6;
+  char text[192];
+  ASSERT_GT(SettingsBackupFormat::format(manifest, text, sizeof(text)), 0u);
+  EXPECT_STREQ(text, "version=0.1.0-alpha.1\nutc=1765450000\nreason=update\nfiles=6\n");
+  SettingsBackupFormat::Manifest back;
+  ASSERT_TRUE(SettingsBackupFormat::parse(text, back));
+  EXPECT_STREQ(back.version, "0.1.0-alpha.1");
+  EXPECT_EQ(back.utc, 1765450000);
+  EXPECT_EQ(back.reason, SettingsBackupFormat::Reason::Update);
+  EXPECT_EQ(back.files, 6);
+}
+
+TEST(SettingsBackupFormat, RefusesIncompleteManifests) {
+  SettingsBackupFormat::Manifest manifest;
+  EXPECT_FALSE(SettingsBackupFormat::parse("", manifest));
+  EXPECT_FALSE(SettingsBackupFormat::parse("version=1\nutc=0\nfiles=1\n", manifest));
+  EXPECT_FALSE(SettingsBackupFormat::parse("version=1\nutc=0\nreason=later\nfiles=1\n", manifest));
+  // Keys in any order, Windows line ends tolerated.
+  ASSERT_TRUE(SettingsBackupFormat::parse("files=2\r\nreason=restore\r\nutc=0\r\nversion=x\r\n", manifest));
+  EXPECT_EQ(manifest.reason, SettingsBackupFormat::Reason::Restore);
+  EXPECT_STREQ(manifest.version, "x");
+}
+
+TEST(SettingsBackupFormat, ReadsOnlyBackupFolderNames) {
+  unsigned number = 0;
+  EXPECT_TRUE(SettingsBackupFormat::folderNumber("settings-12", number));
+  EXPECT_EQ(number, 12u);
+  EXPECT_FALSE(SettingsBackupFormat::folderNumber("settings-", number));
+  EXPECT_FALSE(SettingsBackupFormat::folderNumber("settings-1a", number));
+  EXPECT_FALSE(SettingsBackupFormat::folderNumber("stats-3", number));
 }

@@ -46,7 +46,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
 | 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | In development (4a, 4b implemented · Simulator) |
-| 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a implemented · Automated tests · Simulator) |
+| 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b implemented · Automated tests · Simulator) |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
 The full audit and technical roadmap (in French) is in
@@ -130,13 +130,16 @@ Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md
 | Feature | Status |
 | --- | --- |
 | 5a. BookOrbit server compatibility in the Diagnostics Center, the report and the web portal, from the server's own `plugin/version` answer | Implemented · Automated tests · Simulator |
-| Settings copy before each update, with restore; rollback to the previous slot; update channels; orphan caches; release notes per device | Planned |
+| 5b. Settings copy before each firmware update (OTA and SD card) and on demand, restorable from Settings > System > Settings Backups | Implemented · Automated tests · Simulator |
+| Rollback to the previous slot; update channels; orphan caches; release notes per device | Planned |
 
 Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.md).
 
 <img src="docs/orbitink-next/images/sim-a4-server-compat.png" alt="Diagnostics Center with the BookOrbit server row, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-a4-settings-backups.png" alt="Settings Backups list, EEGO A4 simulator" width="240">
+<img src="docs/orbitink-next/images/sim-a4-settings-restore.png" alt="Restore confirmation, EEGO A4 simulator" width="240">
 
-*Simulator capture, EEGO A4 profile, mock BookOrbit server.*
+*Simulator captures, EEGO A4 profile: BookOrbit server row (mock server), settings backups and restore confirmation.*
 
 ## Measurements
 
@@ -154,8 +157,9 @@ device.
 | After lot 4a | 6,064,000 B (+1,232 B) | not rebuilt yet |
 | After lot 4b | 6,065,296 B (+1,296 B) | not rebuilt yet |
 | After lot 5a | 6,068,208 B (+2,912 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 485,392 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +640 B | +552 B (after lot 1) |
+| After lot 5b | 6,076,176 B (+7,968 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 477,424 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +664 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

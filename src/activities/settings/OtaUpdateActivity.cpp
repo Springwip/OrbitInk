@@ -16,6 +16,7 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/OtaUpdater.h"
+#include "util/SettingsBackup.h"
 
 namespace {
 bool hasActiveWifiConnection() { return WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0); }
@@ -219,6 +220,10 @@ void OtaUpdateActivity::runUpdateInstall() {
     }
     requestUpdate(true);
     return;
+  }
+  // Settings files as this version wrote them, restorable if the new one misreads them.
+  if (!SettingsBackup::create(SettingsBackupFormat::Reason::Update)) {
+    LOG_ERR("OTA", "Settings backup before update failed; updating anyway");
   }
   const auto res = updater.installUpdate(
       [](void* ctx) {

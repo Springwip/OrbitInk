@@ -109,4 +109,8 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - BookOrbit server compatibility in the Diagnostics Center, the report and the web portal:
   the server version and whether it supports everything this firmware uses, kept on the
   card from the server's answer at the last sync.
+- Settings Backups, under Settings > System: the settings files (preferences, Wi-Fi,
+  OPDS, KOReader and BookOrbit accounts) are copied before every firmware update, over the
+  air or from the SD card, and on demand; any of the last five copies can be restored, which
+  restarts the reader. The settings in place are copied first, so a restore can be undone.
 - French translations of every OrbitInk Next string.

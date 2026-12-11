@@ -49,6 +49,7 @@
 #include "ScreenCalibrationActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
+#include "SettingsBackupActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
@@ -1711,6 +1712,15 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
+      case SettingAction::SettingsBackups: {
+        auto backups = makeUniqueNoThrow<SettingsBackupActivity>(renderer, mappedInput);
+        if (!backups) {
+          LOG_ERR("SET", "OOM: Settings backup activity");
+          return;
+        }
+        startActivityForResult(std::move(backups), resultHandler);
+        break;
+      }
       case SettingAction::DownloadFonts:
         silentRestartToManageFonts();
         break;
