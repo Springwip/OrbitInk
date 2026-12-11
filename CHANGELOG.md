@@ -63,3 +63,25 @@ Work in progress on the `beta` branch only. These builds are not part of
 - The interface is sized for the 297 ppi screen. Menu and Home text is about a third
   larger, and the BookOrbit Home tiles get matching margins and spacing. Book images no
   longer come out cut and doubled on this larger screen. Checked in the simulator only.
+
+### OrbitInk Next (develop/orbitink-next branch)
+
+Functional development line built on `beta`, for both the EEGO A4 and the Metalio
+E-Ink 4 Plus. Nothing here ships until it is merged.
+
+#### Added
+
+- OrbitInk Diagnostics, under Settings > System > Diagnostics. An optional SD card
+  journal (off by default) keeps boot, system, display, VCOM, sync, network, power,
+  reader and performance log lines in `/.crosspoint/diagnostics/`, with a chosen level
+  (errors, information, or debug in debug builds), a total size of 256 KB, 1 MB or
+  4 MB over three rotating files, writes grouped in RAM, and anonymization on by
+  default. The journal also records each start and sleep with the battery reading.
+- The Diagnostics Center shows the journal state, internal RAM and PSRAM, firmware
+  space, SD card, VCOM calibration state, battery, BookOrbit sync state (books waiting,
+  parked positions, last request), the last start and the last benchmark. Its Actions
+  menu runs a reproducible benchmark (SD write/read, CPU, PSRAM copy, full and fast
+  screen refresh, saved to `bench.csv`), exports an anonymized report
+  (`report.txt`) and deletes the diagnostics files.
+- The web portal home page shows the same diagnostics, generates the report and
+  downloads the report and the journal.

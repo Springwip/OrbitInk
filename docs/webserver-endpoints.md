@@ -56,6 +56,30 @@ Response:
 | `device` | string | `"X3"` or `"X4"` hardware detection |
 | `serial` | string | Device serial number from eFuse, or `"Not found"` when unavailable |
 
+## Diagnostics API
+
+### `GET /api/diagnostics`
+
+Returns the Diagnostics Center snapshot as JSON: `journal` (`enabled`, `writtenBytes`,
+`droppedLines`), `memory` (internal and PSRAM free/largest bytes), `firmware`
+(`imageBytes`, `slotBytes`, `slot`), `vcom` (one-line summary), `battery` (`known`,
+`percent`, `millivolts`), `sync` (`configured`, `booksWaiting`, `parked`), `start`
+(`reset`, `wake`), `lastBenchmark` (last `bench.csv` row) and `files` (`journal`,
+`report`: whether each file exists).
+
+### `POST /api/diagnostics/report`
+
+Writes `/.crosspoint/diagnostics/report.txt` (anonymized). Answers
+`{"file":"/api/diagnostics/file?name=report"}`, 503 when memory is short and 500 when
+the SD card is unavailable or the write fails.
+
+### `GET /api/diagnostics/file?name=<name>`
+
+Downloads one diagnostics file as an attachment. `name` is one of `report`, `journal`,
+`journal1`, `journal2`, `power` and `bench`; any other value answers 400 and a missing
+file 404. This route exists because `/download` refuses the hidden `/.crosspoint`
+folder unless Show Hidden Files is on. The journal is flushed first.
+
 ## File Management
 
 ### `GET /api/files`
