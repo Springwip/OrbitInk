@@ -31,6 +31,7 @@ jobs:
       - uses: ./.github/actions/setup-platformio
         with:
           cache-scope: beta-${{ matrix.environment }}
+          core-version: ${{ matrix.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
 
       - name: Build ${{ matrix.environment }}
         run: |
@@ -48,6 +49,8 @@ jobs:
           name="orbitink-${{ matrix.environment }}-beta-${short_sha}"
           mkdir -p out
           cp "$source" "out/${name}.bin"
+          # Bootloader, partition table and app in one image, for the first install by cable.
+          if [ -f "$build/firmware.factory.bin" ]; then cp "$build/firmware.factory.bin" "out/${name}.factory.bin"; fi
           echo "name=${name}" >> "$GITHUB_OUTPUT"
           {
             echo "## ${{ matrix.environment }} @ ${short_sha}"
@@ -60,7 +63,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: ${{ steps.collect.outputs.name }}
-          path: out/${{ steps.collect.outputs.name }}.bin
+          path: out/${{ steps.collect.outputs.name }}*.bin
           if-no-files-found: error
           retention-days: 30
 
@@ -87,10 +90,10 @@ jobs:
           path: |
             ~/.platformio/packages
             ~/.platformio/platforms
-          key: ${{ runner.os }}-platformio-py3.14-core6.1.19-metalio-simulator-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
+          key: ${{ runner.os }}-platformio-py3.14-core6.2.0-metalio-simulator-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
 
       - name: Install PlatformIO Core and Pillow
-        run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip pillow
+        run: uv pip install --system "pioarduino==6.2.0" pillow
 
       - name: Install SDL2, OpenSSL, wolfSSL and Xvfb
         run: |
@@ -101,7 +104,7 @@ jobs:
         run: |
           cp platformio.local.example.ini platformio.local.ini
           pio pkg install -e metalio-4plus-simulator
-          python3 test/integration/ci/patch_simulator_package.py
+          python3 test/integration/ci/patch_simulator_package.py metalio-4plus-simulator
 
       - name: Build the Metalio 4 Plus simulator
         # Same Linux link flags as the simulator job in ci.yml.
