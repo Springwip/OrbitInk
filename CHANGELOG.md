@@ -25,6 +25,8 @@ build.
   Home key, frontlight, clock, USB Drive, the A4's screen insets). The BookOrbit
   integration tests, the smoke test and CI now run on it instead of the Xteink X4
   profiles.
+- French is built into the firmware next to English: it needs no download and always
+  matches the installed version.
 
 #### Changed
 
@@ -35,9 +37,16 @@ build.
   Candidates is on.
 - The setup hotspot is named `OrbitInk`, the portal answers at `http://orbitink.local/`,
   and routers list the reader as `OrbitInk-<MAC>`.
+- An SD-card translation that lacks a text now shows the built-in French before
+  falling back to English.
 
 #### Removed
 
+- Online language downloads (Download Languages, and the What's New offer to update a
+  language): English and French are built in. Hyphenation pack downloads are unchanged.
+- Interface languages other than English and French. Book languages, dictionaries,
+  hyphenation and fonts are unchanged. A reader set to another language keeps its
+  installed pack while it matches the firmware, and otherwise shows English.
 - The read token compiled into update-capable builds: OrbitInk's releases are public.
 - Firmware for the Xteink X3/X4 is no longer built or released, so an X3 or X4 stops
   receiving updates. The build configurations for the X4 Pro, X4 Classic, Seeed

@@ -76,6 +76,10 @@ The Metalio port must not compromise the A4 firmware. Display waveforms, graysca
 - Offline reading, local reading statistics and a configurable reading interface.
 - Local web portal for file transfer and home-screen customization.
 
+## Languages
+
+The reader interface is available in English and French. Both are built into the firmware, so they need no download and always match the installed version; English is the fallback. Other interface languages are not maintained. Book languages, dictionaries, hyphenation and fonts are not affected. The local web portal is in English only for now. See the [localization policy](docs/development/localization-policy.md).
+
 ## Connected by BookOrbit
 
 BookOrbit is the central service in the OrbitInk ecosystem, not an optional secondary development priority.

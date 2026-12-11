@@ -5,49 +5,26 @@ nav_order: 11
 
 # Languages
 
-The on-device language and hyphenation system is inherited from CrossInk. This repository does not currently publish its own release archives or language packs. For local builds, verify pack compatibility; the upstream release links below are reference sources, not Springwip release channels.
+OrbitInk's interface is available in **English** and **French**. Both are built into
+the firmware: choose them in **Settings > System > Device > Language**, with no
+download or SD card. English is the fallback for any missing text. Other interface
+languages are not maintained, and OrbitInk offers no online language download (see the
+[localization policy](development/localization-policy.md)).
 
-OrbitInk includes English. You can download other menu languages on the reader
-or install them from your SD card. You can also edit a translation or create your
-own.
+You can still install an edited translation from your SD card, as described below. A
+translation installed this way that lacks a text falls back to the built-in French,
+then to English.
 
 Hyphenation packs help split long words at the end of a line. They follow the
-book's language, independently of your menu language.
-
-SD language files and hyphenation packs are new in CrossInk v2.0.0.
-
-## Download a language on the reader
-
-1. Open **Settings > System > Device > Download Languages**.
-2. Select a language marked **Install**.
-3. Follow the Wi-Fi screen to download and activate it. The reader restarts to
-   Home; reopen your book to continue reading.
-
-English is marked **Built in**. Other languages may be marked **Current** (in
-use), **Installed** (already on the reader or SD card), or **Install**.
-
-Selecting an installed language offers **Activate**, **Update**, and **Cancel**.
-The current language offers **Update** and **Cancel**. **Update** downloads a
-fresh copy. Cancelling the Wi-Fi screen returns Home without changing your
-language or reading position.
-
-After a firmware update, **What's New** offers **Update** when your active
-language pack is older than the firmware. You can also open this screen through
-**Settings > System > Release Notes**.
-
-If you see **Downloads unavailable**, use the SD-card instructions below. If no
-compatible download is available for your firmware, update the firmware or
-install the language manually.
-
-If you have edited the SD copy, downloading an update asks before replacing it.
-Keep a separate copy of any translation you want to save.
+book's language, independently of your menu language, and are not limited to
+English and French.
 
 ## Install a language from SD
 
 1. Download `orbitink-languages-<version>.zip` for your firmware from the
    [OrbitInk releases](https://github.com/Springwip/OrbitInk/releases).
 2. Unzip it and copy the `.crossink/languages` folder to the root of your SD
-   card. You only need the language files you want. Turn on **Show hidden files**
+   card. Turn on **Show hidden files**
    in your file manager if you cannot see the `.crossink` folder.
 3. On the reader, open **Settings > System > Device > Language** and select the
    language. The reader prepares it, saves your choice, and restarts to Home.
@@ -58,12 +35,12 @@ if you want to reapply or reinstall it again.
 
 Good to know:
 
-- Missing translations appear in English.
+- Missing translations use the built-in text of the same language, otherwise English.
 - A file with an error is rejected; your current language stays in use.
 - Keep only one file for each language code. Two files with the same code cannot
   be selected until you remove the duplicate or give it a different code.
-- After a firmware update, new or changed menu text may appear in English until
-  you update or reapply your translation.
+- After a firmware update, new or changed menu text uses the built-in translation
+  (or English) until you reapply an updated file.
 - Translations change text. They do not add fonts, keyboards, or support for new
   writing systems.
 - Reapplying an unchanged translation may return without restarting.
