@@ -11,7 +11,7 @@ inline constexpr bool deviceHasFrontButtons() { return !CROSSINK_APP_CAP_TOUCH; 
 // Picco's physical slide switch locks screen input across the whole app.
 // Host tests can exercise this policy without enabling Picco hardware drivers.
 inline constexpr bool deviceUsesGlobalTouchscreenLock() {
-#if FREEINK_DEVICE_PICCO || (defined(SIMULATOR) && defined(CROSSINK_SIMULATOR_GLOBAL_TOUCHSCREEN_LOCK))
+#if defined(SIMULATOR) && defined(CROSSINK_SIMULATOR_GLOBAL_TOUCHSCREEN_LOCK)
   return true;
 #else
   return false;
@@ -29,7 +29,7 @@ inline bool deviceHasEdgeSideButtons(const HalGPIO& gpio) {
 // Portrait side-button geometry for orientation-aware menu and slider input.
 // Keep the legacy side-button hint layout separate.
 inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) {
-#if defined(SIMULATOR_DEVICE_X4_PRO) || defined(SIMULATOR_DEVICE_X4_CLASSIC)
+#if defined(SIMULATOR_DEVICE_X4_PRO)
   return true;
 #else
   return deviceHasEdgeSideButtons(gpio) || gpio.deviceIsX3();
@@ -53,8 +53,6 @@ inline bool deviceSupportsSideButtonChord(const HalGPIO& gpio) {
 #if FREEINK_DEVICE_EEGO_A4
   // EEGO reserves Up + Down for a hardware reset.
   return false;
-#elif CROSSINK_APP_DEVICE_X4CLASSIC || defined(SIMULATOR_DEVICE_X4_CLASSIC)
-  return true;
 #else
   return gpio.hasTouch();
 #endif

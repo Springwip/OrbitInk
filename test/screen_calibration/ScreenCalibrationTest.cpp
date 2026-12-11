@@ -84,10 +84,8 @@ int main() {
   assert(tabs[0] >= 24 && tabs[0] + tabs[2] <= 528);
   assert(tabs[1] + tabs[3] <= 752 && tabs[3] == 57);
 #else
-#if FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC
+#if FREEINK_DEVICE_X4PRO
   assert((defaults.edges == std::array<uint8_t, 4>{{9, 7, 3, 7}}));
-#elif defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
-  assert((defaults.edges == std::array<uint8_t, 4>{{0, 0, 0, 0}}));
 #else
   assert((defaults.edges == std::array<uint8_t, 4>{{9, 3, 3, 3}}));
 #endif

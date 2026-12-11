@@ -46,7 +46,7 @@ SDK.
 - `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
 - Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
 - `simulator` (buttons) and `x4-pro-simulator` (touch, USB Drive): native profiles. The simulator has no EEGO A4 profile, so these two are its stand-ins for tests and integration scenarios; match the profile to the capability branch being changed. A simulator run is not a hardware validation.
-- Inherited device code for the X3/X4, X4 Pro/Classic, Sticky and Picco is still in the tree but no longer built; it is being removed in stages.
+- Code compiled only for the Picco, Sticky, X4 Classic or X3 is removed. X4 and X4 Pro branches stay because the `simulator` and `x4-pro-simulator` profiles define `FREEINK_DEVICE_X4` and `FREEINK_DEVICE_X4PRO`: removing them would change what the tests exercise. Remove them only once the simulator has an EEGO A4 profile.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
 
 ## Core Rules

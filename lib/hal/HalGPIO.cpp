@@ -31,7 +31,7 @@ constexpr unsigned long X3_USB_POLL_MS = 1000;
 
 // The X3-vs-X4 fingerprint (freeink::detectXteinkVerdict) only makes sense on
 // Xteink hardware; other boards keep their compile-time BoardConfig profile.
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
+#if FREEINK_DEVICE_X4
 constexpr char HW_NAMESPACE[] = "cphw";
 constexpr char NVS_KEY_DEV_OVERRIDE[] = "dev_ovr";  // 0=auto, 1=x4, 2=x3
 constexpr char NVS_KEY_DEV_CACHED[] = "dev_det";    // 0=unknown, 1=x4, 2=x3
@@ -139,12 +139,12 @@ bool detectX3DisplayIsUc8279() {
   return false;
 }
 
-#endif  // FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
+#endif  // FREEINK_DEVICE_X4
 
 }  // namespace
 
 void HalGPIO::begin() {
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
+#if FREEINK_DEVICE_X4
 #ifdef FORCE_DEVICE_X3
   _deviceType = DeviceType::X3;
   LOG_INF("HW", "Device override active via build flag: X3");
@@ -406,14 +406,6 @@ static bool usbHostSofActive() {
 #endif
 
 bool HalGPIO::isUsbConnected() const {
-#if FREEINK_DEVICE_X3
-  if (deviceIsX3()) {
-    // X3 has no USB-detect pin; infer external power from the gauge's charge
-    // current via the SDK's BatteryMonitor (BQ27220 Current() > 0 = charging).
-    static const BatteryMonitor battery;
-    return battery.isCharging();
-  }
-#endif
 #if FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
   // X4 Pro uses native TinyUSB for its composite CDC+MSC device. The mounted
   // state is the reliable bus-presence signal for this OTG configuration.
@@ -423,25 +415,16 @@ bool HalGPIO::isUsbConnected() const {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == HIGH;
   }
 #if FREEINK_MCU_S3
-#if !FREEINK_DEVICE_PICCO
   // Native-USB host traffic is cheap to sample; charging is the fallback for
   // power-only adapters on boards without input-rail telemetry.
   if (usbHostSofActive()) return true;
-#endif
   static const BatteryMonitor battery;
   static bool sampled = false;
   static bool powerPresent = false;
   static unsigned long lastSampleMs = 0;
   const unsigned long now = millis();
   if (!sampled || now - lastSampleMs >= 500) {
-#if FREEINK_DEVICE_PICCO
-    // Rate-limit shared-I2C charger reads, including when the battery is full.
-    bool known = false;
-    powerPresent = battery.isExternalPowerPresent(&known);
-    if (!known) powerPresent = usbHostSofActive() || battery.isCharging();
-#else
     powerPresent = battery.isCharging();
-#endif
     lastSampleMs = now;
     sampled = true;
   }

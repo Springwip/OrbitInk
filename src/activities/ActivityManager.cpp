@@ -1,9 +1,5 @@
 #include "ActivityManager.h"
 
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-#include "util/BatteryDiagnosticLog.h"
-#endif
-
 #include "activities/plugins/PluginCatalogActivity.h"
 
 #if CROSSINK_SCALABLE_FONTS
@@ -554,9 +550,6 @@ void ActivityManager::renderTaskLoop() {
       language_benchmark::beginFrame(currentActivity->name.c_str());
 #endif
       mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::beginDisplayFrame();
-#endif
 #if CROSSINK_PERF_TRACE
       const unsigned long perfRenderStartedMs = millis();
 #endif
@@ -577,9 +570,6 @@ void ActivityManager::renderTaskLoop() {
       } else {
         LOG_INF("PERF", "%s render: %lu ms", currentActivity->name.c_str(), perfNowMs - perfRenderStartedMs);
       }
-#endif
-#if FREEINK_DEVICE_PICCO && CROSSINK_BATTERY_DIAG_LOG
-      BatteryDiagnosticLog::finishDisplayFrame();
 #endif
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
       language_benchmark::endFrame();
@@ -1700,12 +1690,6 @@ RenderLock::~RenderLock() { unlock(); }
 
 void RenderLock::unlock() {
   if (isLocked) {
-#if FREEINK_DEVICE_PICCO
-    // A drawing transaction includes all async/grayscale passes. Shut down
-    // only when its owner releases the lock, including direct toast, screenshot
-    // and Quick Lock updates that bypass the activity render task.
-    display.powerOffBetweenFrames();
-#endif
     xSemaphoreGive(activityManager.renderingMutex);
     isLocked = false;
   }

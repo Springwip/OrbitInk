@@ -823,7 +823,7 @@ void CrossPointWebServer::handleStatus() const {
     }
   }
 
-#if FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3
+#if FREEINK_DEVICE_X4
   doc["device"] = gpio.deviceIsX3() ? "X3" : "X4";
 #else
 #ifdef SIMULATOR

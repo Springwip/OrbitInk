@@ -8,11 +8,7 @@
 struct ScreenInsets {
   static constexpr uint8_t MAX_INSET = 32;
   static constexpr uint8_t MAX_CORNER = 96;
-#if defined(FREEINK_DEVICE_STICKY) && FREEINK_DEVICE_STICKY
-  std::array<uint8_t, 4> edges{{0, 0, 0, 0}};  // Top, right, bottom, left.
-#else
   std::array<uint8_t, 4> edges{{9, 3, 3, 3}};
-#endif
 
   // Horizontal clearance at physical portrait top/bottom corners.
 #if !defined(SIMULATOR) && defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
