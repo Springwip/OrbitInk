@@ -1,0 +1,2336 @@
+{
+  "revision": "R3",
+  "screen": "10-keyboard",
+  "device": "a4",
+  "locale": "en",
+  "variant": "normal",
+  "canvas": {
+    "w": 552,
+    "h": 768
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 768
+  },
+  "scale": 1,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Battery",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "header-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Back",
+      "fill": "#202020"
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "native": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "lines": [
+        "Search"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 40,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "input-field",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 132,
+        "width": 504,
+        "height": 80
+      },
+      "native": {
+        "x": 24,
+        "y": 132,
+        "width": 504,
+        "height": 80
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "input-value",
+      "type": "text",
+      "reference": {
+        "x": 38,
+        "y": 138,
+        "width": 476,
+        "height": 66
+      },
+      "native": {
+        "x": 38,
+        "y": 138,
+        "width": 476,
+        "height": 66
+      },
+      "lines": [
+        "Typography|"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 30,
+      "fontSizeNative": 30,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        179.4
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "input-help",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 224,
+        "width": 504,
+        "height": 54
+      },
+      "native": {
+        "x": 24,
+        "y": 224,
+        "width": 504,
+        "height": 54
+      },
+      "lines": [
+        "Enter a title or author"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        257.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-0",
+      "type": "block",
+      "reference": {
+        "x": 26,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 26,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-0",
+      "type": "text",
+      "reference": {
+        "x": 27,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 27,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "Q"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-1",
+      "type": "block",
+      "reference": {
+        "x": 76.4,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 76,
+        "y": 428,
+        "width": 47,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-1",
+      "type": "text",
+      "reference": {
+        "x": 77.4,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 77,
+        "y": 430,
+        "width": 45,
+        "height": 66
+      },
+      "lines": [
+        "W"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-2",
+      "type": "block",
+      "reference": {
+        "x": 126.8,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 127,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-2",
+      "type": "text",
+      "reference": {
+        "x": 127.8,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 128,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "E"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-3",
+      "type": "block",
+      "reference": {
+        "x": 177.2,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 177,
+        "y": 428,
+        "width": 47,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-3",
+      "type": "text",
+      "reference": {
+        "x": 178.2,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 178,
+        "y": 430,
+        "width": 45,
+        "height": 66
+      },
+      "lines": [
+        "R"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-4",
+      "type": "block",
+      "reference": {
+        "x": 227.6,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 228,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-4",
+      "type": "text",
+      "reference": {
+        "x": 228.6,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 229,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "T"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-5",
+      "type": "block",
+      "reference": {
+        "x": 278,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 278,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-5",
+      "type": "text",
+      "reference": {
+        "x": 279,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 279,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "Y"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-6",
+      "type": "block",
+      "reference": {
+        "x": 328.4,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 328,
+        "y": 428,
+        "width": 47,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-6",
+      "type": "text",
+      "reference": {
+        "x": 329.4,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 329,
+        "y": 430,
+        "width": 45,
+        "height": 66
+      },
+      "lines": [
+        "U"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-7",
+      "type": "block",
+      "reference": {
+        "x": 378.8,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 379,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-7",
+      "type": "text",
+      "reference": {
+        "x": 379.8,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 380,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "I"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-8",
+      "type": "block",
+      "reference": {
+        "x": 429.2,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 429,
+        "y": 428,
+        "width": 47,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-8",
+      "type": "text",
+      "reference": {
+        "x": 430.2,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 430,
+        "y": 430,
+        "width": 45,
+        "height": 66
+      },
+      "lines": [
+        "O"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-0-9",
+      "type": "block",
+      "reference": {
+        "x": 479.6,
+        "y": 428,
+        "width": 46.4,
+        "height": 70
+      },
+      "native": {
+        "x": 480,
+        "y": 428,
+        "width": 46,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-0-9",
+      "type": "text",
+      "reference": {
+        "x": 480.6,
+        "y": 430,
+        "width": 44.4,
+        "height": 66
+      },
+      "native": {
+        "x": 481,
+        "y": 430,
+        "width": 44,
+        "height": 66
+      },
+      "lines": [
+        "P"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        470.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-0",
+      "type": "block",
+      "reference": {
+        "x": 26,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 26,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-0",
+      "type": "text",
+      "reference": {
+        "x": 27,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 27,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "A"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-1",
+      "type": "block",
+      "reference": {
+        "x": 82,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 82,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-1",
+      "type": "text",
+      "reference": {
+        "x": 83,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 83,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "S"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-2",
+      "type": "block",
+      "reference": {
+        "x": 138,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 138,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-2",
+      "type": "text",
+      "reference": {
+        "x": 139,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 139,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "D"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-3",
+      "type": "block",
+      "reference": {
+        "x": 194,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 194,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-3",
+      "type": "text",
+      "reference": {
+        "x": 195,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 195,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "F"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-4",
+      "type": "block",
+      "reference": {
+        "x": 250,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 250,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-4",
+      "type": "text",
+      "reference": {
+        "x": 251,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 251,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "G"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-5",
+      "type": "block",
+      "reference": {
+        "x": 306,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 306,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-5",
+      "type": "text",
+      "reference": {
+        "x": 307,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 307,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "H"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-6",
+      "type": "block",
+      "reference": {
+        "x": 362,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 362,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-6",
+      "type": "text",
+      "reference": {
+        "x": 363,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 363,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "J"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-7",
+      "type": "block",
+      "reference": {
+        "x": 418,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 418,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-7",
+      "type": "text",
+      "reference": {
+        "x": 419,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 419,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "K"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-1-8",
+      "type": "block",
+      "reference": {
+        "x": 474,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "native": {
+        "x": 474,
+        "y": 504,
+        "width": 52,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-1-8",
+      "type": "text",
+      "reference": {
+        "x": 475,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "native": {
+        "x": 475,
+        "y": 506,
+        "width": 50,
+        "height": 66
+      },
+      "lines": [
+        "L"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        546.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-0",
+      "type": "block",
+      "reference": {
+        "x": 26,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 26,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-0",
+      "type": "text",
+      "reference": {
+        "x": 27,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 27,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "Z"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-1",
+      "type": "block",
+      "reference": {
+        "x": 98,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 98,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-1",
+      "type": "text",
+      "reference": {
+        "x": 99,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 99,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "X"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-2",
+      "type": "block",
+      "reference": {
+        "x": 170,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 170,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-2",
+      "type": "text",
+      "reference": {
+        "x": 171,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 171,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "C"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-3",
+      "type": "block",
+      "reference": {
+        "x": 242,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 242,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-3",
+      "type": "text",
+      "reference": {
+        "x": 243,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 243,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "V"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-4",
+      "type": "block",
+      "reference": {
+        "x": 314,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 314,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-4",
+      "type": "text",
+      "reference": {
+        "x": 315,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 315,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "B"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-5",
+      "type": "block",
+      "reference": {
+        "x": 386,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 386,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-5",
+      "type": "text",
+      "reference": {
+        "x": 387,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 387,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "N"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "key-bg-2-6",
+      "type": "block",
+      "reference": {
+        "x": 458,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "native": {
+        "x": 458,
+        "y": 580,
+        "width": 68,
+        "height": 70
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "key-label-2-6",
+      "type": "text",
+      "reference": {
+        "x": 459,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "native": {
+        "x": 459,
+        "y": 582,
+        "width": 66,
+        "height": 66
+      },
+      "lines": [
+        "M"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        622.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "symbols-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 662,
+        "width": 100,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 662,
+        "width": 100,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "symbols-label",
+      "type": "text",
+      "reference": {
+        "x": 32,
+        "y": 666,
+        "width": 84,
+        "height": 68
+      },
+      "native": {
+        "x": 32,
+        "y": 666,
+        "width": 84,
+        "height": 68
+      },
+      "lines": [
+        "123"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        706.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "space-bg",
+      "type": "block",
+      "reference": {
+        "x": 132,
+        "y": 662,
+        "width": 176,
+        "height": 76
+      },
+      "native": {
+        "x": 132,
+        "y": 662,
+        "width": 176,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "space-label",
+      "type": "text",
+      "reference": {
+        "x": 140,
+        "y": 666,
+        "width": 160,
+        "height": 68
+      },
+      "native": {
+        "x": 140,
+        "y": 666,
+        "width": 160,
+        "height": 68
+      },
+      "lines": [
+        "Space"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        706.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "backspace-bg",
+      "type": "block",
+      "reference": {
+        "x": 316,
+        "y": 662,
+        "width": 92,
+        "height": 76
+      },
+      "native": {
+        "x": 316,
+        "y": 662,
+        "width": 92,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "backspace-icon",
+      "type": "icon",
+      "reference": {
+        "x": 349,
+        "y": 687,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 349,
+        "y": 687,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "backspace",
+      "asset": "assets/icons/26/backspace.svg",
+      "role": "Backspace",
+      "fill": "#202020"
+    },
+    {
+      "id": "enter-bg",
+      "type": "block",
+      "reference": {
+        "x": 416,
+        "y": 662,
+        "width": 112,
+        "height": 76
+      },
+      "native": {
+        "x": 416,
+        "y": 662,
+        "width": 112,
+        "height": 76
+      },
+      "fill": "#202020",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "enter-label",
+      "type": "text",
+      "reference": {
+        "x": 424,
+        "y": 666,
+        "width": 96,
+        "height": 68
+      },
+      "native": {
+        "x": 424,
+        "y": 666,
+        "width": 96,
+        "height": 68
+      },
+      "lines": [
+        "Done"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        706.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-back",
+      "role": "Back",
+      "action": "Return to previous screen and focus",
+      "reference": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "key-0-0",
+      "role": "Q",
+      "action": "Insert character Q",
+      "reference": {
+        "x": 24,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 2
+    },
+    {
+      "id": "key-0-1",
+      "role": "W",
+      "action": "Insert character W",
+      "reference": {
+        "x": 74.4,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 74,
+        "y": 428,
+        "width": 51,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 3
+    },
+    {
+      "id": "key-0-2",
+      "role": "E",
+      "action": "Insert character E",
+      "reference": {
+        "x": 124.8,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 125,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 4
+    },
+    {
+      "id": "key-0-3",
+      "role": "R",
+      "action": "Insert character R",
+      "reference": {
+        "x": 175.2,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 175,
+        "y": 428,
+        "width": 51,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 5
+    },
+    {
+      "id": "key-0-4",
+      "role": "T",
+      "action": "Insert character T",
+      "reference": {
+        "x": 225.6,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 226,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 6
+    },
+    {
+      "id": "key-0-5",
+      "role": "Y",
+      "action": "Insert character Y",
+      "reference": {
+        "x": 276,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 276,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 7
+    },
+    {
+      "id": "key-0-6",
+      "role": "U",
+      "action": "Insert character U",
+      "reference": {
+        "x": 326.4,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 326,
+        "y": 428,
+        "width": 51,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 8
+    },
+    {
+      "id": "key-0-7",
+      "role": "I",
+      "action": "Insert character I",
+      "reference": {
+        "x": 376.8,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 377,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 9
+    },
+    {
+      "id": "key-0-8",
+      "role": "O",
+      "action": "Insert character O",
+      "reference": {
+        "x": 427.2,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 427,
+        "y": 428,
+        "width": 51,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 10
+    },
+    {
+      "id": "key-0-9",
+      "role": "P",
+      "action": "Insert character P",
+      "reference": {
+        "x": 477.6,
+        "y": 428,
+        "width": 50.4,
+        "height": 76
+      },
+      "native": {
+        "x": 478,
+        "y": 428,
+        "width": 50,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 11
+    },
+    {
+      "id": "key-1-0",
+      "role": "A",
+      "action": "Insert character A",
+      "reference": {
+        "x": 24,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 12
+    },
+    {
+      "id": "key-1-1",
+      "role": "S",
+      "action": "Insert character S",
+      "reference": {
+        "x": 80,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 80,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 13
+    },
+    {
+      "id": "key-1-2",
+      "role": "D",
+      "action": "Insert character D",
+      "reference": {
+        "x": 136,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 136,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 14
+    },
+    {
+      "id": "key-1-3",
+      "role": "F",
+      "action": "Insert character F",
+      "reference": {
+        "x": 192,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 192,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 15
+    },
+    {
+      "id": "key-1-4",
+      "role": "G",
+      "action": "Insert character G",
+      "reference": {
+        "x": 248,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 248,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 16
+    },
+    {
+      "id": "key-1-5",
+      "role": "H",
+      "action": "Insert character H",
+      "reference": {
+        "x": 304,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 304,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 17
+    },
+    {
+      "id": "key-1-6",
+      "role": "J",
+      "action": "Insert character J",
+      "reference": {
+        "x": 360,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 360,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 18
+    },
+    {
+      "id": "key-1-7",
+      "role": "K",
+      "action": "Insert character K",
+      "reference": {
+        "x": 416,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 416,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 19
+    },
+    {
+      "id": "key-1-8",
+      "role": "L",
+      "action": "Insert character L",
+      "reference": {
+        "x": 472,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "native": {
+        "x": 472,
+        "y": 504,
+        "width": 56,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 20
+    },
+    {
+      "id": "key-2-0",
+      "role": "Z",
+      "action": "Insert character Z",
+      "reference": {
+        "x": 24,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 21
+    },
+    {
+      "id": "key-2-1",
+      "role": "X",
+      "action": "Insert character X",
+      "reference": {
+        "x": 96,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 96,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 22
+    },
+    {
+      "id": "key-2-2",
+      "role": "C",
+      "action": "Insert character C",
+      "reference": {
+        "x": 168,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 168,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 23
+    },
+    {
+      "id": "key-2-3",
+      "role": "V",
+      "action": "Insert character V",
+      "reference": {
+        "x": 240,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 240,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 24
+    },
+    {
+      "id": "key-2-4",
+      "role": "B",
+      "action": "Insert character B",
+      "reference": {
+        "x": 312,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 312,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 25
+    },
+    {
+      "id": "key-2-5",
+      "role": "N",
+      "action": "Insert character N",
+      "reference": {
+        "x": 384,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 384,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 26
+    },
+    {
+      "id": "key-2-6",
+      "role": "M",
+      "action": "Insert character M",
+      "reference": {
+        "x": 456,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "native": {
+        "x": 456,
+        "y": 580,
+        "width": 72,
+        "height": 76
+      },
+      "exception": "Keyboard compact keys; actual accuracy must be tested",
+      "focusOrder": 27
+    },
+    {
+      "id": "symbols",
+      "role": "123",
+      "action": "Switch to symbols or accents",
+      "reference": {
+        "x": 24,
+        "y": 662,
+        "width": 100,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 662,
+        "width": 100,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 28
+    },
+    {
+      "id": "space",
+      "role": "Space",
+      "action": "Insert space",
+      "reference": {
+        "x": 132,
+        "y": 662,
+        "width": 176,
+        "height": 76
+      },
+      "native": {
+        "x": 132,
+        "y": 662,
+        "width": 176,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 29
+    },
+    {
+      "id": "backspace",
+      "role": "Backspace",
+      "action": "Delete previous character",
+      "reference": {
+        "x": 316,
+        "y": 662,
+        "width": 92,
+        "height": 76
+      },
+      "native": {
+        "x": 316,
+        "y": 662,
+        "width": 92,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 30
+    },
+    {
+      "id": "enter",
+      "role": "Done",
+      "action": "Submit valid input",
+      "reference": {
+        "x": 416,
+        "y": 662,
+        "width": 112,
+        "height": 76
+      },
+      "native": {
+        "x": 416,
+        "y": 662,
+        "width": 112,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 31
+    }
+  ]
+}

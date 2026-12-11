@@ -1,0 +1,2148 @@
+{
+  "revision": "R3",
+  "screen": "01-home",
+  "device": "metalio",
+  "locale": "fr",
+  "variant": "offline",
+  "canvas": {
+    "w": 684,
+    "h": 1216
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 981.333
+  },
+  "scale": 1.2391304347826086,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 981.333
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 684,
+        "height": 1216
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 30,
+        "y": 7,
+        "width": 161,
+        "height": 40
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 498,
+        "y": 15,
+        "width": 25,
+        "height": 25
+      },
+      "icon": "wifi_off",
+      "asset": "assets/icons/20/wifi_off.svg",
+      "role": "Hors ligne",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 533,
+        "y": 7,
+        "width": 72,
+        "height": 40
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 15,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 55,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 52,
+        "width": 416,
+        "height": 55
+      },
+      "native": {
+        "x": 30,
+        "y": 64,
+        "width": 515,
+        "height": 69
+      },
+      "lines": [
+        "Mes lectures"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 50,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "screen-subtitle",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 106,
+        "width": 504,
+        "height": 25
+      },
+      "native": {
+        "x": 30,
+        "y": 131,
+        "width": 624,
+        "height": 31
+      },
+      "lines": [
+        "Bon après-midi"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        123.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "header-action-icon",
+      "type": "icon",
+      "reference": {
+        "x": 477,
+        "y": 74,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 591,
+        "y": 92,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "sync",
+      "asset": "assets/icons/26/sync.svg",
+      "role": "Synchroniser",
+      "fill": "#202020"
+    },
+    {
+      "id": "resume-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 220
+      },
+      "native": {
+        "x": 30,
+        "y": 176,
+        "width": 624,
+        "height": 273
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 10,
+      "strokeReference": 2
+    },
+    {
+      "id": "active-cover",
+      "type": "block",
+      "reference": {
+        "x": 38,
+        "y": 155,
+        "width": 132,
+        "height": 194
+      },
+      "native": {
+        "x": 47,
+        "y": 192,
+        "width": 164,
+        "height": 240
+      },
+      "fill": "#242424",
+      "stroke": "#202020",
+      "cornerRadiusReference": 2,
+      "strokeReference": 1
+    },
+    {
+      "id": "active-cover-illustration",
+      "type": "cover artwork",
+      "reference": {
+        "x": 44,
+        "y": 161,
+        "width": 120,
+        "height": 182
+      },
+      "native": {
+        "x": 55,
+        "y": 200,
+        "width": 148,
+        "height": 225
+      },
+      "fixture": true,
+      "role": "original fictional cover; aspect-fit actual book cover"
+    },
+    {
+      "id": "active-cover-cover-title",
+      "type": "text",
+      "reference": {
+        "x": 43,
+        "y": 163,
+        "width": 122,
+        "height": 40
+      },
+      "native": {
+        "x": 53,
+        "y": 202,
+        "width": 151,
+        "height": 50
+      },
+      "lines": [
+        "KERNING",
+        "& LIGATURE"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 13.86,
+      "fontSizeNative": 17,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        178.842,
+        194.92
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "active-cover-cover-author",
+      "type": "text",
+      "reference": {
+        "x": 42,
+        "y": 325,
+        "width": 124,
+        "height": 19
+      },
+      "native": {
+        "x": 52,
+        "y": 403,
+        "width": 154,
+        "height": 23
+      },
+      "lines": [
+        "A. WATT"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 11,
+      "fontSizeNative": 14,
+      "fontWeight": 400,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        337.58
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "resume-kicker",
+      "type": "text",
+      "reference": {
+        "x": 184,
+        "y": 154,
+        "width": 330,
+        "height": 25
+      },
+      "native": {
+        "x": 228,
+        "y": 191,
+        "width": 409,
+        "height": 31
+      },
+      "lines": [
+        "EN COURS"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 18,
+      "fontSizeNative": 22,
+      "fontWeight": 600,
+      "fill": "#FFFFFF",
+      "align": "start",
+      "baselinesReference": [
+        171.54
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "book-title",
+      "type": "text",
+      "reference": {
+        "x": 184,
+        "y": 181,
+        "width": 330,
+        "height": 67
+      },
+      "native": {
+        "x": 228,
+        "y": 224,
+        "width": 409,
+        "height": 83
+      },
+      "lines": [
+        "Kerning & Ligature",
+        "Edge Cases"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 30,
+      "fontSizeNative": 37,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "start",
+      "baselinesReference": [
+        205.5,
+        240.3
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "book-author",
+      "type": "text",
+      "reference": {
+        "x": 184,
+        "y": 249,
+        "width": 330,
+        "height": 29
+      },
+      "native": {
+        "x": 228,
+        "y": 309,
+        "width": 409,
+        "height": 35
+      },
+      "lines": [
+        "Avery Watt"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 22,
+      "fontSizeNative": 27,
+      "fontWeight": 400,
+      "fill": "#E2E2E2",
+      "align": "start",
+      "baselinesReference": [
+        269.66
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "book-progress-track",
+      "type": "block",
+      "reference": {
+        "x": 184,
+        "y": 285,
+        "width": 266,
+        "height": 7
+      },
+      "native": {
+        "x": 228,
+        "y": 353,
+        "width": 330,
+        "height": 9
+      },
+      "fill": "#626262",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "book-progress-fill",
+      "type": "block",
+      "reference": {
+        "x": 184,
+        "y": 285,
+        "width": 170.24,
+        "height": 7
+      },
+      "native": {
+        "x": 228,
+        "y": 353,
+        "width": 211,
+        "height": 9
+      },
+      "fill": "#FFFFFF",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "book-percent",
+      "type": "text",
+      "reference": {
+        "x": 454,
+        "y": 273,
+        "width": 60,
+        "height": 32
+      },
+      "native": {
+        "x": 563,
+        "y": 338,
+        "width": 74,
+        "height": 40
+      },
+      "lines": [
+        "64%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 22,
+      "fontSizeNative": 27,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "end",
+      "baselinesReference": [
+        295.16
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "resume-pill",
+      "type": "block",
+      "reference": {
+        "x": 184,
+        "y": 310,
+        "width": 166,
+        "height": 36
+      },
+      "native": {
+        "x": 228,
+        "y": 384,
+        "width": 206,
+        "height": 45
+      },
+      "fill": "#FFFFFF",
+      "stroke": "none",
+      "cornerRadiusReference": 18,
+      "strokeReference": 2
+    },
+    {
+      "id": "resume-play",
+      "type": "icon",
+      "reference": {
+        "x": 195,
+        "y": 318,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 242,
+        "y": 394,
+        "width": 24,
+        "height": 25
+      },
+      "icon": "play",
+      "asset": "assets/icons/20/play.svg",
+      "role": "Lecture",
+      "fill": "#202020"
+    },
+    {
+      "id": "resume-caption",
+      "type": "text",
+      "reference": {
+        "x": 221,
+        "y": 310,
+        "width": 121,
+        "height": 36
+      },
+      "native": {
+        "x": 274,
+        "y": 384,
+        "width": 150,
+        "height": 45
+      },
+      "lines": [
+        "Reprendre"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        333.32
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "time-remaining",
+      "type": "text",
+      "reference": {
+        "x": 358,
+        "y": 307,
+        "width": 156,
+        "height": 42
+      },
+      "native": {
+        "x": 444,
+        "y": 380,
+        "width": 193,
+        "height": 52
+      },
+      "lines": [
+        "Reste 3 h 12"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#FFFFFF",
+      "align": "end",
+      "baselinesReference": [
+        333.32
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "week-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 374,
+        "width": 246,
+        "height": 120
+      },
+      "native": {
+        "x": 30,
+        "y": 463,
+        "width": 305,
+        "height": 149
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-icon",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 386,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 45,
+        "y": 478,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "calendar",
+      "asset": "assets/icons/26/calendar.svg",
+      "role": "Calendrier",
+      "fill": "#202020"
+    },
+    {
+      "id": "week-label",
+      "type": "text",
+      "reference": {
+        "x": 69,
+        "y": 382,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 86,
+        "y": 473,
+        "width": 236,
+        "height": 42
+      },
+      "lines": [
+        "Cette semaine"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        404.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "week-value",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 417,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 45,
+        "y": 517,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "5 h 28"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        450.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "week-bar0",
+      "type": "block",
+      "reference": {
+        "x": 187,
+        "y": 472,
+        "width": 6,
+        "height": 10
+      },
+      "native": {
+        "x": 232,
+        "y": 585,
+        "width": 7,
+        "height": 12
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar1",
+      "type": "block",
+      "reference": {
+        "x": 197,
+        "y": 464,
+        "width": 6,
+        "height": 18
+      },
+      "native": {
+        "x": 244,
+        "y": 575,
+        "width": 8,
+        "height": 22
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar2",
+      "type": "block",
+      "reference": {
+        "x": 207,
+        "y": 469,
+        "width": 6,
+        "height": 13
+      },
+      "native": {
+        "x": 257,
+        "y": 581,
+        "width": 7,
+        "height": 16
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar3",
+      "type": "block",
+      "reference": {
+        "x": 217,
+        "y": 458,
+        "width": 6,
+        "height": 24
+      },
+      "native": {
+        "x": 269,
+        "y": 568,
+        "width": 7,
+        "height": 29
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar4",
+      "type": "block",
+      "reference": {
+        "x": 227,
+        "y": 447,
+        "width": 6,
+        "height": 35
+      },
+      "native": {
+        "x": 281,
+        "y": 554,
+        "width": 8,
+        "height": 43
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar5",
+      "type": "block",
+      "reference": {
+        "x": 237,
+        "y": 468,
+        "width": 6,
+        "height": 14
+      },
+      "native": {
+        "x": 294,
+        "y": 580,
+        "width": 7,
+        "height": 17
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "week-bar6",
+      "type": "block",
+      "reference": {
+        "x": 247,
+        "y": 474,
+        "width": 6,
+        "height": 8
+      },
+      "native": {
+        "x": 306,
+        "y": 587,
+        "width": 8,
+        "height": 10
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "streak-card",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 374,
+        "width": 246,
+        "height": 120
+      },
+      "native": {
+        "x": 349,
+        "y": 463,
+        "width": 305,
+        "height": 149
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "streak-icon",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 386,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 364,
+        "y": 478,
+        "width": 33,
+        "height": 33
+      },
+      "icon": "streak",
+      "asset": "assets/icons/26/streak.svg",
+      "role": "Série",
+      "fill": "#202020"
+    },
+    {
+      "id": "streak-label",
+      "type": "text",
+      "reference": {
+        "x": 327,
+        "y": 382,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 405,
+        "y": 473,
+        "width": 237,
+        "height": 42
+      },
+      "lines": [
+        "Série"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        404.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "streak-value",
+      "type": "text",
+      "reference": {
+        "x": 294,
+        "y": 417,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 364,
+        "y": 517,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "7 jours"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        450.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "streak-dot0",
+      "type": "indicator",
+      "reference": {
+        "x": 295,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 366,
+        "y": 581,
+        "width": 13,
+        "height": 14
+      },
+      "active": true
+    },
+    {
+      "id": "streak-dot1",
+      "type": "indicator",
+      "reference": {
+        "x": 315,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 390,
+        "y": 581,
+        "width": 14,
+        "height": 14
+      },
+      "active": true
+    },
+    {
+      "id": "streak-dot2",
+      "type": "indicator",
+      "reference": {
+        "x": 335,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 415,
+        "y": 581,
+        "width": 14,
+        "height": 14
+      },
+      "active": true
+    },
+    {
+      "id": "streak-dot3",
+      "type": "indicator",
+      "reference": {
+        "x": 355,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 440,
+        "y": 581,
+        "width": 14,
+        "height": 14
+      },
+      "active": true
+    },
+    {
+      "id": "streak-dot4",
+      "type": "indicator",
+      "reference": {
+        "x": 375,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 465,
+        "y": 581,
+        "width": 13,
+        "height": 14
+      },
+      "active": true
+    },
+    {
+      "id": "streak-dot5",
+      "type": "indicator",
+      "reference": {
+        "x": 395,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 489,
+        "y": 581,
+        "width": 14,
+        "height": 14
+      },
+      "active": false
+    },
+    {
+      "id": "streak-dot6",
+      "type": "indicator",
+      "reference": {
+        "x": 415,
+        "y": 469,
+        "width": 11,
+        "height": 11
+      },
+      "native": {
+        "x": 514,
+        "y": 581,
+        "width": 14,
+        "height": 14
+      },
+      "active": false
+    },
+    {
+      "id": "goal-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 506,
+        "width": 504,
+        "height": 108
+      },
+      "native": {
+        "x": 30,
+        "y": 627,
+        "width": 624,
+        "height": 134
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "goal-icon",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 518,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 45,
+        "y": 642,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "goal",
+      "asset": "assets/icons/26/goal.svg",
+      "role": "Objectif",
+      "fill": "#202020"
+    },
+    {
+      "id": "goal-label",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 513,
+        "width": 440,
+        "height": 33
+      },
+      "native": {
+        "x": 87,
+        "y": 636,
+        "width": 545,
+        "height": 41
+      },
+      "lines": [
+        "Objectif annuel"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 22,
+      "fontSizeNative": 27,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        535.66
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "goal-value",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 548,
+        "width": 400,
+        "height": 31
+      },
+      "native": {
+        "x": 45,
+        "y": 679,
+        "width": 495,
+        "height": 38
+      },
+      "lines": [
+        "34 / 52 livres"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 27,
+      "fontSizeNative": 33,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        571.06
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "goal-percent",
+      "type": "text",
+      "reference": {
+        "x": 441,
+        "y": 548,
+        "width": 73,
+        "height": 31
+      },
+      "native": {
+        "x": 546,
+        "y": 679,
+        "width": 91,
+        "height": 38
+      },
+      "lines": [
+        "65%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 24,
+      "fontSizeNative": 30,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        570.22
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "goal-progress-track",
+      "type": "block",
+      "reference": {
+        "x": 36,
+        "y": 592,
+        "width": 478,
+        "height": 7
+      },
+      "native": {
+        "x": 45,
+        "y": 734,
+        "width": 592,
+        "height": 8
+      },
+      "fill": "#D6D6D2",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "goal-progress-fill",
+      "type": "block",
+      "reference": {
+        "x": 36,
+        "y": 592,
+        "width": 312.538,
+        "height": 7
+      },
+      "native": {
+        "x": 45,
+        "y": 734,
+        "width": 387,
+        "height": 8
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "also-reading-label",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 633,
+        "width": 504,
+        "height": 40
+      },
+      "native": {
+        "x": 30,
+        "y": 784,
+        "width": 624,
+        "height": 50
+      },
+      "lines": [
+        "Autres lectures"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 27,
+      "fontSizeNative": 33,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        660.56
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-cover0",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 686,
+        "width": 48,
+        "height": 68
+      },
+      "native": {
+        "x": 30,
+        "y": 850,
+        "width": 59,
+        "height": 84
+      },
+      "fill": "#DFDFDA",
+      "stroke": "#202020",
+      "cornerRadiusReference": 2,
+      "strokeReference": 1
+    },
+    {
+      "id": "also-cover0-illustration",
+      "type": "cover artwork",
+      "reference": {
+        "x": 30,
+        "y": 692,
+        "width": 36,
+        "height": 56
+      },
+      "native": {
+        "x": 37,
+        "y": 857,
+        "width": 45,
+        "height": 70
+      },
+      "fixture": true,
+      "role": "original fictional cover; aspect-fit actual book cover"
+    },
+    {
+      "id": "also-cover0-cover-title",
+      "type": "text",
+      "reference": {
+        "x": 29,
+        "y": 694,
+        "width": 38,
+        "height": 19.72
+      },
+      "native": {
+        "x": 36,
+        "y": 860,
+        "width": 47,
+        "height": 24
+      },
+      "lines": [
+        "LA SAGA",
+        "TOME 1"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 5.04,
+      "fontSizeNative": 6,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        702.348,
+        708.194
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-cover0-cover-author",
+      "type": "text",
+      "reference": {
+        "x": 28,
+        "y": 730,
+        "width": 40,
+        "height": 19
+      },
+      "native": {
+        "x": 35,
+        "y": 905,
+        "width": 49,
+        "height": 23
+      },
+      "lines": [
+        "AUTEUR TEST"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 4.32,
+      "fontSizeNative": 5,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        740.71
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-title0",
+      "type": "text",
+      "reference": {
+        "x": 85,
+        "y": 687,
+        "width": 390,
+        "height": 30
+      },
+      "native": {
+        "x": 105,
+        "y": 851,
+        "width": 484,
+        "height": 37
+      },
+      "lines": [
+        "La Saga, tome 1"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 25,
+      "fontSizeNative": 31,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        709
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-author0",
+      "type": "text",
+      "reference": {
+        "x": 85,
+        "y": 721,
+        "width": 390,
+        "height": 27
+      },
+      "native": {
+        "x": 105,
+        "y": 893,
+        "width": 484,
+        "height": 34
+      },
+      "lines": [
+        "Auteur Test · 100%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        740.1
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-chevron0",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 707,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 876,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/26/chevron_right.svg",
+      "role": "Élément suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "also-rule0",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 759,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 941,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "also-cover1",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 770,
+        "width": 48,
+        "height": 68
+      },
+      "native": {
+        "x": 30,
+        "y": 954,
+        "width": 59,
+        "height": 84
+      },
+      "fill": "#242424",
+      "stroke": "#202020",
+      "cornerRadiusReference": 2,
+      "strokeReference": 1
+    },
+    {
+      "id": "also-cover1-illustration",
+      "type": "cover artwork",
+      "reference": {
+        "x": 30,
+        "y": 776,
+        "width": 36,
+        "height": 56
+      },
+      "native": {
+        "x": 37,
+        "y": 962,
+        "width": 45,
+        "height": 69
+      },
+      "fixture": true,
+      "role": "original fictional cover; aspect-fit actual book cover"
+    },
+    {
+      "id": "also-cover1-cover-title",
+      "type": "text",
+      "reference": {
+        "x": 29,
+        "y": 778,
+        "width": 38,
+        "height": 19.72
+      },
+      "native": {
+        "x": 36,
+        "y": 964,
+        "width": 47,
+        "height": 24
+      },
+      "lines": [
+        "LA SAGA",
+        "TOME 2"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 5.04,
+      "fontSizeNative": 6,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        786.348,
+        792.194
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-cover1-cover-author",
+      "type": "text",
+      "reference": {
+        "x": 28,
+        "y": 814,
+        "width": 40,
+        "height": 19
+      },
+      "native": {
+        "x": 35,
+        "y": 1009,
+        "width": 49,
+        "height": 23
+      },
+      "lines": [
+        "AUTEUR TEST"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 4.32,
+      "fontSizeNative": 5,
+      "fontWeight": 400,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        824.71
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-title1",
+      "type": "text",
+      "reference": {
+        "x": 85,
+        "y": 771,
+        "width": 390,
+        "height": 30
+      },
+      "native": {
+        "x": 105,
+        "y": 955,
+        "width": 484,
+        "height": 38
+      },
+      "lines": [
+        "La Saga, tome 2"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 25,
+      "fontSizeNative": 31,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        793
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-author1",
+      "type": "text",
+      "reference": {
+        "x": 85,
+        "y": 805,
+        "width": 390,
+        "height": 27
+      },
+      "native": {
+        "x": 105,
+        "y": 998,
+        "width": 484,
+        "height": 33
+      },
+      "lines": [
+        "Auteur Test · 12%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        824.1
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "also-chevron1",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 791,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 980,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/26/chevron_right.svg",
+      "role": "Élément suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "also-rule1",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 843,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 1045,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "sync-status-icon",
+      "type": "icon",
+      "reference": {
+        "x": 24,
+        "y": 856.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 30,
+        "y": 1061,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "wifi_off",
+      "asset": "assets/icons/26/wifi_off.svg",
+      "role": "Hors ligne",
+      "fill": "#202020"
+    },
+    {
+      "id": "sync-status",
+      "type": "text",
+      "reference": {
+        "x": 60,
+        "y": 851.333,
+        "width": 468,
+        "height": 39
+      },
+      "native": {
+        "x": 74,
+        "y": 1055,
+        "width": 580,
+        "height": 48
+      },
+      "lines": [
+        "Hors ligne · synchro 13:58"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        876.713
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 901.333,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 1117,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "nav-active-0",
+      "type": "block",
+      "reference": {
+        "x": 67,
+        "y": 902.333,
+        "width": 40,
+        "height": 3
+      },
+      "native": {
+        "x": 83,
+        "y": 1118,
+        "width": 50,
+        "height": 4
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "nav-icon-0",
+      "type": "icon",
+      "reference": {
+        "x": 74,
+        "y": 914.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 92,
+        "y": 1133,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "home",
+      "asset": "assets/icons/26/home.svg",
+      "role": "Accueil",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-0",
+      "type": "text",
+      "reference": {
+        "x": 26,
+        "y": 945.333,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 32,
+        "y": 1171,
+        "width": 151,
+        "height": 36
+      },
+      "lines": [
+        "Accueil"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        965.153
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-icon-1",
+      "type": "icon",
+      "reference": {
+        "x": 200,
+        "y": 914.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 248,
+        "y": 1133,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "library",
+      "asset": "assets/icons/26/library.svg",
+      "role": "Bibliothèque",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-1",
+      "type": "text",
+      "reference": {
+        "x": 152,
+        "y": 945.333,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 188,
+        "y": 1171,
+        "width": 152,
+        "height": 36
+      },
+      "lines": [
+        "Livres"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        965.153
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-icon-2",
+      "type": "icon",
+      "reference": {
+        "x": 326,
+        "y": 914.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 404,
+        "y": 1133,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "catalog",
+      "asset": "assets/icons/26/catalog.svg",
+      "role": "Catalogue BookOrbit",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-2",
+      "type": "text",
+      "reference": {
+        "x": 278,
+        "y": 945.333,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 344,
+        "y": 1171,
+        "width": 152,
+        "height": 36
+      },
+      "lines": [
+        "BookOrbit"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        965.153
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-icon-3",
+      "type": "icon",
+      "reference": {
+        "x": 452,
+        "y": 914.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 560,
+        "y": 1133,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "settings",
+      "asset": "assets/icons/26/settings.svg",
+      "role": "Réglages",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-3",
+      "type": "text",
+      "reference": {
+        "x": 404,
+        "y": 945.333,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 501,
+        "y": 1171,
+        "width": 151,
+        "height": 36
+      },
+      "lines": [
+        "Réglages"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        965.153
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-action",
+      "role": "Synchroniser",
+      "action": "Trigger existing BookOrbit synchronization; display actual outcome",
+      "reference": {
+        "x": 452,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 560,
+        "y": 59,
+        "width": 94,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "resume",
+      "role": "Reprendre la lecture",
+      "action": "Open active book at persisted position; pill is decorative within this hit rectangle",
+      "reference": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 220
+      },
+      "native": {
+        "x": 30,
+        "y": 176,
+        "width": 624,
+        "height": 273
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "week",
+      "role": "Cette semaine",
+      "action": "Open reading statistics week view",
+      "reference": {
+        "x": 24,
+        "y": 374,
+        "width": 246,
+        "height": 120
+      },
+      "native": {
+        "x": 30,
+        "y": 463,
+        "width": 305,
+        "height": 149
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "streak",
+      "role": "Série",
+      "action": "Open reading statistics streak detail if supported, otherwise statistics",
+      "reference": {
+        "x": 282,
+        "y": 374,
+        "width": 246,
+        "height": 120
+      },
+      "native": {
+        "x": 349,
+        "y": 463,
+        "width": 305,
+        "height": 149
+      },
+      "exception": "",
+      "focusOrder": 4
+    },
+    {
+      "id": "annual-goal",
+      "role": "Objectif annuel",
+      "action": "Open existing goal detail/settings if supported; otherwise read-only",
+      "reference": {
+        "x": 24,
+        "y": 506,
+        "width": 504,
+        "height": 108
+      },
+      "native": {
+        "x": 30,
+        "y": 627,
+        "width": 624,
+        "height": 134
+      },
+      "exception": "",
+      "focusOrder": 5
+    },
+    {
+      "id": "also-book0",
+      "role": "La Saga",
+      "action": "Open selected book at saved position",
+      "reference": {
+        "x": 24,
+        "y": 683,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 846,
+        "width": 624,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 6
+    },
+    {
+      "id": "also-book1",
+      "role": "La Saga",
+      "action": "Open selected book at saved position",
+      "reference": {
+        "x": 24,
+        "y": 767,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 950,
+        "width": 624,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 7
+    },
+    {
+      "id": "nav-home",
+      "role": "Accueil",
+      "action": "Navigate to home; retain previous destination state",
+      "reference": {
+        "x": 24,
+        "y": 901.333,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 30,
+        "y": 1117,
+        "width": 156,
+        "height": 99
+      },
+      "exception": "",
+      "focusOrder": 8
+    },
+    {
+      "id": "nav-library",
+      "role": "Livres",
+      "action": "Navigate to library; retain previous destination state",
+      "reference": {
+        "x": 150,
+        "y": 901.333,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 186,
+        "y": 1117,
+        "width": 156,
+        "height": 99
+      },
+      "exception": "",
+      "focusOrder": 9
+    },
+    {
+      "id": "nav-catalog",
+      "role": "BookOrbit",
+      "action": "Navigate to catalog; retain previous destination state",
+      "reference": {
+        "x": 276,
+        "y": 901.333,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 342,
+        "y": 1117,
+        "width": 156,
+        "height": 99
+      },
+      "exception": "",
+      "focusOrder": 10
+    },
+    {
+      "id": "nav-settings",
+      "role": "Réglages",
+      "action": "Navigate to settings; retain previous destination state",
+      "reference": {
+        "x": 402,
+        "y": 901.333,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 498,
+        "y": 1117,
+        "width": 156,
+        "height": 99
+      },
+      "exception": "",
+      "focusOrder": 11
+    }
+  ]
+}

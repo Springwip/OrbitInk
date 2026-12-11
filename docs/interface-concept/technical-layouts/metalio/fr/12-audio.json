@@ -1,0 +1,912 @@
+{
+  "revision": "R3",
+  "screen": "12-audio",
+  "device": "metalio",
+  "locale": "fr",
+  "variant": "normal",
+  "canvas": {
+    "w": 684,
+    "h": 1216
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 981.333
+  },
+  "scale": 1.2391304347826086,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 981.333
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 684,
+        "height": 1216
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 30,
+        "y": 7,
+        "width": 161,
+        "height": 40
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 498,
+        "y": 15,
+        "width": 25,
+        "height": 25
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 533,
+        "y": 7,
+        "width": 72,
+        "height": 40
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 15,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 55,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "header-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 53,
+        "y": 89,
+        "width": 33,
+        "height": 32
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Retour",
+      "fill": "#202020"
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "native": {
+        "x": 129,
+        "y": 64,
+        "width": 525,
+        "height": 69
+      },
+      "lines": [
+        "Livre audio"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 50,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "screen-subtitle",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 106,
+        "width": 424,
+        "height": 25
+      },
+      "native": {
+        "x": 129,
+        "y": 131,
+        "width": 525,
+        "height": 31
+      },
+      "lines": [
+        "Concept Metalio uniquement"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        123.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-cover",
+      "type": "block",
+      "reference": {
+        "x": 162,
+        "y": 160,
+        "width": 228,
+        "height": 304
+      },
+      "native": {
+        "x": 201,
+        "y": 198,
+        "width": 282,
+        "height": 377
+      },
+      "fill": "#242424",
+      "stroke": "#202020",
+      "cornerRadiusReference": 2,
+      "strokeReference": 1
+    },
+    {
+      "id": "audio-cover-illustration",
+      "type": "cover artwork",
+      "reference": {
+        "x": 168,
+        "y": 166,
+        "width": 216,
+        "height": 292
+      },
+      "native": {
+        "x": 208,
+        "y": 206,
+        "width": 268,
+        "height": 362
+      },
+      "fixture": true,
+      "role": "original fictional cover; aspect-fit actual book cover"
+    },
+    {
+      "id": "audio-cover-cover-title",
+      "type": "text",
+      "reference": {
+        "x": 167,
+        "y": 168,
+        "width": 218,
+        "height": 40
+      },
+      "native": {
+        "x": 207,
+        "y": 208,
+        "width": 270,
+        "height": 50
+      },
+      "lines": [
+        "KERNING",
+        "& LIGATURE"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 14,
+      "fontSizeNative": 17,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        183.8,
+        200.04
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-cover-cover-author",
+      "type": "text",
+      "reference": {
+        "x": 166,
+        "y": 440,
+        "width": 220,
+        "height": 19
+      },
+      "native": {
+        "x": 206,
+        "y": 545,
+        "width": 272,
+        "height": 24
+      },
+      "lines": [
+        "A. WATT"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 11,
+      "fontSizeNative": 14,
+      "fontWeight": 400,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        452.58
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-title",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 480,
+        "width": 504,
+        "height": 75
+      },
+      "native": {
+        "x": 30,
+        "y": 595,
+        "width": 624,
+        "height": 93
+      },
+      "lines": [
+        "Kerning & Ligature",
+        "Edge Cases"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 33,
+      "fontSizeNative": 41,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        507.6,
+        545.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-author",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 559,
+        "width": 504,
+        "height": 32
+      },
+      "native": {
+        "x": 30,
+        "y": 693,
+        "width": 624,
+        "height": 39
+      },
+      "lines": [
+        "Avery Watt"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 24,
+      "fontSizeNative": 30,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "middle",
+      "baselinesReference": [
+        581.72
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-chapter",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 610,
+        "width": 504,
+        "height": 38
+      },
+      "native": {
+        "x": 30,
+        "y": 756,
+        "width": 624,
+        "height": 47
+      },
+      "lines": [
+        "Chapitre 18"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 25,
+      "fontSizeNative": 31,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        636
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-progress-track",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 659,
+        "width": 504,
+        "height": 7
+      },
+      "native": {
+        "x": 30,
+        "y": 817,
+        "width": 624,
+        "height": 8
+      },
+      "fill": "#D6D6D2",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-progress-fill",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 659,
+        "width": 322.56,
+        "height": 7
+      },
+      "native": {
+        "x": 30,
+        "y": 817,
+        "width": 399,
+        "height": 8
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 2,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-elapsed",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 675,
+        "width": 180,
+        "height": 33
+      },
+      "native": {
+        "x": 30,
+        "y": 836,
+        "width": 223,
+        "height": 41
+      },
+      "lines": [
+        "18:42"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        697.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-duration",
+      "type": "text",
+      "reference": {
+        "x": 360,
+        "y": 675,
+        "width": 168,
+        "height": 33
+      },
+      "native": {
+        "x": 446,
+        "y": 836,
+        "width": 208,
+        "height": 41
+      },
+      "lines": [
+        "29:13"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        697.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-control-bg0",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 30,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-control-icon0",
+      "type": "icon",
+      "reference": {
+        "x": 91,
+        "y": 740,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 113,
+        "y": 917,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "previous",
+      "asset": "assets/icons/26/previous.svg",
+      "role": "Chapitre précédent",
+      "fill": "#202020"
+    },
+    {
+      "id": "audio-control-label0",
+      "type": "text",
+      "reference": {
+        "x": 28,
+        "y": 772,
+        "width": 152,
+        "height": 34
+      },
+      "native": {
+        "x": 35,
+        "y": 957,
+        "width": 188,
+        "height": 42
+      },
+      "lines": [
+        "Précédent"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        794.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-control-bg1",
+      "type": "block",
+      "reference": {
+        "x": 196,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 243,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "fill": "#202020",
+      "stroke": "#202020",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-control-icon1",
+      "type": "icon",
+      "reference": {
+        "x": 263,
+        "y": 740,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 326,
+        "y": 917,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "play",
+      "asset": "assets/icons/26/play.svg",
+      "role": "Lecture",
+      "fill": "#FFFFFF"
+    },
+    {
+      "id": "audio-control-label1",
+      "type": "text",
+      "reference": {
+        "x": 200,
+        "y": 772,
+        "width": 152,
+        "height": 34
+      },
+      "native": {
+        "x": 248,
+        "y": 957,
+        "width": 188,
+        "height": 42
+      },
+      "lines": [
+        "Lecture"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        794.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-control-bg2",
+      "type": "block",
+      "reference": {
+        "x": 368,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 456,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-control-icon2",
+      "type": "icon",
+      "reference": {
+        "x": 435,
+        "y": 740,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 539,
+        "y": 917,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "next",
+      "asset": "assets/icons/26/next.svg",
+      "role": "Chapitre suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "audio-control-label2",
+      "type": "text",
+      "reference": {
+        "x": 372,
+        "y": 772,
+        "width": 152,
+        "height": 34
+      },
+      "native": {
+        "x": 461,
+        "y": 957,
+        "width": 188,
+        "height": 42
+      },
+      "lines": [
+        "Suivant"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        794.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "audio-chapters-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 830,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1028,
+        "width": 624,
+        "height": 95
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "audio-chapters-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 855,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 47,
+        "y": 1059,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "chapters",
+      "asset": "assets/icons/26/chapters.svg",
+      "role": "Chapitres",
+      "fill": "#202020"
+    },
+    {
+      "id": "audio-chapters-label",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 834,
+        "width": 446,
+        "height": 68
+      },
+      "native": {
+        "x": 89,
+        "y": 1033,
+        "width": 553,
+        "height": 85
+      },
+      "lines": [
+        "Chapitres"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        874.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-back",
+      "role": "Retour",
+      "action": "Return to previous screen and focus",
+      "reference": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 59,
+        "width": 94,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "audio-seek",
+      "role": "Seek",
+      "action": "Seek only if supported",
+      "reference": {
+        "x": 24,
+        "y": 638,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 791,
+        "width": 624,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "audio-control0",
+      "role": "Précédent",
+      "action": "Existing supported playback previous",
+      "reference": {
+        "x": 24,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 30,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "audio-control1",
+      "role": "Lecture",
+      "action": "Existing supported playback play",
+      "reference": {
+        "x": 196,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 243,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "exception": "",
+      "focusOrder": 4
+    },
+    {
+      "id": "audio-control2",
+      "role": "Suivant",
+      "action": "Existing supported playback next",
+      "reference": {
+        "x": 368,
+        "y": 730,
+        "width": 160,
+        "height": 84
+      },
+      "native": {
+        "x": 456,
+        "y": 905,
+        "width": 198,
+        "height": 104
+      },
+      "exception": "",
+      "focusOrder": 5
+    },
+    {
+      "id": "audio-chapters",
+      "role": "Chapitres",
+      "action": "Open real chapter list",
+      "reference": {
+        "x": 24,
+        "y": 830,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1028,
+        "width": 624,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 6
+    }
+  ]
+}

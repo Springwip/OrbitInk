@@ -1,0 +1,930 @@
+{
+  "revision": "R3",
+  "screen": "09-annotations",
+  "device": "metalio",
+  "locale": "fr",
+  "variant": "normal",
+  "canvas": {
+    "w": 684,
+    "h": 1216
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 981.333
+  },
+  "scale": 1.2391304347826086,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 981.333
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 684,
+        "height": 1216
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 30,
+        "y": 7,
+        "width": 161,
+        "height": 40
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 498,
+        "y": 15,
+        "width": 25,
+        "height": 25
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 533,
+        "y": 7,
+        "width": 72,
+        "height": 40
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 15,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 55,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "header-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 53,
+        "y": 89,
+        "width": 33,
+        "height": 32
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Retour",
+      "fill": "#202020"
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "native": {
+        "x": 129,
+        "y": 64,
+        "width": 525,
+        "height": 69
+      },
+      "lines": [
+        "Annotations"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 50,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation-type-bg-0",
+      "type": "block",
+      "reference": {
+        "x": 26,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 32,
+        "y": 164,
+        "width": 203,
+        "height": 94
+      },
+      "fill": "#202020",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation-type-text-0",
+      "type": "text",
+      "reference": {
+        "x": 31,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 38,
+        "y": 171,
+        "width": 191,
+        "height": 79
+      },
+      "lines": [
+        "Signets"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation-type-bg-1",
+      "type": "block",
+      "reference": {
+        "x": 194,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 240,
+        "y": 164,
+        "width": 204,
+        "height": 94
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation-type-text-1",
+      "type": "text",
+      "reference": {
+        "x": 199,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 247,
+        "y": 171,
+        "width": 190,
+        "height": 79
+      },
+      "lines": [
+        "Surlignés"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation-type-bg-2",
+      "type": "block",
+      "reference": {
+        "x": 362,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 449,
+        "y": 164,
+        "width": 203,
+        "height": 94
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation-type-text-2",
+      "type": "text",
+      "reference": {
+        "x": 367,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 455,
+        "y": 171,
+        "width": 191,
+        "height": 79
+      },
+      "lines": [
+        "Extraits"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 26,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation0-icon",
+      "type": "icon",
+      "reference": {
+        "x": 28,
+        "y": 261,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 35,
+        "y": 323,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "bookmark",
+      "asset": "assets/icons/26/bookmark.svg",
+      "role": "Signet",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation0-title",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 231,
+        "width": 410,
+        "height": 33
+      },
+      "native": {
+        "x": 87,
+        "y": 286,
+        "width": 508,
+        "height": 41
+      },
+      "lines": [
+        "Chapitre 3"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        254.78
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation0-sub",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 266,
+        "width": 410,
+        "height": 51
+      },
+      "native": {
+        "x": 87,
+        "y": 330,
+        "width": 508,
+        "height": 63
+      },
+      "lines": [
+        "Le début du voyage…"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        296.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation0-chevron",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 261,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 323,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/26/chevron_right.svg",
+      "role": "Élément suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation0-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 320,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 397,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation1-icon",
+      "type": "icon",
+      "reference": {
+        "x": 28,
+        "y": 365,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 35,
+        "y": 452,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "bookmark",
+      "asset": "assets/icons/26/bookmark.svg",
+      "role": "Signet",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation1-title",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 335,
+        "width": 410,
+        "height": 33
+      },
+      "native": {
+        "x": 87,
+        "y": 415,
+        "width": 508,
+        "height": 41
+      },
+      "lines": [
+        "Chapitre 8"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        358.78
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation1-sub",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 370,
+        "width": 410,
+        "height": 51
+      },
+      "native": {
+        "x": 87,
+        "y": 458,
+        "width": 508,
+        "height": 64
+      },
+      "lines": [
+        "Une découverte inattendue…"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        400.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation1-chevron",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 365,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 452,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/26/chevron_right.svg",
+      "role": "Élément suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation1-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 424,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 525,
+        "width": 624,
+        "height": 3
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation2-icon",
+      "type": "icon",
+      "reference": {
+        "x": 28,
+        "y": 469,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 35,
+        "y": 581,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "bookmark",
+      "asset": "assets/icons/26/bookmark.svg",
+      "role": "Signet",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation2-title",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 439,
+        "width": 410,
+        "height": 33
+      },
+      "native": {
+        "x": 87,
+        "y": 544,
+        "width": 508,
+        "height": 41
+      },
+      "lines": [
+        "Chapitre 18"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        462.78
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation2-sub",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 474,
+        "width": 410,
+        "height": 51
+      },
+      "native": {
+        "x": 87,
+        "y": 587,
+        "width": 508,
+        "height": 64
+      },
+      "lines": [
+        "Le temps semblait suspendu…"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        504.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "annotation2-chevron",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 469,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 581,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/26/chevron_right.svg",
+      "role": "Élément suivant",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation2-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 528,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 654,
+        "width": 624,
+        "height": 3
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation-back-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 881.333,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1092,
+        "width": 624,
+        "height": 94
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "annotation-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 906.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 47,
+        "y": 1123,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Retour",
+      "fill": "#202020"
+    },
+    {
+      "id": "annotation-back-label",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 885.333,
+        "width": 446,
+        "height": 68
+      },
+      "native": {
+        "x": 89,
+        "y": 1097,
+        "width": 553,
+        "height": 84
+      },
+      "lines": [
+        "Retour à la lecture"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        925.773
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-back",
+      "role": "Retour",
+      "action": "Return to previous screen and focus",
+      "reference": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 59,
+        "width": 94,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "annotation-type-0",
+      "role": "Signets",
+      "action": "Select Signets; preserve view and filter",
+      "reference": {
+        "x": 24,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 164,
+        "width": 208,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "annotation-type-1",
+      "role": "Surlignés",
+      "action": "Select Surlignés; preserve view and filter",
+      "reference": {
+        "x": 192,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 238,
+        "y": 164,
+        "width": 208,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "annotation-type-2",
+      "role": "Extraits",
+      "action": "Select Extraits; preserve view and filter",
+      "reference": {
+        "x": 360,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 446,
+        "y": 164,
+        "width": 208,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 4
+    },
+    {
+      "id": "annotation0",
+      "role": "Chapitre 3",
+      "action": "Jump to saved book position",
+      "reference": {
+        "x": 24,
+        "y": 226,
+        "width": 504,
+        "height": 96
+      },
+      "native": {
+        "x": 30,
+        "y": 280,
+        "width": 624,
+        "height": 119
+      },
+      "exception": "",
+      "focusOrder": 5
+    },
+    {
+      "id": "annotation1",
+      "role": "Chapitre 8",
+      "action": "Jump to saved book position",
+      "reference": {
+        "x": 24,
+        "y": 330,
+        "width": 504,
+        "height": 96
+      },
+      "native": {
+        "x": 30,
+        "y": 409,
+        "width": 624,
+        "height": 119
+      },
+      "exception": "",
+      "focusOrder": 6
+    },
+    {
+      "id": "annotation2",
+      "role": "Chapitre 18",
+      "action": "Jump to saved book position",
+      "reference": {
+        "x": 24,
+        "y": 434,
+        "width": 504,
+        "height": 96
+      },
+      "native": {
+        "x": 30,
+        "y": 538,
+        "width": 624,
+        "height": 119
+      },
+      "exception": "",
+      "focusOrder": 7
+    },
+    {
+      "id": "annotation-back",
+      "role": "Retour à la lecture",
+      "action": "Restore previous reading context",
+      "reference": {
+        "x": 24,
+        "y": 881.333,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1092,
+        "width": 624,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 8
+    }
+  ]
+}

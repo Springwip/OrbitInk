@@ -1,0 +1,1079 @@
+{
+  "revision": "R3",
+  "screen": "08-diagnostics",
+  "device": "metalio",
+  "locale": "fr",
+  "variant": "error",
+  "canvas": {
+    "w": 684,
+    "h": 1216
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 981.333
+  },
+  "scale": 1.2391304347826086,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 981.333
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 684,
+        "height": 1216
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 30,
+        "y": 7,
+        "width": 161,
+        "height": 40
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 498,
+        "y": 15,
+        "width": 25,
+        "height": 25
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 533,
+        "y": 7,
+        "width": 72,
+        "height": 40
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 615,
+        "y": 15,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 55,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "header-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 53,
+        "y": 89,
+        "width": 33,
+        "height": 32
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Retour",
+      "fill": "#202020"
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "native": {
+        "x": 129,
+        "y": 64,
+        "width": 525,
+        "height": 69
+      },
+      "lines": [
+        "Diagnostics"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 50,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "health-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 132,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 164,
+        "width": 624,
+        "height": 94
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "health-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 157,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 47,
+        "y": 195,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "warning",
+      "asset": "assets/icons/26/warning.svg",
+      "role": "Avertissement",
+      "fill": "#202020"
+    },
+    {
+      "id": "health-label",
+      "type": "text",
+      "reference": {
+        "x": 78,
+        "y": 136,
+        "width": 438,
+        "height": 68
+      },
+      "native": {
+        "x": 97,
+        "y": 169,
+        "width": 542,
+        "height": 84
+      },
+      "lines": [
+        "Erreur de synchro · détails"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        177.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "battery-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 220,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 30,
+        "y": 273,
+        "width": 305,
+        "height": 143
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "battery-icon",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 232,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 45,
+        "y": 287,
+        "width": 32,
+        "height": 33
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "battery-label",
+      "type": "text",
+      "reference": {
+        "x": 69,
+        "y": 228,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 86,
+        "y": 283,
+        "width": 236,
+        "height": 42
+      },
+      "lines": [
+        "Batterie"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        250.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "battery-value",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 263,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 45,
+        "y": 326,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        296.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "flash-card",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 220,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 349,
+        "y": 273,
+        "width": 305,
+        "height": 143
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "flash-icon",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 232,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 364,
+        "y": 287,
+        "width": 33,
+        "height": 33
+      },
+      "icon": "storage",
+      "asset": "assets/icons/26/storage.svg",
+      "role": "Stockage",
+      "fill": "#202020"
+    },
+    {
+      "id": "flash-label",
+      "type": "text",
+      "reference": {
+        "x": 327,
+        "y": 228,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 405,
+        "y": 283,
+        "width": 237,
+        "height": 42
+      },
+      "lines": [
+        "Flash"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        250.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "flash-value",
+      "type": "text",
+      "reference": {
+        "x": 294,
+        "y": 263,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 364,
+        "y": 326,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "92.4%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        296.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "ram-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 348,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 30,
+        "y": 431,
+        "width": 305,
+        "height": 144
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "ram-icon",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 360,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 45,
+        "y": 446,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "memory",
+      "asset": "assets/icons/26/memory.svg",
+      "role": "Mémoire",
+      "fill": "#202020"
+    },
+    {
+      "id": "ram-label",
+      "type": "text",
+      "reference": {
+        "x": 69,
+        "y": 356,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 86,
+        "y": 441,
+        "width": 236,
+        "height": 42
+      },
+      "lines": [
+        "RAM libre"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        378.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "ram-value",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 391,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 45,
+        "y": 485,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "157 Kio"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        424.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "psram-card",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 348,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 349,
+        "y": 431,
+        "width": 305,
+        "height": 144
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "psram-icon",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 360,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 364,
+        "y": 446,
+        "width": 33,
+        "height": 32
+      },
+      "icon": "memory",
+      "asset": "assets/icons/26/memory.svg",
+      "role": "Mémoire",
+      "fill": "#202020"
+    },
+    {
+      "id": "psram-label",
+      "type": "text",
+      "reference": {
+        "x": 327,
+        "y": 356,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 405,
+        "y": 441,
+        "width": 237,
+        "height": 42
+      },
+      "lines": [
+        "PSRAM"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        378.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "psram-value",
+      "type": "text",
+      "reference": {
+        "x": 294,
+        "y": 391,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 364,
+        "y": 485,
+        "width": 275,
+        "height": 57
+      },
+      "lines": [
+        "4.2 Mio"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 46,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        424.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "vcom-icon",
+      "type": "icon",
+      "reference": {
+        "x": 28,
+        "y": 501,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 35,
+        "y": 621,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "check",
+      "asset": "assets/icons/26/check.svg",
+      "role": "Validé",
+      "fill": "#202020"
+    },
+    {
+      "id": "vcom-title",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 481,
+        "width": 330,
+        "height": 66
+      },
+      "native": {
+        "x": 87,
+        "y": 596,
+        "width": 409,
+        "height": 82
+      },
+      "lines": [
+        "VCOM"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        521.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "vcom-value",
+      "type": "text",
+      "reference": {
+        "x": 400,
+        "y": 481,
+        "width": 128,
+        "height": 66
+      },
+      "native": {
+        "x": 496,
+        "y": 596,
+        "width": 158,
+        "height": 82
+      },
+      "lines": [
+        "3 / 3"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 22,
+      "fontSizeNative": 27,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        520.16
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "vcom-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 550,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 682,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "sync-icon",
+      "type": "icon",
+      "reference": {
+        "x": 28,
+        "y": 581,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 35,
+        "y": 720,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "error",
+      "asset": "assets/icons/26/error.svg",
+      "role": "Erreur",
+      "fill": "#202020"
+    },
+    {
+      "id": "sync-title",
+      "type": "text",
+      "reference": {
+        "x": 70,
+        "y": 561,
+        "width": 330,
+        "height": 66
+      },
+      "native": {
+        "x": 87,
+        "y": 695,
+        "width": 409,
+        "height": 82
+      },
+      "lines": [
+        "BookOrbit"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 26,
+      "fontSizeNative": 32,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        601.28
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "sync-value",
+      "type": "text",
+      "reference": {
+        "x": 400,
+        "y": 561,
+        "width": 128,
+        "height": 66
+      },
+      "native": {
+        "x": 496,
+        "y": 695,
+        "width": 158,
+        "height": 82
+      },
+      "lines": [
+        "Erreur"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 22,
+      "fontSizeNative": 27,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        600.16
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "sync-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 630,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 30,
+        "y": 781,
+        "width": 624,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "export-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 881.333,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1092,
+        "width": 305,
+        "height": 94
+      },
+      "fill": "#202020",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "export-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 906.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 47,
+        "y": 1123,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "export",
+      "asset": "assets/icons/26/export.svg",
+      "role": "Exporter",
+      "fill": "#FFFFFF"
+    },
+    {
+      "id": "export-label",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 885.333,
+        "width": 188,
+        "height": 68
+      },
+      "native": {
+        "x": 89,
+        "y": 1097,
+        "width": 233,
+        "height": 84
+      },
+      "lines": [
+        "Exporter"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 600,
+      "fill": "#FFFFFF",
+      "align": "start",
+      "baselinesReference": [
+        925.773
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "benchmarks-bg",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 881.333,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 349,
+        "y": 1092,
+        "width": 305,
+        "height": 94
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "benchmarks-icon",
+      "type": "icon",
+      "reference": {
+        "x": 296,
+        "y": 906.333,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 367,
+        "y": 1123,
+        "width": 32,
+        "height": 32
+      },
+      "icon": "benchmark",
+      "asset": "assets/icons/26/benchmark.svg",
+      "role": "Banc d’essai",
+      "fill": "#202020"
+    },
+    {
+      "id": "benchmarks-label",
+      "type": "text",
+      "reference": {
+        "x": 330,
+        "y": 885.333,
+        "width": 188,
+        "height": 68
+      },
+      "native": {
+        "x": 409,
+        "y": 1097,
+        "width": 233,
+        "height": 84
+      },
+      "lines": [
+        "Tests"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 29,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        925.773
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-back",
+      "role": "Retour",
+      "action": "Return to previous screen and focus",
+      "reference": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 59,
+        "width": 94,
+        "height": 95
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "diagnostic-details",
+      "role": "Device summary",
+      "action": "Open existing detailed diagnostics",
+      "reference": {
+        "x": 24,
+        "y": 132,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 164,
+        "width": 624,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "export",
+      "role": "Exporter",
+      "action": "Export actual diagnostic report",
+      "reference": {
+        "x": 24,
+        "y": 881.333,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 30,
+        "y": 1092,
+        "width": 305,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "benchmarks",
+      "role": "Tests",
+      "action": "Open existing benchmark controls",
+      "reference": {
+        "x": 282,
+        "y": 881.333,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 349,
+        "y": 1092,
+        "width": 305,
+        "height": 94
+      },
+      "exception": "",
+      "focusOrder": 4
+    }
+  ]
+}

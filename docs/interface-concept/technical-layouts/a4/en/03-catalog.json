@@ -1,0 +1,1516 @@
+{
+  "revision": "R3",
+  "screen": "03-catalog",
+  "device": "a4",
+  "locale": "en",
+  "variant": "normal",
+  "canvas": {
+    "w": 552,
+    "h": 768
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 768
+  },
+  "scale": 1,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Battery",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 52,
+        "width": 504,
+        "height": 55
+      },
+      "native": {
+        "x": 24,
+        "y": 52,
+        "width": 504,
+        "height": 55
+      },
+      "lines": [
+        "BookOrbit"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 40,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "screen-subtitle",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 106,
+        "width": 504,
+        "height": 25
+      },
+      "native": {
+        "x": 24,
+        "y": 106,
+        "width": 504,
+        "height": 25
+      },
+      "lines": [
+        "Browse, discover, sync"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        123.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "catalog-search-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "catalog-search-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 167,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 38,
+        "y": 167,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "search",
+      "asset": "assets/icons/26/search.svg",
+      "role": "Search",
+      "fill": "#202020"
+    },
+    {
+      "id": "catalog-search-label",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 146,
+        "width": 446,
+        "height": 68
+      },
+      "native": {
+        "x": 72,
+        "y": 146,
+        "width": 446,
+        "height": 68
+      },
+      "lines": [
+        "Search the catalog"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        186.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-card0",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "category-icon0",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 254,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 36,
+        "y": 254,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "authors",
+      "asset": "assets/icons/26/authors.svg",
+      "role": "Authors",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-title0",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 234,
+        "width": 188,
+        "height": 35
+      },
+      "native": {
+        "x": 72,
+        "y": 234,
+        "width": 188,
+        "height": 35
+      },
+      "lines": [
+        "Authors"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        257.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-count0",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 270,
+        "width": 145,
+        "height": 29
+      },
+      "native": {
+        "x": 72,
+        "y": 270,
+        "width": 145,
+        "height": 29
+      },
+      "lines": [
+        "248"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        289.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-arrow0",
+      "type": "icon",
+      "reference": {
+        "x": 236,
+        "y": 273,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 236,
+        "y": 273,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/20/chevron_right.svg",
+      "role": "Next item",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-card1",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 282,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "category-icon1",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 254,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 294,
+        "y": 254,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "series",
+      "asset": "assets/icons/26/series.svg",
+      "role": "Series",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-title1",
+      "type": "text",
+      "reference": {
+        "x": 330,
+        "y": 234,
+        "width": 188,
+        "height": 35
+      },
+      "native": {
+        "x": 330,
+        "y": 234,
+        "width": 188,
+        "height": 35
+      },
+      "lines": [
+        "Series"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        257.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-count1",
+      "type": "text",
+      "reference": {
+        "x": 330,
+        "y": 270,
+        "width": 145,
+        "height": 29
+      },
+      "native": {
+        "x": 330,
+        "y": 270,
+        "width": 145,
+        "height": 29
+      },
+      "lines": [
+        "74"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        289.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-arrow1",
+      "type": "icon",
+      "reference": {
+        "x": 494,
+        "y": 273,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 494,
+        "y": 273,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/20/chevron_right.svg",
+      "role": "Next item",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-card2",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "category-icon2",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 342,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 36,
+        "y": 342,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "collections",
+      "asset": "assets/icons/26/collections.svg",
+      "role": "Collections",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-title2",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 322,
+        "width": 188,
+        "height": 35
+      },
+      "native": {
+        "x": 72,
+        "y": 322,
+        "width": 188,
+        "height": 35
+      },
+      "lines": [
+        "Collections"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        345.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-count2",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 358,
+        "width": 145,
+        "height": 29
+      },
+      "native": {
+        "x": 72,
+        "y": 358,
+        "width": 145,
+        "height": 29
+      },
+      "lines": [
+        "12"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        377.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-arrow2",
+      "type": "icon",
+      "reference": {
+        "x": 236,
+        "y": 361,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 236,
+        "y": 361,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/20/chevron_right.svg",
+      "role": "Next item",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-card3",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 282,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 7,
+      "strokeReference": 2
+    },
+    {
+      "id": "category-icon3",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 342,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 294,
+        "y": 342,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "smartscopes",
+      "asset": "assets/icons/26/smartscopes.svg",
+      "role": "SmartScopes",
+      "fill": "#202020"
+    },
+    {
+      "id": "category-title3",
+      "type": "text",
+      "reference": {
+        "x": 330,
+        "y": 322,
+        "width": 188,
+        "height": 35
+      },
+      "native": {
+        "x": 330,
+        "y": 322,
+        "width": 188,
+        "height": 35
+      },
+      "lines": [
+        "SmartScopes"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        345.94
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-count3",
+      "type": "text",
+      "reference": {
+        "x": 330,
+        "y": 358,
+        "width": 145,
+        "height": 29
+      },
+      "native": {
+        "x": 330,
+        "y": 358,
+        "width": 145,
+        "height": 29
+      },
+      "lines": [
+        "6"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        377.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "category-arrow3",
+      "type": "icon",
+      "reference": {
+        "x": 494,
+        "y": 361,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 494,
+        "y": 361,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "chevron_right",
+      "asset": "assets/icons/20/chevron_right.svg",
+      "role": "Next item",
+      "fill": "#202020"
+    },
+    {
+      "id": "recent-heading",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 408,
+        "width": 504,
+        "height": 40
+      },
+      "native": {
+        "x": 24,
+        "y": 408,
+        "width": 504,
+        "height": 40
+      },
+      "lines": [
+        "Recently added"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 28,
+      "fontSizeNative": 28,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        435.84
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "recent-cover0",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 452,
+        "width": 54,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 452,
+        "width": 54,
+        "height": 76
+      },
+      "fill": "#DFDFDA",
+      "stroke": "#202020",
+      "cornerRadiusReference": 2,
+      "strokeReference": 1
+    },
+    {
+      "id": "recent-cover0-illustration",
+      "type": "cover artwork",
+      "reference": {
+        "x": 30,
+        "y": 458,
+        "width": 42,
+        "height": 64
+      },
+      "native": {
+        "x": 30,
+        "y": 458,
+        "width": 42,
+        "height": 64
+      },
+      "fixture": true,
+      "role": "original fictional cover; aspect-fit actual book cover"
+    },
+    {
+      "id": "recent-cover0-cover-title",
+      "type": "text",
+      "reference": {
+        "x": 29,
+        "y": 460,
+        "width": 44,
+        "height": 22.04
+      },
+      "native": {
+        "x": 29,
+        "y": 460,
+        "width": 44,
+        "height": 22
+      },
+      "lines": [
+        "THE ELEMENTS",
+        "OF STYLE"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 5.67,
+      "fontSizeNative": 6,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        469.319,
+        475.896
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "recent-cover0-cover-author",
+      "type": "text",
+      "reference": {
+        "x": 28,
+        "y": 504,
+        "width": 46,
+        "height": 19
+      },
+      "native": {
+        "x": 28,
+        "y": 504,
+        "width": 46,
+        "height": 19
+      },
+      "lines": [
+        "STRUNK"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 4.859999999999999,
+      "fontSizeNative": 5,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        514.861
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "recent-title0",
+      "type": "text",
+      "reference": {
+        "x": 91,
+        "y": 456,
+        "width": 343,
+        "height": 32
+      },
+      "native": {
+        "x": 91,
+        "y": 456,
+        "width": 343,
+        "height": 32
+      },
+      "lines": [
+        "The Elements of Style"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 24,
+      "fontSizeNative": 24,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        478.72
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "recent-author0",
+      "type": "text",
+      "reference": {
+        "x": 91,
+        "y": 490,
+        "width": 343,
+        "height": 28
+      },
+      "native": {
+        "x": 91,
+        "y": 490,
+        "width": 343,
+        "height": 28
+      },
+      "lines": [
+        "Strunk & White"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        509.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "download-bg0",
+      "type": "block",
+      "reference": {
+        "x": 452,
+        "y": 452,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 452,
+        "y": 452,
+        "width": 76,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "download-icon0",
+      "type": "icon",
+      "reference": {
+        "x": 477,
+        "y": 477,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 477,
+        "y": 477,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "download",
+      "asset": "assets/icons/26/download.svg",
+      "role": "Download",
+      "fill": "#202020"
+    },
+    {
+      "id": "all-categories-bg",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 594,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 594,
+        "width": 504,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#202020",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "all-categories-icon",
+      "type": "icon",
+      "reference": {
+        "x": 38,
+        "y": 619,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 38,
+        "y": 619,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "list",
+      "asset": "assets/icons/26/list.svg",
+      "role": "List view",
+      "fill": "#202020"
+    },
+    {
+      "id": "all-categories-label",
+      "type": "text",
+      "reference": {
+        "x": 72,
+        "y": 598,
+        "width": 446,
+        "height": 68
+      },
+      "native": {
+        "x": 72,
+        "y": 598,
+        "width": 446,
+        "height": 68
+      },
+      "lines": [
+        "All categories"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        638.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 688,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 24,
+        "y": 688,
+        "width": 504,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "nav-icon-0",
+      "type": "icon",
+      "reference": {
+        "x": 74,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 74,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "home",
+      "asset": "assets/icons/26/home.svg",
+      "role": "Home",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-0",
+      "type": "text",
+      "reference": {
+        "x": 26,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 26,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "lines": [
+        "Home"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        751.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-icon-1",
+      "type": "icon",
+      "reference": {
+        "x": 200,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 200,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "library",
+      "asset": "assets/icons/26/library.svg",
+      "role": "Library",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-1",
+      "type": "text",
+      "reference": {
+        "x": 152,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 152,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "lines": [
+        "Library"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        751.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-active-2",
+      "type": "block",
+      "reference": {
+        "x": 319,
+        "y": 689,
+        "width": 40,
+        "height": 3
+      },
+      "native": {
+        "x": 319,
+        "y": 689,
+        "width": 40,
+        "height": 3
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "nav-icon-2",
+      "type": "icon",
+      "reference": {
+        "x": 326,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 326,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "catalog",
+      "asset": "assets/icons/26/catalog.svg",
+      "role": "BookOrbit catalog",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-2",
+      "type": "text",
+      "reference": {
+        "x": 278,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 278,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "lines": [
+        "BookOrbit"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        751.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "nav-icon-3",
+      "type": "icon",
+      "reference": {
+        "x": 452,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 452,
+        "y": 701,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "settings",
+      "asset": "assets/icons/26/settings.svg",
+      "role": "Settings",
+      "fill": "#202020"
+    },
+    {
+      "id": "nav-label-3",
+      "type": "text",
+      "reference": {
+        "x": 404,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "native": {
+        "x": 404,
+        "y": 732,
+        "width": 122,
+        "height": 29
+      },
+      "lines": [
+        "Settings"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 400,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        751.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "catalog-search",
+      "role": "Search the catalog",
+      "action": "Open existing remote search",
+      "reference": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 142,
+        "width": 504,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "category0",
+      "role": "Authors",
+      "action": "Open existing facet list; counts from response",
+      "reference": {
+        "x": 24,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "category1",
+      "role": "Series",
+      "action": "Open existing facet list; counts from response",
+      "reference": {
+        "x": 282,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 282,
+        "y": 230,
+        "width": 246,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "category2",
+      "role": "Collections",
+      "action": "Open existing facet list; counts from response",
+      "reference": {
+        "x": 24,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 4
+    },
+    {
+      "id": "category3",
+      "role": "SmartScopes",
+      "action": "Open existing facet list; counts from response",
+      "reference": {
+        "x": 282,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "native": {
+        "x": 282,
+        "y": 318,
+        "width": 246,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 5
+    },
+    {
+      "id": "recent-book0",
+      "role": "Recent book",
+      "action": "Open existing book details",
+      "reference": {
+        "x": 24,
+        "y": 452,
+        "width": 416,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 452,
+        "width": 416,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 6
+    },
+    {
+      "id": "download0",
+      "role": "Download",
+      "action": "Start verified existing transfer; replace with status during transfer",
+      "reference": {
+        "x": 452,
+        "y": 452,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 452,
+        "y": 452,
+        "width": 76,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 7
+    },
+    {
+      "id": "all-categories",
+      "role": "All categories",
+      "action": "Open complete existing catalog root list",
+      "reference": {
+        "x": 24,
+        "y": 594,
+        "width": 504,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 594,
+        "width": 504,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 8
+    },
+    {
+      "id": "nav-home",
+      "role": "Home",
+      "action": "Navigate to home; retain previous destination state",
+      "reference": {
+        "x": 24,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 24,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "exception": "",
+      "focusOrder": 9
+    },
+    {
+      "id": "nav-library",
+      "role": "Library",
+      "action": "Navigate to library; retain previous destination state",
+      "reference": {
+        "x": 150,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 150,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "exception": "",
+      "focusOrder": 10
+    },
+    {
+      "id": "nav-catalog",
+      "role": "BookOrbit",
+      "action": "Navigate to catalog; retain previous destination state",
+      "reference": {
+        "x": 276,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 276,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "exception": "",
+      "focusOrder": 11
+    },
+    {
+      "id": "nav-settings",
+      "role": "Settings",
+      "action": "Navigate to settings; retain previous destination state",
+      "reference": {
+        "x": 402,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "native": {
+        "x": 402,
+        "y": 688,
+        "width": 126,
+        "height": 80
+      },
+      "exception": "",
+      "focusOrder": 12
+    }
+  ]
+}

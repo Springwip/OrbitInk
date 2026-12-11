@@ -1,0 +1,1360 @@
+{
+  "revision": "R3",
+  "screen": "04-statistics",
+  "device": "a4",
+  "locale": "fr",
+  "variant": "normal",
+  "canvas": {
+    "w": 552,
+    "h": 768
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 768
+  },
+  "scale": 1,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "status-time",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "native": {
+        "x": 24,
+        "y": 6,
+        "width": 130,
+        "height": 32
+      },
+      "lines": [
+        "14:27"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-wifi",
+      "type": "icon",
+      "reference": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "native": {
+        "x": 402,
+        "y": 12,
+        "width": 20,
+        "height": 20
+      },
+      "icon": "wifi",
+      "asset": "assets/icons/20/wifi.svg",
+      "role": "Wi-Fi",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-percent",
+      "type": "text",
+      "reference": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "native": {
+        "x": 430,
+        "y": 6,
+        "width": 58,
+        "height": 32
+      },
+      "lines": [
+        "84%"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        27.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "status-battery",
+      "type": "icon",
+      "reference": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 496,
+        "y": 12,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "battery",
+      "asset": "assets/icons/26/battery.svg",
+      "role": "Batterie",
+      "fill": "#202020"
+    },
+    {
+      "id": "status-rule",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "native": {
+        "x": 24,
+        "y": 44,
+        "width": 504,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "header-back-icon",
+      "type": "icon",
+      "reference": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 43,
+        "y": 72,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "back",
+      "asset": "assets/icons/26/back.svg",
+      "role": "Retour",
+      "fill": "#202020"
+    },
+    {
+      "id": "screen-title",
+      "type": "text",
+      "reference": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "native": {
+        "x": 104,
+        "y": 52,
+        "width": 424,
+        "height": 55
+      },
+      "lines": [
+        "Statistiques"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 40,
+      "fontSizeNative": 40,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        90.7
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "period-bg-0",
+      "type": "block",
+      "reference": {
+        "x": 26,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 26,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "fill": "#202020",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "period-text-0",
+      "type": "text",
+      "reference": {
+        "x": 31,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 31,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "lines": [
+        "Semaine"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 21,
+      "fontWeight": 700,
+      "fill": "#FFFFFF",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "period-bg-1",
+      "type": "block",
+      "reference": {
+        "x": 194,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 194,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "period-text-1",
+      "type": "text",
+      "reference": {
+        "x": 199,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 199,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "lines": [
+        "Mois"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 21,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "period-bg-2",
+      "type": "block",
+      "reference": {
+        "x": 362,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "native": {
+        "x": 362,
+        "y": 132,
+        "width": 164,
+        "height": 76
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 5,
+      "strokeReference": 2
+    },
+    {
+      "id": "period-text-2",
+      "type": "text",
+      "reference": {
+        "x": 367,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "native": {
+        "x": 367,
+        "y": 138,
+        "width": 154,
+        "height": 64
+      },
+      "lines": [
+        "Année"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 21,
+      "fontSizeNative": 21,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        175.88
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "total",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 229,
+        "width": 340,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 229,
+        "width": 340,
+        "height": 76
+      },
+      "lines": [
+        "5 h 28"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 60,
+      "fontSizeNative": 60,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        283.8
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "total-label",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 307,
+        "width": 340,
+        "height": 34
+      },
+      "native": {
+        "x": 24,
+        "y": 307,
+        "width": 340,
+        "height": 34
+      },
+      "lines": [
+        "Temps de lecture"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 24,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        330.72
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "average",
+      "type": "text",
+      "reference": {
+        "x": 372,
+        "y": 237,
+        "width": 156,
+        "height": 48
+      },
+      "native": {
+        "x": 372,
+        "y": 237,
+        "width": 156,
+        "height": 48
+      },
+      "lines": [
+        "47 m"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 35,
+      "fontSizeNative": 35,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "end",
+      "baselinesReference": [
+        270.8
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "average-label",
+      "type": "text",
+      "reference": {
+        "x": 350,
+        "y": 291,
+        "width": 178,
+        "height": 30
+      },
+      "native": {
+        "x": 350,
+        "y": 291,
+        "width": 178,
+        "height": 30
+      },
+      "lines": [
+        "Moyenne / jour"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "end",
+      "baselinesReference": [
+        311.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-axis",
+      "type": "block",
+      "reference": {
+        "x": 70,
+        "y": 470,
+        "width": 458,
+        "height": 2
+      },
+      "native": {
+        "x": 70,
+        "y": 470,
+        "width": 458,
+        "height": 2
+      },
+      "fill": "#B8B8B8",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-y0",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 459,
+        "width": 40,
+        "height": 23
+      },
+      "native": {
+        "x": 24,
+        "y": 459,
+        "width": 40,
+        "height": 23
+      },
+      "lines": [
+        "0"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 17,
+      "fontSizeNative": 17,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "end",
+      "baselinesReference": [
+        475.26
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-y1",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 423,
+        "width": 40,
+        "height": 23
+      },
+      "native": {
+        "x": 24,
+        "y": 423,
+        "width": 40,
+        "height": 23
+      },
+      "lines": [
+        "30"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 17,
+      "fontSizeNative": 17,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "end",
+      "baselinesReference": [
+        439.26
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-grid1",
+      "type": "block",
+      "reference": {
+        "x": 70,
+        "y": 434,
+        "width": 458,
+        "height": 2
+      },
+      "native": {
+        "x": 70,
+        "y": 434,
+        "width": 458,
+        "height": 2
+      },
+      "fill": "#D6D6D2",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-y2",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 387,
+        "width": 40,
+        "height": 23
+      },
+      "native": {
+        "x": 24,
+        "y": 387,
+        "width": 40,
+        "height": 23
+      },
+      "lines": [
+        "60"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 17,
+      "fontSizeNative": 17,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "end",
+      "baselinesReference": [
+        403.26
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-grid2",
+      "type": "block",
+      "reference": {
+        "x": 70,
+        "y": 398,
+        "width": 458,
+        "height": 2
+      },
+      "native": {
+        "x": 70,
+        "y": 398,
+        "width": 458,
+        "height": 2
+      },
+      "fill": "#D6D6D2",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-y3",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 351,
+        "width": 40,
+        "height": 23
+      },
+      "native": {
+        "x": 24,
+        "y": 351,
+        "width": 40,
+        "height": 23
+      },
+      "lines": [
+        "90"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 17,
+      "fontSizeNative": 17,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "end",
+      "baselinesReference": [
+        367.26
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-grid3",
+      "type": "block",
+      "reference": {
+        "x": 70,
+        "y": 362,
+        "width": 458,
+        "height": 2
+      },
+      "native": {
+        "x": 70,
+        "y": 362,
+        "width": 458,
+        "height": 2
+      },
+      "fill": "#D6D6D2",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-bar0",
+      "type": "block",
+      "reference": {
+        "x": 84,
+        "y": 429.2,
+        "width": 38,
+        "height": 40.8
+      },
+      "native": {
+        "x": 84,
+        "y": 429,
+        "width": 38,
+        "height": 41
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day0",
+      "type": "text",
+      "reference": {
+        "x": 73,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 73,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "L"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar1",
+      "type": "block",
+      "reference": {
+        "x": 148,
+        "y": 416,
+        "width": 38,
+        "height": 54
+      },
+      "native": {
+        "x": 148,
+        "y": 416,
+        "width": 38,
+        "height": 54
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day1",
+      "type": "text",
+      "reference": {
+        "x": 137,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 137,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "M"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar2",
+      "type": "block",
+      "reference": {
+        "x": 212,
+        "y": 436.4,
+        "width": 38,
+        "height": 33.6
+      },
+      "native": {
+        "x": 212,
+        "y": 436,
+        "width": 38,
+        "height": 34
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day2",
+      "type": "text",
+      "reference": {
+        "x": 201,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 201,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "M"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar3",
+      "type": "block",
+      "reference": {
+        "x": 276,
+        "y": 399.2,
+        "width": 38,
+        "height": 70.8
+      },
+      "native": {
+        "x": 276,
+        "y": 399,
+        "width": 38,
+        "height": 71
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day3",
+      "type": "text",
+      "reference": {
+        "x": 265,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 265,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "J"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar4",
+      "type": "block",
+      "reference": {
+        "x": 340,
+        "y": 420.8,
+        "width": 38,
+        "height": 49.2
+      },
+      "native": {
+        "x": 340,
+        "y": 421,
+        "width": 38,
+        "height": 49
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day4",
+      "type": "text",
+      "reference": {
+        "x": 329,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 329,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "V"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar5",
+      "type": "block",
+      "reference": {
+        "x": 404,
+        "y": 364.4,
+        "width": 38,
+        "height": 105.6
+      },
+      "native": {
+        "x": 404,
+        "y": 364,
+        "width": 38,
+        "height": 106
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day5",
+      "type": "text",
+      "reference": {
+        "x": 393,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 393,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "S"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "chart-bar6",
+      "type": "block",
+      "reference": {
+        "x": 468,
+        "y": 430.4,
+        "width": 38,
+        "height": 39.6
+      },
+      "native": {
+        "x": 468,
+        "y": 430,
+        "width": 38,
+        "height": 40
+      },
+      "fill": "#202020",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "chart-day6",
+      "type": "text",
+      "reference": {
+        "x": 457,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "native": {
+        "x": 457,
+        "y": 481,
+        "width": 60,
+        "height": 27
+      },
+      "lines": [
+        "D"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 19,
+      "fontSizeNative": 19,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        499.82
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "books-finished-card",
+      "type": "block",
+      "reference": {
+        "x": 24,
+        "y": 520,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 24,
+        "y": 520,
+        "width": 246,
+        "height": 116
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "books-finished-icon",
+      "type": "icon",
+      "reference": {
+        "x": 36,
+        "y": 532,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 36,
+        "y": 532,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "finished",
+      "asset": "assets/icons/26/finished.svg",
+      "role": "Livre terminé",
+      "fill": "#202020"
+    },
+    {
+      "id": "books-finished-label",
+      "type": "text",
+      "reference": {
+        "x": 69,
+        "y": 528,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 69,
+        "y": 528,
+        "width": 191,
+        "height": 34
+      },
+      "lines": [
+        "Terminés"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        550.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "books-finished-value",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 563,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 36,
+        "y": 563,
+        "width": 222,
+        "height": 46
+      },
+      "lines": [
+        "3"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 37,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        596.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "books-finished-detail",
+      "type": "text",
+      "reference": {
+        "x": 36,
+        "y": 608,
+        "width": 222,
+        "height": 22
+      },
+      "native": {
+        "x": 36,
+        "y": 608,
+        "width": 222,
+        "height": 22
+      },
+      "lines": [
+        "livres"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 18,
+      "fontSizeNative": 18,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "start",
+      "baselinesReference": [
+        624.04
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "pages-card",
+      "type": "block",
+      "reference": {
+        "x": 282,
+        "y": 520,
+        "width": 246,
+        "height": 116
+      },
+      "native": {
+        "x": 282,
+        "y": 520,
+        "width": 246,
+        "height": 116
+      },
+      "fill": "#FAFAF7",
+      "stroke": "#B8B8B8",
+      "cornerRadiusReference": 8,
+      "strokeReference": 2
+    },
+    {
+      "id": "pages-icon",
+      "type": "icon",
+      "reference": {
+        "x": 294,
+        "y": 532,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 294,
+        "y": 532,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "book",
+      "asset": "assets/icons/26/book.svg",
+      "role": "Livre",
+      "fill": "#202020"
+    },
+    {
+      "id": "pages-label",
+      "type": "text",
+      "reference": {
+        "x": 327,
+        "y": 528,
+        "width": 191,
+        "height": 34
+      },
+      "native": {
+        "x": 327,
+        "y": 528,
+        "width": 191,
+        "height": 34
+      },
+      "lines": [
+        "Pages lues"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 20,
+      "fontSizeNative": 20,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        550.6
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "pages-value",
+      "type": "text",
+      "reference": {
+        "x": 294,
+        "y": 563,
+        "width": 222,
+        "height": 46
+      },
+      "native": {
+        "x": 294,
+        "y": 563,
+        "width": 222,
+        "height": 46
+      },
+      "lines": [
+        "1 842"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 37,
+      "fontSizeNative": 37,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        596.36
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "goal-symbol",
+      "type": "icon",
+      "reference": {
+        "x": 24,
+        "y": 662,
+        "width": 26,
+        "height": 26
+      },
+      "native": {
+        "x": 24,
+        "y": 662,
+        "width": 26,
+        "height": 26
+      },
+      "icon": "goal",
+      "asset": "assets/icons/26/goal.svg",
+      "role": "Objectif",
+      "fill": "#202020"
+    },
+    {
+      "id": "goal-note",
+      "type": "text",
+      "reference": {
+        "x": 60,
+        "y": 654,
+        "width": 468,
+        "height": 44
+      },
+      "native": {
+        "x": 60,
+        "y": 654,
+        "width": 468,
+        "height": 44
+      },
+      "lines": [
+        "Objectif annuel · 34 / 52"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 23,
+      "fontSizeNative": 23,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "start",
+      "baselinesReference": [
+        682.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": [
+    {
+      "id": "header-back",
+      "role": "Retour",
+      "action": "Return to previous screen and focus",
+      "reference": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 48,
+        "width": 76,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 1
+    },
+    {
+      "id": "period-0",
+      "role": "Semaine",
+      "action": "Select Semaine; preserve view and filter",
+      "reference": {
+        "x": 24,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 24,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 2
+    },
+    {
+      "id": "period-1",
+      "role": "Mois",
+      "action": "Select Mois; preserve view and filter",
+      "reference": {
+        "x": 192,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 192,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 3
+    },
+    {
+      "id": "period-2",
+      "role": "Année",
+      "action": "Select Année; preserve view and filter",
+      "reference": {
+        "x": 360,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "native": {
+        "x": 360,
+        "y": 132,
+        "width": 168,
+        "height": 76
+      },
+      "exception": "",
+      "focusOrder": 4
+    }
+  ]
+}

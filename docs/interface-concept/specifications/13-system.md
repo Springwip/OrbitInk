@@ -1,29 +1,86 @@
-# Démarrage / veille — UI specification R2
+# Startup / Démarrage — R3
 
-**Status:** required design target, not implemented or hardware-validated. Original reference: New supplemental concept. R2 supersedes incompatible geometry in R1. Native mockups: [a4](../annotated-mockups/a4/13-system.svg) / [metalio](../annotated-mockups/metalio/13-system.svg). French example strings only; EN/FR/PT2 actual translations mandatory.
+**Status:** approved visual direction, vector reference, implementation and physical validation pending. Mockups contain fictional test data. English and French only. Actual feature availability gates actions.
 
-## Intent and composition
+## Design and behavior
 
-Minimal boot/recovery states and customizable sleep covers. No forced branding over a user-selected sleep screen.
+Use exact existing brand SVG, not the incorrect generated moodboard mark. Boot status reflects actual operation; no imposed delay. Existing custom sleep cover and safe recovery remain intact.
 
-Boot: mark/name and actual status only; sleep: existing configured cover; recovery: clear error and safe actions, separate states.
+## States and constraints
 
-## Layout contract
+SD missing, boot failure, update/recovery and sleep separate states; no unverified recovery action.
 
-Coordinates are portrait reference pixels for 552×768 A4; Metalio uses the physical-density conversion and independent vertical layout defined in [responsive layouts](../responsive-layouts.md). center brand, status near bottom, no fixed dashboard. Actual recovery and sleep separate. Apply actual measured font line height, safe insets and footer clipping. Shared components in [components](../components.md). SVG text sizes are reference em sizes, not a demand for a new font rasterizer. Targets are normative for structure and relative placement; if content does not fit, paginate/reflow, never shrink below readable metrics. Small text and secondary non-action elements must remain distinct from touch targets.
+Additional rendered state studies: error (both applicable devices and languages). All other applicable states must be captured in simulator acceptance.
 
-## Interaction contract
+## Exact placement and hit map
 
-No user input during unsafe operations; wake follows existing hardware behavior; recovery maps to existing safe flow. Do not change calibration or sleep behavior for aesthetics.
+Every native rectangle below is derived from the corresponding visual source and recorded in JSON; coordinates are top-left, pixels, right/bottom exclusive. Text sizes are target em sizes, not measured glyph heights. Baselines, alignment, fill, corner radii and icon IDs are in JSON. The renderer must use actual font metrics, wrap or paginate instead of clipping; no unapproved aesthetic simplification. Focus order is the listed logical order, and physical mappings must follow existing device capabilities. All normal targets ≥76 reference units except the explicit compact keyboard. Parent blocks and text/icon rectangles are not additional touch actions.
 
-## Required state coverage
+### A4 / EN
 
-Boot failure, SD missing, recovery, update progress, sleep cover missing: real state labels, safe next step; no animation, no additional mandatory delay.
+[Visual](../visual-mockups/a4/en/13-system.svg) · [Exact JSON geometry](../technical-layouts/a4/en/13-system.json)
+
+| Element | Type | Native x, y | Native w × h | Style / role |
+|---|---|---|---|---|
+| canvas | block | 0, 0 | 552 × 768 | #FAFAF7 |
+| official-logo | official brand | 184, 236 | 184 × 184 | assets/branding/orbitink-mark.svg |
+| boot-name | text | 24, 429 | 504 × 62 | ORBITINK · 48px / 700 |
+| boot-tagline | text | 24, 494 | 504 × 40 | Your reading. In sync. · 24px / 400 |
+| boot-state | text | 24, 663 | 504 × 48 | Starting… · 25px / 600 |
+
+| Focus order | Hit ID | Native x, y, w, h | Action |
+|---|---|---|---|
+| — | — | — | No input on this state |
+
+### A4 / FR
+
+[Visual](../visual-mockups/a4/fr/13-system.svg) · [Exact JSON geometry](../technical-layouts/a4/fr/13-system.json)
+
+| Element | Type | Native x, y | Native w × h | Style / role |
+|---|---|---|---|---|
+| canvas | block | 0, 0 | 552 × 768 | #FAFAF7 |
+| official-logo | official brand | 184, 236 | 184 × 184 | assets/branding/orbitink-mark.svg |
+| boot-name | text | 24, 429 | 504 × 62 | ORBITINK · 48px / 700 |
+| boot-tagline | text | 24, 494 | 504 × 40 | Your reading. In sync. · 24px / 400 |
+| boot-state | text | 24, 663 | 504 × 48 | Démarrage… · 25px / 600 |
+
+| Focus order | Hit ID | Native x, y, w, h | Action |
+|---|---|---|---|
+| — | — | — | No input on this state |
+
+### METALIO / EN
+
+[Visual](../visual-mockups/metalio/en/13-system.svg) · [Exact JSON geometry](../technical-layouts/metalio/en/13-system.json)
+
+| Element | Type | Native x, y | Native w × h | Style / role |
+|---|---|---|---|---|
+| canvas | block | 0, 0 | 684 × 1216 | #FAFAF7 |
+| official-logo | official brand | 228, 425 | 228 × 228 | assets/branding/orbitink-mark.svg |
+| boot-name | text | 30, 664 | 624 × 77 | ORBITINK · 59px / 700 |
+| boot-tagline | text | 30, 744 | 624 × 50 | Your reading. In sync. · 30px / 400 |
+| boot-state | text | 30, 1086 | 624 × 59 | Starting… · 31px / 600 |
+
+| Focus order | Hit ID | Native x, y, w, h | Action |
+|---|---|---|---|
+| — | — | — | No input on this state |
+
+### METALIO / FR
+
+[Visual](../visual-mockups/metalio/fr/13-system.svg) · [Exact JSON geometry](../technical-layouts/metalio/fr/13-system.json)
+
+| Element | Type | Native x, y | Native w × h | Style / role |
+|---|---|---|---|---|
+| canvas | block | 0, 0 | 684 × 1216 | #FAFAF7 |
+| official-logo | official brand | 228, 425 | 228 × 228 | assets/branding/orbitink-mark.svg |
+| boot-name | text | 30, 664 | 624 × 77 | ORBITINK · 59px / 700 |
+| boot-tagline | text | 30, 744 | 624 × 50 | Your reading. In sync. · 30px / 400 |
+| boot-state | text | 30, 1086 | 624 × 59 | Démarrage… · 31px / 600 |
+
+| Focus order | Hit ID | Native x, y, w, h | Action |
+|---|---|---|---|
+| — | — | — | No input on this state |
+
 
 ## Acceptance
 
-- Same fixture, locale and device geometry as the target; compare old / R2 target / actual simulator in one report.
-- Verify composition, relative prominence, shared tokens, clipping, focus order, navigation and reachability. A simpler inherited list cannot substitute for a required grid without approved exception.
-- Check EN, FR, PT2, default and large UI scale, long labels, empty/loading/error states relevant to this screen, touch and physical inputs. Preserve existing capabilities, settings and data.
-- Measure incremental firmware flash, static/peak RAM, largest free block, render and refresh behavior with equal baseline conditions. No new full-screen buffer. Hardware acceptance required; simulator only proves software layout.
-- Any omitted or unsupported item has an explicit dependency, measured or code-backed reason, proposed alternative and approval before marking complete. No fictional production values.
+Compare exact device and language fixtures against R3, then check large UI scale, long text, normal/empty/error states, touch and physical controls. Use current data and existing capabilities; no runtime SVG renderer or new framebuffer. Report cumulative flash, RAM/PSRAM, render and refresh deltas, preserve OTA margin. Simulator is not hardware proof. Any significant deviation requires explicit justification and approval. See [acceptance](../visual-acceptance.md).

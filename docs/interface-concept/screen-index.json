@@ -1,0 +1,137 @@
+[
+  {
+    "id": "01-home",
+    "title": "My reading",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "empty",
+      "offline"
+    ]
+  },
+  {
+    "id": "02-library",
+    "title": "Library",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "03-catalog",
+    "title": "BookOrbit",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "offline"
+    ]
+  },
+  {
+    "id": "04-statistics",
+    "title": "Statistics",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "05-reader",
+    "title": "Reading",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": []
+  },
+  {
+    "id": "06-dictionary",
+    "title": "Dictionary",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "indexing"
+    ]
+  },
+  {
+    "id": "07-settings",
+    "title": "Settings",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": []
+  },
+  {
+    "id": "08-diagnostics",
+    "title": "Diagnostics",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "error"
+    ]
+  },
+  {
+    "id": "09-annotations",
+    "title": "Annotations",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "10-keyboard",
+    "title": "Search",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": []
+  },
+  {
+    "id": "11-firmware",
+    "title": "Updates",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "error"
+    ]
+  },
+  {
+    "id": "12-audio",
+    "title": "Audiobook",
+    "devices": [
+      "metalio"
+    ],
+    "variants": []
+  },
+  {
+    "id": "13-system",
+    "title": "Startup",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "variants": [
+      "error"
+    ]
+  }
+]

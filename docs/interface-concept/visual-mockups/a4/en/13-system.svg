@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="552" height="768" viewBox="0 0 552 768" role="img"><title>OrbitInk R3 · Startup · a4 · en · normal</title><rect id="canvas" x="0" y="0" width="552" height="768" rx="0" fill="#FAFAF7" stroke="none" stroke-width="2"/>
+<svg x="184" y="236" width="184" height="184" viewBox="40 -22 204 204"><g fill="none" stroke="#000000" stroke-linejoin="round">
+    <ellipse cx="140" cy="80" rx="94" ry="36" transform="rotate(-32 140 80)" stroke-width="7"/>
+    <path d="M99 39Q119 35 140 49Q161 35 181 39V110Q160 106 140 120Q120 106 99 110Z" fill="#FFFFFF" stroke-width="7"/>
+    <path d="M140 49V120" stroke-width="5"/>
+    <path d="M110 59Q122 59 131 65 M110 74Q122 74 131 80 M149 65Q158 59 170 59 M149 80Q158 74 170 74" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="220" cy="29" r="12" fill="#000000" stroke="#FFFFFF" stroke-width="5"/>
+  </g></svg>
+<g id="boot-name"><clipPath id="clip-boot-name"><rect x="24" y="429" width="504" height="62"/></clipPath><g clip-path="url(#clip-boot-name)"><text x="276" y="473.44000000000005" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="48" font-weight="700" fill="#202020">ORBITINK</text></g></g>
+<g id="boot-tagline"><clipPath id="clip-boot-tagline"><rect x="24" y="494" width="504" height="40"/></clipPath><g clip-path="url(#clip-boot-tagline)"><text x="276" y="520.72" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="24" font-weight="400" fill="#626262">Your reading. In sync.</text></g></g>
+<g id="boot-state"><clipPath id="clip-boot-state"><rect x="24" y="663" width="504" height="48"/></clipPath><g clip-path="url(#clip-boot-state)"><text x="276" y="694" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="25" font-weight="600" fill="#202020">Starting…</text></g></g></svg>
