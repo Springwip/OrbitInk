@@ -16,6 +16,12 @@ OrbitInk was developed under the name CrossPoint BookOrbit until December 2026. 
 changelog of that period is archived in
 [docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
 
+## Interface translations
+
+The French interface text started from the CrossPoint Reader and CrossInk community
+translations (MIT). Their translators are credited in those projects' Git history and
+in the history of `lib/I18n/translations/` in this repository.
+
 ## Bundled and linked components
 
 | Component | License | Location |

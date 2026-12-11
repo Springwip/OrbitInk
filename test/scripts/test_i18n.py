@@ -85,8 +85,12 @@ class I18nTest(unittest.TestCase):
                 self.assertEqual(actual, expected, code)
 
     def test_all_firmware_strings(self):
-        languages, names, keys, translations, inherited = gen_i18n.load_translations(str(ROOT / "lib/I18n/translations"))
-        self.assertFalse(any(inherited))
+        directory = str(ROOT / "lib/I18n/translations")
+        languages, names, keys, translations, inherited = gen_i18n.load_translations(directory)
+        # Every published language (English and French) is complete;
+        # registry languages without a source inherit English.
+        for code in gen_i18n.published_languages(directory):
+            self.assertFalse(inherited[languages.index(code)], code)
         self.check_runtime(languages, names, keys, translations)
 
     def test_large_blobs_and_english_fallback(self):

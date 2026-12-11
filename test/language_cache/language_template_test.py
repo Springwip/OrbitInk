@@ -25,7 +25,8 @@ assert catalog["schemaVersion"] == 1 and catalog["format"] == "CrossInk flat YAM
 assert catalog["englishSourceSha256"] == hashlib.sha256(source.read_bytes()).hexdigest()
 assert catalog["keysetSha256"] == hashlib.sha256(("\n".join(keys) + "\n").encode()).hexdigest()
 assert catalog["template"]["sha256"] == hashlib.sha256(artifacts["english_template.yaml"]).hexdigest()
-assert [{"code": item["code"], "name": item["name"]} for item in catalog["languages"]] == [{"code": code, "name": name} for code, name in generator.known_languages()]
+published = generator.published_languages(str(root / "lib/I18n/translations"))
+assert [{"code": item["code"], "name": item["name"]} for item in catalog["languages"]] == [{"code": code, "name": name} for code, name in generator.known_languages() if code in published]
 active = generator.find_used_string_keys([str(root / "src"), str(root / "lib")])
 for entry in catalog["entries"]:
     assert entry["english"] == english[entry["key"]]
@@ -81,8 +82,8 @@ for language in catalog["languages"]:
     assert cache_bytes <= 65536
     assert len(data) <= 262144 and all(len(line) <= 2047 for line in data.split(b"\n"))
 assert not unsafe, f"Community translations contain invalid printf contracts: {unsafe}"
-new_locales = {"AZ", "BS", "BG", "ID", "NB", "FA"}
-assert len([item for item in catalog["languages"] if "translation" in item]) == 34
+new_locales = {"FR"}  # OrbitInk publishes English and French only
+assert len([item for item in catalog["languages"] if "translation" in item]) == len(published) - 1
 assert "OOK" not in {item["code"] for item in catalog["languages"]}
 assert new_locales <= {item["code"] for item in catalog["languages"] if "translation" in item}
 for code in new_locales:

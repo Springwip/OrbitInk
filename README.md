@@ -52,6 +52,10 @@ The initial firmware scope includes the following capabilities, subject to migra
 
 Reliability, reading comfort and battery life take priority over feature count.
 
+## Languages
+
+The reader interface is available in English and French, both built into the firmware; English is the fallback. Other interface languages are not maintained, and online language downloads are turned off. French hyphenation is built in as well. The local web portal is in English only for now. See the [localization policy](docs/development/localization-policy.md).
+
 ## Connected by BookOrbit
 
 BookOrbit is the central service in the OrbitInk ecosystem.
