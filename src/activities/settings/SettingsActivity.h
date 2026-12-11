@@ -50,6 +50,7 @@ enum class SettingAction {
   SystemDiagnostics,
   DiagnosticsCenter,
   SyncHistory,
+  SyncCheck,
   SystemFilesCache,
   SystemReadingStats,
   SystemGlobalStats,

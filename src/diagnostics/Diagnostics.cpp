@@ -20,6 +20,7 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
+#include "sync/SyncCheck.h"
 #include "sync/SyncParked.h"
 #include "sync/SyncPending.h"
 #include "util/BatteryDiagnosticLog.h"
@@ -647,6 +648,22 @@ ExportResult exportReport() {
            VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(server))], server.version,
            static_cast<unsigned>(server.capabilityCount), server.sidecarState ? 1 : 0,
            static_cast<long long>(server.checkedUtc));
+  }
+  {
+    // Same check as Settings > System > Diagnostics > Check Sync Data, without the repair.
+    SyncCheck::Report check;
+    if (SyncCheck::run(check)) {
+      w.line(
+          "sync_data problems=%lu state=%s pending=%s ids=%s ids_entries=%lu ids_stale=%lu ids_damaged=%lu "
+          "parked_damaged=%lu book_records=%lu book_records_unreadable=%lu",
+          static_cast<unsigned long>(check.problems()), SyncCheck::stateName(check.state),
+          SyncCheck::stateName(check.pending), SyncCheck::stateName(check.ids),
+          static_cast<unsigned long>(check.idsEntries), static_cast<unsigned long>(check.idsStale),
+          static_cast<unsigned long>(check.idsDamaged), static_cast<unsigned long>(check.parkedDamaged),
+          static_cast<unsigned long>(check.bookRecords), static_cast<unsigned long>(check.bookRecordsUnreadable));
+    } else {
+      w.line("sync_data not_checked");
+    }
   }
   w.line("-- last requests (%s)", SyncLog::PATH);
   w.tail(SyncLog::PATH, 2048, tailBuffer, TAIL_BYTES);

@@ -32,6 +32,7 @@
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
 #include "OrphanCachesActivity.h"
+#include "SyncCheckActivity.h"
 #include "SyncHistoryActivity.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
@@ -1678,6 +1679,15 @@ void SettingsActivity::toggleCurrentSetting() {
           return;
         }
         startActivityForResult(std::move(history), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::SyncCheck: {
+        auto check = makeUniqueNoThrow<SyncCheckActivity>(renderer, mappedInput);
+        if (!check) {
+          LOG_ERR("SET", "OOM: Sync check activity");
+          return;
+        }
+        startActivityForResult(std::move(check), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
       case SettingAction::About: {

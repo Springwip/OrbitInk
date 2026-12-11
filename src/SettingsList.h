@@ -1189,9 +1189,10 @@ inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vecto
 
 inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(6);
+  settings.reserve(7);
   settings.push_back(SettingInfo::Action(StrId::STR_DIAG_CENTER, SettingAction::DiagnosticsCenter));
   settings.push_back(SettingInfo::Action(StrId::STR_SYNC_HISTORY, SettingAction::SyncHistory));
+  settings.push_back(SettingInfo::Action(StrId::STR_SYNC_CHECK, SettingAction::SyncCheck));
   addSettingByKey(settings, allSettings, "diagLogEnabled");
   addSettingByKey(settings, allSettings, "diagLogLevel");
   addSettingByKey(settings, allSettings, "diagLogSize");
