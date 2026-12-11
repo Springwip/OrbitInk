@@ -168,6 +168,10 @@ SDK.
 - Branch names should use repo-style prefixes such as `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, or `chore/`.
 - Suggested commit messages should follow `<type>: <short summary>`, using types like `feat`, `fix`, `docs`, `refactor`, `test`, `chore`, or `perf`.
 
+## Documentation
+
+Documentation is updated with every significant change and per branch, following the [documentation policy](./documentation-policy.md). A batch is not finished until its documentation is.
+
 ## Changelog
 
 Add an entry to `CHANGELOG.md` for every user-facing feature or fix, grouped by type of change. The changelog records only OrbitInk's own changes; the pre-OrbitInk history is archived in `docs/history/` and must not be extended. Versions follow SemVer (`0.1.0-alpha.1`, `-beta.N`, `-rc.N`, then `0.1.0`).
