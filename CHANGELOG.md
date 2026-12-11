@@ -159,6 +159,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - Previous Version, under Settings > System: go back to the firmware kept in the other
   update slot, after checking its image like an update file and backing up the settings.
   Every image now carries its OrbitInk version so the other slot can be named.
+- Dictionary indexing you can see and stop: a dictionary that has no index yet shows a
+  progress bar during its first lookup, and Back stops it (the next lookup starts over).
+  Choosing a dictionary in the settings or for one book, or installing one from the plugin
+  catalog, now builds its index right away with a progress bar, so the first lookup in a
+  book is fast. Lookups and the index files are unchanged.
 - French translations of every OrbitInk Next string.
 
 #### Changed

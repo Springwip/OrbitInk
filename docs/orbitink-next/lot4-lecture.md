@@ -143,10 +143,78 @@ Limites : premier écran seulement ; bibliothèque, catalogue, statistiques, men
 lecteur, dictionnaire, réglages, diagnostics et portail suivront, chacun comparé à sa
 maquette. Barre de navigation à quatre destinations non implémentée (option à évaluer).
 
+## 4d — Dictionnaire : progression, arrêt, indexation au choix et à l'installation
+
+Point de départ : le comportement validé sur l'A4 (f4e98f4) ne change pas. Un dictionnaire
+sans index de bureau (`.oft`/`.cspt`) ni index rapide valide (`.qidx`) est toujours indexé
+par le même code (`buildQuickIndex`, `delay(1)` toutes les 32 Ko, chien de garde intact) ;
+la recherche, le format du `.qidx` et les fichiers produits sont identiques. Ce qui change :
+
+- **Progression** : `buildQuickIndex` signale l'avancement (octets lus de `.idx` puis `.syn`,
+  sur un seul total) au même rythme que ses pauses. Pendant la première recherche, la
+  fenêtre « Indexation… Retour pour arrêter » remplace « Recherche… » et sa barre avance
+  par pas de 5 % au plus toutes les 1,5 s (chaque mise à jour est un rafraîchissement
+  partiel de l'écran).
+- **Arrêt** : Retour pendant l'indexation arrêtait déjà la recherche ; c'est maintenant
+  explicite à l'écran. Un arrêt ne laisse aucun `.qidx` partiel : la recherche suivante
+  reprend l'indexation depuis le début (couvert par un test).
+- **Indexation au choix** : choisir un dictionnaire dans Réglages > Lecteur > Dictionnaire,
+  ou comme dictionnaire d'un livre, ouvre l'écran « Préparation du dictionnaire » (nom,
+  barre de progression, Retour pour arrêter) quand un index manque. L'écran se ferme seul
+  une seconde après « Dictionnaire prêt ». Un dictionnaire déjà indexé, ou livré avec
+  son index de bureau, n'ouvre rien.
+- **Indexation à l'installation** : un dictionnaire installé depuis le catalogue de modules
+  est indexé juste après son téléchargement, avec la barre et le bouton d'annulation
+  existants de l'installation. Annuler à ce moment garde le dictionnaire installé.
+- En cas d'échec (carte pleine, fichier illisible), l'écran l'indique et rappelle que la
+  première recherche réessaiera ; rien n'est perdu.
+
+Mesures (environnement de build, pas l'appareil) :
+
+| | EEGO A4 |
+| --- | --- |
+| Après 4c | 6 086 096 o |
+| Après 4d | 6 091 488 o (+5 392 o) |
+| RAM statique | +8 o |
+| RAM dynamique | l'écran d'indexation (≈100 o + deux chaînes) n'existe que pendant l'indexation ; aucun tampon ajouté au scan |
+
+Simulateur, dictionnaire synthétique de 2 000 000 d'entrées (`.idx` de 38 Mo, ordre de
+grandeur du dictionnaire français validé) : indexation complète en 1,5 s sur la machine de
+build, 7 813 échantillons, à la sélection comme à la première recherche. Ce temps ne dit rien
+de l'A4 (≈42 s mesurées pour le dictionnaire français sur f4e98f4).
+
+Tests : `DictionaryLookupTest`, 5 tests ajoutés (progression monotone jusqu'au total,
+`.syn` compté dans la même barre, arrêt sans `.qidx` puis recherche qui termine le travail,
+dictionnaire avec index de bureau sans indexation, dossier à un seul `.idx`) ; 46/46 avec
+`DictZip`. `test_i18n` OK (6 chaînes, anglais et français).
+
+![Indexation pendant la recherche, puis dictionnaire prêt](images/sim-a4-dictionary-indexing.png)
+
+*Captures du simulateur `eego-a4-simulator` (552×768), dictionnaire de test : à gauche,
+la fenêtre pendant la première recherche ; à droite, l'écran après le choix dans les
+réglages. Le simulateur indexe trop vite pour capturer la barre en cours, et l'écran
+d'indexation occupe la boucle principale qui prend aussi les captures.*
+
+À vérifier sur l'A4 (avec le dictionnaire français, après avoir supprimé son `.qidx`) :
+
+1. Réglages > Lecteur > Dictionnaire, choisir le dictionnaire : l'écran « Préparation du
+   dictionnaire » s'affiche, la barre avance pendant ≈40 s, aucun redémarrage
+   (`TASK_WDT`), puis « Dictionnaire prêt » et retour aux réglages.
+2. Recommencer et appuyer sur Retour vers 30 % : retour immédiat, pas de `.qidx` ; la
+   première recherche dans un livre montre « Indexation… Retour pour arrêter » et la barre,
+   puis la définition.
+3. Recherche suivante : ≈1,2 s comme avant, sans fenêtre d'indexation.
+4. Installer un dictionnaire depuis le catalogue de modules : la barre continue après le
+   téléchargement avec « Préparation du dictionnaire », puis l'installation se termine.
+5. Journal : lignes `[DICT] Index at selection ... ready in N ms` (réglages) et `Indexing the dictionary before its first lookup` (recherche), `[PCAT] Index at install ...` (catalogue).
+
+Limites : la barre avance par paliers de 5 % au plus toutes les 1,5 s pour ne pas ralentir
+l'indexation par des rafraîchissements ; pas d'estimation du temps restant. L'indexation au
+choix d'un livre précis ne se fait que si ce dictionnaire n'est pas déjà indexé.
+
 ## Suite du lot
 
 | Fonction | Statut | Remarque |
 | --- | --- | --- |
-| Progression et annulation de l'indexation du dictionnaire, indexation à l'installation | Planifié | sur le code corrigé de `main` (PR #5), après la fusion de `beta` dans cette branche ; comportement validé du dictionnaire inchangé |
 | Bilan de session | Planifié | `ReadingSessionStats` calcule déjà les données |
 | Profils de lecture nommés | Planifié | surcharges par livre existantes |
