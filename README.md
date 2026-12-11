@@ -43,7 +43,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | Lot | Scope | Status |
 | --- | --- | --- |
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
-| 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | In development (2a, 2b, 2c implemented · Simulator) |
+| 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | Planned |
 | 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | Planned |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | Planned |
@@ -82,7 +82,7 @@ Details, measurements and the device checklist:
 | 2a. Download missing books: from any BookOrbit list (collection, SmartScope, series, author, shelf, search), fetch the books not yet on the card, up to 30 per run | Implemented · Simulator, against a mock BookOrbit server |
 | 2b. Sync history on the device: the last 60 BookOrbit requests with outcome, local time and HTTP code | Implemented · Automated tests · Simulator |
 | 2c. Reading continuity: a book downloaded from BookOrbit offers the position it was left at on another reader; tapped on the BookOrbit Home, it opens straight away | Implemented · Simulator, against a mock BookOrbit server. Home path: device check |
-| 2d. Cloud settings | Planned; needs a device-settings endpoint BookOrbit does not have (documented server requirement, no invented API) |
+| 2d. Cloud settings | Planned; blocked on the server: BookOrbit has no device-settings storage. The endpoint it would need is specified in the lot document; local settings backup is part of lot 5 |
 
 Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbit.md).
 
@@ -131,10 +131,9 @@ translation mechanism yet and stays in English.
 
 ## Next steps
 
-1. Lot 2: the cloud-settings server requirement.
-2. Merge `beta` once `main` and `beta` are synchronized.
-3. Lots 3, 4 and 5, then the lot 6 study.
-4. Device checks on the EEGO A4 for each finished lot.
+1. Merge `beta` once `main` and `beta` are synchronized.
+2. Lot 3 (Performance & Power), then lots 4 and 5, then the lot 6 study.
+3. Device checks on the EEGO A4 for each finished lot.
 
 ## Building
 

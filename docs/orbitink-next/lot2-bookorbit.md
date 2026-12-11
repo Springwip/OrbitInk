@@ -127,11 +127,50 @@ plus), une synchro complète les récupère ; un livre déjà sur la carte garde
 comportement existant (Sync Book ou synchro complète) ; 32 positions gardées au plus,
 la plus ancienne part.
 
-## 2d — à venir
+## 2d — Paramètres dans le nuage : besoin serveur
 
-| Fonction | Statut | Remarque |
-| --- | --- | --- |
-| Paramètres dans le nuage | Planifié | demande un endpoint de stockage de paramètres d'appareil que BookOrbit n'a pas (besoin serveur documenté dans la feuille de route) |
+Statut : Planifié côté firmware ; bloqué par le serveur. Ce document est le livrable du
+lot : aucun code firmware, aucune API inventée.
+
+Constat (serveur BookOrbit lu au commit 44af64f du 11 décembre 2026) : avec les
+identifiants KOReader, la seule route par appareil est
+`GET/PUT /api/v1/koreader/plugin/delivery-settings/:deviceId`. Elle ne stocke qu'une
+valeur fermée, `readAloudDelivery`, validée par le serveur (une valeur inconnue est
+refusée). Il n'y a aucun stockage libre de paramètres d'appareil. Les préférences du
+lecteur web (`/api/v1/reader/preferences/...`) ont leur propre schéma et demandent une
+session web : les utiliser serait détourner l'API.
+
+### Ce qu'il faudrait côté serveur
+
+`GET /api/v1/koreader/plugin/device-settings/:deviceId` et
+`PUT /api/v1/koreader/plugin/device-settings/:deviceId`, protégées par
+`KoreaderAuthGuard` comme les autres routes du plugin.
+
+- Corps : `{ "schema": "orbitink-settings/1", "revision": 12, "updatedAt": "...",
+  "common": { ... }, "device": { ... } }`. Le serveur stocke `common` et `device` tels
+  quels (JSON opaque, 16 Ko au plus) sans les interpréter.
+- `common` est partagé par tous les appareils du compte ; `device` est propre à
+  `:deviceId` (`crossink-<MAC>`, l'identifiant déjà envoyé au catalogue).
+- Conflits : le `PUT` envoie `baseRevision` ; le serveur répond `409` avec la version
+  courante si elle a changé, sinon il incrémente `revision`.
+- `GET` répond `404` tant que rien n'a été enregistré.
+
+### Répartition prévue des réglages
+
+| Partagés (`common`) | Propres à l'appareil (`device`) |
+| --- | --- |
+| Police, taille, interligne, espacements, marges, alignement, césure, styles de l'éditeur | Orientation, échelle de l'interface, inversion, correctif « sunlight fading », fréquence de rafraîchissement |
+| Barre d'état, formats de date et d'heure | Éclairage et sa programmation, boutons, gestes, inclinaison, tactile |
+| Statistiques de lecture (suivi, seuil d'inactivité), comportement de synchro | Mise en veille, nom de l'appareil, puissance Wi-Fi, journal de diagnostic |
+
+Jamais envoyés : mots de passe, clés et secrets (`boPassword`, `koPassword`,
+`boCfClientSecret`, identifiants Wi-Fi), étalonnage VCOM.
+
+### En attendant
+
+La sauvegarde et la restauration locales des réglages (fichier sur la carte ou via le
+portail web) sont prévues au lot 5 (gestion du firmware), qui couvre la sauvegarde des
+réglages. Le firmware ne crée pas d'appel vers une route qui n'existe pas.
 
 ## Langues
 
