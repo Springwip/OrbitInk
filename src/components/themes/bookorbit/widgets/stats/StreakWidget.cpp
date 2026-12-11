@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "components/icons/streak.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -18,7 +19,7 @@ using BookOrbitHomeLayout::kIconSize;
 using BookOrbitHomeLayout::kPad;
 using BookOrbitHomeText::copyInitial;
 
-constexpr int kDotRadius = 7;
+constexpr int kDotRadius = ORBITINK_UI_PX(7);
 
 // The last seven days as dots across width, filled when read; initials under them when
 // asked for.
@@ -44,7 +45,7 @@ void drawSevenDots(const BookOrbitHomePageContext& context, const int x, const i
 void drawCalendar(const BookOrbitHomePageContext& context, const Rect& area, const int weeks) {
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeReadingData& reading = context.model.reading;
-  constexpr int kLabelHeight = 21;
+  constexpr int kLabelHeight = ORBITINK_UI_PX(21);
   const int columnPitch = area.width / 7;
   const int rowPitch = (area.height - kLabelHeight) / weeks;
   const int radius = std::min(kDotRadius, (std::min(columnPitch, rowPitch) - 5) / 2);
@@ -87,11 +88,12 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   const Size size = at.size();
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, value, unit, tr(STR_HOME_STREAK));
-    renderer.drawIcon(StreakIcon, tile.x + kPad - 2, tile.y + 8, kIconSize, kIconSize);
+    renderer.drawIcon(StreakIcon, tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(8), kIconSize, kIconSize);
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_STREAK));
-  renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize, tile.y + 7, kIconSize, kIconSize);
+  renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize, tile.y + ORBITINK_UI_PX(7), kIconSize,
+                    kIconSize);
 
   char best[32];
   snprintf(best, sizeof(best), "%u %s", static_cast<unsigned>(reading.longestStreak), tr(STR_HOME_BEST_STREAK));
@@ -99,18 +101,22 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
     case Size::S1x1:
     case Size::S2x1:
       tiles.drawBigValue(tile, value, unit);
-      drawSevenDots(context, tile.x + kPad, tile.width - 2 * kPad, tile.y + tile.height - 17, false);
+      drawSevenDots(context, tile.x + kPad, tile.width - ORBITINK_UI_PX(2) * kPad,
+                    tile.y + tile.height - ORBITINK_UI_PX(17), false);
       return;
     case Size::S4x1: {
       const Rect left{tile.x, tile.y, tile.width / 2, tile.height};
       tiles.drawBigValue(left, value, unit);
       tiles.drawTileFooter(left, best);
-      drawSevenDots(context, tile.x + tile.width / 2, tile.width / 2 - kPad, tile.y + 54, true);
+      drawSevenDots(context, tile.x + tile.width / 2, tile.width / 2 - kPad, tile.y + ORBITINK_UI_PX(54), true);
       return;
     }
     case Size::S2x2:
       tiles.drawBigValue(tile, value, unit);
-      drawCalendar(context, Rect{tile.x + kPad, tile.y + 70, tile.width - 2 * kPad, tile.height - 70 - 32}, 4);
+      drawCalendar(context,
+                   Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(70), tile.width - ORBITINK_UI_PX(2) * kPad,
+                        tile.height - ORBITINK_UI_PX(70) - 32},
+                   4);
       tiles.drawTileFooter(tile, best);
       return;
     case Size::S4x2: {
@@ -123,12 +129,15 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
       const char* values[] = {longest, daysRead};
       const char* labels[] = {tr(STR_HOME_BEST_STREAK), tr(STR_HOME_DAYS_READ)};
       for (int i = 0; i < 2; i++) {
-        const int y = tile.y + 90 + i * 60;
+        const int y = tile.y + ORBITINK_UI_PX(90) + i * 60;
         renderer.drawText(UI_12_FONT_ID, tile.x + kPad, y, values[i], true, EpdFontFamily::BOLD);
         tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, y + 30, labels[i], left.width - 2 * kPad);
       }
       const int calendarX = left.x + left.width;
-      drawCalendar(context, Rect{calendarX, tile.y + 40, tile.x + tile.width - kPad - calendarX, tile.height - 48}, 8);
+      drawCalendar(context,
+                   Rect{calendarX, tile.y + ORBITINK_UI_PX(40), tile.x + tile.width - kPad - calendarX,
+                        tile.height - ORBITINK_UI_PX(48)},
+                   8);
       return;
     }
   }

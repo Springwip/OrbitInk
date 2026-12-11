@@ -4,13 +4,14 @@
 
 #include <algorithm>
 
+#include "AppCapabilities.h"
 #include "components/UITheme.h"
 
 namespace BookOrbitHomeLayout {
 namespace {
-constexpr int kContentTop = 70;
-constexpr int kContentBottomInset = 48;  // the button hints or the touch footer, and a gap
-constexpr int kBookRowsPadding = 6;
+constexpr int kContentTop = ORBITINK_UI_PX(70);
+constexpr int kContentBottomInset = ORBITINK_UI_PX(48);  // the button hints or the touch footer, and a gap
+constexpr int kBookRowsPadding = ORBITINK_UI_PX(6);
 // The rows are sized for the two-row tile Home gives the books being read by default.
 constexpr int kBookTileRows = 2;
 // Under a shelf's captions, room for the selection ring and 4 px of white above the
@@ -19,7 +20,7 @@ constexpr int kShelfBottomReserve = kRingOutset + 4;
 
 int shelfCoverWidth(const Rect& tile, const int count) {
   return std::min((tile.height - kShelfCoverTop - kShelfCaptionHeight - kShelfBottomReserve) * 2 / 3,
-                  (tile.width - 2 * kPad - (count - 1) * kGap) / count);
+                  (tile.width - ORBITINK_UI_PX(2) * kPad - (count - 1) * kGap) / count);
 }
 }  // namespace
 
@@ -54,7 +55,8 @@ Rect slotRect(const Grid& grid, const BookOrbitHomePages::Slot& slot) {
 
 Rect bookRowRect(const Grid& grid, const Rect& tile, const int rowIndex) {
   const int rowHeight = bookRowHeight(grid);
-  return Rect{tile.x + 5, tile.y + kBookRowHeaderHeight + rowIndex * rowHeight, tile.width - 10, rowHeight};
+  return Rect{tile.x + ORBITINK_UI_PX(5), tile.y + kBookRowHeaderHeight + rowIndex * rowHeight,
+              tile.width - ORBITINK_UI_PX(10), rowHeight};
 }
 
 Rect bookColumnRect(const Grid& grid, const Rect& tile, const int index, const int count) {
@@ -64,26 +66,27 @@ Rect bookColumnRect(const Grid& grid, const Rect& tile, const int index, const i
 }
 
 Rect heroCoverRect(const Rect& tile) {
-  const int height = tile.height - 2 * kBookPad;
+  const int height = tile.height - ORBITINK_UI_PX(2) * kBookPad;
   return Rect{tile.x + kBookPad, tile.y + kBookPad, height * 2 / 3, height};
 }
 
 Rect squareHeroCoverRect(const Rect& tile) {
-  constexpr int kTextHeight = 52;  // a title and an author under the cover
-  const int height = std::min(tile.height - 2 * kBookPad - kTextHeight, (tile.width - 2 * kBookPad) / 2 * 3 / 2);
+  constexpr int kTextHeight = ORBITINK_UI_PX(52);  // a title and an author under the cover
+  const int height = std::min(tile.height - ORBITINK_UI_PX(2) * kBookPad - kTextHeight,
+                              (tile.width - ORBITINK_UI_PX(2) * kBookPad) / 2 * 3 / 2);
   return Rect{tile.x + kBookPad, tile.y + kBookPad, height * 2 / 3, height};
 }
 
 Rect rowCoverRect(const Rect& row) {
   const int height = row.height - kBookRowCoverInset;
-  return Rect{row.x + 7, row.y + 5, height * 2 / 3, height};
+  return Rect{row.x + ORBITINK_UI_PX(7), row.y + ORBITINK_UI_PX(5), height * 2 / 3, height};
 }
 
 // The covers on a shelf, and the room under them for a caption. The ring needs the
 // title's last pixels to end above it, and the neighbouring cover to start clear of it.
 Rect shelfCoverRect(const Rect& tile, const int index, const int count) {
   const int width = shelfCoverWidth(tile, count);
-  const int gap = count > 1 ? (tile.width - 2 * kPad - count * width) / (count - 1) : 0;
+  const int gap = count > 1 ? (tile.width - ORBITINK_UI_PX(2) * kPad - count * width) / (count - 1) : 0;
   return Rect{tile.x + kPad + index * (width + gap), tile.y + kShelfCoverTop, width,
               width * 3 / 2 + kShelfCaptionHeight};
 }

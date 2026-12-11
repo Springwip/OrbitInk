@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
@@ -49,10 +50,10 @@ void drawShelfCover(const BookOrbitHomePageContext& context, const BookOrbitHome
   char path[64];
   BookOrbitHomeStore::coverPath(book, slot.width, slot.height, path, sizeof(path));
   context.tiles.drawCoverFile(path, slot, false);
-  constexpr int kMarkSize = 25;
+  constexpr int kMarkSize = ORBITINK_UI_PX(25);
   if (!onCard || slot.width < 2 * kMarkSize) return;
   const int markX = slot.x + slot.width - kMarkSize - 3;
-  const int markY = slot.y + 3;
+  const int markY = slot.y + ORBITINK_UI_PX(3);
   renderer.fillRoundedRect(markX, markY, kMarkSize, kMarkSize, kMarkSize / 2, Color::White);
   renderer.drawRoundedRect(markX, markY, kMarkSize, kMarkSize, 1, kMarkSize / 2, true);
   drawLucideIcon(renderer, icon_home_check_24, markX, markY);
@@ -100,19 +101,20 @@ void drawShelfCell(const BookOrbitHomePageContext& context, const Rect& tile, co
                    const BookOrbitHomeShelf* fetched) {
   const BookOrbitHomeTiles& tiles = context.tiles;
   tiles.drawTileFrame(tile);
-  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + 6, BookOrbitHomeText::shelfTitle(source),
-                   tile.width - 2 * kPad, true);
+  tiles.drawFitted(SMALL_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(6), BookOrbitHomeText::shelfTitle(source),
+                   tile.width - ORBITINK_UI_PX(2) * kPad, true);
   if (fetched == nullptr || fetched->count == 0) return;
   const BookOrbitHomeShelf& shelf = *fetched;
   // A book row's cover, so that the cell shares its file with the bands.
   const Rect rowCover = BookOrbitHomeLayout::rowCoverRect(BookOrbitHomeLayout::bookRowRect(context.grid, tile, 0));
-  const Rect slot{tile.x + kPad, tile.y + tile.height - 10 - rowCover.height, rowCover.width, rowCover.height};
+  const Rect slot{tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(10) - rowCover.height, rowCover.width,
+                  rowCover.height};
   drawShelfCover(context, shelf.books[0], slot, false);
   if (shelf.count < 2) return;
   char more[8];
   snprintf(more, sizeof(more), "+%d", shelf.count - 1);
-  context.renderer.drawText(UI_12_FONT_ID, slot.x + slot.width + 10, slot.y + (slot.height - 30) / 2, more, true,
-                            EpdFontFamily::BOLD);
+  context.renderer.drawText(UI_12_FONT_ID, slot.x + slot.width + ORBITINK_UI_PX(10),
+                            slot.y + (slot.height - ORBITINK_UI_PX(30)) / 2, more, true, EpdFontFamily::BOLD);
 }
 
 class ShelfWidget final : public BookOrbitHomeWidget {
@@ -148,11 +150,12 @@ void ShelfWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
     const Rect slot = shelfCoverSlot(rect, size);
     if (shelfInRows(size)) {
       drawShelfCover(context, book, slot, false);
-      const int x = slot.x + slot.width + 8;
+      const int x = slot.x + slot.width + ORBITINK_UI_PX(8);
       const int lineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-      int y = rect.y + 3;
-      for (const auto& line : renderer.wrappedText(SMALL_FONT_ID, book.title, rect.x + rect.width - 4 - x,
-                                                   (rect.height - 3) / lineHeight)) {
+      int y = rect.y + ORBITINK_UI_PX(3);
+      for (const auto& line :
+           renderer.wrappedText(SMALL_FONT_ID, book.title, rect.x + rect.width - ORBITINK_UI_PX(4) - x,
+                                (rect.height - ORBITINK_UI_PX(3)) / lineHeight)) {
         renderer.drawText(SMALL_FONT_ID, x, y, line.c_str());
         y += lineHeight;
       }

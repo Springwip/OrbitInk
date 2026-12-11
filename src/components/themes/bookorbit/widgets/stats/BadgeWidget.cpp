@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -41,22 +42,22 @@ void BadgeWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
   char counts[24];
   snprintf(counts, sizeof(counts), tr(STR_HOME_BADGE_PROGRESS_FORMAT), static_cast<unsigned>(snapshot.badgeProgress),
            static_cast<unsigned>(snapshot.badgeThreshold));
-  const int innerWidth = tile.width - 2 * kPad;
+  const int innerWidth = tile.width - ORBITINK_UI_PX(2) * kPad;
   switch (size) {
     case Size::S1x1:
     case Size::S2x1: {
-      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 34, snapshot.badgeName, innerWidth, true);
+      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(34), snapshot.badgeName, innerWidth, true);
       // 8 px above the footer, which sits 26 px from the bottom: a one-row tile is all
       // the badge gets, 105 px on the X3.
-      constexpr int kBarHeight = 8;
-      tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 8 - kBarHeight, innerWidth, kBarHeight,
-                            progress);
+      constexpr int kBarHeight = ORBITINK_UI_PX(8);
+      tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26) - 8 - kBarHeight, innerWidth,
+                            kBarHeight, progress);
       tiles.drawTileFooter(tile, counts);
       return;
     }
     case Size::S4x1: {
-      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 36, snapshot.badgeName, innerWidth, true);
-      constexpr int kBarHeight = 10;
+      tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(36), snapshot.badgeName, innerWidth, true);
+      constexpr int kBarHeight = ORBITINK_UI_PX(10);
       const int barY = tile.y + tile.height - kPad - kBarHeight - 4;
       const int countsWidth = renderer.getTextWidth(SMALL_FONT_ID, counts);
       tiles.drawProgressBar(tile.x + kPad, barY, innerWidth - countsWidth - 10, kBarHeight, progress);
@@ -69,14 +70,15 @@ void BadgeWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitH
   }
   const int nameFont = size == Size::S4x2 ? UI_12_FONT_ID : UI_10_FONT_ID;
   const int lineHeight = renderer.getLineHeight(nameFont);
-  int y = tile.y + 36;
+  int y = tile.y + ORBITINK_UI_PX(36);
   for (const auto& line : renderer.wrappedText(nameFont, snapshot.badgeName, innerWidth, 2, EpdFontFamily::BOLD)) {
     renderer.drawText(nameFont, tile.x + kPad, y, line.c_str(), true, EpdFontFamily::BOLD);
     y += lineHeight;
   }
-  tiles.drawBigValue(tile, percent, nullptr, std::max(y - tile.y + 4, tile.height / 2 - 20));
+  tiles.drawBigValue(tile, percent, nullptr, std::max(y - tile.y + ORBITINK_UI_PX(4), tile.height / 2 - 20));
   const int barHeight = size == Size::S4x2 ? 14 : 10;
-  tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 10 - barHeight, innerWidth, barHeight, progress);
+  tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26) - 10 - barHeight, innerWidth,
+                        barHeight, progress);
   tiles.drawTileFooter(tile, counts);
 }
 

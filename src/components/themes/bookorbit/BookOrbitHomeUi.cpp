@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "AppCapabilities.h"
 #include "BookOrbitHomeCovers.h"
 #include "BookOrbitHomeText.h"
 #include "CrossPointSettings.h"
@@ -27,7 +28,7 @@ using BookOrbitHomeLayout::kMargin;
 using BookOrbitHomeLayout::kRingWidth;
 using BookOrbitHomePages::Widget;
 
-constexpr int kTopBarHeight = 22;
+constexpr int kTopBarHeight = ORBITINK_UI_PX(22);
 
 const char* greeting(const ReadingStatsDateTime& now) {
   if (now.hour >= 5 && now.hour < 12) return tr(STR_HOME_GOOD_MORNING);
@@ -36,12 +37,12 @@ const char* greeting(const ReadingStatsDateTime& now) {
 }
 
 void drawDottedFrame(const GfxRenderer& renderer, const Rect& rect) {
-  constexpr int kDot = 4;
-  for (int x = rect.x + 2; x < rect.x + rect.width - 2; x += kDot) {
+  constexpr int kDot = ORBITINK_UI_PX(4);
+  for (int x = rect.x + ORBITINK_UI_PX(2); x < rect.x + rect.width - ORBITINK_UI_PX(2); x += kDot) {
     renderer.drawPixel(x, rect.y);
     renderer.drawPixel(x, rect.y + rect.height - 1);
   }
-  for (int y = rect.y + 2; y < rect.y + rect.height - 2; y += kDot) {
+  for (int y = rect.y + ORBITINK_UI_PX(2); y < rect.y + rect.height - ORBITINK_UI_PX(2); y += kDot) {
     renderer.drawPixel(rect.x, y);
     renderer.drawPixel(rect.x + rect.width - 1, y);
   }
@@ -807,7 +808,7 @@ void BookOrbitHomeUi::drawEmptySlot(const BookOrbitHomeTile& tile) const {
   constexpr const char* kPlus = "+";
   const int plusWidth = renderer.getTextWidth(UI_12_FONT_ID, kPlus, EpdFontFamily::BOLD);
   const int sizeWidth = renderer.getTextWidth(SMALL_FONT_ID, size);
-  const int top = rect.y + (rect.height - 52) / 2;
+  const int top = rect.y + (rect.height - ORBITINK_UI_PX(52)) / 2;
   renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - plusWidth) / 2, top, kPlus, true, EpdFontFamily::BOLD);
   renderer.drawText(SMALL_FONT_ID, rect.x + (rect.width - sizeWidth) / 2, top + 32, size);
 }
@@ -830,7 +831,7 @@ void BookOrbitHomeUi::drawDraft() const {
     char size[8];
     BookOrbitHomeText::formatTileSize(tile.columns, tile.rows, size, sizeof(size));
     const int width = renderer.getTextWidth(UI_12_FONT_ID, size, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - 28) / 2, size, true,
-                      EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - ORBITINK_UI_PX(28)) / 2,
+                      size, true, EpdFontFamily::BOLD);
   }
 }

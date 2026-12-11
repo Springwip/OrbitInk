@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
@@ -37,8 +38,8 @@ bool goalYearFraction(const BookOrbitHomeModel& model, float& fraction, uint32_t
 // A box per book of the goal, filled once read. False when the boxes would be too small
 // to tell apart, for the caller to draw a bar instead.
 bool drawGoalBoxes(const BookOrbitHomePageContext& context, const Rect& area, const int goal, const int completed) {
-  constexpr int kMinPitch = 10;
-  constexpr int kMaxPitch = 28;
+  constexpr int kMinPitch = ORBITINK_UI_PX(10);
+  constexpr int kMaxPitch = ORBITINK_UI_PX(28);
   int pitch = 0;
   int columns = 1;
   for (int count = 1; count <= goal; count++) {
@@ -67,7 +68,7 @@ bool drawGoalBoxes(const BookOrbitHomePageContext& context, const Rect& area, co
 // The goal's bar, with a tick where the year has got to.
 void drawGoalBar(const BookOrbitHomePageContext& context, const int x, const int y, const int width,
                  const float progress, const float yearFraction) {
-  constexpr int kHeight = 10;
+  constexpr int kHeight = ORBITINK_UI_PX(10);
   context.tiles.drawProgressBar(x, y, width, kHeight, progress);
   if (yearFraction <= 0.0f) return;
   const int tickX = x + static_cast<int>(static_cast<float>(width - 1) * std::min(1.0f, yearFraction));
@@ -119,25 +120,27 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   }
 
   const float progress = static_cast<float>(completed) / static_cast<float>(goal);
-  const int innerWidth = tile.width - 2 * kPad;
+  const int innerWidth = tile.width - ORBITINK_UI_PX(2) * kPad;
   switch (size) {
     case Size::S1x1:
     case Size::S2x1:
       return;
     case Size::S4x1:
-      drawGoalBar(context, tile.x + tile.width / 2, tile.y + 46, tile.width / 2 - kPad, progress, yearFraction);
+      drawGoalBar(context, tile.x + tile.width / 2, tile.y + ORBITINK_UI_PX(46), tile.width / 2 - kPad, progress,
+                  yearFraction);
       return;
     case Size::S2x2: {
-      const Rect boxes{tile.x + kPad, tile.y + 74, innerWidth, tile.height - 74 - 34};
+      const Rect boxes{tile.x + kPad, tile.y + ORBITINK_UI_PX(74), innerWidth, tile.height - ORBITINK_UI_PX(74) - 34};
       if (!drawGoalBoxes(context, boxes, goal, completed)) {
         drawGoalBar(context, boxes.x, boxes.y + boxes.height / 2, boxes.width, progress, yearFraction);
       }
       return;
     }
     case Size::S4x2: {
-      const Rect boxes{tile.x + kPad, tile.y + 74, innerWidth, tile.height - 74 - 60};
+      const Rect boxes{tile.x + kPad, tile.y + ORBITINK_UI_PX(74), innerWidth, tile.height - ORBITINK_UI_PX(74) - 60};
       drawGoalBoxes(context, boxes, goal, completed);
-      drawGoalBar(context, tile.x + kPad, tile.y + tile.height - 50, innerWidth, progress, yearFraction);
+      drawGoalBar(context, tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(50), innerWidth, progress,
+                  yearFraction);
       return;
     }
   }

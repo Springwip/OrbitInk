@@ -256,6 +256,22 @@ EpdFont bitter16BoldItalicFont(&bitter_16_bolditalic);
 EpdFontFamily bitter16FontFamily(&bitter16RegularFont, &bitter16BoldFont, &bitter16ItalicFont, &bitter16BoldItalicFont);
 
 #endif
+#if ORBITINK_UI_DENSITY_HIGH
+// 297 ppi panel: every UI font one step up (8->11, 10->14, 12->16 pt) under the
+// same font IDs, so the themes keep their roles and only the glyphs grow.
+EpdFont smallFont(&inter_11_regular);
+EpdFontFamily smallFontFamily(&smallFont);
+
+const EpdFont uiSymbols10Font(&ui_symbols_14);
+
+EpdFont ui10RegularFont(&inter_14_regular);
+EpdFont ui10BoldFont(&inter_14_bold);
+EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
+
+EpdFont ui12RegularFont(&inter_16_regular);
+EpdFont ui12BoldFont(&inter_16_bold);
+EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#else
 EpdFont smallFont(&inter_8_regular);
 EpdFontFamily smallFontFamily(&smallFont);
 
@@ -268,6 +284,7 @@ EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, 
 EpdFont ui12RegularFont(&inter_12_regular);
 EpdFont ui12BoldFont(&inter_12_bold);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+#endif
 
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {

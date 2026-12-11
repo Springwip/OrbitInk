@@ -53,3 +53,20 @@
 
 // Every button-only reader uses the full-screen menu and its bounded sample preview.
 #define CROSSINK_APP_READER_SAMPLE_PREVIEW (!CROSSINK_APP_CAP_TOUCH)
+
+// UI density: 1 on high-density panels (Metalio E-Ink 4 Plus, 297 ppi), where the
+// UI fonts and the layout constants that read ORBITINK_UI_PX() grow about 1.37x.
+#ifndef ORBITINK_UI_DENSITY_HIGH
+#define ORBITINK_UI_DENSITY_HIGH 0
+#endif
+
+#if ORBITINK_UI_DENSITY_HIGH != 0 && ORBITINK_UI_DENSITY_HIGH != 1
+#error "ORBITINK_UI_DENSITY_HIGH must be 0 or 1"
+#endif
+
+// A layout length designed for the ~220 ppi panels, in pixels of this panel.
+#if ORBITINK_UI_DENSITY_HIGH
+#define ORBITINK_UI_PX(px) (((px) * 11 + 4) / 8)
+#else
+#define ORBITINK_UI_PX(px) (px)
+#endif

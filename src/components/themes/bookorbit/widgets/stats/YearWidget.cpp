@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "AppCapabilities.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
@@ -26,7 +27,7 @@ constexpr int YEAR_WEEKS = BookOrbitHomeReadingData::YEAR_WEEKS;
 
 // The height the full heatmap, its months and its figures need; a taller tile shares the
 // rest between the gap under the header and the one above the figures.
-constexpr int kYearContentHeight = 172;
+constexpr int kYearContentHeight = ORBITINK_UI_PX(172);
 
 // The heatmap's last weeks as columns of days, Monday on top.
 struct Heatmap {
@@ -119,7 +120,7 @@ void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& tile, 
   snprintf(daysRead, sizeof(daysRead), "%u", static_cast<unsigned>(reading.yearDaysRead));
   const std::array<std::pair<const char*, const char*>, 3> columns{
       {{daysRead, tr(STR_HOME_DAYS_READ)}, {hours, tr(STR_HOME_OVER_A_YEAR)}, {best, tr(STR_HOME_BEST_MONTH)}}};
-  const int columnWidth = (tile.width - 2 * kPad) / count;
+  const int columnWidth = (tile.width - ORBITINK_UI_PX(2) * kPad) / count;
   for (int i = 0; i < count; i++) {
     const int x = tile.x + kPad + i * columnWidth;
     context.renderer.drawText(UI_12_FONT_ID, x, y, columns[i].first, true, EpdFontFamily::BOLD);
@@ -142,20 +143,20 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   switch (at.size()) {
     case Size::S1x1: {
       tiles.drawTileFrame(tile);
-      map.weeks = weeksAcross(tile.width - 2 * kPad, map.pitch, map.cellSize);
+      map.weeks = weeksAcross(tile.width - ORBITINK_UI_PX(2) * kPad, map.pitch, map.cellSize);
       map.x = tile.x + (tile.width - (map.weeks - 1) * map.pitch - map.cellSize) / 2;
-      map.y = tile.y + 14;
+      map.y = tile.y + ORBITINK_UI_PX(14);
       drawHeatmap(context, map);
       char daysRead[32];
-      formatDaysRead(context.renderer, reading, tile.width - 2 * kPad, daysRead, sizeof(daysRead));
+      formatDaysRead(context.renderer, reading, tile.width - ORBITINK_UI_PX(2) * kPad, daysRead, sizeof(daysRead));
       tiles.drawTileFooter(tile, daysRead);
       return;
     }
     case Size::S2x1:
       tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
-      map.weeks = weeksAcross(tile.width - 2 * kPad, map.pitch, map.cellSize);
+      map.weeks = weeksAcross(tile.width - ORBITINK_UI_PX(2) * kPad, map.pitch, map.cellSize);
       map.x = tile.x + tile.width - kPad - (map.weeks - 1) * map.pitch - map.cellSize;
-      map.y = tile.y + 40;
+      map.y = tile.y + ORBITINK_UI_PX(40);
       drawHeatmap(context, map);
       return;
     case Size::S4x1: {
@@ -163,8 +164,8 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       map.pitch = 7;
       map.cellSize = 6;
       map.x = tile.x + tile.width - kPad - (map.weeks - 1) * map.pitch - map.cellSize;
-      map.y = tile.y + 44;
-      map.monthsY = tile.y + 10;
+      map.y = tile.y + ORBITINK_UI_PX(44);
+      map.monthsY = tile.y + ORBITINK_UI_PX(10);
       map.monthsMinX = tile.x + kPad + 12 +
                        context.renderer.getTextWidth(UI_10_FONT_ID, tr(STR_HOME_YEAR_IN_READING), EpdFontFamily::BOLD);
       drawHeatmap(context, map);
@@ -178,10 +179,10 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
 
   tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
   const int spare = std::max(0, tile.height - kYearContentHeight) / 2;
-  constexpr int kInitialsWidth = 16;
-  map.weeks = weeksAcross(tile.width - 2 * kPad - kInitialsWidth, map.pitch, map.cellSize);
+  constexpr int kInitialsWidth = ORBITINK_UI_PX(16);
+  map.weeks = weeksAcross(tile.width - ORBITINK_UI_PX(2) * kPad - kInitialsWidth, map.pitch, map.cellSize);
   map.x = tile.x + tile.width - kPad - map.weeks * map.pitch;
-  map.y = tile.y + 50 + spare;
+  map.y = tile.y + ORBITINK_UI_PX(50) + spare;
   map.monthsY = map.y - 21;
   drawHeatmap(context, map);
   drawHeatmapInitials(context, tile.x + kPad - 2, map);

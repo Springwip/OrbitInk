@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -68,18 +69,20 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       static_cast<float>(static_cast<double>(model.cardUsedBytes) / static_cast<double>(model.cardTotalBytes));
   const int textWidth = renderer.getTextWidth(SMALL_FONT_ID, space);
   if (tall) {
-    constexpr int kBarHeight = 14;
-    tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - 26 - 10 - kBarHeight, tile.width - 2 * kPad, kBarHeight,
-                          fraction);
+    constexpr int kBarHeight = ORBITINK_UI_PX(14);
+    tiles.drawProgressBar(tile.x + kPad, tile.y + tile.height - ORBITINK_UI_PX(26) - 10 - kBarHeight,
+                          tile.width - ORBITINK_UI_PX(2) * kPad, kBarHeight, fraction);
     tiles.drawTileFooter(tile, space);
     char percent[8];
     snprintf(percent, sizeof(percent), "%d%%", static_cast<int>(fraction * 100.0f + 0.5f));
-    tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + tile.height - 26, percent);
+    tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + tile.height - ORBITINK_UI_PX(26),
+                           percent);
     return;
   }
-  constexpr int kBarHeight = 10;
+  constexpr int kBarHeight = ORBITINK_UI_PX(10);
   const int barY = tile.y + tile.height - kPad - kBarHeight;
-  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - 2 * kPad - textWidth - 8, kBarHeight, fraction);
+  tiles.drawProgressBar(tile.x + kPad, barY, tile.width - ORBITINK_UI_PX(2) * kPad - textWidth - 8, kBarHeight,
+                        fraction);
   renderer.drawText(SMALL_FONT_ID, tile.x + tile.width - kPad - textWidth,
                     barY + (kBarHeight - renderer.getLineHeight(SMALL_FONT_ID)) / 2, space);
 }

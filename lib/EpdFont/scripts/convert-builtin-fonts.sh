@@ -246,6 +246,16 @@ python fontconvert.py inter_8_regular 8 \
   ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
   --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > ../builtinFonts/inter_8_regular.h
 
+# High-density UI fonts (Metalio E-Ink 4 Plus, 297 ppi): Inter one step up,
+# Latin and Cyrillic only (the default intervals).
+for size in 14 16; do
+  for style in Regular Bold; do
+    font_name="inter_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
+    python fontconvert.py $font_name $size ../builtinFonts/source/Inter/Inter-${style}.ttf > ../builtinFonts/${font_name}.h
+  done
+done
+python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Regular.ttf > ../builtinFonts/inter_11_regular.h
+
 echo ""
 echo "Running compression verification..."
 python verify_compression.py ../builtinFonts/

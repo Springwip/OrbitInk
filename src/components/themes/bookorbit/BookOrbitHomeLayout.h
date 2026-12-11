@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AppCapabilities.h"
 #include "BookOrbitHomePagesStore.h"
 
 class GfxRenderer;
@@ -12,23 +13,23 @@ struct Rect;
 namespace BookOrbitHomeLayout {
 
 constexpr int kMaxBooks = 4;  // the current book and three rows
-constexpr int kMargin = 12;
-constexpr int kGap = 8;
-constexpr int kPad = 12;
+constexpr int kMargin = ORBITINK_UI_PX(12);
+constexpr int kGap = ORBITINK_UI_PX(8);
+constexpr int kPad = ORBITINK_UI_PX(12);
 constexpr int kColumns = BookOrbitHomePages::kColumns;
 constexpr int kRowCount = BookOrbitHomePages::kRows;
-constexpr int kIconSize = 24;  // the icons in tile headers
-constexpr int kBookPad = 13;   // inside the current book's tile
-constexpr int kBookRowHeaderHeight = 33;
-constexpr int kBookRowCoverInset = 10;
-constexpr int kShelfCoverTop = 36;
-constexpr int kShelfCaptionHeight = 22;
+constexpr int kIconSize = 24;                 // the icons in tile headers
+constexpr int kBookPad = ORBITINK_UI_PX(13);  // inside the current book's tile
+constexpr int kBookRowHeaderHeight = ORBITINK_UI_PX(33);
+constexpr int kBookRowCoverInset = ORBITINK_UI_PX(10);
+constexpr int kShelfCoverTop = ORBITINK_UI_PX(36);
+constexpr int kShelfCaptionHeight = ORBITINK_UI_PX(22);
 // How far the selection ring is drawn outside what it selects.
-constexpr int kRingOutset = 4;
+constexpr int kRingOutset = ORBITINK_UI_PX(4);
 // The tiles' look, shared with the Home menu's tiles (MinimalTheme::drawButtonMenu).
-constexpr int kTileRadius = 10;
-constexpr int kRingWidth = 3;
-constexpr int kTitleRowTop = 27;  // the page title, under the status bar
+constexpr int kTileRadius = ORBITINK_UI_PX(10);
+constexpr int kRingWidth = ORBITINK_UI_PX(3);
+constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the status bar
 
 struct Grid {
   int top = 0;

@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -50,12 +51,13 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
       formatCompactReadingDuration(averages[static_cast<size_t>(highest)] * 60u, minutes, sizeof(minutes));
     }
     tiles.drawCell(tile, nullptr, minutes, nullptr, I18n::getInstance().get(kDayNames[highest]));
-    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + 8, tile.width - 2 * kPad, 24}, averages.data(), count, highest,
-                          nullptr, 8);
+    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - ORBITINK_UI_PX(2) * kPad, 24},
+                          averages.data(), count, highest, nullptr, 8);
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_WEEKDAYS));
-  const Rect chart{tile.x + kPad, tile.y + 36, tile.width - 2 * kPad, tile.height - 36 - 4};
+  const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - ORBITINK_UI_PX(2) * kPad,
+                   tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {
     case Size::S1x1:
     case Size::S2x1:
@@ -69,11 +71,11 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
       return;
     case Size::S4x2: {
       if (averages[static_cast<size_t>(highest)] > 0) {
-        tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 7,
+        tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(7),
                                I18n::getInstance().get(kDayNames[highest]), true);
       }
-      tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - 26}, averages.data(), count, highest,
-                            initials, 40, true);
+      tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - ORBITINK_UI_PX(26)}, averages.data(),
+                            count, highest, initials, 40, true);
       char perDay[16] = "-";
       if (reading.yearCellCount > 0 && reading.yearMinutes > 0) {
         formatCompactReadingDuration(reading.yearMinutes * 60u / reading.yearCellCount, perDay, sizeof(perDay));

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "LinkTile.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIcons.h"
@@ -40,7 +41,7 @@ void catalogParts(const BookOrbitHomeTile& at, Rect parts[3]) {
   if (at.size() == Size::S4x1) {
     const int width = tile.width / 3;
     for (int i = 0; i < 3; i++)
-      parts[i] = Rect{tile.x + i * width, tile.y, i == 2 ? tile.width - 2 * width : width, tile.height};
+      parts[i] = Rect{tile.x + i * width, tile.y, i == 2 ? tile.width - ORBITINK_UI_PX(2) * width : width, tile.height};
     return;
   }
   const int half = tile.height / 2;
@@ -82,7 +83,7 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
       int32_t value;
     } rows[] = {{icon_home_authors_24, tr(STR_HOME_AUTHORS), snapshot->authors},
                 {icon_home_series_24, tr(STR_HOME_SERIES), snapshot->series}};
-    int y = tile.y + 82;
+    int y = tile.y + ORBITINK_UI_PX(82);
     for (const auto& row : rows) {
       drawLucideIcon(renderer, row.icon, tile.x + kPad, y);
       tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad + kIconSize + 8, y, row.name, tile.width / 2);

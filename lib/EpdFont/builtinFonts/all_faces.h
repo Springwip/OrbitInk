@@ -1,6 +1,7 @@
 #pragma once
 
 #include <builtinFonts/ui_symbols_10.h>
+#include <builtinFonts/ui_symbols_14.h>
 
 #if !CROSSINK_SCALABLE_FONTS
 // Built-in reading fonts retain the PHM fallback ranges but exclude emoticons.
@@ -45,3 +46,10 @@
 #include <builtinFonts/inter_12_bold.h>
 #include <builtinFonts/inter_12_regular.h>
 #include <builtinFonts/inter_8_regular.h>
+// High-density panels (Metalio E-Ink 4 Plus, 297 ppi): the same UI at about
+// 1.37x. Unreferenced faces cost no flash elsewhere (internal linkage).
+#include <builtinFonts/inter_11_regular.h>
+#include <builtinFonts/inter_14_bold.h>
+#include <builtinFonts/inter_14_regular.h>
+#include <builtinFonts/inter_16_bold.h>
+#include <builtinFonts/inter_16_regular.h>

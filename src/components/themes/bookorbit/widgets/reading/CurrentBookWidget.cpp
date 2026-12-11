@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "activities/reader/BookReadingStats.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -24,18 +25,18 @@ using BookOrbitHomeLayout::squareHeroCoverRect;
 using BookOrbitHomeText::bookTitle;
 using BookOrbitHomeText::formatPercent;
 
-constexpr int kBookRadius = 12;
+constexpr int kBookRadius = ORBITINK_UI_PX(12);
 
 // Text centred in a tile, on one line when it fits, wrapped smaller when it does not.
 void drawCenteredText(GfxRenderer& renderer, const Rect& tile, const char* text, const bool black) {
   constexpr auto kBold = EpdFontFamily::BOLD;
   const int width = renderer.getTextWidth(UI_12_FONT_ID, text, kBold);
-  if (width <= tile.width - 2 * kPad) {
+  if (width <= tile.width - ORBITINK_UI_PX(2) * kPad) {
     renderer.drawText(UI_12_FONT_ID, tile.x + (tile.width - width) / 2, tile.y + tile.height / 2 - 15, text, black,
                       kBold);
     return;
   }
-  const auto lines = renderer.wrappedText(UI_10_FONT_ID, text, tile.width - 2 * kPad, 3, kBold);
+  const auto lines = renderer.wrappedText(UI_10_FONT_ID, text, tile.width - ORBITINK_UI_PX(2) * kPad, 3, kBold);
   const int lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
   int y = tile.y + (tile.height - static_cast<int>(lines.size()) * lineHeight) / 2;
   for (const auto& line : lines) {
@@ -76,9 +77,9 @@ void drawBookFull(const BookOrbitHomePageContext& context, const Rect& tile, con
   const BookOrbitHomeSource& data = context.model.data;
   tiles.drawCover(book, slot, true);
 
-  const int x = slot.x + slot.width + 14;
-  const int width = tile.x + tile.width - 14 - x;
-  int y = tile.y + 11;
+  const int x = slot.x + slot.width + ORBITINK_UI_PX(14);
+  const int width = tile.x + tile.width - ORBITINK_UI_PX(14) - x;
+  int y = tile.y + ORBITINK_UI_PX(11);
   renderer.drawText(SMALL_FONT_ID, x, y, tr(STR_HOME_READING), false);
   y += 21;
   for (const auto& line : renderer.wrappedText(UI_12_FONT_ID, bookTitle(book), width, 2, EpdFontFamily::BOLD)) {
@@ -106,7 +107,8 @@ void drawBookFull(const BookOrbitHomePageContext& context, const Rect& tile, con
   char left[32];
   if (formatTimeLeft(context.model, left, sizeof(left))) {
     const int leftX = x + pillWidth + 10;
-    tiles.drawFitted(SMALL_FONT_ID, leftX, pillY + 8, left, tile.x + tile.width - 14 - leftX, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, leftX, pillY + 8, left, tile.x + tile.width - ORBITINK_UI_PX(14) - leftX, false,
+                     false);
   }
 }
 
@@ -118,22 +120,22 @@ void drawBookSquare(const BookOrbitHomePageContext& context, const Rect& tile, c
   const BookOrbitHomeSource& data = context.model.data;
   tiles.drawCover(book, slot, true);
 
-  const int x = slot.x + slot.width + 12;
+  const int x = slot.x + slot.width + ORBITINK_UI_PX(12);
   const int width = tile.x + tile.width - kBookPad - x;
   renderer.drawText(SMALL_FONT_ID, x, slot.y, tr(STR_HOME_READING), false);
   if (data.currentBookProgress >= 0.0f) {
     char percent[8];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
-    renderer.drawText(UI_12_FONT_ID, x, slot.y + 22, percent, false, EpdFontFamily::BOLD);
-    tiles.drawProgressBar(x, slot.y + 58, width, 8, data.currentBookProgress / 100.0f, false);
+    renderer.drawText(UI_12_FONT_ID, x, slot.y + ORBITINK_UI_PX(22), percent, false, EpdFontFamily::BOLD);
+    tiles.drawProgressBar(x, slot.y + ORBITINK_UI_PX(58), width, 8, data.currentBookProgress / 100.0f, false);
   }
   char left[32];
   if (formatTimeLeft(context.model, left, sizeof(left))) {
-    tiles.drawFitted(SMALL_FONT_ID, x, slot.y + 72, left, width, false, false);
+    tiles.drawFitted(SMALL_FONT_ID, x, slot.y + ORBITINK_UI_PX(72), left, width, false, false);
   }
 
-  const int textWidth = tile.width - 2 * kBookPad;
-  const int y = slot.y + slot.height + 4;
+  const int textWidth = tile.width - ORBITINK_UI_PX(2) * kBookPad;
+  const int y = slot.y + slot.height + ORBITINK_UI_PX(4);
   tiles.drawFitted(UI_10_FONT_ID, tile.x + kBookPad, y, bookTitle(book), textWidth, true, false);
   if (!book.author.empty()) {
     tiles.drawFitted(SMALL_FONT_ID, tile.x + kBookPad, y + 26, book.author.c_str(), textWidth, false, false);
@@ -149,9 +151,9 @@ void drawBookBand(const BookOrbitHomePageContext& context, const Rect& tile, con
   const BookOrbitHomeSource& data = context.model.data;
   tiles.drawCover(book, slot, true);
 
-  const int x = slot.x + slot.width + 12;
+  const int x = slot.x + slot.width + ORBITINK_UI_PX(12);
   const int width = tile.x + tile.width - kBookPad - x;
-  int y = tile.y + 9;
+  int y = tile.y + ORBITINK_UI_PX(9);
   const auto title = renderer.wrappedText(UI_10_FONT_ID, bookTitle(book), width, wide ? 1 : 2, EpdFontFamily::BOLD);
   for (const auto& line : title) {
     renderer.drawText(UI_10_FONT_ID, x, y, line.c_str(), false, EpdFontFamily::BOLD);
@@ -184,12 +186,12 @@ void drawBookCell(const BookOrbitHomePageContext& context, const Rect& tile, con
   context.tiles.drawCover(book, slot, true);
   const float progress = context.model.data.currentBookProgress;
   if (progress < 0.0f) return;
-  constexpr int kBarWidth = 8;
+  constexpr int kBarWidth = ORBITINK_UI_PX(8);
   const int x = (slot.x + slot.width + tile.x + tile.width - kBarWidth) / 2;
   renderer.drawRoundedRect(x, slot.y, kBarWidth, slot.height, 1, kBarWidth / 2, false);
-  const int fill = std::max(
-      kBarWidth,
-      static_cast<int>(static_cast<float>(slot.height - 2) * std::clamp(progress / 100.0f, 0.0f, 1.0f) + 0.5f));
+  const int fill = std::max(kBarWidth, static_cast<int>(static_cast<float>(slot.height - ORBITINK_UI_PX(2)) *
+                                                            std::clamp(progress / 100.0f, 0.0f, 1.0f) +
+                                                        0.5f));
   if (progress <= 0.0f) return;
   renderer.fillRoundedRect(x + 1, slot.y + slot.height - 1 - fill, kBarWidth - 2, fill, (kBarWidth - 2) / 2,
                            Color::White);

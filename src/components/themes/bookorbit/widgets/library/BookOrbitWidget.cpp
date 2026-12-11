@@ -7,6 +7,7 @@
 #include <cstdio>
 #include <ctime>
 
+#include "AppCapabilities.h"
 #include "components/icons/bookOrbitHomeIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
@@ -43,9 +44,9 @@ void formatSyncAge(const BookOrbitHomeSnapshot& snapshot, char* out, const size_
 void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeSnapshot* snapshot = context.model.snapshot.get();
-  const int y = tile.y + 37;
+  const int y = tile.y + ORBITINK_UI_PX(37);
   if (!snapshot) {
-    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, y, tr(STR_HOME_NOT_SYNCED), tile.width - 2 * kPad);
+    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, y, tr(STR_HOME_NOT_SYNCED), tile.width - ORBITINK_UI_PX(2) * kPad);
     return;
   }
   char age[16];
@@ -53,7 +54,7 @@ void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
   if (age[0] == '\0') return;
   char text[32];
   snprintf(text, sizeof(text), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
-  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - 2 * kPad, true);
+  tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - ORBITINK_UI_PX(2) * kPad, true);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {
@@ -89,13 +90,15 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
     case Size::S2x1:
       return;
     case Size::S4x1:
-      tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + 37, snapshot->displayName);
+      tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(37),
+                             snapshot->displayName);
       return;
     case Size::S2x2:
     case Size::S4x2:
       break;
   }
-  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 68, snapshot->displayName, tile.width - 2 * kPad);
+  tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(68), snapshot->displayName,
+                   tile.width - ORBITINK_UI_PX(2) * kPad);
   if (size != Size::S4x2) return;
   char books[12] = "-";
   if (snapshot->totalBooks >= 0) formatCount(static_cast<uint32_t>(snapshot->totalBooks), books, sizeof(books));
@@ -104,7 +107,7 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
     formatCount(static_cast<uint32_t>(snapshot->continueTotal), reading, sizeof(reading));
   const char* values[] = {books, reading};
   const char* labels[] = {tr(STR_HOME_BOOKS), tr(STR_HOME_READING)};
-  const int valueY = tile.y + 110;
+  const int valueY = tile.y + ORBITINK_UI_PX(110);
   tiles.drawMetricColumns(tile, valueY, valueY, valueY + 50, values, labels, 2);
 }
 

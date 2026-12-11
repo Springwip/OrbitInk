@@ -6,6 +6,7 @@
 #include <cstdio>
 #include <numeric>
 
+#include "AppCapabilities.h"
 #include "components/icons/afternoon.h"
 #include "components/icons/evening.h"
 #include "components/icons/morning.h"
@@ -45,10 +46,10 @@ void drawMoments(const BookOrbitHomePageContext& context, const Rect& tile, cons
   const auto& seconds = context.model.reading.timeOfDaySeconds;
   const uint64_t total = std::accumulate(seconds.begin(), seconds.end(), uint64_t{0});
   const uint32_t highest = std::max<uint32_t>(1, *std::max_element(seconds.begin(), seconds.end()));
-  const int columnWidth = (tile.width - 2 * kPad) / static_cast<int>(seconds.size());
-  constexpr int kLineHeight = 21;
+  const int columnWidth = (tile.width - ORBITINK_UI_PX(2) * kPad) / static_cast<int>(seconds.size());
+  constexpr int kLineHeight = ORBITINK_UI_PX(21);
   const int base = tile.y + tile.height - kIconSize - 8 - (style.hours ? kLineHeight : 0);
-  const int chartTop = tile.y + 36 + (style.percentAbove ? kLineHeight : 0);
+  const int chartTop = tile.y + ORBITINK_UI_PX(36) + (style.percentAbove ? kLineHeight : 0);
   const int chartHeight = base - chartTop;
   for (size_t i = 0; i < seconds.size(); i++) {
     const int x = tile.x + kPad + static_cast<int>(i) * columnWidth;
@@ -95,7 +96,8 @@ void TimeOfDayWidget::draw(const BookOrbitHomePageContext& context, const BookOr
       tiles.drawCell(tile, nullptr, share, nullptr,
                      total > 0 ? I18n::getInstance().get(kMomentNames[favourite]) : tr(STR_HOME_TIME_OF_DAY));
       if (total > 0)
-        context.renderer.drawIcon(momentIcon(favourite), tile.x + kPad - 2, tile.y + 8, kIconSize, kIconSize);
+        context.renderer.drawIcon(momentIcon(favourite), tile.x + kPad - 2, tile.y + ORBITINK_UI_PX(8), kIconSize,
+                                  kIconSize);
       return;
     }
     case Size::S2x1:

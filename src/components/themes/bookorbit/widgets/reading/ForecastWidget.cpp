@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIcons.h"
@@ -61,21 +62,22 @@ void drawForecastFull(const BookOrbitHomePageContext& context, const Rect& tile)
   if (model.hasCurrentBook()) {
     const Rect slot = heroCoverRect(tile);
     tiles.drawCover(model.data.books->front(), slot, false);
-    x = slot.x + slot.width + 14;
+    x = slot.x + slot.width + ORBITINK_UI_PX(14);
   }
   const int right = tile.x + tile.width - kPad;
-  renderer.drawText(UI_10_FONT_ID, x, tile.y + 9, tr(STR_HOME_FINISH_BY), true, EpdFontFamily::BOLD);
-  drawLucideIcon(renderer, icon_home_calendar_24, right - kIconSize, tile.y + 9);
+  renderer.drawText(UI_10_FONT_ID, x, tile.y + ORBITINK_UI_PX(9), tr(STR_HOME_FINISH_BY), true, EpdFontFamily::BOLD);
+  drawLucideIcon(renderer, icon_home_calendar_24, right - kIconSize, tile.y + ORBITINK_UI_PX(9));
   char date[24] = "-";
   formatFinishDate(model.reading, date, sizeof(date));
   tiles.drawBigValue(Rect{x - kPad, tile.y, right - x + 2 * kPad, tile.height}, date, nullptr, 34);
   if (!model.hasCurrentBook()) return;
-  tiles.drawFitted(UI_10_FONT_ID, x, tile.y + 92, bookTitle(model.data.books->front()), right - x, true);
-  drawCurrentProgress(context, x, right, tile.y + 134);
+  tiles.drawFitted(UI_10_FONT_ID, x, tile.y + ORBITINK_UI_PX(92), bookTitle(model.data.books->front()), right - x,
+                   true);
+  drawCurrentProgress(context, x, right, tile.y + ORBITINK_UI_PX(134));
   if (!model.reading.hasForecast) return;
   char pace[48];
   formatPace(model.reading, pace, sizeof(pace));
-  tiles.drawFitted(SMALL_FONT_ID, x, tile.y + tile.height - 34, pace, right - x);
+  tiles.drawFitted(SMALL_FONT_ID, x, tile.y + tile.height - ORBITINK_UI_PX(34), pace, right - x);
 }
 
 class ForecastWidget final : public BookOrbitHomeWidget {
@@ -107,13 +109,13 @@ void ForecastWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
       break;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_FINISH_BY), &icon_home_calendar_24);
-  renderer.drawText(UI_12_FONT_ID, tile.x + kPad, tile.y + 37, date, true, EpdFontFamily::BOLD);
+  renderer.drawText(UI_12_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(37), date, true, EpdFontFamily::BOLD);
   if (size == Size::S4x1) {
-    drawCurrentProgress(context, tile.x + tile.width / 2, tile.x + tile.width - kPad, tile.y + 52);
+    drawCurrentProgress(context, tile.x + tile.width / 2, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(52));
   } else if (size == Size::S2x2 && model.hasCurrentBook()) {
-    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + 84, bookTitle(model.data.books->front()),
-                     tile.width - 2 * kPad, true);
-    drawCurrentProgress(context, tile.x + kPad, tile.x + tile.width - kPad, tile.y + 130);
+    tiles.drawFitted(UI_10_FONT_ID, tile.x + kPad, tile.y + ORBITINK_UI_PX(84), bookTitle(model.data.books->front()),
+                     tile.width - ORBITINK_UI_PX(2) * kPad, true);
+    drawCurrentProgress(context, tile.x + kPad, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(130));
   }
   if (!reading.hasForecast) return;
   char pace[48];

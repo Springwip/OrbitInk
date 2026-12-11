@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string>
 
+#include "AppCapabilities.h"
+
 class CoverRegionCache;
 class GfxRenderer;
 struct RecentBook;
@@ -15,8 +17,8 @@ struct Icon;
 // bars and charts, covers, and the title row over each page.
 class BookOrbitHomeTiles {
  public:
-  static constexpr int kBigValueTop = 28;
-  static constexpr int kCellValueTop = 32;  // under a one-cell tile's icon
+  static constexpr int kBigValueTop = ORBITINK_UI_PX(28);
+  static constexpr int kCellValueTop = ORBITINK_UI_PX(32);  // under a one-cell tile's icon
 
   // covers, when set, keeps drawn covers so a page turn back does not decode them again.
   explicit BookOrbitHomeTiles(GfxRenderer& renderer, CoverRegionCache* covers = nullptr)
