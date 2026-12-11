@@ -34,10 +34,6 @@ jobs:
           cache-scope: ${{ inputs.environment }}
 
       - name: Build ${{ inputs.environment }}
-        env:
-          # Read-only token for this private repository's releases, so a build made here
-          # can update itself over the air; see release.yml. The .bin contains it.
-          CROSSINK_OTA_TOKEN: ${{ secrets.OTA_READ_TOKEN }}
         run: |
           set -euo pipefail
           pio run -j1 -e "${{ inputs.environment }}" | tee pio.log

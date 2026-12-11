@@ -567,10 +567,7 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
     esp_http_client_config_t config = {};
     config.url = currentUrl.c_str();
     config.buffer_size = sink.options->httpReceiveBufferSize ? sink.options->httpReceiveBufferSize : HTTP_RX_BUF;
-    // esp_http_client builds the request line in this buffer and fails with "Out of buffer"
-    // when it does not fit, then needs room after it for the first headers. A signed asset
-    // address (GitHub release storage) runs past 1000 characters; ordinary ones keep 1 KiB.
-    config.buffer_size_tx = std::max(HTTP_TX_BUF, static_cast<int>(currentUrl.size()) + HTTP_TX_BUF / 2);
+    config.buffer_size_tx = HTTP_TX_BUF;
     config.timeout_ms = HTTP_TIMEOUT_MS;
     config.crt_bundle_attach = esp_crt_bundle_attach;
     config.keep_alive_enable = false;

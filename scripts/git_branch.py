@@ -181,56 +181,8 @@ def inject_download_endpoints(env):
         env.Append(CPPDEFINES=[('ASSET_CATALOG_PUBLIC_KEY', '\\\"' + key + '\\\"')])
 
 
-OTA_TOKEN_HEADER = 'OtaToken.generated.h'
-
-
-def inject_ota_token(env):
-    """Hand $CROSSINK_OTA_TOKEN to src/network/OtaUpdater.cpp, and to nothing else.
-
-    The releases the updater reads belong to a private repository, so a release build
-    carries a read-only token for it. The value goes into a header inside the build
-    directory rather than a -D flag: a flag would put it on the compiler command line,
-    which `pio run -v` prints and compile_commands.json records. Only OtaUpdater.cpp gets
-    the include path and the marker define that makes it include the header.
-    """
-    # An Actions secret that is not set reaches the build as an empty string.
-    token = os.environ.get('CROSSINK_OTA_TOKEN', '').strip()
-    header_dir = os.path.join(env.subst('$BUILD_DIR'), 'ota_token') if hasattr(env, 'subst') else None
-    header = os.path.join(header_dir, OTA_TOKEN_HEADER) if header_dir else None
-    if not token:
-        # A build without a token must not pick up the one a previous build left behind.
-        if header and os.path.isfile(header):
-            os.remove(header)
-        return
-    if not re.fullmatch(r'[A-Za-z0-9_]{20,255}', token):
-        # Never echo the value: this message lands in the build log.
-        raise ValueError(
-            'CROSSINK_OTA_TOKEN must be 20 to 255 letters, digits or underscores '
-            '(a GitHub token); its value is not shown here'
-        )
-    if not header or not hasattr(env, 'AddBuildMiddleware'):
-        return
-    os.makedirs(header_dir, exist_ok=True)
-    content = f'#pragma once\n#define CROSSINK_OTA_TOKEN "{token}"\n'
-    previous = None
-    if os.path.isfile(header):
-        with open(header, encoding='utf-8') as existing:
-            previous = existing.read()
-    if previous != content:
-        with os.fdopen(os.open(header, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w', encoding='utf-8') as out:
-            out.write(content)
-
-    def add_ota_token(node_env, node):
-        build_env = node_env.Clone()
-        build_env.Append(CPPDEFINES=['CROSSINK_OTA_TOKEN_HEADER'], CPPPATH=[header_dir])
-        return build_env.Object(node)
-    env.AddBuildMiddleware(add_ota_token, '*src/network/OtaUpdater.cpp')
-    print('CrossInk OTA token: included in this build (keep the firmware files private)')
-
-
 def inject_version(env):
     inject_download_endpoints(env)
-    inject_ota_token(env)
     project_dir = env['PROJECT_DIR']
     pioenv = env['PIOENV']
     # Keep build provenance separate from CROSSINK_VERSION: production versions
