@@ -63,7 +63,7 @@ Response:
 Returns the Diagnostics Center snapshot as JSON: `journal` (`enabled`, `writtenBytes`,
 `droppedLines`), `memory` (internal and PSRAM free/largest bytes), `firmware`
 (`imageBytes`, `slotBytes`, `slot`), `vcom` (one-line summary), `battery` (`known`,
-`percent`, `millivolts`), `sync` (`configured`, `booksWaiting`, `parked`), `start`
+`percent`, `millivolts`, `awakeTenthsPerHour`, `sleepTenthsPerDay`: tenths of a point lost per hour awake and per day asleep, -1 when unknown), `sync` (`configured`, `booksWaiting`, `parked`), `start`
 (`reset`, `wake`), `lastBenchmark` (last `bench.csv` row) and `files` (`journal`,
 `report`: whether each file exists).
 

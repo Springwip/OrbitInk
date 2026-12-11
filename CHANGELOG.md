@@ -98,4 +98,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   open ("Continue from 42% (Boox Go Color 7)?"). A book tapped on the BookOrbit Home that
   has such a position opens straight away once downloaded. Books downloaded from BookOrbit
   are now offered kept positions even outside a fully synced folder.
+- Battery use in the Diagnostics Center, the report and the web portal: how many
+  percentage points the battery loses per hour awake and per day asleep, computed from the
+  power journal (needs the SD journal on, and at least an hour awake or a day asleep).
 - French translations of every OrbitInk Next string.

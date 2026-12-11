@@ -44,7 +44,7 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | --- | --- | --- |
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
-| 3. Performance & Power | Measured comparisons, power presets | Planned |
+| 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
 | 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install | Planned |
 | 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | Planned |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
@@ -95,6 +95,20 @@ Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbi
 
 *Simulator captures, EEGO A4 profile; the sync history shows a sample log, the continuity prompt a position served by the mock server.*
 
+### Lot 3 — Performance & Power
+
+| Feature | Status |
+| --- | --- |
+| 3a. Battery use in the Diagnostics Center, report and web portal: drain per hour awake and per day asleep, computed from the power journal | Implemented · Automated tests · Simulator (display only: the simulator has no battery) |
+| 3b. CPU frequency, Wi-Fi and SD optimizations, maximum-battery preset | Planned; each needs a before/after measurement on the EEGO A4 first |
+
+Details and the measurement procedure:
+[docs/orbitink-next/lot3-performance.md](docs/orbitink-next/lot3-performance.md).
+
+<img src="docs/orbitink-next/images/sim-a4-battery-use.png" alt="Diagnostics Center with the Battery use row, EEGO A4 simulator" width="240">
+
+*Simulator capture, EEGO A4 profile: without a battery, the row reads "Not enough data yet".*
+
 ## Measurements
 
 Release builds compared with `beta` 3414592, measured in the build environment, not on a
@@ -107,8 +121,9 @@ device.
 | After lot 2a | 6,052,320 B (+2,512 B) | not rebuilt yet |
 | After lot 2b | 6,059,296 B (+6,976 B) | not rebuilt yet |
 | After lot 2c | 6,060,592 B (+1,296 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 493,008 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +600 B | +552 B (after lot 1) |
+| After lot 3a | 6,062,768 B (+2,176 B) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 490,832 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +608 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
@@ -132,7 +147,7 @@ translation mechanism yet and stays in English.
 ## Next steps
 
 1. Merge `beta` once `main` and `beta` are synchronized.
-2. Lot 3 (Performance & Power), then lots 4 and 5, then the lot 6 study.
+2. Lot 4 (Reading Experience), then lot 5, then the lot 6 study; lot 3b once device measurements exist.
 3. Device checks on the EEGO A4 for each finished lot.
 
 ## Building
