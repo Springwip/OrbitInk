@@ -1234,6 +1234,8 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   }
 
   if (restartForDownload(bookId, epubFile, title, finalPath)) return;
+  LOG_INF("BookOrbit", "Downloading book %lld in place (row %d, top %d, page %d)", static_cast<long long>(bookId),
+          selectorIndex, topIndex, bookList.page);
   transferBook(bookId, epubFile.id, epubFile.downloadVariant, finalPath);
 }
 

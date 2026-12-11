@@ -87,6 +87,13 @@ class HalDisplay {
 
   // Power management
   void deepSleep();
+  // EEGO A4 only: true while the SDK's VCOM history (freeink-sdk 8e9bf29) holds fewer
+  // than three valid readings and this device has not yet spent its measurement budget.
+  // Until then the panel runs on the stock VCOM 0x32, which leaves some panels fuzzy.
+  bool vcomCalibrationDue() const;
+  // Measures VCOM_DC once (about 9.3 s) and records it. Disturbs the image on the glass:
+  // the caller holds RenderLock and repaints the whole screen afterwards.
+  void calibrateVcom();
   // Caller holds RenderLock; parks the controller without changing device sleep or frontlight.
   void controllerIdle();
 

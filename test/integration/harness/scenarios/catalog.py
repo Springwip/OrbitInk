@@ -16,7 +16,8 @@ from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from server import DROP, load_seed, server_cutting_downloads, sim_device, stall, want_to_read_epubs
-from sim import CATALOG_ROOT, TO_CATALOG, SimFs, presses, run_simulator, sd_card
+from sim import (CATALOG_ROOT, DOWNLOAD_RESTARTS, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG, SimFs,
+                 presses, run_simulator, sd_card)
 
 BOOT_TARGET_BOOKORBIT_DOWNLOAD = 34  # NetworkBootTarget::BOOKORBIT_DOWNLOAD, src/SilentRestart.h
 
@@ -213,8 +214,8 @@ def scenario_catalog_download_naming() -> None:
     recomputed here: the test proves the firmware honours the answer. The download
     index records the book, read back in the layout docs/file-formats.md documents.
 
-    Three runs on one card. The download restarts into a network boot of its own first,
-    which ran the transfer and left no resume file behind. A second run proves that "On
+    Three runs on one card. The download runs, in a network boot of its own on the X3/X4
+    (which restarts into it first), and leaves no resume file behind. A second run proves that "On
     device" still counts the book, which it can only do from the download index. A
     third replaces the index with 135 other books, as if the file had been copied there:
     Confirm on the same row opens the copy without downloading it, and the index records
@@ -232,11 +233,13 @@ def scenario_catalog_download_naming() -> None:
         ])
         output = run_simulator(fs, input_script=first_book_script, choice="apply", timeout_s=90,
                                after_reboot_script="12000:QUIT")
-        assert "Restarting into the download of book" in output, "the download did not restart first"
-        resumed = output.index("Restarting into the download of book")
-        assert f"Minimal network boot ready: target={BOOT_TARGET_BOOKORBIT_DOWNLOAD}" in output[resumed:], \
-            "no download boot after the restart"
-        assert "Downloading file" in output[resumed:], "the download boot did not run the transfer"
+        started = DOWNLOAD_STARTED.search(output)
+        assert started, "the download did not start"
+        if DOWNLOAD_RESTARTS:
+            assert started.group(0).startswith("Restarting"), "the download did not restart first"
+            assert f"Minimal network boot ready: target={BOOT_TARGET_BOOKORBIT_DOWNLOAD}" in output[started.end():], \
+                "no download boot after the restart"
+        assert "Downloading file" in output[started.end():], "the download did not run the transfer"
         assert not (fs.crosspoint / "bookorbit_download.json").exists(), "the download was left to resume"
 
         # The book that was downloaded is the first row of the listing the browser
@@ -280,7 +283,7 @@ def scenario_catalog_download_naming() -> None:
         fs.write_download_index(others, version=2)
         output = run_simulator(fs, input_script=first_book_script, choice="apply", timeout_s=90,
                                after_reboot_script="6000:QUIT")
-        assert "Restarting into the download of book" not in output, "the copy in place downloaded again"
+        assert not DOWNLOAD_STARTED.search(output), "the copy in place downloaded again"
         assert f"is already at {book_path}, opening it" in output, "Confirm did not find the copy in place"
         assert fs.read_download_index() == others + [
             (first["id"], book_path, expected.stat().st_size)], "the index did not record the copy after the others"
@@ -323,7 +326,7 @@ def scenario_catalog_download_resumes() -> None:
         fs.update_bookorbit(serverUrl=url)
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=120,
                                after_reboot_script="15000:QUIT")
-        assert "Restarting into the download of book" in output, "the download did not start"
+        assert DOWNLOAD_STARTED.search(output), "the download did not start"
         first = book_listings(fs.list_caches())[0]["items"][0]
         epub = next(f for f in sim.catalog_book_detail(first["id"])["files"] if f["format"].lower() == "epub")
         variant = epub["downloadVariant"]
@@ -472,32 +475,35 @@ def scenario_catalog_book_actions() -> None:
 def scenario_catalog_deep_listing() -> None:
     """Issue #96: a long listing keeps only a window of pages in memory, its rows
     still numbered from the top of the listing. Walks All books down to its fourth
-    page with Next presses, downloads the book selected there, then walks back up
-    in the download boot. Proves that the rows in memory never exceed three pages,
-    that the download fetched the book the selection was on, that the restored
-    window holds that book's row (pages 3 and 4 only), and that walking back reloads
-    an earlier page in front of the window from the list cache. Asserted through the
-    firmware's per-page log line."""
+    page with Next presses, then walks back up with Previous presses, and downloads
+    the book selected there. Proves that the rows in memory never exceed three pages,
+    that walking back reloads an earlier page in front of the window from the list
+    cache, and that the download fetched the book the selection was on. Asserted
+    through the firmware's per-page log line.
+
+    On the X3/X4 the download restarts into a network boot of its own, which must
+    rebuild the window around the book (pages 3 and 4 only): there the book is taken
+    on page 4, and the walk back runs in the download boot."""
     manifest, _ = load_seed()
     window_rows = 3 * 20  # BookOrbitCatalogWindow::MAX_PAGES + the page on its way in, of PAGE_SIZE rows
 
     with sd_card(manifest, download_folder="/Downloads") as fs:
         # 72 Next presses aim at row 72, on page 4. A press that lands while a page
         # loads can be missed, so the assertions follow the book the log names.
-        script = ";".join([
-            *TO_ALL_BOOKS,
-            *presses(16000, "DOWN", 72, step_ms=400),
-            "46000:CONFIRM",                              # the selected book -> download
-            "60000:QUIT",                                 # only reached if no restart dropped it
-        ])
-        # The download boot rebuilds the listing around the book (pages 3 and 4, rows
-        # 40-79), then 45 Previous presses walk back past the window's first row.
-        back = presses(12000, "UP", 45, step_ms=400) + ["32000:QUIT"]
-        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=120,
-                               after_reboot_script=";".join(back))
+        down = presses(16000, "DOWN", 72, step_ms=400)
+        # 45 Previous presses walk back past the window's first row.
+        if DOWNLOAD_RESTARTS:
+            script = [*TO_ALL_BOOKS, *down, "46000:CONFIRM", "60000:QUIT"]  # QUIT: only if no restart dropped it
+            # The download boot rebuilds the listing around the book (pages 3 and 4, rows 40-79).
+            back = presses(12000, "UP", 45, step_ms=400) + ["32000:QUIT"]
+        else:
+            script = [*TO_ALL_BOOKS, *down, *presses(46000, "UP", 45, step_ms=400), "66000:CONFIRM", "80000:QUIT"]
+            back = None
+        output = run_simulator(fs, input_script=";".join(script), choice="apply", timeout_s=120,
+                               after_reboot_script=";".join(back) if back else None)
 
-        marker = re.search(r"Restarting into the download of book (\d+)", output)
-        assert marker, "the deep listing's download did not restart first"
+        marker = DOWNLOAD_STARTED.search(output)
+        assert marker, "the deep listing's download did not start"
         before, resumed = output[:marker.start()], output[marker.end():]
 
         loads = [(int(p), source, int(rows), int(start)) for p, source, rows, start in LISTING_PAGE_LOG.findall(output)]
@@ -513,13 +519,23 @@ def scenario_catalog_deep_listing() -> None:
         listing = [item for page in pages for item in page["items"]]
         book_id = int(marker.group(1))
         row = next((i for i, item in enumerate(listing) if item["id"] == book_id), None)
-        assert row is not None and row >= 60, f"the downloaded book {book_id} is not on page 4 or later (row {row})"
+        assert row is not None, f"the downloaded book {book_id} is not in the listing"
 
         # The path as the firmware sanitized the server's devicePath (a seeded book can
         # have no author, which leaves an empty folder name the firmware drops).
         landed = re.search(r"Downloading file \d+ -> (\S.*?) \(free=", resumed)
         assert landed and fs.path(landed.group(1)).exists(), "the selected book was not downloaded"
 
+        if not DOWNLOAD_RESTARTS:
+            # Walking back: once the window had moved down the listing, a page from the
+            # cache came back in front of it.
+            deepest = max(range(len(browsed)), key=lambda i: int(browsed[i][1]))
+            walked_back = [(p, source, start) for p, source, _, start in LISTING_PAGE_LOG.findall(before)][deepest + 1:]
+            assert any(source == "cache" and int(start) < int(browsed[deepest][1]) for _, source, start in walked_back), \
+                f"walking back never put an earlier page in front of the window: {walked_back}"
+            return
+
+        assert row >= 60, f"the downloaded book {book_id} is not on page 4 or later (row {row})"
         restored = [(int(p), int(rows), int(start)) for p, _, rows, start in LISTING_PAGE_LOG.findall(resumed)]
         last_restore = max(i for i, (p, _, _) in enumerate(restored) if p == row // 20 + 1)
         _, rows, start = restored[last_restore]
@@ -531,12 +547,13 @@ def scenario_catalog_deep_listing() -> None:
 
 
 def scenario_catalog_sort_filter() -> None:
-    """All books is sorted by date added (Left), its direction flipped (Left, then the
-    picker's first row) and filtered to the books being read (Right), the way the
-    Library sorts on a button-only device. Each change refetches the listing with the
+    """All books is sorted by date added (the sort control: Left on a button-only device,
+    the header's sort icon on a touch one), its direction flipped (the sort control, then
+    the picker's first row) and filtered to the books being read (the filter control:
+    Right, or the header's filter icon). Each change refetches the listing with the
     server doing the work, so the rows must be the server's own answer to the same
-    query. The first book of the result is then downloaded: the restart before the
-    download must bring back that very listing from the list cache. The steps run in
+    query. The first book of the result is then downloaded; on the X3/X4, the restart
+    before the download must bring back that very listing from the list cache. The steps run in
     that order so that losing any part of the query on the way shows: a lost sort or
     direction misses the cache, a lost filter brings back a full page of All books.
     Sorted by date because the seeded books carry no title, author or series
@@ -556,11 +573,11 @@ def scenario_catalog_sort_filter() -> None:
     with sd_card(manifest, download_folder="/Downloads") as fs:
         script = ";".join([
             *TO_ALL_BOOKS,
-            "16500:LEFT",                                 # sort picker, on Title
+            f"16500:{LIST_SORT}",                         # sort picker, on Title
             "17000:UP", "17400:CONFIRM",                  # -> Date Added, newest first
-            "20500:LEFT",                                 # sort picker, on Date Added
+            f"20500:{LIST_SORT}",                         # sort picker, on Date Added
             "21000:UP", "21400:UP", "21800:CONFIRM",      # past List View -> the direction row
-            "24500:RIGHT",                                # filter picker, on All
+            f"24500:{LIST_FILTER}",                       # filter picker, on All
             "25000:DOWN", "25400:DOWN", "25800:CONFIRM",  # -> Reading
             "29000:CONFIRM",                              # the first book -> download
             "45000:QUIT",                                 # only reached if no restart dropped it
@@ -580,12 +597,14 @@ def scenario_catalog_sort_filter() -> None:
         assert listings[("recently_added", "reading", "asc")]["total"] == reading["total"], \
             "the filtered listing's total is not the server's"
 
-        marker = re.search(r"Restarting into the download of book (\d+)", output)
-        assert marker, "the sorted listing's download did not restart first"
+        marker = DOWNLOAD_STARTED.search(output)
+        assert marker, "the sorted listing's download did not start"
         assert int(marker.group(1)) == reading_ids[0], \
             f"downloaded book {marker.group(1)}, not the first of the filtered listing ({reading_ids[0]})"
         resumed = output[marker.end():]
-        assert re.search(r"Downloading file \d+ -> ", resumed), "the download boot never downloaded the book"
+        assert re.search(r"Downloading file \d+ -> ", resumed), "the book was never downloaded"
+        if not DOWNLOAD_RESTARTS:
+            return
         # The listing the download boot rebuilds: one page, as many rows as the filter
         # keeps, from the cache.
         restored = [(source, int(rows)) for _, source, rows, _ in LISTING_PAGE_LOG.findall(resumed)]

@@ -88,7 +88,7 @@ void UITheme::reload() {
 bool UITheme::supportsCoverGrid() {
 #if defined(SIMULATOR)
   return
-#if defined(SIMULATOR_DEVICE_X4_PRO)
+#if defined(SIMULATOR_DEVICE_EEGO_A4) || defined(SIMULATOR_DEVICE_X4_PRO)
       true;
 #else
       false;
