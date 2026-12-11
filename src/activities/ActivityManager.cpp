@@ -1182,17 +1182,6 @@ void ActivityManager::goToBrowser() {
 }
 
 bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // Like OPDS: browse from a minimal network boot, whose heap still has the 16 KB
-  // blocks the catalog's TLS records need page after page (issue #96). Without an
-  // account the browser only shows the setup hint, which needs no restart. The
-  // desktop build has no fragmented heap to clear, and its integration scenarios
-  // drive one restart at most, the download's.
-  if (!networkBootReady && BOOKORBIT_STORE.hasCredentials()) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    return true;
-  }
-#endif
   // Replace (not push): clearing the activity stack under the browser frees the
   // 15-20KB of headroom the TLS session needs on the C3 (see docs/development/firmware-notes.md).
   // The browser exits via goHome, so there is no stack to return to.
@@ -1207,16 +1196,6 @@ bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bo
 }
 
 bool ActivityManager::goToBookOrbitCatalog(BookOrbitCatalogLink link) {
-#if FREEINK_MCU_C3 && !defined(SIMULATOR)
-  // The same network boot as goToBookOrbitCatalog(); the browser it starts reads the
-  // link back. If the link cannot be saved, the catalog opens in place as before.
-  if (BOOKORBIT_STORE.hasCredentials() && BookOrbitCatalogListCache::saveEntryLink(link)) {
-    silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_CATALOG);
-    // Only returns when deep sleep is already under way, which ends this session anyway.
-    BookOrbitCatalogListCache::discardEntryLink();
-    return true;
-  }
-#endif
   auto browser =
       makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, false, false, std::move(link));
   if (!browser) {

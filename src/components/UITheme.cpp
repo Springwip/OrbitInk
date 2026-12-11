@@ -88,7 +88,7 @@ void UITheme::reload() {
 bool UITheme::supportsCoverGrid() {
 #if defined(SIMULATOR)
   return
-#if defined(SIMULATOR_DEVICE_EEGO_A4) || defined(SIMULATOR_DEVICE_X4_PRO)
+#if defined(SIMULATOR_DEVICE_EEGO_A4)
       true;
 #else
       false;
@@ -418,12 +418,6 @@ Rect UITheme::getHeaderRect(const GfxRenderer& renderer, const int height, const
 }
 
 int UITheme::getTopStatusBarInset(const GfxRenderer& renderer) {
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-  // The X4 Pro and X4 Classic panels sit slightly recessed behind the
-  // portrait top bezel.
-  return renderer.getOrientation() == GfxRenderer::Orientation::Portrait ? 5 : 0;
-#endif
-
   return HalScreenCalibration::panelLayout().statusBarOffsetY;
 }
 

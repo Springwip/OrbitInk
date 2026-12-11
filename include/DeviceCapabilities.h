@@ -20,7 +20,8 @@ inline constexpr bool deviceUsesGlobalTouchscreenLock() {
 
 inline bool deviceHasEdgeSideButtons(const HalGPIO& gpio) {
 #ifdef SIMULATOR
-  return gpio.deviceIsX3();
+  (void)gpio;
+  return false;
 #else
   return gpio.hasEdgeSideButtons();
 #endif
@@ -28,13 +29,7 @@ inline bool deviceHasEdgeSideButtons(const HalGPIO& gpio) {
 
 // Portrait side-button geometry for orientation-aware menu and slider input.
 // Keep the legacy side-button hint layout separate.
-inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) {
-#if defined(SIMULATOR_DEVICE_X4_PRO)
-  return true;
-#else
-  return deviceHasEdgeSideButtons(gpio) || gpio.deviceIsX3();
-#endif
-}
+inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) { return deviceHasEdgeSideButtons(gpio); }
 
 inline bool deviceUsesSideButtonHintGutters(const HalGPIO& gpio) {
   if (!deviceHasEdgeSideButtons(gpio)) return false;

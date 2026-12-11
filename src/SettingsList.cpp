@@ -10,9 +10,7 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // --- Display ---
   {
     auto sleepScreen = buildSleepScreenSetting();
-    if (!gpio.deviceIsX3()) {
-      removeEnumRawValue(sleepScreen, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
-    }
+    removeEnumRawValue(sleepScreen, static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP));
     add(std::move(sleepScreen));
   }
   add(SettingInfo::Enum(StrId::STR_SLEEP_COVER_MODE, &CrossPointSettings::sleepScreenCoverMode,

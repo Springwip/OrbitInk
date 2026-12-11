@@ -181,15 +181,7 @@ constexpr uint8_t PUBLISHER_PAGE_NUMBER_LEFT_MARGIN_MIN = 15;
 constexpr int PUBLISHER_PAGE_NUMBER_X = 5;
 constexpr uint16_t CLIP_ADVANCE_CODEPOINT_CAPACITY = 256;
 
-int publisherPageNumberX(const GfxRenderer& renderer) {
-#if defined(FREEINK_DEVICE_X4PRO) && FREEINK_DEVICE_X4PRO
-  if (renderer.getOrientation() == GfxRenderer::Orientation::LandscapeCounterClockwise) {
-    return PUBLISHER_PAGE_NUMBER_X + 5;
-  }
-#endif
-
-  return PUBLISHER_PAGE_NUMBER_X;
-}
+int publisherPageNumberX(const GfxRenderer& renderer) { return PUBLISHER_PAGE_NUMBER_X; }
 
 struct ClipAdvanceCollector {
   static constexpr uint8_t STYLE_COUNT = 4;
@@ -9062,7 +9054,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   };
 #ifndef SIMULATOR
   const bool absoluteImageGrayscale =
-      needsImageGrayscale && !gpio.deviceIsX3() && renderer.supportsAbsoluteGrayscale() &&
+      needsImageGrayscale && renderer.supportsAbsoluteGrayscale() &&
       (BoardConfig::isPicco() || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
 #else
   constexpr bool absoluteImageGrayscale = false;

@@ -23,19 +23,15 @@
 #include <Memory.h>
 #include <SPI.h>
 #include <TrustedTime.h>
-
-#include <cstdlib>
-
-#include "sync/ProgressBookIterator.h"
-#include "util/PluginEvents.h"
-#if !defined(SIMULATOR) && !FREEINK_MCU_C3
-#include <XteinkDetect.h>
-#endif
 #include <WallClock.h>
 #include <builtinFonts/all.h>
 #include <uzlib.h>
 
+#include <cstdlib>
+
 #include "AppCapabilities.h"
+#include "sync/ProgressBookIterator.h"
+#include "util/PluginEvents.h"
 
 #ifdef SIMULATOR
 using esp_reset_reason_t = int;
@@ -1216,41 +1212,6 @@ static bool loadSleepFrameBuffer() {
   return true;
 }
 
-static bool preflightSleepFrameBuffer() {
-  if (!Storage.exists(SLEEP_FRAME_FILE)) return false;
-
-  HalFile file;
-  if (!Storage.openFileForRead("SLP", SLEEP_FRAME_FILE, file)) {
-    LOG_ERR("SLP", "Failed to open Quick Resume frame for preflight");
-    Storage.remove(SLEEP_FRAME_FILE);
-    return false;
-  }
-
-#ifdef SIMULATOR
-  // The simulator's legacy display stub has no X3 runtime geometry. This path
-  // is unreachable there because it cannot identify a UC8279 X3 profile.
-  const size_t expectedSize = HalDisplay::BUFFER_SIZE;
-#else
-  const size_t expectedSize = EInkDisplay::X3_BUFFER_SIZE;
-#endif
-  const size_t actualSize = file.fileSize();
-  file.close();
-  if (SleepWakePolicy::hasValidSavedFrame(true, actualSize, expectedSize)) return true;
-
-  LOG_ERR("SLP", "Invalid Quick Resume frame: expected=%u actual=%u", static_cast<unsigned>(expectedSize),
-          static_cast<unsigned>(actualSize));
-  Storage.remove(SLEEP_FRAME_FILE);
-  return false;
-}
-
-bool shouldClearX4WakeGhosting() {
-#if FREEINK_DEVICE_X4
-  return gpio.deviceIsX4();
-#else
-  return false;
-#endif
-}
-
 // Wake validation runs before the SD card and its settings file are available.
 // Mirror the one setting that changes its behavior while entering sleep, so a
 // permitted short wake press can pass verification even after the button has
@@ -1623,18 +1584,11 @@ void setup() {
   // Web Serial sends file data in 256-byte chunks and waits for a 1-byte ACK.
   // Native USB CDC needs a larger queue because TinyUSB can deliver several
   // chunks before the cooperative transfer loop runs.
-#if !defined(SIMULATOR) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
-  logSerial.setRxBufferSize(4096);
-#else
   logSerial.setRxBufferSize(1024);
-#endif
 #if ARDUINO_USB_MODE
   logSerial.setTxBufferSize(1024);
 #endif
   Serial.begin(115200);
-#if !defined(SIMULATOR) && FREEINK_DEVICE_X4PRO && !ARDUINO_USB_MODE
-  UsbSerialFileTransfer::registerUsbCdcOverflowHandler();
-#endif
 #if !defined(SIMULATOR) && LOG_SERIAL_HAS_TX_TIMEOUT
   logSerial.setTxTimeoutMs(1);  // This is a load-bearing 1. Do not modify.
 #endif
@@ -1701,13 +1655,8 @@ void setup() {
 #endif
 
 #ifndef SIMULATOR
-  // X4 Pro and X4 Classic both map Up to the GPIO0 boot strap. Use Down for
-  // recovery so holding the recovery chord cannot strand either S3 board in a
-  // boot-mode loop.
-  const auto recoveryButton =
-      BoardConfig::isX4Pro() ? MappedInputManager::Button::Down : MappedInputManager::Button::Up;
   const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    mappedInputManager.isPressed(recoveryButton);
+                                    mappedInputManager.isPressed(MappedInputManager::Button::Up);
 #else
   const bool recoveryFirmwareMode = false;
 #endif
@@ -1729,17 +1678,10 @@ void setup() {
 #endif
   trustedtime::init();
 
-#if FREEINK_DEVICE_X4
-  LOG_INF("MAIN", "Hardware detect: %s", gpio.deviceIsX3() ? "X3" : "X4");
-  LOG_INF("BOOT", "Post-GPIO diagnostic: device=%s usb=%d silentReboot=%d silentTarget=%lu",
-          gpio.deviceIsX3() ? "X3" : "X4", gpio.isUsbConnected() ? 1 : 0, isSilentReboot ? 1 : 0,
-          static_cast<unsigned long>(snapshotTarget));
-#else
 #ifdef SIMULATOR
   LOG_INF("MAIN", "Device: Simulator");
 #else
   LOG_INF("MAIN", "Device: %s", BoardConfig::ACTIVE.name);
-#endif
 #endif
 
   LOG_INF("BOOT", "Wake route: %s", wakeupRouteName(wakeupReason));
@@ -1876,7 +1818,7 @@ void setup() {
   Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
 
   if (recoveryFirmwareMode) {
-    LOG_INF("MAIN", "Recovery firmware mode (%s + POWER held at boot)", BoardConfig::isX4Pro() ? "DOWN" : "UP");
+    LOG_INF("MAIN", "Recovery firmware mode (UP + POWER held at boot)");
   }
 
   LOG_DBG("MAIN", "Starting OrbitInk version %s", AppVersion::version());
@@ -1911,21 +1853,13 @@ void setup() {
                             : isSilentReboot   ? BootResume::Silent
                             : skipSplashOnWake ? BootResume::SplashlessWake
                                                : BootResume::Splash;
-  bool isUc8279X3 = false;
-#ifndef SIMULATOR
-  isUc8279X3 = gpio.deviceIsX3() && BoardConfig::ACTIVE.board == BoardConfig::Board::XteinkX3Uc8279;
-#endif
-  const bool hasValidSleepFrame = resume == BootResume::SplashlessWake && isUc8279X3 && preflightSleepFrameBuffer();
-  const bool shouldRestoreSleepFrame =
-      resume == BootResume::SplashlessWake && (isUc8279X3 ? hasValidSleepFrame : Storage.exists(SLEEP_FRAME_FILE));
+  const bool shouldRestoreSleepFrame = resume == BootResume::SplashlessWake && Storage.exists(SLEEP_FRAME_FILE);
   bool allowFastInitialReaderRefresh = false;
-  bool x4WakeCanFastPaint = false;
-  bool x3WakeNeedsRefresh = false;
   // A retained page is useful opening feedback even when a fast refresh is unavailable.
   bool quickResumeFrameVisible = false;
 
-  setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, isUc8279X3, hasValidSleepFrame),
-                       resume != BootResume::Network, useReaderRenderStack);
+  setupDisplayAndFonts(SleepWakePolicy::shouldInitializeSeamlessly(resume, false, false), resume != BootResume::Network,
+                       useReaderRenderStack);
   logBootHeap("display and font resolver ready");
 
   switch (resume) {
@@ -1938,9 +1872,6 @@ void setup() {
               static_cast<unsigned long>(snapshotTarget), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
       break;
     case BootResume::SplashlessWake:
-      // Like upstream, clean the first Home paint unless a saved frame restores
-      // the controller baseline or the recovery below already clears the panel.
-      x3WakeNeedsRefresh = gpio.deviceIsX3();
       // One-shot flag: re-arm the splash for the next ordinary boot. Save
       // before any painting so a hang in the blocking paint path can't strand
       // us in a splashless-with-no-frame loop on the next boot.
@@ -1948,40 +1879,14 @@ void setup() {
       APP_STATE.saveToFile();
       if (shouldRestoreSleepFrame && loadSleepFrameBuffer()) {
         quickResumeFrameVisible = true;
-        if (gpio.deviceIsX3()) {
-          // begin() clears the X3 controller RAM. Restore the saved frame as
-          // the baseline for the first reader paint without refreshing the panel.
-          renderer.cleanupGrayscaleWithFrameBuffer();
-          allowFastInitialReaderRefresh = true;
-          x3WakeNeedsRefresh = false;
-        }
 #ifndef SIMULATOR
-        else if (display.restoreVisibleFrame()) {
+        if (display.restoreVisibleFrame()) {
           // Quick Resume left this exact frame on the glass. Rebuild the panel's
           // old-image plane so the first Home/reader paint only drives changed
           // pixels, including removal of the sleep moon.
           allowFastInitialReaderRefresh = true;
-          x4WakeCanFastPaint = true;
         }
 #endif
-      } else if (isUc8279X3 && hasValidSleepFrame) {
-        // The frame passed the size preflight but could not be read after display
-        // setup. Do one clean, device-specific recovery rather than painting
-        // differentially against an invalid controller baseline.
-        LOG_ERR("BOOT", "Quick Resume frame load failed; rebuilding UC8279 X3 display baseline");
-        Storage.remove(SLEEP_FRAME_FILE);
-        renderer.clearScreen();
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-        x3WakeNeedsRefresh = false;
-      } else if (shouldClearX4WakeGhosting() && SETTINGS.fadingFix != 0) {
-        LOG_INF("BOOT", "X4 wake: clearing retained sleep image with half refresh");
-        renderer.clearScreen();
-        renderer.displayBuffer(HalDisplay::HALF_REFRESH);
-        // The explicit HALF refresh above has already established a clean panel
-        // baseline, so the reader's first page can use its fast initial cycle
-        // instead of repeating the cleanup waveform.
-        allowFastInitialReaderRefresh = true;
-        x4WakeCanFastPaint = true;
       }
       break;
     case BootResume::Splash:
@@ -2120,20 +2025,13 @@ void setup() {
     // target == home (or reader with no open book): land on home — don't fall
     // through to the sleep-wake "resume reader" logic, which fires on stale
     // openEpubPath + lastSleepFromReader from a prior session.
-    // X4's HALF refresh is the same single-pass clean transition already used
-    // by network screens. Keep X3's existing full refresh behavior unchanged.
-    const auto homeRefreshMode = gpio.deviceIsX3() ? HalDisplay::FULL_REFRESH : HalDisplay::HALF_REFRESH;
-    activityManager.goHome(HomeMenuItem::NONE, homeRefreshMode);
+    // HALF refresh: the same single-pass clean transition used by network screens.
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
   } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
              mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
     // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity
     // crashed (indicated by readerActivityLoadCount > 0)
-    // Use the first Home paint to clean any retained sleep image without a restored baseline.
-    const auto homeRefreshMode = x3WakeNeedsRefresh || (resume == BootResume::SplashlessWake &&
-                                                        shouldClearX4WakeGhosting() && !x4WakeCanFastPaint)
-                                     ? HalDisplay::HALF_REFRESH
-                                     : HalDisplay::FAST_REFRESH;
-    activityManager.goHome(HomeMenuItem::NONE, homeRefreshMode);
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::FAST_REFRESH);
   } else {
     // Clear app state to avoid getting into a boot loop if the epub doesn't load
     const auto path = APP_STATE.openEpubPath;

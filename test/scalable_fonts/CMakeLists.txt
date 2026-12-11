@@ -23,8 +23,8 @@ function(add_scalable_font_sizing_test target expected_ppi)
 endfunction()
 
 add_scalable_font_sizing_test(scalable_font_sizing_default 150)
-add_scalable_font_sizing_test(scalable_font_sizing_x4_pro 150 FREEINK_DEVICE_X4PRO=1)
-add_scalable_font_sizing_test(scalable_font_sizing_x4_pro_simulator 150 SIMULATOR_DEVICE_X4_PRO=1)
+add_scalable_font_sizing_test(scalable_font_sizing_eego_a4 150 FREEINK_DEVICE_EEGO_A4=1)
+add_scalable_font_sizing_test(scalable_font_sizing_eego_a4_simulator 150 SIMULATOR_DEVICE_EEGO_A4=1)
 
 # Compile the rasterizer separately without sanitizer instrumentation so its
 # production-sized stack frames can be checked accurately.

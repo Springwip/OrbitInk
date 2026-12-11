@@ -253,7 +253,7 @@ def patch_env(env: str) -> None:
 
 
 def main() -> int:
-    for env in sys.argv[1:] or ["simulator"]:
+    for env in sys.argv[1:] or ["eego-a4-simulator"]:
         patch_env(env)
     return 0
 

@@ -45,8 +45,8 @@ SDK.
 
 - `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
 - Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
-- `simulator` (buttons) and `x4-pro-simulator` (touch, USB Drive): native profiles. The simulator has no EEGO A4 profile, so these two are its stand-ins for tests and integration scenarios; match the profile to the capability branch being changed. A simulator run is not a hardware validation.
-- Code compiled only for the Picco, Sticky, X4 Classic or X3 is removed. X4 and X4 Pro branches stay because the `simulator` and `x4-pro-simulator` profiles define `FREEINK_DEVICE_X4` and `FREEINK_DEVICE_X4PRO`: removing them would change what the tests exercise. Remove them only once the simulator has an EEGO A4 profile.
+- `eego-a4-simulator`: the native EEGO A4 profile that the host tests and integration scenarios run on. A simulator run is not a hardware validation.
+- Code for the Xteink and other dropped readers is removed; the FreeInk SDK still carries their board profiles, which OrbitInk does not build.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
 
 ## Core Rules
@@ -134,10 +134,10 @@ SDK.
 - PlatformIO is the source of truth. Personal overrides belong in `platformio.local.ini`.
 - Host environment may be macOS, Linux, WSL, or Windows Git Bash. Check `uname -s` before recommending platform-specific shell commands.
 - Logging uses `LOG_INF`, `LOG_DBG`, and `LOG_ERR`.
-- The simulator env in this repo is `simulator`.
+- The simulator env in this repo is `eego-a4-simulator`.
 - For simulator work, build from this firmware repo unless the change belongs in `crossink-simulator` itself.
 - Common validation commands:
-  - `pio run -e simulator` for simulator-facing UI/reader work.
+  - `pio run -e eego-a4-simulator` for simulator-facing UI/reader work.
   - `pio run -e eego_a4` for the EEGO A4 firmware.
   - `pio check -e eego_a4 --fail-on-defect low --fail-on-defect medium --fail-on-defect high` for static analysis.
   - `find src lib include test -name "*.cpp" -o -name "*.h" | xargs clang-format -i` for formatting touched C++ files.

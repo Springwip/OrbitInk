@@ -405,8 +405,8 @@ simulator environment, then run the fixture script against that binary:
 
 ```sh
 git submodule update --init --recursive
-pio run -e x4-pro-simulator -j1
-python3 scripts/run_plugin_smoke_test.py --env x4-pro-simulator --output /tmp/crossink-plugin-smoke
+pio run -e eego-a4-simulator -j1
+python3 scripts/run_plugin_smoke_test.py --env eego-a4-simulator --output /tmp/crossink-plugin-smoke
 ```
 
 This suite tests the firmware contract with its own fixture plugins; it does

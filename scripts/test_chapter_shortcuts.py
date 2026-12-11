@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise chapter shortcuts through real simulator input and persisted book progress.
 
-Build simulator or x4-pro-simulator first. Home adapter events are exercised by
+Build eego-a4-simulator first. Home adapter events are exercised by
 the built-in smoke test; they do not use the scripted HAL button input here.
 """
 import argparse
@@ -51,14 +51,9 @@ def xtc(path, chapters=True):
 CASES = {
     'short-power': ({'shortPwrBtn':38}, [(0,'POWER')]),
     'long-power': ({'longPwrBtn':38}, [(0,'POWER:850')]),
-    'long-menu': ({'longPressMenuAction':27}, [(0,'ENTER:850')]),
-    'long-back': ({'longPressBackAction':27}, [(0,'BACK:1100')]),
     'side-short': ({'sideButtonUpShort':38}, [(0,'UP')]),
-    'front-left-long': ({'frontButtonLeftLong':38}, [(0,'LEFT:850')]),
-    'front-right-long': ({'frontButtonRightLong':38}, [(0,'RIGHT:850')]),
     'side-long': ({'sideButtonUpLong':38}, [(0,'UP:850')]),
     'power-chord': ({'powerChordAction':34}, [(0,'POWER:350'),(20,'UP:280')]),
-    'side-chord': ({'sideButtonChordAction':34}, [(0,'UP:350'),(20,'DOWN:280')]),
     'quick-actions': ({'shortPwrBtn':27,'quickActionSlots':[38,0,0,0,0,0]}, [(0,'POWER'),(450,'ENTER')]),
     'edge': ({'leftEdgeUp':11}, [(0,'SWIPE:0.01,0.75,0.01,0.25,400')]),
 }
@@ -119,7 +114,7 @@ def run(env, kind, case, mode='select', program=None, logs=None):
 if __name__ == '__main__':
     from concurrent.futures import ThreadPoolExecutor, as_completed
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--env', default='simulator')
+    p.add_argument('--env', default='eego-a4-simulator')
     p.add_argument('--program', type=Path)
     p.add_argument('--logs', type=Path)
     p.add_argument('--cases', nargs='+', choices=CASES, default=[case for case in CASES if case != 'edge'])

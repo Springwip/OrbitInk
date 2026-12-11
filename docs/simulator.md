@@ -25,8 +25,6 @@ pio run -e eego-a4-simulator -t run_simulator
 
 The physical A4 has only the two page buttons, Power and the touchscreen. The simulator still maps the keyboard's Back, Confirm, Left and Right keys, which the test scripts use for navigation; check touch flows with taps (`TAP:x,y` in an input script, in portrait pixels).
 
-The `simulator` (Xteink X4, buttons) and `x4-pro-simulator` (Xteink X4 Pro) environments remain until the Xteink code is removed.
-
 ## Platform Support
 
 On Linux/WSL, install SDL2, OpenSSL and wolfSSL, and pass the link flags CI uses:

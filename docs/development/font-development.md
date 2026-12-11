@@ -152,8 +152,8 @@ when font availability changes.
 
 To run the host regression fixture, generate it with
 `python3 scripts/generate_publisher_font_epub.py /tmp/publisher-fonts.epub`, then run
-`CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS=1 python3 scripts/run_simulator_smoke_test.py --env x4-pro-simulator --no-build --book /tmp/publisher-fonts.epub --status-bar-captures /tmp/publisher-font-captures`.
-Build `x4-pro-simulator` first. This checks modes, portrait/landscape layout,
+`CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS=1 python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --book /tmp/publisher-fonts.epub --status-bar-captures /tmp/publisher-font-captures`.
+Build `eego-a4-simulator` first. This checks modes, portrait/landscape layout,
 page-cache round trips, font identity invalidation, saved settings migration,
 menu choices and reader-session cleanup;
 it does not establish physical-device memory or SD-card performance.
