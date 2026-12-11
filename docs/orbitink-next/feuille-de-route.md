@@ -162,6 +162,11 @@ Budget total des lots 1 à 5 : **≤ 200 Ko** de flash A4.
 | 5 Firmware Management | ≤ 30 Ko | 0 | — |
 | 6 Audio | **0 sur l'A4** (code exclu du build) | — | Metalio : décodeur MP3 ≈ 30–40 Ko, AAC/M4B ≈ 60–100 Ko, tampons en PSRAM |
 
+Refonte R3 (fondations et Accueil, 11/12/2026) : +48 880 o, dont 36 138 o pour les deux polices
+latines Inter Bold (affichage 19 pt, titres 14 pt) et 1 956 o d'icônes. Image A4 6 209 392 o, marge
+**344 208 o**, soit 44 Ko au-dessus du plancher de 300 Ko pour les douze écrans R3 restants
+(suivi : `docs/orbitink-next/design/conformite-r3.md`).
+
 Le partitionnement ne change pas : la table actuelle ne peut pas être réécrite par OTA, et la partition `spiffs`
 de 3,4 Mo inutilisée ne pourrait être récupérée que par une réinstallation USB. Ce serait une décision de Joel,
 après étude ; elle n'est pas nécessaire pour les lots 1 à 5.

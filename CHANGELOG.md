@@ -195,6 +195,16 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- The BookOrbit Home follows the validated R3 design. A status band at the top shows the
+  time, Wi-Fi, the exact battery percentage, a three-segment battery and a separate
+  charging mark. Under "My reading" and the greeting, a dark card resumes the current book
+  in one tap, with its cover, title, author, progress and time left. Outlined cards follow
+  for this week (with its seven days charted), the streak (the last seven days as dots)
+  and the annual goal. The Metalio lists two other books being read. The foot shows the
+  last sync, or that the reader is offline. The sync button sits in the heading. The
+  navigation bar now leads to Home, Library, BookOrbit and Settings; statistics open from
+  the cards. Without a book, the Home offers to open the library. Customized pages and the
+  other layouts are kept.
 - The BookOrbit Home follows the new OrbitInk design system (first screen): a compact
   default Home page, the "Essentials" layout, with the book being read, this week and the
   streak side by side, the yearly goal, the other books being read and the sync status at

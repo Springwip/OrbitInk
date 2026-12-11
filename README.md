@@ -122,7 +122,7 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
-| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development (gap matrix first; R2 work superseded) |
+| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards) and Home done · Automated tests · Simulator; other screens next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
 | 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
 | Named reading profiles | Planned |
 
@@ -195,8 +195,9 @@ device.
 | After lot 5e | 6,147,504 B (+2,192 B) | not rebuilt yet |
 | After lot 5f | 6,156,528 B (+9,024 B) | not rebuilt yet |
 | After lot 4j | 6,160,512 B (+4,000 B) | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 393,088 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +1,016 B | +552 B (after lot 1) |
+| After R3 foundations and Home | 6,209,392 B (+48,880 B: fonts 36,138 B, icons 1,956 B, components and Home) | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 344,208 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +1,080 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
