@@ -60,6 +60,12 @@ build.
 - Dictionary: a word that starts with an accented, Greek or Cyrillic capital (`Été`,
   `Être` at the start of a sentence) is now found under its lowercase headword
   (CrossPoint #4724).
+- Dictionary: the first lookup in a large dictionary that ships without prepared index
+  files no longer restarts the reader (task watchdog) while it indexes the dictionary.
+- Clock: a BookOrbit or KOReader sync now also sets the reader's clock chip, so the time
+  no longer jumps ahead again after a restart.
+- Plugin catalog: a failed reinstall of a dictionary or other bundle logs the step that
+  failed; the installed copy is still left untouched.
 
 #### Installing over CrossPoint BookOrbit
 

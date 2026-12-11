@@ -30,6 +30,9 @@ Refer to https://freeink.org/llms.txt for guidance.
 
 - EEGO A4 VCOM: since freeink-sdk 8e9bf29 the driver never measures VCOM at wake; it uses the median of the last three valid readings (NVS `freeink_epd`/`vcom_hist`) and the stock 0x32 (fuzzy on some panel batches) until three exist. The SDK's older single reading (`vcom_dc`) is ignored. OrbitInk records them in `ActivityManager::goToSleep()` (`HalDisplay::vcomCalibrationDue()` / `calibrateVcom()`), one per sleep, at most six attempts (`orbitink_vcom`/`attempts`), because each run keeps the panel powered about 9.3 s and lightens the glass; the controller then repaints the next frame in full. Erase both NVS keys to force a new calibration.
 
+- SdFat over SPI polls (`spiTransferByteNL`) and never blocks, so a worker task above idle priority that reads the card in a loop starves IDLE0 and trips the 5 s task watchdog (`TASK_WDT`, `IDLE0 (CPU 0)`). Seen on the EEGO A4 when `DictLookup` built a French dictionary's `.qidx` (2026-12-11). Long scans must sleep a tick now and then (`yieldDuringScan` in `Dictionary.cpp`); do not raise or disable the watchdog.
+- Two clocks on boards with an RTC chip: the system clock (`time()`) and the chip. Boot adopts the later of the two (`trustedtime::adopt`), and the persisted floor (`cptime`/`floor`) never moves back, so an NTP sync that sets only the system clock is undone by the next restart when the chip runs fast. Syncs call `HalClock::syncFromNTP()`, which writes both.
+
 ## Rendering / Reader Pipeline
 
 - `lib/Epub/Epub/Page.cpp`: images must render only in `GfxRenderer::BW`; grayscale passes are text anti-aliasing passes only.
