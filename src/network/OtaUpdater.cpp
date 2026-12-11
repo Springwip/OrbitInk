@@ -43,12 +43,15 @@ namespace {
 constexpr char latestReleaseUrl[] = CROSSINK_OTA_RELEASE_URL;
 constexpr char releaseListUrl[] = CROSSINK_OTA_RELEASE_LIST_URL;
 
+// Only assets named orbitink-<device>[-<version>].bin are installed. Upstream projects name
+// theirs firmware-*.bin, so even a release feed pointed at the wrong repository never
+// overwrites OrbitInk with another firmware.
 #ifdef CROSSINK_FIRMWARE_DEVICE_TYPE
-constexpr char firmwareAssetStem[] = "firmware-" CROSSINK_FIRMWARE_DEVICE_TYPE;
-constexpr char firmwareAssetName[] = "firmware-" CROSSINK_FIRMWARE_DEVICE_TYPE ".bin";
+constexpr char firmwareAssetStem[] = "orbitink-" CROSSINK_FIRMWARE_DEVICE_TYPE;
+constexpr char firmwareAssetName[] = "orbitink-" CROSSINK_FIRMWARE_DEVICE_TYPE ".bin";
 #else
-constexpr char firmwareAssetStem[] = "firmware";
-constexpr char firmwareAssetName[] = "firmware.bin";
+constexpr char firmwareAssetStem[] = "orbitink";
+constexpr char firmwareAssetName[] = "orbitink.bin";
 #endif
 
 constexpr char binSuffix[] = ".bin";

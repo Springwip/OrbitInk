@@ -53,9 +53,9 @@ jobs:
       matrix:
         include:
           - environment: default
-            firmware: firmware-x3-x4
+            firmware: orbitink-x3-x4
           - environment: eego_a4
-            firmware: firmware-eego_a4
+            firmware: orbitink-eego_a4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -203,7 +203,7 @@ jobs:
           python3 scripts/package_languages.py \
             --version "${{ env.RELEASE_VERSION }}" \
             --source-commit "${{ github.sha }}" --status release-build \
-            --output "release-firmware/crossink-languages-${{ env.ASSET_VERSION }}.zip" \
+            --output "release-firmware/orbitink-languages-${{ env.ASSET_VERSION }}.zip" \
             --template-output-dir "release-firmware/language-template"
 
       - name: Create GitHub Release
@@ -212,13 +212,14 @@ jobs:
           tag_name: v${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
           draft: true
-          # A release candidate (version=1.6.1+bookorbit.5-rc1) goes out as a pre-release:
+          # An alpha, beta or rc (version=0.1.0-alpha.1) goes out as a pre-release:
           # /releases/latest skips it, so only readers with Include Release Candidates on
-          # are offered it over the air. contains() ignores case.
-          prerelease: ${{ contains(env.RELEASE_VERSION, '-rc') }}
+          # are offered it over the air. contains() ignores case. Releases stay drafts
+          # until Springwip publishes them by hand.
+          prerelease: ${{ contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc') }}
           files: |
-            release-firmware/crossink-languages-${{ env.ASSET_VERSION }}.zip
+            release-firmware/orbitink-languages-${{ env.ASSET_VERSION }}.zip
             release-firmware/language-template/english_template.yaml
             release-firmware/language-template/language-template.json
-            release-firmware/firmware-x3-x4-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-eego_a4-v${{ env.ASSET_VERSION }}.bin
+            release-firmware/orbitink-x3-x4-v${{ env.ASSET_VERSION }}.bin
+            release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin

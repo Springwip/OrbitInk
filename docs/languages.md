@@ -44,7 +44,7 @@ Keep a separate copy of any translation you want to save.
 
 ## Install a language from SD
 
-1. Download `crossink-languages-<version>.zip` for your firmware from the
+1. Download `orbitink-languages-<version>.zip` for your firmware from the
    [upstream CrossInk BookOrbit releases](https://github.com/agosez/CrossInk-Bookorbit/releases).
 2. Unzip it and copy the `.crossink/languages` folder to the root of your SD
    card. You only need the language files you want. Turn on **Show hidden files**
@@ -92,7 +92,7 @@ replaced. English is always available and cannot be removed.
 
 ### Install from SD
 
-1. Download `crossink-languages-<version>.zip` from the
+1. Download `orbitink-languages-<version>.zip` from the
    [CrossInk release](https://github.com/uxjulia/CrossInk/releases) that matches your
    firmware. Unzip it and copy just the `hyph-xx.cphyph` files you want from
    its `.crossink/hyphenation` folder into the same folder on your SD card.
