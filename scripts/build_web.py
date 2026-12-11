@@ -31,12 +31,12 @@ JS_OUT = os.path.join(OUT, "js")
 
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
 PAGES = {
-    "runner": ("RunnerPageHtml", "Plugins - CrossInk", "settings", '<script src="/plugin-host.js"></script>'),
-    "home":     ("HomePageHtml",     "CrossInk",                   "home",     ""),
-    "files":    ("FilesPageHtml",    "Files - CrossInk",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
-    "settings": ("SettingsPageHtml", "Settings - CrossInk Reader", "settings", '<script src="/plugin-host.js"></script>'),
-    "fonts":    ("FontsPageHtml",    "Fonts - CrossInk",           "fonts",    ""),
-    "home-pages": ("HomePagesPageHtml", "Home Screen - CrossInk",    "homescreen", ""),
+    "runner": ("RunnerPageHtml", "Plugins - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
+    "home":     ("HomePageHtml",     "OrbitInk",                   "home",     ""),
+    "files":    ("FilesPageHtml",    "Files - OrbitInk",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
+    "settings": ("SettingsPageHtml", "Settings - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
+    "fonts":    ("FontsPageHtml",    "Fonts - OrbitInk",           "fonts",    ""),
+    "home-pages": ("HomePagesPageHtml", "Home Screen - OrbitInk",    "homescreen", ""),
 }
 
 PRESERVE_TAGS = "pre|code|textarea|script|style"

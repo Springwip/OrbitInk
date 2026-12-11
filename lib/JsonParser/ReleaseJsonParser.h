@@ -14,10 +14,6 @@ class ReleaseJsonParser {
   struct Release {
     char tagName[32];
     char firmwareUrl[512];
-    // The asset's own API address ("url": .../releases/assets/<id>), which is how a private
-    // repository's asset is fetched; firmwareUrl (browser_download_url) only works for a
-    // public one. Empty when the response has none or it does not fit.
-    char firmwareApiUrl[160];
     char firmwareSha256[65];
     size_t firmwareSize;
     bool tagFound;
@@ -47,7 +43,6 @@ class ReleaseJsonParser {
   bool foundFirmware() const;
   const char* getTagName() const;
   const char* getFirmwareUrl() const;
-  const char* getFirmwareApiUrl() const;
   size_t getFirmwareSize() const;
   const char* getFirmwareSha256() const;
 
@@ -64,7 +59,6 @@ class ReleaseJsonParser {
     ASSETS,
     ASSET_NAME,
     ASSET_URL,
-    ASSET_API_URL,
     ASSET_SIZE,
     ASSET_SHA256,
     ASSET_DIGEST,
@@ -101,9 +95,6 @@ class ReleaseJsonParser {
 
   char currentAssetName[96];
   char currentAssetUrl[512];
-  // GitHub lists "url" before "name", so it is held for the asset being read and only kept
-  // by commitAsset() once the name has matched.
-  char currentAssetApiUrl[160];
   char currentAssetSha256[65];
   size_t currentAssetSize;
 };

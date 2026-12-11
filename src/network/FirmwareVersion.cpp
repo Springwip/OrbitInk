@@ -1,7 +1,9 @@
 #include "FirmwareVersion.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <iterator>
 
 namespace firmware_version {
 namespace {
@@ -12,10 +14,12 @@ constexpr size_t VERSION_SEGMENT_COUNT = 4;
 struct ParsedVersion {
   int segments[VERSION_SEGMENT_COUNT] = {0, 0, 0, 0};
   bool valid = false;
-  bool releaseCandidate = false;
-  // The number after the "-rc" marker: 2 for `-rc2` or `-rc-2`, 0 for a bare `-rc` or the
-  // RC workflow's `-<hash>-RC`. Orders the candidates of one release.
-  int rcNumber = 0;
+  // Which pre-release this is: OrbitInk numbers its development builds 0.1.0-alpha.1,
+  // 0.1.0-beta.1, 0.1.0-rc.1, then 0.1.0. A final release (FINAL) comes after all of them.
+  int prereleaseRank = 0;
+  // The number after the pre-release marker: 2 for `-rc2`, `-rc-2` or `-alpha.2`, 0 for a
+  // bare `-rc` or the RC workflow's `-<hash>-RC`. Orders the pre-releases of one kind.
+  int prereleaseNumber = 0;
   // This fork releases as <upstream version>+bookorbit.<n>, so what distinguishes two of
   // its releases lives in semver build metadata — which is defined to carry no precedence
   // and which the numeric parse below therefore stops at. Read it out separately, or every
@@ -55,22 +59,57 @@ int parseForkBuild(const char* version) {
   return value;
 }
 
-// The first "-rc" in `version`, in either case, or nullptr.
-const char* findRcMarker(const char* version) {
-  if (version == nullptr) return nullptr;
-  for (const char* p = version; p[0] != '\0' && p[1] != '\0' && p[2] != '\0'; ++p) {
-    if (p[0] == '-' && (p[1] == 'r' || p[1] == 'R') && (p[2] == 'c' || p[2] == 'C')) {
-      return p;
-    }
+// Pre-release kinds in the order they ship. FINAL is a version with no marker.
+constexpr int RANK_ALPHA = 1;
+constexpr int RANK_BETA = 2;
+constexpr int RANK_RC = 3;
+constexpr int RANK_FINAL = 4;
+
+struct PrereleaseMarker {
+  const char* word;  // lower case, without the leading '-'
+  size_t length;
+  int rank;
+};
+
+constexpr PrereleaseMarker PRERELEASE_MARKERS[] = {
+    {"alpha", 5, RANK_ALPHA},
+    {"beta", 4, RANK_BETA},
+    {"rc", 2, RANK_RC},
+};
+
+char lower(const char c) { return (c >= 'A' && c <= 'Z') ? static_cast<char>(c - 'A' + 'a') : c; }
+
+bool matchesWord(const char* p, const PrereleaseMarker& marker) {
+  for (size_t i = 0; i < marker.length; ++i) {
+    if (p[i] == '\0' || lower(p[i]) != marker.word[i]) return false;
   }
-  return nullptr;
+  return true;
 }
 
-// Reads the digits right after an "-rc" marker, past one '-' or '.' separator, so that
-// `-rc2`, `-rc-2` and `-rc.2` all yield 2. The device suffix of a release build
+// The first "-alpha", "-beta" or "-rc" in `version`, in either case: sets `marker` to its
+// '-' and returns its rank, or returns RANK_FINAL when there is none.
+int findPrerelease(const char* version, const char** marker, size_t* wordLength) {
+  if (version == nullptr) return RANK_FINAL;
+  for (const char* p = version; *p != '\0'; ++p) {
+    if (*p != '-') continue;
+    const auto* const end = std::end(PRERELEASE_MARKERS);
+    const auto* const found = std::find_if(std::begin(PRERELEASE_MARKERS), end, [p](const PrereleaseMarker& candidate) {
+      return matchesWord(p + 1, candidate);
+    });
+    if (found != end) {
+      *marker = p;
+      *wordLength = found->length;
+      return found->rank;
+    }
+  }
+  return RANK_FINAL;
+}
+
+// Reads the digits right after a pre-release marker, past one '-' or '.' separator, so that
+// `-rc2`, `-rc-2`, `-rc.2` and `-alpha.2` all yield 2. The device suffix of a release build
 // (`1.6.1-bookorbit.5-rc2-x4-pro`) stops the run.
-int parseRcNumber(const char* marker) {
-  const char* p = marker + 3;
+int parsePrereleaseNumber(const char* marker, const size_t wordLength) {
+  const char* p = marker + 1 + wordLength;
   if (*p == '-' || *p == '.') ++p;
   int value = 0;
   while (isDigit(*p)) {
@@ -104,9 +143,10 @@ ParsedVersion parseVersion(const char* version) {
   }
 
   parsed.valid = true;
-  const char* rcMarker = findRcMarker(version);
-  parsed.releaseCandidate = rcMarker != nullptr;
-  if (rcMarker != nullptr) parsed.rcNumber = parseRcNumber(rcMarker);
+  const char* marker = nullptr;
+  size_t wordLength = 0;
+  parsed.prereleaseRank = findPrerelease(version, &marker, &wordLength);
+  if (marker != nullptr) parsed.prereleaseNumber = parsePrereleaseNumber(marker, wordLength);
   parsed.forkBuild = parseForkBuild(version);
   return parsed;
 }
@@ -129,12 +169,14 @@ int compare(const char* latestVersion, const char* currentVersion) {
   // Same upstream version: this fork's own release counter decides (see ParsedVersion).
   if (latest.forkBuild != current.forkBuild) return latest.forkBuild > current.forkBuild ? 1 : -1;
 
-  // Same release: its final build comes after all of its candidates, and a later candidate
-  // after an earlier one. The updater only installs what compares newer, so a device on
-  // 1.6.1+bookorbit.5 is never offered 1.6.1+bookorbit.5-rc2.
-  if (latest.releaseCandidate != current.releaseCandidate) return latest.releaseCandidate ? -1 : 1;
-  if (latest.releaseCandidate && latest.rcNumber != current.rcNumber) {
-    return latest.rcNumber > current.rcNumber ? 1 : -1;
+  // Same release: alpha before beta before rc before the final build, and within one kind a
+  // later number after an earlier one. The updater only installs what compares newer, so a
+  // device on 0.1.0 is never offered 0.1.0-rc.2, nor one on 0.1.0-beta.1 offered an alpha.
+  if (latest.prereleaseRank != current.prereleaseRank) {
+    return latest.prereleaseRank > current.prereleaseRank ? 1 : -1;
+  }
+  if (latest.prereleaseRank != RANK_FINAL && latest.prereleaseNumber != current.prereleaseNumber) {
+    return latest.prereleaseNumber > current.prereleaseNumber ? 1 : -1;
   }
   return 0;
 }

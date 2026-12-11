@@ -3,13 +3,14 @@ title: Home
 nav_order: 1
 ---
 
-# CrossPoint BookOrbit
+# OrbitInk
 
-Documentation for the downstream firmware maintained by Springwip, focused on EEGO A4 responsiveness and BookOrbit integration. Inherited guides may still use CrossInk terminology where it matches the actual device interface.
+*Your reading. In sync.*
 
-[Project overview](../README.md) · [View on GitHub](https://github.com/Springwip/crosspoint-bookorbit)
+Documentation for OrbitInk, a personal E-Ink firmware for the EEGO Reader A4 and the
+Metalio E-Ink 4 Plus, connected to a self-hosted BookOrbit server.
 
-The project currently has no published releases of its own. The inherited OTA feed remains upstream.
+[Project overview](../README.md) · [Changelog](../CHANGELOG.md) · [View on GitHub](https://github.com/Springwip/OrbitInk)
 
 ## User Docs
 
@@ -38,6 +39,8 @@ The project currently has no published releases of its own. The inherited OTA fe
 
 - [EEGO A4 performance notes](./eego-a4-performance.md)
 - [Project scope](../SCOPE.md)
+- [Notices and attributions](../NOTICE.md)
+- [CrossPoint BookOrbit changelog (archive)](./history/crosspoint-bookorbit-changelog.md)
 
 - [Development guides](./development/README.md)
 - [Plugin Development Guide](./development/plugin-development.md)

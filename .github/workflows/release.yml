@@ -52,10 +52,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - environment: default
-            firmware: firmware-x3-x4
           - environment: eego_a4
-            firmware: firmware-eego_a4
+            firmware: orbitink-eego_a4
     steps:
       - uses: actions/checkout@v6
         with:
@@ -76,11 +74,6 @@ jobs:
           CROSSINK_RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
           CROSSINK_ASSET_BASE_URL: ${{ vars.CROSSINK_ASSET_BASE_URL }}
           CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
-          # Read-only token the firmware uses to fetch this private repository's releases
-          # (docs/installation.md, "Over-the-air updates"). It ends up inside the firmware,
-          # so the files built here must stay private. Unset, the build has no token and
-          # its update check finds nothing.
-          CROSSINK_OTA_TOKEN: ${{ secrets.OTA_READ_TOKEN }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
       - name: Upload firmware artifact
@@ -208,7 +201,7 @@ jobs:
           python3 scripts/package_languages.py \
             --version "${{ env.RELEASE_VERSION }}" \
             --source-commit "${{ github.sha }}" --status release-build \
-            --output "release-firmware/crossink-languages-${{ env.ASSET_VERSION }}.zip" \
+            --output "release-firmware/orbitink-languages-${{ env.ASSET_VERSION }}.zip" \
             --template-output-dir "release-firmware/language-template"
 
       - name: Create GitHub Release
@@ -216,16 +209,14 @@ jobs:
         with:
           tag_name: v${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
-          # Readers ask GET /releases/latest (and /releases for candidates), which ignore
-          # drafts: nothing is offered over the air until this release is published.
           draft: true
-          # A release candidate (version=1.6.1+bookorbit.5-rc1) goes out as a pre-release:
+          # An alpha, beta or rc (version=0.1.0-alpha.1) goes out as a pre-release:
           # /releases/latest skips it, so only readers with Include Release Candidates on
-          # are offered it over the air. contains() ignores case.
-          prerelease: ${{ contains(env.RELEASE_VERSION, '-rc') }}
+          # are offered it over the air. contains() ignores case. Releases stay drafts
+          # until Springwip publishes them by hand.
+          prerelease: ${{ contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc') }}
           files: |
-            release-firmware/crossink-languages-${{ env.ASSET_VERSION }}.zip
+            release-firmware/orbitink-languages-${{ env.ASSET_VERSION }}.zip
             release-firmware/language-template/english_template.yaml
             release-firmware/language-template/language-template.json
-            release-firmware/firmware-x3-x4-v${{ env.ASSET_VERSION }}.bin
-            release-firmware/firmware-eego_a4-v${{ env.ASSET_VERSION }}.bin
+            release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin

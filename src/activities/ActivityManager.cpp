@@ -1204,7 +1204,7 @@ bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bo
   }
 #endif
   // Replace (not push): clearing the activity stack under the browser frees the
-  // 15-20KB of headroom the TLS session needs on the C3 (see .claude/CONTEXT.md).
+  // 15-20KB of headroom the TLS session needs on the C3 (see docs/development/firmware-notes.md).
   // The browser exits via goHome, so there is no stack to return to.
   auto browser =
       makeUniqueNoThrow<BookOrbitCatalogBrowserActivity>(renderer, mappedInput, networkBootReady, resumeDownload);
