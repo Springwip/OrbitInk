@@ -22,8 +22,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - environment: default
-            firmware: orbitink-x3-x4
           - environment: eego_a4
             firmware: orbitink-eego_a4
     env:
@@ -234,5 +232,4 @@ jobs:
             release-candidate-firmware/orbitink-languages-${{ env.RC_TAG }}.zip
             release-candidate-firmware/language-template/english_template.yaml
             release-candidate-firmware/language-template/language-template.json
-            release-candidate-firmware/orbitink-x3-x4-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin
             release-candidate-firmware/orbitink-eego_a4-${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC.bin

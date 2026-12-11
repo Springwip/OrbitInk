@@ -35,6 +35,11 @@ build.
 #### Removed
 
 - The read token compiled into update-capable builds: OrbitInk's releases are public.
+- Firmware for the Xteink X3/X4 is no longer built or released, so an X3 or X4 stops
+  receiving updates. The build configurations for the X4 Pro, X4 Classic, Seeed
+  reTerminal Sticky and BOOX Picco are removed as well; their inherited code follows in
+  a separate change. OrbitInk targets the EEGO Reader A4, with the Metalio E-Ink 4 Plus
+  in preparation.
 
 #### Installing over CrossPoint BookOrbit
 

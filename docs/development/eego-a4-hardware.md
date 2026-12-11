@@ -39,9 +39,9 @@ Both use the standard OrbitInk dual-app `partitions.csv` layout and support OTA.
 Back up stock firmware and the SD card before first installation; OrbitInk's
 partition layout may differ from the stock firmware.
 
-The local artifact is `firmware-eego_a4.bin` under the selected `.pio/build/`
-environment. Stable builds publish `firmware-eego_a4-v<version>.bin`; RC builds
-publish `firmware-eego_a4-<branch>-<hash>-RC.bin`. Stable release catalogs use
+The local artifact is `orbitink-eego_a4.bin` under the selected `.pio/build/`
+environment. Stable builds publish `orbitink-eego_a4-v<version>.bin`; RC builds
+publish `orbitink-eego_a4-<branch>-<hash>-RC.bin`. Stable release catalogs use
 variant `eego_a4` and supported device `eego_a4`, matching the SDK profile and
 the embedded board tag used to reject images for a different board.
 

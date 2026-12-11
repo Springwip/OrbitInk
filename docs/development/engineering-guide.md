@@ -43,15 +43,16 @@ SDK.
 
 ### Target Selection
 
-- `eego_a4`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive. `eego_a4-debug` adds performance traces and debug logs.
+- `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
 - Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
-- `simulator`: native profile for reader and UI checks. A simulator run is not a hardware validation.
+- `simulator` (buttons) and `x4-pro-simulator` (touch, USB Drive): native profiles. The simulator has no EEGO A4 profile, so these two are its stand-ins for tests and integration scenarios; match the profile to the capability branch being changed. A simulator run is not a hardware validation.
+- Inherited device code for the X3/X4, X4 Pro/Classic, Sticky and Picco is still in the tree but no longer built; it is being removed in stages.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
 
 ## Core Rules
 
 - Never regress the EEGO A4: keep its existing optimizations, and measure on it before claiming a gain. Stability beats features.
-- Keep device-specific code in hardware modules and capability-gated paths so both devices share one code base.
+- Keep device-specific code in hardware modules and capability-gated paths so both devices share one code base. Internal RAM is still limited: gate PSRAM-only allocations and handle their failure.
 - Cite file paths and line numbers before proposing non-trivial changes.
 - Do not assume ESP-IDF or SDK API availability. Verify in `freeink-sdk/` or the live code.
 - Do not claim performance or memory wins without explaining the mechanism, such as reduced heap churn, flash vs DRAM placement, or smaller stack use.
@@ -64,11 +65,10 @@ SDK.
 
 ## Hardware Constraints
 
-- EEGO Reader A4: dual-core Xtensa ESP32-S3 at up to 240 MHz, 16 MB flash, 8 MB PSRAM; 768x552 display. PSRAM is slower than internal DRAM and is not suitable for every DMA, ISR, or latency-sensitive buffer; abundant PSRAM does not prove that an internal-RAM allocation will succeed.
-- Metalio E-Ink 4 Plus: ESP32-S31 (RISC-V) with a 1216x684 parallel panel; see `beta`.
-- Use runtime renderer dimensions: orientation and device profiles differ.
-- Use one framebuffer only; the EEGO A4 places it in PSRAM via `FREEINK_FB_PSRAM`.
-- Storage is exposed through SdFat. On real hardware, only one reader can hold a file open at a time.
+- EEGO Reader A4: ESP32-S3R8, dual-core Xtensa at up to 240 MHz with 8 MB PSRAM. PSRAM is slower than internal DRAM and is not suitable for every DMA, ISR, or latency-sensitive buffer.
+- The EEGO A4 panel is 768x552 (1-bit framebuffer: `768 * 552 / 8 = 52992` bytes); the Metalio E-Ink 4 Plus (ESP32-S31, RISC-V, parallel panel, see `beta`) is 1216x684. Use runtime renderer dimensions because orientation and device profiles differ.
+- Use one framebuffer only. The A4 places it in PSRAM via `FREEINK_FB_PSRAM`.
+- Storage is exposed through SdFat, but the transport is device-specific (dedicated HSPI SD on the EEGO A4). On real hardware, only one reader can hold a file open at a time.
 
 ## Resource Rules
 
@@ -83,7 +83,7 @@ SDK.
 9. `new` is not nothrow on ESP32. With exceptions disabled, bare `new` calls `abort()` on allocation failure instead of returning `nullptr`. Use `new (std::nothrow)` or `makeUniqueNoThrow<T>()` from `lib/Memory/Memory.h` for fallible allocations.
 10. Prefer `makeUniqueNoThrow<T>()` / `makeUniqueNoThrow<T[]>()` for owned heap allocations so cleanup is automatic on early returns.
 11. Use raw `malloc` or `new (std::nothrow)` only when a C or SDK API takes ownership; add a short comment explaining that ownership transfer.
-12. Treat PSRAM as a device capability, not a universal assumption: gate PSRAM-only allocations behind the relevant board/capability macro, and handle PSRAM allocation failure.
+12. Treat PSRAM as a device capability, not a universal assumption. Keep internal-RAM use bounded and gate PSRAM-only allocations behind the relevant board/capability macro, and handle PSRAM allocation failure.
 
 ## HAL And Platform Rules
 

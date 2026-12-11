@@ -7,13 +7,12 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "Device: eego_a4, its measurement build, or default (Xteink X3/X4)"
+        description: "EEGO A4 build: eego_a4, or its measurement build eego_a4-debug"
         type: choice
         default: eego_a4
         options:
           - eego_a4
           - eego_a4-debug
-          - default
 
 permissions:
   contents: read

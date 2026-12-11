@@ -51,7 +51,7 @@ jobs:
 
       - name: Run cppcheck
         run: |
-          python - check -e default --fail-on-defect low --fail-on-defect medium --fail-on-defect high <<'PY'
+          python - check -e eego_a4 --fail-on-defect low --fail-on-defect medium --fail-on-defect high <<'PY'
           from functools import cache
           from pathlib import Path
           from platformio.__main__ import main
@@ -82,9 +82,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # This repository targets the Xteink X3/X4 and the EEGO A4. The other inherited
-        # devices stay buildable (platformio.ini) but are not built here.
-        environment: [default, eego_a4, eego_a4-debug]
+        # The EEGO A4 is this repository's only firmware target.
+        environment: [eego_a4, eego_a4-debug]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -112,15 +111,6 @@ jobs:
             echo "## ${{ matrix.environment }} firmware build stats"
             grep -E "RAM:\s|Flash:\s" pio-${{ matrix.environment }}.log | while read -r line; do echo "- ${line}"; done
           } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload firmware artifacts
-        if: matrix.environment == 'default'
-        uses: actions/upload-artifact@v7
-        with:
-          name: orbitink-x3-x4
-          path: |
-            .pio/build/default/orbitink-x3-x4.bin
-          if-no-files-found: error
 
   integration:
     name: BookOrbit integration

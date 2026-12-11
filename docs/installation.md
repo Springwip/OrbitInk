@@ -14,6 +14,7 @@ nav_order: 2
 
 Use only an image built for your exact device. Every OrbitInk image carries a board tag,
 and the reader refuses to install an image tagged for another board.
+OrbitInk does not build firmware for any other reader.
 
 ## Firmware files
 

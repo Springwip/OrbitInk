@@ -52,8 +52,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - environment: default
-            firmware: orbitink-x3-x4
           - environment: eego_a4
             firmware: orbitink-eego_a4
     steps:
@@ -221,5 +219,4 @@ jobs:
             release-firmware/orbitink-languages-${{ env.ASSET_VERSION }}.zip
             release-firmware/language-template/english_template.yaml
             release-firmware/language-template/language-template.json
-            release-firmware/orbitink-x3-x4-v${{ env.ASSET_VERSION }}.bin
             release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin
