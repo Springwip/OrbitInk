@@ -134,14 +134,18 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   EXPECT_EQ(library.widgets[1], Widget::Shelf);
   EXPECT_EQ(library.shelves[1], pages::kDefaultBottomShelf);
 
+  // The design system's statistics page: the week, the records, the year, then the
+  // highlight or this device's activity.
   const pages::Page stats = pages::defaultPage(Template::Stats, {true, true, true});
-  EXPECT_EQ(stats.layout, Layout::Stats);
-  EXPECT_EQ(stats.widgets[2], Widget::Badge);
-  EXPECT_EQ(stats.widgets[6], Widget::Highlight);
+  EXPECT_EQ(stats.layout, Layout::Reading);
+  EXPECT_EQ(stats.widgets[0], Widget::Week);
+  EXPECT_EQ(stats.widgets[1], Widget::Records);
+  EXPECT_EQ(stats.widgets[2], Widget::Year);
+  EXPECT_EQ(stats.widgets[3], Widget::Highlight);
 
   const pages::Page plain = pages::defaultPage(Template::Stats, {true, false, false});
-  EXPECT_EQ(plain.layout, Layout::StatsWide);
-  EXPECT_EQ(plain.widgets[5], Widget::Activity);
+  EXPECT_EQ(plain.layout, Layout::Reading);
+  EXPECT_EQ(plain.widgets[3], Widget::Activity);
 
   const pages::Page empty = pages::defaultPage(Template::Empty, {});
   EXPECT_EQ(empty.layout, Layout::Mosaic);

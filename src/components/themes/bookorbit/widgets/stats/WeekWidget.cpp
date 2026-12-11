@@ -16,6 +16,9 @@
 namespace {
 using Size = BookOrbitHomeSize;
 using BookOrbitHomeLayout::kPad;
+// Two-row tiles: the big total's line, and the chart under it.
+constexpr int kAverageTop = ORBITINK_UI_PX(48);
+constexpr int kWeekChartTop = ORBITINK_UI_PX(78);
 
 class WeekWidget final : public BookOrbitHomeWidget {
  public:
@@ -45,7 +48,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
                           reading.weekMinutes.data(), 7, 6, nullptr, 10);
     return;
   }
-  if (reading.weekTotal > 0)
+  if (reading.weekTotal > 0 && size == Size::S4x1)
     tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(7), total, true);
 
   char initials[32];
@@ -68,11 +71,19 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       return;
     }
     case Size::S2x2:
-    case Size::S4x2:
-      tiles.drawColumnChart(Rect{chart.x, chart.y, chart.width, chart.height - ORBITINK_UI_PX(26)},
+    case Size::S4x2: {
+      // Design system: the week's total in big figures, the daily average on its line at
+      // the right, and the days charted under them with their minutes.
+      const int valueRight = tiles.drawBigValue(tile, reading.weekTotal > 0 ? total : "0", nullptr);
+      const int averageWidth = context.renderer.getTextWidth(SMALL_FONT_ID, average);
+      if (valueRight + ORBITINK_UI_PX(16) + averageWidth <= tile.x + tile.width - kPad) {
+        tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + kAverageTop, average);
+      }
+      const int chartTop = tile.y + kWeekChartTop;
+      tiles.drawColumnChart(Rect{chart.x, chartTop, chart.width, tile.y + tile.height - 4 - chartTop},
                             reading.weekMinutes.data(), 7, 6, initials, 40, true);
-      tiles.drawTileFooter(tile, average);
       return;
+    }
   }
 }
 

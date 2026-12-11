@@ -431,12 +431,12 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
       return library;
     }
     case Template::Stats: {
-      // The server's highlight of the day, or this device's reading habits without one.
+      // The OrbitInk design system's statistics: the week first, with its total and its
+      // days, then the records, the year's heatmap, and the server's highlight of the day
+      // or this device's reading habits without one. The badge, the forecast, the times
+      // of day and the weekdays stay available to a customized page.
       const W last = inputs.highlight ? W::Highlight : W::Activity;
-      if (inputs.badge) {
-        return makePage(Layout::Stats, {W::Year, W::Forecast, W::Badge, W::TimeOfDay, W::Weekdays, W::Records, last});
-      }
-      return makePage(Layout::StatsWide, {W::Year, W::Forecast, W::TimeOfDay, W::Weekdays, W::Records, last});
+      return makePage(Layout::Reading, {W::Week, W::Records, W::Year, last});
     }
     case Template::Empty:
     case Template::Count:
