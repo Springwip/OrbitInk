@@ -1,7 +1,9 @@
 #include "FirmwareVersion.h"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstring>
+#include <iterator>
 
 namespace firmware_version {
 namespace {
@@ -90,12 +92,14 @@ int findPrerelease(const char* version, const char** marker, size_t* wordLength)
   if (version == nullptr) return RANK_FINAL;
   for (const char* p = version; *p != '\0'; ++p) {
     if (*p != '-') continue;
-    for (const PrereleaseMarker& candidate : PRERELEASE_MARKERS) {
-      if (matchesWord(p + 1, candidate)) {
-        *marker = p;
-        *wordLength = candidate.length;
-        return candidate.rank;
-      }
+    const auto* const end = std::end(PRERELEASE_MARKERS);
+    const auto* const found = std::find_if(std::begin(PRERELEASE_MARKERS), end, [p](const PrereleaseMarker& candidate) {
+      return matchesWord(p + 1, candidate);
+    });
+    if (found != end) {
+      *marker = p;
+      *wordLength = found->length;
+      return found->rank;
     }
   }
   return RANK_FINAL;
