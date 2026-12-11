@@ -70,7 +70,6 @@ minimale pour le firmware : le verdict ne couvre que `sidecarState`.
 
 | Besoin | Statut |
 | --- | --- |
-| Retour à la version précédente (emplacement OTA inactif, après vérification de son en-tête) | Planifié |
 | Canaux de mise à jour | Planifié (aujourd'hui : « Inclure les pré-versions » et mise à jour par carte SD) |
 | Caches orphelins | Planifié |
 | Nouveautés par appareil | Planifié |
@@ -138,3 +137,59 @@ liste tient sur la pile (5 entrées de 48 o).
 Limites : l'écran de liste marque la première ligne « Sélectionné » (comportement de la
 liste d'options partagée). Le retour à l'emplacement OTA précédent n'est pas encore codé :
 restaurer les réglages ne change pas de firmware.
+
+## 5c — Retour à la version précédente
+
+Statut : Implémenté · Simulateur (écran « aucune autre version » seulement). Appareil : à
+valider, **le changement d'emplacement lui-même n'a pu être exercé qu'en lecture du code**.
+
+Une mise à jour (OTA ou carte SD) écrit l'emplacement OTA inactif puis bascule `otadata`
+(`ota_boot::switchTo`) : la version précédente reste entière dans l'autre emplacement
+jusqu'à la mise à jour suivante. Réglages > Système > **Version précédente** :
+
+1. lit l'image de l'autre emplacement et la vérifie comme un fichier de mise à jour
+   (`firmware_flash::validatePartitionImage`, même code que `validateOpenImageFile` :
+   en-tête, puce, table des segments, somme de contrôle, SHA-256 final, étiquette de carte
+   `eego_a4`) ;
+2. affiche sa version, lue dans une étiquette `ORBITINK-VERSION-V1:<version>;` désormais
+   gravée dans chaque image (la description d'application ESP porte la version et la date
+   des bibliothèques Arduino précompilées, pas celles d'OrbitInk : elle n'est pas utilisée) ;
+   une image antérieure à cette fonction s'affiche « une version antérieure à cette
+   fonction » ;
+3. après confirmation (« Changer et redémarrer ») : sauvegarde des réglages (motif « avant
+   mise à jour »), nouvelle vérification de l'image, bascule d'`otadata`, redémarrage.
+   Rien n'est écrit si l'image est refusée ; l'écran donne alors le code (`BAD_SHA`…).
+
+Code : `FirmwareFlasher` (le validateur devient un modèle sur la source d'octets : fichier
+SD ou `PartitionSource`, dont la taille est calculée depuis la table des segments ;
+`otherAppPartition()`, `bootOtherPartition()`), `FirmwareVersionTag.{h,cpp}` (étiquette
+définie dans `util/BuildInfo.cpp`, seul fichier qui reçoit la macro de version),
+`FirmwareRollbackActivity`. Le simulateur n'a pas d'emplacements OTA : l'écran y dit
+toujours « Aucune autre version installée ».
+
+Vérifications hors appareil : `OtaStagingGuardTest` (ordre validation → flash du chemin SD
+inchangé) passe ; le calcul de taille de `PartitionSource` rejoue en Python sur
+`firmware.bin` donne exactement la taille du fichier (6 081 440 o) ; l'étiquette de version
+est présente une fois dans l'image.
+
+![Version précédente, simulateur EEGO A4](images/sim-a4-previous-version.png)
+
+*Capture du simulateur, profil EEGO A4 (pas d'emplacement OTA dans le simulateur).*
+
+Mesures : image EEGO A4 6 081 440 o (+5 264 o par rapport au lot 5b), RAM statique +24 o.
+La vérification lit l'emplacement par blocs de 4 Ko (tampon libéré ensuite) : environ
+6 Mo de flash et un SHA-256, quelques secondes.
+
+À vérifier sur l'appareil (prévoir le câble USB et l'image de secours) :
+
+1. Version précédente juste après une première installation par câble : « Aucune autre
+   version installée » ou image refusée, sans écriture.
+2. Installer une version N+1 par carte SD, puis Version précédente : la version N s'affiche
+   (ou « antérieure à cette fonction ») ; changer : le lecteur redémarre sur N, une
+   sauvegarde des réglages « avant mise à jour » existe.
+3. Refaire Version précédente depuis N : retour sur N+1.
+4. Diagnostic : la ligne Firmware indique l'emplacement en cours (`app0`/`app1`).
+
+Limites : seulement deux emplacements (version précédente unique) ; si le chargeur
+d'amorçage refusait l'image choisie, il démarre l'autre emplacement valide (comportement
+ESP-IDF, non vérifié sur l'A4).

@@ -38,6 +38,7 @@
 #include "TtfRenderOptionsActivity.h"
 #endif
 #include "AssetDownloadActivity.h"
+#include "FirmwareRollbackActivity.h"
 #include "FrontlightTimePickerActivity.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
@@ -1712,6 +1713,15 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
+      case SettingAction::FirmwareRollback: {
+        auto rollback = makeUniqueNoThrow<FirmwareRollbackActivity>(renderer, mappedInput);
+        if (!rollback) {
+          LOG_ERR("SET", "OOM: Firmware rollback activity");
+          return;
+        }
+        startActivityForResult(std::move(rollback), resultHandler);
+        break;
+      }
       case SettingAction::SettingsBackups: {
         auto backups = makeUniqueNoThrow<SettingsBackupActivity>(renderer, mappedInput);
         if (!backups) {

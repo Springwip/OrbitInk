@@ -60,6 +60,7 @@ enum class SettingAction {
   CheckForUpdates,
   SdFirmwareUpdate,
   SettingsBackups,
+  FirmwareRollback,
   Language,
   DownloadLanguages,
   ManageHyphenation,

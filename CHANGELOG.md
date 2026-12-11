@@ -113,4 +113,7 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   OPDS, KOReader and BookOrbit accounts) are copied before every firmware update, over the
   air or from the SD card, and on demand; any of the last five copies can be restored, which
   restarts the reader. The settings in place are copied first, so a restore can be undone.
+- Previous Version, under Settings > System: go back to the firmware kept in the other
+  update slot, after checking its image like an update file and backing up the settings.
+  Every image now carries its OrbitInk version so the other slot can be named.
 - French translations of every OrbitInk Next string.

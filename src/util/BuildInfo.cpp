@@ -20,6 +20,11 @@
 #define CROSSINK_SDK_SHA "unknown"
 #endif
 
+namespace version_tag {
+// See network/FirmwareVersionTag.h: lets another OTA slot's image name its version.
+extern const char TAG[] = "ORBITINK-VERSION-V1:" CROSSINK_VERSION ";";
+}  // namespace version_tag
+
 namespace AppVersion {
 const char* version() { return CROSSINK_VERSION; }
 const char* versionLabel() { return "OrbitInk " CROSSINK_VERSION; }

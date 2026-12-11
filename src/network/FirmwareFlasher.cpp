@@ -9,10 +9,12 @@
 #include <spi_flash_mmap.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 
 #include "FirmwareBoardTag.h"
+#include "FirmwareVersionTag.h"
 #include "OtaBootSwitch.h"
 
 namespace firmware_flash {
@@ -89,7 +91,8 @@ namespace {
 // Stream `length` bytes from `file` starting at the current read offset, feeding them through
 // both the XOR-checksum and SHA256 accumulators. Used by validateImageFile so the whole image
 // is verified end-to-end without holding it in RAM (ESP32-C3 only has ~380 KB).
-Result feedHashAndChecksum(HalFile& file, size_t length, uint8_t* xorAccum, mbedtls_sha256_context* sha, uint8_t* buf,
+template <class Source>
+Result feedHashAndChecksum(Source& file, size_t length, uint8_t* xorAccum, mbedtls_sha256_context* sha, uint8_t* buf,
                            board_tag::Scanner* tagScanner) {
   size_t remaining = length;
   while (remaining > 0) {
@@ -107,9 +110,11 @@ Result feedHashAndChecksum(HalFile& file, size_t length, uint8_t* xorAccum, mbed
   }
   return Result::OK;
 }
-}  // namespace
 
-Result validateOpenImageFile(HalFile& file, size_t partitionSize) {
+// The bootloader's checks over any byte source with read(), seek() and fileSize(): an SD
+// file about to be flashed, or an OTA slot about to be booted again (PartitionSource).
+template <class Source>
+Result validateImage(Source& file, size_t partitionSize) {
   if (!file.seek(0)) {
     LOG_ERR("FLASH", "validate: seek failed");
     return Result::READ_FAIL;
@@ -249,6 +254,98 @@ Result validateOpenImageFile(HalFile& file, size_t partitionSize) {
     LOG_ERR("FLASH", "validate: rewind failed");
     return Result::READ_FAIL;
   }
+  return Result::OK;
+}
+
+// An app partition read as a file: fileSize() is the length of the image it holds, from
+// its segment table, so validateImage() checks exactly the bytes the bootloader would.
+class PartitionSource {
+ public:
+  PartitionSource(const esp_partition_t* partition, version_tag::Scanner* versions)
+      : partition(partition), versions(versions), length(measure()) {}
+  int read(uint8_t* out, size_t want) {
+    if (position + want > length) want = length > position ? length - position : 0;
+    if (want == 0) return 0;
+    if (esp_partition_read(partition, position, out, want) != ESP_OK) return -1;
+    // validateImage() reads every byte once, in order: the version tag is found on the way.
+    if (versions) versions->feed(out, want);
+    position += want;
+    return static_cast<int>(want);
+  }
+  bool seek(size_t to) {
+    if (to > length) return false;
+    position = to;
+    return true;
+  }
+  size_t fileSize() const { return length; }
+
+ private:
+  const esp_partition_t* partition;
+  version_tag::Scanner* versions;
+  size_t position = 0;
+  size_t length;
+
+  // Walks the segment headers only. A table that runs past the slot gives the slot size,
+  // which validateImage() then rejects.
+  size_t measure() const {
+    uint8_t header[HEADER_SIZE];
+    if (esp_partition_read(partition, 0, header, HEADER_SIZE) != ESP_OK) return 0;
+    if (header[0] != ESP_IMAGE_MAGIC) return partition->size;
+    size_t pos = HEADER_SIZE;
+    for (uint8_t i = 0; i < header[1]; i++) {
+      uint8_t segHdr[SEG_HEADER_SIZE];
+      if (pos + SEG_HEADER_SIZE > partition->size ||
+          esp_partition_read(partition, pos, segHdr, SEG_HEADER_SIZE) != ESP_OK) {
+        return partition->size;
+      }
+      uint32_t dataLen;
+      std::memcpy(&dataLen, segHdr + 4, sizeof(dataLen));
+      pos += SEG_HEADER_SIZE;
+      if (dataLen > partition->size - pos) return partition->size;
+      pos += dataLen;
+    }
+    const size_t total = ((pos + 16) & ~static_cast<size_t>(15)) + (header[23] != 0 ? SHA_TRAILER : 0);
+    return total > partition->size ? partition->size : total;
+  }
+};
+}  // namespace
+
+Result validateOpenImageFile(HalFile& file, size_t partitionSize) { return validateImage(file, partitionSize); }
+
+const esp_partition_t* otherAppPartition() {
+  const esp_partition_t* running = esp_ota_get_running_partition();
+  const esp_partition_t* other = esp_ota_get_next_update_partition(nullptr);
+  if (!running || !other || other == running) return nullptr;
+  return other;
+}
+
+Result validatePartitionImage(const esp_partition_t* partition, PartitionVersion* version) {
+  if (!partition) return Result::NO_PARTITION;
+  version_tag::Scanner versions;
+  PartitionSource source(partition, &versions);
+  if (source.fileSize() == 0) {
+    LOG_ERR("FLASH", "slot %s: header read failed", partition->label);
+    return Result::READ_FAIL;
+  }
+  const Result result = validateImage(source, partition->size);
+  if (version) {
+    snprintf(version->name, sizeof(version->name), "%s", versions.version());
+    version->sameAsRunning = versions.sameAsRunning();
+  }
+  LOG_INF("FLASH", "slot %s image=%u bytes version=%s: %s", partition->label, static_cast<unsigned>(source.fileSize()),
+          versions.found() ? versions.version() : "-", resultName(result));
+  return result;
+}
+
+Result bootOtherPartition() {
+  const esp_partition_t* other = otherAppPartition();
+  const Result result = validatePartitionImage(other, nullptr);
+  if (result != Result::OK) return result;
+  if (!ota_boot::switchTo(other)) {
+    LOG_ERR("FLASH", "otadata switch to %s failed", other->label);
+    return Result::OTADATA_FAIL;
+  }
+  LOG_INF("FLASH", "next boot from %s", other->label);
   return Result::OK;
 }
 
