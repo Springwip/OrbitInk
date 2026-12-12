@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "AssetDownloadActivity.h"
 #include "CrossPointSettings.h"
@@ -46,7 +47,8 @@ const char* ReleaseNotesActivity::primaryLabel() const { return primaryText; }
 
 int ReleaseNotesActivity::actionCount() const {
   // Touch FirstRun adds Later; button devices close with Back, so only the main action is on screen.
-  return mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
+  // Without language downloads the main action only closes the notes, so Later would repeat it.
+  return ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS && mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
 }
 
 namespace {
@@ -166,7 +168,9 @@ void ReleaseNotesActivity::layout() {
     snprintf(primaryText, sizeof(primaryText), tr(STR_UPDATE_LANGUAGE_FORMAT),
              I18N.getLanguageName(static_cast<Language>(languageIndex)));
   } else {
-    snprintf(primaryText, sizeof(primaryText), "%s", tr(STR_INSTALL_LANGUAGES));
+    // English and French are built in: with no language download there is nothing to install.
+    snprintf(primaryText, sizeof(primaryText), "%s",
+             ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS ? tr(STR_INSTALL_LANGUAGES) : tr(STR_OK));
   }
 
   const Rect header = headerRect();
@@ -233,6 +237,11 @@ void ReleaseNotesActivity::close() { finish(); }
 void ReleaseNotesActivity::onPrimaryAction() {
   if (updateOffered) {
     startUpdate();
+    return;
+  }
+  if (!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS) {
+    markSeen();
+    close();
     return;
   }
   if (mode == Mode::FromSettings) {

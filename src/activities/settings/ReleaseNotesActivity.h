@@ -40,6 +40,7 @@ class ReleaseNotesActivity final : public Activity {
   Rect simulatorBodyRect() const { return Rect{contentX, bodyTop, contentWidth, bodyBottom - bodyTop}; }
   Rect simulatorHeaderRect() const { return headerRect(); }
   Rect simulatorActionRect(int index) const;
+  int simulatorActionCount() const { return actionCount(); }
 #endif
 
  private:

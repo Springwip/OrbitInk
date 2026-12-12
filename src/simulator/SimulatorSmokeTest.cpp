@@ -2763,6 +2763,9 @@ struct ReaderMenuOrientationSmokeTest {
 };
 
 namespace {
+// What's New dismisses with Later beside its language action, or with OK alone when
+// English and French, built in, leave nothing to download.
+constexpr int kReleaseNotesDismissAction = ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS ? 1 : 0;
 
 enum class SmokeStep : uint8_t {
   Start,
@@ -8306,11 +8309,34 @@ class SimulatorSmokeTest {
         break;
       case 7:
         if (currentReleaseNotes().simulatorUpdateOffered()) fail("English What's New must offer Install Languages");
+#if !ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
+        if (currentReleaseNotes().simulatorActionCount() != 1) fail("What's New must show only OK");
+#endif
         addTap(MappedInputManager::Button::Confirm);
+#if ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
         inputScript.push_back(render("What's New Install Languages", 6));
         inputScript.push_back(assertActivity("Settings"));
         releaseNotesPhase = 8;
+#else
+        // English and French are built in: the main action is OK, which closes the notes.
+        inputScript.push_back(render("What's New OK", 6));
+        inputScript.push_back(assertActivity("Home"));
+        releaseNotesPhase = 30;
+#endif
         break;
+#if !ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
+      case 30:
+        if (APP_STATE.releaseNotesSeen != RELEASE_NOTES_REVISION ||
+            savedStateValue("releaseNotesSeen") != RELEASE_NOTES_REVISION)
+          fail("What's New OK did not save releaseNotesSeen");
+        queueStep("Home after What's New OK", SmokeStep::Start, 4);
+#if CROSSINK_APP_CAP_TOUCH
+        releaseNotesPhase = 13;
+#else
+        releaseNotesPhase = 17;
+#endif
+        break;
+#endif
       case 8: {
         auto* settings = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
         if (!settings) fail("Install Languages did not open Settings");
@@ -8413,7 +8439,7 @@ class SimulatorSmokeTest {
         char captureName[48];
         std::snprintf(captureName, sizeof(captureName), "release-notes-touch-orientation-%d", releaseNotesPass);
         captureStatusBarScreen(captureName);
-        const Rect later = notes.simulatorActionRect(1);
+        const Rect later = notes.simulatorActionRect(kReleaseNotesDismissAction);
         if (later.width <= 0 || later.height <= 0) fail("What's New has no Later button");
         const int x = later.x + later.width / 2;
         const int y = later.y + later.height / 2;
@@ -8437,7 +8463,7 @@ class SimulatorSmokeTest {
         if (notes.simulatorPage() != expectedPage)
           fail("Later touch check expected page %d, got %d", expectedPage, notes.simulatorPage());
         if (APP_STATE.releaseNotesSeen != 0) fail("Swipe from Later marked What's New seen");
-        const Rect later = notes.simulatorActionRect(1);
+        const Rect later = notes.simulatorActionRect(kReleaseNotesDismissAction);
         const int x = later.x + later.width / 2;
         const int y = later.y + later.height / 2;
         inputScript = {touchDown(x, y), touchRelease(x, y), render("What's New Later tapped", 6),
