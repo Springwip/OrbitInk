@@ -18,7 +18,6 @@
 #include <HalTiltSensor.h>
 #include <I18n.h>
 #include <InflateStream.h>
-#include <new>
 #include <LibraryBuilder.h>
 #include <LibraryScanSleepToken.h>
 #include <Logging.h>
@@ -31,6 +30,7 @@
 #include <uzlib.h>
 
 #include <cstdlib>
+#include <new>
 
 #include "AppCapabilities.h"
 #include "sync/ProgressBookIterator.h"
@@ -300,8 +300,8 @@ EpdFont displayFont(&display_24_bold);
 EpdFont titleFont(&title_18_bold);
 
 const UiFontPackFace uiFontPackFaces[] = {
-    UI_FONT_PACK_FACE(smallFont, inter_11_regular),     UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
-    UI_FONT_PACK_FACE(ui10BoldFont, inter_14_bold),     UI_FONT_PACK_FACE(ui12RegularFont, inter_16_regular),
+    UI_FONT_PACK_FACE(smallFont, inter_11_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_14_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_16_regular),
     UI_FONT_PACK_FACE(ui12BoldFont, inter_16_bold)};
 #else
 UI_FONT_PACK_DATA(inter_8_regular)
@@ -326,8 +326,8 @@ EpdFont displayFont(&display_19_bold);
 EpdFont titleFont(&title_14_bold);
 
 const UiFontPackFace uiFontPackFaces[] = {
-    UI_FONT_PACK_FACE(smallFont, inter_8_regular),      UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
-    UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold),     UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
+    UI_FONT_PACK_FACE(smallFont, inter_8_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
     UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
 #endif
 // OrbitInk R3 display (titles, big numbers) and title (book titles) fonts: Inter Bold,

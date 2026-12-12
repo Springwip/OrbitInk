@@ -965,8 +965,8 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   if (r3Layout) {
     // R3 input field: a 2 px outline from y 132, 80 reference px tall, growing with the lines.
     using namespace OrbitInkTokens;
-    const int fieldHeight = std::max(r3Span(132, 80), inputStartY - r3(132) + inputHeight + lineHeight +
-                                                          (r3Span(132, 80) - lineHeight) / 2);
+    const int fieldHeight = std::max(
+        r3Span(132, 80), inputStartY - r3(132) + inputHeight + lineHeight + (r3Span(132, 80) - lineHeight) / 2);
     renderer.drawRoundedRect(kMargin, r3(132), pageWidth - 2 * kMargin, fieldHeight, cursorMode ? 2 * kFrame : kFrame,
                              r3(5), true);
   } else {
