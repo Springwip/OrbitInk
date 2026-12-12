@@ -236,9 +236,11 @@ bool hasGifExtension(std::string_view fileName) { return checkFileExtension(file
 
 bool hasEpubExtension(std::string_view fileName) { return checkFileExtension(fileName, ".epub"); }
 
+#if ORBITINK_APP_CAP_XTC
 bool hasXtcExtension(std::string_view fileName) {
   return checkFileExtension(fileName, ".xtc") || checkFileExtension(fileName, ".xtch");
 }
+#endif
 
 bool hasTxtExtension(std::string_view fileName) { return checkFileExtension(fileName, ".txt"); }
 

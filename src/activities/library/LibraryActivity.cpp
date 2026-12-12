@@ -1971,6 +1971,7 @@ bool LibraryActivity::loadGridCover(const int row) {
     }
     return false;
   }
+#if ORBITINK_APP_CAP_XTC
   Xtc xtc(book.path, "/.crosspoint");
   if (!xtc.load()) {
     LOG_ERR("LIB", "Cannot load XTC cover for %s", book.path.c_str());
@@ -1980,6 +1981,9 @@ bool LibraryActivity::loadGridCover(const int row) {
   if (!RECENT_BOOKS.updateBook(book.path, recent->title, recent->author, xtc.getThumbBmpPath(), recent->coverState))
     LOG_ERR("LIB", "Cannot update XTC cover path for %s", book.path.c_str());
   return true;
+#else
+  return false;
+#endif
 }
 
 void LibraryActivity::render(RenderLock&&) {

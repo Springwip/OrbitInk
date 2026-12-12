@@ -1203,7 +1203,7 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
       return false;
     }
 
-    if (FsHelpers::checkFileExtension(path, ".xtc") || FsHelpers::checkFileExtension(path, ".xtch")) {
+    if (FsHelpers::hasXtcExtension(path)) {
       return XtcReaderActivity::drawCurrentPageToBuffer(path, renderer);
     }
     if (FsHelpers::checkFileExtension(path, ".txt")) {
