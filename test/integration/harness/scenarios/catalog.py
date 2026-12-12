@@ -546,7 +546,8 @@ def scenario_catalog_sort_filter() -> None:
             f"16500:{LIST_SORT}",                         # sort picker, on Title
             "17000:UP", "17400:CONFIRM",                  # -> Date Added, newest first
             f"20500:{LIST_SORT}",                         # sort picker, on Date Added
-            "21000:UP", "21400:UP", "21800:CONFIRM",      # past List View -> the direction row
+            # past Download Missing (lot 2a) and List View -> the direction row
+            "21000:UP", "21400:UP", "21800:UP", "22200:CONFIRM",
             f"24500:{LIST_FILTER}",                       # filter picker, on All
             "25000:DOWN", "25400:DOWN", "25800:CONFIRM",  # -> Reading
             "29000:CONFIRM",                              # the first book -> download
