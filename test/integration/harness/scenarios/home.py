@@ -263,7 +263,8 @@ def timed(*steps: str | tuple[str, int], start: int = 3000, gap: int = 900) -> l
 
 
 def type_first_key(wait: int) -> list[str | tuple[str, int]]:
-    """The keyboard's first key, typed with the buttons: Down then Up comes back to it. On
+    """The keyboard's first key ("q": the OrbitInk keyboard keeps its digits on the ?123
+    page), typed with the buttons: Down then Up comes back to it. On
     a touch reader the key focus starts hidden, and a first Confirm only reveals it; a move
     reveals it too, so the same steps type the key with or without a touchscreen."""
     return [("DOWN", wait), "UP", "CONFIRM"]
@@ -291,7 +292,7 @@ def scenario_home_pages_and_layouts() -> None:
         assert (added["flags"], added["layout"], added["name"]) == (1, HOME_LAYOUT_MOSAIC, ""), added
         assert added["slots"] == [(HOME_WIDGET["current_book"], 0)], added
 
-        # On that page: Rename types "1" (the first key) after "Page 2"; then Layouts, after
+        # On that page: Rename types "q" (the first key) after "Page 2"; then Layouts, after
         # Edit, Rename, Reset, Move this page right, Add a page and Delete: New layout
         # copies its mosaic, whose first tile becomes a 1x1 (four rows up the size list,
         # from 2x2).
@@ -301,7 +302,7 @@ def scenario_home_pages_and_layouts() -> None:
                        "CONFIRM",
                        ("CONFIRM", 400), ("CONFIRM", 1000), ("UP", 600), "UP", "UP", "CONFIRM", ("BACK", 800))
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=50)
-        assert read_home_page_entries(fs)[1]["name"] == "Page 21", read_home_page_entries(fs)[1]
+        assert read_home_page_entries(fs)[1]["name"] == "Page 2q", read_home_page_entries(fs)[1]
         assert "Saving custom layout 1: 6 tiles" in output, "the new layout was not saved"
         layouts = read_home_custom_layouts(fs)
         assert layouts[0][:2] == [(0, 0, 1, 1), (2, 0, 2, 2)], layouts[0]
@@ -345,7 +346,7 @@ def scenario_home_move_rename_restore() -> None:
         fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
         centred = [(0, 0, 1, 1), (1, 0, 2, 1), (3, 0, 1, 1), (0, 1, 4, 2)]
         write_home_page_list(fs, [("home", ""), ("empty", "Alpha"), ("empty", "Beta"), ("empty", "Gamma")],
-                             [(centred, ""), ([(0, 0, 4, 2)], "Custom 11")])
+                             [(centred, ""), ([(0, 0, 4, 2)], "Custom 1q")])
         # On Alpha: Edit, Rename, Move this page right, Add a page, Delete, Layouts, Restore.
         # Move right twice: the popup comes back on it; then Back closes it.
         move = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
@@ -357,14 +358,14 @@ def scenario_home_move_rename_restore() -> None:
             read_home_page_entries(fs)
 
         # On Home: Edit, Add a page, Layouts > Custom 1 > Rename this layout. The keyboard
-        # types "1" (its first key) after "Custom 1", which Custom 2 is called: a number then
+        # types "q" (its first key) after "Custom 1", which Custom 2 is called: a number then
         # sets it apart. OK is Up, then Left from the first key.
         rename = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
                        ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", *type_first_key(1200), "UP", "LEFT", "CONFIRM")
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=40)
         assert "Renaming custom layout 1" in output, "the layout was not renamed"
         names = read_home_custom_layout_names(fs)
-        assert names[:2] == ["Custom 11 2", "Custom 11"], names
+        assert names[:2] == ["Custom 1q 2", "Custom 1q"], names
         assert read_home_custom_layouts(fs)[0] == centred, read_home_custom_layouts(fs)[0]
 
         # On Home: Restore the default pages, the fourth choice; Cancel is selected first.
