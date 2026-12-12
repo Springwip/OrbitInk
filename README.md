@@ -206,7 +206,8 @@ device.
 | After R3 Settings root | 6,248,672 B (+4,400 B), OTA headroom 304,928 B | not rebuilt yet |
 | After R3 Diagnostics | 6,253,552 B (+4,880 B), OTA headroom 300,048 B | not rebuilt yet |
 | After XTC books removed from device builds | 6,194,976 B (-58,576 B), OTA headroom 358,624 B | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 358,624 B | 427,840 B (after lot 1) |
+| After R3 firmware updates screen | 6,199,472 B (+4,496 B), OTA headroom 354,128 B | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 354,128 B | 427,840 B (after lot 1) |
 | Static RAM change since `beta` | +1,088 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.

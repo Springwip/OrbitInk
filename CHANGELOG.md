@@ -195,6 +195,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme on touch, Settings > About opens an R3 Updates screen: installed
+  version and build, update channel, previous version, and Check for update and Previous
+  version buttons. A failed check says that no firmware was installed and offers Retry; the
+  header's More button opens the full firmware list.
 - With the BookOrbit theme on touch, the Diagnostics Center opens on one R3 summary:
   battery, firmware slot, free RAM and PSRAM figures, VCOM and BookOrbit state, and Export
   and Tests buttons. After a failed sync the summary says so and opens the sync history;

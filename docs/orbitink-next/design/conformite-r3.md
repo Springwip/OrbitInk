@@ -30,7 +30,8 @@ validation matérielle.
 | 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | c6086cf |
 | 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 2091fd7 |
 | 07 | Réglages, racine (7 catégories, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; listes de réglages inchangées | a5b5aef |
-| 08 | Diagnostics (normal, erreur de synchro, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 08 | Diagnostics (normal, erreur de synchro, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | b2c6686 |
+| 11 | Mises à jour du firmware (normal, choix du canal, échec, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | a157348 |
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
@@ -429,3 +430,35 @@ sur la place en flash.
 
 À valider sur appareil : chiffres réels (batterie, flash, RAM, PSRAM), VCOM après trois
 mises en veille, export du rapport et benchmarks depuis les deux boutons.
+
+### 11 — Mises à jour du firmware
+
+Captures : `docs/orbitink-next/images/r3/11-firmware-*.png` (maquette R3 / avant / après,
+simulateur). Thème BookOrbit sur liseuse tactile en portrait : Réglages > À propos ouvre
+l'écran R3 « Mises à jour » : version installée (version et commit), canal de mise à jour,
+version précédente, bouton principal « Rechercher une mise à jour », bouton « Version
+précédente » et la note sur les données utilisateur. Toucher la ligne Canal ouvre le choix
+du canal (stable, candidates, manuel). Le bouton « … » de l'en-tête (ou Bas) ouvre la liste
+firmware complète d'avant (mise à jour depuis la carte SD, notes de version, À propos),
+dont Retour revient à l'écran R3. Thèmes hérités et liseuses à boutons : liste inchangée.
+
+État d'erreur : quand la recherche échoue, l'écran garde la même composition, remplace les
+boutons par « Échec de la mise à jour. Aucun firmware n'a été installé. » et un bouton
+« Relancer la vérification » ; Retour revient aux Réglages.
+
+Écarts justifiés :
+
+1. **Version précédente « — »** : l'écran n'interroge pas l'autre emplacement OTA à
+   l'affichage (lecture de la partition à chaque ouverture) ; l'état réel est montré par
+   l'écran « Version précédente » d'avant, ouvert par le bouton.
+2. **Message d'échec** : le texte vient de la cause réelle (« Échec de la mise à jour »,
+   « Pas de connexion »…) suivie de « Aucun firmware n'a été installé », plutôt que
+   « Vérification échouée » fixe.
+3. **Canal** : les trois canaux existants (stable, candidates, manuel par carte SD) au lieu
+   de « Bêta » de la maquette, qui n'existe pas dans le firmware.
+
+Coût mesuré (A4, firmware.bin) : 6 199 472 o (+4 496 o), RAM statique +24 o, réserve OTA
+354 128 o. Test de fumée du simulateur réussi.
+
+À valider sur appareil : recherche réelle d'une mise à jour (Wi-Fi), échec sans réseau,
+changement de canal, bouton Version précédente quand l'autre emplacement est valide.
