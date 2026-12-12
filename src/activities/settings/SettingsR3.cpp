@@ -305,7 +305,6 @@ bool SettingsActivity::handleR3UpdatesInput() {
       case UpdatesR3::Hit::Channel:
         runFirmwareEntry(StrId::STR_UPDATE_CHANNEL);
         break;
-      case UpdatesR3::Hit::Previous:
       case UpdatesR3::Hit::Rollback:
         runFirmwareEntry(StrId::STR_FIRMWARE_ROLLBACK);
         break;

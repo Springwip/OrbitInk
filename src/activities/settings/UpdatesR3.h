@@ -5,12 +5,12 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// R3 11-firmware "Updates": the installed version, the update channel and the previous
-// version (other OTA slot) as rows, then Check for update and Previous version, or, after a
+// R3 11-firmware "Updates": the installed version and the update channel as rows, then
+// Check for update and Previous version (other OTA slot), or, after a
 // failed check or install, the failure and Retry check. Drawn by Settings (R3 About) and by
 // the online update screen's failure state.
 namespace UpdatesR3 {
-enum class Hit { None, Back, More, Channel, Previous, Check, Rollback, Retry };
+enum class Hit { None, Back, More, Channel, Check, Rollback, Retry };
 
 bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput);
 // `error` is the failure text, or nullptr for the normal screen; `withMore` adds the header

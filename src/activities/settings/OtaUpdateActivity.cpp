@@ -16,6 +16,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/FirmwareVersion.h"
 #include "network/OtaUpdater.h"
 #include "util/SettingsBackup.h"
 
@@ -61,7 +62,13 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     return;
   }
 
-  updater.setIncludePrereleases(SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_CANDIDATES);
+  // Stable reads GitHub's latest final release; Beta and Alpha read the newest releases and
+  // keep the highest one from their own kind up (a beta channel never gets an alpha).
+  const uint8_t channel = SETTINGS.otaIncludePrereleases;
+  updater.setIncludePrereleases(channel == CrossPointSettings::UPDATE_CHANNEL_ALPHA ||
+                                channel == CrossPointSettings::UPDATE_CHANNEL_BETA);
+  updater.setMinimumReleaseRank(channel == CrossPointSettings::UPDATE_CHANNEL_BETA ? firmware_version::RANK_BETA
+                                                                                   : firmware_version::RANK_ALPHA);
   const auto res = updater.checkForUpdate();
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);
@@ -125,9 +132,10 @@ void OtaUpdateActivity::render(RenderLock&&) {
   if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
     // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
     renderer.clearScreen();
-    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_CANDIDATES),
-                              tr(STR_UPDATE_CHANNEL_MANUAL)};
-    const uint8_t channel = SETTINGS.otaIncludePrereleases < 3 ? SETTINGS.otaIncludePrereleases : 0;
+    // Indexed by the stored value (CrossPointSettings::UPDATE_CHANNEL).
+    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_ALPHA),
+                              tr(STR_UPDATE_CHANNEL_MANUAL), tr(STR_UPDATE_CHANNEL_BETA)};
+    const uint8_t channel = SETTINGS.otaIncludePrereleases < 4 ? SETTINGS.otaIncludePrereleases : 0;
     char error[160];
     snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
              tr(STR_UPDATES_R3_NOTHING_INSTALLED));

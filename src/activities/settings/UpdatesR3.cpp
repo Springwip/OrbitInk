@@ -5,7 +5,9 @@
 #include <I18n.h>
 
 #include <cstdio>
+#include <cstring>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -18,14 +20,40 @@ using namespace OrbitInkTokens;
 using OrbitInkUi::Align;
 
 namespace {
-// Rows from y 137, one every 98 reference px (rule at +83); buttons 504 x 76 at 432 and 520
-// (Retry at 522 under the two-line failure at 430); the rollback note from 618.
-constexpr int kRowTop[] = {137, 235, 333};
-constexpr int kCheckTop = 432;
-constexpr int kRollbackTop = 520;
-constexpr int kNoteTop = 618;
-constexpr int kErrorTop = 430;
-constexpr int kRetryTop = 522;
+// Rows from y 137, one every 98 reference px (rule at +83); buttons 504 x 76 at 334 and 422
+// (Retry at 424 under the two-line failure at 332); the rollback note from 520. The previous
+// version has its button only: a row beside it could say nothing until the other slot is read.
+constexpr int kRowTop[] = {137, 235};
+constexpr int kCheckTop = 334;
+constexpr int kRollbackTop = 422;
+constexpr int kNoteTop = 520;
+constexpr int kErrorTop = 332;
+constexpr int kRetryTop = 424;
+
+// The version without the build's device suffix ("0.1.0-alpha.1-eego_a4" reads
+// "0.1.0-alpha.1"): the screen is on that device, and the suffix pushed the number past
+// its column. OTA comparisons keep using AppVersion::version().
+void displayVersion(char* out, const size_t size) {
+  snprintf(out, size, "%s", AppVersion::version());
+  static constexpr char kSuffix[] = "-" CROSSINK_FIRMWARE_DEVICE_TYPE;
+  const size_t length = strlen(out);
+  const size_t suffix = sizeof(kSuffix) - 1;
+  if (length > suffix && strcmp(out + length - suffix, kSuffix) == 0) out[length - suffix] = '\0';
+}
+
+// What the chosen channel offers, under its name.
+const char* channelHint() {
+  switch (SETTINGS.otaIncludePrereleases) {
+    case CrossPointSettings::UPDATE_CHANNEL_BETA:
+      return tr(STR_UPDATE_CHANNEL_BETA_HINT);
+    case CrossPointSettings::UPDATE_CHANNEL_ALPHA:
+      return tr(STR_UPDATE_CHANNEL_ALPHA_HINT);
+    case CrossPointSettings::UPDATE_CHANNEL_MANUAL:
+      return tr(STR_UPDATE_CHANNEL_MANUAL_HINT);
+    default:
+      return tr(STR_UPDATE_CHANNEL_STABLE_HINT);
+  }
+}
 
 bool inside(const Rect& r, const int x, const int y) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
@@ -91,10 +119,10 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
 
   char installed[48];
   snprintf(installed, sizeof(installed), "OrbitInk · %s", AppVersion::gitSha());
-  drawRow(renderer, 0, ORBITINK_ICON(info), tr(STR_UPDATES_R3_INSTALLED), installed, AppVersion::version());
-  drawRow(renderer, 1, ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHANNEL), tr(STR_UPDATES_R3_CURRENT), channel);
-  // The other slot is only read (a few seconds) when the user asks for it: a dash until then.
-  drawRow(renderer, 2, ORBITINK_ICON(rollback), tr(STR_UPDATES_R3_PREVIOUS), tr(STR_UPDATES_R3_CHECK_SLOT), "—");
+  char version[40];
+  displayVersion(version, sizeof(version));
+  drawRow(renderer, 0, ORBITINK_ICON(info), tr(STR_UPDATES_R3_INSTALLED), installed, version);
+  drawRow(renderer, 1, ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHANNEL), channelHint(), channel);
 
   if (error) {
     OrbitInkUi::drawWrapped(renderer, UI_12_FONT_ID,
@@ -114,7 +142,6 @@ Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool er
   if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
   if (withMore && inside(OrbitInkUi::headingActionRect(renderer), x, y)) return Hit::More;
   if (inside(rowRect(renderer, 1), x, y)) return Hit::Channel;
-  if (inside(rowRect(renderer, 2), x, y)) return Hit::Previous;
   if (error) return inside(buttonRect(renderer, kRetryTop), x, y) ? Hit::Retry : Hit::None;
   if (inside(buttonRect(renderer, kCheckTop), x, y)) return Hit::Check;
   if (inside(buttonRect(renderer, kRollbackTop), x, y)) return Hit::Rollback;

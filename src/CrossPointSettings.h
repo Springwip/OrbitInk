@@ -527,7 +527,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Update channel, under its first name's key so an older firmware still reads it:
   // 0 stable releases, 1 release candidates too (the old toggle on), 2 manual (SD card only;
   // an older firmware reads 2 as an invalid toggle and falls back to stable).
-  enum UPDATE_CHANNEL : uint8_t { UPDATE_CHANNEL_STABLE = 0, UPDATE_CHANNEL_CANDIDATES = 1, UPDATE_CHANNEL_MANUAL = 2 };
+  // Stored values never move: 1 was "Release candidates", which offered every pre-release,
+  // and is now Alpha with the same behaviour; Beta came later as 3. Shown in the order
+  // Stable, Beta, Alpha, Manual (SettingsList.cpp).
+  enum UPDATE_CHANNEL : uint8_t {
+    UPDATE_CHANNEL_STABLE = 0,
+    UPDATE_CHANNEL_ALPHA = 1,
+    UPDATE_CHANNEL_MANUAL = 2,
+    UPDATE_CHANNEL_BETA = 3
+  };
   uint8_t otaIncludePrereleases = UPDATE_CHANNEL_STABLE;
   // OrbitInk Diagnostics (src/diagnostics, lib/Diagnostics). The SD journal is off by default
   // in every build; ORBITINK_DIAG_LOG_DEFAULT=1 turns it on in debug builds only.

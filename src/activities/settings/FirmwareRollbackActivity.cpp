@@ -54,11 +54,17 @@ void FirmwareRollbackActivity::check() {
 }
 
 void FirmwareRollbackActivity::confirm() {
+  // An image without a version tag predates OrbitInk's rollback: say what switching to it
+  // means rather than naming it.
   char body[128];
-  const char* name = version.name[0] ? version.name : tr(STR_FIRMWARE_ROLLBACK_UNKNOWN_VERSION);
-  snprintf(body, sizeof(body),
-           version.sameAsRunning ? tr(STR_FIRMWARE_ROLLBACK_SAME_FORMAT) : tr(STR_FIRMWARE_ROLLBACK_BODY_FORMAT), name);
-  auto dialog = makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_FIRMWARE_ROLLBACK_PROMPT), body);
+  if (version.name[0]) {
+    snprintf(body, sizeof(body),
+             version.sameAsRunning ? tr(STR_FIRMWARE_ROLLBACK_SAME_FORMAT) : tr(STR_FIRMWARE_ROLLBACK_BODY_FORMAT),
+             version.name);
+  }
+  const char* bodyText = version.name[0] ? body : tr(STR_FIRMWARE_ROLLBACK_UNKNOWN_VERSION);
+  auto dialog =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_FIRMWARE_ROLLBACK_PROMPT), bodyText);
   if (!dialog) {
     LOG_ERR("ROLLBK", "OOM: confirmation");
     finish();

@@ -6,6 +6,9 @@
 class OtaUpdater {
   bool updateAvailable = false;
   bool includePrereleases = false;
+  // The lowest release kind the channel offers (firmware_version::RANK_*): 1 offers alphas
+  // too, 2 betas and release candidates. Only read when includePrereleases is set.
+  int minimumReleaseRank = 1;
   std::string latestVersion;
   std::string otaUrl;
   std::string otaSha256;
@@ -44,6 +47,7 @@ class OtaUpdater {
   // the installed firmware and the latest final release. Inline, so the simulator's own
   // OtaUpdater definitions (crossink-simulator) need nothing new.
   void setIncludePrereleases(const bool include) { includePrereleases = include; }
+  void setMinimumReleaseRank(const int rank) { minimumReleaseRank = rank; }
   OtaUpdaterError checkForUpdate();
   OtaUpdaterError installUpdate(ProgressCallback onProgress = nullptr, void* ctx = nullptr,
                                 std::atomic<bool>* cancelRequested = nullptr);
