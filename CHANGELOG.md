@@ -9,6 +9,41 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 0.1.0-beta.1 (in preparation)
+
+First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
+the OrbitInk Next line (below) and the fixes from the first alpha tests on the device.
+
+#### Changed
+
+- One look across the firmware: with the OrbitInk theme on touch, every screen uses the
+  same status band (clock and battery at one size, no Wi-Fi mark on the EEGO A4, which
+  joins Wi-Fi only for a task), the same page and sub-page headings, list rows,
+  dialogs, option lists and Confirm/Cancel buttons. The Home Menu grid uses OrbitInk
+  cards and its Reading stats tile opens the Statistics page.
+- The reader menu opens on its original tabs again.
+- Update channels are Stable (final releases), Beta (betas, release candidates and
+  finals), Alpha (every test release) and Manual (a file on the SD card), each with a
+  one-line explanation. A reader on the former "release candidates" channel is on Alpha.
+- The Updates page shows the whole version and no longer shows the slot check row; the
+  Previous version dialog explains what the other slot holds.
+- French setting labels are written in full.
+- The BookOrbit page can download every book missing from the card.
+
+#### Fixed
+
+- The Library navigation bar did nothing: the Library had more touch handlers than its
+  screen could hold. A test now checks every screen's capacity.
+- Recently added showed a download icon for books already on the card.
+- Settings opened from the quick menu had no navigation bar.
+- Bitter was offered before its font pack was on the card.
+- What's New offered language packs, which cannot be downloaded.
+- The Home sync line showed the time in UTC and "Offline" on the EEGO A4.
+- Opening a book without reading started a reading streak: a streak day now needs a
+  minute of reading.
+- The power journal recorded the firmware's own restarts as unknown wakes and missed
+  the sleep before a sleep sync.
+
 ### 0.1.0-alpha.1 (in preparation)
 
 First OrbitInk build for the EEGO Reader A4. Reading, BookOrbit synchronization,

@@ -241,7 +241,8 @@ device.
 | After the R3 global review (BookOrbit catalog sections named in the reader's language) | 5,582,848 B (+320 B), OTA headroom 970,752 B, static RAM 129,376 B | 5,607,426 B (+340 B), static RAM 134,356 B |
 | P9: one printf engine and one scanf engine instead of five (newlib wrappers, same output) | 5,550,048 B (−32,800 B), OTA headroom 1,003,552 B, static RAM 129,376 B | 5,580,538 B (−26,888 B), OTA headroom 973,062 B, static RAM 134,356 B |
 | P10: interface languages no longer read from the SD card (English and French stay built in) | 5,503,120 B (−46,928 B), OTA headroom 1,050,480 B, static RAM 126,392 B (−2,984 B) | 5,533,918 B (−46,620 B), OTA headroom 1,019,682 B, static RAM 131,364 B (−2,992 B) |
-| OTA slot headroom (6,553,600 B slot) | 1,050,480 B | 1,019,682 B |
+| 0.1.0-alpha.1 field fixes and the coherence pass (one status band, OrbitInk sub-pages, dialogs and buttons, update channels) | 5,509,408 B (+6,288 B), OTA headroom 1,044,192 B, static RAM 126,440 B (+48 B) | 5,540,892 B (+6,974 B), OTA headroom 1,012,708 B, static RAM 131,420 B (+56 B) |
+| OTA slot headroom (6,553,600 B slot) | 1,044,192 B | 1,012,708 B |
 | Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
@@ -263,27 +264,30 @@ installed copy stays for a rollback.
 
 ## Tests
 
-- Native suite (CTest): 2,629 of 2,629 pass; the 25 failures that already existed are
-  fixed and explained in [docs/orbitink-next/tests-natifs.md](docs/orbitink-next/tests-natifs.md);
-  `I18nScopedLanguageTest` added for the web portal's per-request language.
-- Simulator smoke test passes on the EEGO A4 profile after every step; integration
-  scenarios (Home, local books, catalog) pass except `catalog_sort_filter`, which already
-  failed before and is explained in the coming audit. Translation completeness tests for
-  the reader and for the web portal (`scripts/test_web_i18n.py`).
-- Simulator runs on the EEGO A4 and Metalio E-Ink 4 Plus profiles, with a mock BookOrbit
-  server.
-- No physical validation yet: each lot document lists what must be checked on a device.
+Last full technical validation: 12 December 2026, before `0.1.0-beta.1`.
+
+- Native suite (CTest): 2,634 of 2,634 pass; the 25 failures that already existed are
+  fixed and explained in [docs/orbitink-next/tests-natifs.md](docs/orbitink-next/tests-natifs.md).
+- Simulator smoke test passes on the EEGO A4 and Metalio E-Ink 4 Plus profiles.
+- BookOrbit integration scenarios (real server in a container): 54 of 54 pass.
+- Translation completeness (`scripts/check_translations.py`), screen action capacity
+  (`scripts/test_ui_handler_capacity.py`), web portal translations
+  (`scripts/test_web_i18n.py`).
+- Both firmwares build; sizes are in the table above.
+- The first alpha ran on the EEGO A4 (touch, reading); its field reports are fixed in
+  `0.1.0-beta.1`, listed in the [audit report](docs/orbitink-next/audit-orbitink-next.md).
+  Each lot document lists what must still be checked on a device.
 
 ## Next steps
 
-1. Finish R3 (bilingual web portal, global review, PSRAM checks).
-2. Audit with one printf engine and removal of SD-card interface languages, full
-   technical validation, full report, merge into `beta` and an EEGO A4 `beta` prerelease
-   (never "latest", never the stable update channel) for the owner's device tests.
-3. Next cycle, after that prerelease and the owner's feedback: TLS security (one verified
-   TLS stack), internal data moved to `/.orbitink/`, series and reading continuity
-   (roadmap section 12). Then named reading profiles, the Classic / Lyra / Minimal themes
-   folded into OrbitInk, the lot 6 study and lot 3b once device measurements exist.
+1. `0.1.0-beta.1` on `beta` for the maintainer's tests on the EEGO A4.
+2. `0.1.0-beta.2`: catalog tiles and real covers in Recently added, the diagnostics
+   journal without levels (4 MB, one anonymized download), the FreeInk SDK update for
+   the A4's gray levels, the per-book statistics page in the OrbitInk design.
+3. Next cycle: TLS security (one verified TLS stack), internal data moved to
+   `/.orbitink/`, series and reading continuity (roadmap section 12). Then named reading
+   profiles, the Classic / Lyra / Minimal themes folded into OrbitInk, the lot 6 study and
+   lot 3b once device measurements exist.
 
 ## Building
 
