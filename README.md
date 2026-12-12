@@ -25,14 +25,19 @@ Metalio E-Ink 4 Plus, built around reading and synchronization with a self-hoste
 no community.
 
 OrbitInk Next adds features in six lots, in the order their technical dependencies call
-for. Each lot is developed on this branch, measured against `beta`, documented, and only
-merged with the owner's explicit approval.
+for. Each lot is developed on this branch, measured against `beta` and documented.
 
-| Branch | Role |
-| --- | --- |
-| `main` | Validated firmware, official presentation |
-| `beta` | Experimental integrations and the Metalio E-Ink 4 Plus port; this branch starts from it and merges it regularly |
-| `develop/orbitink-next` | This program |
+| Branch | Role | Releases |
+| --- | --- | --- |
+| `develop/orbitink-next` | All development (this program) | `X.Y.Z-alpha.N` prereleases |
+| `beta` | Physical testing on the readers, then the release-candidate audit | `X.Y.Z-beta.N`, then `X.Y.Z-rc.N` prereleases |
+| `main` | Stable firmware only | `X.Y.Z` |
+
+Work reaches `beta` automatically once it passes the technical validation (builds for both
+readers, automated and regression tests, measurements) with a full report. Only the owner
+validates the physical tests, the release candidate, the merge into `main` and a stable
+release. The permanent process is in
+[docs/cycle-de-developpement.md](docs/cycle-de-developpement.md) (French).
 
 ## Screens (R3 interface)
 
@@ -257,13 +262,14 @@ development; until it lands the portal is in English only.
 
 ## Next steps
 
-1. Finish R3 (global review, PSRAM checks), then one printf engine and removal of
-   SD-card interface languages, the single verified TLS stack, the Classic / Lyra /
-   Minimal themes folded into OrbitInk, and the move of internal data to `/.orbitink/`.
-2. Full audit and validation of this branch, then a merge into `beta` with the owner's
-   approval and an EEGO A4 beta prerelease (never "latest").
-3. Named reading profiles and the lot 6 study; lot 3b once device measurements exist;
-   device checks on the EEGO A4 for each finished lot.
+1. Finish R3 (bilingual web portal, global review, PSRAM checks).
+2. Audit with one printf engine and removal of SD-card interface languages, full
+   technical validation, full report, merge into `beta` and an EEGO A4 `beta` prerelease
+   (never "latest", never the stable update channel) for the owner's device tests.
+3. Next cycle, after that prerelease and the owner's feedback: TLS security (one verified
+   TLS stack), internal data moved to `/.orbitink/`, series and reading continuity
+   (roadmap section 12). Then named reading profiles, the Classic / Lyra / Minimal themes
+   folded into OrbitInk, the lot 6 study and lot 3b once device measurements exist.
 
 ## Building
 

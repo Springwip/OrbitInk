@@ -1,7 +1,7 @@
 # OrbitInk Next — audit préalable et feuille de route technique
 
 Branche de travail : `develop/orbitink-next`, partie de `beta` (341459200, 11 décembre 2026) pour disposer des deux
-cibles. Les lots y sont livrés en commits distincts ; aucune fusion vers `main` ou `beta` sans accord de Joel.
+cibles. Les lots y sont livrés en commits distincts ; intégration dans `beta` automatique après validation technique, aucune fusion vers `main` sans accord de Joel (voir [cycle de développement](../cycle-de-developpement.md)).
 
 Ce document est le résultat de l'audit demandé avant toute implémentation. Il distingue ce qui existe déjà, ce qui
 demande seulement une amélioration, ce qui est nouveau, et ce qui dépend d'une évolution du serveur BookOrbit.
@@ -300,3 +300,81 @@ Puis, thème par thème, décider s'il reste, devient un préréglage de l'inter
 est externalisé ou supprimé, seulement si le gain technique (flash, maintenance, tests)
 le justifie. Les réglages déjà enregistrés sur la carte doivent rester lisibles (un thème
 retiré retombe sur l'interface OrbitInk).
+
+## 12. Cycle suivant (après la préversion bêta A4 en cours)
+
+Demande de Joel du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
+livraison de la préversion bêta A4 actuelle **et** la prise en compte de ses retours. Tout
+reste sur `develop/orbitink-next`, un lot à la fois, avec des commits identifiables et
+réversibles ; compilations, tests automatisés, mesures de performance et non-régression
+après chaque lot. Les promotions suivent le
+[cycle de développement](../cycle-de-developpement.md) : bilan complet et intégration
+automatique dans `beta` après validation technique (préversions `X.Y.Z-beta.N`), phase RC
+sur `beta` après les essais physiques de Joel, `main` seulement avec sa validation.
+
+### Lot S1 — Sécurité TLS (ex-P7)
+
+- Une seule pile TLS (wolfSSL) pour BookOrbit, OPDS, catalogue, polices, extensions et
+  KOReader, avec le paquet complet d'autorités de certification et la vérification de
+  l'identité du serveur (aujourd'hui `setInsecure` sur les chemins wolfSSL).
+- Erreurs TLS explicites et compréhensibles ; compatibilité avec les serveurs
+  auto-hébergés sans jamais désactiver la validation en silence.
+- Points contrôlés : chaînes de certificats, noms d'hôtes, certificats expirés ou
+  invalides, autorités de certification, fiabilité de la date et de l'heure nécessaires
+  aux contrôles, protection des identifiants et jetons, redirections HTTP/HTTPS, erreurs
+  de connexion, aucune donnée sensible dans les journaux.
+- Mesures : mémoire (interne et PSRAM), taille du firmware (gain attendu ~115 Ko net),
+  temps de connexion et de synchro.
+
+### Lot S2 — Migration du stockage vers `/.orbitink/`
+
+- Répertoire unique `/.orbitink/` (casse exacte, en tenant compte du système de fichiers
+  FAT/exFAT de la carte), chemins centralisés.
+- Données à préserver intégralement : paramètres, progressions, annotations et signets,
+  statistiques, identifiants de synchro, configuration BookOrbit, réseaux Wi-Fi et
+  identifiants, polices et dictionnaires, données en attente de synchro, caches et index.
+- Migration automatique, sûre, vérifiable, réversible et reprise après interruption ; ne
+  jamais écraser une donnée plus récente ; carte pleine gérée ; retour arrière vers le
+  firmware précédent possible.
+- Suppression des anciens dossiers `/.crosspoint/` et `/.crossink/` seulement après
+  vérification de la migration, selon une procédure de récupération documentée.
+- Toute nouvelle fonctionnalité utilise exclusivement `/.orbitink/`.
+- Situations couvertes : installation neuve, migration depuis CrossPoint, depuis CrossInk,
+  anciens dossiers présents ensemble, nouveau dossier partiel, migration interrompue,
+  espace insuffisant, fichiers corrompus ou en conflit, retour à un firmware précédent ;
+  migration idempotente.
+- Recherche des références résiduelles aux anciens dossiers (code, scripts, portail,
+  tests, extensions, documentation), en gardant celles qu'exigent la migration et la
+  rétrocompatibilité.
+
+### Lot S3 — Séries et continuité de lecture
+
+- Étude de la gestion des séries de Matcha Reader (code, indexation, métadonnées,
+  regroupement, performances, dépendances) ; reprise des seules idées utiles, sans son
+  interface ni réorganisation du dépôt.
+- Identification : séries BookOrbit en priorité, puis EPUB 3 (collections), puis Calibre ;
+  numéro et ordre des tomes (décimaux, manquants, homonymes, éditions différentes,
+  métadonnées incomplètes) ; jamais de déduction depuis le seul nom de fichier.
+- Bibliothèque : option de regroupement par série compatible liste et grille ; entrée
+  unique (nom, couverture, nombre de livres, nombre en local, état de lecture) ; tomes dans
+  l'ordre de lecture avec états terminé / en cours / non commencé / seulement sur BookOrbit ;
+  téléchargement d'un tome distant depuis la série ; regroupement désactivable ; la
+  recherche retrouve toujours un livre par titre, auteur ou série, regroupement actif.
+- Continuité : à la fin réelle d'un livre (pas une simple visite de la dernière page),
+  écran OrbitInk proposant le tome suivant (ouvrir en local, télécharger puis ouvrir,
+  reprendre la progression d'un autre appareil, retour bibliothèque ou série). Jamais de
+  livre marqué terminé à tort, de progression écrasée ni de téléchargement automatique ;
+  tome introuvable, ordre ambigu ou série finie gérés sans mauvaise proposition ; jamais
+  de tome manquant sauté en silence pour proposer un tome ultérieur ; fonctionne aussi
+  pour des livres seulement locaux, sans BookOrbit.
+- BookOrbit reste la référence ; étude des API réelles (séries, ordre, couvertures, états,
+  téléchargement) ; aucun mécanisme concurrent de synchro ou de statistiques ; fonctionne
+  hors ligne avec les livres locaux et les métadonnées en cache ; pas de doublon local /
+  distant grâce aux identifiants existants.
+- Performances A4 et Metalio : pas d'analyse de tous les EPUB à chaque ouverture, index
+  incrémental ; mesurer ouverture de la bibliothèque, RAM/PSRAM, taille des index, accès
+  microSD, taille du firmware, réactivité, grosse bibliothèque, autonomie ; réserve OTA
+  ≥ 300 000 octets sur l'A4.
+- Interface : identité R3, icônes, composants, navigation, EN + FR, adaptée aux deux écrans.
+
+Documentation, CHANGELOG, registre de veille et attributions à jour à chaque lot.
