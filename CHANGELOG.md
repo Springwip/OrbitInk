@@ -195,6 +195,12 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme, the Library follows the validated R3 design: a two-column cover
+  grid with each book's title, author and progress, the All / Unfinished / Finished
+  filters, the sort and a grid or list switch, and the navigation bar. The cover grid now
+  works in every sort. The More button keeps search, Library settings and rescanning; the
+  sort direction sits at the top of the sort list. An empty Library offers to browse the
+  BookOrbit catalog, and an empty filter offers to reset it.
 - The BookOrbit Home follows the validated R3 design. A status band at the top shows the
   time, Wi-Fi, the exact battery percentage, a three-segment battery and a separate
   charging mark. Under "My reading" and the greeting, a dark card resumes the current book

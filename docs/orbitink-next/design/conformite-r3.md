@@ -23,8 +23,9 @@ validation matérielle.
 
 | # | Écran | État | Commit |
 |---|---|---|---|
-| 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
-| 02–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
+| 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 577208e |
+| 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 03–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
 ### 01 — Accueil
 
@@ -53,3 +54,43 @@ Captures : `docs/orbitink-next/images/r3/01-home-*.png` (maquette R3 / avant / a
 
 À valider sur appareil : contraste du tramage de la barre de progression sur la carte
 sombre, lisibilité des points de série (11 px), glyphe de recharge.
+
+### 02 — Bibliothèque
+
+Captures : `docs/orbitink-next/images/r3/02-library-*.png` (maquette R3 / avant / après).
+Mise en page R3 active avec le thème BookOrbit sur liseuse tactile ; les thèmes hérités
+gardent l'ancienne Bibliothèque.
+
+Mis en œuvre : bandeau d'état, titre, filtres Tous / Non terminés / Terminés (segments
+164 × 76), ligne de tri et bascule grille / liste, grille de couvertures deux colonnes
+(tuiles 246 × 192 : couverture 108 × 132, titre, auteur, barre de progression), liste
+existante sous le même en-tête, état vide avec action, barre de navigation. La grille
+pagine par 4 livres sur l'A4 et 6 sur la Metalio (trois rangées dans la hauteur en plus).
+
+Écarts justifiés :
+
+1. **Bouton « Plus » (⋯)** à gauche de la recherche : R3 n'a qu'une action d'en-tête.
+   Il ouvre le menu existant (recherche, réglages de la Bibliothèque, nouvelle analyse de
+   la carte), sans quoi ces fonctions n'auraient plus d'accès.
+2. **Sens du tri** : plus de bouton dédié ; il est en tête de la liste de tri, comme sur
+   les liseuses à boutons.
+3. **Compteur « N fichiers »** et titre du livre sélectionné au-dessus de la grille :
+   retirés (absents de R3).
+4. **Grille** proposée dans tous les tris (avant : seulement « Ouverts récemment »). Les
+   couvertures viennent des miniatures déjà générées pour les livres récents ; les autres
+   livres ont la couverture de remplacement (titre en capitales, pictogramme, auteur).
+5. **Vue par défaut** : la liste reste la valeur par défaut des réglages existants
+   (R3 : grille par défaut) pour ne pas changer les thèmes hérités ; le choix est mémorisé.
+6. **État vide** : « Aucun livre récent » quand le tri « Ouverts récemment » est vide ;
+   avec une recherche ou un filtre actif, le bouton devient « Réinitialiser le filtre »
+   (spécification R3 « filtre vide »).
+7. **Couvertures** recadrées au format R3 (108 × 132), plus carré que la plupart des
+   couvertures : le haut et le bas peuvent être rognés.
+8. **Metalio** : libellés des filtres en Inter 14 (« Non terminés » tient juste).
+
+Coût mesuré (A4, firmware.bin) : 6 214 448 o (+5 056 o depuis l'Accueil R3), RAM statique
++8 o, réserve OTA 339 152 o.
+
+À valider sur appareil : lisibilité des titres en Inter 10 gras sur la grille, contraste
+du tramage des barres de progression, recadrage des couvertures, appui long sur une tuile
+(menu du livre).
