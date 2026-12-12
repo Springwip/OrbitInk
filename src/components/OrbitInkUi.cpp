@@ -110,6 +110,17 @@ void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label
            EpdFontFamily::BOLD, !primary);
 }
 
+void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect) {
+  for (int x = rect.x + kButtonRadius; x < rect.x + rect.width - kButtonRadius; x += 4) {
+    renderer.fillRect(x, rect.y, 2, kFrame);
+    renderer.fillRect(x, rect.y + rect.height - kFrame, 2, kFrame);
+  }
+  for (int y = rect.y + kButtonRadius; y < rect.y + rect.height - kButtonRadius; y += 4) {
+    renderer.fillRect(rect.x, y, kFrame, 2);
+    renderer.fillRect(rect.x + rect.width - kFrame, y, kFrame, 2);
+  }
+}
+
 int valueFont(const GfxRenderer& renderer, const int preferred, const char* text, const int width) {
   if (display_charset::fits(text) && renderer.getTextWidth(preferred, text, EpdFontFamily::BOLD) <= width) {
     return preferred;

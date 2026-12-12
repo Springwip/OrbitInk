@@ -196,14 +196,7 @@ void EpubReaderDrawerActivity::buildR3Panel(UiApp::ScreenType& screen) {
       screen.frame().hit(toUi(box), ACTION_R3, static_cast<int16_t>(items[i].action), fui::InputTouch);
     } else {
       // Not on this reader or this book: a dotted outline, no action (R3 "disable").
-      for (int x = box.x + kButtonRadius; x < box.x + box.width - kButtonRadius; x += 4) {
-        renderer.fillRect(x, box.y, 2, kFrame);
-        renderer.fillRect(x, box.y + box.height - kFrame, 2, kFrame);
-      }
-      for (int y = box.y + kButtonRadius; y < box.y + box.height - kButtonRadius; y += 4) {
-        renderer.fillRect(box.x, y, kFrame, 2);
-        renderer.fillRect(box.x + box.width - kFrame, y, kFrame, 2);
-      }
+      OrbitInkUi::drawDottedOutline(renderer, box);
     }
     if (focused(items[i].action)) focusRing(box);
     drawLucideIcon(renderer, items[i].icon, box.x + r3(14), box.y + r3(25));

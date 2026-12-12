@@ -37,6 +37,9 @@ void drawCard(const GfxRenderer& renderer, const Rect& rect, bool selected = fal
 void drawProgress(const GfxRenderer& renderer, const Rect& track, int permille, bool onDark = false);
 // Primary (filled ink) or secondary (outlined) button, 5 px radius, label centred.
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false);
+// The outline of an action this reader or this book cannot take (R3 "disable"): dotted, so it
+// reads as unavailable without a grey. The caller draws the label or icon inside.
+void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
 
 // The status band (y 0-46): the clock, then charging, Wi-Fi, the exact percentage and the
 // three-segment battery at the right, the rule at y 44.

@@ -251,6 +251,22 @@ class DictionaryDefinitionActivity final : public Activity {
 #if CROSSINK_APP_CAP_TOUCH
   bool handleTouchDictionaryLookup();
 #endif
+  // R3 06-dictionary (EpubReaderDrawerR3-style split: DictionaryDefinitionR3.cpp). The
+  // BookOrbit theme on a portrait touch reader shows the entry full screen: status band, back
+  // arrow and title, the source line, the headword in the display font, then the definition
+  // pages above History and Change source. The modal and the other themes are unchanged.
+  bool r3Layout_ = false;
+  bool r3LayoutApplies() const;
+  int r3BodyTop() const;
+  int r3BodyBottom() const;
+  int r3HeadwordBaseline() const;
+  Rect r3BackRect() const;
+  Rect r3HistoryRect() const;
+  Rect r3SourceRect() const;
+  Rect r3ClippingRect() const;
+  bool r3HistoryAvailable() const { return !cachePath.empty(); }
+  void drawR3Chrome() const;
+  bool handleR3Tap();
   int getDefinitionFontId(bool isIpa = false) const;
   void useBuiltInDefinitionFontFallback();
   void reflowForDefinitionFontChange();

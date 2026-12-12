@@ -4595,6 +4595,7 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
       return;
     }
     resumeReadingPaceTimer("dictionary_lookup_return");
+    const bool openHistory = std::holds_alternative<DictionaryHistoryRequest>(result.data);
     MemoryBudget::logHeapShape("dict.child_destroyed");
     // Dictionary lookup warms multiple SD-font styles and large definition glyph
     // sets. The child activity has been destroyed before this callback runs, so
@@ -4602,6 +4603,11 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
     releaseReaderSdFontCachesForLowMemory(renderer, "DICT", "dictionary lookup exit");
     MemoryBudget::logHeapShape("dict.after_font_release");
     pendingHeapShapeReaderRedrawStages.fetch_or(HEAP_SHAPE_REDRAW_DICT, std::memory_order_relaxed);
+    if (openHistory) {
+      // The R3 dictionary's History button: the book's lookup history, as from the menu.
+      onReaderMenuConfirm(EpubReaderMenuAction::LOOKUP_HISTORY, /*returnToReaderMenu=*/false);
+      return;
+    }
     requestUpdate();
   });
 }

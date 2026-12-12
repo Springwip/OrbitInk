@@ -4,6 +4,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 
 // Builds a dictionary's quick index right after it is chosen or installed, so that its
 // first lookup in a book does not wait for it. Full screen: the dictionary's name, a
@@ -33,6 +34,12 @@ class DictionaryIndexActivity final : public Activity {
   unsigned long lastRenderMs = 0;
   unsigned long finishedAtMs = 0;
   bool cancelRequested = false;
+
+  // R3 06-dictionary indexing state (BookOrbit theme on a portrait touch reader).
+  bool r3Layout = false;
+  Rect r3ButtonRect() const;
+  bool backTapped() const;
+  void renderR3();
 
   void run();
   static void onIndexProgress(void* ctx, uint32_t done, uint32_t total);
