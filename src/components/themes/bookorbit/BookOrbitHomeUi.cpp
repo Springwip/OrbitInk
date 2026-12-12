@@ -15,6 +15,8 @@
 #include "BookOrbitHomeText.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "activities/home/StatisticsActivity.h"
+#include "activities/reader/GlobalReadingStats.h"
 #include "components/CoverRegionCache.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -907,5 +909,33 @@ void BookOrbitHomeUi::drawDraft() const {
     const int width = renderer.getTextWidth(UI_12_FONT_ID, size, EpdFontFamily::BOLD);
     renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - ORBITINK_UI_PX(28)) / 2,
                       size, true, EpdFontFamily::BOLD);
+  }
+}
+
+void BookOrbitHomeUi::fillStatistics(StatisticsData& out) const {
+  const BookOrbitHomeReadingData& reading = model.reading;
+  out = StatisticsData{};
+  out.hasToday = model.hasToday && model.showStats;
+  if (out.hasToday) {
+    out.weekDaysSoFar = static_cast<uint8_t>(model.dayOfWeek() + 1);
+    out.monthLength = reading.monthLength;
+    out.monthDaysSoFar = reading.monthDaysSoFar;
+    out.month = model.today.date.month;
+    out.yearDaysSoFar = reading.yearDaysSoFar;
+    out.weekMinutes = reading.calendarWeekMinutes;
+    out.monthMinutes = reading.monthDayMinutes;
+    out.yearMinutes = reading.yearMonthMinutes;
+  }
+  if (model.data.stats != nullptr) {
+    const GlobalReadingStats& stats = *model.data.stats;
+    out.finishedBooks = stats.completedBooks;
+    out.pagesRead = stats.totalPagesTurned;
+    out.sessions = stats.totalSessions;
+    out.readingSeconds = stats.totalReadingSeconds;
+  }
+  out.bestStreak = reading.longestStreak;
+  if (const BookOrbitHomeSnapshot* server = model.snapshot.get()) {
+    out.goalBooks = server->goalBooks;
+    out.goalCompleted = reading.goalCompleted;
   }
 }

@@ -42,4 +42,14 @@ struct BookOrbitHomeReadingData {
   uint16_t yearDaysRead = 0;
   uint32_t yearMinutes = 0;
   uint32_t yearBestMonthMinutes = 0;
+
+  // The Statistics screen's calendar periods, from the same day minutes (zero before the
+  // window or after today): this week Monday first, this month day by day, this year month
+  // by month. The ...Days fields count the days so far, today included.
+  std::array<uint16_t, 7> calendarWeekMinutes{};
+  std::array<uint16_t, 31> monthDayMinutes{};
+  std::array<uint32_t, 12> yearMonthMinutes{};
+  uint8_t monthLength = 0;
+  uint8_t monthDaysSoFar = 0;
+  uint16_t yearDaysSoFar = 0;
 };

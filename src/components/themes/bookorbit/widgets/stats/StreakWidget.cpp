@@ -78,6 +78,8 @@ void drawCalendar(const BookOrbitHomePageContext& context, const Rect& area, con
 
 class StreakWidget final : public BookOrbitHomeWidget {
  public:
+  void addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,
+                BookOrbitHomeStops& stops) const override;
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
 };
 
@@ -161,6 +163,13 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
       return;
     }
   }
+}
+
+// R3 04-statistics is reached from Home's week and streak cards.
+void StreakWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,
+                            BookOrbitHomeStops& stops) const {
+  if (!at.editorial || at.size() == Size::S1x1) return;
+  stops.add(at.rect, OrbitInkTokens::kCardRadius, 0, BookOrbitHomeStops::Action::OpenStatistics);
 }
 
 }  // namespace

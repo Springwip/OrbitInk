@@ -28,6 +28,8 @@ struct BookOrbitHomeTile;
 // in the white gutter around a tile (see render()): no redraw, no SD read and no extra
 // buffer. Each page is a layout of the grid with a widget per slot (BookOrbitHomePages),
 // and each widget draws itself in its tile (widgets/BookOrbitHomeWidget.h).
+struct StatisticsData;
+
 class BookOrbitHomeUi final {
  public:
   using Action = BookOrbitHomeStops::Action;
@@ -157,6 +159,8 @@ class BookOrbitHomeUi final {
   // The server's snapshot as begin() read it; null without one. On the render task, or
   // under the render lock.
   const BookOrbitHomeSnapshot* snapshot() const { return model.snapshot.get(); }
+  // What the R3 Statistics screen shows, from the model's reading data. Under the render lock.
+  void fillStatistics(StatisticsData& out) const;
 
  private:
   void loadModel(const Source& source);

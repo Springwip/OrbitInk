@@ -39,6 +39,7 @@
 #include "RecentBooksStore.h"
 #include "SavedItemsHomeActivity.h"
 #include "SilentRestart.h"
+#include "StatisticsActivity.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/UITheme.h"
@@ -1789,6 +1790,19 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::OpenStats:
       onReadingStatsOpen();
       break;
+    case BookOrbitHomeUi::Action::OpenStatistics: {
+      StatisticsData data;
+      {
+        RenderLock lock(*this);
+        bookOrbitUi->fillStatistics(data);
+      }
+      startActivityForResult(std::make_unique<StatisticsActivity>(renderer, mappedInput, data),
+                             [this](const ActivityResult&) {
+                               mappedInput.suppressNextConfirmRelease();
+                               requestUpdate();
+                             });
+      break;
+    }
     case BookOrbitHomeUi::Action::OpenSavedItems:
       onSavedItemsOpen();
       break;
