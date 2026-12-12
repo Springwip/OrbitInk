@@ -75,8 +75,11 @@ int main(int argc, char** argv) {
   const char* sources[] = {"bitter_regular.ttf", "bitter_bold.ttf", "bitter_italic.ttf", "bitter_bolditalic.ttf"};
   for (int i = 0; i < 4; ++i) {
     assert(FontInstaller::isValidCpfontFilename(names[i]) == bool(CROSSINK_SCALABLE_FONTS));
-    put((std::string("/fonts/Bitter/") + names[i]).c_str(), read(fonts + sources[i]));
+    put((std::string("/fonts/Serif/") + names[i]).c_str(), read(fonts + sources[i]));
   }
+  // A folder named Bitter is the SD pack behind the built-in Bitter choice:
+  // the registry must not list it a second time as a custom family.
+  put("/fonts/Bitter/Regular.otf", read(fonts + sources[0]));
   for (const char* name : {"../Bad.otf", "A/Bad.otf", "A\\Bad.otf", "Bad.otf.tmp", ".otf", "Bad.ttc"})
     assert(!FontInstaller::isValidCpfontFilename(name));
   assert(FontInstaller::isValidCpfontFilename("Bitmap_14.cpfont"));
@@ -89,7 +92,8 @@ int main(int argc, char** argv) {
   assert(registry.findFamily("Bitmap"));
   assert(bool(registry.findFamily("Cff")) == bool(CROSSINK_SCALABLE_FONTS));
 #if CROSSINK_SCALABLE_FONTS
-  const auto* family = registry.findFamily("Bitter");
+  assert(!registry.findFamily("Bitter"));
+  const auto* family = registry.findFamily("Serif");
   assert(family && family->isScalable() && family->files.size() == 4);
   for (unsigned style = 0; style < 4; ++style) assert(family->findFile(0, style));
   family->releaseDetails();
@@ -182,9 +186,9 @@ int main(int argc, char** argv) {
       "PASS: real SDK CFF rendering; four styles, four loading modes, three sizes rendered; malformed formats and "
       "cleanup");
 #else
-  assert(!registry.findFamily("Bitter"));
-  assert(!FontInstaller::validateCpfontFile("/fonts/Bitter/Regular.otf"));
-  assert(!FontInstaller::validateCpfontFile("/fonts/Bitter/Italic.TtF"));
+  assert(!registry.findFamily("Serif"));
+  assert(!FontInstaller::validateCpfontFile("/fonts/Serif/Regular.otf"));
+  assert(!FontInstaller::validateCpfontFile("/fonts/Serif/Italic.TtF"));
   std::puts("PASS: C3 gate excludes TTF/OTF, preserves bitmap discovery and validation");
 #endif
   std::filesystem::remove_all(testRoot);
