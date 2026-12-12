@@ -6,12 +6,14 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "AnnotationsR3.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
 #include "activities/ActivityResult.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "clippings/ClippingPreview.h"
+#include "components/OrbitInkTokens.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -162,6 +164,9 @@ void EpubReaderClippingListActivity::onEnter() {
   visibleRows = 1;
   uiReady = false;
   initialListRender = true;
+  r3 = AnnotationsR3::applies(renderer, mappedInput);
+  r3ButtonFocus = false;
+  if (r3) visibleRows = std::min(AnnotationsR3::rowsPerPage(renderer), static_cast<int>(CLIPPING_WINDOW_SIZE));
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &EpubReaderClippingListActivity::onRowEvent, this);
   app.setScreen(&EpubReaderClippingListActivity::listScreen, this);
@@ -329,6 +334,7 @@ void EpubReaderClippingListActivity::showClippingActionMenu(const bool ignoreIni
 }
 
 void EpubReaderClippingListActivity::loop() {
+  if (!detailMode && handleR3Input()) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = clippingHeaderRect(renderer, safe, mappedInput);
@@ -473,6 +479,7 @@ void EpubReaderClippingListActivity::loop() {
   }
 
   const auto moveSelection = [this, total](const int next) {
+    r3ButtonFocus = true;
     selectedIndex = next;
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, total);
     requestUpdate();
@@ -645,6 +652,90 @@ void EpubReaderClippingListActivity::renderDetail() {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
 }
 
+bool EpubReaderClippingListActivity::handleR3Input() {
+  if (!r3) return false;
+  const int total = static_cast<int>(CLIPPINGS.clippingCount());
+  const int listed = std::max(0, std::min(visibleRows, total - topIndex));
+  int x = 0;
+  int y = 0;
+  int row = -1;
+  if (total > 0 && !longPressConfirmHandled && mappedInput.isScreenTouchLongPress(x, y, ReaderUtils::DELETE_HOLD_MS) &&
+      AnnotationsR3::hitTest(renderer, x, y, listed, false, row) == AnnotationsR3::Hit::Row) {
+    // Hold a clipping for its actions (Delete), as in the list it replaces.
+    mappedInput.suppressNextTouchTap();
+    selectedIndex = topIndex + row;
+    showClippingActionMenu(false);
+    return true;
+  }
+  if (mappedInput.wasScreenTapped(x, y)) {
+    r3ButtonFocus = false;
+    switch (AnnotationsR3::hitTest(renderer, x, y, listed, total == 0, row)) {
+      case AnnotationsR3::Hit::Back: {
+        ActivityResult result;
+        result.isCancelled = true;
+        setResult(std::move(result));
+        finish();
+        break;
+      }
+      case AnnotationsR3::Hit::Bookmarks:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenBookmarks});
+        finish();
+        break;
+      case AnnotationsR3::Hit::ReturnToBook:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::ReturnToBook});
+        finish();
+        break;
+      case AnnotationsR3::Hit::Row:
+        // R3: a tap opens the book at the clipping. One whose chapter changed has no place
+        // to open, so it shows its text and why instead.
+        selectedIndex = topIndex + row;
+        if (selectedClippingOrphaned()) {
+          openSelectedDetail();
+        } else {
+          jumpToSelectedClipping();
+        }
+        break;
+      default:
+        break;
+    }
+    return true;
+  }
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    const int next = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
+                                  visibleRows, total);
+    if (next != topIndex) {
+      topIndex = next;
+      requestUpdate();
+    }
+    return true;
+  }
+  return false;
+}
+
+void EpubReaderClippingListActivity::renderR3() {
+  const int total = static_cast<int>(CLIPPINGS.clippingCount());
+  AnnotationsR3::drawFrame(renderer, AnnotationsR3::Tab::Clippings, total > 0);
+  if (total == 0) {
+    AnnotationsR3::drawEmpty(renderer, AnnotationsR3::Tab::Clippings);
+    return;
+  }
+  topIndex = scrollListBy(topIndex, 0, visibleRows, total);
+  for (int slot = 0; slot < visibleRows && topIndex + slot < total; slot++) {
+    const int index = topIndex + slot;
+    std::string& preview = uiLabels[static_cast<size_t>(slot)];
+    CLIPPINGS.readClippingPreview(static_cast<size_t>(index), preview);
+    const Clipping* clipping = CLIPPINGS.clippingAt(static_cast<size_t>(index));
+    const char* title = !clipping                           ? tr(STR_UNKNOWN_CHAPTER)
+                        : clipping->orphaned                ? tr(STR_HIGHLIGHT_ORPHANED)
+                        : clipping->chapterTitle[0] != '\0' ? clipping->chapterTitle
+                                                            : tr(STR_UNKNOWN_CHAPTER);
+    AnnotationsR3::drawRow(renderer, slot, ORBITINK_ICON(highlight), title, preview.c_str(),
+                           r3ButtonFocus && index == selectedIndex);
+  }
+  AnnotationsR3::drawPageIndicator(renderer, topIndex / visibleRows, (total + visibleRows - 1) / visibleRows);
+}
+
 void EpubReaderClippingListActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
@@ -658,6 +749,11 @@ void EpubReaderClippingListActivity::render(RenderLock&&) {
 
   if (detailMode) {
     renderDetail();
+    renderer.displayBuffer();
+    return;
+  }
+  if (r3) {
+    renderR3();
     renderer.displayBuffer();
     return;
   }

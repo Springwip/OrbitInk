@@ -368,6 +368,25 @@ void SavedItemsHomeActivity::showSavedBookActionMenu(const int bookIndex, const 
       });
 }
 
+bool SavedItemsHomeActivity::handleAnnotationsNav(const ActivityResult& result, const SavedBookEntry& entry) {
+  // R3 annotations opened from here: Return to book opens the book, a segment swaps lists.
+  const auto* nav = std::get_if<AnnotationsNavRequest>(&result.data);
+  if (!nav) return false;
+  switch (nav->action) {
+    case AnnotationsNavRequest::Action::OpenBookmarks:
+      openBookmarkList(entry);
+      break;
+    case AnnotationsNavRequest::Action::OpenClippings:
+      openClippingList(entry);
+      break;
+    case AnnotationsNavRequest::Action::ReturnToBook:
+    default:
+      onSelectBook(entry.bookPath);
+      break;
+  }
+  return true;
+}
+
 void SavedItemsHomeActivity::openBookmarkList(const SavedBookEntry& entry) {
   if (!BOOKMARKS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType)) {
     LOG_ERR("SVA", "Failed to load bookmarks");
@@ -383,6 +402,7 @@ void SavedItemsHomeActivity::openBookmarkList(const SavedBookEntry& entry) {
   }
 
   startActivityForResult(std::move(bookmarkList), [this, entry](const ActivityResult& result) {
+    if (handleAnnotationsNav(result, entry)) return;
     if (!result.isCancelled) {
       const auto* bm = std::get_if<BookmarkResult>(&result.data);
       if (bm) {
@@ -408,6 +428,7 @@ void SavedItemsHomeActivity::openClippingList(const SavedBookEntry& entry) {
 
   startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),
                          [this, entry](const ActivityResult& result) {
+                           if (handleAnnotationsNav(result, entry)) return;
                            if (!result.isCancelled) {
                              const auto* clipping = std::get_if<ClippingJumpResult>(&result.data);
                              if (clipping) {

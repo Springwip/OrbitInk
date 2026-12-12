@@ -4612,6 +4612,25 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
   });
 }
 
+bool EpubReaderActivity::handleAnnotationsNav(const ActivityResult& result, const bool returnToReaderMenu) {
+  const auto* nav = std::get_if<AnnotationsNavRequest>(&result.data);
+  if (!nav) return false;
+  switch (nav->action) {
+    case AnnotationsNavRequest::Action::OpenBookmarks:
+      onReaderMenuConfirm(EpubReaderMenuAction::VIEW_BOOKMARKS, returnToReaderMenu);
+      break;
+    case AnnotationsNavRequest::Action::OpenClippings:
+      onReaderMenuConfirm(EpubReaderMenuAction::VIEW_CLIPPINGS, returnToReaderMenu);
+      break;
+    case AnnotationsNavRequest::Action::ReturnToBook:
+    default:
+      resumeReadingPaceTimer("annotations_return");
+      requestUpdate();
+      break;
+  }
+  return true;
+}
+
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const bool returnToReaderMenu,
                                              const PendingOverlayResume* replacementResume) {
   switch (action) {
@@ -5292,6 +5311,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
       pauseReadingPaceTimer("bookmark_list");
       startActivityForResult(std::move(bookmarkList), [this, returnToReaderMenu](const ActivityResult& result) {
+        if (handleAnnotationsNav(result, returnToReaderMenu)) return;
         if (!result.isCancelled) {
           const auto& bm = std::get<BookmarkResult>(result.data);
           RenderLock lock(*this);
@@ -5335,6 +5355,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       pauseReadingPaceTimer("clipping_list");
       startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),
                              [this, returnToReaderMenu](const ActivityResult& result) {
+                               if (handleAnnotationsNav(result, returnToReaderMenu)) return;
                                if (!result.isCancelled) {
                                  const auto& clipping = std::get<ClippingJumpResult>(result.data);
                                  handleClippingJump(clipping);

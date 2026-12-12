@@ -685,6 +685,8 @@ class EpubReaderActivity final : public Activity {
                       bool autoLookupInitialWord = false);
   std::unique_ptr<Page> reloadDictionaryLookupPage(int pageOffset = 0);
   static std::unique_ptr<Page> reloadDictionaryLookupPageCallback(void* context, int pageOffset);
+  // R3 annotations: Return to book, or a swap between the bookmark and clipping lists.
+  bool handleAnnotationsNav(const ActivityResult& result, bool returnToReaderMenu);
   void onReaderMenuConfirm(EpubReaderMenuAction action, bool returnToReaderMenu = false,
                            const PendingOverlayResume* replacementResume = nullptr);
   // Opens the reader menu for the current position (short-press Confirm)

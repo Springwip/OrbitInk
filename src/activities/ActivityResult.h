@@ -140,6 +140,13 @@ struct DictionaryClippingRequest {
 // shows the book's lookup history (the reader opens it, the history list stays on itself).
 struct DictionaryHistoryRequest {};
 
+// The R3 annotations screen (bookmark and clipping lists): Return to book closes the list
+// without reopening the reader menu; a segment tap swaps to the other list.
+struct AnnotationsNavRequest {
+  enum class Action : uint8_t { ReturnToBook, OpenBookmarks, OpenClippings };
+  Action action = Action::ReturnToBook;
+};
+
 struct ClippingJumpResult {
   uint16_t spineIndex = 0;
   uint16_t page = 0;
@@ -155,7 +162,7 @@ using ResultVariant =
                  OptionSelectionResult, PageResult, NetworkModeResult, FootnoteResult, BookmarkResult,
                  FileBrowserActionResult, FilePathResult, WordResult, ReadingStatsResult, ProgressSyncResult,
                  ClippingResult, TtfRenderOptionsResult, DictionaryClippingRequest, DictionaryHistoryRequest,
-                 ClippingJumpResult, FrontlightPanelResult>;
+                 AnnotationsNavRequest, ClippingJumpResult, FrontlightPanelResult>;
 
 struct ActivityResult {
   bool isCancelled = false;

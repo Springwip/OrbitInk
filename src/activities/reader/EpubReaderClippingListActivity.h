@@ -57,4 +57,10 @@ class EpubReaderClippingListActivity final : public Activity {
   void rebuildDetailLayoutIfNeeded();
   void showClippingActionMenu(bool ignoreInitialConfirmRelease);
   void renderDetail();
+
+  // R3 09-annotations (AnnotationsR3): BookOrbit theme on a portrait touch reader.
+  bool r3 = false;
+  bool r3ButtonFocus = false;
+  bool handleR3Input();
+  void renderR3();
 };
