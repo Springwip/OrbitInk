@@ -292,6 +292,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   menu, page, button, setting, error message and notification is translated, including
   the setting names sent by the reader. English stays the fallback: if the French texts
   cannot load, the portal keeps working in English.
+- The BookOrbit catalog names its sections (Authors, Series, Collections, Libraries,
+  Continue reading, All books, Recently added) in the reader's language instead of the
+  server's English titles; a section the reader does not know keeps the server's title.
 - KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
   Server, the Sync Progress quick action and the reader's sync entries sync progress with a
   KOReader-compatible server, so the reader keeps working alongside KOReader devices.

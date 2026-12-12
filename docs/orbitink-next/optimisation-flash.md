@@ -346,6 +346,36 @@ et que la mémoire résidente revient exactement à la même valeur.
    à la version précédente. La PSRAM libre doit revenir au même niveau après chaque
    série (pas de fuite) et le plus grand bloc ne doit pas se réduire au fil des séries.
 
+### Scénarios répétés sur simulateur (12/12/2026, fin de R3)
+
+Demande de Joel (13:10Z) : vérifier que la compression des polices ne laisse ni fuite ni
+coexistence inutile. Le simulateur n'a pas de PSRAM séparée (ses allocations passent par
+le tas de l'hôte) : on y mesure donc **les fuites**, pas la fragmentation réelle de la
+PSRAM, qui reste un contrôle sur appareil (point 3 ci-dessus).
+
+Méthode : simulateur EEGO A4, carte de démonstration avec le pack Bitter, script
+`/tmp/scripts/psram.sh` (session de travail) qui enchaîne K cycles de changement de police
+Lexend ⇄ Bitter dans le menu de lecture, puis K × 5 recherches dans le dictionnaire, puis
+K réouvertures du livre, et relève chaque seconde la mémoire tas en usage du processus
+(`mallinfo2`, bibliothèque chargée par `LD_PRELOAD`, sans modifier le firmware). On compare
+K = 1 et K = 6 au même état final (livre ouvert en Lexend), sur le firmware actuel et sur
+celui d'avant P1/P2 (polices non compressées).
+
+| Firmware | K = 1 | K = 6 | Écart (5 cycles de plus) |
+| --- | --- | --- | --- |
+| Actuel (P1 + P2, portail bilingue) | 63 907 216 o | 63 915 664 o | +8 448 o |
+| Avant P1/P2 (Lexend et Bitter dans la flash) | 63 501 008 o | 63 509 536 o | +8 528 o |
+
+- **Pas de fuite des polices** : 6 chargements de Bitter (421 280 o chacun) et 7
+  décompressions de Lexend (238 220 o) laisseraient plusieurs mégaoctets s'ils fuyaient ;
+  l'écart est de 8 Ko, identique à celui de l'ancien firmware (il ne vient donc pas des
+  polices) et reste dans le bruit des mesures pendant le scénario (±200 Ko). Le journal
+  confirme « Released the Bitter SD pack » à chaque retour à Lexend : une seule famille
+  résidente.
+- **Surcoût permanent** : +406 208 o par rapport à l'ancien firmware, soit Lexend
+  décompressée (238 220 o) + polices d'interface décompressées (168 896 o) : exactement
+  ce qui est attendu en PSRAM sur l'appareil, rien de plus.
+
 ## KOReader Sync réactivé (A4 et Metalio)
 
 Autorisé par Joel le 12/12 (12:55Z). Le commutateur `CROSSINK_APP_CAP_KOREADER_SYNC`

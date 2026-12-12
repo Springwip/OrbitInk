@@ -235,6 +235,7 @@ device.
 | After R3 keyboard | 5,562,592 B (+1,776 B), OTA headroom 991,008 B | not rebuilt yet |
 | After R3 SD card error and web portal | 5,568,080 B (+5,488 B: web pages 5,331 B gzip), OTA headroom 985,520 B | 5,592,562 B (static RAM 134,340 B) |
 | After the bilingual web portal (English and French) | 5,582,528 B (+14,448 B: French dictionary 9,753 B and language runtime 1,349 B gzip), OTA headroom 971,072 B, static RAM unchanged | 5,607,086 B (+14,524 B), static RAM unchanged |
+| After the R3 global review (BookOrbit catalog sections named in the reader's language) | 5,582,848 B (+320 B), OTA headroom 970,752 B, static RAM 129,376 B | 5,607,426 B (+340 B), static RAM 134,356 B |
 | OTA slot headroom (6,553,600 B slot) | 985,520 B | 961,038 B |
 | Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 

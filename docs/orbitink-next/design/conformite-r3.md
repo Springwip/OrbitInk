@@ -581,3 +581,33 @@ Tests : `scripts/test_web_i18n.py` (couverture du français : textes HTML, libel
 messages des scripts, erreurs ; bonne forme du dictionnaire) et test natif
 `I18nScopedLanguageTest` (langue par requête, sans effet sur les autres tâches).
 
+
+## Revue globale de fin de R3 (12/12/2026)
+
+Galeries refaites sur les simulateurs du commit de la revue : `images/r3/gallery-{a4,metalio}-{en,fr}.png`
+(12 écrans par appareil et par langue ; simulateur, jamais une validation matérielle).
+Chaque écran a été relu dans les deux langues et sur les deux appareils : composition,
+hiérarchie, icônes, barre d'état, barre de navigation, textes tronqués, textes restés en
+anglais.
+
+Écarts trouvés et corrigés :
+
+1. **Catalogue BookOrbit en français** : les rubriques de la racine (Authors, Series,
+   Collections…) gardaient le titre anglais envoyé par le serveur. Les rubriques connues
+   (`recent`, `continue-reading`, `all-books`, `authors`, `series`, `collections`,
+   `libraries`) prennent maintenant le nom de la liseuse dans sa langue (Auteurs, Séries,
+   Collections, Bibliothèques…) ; une rubrique inconnue garde le titre du serveur, et
+   « SmartScopes », nom propre de BookOrbit, reste tel quel. Coût : A4 +320 o, Metalio
+   +340 o, RAM statique +8 o (A4) / +16 o (Metalio).
+2. **Capture du dictionnaire en français** : la galerie française utilisait une carte de
+   test réglée en anglais (l'écran était donc en anglais). Nouvelle carte de test
+   française : l'écran affiche bien « Dictionnaire », « DÉFINITION », « Historique »,
+   « Changer source ». Pas de défaut du firmware.
+
+Constats sans correction :
+
+- Diagnostics, tuiles Flash, RAM libre et PSRAM : « – » sur le simulateur, qui ne fournit
+  ni partition ni PSRAM ; à vérifier sur l'appareil (valeurs réelles attendues).
+- Aucun texte tronqué ni chevauchement relevé sur les 48 captures ; les libellés français
+  les plus longs (« Non terminés », « Rechercher une mise à jour ») tiennent sur les deux
+  appareils.
