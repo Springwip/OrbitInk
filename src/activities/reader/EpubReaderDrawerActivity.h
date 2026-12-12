@@ -261,7 +261,10 @@ class EpubReaderDrawerActivity final : public Activity {
     Close,
     Count
   };
-  bool r3Mode = false;
+  // The R3 reading panel (EpubReaderDrawerR3.cpp) is off: after testing 0.1.0-alpha.1 on the
+  // EEGO A4 the menu opens on its original tabs again. The panel code stays for a later
+  // decision; the linker drops it while this is false.
+  static constexpr bool r3Mode = false;
   bool r3PanelShown = false;
   int8_t r3Focus = -1;  // -1: no button focus yet
   void buildR3Panel(UiApp::ScreenType& screen);

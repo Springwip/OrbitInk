@@ -559,9 +559,7 @@ void EpubReaderDrawerActivity::onEnter() {
   app.on(ACTION_KEYPAD_KEY, &EpubReaderDrawerActivity::onKeypadKeyEvent, this);
   app.on(ACTION_KEYPAD_BACKSPACE, &EpubReaderDrawerActivity::onKeypadBackspaceEvent, this);
   app.on(ACTION_R3, &EpubReaderDrawerActivity::onR3Event, this);
-  // R3 05-reader: the BookOrbit theme on touch opens on the reading panel; a drawer
-  // reopened inside a pane (after a setting's own screen) stays there.
-  r3Mode = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+  // The R3 reading panel is off (see r3Mode); a drawer opens on its original tabs.
   r3PanelShown = r3Mode && state.pane == ReaderDrawerPane::Root;
   r3Focus = -1;
   if (app.handlerOverflowed()) {
