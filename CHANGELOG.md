@@ -195,6 +195,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme on touch, the Diagnostics Center opens on one R3 summary:
+  battery, firmware slot, free RAM and PSRAM figures, VCOM and BookOrbit state, and Export
+  and Tests buttons. After a failed sync the summary says so and opens the sync history;
+  otherwise it opens the full list.
 - With the BookOrbit theme on touch, Settings opens on seven categories (R3): Display,
   Reading, Controls, BookOrbit, System, Diagnostics and About (firmware and updates), with
   the navigation bar. Each opens its existing list under its own title, and Back returns to

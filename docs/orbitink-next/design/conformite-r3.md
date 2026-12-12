@@ -29,7 +29,8 @@ validation matérielle.
 | 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 02468a6 |
 | 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | c6086cf |
 | 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 2091fd7 |
-| 07 | Réglages, racine (7 catégories, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; listes de réglages inchangées | (ce lot) |
+| 07 | Réglages, racine (7 catégories, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; listes de réglages inchangées | a5b5aef |
+| 08 | Diagnostics (normal, erreur de synchro, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
@@ -392,3 +393,39 @@ Coût mesuré (A4, firmware.bin) : 6 248 672 o (+4 400 o), RAM statique +24 o, r
 
 À valider sur appareil : temps d'ouverture de Réglages (une page de moins à dessiner
 qu'avant), retour depuis chaque catégorie, sortie par la barre de navigation.
+
+### 08 — Diagnostics
+
+Captures : `docs/orbitink-next/images/r3/08-diagnostics-*.png` (maquette R3 / avant / après,
+simulateur). Thème BookOrbit sur liseuse tactile en portrait : Réglages > Diagnostics >
+Centre de diagnostic s'ouvre sur l'écran R3 : carte de synthèse, quatre chiffres (batterie,
+flash = occupation de l'emplacement firmware, RAM libre, PSRAM libre), lignes VCOM et
+BookOrbit, boutons Exporter (rapport) et Tests (benchmarks). Thèmes hérités et liseuses à
+boutons : écran inchangé.
+
+État d'erreur : si la dernière ligne du journal de synchro est un échec (pas de connexion,
+authentification, erreur serveur, interruption…), la carte devient « Erreur de synchro ·
+détails » avec l'icône d'alerte, la ligne BookOrbit affiche « Erreur » ; toucher la carte
+ouvre l'historique de synchro. Sinon, la carte ouvre la liste détaillée d'avant (13 lignes,
+journal, carte SD, serveur, dernier démarrage, dernier benchmark), dont Retour revient au
+résumé.
+
+Écarts justifiés :
+
+1. **Tirets dans le simulateur** : flash, RAM et PSRAM n'existent pas dans le simulateur ;
+   l'écran montre « - » plutôt qu'un chiffre inventé. Sur l'A4, valeurs réelles.
+2. **Valeur VCOM** : « n / 3 » = mesures prises sur 3 (calibrée ou partielle), « x mV » quand
+   la valeur est fixée, « Erreur » si la mesure a échoué, « 0 / 3 » avant la première.
+3. **Ligne BookOrbit** : « À jour », « N en attente » (livres à envoyer), « Erreur » ou
+   « Aucun compte ».
+4. **Effacer les données de diagnostic** reste accessible par Confirmer (menu d'actions
+   complet) et dans la liste détaillée ; pas de bouton à l'écran, comme dans la maquette.
+5. **Résultat d'une action** (« Rapport enregistré », « En cours… ») affiché dans la carte de
+   synthèse jusqu'à l'action suivante.
+
+Coût mesuré (A4, firmware.bin) : 6 253 552 o (+4 880 o), RAM statique +16 o, réserve OTA
+300 048 o : le plancher de 300 000 o est atteint. Les écrans suivants attendent la décision
+sur la place en flash.
+
+À valider sur appareil : chiffres réels (batterie, flash, RAM, PSRAM), VCOM après trois
+mises en veille, export du rapport et benchmarks depuis les deux boutons.
