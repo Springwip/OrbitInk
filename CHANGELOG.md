@@ -264,3 +264,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The Library has All, Not finished and Finished tabs under the sort row. They work with
   every sort and with search, and the choice is kept. An earlier firmware reads the new
   Finished-only choice as All.
+
+#### Removed
+
+- XTC books (`.xtc`, `.xtch`) are no longer opened on the EEGO A4 or the Metalio 4 Plus:
+  the format is off in the device builds (`ORBITINK_APP_CAP_XTC=0`), which gives back
+  about 57 KB of firmware space for the update reserve. The files stay on the card and the
+  simulators still build the format, so it can be turned back on.
