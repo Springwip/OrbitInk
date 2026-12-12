@@ -195,6 +195,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme on touch, bookmarks and clippings share one R3 Annotations screen
+  with a tab for each: chapter, position and text on each row, a tap opens the book there,
+  a long press deletes, and Return to book goes straight back to the page.
 - With the BookOrbit theme on touch, a dictionary definition fills the screen (R3): the
   dictionary's name and page, the word, the definition, and History (the book's lookup
   history) and Change source buttons; creating a clipping moves to the highlighter icon by

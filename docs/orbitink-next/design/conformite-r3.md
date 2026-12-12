@@ -28,7 +28,8 @@ validation matérielle.
 | 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 02468a6 |
 | 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | c6086cf |
-| 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 2091fd7 |
+| 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
@@ -304,3 +305,41 @@ Coût mesuré (A4, firmware.bin) : 6 239 344 o (+3 664 o), RAM statique +8 o, r�
 À valider sur appareil : rafraîchissement à l'ouverture et au retour au livre, appui long
 sur un mot de la définition, Historique depuis le livre, indexation d'un gros dictionnaire
 (barre et Annuler).
+
+### 09 — Annotations
+
+Captures : `docs/orbitink-next/images/r3/09-annotations-*.png` (maquette R3 / avant / après,
+données de test). Thème BookOrbit sur liseuse tactile en portrait : les listes de signets et
+d'extraits deviennent un seul écran « Annotations » à onglets (le bouton Signets du panneau
+de lecture, les menus du lecteur et les éléments enregistrés de l'accueil y mènent). Rangées
+R3 : icône, chapitre en gras, sous-titre d'une ligne (signet : position % et extrait de
+texte ; extrait : début du texte), chevron, filet ; bouton « Retour à la lecture » en bas.
+Thèmes hérités, liseuses à boutons et paysage : listes inchangées.
+
+Actions : toucher un signet ou un extrait ouvre le livre à la position enregistrée ; appui
+long = suppression avec confirmation (signet) ou menu d'actions avec Supprimer (extrait),
+comme avant ; glissement vertical = page suivante / précédente ; onglet = l'autre liste ;
+flèche Retour = écran précédent (menu du lecteur s'il en vient) ; Retour à la lecture = le
+livre directement (depuis les éléments enregistrés de l'accueil : ouvre le livre). Un extrait
+dont le chapitre a changé (« orphelin ») affiche son texte et la raison au lieu d'ouvrir.
+
+Écarts justifiés :
+
+1. **Deux onglets au lieu de trois** : R3 « type de surlignage non pris en charge masqué ».
+   Un extrait est le surlignage de ce firmware (BookOrbit le synchronise comme tel) ;
+   l'onglet « Surlignés » ferait doublon. Chaque onglet prend la moitié de la largeur.
+2. **Titre de rangée = chapitre**, sous-titre = position et texte : les données de test R3
+   (« Chapitre 3 », « Le début du voyage… ») ont la même structure.
+3. **État vide par type** (« Pas encore de signets » / « Pas encore d'extraits ») au lieu de
+   « Aucune annotation » : l'écran montre un type à la fois. Le panneau de lecture garde son
+   bouton Signets en pointillé quand le livre n'en a pas.
+4. **Numéro de page** (« 2/3 ») à droite du bouton Retour à la lecture quand la liste dépasse
+   une page (4 rangées sur l'A4, 7 sur la Metalio).
+5. **Focus boutons** : contour autour de la rangée choisie, seulement après un appui sur un
+   bouton physique.
+
+Coût mesuré (A4, firmware.bin) : 6 244 272 o (+4 928 o, dont l'illustration surligneur
+48 / 60 px), RAM statique +8 o, réserve OTA 309 328 o.
+
+À valider sur appareil : saut exact au signet / à l'extrait, appui long pour supprimer,
+rafraîchissement au changement d'onglet.
