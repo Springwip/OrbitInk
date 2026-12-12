@@ -128,7 +128,9 @@ void SdCardFontSystem::begin(GfxRenderer& renderer, const bool loadReaderFont) {
 
 int SdCardFontSystem::ensureBuiltInReaderFont(GfxRenderer& renderer) {
 #if CROSSINK_SCALABLE_FONTS
-  ensureScalableBuiltinFamily(renderer, SETTINGS.fontFamily == CrossPointSettings::BITTER ? 1 : 0);
+  const unsigned family = SETTINGS.fontFamily == CrossPointSettings::BITTER ? 1 : 0;
+  ensureScalableBuiltinFamily(renderer, family);
+  releaseUnusedScalableBuiltins(renderer, int(family));
 #else
   (void)renderer;
 #endif
@@ -261,6 +263,10 @@ void SdCardFontSystem::ensureLoaded(GfxRenderer& renderer) {
       fontReloadPending_ = false;
       contentSizesPending_ = false;
       loadedRegistryRevision_ = registry_.revision();
+#if CROSSINK_SCALABLE_FONTS
+      // The SD family now draws every book: built-in faces would only hold PSRAM.
+      releaseUnusedScalableBuiltins(renderer, -1);
+#endif
       LOG_DBG("SDFS", "Loaded SD font family: %s", wantedFamily);
     } else {
       LOG_ERR("SDFS", "Failed to load SD font family: %s (preserving selection)", wantedFamily);

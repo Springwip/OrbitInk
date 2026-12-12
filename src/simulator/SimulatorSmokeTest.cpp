@@ -6422,6 +6422,31 @@ class SimulatorSmokeTest {
     if (SETTINGS.sdFontFamilyName[0] || SETTINGS.fontFamily != CrossPointSettings::BITTER || saves != 1 ||
         SETTINGS.getReaderFontId() != bitter)
       fail("Custom Bitter selection did not map to the built-in Bitter choice");
+
+    // Repeated family switches: only the family the reader shows stays
+    // resident, its size never drifts, and released faces leave no font entry.
+    size_t residentBytes[2] = {};
+    int lexendFontId = 0;
+    for (int round = 0; round < 8; ++round) {
+      const bool wantBitter = round % 2 == 0;
+      SETTINGS.fontFamily = wantBitter ? CrossPointSettings::BITTER : CrossPointSettings::LEXENDDECA;
+      sdFontSystem.ensureLoaded(renderer);
+      if (scalableBuiltinFamilyReady(CrossPointSettings::BITTER) != wantBitter ||
+          scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA) == wantBitter)
+        fail("Font switch %d left the wrong built-in families resident", round);
+      if (!wantBitter) lexendFontId = scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12);
+      if (wantBitter && lexendFontId && renderer.getFontMap().count(lexendFontId))
+        fail("Released Lexend Deca still has a renderer entry");
+      size_t& expected = residentBytes[wantBitter ? 1 : 0];
+      const size_t resident = scalableBuiltinResidentBytes();
+      if (!expected) expected = resident;
+      if (resident != expected) fail("Resident font bytes drifted: %zu then %zu", expected, resident);
+    }
+    if (residentBytes[0] != 238220 || residentBytes[1] == 0)
+      fail("Unexpected resident font sizes: Lexend %zu, Bitter %zu", residentBytes[0], residentBytes[1]);
+    LOG_INF("SMOKE", "8 font switches keep one built-in family resident (Lexend %zu B, Bitter %zu B)", residentBytes[0],
+            residentBytes[1]);
+
     SETTINGS.fontFamily = savedFamily;
     SETTINGS.readerFontPointSize = savedPoints;
     sdFontSystem.ensureLoaded(renderer);

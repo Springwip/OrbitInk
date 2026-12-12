@@ -159,6 +159,16 @@ bool scalableBuiltinSdPackPresent() { return ready[kBitter] || findSdPackRoot() 
 
 bool scalableBuiltinFamilyReady(const unsigned family) { return family < 2 && ready[family]; }
 
+size_t scalableBuiltinResidentBytes() {
+  size_t bytes = 0;
+  if (ready[kLexend])
+    for (const auto& asset : assets) bytes += asset.bytes;
+  if (ready[kBitter])
+    for (unsigned style = 0; style < 4; ++style)
+      if (faces[kBitter * 4 + style]) bytes += faces[kBitter * 4 + style]->fileBytes();
+  return bytes;
+}
+
 int scalableBuiltinFontId(int id) {
   for (unsigned f = 0; f < 2; ++f)
     for (unsigned s = 0; s < 4; ++s)
@@ -249,5 +259,23 @@ void releaseScalableBuiltinSdFamily(GfxRenderer& renderer) {
   sdAttempted = false;
   resetFaces(kBitter);
   LOG_DBG("TTF", "Released the Bitter SD pack");
+}
+
+void releaseUnusedScalableBuiltins(GfxRenderer& renderer, const int keepFamily) {
+  ScalableFontAccess access;
+  // A Bitter choice without a usable pack reads Lexend Deca: keep Lexend then.
+  const int keep = keepFamily < 0 || keepFamily > 1 ? -1 : int(effectiveFamily(unsigned(keepFamily)));
+  if (keep != int(kBitter) && ready[kBitter]) releaseScalableBuiltinSdFamily(renderer);
+  if (keep == int(kLexend) || !ready[kLexend]) return;
+  // Renderer entries point into the faces: drop them before the faces go.
+  for (uint8_t points = ScalableContentMinPointSize; points <= ScalableContentMaxPointSize; ++points)
+    renderer.removeFont(scalableBuiltinReaderFontId(kLexend, points));
+  for (const int id : ids[kLexend]) renderer.removeFont(id);
+  // Bitter IDs alias Lexend while the pack is missing.
+  if (!ready[kBitter])
+    for (const int id : ids[kBitter]) renderer.removeFont(id);
+  ready[kLexend] = false;
+  resetFaces(kLexend);
+  LOG_DBG("TTF", "Released built-in Lexend Deca");
 }
 #endif
