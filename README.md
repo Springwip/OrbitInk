@@ -1,14 +1,10 @@
-<div align="center">
+<p align="center">
+  <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
+</p>
 
-<img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
+<p align="center"><strong>Two readers. One library. One continuous reading experience.</strong></p>
 
-# OrbitInk
-
-**Two readers. One library. One continuous reading experience.**
-
-Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
-
-</div>
+<p align="center">Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus</p>
 
 ## A personal project, shared as-is
 
