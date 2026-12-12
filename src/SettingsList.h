@@ -24,9 +24,9 @@
 #include "QuickActions.h"
 #include "activities/settings/SettingsActivity.h"
 #include "components/UITheme.h"
+#include "util/BuiltinFontLabel.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
-#include "util/FontFamilyLabel.h"
 #include "util/FrontlightSchedule.h"
 
 inline std::string fontSizePointLabel(const uint8_t pointSize) { return std::to_string(pointSize) + " pt"; }

@@ -74,7 +74,7 @@
 #include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
-#include "util/FontFamilyLabel.h"
+#include "util/BuiltinFontLabel.h"
 #include "util/OpdsDownloadFolder.h"
 #include "util/ReaderStatusBarJson.h"
 #include "util/StringUtils.h"

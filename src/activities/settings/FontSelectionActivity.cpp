@@ -20,7 +20,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
-#include "util/FontFamilyLabel.h"
+#include "util/BuiltinFontLabel.h"
 
 namespace fui = freeink::ui;
 namespace {

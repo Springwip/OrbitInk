@@ -48,9 +48,9 @@
 #include "components/icons/listIcons.h"
 #include "components/icons/touchHeaderIcons.h"
 #include "fontIds.h"
+#include "util/BuiltinFontLabel.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
-#include "util/FontFamilyLabel.h"
 #include "util/ReaderBookProgress.h"
 #include "util/SleepTimer.h"
 
