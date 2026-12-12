@@ -3,15 +3,21 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <SyncLogEntry.h>
 
 #include <cstdio>
+#include <cstring>
 
 #include "MappedInputManager.h"
+#include "SyncHistoryActivity.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/themes/bookorbit/BookOrbitHomeTiles.h"
+#include "fontIds.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -90,6 +96,9 @@ void DiagnosticsActivity::refreshSnapshot() {
 
 void DiagnosticsActivity::onEnter() {
   Activity::onEnter();
+  r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome() &&
+             renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
+  r3Details = false;
   refreshSnapshot();
   applySharedUiTheme(app, uiTarget);
   app.on(1, &DiagnosticsActivity::onActions, this);
@@ -106,6 +115,7 @@ void DiagnosticsActivity::loop() {
   }
   RenderLock lock(*this);
   if (actionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+  if (handleR3Input()) return;
   if (uiReady) {
     auto input = touchSnapshotFrom(mappedInput);
 #if CROSSINK_APP_CAP_TOUCH
@@ -129,6 +139,13 @@ void DiagnosticsActivity::loop() {
   }
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
       mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    if (r3Layout && r3Details) {
+      // The full list is a step of the R3 summary: Back returns to it.
+      r3Details = false;
+      topIndex = 0;
+      requestUpdate();
+      return;
+    }
     finishAfterBackPress();
     return;
   }
@@ -415,6 +432,10 @@ void DiagnosticsActivity::screen(UiApp::ScreenType& screen, void* user) {
 
 void DiagnosticsActivity::render(RenderLock&&) {
   if (actionsPopup.processRender(renderer, mappedInput)) return;
+  if (r3Layout && !r3Details) {
+    renderR3();
+    return;
+  }
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware())
@@ -509,4 +530,225 @@ void DiagnosticsActivity::drawSummary() const {
                     column == 0 ? columnWidth : summary.width - columnWidth - kTileGap, kTileHeight};
     drawTile(tiles, rect, items[i]);
   }
+}
+
+// ---- R3 summary (08-diagnostics) ----
+namespace {
+using namespace OrbitInkTokens;
+using OrbitInkUi::Align;
+
+// Reference geometry (A4): summary card 24,132 504x76; figure cards 246x116 at y 220 and 348;
+// VCOM and BookOrbit rows from 481 and 561 (rule at +69); Export / Tests 246x76 at 668,
+// 100 px above the bottom edge.
+constexpr int kSummaryTop = 132;
+constexpr int kCardTop[] = {220, 348};
+constexpr int kCardLeft[] = {24, 282};
+constexpr int kRowTop[] = {481, 561};
+constexpr int kButtonTop = 668;
+
+bool inside(const Rect& r, const int x, const int y) {
+  return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
+Rect summaryRect(const GfxRenderer& renderer) {
+  return Rect{kMargin, r3(kSummaryTop), renderer.getScreenWidth() - 2 * kMargin, r3Span(kSummaryTop, 76)};
+}
+
+Rect buttonRect(const GfxRenderer& renderer, const int index) {
+  const int half = (renderer.getScreenWidth() - 2 * kMargin - r3(12)) / 2;
+  const int top = renderer.getScreenHeight() - (r3(768) - r3(kButtonTop));
+  return Rect{kMargin + index * (half + r3(12)), top, half, r3Span(kButtonTop, 76)};
+}
+
+void drawIconButton(const GfxRenderer& renderer, const Rect& rect, const freeink::Icon& icon, const char* label,
+                    const bool primary) {
+  if (primary) {
+    renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kButtonRadius, Color::Black);
+  } else {
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, kFrame, kButtonRadius, true);
+  }
+  drawLucideIcon(renderer, icon, rect.x + r3(14), rect.y + r3(25), !primary);
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{rect.x + r3(48), rect.y, rect.width - r3(48) - r3(8), rect.height},
+                       rect.y + r3(44), label, Align::Start, EpdFontFamily::BOLD, !primary);
+}
+
+void drawStateRow(const GfxRenderer& renderer, const int referenceTop, const freeink::Icon& icon, const char* title,
+                  const char* value) {
+  const int width = renderer.getScreenWidth();
+  const int top = r3(referenceTop);
+  const auto at = [top, referenceTop](const int reference) { return top + r3(reference) - r3(referenceTop); };
+  drawLucideIcon(renderer, icon, r3(28), at(referenceTop + 20));
+  const int valueLeft = width - kMargin - r3(128);
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(70), top, valueLeft - r3(70) - r3(8), r3Span(referenceTop, 66)},
+                       at(referenceTop + 41), title, Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
+                       Rect{valueLeft - r3(60), top, r3(128) + r3(60), r3Span(referenceTop, 66)}, at(referenceTop + 40),
+                       value, Align::End, EpdFontFamily::BOLD);
+  OrbitInkUi::drawRule(renderer, kMargin, at(referenceTop + 69), width - 2 * kMargin);
+}
+
+// Outcomes that are not a failure (SyncHistoryActivity's table).
+bool syncResultOk(const char* result) {
+  static const char* const ok[] = {"ok", "complete", "skipped", "no-remote-progress", "no-credentials"};
+  for (const char* r : ok) {
+    if (strcmp(result, r) == 0) return true;
+  }
+  return false;
+}
+}  // namespace
+
+bool DiagnosticsActivity::r3SyncFailed() const {
+  if (!snapshot.bookOrbitConfigured || !snapshot.lastSync[0]) return false;
+  SyncLogEntry entry;
+  return SyncLogEntry::parse(snapshot.lastSync, entry) && !syncResultOk(entry.result);
+}
+
+void DiagnosticsActivity::renderR3() {
+  renderer.clearScreen();
+  const auto& s = snapshot;
+  const auto& h = s.hardware;
+  const int width = renderer.getScreenWidth();
+  OrbitInkUi::drawStatusBand(renderer);
+  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
+                       r3(91), tr(STR_DIAGNOSTICS), Align::Start, EpdFontFamily::BOLD);
+
+  // The summary card: the device summary, a sync failure, or what the last action did.
+  const bool failed = r3SyncFailed();
+  const Rect card = summaryRect(renderer);
+  OrbitInkUi::drawCard(renderer, card);
+  const char* summaryText = hasResult                           ? I18N.get(result)
+                            : status != StrId::STR_DIAG_ACTIONS ? I18N.get(status)
+                            : failed                            ? tr(STR_DIAG_R3_SYNC_ERROR)
+                                                                : tr(STR_DIAG_R3_SUMMARY);
+  const bool warn = (hasResult && result == StrId::STR_DIAG_FAILED) || (!hasResult && failed);
+  drawLucideIcon(renderer, warn ? ORBITINK_ICON(warning) : ORBITINK_ICON(info), card.x + r3(14), card.y + r3(25));
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
+                       Rect{card.x + r3(54), card.y, card.width - r3(54) - r3(12), card.height}, card.y + r3(44),
+                       summaryText, Align::Start, EpdFontFamily::BOLD);
+
+  // Four figures: a value the device cannot give is a dash.
+  char values[4][16] = {"-", "-", "-", "-"};
+  if (s.batteryKnown) snprintf(values[0], sizeof(values[0]), "%u%%", s.batteryPercent);
+  if (s.appPartitionBytes && s.appBytes <= s.appPartitionBytes) {
+    char tenths[12];
+    formatTenths(tenths, sizeof(tenths),
+                 static_cast<uint32_t>((static_cast<uint64_t>(s.appBytes) * 1000 + s.appPartitionBytes / 2) /
+                                       s.appPartitionBytes));
+    snprintf(values[1], sizeof(values[1]), "%s%%", tenths);
+  }
+  if (!h.simulated) {
+    snprintf(values[2], sizeof(values[2]), "%lu %s", kib(h.internalFree), tr(STR_UNIT_KIB));
+    if (h.psramTotal) {
+      char tenths[12];
+      formatTenths(tenths, sizeof(tenths),
+                   static_cast<uint32_t>((static_cast<uint64_t>(h.psramFree) * 10 + 512 * 1024) / (1024 * 1024)));
+      snprintf(values[3], sizeof(values[3]), "%s %s", tenths, tr(STR_UNIT_MIB));
+    }
+  }
+  const freeink::Icon* icons[] = {&ORBITINK_ICON(battery), &ORBITINK_ICON(storage), &ORBITINK_ICON(memory),
+                                  &ORBITINK_ICON(memory)};
+  const char* labels4[] = {tr(STR_BATTERY), tr(STR_DIAG_R3_FLASH), tr(STR_DIAG_TILE_RAM), tr(STR_DIAG_R3_PSRAM)};
+  const int cardWidth = (width - 2 * kMargin - r3(12)) / 2;
+  for (int i = 0; i < 4; i++) {
+    const int left = i % 2 == 0 ? kMargin : width - kMargin - cardWidth;
+    const Rect metric{left, r3(kCardTop[i / 2]), cardWidth, r3Span(kCardTop[i / 2], 116)};
+    OrbitInkUi::drawMetricCard(renderer, metric, *icons[i], labels4[i], values[i]);
+  }
+
+  // VCOM: the readings taken out of three, or the state when there are none.
+  char vcom[48] = "";
+  const freeink::Icon* vcomIcon = &ORBITINK_ICON(info);
+  switch (s.vcom.state) {
+    case Diagnostics::VcomState::Calibrated:
+      vcomIcon = &ORBITINK_ICON(check);
+      snprintf(vcom, sizeof(vcom), "%u / 3", s.vcom.readings);
+      break;
+    case Diagnostics::VcomState::Partial:
+      snprintf(vcom, sizeof(vcom), "%u / 3", s.vcom.readings);
+      break;
+    case Diagnostics::VcomState::Fixed:
+      vcomIcon = &ORBITINK_ICON(check);
+      snprintf(vcom, sizeof(vcom), "%u mV", s.vcom.millivolts);
+      break;
+    case Diagnostics::VcomState::Failed:
+      vcomIcon = &ORBITINK_ICON(warning);
+      snprintf(vcom, sizeof(vcom), "%s", tr(STR_DIAG_R3_ERROR));
+      break;
+    case Diagnostics::VcomState::NotMeasured:
+      snprintf(vcom, sizeof(vcom), "0 / 3");
+      break;
+    case Diagnostics::VcomState::Simulated:
+      snprintf(vcom, sizeof(vcom), "%s", tr(STR_ABOUT_SIMULATED));
+      break;
+    case Diagnostics::VcomState::NotApplicable:
+      snprintf(vcom, sizeof(vcom), "-");
+      break;
+  }
+  drawStateRow(renderer, kRowTop[0], *vcomIcon, tr(STR_DIAG_R3_VCOM), vcom);
+
+  // BookOrbit: no account, the last sync failed, books still to send, or up to date.
+  char sync[48];
+  const freeink::Icon* syncIcon = &ORBITINK_ICON(sync);
+  if (!s.bookOrbitConfigured) {
+    snprintf(sync, sizeof(sync), "%s", tr(STR_DIAG_SYNC_NO_ACCOUNT));
+  } else if (failed) {
+    syncIcon = &ORBITINK_ICON(error);
+    snprintf(sync, sizeof(sync), "%s", tr(STR_DIAG_R3_ERROR));
+  } else if (s.booksWaiting > 0) {
+    snprintf(sync, sizeof(sync), tr(STR_DIAG_R3_WAITING_FORMAT), static_cast<unsigned long>(s.booksWaiting));
+  } else {
+    snprintf(sync, sizeof(sync), "%s", tr(STR_DIAG_R3_UP_TO_DATE));
+  }
+  drawStateRow(renderer, kRowTop[1], *syncIcon, tr(STR_BOOKORBIT), sync);
+
+  drawIconButton(renderer, buttonRect(renderer, 0), ORBITINK_ICON(export), tr(STR_DIAG_R3_EXPORT), true);
+  drawIconButton(renderer, buttonRect(renderer, 1), ORBITINK_ICON(benchmark), tr(STR_DIAG_R3_TESTS), false);
+  renderer.displayBuffer(fullRefreshNext ? HalDisplay::FULL_REFRESH : HalDisplay::FAST_REFRESH);
+  fullRefreshNext = false;
+}
+
+bool DiagnosticsActivity::handleR3Input() {
+  if (!r3Layout || r3Details) return false;
+  const auto start = [this](const int action) {
+    status = StrId::STR_DIAG_WORKING;
+    hasResult = false;
+    pendingAction = action;
+    requestUpdate();
+  };
+  const auto openDetails = [this] {
+    if (r3SyncFailed()) {
+      startActivityForResult(std::make_unique<SyncHistoryActivity>(renderer, mappedInput),
+                             [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
+    r3Details = true;
+    topIndex = 0;
+    requestUpdate();
+  };
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y)) {
+    if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) {
+      finishAfterBackPress();
+    } else if (inside(summaryRect(renderer), x, y)) {
+      openDetails();
+    } else if (inside(buttonRect(renderer, 0), x, y)) {
+      start(ExportAction);
+    } else if (inside(buttonRect(renderer, 1), x, y)) {
+      start(BenchAction);
+    }
+    return true;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    finishAfterBackPress();
+    return true;
+  }
+  // Confirm keeps the full actions popup (benchmarks, export, clean-up) for button use.
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    chooseAction();
+    return true;
+  }
+  buttonNavigator.onNextRelease([&] { openDetails(); });
+  return true;
 }

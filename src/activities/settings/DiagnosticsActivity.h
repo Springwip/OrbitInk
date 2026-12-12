@@ -42,6 +42,15 @@ class DiagnosticsActivity final : public Activity {
 
   void drawSummary() const;
 
+  // R3 (08-diagnostics), BookOrbit theme on a portrait touch reader: a one-screen summary
+  // (summary card, four figures, VCOM and BookOrbit rows, Export and Tests). The summary
+  // card opens the full list above (or the sync history when the last sync failed).
+  bool r3Layout = false;
+  bool r3Details = false;
+  bool r3SyncFailed() const;
+  void renderR3();
+  bool handleR3Input();
+
   void refreshSnapshot();
   void chooseAction();
   void runAction(int index);
