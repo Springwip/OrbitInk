@@ -214,8 +214,9 @@ device.
 | After Lexend Deca stored compressed | 5,629,216 B (−103,024 B), OTA headroom 924,384 B | not rebuilt yet |
 | After Inter interface bitmaps stored compressed | 5,539,616 B (−89,600 B), OTA headroom 1,013,984 B | not rebuilt yet |
 | After KOReader Sync re-enabled | 5,560,816 B (+21,200 B), OTA headroom 992,784 B | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 992,784 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +968 B | +552 B (after lot 1) |
+| After R3 keyboard | 5,562,592 B (+1,776 B), OTA headroom 991,008 B | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 991,008 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +976 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

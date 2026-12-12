@@ -33,6 +33,7 @@ validation matérielle.
 | 08 | Diagnostics (normal, erreur de synchro, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | b2c6686 |
 | 11 | Mises à jour du firmware (normal, choix du canal, échec, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | a157348 |
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
+| 10 | Clavier (lettres, symboles, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
@@ -430,6 +431,38 @@ sur la place en flash.
 
 À valider sur appareil : chiffres réels (batterie, flash, RAM, PSRAM), VCOM après trois
 mises en veille, export du rapport et benchmarks depuis les deux boutons.
+
+### 10 — Clavier
+
+Captures : `docs/orbitink-next/images/r3/10-keyboard-*.png` (maquette R3 / avant / après sur
+l'A4, maquette / après sur la Metalio, simulateur). Thème BookOrbit sur liseuse tactile en
+portrait : barre d'état, retour et titre en police d'affichage, champ encadré de 80 px de
+référence à y 132, touches blanches encadrées (coins de 5 px, 4 px entre touches, 6 px entre
+rangées) dans une bande de 310 px finissant à 30 px du bas (la Metalio garde l'espace en
+plus au-dessus, comme sa maquette à y 795), touche Valider/Done en noir. Les claviers EN
+(QWERTY) et FR (AZERTY), les accents au long appui, la page symboles, la saisie des mots de
+passe et des URL, la navigation par boutons et le curseur sont ceux d'avant. Thèmes hérités
+et liseuses à boutons : clavier inchangé.
+
+Écarts justifiés :
+
+1. **Rangée de chiffres** : retirée comme sur la maquette ; les chiffres sont sur la page
+   « ?123 », qui les affiche en première rangée.
+2. **Majuscule et effacement** : la maquette n'a pas de touche Maj. ; elle est gardée
+   (sémantique existante du clavier, exigée par la spécification), avec l'effacement à côté
+   d'elle sur la 3e rangée comme dans les tables du SDK, au lieu de la rangée du bas.
+3. **Touches en minuscules** : les libellés suivent la casse saisie (Maj. affiche les
+   majuscules), au lieu de majuscules fixes.
+4. **Texte d'aide sous le champ** : absent, l'appelant ne fournit qu'un titre ; le titre
+   dit déjà ce qu'on saisit.
+5. **Touche de langue** : affichée quand plusieurs dispositions sont activées (FR + EN),
+   comme avant.
+
+Coût mesuré (A4, firmware.bin) : 5 562 592 o (+1 776 o), RAM statique +8 o, réserve OTA
+991 008 o.
+
+À valider sur appareil : précision des touches compactes (environ 5 mm de large), long
+appui pour les accents, saisie d'un mot de passe Wi-Fi.
 
 ### 11 — Mises à jour du firmware
 
