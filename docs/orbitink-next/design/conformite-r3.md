@@ -26,7 +26,8 @@ validation matérielle.
 | 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 577208e |
 | 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 57a1c1d |
 | 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
-| 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 02468a6 |
+| 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
@@ -218,4 +219,38 @@ Coût mesuré (A4, firmware.bin) : 6 230 912 o (+5 408 o), RAM statique +32 o, r
 
 À valider sur appareil : lecture du graphique (barres fines du mois), cohérence des totaux
 avec BookOrbit après synchro.
+
+### 05 — Panneau de lecture
+
+Captures : `docs/orbitink-next/images/r3/05-reader-*.png` (maquette R3 / avant / après).
+Thème BookOrbit sur liseuse tactile : le tiroir du lecteur EPUB s'ouvre sur le panneau
+« Lecture » (haut à y 320 sur l'A4, 448 px au-dessus du bas sur la Metalio), la page reste
+visible au-dessus ; un toucher sur la page ferme le panneau. Thèmes hérités et liseuses à
+boutons : tiroir inchangé.
+
+Actions (chacune ouvre la commande existante) : Police → onglet Police du tiroir,
+Disposition → onglet Mise en page, Éclairage → panneau de lumière (celui du glissement
+depuis le haut), Rafraîchir → rafraîchissement complet de la page (comme l'action de
+l'appui long), Chapitres → table des matières, Signets → liste des signets, Dictionnaire →
+recherche d'un mot, Synchro → synchro BookOrbit (sans compte : réglages BookOrbit). Retour
+depuis un onglet revient au panneau ; Retour sur le panneau le ferme.
+
+Écarts justifiés :
+
+1. **Bouton « Plus » (⋯)** à gauche de Fermer : ouvre les autres onglets du tiroir (Plus,
+   Position, Réglages : aller à %, page stable, défilement auto, signet sur la page,
+   extraits, statistiques, notes, réglages du livre…), sans quoi ces fonctions n'auraient
+   plus d'accès (règle R3 « toutes les fonctions avancées restent disponibles »).
+2. **Actions indisponibles** (pas de signet dans ce livre, pas de dictionnaire, pas
+   d'éclairage) : contour pointillé et sans action (R3 : « désactiver »).
+3. **Signets** ouvre la liste ; ajouter un signet reste dans « Plus » et dans le geste
+   habituel.
+4. **Libellés** en Inter 12 gras (23 px R3) et icônes 26 / 32 px comme le reste de R3.
+5. **Lecteurs TXT et XTC** : menu inchangé (R3 ne décrit que l'EPUB).
+
+Coût mesuré (A4, firmware.bin) : 6 235 680 o (+4 768 o), RAM statique +16 o, réserve OTA
+317 920 o.
+
+À valider sur appareil : ouverture du panneau d'éclairage depuis le panneau, netteté du
+rafraîchissement, retour exact à la page après chaque action.
 

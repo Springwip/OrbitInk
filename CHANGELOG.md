@@ -195,6 +195,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme, the EPUB reader's menu opens on the R3 reading panel over the
+  lower page: Font, Layout, Brightness, Refresh, Chapters, Bookmarks, Dictionary and Sync,
+  the position in the book, and a More button for every other menu tab. Back from a tab
+  returns to the panel.
 - With the BookOrbit theme, Home's week and streak cards open the new Statistics screen:
   reading time and daily average for this week, month or year, a chart on a real scale,
   finished books and pages read (all time) and the annual goal. Home's "This week" now
