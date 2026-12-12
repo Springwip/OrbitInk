@@ -199,6 +199,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   bool r3FocusVisible = false;
   // The first books of the cached Recently added listing, for the R3 shelf.
   std::vector<BookOrbitCatalogBook> recentShelf;
+  // Bit k: recentShelf[k] is already on the card, so its button opens it (a check, not a download).
+  uint8_t recentOnDevice = 0;
+  static_assert(R3_RECENT_MAX <= 8, "recentOnDevice holds one bit per shelf book");
   // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
   uint32_t exitLanding = 0;
   // The R3 root or its offline state is on screen.

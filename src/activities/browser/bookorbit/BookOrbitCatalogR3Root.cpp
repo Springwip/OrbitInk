@@ -11,6 +11,7 @@
 #include <cstdio>
 
 #include "BookOrbitCatalogBrowserActivity.h"
+#include "BookOrbitCatalogDownload.h"
 #include "BookOrbitCatalogListCache.h"
 #include "BookOrbitCatalogRows.h"
 #include "BookOrbitCredentialStore.h"
@@ -104,8 +105,18 @@ void BookOrbitCatalogBrowserActivity::loadRecentShelf(const bool allowNetwork) {
     shelf.reserve(count);
     for (size_t i = 0; i < count; i++) shelf.push_back(std::move(page.books[i]));
   }
+  // Which shelf books are already on the card: one pass over the download index, as a
+  // listing page does. At most R3_RECENT_MAX paths, on the stack.
+  uint8_t onDevice = 0;
+  if (!shelf.empty()) {
+    std::string paths[R3_RECENT_MAX];
+    BookOrbitCatalogDownload::findOnDevice(shelf, paths);
+    for (size_t i = 0; i < shelf.size(); i++)
+      if (!paths[i].empty()) onDevice |= static_cast<uint8_t>(1u << i);
+  }
   RenderLock lock(*this);  // the render task reads the shelf
   recentShelf = std::move(shelf);
+  recentOnDevice = onDevice;
 }
 
 int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) const {
@@ -210,7 +221,8 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
                              Rect{r3(91), top + r3(38), textWidth, r3(28)}, r3(510) + dy, book.author.c_str());
       const Rect download = recentDownloadRect(k);
       renderer.drawRoundedRect(download.x, download.y, download.width, download.height, kFrame, kButtonRadius, true);
-      const auto& icon = ORBITINK_ICON(download);
+      // A book already on the card shows a check: its button opens it instead.
+      const auto& icon = (recentOnDevice & (1u << k)) ? ORBITINK_ICON(check) : ORBITINK_ICON(download);
       drawLucideIcon(renderer, icon, download.x + (download.width - icon.w) / 2,
                      download.y + (download.height - icon.h) / 2);
     }
