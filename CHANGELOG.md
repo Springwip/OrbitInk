@@ -195,6 +195,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme on touch, a dictionary definition fills the screen (R3): the
+  dictionary's name and page, the word, the definition, and History (the book's lookup
+  history) and Change source buttons; creating a clipping moves to the highlighter icon by
+  the title. Indexing a newly chosen dictionary shows a large percentage, a progress track
+  and Cancel.
 - With the BookOrbit theme, the EPUB reader's menu opens on the R3 reading panel over the
   lower page: Font, Layout, Brightness, Refresh, Chapters, Bookmarks, Dictionary and Sync,
   the position in the book, and a More button for every other menu tab. Back from a tab

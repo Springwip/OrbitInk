@@ -27,7 +27,8 @@ validation matérielle.
 | 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 57a1c1d |
 | 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 02468a6 |
-| 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | c6086cf |
+| 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
@@ -254,3 +255,52 @@ Coût mesuré (A4, firmware.bin) : 6 235 680 o (+4 768 o), RAM statique +16 o, r
 À valider sur appareil : ouverture du panneau d'éclairage depuis le panneau, netteté du
 rafraîchissement, retour exact à la page après chaque action.
 
+### 06 — Dictionnaire
+
+Captures : `docs/orbitink-next/images/r3/06-dictionary-*.png` (maquette R3 / avant / après).
+Thème BookOrbit sur liseuse tactile en portrait : la définition s'affiche en plein écran
+(avant : fenêtre modale sur la page). Bandeau d'état, flèche Retour et titre
+« Dictionnaire », ligne source (nom du dictionnaire et page « 2/3 » quand l'entrée est
+longue), mot en Inter Bold, filet, « DÉFINITION », puis le texte du dictionnaire paginé
+(glissement vertical, boutons de page) au-dessus de Historique et Changer source.
+Thèmes hérités, liseuses à boutons et paysage : modale inchangée.
+
+Actions : Retour (flèche ou bouton) revient au mot précédent de la chaîne de recherche
+puis au livre ; Historique ferme la définition et ouvre l'historique des mots du livre
+(celui du menu) ; depuis l'historique, il y revient simplement ; Changer source ouvre le
+sélecteur de dictionnaire existant et relance la recherche ; appui long sur un mot de la
+définition le cherche à son tour (inchangé). Indexation (`DictionaryIndexActivity`, au
+choix ou à l'installation d'un dictionnaire) : icône 48 / 60 px, état, pourcentage en
+grands chiffres, piste de progression, détail, bouton Annuler (arrêt sans perte : la
+première recherche termine l'index) ; échec : explication et bouton Retour.
+
+Écarts justifiés :
+
+1. **Pas de ligne « nature » ni de bloc « EXEMPLE »** : R3 impose « structure fournie par la
+   source uniquement » ; les dictionnaires StarDict donnent un texte libre (souvent la
+   nature en tête). Le filet et « DÉFINITION » remontent sous le mot (y 262 / 277), le texte
+   commence à y 326.
+2. **Mot en Inter Bold 39,6 px** (taille des titres) au lieu de 52 px : une seule taille de
+   police d'affichage embarquée. Si le mot contient un caractère absent d'Inter (grec,
+   API…) ou dépasse la largeur, il passe dans la police de la définition.
+3. **Ligne source** : nom du dossier du dictionnaire (« Pocket English ») au lieu de
+   « ANGLAIS · SOURCE LOCALE » (la langue n'est pas connue du firmware), et numéro de page
+   à droite quand il y en a plusieurs.
+4. **Créer un extrait** (bouton de la modale) devient l'icône surligneur à droite du titre,
+   présente seulement quand la recherche vient d'une page de livre.
+5. **Historique** grisé en pointillé quand aucun livre n'est associé ; Changer source de même
+   quand le sélecteur n'est pas disponible.
+6. **Texte de la définition** dans la police de lecture du livre (ou celle choisie pour le
+   dictionnaire), comme avant : les dictionnaires contiennent des caractères qu'Inter
+   n'a pas.
+7. **Indexation pendant la première recherche** (dictionnaire jamais indexé) : reste la
+   fenêtre « Indexation… Retour pour arrêter » sur la page ; l'état R3 plein écran est celui
+   de l'indexation au choix du dictionnaire. L'état « en cours » ne se capture pas au
+   simulateur (indexation synchrone) : seule la fin est montrée.
+
+Coût mesuré (A4, firmware.bin) : 6 239 344 o (+3 664 o), RAM statique +8 o, réserve OTA
+314 256 o. Plein écran : pas de redessin de la page du livre derrière la définition.
+
+À valider sur appareil : rafraîchissement à l'ouverture et au retour au livre, appui long
+sur un mot de la définition, Historique depuis le livre, indexation d'un gros dictionnaire
+(barre et Annuler).

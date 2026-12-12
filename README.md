@@ -122,7 +122,7 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
-| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel and boot / sleep brand screen (new logo) done · Automated tests · Simulator; other screens next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
+| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary and boot / sleep brand screen (new logo) done · Automated tests · Simulator; other screens next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
 | 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
 | Named reading profiles | Planned |
 
@@ -201,6 +201,7 @@ device.
 | After new logo, R3 boot and sleep | 6,225,504 B (+4,496 B), OTA headroom 328,096 B | not rebuilt yet |
 | After R3 Statistics | 6,230,912 B (+5,408 B), OTA headroom 322,688 B | not rebuilt yet |
 | After R3 reading panel | 6,235,680 B (+4,768 B), OTA headroom 317,920 B | not rebuilt yet |
+| After R3 dictionary | 6,239,344 B (+3,664 B), OTA headroom 314,256 B | not rebuilt yet |
 | OTA slot headroom (6,553,600 B slot) | 339,152 B | 427,840 B (after lot 1) |
 | Static RAM change since `beta` | +1,088 B | +552 B (after lot 1) |
 
