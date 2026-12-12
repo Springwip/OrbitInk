@@ -1147,7 +1147,7 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
 inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> systemSettings;
   // Upstream's twelve, plus BookOrbit Sync, Update Channel and Diagnostics.
-  systemSettings.reserve(15);
+  systemSettings.reserve(16);
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
