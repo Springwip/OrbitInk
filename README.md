@@ -207,8 +207,9 @@ device.
 | After R3 Diagnostics | 6,253,552 B (+4,880 B), OTA headroom 300,048 B | not rebuilt yet |
 | After XTC books removed from device builds | 6,194,976 B (-58,576 B), OTA headroom 358,624 B | not rebuilt yet |
 | After R3 firmware updates screen | 6,199,472 B (+4,496 B), OTA headroom 354,128 B | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 354,128 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +1,088 B | +552 B (after lot 1) |
+| After Bitter moved to the SD card | 5,779,760 B (−419,712 B), OTA headroom 773,840 B | not rebuilt yet |
+| OTA slot headroom (6,553,600 B slot) | 773,840 B | 427,840 B (after lot 1) |
+| Static RAM change since `beta` | +1,096 B | +552 B (after lot 1) |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA

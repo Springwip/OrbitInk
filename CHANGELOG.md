@@ -271,6 +271,12 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Removed
 
+- The Bitter reading font is no longer built into the firmware: it is read from a resource
+  pack on the SD card (`/fonts/Bitter/`, made by `scripts/build_bitter_pack.py` with its
+  OFL licence). This frees about 420 KB of firmware space. A saved Bitter choice is kept;
+  without the pack, or with a damaged one, books use Lexend Deca and the font list shows
+  "Bitter (SD pack missing)". A custom SD family named Bitter becomes the built-in choice.
+  Books in Bitter rebuild their page layout once.
 - XTC books (`.xtc`, `.xtch`) are no longer opened on the EEGO A4 or the Metalio 4 Plus:
   the format is off in the device builds (`ORBITINK_APP_CAP_XTC=0`), which gives back
   about 57 KB of firmware space for the update reserve. The files stay on the card and the
