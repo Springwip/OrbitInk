@@ -255,7 +255,7 @@ settings. Older saved books may need this reset before they can inherit
 individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Font Options**: Opens a submenu with the font and text spacing choices:
-  - **Font Family**: The font used for reading. "Lexend Deca" (default) and "Bitter" are built in; fonts you add to the SD card appear here too (see [Custom Fonts](#39-custom-fonts-sd-card)).
+  - **Font Family**: The font used for reading. "Lexend Deca" (default) and "Bitter" are built in (on the EEGO A4 and Metalio, Bitter needs the Bitter pack on the SD card, see [Scalable fonts](./scalable-fonts.md#bitter-resource-pack); without it the text shows in Lexend Deca); fonts you add to the SD card appear here too (see [Custom Fonts](#39-custom-fonts-sd-card)).
   - **Font Size**: Every whole point size from **8-22 pt** (scalable fonts); see [Scalable Fonts](./scalable-fonts.md). The default is 14 pt.
   - **TTF Rendering**: Fine-tune how TrueType fonts are drawn.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.

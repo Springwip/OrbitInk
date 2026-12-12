@@ -603,7 +603,7 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
   fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
-  fontLabels.push_back(fontFamilyLabel(tr(STR_BITTER), builtinRange));
+  fontLabels.push_back(builtinBitterLabel());
   fontSettingIndexes.push_back(0);
   fontSettingIndexes.push_back(1);
   for (size_t i = 0; i < families.size(); ++i) {

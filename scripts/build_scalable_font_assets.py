@@ -7,9 +7,16 @@ def generate(root):
     output = root / 'lib/ScalableFont/ScalableAssets.generated.h'
     lines = ['#pragma once', '#include <cstdint>']
     identity = hashlib.sha256()
-    for filename in (source/'manifest.txt').read_text().splitlines():
+    for entry in (source/'manifest.txt').read_text().splitlines():
+        # "sd:" faces ship in the Bitter SD pack (scripts/build_bitter_pack.py),
+        # not in flash. They stay in the identity so Lexend Deca keeps the cache
+        # IDs of firmware that embedded both families.
+        on_sd = entry.startswith('sd:')
+        filename = entry[3:] if on_sd else entry
         data = (source/filename).read_bytes()
         identity.update(filename.encode()); identity.update(data)
+        if on_sd:
+            continue
         name = Path(filename).stem
         lines.append(f'alignas(4) static const uint8_t {name}Outline[] = {{')
         lines.extend(','.join(f'0x{b:02x}' for b in data[i:i+24])+',' for i in range(0,len(data),24))

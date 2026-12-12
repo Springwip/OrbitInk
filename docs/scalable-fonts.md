@@ -5,6 +5,31 @@ scalable, so you can pick any size from 8 to 22 pt. You can also add your own
 static TrueType (`.ttf`) and OpenType (`.otf`) fonts; the A4's PSRAM makes this
 possible.
 
+## Bitter resource pack
+
+Lexend Deca is stored in the firmware. Bitter is not: it ships as a small
+resource pack for the SD card, which frees 421 KB of firmware space for updates.
+Bitter stays in the font list as a built-in choice.
+
+1. Get the pack: the `orbitink-bitter-pack.zip` file published with each
+   OrbitInk release, or build it from the source tree with
+   `python3 scripts/build_bitter_pack.py <folder> --zip orbitink-bitter-pack.zip`.
+2. Copy its `fonts` folder to the root of the SD card, so the card holds
+   `/fonts/Bitter/Bitter-Regular.ttf`, `Bitter-Bold.ttf`, `Bitter-Italic.ttf` and
+   `Bitter-BoldItalic.ttf` (the hidden `/.fonts/Bitter/` location works too). The
+   pack also holds the font licence (`OFL.txt`). You can also upload the four
+   files into a family named `Bitter` from the **Fonts** tab of the web interface.
+3. Choose **Bitter** under **Settings > Reader > Font Options > Font Family**, or
+   from the font picker while reading.
+
+Nothing is downloaded automatically and no network is needed. If the pack is
+missing, incomplete, unreadable or damaged, the reader shows the text in Lexend
+Deca and keeps your Bitter choice: put the pack back and Bitter returns, with the
+same page layout as before. The font list then shows "Bitter (SD pack missing)".
+A `Bitter` folder is not listed a second time as a custom font. When the pack is
+in use its four faces (421 KB) are held in PSRAM, so nothing is read from the
+card while you turn pages.
+
 ## Add your own scalable fonts
 
 1. Copy your `.ttf` or `.otf` files into a family folder on the SD card, such as
