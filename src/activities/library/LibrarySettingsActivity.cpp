@@ -2,6 +2,9 @@
 
 #include <I18n.h>
 
+#include <algorithm>
+
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -201,7 +204,8 @@ void LibrarySettingsActivity::buildScreen(UiApp::ScreenType& screen) {
   props.selectedIndex = showSelection ? selection : -1;
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
-  props.rowHeight = 44;
+  // OrbitInk rows take the shared touch row height, as every other settings list.
+  props.rowHeight = OrbitInkUi::chromeApplies() ? std::max<int16_t>(44, screen.theme().listTouchMinRowHeight) : 44;
   props.rowGap = 0;
   props.labelText = props.valueText = props.headerText = screen.theme().bodyText;
   props.headerText.bold = true;

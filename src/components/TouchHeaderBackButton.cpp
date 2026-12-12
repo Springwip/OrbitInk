@@ -31,6 +31,12 @@ constexpr int defaultRightReserve = 52;
   return uiThemeTokens(target).titleText;
 }
 
+// OrbitInk sub-page headings sit at fixed screen positions (back action at 24, title at
+// 104), like the R3 pages drawn by hand. A header that only starts at the screen's viewable
+// inset is drawn from the screen edge; a header inside a smaller area keeps its origin.
+// The viewable inset (rounded panel corners) is under 48 reference px on both devices.
+int chromeOriginX(const Rect& header) { return header.x < OrbitInkTokens::r3(48) ? 0 : header.x; }
+
 int effectiveVerticalOffset(const Layout& layout, const Rect& header, const int requestedOffset) {
   const int iconBottom = layout.iconRect.y + (layout.iconRect.height + ICON_SIZE) / 2;
   const int availableOffset = std::max(0, header.y + header.height - iconBottom);
@@ -43,9 +49,9 @@ Layout layout(const Rect& header) {
     // OrbitInk sub-page heading (as About > Updates): the back action 76 x 76 at (24, 48), the
     // title from x 104 on the heading's line, under the status band.
     using namespace OrbitInkTokens;
-    const Rect action{header.x + kMargin, kHeaderActionY, kAction, kAction};
-    return {action, Rect{header.x, header.y, std::min(r3(104), header.width), std::max(0, header.height - 1)},
-            header.x + r3(104)};
+    const int x0 = chromeOriginX(header);
+    const Rect action{x0 + kMargin, kHeaderActionY, kAction, kAction};
+    return {action, Rect{x0, header.y, r3(104), std::max(0, header.height - 1)}, x0 + r3(104)};
   }
   const int actionWidth = std::min(actionSize, header.width);
   const int actionHeight = std::min(actionSize, header.height);
@@ -135,13 +141,13 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     const Layout back = layout(header);
     GUI.drawHeader(renderer, header, "", subtitle, readerContext, showStatus);
     const int reservedRight = rightReserve > 0 ? rightReserve : defaultRightReserve;
-    const int titleWidth = std::max(0, header.x + header.width - reservedRight - back.titleX);
+    const int right = chromeOriginX(header) == 0 ? renderer.getScreenWidth() : header.x + header.width;
+    const int titleWidth = std::max(0, right - reservedRight - back.titleX);
     const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
     OrbitInkUi::drawText(renderer, font, Rect{back.titleX, kTitleTop, titleWidth, kTitleHeight}, r3(91), title,
                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-    const auto& icon = ORBITINK_ICON(back);
-    drawLucideIcon(renderer, icon, back.iconRect.x + (back.iconRect.width - icon.w) / 2,
-                   back.iconRect.y + (back.iconRect.height - icon.h) / 2);
+    // Same spot as the hand-drawn R3 pages (UpdatesR3, Statistics): the icon at (43, 72).
+    drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + r3(43), r3(72));
     return;
   }
   Layout back = layout(header);
