@@ -132,8 +132,9 @@ Galerie simulateur (avant à gauche, après en anglais puis en français) :
 
 ![Accueil Metalio avant/après](images/sim-metalio-home-before-after.png)
 
-*Captures du simulateur (`eego-a4-simulator`, 552×768, et `metalio-4plus-simulator`,
-680×1212), carte SD de test sans historique de lecture : les compteurs sont à zéro.*
+*Captures du simulateur (`eego-a4-simulator`, dalle 552×768, et `metalio-4plus-simulator`,
+dalle 684×1216 ; ces captures anciennes perdent 2 px sur chaque bord, rognés par le
+simulateur), carte SD de test sans historique de lecture : les compteurs sont à zéro.*
 
 À vérifier sur l'A4 :
 

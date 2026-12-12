@@ -42,8 +42,10 @@ release. The permanent process is in
 ## Screens (R3 interface)
 
 Every screen below is the current R3 interface, captured with the firmware's own renderer in
-the simulators (`eego-a4-simulator` 552×768, `metalio-4plus-simulator` 680×1212) on a demo
-card. These are simulator captures, not photos of a device. The per-screen comparison with
+the simulators (`eego-a4-simulator`, panel 552×768, and `metalio-4plus-simulator`, panel
+684×1216) on a demo card. The firmware draws the whole panel; captures taken before
+12 December 2026 lack the outer 2 px of each edge (548×764 and 680×1212), which the
+simulator package cropped to imitate a bezel and which OrbitInk's profiles no longer crop. These are simulator captures, not photos of a device. The per-screen comparison with
 the R3 mockups is in [docs/orbitink-next/design/conformite-r3.md](docs/orbitink-next/design/conformite-r3.md).
 
 **EEGO Reader A4**
