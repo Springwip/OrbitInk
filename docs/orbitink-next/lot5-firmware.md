@@ -197,7 +197,7 @@ ESP-IDF, non vérifié sur l'A4).
 
 ### 5c — Compatibilité des données avec la version précédente (vérification)
 
-Demande de Joel (11/12/2026) : vérifier qu'un retour à la version précédente garde les
+Demande du mainteneur (11/12/2026) : vérifier qu'un retour à la version précédente garde les
 données persistantes, les réglages, les caches et les langues.
 
 Lecture du code (`develop/orbitink-next` à 5193d8f contre `main` à 28defb8) :

@@ -75,7 +75,7 @@ constexpr OriginRule ORIGIN_RULES[] = {
 // Origins whose messages name Wi-Fi networks or servers: only their lead-in is kept.
 constexpr const char* SENSITIVE_ORIGINS[] = {"WCS", "OPS", "KOAuth"};
 
-// Keys whose value is personal (`ssid=Home`, `user=joel`): the value is replaced.
+// Keys whose value is personal (`ssid=Home`, `user=alice`): the value is replaced.
 constexpr const char* SENSITIVE_KEYS[] = {"ssid", "bssid",  "user",  "username", "host", "name",
                                           "url",  "server", "title", "author",   "email"};
 

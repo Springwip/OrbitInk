@@ -1,9 +1,9 @@
 # Cycle de développement, branches et releases d'OrbitInk
 
-Document de référence, permanent, défini par Joel le 12 décembre 2026 (précisé le même
+Document de référence, permanent, défini par le mainteneur le 12 décembre 2026 (précisé le même
 jour à 17:35Z : l'intégration dans `beta` est automatique après validation technique). Il s'applique à
 toutes les sessions de développement, présentes et futures. En cas de conflit avec un
-autre document du dépôt, celui-ci prévaut ; seule une nouvelle décision de Joel peut le
+autre document du dépôt, celui-ci prévaut ; seule une nouvelle décision du mainteneur peut le
 modifier.
 
 ## 1. Branches permanentes
@@ -18,12 +18,12 @@ Aucune autre branche permanente. Une branche temporaire reste exceptionnelle, ju
 techniquement, et n'est supprimée qu'après intégration vérifiée, sans perte de travail.
 Il n'y a pas de branche RC : la phase RC se déroule sur `beta`.
 
-## 2. Promotions : ce qui est automatique, ce qui revient à Joel
+## 2. Promotions : ce qui est automatique, ce qui revient au mainteneur
 
 - **`develop/orbitink-next` → `beta` : automatique** une fois le travail techniquement
   validé (compilations des deux appareils, tests automatisés, non-régression, mesures),
   avec un bilan complet publié au moment de l'intégration.
-- **Réservé à Joel**, car lié à ses essais sur les appareils physiques :
+- **Réservé au mainteneur**, car lié à ses essais sur les appareils physiques :
   1. Validation des essais physiques d'une préversion beta (condition pour passer en
      phase Release Candidate).
   2. Validation finale de la version candidate.
@@ -33,7 +33,7 @@ Il n'y a pas de branche RC : la phase RC se déroule sur `beta`.
 Une validation intermédiaire n'autorise jamais l'étape suivante. Des tests automatisés
 réussis ne valent jamais validation physique, et une compilation réussie ou un essai sur
 simulateur n'est jamais présenté comme tel. Le travail technique est conduit en
-autonomie, sans solliciter Joel pour les choix courants.
+autonomie, sans solliciter le mainteneur pour les choix courants.
 
 ## 3. Alpha — `develop/orbitink-next`
 
@@ -57,7 +57,7 @@ Une fois la validation technique acquise :
   concerné, commit Git exact, empreintes SHA-256, changelog, limites connues, résultats des
   tests automatisés, instructions d'installation et de récupération, protocole d'essais
   physiques. Conserver les ELF et cartes de liaison des binaires distribués.
-- Joel réalise les essais réels : stabilité, réactivité, autonomie, ergonomie, mémoire,
+- Le mainteneur réalise les essais réels : stabilité, réactivité, autonomie, ergonomie, mémoire,
   synchro BookOrbit, nouvelles fonctions, migration des données, comportement après
   redémarrage.
 - Pendant la validation : aucune nouvelle fonction dans `beta` ; les nouveaux travaux
@@ -79,7 +79,7 @@ Une fois la validation technique acquise :
   supprimé, désactivé ou assoupli pour réussir. Toutes les anomalies corrigées ; une
   correction qui change un comportement validé sur appareil exige de nouveaux essais
   physiques.
-- Rapport final détaillé, puis attente de la validation finale de Joel.
+- Rapport final détaillé, puis attente de la validation finale du mainteneur.
 
 ## 6. Final — `main`
 
@@ -127,6 +127,6 @@ fiabilité passent avant tout le reste.
 La préversion en préparation suit déjà ce processus : fin de R3 (portail bilingue
 compris), audit avec P9/P10 et validation technique sur `develop/orbitink-next`, bilan
 complet, intégration dans `beta`, puis préversion `X.Y.Z-beta.N` pour les essais physiques
-de Joel ; rien dans `main` sans sa validation. Le cycle suivant (TLS, migration
+du mainteneur ; rien dans `main` sans sa validation. Le cycle suivant (TLS, migration
 `/.orbitink/`, séries) est décrit dans la [feuille de route](orbitink-next/feuille-de-route.md),
 section 12.

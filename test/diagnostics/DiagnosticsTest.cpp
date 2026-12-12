@@ -45,14 +45,14 @@ TEST(DiagnosticsText, CategorizesByOriginAndVcom) {
 }
 
 TEST(DiagnosticsText, RemovesNetworkIdentities) {
-  EXPECT_EQ(sanitize("[1] [INF] [WIFI] Connected to ssid=Maison Joel ip=192.168.1.20 rssi=-60\n"),
+  EXPECT_EQ(sanitize("[1] [INF] [WIFI] Connected to ssid=Maison Alice ip=192.168.1.20 rssi=-60\n"),
             "[1] [INF] [WIFI] Connected to ssid=<redacted> ip=<ip> rssi=-60\n");
   EXPECT_EQ(sanitize("[1] [INF] [HTTP] GET https://books.example.org/api/v1/koreader done\n"),
             "[1] [INF] [HTTP] GET https://<url> done\n");
   EXPECT_EQ(sanitize("[1] [DBG] [WIFI] Connected BSSID: a4:2b:b0:11:22:33, channel: 6\n"),
             "[1] [DBG] [WIFI] Connected BSSID: <redacted>, channel: 6\n");
   EXPECT_EQ(sanitize("[1] [INF] [X] peer 10.0.0.7 and aa-bb-cc-dd-ee-ff\n"), "[1] [INF] [X] peer <ip> and <mac>\n");
-  EXPECT_EQ(sanitize("[1] [INF] [X] mail joel.pinto@example.com sent\n"), "[1] [INF] [X] mail <email> sent\n");
+  EXPECT_EQ(sanitize("[1] [INF] [X] mail alice@example.com sent\n"), "[1] [INF] [X] mail <email> sent\n");
 }
 
 TEST(DiagnosticsText, RemovesBookAndDeviceIdentities) {

@@ -149,7 +149,7 @@ silencieux, lisibilité des nombres des cartes, zone tactile de la case de tél�
 ### 13 — Démarrage et veille (écran de marque)
 
 Captures : `docs/orbitink-next/images/r3/13-brand-*.png` (maquette R3 / avant / après).
-Nouveau logo officiel (Joel, 12/12/2026) : fichiers de marque repris tels quels de `main`
+Nouveau logo officiel (mainteneur, 12/12/2026) : fichiers de marque repris tels quels de `main`
 (`assets/branding/`, copie sélective, sans fusion). La marque monochrome est en noir pur :
 rendu 1 bit sans tramage.
 
@@ -162,7 +162,7 @@ qu'avant, avec la nouvelle marque 120 px.
 Écarts justifiés :
 
 1. **Maquette R3** dessinée avec l'ancienne marque ; la nouvelle la remplace à géométrie
-   identique (consigne de Joel).
+   identique (consigne du mainteneur).
 2. **Mot-symbole** en Inter Bold 19 (39,6 px) sur l'A4 au lieu de 48 px : seule police de
    titre embarquée ; une police de 48 px coûterait ~10 Ko pour un seul mot.
 3. **Gris** de la devise rendu en noir (règle monochrome R3).
@@ -547,7 +547,7 @@ inchangée, réserve OTA 985 520 o ; Metalio 5 592 562 o, réserve 961 038 o.
 À valider sur appareil : ouverture du portail depuis un téléphone et un ordinateur, menu
 mobile, export du rapport, temps de chargement des pages sur le Wi-Fi réel.
 
-**Portail bilingue (décision de Joel du 12/12/2026, 17:05Z).** Captures :
+**Portail bilingue (décision du mainteneur du 12/12/2026, 17:05Z).** Captures :
 `14-portal-i18n-desktop.png`, `14-portal-i18n-tablet-mobile.png`,
 `14-portal-i18n-pages-fr.png` (portail réel du simulateur, Chromium, 1280 / 768 / 390 px,
 anglais et français). Les pages restent écrites une seule fois, en anglais (référence et

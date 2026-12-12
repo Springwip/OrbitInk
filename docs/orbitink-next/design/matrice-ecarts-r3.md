@@ -1,6 +1,6 @@
 # Matrice des écarts R3 — OrbitInk Next
 
-Référentiel validé par Joel le 11/12/2026 (22 h 14 UTC) : `design/orbitink-interface` au
+Référentiel validé par le mainteneur le 11/12/2026 (22 h 14 UTC) : `design/orbitink-interface` au
 commit `e08d8d7849b3cdfa93fa5a9f1fac092edd5d3f34`, consulté en lecture seule (rien n'en est
 fusionné ni cherry-pické). Il remplace la R2 (matrice R2 conservée pour l'historique dans
 [matrice-ecarts-r2.md](matrice-ecarts-r2.md)). Base comparée : `develop/orbitink-next` au

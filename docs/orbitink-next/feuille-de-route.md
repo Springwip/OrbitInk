@@ -1,7 +1,7 @@
 # OrbitInk Next — audit préalable et feuille de route technique
 
 Branche de travail : `develop/orbitink-next`, partie de `beta` (341459200, 11 décembre 2026) pour disposer des deux
-cibles. Les lots y sont livrés en commits distincts ; intégration dans `beta` automatique après validation technique, aucune fusion vers `main` sans accord de Joel (voir [cycle de développement](../cycle-de-developpement.md)).
+cibles. Les lots y sont livrés en commits distincts ; intégration dans `beta` automatique après validation technique, aucune fusion vers `main` sans accord du mainteneur (voir [cycle de développement](../cycle-de-developpement.md)).
 
 Ce document est le résultat de l'audit demandé avant toute implémentation. Il distingue ce qui existe déjà, ce qui
 demande seulement une amélioration, ce qui est nouveau, et ce qui dépend d'une évolution du serveur BookOrbit.
@@ -168,7 +168,7 @@ latines Inter Bold (affichage 19 pt, titres 14 pt) et 1 956 o d'icônes. Image A
 (suivi : `docs/orbitink-next/design/conformite-r3.md`).
 
 Le partitionnement ne change pas : la table actuelle ne peut pas être réécrite par OTA, et la partition `spiffs`
-de 3,4 Mo inutilisée ne pourrait être récupérée que par une réinstallation USB. Ce serait une décision de Joel,
+de 3,4 Mo inutilisée ne pourrait être récupérée que par une réinstallation USB. Ce serait une décision du mainteneur,
 après étude ; elle n'est pas nécessaire pour les lots 1 à 5.
 
 ## 6. Différences matérielles utiles
@@ -265,7 +265,7 @@ Faisabilité à démontrer sur l'appareil : horloge I²S fournie par la puce Blu
 consommation, coexistence avec le rafraîchissement EPDiy et la SD. Tests logiciels possibles dès maintenant :
 analyseur de chapitres M4B, client `playback-state`, machine d'états du lecteur.
 
-## 10. Décisions qui reviendront à Joel
+## 10. Décisions qui reviendront au mainteneur
 
 - Clé d'API BookOrbit sur l'appareil pour l'audio (Lot 6).
 - Tout changement de partitionnement (non prévu).
@@ -273,12 +273,12 @@ analyseur de chapitres M4B, client `playback-state`, machine d'états du lecteur
 
 ## 11. Après OrbitInk Next : rationalisation des thèmes (perspective, rien d'engagé)
 
-Décision de Joel (11/12/2026) : quand l'interface OrbitInk sera aboutie et aura la parité
+Décision du mainteneur (11/12/2026) : quand l'interface OrbitInk sera aboutie et aura la parité
 fonctionnelle avec les thèmes existants, étudier une interface OrbitInk native et
 personnalisable, éventuellement avec plusieurs préréglages graphiques reposant sur les mêmes
 composants. **Aucune suppression maintenant.**
 
-Mise à jour du 12/12/2026 (plan flash de Joel, 09:37Z) : cinq thèmes hérités ont été supprimés
+Mise à jour du 12/12/2026 (plan flash du mainteneur, 09:37Z) : cinq thèmes hérités ont été supprimés
 pour libérer de la flash (Lyra 3 Covers, Lyra Carousel, Cover Grid, RoundedRaff, Dashboard).
 Classic, Lyra et Minimal restent, car le thème OrbitInk (BookOrbit) en dérive. OrbitInk est le
 thème par défaut des nouvelles installations, et un appareil qui utilisait un thème supprimé
@@ -294,7 +294,7 @@ chacun :
 - fonctions propres (mises en page, widgets, écrans de veille, réglages qui n'existent
   que sous ce thème) et ce qu'il faudrait reprendre dans l'interface OrbitInk avant de
   pouvoir l'enlever ;
-- usage réel par Joel.
+- usage réel par le mainteneur.
 
 Puis, thème par thème, décider s'il reste, devient un préréglage de l'interface OrbitInk,
 est externalisé ou supprimé, seulement si le gain technique (flash, maintenance, tests)
@@ -303,14 +303,14 @@ retiré retombe sur l'interface OrbitInk).
 
 ## 12. Cycle suivant (après la préversion bêta A4 en cours)
 
-Demande de Joel du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
+Demande du mainteneur du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
 livraison de la préversion bêta A4 actuelle **et** la prise en compte de ses retours. Tout
 reste sur `develop/orbitink-next`, un lot à la fois, avec des commits identifiables et
 réversibles ; compilations, tests automatisés, mesures de performance et non-régression
 après chaque lot. Les promotions suivent le
 [cycle de développement](../cycle-de-developpement.md) : bilan complet et intégration
 automatique dans `beta` après validation technique (préversions `X.Y.Z-beta.N`), phase RC
-sur `beta` après les essais physiques de Joel, `main` seulement avec sa validation.
+sur `beta` après les essais physiques du mainteneur, `main` seulement avec sa validation.
 
 ### Lot S1 — Sécurité TLS (ex-P7)
 

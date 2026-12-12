@@ -4,7 +4,7 @@ Référentiel : `design/orbitink-interface` au commit `a68a34f88363d2b41319b8d82
 (lecture seule, jamais fusionné ni cherry-pické). Base comparée : `develop/orbitink-next` au
 commit `82e0f9c` (lot 5f), environnements `eego_a4` et `eego-a4-simulator`, thème BookOrbit,
 carte de la galerie (`scripts/readme_gallery.py`, données fictives réservées aux tests).
-Langues : anglais et français (décision de Joel du 11/12/2026, 20 h 01 UTC : pas de PT2,
+Langues : anglais et français (décision du mainteneur du 11/12/2026, 20 h 01 UTC : pas de PT2,
 malgré la mention de PT2 dans R2).
 
 Légende : ✅ conforme · 🟡 partiellement conforme · ❌ absent · ⚠️ contrainte technique.

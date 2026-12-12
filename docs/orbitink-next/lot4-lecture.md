@@ -101,7 +101,7 @@ Ce qui change, uniquement dans le thème BookOrbit :
   « Accueil ») ; une page personnalisée n'est pas modifiée. Le portail web liste la nouvelle
   mise en page automatiquement.
 
-- **Chiffres tabulaires** (ajout après validation de Joel) : les chiffres, la virgule, le
+- **Chiffres tabulaires** (ajout après validation du mainteneur) : les chiffres, la virgule, le
   point et les deux-points sont les formes tabulaires d'Inter (`tnum`), figées dans une
   copie temporaire de la police avant conversion (`lib/EpdFont/scripts/freeze_tabular_figures.py`,
   appelé par `convert-builtin-fonts.sh`). Un nombre garde sa largeur quand ses chiffres

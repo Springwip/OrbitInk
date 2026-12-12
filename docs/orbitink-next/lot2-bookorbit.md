@@ -175,5 +175,5 @@ réglages. Le firmware ne crée pas d'appel vers une route qui n'existe pas.
 ## Langues
 
 Toutes les chaînes des lots 1, 2a, 2b et 2c existent en anglais et en français, les deux
-langues d'interface retenues (Joel, 11 décembre 2026). Le portail web n'a pas de mécanisme de traduction : sa carte
+langues d'interface retenues (mainteneur, 11 décembre 2026). Le portail web n'a pas de mécanisme de traduction : sa carte
 Diagnostics reste en anglais, comme le reste du portail.

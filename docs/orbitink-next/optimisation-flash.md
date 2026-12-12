@@ -1,6 +1,6 @@
 # Optimisation de la mémoire flash (EEGO A4 et Metalio 4 Plus)
 
-Plan de Joel du 12/12/2026 (09:37Z) : libérer de la place dans la partition OTA avant de
+Plan du mainteneur du 12/12/2026 (09:37Z) : libérer de la place dans la partition OTA avant de
 terminer R3, étape par étape, chaque étape mesurée et livrée dans un commit séparé.
 Plancher : au moins 300 000 o de réserve dans l'emplacement OTA de 6 553 600 o.
 
@@ -108,7 +108,7 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 
 ## Suppression complète du format XTC
 
-Décision de Joel du 12/12/2026 (08:58Z, précisée à 09:37Z) : retirer entièrement la prise
+Décision du mainteneur du 12/12/2026 (08:58Z, précisée à 09:37Z) : retirer entièrement la prise
 en charge des livres XTC (`.xtc`, `.xtch`) sur les deux appareils. La première étape
 (08:58Z) désactivait seulement le format dans les compilations des appareils
 (`ORBITINK_APP_CAP_XTC=0`, −58 576 o). Celle-ci supprime le code lui-même.
@@ -260,8 +260,8 @@ des thèmes conservés : leurs chemins de dessin n'ont pas changé.
 
 ## P1 : Lexend Deca compressée en flash (sans perte)
 
-Autorisée par Joel le 12/12 (12:55Z). Lexend Deca reste intégrée au firmware : c'est
-la police de lecture de Joel et la police de secours quand la carte SD manque.
+Autorisée par le mainteneur le 12/12 (12:55Z). Lexend Deca reste intégrée au firmware : c'est
+la police de lecture du mainteneur et la police de secours quand la carte SD manque.
 
 ### Ce qui change
 
@@ -277,7 +277,7 @@ la police de lecture de Joel et la police de secours quand la carte SD manque.
 
 ### Une seule famille intégrée résidente
 
-Demande de Joel (13:10Z) : pas de cohabitation inutile de familles en PSRAM.
+Demande du mainteneur (13:10Z) : pas de cohabitation inutile de familles en PSRAM.
 `releaseUnusedScalableBuiltins()` libère la famille intégrée qui n'est plus choisie :
 
 | Police de lecture choisie | PSRAM occupée par les polices intégrées |
@@ -351,7 +351,7 @@ et que la mémoire résidente revient exactement à la même valeur.
 
 ### Scénarios répétés sur simulateur (12/12/2026, fin de R3)
 
-Demande de Joel (13:10Z) : vérifier que la compression des polices ne laisse ni fuite ni
+Demande du mainteneur (13:10Z) : vérifier que la compression des polices ne laisse ni fuite ni
 coexistence inutile. Le simulateur n'a pas de PSRAM séparée (ses allocations passent par
 le tas de l'hôte) : on y mesure donc **les fuites**, pas la fragmentation réelle de la
 PSRAM, qui reste un contrôle sur appareil (point 3 ci-dessus).
@@ -381,7 +381,7 @@ celui d'avant P1/P2 (polices non compressées).
 
 ## KOReader Sync réactivé (A4 et Metalio)
 
-Autorisé par Joel le 12/12 (12:55Z). Le commutateur `CROSSINK_APP_CAP_KOREADER_SYNC`
+Autorisé par le mainteneur le 12/12 (12:55Z). Le commutateur `CROSSINK_APP_CAP_KOREADER_SYNC`
 passe à 1 pour toutes les compilations (`platformio.ini`) : il avait été mis à 0 pour
 faire tenir les liseuses Xteink, abandonnées depuis.
 
@@ -405,7 +405,7 @@ langues depuis la SD retiré, ≈ −47 Ko) sur les deux appareils.
 
 ## P9 : un seul moteur printf et un seul moteur scanf (A4 et Metalio)
 
-Autorisé par Joel le 12/12 (14:11Z), fait pendant l'audit. Étude :
+Autorisé par le mainteneur le 12/12 (14:11Z), fait pendant l'audit. Étude :
 `etudes-structurelles.md`, section 3.
 
 ### Ce qui change
@@ -457,7 +457,7 @@ Pile : jusqu'à 128 o de plus le temps d'un `printf` (journaux IDF), sur la tâc
 
 ## P10 : langues d'interface lues depuis la carte SD retirées (A4 et Metalio)
 
-Autorisé par Joel le 12/12 (14:11Z) : l'anglais et le français restent intégrés ; césure,
+Autorisé par le mainteneur le 12/12 (14:11Z) : l'anglais et le français restent intégrés ; césure,
 dictionnaires et langues des livres inchangés. Étude : `etudes-structurelles.md`, section 4.
 
 ### Ce qui change

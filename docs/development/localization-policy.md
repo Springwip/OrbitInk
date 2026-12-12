@@ -58,7 +58,7 @@ partition would not be updated with the firmware: after each update, its text wo
 stop matching the new keys, and changed strings would show in English until the pack
 was downloaded again. Built-in tables are always consistent with the firmware,
 including after a rollback, and are available with no network. Do not change the
-partition table for languages without a technical justification and Joel's approval.
+partition table for languages without a technical justification and the maintainer's approval.
 
 ## Rules for every change
 
