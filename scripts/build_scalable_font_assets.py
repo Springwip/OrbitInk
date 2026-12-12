@@ -1,6 +1,25 @@
-"""Embed generated outline files only for opted-in S3 environments."""
+"""Embed generated outline files only for opted-in S3 environments.
+
+Built-in faces are stored as raw deflate streams (lossless, zlib level 9) and
+inflated into PSRAM when the family is first used (lib/ScalableFont/
+ScalableBuiltins.cpp). Each face carries its inflated size and an FNV-1a hash
+so a damaged stream falls back to the UI recovery font instead of being used.
+"""
 from pathlib import Path
 import hashlib
+import zlib
+
+
+def fnv1a32(data):
+    value = 0x811C9DC5
+    for byte in data:
+        value = ((value ^ byte) * 0x01000193) & 0xFFFFFFFF
+    return value
+
+
+def deflate(data):
+    compressor = zlib.compressobj(9, zlib.DEFLATED, -15, 9)
+    return compressor.compress(data) + compressor.flush()
 
 def generate(root):
     source = root / 'lib/EpdFont/scalableFonts'
@@ -18,8 +37,12 @@ def generate(root):
         if on_sd:
             continue
         name = Path(filename).stem
-        lines.append(f'alignas(4) static const uint8_t {name}Outline[] = {{')
-        lines.extend(','.join(f'0x{b:02x}' for b in data[i:i+24])+',' for i in range(0,len(data),24))
+        packed = deflate(data)
+        assert zlib.decompress(packed, -15) == data
+        lines.append(f'static constexpr uint32_t {name}Bytes = {len(data)}u;')
+        lines.append(f'static constexpr uint32_t {name}Hash = 0x{fnv1a32(data):08x}u;')
+        lines.append(f'alignas(4) static const uint8_t {name}Deflate[] = {{')
+        lines.extend(','.join(f'0x{b:02x}' for b in packed[i:i+24])+',' for i in range(0,len(packed),24))
         lines.append('};')
     lines.append(f'static constexpr uint32_t OutlineFingerprint = 0x{identity.hexdigest()[:8]}u;')
     content='\n'.join(lines)+'\n'

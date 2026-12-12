@@ -6364,6 +6364,8 @@ class SimulatorSmokeTest {
     ensureScalableBuiltinFamily(renderer, CrossPointSettings::BITTER);
     if (!scalableBuiltinFamilyReady(CrossPointSettings::BITTER)) fail("Bitter SD pack did not load");
     ensureScalableBuiltinFamily(renderer, CrossPointSettings::LEXENDDECA);
+    // Lexend Deca ships deflated in flash: it must inflate and pass its hash.
+    if (!scalableBuiltinFamilyReady(CrossPointSettings::LEXENDDECA)) fail("Built-in Lexend Deca did not inflate");
     const int bitter = scalableBuiltinReaderFontId(CrossPointSettings::BITTER, 12);
     const int lexend = scalableBuiltinReaderFontId(CrossPointSettings::LEXENDDECA, 12);
     if (bitter == lexend || renderer.getFontPointSize(bitter) != 12) fail("Bitter SD pack has no 12 pt identity");

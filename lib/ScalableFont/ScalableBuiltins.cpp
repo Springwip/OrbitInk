@@ -3,7 +3,9 @@
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
+#include <InflateStream.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <cstdio>
 #include <optional>
@@ -22,10 +24,25 @@ bool ready[2] = {};
 bool sdAttempted = false;
 // Content identity of the SD faces, so a replaced pack never reuses layouts.
 uint32_t sdIdentity = 0;
-const uint8_t* const assets[] = {lexenddeca_regularOutline, lexenddeca_boldOutline, lexenddeca_italicOutline,
-                                 lexenddeca_bolditalicOutline};
-constexpr size_t lengths[] = {sizeof(lexenddeca_regularOutline), sizeof(lexenddeca_boldOutline),
-                              sizeof(lexenddeca_italicOutline), sizeof(lexenddeca_bolditalicOutline)};
+// Lexend Deca is stored as lossless deflate streams (scripts/
+// build_scalable_font_assets.py), 43 % smaller in flash. Each face is inflated
+// once into PSRAM when the family is first needed and stays resident while
+// the face is open, so glyph reads cost the same as from mapped flash.
+struct BuiltinAsset {
+  const uint8_t* deflate;
+  size_t deflateBytes;
+  size_t bytes;
+  uint32_t hash;
+};
+constexpr BuiltinAsset assets[] = {
+    {lexenddeca_regularDeflate, sizeof(lexenddeca_regularDeflate), lexenddeca_regularBytes, lexenddeca_regularHash},
+    {lexenddeca_boldDeflate, sizeof(lexenddeca_boldDeflate), lexenddeca_boldBytes, lexenddeca_boldHash},
+    {lexenddeca_italicDeflate, sizeof(lexenddeca_italicDeflate), lexenddeca_italicBytes, lexenddeca_italicHash},
+    {lexenddeca_bolditalicDeflate, sizeof(lexenddeca_bolditalicDeflate), lexenddeca_bolditalicBytes,
+     lexenddeca_bolditalicHash},
+};
+// Inflated Lexend faces; each outlives the HalScalableFont that borrows it.
+HeapByteBuffer builtinBytes[4];
 // Style order matches EpdFontFamily: regular, bold, italic, bold italic.
 constexpr const char* sdFaceFiles[] = {"Bitter-Regular.ttf", "Bitter-Bold.ttf", "Bitter-Italic.ttf",
                                        "Bitter-BoldItalic.ttf"};
@@ -102,6 +119,39 @@ void registerRecovery(GfxRenderer& renderer, unsigned family) {
 
 void resetFaces(unsigned family) {
   for (unsigned style = 0; style < 4; ++style) faces[family * 4 + style].reset();
+  // The faces above borrowed these bytes: release them only afterwards.
+  if (family == kLexend)
+    for (auto& bytes : builtinBytes) bytes.reset();
+}
+
+uint32_t fnv1a(const uint8_t* data, size_t size) {
+  uint32_t value = 2166136261u;
+  for (size_t i = 0; i < size; ++i) value = (value ^ data[i]) * 16777619u;
+  return value;
+}
+
+// Inflates one built-in face. PSRAM on the devices; the plain heap only where
+// there is none (simulator), since 50-70 KB per face would crowd internal RAM.
+const uint8_t* inflateBuiltin(unsigned style) {
+  const BuiltinAsset& asset = assets[style];
+  HeapByteBuffer bytes =
+      psramHeapAvailable() ? makePsramByteBufferNoThrow(asset.bytes) : makeHeapByteBufferNoThrow(asset.bytes);
+  if (!bytes) {
+    LOG_ERR("TTF", "No memory to inflate built-in face %u (%u bytes)", style, unsigned(asset.bytes));
+    return nullptr;
+  }
+  InflateStream stream;
+  if (!stream.init(false)) {
+    LOG_ERR("TTF", "No memory for the built-in font decompressor");
+    return nullptr;
+  }
+  stream.setSource(asset.deflate, asset.deflateBytes);
+  if (!stream.read(bytes.get(), asset.bytes) || fnv1a(bytes.get(), asset.bytes) != asset.hash) {
+    LOG_ERR("TTF", "Built-in face %u is damaged", style);
+    return nullptr;
+  }
+  builtinBytes[style] = std::move(bytes);
+  return builtinBytes[style].get();
 }
 }  // namespace
 
@@ -161,13 +211,16 @@ void ensureScalableBuiltinFamily(GfxRenderer& renderer, unsigned family) {
     return;
   }
   bool ok = true;
+  const unsigned long started = millis();
   for (unsigned style = 0; style < 4; ++style) {
+    const uint8_t* bytes = inflateBuiltin(style);
     faces[style].emplace();
-    if (!faces[style]->openMemory(assets[style], lengths[style])) {
+    if (!bytes || !faces[style]->openMemory(bytes, assets[style].bytes)) {
       ok = false;
       break;
     }
   }
+  if (ok) LOG_INF("TTF", "Lexend Deca inflated in %lu ms", millis() - started);
   for (uint8_t points = ScalableContentMinPointSize; ok && points <= ScalableContentMaxPointSize; ++points)
     for (unsigned style = 0; ok && style < 4; ++style)
       if (!faces[style]->atSize(points)) {
