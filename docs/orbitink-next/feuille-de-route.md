@@ -278,8 +278,15 @@ fonctionnelle avec les thèmes existants, étudier une interface OrbitInk native
 personnalisable, éventuellement avec plusieurs préréglages graphiques reposant sur les mêmes
 composants. **Aucune suppression maintenant.**
 
+Mise à jour du 12/12/2026 (plan flash de Joel, 09:37Z) : cinq thèmes hérités ont été supprimés
+pour libérer de la flash (Lyra 3 Covers, Lyra Carousel, Cover Grid, RoundedRaff, Dashboard).
+Classic, Lyra et Minimal restent, car le thème OrbitInk (BookOrbit) en dérive. OrbitInk est le
+thème par défaut des nouvelles installations, et un appareil qui utilisait un thème supprimé
+passe à OrbitInk. L'écran de veille Dashboard reste disponible. Détail et mesures :
+[optimisation-flash.md](optimisation-flash.md).
+
 Préalable, à faire plus tard : un inventaire des thèmes hérités (`src/components/themes/` :
-BaseTheme, Lyra, Minimal, RoundedRaff, Dashboard, et les thèmes BookOrbit), avec pour
+BaseTheme, Lyra, Minimal et les thèmes BookOrbit), avec pour
 chacun :
 
 - coût flash (symboles par fichier objet dans le `.map` de `eego_a4`) et RAM ;

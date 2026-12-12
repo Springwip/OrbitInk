@@ -284,3 +284,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   deleted: they no longer appear in the Library or the file browser, are dropped from
   recents, and sync ignores them. Settings and caches saved by an earlier version stay
   readable, so going back to the previous version still opens them.
+- The Lyra 3 Covers (Lyra Extended), Lyra Carousel, Cover Grid, RoundedRaff and Dashboard
+  themes are removed, which frees about 47 KB of firmware space. Classic, Lyra, Minimal and
+  BookOrbit remain, as does the Library's grid view and the Dashboard sleep screen. A device
+  that used a removed theme switches to the BookOrbit (OrbitInk) theme at its next start,
+  keeps every other setting, and deletes the Lyra Carousel's cover snapshots once. New
+  installs now start on the BookOrbit theme instead of Lyra. Going back to the previous
+  version keeps BookOrbit.

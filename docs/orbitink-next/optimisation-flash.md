@@ -17,6 +17,9 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 | Écran R3 Mises à jour (a157348, pour mémoire) | 6 199 472 o | +4 496 o | 354 128 o | 129 480 o | 6 279 768 o |
 | 1. Bitter sur la carte SD | 5 779 760 o | −419 712 o | 773 840 o | 129 488 o (+8) | 5 860 154 o (−419 614) |
 | XTC supprimé complètement | 5 778 400 o | −1 360 o | 775 200 o | 129 480 o (−8) | 5 858 836 o (−1 318) |
+| 4. Cinq thèmes hérités supprimés | 5 731 680 o | −46 720 o | 821 920 o | 129 344 o (−136) | – |
+| 5. OrbitInk par défaut et migration | 5 732 240 o | +560 o | 821 360 o | 129 344 o (0) | 5 814 152 o (−44 684 pour 4 et 5) |
+| **Total depuis R3 Diagnostics** | **5 732 240 o** | **−521 312 o** | **821 360 o** | **−96 o** | – |
 
 ## Étape 1 : Bitter sur la carte SD
 
@@ -161,3 +164,90 @@ maintenance. Aucun effet sur le temps de rendu : aucun chemin de lecture EPUB n'
 1. Laisser un fichier `.xtc` sur la carte, démarrer : aucune erreur, le fichier n'apparaît
    ni dans la bibliothèque ni dans le navigateur de fichiers.
 2. Synchroniser avec BookOrbit : aucune entrée XTC envoyée.
+
+## Étape 4 : suppression de cinq thèmes hérités
+
+### Ce qui disparaît
+
+- Les thèmes Lyra 3 Covers (« Lyra Extended »), Lyra Carousel, Cover Grid, RoundedRaff et
+  Dashboard, leurs fichiers (`Lyra3CoversTheme`, `LyraCarouselTheme`, `RoundedRaffTheme`,
+  `CoverGridHomeUi`) et leurs chaînes EN/FR.
+- Dans l'accueil : le cache d'images du carrousel (un écran complet par livre récent), la
+  grille de couvertures et les chemins propres au Dashboard.
+- Les branches propres à ces thèmes dans les réglages (onglets RoundedRaff, en-têtes de
+  section), le remappage des boutons, le portail web et les tests qui ne portaient que sur
+  eux (bords de la grille de couvertures, cache du carrousel). Les autres tests tournent
+  maintenant sur Classic, Lyra, Minimal ou BookOrbit ; aucun n'a été assoupli.
+
+### Ce qui reste
+
+- Classic, Lyra et Minimal (le thème OrbitInk/BookOrbit en dérive) et la grille de la
+  bibliothèque OrbitInk.
+- L'écran de veille **Dashboard** : ce n'est pas un thème. `DashboardTheme` ne garde que
+  son dessin de veille.
+- Les valeurs enregistrées 2, 3, 4, 6 et 7 sont réservées et ne seront jamais réutilisées :
+  une version antérieure les lirait comme les anciens thèmes.
+
+### Mesures
+
+| Mesure | Avant (XTC supprimé) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 778 400 o | 5 731 680 o | −46 720 o |
+| Réserve OTA A4 | 775 200 o | 821 920 o | +46 720 o |
+| RAM statique A4 | 129 480 o | 129 344 o | −136 o |
+| PSRAM | – | – | 0 |
+
+L'étude du 12/12 estimait −21 616 o pour les seuls fichiers de thèmes. Le gain réel est
+plus du double, car le code de l'accueil qui ne servait qu'au carrousel et à la grille de
+couvertures (cache disque, vignettes, saisie) part aussi. Aucun effet sur le temps de rendu
+des thèmes conservés : leurs chemins de dessin n'ont pas changé.
+
+## Étape 5 : OrbitInk par défaut et migration des thèmes supprimés
+
+### Comportement
+
+- **Nouvelle installation** : le thème par défaut est OrbitInk (BookOrbit) au lieu de Lyra.
+- **Appareil qui utilisait un thème supprimé** : au démarrage suivant, le réglage passe à
+  OrbitInk (jamais au thème par défaut d'une autre version), tous les autres réglages sont
+  gardés, et le fichier de réglages est réécrit une fois. Cela vaut pour le fichier JSON
+  actuel comme pour l'ancien format binaire.
+- **Caches du carrousel** : les instantanés `/.crosspoint/home_carousel_cache_*.bin` (et
+  `.tmp`) sont supprimés une seule fois, au moment de la migration. Ils ne servent plus.
+- **Thèmes conservés** : Classic, Lyra et Minimal restent tels quels, aucun changement.
+- **Repli si OrbitInk ne peut pas démarrer** : si l'accueil OrbitInk ne peut pas être alloué
+  en mémoire, l'accueil s'affiche avec la mise en page Minimal (journal
+  `Cannot allocate BookOrbit Home; using Minimal`), sans plantage. Une valeur de thème
+  inconnue s'affiche aussi en Minimal.
+- **Retour à la version précédente** : elle lit la valeur 8 comme BookOrbit, qu'elle
+  connaît. L'appareil reste donc en OrbitInk, avec les mêmes réglages. Un carrousel
+  éventuellement réactivé là-bas recrée ses images à la demande.
+
+### Mesures
+
+| Mesure | Avant (étape 4) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 731 680 o | 5 732 240 o | +560 o |
+| Réserve OTA A4 | 821 920 o | 821 360 o | −560 o |
+| RAM statique A4 | 129 344 o | 129 344 o | 0 |
+| Metalio 4 Plus (app), étapes 4 et 5 | 5 858 836 o | 5 814 152 o | −44 684 o |
+| RAM statique Metalio, étapes 4 et 5 | 134 428 o | 134 308 o | −120 o |
+
+### Tests
+
+- Test de fumée du simulateur (EEGO A4) : réussi. Nouveau contrôle au démarrage :
+  - premier démarrage sans réglages : le thème est OrbitInk ;
+  - chaque valeur 0 à 8 relue depuis le JSON : 2, 3, 4, 6 et 7 deviennent OrbitInk, les
+    autres sont gardées ;
+  - chargement complet d'un fichier de réglages avec Lyra Carousel (valeur 4) et trois
+    caches de carrousel : le thème devient OrbitInk, les caches sont supprimés et la valeur
+    migrée est bien réécrite dans le fichier.
+- Le harnais des tests d'intégration fixe explicitement Lyra, pour lequel ses scénarios ont
+  été écrits.
+
+### À valider sur l'appareil
+
+1. Installer par-dessus une version réglée sur Lyra Carousel ou Dashboard : l'accueil
+   s'ouvre en OrbitInk, les autres réglages sont intacts, les fichiers
+   `home_carousel_cache_*.bin` ont disparu de `/.crosspoint/`.
+2. Revenir à la version précédente : l'accueil reste en OrbitInk.
+3. Choisir l'écran de veille Dashboard : il s'affiche comme avant.

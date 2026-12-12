@@ -130,6 +130,13 @@ layout may shift the destination page.
 
 ## `/.crosspoint/home_carousel_cache_<index>.bin`
 
+**Retired.** The Lyra Carousel theme was removed in OrbitInk Next, so these
+snapshots are no longer written or read. When the settings load migrates a
+removed theme to OrbitInk, `home_carousel_cache_<index>.bin`,
+`home_carousel_cache.bin` and `home_carousel_cache.tmp` are deleted once.
+Firmware that still has the carousel rebuilds them on demand after a rollback.
+The history below describes the format that older firmware writes.
+
 ### Version 7
 
 Lift the carousel artwork to leave room for the reading details above the menu.

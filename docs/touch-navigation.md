@@ -26,7 +26,7 @@ existing touchscreen and Up + Down behavior.
 The **BookOrbit** theme has its own gestures: see
 [BookOrbit Home](./reader-features.md#bookorbit-home).
 
-The **Dashboard** and **Minimal** Home screens have swipe shortcuts. Start the
+The **Minimal** Home screen has swipe shortcuts. Start the
 swipe on the main part of the Home screen. You do not need to start at the edge.
 
 | Gesture         | What it does |
@@ -48,7 +48,7 @@ or swipe right starting from the left edge.
 
 ### The Home menu
 
-Swipe up on the Dashboard or Minimal Home screen to see shortcuts. Which ones
+Swipe up on the Minimal Home screen to see shortcuts. Which ones
 appear depends on what you have set up:
 
 Open File Transfer to access OPDS Browser.
@@ -63,15 +63,8 @@ Tap an item to open it. Tap outside the panel to close it.
 
 ### Switching recent books
 
-If your reading history has at least two books, swipe left on the Lyra,
-Dashboard, or Minimal Home screen to switch to the other recent book.
-
-## Cover Grid Home
-
-Choose **Settings > Display > UI
-Theme > Cover Grid** for a Home screen with the current book and up to six
-additional covers. Tap a cover to open its book. This is a separate Home theme
-from Library's **Recently Opened View** grid option.
+If your reading history has at least two books, swipe left on the Lyra or
+Minimal Home screen to switch to the other recent book.
 
 ## Going back
 
