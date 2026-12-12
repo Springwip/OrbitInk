@@ -197,8 +197,15 @@ void drawToast(Renderer&, const char*) {}
 void delay(unsigned long duration) { now += duration; }
 struct SyncPending { static constexpr uint8_t STATS_BIT = 1; };
 struct PendingSync { void mark(const std::string&, uint8_t) {} };
+// Daily minutes (R3 Statistics) and the end-of-session summary each get every committed
+// session once; their storage is covered by their own tests.
+namespace ReadingDailyMinutes {
+uint32_t recordedSeconds = 0;
+void recordSession(uint32_t seconds) { recordedSeconds += seconds; }
+}  // namespace ReadingDailyMinutes
 struct ReaderState {
   PendingSync pendingSync;
+  uint32_t summarySeconds = 0;
   Book* epub = &book;
   Book* xtc = &book;
   bool section = true, activeFootnotePreview = false;
@@ -245,6 +252,7 @@ struct EpubReaderActivity : ReaderState {
 CASES = r'''
 template <typename Reader> void checkStats(bool globalToggle) {
   SETTINGS.enabled = true;
+  ReadingDailyMinutes::recordedSeconds = 0;
   Reader reader;
   if (globalToggle) SETTINGS.enabled = false;
   else reader.bookStatsEnabled = false;
@@ -260,6 +268,7 @@ template <typename Reader> void checkStats(bool globalToggle) {
   assert(reader.stats.startDate.value == 1);
   assert(reader.dailyReadingSession.recordedSeconds == 9 && reader.dailyReadingSession.accepts == 1);
   assert(reader.dailyReadingSession.lastSessionSeconds == 120);
+  assert(ReadingDailyMinutes::recordedSeconds == 120 && reader.summarySeconds == 120);
   assert(reader.dailyReadingSession.resets == 1 && reader.dailyReadingSession.starts == 1);
   reader.syncStatsTrackingState();
   assert(reader.stats.totalReadingSeconds == 220);
@@ -279,6 +288,7 @@ template <typename Reader> void checkStats(bool globalToggle) {
   assert(reader.stats.startDate.value == 1);
   assert(reader.dailyReadingSession.recordedSeconds == 69 && reader.dailyReadingSession.accepts == 2);
   assert(reader.dailyReadingSession.lastSessionSeconds == 60);
+  assert(ReadingDailyMinutes::recordedSeconds == 180 && reader.summarySeconds == 180);
   now = 10000;
 }
 
