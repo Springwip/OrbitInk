@@ -15,7 +15,6 @@
 #include "activities/Activity.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
-#include "components/CoverGridHomeUi.h"
 #include "components/OptionPopup.h"
 #include "components/themes/bookorbit/BookOrbitHomeUi.h"
 #include "util/ButtonNavigator.h"
@@ -25,10 +24,7 @@ struct Rect;
 
 class HomeActivity final : public Activity {
  public:
-  // Keep one rendered carousel frame in RAM. Additional frames remain available
-  // through the SD snapshot cache and are paged in on demand.
-  static constexpr int kCarouselFrameCount = 1;
-  // Must be >= LyraCarouselMetrics::values.homeRecentBooksCount (asserted in .cpp)
+  // Recent books Home keeps loaded for the classic themes (and the book swap).
   static constexpr int kMaxCachedBooks = 3;
 
  private:
@@ -38,16 +34,9 @@ class HomeActivity final : public Activity {
   friend struct ScreenCalibrationSmokeTest;
 #endif
   ButtonNavigator buttonNavigator;
-  std::unique_ptr<CoverGridHomeUi> coverGridUi;
   std::unique_ptr<BookOrbitHomeUi> bookOrbitUi;
-  bool gridHasContinueReading = false;
   int selectorIndex = 0;
-  int lastCarouselBookIndex = 0;  // remembered position when leaving carousel row
-  int carouselCoverTouchDownIndex = -1;
-  bool carouselCoverTouchDownWasSelected = false;
-  // Touch menus use a momentary pressed state. Keep it separate from the
-  // keyboard selection so a returned Home screen cannot retain an icon tint.
-  int carouselMenuTouchDownIndex = -1;
+  int lastHighlightedBookIndex = 0;  // book kept highlighted while the selection is in the menu
   // Rows per page of the Lyra home menu, as the render task last drew it; the loop's swipe
   // paging reads it from the other task.
   // 0 until the first render.
@@ -124,15 +113,6 @@ class HomeActivity final : public Activity {
   GlobalReadingStats allDevicesGlobalStats;
   bool showAllDevicesStats = false;
 
-  // Per-book stats and progress cached at onEnter() to avoid SD reads during navigation.
-  std::array<BookReadingStats, kMaxCachedBooks> cachedBookStats{};
-  std::array<float, kMaxCachedBooks> cachedBookProgress{};
-  bool bookStatsCached = false;
-
-  uint8_t* carouselFrames[kCarouselFrameCount] = {};
-  bool carouselFramesReady = false;
-  bool carouselFramesInverted = false;
-  bool carouselWarmupPending = false;
   ScreenInsets insetsBeforeFrontlightPanel;
   uint8_t themeBeforeFrontlightPanel = 0;
   uint8_t scaleBeforeFrontlightPanel = 0;
@@ -162,15 +142,6 @@ class HomeActivity final : public Activity {
   void freeCoverBuffer();     // Free the stored cover buffer
   void invalidateCoverCache();
   void invalidatePolarityMismatchedCaches();
-  void preRenderCarouselFrames();
-  void freeCarouselFrames();
-  bool allocateCarouselFrameSlots(int targetFrameCount);
-  bool saveCarouselFrameToDisk(uint64_t cacheKeyHash, int bookCount, int bookIdx, int slotIdx);
-  bool loadCarouselFrameFromDisk(uint64_t cacheKeyHash, int bookCount, int bookIdx, int slotIdx);
-  int chooseCarouselEvictionSlot(int centerIdx, int bookCount,
-                                 std::optional<int> protectedBookIdx = std::nullopt) const;
-  void renderCarouselFrameToCurrentBuffer(int bookIdx);
-  void renderCarouselFrame(int bookIdx, int slotIdx);
   int getHighlightedBookIndex() const;
   int getVisibleRecentBookCount() const;
   bool canSwapHomeBook() const;
@@ -180,9 +151,6 @@ class HomeActivity final : public Activity {
   enum class RenderLockHeld : uint8_t { No, Yes };
   void updateHighlightedBookContext(bool allowChapterTitleRead = true, RenderLockHeld lockHeld = RenderLockHeld::No);
   void loadRecentBooks(int maxBooks);
-  // Returns true when Home needs a repaint for new artwork or to clear progress.
-  bool loadCoverGridThumbnails();
-  void activateCoverGridSelection();
   void beginBookOrbitUi();
   bool waitingForInitialFrontRelease();
   void openMinimalMenu();
@@ -214,7 +182,6 @@ class HomeActivity final : public Activity {
   void showBookOrbitMessage(StrId message);
   void reloadBookOrbitPages();
   bool syncNewBookOrbitShelves();
-  void loadAllBookStats();
   void loadRecentCovers(int coverHeight);
 
  public:

@@ -378,18 +378,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // UI Theme. Raw values are persisted in settings; keep existing values stable.
-  enum UI_THEME {
-    CLASSIC = 0,
-    LYRA = 1,
-    LYRA_3_COVERS = 2,
-    ROUNDEDRAFF = 3,
-    LYRA_CAROUSEL = 4,
-    MINIMAL = 5,
-    DASHBOARD = 6,
-    COVER_GRID = 7,
-    BOOKORBIT = 8,
-    UI_THEME_COUNT = 9
-  };
+  // Stored values. 2 (Lyra 3 Covers), 3 (RoundedRaff), 4 (Lyra Carousel), 6 (Dashboard)
+  // and 7 (Cover Grid) belonged to removed themes and must not be reused, since an
+  // older firmware would read them as those themes.
+  enum UI_THEME { CLASSIC = 0, LYRA = 1, MINIMAL = 5, BOOKORBIT = 8, UI_THEME_COUNT = 9 };
+  static constexpr bool isRetiredUiTheme(const uint8_t value) {
+    return value == 2 || value == 3 || value == 4 || value == 6 || value == 7;
+  }
   enum RECENT_BOOKS_VIEW { RECENT_BOOKS_LIST = 0, RECENT_BOOKS_GRID = 1, RECENT_BOOKS_VIEW_COUNT };
 
   // Image rendering in EPUB reader
@@ -674,7 +669,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // UI Theme
   uint8_t uiTheme = LYRA;
   uint8_t swapLibraryFileBrowser = 0;
-  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL || uiTheme == DASHBOARD; }
+  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL; }
   bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }
   // Recently Opened layout in Library; keep the original raw values for older settings.
   uint8_t recentBooksView = RECENT_BOOKS_LIST;

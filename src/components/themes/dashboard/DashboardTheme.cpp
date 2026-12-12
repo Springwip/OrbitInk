@@ -576,48 +576,9 @@ void drawBookText(const GfxRenderer& renderer, const Rect& text, const RecentBoo
 }
 }  // namespace
 
-Rect DashboardTheme::getHomeCoverRect(const GfxRenderer& renderer) {
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-  return layoutForContent(renderer, CalibratedThemeLayout::content(
-                                        renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, true))
-      .cover;
-}
-
 Rect DashboardTheme::getSleepCoverRect(const GfxRenderer& renderer) {
   return layoutForContent(renderer, CalibratedThemeLayout::sleep(renderer, DashboardMetrics::values.homeTopPadding))
       .cover;
-}
-
-void DashboardTheme::drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
-                                         int selectorIndex, bool& coverRendered, bool& coverBufferStored,
-                                         bool& bufferRestored, const std::function<bool()>& storeCoverBuffer,
-                                         const BookReadingStats* stats, const float progressPercent,
-                                         const GlobalReadingStats* globalStats, const char* currentChapterTitle) const {
-  (void)selectorIndex;
-  (void)bufferRestored;
-
-  const auto layout = layoutForContent(renderer, CalibratedThemeLayout::content(renderer, rect, true));
-  const Rect& coverRect = layout.cover;
-  if (coverRect.width <= 0 || coverRect.height <= 0) return;
-  if (recentBooks.empty()) {
-    renderer.drawRoundedRect(coverRect.x, coverRect.y, coverRect.width, coverRect.height, 1, kCoverCornerRadius, true);
-    coverRendered = false;
-    coverBufferStored = false;
-    return;
-  }
-
-  if (!coverRendered) {
-    drawBookCover(renderer, coverRect, recentBooks[0], Color::White);
-    coverBufferStored = storeCoverBuffer();
-    coverRendered = coverBufferStored;
-  }
-  TouchRegistry::getInstance().add(coverRect, 0, TouchRegistry::Cover);
-
-  drawDashboardStats(renderer, layout.stats, stats, progressPercent, showBookStatsForPath(recentBooks[0].path));
-  drawBookText(renderer, layout.text, recentBooks[0], currentChapterTitle);
-  if (SETTINGS.shouldTrackReadingStats()) drawFooterStats(renderer, layout.footer, globalStats);
 }
 
 void DashboardTheme::drawSleepScreen(const GfxRenderer& renderer, const RecentBook& book, const BookReadingStats* stats,
