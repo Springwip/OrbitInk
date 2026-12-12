@@ -61,9 +61,10 @@ previous portal, current portal)
 
 <img src="docs/orbitink-next/images/r3/14-portal-desktop.png" alt="R3 web portal, desktop" width="100%">
 <img src="docs/orbitink-next/images/r3/14-portal-mobile.png" alt="R3 web portal, mobile, with the menu open" width="100%">
+<img src="docs/orbitink-next/images/r3/14-portal-i18n-desktop.png" alt="Web portal Overview in English and French, desktop" width="100%">
+<img src="docs/orbitink-next/images/r3/14-portal-i18n-tablet-mobile.png" alt="Web portal Overview in English and French, tablet and mobile" width="100%">
 
-The dictionary capture uses an English book and dictionary in both languages. The French
-web portal is in progress (see Languages).
+The dictionary capture uses an English book and dictionary in both languages.
 
 ## Status of the six lots
 
@@ -139,7 +140,7 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented, then redrawn to R3 (see Screens) |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented, then redrawn to R3 (see Screens) |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented, then redrawn to R3 (see Screens) |
-| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary, annotations, Settings root, Diagnostics, firmware updates, keyboard, boot / sleep brand screen (new logo, SD card error) and web portal (sidebar, responsive menu, Overview) done · Automated tests · Simulator; final global review next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
+| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary, annotations, Settings root, Diagnostics, firmware updates, keyboard, boot / sleep brand screen (new logo, SD card error) and web portal (sidebar, responsive menu, Overview, English and French) done · Automated tests · Simulator; final global review next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
 | 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
 | Named reading profiles | Planned |
 
@@ -233,6 +234,7 @@ device.
 | After KOReader Sync re-enabled | 5,560,816 B (+21,200 B), OTA headroom 992,784 B | not rebuilt yet |
 | After R3 keyboard | 5,562,592 B (+1,776 B), OTA headroom 991,008 B | not rebuilt yet |
 | After R3 SD card error and web portal | 5,568,080 B (+5,488 B: web pages 5,331 B gzip), OTA headroom 985,520 B | 5,592,562 B (static RAM 134,340 B) |
+| After the bilingual web portal (English and French) | 5,582,528 B (+14,448 B: French dictionary 9,753 B and language runtime 1,349 B gzip), OTA headroom 971,072 B, static RAM unchanged | 5,607,086 B (+14,524 B), static RAM unchanged |
 | OTA slot headroom (6,553,600 B slot) | 985,520 B | 961,038 B |
 | Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 
@@ -244,18 +246,21 @@ headroom on the EEGO A4, and lot 6 adds nothing to the EEGO A4 build.
 
 The interface supports English (reference and fallback) and French, both built in (from
 `beta`). Every OrbitInk Next
-string is translated into both before a lot is counted as done. The web portal must also be
-available in English and French (owner's decision, 12 December 2026, part of R3): default
-to the reader's language, switch from the portal, English as reference and fallback. In
-development; until it lands the portal is in English only.
+string is translated into both before a lot is counted as done. The web portal is in
+English and French too (owner's decision, 12 December 2026, part of R3): it follows the
+reader's language, has an EN / FR switch, keeps English as reference and fallback, and
+uses one shared French dictionary instead of copies of the pages
+([localization policy](docs/development/localization-policy.md#web-portal)).
 
 ## Tests
 
 - Native suite (CTest): 2,629 of 2,629 pass; the 25 failures that already existed are
-  fixed and explained in [docs/orbitink-next/tests-natifs.md](docs/orbitink-next/tests-natifs.md).
+  fixed and explained in [docs/orbitink-next/tests-natifs.md](docs/orbitink-next/tests-natifs.md);
+  `I18nScopedLanguageTest` added for the web portal's per-request language.
 - Simulator smoke test passes on the EEGO A4 profile after every step; integration
   scenarios (Home, local books, catalog) pass except `catalog_sort_filter`, which already
-  failed before and is explained in the coming audit. Translation completeness test.
+  failed before and is explained in the coming audit. Translation completeness tests for
+  the reader and for the web portal (`scripts/test_web_i18n.py`).
 - Simulator runs on the EEGO A4 and Metalio E-Ink 4 Plus profiles, with a mock BookOrbit
   server.
 - No physical validation yet: each lot document lists what must be checked on a device.

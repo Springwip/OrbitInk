@@ -89,7 +89,10 @@ Every page has a dark sidebar on the left (from 900 px wide; below that, a heade
 with a menu button that opens the same list): **Overview**, **Library / files**,
 **Home screen**, **Fonts**, **Diagnostics** (the Diagnostics card of the Overview)
 and **Settings**. The bottom of the sidebar names the connected reader and whether
-it is on your network or its own hotspot. The sections below keep the former tab
+it is on your network or its own hotspot. The portal opens in the reader's language
+(English or French); the **EN / FR** buttons above the reader's name switch the portal
+only, and your browser remembers the choice. Settings names and other texts sent by
+the reader follow the portal's language too. The sections below keep the former tab
 names: Home is the Overview and File Manager is Library / files.
 
 ### Home

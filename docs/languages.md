@@ -15,6 +15,10 @@ You can still install an edited translation from your SD card, as described belo
 translation installed this way that lacks a text falls back to the built-in French,
 then to English.
 
+The web portal is also in English and French. It follows the reader's language; the
+**EN / FR** buttons in its sidebar (or its mobile menu) switch the portal alone and are
+remembered by your browser.
+
 Hyphenation packs help split long words at the end of a line. They follow the
 book's language, independently of your menu language, and are not limited to
 English and French.

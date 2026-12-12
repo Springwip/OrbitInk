@@ -35,7 +35,7 @@ validation matérielle.
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
 | 10 | Clavier (lettres, symboles, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 50c8b09 |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous (erreur carte SD comprise) | 213c11d |
-| 14 | Portail web (Vue d'ensemble, barre latérale, en-tête et menu mobiles, bureau / tablette / mobile) | Conforme, écarts listés ci-dessous ; autres pages du portail dans le nouveau cadre | (ce lot) |
+| 14 | Portail web (Vue d'ensemble, barre latérale, en-tête et menu mobiles, bureau / tablette / mobile) | Conforme, écarts listés ci-dessous ; autres pages du portail dans le nouveau cadre ; anglais et français | cb44a65, portail bilingue (ce lot) |
 
 ### 01 — Accueil
 
@@ -517,7 +517,7 @@ récente (journal de synchro réel, icônes synchro / statistiques / erreur, heu
 navigateur) et état de l'appareil en 64 : 36 sur bureau, empilés sinon, puis le bouton
 « Export system report » (génère le rapport puis le télécharge, comme avant). Aucun
 cadriciel, aucune ressource externe ; icônes R3 en masques CSS dans `/style.css` (servi
-une fois et mis en cache). Portail en anglais, comme le reste du portail.
+une fois et mis en cache). Portail bilingue anglais / français (voir ci-dessous).
 
 Écarts justifiés :
 
@@ -546,4 +546,38 @@ inchangée, réserve OTA 985 520 o ; Metalio 5 592 562 o, réserve 961 038 o.
 
 À valider sur appareil : ouverture du portail depuis un téléphone et un ordinateur, menu
 mobile, export du rapport, temps de chargement des pages sur le Wi-Fi réel.
+
+**Portail bilingue (décision de Joel du 12/12/2026, 17:05Z).** Captures :
+`14-portal-i18n-desktop.png`, `14-portal-i18n-tablet-mobile.png`,
+`14-portal-i18n-pages-fr.png` (portail réel du simulateur, Chromium, 1280 / 768 / 390 px,
+anglais et français). Les pages restent écrites une seule fois, en anglais (référence et
+secours) ; un dictionnaire français partagé (`web/i18n/fr.json`, ~500 entrées dont des
+motifs `{}` pour les textes construits autour d'une valeur) est servi une fois en gzip à
+`/lang/fr.json` et appliqué par un moteur commun (`web/assets/i18n.js`, servi à
+`/i18n.js`, mis en cache) à tous les textes, libellés, boutons, boîtes de dialogue et
+messages ajoutés ensuite par les scripts. Langue par défaut : celle de la liseuse
+(`/api/status`) ; boutons EN / FR dans la barre latérale (et le menu mobile), choix gardé
+par le navigateur sans changer la langue de la liseuse. Les textes envoyés par la liseuse
+(noms et options des réglages…) suivent la langue du portail grâce à
+`I18n::ScopedLanguage`, propre à la tâche du serveur web. Sans `/i18n.js` ou sans
+dictionnaire, le portail reste en anglais et fonctionne. Vérifié : aucun texte anglais
+restant sur les cinq pages en français (relevé automatique Playwright sur le portail réel),
+aucun défilement horizontal à 1280 / 768 / 390 px, aucune nouvelle erreur de console,
+langue de la liseuse détectée, bascule EN ↔ FR (réglages renvoyés en français par la
+liseuse). Page Fichiers affichée 84 ms après le début du chargement en français sur le
+simulateur (DOM prêt à 47 ms ; la page reste masquée au plus 1,5 s le temps de traduire).
+Restent anglais par choix : la signature « Your reading. In sync. » (anglaise aussi sur la
+liseuse), les noms de fichiers et de dossiers, les identifiants techniques, et le bouton
+de choix de fichier que le navigateur dessine dans sa propre langue.
+
+Coût mesuré : dictionnaire 9 753 o et moteur 1 349 o compressés, environ 430 o par page
+(bouton de langue, secours), soit +13 871 o de ressources web ; A4 firmware.bin
+5 582 528 o (+14 448 o), réserve OTA 971 072 o, RAM statique inchangée (129 368 o) ;
+Metalio 5 607 086 o (+14 524 o), réserve 946 514 o, RAM statique inchangée (134 340 o).
+Aucune RAM de la liseuse pour la traduction : le dictionnaire est analysé par le
+navigateur.
+
+Tests : `scripts/test_web_i18n.py` (couverture du français : textes HTML, libellés,
+messages des scripts, erreurs ; bonne forme du dictionnaire) et test natif
+`I18nScopedLanguageTest` (langue par requête, sans effet sur les autres tâches).
 

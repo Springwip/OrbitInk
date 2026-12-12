@@ -287,6 +287,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   menu button below 900 px, and an Overview with battery, library and BookOrbit cards,
   recent sync activity with icons, device status and an Export system report button. Every
   page, route and existing action is kept.
+- The web portal is in English and French. It opens in the reader's language, an EN / FR
+  switch in the sidebar changes the portal only (remembered by the browser), and every
+  menu, page, button, setting, error message and notification is translated, including
+  the setting names sent by the reader. English stays the fallback: if the French texts
+  cannot load, the portal keeps working in English.
 - KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
   Server, the Sync Progress quick action and the reader's sync entries sync progress with a
   KOReader-compatible server, so the reader keeps working alongside KOReader devices.

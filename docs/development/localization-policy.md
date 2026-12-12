@@ -121,7 +121,47 @@ French first. This is not planned while English and French are built in.
 
 ## Web portal
 
-The web portal is not translated yet. Planned approach: mark its text in `web/`
-sources, serve one compressed dictionary per language, and pick the reader's current
-language. The estimated cost is 15 to 25 KB of flash for English and French. Until
-then, the portal is English only and this is a known limitation.
+The web portal is available in English and French (owner's decision, 12 December 2026,
+part of R3).
+
+- **English is the pages themselves.** `web/templates/` and `web/pages/` are written in
+  English, which stays the reference and the fallback. The HTML is never duplicated per
+  language.
+- **One shared French dictionary.** `web/i18n/fr.json` maps each English text to its
+  French text. A key containing `{}` is a pattern for a text built around a value (a
+  count, a file name, an error); the captured values are translated in turn when the
+  dictionary knows them. The generic `{}, {}` pattern must stay last. The build
+  (`scripts/build_web.py`) compresses it and the firmware serves it once at
+  `/lang/fr.json?v=<hash>`, cached by the browser.
+- **One shared runtime.** `web/assets/i18n.js` (served at `/i18n.js`, cached) translates
+  every text node, the `placeholder`, `title`, `aria-label` and `alt` labels, button
+  values and native dialogs, including the text that page scripts add later (a
+  `MutationObserver`). Elements marked `translate="no"` (file and folder names,
+  breadcrumbs, the language buttons, the brand line) and `script`, `style`, `textarea`,
+  `code` and `pre` are left alone. If `/i18n.js` or the dictionary cannot load, the
+  portal stays in English and keeps working.
+- **Language choice.** By default the portal follows the reader's language
+  (`language` in `/api/status`). The **EN / FR** switch in the sidebar (or the mobile
+  menu) stores the choice in the browser (`localStorage` and the `orbitink_lang`
+  cookie) without changing the reader's language. A French page stays hidden until
+  translated (at most 1.5 s), so English never flashes first.
+- **Texts sent by the reader.** Setting names, options and other device texts in API
+  answers come from the firmware's own EN/FR tables: the server answers in the page's
+  language through `I18n::ScopedLanguage`, which overrides `tr()` for the web server
+  task only (thread-local) and never touches the reader's own language.
+- **Not translated on purpose.** The brand line ("Your reading. In sync.", English on
+  the reader too), file and folder names, technical identifiers (reset reasons, paths,
+  versions) and the browser's own file-picker button, which the browser draws in its
+  own language.
+
+Checks: `python3 scripts/test_web_i18n.py` fails when a visible HTML text, label or a
+literal message passed to the portal's message helpers (dialogs, toasts, status lines,
+errors) has no French translation, or when a dictionary entry is malformed. The native
+test `I18nScopedLanguageTest` checks the per-request language. Every change to `web/`
+adds its French text to `web/i18n/fr.json` in the same commit, and is checked in both
+languages on desktop, tablet and mobile widths.
+
+Cost on the EEGO A4: about 14 KB of application flash (dictionary 9.8 KB and runtime
+1.3 KB compressed, about 0.4 KB per page for the language switch and the fallback, and
+the server code), no static RAM. The dictionary is parsed in the browser, not on the
+reader.
