@@ -236,7 +236,8 @@ device.
 | After R3 SD card error and web portal | 5,568,080 B (+5,488 B: web pages 5,331 B gzip), OTA headroom 985,520 B | 5,592,562 B (static RAM 134,340 B) |
 | After the bilingual web portal (English and French) | 5,582,528 B (+14,448 B: French dictionary 9,753 B and language runtime 1,349 B gzip), OTA headroom 971,072 B, static RAM unchanged | 5,607,086 B (+14,524 B), static RAM unchanged |
 | After the R3 global review (BookOrbit catalog sections named in the reader's language) | 5,582,848 B (+320 B), OTA headroom 970,752 B, static RAM 129,376 B | 5,607,426 B (+340 B), static RAM 134,356 B |
-| OTA slot headroom (6,553,600 B slot) | 985,520 B | 961,038 B |
+| P9: one printf engine and one scanf engine instead of five (newlib wrappers, same output) | 5,550,048 B (−32,800 B), OTA headroom 1,003,552 B, static RAM 129,376 B | 5,580,538 B (−26,888 B), OTA headroom 973,062 B, static RAM 134,356 B |
+| OTA slot headroom (6,553,600 B slot) | 1,003,552 B | 973,062 B |
 | Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.

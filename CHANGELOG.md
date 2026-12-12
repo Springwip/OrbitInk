@@ -274,6 +274,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   the EEGO A4 and 250 KB on the Metalio 4 Plus.
 - Only the built-in reading family in use stays in PSRAM: switching between Lexend Deca
   and Bitter, or to an SD-card font, releases the other one.
+- The firmware links one text-formatting engine and one number-reading engine instead of
+  five. Logs, dates, the clock and Diagnostics read exactly as before. This frees about
+  33 KB on the EEGO A4 and 27 KB on the Metalio 4 Plus.
 - With the BookOrbit theme on touch, the on-screen keyboard follows R3: the status bar, a
   back arrow and the title in the display font, an outlined text field, larger outlined keys
   at the bottom of the screen and a black Done key. Digits move to the ?123 page; Shift,

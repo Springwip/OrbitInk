@@ -22,7 +22,9 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 | P1. Lexend Deca compressée en flash | 5 629 216 o | −103 024 o | 924 384 o | 129 360 o (+16) | 5 711 160 o (−102 992) |
 | P2. Bitmaps Inter compressées | 5 539 616 o | −89 600 o | 1 013 984 o | 129 360 o (0) | 5 562 132 o (−149 028) |
 | KOReader Sync réactivé | 5 560 816 o | +21 200 o | 992 784 o | 129 360 o (0) | 5 585 306 o (+23 174) |
-| **Total depuis R3 Diagnostics** | **5 560 816 o** | **−692 736 o** | **992 784 o** | **−80 o** | **réserve 968 294 o** |
+| Fin de R3 : clavier, écrans de démarrage, portail bilingue, revue globale (cc7d1ef, pour mémoire) | 5 582 848 o | +22 032 o | 970 752 o | 129 376 o (+16) | 5 607 426 o (+22 120) |
+| P9. Un seul moteur printf/scanf | 5 550 048 o | −32 800 o | 1 003 552 o | 129 376 o (0) | 5 580 538 o (−26 888) |
+| **Total depuis R3 Diagnostics** | **5 550 048 o** | **−703 504 o** | **1 003 552 o** | **−64 o** | **réserve 973 062 o** |
 
 ## Étape 1 : Bitter sur la carte SD
 
@@ -399,3 +401,55 @@ Réserve OTA : 992 784 o sur l'A4, 968 294 o sur la Metalio. L'objectif d'1 Mio
 (1 048 576 o) sera atteint avec P9 (printf unique, ≈ −33 Ko) et P10 (chargement des
 langues depuis la SD retiré, ≈ −47 Ko) sur les deux appareils.
 
+
+## P9 : un seul moteur printf et un seul moteur scanf (A4 et Metalio)
+
+Autorisé par Joel le 12/12 (14:11Z), fait pendant l'audit. Étude :
+`etudes-structurelles.md`, section 3.
+
+### Ce qui change
+
+newlib liait cinq moteurs de formatage, chacun tiré par une famille d'appelants. Le
+fichier `src/platform/libc_single_format_engine.c` et quatre options `-Wl,--wrap` dans
+`[base]` de `platformio.ini` redirigent trois d'entre eux vers les deux moteurs gardés :
+
+| Moteur retiré | Remplacé par | Appelants |
+| --- | --- | --- |
+| `_svfiprintf_r` (chaînes, entiers) | `_svfprintf_r` (chaînes, flottants), déjà présent pour `snprintf` | `strftime` |
+| `__ssvfscanf_r` (scanf avec flottants) | `__ssvfiscanf_r` (scanf entiers), déjà présent pour `tzset` | `sscanf` (licences LCP, catalogue, journal de synchro…) |
+| `_vfprintf_r` et `vfprintf` (sortie FILE*) | `vsnprintf` dans un tampon de 128 o sur la pile (tampon exact sur le tas au-delà), puis `fwrite` | journaux IDF, `printf` de `heap_caps`, `fprintf` d'expat |
+
+Pourquoi c'est sans effet visible :
+- les deux moteurs `printf` viennent du même source newlib ; la variante « i » est la
+  même compilée sans flottants, donc les formats entiers sortent à l'identique ;
+- tous les `sscanf` de `src/`, `lib/` et du SDK n'utilisent que `%d %u %x %s %lld %lu %n`
+  (relevé refait le 12/12 : `%2d`, `%4d`, `%2x`, `%7s`, `%31s`, `%47s`…), jamais de flottant ;
+- un message plus long que 127 caractères est formaté dans un tampon exact puis libéré ;
+  si cette allocation échoue, le message est abandonné, jamais tronqué.
+
+Le simulateur n'utilise pas newlib : le fichier est exclu de `[simulator-base]`.
+
+### Mesures
+
+| Mesure | Avant (cc7d1ef) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 582 848 o | 5 550 048 o | −32 800 o |
+| RAM statique A4 | 129 376 o | 129 376 o | 0 |
+| Metalio 4 Plus (app) | 5 607 426 o | 5 580 538 o | −26 888 o |
+| RAM statique Metalio | 134 356 o | 134 356 o | 0 |
+
+Réserve OTA : 1 003 552 o sur l'A4, 973 062 o sur la Metalio.
+
+La map de l'A4 confirme que `_svfiprintf_r` est écarté par l'éditeur de liens (adresse
+0), que `__ssvfscanf_r` et `_vfprintf_r` ne sont plus liés, et que seuls `_svfprintf_r` et
+`__ssvfiscanf_r` restent.
+
+Pile : jusqu'à 128 o de plus le temps d'un `printf` (journaux IDF), sur la tâche qui écrit.
+
+### À valider sur l'appareil
+
+- Journaux série au démarrage et pendant la connexion Wi-Fi : messages complets, pas de
+  ligne coupée, horodatages corrects.
+- Export Diagnostics (Réglages > Diagnostics > Exporter) : rapport complet et lisible.
+- Horloge de la barre d'état et dates des statistiques (`strftime`) inchangées.
+- Ouverture d'un livre protégé LCP et synchro BookOrbit (lecture des dates par `sscanf`).
