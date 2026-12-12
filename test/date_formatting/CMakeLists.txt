@@ -26,7 +26,8 @@ add_executable(date_formatting DateFormattingTest.cpp
 target_include_directories(date_formatting PRIVATE ${REPO_ROOT}/test/language_cache/stubs
   ${REPO_ROOT}/lib/LanguageCache ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory
   ${REPO_ROOT}/include ${GENERATED_I18N})
-target_compile_definitions(date_formatting PRIVATE SIMULATOR)
+# German dates come from an SD-card language install: build the installer (I18n.h).
+target_compile_definitions(date_formatting PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1)
 target_compile_features(date_formatting PRIVATE cxx_std_20)
 target_compile_options(date_formatting PRIVATE -UNDEBUG)
 add_test(NAME date_formatting COMMAND ${Python3_EXECUTABLE}

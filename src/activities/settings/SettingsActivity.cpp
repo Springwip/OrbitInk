@@ -78,6 +78,10 @@
 
 namespace fui = freeink::ui;
 
+// Downloaded interface languages are installed by the SD-card language installer (I18n.h).
+static_assert(!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS || ORBITINK_SD_UI_LANGUAGES,
+              "ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS needs ORBITINK_SD_UI_LANGUAGES");
+
 namespace {
 // Download Languages lists only the languages this repository publishes packs for
 // (isLanguagePublished, generated from lib/I18n/translations). Rows map to the frozen

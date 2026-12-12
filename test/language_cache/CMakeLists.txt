@@ -43,7 +43,8 @@ add_dependencies(I18nIntegrationTool LanguageTestSchema)
 target_include_directories(I18nIntegrationTool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${LANGUAGE_GENERATED} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
   ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
-target_compile_definitions(I18nIntegrationTool PRIVATE SIMULATOR CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BENCHMARK CROSSINK_LANGUAGE_BACKEND_PSRAM)
+# The SD-card language installer is not in the OrbitInk firmware (I18n.h); its tests build it.
+target_compile_definitions(I18nIntegrationTool PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1 CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BENCHMARK CROSSINK_LANGUAGE_BACKEND_PSRAM)
 target_compile_features(I18nIntegrationTool PRIVATE cxx_std_20)
 target_compile_options(I18nIntegrationTool PRIVATE -Wall -Wextra -Werror)
 add_test(NAME I18nIntegrationTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration_test.py
@@ -97,3 +98,19 @@ target_compile_features(I18nScopedLanguageTest PRIVATE cxx_std_20)
 target_compile_options(I18nScopedLanguageTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_link_libraries(I18nScopedLanguageTest PRIVATE Threads::Threads)
 add_test(NAME I18nScopedLanguageTest COMMAND I18nScopedLanguageTest)
+
+# Firmware configuration: built-in languages only, SD-card YAML files ignored.
+add_executable(I18nBuiltinOnlyTest I18nBuiltinOnlyTest.cpp
+  ${REPO_ROOT}/lib/I18n/I18n.cpp ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp
+  ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp
+  ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
+add_dependencies(I18nBuiltinOnlyTest LanguageTestSchemaFr)
+target_include_directories(I18nBuiltinOnlyTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
+  ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(I18nBuiltinOnlyTest PRIVATE SIMULATOR)
+target_compile_features(I18nBuiltinOnlyTest PRIVATE cxx_std_20)
+target_compile_options(I18nBuiltinOnlyTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+add_test(NAME I18nBuiltinOnlyEnglishTest COMMAND I18nBuiltinOnlyTest EN EN)
+add_test(NAME I18nBuiltinOnlyFrenchTest COMMAND I18nBuiltinOnlyTest FR FR)
+add_test(NAME I18nBuiltinOnlyInstalledGermanTest COMMAND I18nBuiltinOnlyTest DE EN)

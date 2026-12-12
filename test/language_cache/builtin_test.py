@@ -35,7 +35,7 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
             command += ["--builtin-langs", setting]
         subprocess.run(command, check=True, capture_output=True)
         binary = build / "i18n"
-        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-DSIMULATOR", "-Wall", "-Wextra", "-Werror",
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-DSIMULATOR", "-DORBITINK_SD_UI_LANGUAGES=1", "-Wall", "-Wextra", "-Werror",
                         *["-I" + str(p) for p in [root / "test/language_cache/stubs", build, root / "lib/I18n",
                           root / "lib/LanguageCache", root / "lib/AssetCacheStorage", root / "lib/HalFlashPartition", root / "lib/Memory"]],
                         str(root / "test/language_cache/I18nIntegrationTool.cpp"), str(root / "lib/I18n/I18n.cpp"),
