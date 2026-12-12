@@ -252,7 +252,7 @@ Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::I
   drawButton(renderer, button, action, true);
   return button;
 }
-void drawBrandScreen(const GfxRenderer& renderer, const char* state) {
+void drawBrandScreen(const GfxRenderer& renderer, const char* state, const char* detail) {
   // R3 13-system. The Metalio does not scale the A4 rows: it centres the block in its taller
   // screen, so each device has its own rows (box top, height, baseline).
 #if ORBITINK_UI_DENSITY_HIGH
@@ -275,6 +275,21 @@ void drawBrandScreen(const GfxRenderer& renderer, const char* state) {
   if (state && state[0]) {
     drawText(renderer, UI_12_FONT_ID, Rect{kMargin, kStateTop, width, kStateH}, kStateBase, state, Align::Center,
              EpdFontFamily::BOLD);
+  }
+  if (!detail || !detail[0]) return;
+  // The explanation fills the band between the tagline and the state, in the body font, or
+  // the small font when it needs more lines than the band holds: it is never cut.
+  const int bandTop = kTagTop + kTagH + r3(12);
+  const int bandBottom = kStateTop - r3(12);
+  for (const int fontId : {UI_10_FONT_ID, SMALL_FONT_ID}) {
+    const int lineHeight = std::max(1, renderer.getLineHeight(fontId));
+    const int maxLines = std::max(1, (bandBottom - bandTop) / lineHeight);
+    const auto lines = renderer.wrappedText(fontId, detail, width, maxLines + 1);
+    if (static_cast<int>(lines.size()) > maxLines && fontId != SMALL_FONT_ID) continue;
+    const int shown = std::min(static_cast<int>(lines.size()), maxLines);
+    int y = bandTop + (bandBottom - bandTop - shown * lineHeight) / 2;
+    for (int i = 0; i < shown; ++i, y += lineHeight) renderer.drawCenteredText(fontId, y, lines[i].c_str());
+    return;
   }
 }
 

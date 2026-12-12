@@ -75,7 +75,9 @@ Rect drawEmptyState(const GfxRenderer& renderer, int top, const freeink::Icon& i
 // The R3 brand screen (13-system): the official mark in its 184 px square (228 on the
 // Metalio), the ORBITINK wordmark, the tagline and, when given, the boot state near the
 // bottom. Boot and the default sleep screen use it with the BookOrbit theme on touch.
-void drawBrandScreen(const GfxRenderer& renderer, const char* state);
+// `detail`, when given, explains the state (13-system error: what failed and what to do),
+// centred between the tagline and the state line.
+void drawBrandScreen(const GfxRenderer& renderer, const char* state, const char* detail = nullptr);
 // Whether boot and sleep follow R3: the BookOrbit theme on a touch reader, like the screens.
 bool brandScreenApplies(bool hasTouch);
 }  // namespace OrbitInkUi
