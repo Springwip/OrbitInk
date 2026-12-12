@@ -8,6 +8,7 @@
 #include <ctime>
 
 #include "AppCapabilities.h"
+#include "CrossPointSettings.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
@@ -68,7 +69,14 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
   const BookOrbitHomeModel& model = context.model;
   const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
+#if CROSSINK_DEVICE_METALIO_EINK4PLUS
   const bool online = hasActiveStationWifiConnection();
+#else
+  // The A4 joins Wi-Fi only for a sync or a download, so being offline is its normal
+  // state, not news: the line just says when the last sync was (as its status bar shows
+  // no Wi-Fi icon).
+  const bool online = true;
+#endif
   const freeink::Icon* icon = &ORBITINK_ICON(success);
   char text[80];
   if (!model.hasAccount) {
@@ -78,12 +86,15 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
     icon = online ? &ORBITINK_ICON(info) : &ORBITINK_ICON(wifi_off);
     snprintf(text, sizeof(text), "%s", tr(STR_HOME_NOT_SYNCED));
   } else {
-    const time_t at = static_cast<time_t>(snapshot->generatedAt);
-    const time_t now = time(nullptr);
+    // The system clock runs in UTC: shift both instants by the clock's UTC offset setting
+    // (quarter-hours biased by 48), as the status bar does, before splitting them.
+    const time_t offset = static_cast<time_t>(static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+    const time_t at = static_cast<time_t>(snapshot->generatedAt) + offset;
+    const time_t now = time(nullptr) + offset;
     struct tm when = {};
     struct tm today = {};
-    localtime_r(&at, &when);
-    localtime_r(&now, &today);
+    gmtime_r(&at, &when);
+    gmtime_r(&now, &today);
     char clock[8];
     snprintf(clock, sizeof(clock), "%02d:%02d", when.tm_hour, when.tm_min);
     char moment[32];
