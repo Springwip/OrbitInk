@@ -35,7 +35,8 @@
 // Off by default: OrbitInk builds English and French into the firmware and publishes no
 // language catalog (docs/development/localization-policy.md). With it off, the Settings
 // row is hidden, What's New never offers a language download, and the language list it
-// opens only switches between built-in languages. SD-card YAML files still work.
+// opens only switches between built-in languages. Interface languages from the SD card are
+// not in the firmware either (ORBITINK_SD_UI_LANGUAGES in lib/I18n/I18n.h).
 // Hyphenation pack downloads are not affected.
 #ifndef ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
 #define ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS 0

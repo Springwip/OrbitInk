@@ -186,9 +186,6 @@ struct Input {
   void suppressNextPowerRelease() {}
   void suppressNextPowerConfirmRelease() {}
 };
-struct XtcReaderChapterSelectionActivity {
-  XtcReaderChapterSelectionActivity(Renderer&, Input&, Book*, uint32_t) {}
-};
 bool failChapterAllocation = false;
 template <typename T, typename... Args> std::unique_ptr<T> makeUniqueNoThrow(Args&&... args) {
   if (failChapterAllocation) return {};
@@ -200,8 +197,15 @@ void drawToast(Renderer&, const char*) {}
 void delay(unsigned long duration) { now += duration; }
 struct SyncPending { static constexpr uint8_t STATS_BIT = 1; };
 struct PendingSync { void mark(const std::string&, uint8_t) {} };
+// Daily minutes (R3 Statistics) and the end-of-session summary each get every committed
+// session once; their storage is covered by their own tests.
+namespace ReadingDailyMinutes {
+uint32_t recordedSeconds = 0;
+void recordSession(uint32_t seconds) { recordedSeconds += seconds; }
+}  // namespace ReadingDailyMinutes
 struct ReaderState {
   PendingSync pendingSync;
+  uint32_t summarySeconds = 0;
   Book* epub = &book;
   Book* xtc = &book;
   bool section = true, activeFootnotePreview = false;
@@ -243,65 +247,12 @@ struct EpubReaderActivity : ReaderState {
   void refreshCachedTimeLeftEstimate() {}
   void resumeReadingPaceTimer(const char*) {}
 };
-struct XtcReaderActivity : ReaderState {
-  void syncStatsTrackingState();
-  void commitReadingStats();
-  void finalizeReadingStatsOnExit();
-  void applyBookStatsEditsFromDisk();
-  void onFrontlightPanelClosed();
-  bool currentPageReadingSecondsForStats(uint32_t&, const char*) const;
-  void recordCurrentPageReadingTime(const char*, bool=false);
-  void flushDeferredReadingStats(bool = true);
-  void startDailyReadingInterval();
-  void resumeReadingStatsTimer(const char*);
-  void pauseReadingStatsTimer(const char*);
-  void openChapterSelection();
-  uint32_t currentPage = 0;
-  Renderer& renderer = ::renderer;
-  Input mappedInput;
-  int chapterStarts = 0;
-  template <typename Callback> void startActivityForResult(
-      std::unique_ptr<XtcReaderChapterSelectionActivity>, Callback) {
-    assert(pageShownAtMs == 0);
-    ++chapterStarts;
-  }
-};
 '''
 
 CASES = r'''
-void checkXtcChapterFailureStats() {
-  SETTINGS.enabled = true;
-  for (bool fromMenu : {false, true}) {
-    for (bool unavailable : {false, true}) {
-      now = 10000;
-      XtcReaderActivity reader;
-      if (fromMenu) reader.pauseReadingStatsTimer("reader_menu");
-      book.chapters = !unavailable;
-      failChapterAllocation = !unavailable;
-      reader.openChapterSelection();
-      assert(reader.chapterStarts == 0);
-      assert(reader.sessionReadingSeconds == 120);
-      assert(reader.dailyReadingSession.recordedSeconds == 9);
-      assert(reader.dailyReadingSession.accepts == 1);
-      assert(reader.pageShownAtMs == now);
-      assert(reader.updates == 1);
-      now += 3000;
-      reader.pauseReadingStatsTimer("exit");
-      assert(reader.sessionReadingSeconds == 123);
-      assert(reader.dailyReadingSession.recordedSeconds == 12);
-    }
-  }
-  book.chapters = true;
-  failChapterAllocation = false;
-  now = 10000;
-  XtcReaderActivity reader;
-  reader.openChapterSelection();
-  assert(reader.chapterStarts == 1 && reader.sessionReadingSeconds == 120);
-  assert(reader.dailyReadingSession.recordedSeconds == 9);
-}
-
 template <typename Reader> void checkStats(bool globalToggle) {
   SETTINGS.enabled = true;
+  ReadingDailyMinutes::recordedSeconds = 0;
   Reader reader;
   if (globalToggle) SETTINGS.enabled = false;
   else reader.bookStatsEnabled = false;
@@ -317,6 +268,7 @@ template <typename Reader> void checkStats(bool globalToggle) {
   assert(reader.stats.startDate.value == 1);
   assert(reader.dailyReadingSession.recordedSeconds == 9 && reader.dailyReadingSession.accepts == 1);
   assert(reader.dailyReadingSession.lastSessionSeconds == 120);
+  assert(ReadingDailyMinutes::recordedSeconds == 120 && reader.summarySeconds == 120);
   assert(reader.dailyReadingSession.resets == 1 && reader.dailyReadingSession.starts == 1);
   reader.syncStatsTrackingState();
   assert(reader.stats.totalReadingSeconds == 220);
@@ -336,6 +288,7 @@ template <typename Reader> void checkStats(bool globalToggle) {
   assert(reader.stats.startDate.value == 1);
   assert(reader.dailyReadingSession.recordedSeconds == 69 && reader.dailyReadingSession.accepts == 2);
   assert(reader.dailyReadingSession.lastSessionSeconds == 60);
+  assert(ReadingDailyMinutes::recordedSeconds == 180 && reader.summarySeconds == 180);
   now = 10000;
 }
 
@@ -460,24 +413,6 @@ template <typename Reader> void checkFailedSaveSurvivesReload(bool globalFailure
   assert(Stats::diskBook.totalReadingSeconds == 220 && Stats::diskGlobal.totalReadingSeconds == 220);
 }
 
-void checkXtcStatsScreenReturn() {
-  SETTINGS.enabled = true;
-  resetDisk();
-  XtcReaderActivity reader;
-  reader.sessionReadingSeconds = 120;
-  reader.pageShownAtMs = 0;
-  Stats::diskBook = reader.stats;
-  Stats::diskBook.totalReadingSeconds = 220;  // Preview copy with the session.
-  Stats::diskBook.startDate.value = 7;
-  Stats::diskGlobal.completedBooks = 3;
-  Stats::diskGlobal.totalReadingSeconds = 999;
-  reader.applyBookStatsEditsFromDisk();
-  assert(reader.stats.totalReadingSeconds == 100 && reader.stats.startDate.value == 7);
-  assert(reader.globalStats.completedBooks == 3 && reader.globalStats.totalReadingSeconds == 100);
-  reader.finalizeReadingStatsOnExit();
-  assert(Stats::diskBook.totalReadingSeconds == 220);
-}
-
 void checkTtfOptionsExit() {
   for (bool changed : {false, true}) {
     for (bool unwound : {false, true}) {
@@ -537,26 +472,17 @@ int main(int argc, char**) {
   } else {
     for (bool global : {false, true}) {
       checkStats<EpubReaderActivity>(global);
-      checkStats<XtcReaderActivity>(global);
     }
     checkThresholds<EpubReaderActivity>();
-    checkThresholds<XtcReaderActivity>();
     checkIdleAndFailure<EpubReaderActivity>();
-    checkIdleAndFailure<XtcReaderActivity>();
     checkDailyRecordFailure<EpubReaderActivity>();
-    checkDailyRecordFailure<XtcReaderActivity>();
     checkExitAfterToggle<EpubReaderActivity>();
-    checkExitAfterToggle<XtcReaderActivity>();
     for (bool reset : {false, true}) {
       checkPanelReload<EpubReaderActivity>(reset);
-      checkPanelReload<XtcReaderActivity>(reset);
     }
     for (bool globalFailure : {false, true}) {
       checkFailedSaveSurvivesReload<EpubReaderActivity>(globalFailure);
-      checkFailedSaveSurvivesReload<XtcReaderActivity>(globalFailure);
     }
-    checkXtcStatsScreenReturn();
-    checkXtcChapterFailureStats();
     checkEpubResetSnapshot();
   }
 }
@@ -574,7 +500,7 @@ def main():
     methods += method(session, "void importBookStatsEdits(")
     methods += method(session, "void refreshGlobalStatsAfterOverlay(")
     methods += method("src/activities/reader/ReadingStatsUtils.cpp", "bool readingStatsIntervalSeconds(")
-    for reader in ("EpubReaderActivity", "XtcReaderActivity"):
+    for reader in ("EpubReaderActivity",):
         path = f"src/activities/reader/{reader}.cpp"
         for name, result in (("syncStatsTrackingState", "void"),
                              ("currentPageReadingSecondsForStats", "bool"),
@@ -584,14 +510,8 @@ def main():
                              ("finalizeReadingStatsOnExit", "void"),
                              ("onFrontlightPanelClosed", "void")):
             methods += method(path, f"{result} {reader}::{name}(")
-        if reader == "XtcReaderActivity":
-            for name in ("openChapterSelection", "pauseReadingStatsTimer", "resumeReadingStatsTimer"):
-                methods += method(path, f"void {reader}::{name}(")
-            methods += method(path, f"void {reader}::commitReadingStats()")
-            methods += method(path, f"void {reader}::applyBookStatsEditsFromDisk()")
-        else:
-            methods += method(path, "void EpubReaderActivity::commitReadingStatsSession()")
-            methods += method(path, "void EpubReaderActivity::onFrontlightPanelOpened()")
+        methods += method(path, "void EpubReaderActivity::commitReadingStatsSession()")
+        methods += method(path, "void EpubReaderActivity::onFrontlightPanelOpened()")
     with tempfile.TemporaryDirectory(prefix="crossink-reader-transitions-") as directory:
         source = Path(directory) / "transitions.cpp"
         binary = Path(directory) / "transitions"

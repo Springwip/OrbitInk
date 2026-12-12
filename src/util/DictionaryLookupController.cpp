@@ -74,6 +74,9 @@ void DictionaryLookupController::startLookup(const std::string& word, bool recor
   foundWord.clear();
   foundLocation = DictLocation{};
   lookupProgress = 0;
+  indexDone = 0;
+  indexTotal = 0;
+  shownIndexPercent = -1;
   lookupDone = false;
   lookupCancelled = false;
   lookupCancelRequested = false;
@@ -178,6 +181,7 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
       lookupCancelRequested = true;
       owner.requestUpdate();
     }
+    showIndexingProgress();
     return LookupEvent::None;
   }
 
@@ -577,6 +581,36 @@ void DictionaryLookupController::progressCallback(void* ctx, int percent) {
   // Intentionally no requestUpdate() here — popup is a single static frame.
 }
 
+void DictionaryLookupController::indexProgressCallback(void* ctx, const uint32_t done, const uint32_t total) {
+  auto* self = static_cast<DictionaryLookupController*>(ctx);
+  self->indexDone = done;
+  self->indexTotal = total;
+}
+
+void DictionaryLookupController::showIndexingProgress() {
+  const uint32_t total = indexTotal.load();
+  if (total == 0 || lookupCancelRequested) return;
+  const int percent = static_cast<int>(std::min<uint64_t>(100, static_cast<uint64_t>(indexDone.load()) * 100 / total));
+  const unsigned long now = millis();
+  if (shownIndexPercent >= 0 && (percent < shownIndexPercent + 5 || now - lastIndexDrawMs < 1500)) return;
+  // Same overlay as the "Looking up" toast: drawn over the page under the render lock;
+  // the page's next render after the lookup wipes it.
+  RenderLock lock;
+  if (shownIndexPercent < 0) {
+    const Rect popup = GUI.drawPopup(renderer, tr(STR_DICT_INDEXING));
+    indexPopupX = popup.x;
+    indexPopupY = popup.y;
+    indexPopupWidth = popup.width;
+    indexPopupHeight = popup.height;
+    LOG_INF("DICT", "Indexing the dictionary before its first lookup (%lu bytes)", static_cast<unsigned long>(total));
+  }
+  shownIndexPercent = percent;
+  lastIndexDrawMs = now;
+  if (indexPopupWidth > 0) {
+    GUI.fillPopupProgress(renderer, Rect{indexPopupX, indexPopupY, indexPopupWidth, indexPopupHeight}, percent);
+  }
+}
+
 bool DictionaryLookupController::cancelCallback(void* ctx) {
   return static_cast<DictionaryLookupController*>(ctx)->lookupCancelRequested;
 }
@@ -586,6 +620,7 @@ void DictionaryLookupController::runLookup() {
   cbs.ctx = this;
   cbs.onProgress = &DictionaryLookupController::progressCallback;
   cbs.shouldCancel = &DictionaryLookupController::cancelCallback;
+  cbs.onIndexProgress = &DictionaryLookupController::indexProgressCallback;
   const std::string dictionaryPath = Dictionary::readDictPath(cachePath.c_str());
   const auto search = [&](const std::string& path) {
     if (searchingAltForms_) {

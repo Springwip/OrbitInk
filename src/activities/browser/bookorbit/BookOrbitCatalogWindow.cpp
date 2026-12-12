@@ -106,6 +106,12 @@ const char* BookOrbitCatalogWindow::heading(const size_t index) const {
     return nullptr;
   }
   const Entry& entry = entries[index];
+  if (BookOrbitCatalogRows::isRootRow(entry)) {
+    // The root's groups: headed where the group changes.
+    const char* group = BookOrbitCatalogRows::rootGroupHeading(entry);
+    if (index > 0 && BookOrbitCatalogRows::rootGroupHeading(entries[index - 1]) == group) return nullptr;
+    return group;
+  }
   if (entry.type != Entry::Type::BOOK || entry.sectionId.empty()) return nullptr;
   // The first row in memory may go on with a section that began on a page no longer held:
   // it is headed again, which names the section the screen opens on.

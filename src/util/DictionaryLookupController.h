@@ -184,6 +184,17 @@ class DictionaryLookupController {
   std::atomic<bool> lookupCancelRequested = false;
   std::atomic<bool> lookupReadError = false;
 
+  // A dictionary's first lookup can build its quick index (tens of seconds for a large
+  // one): the worker reports the bytes scanned, and the main loop shows them as a progress
+  // bar over the page, at most every 1.5 s and every 5 %, with Back to stop.
+  std::atomic<uint32_t> indexDone = 0;
+  std::atomic<uint32_t> indexTotal = 0;
+  int shownIndexPercent = -1;
+  unsigned long lastIndexDrawMs = 0;
+  int indexPopupX = 0, indexPopupY = 0, indexPopupWidth = 0, indexPopupHeight = 0;
+  void showIndexingProgress();
+  static void indexProgressCallback(void* ctx, uint32_t done, uint32_t total);
+
   void runLookup();
   void handleLookupFailed();
   void showReadError();

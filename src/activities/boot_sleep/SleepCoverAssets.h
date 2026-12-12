@@ -6,11 +6,9 @@
 
 class GfxRenderer;
 class Txt;
-class Xtc;
 
 namespace SleepCoverAssets {
 
-bool prepareXtc(const Xtc& xtc);
 bool prepareTxt(const Txt& txt);
 bool prepareFullCoverForPath(const std::string& bookPath, bool cropped, const GfxRenderer* renderer = nullptr,
                              ImageToneProfile toneProfile = ImageToneProfile::Legacy);

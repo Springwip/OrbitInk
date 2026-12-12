@@ -59,11 +59,10 @@ int parseForkBuild(const char* version) {
   return value;
 }
 
-// Pre-release kinds in the order they ship. FINAL is a version with no marker.
-constexpr int RANK_ALPHA = 1;
-constexpr int RANK_BETA = 2;
+// Pre-release kinds in the order they ship (RANK_ALPHA, RANK_BETA and RANK_FINAL are in the
+// header). FINAL is a version with no marker.
 constexpr int RANK_RC = 3;
-constexpr int RANK_FINAL = 4;
+static_assert(RANK_ALPHA < RANK_BETA && RANK_BETA < RANK_RC && RANK_RC < RANK_FINAL, "release order");
 
 struct PrereleaseMarker {
   const char* word;  // lower case, without the leading '-'
@@ -154,6 +153,12 @@ ParsedVersion parseVersion(const char* version) {
 }  // namespace
 
 bool isComparable(const char* version) { return parseVersion(version).valid; }
+
+int releaseRank(const char* version) {
+  const char* marker = nullptr;
+  size_t wordLength = 0;
+  return findPrerelease(version, &marker, &wordLength);
+}
 
 int compare(const char* latestVersion, const char* currentVersion) {
   const ParsedVersion latest = parseVersion(latestVersion);

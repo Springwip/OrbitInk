@@ -133,10 +133,18 @@ struct OtaInstallContext {
 
 // Visits each release of a GET /releases list and keeps, in `ctx`, the newest one this
 // device's firmware can be ordered against. On a tie the earlier, more recent entry stays.
+// The channel's lowest release kind for the list being parsed (set by checkForUpdate(),
+// which runs one check at a time).
+int listedMinimumRank = firmware_version::RANK_ALPHA;
+
 void keepNewestListedRelease(void* ctx, const ReleaseJsonParser::Release& release) {
   auto* newest = static_cast<ReleaseJsonParser::Release*>(ctx);
   if (!firmware_version::isComparable(release.tagName)) {
     LOG_DBG("OTA", "Skipping listed release %s: its tag is not a version", release.tagName);
+    return;
+  }
+  if (firmware_version::releaseRank(release.tagName) < listedMinimumRank) {
+    LOG_DBG("OTA", "Skipping listed release %s: not on this update channel", release.tagName);
     return;
   }
   if (newest->tagFound && firmware_version::compare(release.tagName, newest->tagName) <= 0) return;
@@ -251,6 +259,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     }
   }
 
+  listedMinimumRank = minimumReleaseRank;
   esp_err_t esp_err;
   ReleaseJsonParser releaseParser(isMatchingFirmwareAssetName, newestListed ? keepNewestListedRelease : nullptr,
                                   newestListed.get());
@@ -269,8 +278,8 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
   };
 
   totalBytesReceived = 0;
-  LOG_DBG("OTA", "Checking for update (current: %s, pre-releases: %s)", AppVersion::version(),
-          includePrereleases ? "yes" : "no");
+  LOG_DBG("OTA", "Checking for update (current: %s, pre-releases: %s, from rank %d)", AppVersion::version(),
+          includePrereleases ? "yes" : "no", minimumReleaseRank);
 
   esp_http_client_handle_t client_handle = esp_http_client_init(&client_config);
   if (!client_handle) {

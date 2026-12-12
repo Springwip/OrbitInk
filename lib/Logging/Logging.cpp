@@ -33,6 +33,9 @@ static constexpr uint32_t LOG_RTC_MAGIC = 0xDEADBEEF;
 // Boot code decides whether the RTC ring belongs to a previous panic before
 // allowing any startup log to overwrite it. This costs no second log buffer.
 static std::atomic<bool> logRetentionPaused{true};
+static std::atomic<LogSink> logSink{nullptr};
+
+void setLogSink(const LogSink sink) { logSink = sink; }
 
 void pauseLogRetention(const bool paused) { logRetentionPaused = paused; }
 
@@ -93,6 +96,7 @@ void logPrintf(const char* level, const char* origin, const char* format, ...) {
   logSerial.print(buf);
 #endif
   addToLogRingBuffer(buf);
+  if (const LogSink sink = logSink.load(std::memory_order_acquire)) sink(level, origin, buf);
 }
 
 std::string getLastLogs() {

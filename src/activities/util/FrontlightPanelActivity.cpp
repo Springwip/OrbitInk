@@ -18,6 +18,8 @@
 #include "activities/settings/SettingsActivity.h"
 #include "components/DrawerHandle.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/ReaderBookSummary.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -516,10 +518,16 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   const bool showStats = context.showReadingStatsAction;
   const int16_t slotCount = showStats ? 5 : 4;
   const int16_t slotWidth = static_cast<int16_t>(actionBar.width / slotCount);
+  // OrbitInk chrome: the R3 icon set where it has the glyph (no moon in R3: dark mode keeps its own).
+  const bool chrome = OrbitInkUi::chromeApplies();
   const std::array<fui::BitmapRef, 5> icons = {
-      fui::bitmapFromIcon(icon_reading_stats_24), fui::bitmapFromIcon(icon_transfer_24),
-      fui::bitmapFromIcon(icon_tabler_moon_filled_24), fui::bitmapFromIcon(icon_sliders_horizontal_24),
-      fui::bitmapFromIcon(SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24 : icon_device_tablet_24)};
+      fui::bitmapFromIcon(chrome ? ORBITINK_ICON(stats) : icon_reading_stats_24),
+      fui::bitmapFromIcon(chrome ? ORBITINK_ICON(web) : icon_transfer_24),
+      fui::bitmapFromIcon(icon_tabler_moon_filled_24),
+      fui::bitmapFromIcon(chrome ? ORBITINK_ICON(settings) : icon_sliders_horizontal_24),
+      fui::bitmapFromIcon(
+          chrome ? ORBITINK_ICON(touch)
+                 : (SETTINGS.disableReaderTouchscreen ? icon_device_tablet_off_24 : icon_device_tablet_24))};
   for (int16_t slotIndex = 0; slotIndex < slotCount; ++slotIndex) {
     const int16_t i = showStats ? slotIndex : slotIndex + 1;
     const int16_t x = static_cast<int16_t>(actionBar.x + slotIndex * slotWidth);
@@ -528,7 +536,24 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
     screen.frame().hit(slot, ACTION_QUICK, i);
     screen.target().bitmap(slot, icons[static_cast<size_t>(i)], fui::BitmapMode::Center);
   }
-  screen.target().fill(fui::Rect{actionBar.x, actionBar.y, actionBar.width, 1}, fui::Paint::solid(fui::Color::Black));
+  if (chrome) {
+    // The R3 rule (2 px, on the margins) over the actions; a touch lock shows as a struck mark.
+    screen.target().fill(
+        fui::Rect{static_cast<int16_t>(OrbitInkTokens::kMargin), actionBar.y,
+                  static_cast<int16_t>(renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin), OrbitInkTokens::kRule},
+        fui::Paint::solid(fui::Color::Black));
+    if (SETTINGS.disableReaderTouchscreen) {
+      const int16_t slotIndex = showStats ? 4 : 3;
+      const int16_t cx = static_cast<int16_t>(
+          actionBar.x + slotIndex * slotWidth +
+          (slotIndex == slotCount - 1 ? actionBar.right() - actionBar.x - slotIndex * slotWidth : slotWidth) / 2);
+      const int16_t cy = static_cast<int16_t>(actionBar.y + actionBar.height / 2);
+      const int16_t half = static_cast<int16_t>(OrbitInkTokens::kIcon / 2);
+      renderer.drawLine(cx - half, cy - half, cx + half, cy + half, 2, true);
+    }
+  } else {
+    screen.target().fill(fui::Rect{actionBar.x, actionBar.y, actionBar.width, 1}, fui::Paint::solid(fui::Color::Black));
+  }
 
   if (context.showReaderDetails) {
     drawReaderDetails(screen);
@@ -548,14 +573,18 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
   // whole bottom toggle row, shrinking the panel.
   const fui::Rect headerRow = screen.takeTop(rowH, panelSpaceSm).inset(sideInset);
   snprintf(line, sizeof(line), "%s  %u%%", tr(STR_BRIGHTNESS), static_cast<unsigned>(brightness));
-  const fui::BitmapRef lightIcon = fui::bitmapFromIcon(Frontlight.isOn() ? icon_lightbulb_28 : icon_lightbulb_off_28);
+  const fui::BitmapRef lightIcon =
+      chrome && Frontlight.isOn() ? fui::bitmapFromIcon(ORBITINK_ICON(light))
+                                  : fui::bitmapFromIcon(Frontlight.isOn() ? icon_lightbulb_28 : icon_lightbulb_off_28);
   const int16_t iconW = static_cast<int16_t>(lightIcon.width);
   const int16_t iconH = static_cast<int16_t>(lightIcon.height);
   const fui::Rect iconRect{static_cast<int16_t>(headerRow.x + headerRow.width - iconW),
                            static_cast<int16_t>(headerRow.y + (rowH - iconH) / 2), iconW, iconH};
   const fui::Rect labelRect{headerRow.x, static_cast<int16_t>(headerRow.y + (rowH - lh) / 2),
                             static_cast<int16_t>(headerRow.width - iconW - theme.spaceMd), lh};
-  screen.target().text(labelRect, line, theme.bodyText);
+  fui::TextStyle labelStyle = theme.bodyText;
+  labelStyle.bold = labelStyle.bold || chrome;
+  screen.target().text(labelRect, line, labelStyle);
   // Keep the visible glyph aligned to the content inset, but let its touch
   // target fill the otherwise blank right edge and the adjacent row gaps.
   // This makes the control more forgiving without reaching the brightness
@@ -572,7 +601,7 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
 
   if (Frontlight.hasColorTemperature()) {
     snprintf(line, sizeof(line), "%s  %u%%", tr(STR_WARMTH), static_cast<unsigned>(warmth));
-    screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, theme.bodyText);
+    screen.target().text(screen.takeTop(lh, panelSpaceSm).inset(sideInset), line, labelStyle);
     addStepSlider(screen, screen.takeTop(rowH, panelSpaceLg).inset(sideInset), warmth, ACTION_WARMTH,
                   ACTION_WARMTH_STEP);
   }
@@ -606,6 +635,21 @@ void FrontlightPanelActivity::drawHeader() {
   // The panel is a global overlay even when it was opened from a reader. Its
   // clock and battery therefore follow the outside-reader visibility settings.
   GUI.drawHeader(renderer, header, "", nullptr, false);
+  if (OrbitInkUi::chromeApplies()) {
+    // OrbitInk chrome: the status band, then the date (or the open book) on the heading line.
+    using namespace OrbitInkTokens;
+    const int right = context.activeReaderBook ? homeButtonRect().x - kGap : header.x + header.width - kMargin;
+    const int width = std::max(0, right - kMargin);
+    const int font = renderer.filenameFontId(OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, width));
+    OrbitInkUi::drawText(renderer, font, Rect{kMargin, kTitleTop, width, kTitleHeight}, r3(91), title,
+                         OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    if (context.activeReaderBook) {
+      const Rect button = homeButtonRect();
+      const auto& icon = ORBITINK_ICON(home);
+      drawLucideIcon(renderer, icon, button.x + (button.width - icon.w) / 2, kTitleTop + (kTitleHeight - icon.h) / 2);
+    }
+    return;
+  }
   // Keep the title/date in the header's lower lane. The status chrome above
   // owns the clock and battery, so centering across the whole header crowds it.
   const int headerBottom = header.y + header.height;

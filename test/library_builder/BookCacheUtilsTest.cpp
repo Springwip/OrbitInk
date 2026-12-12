@@ -366,29 +366,6 @@ TEST_F(BookCacheUtilsTest, NonBookUploadHasNoCacheToRefresh) {
   EXPECT_EQ(SyncPending::count(), 0u);
 }
 
-TEST_F(BookCacheUtilsTest, XtcReplacementKeepsSyncHistoryAndQueuesOnlyStats) {
-  const std::string path = "/a.xtc";
-  const std::string xtcCache = BookSyncFile::cachePathFor(path);
-  fake::add(path, "xtc");
-  fake::add(xtcCache + "/progress.bin", "progress");
-  BookSyncFile record;
-  record.statsStamp = 42;
-  ASSERT_TRUE(BookSyncFile::write(xtcCache, record));
-  ASSERT_TRUE(clearBookCachePreservingUserState(path));
-  ASSERT_TRUE(BookSyncFile::read(xtcCache, record));
-  EXPECT_EQ(record.statsStamp, 42u);
-  ASSERT_TRUE(clearBookCachePreservingUserState(path, true));
-  ASSERT_TRUE(BookSyncFile::read(xtcCache, record));
-  EXPECT_EQ(record.statsStamp, 42u);
-  SyncPending::Cursor pending;
-  ASSERT_TRUE(pending.begin());
-  std::string queuedPath;
-  uint8_t bits = 0;
-  ASSERT_EQ(pending.next(queuedPath, bits), SyncPending::Cursor::Step::Entry);
-  EXPECT_EQ(queuedPath, path);
-  EXPECT_EQ(bits, SyncPending::STATS_BIT);
-}
-
 TEST_F(BookCacheUtilsTest, MovingNewBytesOntoDeletedPathPreservesDestinationHistoryWithFreshId) {
   KOREADER_STORE.method = DocumentMatchMethod::BINARY;
   seedSyncHistory();

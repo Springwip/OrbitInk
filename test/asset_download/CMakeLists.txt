@@ -24,7 +24,9 @@ add_executable(AssetDownloadTest AssetDownloadTest.cpp
   ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp
   ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp)
 add_dependencies(AssetDownloadTest AssetI18nSchema)
-target_compile_definitions(AssetDownloadTest PRIVATE SIMULATOR)
+# The service installs translation packs, which needs the SD-language installer
+# (off in OrbitInk firmware, see I18nBuiltinOnlyTest).
+target_compile_definitions(AssetDownloadTest PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1)
 target_include_directories(AssetDownloadTest PRIVATE stubs ${ASSET_I18N}
   ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/src/network ${REPO_ROOT}/lib/FsHelpers
   ${REPO_ROOT}/lib/AssetCatalog ${REPO_ROOT}/lib/LanguageCache ${REPO_ROOT}/lib/Memory)

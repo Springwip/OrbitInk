@@ -47,6 +47,19 @@ def store_fixture(path: str, clipping: bool = False) -> bytes:
     return header + record
 
 
+CLIPPING_STORE_VERSION = 7  # src/ClippingStore.cpp SOURCE_RANGE_VERSION
+
+
+def rewritten_clipping_records(fixture: bytes) -> bytes:
+    # Rename saves the clipping store in the current format (v7) with the same clipping:
+    # no tombstones, then each record gains "no source range", an empty sync id and the
+    # uploaded flag that a pre-sync (v4) file implies.
+    _, records = store_contents(fixture)
+    fixed = struct.calcsize("<8HIIH")
+    return (struct.pack("<H", 0) + records[:fixed] + struct.pack("<IIIB", 0xFFFFFFFF, 0xFFFFFFFF, 0, 1) +
+            records[fixed:])
+
+
 def store_contents(data: bytes) -> tuple[list[str], bytes]:
     offset = 3  # version, uint16 count
     fields = []
@@ -69,7 +82,7 @@ def store_path(path: str, kind: str, clipping: bool = False) -> Path:
 
 
 def native_hashes(root: Path, paths: list[str]) -> dict[str, int]:
-    # TXT/XTC cache names use the simulator toolchain's std::hash, which varies
+    # TXT cache names use the simulator toolchain's std::hash, which varies
     # by standard library. Compile this helper with that native compiler.
     source = root / "hash.cpp"
     source.write_text(
@@ -104,14 +117,17 @@ def available_port() -> int:
 def run(program: Path) -> None:
     cases = [
         ("/books/Café.epub", "/books/Renamed café.EPUB", "epub"),
-        ("/books/Pages.xtc", "/books/Renamed pages.xtc", "xtc"),
-        ("/books/Gray.xtch", "/books/Renamed gray.xtch", "xtc"),
         ("/books/Text.txt", "/books/Renamed text.txt", "txt"),
         ("/books/Notes.md", "/books/Renamed notes.md", "txt"),
         ("/books/Cache conflict.epub", "/books/Occupied cache.epub", "epub"),
         ("/books/Bad clippings.epub", "/books/Rejected clippings.epub", "epub"),
         ("/books/Recent failure.epub", "/books/Rejected recent.epub", "epub"),
     ]
+    # The cases before CACHE_CONFLICT rename successfully; the last three are rejected.
+    CACHE_CONFLICT, BAD_CLIPPINGS, RECENT_FAILURE = 3, 4, 5
+    assert cases[CACHE_CONFLICT][0].endswith("Cache conflict.epub")
+    assert cases[BAD_CLIPPINGS][0].endswith("Bad clippings.epub")
+    assert cases[RECENT_FAILURE][0].endswith("Recent failure.epub")
     with tempfile.TemporaryDirectory(prefix="crossink-web-rename-") as temporary:
         root = Path(temporary)
         sd = root / "fs_"
@@ -200,7 +216,7 @@ def run(program: Path) -> None:
                 target.write_bytes(b"Existing book")
                 unchanged_after_rejection(cases[0][0], "/books/Existing.epub", 409)
 
-                old, new, kind = cases[5]
+                old, new, kind = cases[CACHE_CONFLICT]
                 conflict = sd / cache_path(new, kind, hashes)
                 conflict.mkdir()
                 (conflict / "stats_v5.bin").write_bytes(b"Other saved history")
@@ -225,7 +241,7 @@ def run(program: Path) -> None:
                     stale.write_bytes(b"Previous book's saved history")
                     unchanged_after_rejection(uncached, destination, 409)
 
-                old, new, kind = cases[6]
+                old, new, kind = cases[BAD_CLIPPINGS]
                 (sd / store_path(old, kind, True)).write_bytes(b"corrupt clipping store")
                 unchanged_after_rejection(old, new, 500)
 
@@ -234,11 +250,11 @@ def run(program: Path) -> None:
                 blocked_temp = sd / ".crosspoint/recent.json.tmp"
                 blocked_temp.mkdir()
                 (blocked_temp / "block").write_bytes(b"Cannot replace this directory")
-                unchanged_after_rejection(cases[7][0], cases[7][1], 500)
+                unchanged_after_rejection(cases[RECENT_FAILURE][0], cases[RECENT_FAILURE][1], 500)
                 (blocked_temp / "block").unlink()
                 blocked_temp.rmdir()
 
-                for old, new, kind in cases[:5]:
+                for old, new, kind in cases[:CACHE_CONFLICT]:
                     old_cache = sd / cache_path(old, kind, hashes)
                     new_cache = sd / cache_path(new, kind, hashes)
                     cache_before = tree_contents(old_cache)
@@ -251,12 +267,20 @@ def run(program: Path) -> None:
                     assert tree_contents(new_cache) == cache_before
                     for clipping in (False, True) if kind == "epub" else (False,):
                         assert not (sd / store_path(old, kind, clipping)).exists()
-                        fields, records = store_contents((sd / store_path(new, kind, clipping)).read_bytes())
+                        saved = (sd / store_path(new, kind, clipping)).read_bytes()
+                        fields, records = store_contents(saved)
                         assert fields == [TITLE, AUTHOR, new]
-                        assert records == store_contents(store_fixture(old, clipping))[1]
+                        if clipping:
+                            assert saved[0] == CLIPPING_STORE_VERSION, saved[0]
+                            assert records == rewritten_clipping_records(store_fixture(old, clipping))
+                        else:
+                            assert records == store_contents(store_fixture(old, clipping))[1]
                     entry = next(book for book in json.loads(recent_path.read_text())["books"]
                                  if book["path"] == new)
-                    assert entry["coverBmpPath"] == "/" + str(new_cache.relative_to(sd) / "thumb.bmp")
+                    # RecentBooksStore points an EPUB at its current thumbnail template
+                    # (Epub::getThumbBmpPath); other formats keep their cached file name.
+                    thumb = "thumb_[WIDTH]x[HEIGHT]_v2.bmp" if kind == "epub" else "thumb.bmp"
+                    assert entry["coverBmpPath"] == "/" + str(new_cache.relative_to(sd) / thumb), (entry, new_cache)
                     assert entry["title"] == TITLE and entry["author"] == AUTHOR
                     assert global_stats.read_bytes() == b"Global reading history stays intact."
                     assert json.loads(state_path.read_text())["openEpubPath"] == cases[0][1]
@@ -290,11 +314,11 @@ def run(program: Path) -> None:
                 old = cases[0][1]
                 new = "/books/Partial recovery.epub"
                 cache_before = tree_contents(sd / cache_path(old, "epub", hashes))
-                saved_state = state_path.read_bytes()
-                state_path.unlink()
-                blocked_state = state_path
-                # Force an actual file-open failure through the native HAL.
-                blocked_state.symlink_to(root / "missing-state/state.json")
+                # State is saved through state.json.tmp then renamed (AtomicFile), so a
+                # directory in the temporary file's place makes every save fail.
+                blocked_state = sd / ".crosspoint/state.json.tmp"
+                blocked_state.mkdir()
+                (blocked_state / "block").write_bytes(b"Cannot write the temporary state")
                 status, message = rename(old, new)
                 assert status == 500 and message.startswith("File was renamed"), (status, message)
                 assert not (sd / old.lstrip("/")).exists()
@@ -304,13 +328,15 @@ def run(program: Path) -> None:
                     assert not (sd / store_path(old, "epub", clipping)).exists()
                     fields, records = store_contents((sd / store_path(new, "epub", clipping)).read_bytes())
                     assert fields == [TITLE, AUTHOR, new]
-                    assert records == store_contents(store_fixture(old, clipping))[1]
+                    expected = store_fixture(old, clipping)
+                    assert records == (rewritten_clipping_records(expected) if clipping else
+                                       store_contents(expected)[1])
                 assert any(book["path"] == new for book in json.loads(recent_path.read_text())["books"])
                 checks += 1
                 print("PASS: incomplete reference recovery reports the actual filename and preserves book data")
                 unchanged_after_rejection(pinned_renamed, "/books/pinned-rejected.bmp", 500)
-                blocked_state.unlink()
-                state_path.write_bytes(saved_state)
+                (blocked_state / "block").unlink()
+                blocked_state.rmdir()
                 status, message = rename(pinned_renamed, "/books/pinned-final.bmp")
                 assert status == 200, (status, message)
                 state = json.loads(state_path.read_text())
@@ -334,6 +360,6 @@ def run(program: Path) -> None:
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/simulator/program")
+    parser.add_argument("--program", type=Path, default=ROOT / ".pio/build/eego-a4-simulator/program")
     args = parser.parse_args()
     run(args.program.resolve())

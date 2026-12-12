@@ -171,7 +171,9 @@ int main() {
 ''')
 
     def test_long_font_lists_stream_without_truncation(self):
-        writer = between(WEB.read_text(), "class WebJsonWriter", "// WebSocket upload state")
+        # The writer moved out of CrossPointWebServer.cpp into its own header.
+        source = (ROOT / "src/network/WebJsonWriter.h").read_text()
+        writer = source[source.index("class WebJsonWriter"):]
         self.compile_and_run(r'''
 #include <algorithm>
 #include <cassert>

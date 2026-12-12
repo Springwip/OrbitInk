@@ -5,10 +5,21 @@
 
 #include <algorithm>
 
+#include "MappedInputManager.h"
+#include "components/OrbitInkUi.h"
 #include "fontIds.h"
 
 void FullScreenMessageActivity::onEnter() {
   Activity::onEnter();
+
+  // R3 13-system error state: the brand screen with the failure as its state line. Today
+  // the only caller is the SD card start-up error, shown before settings load, so the
+  // default theme decides (OrbitInk on a touch reader).
+  if (OrbitInkUi::brandScreenApplies(mappedInput.hasTouchHardware())) {
+    OrbitInkUi::drawBrandScreen(renderer, I18n::getInstance().get(title), I18n::getInstance().get(message));
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    return;
+  }
 
   int top, right, bottom, left;
   renderer.getOrientedViewableTRBL(&top, &right, &bottom, &left);

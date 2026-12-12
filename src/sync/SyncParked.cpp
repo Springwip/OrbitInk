@@ -278,6 +278,42 @@ bool empty() {
   return !any;
 }
 
+uint32_t count() {
+  uint32_t parked = 0;
+  forEachSlot([&](uint32_t, const bool valid, const Entry&) {
+    if (valid) ++parked;
+    return true;
+  });
+  return parked;
+}
+
+namespace {
+// Bit per damaged slot: a slot with any non-zero byte that does not decode.
+uint32_t damagedMask() {
+  FsFile file;
+  if (!Storage.exists(PATH) || !Storage.openFileForRead("SYNC", PATH, file)) return 0;
+  uint8_t slot[SLOT_SIZE];  // 384 bytes, one slot at a time
+  Entry entry;
+  uint32_t mask = 0;
+  for (uint32_t index = 0; index < 32 && file.read(slot, SLOT_SIZE) == static_cast<int>(SLOT_SIZE); ++index) {
+    bool used = false;
+    for (const uint8_t byte : slot) used |= byte != 0;
+    if (used && !decode(slot, entry)) mask |= 1u << index;
+  }
+  file.close();
+  return mask;
+}
+}  // namespace
+
+uint32_t damaged() {
+  uint32_t mask = damagedMask();
+  uint32_t total = 0;
+  for (; mask; mask &= mask - 1) ++total;
+  return total;
+}
+
+bool clearDamaged() { return clearSlots(damagedMask()); }
+
 void clear() {
   if (Storage.exists(PATH)) Storage.remove(PATH);
 }

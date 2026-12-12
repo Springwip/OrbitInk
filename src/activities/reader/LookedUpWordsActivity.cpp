@@ -165,7 +165,8 @@ void LookedUpWordsActivity::loop() {
         }
         startActivityForResult(std::move(definition), [this](const ActivityResult& result) {
           reloadEntries();
-          if (!result.isCancelled) {
+          // The R3 dictionary's History button: this list is that history.
+          if (!result.isCancelled && !std::holds_alternative<DictionaryHistoryRequest>(result.data)) {
             setResult(ActivityResult{});
             finish();
           } else {

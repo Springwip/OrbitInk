@@ -36,6 +36,8 @@ enum class EpubReaderMenuAction : uint8_t {
   SET_BOOK_DICTIONARY,
   STATUS_BAR_SETTINGS,
   RESET_BOOK_READER_SETTINGS,
+  REFRESH_SCREEN,    // R3 reading panel: a clean refresh of the page
+  OPEN_LIGHT_PANEL,  // R3 reading panel: the frontlight panel over the page
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -159,6 +161,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   SendNearbyBook,
   BookWordHoldAction,
   BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
+  SleepTimer,     // OrbitInk Next: sleep after N minutes or at the end of the chapter
 };
 
 struct ReaderDrawerAvailability {
@@ -224,6 +227,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   more.add(ReaderDrawerCatalogItem::GoToPercent);
   if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);
   more.add(ReaderDrawerCatalogItem::AutoPageTurn);
+  more.add(ReaderDrawerCatalogItem::SleepTimer);
   if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)
     more.add(ReaderDrawerCatalogItem::ReadingStats);
   if (available.hasFootnotes) more.add(ReaderDrawerCatalogItem::Footnotes);

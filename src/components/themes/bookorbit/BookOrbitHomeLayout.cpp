@@ -1,6 +1,7 @@
 #include "BookOrbitHomeLayout.h"
 
 #include <GfxRenderer.h>
+#include <HalGPIO.h>
 
 #include <algorithm>
 
@@ -24,13 +25,51 @@ int shelfCoverWidth(const Rect& tile, const int count) {
 }
 }  // namespace
 
-Grid grid(const GfxRenderer& renderer) {
+Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook) {
   Grid out;
   out.top = kContentTop + UITheme::getTopStatusBarInset(renderer);
   out.contentWidth = renderer.getScreenWidth() - 2 * kMargin;
   out.cellWidth = (out.contentWidth - (kColumns - 1) * kGap) / kColumns;
-  out.height = renderer.getScreenHeight() - kContentBottomInset - out.top;
+  // Touch boards keep the main navigation bar at the bottom.
+  const int bottom = renderer.getScreenHeight() - (gpio.hasTouch() ? kNavBarHeight : kContentBottomInset);
+  out.height = bottom - out.top;
   out.rowHeight = (out.height - (kRowCount - 1) * kGap) / kRowCount;
+  for (int row = 0; row <= kRowCount; row++) out.rowTop[row] = out.top + row * (out.rowHeight + kGap);
+  if (layout != BookOrbitHomePages::Layout::Essentials) return out;
+
+  // R3 01-home (native px): the resume card, the week and the streak, the annual goal, the
+  // other books being read (the Metalio's extra height only), the last sync. Without a book
+  // (01-home-empty) the empty state takes the card's place and more, the figures move down,
+  // and neither the goal nor the sync line is shown.
+  out.editorial = true;
+  out.left = OrbitInkTokens::kMargin;
+  out.columnGap = OrbitInkTokens::kGap;
+  out.contentWidth = renderer.getScreenWidth() - 2 * out.left;
+#if ORBITINK_UI_DENSITY_HIGH
+  static constexpr int kWith[6][4] = {{30, 176, 624, 273}, {30, 463, 305, 149}, {349, 463, 305, 149},
+                                      {30, 627, 624, 134}, {30, 776, 624, 271}, {30, 1049, 624, 68}};
+  static constexpr int kWithout[6][4] = {{30, 176, 624, 377}, {30, 565, 305, 146}, {349, 565, 305, 146},
+                                         {30, 0, 624, 0},     {30, 0, 624, 0},     {30, 0, 624, 0}};
+#else
+  static constexpr int kWith[6][4] = {{24, 142, 504, 220}, {24, 374, 246, 120}, {282, 374, 246, 120},
+                                      {24, 506, 504, 108}, {24, 0, 504, 0},     {24, 622, 504, 66}};
+  static constexpr int kWithout[6][4] = {{24, 142, 504, 302}, {24, 456, 246, 118}, {282, 456, 246, 118},
+                                         {24, 0, 504, 0},     {24, 0, 504, 0},     {24, 0, 504, 0}};
+#endif
+  // A wider canvas than the design's (none today) keeps the cards on the left margin and
+  // stretches the full-width ones.
+  const int extra = renderer.getScreenWidth() - OrbitInkTokens::r3(552);
+  for (int slot = 0; slot < 6; slot++) {
+    const int* r = hasBook ? kWith[slot] : kWithout[slot];
+    const bool full = r[2] > OrbitInkTokens::r3(300);
+    const bool right = !full && r[0] > OrbitInkTokens::r3(200);
+    out.editorialSlots[slot][0] = r[0] + (right ? extra : 0);
+    out.editorialSlots[slot][1] = r[1];
+    out.editorialSlots[slot][2] = r[2] + (full ? extra : 0);
+    out.editorialSlots[slot][3] = r[3];
+  }
+  out.top = out.editorialSlots[0][1];
+  out.height = bottom - out.top;
   return out;
 }
 
@@ -41,6 +80,17 @@ int bookRowHeight(const Grid& grid) {
 }
 
 Rect cell(const Grid& grid, const int column, const int row, const int columns, const int rows) {
+  if (grid.editorial) {
+    // Essentials' slots by where they start: the book (row 0), the week and the streak
+    // (row 2, left and right), the goal (3), the other books (4), the sync line (5).
+    int slot = -1;
+    if (row == 0) slot = 0;
+    if (row == 2) slot = column < 2 ? 1 : 2;
+    if (row >= 3 && row <= 5) slot = row;
+    if (slot < 0) return Rect{grid.left, 0, 0, 0};
+    const int* r = grid.editorialSlots[slot];
+    return Rect{r[0], r[1], r[2], r[3]};
+  }
   const int x = kMargin + column * (grid.cellWidth + kGap);
   const int y = grid.top + row * (grid.rowHeight + kGap);
   // What the division by four left over goes to the last column.
@@ -72,8 +122,7 @@ Rect heroCoverRect(const Rect& tile) {
 
 Rect squareHeroCoverRect(const Rect& tile) {
   constexpr int kTextHeight = ORBITINK_UI_PX(52);  // a title and an author under the cover
-  const int height = std::min(tile.height - 2 * kBookPad - kTextHeight,
-                              (tile.width - 2 * kBookPad) / 2 * 3 / 2);
+  const int height = std::min(tile.height - 2 * kBookPad - kTextHeight, (tile.width - 2 * kBookPad) / 2 * 3 / 2);
   return Rect{tile.x + kBookPad, tile.y + kBookPad, height * 2 / 3, height};
 }
 

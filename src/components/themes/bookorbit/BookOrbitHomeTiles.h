@@ -39,8 +39,9 @@ class BookOrbitHomeTiles {
   void drawTileFooter(const Rect& tile, const char* text) const;
   void drawDot(int left, int top, int radius, bool filled) const;
   // A big number at the tile's left, with its unit after it when it fits. top is from the
-  // tile's top; a number too wide for the tile drops to the UI font.
-  void drawBigValue(const Rect& tile, const char* value, const char* unit, int top = kBigValueTop) const;
+  // tile's top; a number too wide for the tile drops to the UI font. Returns where the
+  // number (or its unit) ends, so a chart can sit beside it.
+  int drawBigValue(const Rect& tile, const char* value, const char* unit, int top = kBigValueTop) const;
   // A one-cell tile: an icon in the corner (or whatever the caller draws there), a big
   // number and what it counts under it.
   void drawCell(const Rect& tile, const freeink::Icon* icon, const char* value, const char* unit,

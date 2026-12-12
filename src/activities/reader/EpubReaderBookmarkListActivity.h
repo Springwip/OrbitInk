@@ -52,4 +52,10 @@ class EpubReaderBookmarkListActivity final : public Activity {
 
   void deleteSelectedBookmark();
   void showBookmarkDeletePopup();
+
+  // R3 09-annotations (AnnotationsR3): BookOrbit theme on a portrait touch reader.
+  bool r3 = false;
+  bool r3ButtonFocus = false;
+  bool handleR3Input();
+  void renderR3();
 };

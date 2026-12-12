@@ -22,6 +22,8 @@
 #include "MappedInputManager.h"
 #include "Memory.h"
 #include "SdCardFontSystem.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #if CROSSINK_APP_CAP_TOUCH
 #include "components/UiAppHelpers.h"
@@ -357,6 +359,7 @@ void DictionaryDefinitionActivity::onEnter() {
     // exact visible glyph/style data only.
     renderer.releaseSdCardFontForLowMemory(definitionFontId_, /*preserveAdvanceTable=*/true);
   }
+  r3Layout_ = r3LayoutApplies();
   wrapText();
   requestUpdate();
   // SD write overlaps the e-ink refresh kicked by requestUpdate() on the render task.
@@ -520,6 +523,7 @@ Rect DictionaryDefinitionActivity::definitionHeaderRect() const {
 
 #if CROSSINK_APP_CAP_TOUCH
 Rect DictionaryDefinitionActivity::closeButtonRect() const {
+  if (r3Layout_) return r3BackRect();
   const Rect header = definitionHeaderRect();
   const int size = std::min(kDictionaryCloseTouchSize, std::min(header.width, header.height));
   if (hasModalBackground()) {
@@ -605,6 +609,10 @@ void DictionaryDefinitionActivity::wrapText() {
     leftPadding = modalX_ + innerPadding;
     rightPadding = renderer.getScreenWidth() - (modalX_ + modalWidth_ - innerPadding);
     bodyStartY = modalY_ + innerPadding + dictionaryTitleHeight() + metrics.optionPopupTitleGap;
+  } else if (r3Layout_) {
+    leftPadding = OrbitInkTokens::kMargin;
+    rightPadding = OrbitInkTokens::kMargin;
+    bodyStartY = r3BodyTop();
   } else {
     const int sidePadding = metrics.contentSidePadding + SETTINGS.screenMarginHorizontal;
     leftPadding = safe.x + sidePadding;
@@ -615,6 +623,7 @@ void DictionaryDefinitionActivity::wrapText() {
 
   const int footerHeight = dictionaryFooterHeight();
   const int bodyBottom = hasModalBackground() ? modalY_ + modalHeight_ - metrics.optionPopupInnerPadding - footerHeight
+                         : r3Layout_          ? r3BodyBottom()
                                               : safe.y + safe.height - metrics.verticalSpacing - footerHeight;
   linesPerPage = (bodyBottom - bodyStartY) / getLineHeight();
   if (linesPerPage < 1) linesPerPage = 1;
@@ -1254,7 +1263,12 @@ void DictionaryDefinitionActivity::loop() {
       !(dictionarySwitchLookupInProgress && controller.isLookingUp())) {
     const Rect close = closeButtonRect();
     if (mappedInput.wasTapInRect(close.x, close.y, close.width, close.height)) {
-      DictUtils::cancelAndFinish(*this);
+      // R3's back arrow steps back like the Back button; the modal's cross closes the lookup.
+      if (r3Layout_ && !controller.isActive() && !isWordSelectMode) {
+        navigateBack();
+      } else {
+        DictUtils::cancelAndFinish(*this);
+      }
       return;
     }
   }
@@ -1398,6 +1412,7 @@ void DictionaryDefinitionActivity::loop() {
 
   // --- View mode ---
 #if CROSSINK_APP_CAP_TOUCH
+  if (r3Layout_ && handleR3Tap()) return;
   int touchX = 0;
   int touchY = 0;
   if (showTouchDictionarySwitch() && hasClippingRequest_ && mappedInput.wasScreenTapped(touchX, touchY) &&
@@ -1562,7 +1577,12 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
 
   const auto metrics = UITheme::getInstance().getMetrics();
   const int bodyFontId = getDefinitionFontId();
-  const int titleFontId = bodyFontId;
+  // R3 sets the headword in the display font when it holds every character and fits.
+  const int titleFontId =
+      r3Layout_ && OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, headword.c_str(),
+                                         renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin) == DISPLAY_FONT_ID
+          ? DISPLAY_FONT_ID
+          : bodyFontId;
   const int titleLineHeight = renderer.getLineHeight(titleFontId);
   const int indentStep = renderer.getTextWidth(bodyFontId, "   ");
 
@@ -1575,13 +1595,15 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
       const int separatorY = headerRect.y + headerRect.height + metrics.optionPopupTitleGap / 2;
       renderer.drawLine(headerRect.x, separatorY, headerRect.x + headerRect.width, separatorY, true);
     }
+  } else if (r3Layout_) {
+    drawR3Chrome();
   } else {
     GUI.drawHeader(renderer, headerRect, "");
   }
 
   int titleRight = headerRect.x + headerRect.width;
 #if CROSSINK_APP_CAP_TOUCH
-  if (mappedInput.hasTouch()) {
+  if (mappedInput.hasTouch() && !r3Layout_) {
     const Rect close = closeButtonRect();
     drawLucideIcon(renderer, icon_close_32, close.x + (close.width - icon_close_32.w) / 2,
                    close.y + (close.height - icon_close_32.h) / 2);
@@ -1589,8 +1611,12 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   }
 #endif
 
-  const int titleX = hasModalBackground() ? headerRect.x : headerRect.x + metrics.contentSidePadding;
-  const int titleY = headerRect.y + (headerRect.height - titleLineHeight) / 2;
+  const int titleX = r3Layout_              ? OrbitInkTokens::kMargin
+                     : hasModalBackground() ? headerRect.x
+                                            : headerRect.x + metrics.contentSidePadding;
+  const int titleY = r3Layout_ ? r3HeadwordBaseline() - renderer.getFontAscenderSize(titleFontId)
+                               : headerRect.y + (headerRect.height - titleLineHeight) / 2;
+  if (r3Layout_) titleRight = renderer.getScreenWidth() - OrbitInkTokens::kMargin;
   const int titleMaxWidth = std::max(0, titleRight - titleX);
   const std::string visibleHeadword =
       renderer.truncatedText(titleFontId, headword.c_str(), titleMaxWidth, EpdFontFamily::BOLD);
@@ -1714,7 +1740,7 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
                                                     std::max(0, modalWidth_ - innerPadding * 2 - pageReserve));
     renderer.drawText(UI_10_FONT_ID, modalX_ + innerPadding, dictionaryNameY, visibleName.c_str());
     renderer.drawText(UI_10_FONT_ID, modalX_ + modalWidth_ - innerPadding - pageWidth, dictionaryNameY, pageInfo);
-  } else if (pageInfo[0]) {
+  } else if (pageInfo[0] && !r3Layout_) {  // R3 shows the page on the source line
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
     renderer.drawText(SMALL_FONT_ID,
                       renderer.getScreenWidth() - rightPadding - renderer.getTextWidth(SMALL_FONT_ID, pageInfo),
@@ -1777,12 +1803,14 @@ void DictionaryDefinitionActivity::render(RenderLock&&) {
   nextRenderMode_ = RenderMode::FullPage;
   prevHighlightIdx_ = -1;
 
-  // Button hints
-  const char* btn2 = inlineFailureFeedback ? tr(STR_DONE) : (showLookupButton ? tr(STR_LOOKUP_SHORT) : "");
-  const char* btn3 = showLookupButton ? tr(STR_DICT_SWITCH) : "";
-  const char* btn4 = nullptr;
-  const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), btn2, btn3, btn4);
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  // Button hints (R3 has its own buttons where the hints would go)
+  if (!r3Layout_) {
+    const char* btn2 = inlineFailureFeedback ? tr(STR_DONE) : (showLookupButton ? tr(STR_LOOKUP_SHORT) : "");
+    const char* btn3 = showLookupButton ? tr(STR_DICT_SWITCH) : "";
+    const char* btn4 = nullptr;
+    const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), btn2, btn3, btn4);
+    GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  }
   wordSelectHintsVisible_ = false;
 
   if (hasModalBackground()) {

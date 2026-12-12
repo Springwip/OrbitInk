@@ -1,0 +1,30 @@
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <cstdio>
+
+// The R3 rules for the values the OrbitInk screens print, apart from any drawing so the
+// native tests can check them.
+namespace OrbitInkFormat {
+// The battery's filled segments (design assets/icons/battery.md): 0 % none, 1-33 % one,
+// 34-66 % two, 67-100 % three. A reading above 100 is unknown and has no level.
+constexpr int batterySegments(const int percent) {
+  return percent <= 0 ? 0 : percent <= 33 ? 1 : percent <= 66 ? 2 : 3;
+}
+constexpr bool batteryKnown(const int percent) { return percent >= 0 && percent <= 100; }
+
+// R3 durations: "0 h", "45 min", "3 h", "5 h 08".
+inline void duration(const uint32_t minutes, char* out, const size_t size) {
+  if (minutes == 0) {
+    snprintf(out, size, "0 h");
+  } else if (minutes < 60) {
+    snprintf(out, size, "%lu min", static_cast<unsigned long>(minutes));
+  } else if (minutes % 60 == 0) {
+    snprintf(out, size, "%lu h", static_cast<unsigned long>(minutes / 60));
+  } else {
+    snprintf(out, size, "%lu h %02lu", static_cast<unsigned long>(minutes / 60),
+             static_cast<unsigned long>(minutes % 60));
+  }
+}
+}  // namespace OrbitInkFormat

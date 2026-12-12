@@ -37,8 +37,6 @@ class UITheme {
                                              EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
   void reload();
   void setTheme(CrossPointSettings::UI_THEME type);
-  static bool supportsCoverGrid();
-  static bool hasCoverGridHome();
   static bool hasBookOrbitHome();
   static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
                                      bool hasSubtitle, int extraReservedHeight = 0);
@@ -83,6 +81,8 @@ class UITheme {
   std::array<ThemeMetrics, CROSSINK_APP_CAP_TOUCH ? 6 : 3> metricVariants{};
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
+  // The OrbitInk theme: on touch screens its dialogs take R3's card and button shapes.
+  bool orbitInkTheme = false;
   std::unique_ptr<BaseTheme> currentTheme;
 };
 

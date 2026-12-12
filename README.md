@@ -4,16 +4,16 @@
 
 # OrbitInk · `beta`
 
-**Experimental integrations and the Metalio E-Ink 4 Plus port**
+**Physical validation of the prereleases, then the release-candidate audit**
 
 Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
 </div>
 
 > [!WARNING]
-> **This is the experimental branch.** Nothing here is part of an OrbitInk release, and the Metalio E-Ink 4 Plus
-> firmware has **never run on a device**. For the reference firmware and the validated feature set, see the
-> [`main` branch](https://github.com/Springwip/OrbitInk/tree/main).
+> **This is the validation branch.** Builds from here are prereleases (`X.Y.Z-beta.N`, then `X.Y.Z-rc.N`), published
+> on GitHub as pre-releases only: never "latest" and never on the Stable update channel. For the stable firmware, see
+> the [`main` branch](https://github.com/Springwip/OrbitInk/tree/main).
 
 ## A personal project, shared as-is
 
@@ -31,96 +31,79 @@ Anyone using a build from this branch is responsible for their installation, bac
 
 ## What this branch is for
 
-`beta` carries `main` (the EEGO Reader A4 firmware) plus work that is not ready for it:
+OrbitInk keeps three permanent branches ([development cycle](docs/cycle-de-developpement.md), French):
 
-- the port of OrbitInk to the **Metalio E-Ink 4 Plus** (ESP32-S31, 4.7" 1216 × 684 panel at 297 ppi);
-- an interface that scales to that denser screen without changing the A4's;
-- the build, simulator and documentation tooling for a device that is not yet in hand.
+| Branch | Role | Versions |
+| --- | --- | --- |
+| `develop/orbitink-next` | All development | `X.Y.Z-alpha.N` |
+| `beta` (this branch) | Tests on the readers, then the release-candidate audit | `X.Y.Z-beta.N`, then `X.Y.Z-rc.N` |
+| `main` | Stable firmware | `X.Y.Z` |
 
-`main` is merged into `beta` regularly (merge commits, never a rebase), so the A4 firmware built from here matches
-`main` apart from the version string. Work only reaches `main` after it has been validated on the device it
-targets.
+`develop/orbitink-next` is merged into `beta` (merge commits, never a rebase) once it passes the technical
+validation: both firmwares build, the native, simulator and integration tests pass, and sizes and memory are
+measured. While a beta is under test, `beta` takes no new features: a fix becomes a new `beta.N` and is ported back
+to development. Passing tests are never a physical validation; only the maintainer validates a beta on the device,
+moves it to release candidate and, after the full audit, into `main`.
+
+## Current prerelease: 0.1.0-beta.1 (EEGO Reader A4)
+
+The first beta. It brings the OrbitInk Next program (OrbitInk interface R3, diagnostics, advanced BookOrbit
+features, battery and reading improvements, firmware management, flash savings) and the fixes from the first
+tests of `0.1.0-alpha.1` on the A4: one status band and the same headings, rows, dialogs and buttons on every screen,
+the original reader menu, Stable / Beta / Alpha / Manual update channels, the Library navigation bar, the Home sync
+time, the reading streak, and the power journal.
+
+- It is installed over the air from `0.1.0-alpha.1` (Settings > About > Updates, channel Alpha or Beta), or from the
+  SD card. The previous firmware stays in the other slot (**Previous version**).
+- Exact commit, SHA-256, changelog, known limits, test results, installation, recovery and the physical test protocol
+  are in the prerelease's notes; the ELF and map files are kept for crash decoding.
+- Known limits: the per-book statistics page keeps its older layout; long sub-page titles use the smaller interface
+  font; catalog tiles and real covers in Recently added come with `beta.2`; the clock drift seen on the alpha is
+  logged at boot but not yet fixed. Server certificates are not verified on the wolfSSL paths yet (next cycle).
+
+## Interface
+
+<img src="docs/orbitink-next/images/r3/gallery-a4-fr.png" alt="OrbitInk screens on the EEGO A4 simulator, French" width="100%">
+
+<img src="docs/orbitink-next/images/r3/gallery-metalio-en.png" alt="OrbitInk screens on the Metalio E-Ink 4 Plus simulator, English" width="100%">
+
+*Simulator captures (EEGO A4 and Metalio E-Ink 4 Plus profiles), not photographs of a device, taken shortly before
+the beta.1 coherence pass. Books, text and figures are fictional.*
 
 ## Metalio E-Ink 4 Plus: where the port stands
 
-The device is ordered and expected in early 2027. Until then, every result below is a software result.
+The device is ordered and expected in early 2027. Until then, every result below is a software result, and no
+Metalio prerelease is published.
 
 | Area | State |
 | --- | --- |
-| Firmware build for the ESP32-S31 (Arduino-ESP32 4.0 / ESP-IDF 6.1, own PlatformIO env) | Implemented; built by CI on every push |
+| Firmware build for the ESP32-S31 (Arduino-ESP32 4.0 / ESP-IDF 6.1, own PlatformIO env) | Implemented; built on every push |
 | Board profile (pins, touch, frontlight, SD card, battery gauge, clock, motion sensor) | Implemented from the maker's sources; not validated on a device |
 | Screen driver (maker's EPDiy port with the TPS65185 power chip) | Implemented, black and white only; not validated on a device |
-| Interface sized for 297 ppi (BookOrbit Home, themes, lists, menus, settings) | Validated on the simulator |
-| Simulator profile at 1216 × 684 | Validated: builds, renders every screen, passes the full smoke test |
-| Factory image layout (bootloader at `0x2000`, as the S31 requires) | Validated automatically by CI |
+| OrbitInk interface at 297 ppi | Validated on the simulator |
+| Simulator profile at 1216 × 684 | Validated: renders every screen, passes the full smoke test |
 | Per-panel VCOM calibration | Build-time setting only; the firmware cannot read the factory value yet |
 | Grayscale images and anti-aliased text, power key wake, vibration, power off, USB Drive | Planned |
 | Physical validation, power and performance measurements | Waiting for the device |
 
-None of it is integrated into `main` or published in a release. Details, component by component, are in the
-[Metalio 4 Plus documentation](docs/metalio-4plus/README.md) (French).
-
-## Interface on the 4 Plus
-
-<table>
-  <tr>
-    <td align="center" width="25%"><img src="docs/images/metalio-4plus/home.png" alt="BookOrbit Home page at 1216 by 684 with the current book, streak, week, yearly goal, sync status and other books in progress"><br><em>BookOrbit Home</em></td>
-    <td align="center" width="25%"><img src="docs/images/metalio-4plus/library.png" alt="Library page with Discover and Recently added shelves, catalog totals and the books on the card"><br><em>Library</em></td>
-    <td align="center" width="25%"><img src="docs/images/metalio-4plus/stats.png" alt="Statistics page with a year of reading, finish date forecast, next badge, reading moments, weekdays and totals"><br><em>Reading statistics</em></td>
-    <td align="center" width="25%"><img src="docs/images/metalio-4plus/reader.png" alt="An EPUB chapter opening in the reader, with the status bar"><br><em>EPUB reading</em></td>
-  </tr>
-  <tr>
-    <td align="center"><img src="docs/images/metalio-4plus/dictionary.png" alt="A word held on the page and its dictionary definition"><br><em>Dictionary lookup</em></td>
-    <td align="center"><img src="docs/images/metalio-4plus/catalog.png" alt="The BookOrbit server catalog: continue reading, recently added, libraries, collections, authors, series and more"><br><em>BookOrbit remote catalog</em></td>
-    <td align="center"><img src="docs/images/metalio-4plus/customize.png" alt="Editing the Home page on the reader: choosing among the dashboard layouts"><br><em>Dashboard customization</em></td>
-    <td align="center"><img src="docs/images/metalio-4plus/settings.png" alt="Settings, Display tab"><br><em>Settings</em></td>
-  </tr>
-</table>
-
-*Simulator captures, not photographs of a device. Each screen is drawn by this branch's own renderer on the
-`metalio-4plus-simulator` profile (684 × 1216 in portrait), synced against a throwaway BookOrbit server. The books,
-text, dictionary and reading figures are fictional. `scripts/metalio_readme_gallery.py` regenerates the set. The real
-panel's grayscale, refresh and touch behaviour are not known yet.*
-
-## Known limitations
-
-- The screen driver, pin map and shared I²C bus have never been exercised on hardware. The maker documents three
-  board revisions (1.2, 1.3, 1.4) with different pins; the profile follows 1.4.
-- The display is black and white for now; grayscale images and anti-aliased text are not wired up.
-- The panel's calibrated VCOM lives in the device's Bluetooth chip, not in flash. Until the firmware can read it,
-  the driver uses the maker's generic 1200 mV unless a build sets `ORBITINK_METALIO_VCOM_MV`.
-- USB Drive, power key wake, vibration and power off through the I/O expander are not implemented.
-- Deep sleep uses a replacement for pin holding, which the S31 lacks; its power draw has never been measured.
-
-The full list is in [known limitations](docs/metalio-4plus/limites-connues.md).
-
-## Validation still to do
-
-Before any daily use on the 4 Plus, the [on-arrival checks](docs/metalio-4plus/controles-a-reception.md) must pass,
-in order: full flash backup and a tested restore, VCOM and board revision recorded, then display, touch, buttons,
-SD card, frontlight, battery, sleep, Wi-Fi, BookOrbit sync and memory on the device. The
-[test report](docs/metalio-4plus/rapport-de-tests.md) records what has been checked so far and how, and the
-[roadmap](docs/metalio-4plus/feuille-de-route.md) the steps to a stable build.
+Details are in the [Metalio 4 Plus documentation](docs/metalio-4plus/README.md) (French), with the
+[on-arrival checks](docs/metalio-4plus/controles-a-reception.md) that must pass before any daily use.
 
 ## Builds
 
 | PlatformIO env | Purpose |
 | --- | --- |
-| `eego_a4` | EEGO Reader A4 firmware, same as `main` |
+| `eego_a4` | EEGO Reader A4 firmware (prereleases are built with `CROSSINK_RELEASE_VERSION`) |
+| `eego_a4-debug` | A4 build with performance traces and the diagnostics journal on |
 | `metalio_eink4plus` | Metalio E-Ink 4 Plus firmware (ESP32-S31); **do not flash** before the on-arrival checks |
-| `metalio-4plus-simulator` | Desktop simulator of the 4 Plus screen |
-| `eego-a4-simulator` | Desktop simulator of the A4, the reference for comparing renders |
-
-The **Beta build** workflow builds both firmwares and the screen gallery on every push to `beta`. Its artifacts are
-`orbitink-<env>-beta-<commit>.bin`, plus a `.factory.bin` for a first install by cable. They are test builds, not
-releases. Installing and restoring are covered in
-[installation and recovery](docs/metalio-4plus/installation-restauration.md).
+| `eego-a4-simulator`, `metalio-4plus-simulator` | Desktop simulators of both screens |
 
 ## Documentation
 
-- [Metalio 4 Plus documentation](docs/metalio-4plus/README.md): hardware compatibility, installation and recovery,
-  test report, limitations, on-arrival checks, roadmap.
-- [Changelog](CHANGELOG.md): the beta-only changes are listed under *Metalio E-Ink 4 Plus (beta branch)*.
+- [Changelog](CHANGELOG.md): `0.1.0-beta.1` at the top, then the OrbitInk Next line.
+- [Development cycle](docs/cycle-de-developpement.md) and the [OrbitInk Next documents](docs/orbitink-next/)
+  (French): lots, audit, flash savings, native tests, watch registry.
+- [Metalio 4 Plus documentation](docs/metalio-4plus/README.md).
 - [Documentation policy](docs/development/documentation-policy.md) and the [development guides](docs/development/README.md).
 
 ## Acknowledgements
@@ -141,8 +124,8 @@ teams are not responsible for OrbitInk or its support.
 
 OrbitInk is distributed under the MIT license in [LICENSE](LICENSE). Original copyright notices, third-party
 attributions and applicable license obligations are documented in [NOTICE.md](NOTICE.md). Components with their own
-licenses remain subject to them; on this branch, the EPDiy display library in `lib/EpdiyMetalio/` keeps its LGPL-3.0
-license and is described in [its README](lib/EpdiyMetalio/README.md).
+licenses remain subject to them; the EPDiy display library in `lib/EpdiyMetalio/` keeps its LGPL-3.0 license and is
+described in [its README](lib/EpdiyMetalio/README.md).
 
 ---
 

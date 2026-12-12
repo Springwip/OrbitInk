@@ -20,7 +20,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
-#include "util/FontFamilyLabel.h"
+#include "util/BuiltinFontLabel.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -56,7 +56,7 @@ void queueFontIntegrityAlert() {
   APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
 }
 
-int findCurrentFontIndex(const SdCardFontRegistry* registry, const char* sdFontFamilyName, uint8_t fontFamily) {
+int findCurrentFontSetting(const SdCardFontRegistry* registry, const char* sdFontFamilyName, uint8_t fontFamily) {
   if (sdFontFamilyName[0] != '\0' && registry) {
     const auto& families = registry->getFamilies();
     for (int i = 0; i < static_cast<int>(families.size()); i++) {
@@ -67,6 +67,15 @@ int findCurrentFontIndex(const SdCardFontRegistry* registry, const char* sdFontF
   }
 
   return fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? fontFamily : 0;
+}
+
+// The list row of a font setting: rows and settings differ once Bitter is left out.
+template <typename Entries>
+int rowForFontSetting(const Entries& fonts, const int setting) {
+  for (size_t i = 0; i < fonts.size(); i++) {
+    if (fonts[i].settingIndex == setting) return static_cast<int>(i);
+  }
+  return 0;
 }
 }  // namespace
 
@@ -97,7 +106,11 @@ void FontSelectionActivity::onEnter() {
 
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
   fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange), true, 0});
-  fonts_.push_back({fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange), true, 1});
+  // Bitter lives in an SD pack: offer it only once the pack is on the card, or while it
+  // is still the chosen font so the reader's fallback to Lexend Deca stays visible.
+  if (builtinBitterAvailable() || (SETTINGS.fontFamily == 1 && SETTINGS.sdFontFamilyName[0] == '\0')) {
+    fonts_.push_back({builtinBitterLabel(), true, 1});
+  }
 
   if (registry_) {
     const auto& families = registry_->getFamilies();
@@ -107,7 +120,8 @@ void FontSelectionActivity::onEnter() {
     }
   }
 
-  selectedIndex_ = findCurrentFontIndex(registry_, SETTINGS.sdFontFamilyName, SETTINGS.fontFamily);
+  selectedIndex_ =
+      rowForFontSetting(fonts_, findCurrentFontSetting(registry_, SETTINGS.sdFontFamilyName, SETTINGS.fontFamily));
   previewFontIndex_ = selectedIndex_;
   topIndex_ = 0;
   visibleRows_ = 1;
@@ -393,7 +407,8 @@ void FontSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   setUiContentMargin(screen, renderer,
                      fui::Insets{static_cast<int16_t>(listTop), 0,
                                  static_cast<int16_t>(renderer.getScreenHeight() - listTop - listHeight), 0});
-  const int currentFontIndex = findCurrentFontIndex(registry_, originalSdFontFamilyName_, originalFontFamily_);
+  const int currentFontIndex =
+      rowForFontSetting(fonts_, findCurrentFontSetting(registry_, originalSdFontFamilyName_, originalFontFamily_));
   std::vector<fui::ListItem> items;
   items.reserve(fonts_.size());
   for (size_t i = 0; i < fonts_.size(); ++i) {

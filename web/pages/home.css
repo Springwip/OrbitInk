@@ -32,3 +32,145 @@ h2 {
         font-size: 0.85em;
         font-weight: 600;
       }
+.diagnostics-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 12px;
+      }
+.diagnostics-actions a.btn-small {
+        text-decoration: none;
+        color: var(--title-color);
+        border: 1px solid var(--border-color);
+      }
+.diagnostics-note {
+        color: var(--label-color);
+        font-size: 0.85em;
+        margin-bottom: 0;
+      }
+.metric-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 14px;
+        margin: 0 0 26px;
+      }
+@media (max-width: 899px) {
+        .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+      }
+@media (max-width: 599px) {
+        .metric-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+.metric-card {
+        display: flex;
+        flex-direction: column;
+        min-height: 98px;
+        box-sizing: border-box;
+        padding: 12px 14px 10px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        min-width: 0;
+      }
+.metric-head {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--label-color);
+        font-size: 13px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+.metric-head .ic { color: var(--title-color); }
+.metric-value {
+        color: var(--title-color);
+        font-size: 30px;
+        font-weight: 700;
+        line-height: 1.4;
+        font-variant-numeric: tabular-nums;
+        overflow-wrap: anywhere;
+      }
+.metric-note {
+        color: var(--label-color);
+        font-size: 13px;
+      }
+.metric-note:empty { display: none; }
+.overview-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 64fr) minmax(0, 36fr);
+        gap: 16px;
+        align-items: start;
+      }
+.overview-grid > .card {
+        margin: 0;
+        padding: 12px 16px 16px;
+        border-radius: 6px;
+        box-shadow: none;
+      }
+.overview-grid h2 { font-size: 22px; margin-bottom: 8px; }
+@media (max-width: 899px) {
+        .overview-grid { grid-template-columns: minmax(0, 1fr); }
+      }
+.device-model { margin: 0; font-size: 17px; font-weight: 600; color: var(--title-color); }
+.device-version { margin: 4px 0 14px; font-size: 14px; color: var(--label-color); }
+.device-link {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        color: var(--title-color);
+        font-size: 15px;
+        font-weight: 600;
+      }
+.activity-row {
+        display: flex;
+        align-items: center;
+        gap: 11px;
+        min-height: 53px;
+        padding: 4px 0;
+        box-sizing: border-box;
+        border-bottom: 1px solid var(--border-color);
+      }
+.activity-row .ic { width: 21px; height: 21px; }
+.activity-text { flex: 1; min-width: 0; }
+.activity-title {
+        display: block;
+        color: var(--title-color);
+        font-size: 16px;
+        font-weight: 600;
+      }
+@media (max-width: 599px) {
+        .activity-title { font-size: 14px; }
+      }
+.activity-detail {
+        display: block;
+        color: var(--danger-color);
+        font-size: 13px;
+      }
+.activity-time {
+        color: var(--label-color);
+        font-size: 13px;
+        white-space: nowrap;
+        font-variant-numeric: tabular-nums;
+      }
+.export-card {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        width: 100%;
+        min-height: 60px;
+        margin: 16px 0;
+        padding: 0 12px;
+        background: var(--card-bg);
+        border: 1px solid var(--border-color);
+        border-radius: 6px;
+        color: var(--title-color);
+        font: inherit;
+        font-size: 16px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+.export-card:hover { background: var(--accent-soft); }
+.export-card:disabled { opacity: 0.6; cursor: progress; }
+#diagnostics { scroll-margin-top: 84px; }
+#device-card .info-row { padding: 8px 0; font-size: 14px; }

@@ -10,6 +10,14 @@ namespace firmware_version {
 // in the order and is never offered as an update.
 bool isComparable(const char* version);
 
+// How far along the release path a version is: 1 alpha, 2 beta, 3 release candidate, 4 a
+// final release (no marker). The update channels offer a release only from their own rank
+// up: Stable 4, Beta 2 (betas, release candidates, finals), Alpha 1 (everything).
+constexpr int RANK_ALPHA = 1;
+constexpr int RANK_BETA = 2;
+constexpr int RANK_FINAL = 4;
+int releaseRank(const char* version);
+
 // 1 when `latest` is newer than `current`, -1 when it is older, 0 when they are the same
 // release or either one is not comparable.
 int compare(const char* latest, const char* current);

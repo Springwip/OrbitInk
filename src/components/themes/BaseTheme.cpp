@@ -24,6 +24,7 @@
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchRegistry.h"
 #include "components/UIScale.h"
@@ -1111,6 +1112,15 @@ int BaseTheme::takeLastDisplayStatusBarOriginY() {
 #endif
 
 void BaseTheme::drawDisplayStatusBar(const GfxRenderer& renderer, const int topY, const Rect* horizontalBounds) const {
+  // The OrbitInk chrome has one status band on every screen (Home's): same clock, battery and
+  // rule everywhere, instead of the configurable CrossInk display bar.
+  if (horizontalBounds == nullptr && OrbitInkUi::chromeApplies()) {
+#ifdef SIMULATOR
+    g_lastDisplayStatusBarOriginY = UITheme::getTopStatusBarY(renderer);
+#endif
+    OrbitInkUi::drawStatusBand(renderer);
+    return;
+  }
   ReaderStatusBarContent content;
   content.outsideReader = true;
   content.horizontalBounds = horizontalBounds;

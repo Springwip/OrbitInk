@@ -7,10 +7,10 @@
 
 // Bump RELEASE_NOTES_REVISION whenever the notes table below changes for a new release.
 // Everyone whose saved revision is lower (including fresh installs) sees What's New once.
-// First published notes revision (v1.6.1 had no notes).
-constexpr uint16_t RELEASE_NOTES_REVISION = 1;
-// Label shown in the header. Deliberately not CROSSINK_VERSION, so a patch build keeps the notes' label.
-constexpr char RELEASE_NOTES_VERSION[] = "2.0.0";
+// Revision 1 held CrossInk 2.0.0's notes; 2 is OrbitInk Next's first set.
+constexpr uint16_t RELEASE_NOTES_REVISION = 2;
+// The header shows the installed OrbitInk version (AppVersion::version()), which these notes
+// describe: CROSSINK_VERSION reaches BuildInfo.cpp only, so a version bump rebuilds one file.
 // This repository's releases page, where over-the-air updates come from. It is private:
 // the page opens for accounts with access to the repository.
 constexpr char RELEASE_NOTES_CHANGELOG_URL[] = "github.com/Springwip/OrbitInk/releases";
@@ -23,7 +23,19 @@ struct ReleaseNoteItem {
   const StrId* path;    // Menu path shown as a boxed label; nullptr when absent
   uint8_t pathLength;   // Number of StrIds in path
   const char* literal;  // Optional untranslated line (for example a URL)
+  uint8_t devices;      // ReleaseNoteDevice bits: which readers' builds show the item
 };
+
+// Each firmware image is built for one reader, so an item meant for the other one is skipped.
+enum ReleaseNoteDevice : uint8_t {
+  RELEASE_NOTE_EEGO_A4 = 1 << 0,
+  RELEASE_NOTE_METALIO_4PLUS = 1 << 1,
+  RELEASE_NOTE_ALL_DEVICES = RELEASE_NOTE_EEGO_A4 | RELEASE_NOTE_METALIO_4PLUS,
+};
+
+// The ReleaseNoteDevice bit of the reader this image is built for.
+uint8_t releaseNotesThisDevice();
+inline bool releaseNoteShown(const ReleaseNoteItem& item) { return (item.devices & releaseNotesThisDevice()) != 0; }
 
 extern const ReleaseNoteItem RELEASE_NOTES[];
 extern const size_t RELEASE_NOTES_COUNT;

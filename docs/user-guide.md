@@ -5,7 +5,7 @@ nav_order: 1.5
 
 # OrbitInk User Guide
 
-This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Dashboard and Minimal Home-screen gestures, see [Touch Navigation](./touch-navigation.md).
+This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Minimal Home-screen gestures, see [Touch Navigation](./touch-navigation.md).
 
 - [OrbitInk User Guide](#orbitink-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
@@ -109,7 +109,7 @@ The Browse Files screen lets you look through the folders on the SD card. The fu
 - **Navigate List:** Use **Left** (or **Up**), or **Right** (or **Down**) to move the selection cursor up and down through folders and books. You can also long-press these buttons to scroll a full page up or down.
 - **Open Selection:** Press **Confirm** to open a folder or start reading a selected book. Selecting a `.bmp` file will open the image viewer.
 - **Delete Files or Folders:** Hold and release **Confirm** to open the selected file or folder action menu, then choose **Delete**. You will be given an option to either confirm or cancel. Folder deletion is limited to empty folders.
-- **Book Actions:** EPUB and XTC files can also show options such as **Delete Cache**, **Mark Finished**, and **Track Reading Stats** from the same action menu. Turning tracking off for a book keeps its saved stats; it only stops new tracking for that book. Other actions in the menu include renaming and, for books, sending to another nearby reader.
+- **Book Actions:** EPUB files can also show options such as **Delete Cache**, **Mark Finished**, and **Track Reading Stats** from the same action menu. Turning tracking off for a book keeps its saved stats; it only stops new tracking for that book. Other actions in the menu include renaming and, for books, sending to another nearby reader.
 
 ### 3.4 Library Screen
 
@@ -132,7 +132,7 @@ refresh after file changes or transfers.
   book titles and authors or filenames, compact or expanded rows, and a list or cover grid
   for **Recently Opened View**. You can also hide finished books, show series
   and genre, and filter which book formats appear.
-- **Book actions:** EPUB and XTC books can offer **Reading Stats** without
+- **Book actions:** EPUB books can offer **Reading Stats** without
   opening the book, when tracking is enabled for the device and that book.
   The action menu also includes book-specific controls such as **Mark Finished**
   and **Track Reading Stats** where supported.
@@ -209,13 +209,9 @@ device model and build.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
-- **UI Theme**: Set the look of the Home screen and menus (the default is "Lyra"):
+- **UI Theme**: Set the look of the Home screen and menus (the default for a new install is "BookOrbit"):
   - "Minimal" - A minimal theme with a large book cover
-  - "Dashboard" - A dashboard-style home layout
   - "Lyra" - A theme with simple icons featuring your current book
-  - "Lyra Extended" - Lyra, but displays 3 books instead of 1 on the **[Home Screen](#31-home-screen)**
-  - "Lyra Carousel" - A carousel-based Lyra home layout
-  - "Cover Grid" - Shows the current book and up to six additional book covers; tap a cover to open that book
   - "BookOrbit" - Home as pages of tiles, modeled on BookOrbit's dashboard: the
     current book, streak, week and other books being read, then the catalog's
     shelves, then your reading statistics. It works from the SD card and never
@@ -224,7 +220,12 @@ device model and build.
 
   Themes that show reading stats hide those stats while **Track Reading Stats** is off.
 
-- **Swap Library/File Browser** (Minimal and Dashboard themes): Swaps the places of **Library** and **Browse Files** in these themes.
+  The Dashboard, Lyra Extended, Lyra Carousel, Cover Grid and RoundedRaff themes
+  were removed. A device that used one of them switches to "BookOrbit" at the
+  next start; every other setting is kept. The **Dashboard** sleep screen is still
+  available under **Sleep Screen**.
+
+- **Swap Library/File Browser** (Minimal theme): Swaps the places of **Library** and **Browse Files** in this theme.
 
 - **UI Scale**: **Small** or **Large** menus and text.
 
@@ -255,7 +256,7 @@ settings. Older saved books may need this reset before they can inherit
 individual global changes. **Delete Book Cache** does not reset these choices.
 
 - **Font Options**: Opens a submenu with the font and text spacing choices:
-  - **Font Family**: The font used for reading. "Lexend Deca" (default) and "Bitter" are built in; fonts you add to the SD card appear here too (see [Custom Fonts](#39-custom-fonts-sd-card)).
+  - **Font Family**: The font used for reading. "Lexend Deca" (default) and "Bitter" are built in (on the EEGO A4 and Metalio, Bitter needs the Bitter pack on the SD card, see [Scalable fonts](./scalable-fonts.md#bitter-resource-pack); without it the text shows in Lexend Deca); fonts you add to the SD card appear here too (see [Custom Fonts](#39-custom-fonts-sd-card)).
   - **Font Size**: Every whole point size from **8-22 pt** (scalable fonts); see [Scalable Fonts](./scalable-fonts.md). The default is 14 pt.
   - **TTF Rendering**: Fine-tune how TrueType fonts are drawn.
   - **Dictionary Font** and **Dictionary Font Size** (when a dictionary is installed): The font used in word lookups. The default is to use the reader font.
@@ -285,7 +286,6 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Percentage Format**: Show book progress as `10%` (default), `10.1%`, or `10.12%`.
   - **Progress Bar**: Hide it, or show a progress bar for the **Book** or the **Chapter**. **Progress Bar Thickness** can be Thin, Medium, or Thick.
   - **Hide**: Turn a whole bar off.
-  - **XTC Status Bar**: For XTC books, choose **Hide**, **Bottom**, **Top**, or **Both**.
   - **Status Bar Text Size**: **Small**, **Medium**, or **Large** for all bars.
 
 On touchscreen readers, when **Tap to Hide Status Bar** is enabled (the default
@@ -316,7 +316,7 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
   - **Long-press Back** (default **Browse Files**): the action for holding **Back**.
   - **Long-press Menu** (default **Off**): the action for holding **Confirm** (the menu button). Choose any of the shortcut actions above, such as **Sync Book** or **Library**.
 
-- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text; they cannot rotate or resize pre-rendered XTC pages.
+- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text.
 
 - **Quick Actions**: Pick a small menu of up to five actions and a shortcut that opens it; see [Quick Actions](./controls.md#quick-actions-triggers).
 
@@ -363,11 +363,13 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
-- **Include Release Candidates**: Off by default. When on, Check for Updates also
-  offers this fork's release candidates, the test builds published ahead of a
-  release, whenever one is newer than both the installed firmware and the latest
-  release. Turning it back off keeps the installed candidate until a newer
-  release comes out: the updater never installs an older version.
+- **Update Channel**: **Stable releases** by default: Check for Updates offers
+  final releases only. **Release candidates** also offers the test builds published
+  ahead of a release, whenever one is newer than both the installed firmware and the
+  latest release; going back to Stable keeps the installed candidate until a newer
+  release comes out, since the updater never installs an older version. **Manual
+  (SD card)** never looks for firmware online: Check for Updates opens the SD card
+  firmware picker instead. Older firmware reads Manual as Stable.
 
 - **Language** (in **Device**): Set the menu language. English is included. Download other interface languages on the reader or install them from SD; see [Languages](./languages.md). Text that has not been translated appears in English.
 
@@ -500,7 +502,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Reading Stats**  | Recent reading stats. Falls back to **Minimal** while tracking is off for the device or recent book. Hidden while **Track Reading Stats** is off.      |
 | **Minimal**        | A compact sleep screen based on the Minimal home layout.                                                                                               |
 | **Minimal Stats**  | A compact sleep screen with recent reading stats, on supported devices; falls back to **Minimal** while tracking is off for the device or recent book. |
-| **Dashboard**      | A dashboard-style sleep screen based on the Dashboard theme.                                                                                           |
+| **Dashboard**      | A dashboard-style sleep screen (the former Dashboard theme's sleep screen).                                                                                           |
 | **Quick Resume**   | Keeps whatever was on the screen (a page or a menu) visible while the device sleeps.                                                                   |
 
 The same screen also has **Quick Resume on Timeout**. When it is on, the device uses **Quick Resume** whenever it falls asleep from inactivity (see **Time to Sleep** in [Settings > System > Device](#364-system)), whatever mode you chose above. Pressing Power to sleep still uses your chosen mode.
@@ -636,7 +638,7 @@ across the page turn in that direction. The top and bottom gesture bands are
 reserved for vertical gestures, so taps in those bands do not turn pages.
 
 In the **EPUB reader**, swipe down to open the reader menu and swipe up to
-return Home. **XTC** and **TXT** books have fewer swipe shortcuts. These vertical gestures are separate from the page-turn
+return Home. **TXT** books have fewer swipe shortcuts. These vertical gestures are separate from the page-turn
 settings above.
 
 Choose **Disabled** in **Next Page** or **Previous Page** to stop touch page
@@ -657,19 +659,17 @@ move two fingers together in that direction while reading. Available actions
 are **Not Set**, **Increase Brightness**, **Decrease Brightness**, **Increase
 Warmth**, **Decrease Warmth**, **Select Chapter**, **Next Chapter**, **Previous Chapter**, **Increase
 Font Size**, and **Decrease Font Size**. Brightness and warmth options appear
-only when the hardware supports them; Select Chapter opens the chapter list in EPUB and XTC books, Next/Previous Chapter apply to EPUBs, and font
+only when the hardware supports them; Select Chapter opens the chapter list in EPUB books, Next/Previous Chapter apply to EPUBs, and font
 size options apply to EPUB and TXT books. Each direction starts as **Not Set**,
 and each action can be assigned to only one direction; choosing it again moves
-it to the new direction. On image-based XTC books, Next/Previous Chapter and font-size actions
-do nothing because those pages are saved as images. See [Two-finger Swipe
+it to the new direction. See [Two-finger Swipe
 Actions](./controls.md#two-finger-swipe-actions) for the complete list and
 reader-specific limitations.
 
 On supported multi-touch devices, enable **Pinch to Resize Font** in the same
 menu, then move two fingers apart to increase the font or together to decrease
 it. Each completed pinch changes one available font-size step. Pinch resizing
-works in EPUB and TXT readers; XTC pages are pre-rendered and cannot be
-resized. Pinch input also requires reader touch input to remain enabled.
+works in EPUB and TXT readers. Pinch input also requires reader touch input to remain enabled.
 
 ### Slider Controls
 
@@ -730,9 +730,9 @@ Left/Right tab and Up/Down row navigation.
 reader defaults without deleting progress, bookmarks, clippings, or stats.
 **Delete Book Cache** rebuilds cached book data and keeps those reader choices.
 
-TXT and XTC books have their own menus and a smaller set of options; the
+TXT books have their own menu and a smaller set of options; the
 five-tab layout above is for EPUBs. For stats tracking, use **Track Reading
-Stats** in the EPUB **Settings** tab or the XTC Reader Menu. For format-specific
+Stats** in the EPUB **Settings** tab. For format-specific
 features, see [Reader Features](./reader-features.md).
 
 Press **Back** at any time to close the menu and return to your current page.
@@ -771,6 +771,7 @@ OrbitInk is in active development. These are the current limits:
   before uploading it.
 - **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs and progressive JPEGs are not supported.
 - **Built-in reader fonts:** Chinese, Japanese, Korean, Arabic, Greek, Hebrew, and Farsi need a custom SD card font; see [Supported Languages](#supported-languages).
+- **XTC books:** The XTC/XTCH format is no longer supported. Files left on the card are not deleted, are not listed in Library and open nothing; convert them to EPUB to read them.
 
 ---
 

@@ -2,6 +2,7 @@
 
 #include "AppCapabilities.h"
 #include "BookOrbitHomePagesStore.h"
+#include "components/OrbitInkTokens.h"
 
 class GfxRenderer;
 struct Rect;
@@ -33,6 +34,8 @@ constexpr int kRingOutset = ORBITINK_UI_PX(4);
 // The tiles' look, shared with the Home menu's tiles (MinimalTheme::drawButtonMenu).
 constexpr int kTileRadius = ORBITINK_UI_PX(10);
 constexpr int kRingWidth = ORBITINK_UI_PX(3);
+// The rule a tile opens with (BookOrbitHomeTiles::drawTileFrame).
+constexpr int kRuleWidth = ORBITINK_UI_DENSITY_HIGH ? 2 : 1;
 constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the status bar
 
 struct Grid {
@@ -41,9 +44,22 @@ struct Grid {
   int cellWidth = 0;
   int rowHeight = 0;
   int height = 0;
+  // The compact Home (Layout::Essentials) follows R3 01-home exactly: each of its six slots
+  // has the design's own rectangle instead of a grid cell (see editorialSlot()).
+  bool editorial = false;
+  int left = kMargin;
+  int columnGap = kGap;
+  int rowTop[kRowCount + 1] = {};
+  int editorialSlots[6][4] = {};  // x, y, width, height per Essentials slot
 };
 
-Grid grid(const GfxRenderer& renderer);
+// The grid a page of this layout lays its tiles on. The compact Home's slots depend on
+// whether there is a book to resume (R3 01-home and 01-home-empty).
+Grid grid(const GfxRenderer& renderer, BookOrbitHomePages::Layout layout = BookOrbitHomePages::Layout::Home,
+          bool hasBook = true);
+
+// The main navigation bar along the bottom of the Home (OrbitNavBar): its height.
+constexpr int kNavBarHeight = OrbitInkTokens::kNavHeight;
 
 // How tall a tile spanning this many rows is.
 int spanHeight(const Grid& grid, int rows);

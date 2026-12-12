@@ -30,24 +30,6 @@ def epub(path):
             text = ''.join(f'<p>Chapter {i+1}, paragraph {n}. This fixture verifies the persisted chapter position after shortcut selection and cancellation.</p>' for n in range(30))
             z.writestr(f'c{i}.xhtml', f'<html xmlns="http://www.w3.org/1999/xhtml"><head><title>Chapter {i+1}</title></head><body><h1>Chapter {i+1}</h1>{text}</body></html>')
 
-def xtc(path, chapters=True):
-    width, height, pages = 480, 800, 6
-    chapter_data = b''
-    if chapters:
-        for i in range(3):
-            row = bytearray(96)
-            title = f'Chapter {i+1}'.encode()
-            row[:len(title)] = title
-            struct.pack_into('<HH', row, 80, i*2+1, i*2+2)
-            chapter_data += row
-    table_offset = 56 + len(chapter_data)
-    data_offset = table_offset + pages*16
-    bitmap = bytes([255]) * (width*height//8)
-    page = struct.pack('<IHHBBIQ', 0x00475458, width, height, 0, 0, len(bitmap), 0) + bitmap
-    header = struct.pack('<IBBHBBBBIQQQQII', 0x00435458, 1, 0, pages, 0, 0, 0, int(chapters), 1, 0, table_offset, data_offset, 0, 56 if chapters else 0, 0)
-    table = b''.join(struct.pack('<QIHH', data_offset+i*len(page),len(page),width,height) for i in range(pages))
-    path.write_bytes(header+chapter_data+table+page*pages)
-
 CASES = {
     'short-power': ({'shortPwrBtn':38}, [(0,'POWER')]),
     'long-power': ({'longPwrBtn':38}, [(0,'POWER:850')]),
@@ -64,10 +46,9 @@ def run(env, kind, case, mode='select', program=None, logs=None):
     with tempfile.TemporaryDirectory(prefix='chapter-runtime-') as tmp:
         work=Path(tmp)
         fs=work/'fs_'; state=fs/'.crosspoint'; state.mkdir(parents=True)
-        suffix = 'xtc' if kind=='xtc-empty' else kind
+        suffix = kind
         book=fs/f'book.{suffix}'
         if kind=='epub': epub(book)
-        elif kind.startswith('xtc'): xtc(book,kind!='xtc-empty')
         else: book.write_text('Text reader has no chapter list.\n'*200)
         settings={'shortPwrBtn':0,'longPwrBtn':0,'longPressMenuAction':0,'longPressBackAction':0,'showBootScreen':False}
         settings.update(values)
@@ -76,7 +57,7 @@ def run(env, kind, case, mode='select', program=None, logs=None):
         script=[]
         for base in (2500,4700):
             script.extend(f'{base+offset}:{action}' for offset,action in trigger)
-        if kind in ('epub', 'xtc'):
+        if kind == 'epub':
             script += ['3900:BACK']
             if mode=='select': script += ['6000:DOWN','6400:ENTER']
             else: script += ['6400:BACK']
@@ -92,18 +73,18 @@ def run(env, kind, case, mode='select', program=None, logs=None):
             (logs/f'{name}.log').write_text(out)
         assert p.returncode==0, (name,p.returncode,out[-2000:])
         assert not re.search(r'Segmentation fault|Assertion failed|std::bad_alloc|uncaught exception',out),name
-        reader={'epub':'EpubReader','txt':'TxtReader','xtc':'XtcReader','xtc-empty':'XtcReader'}[kind]
+        reader={'epub':'EpubReader','txt':'TxtReader'}[kind]
         chapter=reader+'ChapterSelection'
         entries=[(int(t),a) for t,a in re.findall(r'\[(\d+)\].*Entering activity: (\w+)',out)]
         opened=[t for t,a in entries if a==chapter]
-        if kind in ('epub','xtc'):
+        if kind == 'epub':
             assert len(opened)==2,(name,entries)
             assert opened[0]<3900 and 4700<=opened[1]<6400,(name,entries)
-            progress=list(state.glob(('epub_' if kind=='epub' else 'xtc_')+'*/progress.bin'))
+            progress=list(state.glob('epub_*/progress.bin'))
             assert len(progress)==1,(name,progress)
             data=progress[0].read_bytes()
-            actual=struct.unpack_from('<HH' if kind=='epub' else '<I',data)
-            expected=(1,0) if kind=='epub' and mode=='select' else ((2,) if kind=='xtc' and mode=='select' else ((0,0) if kind=='epub' else (0,)))
+            actual=struct.unpack_from('<HH',data)
+            expected=(1,0) if mode=='select' else (0,0)
             assert actual==expected,(name,actual,expected)
             assert any(a=='Home' and t>=7800 for t,a in entries),(name,entries)
         else:
@@ -118,7 +99,7 @@ if __name__ == '__main__':
     p.add_argument('--program', type=Path)
     p.add_argument('--logs', type=Path)
     p.add_argument('--cases', nargs='+', choices=CASES, default=[case for case in CASES if case != 'edge'])
-    p.add_argument('--kinds', nargs='+', choices=['epub', 'xtc', 'txt', 'xtc-empty'], default=['epub', 'xtc'])
+    p.add_argument('--kinds', nargs='+', choices=['epub', 'txt'], default=['epub'])
     p.add_argument('--mode', choices=['select', 'cancel'], default='select')
     p.add_argument('--jobs', type=int, default=1)
     a = p.parse_args()

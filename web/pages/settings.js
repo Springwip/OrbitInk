@@ -450,9 +450,6 @@ let allSettings = [];
       container.innerHTML = '<div class="card"><h2>' + escapeHtml(statusBars.labels.top) + ' / ' +
         escapeHtml(statusBars.labels.bottom) + '</h2>' + renderStatusBar('top') +
         renderStatusBar('bottom') + renderDisplayStatusBar() +
-        statusBarRow(statusBars.labels.xtcMode, statusBarSelect('bar-xtc-mode',
-          statusBars.xtcModes.map(function(label, index) { return { value: index, label: label }; }),
-          statusBars.xtcMode, 'statusBarChanged()')) +
         '<div class="save-container"><button class="save-btn" id="statusBarsSaveBtn" ' +
         'onclick="saveStatusBars()" disabled>Save Status Bars</button></div></div>';
       updateStatusBarPreview('top');
@@ -476,7 +473,8 @@ let allSettings = [];
           }),
           displayBatteryStyle: Number(document.getElementById('display-battery').value),
           displayTextSize: Number(document.getElementById('display-text-size').value),
-          xtcMode: Number(document.getElementById('bar-xtc-mode').value) })
+          // Retired XTC setting, still stored for older firmware: send it back unchanged.
+          xtcMode: statusBars.xtcMode })
       });
       if (!response.ok) throw new Error(await response.text());
       showMessage('Status bars saved.', false);

@@ -38,7 +38,7 @@
 
 - Toute l'interface est agrandie d'environ 1,37× pour 297 ppi : polices UI, marges, lignes de liste, en-têtes,
   fenêtres et clavier. Le rendu n'a été vérifié qu'au simulateur.
-- Les couvertures de l'accueil des thèmes Minimal et Dashboard gardent leur taille d'origine, car elle est liée aux
+- Les couvertures de l'accueil du thème Minimal gardent leur taille d'origine, car elle est liée aux
   vignettes en cache. L'accueil BookOrbit n'est pas concerné.
 - Quelques icônes FreeInkUI (menu Transferts) restent à leur taille d'origine et paraissent petites.
 - Les écrans qui ont besoin d'un serveur BookOrbit (bibliothèque distante, synchronisation) ne sont pas encore dans

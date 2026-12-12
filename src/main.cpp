@@ -17,17 +17,20 @@
 #include <HalSystem.h>
 #include <HalTiltSensor.h>
 #include <I18n.h>
+#include <InflateStream.h>
 #include <LibraryBuilder.h>
 #include <LibraryScanSleepToken.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <SPI.h>
 #include <TrustedTime.h>
+#include <UiFontPack.generated.h>
 #include <WallClock.h>
 #include <builtinFonts/all.h>
 #include <uzlib.h>
 
 #include <cstdlib>
+#include <new>
 
 #include "AppCapabilities.h"
 #include "sync/ProgressBookIterator.h"
@@ -124,10 +127,12 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
 #include "components/icons/tablerFilledIcons.h"
+#include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "util/PluginBundle.h"
+#include "util/SleepTimer.h"
 #ifdef SIMULATOR
 #include <SimulatorLifecycle.h>
 
@@ -248,35 +253,145 @@ EpdFont bitter16BoldItalicFont(&bitter_16_bolditalic);
 EpdFontFamily bitter16FontFamily(&bitter16RegularFont, &bitter16BoldFont, &bitter16ItalicFont, &bitter16BoldItalicFont);
 
 #endif
+// Inter UI faces keep their glyph, interval and kerning tables in flash, but
+// their bitmaps ship deflated (scripts/build_ui_font_pack.py, lossless) and are
+// inflated into PSRAM by inflateUiFonts() before the first draw. withoutBitmap()
+// runs at compile time, so the raw bitmap arrays are never linked, and the
+// bitmap-less EpdFontData stays in flash until inflateUiFonts() points each
+// EpdFont at a PSRAM copy that carries the inflated bitmap.
+constexpr EpdFontData withoutBitmap(EpdFontData data) {
+  data.bitmap = nullptr;
+  return data;
+}
+struct UiFontPackFace {
+  EpdFont* font;
+  const uint8_t* deflate;
+  size_t deflateBytes;
+  size_t bytes;
+  uint32_t hash;
+  const char* name;
+};
+#define UI_FONT_PACK_DATA(face) constexpr EpdFontData face##Packed = withoutBitmap(face);
+#define UI_FONT_PACK_FACE(font, face) \
+  UiFontPackFace { &font, face##BitmapDeflate, sizeof(face##BitmapDeflate), face##BitmapBytes, face##BitmapHash, #face }
+
 #if ORBITINK_UI_DENSITY_HIGH
 // 297 ppi panel: every UI font one step up (8->11, 10->14, 12->16 pt) under the
 // same font IDs, so the themes keep their roles and only the glyphs grow.
-EpdFont smallFont(&inter_11_regular);
+UI_FONT_PACK_DATA(inter_11_regular)
+UI_FONT_PACK_DATA(inter_14_regular)
+UI_FONT_PACK_DATA(inter_14_bold)
+UI_FONT_PACK_DATA(inter_16_regular)
+UI_FONT_PACK_DATA(inter_16_bold)
+EpdFont smallFont(&inter_11_regularPacked);
 EpdFontFamily smallFontFamily(&smallFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_14);
 
-EpdFont ui10RegularFont(&inter_14_regular);
-EpdFont ui10BoldFont(&inter_14_bold);
+EpdFont ui10RegularFont(&inter_14_regularPacked);
+EpdFont ui10BoldFont(&inter_14_boldPacked);
 EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
-EpdFont ui12RegularFont(&inter_16_regular);
-EpdFont ui12BoldFont(&inter_16_bold);
+EpdFont ui12RegularFont(&inter_16_regularPacked);
+EpdFont ui12BoldFont(&inter_16_boldPacked);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+
+EpdFont displayFont(&display_24_bold);
+EpdFont titleFont(&title_18_bold);
+
+const UiFontPackFace uiFontPackFaces[] = {
+    UI_FONT_PACK_FACE(smallFont, inter_11_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_14_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_16_regular),
+    UI_FONT_PACK_FACE(ui12BoldFont, inter_16_bold)};
 #else
-EpdFont smallFont(&inter_8_regular);
+UI_FONT_PACK_DATA(inter_8_regular)
+UI_FONT_PACK_DATA(inter_10_regular)
+UI_FONT_PACK_DATA(inter_10_bold)
+UI_FONT_PACK_DATA(inter_12_regular)
+UI_FONT_PACK_DATA(inter_12_bold)
+EpdFont smallFont(&inter_8_regularPacked);
 EpdFontFamily smallFontFamily(&smallFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
-EpdFont ui10RegularFont(&inter_10_regular);
-EpdFont ui10BoldFont(&inter_10_bold);
+EpdFont ui10RegularFont(&inter_10_regularPacked);
+EpdFont ui10BoldFont(&inter_10_boldPacked);
 EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
-EpdFont ui12RegularFont(&inter_12_regular);
-EpdFont ui12BoldFont(&inter_12_bold);
+EpdFont ui12RegularFont(&inter_12_regularPacked);
+EpdFont ui12BoldFont(&inter_12_boldPacked);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
+
+EpdFont displayFont(&display_19_bold);
+EpdFont titleFont(&title_14_bold);
+
+const UiFontPackFace uiFontPackFaces[] = {
+    UI_FONT_PACK_FACE(smallFont, inter_8_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
+    UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
 #endif
+// OrbitInk R3 display (titles, big numbers) and title (book titles) fonts: Inter Bold,
+// Latin only, the same face for both styles.
+EpdFontFamily displayFontFamily(&displayFont, &displayFont);
+EpdFontFamily titleFontFamily(&titleFont, &titleFont);
+
+uint32_t uiFontPackHash(const uint8_t* data, const size_t size) {
+  uint32_t value = 2166136261u;
+  for (size_t i = 0; i < size; ++i) value = (value ^ data[i]) * 16777619u;
+  return value;
+}
+
+// Inflated UI faces live for the whole run (the UI always draws with them):
+// one block per face holds a copy of its EpdFontData followed by the bitmap.
+// PSRAM first; internal RAM only where there is no PSRAM (simulator) or as a
+// last resort. A face that still cannot be inflated borrows a working face,
+// so menus stay readable instead of drawing nothing.
+void inflateUiFonts() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  const unsigned long started = millis();
+  constexpr size_t header = (sizeof(EpdFontData) + 3u) & ~size_t(3u);
+  size_t total = 0;
+  const EpdFontData* working = nullptr;
+  bool failed[std::size(uiFontPackFaces)] = {};
+  InflateStream stream;
+  for (size_t i = 0; i < std::size(uiFontPackFaces); ++i) {
+    const UiFontPackFace& face = uiFontPackFaces[i];
+    uint8_t* block = nullptr;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    // Owned for the life of the firmware run; never freed.
+    block = static_cast<uint8_t*>(heap_caps_malloc(header + face.bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!block) block = static_cast<uint8_t*>(heap_caps_malloc(header + face.bytes, MALLOC_CAP_DEFAULT));
+#else
+    block = static_cast<uint8_t*>(std::malloc(header + face.bytes));  // Owned for the whole simulator run.
+#endif
+    uint8_t* bitmap = block ? block + header : nullptr;
+    bool ok = block != nullptr && stream.init(false);
+    if (ok) {
+      stream.setSource(face.deflate, face.deflateBytes);
+      ok = stream.read(bitmap, face.bytes) && uiFontPackHash(bitmap, face.bytes) == face.hash;
+    }
+    if (!ok) {
+      LOG_ERR("MAIN", "UI font %s could not be inflated", face.name);
+      failed[i] = true;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+      heap_caps_free(block);
+#else
+      std::free(block);
+#endif
+      continue;
+    }
+    auto* data = new (block) EpdFontData(*face.font->data);
+    data->bitmap = bitmap;
+    face.font->data = data;
+    total += header + face.bytes;
+    if (!working) working = data;
+  }
+  for (size_t i = 0; i < std::size(uiFontPackFaces); ++i)
+    if (failed[i] && working) uiFontPackFaces[i].font->data = working;
+  LOG_INF("MAIN", "UI fonts inflated: %u bytes in %lu ms", static_cast<unsigned>(total), millis() - started);
+}
 
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
@@ -360,6 +475,40 @@ const char* wakeupRouteName(const HalGPIO::WakeupReason reason) {
     case HalGPIO::WakeupReason::Other:
     default:
       return "Other";
+  }
+}
+
+// The wake route a silent restart reports in the diagnostics journal and power.csv:
+// these restarts are the firmware's own (memory reclaim, network boots), not wakes.
+static const char* silentRestartRouteName(const uint32_t target) {
+  switch (target) {
+    case 0:
+      return "RestartHome";
+    case 1:
+      return "RestartReader";
+    case static_cast<uint32_t>(NetworkBootTarget::OTA):
+      return "RestartOTA";
+    case static_cast<uint32_t>(NetworkBootTarget::OPDS):
+      return "RestartOPDS";
+    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC):
+    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH):
+      return "RestartKOReader";
+    case static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER):
+      return "RestartTransfer";
+    case static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS):
+    case static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS):
+    case static_cast<uint32_t>(NetworkBootTarget::PLUGINS):
+      return "RestartDownloads";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC):
+      return "RestartSync";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD):
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG):
+      return "RestartCatalog";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH):
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_SHELVES):
+      return "RestartHomeRefresh";
+    default:
+      return "Restart";
   }
 }
 
@@ -462,8 +611,12 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   if (target == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC)) renderer.clearScreen();
   GUI.drawPopup(renderer, tr(STR_LOADING));
   delay(50);
+  // Logged before the flush below so the journal says why the next boot is a SW reset.
+  LOG_INF("DIAG", "Silent restart to %s (payload 0x%08lx)", silentRestartRouteName(target),
+          static_cast<unsigned long>(payload));
   // The last popup can read SD fonts. Flush after it, while rendering is
   // quiescent; a successfully detached USB volume must never be reopened here.
+  DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     silentRebootMagic = 0;
     silentRebootTarget = 0;
@@ -510,6 +663,10 @@ static bool silentRestartToHome(const uint32_t payload, const char* const descri
 }
 
 bool silentRestart() { return silentRestartToHome(0, "target=home"); }
+
+bool silentRestartToLanding(const SilentLanding landing) {
+  return silentRestartToHome(static_cast<uint32_t>(landing), "target=home landing");
+}
 
 bool restartToHomeAfterStorageHandoff() { return silentRestartToHome(0, "target=home after storage handoff", true); }
 
@@ -1356,7 +1513,7 @@ void enterDeepSleep(bool fromTimeout) {
 static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFrame) {
   // Last chance to sample: startDeepSleep() cuts the SD rail on X3, so nothing
   // can be written again until the next wake.
-  BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Sleep, BoardConfig::ACTIVE.name);
+  Diagnostics::recordSleep();
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
@@ -1415,6 +1572,8 @@ static bool shouldSyncBookOrbitBeforeSleep() {
 // The caller sets the token. requireFlush: give up, clearing the token, when the SD card
 // cannot be flushed first, as restartWithSilentToken() does.
 static bool restartForSleepSync(const bool requireFlush) {
+  // Keep the lines that explain this restart: the journal is otherwise lost with RAM.
+  DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     LOG_ERR("SLP", "SD card not flushed before the BookOrbit sleep sync restart");
     if (requireFlush) {
@@ -1440,6 +1599,9 @@ static bool restartForSleepSync(const bool requireFlush) {
 // card could not be flushed, and the device then sleeps without the sync.
 static void restartIntoSleepSync(const bool powerHeldAtSleep, const bool isQuickResumeSleep) {
   LOG_INF("SLP", "Restarting into the BookOrbit sleep sync");
+  // The sleep starts now for the power journal: a wake during the sync restarts the
+  // device without ever reaching powerDownForDeepSleep(), and would leave no sleep row.
+  Diagnostics::recordSleep();
   // The light goes out with the sleep screen, not once the sync is over.
   Frontlight.setOn(false);
   clearSilentRestartReaderPageBuild();
@@ -1545,6 +1707,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   // 8 KB; reader rendering retains its 16 KB budget.
   activityManager.begin(useReaderRenderStack ? READER_RENDER_TASK_STACK_BYTES : NETWORK_RENDER_TASK_STACK_BYTES);
 
+  inflateUiFonts();
+
   // Initialize font decompressor for compressed reader fonts
   if (!fontDecompressor.init()) {
     LOG_ERR("MAIN", "Font decompressor init failed");
@@ -1565,6 +1729,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(UI_10_FONT_ID, ui10FontFamily);
   renderer.insertFont(UI_12_FONT_ID, ui12FontFamily);
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
+  renderer.insertFont(DISPLAY_FONT_ID, displayFontFamily);
+  renderer.insertFont(TITLE_FONT_ID, titleFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.
   sdFontSystem.begin(renderer, loadReaderResources);
@@ -1690,7 +1856,14 @@ void setup() {
     const unsigned yoe = year - era * 400;
     const unsigned doy = (153 * (rtcMonth + (rtcMonth > 2 ? -3 : 9)) + 2) / 5 + rtcDay - 1;
     const int64_t days = era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-    trustedtime::adopt(days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond);
+    const int64_t rtcEpoch = days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond;
+    // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
+    // 0.1.0-alpha.1): adopt() keeps the later of the two, so this line says which one ran
+    // ahead across the sleep or restart that preceded this boot.
+    const int64_t systemEpoch = static_cast<int64_t>(time(nullptr));
+    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s), reset %s", (long long)systemEpoch,
+            (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch), resetReasonName(rawResetReason));
+    trustedtime::adopt(rtcEpoch);
   }
 #endif
   trustedtime::init();
@@ -1763,6 +1936,7 @@ void setup() {
   // Apply brightness and wake policy only after the saved settings are loaded.
   Frontlight.initializeHardware();
   SETTINGS.loadFromFile();
+  Diagnostics::applySettings();
 #if FREEINK_DEVICE_EEGO_A4
   // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
   SETTINGS.disableReaderTouchscreen = 0;
@@ -1778,8 +1952,10 @@ void setup() {
 #endif
   mirrorWakeShortPressToNvs();
   // Needs SETTINGS for the clock's UTC offset, so it cannot run any earlier.
-  BatteryDiagnosticLog::record(BatteryDiagnosticLog::Event::Wake, BoardConfig::ACTIVE.name,
-                               sleepSyncBoot ? "SleepSync" : wakeupRouteName(wakeupReason));
+  Diagnostics::recordStart(sleepSyncBoot                             ? "SleepSync"
+                           : isSleepSyncWake                         ? "SleepSyncWake"
+                           : (isSilentReboot && isValidSilentTarget) ? silentRestartRouteName(snapshotTarget)
+                                                                     : wakeupRouteName(wakeupReason));
   const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
   I18N.begin(SETTINGS.languageCode, SETTINGS.languageCacheGeneration);
   HyphenationPackStore::begin();
@@ -2029,6 +2205,12 @@ void setup() {
       silentRestart();
     }
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Library)) {
+    activityManager.goToLibrary();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
+    activityManager.goToSettings();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              APP_STATE.pendingOverlayResume.returnsToBookList()) {
     if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
       activityManager.goToLibrary();
@@ -2112,6 +2294,7 @@ void loop() {
     activityManager.loop();
     return;
   }
+  Diagnostics::service();
 #ifndef SIMULATOR
   // The main task owns calibration. Exclude render-task battery/clock reads
   // during each short SDK step without blocking input behind a busy renderer.
@@ -2332,6 +2515,14 @@ void loop() {
   if (handleX4ProHomeKeyShortcuts()) {
     // Simulator Home-key events bypass HalGPIO's raw touch activity signal.
     activityManager.notifyUserInput();
+    return;
+  }
+
+  // Background work (a download, a sync) finishes first: the timer stays due meanwhile.
+  if (!activityManager.preventAutoSleep() && SleepTimer::takeDue(millis())) {
+    LOG_INF("SLP", "Sleep timer fired");
+    enterDeepSleep(true);
+    lastActivityTime = millis();  // the simulator's deep sleep returns
     return;
   }
 

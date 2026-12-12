@@ -6,6 +6,17 @@
 
 #include <cstdint>
 
+// Interface languages read from the SD card (/.crossink/languages/*.yaml, installed into a
+// flash slot). Off in OrbitInk: English and French are built into the firmware, so the
+// installer, its key table and its 3 KB lookup index are not linked (about 50 KB of flash).
+// With it off, begin() uses a built-in language (English for any other saved code),
+// discover() lists only the built-in languages, and prepare()/validateSource() refuse.
+// Slots written by an earlier firmware stay untouched for a rollback. Native tests of the
+// installer build it with the value 1.
+#ifndef ORBITINK_SD_UI_LANGUAGES
+#define ORBITINK_SD_UI_LANGUAGES 0
+#endif
+
 #if defined(CROSSINK_LANGUAGE_BACKEND_PSRAM)
 #include <Memory.h>
 #endif
@@ -17,6 +28,20 @@ class I18n {
   I18n& operator=(const I18n&) = delete;
 
   const char* get(StrId id) const;
+  // Pins the calling task's tr() to one built-in language while the guard lives, without
+  // touching the device language: the web portal answers in the language its page asked for
+  // while the reader keeps drawing in its own.
+  class ScopedLanguage {
+   public:
+    explicit ScopedLanguage(Language language);
+    ~ScopedLanguage();
+    ScopedLanguage(const ScopedLanguage&) = delete;
+    ScopedLanguage& operator=(const ScopedLanguage&) = delete;
+
+   private:
+    const LangStrings* previous_;
+    LangStrings strings_;
+  };
   const char* operator[](StrId id) const { return get(id); }
   // True when the active language has its own text for id (English always does).
   bool hasTranslation(StrId id) const;
@@ -100,8 +125,10 @@ class I18n {
   int slot_ = -1;
   bool begun_ = false;
   bool prepared_ = false;  // Successful slot mutation pins this boot until restart.
+#if ORBITINK_SD_UI_LANGUAGES
   // 2 bytes/key in internal RAM, no string copies or per-lookup allocation.
   uint16_t offsets_[static_cast<size_t>(StrId::_COUNT)] = {};
+#endif
 };
 
 #define tr(id) I18n::getInstance().get(StrId::id)

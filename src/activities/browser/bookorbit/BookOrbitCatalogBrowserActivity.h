@@ -12,6 +12,7 @@
 #include "BookOrbitCatalogViewport.h"
 #include "BookOrbitCatalogWindow.h"
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 #include "network/BookOrbitCatalogClient.h"
 #include "util/ButtonNavigator.h"
 
@@ -66,7 +67,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // FreeInkApp<24> code is shared with other screens, a second size would cost ~7 KB.
   using UiApp = freeink::ui::FreeInkApp<CROSSINK_APP_CAP_TOUCH ? 26 : 24, 4>;
 
-  enum class BrowserState { CHECK_WIFI, WIFI_SELECTION, LOADING, BROWSING, DOWNLOADING, ERROR, SEARCH_INPUT };
+  // NOTICE: a message over the listing (the outcome of Download missing books); Back or
+  // Confirm returns to the listing.
+  enum class BrowserState { CHECK_WIFI, WIFI_SELECTION, LOADING, BROWSING, DOWNLOADING, ERROR, SEARCH_INPUT, NOTICE };
   // Which listing the BROWSING state currently shows; drives Back navigation.
   enum class NavLevel { Root, FacetList, Books };
 
@@ -131,6 +134,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   bool goHomeAfterCancel = false;
   size_t downloadProgress = 0;
   size_t downloadTotal = 0;
+  // "Book 3 of 12" while Download missing books runs; empty for a single download.
+  std::string batchLabel;
 
   // --- Listing --------------------------------------------------------------------
   BookOrbitCatalogWindow window;
@@ -173,6 +178,51 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
   BookOrbitCatalogViewport viewport;
+
+  // --- R3 root (02 BookOrbit mockup): the BookOrbit theme on a touch reader ----------
+  // The root's sections stay the rows above; R3 shows them as a search field, four
+  // category cards, the recently added books and an "All categories" button, which
+  // opens the full root list.
+  enum class R3Action : uint8_t {
+    Search,
+    Category,
+    RecentList,
+    RecentDownload,
+    AllCategories,
+    Retry,
+    Nav,
+    DownloadMissing
+  };
+  struct R3Target {
+    Rect rect;
+    R3Action action;
+    int16_t value;  // the row (Category), the recent book (Recent*), the destination (Nav)
+  };
+  static constexpr int R3_RECENT_MAX = 3;
+  static constexpr int R3_TARGETS_MAX = 18;  // search, download, 4 cards, 3 x 2 shelf, all, 4 nav
+  bool r3Layout = false;
+  // The full root list is showing ("All categories"), not the R3 cards.
+  bool rootAllCategories = false;
+  int r3Focus = 0;
+  // A touch reader shows the focus only once the buttons moved it.
+  bool r3FocusVisible = false;
+  // The first books of the cached Recently added listing, for the R3 shelf.
+  std::vector<BookOrbitCatalogBook> recentShelf;
+  // Bit k: recentShelf[k] is already on the card, so its button opens it (a check, not a download).
+  uint8_t recentOnDevice = 0;
+  static_assert(R3_RECENT_MAX <= 8, "recentOnDevice holds one bit per shelf book");
+  // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
+  uint32_t exitLanding = 0;
+  // The R3 root or its offline state is on screen.
+  bool r3RootShown() const;
+  // The R3 root's targets in focus order (search, cards, shelf, All categories, then the
+  // navigation, which buttons do not visit); returns how many it wrote.
+  int r3Targets(R3Target* out, int max) const;
+  int r3FocusableCount() const;
+  void renderR3Root();
+  void handleR3RootInput(bool backRequested);
+  void activateR3(const R3Target& target);
+  void loadRecentShelf(bool allowNetwork);
 
   // Session: Wi-Fi, how it starts and how it ends.
   void checkAndConnectWifi();
@@ -290,6 +340,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void runPendingDownload(bool wifiConnected);
   // The transfer itself, then the listing it freed is rebuilt. variant: the file's downloadVariant.
   void transferBook(int64_t bookId, int64_t fileId, const std::string& variant, const std::string& finalPath);
+  // Download missing books: the listing's books that are not on the card, one after another
+  // (at most MAX_BATCH_BOOKS a run), then a summary over the rebuilt listing.
+  void downloadMissingBooks();
   // BookOrbitCatalogDownload::Reporter
   void releaseForTransfer() override;
   void reportProgress(size_t downloaded, size_t total, bool redraw) override;

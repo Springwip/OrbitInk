@@ -14,7 +14,6 @@
 #include <PNGdec.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +28,6 @@
 #include "../reader/EpubReaderActivity.h"
 #include "../reader/EpubReaderUtils.h"
 #include "../reader/TxtReaderActivity.h"
-#include "../reader/XtcReaderActivity.h"
 #include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
@@ -38,6 +36,8 @@
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
+#include "activities/reader/SessionSummary.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -272,9 +272,6 @@ RecentBook recentBookForPath(const std::string& path) {
 std::string bookStatsCachePathFor(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub::cachePathForFilePath(path, "/.crosspoint");
-  }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").getCachePath();
   }
   return {};
 }
@@ -593,6 +590,8 @@ bool selectRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection,
 
 void SleepActivity::onEnter() {
   Activity::onEnter();
+  // A session summary belongs to closing a book, not to waking up.
+  SessionSummary::clear();
   if (pass == SleepScreenPass::Redraw) {
     loadRedrawRecord();
   } else if (pass == SleepScreenPass::RecordForRedraw) {
@@ -871,10 +870,16 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
-  renderer.clearScreen();
-  renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
-  renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSINK), true, EpdFontFamily::BOLD);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_ORBITINK_TAGLINE));
+  const bool r3Brand = OrbitInkUi::brandScreenApplies(mappedInput.hasTouchHardware());
+  if (r3Brand) {
+    // R3 has no sleep mockup: the boot composition (13-system) without the state line.
+    OrbitInkUi::drawBrandScreen(renderer, nullptr);
+  } else {
+    renderer.clearScreen();
+    renderer.drawImage(Logo120, (pageWidth - 120) / 2, (pageHeight - 120) / 2, 120, 120);
+    renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 + 70, tr(STR_CROSSINK), true, EpdFontFamily::BOLD);
+    renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 95, tr(STR_ORBITINK_TAGLINE));
+  }
 
   // Make sleep screen dark unless light is selected in settings
   const bool lightSleepScreen = SETTINGS.sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::LIGHT;
@@ -886,7 +891,9 @@ void SleepActivity::renderDefaultSleepScreen() const {
   const std::string buildInfo = std::string(CROSSINK_BUILD_ENV) + " " + AppVersion::version();
   const std::string visibleBuildInfo =
       renderer.truncatedText(SMALL_FONT_ID, buildInfo.c_str(), pageWidth - sleepBuildInfoSideMargin * 2);
-  renderer.drawCenteredText(SMALL_FONT_ID, pageHeight / 2 + 118, visibleBuildInfo.c_str(), lightSleepScreen);
+  // Below the R3 tagline block, in the state line's place.
+  const int buildInfoY = r3Brand ? pageHeight - pageHeight / 8 : pageHeight / 2 + 118;
+  renderer.drawCenteredText(SMALL_FONT_ID, buildInfoY, visibleBuildInfo.c_str(), lightSleepScreen);
 #endif
 
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
@@ -1034,7 +1041,7 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   FsFile file;
   if (Storage.openFileForRead("SLP", coverBmpPath, file)) {
-    // Converted caches already contain panel levels; copied BMPs and XTC covers contain source levels.
+    // Converted caches already contain panel levels; copied BMPs contain source levels.
     const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
     Bitmap bitmap(file, useImageLevels, sourceBitmap ? toneProfile : imageToneProfile(useImageLevels));
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
@@ -1191,9 +1198,6 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
       return false;
     }
 
-    if (FsHelpers::checkFileExtension(path, ".xtc") || FsHelpers::checkFileExtension(path, ".xtch")) {
-      return XtcReaderActivity::drawCurrentPageToBuffer(path, renderer);
-    }
     if (FsHelpers::checkFileExtension(path, ".txt")) {
       return TxtReaderActivity::drawCurrentPageToBuffer(path, renderer);
     }

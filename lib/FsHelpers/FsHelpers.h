@@ -74,8 +74,9 @@ inline bool hasEpubExtension(const String& fileName) {
   return hasEpubExtension(std::string_view{fileName.c_str(), fileName.length()});
 }
 
-// Check for either .xtc or .xtch extension (case-insensitive)
-bool hasXtcExtension(std::string_view fileName);
+// XTC books (.xtc / .xtch) are no longer supported. Files and records left from older
+// firmware are recognised only so they can be skipped quietly.
+bool isRetiredBookFormat(std::string_view fileName);
 
 // Check for .txt extension (case-insensitive)
 bool hasTxtExtension(std::string_view fileName);

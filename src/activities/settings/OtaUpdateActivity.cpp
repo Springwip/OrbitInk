@@ -9,13 +9,16 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "UpdatesR3.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/CompactHeader.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "network/FirmwareVersion.h"
 #include "network/OtaUpdater.h"
+#include "util/SettingsBackup.h"
 
 namespace {
 bool hasActiveWifiConnection() { return WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0); }
@@ -59,7 +62,13 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     return;
   }
 
-  updater.setIncludePrereleases(SETTINGS.otaIncludePrereleases != 0);
+  // Stable reads GitHub's latest final release; Beta and Alpha read the newest releases and
+  // keep the highest one from their own kind up (a beta channel never gets an alpha).
+  const uint8_t channel = SETTINGS.otaIncludePrereleases;
+  updater.setIncludePrereleases(channel == CrossPointSettings::UPDATE_CHANNEL_ALPHA ||
+                                channel == CrossPointSettings::UPDATE_CHANNEL_BETA);
+  updater.setMinimumReleaseRank(channel == CrossPointSettings::UPDATE_CHANNEL_BETA ? firmware_version::RANK_BETA
+                                                                                   : firmware_version::RANK_ALPHA);
   const auto res = updater.checkForUpdate();
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);
@@ -120,6 +129,20 @@ void OtaUpdateActivity::onExit() {
 }
 
 void OtaUpdateActivity::render(RenderLock&&) {
+  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
+    // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
+    renderer.clearScreen();
+    // Indexed by the stored value (CrossPointSettings::UPDATE_CHANNEL).
+    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_ALPHA),
+                              tr(STR_UPDATE_CHANNEL_MANUAL), tr(STR_UPDATE_CHANNEL_BETA)};
+    const uint8_t channel = SETTINGS.otaIncludePrereleases < 4 ? SETTINGS.otaIncludePrereleases : 0;
+    char error[160];
+    snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
+             tr(STR_UPDATES_R3_NOTHING_INSTALLED));
+    UpdatesR3::draw(renderer, channels[channel], error, false);
+    renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int pageWidth = safe.width;
@@ -220,6 +243,10 @@ void OtaUpdateActivity::runUpdateInstall() {
     requestUpdate(true);
     return;
   }
+  // Settings files as this version wrote them, restorable if the new one misreads them.
+  if (!SettingsBackup::create(SettingsBackupFormat::Reason::Update)) {
+    LOG_ERR("OTA", "Settings backup before update failed; updating anyway");
+  }
   const auto res = updater.installUpdate(
       [](void* ctx) {
         // immediate=true notifies the render task directly. The default deferred path only
@@ -289,6 +316,26 @@ void OtaUpdateActivity::loop() {
       finish();
     }
 
+    return;
+  }
+
+  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
+    int x = 0;
+    int y = 0;
+    if (mappedInput.wasScreenTapped(x, y)) {
+      const auto hit = UpdatesR3::hitTest(renderer, x, y, true, false);
+      if (hit == UpdatesR3::Hit::Retry) {
+        onWifiSelectionComplete(hasActiveWifiConnection());
+      } else if (hit == UpdatesR3::Hit::Back) {
+        finish();
+      }
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      onWifiSelectionComplete(hasActiveWifiConnection());
+      return;
+    }
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) finish();
     return;
   }
 

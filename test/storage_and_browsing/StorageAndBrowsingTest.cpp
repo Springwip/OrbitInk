@@ -66,6 +66,8 @@ struct LibraryActivity {
   int redraws = 0;
   std::vector<bool> covers;
   std::vector<int> attempted;
+  int pageSize = GRID_PAGE_SIZE;  // R3 Library: 4 on the A4, 6 on the Metalio
+  int gridPageSize() const { return pageSize; }
   bool gridEnabled() const { return true; }
   int rowCount() const { return covers.size(); }
   bool loadGridCover(int row) {
@@ -168,4 +170,12 @@ int main() {
   changed.nextGridCoverRow = -1;
   changed.loadGridPageCovers();
   assert(changed.redraws == 0 && changed.loadedGridPageStart == 6);
+  // The R3 A4 grid shows four books a page: covers past the page wait for it.
+  LibraryActivity r3;
+  r3.pageSize = 4;
+  r3.covers = {true, true, true, true, true, true};
+  for (int i = 0; i < 4; ++i) r3.loadGridPageCovers();
+  assert(r3.redraws == 1 && r3.attempted.size() == 4 && r3.loadedGridPageStart == 0);
+  r3.loadGridPageCovers();
+  assert(r3.attempted.size() == 4);
 }

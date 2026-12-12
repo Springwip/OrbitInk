@@ -48,14 +48,23 @@
 #include "components/icons/listIcons.h"
 #include "components/icons/touchHeaderIcons.h"
 #include "fontIds.h"
+#include "util/BuiltinFontLabel.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
-#include "util/FontFamilyLabel.h"
 #include "util/ReaderBookProgress.h"
+#include "util/SleepTimer.h"
 
 namespace fui = freeink::ui;
 
 namespace {
+// A sleep timer choice as the drawer lists it: Off, "30 min", End of chapter.
+std::string sleepTimerChoiceLabel(const uint8_t choice) {
+  if (choice == SleepTimer::OFF) return tr(STR_OFF);
+  if (choice == SleepTimer::END_OF_CHAPTER) return tr(STR_SLEEP_TIMER_END_OF_CHAPTER);
+  char text[24];
+  std::snprintf(text, sizeof(text), tr(STR_SLEEP_TIMER_MINUTES_FORMAT), static_cast<unsigned>(choice));
+  return text;
+}
 constexpr std::array<StrId, 4> WORD_HOLD_LABELS = {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK,
                                                    StrId::STR_DICT_USE_GLOBAL};
 
@@ -549,6 +558,10 @@ void EpubReaderDrawerActivity::onEnter() {
   app.on(ACTION_CONFIRM, &EpubReaderDrawerActivity::onConfirmEvent, this);
   app.on(ACTION_KEYPAD_KEY, &EpubReaderDrawerActivity::onKeypadKeyEvent, this);
   app.on(ACTION_KEYPAD_BACKSPACE, &EpubReaderDrawerActivity::onKeypadBackspaceEvent, this);
+  app.on(ACTION_R3, &EpubReaderDrawerActivity::onR3Event, this);
+  // The R3 reading panel is off (see r3Mode); a drawer opens on its original tabs.
+  r3PanelShown = r3Mode && state.pane == ReaderDrawerPane::Root;
+  r3Focus = -1;
   if (app.handlerOverflowed()) {
     LOG_ERR("ERDM", "Touch menu handler table overflowed; a control's action is silently dead");
   }
@@ -588,9 +601,12 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
   fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
-  fontLabels.push_back(fontFamilyLabel(tr(STR_BITTER), builtinRange));
   fontSettingIndexes.push_back(0);
-  fontSettingIndexes.push_back(1);
+  // Bitter only once its SD pack is on the card, or while it is still the chosen font.
+  if (builtinBitterAvailable() || draft.fontFamily == 1) {
+    fontLabels.push_back(builtinBitterLabel());
+    fontSettingIndexes.push_back(1);
+  }
   for (size_t i = 0; i < families.size(); ++i) {
     fontLabels.push_back(fontFamilyLabel(families[i].name, fontFamilyPointSizeRange(families[i])));
     fontSettingIndexes.push_back(static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + i));
@@ -924,6 +940,7 @@ void EpubReaderDrawerActivity::drawerScreen(UiApp::ScreenType& screen, void* use
 }
 
 int16_t EpubReaderDrawerActivity::drawerHeight() const {
+  if (r3PanelShown) return static_cast<int16_t>(renderer.getScreenHeight() - r3PanelTop());
   if (CROSSINK_APP_READER_SAMPLE_PREVIEW) return renderer.getScreenHeight();
   fui::SheetProps sheet;
   sheet.ruleWidth = DRAWER_RULE_WIDTH;
@@ -973,6 +990,10 @@ bool EpubReaderDrawerActivity::samplePreviewBesideControls() const {
 }
 
 void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
+  if (r3PanelShown) {
+    buildR3Panel(screen);
+    return;
+  }
   fui::SheetProps sheet;
   const bool buttonDevice = !mappedInput.hasTouchHardware();
   sheet.anchor = fui::SheetEdge::Bottom;
@@ -1700,6 +1721,11 @@ void EpubReaderDrawerActivity::closePane() {
   buttonSliderState.editing = false;
   percentKeypadActive = false;
   if (state.pane == ReaderDrawerPane::Root) {
+    // R3: Back from a tab returns to the reading panel, Back there closes the drawer.
+    if (r3Mode && !r3PanelShown) {
+      showR3Panel(true);
+      return;
+    }
     closeAndReturn(true);
     return;
   }
@@ -1851,6 +1877,7 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::PublisherFonts:
     case RowId::RenderMode:
     case RowId::BookWordHoldAction:
+    case RowId::SleepTimer:
       showEnumOptions(row);
       return;
     case RowId::IndexingMethod:
@@ -2125,6 +2152,14 @@ void EpubReaderDrawerActivity::showEnumOptions(const RowId row) {
       raw = {0, 1, 2};
       currentRaw = draft.epubRenderMode;
       break;
+    case RowId::SleepTimer:
+      title = StrId::STR_SLEEP_TIMER;
+      for (const uint8_t choice : SleepTimer::CHOICES) {
+        raw.push_back(choice);
+        labels.emplace_back(sleepTimerChoiceLabel(choice));
+      }
+      currentRaw = SleepTimer::choice();
+      break;
     case RowId::BookWordHoldAction:
       title = StrId::STR_WORD_HOLD_ACTION;
       raw = {CrossPointSettings::WORD_HOLD_USE_GLOBAL, CrossPointSettings::WORD_HOLD_LOOKUP,
@@ -2259,6 +2294,9 @@ void EpubReaderDrawerActivity::selectEnumOption(const int index) {
     case RowId::RenderMode:
       draft.epubRenderMode = value;
       markSettingChanged(ReaderSettingsChangeMask::Relayout);
+      break;
+    case RowId::SleepTimer:
+      SleepTimer::set(value, millis());
       break;
     case RowId::BookWordHoldAction:
       if (value != bookWordHoldAction && saveBookWordHoldAction &&
@@ -2884,6 +2922,17 @@ void EpubReaderDrawerActivity::loop() {
     closeAndReturn(true);
     return;
   }
+  if (r3PanelShown) {
+    if (uiReady) {
+      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+      if (snap.touchReleased) {
+        app.route(snap);
+        return;
+      }
+    }
+    handleR3ButtonInput();
+    return;
+  }
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     scrollBy(swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows);
@@ -3310,6 +3359,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_DELETE_BOOK_STATS);
     case RowId::AutoPageTurn:
       return tr(STR_AUTO_TURN_INTERVAL_SECONDS);
+    case RowId::SleepTimer:
+      return tr(STR_SLEEP_TIMER);
     case RowId::ReadingStats:
       return tr(STR_READING_STATS);
     case RowId::SyncProgress:
@@ -3462,6 +3513,16 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
     case RowId::AutoPageTurn:
       std::snprintf(buffer, bufferSize, "%us", autoPageTurnIntervalSeconds);
       return buffer;
+    case RowId::SleepTimer: {
+      const uint8_t choice = SleepTimer::choice();
+      if (choice == SleepTimer::OFF || choice == SleepTimer::END_OF_CHAPTER) {
+        std::snprintf(buffer, bufferSize, "%s", sleepTimerChoiceLabel(choice).c_str());
+      } else {
+        std::snprintf(buffer, bufferSize, tr(STR_SLEEP_TIMER_LEFT_FORMAT),
+                      static_cast<unsigned>(SleepTimer::minutesLeft(millis())));
+      }
+      return buffer;
+    }
     default:
       return nullptr;
   }

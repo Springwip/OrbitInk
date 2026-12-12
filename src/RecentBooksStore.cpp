@@ -5,7 +5,6 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Serialization.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <iterator>
@@ -46,6 +45,8 @@ bool RecentBooksStore::fromJson(JsonVariantConst doc) {
     if (recentBooks.size() >= static_cast<size_t>(MAX_RECENT_BOOKS)) break;
     RecentBook book;
     book.path = obj["path"] | "";
+    // XTC books are no longer readable: drop them from Home and the Library's recents.
+    if (FsHelpers::isRetiredBookFormat(book.path)) continue;
     book.title = obj["title"] | "";
     book.author = obj["author"] | "";
     book.coverBmpPath = obj["coverBmpPath"] | "";
@@ -185,12 +186,6 @@ RecentBook RecentBooksStore::getDataFromBook(std::string path) const {
     Epub epub(path, "/.crosspoint");
     epub.load(false, true, Epub::XLocationLoadMode::Skip);
     return RecentBook{path, epub.getTitle(), epub.getAuthor(), epub.getThumbBmpPath()};
-  } else if (FsHelpers::hasXtcExtension(lastBookFileName)) {
-    // Handle XTC file
-    Xtc xtc(path, "/.crosspoint");
-    if (xtc.load()) {
-      return RecentBook{path, xtc.getTitle(), xtc.getAuthor(), xtc.getThumbBmpPath()};
-    }
   } else if (FsHelpers::hasTxtExtension(lastBookFileName) || FsHelpers::hasMarkdownExtension(lastBookFileName)) {
     return RecentBook{path, lastBookFileName, "", ""};
   }

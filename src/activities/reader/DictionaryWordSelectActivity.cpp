@@ -1292,20 +1292,24 @@ void DictionaryWordSelectActivity::loop() {
   if (controller.isActive()) {
     switch (controller.handleInput()) {
       case DictionaryLookupController::LookupEvent::FoundDefinition: {
+        // R3 (BookOrbit theme on a touch reader) shows the entry full screen (06-dictionary),
+        // so it needs no reader page behind it.
+        const bool fullScreenDefinition = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
         // Rebuild the reader page while its font is still resident. The child
         // then overlays the modal after swapping to the dictionary font, so we
         // never need a second framebuffer or two live SD-font families.
-        {
+        if (!fullScreenDefinition) {
           RenderLock lock(*this);
           renderDefinitionBackground();
         }
         auto definition = makeUniqueNoThrow<DictionaryDefinitionActivity>(
             renderer, mappedInput, controller.getFoundWord(), controller.getFoundLocation(), true, cachePath,
             controller.getRecordHistory(), controller.getLookupWord(),
-            DictionaryLookupController::toHistStatus(controller.getFoundStatus()), this,
-            &DictionaryWordSelectActivity::renderDefinitionBackgroundCallback, dictionaryFontFamilyName_,
-            dictionaryFontPointSize_, true, hasPendingClippingRequest_ ? &pendingClippingRequest_ : nullptr,
-            &highlightSnapshotStorage_);
+            DictionaryLookupController::toHistStatus(controller.getFoundStatus()),
+            fullScreenDefinition ? nullptr : this,
+            fullScreenDefinition ? nullptr : &DictionaryWordSelectActivity::renderDefinitionBackgroundCallback,
+            dictionaryFontFamilyName_, dictionaryFontPointSize_, !fullScreenDefinition,
+            hasPendingClippingRequest_ ? &pendingClippingRequest_ : nullptr, &highlightSnapshotStorage_);
         if (!definition) {
           LOG_ERR("DICT", "OOM allocating DictionaryDefinitionActivity (%u bytes)",
                   static_cast<unsigned>(sizeof(DictionaryDefinitionActivity)));
@@ -1317,6 +1321,11 @@ void DictionaryWordSelectActivity::loop() {
         startActivityForResult(std::move(definition), [this](const ActivityResult& result) {
           if (const auto* request = std::get_if<DictionaryClippingRequest>(&result.data)) {
             setResult(ActivityResult{*request});
+            finish();
+            return;
+          }
+          if (std::holds_alternative<DictionaryHistoryRequest>(result.data)) {
+            setResult(ActivityResult{DictionaryHistoryRequest{}});
             finish();
             return;
           }

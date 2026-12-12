@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <cstring>
 
+#include "AppCapabilities.h"
+#include "AppVersion.h"
 #include "AssetDownloadActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -45,7 +47,8 @@ const char* ReleaseNotesActivity::primaryLabel() const { return primaryText; }
 
 int ReleaseNotesActivity::actionCount() const {
   // Touch FirstRun adds Later; button devices close with Back, so only the main action is on screen.
-  return mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
+  // Without language downloads the main action only closes the notes, so Later would repeat it.
+  return ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS && mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
 }
 
 namespace {
@@ -165,7 +168,9 @@ void ReleaseNotesActivity::layout() {
     snprintf(primaryText, sizeof(primaryText), tr(STR_UPDATE_LANGUAGE_FORMAT),
              I18N.getLanguageName(static_cast<Language>(languageIndex)));
   } else {
-    snprintf(primaryText, sizeof(primaryText), "%s", tr(STR_INSTALL_LANGUAGES));
+    // English and French are built in: with no language download there is nothing to install.
+    snprintf(primaryText, sizeof(primaryText), "%s",
+             ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS ? tr(STR_INSTALL_LANGUAGES) : tr(STR_OK));
   }
 
   const Rect header = headerRect();
@@ -177,6 +182,7 @@ void ReleaseNotesActivity::layout() {
   if (updateOffered) addItem(primaryText, tr(STR_LANGUAGE_PACK_OUTDATED), nullptr, 0, nullptr, width);
   for (size_t i = 0; i < RELEASE_NOTES_COUNT; ++i) {
     const ReleaseNoteItem& item = RELEASE_NOTES[i];
+    if (!releaseNoteShown(item)) continue;
     addItem(I18N.get(item.title), item.body == StrId::_COUNT ? nullptr : I18N.get(item.body), item.path,
             item.pathLength, item.literal, width);
   }
@@ -231,6 +237,11 @@ void ReleaseNotesActivity::close() { finish(); }
 void ReleaseNotesActivity::onPrimaryAction() {
   if (updateOffered) {
     startUpdate();
+    return;
+  }
+  if (!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS) {
+    markSeen();
+    close();
     return;
   }
   if (mode == Mode::FromSettings) {
@@ -318,8 +329,8 @@ void ReleaseNotesActivity::render(RenderLock&&) {
 
   const int x = contentX;
 
-  char version[16];
-  snprintf(version, sizeof(version), "v%s", RELEASE_NOTES_VERSION);
+  char version[24];
+  snprintf(version, sizeof(version), "v%s", AppVersion::version());
   const char* title = mode == Mode::FirstRun ? tr(STR_WHATS_NEW) : tr(STR_RELEASE_NOTES);
   const Rect header = headerRect();
   if (usesBackHeader()) {

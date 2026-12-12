@@ -98,6 +98,7 @@ jobs:
         run: |
           python3 scripts/test_eego_a4_release.py
           python3 scripts/test_build_identity.py
+          python3 scripts/test_ui_handler_capacity.py
 
       - name: Build ${{ matrix.environment }} firmware
         run: |

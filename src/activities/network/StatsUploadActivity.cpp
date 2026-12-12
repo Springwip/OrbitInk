@@ -8,7 +8,6 @@
 #include <SyncLog.h>
 #include <TrustedTime.h>
 #include <WiFi.h>
-#include <Xtc.h>
 
 #include <cstdio>
 #include <cstring>
@@ -96,20 +95,6 @@ void StatsUploadActivity::onExit() {
 }
 
 void StatsUploadActivity::leave() {
-  // A single book was synced from its Library or File Browser menu: go back there,
-  // keeping the browsing position, the same way EPUB Sync Book returns.
-  if (scope == Scope::Book && returnTo.valid() &&
-      (returnTo.origin == PendingOverlayOrigin::FileBrowser || returnTo.origin == PendingOverlayOrigin::Library)) {
-    // The list restores its folder and selection from this on entry.
-    const std::string folderPath = returnTo.fileBrowserPath;
-    const bool fileBrowser = returnTo.origin == PendingOverlayOrigin::FileBrowser;
-    APP_STATE.setPendingOverlayResume(std::move(returnTo));
-    if (fileBrowser)
-      activityManager.goToFileBrowser(folderPath);
-    else
-      activityManager.goToLibrary();
-    return;
-  }
   if (!restartOnLeave && !returnBookPath.empty() && Storage.exists(returnBookPath.c_str())) {
     // The EPUB reader reopens the starting screen too; other readers resume the page.
     if (runReturnMenuAction && FsHelpers::hasEpubExtension(returnBookPath))
@@ -131,8 +116,6 @@ const char* StatsUploadActivity::title() const {
       return tr(STR_SYNC_BOOKS);
     case Scope::Folder:
       return tr(STR_FOLDER_SYNC);
-    case Scope::Book:
-      return tr(STR_SYNC_BOOK);
     case Scope::ReadingStats:
       return tr(STR_SYNC_READING_STATS);
     case Scope::Clippings:
@@ -719,21 +702,12 @@ void StatsUploadActivity::walkStep() {
   // Resuming an interrupted first walk: one small read per book, no request.
   if (flow == Flow::FirstWalk && BookSyncFile::walkStamped(bookPath, syncScope.walkId)) return;
   setCurrentBook(bookPath);
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    // XTC has no KOReader position: its saved stats are the whole sync.
-    bool sent = false;
-    if (!uploadBookExtras(bookPath, &sent)) {
-      failBook(bookPath, extrasFailedParts, extrasFailureReason);
-      requestUpdate();
-      return;
-    }
+  if (!FsHelpers::hasEpubExtension(bookPath)) {
+    // A queue entry left by a retired format (XTC books): nothing to sync.
     bookDone(bookPath);
     {
       RenderLock lock(*this);
-      if (sent)
-        ++uploaded;
-      else
-        ++skipped;
+      ++skipped;
     }
     requestUpdate();
     return;
@@ -1079,11 +1053,6 @@ StatsUploadActivity::NextBook StatsUploadActivity::nextBook(std::string& bookPat
       if (next == FolderBookIterator::Result::Error) return NextBook::Error;
       return next == FolderBookIterator::Result::Book ? NextBook::Book : NextBook::Skip;
     }
-    case Scope::Book:
-      if (singleBookTaken) return NextBook::Done;
-      singleBookTaken = true;
-      bookPath = path;
-      return NextBook::Book;
   }
   return NextBook::Done;
 }
@@ -1233,20 +1202,11 @@ void StatsUploadActivity::uploadNext() {
     uploadClippings(bookPath);
     return;
   }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    // XTC has no KOReader position: its saved stats are the whole sync.
-    bool sent = false;
-    if (!uploadBookExtras(bookPath, &sent)) {
-      failBook(bookPath, extrasFailedParts, extrasFailureReason);
-      requestUpdate();
-      return;
-    }
+  if (!FsHelpers::hasEpubExtension(bookPath)) {
+    // A queue entry left by a retired format (XTC books): nothing to sync.
     {
       RenderLock lock(*this);
-      if (sent)
-        ++uploaded;
-      else
-        ++skipped;
+      ++skipped;
     }
     requestUpdate();
     return;
@@ -1599,7 +1559,7 @@ void StatsUploadActivity::loop() {
   // Each upload step blocks and buttons are polled, so a held Exit also counts
   // while uploading; a quick press during a request would otherwise be missed.
   if (mappedInput.wasPressed(MappedInputManager::Button::Back) ||
-      (!singleBook() && state == State::Uploading && mappedInput.isPressed(MappedInputManager::Button::Back)) ||
+      (state == State::Uploading && mappedInput.isPressed(MappedInputManager::Button::Back)) ||
       TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
     mappedInput.suppressNextBackRelease();
     leave();
@@ -1669,8 +1629,7 @@ void StatsUploadActivity::render(RenderLock&&) {
   const int y = std::max(area.y + (listFailures ? area.height / 6 : area.height / 3),
                          header.y + header.height + UITheme::getInstance().getMetrics().verticalSpacing);
   const bool asking = state == State::Ready && !autoStart;
-  const bool running =
-      !singleBook() && (state == State::Preparing || state == State::Uploading || state == State::SyncingBook);
+  const bool running = state == State::Preparing || state == State::Uploading || state == State::SyncingBook;
   const char* confirmText = scope == Scope::Library        ? tr(STR_SYNC_ALL_CONFIRM)
                             : scope == Scope::ReadingStats ? tr(STR_SYNC_READING_STATS_CONFIRM)
                                                            : tr(STR_FOLDER_SYNC_CONFIRM);
@@ -1683,7 +1642,6 @@ void StatsUploadActivity::render(RenderLock&&) {
                                                                                          : tr(STR_LOADING);
   const char* workingText = scope == Scope::ReadingStats ? tr(STR_SCANNING_READING_STATS)
                             : scope == Scope::Clippings  ? tr(STR_CHECKING_CLIPPINGS)
-                            : scope == Scope::Book       ? tr(STR_LOADING)
                                                          : flowText;
   const bool incomplete =
       state == State::Failed ||

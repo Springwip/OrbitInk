@@ -487,7 +487,8 @@ uint32_t Dictionary::readCsptEntryCount(const char* cachePath) {
 }
 
 bool Dictionary::buildQuickIndex(HalFile& idx, uint32_t idxFileSize, uint8_t suffixBytes, const char* qidxPath,
-                                 const DictLookupCallbacks& cbs) {
+                                 const DictLookupCallbacks& cbs, const uint32_t progressBase,
+                                 const uint32_t progressTotal) {
   constexpr size_t SCAN_BUFFER_SIZE = 1024;
   // The lookup task stack is only 4KB and this is a cold, fallible operation, so
   // use one transient 1KB heap buffer instead of retaining DRAM or growing vectors.
@@ -541,6 +542,11 @@ bool Dictionary::buildQuickIndex(HalFile& idx, uint32_t idxFileSize, uint8_t suf
     if (cbs.onProgress && idxFileSize > 0) {
       cbs.onProgress(cbs.ctx, static_cast<int>((static_cast<uint64_t>(position) * 65) / idxFileSize));
     }
+    // sinceYield wraps to 0 every SCAN_YIELD_CHUNKS reads: report at the same 32 KB pace.
+    if (cbs.onIndexProgress && (sinceYield == 0 || position >= idxFileSize)) {
+      const uint32_t total = progressTotal > 0 ? progressTotal : idxFileSize;
+      cbs.onIndexProgress(cbs.ctx, progressBase + position, total);
+    }
   }
 
   if (ok && nextEntryOffset != idxFileSize) {
@@ -574,8 +580,23 @@ bool Dictionary::buildQuickIndex(HalFile& idx, uint32_t idxFileSize, uint8_t suf
   return true;
 }
 
+bool Dictionary::quickIndexReady(const std::string& sourcePath, const std::string& indexPath) {
+  HalFile source;
+  if (!Storage.openFileForRead("DICT", sourcePath.c_str(), source)) return false;
+  const uint32_t size = static_cast<uint32_t>(source.fileSize());
+  source.close();
+  HalFile index;
+  bool ready = false;
+  if (Storage.openFileForRead("DICT", indexPath.c_str(), index)) {
+    ready = readQidxHeader(index, size).valid;
+    index.close();
+  }
+  return ready;
+}
+
 bool Dictionary::ensureQuickIndex(const std::string& sourcePath, const std::string& indexPath, uint8_t suffixBytes,
-                                  const DictLookupCallbacks& cbs) {
+                                  const DictLookupCallbacks& cbs, const uint32_t progressBase,
+                                  const uint32_t progressTotal) {
   HalFile source;
   if (!Storage.openFileForRead("DICT", sourcePath.c_str(), source)) return false;
   const uint32_t size = static_cast<uint32_t>(source.fileSize());
@@ -585,13 +606,43 @@ bool Dictionary::ensureQuickIndex(const std::string& sourcePath, const std::stri
     ready = readQidxHeader(index, size).valid;
     index.close();
   }
-  if (!ready) ready = buildQuickIndex(source, size, suffixBytes, indexPath.c_str(), cbs);
+  if (!ready) ready = buildQuickIndex(source, size, suffixBytes, indexPath.c_str(), cbs, progressBase, progressTotal);
   source.close();
   return ready;
 }
 
 bool Dictionary::prepareQuickIndex(const DictLookupCallbacks& cbs, const char* cachePath) {
   return prepareQuickIndexIn(readDictPath(cachePath), cbs);
+}
+
+// Which of the .idx and .syn still need a device-built quick index, and how big they are,
+// so that one preparation reports a single progress over both.
+Dictionary::QuickIndexPlan Dictionary::planQuickIndex(const std::string& folderPath) {
+  QuickIndexPlan plan;
+  const DictPaths paths(folderPath);
+  const bool hasSyn = Storage.exists(paths.syn().c_str());
+  plan.suffixBytes = idxEntrySuffixBytes(readInfo(folderPath.c_str()));
+  // A prefix table alone can find spellings, but numbered synonym targets need offset samples.
+  const bool preparedIdx = plan.suffixBytes == 8 && (Storage.exists(paths.idxOft().c_str()) ||
+                                                     (!hasSyn && Storage.exists(paths.idxOftCspt().c_str())));
+  const auto sizeOf = [](const std::string& path) -> uint32_t {
+    HalFile file;
+    if (!Storage.openFileForRead("DICT", path.c_str(), file)) return 0;
+    const auto size = static_cast<uint32_t>(file.fileSize());
+    file.close();
+    return size;
+  };
+  if (!preparedIdx && !quickIndexReady(paths.idx(), paths.quickIdx())) plan.idxBytes = sizeOf(paths.idx());
+  const bool preparedSyn =
+      !hasSyn || Storage.exists(paths.synOft().c_str()) || Storage.exists(paths.synOftCspt().c_str());
+  if (!preparedSyn && !quickIndexReady(paths.syn(), paths.synQuickIdx())) plan.synBytes = sizeOf(paths.syn());
+  return plan;
+}
+
+bool Dictionary::needsQuickIndexIn(const std::string& folderPath) {
+  if (folderPath.empty()) return false;
+  const QuickIndexPlan plan = planQuickIndex(folderPath);
+  return plan.idxBytes > 0 || plan.synBytes > 0;
 }
 
 bool Dictionary::prepareQuickIndexIn(const std::string& folderPath, const DictLookupCallbacks& cbs) {
@@ -602,9 +653,36 @@ bool Dictionary::prepareQuickIndexIn(const std::string& folderPath, const DictLo
   // A prefix table alone can find spellings, but numbered synonym targets need offset samples.
   const bool preparedIdx = suffixBytes == 8 && (Storage.exists(paths.idxOft().c_str()) ||
                                                 (!hasSyn && Storage.exists(paths.idxOftCspt().c_str())));
-  if (!preparedIdx && !ensureQuickIndex(paths.idx(), paths.quickIdx(), suffixBytes, cbs)) return false;
+  // Only a caller that shows the indexing pays for sizing it.
+  const QuickIndexPlan plan = cbs.onIndexProgress ? planQuickIndex(folderPath) : QuickIndexPlan{};
+  const uint32_t total = plan.idxBytes + plan.synBytes;
+  if (!preparedIdx && !ensureQuickIndex(paths.idx(), paths.quickIdx(), suffixBytes, cbs, 0, total)) return false;
   return !hasSyn || Storage.exists(paths.synOft().c_str()) || Storage.exists(paths.synOftCspt().c_str()) ||
-         ensureQuickIndex(paths.syn(), paths.synQuickIdx(), 4, cbs);
+         ensureQuickIndex(paths.syn(), paths.synQuickIdx(), 4, cbs, plan.idxBytes, total);
+}
+
+std::string Dictionary::basePathInFolder(const std::string& folder) {
+  HalFile dir = Storage.open(folder.c_str());
+  if (!dir || !dir.isDirectory()) {
+    if (dir) dir.close();
+    return {};
+  }
+  std::string stem;
+  bool ambiguous = false;
+  dir.rewindDirectory();
+  for (auto entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
+    char name[256];
+    entry.getName(name, sizeof(name));
+    const bool isFile = !entry.isDirectory();
+    entry.close();
+    const size_t length = strlen(name);
+    if (!isFile || length <= 4 || strncmp(name, "._", 2) == 0 || strcmp(name + length - 4, ".idx") != 0) continue;
+    if (!stem.empty()) ambiguous = true;
+    stem.assign(name, length - 4);
+  }
+  dir.close();
+  if (stem.empty() || ambiguous) return {};
+  return folder + "/" + stem;
 }
 
 bool Dictionary::binarySearchCspt(HalFile& cspt, HalFile& source, const char* target, uint32_t idxFileSize,

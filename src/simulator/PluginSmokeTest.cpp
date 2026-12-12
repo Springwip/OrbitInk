@@ -170,6 +170,7 @@ struct PluginCatalogSmokeTest {
       auto& menu = *static_cast<NetworkModeSelectionActivity*>(activityManager.simulatorCurrentActivity());
       if (phase == -6) {
         for (int theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
+          if (CrossPointSettings::isRetiredUiTheme(theme)) continue;
           {
             RenderLock lock;
             SETTINGS.uiTheme = theme;
@@ -352,6 +353,10 @@ struct PluginCatalogSmokeTest {
         phase = -8;
         return;
       }
+      if (CrossPointSettings::isRetiredUiTheme(theme)) {
+        homePass += 2;  // removed theme values: nothing to show
+        return;
+      }
       {
         RenderLock lock;
         SETTINGS.uiTheme = theme;
@@ -374,11 +379,7 @@ struct PluginCatalogSmokeTest {
       capture(home, ("home-theme-" + std::to_string(homePass / 2)).c_str());
       if (homePass % 2 == 0 || !mappedInputManager.hasTouch()) {
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
-        // Carousel intentionally ignores physical Confirm when touch hardware exists.
-        if (SETTINGS.uiTheme == CrossPointSettings::LYRA_CAROUSEL && mappedInputManager.hasTouchHardware()) {
-          RenderLock lock;
-          home.onPluginsOpen();
-        } else {
+        {
           RenderLock lock;
           home.loop();
         }
@@ -393,11 +394,7 @@ struct PluginCatalogSmokeTest {
           for (int y = 0; y < renderer.getScreenHeight() && tapX < 0; y += 4) {
             for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
               int id = -1;
-              freeink::ui::Interaction hit;
-              const bool found =
-                  home.coverGridUi
-                      ? (home.coverGridUi->app.hitPublished(x, y, 1, hit) && hit.value == home.selectorIndex)
-                      : (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target);
+              const bool found = TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == target;
               if (found) {
                 tapX = x;
                 tapY = y;

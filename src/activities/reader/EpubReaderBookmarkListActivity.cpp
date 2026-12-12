@@ -3,12 +3,15 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
+#include "AnnotationsR3.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
+#include "components/OrbitInkTokens.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -36,6 +39,9 @@ void EpubReaderBookmarkListActivity::onEnter() {
   topIndex = 0;
   visibleRows = 1;
   uiReady = false;
+  r3 = AnnotationsR3::applies(renderer, mappedInput);
+  r3ButtonFocus = false;
+  if (r3) visibleRows = AnnotationsR3::rowsPerPage(renderer);
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &EpubReaderBookmarkListActivity::onRowEvent, this);
   app.on(ACTION_DELETE, &EpubReaderBookmarkListActivity::onDeleteEvent, this);
@@ -108,6 +114,7 @@ void EpubReaderBookmarkListActivity::loop() {
     requestUpdate();
     return;
   }
+  if (handleR3Input()) return;
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
@@ -161,6 +168,7 @@ void EpubReaderBookmarkListActivity::loop() {
   }
   const auto move = [this, total](const int next) {
     swipeDelete.close();
+    r3ButtonFocus = true;
     selectedIndex = next;
     topIndex = followListSelection(selectedIndex, topIndex, visibleRows, total);
     requestUpdate();
@@ -226,8 +234,94 @@ void EpubReaderBookmarkListActivity::buildListScreen(UiApp::ScreenType& screen) 
   screen.list(props);
 }
 
+bool EpubReaderBookmarkListActivity::handleR3Input() {
+  if (!r3) return false;
+  const int total = static_cast<int>(bookmarks.size());
+  const int listed = std::max(0, std::min(visibleRows, total - topIndex));
+  int x = 0;
+  int y = 0;
+  int row = -1;
+  if (total > 0 && mappedInput.isScreenTouchLongPress(x, y, ReaderUtils::DELETE_HOLD_MS) &&
+      AnnotationsR3::hitTest(renderer, x, y, listed, false, row) == AnnotationsR3::Hit::Row) {
+    // Hold a row to delete it (with confirmation), as in the list it replaces.
+    mappedInput.suppressNextTouchTap();
+    selectedIndex = topIndex + row;
+    showBookmarkDeletePopup();
+    return true;
+  }
+  if (mappedInput.wasScreenTapped(x, y)) {
+    r3ButtonFocus = false;
+    switch (AnnotationsR3::hitTest(renderer, x, y, listed, total == 0, row)) {
+      case AnnotationsR3::Hit::Back: {
+        ActivityResult result;
+        result.isCancelled = true;
+        setResult(std::move(result));
+        finish();
+        break;
+      }
+      case AnnotationsR3::Hit::Clippings:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenClippings});
+        finish();
+        break;
+      case AnnotationsR3::Hit::ReturnToBook:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::ReturnToBook});
+        finish();
+        break;
+      case AnnotationsR3::Hit::Row:
+        selectedIndex = topIndex + row;
+        selectBookmark();
+        break;
+      default:
+        break;
+    }
+    return true;
+  }
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    const int next = scrollListBy(topIndex, swipe == MappedInputManager::SwipeDir::Up ? visibleRows : -visibleRows,
+                                  visibleRows, total);
+    if (next != topIndex) {
+      topIndex = next;
+      requestUpdate();
+    }
+    return true;
+  }
+  return false;
+}
+
+void EpubReaderBookmarkListActivity::renderR3() {
+  const int total = static_cast<int>(bookmarks.size());
+  AnnotationsR3::drawFrame(renderer, AnnotationsR3::Tab::Bookmarks, total > 0);
+  if (total == 0) {
+    AnnotationsR3::drawEmpty(renderer, AnnotationsR3::Tab::Bookmarks);
+  } else {
+    visibleRows = AnnotationsR3::rowsPerPage(renderer);
+    topIndex = scrollListBy(topIndex, 0, visibleRows, total);
+    char subtitle[sizeof(Bookmark::snippet) + 16];
+    for (int slot = 0; slot < visibleRows && topIndex + slot < total; slot++) {
+      const Bookmark& bookmark = bookmarks[topIndex + slot];
+      const int percent = static_cast<int>(std::lround(bookmark.progress * 100.0));
+      if (bookmark.snippet[0] != '\0') {
+        snprintf(subtitle, sizeof(subtitle), "%d%% \xC2\xB7 %s", percent, bookmark.snippet);
+      } else {
+        snprintf(subtitle, sizeof(subtitle), "%d%%", percent);
+      }
+      AnnotationsR3::drawRow(renderer, slot, ORBITINK_ICON(bookmark),
+                             bookmark.chapterTitle[0] != '\0' ? bookmark.chapterTitle : tr(STR_UNKNOWN_CHAPTER),
+                             subtitle, r3ButtonFocus && topIndex + slot == selectedIndex);
+    }
+    AnnotationsR3::drawPageIndicator(renderer, topIndex / visibleRows, (total + visibleRows - 1) / visibleRows);
+  }
+  if (confirmPopup.processRender(renderer, mappedInput)) return;
+  renderer.displayBuffer();
+}
+
 void EpubReaderBookmarkListActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (r3) {
+    renderR3();
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);

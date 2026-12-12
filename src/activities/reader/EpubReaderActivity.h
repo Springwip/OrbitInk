@@ -292,6 +292,12 @@ class EpubReaderActivity final : public Activity {
   ShownPageTextOffsets shownPageTextOffsets;
   std::optional<uint32_t> visibleTextOffsetForPage(uint16_t page) const;
   uint32_t sessionReadingSeconds = 0;
+  // Session summary (lot 4): reading time committed since the book opened, forward pages
+  // read before it, and the progress of the first page shown, in tenths of a percent.
+  uint32_t summarySeconds = 0;
+  uint32_t summaryStartPages = 0;
+  int16_t summaryStartPercentX10 = -1;
+  void offerSessionSummary();
   DailyReadingStats::Session dailyReadingSession;
   ReadingSessionDates readingSessionDates;
   DeferredReadingStatsInterval deferredReadingStats;
@@ -679,6 +685,8 @@ class EpubReaderActivity final : public Activity {
                       bool autoLookupInitialWord = false);
   std::unique_ptr<Page> reloadDictionaryLookupPage(int pageOffset = 0);
   static std::unique_ptr<Page> reloadDictionaryLookupPageCallback(void* context, int pageOffset);
+  // R3 annotations: Return to book, or a swap between the bookmark and clipping lists.
+  bool handleAnnotationsNav(const ActivityResult& result, bool returnToReaderMenu);
   void onReaderMenuConfirm(EpubReaderMenuAction action, bool returnToReaderMenu = false,
                            const PendingOverlayResume* replacementResume = nullptr);
   // Opens the reader menu for the current position (short-press Confirm)

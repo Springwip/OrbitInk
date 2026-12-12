@@ -12,7 +12,8 @@ class OptionPopup;
  * The two pickers of a BookOrbit server book list: the Library's sort methods that
  * BookOrbit can apply, in the Library's order, and BookOrbit's read-status filter. The
  * server does both, so paging stays exact. Sort and Left on button-only devices, Filter
- * and Right; a header control each on touch devices.
+ * and Right; a header control each on touch devices. The sort picker also carries the
+ * list view and the download of the listing's books missing from the card.
  */
 namespace BookOrbitCatalogListOptions {
 
@@ -20,9 +21,10 @@ enum class Picker : uint8_t { Sort, Filter };
 
 // What a pick asks of the listing.
 enum class Change : uint8_t {
-  None,      // nothing: dismissed, or the order or filter already in place
-  ListView,  // the sort picker's list view row: the Library's sections on or off
-  Listing,   // another order or filter: the listing loads again for the new query
+  None,             // nothing: dismissed, or the order or filter already in place
+  ListView,         // the sort picker's list view row: the Library's sections on or off
+  Listing,          // another order or filter: the listing loads again for the new query
+  DownloadMissing,  // the sort picker's download row: fetch the listing's books not on the card
 };
 
 // The order the query lists in: its own, or the sort's natural direction.

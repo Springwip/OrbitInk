@@ -136,6 +136,17 @@ struct DictionaryClippingRequest {
   uint16_t lastWordByteEndOffset = 0;
 };
 
+// The R3 dictionary's History button: the definition closes and whoever opened the lookup
+// shows the book's lookup history (the reader opens it, the history list stays on itself).
+struct DictionaryHistoryRequest {};
+
+// The R3 annotations screen (bookmark and clipping lists): Return to book closes the list
+// without reopening the reader menu; a segment tap swaps to the other list.
+struct AnnotationsNavRequest {
+  enum class Action : uint8_t { ReturnToBook, OpenBookmarks, OpenClippings };
+  Action action = Action::ReturnToBook;
+};
+
 struct ClippingJumpResult {
   uint16_t spineIndex = 0;
   uint16_t page = 0;
@@ -146,11 +157,12 @@ struct ClippingJumpResult {
   bool settingsChanged = false;
 };
 
-using ResultVariant = std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult,
-                                   IntervalResult, OptionSelectionResult, PageResult, NetworkModeResult, FootnoteResult,
-                                   BookmarkResult, FileBrowserActionResult, FilePathResult, WordResult,
-                                   ReadingStatsResult, ProgressSyncResult, ClippingResult, TtfRenderOptionsResult,
-                                   DictionaryClippingRequest, ClippingJumpResult, FrontlightPanelResult>;
+using ResultVariant =
+    std::variant<std::monostate, WifiResult, KeyboardResult, MenuResult, ChapterResult, PercentResult, IntervalResult,
+                 OptionSelectionResult, PageResult, NetworkModeResult, FootnoteResult, BookmarkResult,
+                 FileBrowserActionResult, FilePathResult, WordResult, ReadingStatsResult, ProgressSyncResult,
+                 ClippingResult, TtfRenderOptionsResult, DictionaryClippingRequest, DictionaryHistoryRequest,
+                 AnnotationsNavRequest, ClippingJumpResult, FrontlightPanelResult>;
 
 struct ActivityResult {
   bool isCancelled = false;

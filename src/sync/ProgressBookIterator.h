@@ -17,6 +17,8 @@ class ProgressBookIterator {
   // The association is recoverable. A write failure never invalidates saved progress.
   static void rememberPath(const std::string& bookPath, const std::string& cachePath);
   static void updateMovedPath(const std::string& bookPath, const std::string& cachePath);
+  // The book path an EPUB cache recorded (progress-path.bin), when it has a valid one.
+  static bool recordedPath(const std::string& cachePath, std::string& bookPath);
   // Cold boot may follow an SD-card edit outside the firmware.
   static void resetLegacyLookups();
 

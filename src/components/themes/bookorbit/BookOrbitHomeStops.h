@@ -17,6 +17,7 @@ class BookOrbitHomeStops {
     OpenCatalogBook,  // arg: see BookOrbitHomeModel::catalogBook()
     OpenLibrary,
     OpenStats,
+    OpenStatistics,  // R3: the week and streak cards open the Statistics screen
     OpenSavedItems,
     OpenCatalog,
     OpenAuthors,

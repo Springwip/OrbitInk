@@ -8,7 +8,6 @@
 #include <Logging.h>
 #include <Txt.h>
 #include <Utf8.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstring>
@@ -27,7 +26,6 @@ constexpr char READ_FOLDER[] = "/Read";
 
 const char* bookTypeForPath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) return "epub";
-  if (FsHelpers::hasXtcExtension(path)) return "xtc";
   if (FsHelpers::hasTxtExtension(path) || FsHelpers::hasMarkdownExtension(path)) return "txt";
   return nullptr;
 }
@@ -35,8 +33,6 @@ const char* bookTypeForPath(const std::string& path) {
 bool getCachePath(const std::string& bookPath, const char* bookType, std::string& cachePath) {
   if (strcmp(bookType, "epub") == 0) {
     cachePath = Epub::cachePathForFilePath(bookPath, "/.crosspoint");
-  } else if (strcmp(bookType, "xtc") == 0) {
-    cachePath = Xtc(bookPath, "/.crosspoint").getCachePath();
   } else if (strcmp(bookType, "txt") == 0) {
     cachePath = Txt(bookPath, "/.crosspoint").getCachePath();
   } else {

@@ -6,7 +6,7 @@ module. Add a row when a new concept appears, in the same change that introduces
 ## Names kept as is
 
 OrbitInk, BookOrbit, KOReader, KOSync, Calibre, CrossPoint Sync, OPDS, Wi-Fi, EPUB,
-XTC, TXT, Markdown, Lyra, SmartScope, FreeInk SDK, Plugin Hub. The OrbitInk signature
+TXT, Markdown, Lyra, SmartScope, FreeInk SDK, Plugin Hub. The OrbitInk signature
 "Your reading. In sync." stays in English.
 
 ## Terms

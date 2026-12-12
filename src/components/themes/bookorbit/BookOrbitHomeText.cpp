@@ -106,6 +106,8 @@ StrId layoutName(const BookOrbitHomePages::Layout layout) {
       return StrId::STR_HOME_LAYOUT_COLUMNS;
     case Layout::Bands:
       return StrId::STR_HOME_LAYOUT_BANDS;
+    case Layout::Essentials:
+      return StrId::STR_HOME_LAYOUT_ESSENTIALS;
     case Layout::Compact:
     case Layout::Count:
       break;
@@ -230,6 +232,38 @@ StrId widgetName(const BookOrbitHomePages::Widget widget) {
 
 void formatTileSize(const unsigned columns, const unsigned rows, char* out, const size_t outSize) {
   snprintf(out, outSize, "%u\xC3\x97%u", columns, rows);
+}
+
+void copyUppercase(const char* text, char* out, const size_t outSize) {
+  if (outSize == 0) return;
+  size_t o = 0;
+  const auto* p = reinterpret_cast<const unsigned char*>(text != nullptr ? text : "");
+  while (*p != '\0' && o + 1 < outSize) {
+    unsigned char c = *p;
+    if (c >= 'a' && c <= 'z') {
+      out[o++] = static_cast<char>(c - 'a' + 'A');
+      ++p;
+      continue;
+    }
+    // Latin-1 small letters U+00E0-U+00FE (not U+00F7 ÷) are C3 A0-BE; their capitals C3 80-9E.
+    if (c == 0xC3 && p[1] >= 0xA0 && p[1] <= 0xBE && p[1] != 0xB7 && o + 2 < outSize) {
+      out[o++] = static_cast<char>(c);
+      out[o++] = static_cast<char>(p[1] - 0x20);
+      p += 2;
+      continue;
+    }
+    if (c == 0xC5 && p[1] == 0x93 && o + 2 < outSize) {  // œ -> Œ
+      out[o++] = static_cast<char>(c);
+      out[o++] = static_cast<char>(0x92);
+      p += 2;
+      continue;
+    }
+    // Copy any other character whole, so a sequence is never cut.
+    size_t length = c < 0x80 ? 1 : (c & 0xE0) == 0xC0 ? 2 : (c & 0xF0) == 0xE0 ? 3 : 4;
+    if (o + length >= outSize) break;
+    for (size_t i = 0; i < length && *p != '\0'; ++i) out[o++] = static_cast<char>(*p++);
+  }
+  out[o] = '\0';
 }
 
 }  // namespace BookOrbitHomeText

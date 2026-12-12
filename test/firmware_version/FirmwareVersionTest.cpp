@@ -132,3 +132,19 @@ TEST(FirmwareVersionTest, IsAConsistentOrderAcrossOrbitInkTags) {
 }
 
 }  // namespace
+
+// The update channels filter on these ranks: Stable offers only RANK_FINAL, Beta from
+// RANK_BETA up, so an alpha must never rank as a beta, a release candidate or a final.
+TEST(FirmwareVersionTest, ReleaseRankOrdersTheReleasePathForTheUpdateChannels) {
+  using firmware_version::releaseRank;
+  EXPECT_EQ(releaseRank("0.1.0-alpha.1"), firmware_version::RANK_ALPHA);
+  EXPECT_EQ(releaseRank("v0.1.0-alpha.2"), firmware_version::RANK_ALPHA);
+  EXPECT_EQ(releaseRank("0.1.0-alpha.1-eego_a4"), firmware_version::RANK_ALPHA);
+  EXPECT_EQ(releaseRank("0.1.0-beta.1"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("0.1.0-beta.1-eego_a4"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("0.1.0-rc.1"), 3);
+  EXPECT_EQ(releaseRank("0.1.0"), firmware_version::RANK_FINAL);
+  EXPECT_EQ(releaseRank("0.1.0-eego_a4"), firmware_version::RANK_FINAL);
+  EXPECT_LT(releaseRank("0.2.0-alpha.1"), firmware_version::RANK_BETA);
+  EXPECT_GE(releaseRank("0.1.0-rc.2"), firmware_version::RANK_BETA);
+}

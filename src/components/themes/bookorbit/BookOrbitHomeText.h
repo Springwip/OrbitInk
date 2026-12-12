@@ -59,4 +59,8 @@ int layoutNameClash(const BookOrbitHomePages::Config& config);
 // A tile's size in cells, "2×1" for two columns by one row.
 void formatTileSize(unsigned columns, unsigned rows, char* out, size_t outSize);
 
+// text in capitals, for the design system's overlines ("THIS WEEK", "SÉRIE"): ASCII and
+// Latin-1 letters, and œ. Anything else is copied as it is.
+void copyUppercase(const char* text, char* out, size_t outSize);
+
 }  // namespace BookOrbitHomeText

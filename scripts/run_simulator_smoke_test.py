@@ -266,6 +266,10 @@ def run_smoke(args: argparse.Namespace) -> int:
     with tempfile.TemporaryDirectory(prefix="crossink-sim-smoke-") as temp_dir_name:
         temp_root = Path(temp_dir_name)
         simulator_book_path = prepare_fs(temp_root, book)
+        # Bitter is an SD resource pack on scalable builds; install it like a
+        # user would so the reader and its fallback checks see the real layout.
+        subprocess.run([sys.executable, str(ROOT / "scripts" / "build_bitter_pack.py"), str(temp_root / "fs_")],
+                       check=True, stdout=subprocess.DEVNULL)
 
         if args.custom_sleep_images:
             # Small square with black/white halves: Fit needs centered margins,

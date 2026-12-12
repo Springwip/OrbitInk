@@ -102,7 +102,8 @@ struct MenuGrid {
 MenuGrid menuGrid(const GfxRenderer& renderer, const int buttonCount) {
   MenuGrid grid;
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !gpio.hasTouch(), false);
-  const int top = BookOrbitHomeLayout::grid(renderer).top;
+  // Under R3's heading on OrbitInk screens (title baseline 91, content from about 132).
+  const int top = OrbitInkUi::chromeApplies() ? OrbitInkTokens::r3(132) : BookOrbitHomeLayout::grid(renderer).top;
   const int height = std::max(0, safe.y + safe.height - kGap - top);
   const int width = safe.width - 2 * kMargin;
 
@@ -350,6 +351,22 @@ void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char
   (void)readerContext;
 
   renderer.fillRect(0, rect.y, renderer.getScreenWidth(), rect.height, false);
+
+  if (OrbitInkUi::chromeApplies()) {
+    // OrbitInk chrome: the shared status band, then the title on the heading line under it
+    // (the compact headers draw their own back action and title over an empty one).
+    if (title && title[0]) {
+      namespace oi = OrbitInkTokens;
+      const int width = renderer.getScreenWidth() - 2 * oi::kMargin;
+      const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, width);
+      const int baseline = std::min(oi::r3(91), rect.y + rect.height - oi::r3(8));
+      const Rect box{oi::kMargin, oi::kStatusBand, width, std::max(0, rect.y + rect.height - oi::kStatusBand)};
+      OrbitInkUi::drawText(renderer, filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : font, box, baseline,
+                           title, OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    }
+    if (showStatus) drawDisplayStatusBar(renderer, rect.y);
+    return;
+  }
 
   if (title) {
     const int titleFontId = filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : UI_12_FONT_ID;
@@ -733,8 +750,17 @@ void MinimalTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCo
 
   const MenuGrid grid = menuGrid(renderer, buttonCount);
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, !gpio.hasTouch(), false);
-  const int titleY = kTitleRowTop + UITheme::getTopStatusBarInset(renderer);
-  renderer.drawText(UI_12_FONT_ID, safe.x + kMargin, titleY, tr(STR_MENU), true, EpdFontFamily::BOLD);
+  // OrbitInk screens: R3's heading (display title) and card tiles (2 px, 8 px radius), as
+  // on the Settings and Library roots. Other themes keep the small title and thin tiles.
+  const bool chrome = OrbitInkUi::chromeApplies();
+  const int titleY = chrome ? OrbitInkTokens::r3(74) - 17 : kTitleRowTop + UITheme::getTopStatusBarInset(renderer);
+  if (chrome) {
+    OrbitInkUi::drawHeading(renderer, tr(STR_MENU), nullptr, nullptr);
+  } else {
+    renderer.drawText(UI_12_FONT_ID, safe.x + kMargin, titleY, tr(STR_MENU), true, EpdFontFamily::BOLD);
+  }
+  const int tileFrame = chrome ? OrbitInkTokens::kFrame : 1;
+  const int tileRadius = chrome ? OrbitInkTokens::r3(OrbitInkTokens::kCardRadius) : kTileRadius;
 
   const int pageItems = grid.pageItems();
   const int pages = (buttonCount + pageItems - 1) / pageItems;
@@ -763,10 +789,10 @@ void MinimalTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCo
   for (int i = first; i < std::min(buttonCount, first + pageItems); ++i) {
     const Rect tile = menuTileRect(grid, buttonCount, i);
     TouchRegistry::getInstance().add(tile, i, TouchRegistry::Item);
-    renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 1, kTileRadius, true);
+    renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, tileFrame, tileRadius, true);
     if (i == selectedIndex) {
       renderer.drawRoundedRect(tile.x - kRingOutset, tile.y - kRingOutset, tile.width + 2 * kRingOutset,
-                               tile.height + 2 * kRingOutset, kRingWidth, kTileRadius + kRingOutset, true);
+                               tile.height + 2 * kRingOutset, kRingWidth, tileRadius + kRingOutset, true);
     }
     const char* label = buttonLabel != nullptr ? buttonLabel(i) : nullptr;
     drawMenuTileContent(renderer, ui.target, tile, label != nullptr ? label : "",

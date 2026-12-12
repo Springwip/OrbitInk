@@ -121,6 +121,13 @@ constexpr Slot kSlots[] = {
     {2, 4, 1, 1},
     {3, 4, 1, 1},
     {0, 5, 4, 1},
+    // Essentials
+    {0, 0, 4, 2},
+    {0, 2, 2, 1},
+    {2, 2, 2, 1},
+    {0, 3, 4, 1},
+    {0, 4, 4, 1},
+    {0, 5, 4, 1},
 };
 
 struct LayoutSlots {
@@ -128,7 +135,7 @@ struct LayoutSlots {
   uint8_t count;
 };
 constexpr LayoutSlots kLayouts[] = {
-    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14},
+    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14}, {81, 6},
 };
 static_assert(sizeof(kLayouts) / sizeof(kLayouts[0]) == static_cast<size_t>(Layout::Count), "a row per layout");
 static_assert(kLayouts[static_cast<size_t>(Layout::Count) - 1].first +
@@ -411,8 +418,11 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
   using W = Widget;
   switch (origin) {
     case Template::Home:
+      // Layout::Home keeps the fuller grid. R3 01-home: the book to resume, the week and the streak, the annual goal,
+      // the other books being read where the panel has room (the Metalio), the last sync.
       if (inputs.stats)
-        return makePage(Layout::Home, {W::CurrentBook, W::Streak, W::Week, W::Goal, W::BookOrbit, W::AlsoReading});
+        return makePage(Layout::Essentials,
+                        {W::CurrentBook, W::Week, W::Streak, W::Goal, W::AlsoReading, W::BookOrbit});
       return makePage(Layout::Reading, {W::CurrentBook, W::BookOrbit, W::AlsoReading, W::Card});
     case Template::Library: {
       Page library = makePage(Layout::Library, {W::Shelf, W::Shelf, W::Catalog, W::Authors, W::Series, W::Card});
@@ -421,12 +431,12 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
       return library;
     }
     case Template::Stats: {
-      // The server's highlight of the day, or this device's reading habits without one.
+      // The OrbitInk design system's statistics: the week first, with its total and its
+      // days, then the records, the year's heatmap, and the server's highlight of the day
+      // or this device's reading habits without one. The badge, the forecast, the times
+      // of day and the weekdays stay available to a customized page.
       const W last = inputs.highlight ? W::Highlight : W::Activity;
-      if (inputs.badge) {
-        return makePage(Layout::Stats, {W::Year, W::Forecast, W::Badge, W::TimeOfDay, W::Weekdays, W::Records, last});
-      }
-      return makePage(Layout::StatsWide, {W::Year, W::Forecast, W::TimeOfDay, W::Weekdays, W::Records, last});
+      return makePage(Layout::Reading, {W::Week, W::Records, W::Year, last});
     }
     case Template::Empty:
     case Template::Count:

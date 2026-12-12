@@ -9,6 +9,41 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 0.1.0-beta.1 (in preparation)
+
+First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
+the OrbitInk Next line (below) and the fixes from the first alpha tests on the device.
+
+#### Changed
+
+- One look across the firmware: with the OrbitInk theme on touch, every screen uses the
+  same status band (clock and battery at one size, no Wi-Fi mark on the EEGO A4, which
+  joins Wi-Fi only for a task), the same page and sub-page headings, list rows,
+  dialogs, option lists and Confirm/Cancel buttons. The Home Menu grid uses OrbitInk
+  cards and its Reading stats tile opens the Statistics page.
+- The reader menu opens on its original tabs again.
+- Update channels are Stable (final releases), Beta (betas, release candidates and
+  finals), Alpha (every test release) and Manual (a file on the SD card), each with a
+  one-line explanation. A reader on the former "release candidates" channel is on Alpha.
+- The Updates page shows the whole version and no longer shows the slot check row; the
+  Previous version dialog explains what the other slot holds.
+- French setting labels are written in full.
+- The BookOrbit page can download every book missing from the card.
+
+#### Fixed
+
+- The Library navigation bar did nothing: the Library had more touch handlers than its
+  screen could hold. A test now checks every screen's capacity.
+- Recently added showed a download icon for books already on the card.
+- Settings opened from the quick menu had no navigation bar.
+- Bitter was offered before its font pack was on the card.
+- What's New offered language packs, which cannot be downloaded.
+- The Home sync line showed the time in UTC and "Offline" on the EEGO A4.
+- Opening a book without reading started a reading streak: a streak day now needs a
+  minute of reading.
+- The power journal recorded the firmware's own restarts as unknown wakes and missed
+  the sleep before a sleep sync.
+
 ### 0.1.0-alpha.1 (in preparation)
 
 First OrbitInk build for the EEGO Reader A4. Reading, BookOrbit synchronization,
@@ -117,3 +152,216 @@ Work in progress on the `beta` branch only. These builds are not part of
   with Home key, warm and cold frontlight, clock, battery gauge) instead of the X4 Pro
   profile, which main no longer has. The 1216x684 screen gallery renders all nine screens
   as before. Checked in the simulator only.
+
+### OrbitInk Next (develop/orbitink-next branch)
+
+Functional development line built on `beta`, for both the EEGO A4 and the Metalio
+E-Ink 4 Plus. Nothing here ships until it is merged.
+
+#### Added
+
+- OrbitInk Diagnostics, under Settings > System > Diagnostics. An optional SD card
+  journal (off by default) keeps boot, system, display, VCOM, sync, network, power,
+  reader and performance log lines in `/.crosspoint/diagnostics/`, with a chosen level
+  (errors, information, or debug in debug builds), a total size of 256 KB, 1 MB or
+  4 MB over three rotating files, writes grouped in RAM, and anonymization on by
+  default. The journal also records each start and sleep with the battery reading.
+- The Diagnostics Center shows the journal state, internal RAM and PSRAM, firmware
+  space, SD card, VCOM calibration state, battery, BookOrbit sync state (books waiting,
+  parked positions, last request), the last start and the last benchmark. Its Actions
+  menu runs a reproducible benchmark (SD write/read, CPU, PSRAM copy, full and fast
+  screen refresh, saved to `bench.csv`), exports an anonymized report
+  (`report.txt`) and deletes the diagnostics files.
+- The web portal home page shows the same diagnostics, generates the report and
+  downloads the report and the journal.
+- Download missing books, in the sort menu of every BookOrbit catalog list (collection,
+  SmartScope, series, author, shelf, search): the reader fetches the list's books that are
+  not on the card yet, up to 30 per run, one after another, then reports how many it got.
+  A book already at the server's path is recorded instead of downloaded again, and the run
+  stops when the card is full.
+- Sync History, under Settings > System > Diagnostics: the last 60 BookOrbit requests,
+  newest first, with what was synced, the outcome, the local time and the HTTP code, read
+  from the existing `/.crossink/sync.log`.
+- Reading continuity: right after a BookOrbit catalog download, the reader asks the sync
+  server where the book was left on another reader and offers that position on the first
+  open ("Continue from 42% (Boox Go Color 7)?"). A book tapped on the BookOrbit Home that
+  has such a position opens straight away once downloaded. Books downloaded from BookOrbit
+  are now offered kept positions even outside a fully synced folder.
+- Battery use in the Diagnostics Center, the report and the web portal: how many
+  percentage points the battery loses per hour awake and per day asleep, computed from the
+  power journal (needs the SD journal on, and at least an hour awake or a day asleep).
+- The end-of-book screen offers the next volume of the book's series first ("Next in
+  series: ..."), found on the card through the Library index wherever it is filed.
+- Sleep timer in the EPUB reader menu: put the reader to sleep after 15 to 90 minutes or
+  at the end of the current chapter. It lives in RAM only and waits for a running
+  download or sync.
+- BookOrbit server compatibility in the Diagnostics Center, the report and the web portal:
+  the server version and whether it supports everything this firmware uses, kept on the
+  card from the server's answer at the last sync.
+- Settings Backups, under Settings > System: the settings files (preferences, Wi-Fi,
+  OPDS, KOReader and BookOrbit accounts) are copied before every firmware update, over the
+  air or from the SD card, and on demand; any of the last five copies can be restored, which
+  restarts the reader. The settings in place are copied first, so a restore can be undone.
+- Previous Version, under Settings > System: go back to the firmware kept in the other
+  update slot, after checking its image like an update file and backing up the settings.
+  Every image now carries its OrbitInk version so the other slot can be named.
+- Dictionary indexing you can see and stop: a dictionary that has no index yet shows a
+  progress bar during its first lookup, and Back stops it (the next lookup starts over).
+  Choosing a dictionary in the settings or for one book, or installing one from the plugin
+  catalog, now builds its index right away with a progress bar, so the first lookup in a
+  book is fast. Lookups and the index files are unchanged.
+- Caches of Removed Books, under Settings > System > Files & Cache: finds the reading
+  caches of books that are no longer on the card, shows how much space they take, and
+  frees it on request. Reading progress, statistics and sync state are kept, so a book
+  copied back opens at the same place.
+- Update Channel, under Settings > System, replaces Include Release Candidates: Stable
+  releases (default), Release candidates, or Manual (SD card), where Check for Updates opens
+  the SD card firmware picker and never goes online.
+- What's New now describes OrbitInk's own features, and each item can be limited to the
+  EEGO A4 or the Metalio E-Ink 4 Plus build.
+- Check Sync Data, under Settings > System > Diagnostics: shows whether each BookOrbit sync
+  file is intact, running on its backup or unreadable, counts damaged entries, books no
+  longer on the card and unreadable book records, and repairs what can be repaired without
+  losing readable data. The diagnostic report carries the same check.
+- Session summary: after closing a book, Home shows once what the session brought (reading
+  time, pages read, progress from start to end, time left in the book). Any button or a tap
+  closes it. Settings > System > Reading Stats > Session Summary turns it off.
+- French translations of every OrbitInk Next string.
+
+#### Changed
+
+- With the BookOrbit theme on touch, Settings > About opens an R3 Updates screen: installed
+  version and build, update channel, previous version, and Check for update and Previous
+  version buttons. A failed check says that no firmware was installed and offers Retry; the
+  header's More button opens the full firmware list.
+- With the BookOrbit theme on touch, the Diagnostics Center opens on one R3 summary:
+  battery, firmware slot, free RAM and PSRAM figures, VCOM and BookOrbit state, and Export
+  and Tests buttons. After a failed sync the summary says so and opens the sync history;
+  otherwise it opens the full list.
+- With the BookOrbit theme on touch, Settings opens on seven categories (R3): Display,
+  Reading, Controls, BookOrbit, System, Diagnostics and About (firmware and updates), with
+  the navigation bar. Each opens its existing list under its own title, and Back returns to
+  the categories. Every setting stays where it was; other themes keep the four tabs.
+- With the BookOrbit theme on touch, bookmarks and clippings share one R3 Annotations screen
+  with a tab for each: chapter, position and text on each row, a tap opens the book there,
+  a long press deletes, and Return to book goes straight back to the page.
+- With the BookOrbit theme on touch, a dictionary definition fills the screen (R3): the
+  dictionary's name and page, the word, the definition, and History (the book's lookup
+  history) and Change source buttons; creating a clipping moves to the highlighter icon by
+  the title. Indexing a newly chosen dictionary shows a large percentage, a progress track
+  and Cancel.
+- With the BookOrbit theme, the EPUB reader's menu opens on the R3 reading panel over the
+  lower page: Font, Layout, Brightness, Refresh, Chapters, Bookmarks, Dictionary and Sync,
+  the position in the book, and a More button for every other menu tab. Back from a tab
+  returns to the panel.
+- With the BookOrbit theme, Home's week and streak cards open the new Statistics screen:
+  reading time and daily average for this week, month or year, a chart on a real scale,
+  finished books and pages read (all time) and the annual goal. Home's "This week" now
+  counts the calendar week, Monday to today, like the Statistics screen.
+- New OrbitInk logo on the boot and sleep screens and in the web portal. With the
+  BookOrbit theme, boot and the default sleep screen follow the R3 brand screen: a large
+  mark, the ORBITINK wordmark and the tagline, and "Starting…" while booting.
+- With the BookOrbit theme, the BookOrbit catalog opens on the validated R3 screen: a
+  search box, four category cards with their book counts, the latest additions with a
+  download button, a link to all categories, a clear offline state with Retry, and the
+  navigation bar. After a Wi-Fi session the reader restarts and lands directly on the
+  Library or Settings chosen from the bar. Deeper catalog lists are unchanged.
+- With the BookOrbit theme, the Library follows the validated R3 design: a two-column cover
+  grid with each book's title, author and progress, the All / Unfinished / Finished
+  filters, the sort and a grid or list switch, and the navigation bar. The cover grid now
+  works in every sort. The More button keeps search, Library settings and rescanning; the
+  sort direction sits at the top of the sort list. An empty Library offers to browse the
+  BookOrbit catalog, and an empty filter offers to reset it.
+- The BookOrbit Home follows the validated R3 design. A status band at the top shows the
+  time, Wi-Fi, the exact battery percentage, a three-segment battery and a separate
+  charging mark. Under "My reading" and the greeting, a dark card resumes the current book
+  in one tap, with its cover, title, author, progress and time left. Outlined cards follow
+  for this week (with its seven days charted), the streak (the last seven days as dots)
+  and the annual goal. The Metalio lists two other books being read. The foot shows the
+  last sync, or that the reader is offline. The sync button sits in the heading. The
+  navigation bar now leads to Home, Library, BookOrbit and Settings; statistics open from
+  the cards. Without a book, the Home offers to open the library. Customized pages and the
+  other layouts are kept.
+- The BookOrbit Home follows the new OrbitInk design system (first screen): a compact
+  default Home page, the "Essentials" layout, with the book being read, this week and the
+  streak side by side, the yearly goal, the other books being read and the sync status at
+  the foot. Tiles open with a thin rule instead of a rounded box, the current book sits on
+  a light card, and big numbers use Inter Bold tabular figures. The previous grid stays available
+  as the "Home" layout, and customized pages are kept as they are.
+- The Diagnostics Center opens with a summary of four tiles in the same style: battery
+  level, firmware slot use, free RAM and free PSRAM, each with a big figure; the detailed
+  list stays below.
+- The default Statistics page of the BookOrbit Home starts with this week in big figures
+  and its seven days charted, followed by the records, the year and the highlight of the
+  day. The badge, forecast, moments and weekdays tiles remain available to customized pages.
+- The web portal's Home opens with an overview: battery, number of books in the Library and
+  BookOrbit status cards, then the recent sync activity with the same wording as the
+  device's Sync History.
+- The BookOrbit catalog opens with Search at the top and its sections grouped under Books,
+  Browse (authors, series, collections, smart scopes, libraries) and On this device, each
+  with its count right-aligned. Confirm on entry still opens the first section.
+- The Library has All, Not finished and Finished tabs under the sort row. They work with
+  every sort and with search, and the choice is kept. An earlier firmware reads the new
+  Finished-only choice as All.
+- The built-in Lexend Deca reading font and the Inter interface fonts are stored
+  compressed (lossless) and unpacked into PSRAM: Lexend when a book first needs it, Inter
+  at start-up. Text looks exactly the same. This frees about 190 KB of firmware space on
+  the EEGO A4 and 250 KB on the Metalio 4 Plus.
+- Only the built-in reading family in use stays in PSRAM: switching between Lexend Deca
+  and Bitter, or to an SD-card font, releases the other one.
+- The firmware links one text-formatting engine and one number-reading engine instead of
+  five. Logs, dates, the clock and Diagnostics read exactly as before. This frees about
+  33 KB on the EEGO A4 and 27 KB on the Metalio 4 Plus.
+- With the BookOrbit theme on touch, the on-screen keyboard follows R3: the status bar, a
+  back arrow and the title in the display font, an outlined text field, larger outlined keys
+  at the bottom of the screen and a black Done key. Digits move to the ?123 page; Shift,
+  accents on long press, the symbol pages, passwords, URLs and button navigation are
+  unchanged.
+- With the BookOrbit theme on touch, an SD card that is missing or cannot be read at
+  start-up shows the OrbitInk brand screen with "SD card error" and the existing
+  explanation of what to do, instead of plain text.
+- The web portal follows R3: an ink sidebar (Overview, Library / files, Home screen,
+  Fonts, Diagnostics, Settings) with the connected device at the bottom, a header with a
+  menu button below 900 px, and an Overview with battery, library and BookOrbit cards,
+  recent sync activity with icons, device status and an Export system report button. Every
+  page, route and existing action is kept.
+- The web portal is in English and French. It opens in the reader's language, an EN / FR
+  switch in the sidebar changes the portal only (remembered by the browser), and every
+  menu, page, button, setting, error message and notification is translated, including
+  the setting names sent by the reader. English stays the fallback: if the French texts
+  cannot load, the portal keeps working in English.
+- The BookOrbit catalog names its sections (Authors, Series, Collections, Libraries,
+  Continue reading, All books, Recently added) in the reader's language instead of the
+  server's English titles; a section the reader does not know keeps the server's title.
+- KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
+  Server, the Sync Progress quick action and the reader's sync entries sync progress with a
+  KOReader-compatible server, so the reader keeps working alongside KOReader devices.
+
+#### Removed
+
+- Interface translations are no longer read from the SD card: **Language** offers English
+  and French, both built in, and a YAML file in `/.crossink/languages/` is ignored. A
+  reader set to a language installed from the SD card by an earlier firmware starts in
+  English; the installed copy and the saved choice are kept, so going back to that
+  firmware restores it. This frees about 47 KB of firmware space and 3 KB of memory.
+  Hyphenation packs, dictionaries and book languages are not affected.
+- The Bitter reading font is no longer built into the firmware: it is read from a resource
+  pack on the SD card (`/fonts/Bitter/`, made by `scripts/build_bitter_pack.py` with its
+  OFL licence). This frees about 420 KB of firmware space. A saved Bitter choice is kept;
+  without the pack, or with a damaged one, books use Lexend Deca and the font list shows
+  "Bitter (SD pack missing)". A custom SD family named Bitter becomes the built-in choice.
+  Books in Bitter rebuild their page layout once.
+- XTC books (`.xtc`, `.xtch`) are no longer supported on the EEGO A4 or the Metalio 4 Plus:
+  the XTC reader, its parser, its menus, the XTC status-bar option, the Library and
+  file-browser filters and the XTC paths in Home, sleep covers, sync and the web portal
+  are removed (about 60 KB of firmware space in total). XTC files on the card are never
+  deleted: they no longer appear in the Library or the file browser, are dropped from
+  recents, and sync ignores them. Settings and caches saved by an earlier version stay
+  readable, so going back to the previous version still opens them.
+- The Lyra 3 Covers (Lyra Extended), Lyra Carousel, Cover Grid, RoundedRaff and Dashboard
+  themes are removed, which frees about 47 KB of firmware space. Classic, Lyra, Minimal and
+  BookOrbit remain, as does the Library's grid view and the Dashboard sleep screen. A device
+  that used a removed theme switches to the BookOrbit (OrbitInk) theme at its next start,
+  keeps every other setting, and deletes the Lyra Carousel's cover snapshots once. New
+  installs now start on the BookOrbit theme instead of Lyra. Going back to the previous
+  version keeps BookOrbit.

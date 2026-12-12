@@ -104,10 +104,6 @@ struct EpubReaderActivity:Reader {
  bool retryLayout(int targetPage,int savedPage,int pageCount,const char* stage);
  void network0();void network1();void network2();
 };
-struct XtcReaderActivity:Reader {
- bool checkpointReadingStatsBeforeRestart();bool saveProgressBeforeRestart();
- bool network0();bool network1();bool network2();bool network3();bool network4();bool network5();
-};
 void reset(){
  bookFails=globalFails=dailyFails=journalFails=s_blockDestructiveSave=restartFails=false;
  bookWrites=globalWrites=dailyFlushes=restarts=armed=transfers=0;
@@ -159,7 +155,7 @@ template<class T> void checkpoints(){
  assert(disabled.saveProgressBeforeRestart());assert(savedGlobal.totalReadingSeconds==50);
 }
 int main(){
- checkpoints<EpubReaderActivity>();checkpoints<XtcReaderActivity>();
+ checkpoints<EpubReaderActivity>();
  reset();restartFails=true;EpubReaderActivity cancelled;
  {RenderLock held(cancelled);assert(!cancelled.retryLayout(1,0,20,"flush failed"));}
  assert(restarts==0 && savedGlobal.totalReadingSeconds==65);
@@ -196,22 +192,16 @@ int main(){
    bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;journalFails=failure==3;
    (r.*call)();assert(transfers==(failure<0));assert(r.resumes==(failure>=0));
   }
-  for(auto call:{&XtcReaderActivity::network0,&XtcReaderActivity::network1,&XtcReaderActivity::network2,
-                &XtcReaderActivity::network3,&XtcReaderActivity::network4,&XtcReaderActivity::network5}){
-   reset();XtcReaderActivity r;
-   bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;journalFails=failure==3;
-   assert((r.*call)());assert(transfers==(failure<0));assert(r.resumes==(failure>=0));
-  }
  }
- std::cout<<"PASS: EPUB/XTC restart snapshots, failure/retry, disabled/pending tracking, "
-             "resume without double counting, low-memory lock ownership, and nine network handoff guards\n";
+ std::cout<<"PASS: EPUB restart snapshots, failure/retry, disabled/pending tracking, "
+             "resume without double counting, low-memory lock ownership, and three network handoff guards\n";
 }
 '''
 
 
 def main():
     sources = {reader: (ROOT / f"src/activities/reader/{reader}.cpp").read_text()
-               for reader in ("EpubReaderActivity", "XtcReaderActivity")}
+               for reader in ("EpubReaderActivity",)}
     methods = ""
     for reader, source in sources.items():
         for name in ("checkpointReadingStatsBeforeRestart", "saveProgressBeforeRestart"):

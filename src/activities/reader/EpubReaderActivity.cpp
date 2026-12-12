@@ -86,6 +86,7 @@
 #include "RecentBooksStore.h"
 #include "SdCardFont.h"
 #include "SdCardFontSystem.h"
+#include "SessionSummary.h"
 #include "SilentRestart.h"
 #include "WordRef.h"
 #include "activities/home/RecentBookProgress.h"
@@ -100,6 +101,7 @@
 #include "clippings/ClippingTextMatcher.h"
 #include "clippings/ClippingsManager.h"
 #include "components/UITheme.h"
+#include "util/SleepTimer.h"
 #if CROSSINK_APP_CAP_TOUCH
 #include "components/TouchHeaderBackButton.h"
 #endif
@@ -1923,6 +1925,7 @@ void EpubReaderActivity::commitReadingStatsSession() {
   readingSessionJournal.flush();
   commitReadingSession(stats, globalStats, sessionReadingSeconds, &readingSessionDates);
   ReadingDailyMinutes::recordSession(sessionReadingSeconds);
+  summarySeconds += sessionReadingSeconds;
   sessionReadingSeconds = 0;
   readingSessionDates.reset();
   statsCheckpointRevision = 0;
@@ -1943,6 +1946,21 @@ void EpubReaderActivity::finalizeReadingStatsOnExit() {
       LOG_ERR("ERS", "Could not finish saving reading history on exit");
     }
   }
+}
+
+// Leaves the session's summary for Home, which shows it once (ActivityManager). Only
+// while the statistics run: they count the reading time it reports.
+void EpubReaderActivity::offerSessionSummary() {
+  if (!epub || !statsTrackingActive || !SETTINGS.sessionSummary) return;
+  SessionSummary::Data data;
+  snprintf(data.title, sizeof(data.title), "%s", epub->getTitle().c_str());
+  data.seconds = summarySeconds;
+  data.pages = stats.totalPagesTurned > summaryStartPages ? stats.totalPagesTurned - summaryStartPages : 0;
+  data.startPercentX10 = summaryStartPercentX10;
+  data.endPercentX10 = section ? SessionSummary::percentX10(getCurrentBookProgressPercent()) : summaryStartPercentX10;
+  data.timeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
+  data.finished = stats.isCompleted;
+  SessionSummary::offer(data);
 }
 
 void EpubReaderActivity::syncStatsTrackingState() {
@@ -2904,6 +2922,10 @@ void EpubReaderActivity::onEnter() {
   // Session count and reading time are committed on exit, or when tracking is
   // turned off, once thresholds are met.
   stats = BookReadingStats::load(epub->getCachePath());
+  SessionSummary::clear();
+  summarySeconds = 0;
+  summaryStartPages = stats.totalPagesTurned;
+  summaryStartPercentX10 = -1;
   lastBookTimeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
   sessionStartPaceMillis = stats.averageForwardPageMillis();
   sessionStartPaceSampleCount = stats.paceSampleCount;
@@ -3001,6 +3023,7 @@ void EpubReaderActivity::onExit() {
   APP_STATE.saveToFile();
 
   finalizeReadingStatsOnExit();
+  offerSessionSummary();
   flushPendingSyncMark();  // before a Read-folder move below renames the entry
   if (epub) {
     flushBookOrbitReadingEvents();
@@ -4572,6 +4595,7 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
       return;
     }
     resumeReadingPaceTimer("dictionary_lookup_return");
+    const bool openHistory = std::holds_alternative<DictionaryHistoryRequest>(result.data);
     MemoryBudget::logHeapShape("dict.child_destroyed");
     // Dictionary lookup warms multiple SD-font styles and large definition glyph
     // sets. The child activity has been destroyed before this callback runs, so
@@ -4579,8 +4603,32 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
     releaseReaderSdFontCachesForLowMemory(renderer, "DICT", "dictionary lookup exit");
     MemoryBudget::logHeapShape("dict.after_font_release");
     pendingHeapShapeReaderRedrawStages.fetch_or(HEAP_SHAPE_REDRAW_DICT, std::memory_order_relaxed);
+    if (openHistory) {
+      // The R3 dictionary's History button: the book's lookup history, as from the menu.
+      onReaderMenuConfirm(EpubReaderMenuAction::LOOKUP_HISTORY, /*returnToReaderMenu=*/false);
+      return;
+    }
     requestUpdate();
   });
+}
+
+bool EpubReaderActivity::handleAnnotationsNav(const ActivityResult& result, const bool returnToReaderMenu) {
+  const auto* nav = std::get_if<AnnotationsNavRequest>(&result.data);
+  if (!nav) return false;
+  switch (nav->action) {
+    case AnnotationsNavRequest::Action::OpenBookmarks:
+      onReaderMenuConfirm(EpubReaderMenuAction::VIEW_BOOKMARKS, returnToReaderMenu);
+      break;
+    case AnnotationsNavRequest::Action::OpenClippings:
+      onReaderMenuConfirm(EpubReaderMenuAction::VIEW_CLIPPINGS, returnToReaderMenu);
+      break;
+    case AnnotationsNavRequest::Action::ReturnToBook:
+    default:
+      resumeReadingPaceTimer("annotations_return");
+      requestUpdate();
+      break;
+  }
+  return true;
 }
 
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const bool returnToReaderMenu,
@@ -4791,6 +4839,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       onGoHome();
       return;
     }
+    case EpubReaderMenuAction::REFRESH_SCREEN:
+      // As the long-press menu's Refresh screen does.
+      prepareManualRefresh();
+      requestUpdate();
+      return;
+    case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
+      activityManager.openFrontlightPanelOver(*this);
+      return;
     case EpubReaderMenuAction::DELETE_STATS: {
       if (!statsTrackingActive) break;
       pauseReadingPaceTimer("delete_stats_confirm");
@@ -5255,6 +5311,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
       pauseReadingPaceTimer("bookmark_list");
       startActivityForResult(std::move(bookmarkList), [this, returnToReaderMenu](const ActivityResult& result) {
+        if (handleAnnotationsNav(result, returnToReaderMenu)) return;
         if (!result.isCancelled) {
           const auto& bm = std::get<BookmarkResult>(result.data);
           RenderLock lock(*this);
@@ -5298,6 +5355,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       pauseReadingPaceTimer("clipping_list");
       startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),
                              [this, returnToReaderMenu](const ActivityResult& result) {
+                               if (handleAnnotationsNav(result, returnToReaderMenu)) return;
                                if (!result.isCancelled) {
                                  const auto& clipping = std::get<ClippingJumpResult>(result.data);
                                  handleClippingJump(clipping);
@@ -7078,6 +7136,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       nextPageNumber = 0;
       currentSpineIndex++;
       section.reset();
+      SleepTimer::chapterEnded();
     }
     hasStableTextPosition = false;
     pendingStableReadSeconds = 0;
@@ -8025,7 +8084,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_DICT) {
       MemoryBudget::logHeapShape("dict.reader_redrawn");
     }
-    if (!activeFootnotePreview) pluginEvents.rendered(static_cast<int>(getCurrentBookProgressPercent() * 100));
+    if (!activeFootnotePreview) {
+      const float progress = getCurrentBookProgressPercent();
+      pluginEvents.rendered(static_cast<int>(progress * 100));
+      if (summaryStartPercentX10 < 0) summaryStartPercentX10 = SessionSummary::percentX10(progress);
+    }
     pageShownAtMs = activeFootnotePreview ? 0UL : millis();
     startDailyReadingInterval();
   }

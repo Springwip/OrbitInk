@@ -1,6 +1,7 @@
 #include "UsbDriveActivity.h"
 
 #include <Arduino.h>
+#include <DiagnosticsLog.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -39,7 +40,12 @@ void UsbDriveActivity::onEnter() {
   // Invalidate while FAT is still mounted. USB writes bypass firmware hooks,
   // and endUsbDrive() leaves the filesystem detached until the reboot.
   ImageFolderIndex::invalidate();
+  // The host owns the card from here; the diagnostics journal keeps buffering in RAM and
+  // stays off the card until the reboot that follows USB Drive.
+  DiagnosticsLog::flush();
+  DiagnosticsLog::setStoragePaused(true);
   if (!Storage.beginUsbDrive()) {
+    DiagnosticsLog::setStoragePaused(false);
     LOG_ERR("USB", "Unable to start USB Drive");
     preparing = false;
     startFailed = true;

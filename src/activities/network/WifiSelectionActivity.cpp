@@ -708,7 +708,8 @@ void WifiSelectionActivity::attemptConnection() {
   // Match upstream: clear the driver's AP configuration and restart the radio
   // before begin(). Saved networks remain in WifiCredentialStore.
   if (!WiFi.disconnect(true, true)) {
-    LOG_ERR("WIFI", "WiFi reset before begin failed; continuing with explicit begin");
+    // Expected when the radio was already off: begin() below starts it either way.
+    LOG_INF("WIFI", "WiFi reset before begin had nothing to reset; continuing with explicit begin");
   }
   delay(100);
 #ifndef SIMULATOR

@@ -8,12 +8,17 @@
 #include <ctime>
 
 #include "AppCapabilities.h"
+#include "CrossPointSettings.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
+#include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "network/WifiUtils.h"
 
 namespace {
 using Action = BookOrbitHomeStops::Action;
@@ -57,6 +62,65 @@ void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
   tiles.drawFitted(UI_12_FONT_ID, tile.x + kPad, y - 2, text, tile.width - 2 * kPad, true);
 }
 
+// R3 01-home's foot (24, 630): a status icon and one quiet line, "Last sync · Today, 13:58"
+// (the day instead when it was not today), "Offline · last sync 13:58" while Wi-Fi is off,
+// or what is missing. Not a button: the heading's sync action is (R3 hit map).
+void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
+  using OrbitInkTokens::r3;
+  const BookOrbitHomeModel& model = context.model;
+  const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
+#if CROSSINK_DEVICE_METALIO_EINK4PLUS
+  const bool online = hasActiveStationWifiConnection();
+#else
+  // The A4 joins Wi-Fi only for a sync or a download, so being offline is its normal
+  // state, not news: the line just says when the last sync was (as its status bar shows
+  // no Wi-Fi icon).
+  const bool online = true;
+#endif
+  const freeink::Icon* icon = &ORBITINK_ICON(success);
+  char text[80];
+  if (!model.hasAccount) {
+    icon = &ORBITINK_ICON(info);
+    snprintf(text, sizeof(text), "%s", tr(STR_HOME_NO_ACCOUNT_LINE));
+  } else if (!snapshot || snapshot->generatedAt == 0) {
+    icon = online ? &ORBITINK_ICON(info) : &ORBITINK_ICON(wifi_off);
+    snprintf(text, sizeof(text), "%s", tr(STR_HOME_NOT_SYNCED));
+  } else {
+    // The system clock runs in UTC: shift both instants by the clock's UTC offset setting
+    // (quarter-hours biased by 48), as the status bar does, before splitting them.
+    const time_t offset = static_cast<time_t>(static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+    const time_t at = static_cast<time_t>(snapshot->generatedAt) + offset;
+    const time_t now = time(nullptr) + offset;
+    struct tm when = {};
+    struct tm today = {};
+    gmtime_r(&at, &when);
+    gmtime_r(&now, &today);
+    char clock[8];
+    snprintf(clock, sizeof(clock), "%02d:%02d", when.tm_hour, when.tm_min);
+    char moment[32];
+    const bool sameDay = when.tm_year == today.tm_year && when.tm_yday == today.tm_yday;
+    if (sameDay) {
+      snprintf(moment, sizeof(moment), online ? tr(STR_HOME_TODAY_AT_FORMAT) : "%s", clock);
+    } else {
+      char age[24];
+      formatSyncAge(*snapshot, age, sizeof(age));
+      snprintf(moment, sizeof(moment), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
+    }
+    if (online) {
+      snprintf(text, sizeof(text), tr(STR_HOME_LAST_SYNC_FORMAT), moment);
+    } else {
+      icon = &ORBITINK_ICON(wifi_off);
+      snprintf(text, sizeof(text), tr(STR_HOME_OFFLINE_SYNC_FORMAT), moment);
+    }
+  }
+  const GfxRenderer& renderer = context.renderer;
+  const int dy = tile.y - r3(622);
+  drawLucideIcon(renderer, *icon, tile.x, dy + r3(635));
+  const int textX = tile.x + r3(60) - r3(24);
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, dy + r3(630), tile.x + tile.width - textX, r3(39)},
+                       dy + r3(655), text);
+}
+
 class BookOrbitWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -69,6 +133,7 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
   const Size size = at.size();
+  if (at.editorial && size != Size::S1x1) return drawSyncLine(context, tile);
   if (!model.hasAccount) {
     if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(books), nullptr, nullptr, tr(STR_LIBRARY));
     tiles.drawTileHeader(tile, tr(STR_LIBRARY), &HOME_ICON(books));
@@ -113,6 +178,8 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
 
 void BookOrbitWidget::addStops(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at,
                                BookOrbitHomeStops& stops) const {
+  // R3: the sync line is information; the heading's sync action is the button.
+  if (at.editorial) return;
   stops.add(at.rect, kTileRadius, kRingOutset, context.model.hasAccount ? Action::Refresh : Action::OpenLibrary);
 }
 

@@ -27,14 +27,22 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
+#include "DiagnosticsActivity.h"
 #include "FilenameFontSystem.h"
 #include "FontSelectionActivity.h"
 #include "HyphenationManagerActivity.h"
+#include "OrphanCachesActivity.h"
+#include "SyncCheckActivity.h"
+#include "SyncHistoryActivity.h"
+#include "UpdatesR3.h"
+#include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderOptionsActivity.h"
 #endif
 #include "AssetDownloadActivity.h"
+#include "DictionaryIndexActivity.h"
+#include "FirmwareRollbackActivity.h"
 #include "FrontlightTimePickerActivity.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
@@ -46,6 +54,7 @@
 #include "ScreenCalibrationActivity.h"
 #include "SdCardFontSystem.h"
 #include "SdFirmwareUpdateActivity.h"
+#include "SettingsBackupActivity.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
@@ -63,10 +72,15 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
 #include "fontIds.h"
+#include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
 
 namespace fui = freeink::ui;
+
+// Downloaded interface languages are installed by the SD-card language installer (I18n.h).
+static_assert(!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS || ORBITINK_SD_UI_LANGUAGES,
+              "ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS needs ORBITINK_SD_UI_LANGUAGES");
 
 namespace {
 // Download Languages lists only the languages this repository publishes packs for
@@ -358,6 +372,7 @@ void SettingsActivity::rebuildSettingsLists() {
   systemSettings.clear();
   systemDeviceSettings.clear();
   systemAdvancedSettings.clear();
+  systemDiagnosticsSettings.clear();
   systemFilesCacheSettings.clear();
   fileBrowserSettings.clear();
   systemReadingStatsSettings.clear();
@@ -404,6 +419,8 @@ void SettingsActivity::rebuildSettingsLists() {
   systemSettings = buildSystemSettingsParentList(allSettings);
   systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
   systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
+  systemDiagnosticsSettings = buildSystemDiagnosticsSettingsList(allSettings);
+  systemFirmwareSettings = buildSystemFirmwareSettingsList(allSettings);
   systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
   systemReadingStatsSettings = buildSystemReadingStatsSettingsList(allSettings);
   systemGlobalStatsSettings = buildSystemGlobalStatsSettingsList(allSettings);
@@ -519,8 +536,14 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::SystemAdvanced:
           currentSettings = &systemAdvancedSettings;
           break;
+        case SettingAction::SystemDiagnostics:
+          currentSettings = &systemDiagnosticsSettings;
+          break;
         case SettingAction::SystemFilesCache:
           currentSettings = &systemFilesCacheSettings;
+          break;
+        case SettingAction::SystemFirmware:
+          currentSettings = &systemFirmwareSettings;
           break;
         case SettingAction::SystemReadingStats:
           currentSettings = &systemReadingStatsSettings;
@@ -575,12 +598,16 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_SYSTEM_DEVICE;
     case SettingAction::SystemAdvanced:
       return StrId::STR_SYSTEM_ADVANCED;
+    case SettingAction::SystemDiagnostics:
+      return StrId::STR_DIAGNOSTICS;
     case SettingAction::SystemFilesCache:
       return StrId::STR_SYSTEM_FILES_CACHE;
     case SettingAction::SystemReadingStats:
       return StrId::STR_READING_STATS;
     case SettingAction::SystemGlobalStats:
       return StrId::STR_ALL_TIME_STATS;
+    case SettingAction::SystemFirmware:
+      return StrId::STR_ABOUT;
     default:
       return StrId::STR_NONE_OPT;
   }
@@ -663,6 +690,7 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
             CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, selectedSetting.valuePtr);
           }
           QuickActions::settingChanged(SETTINGS, selectedSetting.valuePtr);
+          Diagnostics::settingChanged(selectedSetting.valuePtr);
         } else if (selectedSetting.valueSetter) {
           selectedSetting.valueSetter(static_cast<uint8_t>(selectedIndex));
         }
@@ -673,12 +701,30 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
         SETTINGS.saveToFile();
         rebuildSettingsLists();
         requestUpdate();
+        if (settingKeyIs(selectedSetting, "dictionary")) indexChosenDictionary();
       },
       note);
   if (setting.valuePtr == &CrossPointSettings::menuNavigation) {
     menuNavigationNote.apply(optionPopup);
   }
   requestUpdate();
+}
+
+void SettingsActivity::indexChosenDictionary() {
+  // A dictionary without a desktop or quick index is indexed right after it is chosen,
+  // rather than at its first lookup in a book. Back on that screen leaves the work to the
+  // first lookup, as before.
+  const std::string path = Dictionary::readConfiguredDictPath();
+  if (path.empty() || !Dictionary::needsQuickIndexIn(path)) return;
+  // Path format: <root>/<folder>/<stem>; the folder names the dictionary.
+  std::string name = path.substr(0, path.find_last_of('/'));
+  name = name.substr(name.find_last_of('/') + 1);
+  auto indexing = makeUniqueNoThrow<DictionaryIndexActivity>(renderer, mappedInput, path, std::move(name));
+  if (!indexing) {
+    LOG_ERR("SET", "OOM: DictionaryIndexActivity; the first lookup will index");
+    return;
+  }
+  startActivityForResult(std::move(indexing), [this](const ActivityResult&) { requestUpdate(); });
 }
 
 namespace {
@@ -1130,6 +1176,12 @@ void SettingsActivity::onEnter() {
 
   rebuildSettingsLists();
 
+  r3Layout = r3LayoutApplies();
+  r3RootShown = r3Layout;
+  r3RootFocus = 0;
+  r3OpenRow = 0;
+  r3FocusVisible = false;
+
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -1144,6 +1196,8 @@ void SettingsActivity::onEnter() {
     enterCategory(categoryCount - 1);
     openSubmenu(SettingAction::SystemDevice);
     pendingLanguageDownloads = true;
+    r3RootShown = false;
+    r3OpenRow = 4;  // R3 System
   }
 
   // Trigger first update
@@ -1221,6 +1275,8 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
     RenderLock lock(*this);
     if (themeChanged) {
       UITheme::getInstance().reload();
+      // Leaving the BookOrbit theme brings the tabs back; the category rows return with it.
+      r3Layout = r3LayoutApplies();
     }
     const auto spec = uiScaleSpec();
     uiTarget.setFont(fui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
@@ -1305,10 +1361,14 @@ void SettingsActivity::loop() {
     return;
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+  if (handleR3RootInput()) return;
+  if (handleR3UpdatesInput()) return;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, settingsHeaderTitle(isFileBrowserView()))) {
-    if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
+  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, headerTitle())) {
+    if (r3StepBack()) {
+      // handled
+    } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
     } else {
@@ -1322,6 +1382,12 @@ void SettingsActivity::loop() {
   // Handle actions with early return
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     showSettingSelection = true;
+    if (r3Layout && selectedSettingIndex == 0 && settingsCount > 0) {
+      // No tab band to cycle in the R3 category view: Confirm lands on the first row.
+      selectedSettingIndex = 1;
+      requestUpdate();
+      return;
+    }
     if (!isFileBrowserView() && selectedSettingIndex == 0) {
       enterCategory((selectedCategoryIndex < categoryCount - 1) ? (selectedCategoryIndex + 1) : 0);
       hasChangedCategory = true;
@@ -1338,6 +1404,7 @@ void SettingsActivity::loop() {
       closeRootSettings();
       return;
     }
+    if (r3StepBack()) return;
     if (activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
@@ -1396,6 +1463,8 @@ void SettingsActivity::loop() {
 
   // Buttons walk the tab band (index 0) plus the rows (1..settingsCount).
   const auto moveSelection = [this](int index, const bool forward) {
+    // The R3 category view has no tab band: the walk wraps from the last row to the first.
+    if (r3Layout && index == 0 && settingsCount > 0) index = forward ? 1 : settingsCount;
     while (index > 0 && index <= settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER) {
       index = forward ? ButtonNavigator::nextIndex(index, settingsCount + 1)
                       : ButtonNavigator::previousIndex(index, settingsCount + 1);
@@ -1433,6 +1502,8 @@ void SettingsActivity::loop() {
       showSettingSelection = true;
       enterCategory(forward ? ButtonNavigator::nextIndex(selectedCategoryIndex, categoryCount)
                             : ButtonNavigator::previousIndex(selectedCategoryIndex, categoryCount));
+      // R3 rows Display, Reading, Controls, System match the four tabs.
+      r3OpenRow = selectedCategoryIndex == 3 ? 4 : selectedCategoryIndex;
       requestUpdate();
     };
     if (classicNavigation) {
@@ -1475,6 +1546,8 @@ bool SettingsActivity::handleHomeGesture() {
     onGoHome();
   } else if (optionPopup.isActive()) {
     optionPopup.dismiss(mappedInput, [this] { requestUpdate(); });
+  } else if (r3StepBack()) {
+    // handled
   } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
     closeSubmenu();
     requestUpdate();
@@ -1581,6 +1654,7 @@ void SettingsActivity::toggleCurrentSetting() {
     const uint8_t totalValues = static_cast<uint8_t>(optionCount);
     const uint8_t cur = setting.valueGetter();
     setting.valueSetter((cur + 1) % totalValues);
+    if (settingKeyIs(setting, "dictionary")) indexChosenDictionary();
   } else if (setting.type == SettingType::VALUE && setting.valuePtr != nullptr) {
     const int8_t currentValue = SETTINGS.*(setting.valuePtr);
     if (currentValue + setting.valueRange.step > setting.valueRange.max) {
@@ -1625,6 +1699,33 @@ void SettingsActivity::toggleCurrentSetting() {
           }
           requestUpdate();
         });
+        break;
+      }
+      case SettingAction::DiagnosticsCenter: {
+        auto center = makeUniqueNoThrow<DiagnosticsActivity>(renderer, mappedInput);
+        if (!center) {
+          LOG_ERR("SET", "OOM: Diagnostics activity");
+          return;
+        }
+        startActivityForResult(std::move(center), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::SyncHistory: {
+        auto history = makeUniqueNoThrow<SyncHistoryActivity>(renderer, mappedInput);
+        if (!history) {
+          LOG_ERR("SET", "OOM: Sync history activity");
+          return;
+        }
+        startActivityForResult(std::move(history), [this](const ActivityResult&) { requestUpdate(); });
+        break;
+      }
+      case SettingAction::SyncCheck: {
+        auto check = makeUniqueNoThrow<SyncCheckActivity>(renderer, mappedInput);
+        if (!check) {
+          LOG_ERR("SET", "OOM: Sync check activity");
+          return;
+        }
+        startActivityForResult(std::move(check), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
       case SettingAction::About: {
@@ -1713,12 +1814,39 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ClearCache:
         startActivityForResult(std::make_unique<ClearCacheActivity>(renderer, mappedInput), resultHandler);
         break;
+      case SettingAction::OrphanCaches:
+        startActivityForResult(std::make_unique<OrphanCachesActivity>(renderer, mappedInput), resultHandler);
+        break;
       case SettingAction::CheckForUpdates:
+        // The manual channel never goes online for firmware: the check opens the SD card picker.
+        if (SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_MANUAL) {
+          LOG_INF("SET", "Manual update channel: opening the SD card update");
+          startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
+          break;
+        }
         silentRestartToNetwork(NetworkBootTarget::OTA);
         break;
       case SettingAction::SdFirmwareUpdate:
         startActivityForResult(std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInput), resultHandler);
         break;
+      case SettingAction::FirmwareRollback: {
+        auto rollback = makeUniqueNoThrow<FirmwareRollbackActivity>(renderer, mappedInput);
+        if (!rollback) {
+          LOG_ERR("SET", "OOM: Firmware rollback activity");
+          return;
+        }
+        startActivityForResult(std::move(rollback), resultHandler);
+        break;
+      }
+      case SettingAction::SettingsBackups: {
+        auto backups = makeUniqueNoThrow<SettingsBackupActivity>(renderer, mappedInput);
+        if (!backups) {
+          LOG_ERR("SET", "OOM: Settings backup activity");
+          return;
+        }
+        startActivityForResult(std::move(backups), resultHandler);
+        break;
+      }
       case SettingAction::DownloadFonts:
         silentRestartToManageFonts();
         break;
@@ -1776,6 +1904,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ControlsEdgeGestures:
       case SettingAction::SystemDevice:
       case SettingAction::SystemAdvanced:
+      case SettingAction::SystemDiagnostics:
       case SettingAction::SystemFilesCache:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
@@ -1798,6 +1927,7 @@ void SettingsActivity::toggleCurrentSetting() {
     CrossPointSettings::normalizeTwoFingerSwipeActions(SETTINGS, setting.valuePtr);
   }
   QuickActions::settingChanged(SETTINGS, setting.valuePtr);
+  Diagnostics::settingChanged(setting.valuePtr);
   SETTINGS.saveToFile();
   // Apply this while `setting` still refers to the current list; rebuilding
   // below clears its backing vector and invalidates the reference.
@@ -2020,21 +2150,9 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   // with an underline. The 1px rule under the band is always there.
   const bool tabsFocused = selectedSettingIndex == 0;
   const bool borderedTabs = metrics.tabBarAppearance == ThemeTabBarAppearance::BorderedText;
-  const bool roundedRaffTabs = SETTINGS.uiTheme == CrossPointSettings::UI_THEME::ROUNDEDRAFF;
   tabProps.divider = true;
   fui::StyleSet tabStyles;
-  if (roundedRaffTabs) {
-    // RoundedRaff's tabs have always sat on white, with the selected pill
-    // turning dark gray after focus moves into the settings list.
-    tabStyles.explicitlySet = true;
-    tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
-    tabStyles.selected.background = fui::Paint::solid(tabsFocused ? fui::Color::Black : fui::Color::DarkGray);
-    tabStyles.selected.foreground = fui::Paint::solid(fui::Color::White);
-    tabStyles.selected.radius = 18;
-    tabStyles.focused = tabStyles.selected;
-    tabStyles.active = tabStyles.selected;
-    tabProps.tabStyles = tabStyles;
-  } else if (!borderedTabs) {
+  if (!borderedTabs) {
     tabStyles.explicitlySet = true;
     tabStyles.normal.foreground = fui::Paint::solid(fui::Color::Black);
     if (tabsFocused) {
@@ -2055,8 +2173,12 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     tabStyles.active = tabStyles.selected;
     tabProps.tabStyles = tabStyles;
   }
+  if (r3Layout) {
+    // R3 category view: the header names the category, there is no tab band.
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  } else
 #if CROSSINK_APP_CAP_TOUCH
-  if (landscapeTouch) {
+      if (landscapeTouch) {
     // Landscape has width to spare but little vertical room. Keep categories
     // in a left rail so the settings list can use the full remaining height.
     const fui::Rect body = screen.body();
@@ -2069,7 +2191,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
       fui::TabBarProps railProps = tabProps;
       railProps.tabs = &tabs[i];
       railProps.count = 1;
-      if (!roundedRaffTabs && !borderedTabs && tabsFocused) {
+      if (!borderedTabs && tabsFocused) {
         screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
       }
       drawUiTabBar(screen, railProps, tabRect, metrics.tabBarAppearance);
@@ -2082,14 +2204,15 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
 #endif
   {
     const fui::Rect tabRect = screen.takeTop(tabBand);
-    if (!roundedRaffTabs && !borderedTabs && tabsFocused) {
+    if (!borderedTabs && tabsFocused) {
       screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));
     }
     drawUiTabBar(screen, tabProps, tabRect, metrics.tabBarAppearance);
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   }
 
-  const StrId submenuTitle = activeSubmenuTitleId();
+  // A category's own root list is already named by the R3 header.
+  const StrId submenuTitle = r3BackReturnsToRoot() ? StrId::STR_NONE_OPT : activeSubmenuTitleId();
   if (submenuTitle != StrId::STR_NONE_OPT) {
     fui::TextStyle titleStyle = screen.theme().smallText;
     titleStyle.bold = true;
@@ -2121,8 +2244,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
         activeSubmenu == SettingAction::ControlsSideButtons
             ? (settings[i].nameId == StrId::STR_DIR_LEFT ? leftUpLabel.c_str() : rightDownLabel.c_str())
             : I18N.get(settings[i].nameId);
-    item.label = isSectionHeader ? uiListSectionHeaderLabel(values[i], sectionLabel)
-                                 : (directionIcon ? "" : I18N.get(settings[i].nameId));
+    item.label = isSectionHeader ? sectionLabel : (directionIcon ? "" : I18N.get(settings[i].nameId));
     item.icon = itemIcon;
     if (!isSectionHeader && !values[i].empty()) item.value = values[i].c_str();
     item.isHeader = isSectionHeader;
@@ -2131,6 +2253,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
       item.toggleChecked = settings[i].valuePtr != nullptr && SETTINGS.*(settings[i].valuePtr) != 0;
       item.value = nullptr;
     }
+    uiNavigationCaret(item);
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);
   }
@@ -2150,7 +2273,6 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     props.headerText = screen.theme().smallText;
     props.headerText.bold = true;
   }
-  configureUiListSectionHeaders(props, screen.theme());
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = scrollListBy(topIndex, 0, visibleRows, settingsCount);  // clamp to range
@@ -2160,12 +2282,26 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
 
 void SettingsActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
+  if (r3RootShown) {
+    renderR3Root();
+    return;
+  }
+  if (r3UpdatesShown()) {
+    renderer.clearScreen();
+    std::string channel;
+    for (const auto& setting : systemFirmwareSettings) {
+      if (setting.nameId == StrId::STR_UPDATE_CHANNEL) channel = settingValueText(setting);
+    }
+    UpdatesR3::draw(renderer, channel.c_str(), nullptr, true);
+    renderer.displayBuffer();
+    return;
+  }
 
   renderer.clearScreen();
 
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const char* title = settingsHeaderTitle(isFileBrowserView());
+  const char* title = isFileBrowserView() ? settingsHeaderTitle(true) : headerTitle();
 
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::drawCompact(renderer, title);

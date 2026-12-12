@@ -54,9 +54,10 @@ void drawError(GfxRenderer& renderer, const MappedInputManager& input, const cha
 }
 
 void drawDownload(GfxRenderer& renderer, const MappedInputManager& input, const char* title, const size_t downloaded,
-                  const size_t total) {
+                  const size_t total, const char* batch) {
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
+  if (batch && *batch) renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 70, batch);
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 40, tr(STR_DOWNLOADING));
   renderer.drawCenteredText(UI_10_FONT_ID, pageHeight / 2 - 10, title);
   if (total > 0) {

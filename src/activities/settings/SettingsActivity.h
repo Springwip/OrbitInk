@@ -47,6 +47,10 @@ enum class SettingAction {
   About,
   SystemDevice,
   SystemAdvanced,
+  SystemDiagnostics,
+  DiagnosticsCenter,
+  SyncHistory,
+  SyncCheck,
   SystemFilesCache,
   SystemReadingStats,
   SystemGlobalStats,
@@ -54,8 +58,11 @@ enum class SettingAction {
   BackupStats,
   ResetGlobalStats,
   ClearCache,
+  OrphanCaches,
   CheckForUpdates,
   SdFirmwareUpdate,
+  SettingsBackups,
+  FirmwareRollback,
   Language,
   DownloadLanguages,
   ManageHyphenation,
@@ -64,6 +71,7 @@ enum class SettingAction {
   DownloadFonts,
   TtfRendering,
   ClockSync,
+  SystemFirmware,  // R3 About: firmware, updates and release notes
 };
 
 struct SettingInfo {
@@ -272,7 +280,9 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> systemSettings;
   std::vector<SettingInfo> systemDeviceSettings;
   std::vector<SettingInfo> systemAdvancedSettings;
+  std::vector<SettingInfo> systemDiagnosticsSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
+  std::vector<SettingInfo> systemFirmwareSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;
   std::vector<SettingInfo> systemGlobalStatsSettings;
@@ -345,6 +355,7 @@ class SettingsActivity final : public Activity {
   bool currentSettingUsesOptionMenu(const SettingInfo& setting) const;
   void openEnumOptionPicker(const SettingInfo& setting);
   void maybePromptKeepClockInSleep(bool clockShownBefore);
+  void indexChosenDictionary();
   void openScreenMarginPicker(const SettingInfo& setting);
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();
@@ -366,6 +377,31 @@ class SettingsActivity final : public Activity {
   void closeRootSettings();
   void finishToParent();
   bool isFileBrowserView() const { return view == View::FileBrowser; }
+
+  // R3 (07-settings): with the BookOrbit theme on a portrait touch reader, Settings opens on
+  // seven category rows; a row opens the matching tab (or submenu, or BookOrbit settings) with
+  // its own title and Back returns to the rows. Every other theme keeps the four tabs.
+  bool r3Layout = false;
+  bool r3RootShown = false;
+  int r3RootFocus = 0;
+  bool r3FocusVisible = false;  // the focus outline appears once a button moves it
+  // The row that opened the current view, for its title and to come back to it.
+  int r3OpenRow = 0;
+  bool r3LayoutApplies() const;
+  void renderR3Root();
+  bool handleR3RootInput();
+  void openR3Row(int row);
+  void showR3Root();
+  // Whether Back (or the header) on the current view goes back to the category rows.
+  bool r3BackReturnsToRoot() const;
+  const char* headerTitle() const;
+  // R3 About opens the Updates screen (11-firmware); its header action shows the full list.
+  bool r3UpdatesList = false;
+  bool r3UpdatesShown() const;
+  bool handleR3UpdatesInput();
+  void runFirmwareEntry(StrId nameId);
+  // Back, the header arrow or Home on an R3 view: Updates list -> Updates, category -> rows.
+  bool r3StepBack();
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

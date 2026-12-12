@@ -428,8 +428,7 @@ void ControlsOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
         activeSubmenu == SettingAction::ControlsSideButtons
             ? (setting.nameId == StrId::STR_DIR_LEFT ? leftUpLabel.c_str() : rightDownLabel.c_str())
             : I18N.get(setting.nameId);
-    item.label = isSectionHeader ? uiListSectionHeaderLabel(values[i], sectionLabel)
-                                 : (directionIcon ? "" : I18N.get(setting.nameId));
+    item.label = isSectionHeader ? sectionLabel : (directionIcon ? "" : I18N.get(setting.nameId));
     item.icon = directionIcon;
     if (!isSectionHeader && !values[i].empty()) item.value = values[i].c_str();
     item.isHeader = isSectionHeader;
@@ -438,6 +437,7 @@ void ControlsOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
       item.toggleChecked = setting.valuePtr != nullptr && SETTINGS.*(setting.valuePtr) != 0;
       item.value = nullptr;
     }
+    uiNavigationCaret(item);
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);
   }
@@ -455,7 +455,6 @@ void ControlsOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
     props.headerText = screen.theme().smallText;
     props.headerText.bold = true;
   }
-  configureUiListSectionHeaders(props, screen.theme());
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = scrollListBy(topIndex, 0, visibleRows, settingsCount);

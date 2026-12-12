@@ -85,13 +85,22 @@ OPDS server.
 
 ## Web Interface
 
-The browser page has five tabs along the top: **Home**, **File Manager**,
-**Settings**, **Fonts**, and **Home Screen**.
+Every page has a dark sidebar on the left (from 900 px wide; below that, a header
+with a menu button that opens the same list): **Overview**, **Library / files**,
+**Home screen**, **Fonts**, **Diagnostics** (the Diagnostics card of the Overview)
+and **Settings**. The bottom of the sidebar names the connected reader and whether
+it is on your network or its own hotspot. The portal opens in the reader's language
+(English or French); the **EN / FR** buttons above the reader's name switch the portal
+only, and your browser remembers the choice. Settings names and other texts sent by
+the reader follow the portal's language too. The sections below keep the former tab
+names: Home is the Overview and File Manager is Library / files.
 
 ### Home
 
-The Home tab shows the reader's serial number, firmware version, Wi-Fi status,
-IP address, and free memory.
+The Overview shows battery, library and BookOrbit cards, the recent sync activity
+(newest first, failures with their cause), the device status (model, firmware
+version, serial number, Wi-Fi status, IP address, free memory, a link to the Home
+screen preview), an **Export system report** button and the Diagnostics card.
 
 ### File Manager
 

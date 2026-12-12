@@ -118,7 +118,6 @@ Reader Menu's **Settings** tab, then **Status Bars**.
   screens.
 - **Battery** can be **Icon + %**, **Icon Only**, or **% Only**, set separately
   for the top bar, the bottom bar, and the global strip.
-- XTC books use their own **XTC Status Bar** option.
 
 The editor previews each bar where it appears while reading. These settings
 apply to every book. On a touchscreen you can also tap the bar while reading to
@@ -213,7 +212,7 @@ image preferences are preserved.
 ## Select Chapter
 
 To jump to a chapter, open the Reader Menu's **More** tab and select **Select
-Chapter**. It works in EPUB and XTC books that have a chapter list. You can also
+Chapter**. It works in EPUB books that have a chapter list. You can also
 give **Select Chapter** to a button, a Quick Actions slot, or a touch gesture to
 open the list directly. See [Controls](./controls.md).
 
@@ -311,7 +310,7 @@ clipping and its highlight, not an entry already exported to
 
 ## Reading Stats
 
-OrbitInk keeps track of your reading time for each EPUB and XTC book and adds
+OrbitInk keeps track of your reading time for each EPUB book and adds
 it up into all-time totals. To see a book's **Reading Stats** without opening
 it, long-press the book in **Library** or **Browse Files** and choose **Reading
 Stats**.
@@ -346,8 +345,7 @@ screen. The switch itself always stays in Settings so you can turn tracking back
 on.
 
 You can also pause stats for a single book while tracking is on. For an EPUB,
-use **Track Reading Stats** in the Reader Menu's **Settings** tab. For an XTC
-book, use it in its Reader Menu. You can also find it in the book's **Library**
+use **Track Reading Stats** in the Reader Menu's **Settings** tab. You can also find it in the book's **Library**
 or **Browse Files** menu. Pausing keeps the book's saved stats, stops adding new
 ones (including to the all-time totals), and hides that book's **Reading
 Stats** view. Turn it back on to show the history and resume recording.
@@ -371,7 +369,7 @@ You can mark a book as finished from the Reader Menu's **Settings** tab (the
 same row changes to **Mark as Unfinished** afterwards). At 99% progress,
 OrbitInk also asks whether to mark the book as finished.
 
-Finished EPUB and XTC books show a checkmarked book icon in **Browse Files** and
+Finished EPUB books show a checkmarked book icon in **Browse Files** and
 in the **Library** list, so you can see at a glance what you have read.
 
 Marking a book as finished also counts toward your total **Books Read** stat.

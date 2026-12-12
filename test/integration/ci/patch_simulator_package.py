@@ -173,6 +173,15 @@ def patch_env(env: str) -> None:
             "#if defined(SIMULATOR_WINDOW_TITLE)\nstatic constexpr const char *WINDOW_TITLE = SIMULATOR_WINDOW_TITLE;\n"
             "#elif defined(SIMULATOR_DEVICE_STICKY)\nstatic constexpr const char *WINDOW_TITLE", 1)):
         changed.append("window title override")
+    # The package crops 2 px off every edge of the window and its screenshots to mimic
+    # an Xteink bezel. OrbitInk's profiles pass -DSIMULATOR_BEZEL_INSET_PX=0 so captures
+    # are the native panel (552x768, 684x1216); the real bezels are the SDK profile's
+    # viewableInsets, which the firmware already keeps clear.
+    if patch(src / "HalDisplay.cpp", "SIMULATOR_BEZEL_INSET_PX", lambda t: t.replace(
+            "static constexpr int SIMULATOR_BEZEL_INSET = 2;",
+            "#ifndef SIMULATOR_BEZEL_INSET_PX\n#define SIMULATOR_BEZEL_INSET_PX 2\n#endif\n"
+            "static constexpr int SIMULATOR_BEZEL_INSET = SIMULATOR_BEZEL_INSET_PX;", 1)):
+        changed.append("bezel crop override")
 
     # 7. EEGO A4 board profile (-DSIMULATOR_DEVICE_EEGO_A4). The package only
     #    knows the Xteink boards and the Sticky, so the A4 build would otherwise

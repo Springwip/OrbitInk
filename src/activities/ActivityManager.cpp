@@ -19,7 +19,6 @@
 #endif
 #include <Logging.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 
@@ -60,6 +59,8 @@
 #include "reader/EpubReaderActivity.h"
 #include "reader/GlobalReadingStats.h"
 #include "reader/ReaderActivity.h"
+#include "reader/SessionSummary.h"
+#include "reader/SessionSummaryActivity.h"
 #include "settings/BookOrbitAuthActivity.h"
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
@@ -117,7 +118,7 @@ std::string fileNameFromPath(const std::string& path) {
 }
 
 bool isNearbyTransferFile(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path) || FsHelpers::hasTxtExtension(path);
+  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path);
 }
 
 FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRenderer& renderer,
@@ -135,8 +136,6 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
     if (FsHelpers::hasEpubExtension(currentPath)) {
       context.showReadingStatsAction =
           BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, "/.crosspoint"));
-    } else if (FsHelpers::hasXtcExtension(currentPath)) {
-      context.showReadingStatsAction = BookStatsTracking::isEnabled(Xtc(currentPath, "/.crosspoint").getCachePath());
     }
     context.bookTitle = activity.getCurrentBookTitle();
     context.bookPath = currentPath;
@@ -854,6 +853,20 @@ void ActivityManager::processPendingActivities() {
     pushActivity(std::make_unique<AlertActivity>(renderer, mappedInput));
   }
 
+  // The summary of the reading session that just ended, once, over Home only (a book
+  // closed to the Library or to a sync screen shows it when Home comes back).
+  if (SessionSummary::pending() && pendingAction == PendingAction::None && currentActivity &&
+      currentActivity->isHomeActivity()) {
+    SessionSummary::Data summary;
+    if (SessionSummary::take(summary)) {
+      if (auto screen = makeUniqueNoThrow<SessionSummaryActivity>(renderer, mappedInput, summary)) {
+        pushActivity(std::move(screen));
+      } else {
+        LOG_ERR("ACT", "OOM: session summary; skipped");
+      }
+    }
+  }
+
   // One-time What's New, only over Home so a wake into a book or a silent reboot into a network screen
   // never shows it. The flag is set when the screen actually enters, so a push that Home's own navigation
   // replaces before it applies is retried on the next visit to Home.
@@ -1452,6 +1465,10 @@ bool ActivityManager::isCurrentActivityNamed(const char* activityName) const {
 
 bool ActivityManager::canSnapshotForSleepOverlay() const {
   return currentActivity && currentActivity->canSnapshotForSleepOverlay();
+}
+
+bool ActivityManager::openFrontlightPanelOver(Activity& activity) {
+  return openFrontlightPanel(activity, renderer, mappedInput);
 }
 
 bool ActivityManager::requestManualReaderRefresh() {

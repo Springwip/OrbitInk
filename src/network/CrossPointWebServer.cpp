@@ -23,6 +23,7 @@
 #include <wolfssl/options.h>
 #include <wolfssl/wolfcrypt/hash.h>
 
+#include "diagnostics/Diagnostics.h"
 #include "util/FirmwareIdentity.h"
 #ifdef SIMULATOR
 #include <ArduinoJsonStringCompat.h>
@@ -31,8 +32,12 @@
 #include <FsHelpers.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
+#include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <SyncLog.h>
+#include <SyncLogEntry.h>
 #include <WiFi.h>
 #include <esp_efuse.h>
 #include <esp_efuse_table.h>
@@ -62,6 +67,8 @@
 #include "html/HomePagesPageHtml.generated.h"
 #include "html/LogoPng.generated.h"
 #include "html/PluginHostJs.generated.h"
+#include "html/PortalFrJson.generated.h"
+#include "html/PortalI18nJs.generated.h"
 #include "html/SettingsPageHtml.generated.h"
 #include "html/StyleCss.generated.h"
 #include "html/js/jszip_minJs.generated.h"
@@ -69,10 +76,20 @@
 #include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
-#include "util/FontFamilyLabel.h"
+#include "util/BuiltinFontLabel.h"
 #include "util/OpdsDownloadFolder.h"
 #include "util/ReaderStatusBarJson.h"
 #include "util/StringUtils.h"
+
+// Language the portal page asked for (its orbitink_lang cookie, set by the language switch),
+// else the device's own. Device texts in API answers follow it.
+static Language portalLanguage(WebServer& server) {
+  const String cookie = server.header("Cookie");
+  const int at = cookie.indexOf("orbitink_lang=");
+  if (at < 0) return I18N.getLanguage();
+  const char* value = cookie.c_str() + at + 14;
+  return value[0] == 'f' && value[1] == 'r' ? Language::FR : Language::EN;
+}
 
 namespace {
 // Folders/files to hide from the web interface file browser.
@@ -109,7 +126,6 @@ bool isWebEnumOptionAvailable(const SettingInfo& setting, size_t optionIndex) {
   if (optionIndex >= setting.enumValues.size()) return true;
 
   const StrId option = setting.enumValues[optionIndex];
-  if (option == StrId::STR_THEME_COVER_GRID && !UITheme::supportsCoverGrid()) return false;
   if (!SETTINGS.shouldTrackReadingStats()) {
     if (option == StrId::STR_READING_STATS) return false;
     if (setting.valuePtr == &CrossPointSettings::sleepScreen && optionIndex < setting.enumRawValues.size()) {
@@ -392,6 +408,8 @@ void CrossPointWebServer::begin() {
   server->on("/files", HTTP_GET, [this] { handleFileList(); });
   server->on("/js/jszip.min.js", HTTP_GET, [this] { handleJszip(); });
   server->on("/style.css", HTTP_GET, [this] { handleStyleCss(); });
+  server->on("/lang/fr.json", HTTP_GET, [this] { handlePortalFrench(); });
+  server->on("/i18n.js", HTTP_GET, [this] { handlePortalI18nJs(); });
   server->on("/logo.png", HTTP_GET, [this] { handleLogo(); });
 
   server->on("/plugin-host.js", HTTP_GET, [this] {
@@ -443,6 +461,9 @@ void CrossPointWebServer::begin() {
         pluginFsUpload.error = "file transfer in progress";
       });
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
+  server->on("/api/diagnostics", HTTP_GET, [this] { handleDiagnostics(); });
+  server->on("/api/diagnostics/report", HTTP_POST, [this] { handleDiagnosticsReport(); });
+  server->on("/api/diagnostics/file", HTTP_GET, [this] { handleDiagnosticsFile(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
   server->on("/download", HTTP_GET, [this] { handleDownload(); });
 
@@ -521,8 +542,10 @@ void CrossPointWebServer::begin() {
 
   // The BookOrbit Home's pages and layouts, and the device's own preview of a page.
   server->on("/home-pages", HTTP_GET, [this] { handleHomePagesPage(); });
-  server->on("/api/home-pages", HTTP_GET,
-             [this] { BookOrbitHomePagesApi::sendPages(*server, previewRenderer != nullptr, !apMode); });
+  server->on("/api/home-pages", HTTP_GET, [this] {
+    const I18n::ScopedLanguage language(portalLanguage(*server));
+    BookOrbitHomePagesApi::sendPages(*server, previewRenderer != nullptr, !apMode);
+  });
   server->on("/api/home-pages", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) BookOrbitHomePagesApi::receivePages(*server);
   });
@@ -549,9 +572,9 @@ void CrossPointWebServer::begin() {
   server->onNotFound([this] { handleNotFound(); });
 
   // Collect WebDAV headers and register handler
-  const char* davHeaders[] = {"Depth",      "Destination", "Overwrite",     "If",
-                              "Lock-Token", "Timeout",     "If-None-Match", "Host"};
-  server->collectHeaders(davHeaders, 8);
+  const char* davHeaders[] = {"Depth",   "Destination",   "Overwrite", "If",    "Lock-Token",
+                              "Timeout", "If-None-Match", "Host",      "Cookie"};
+  server->collectHeaders(davHeaders, 9);
   server->addHandler(new WebDAVHandler());  // Note: WebDAVHandler will be deleted by WebServer when server is stopped
 
   server->begin();
@@ -780,6 +803,20 @@ void CrossPointWebServer::handleStyleCss() const {
   server->send_P(200, "text/css", StyleCss, StyleCssCompressedSize);
 }
 
+// French portal dictionary, served once and cached like the stylesheet (?v= changes with it).
+void CrossPointWebServer::handlePortalFrench() const {
+  server->sendHeader("Content-Encoding", "gzip");
+  server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+  server->send_P(200, "application/json", PortalFrJson, PortalFrJsonCompressedSize);
+}
+
+// Shared language runtime of every portal page (web/assets/i18n.js), cached the same way.
+void CrossPointWebServer::handlePortalI18nJs() const {
+  server->sendHeader("Content-Encoding", "gzip");
+  server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+  server->send_P(200, "application/javascript", PortalI18nJs, PortalI18nJsCompressedSize);
+}
+
 void CrossPointWebServer::handleLogo() const {
   // Raw PNG (already compressed); no Content-Encoding.
   server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
@@ -790,6 +827,124 @@ void CrossPointWebServer::handleNotFound() const {
   String message = "404 Not Found\n\n";
   message += "URI: " + server->uri() + "\n";
   server->send(404, "text/plain", message);
+}
+
+void CrossPointWebServer::handleDiagnostics() const {
+  // ~600 B snapshot: heap rather than the web handler's stack.
+  auto snapshot = makeUniqueNoThrow<Diagnostics::Snapshot>();
+  if (!snapshot) {
+    server->send(503, "text/plain", "Out of memory");
+    return;
+  }
+  Diagnostics::capture(*snapshot);
+  const auto& s = *snapshot;
+  JsonDocument doc;
+  doc["journal"]["enabled"] = s.journal.active;
+  doc["journal"]["writtenBytes"] = s.journal.writtenBytes;
+  doc["journal"]["droppedLines"] = s.journal.droppedLines;
+  doc["memory"]["internalFree"] = s.hardware.internalFree;
+  doc["memory"]["internalLargest"] = s.hardware.internalLargest;
+  doc["memory"]["psramTotal"] = s.hardware.psramTotal;
+  doc["memory"]["psramFree"] = s.hardware.psramFree;
+  doc["memory"]["psramLargest"] = s.hardware.psramLargest;
+  doc["firmware"]["imageBytes"] = s.appBytes;
+  doc["firmware"]["slotBytes"] = s.appPartitionBytes;
+  doc["firmware"]["slot"] = s.runningSlot ? s.runningSlot : "";
+  char vcom[64];
+  Diagnostics::describeVcom(s.vcom, vcom, sizeof(vcom));
+  doc["vcom"] = vcom;
+  doc["battery"]["known"] = s.batteryKnown;
+  doc["battery"]["percent"] = s.batteryPercent;
+  doc["battery"]["millivolts"] = s.batteryMillivolts;
+  doc["battery"]["awakeTenthsPerHour"] = s.awakeTenthsPerHour;
+  doc["battery"]["sleepTenthsPerDay"] = s.sleepTenthsPerDay;
+  doc["sync"]["configured"] = s.bookOrbitConfigured;
+  doc["sync"]["booksWaiting"] = s.booksWaiting;
+  doc["sync"]["parked"] = s.parkedPositions;
+  {
+    static constexpr const char* VERDICTS[] = {"not_checked", "no_version_route", "partial", "compatible"};
+    doc["sync"]["server"]["compatibility"] = VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(s.server))];
+    doc["sync"]["server"]["version"] = s.server.version;
+    doc["sync"]["server"]["capabilities"] = s.server.capabilityCount;
+    doc["sync"]["server"]["sidecarState"] = s.server.sidecarState;
+    doc["sync"]["server"]["checkedUtc"] = s.server.checkedUtc;
+  }
+  doc["start"]["reset"] = Diagnostics::resetReasonName(s.resetReason);
+  doc["start"]["wake"] = s.wakeRoute ? s.wakeRoute : "";
+  doc["lastBenchmark"] = s.lastBench;
+  // Library size as of the Library's last scan: the index header only, no card walk.
+  // -1 when the Library has never been opened on this card.
+  {
+    int books = -1;
+    if (Storage.exists(library::libraryIndexPath())) {
+      library::LibraryIndexFile index;
+      if (index.open(library::libraryIndexPath())) books = index.bookCount();
+    }
+    doc["library"]["books"] = books;
+  }
+  // The last sync requests for the portal's recent activity, newest first. Routes and
+  // outcomes are the log's allowlisted words; nothing about the books themselves.
+  {
+    constexpr int RECENT = 6;
+    JsonArray recent = doc["sync"]["recent"].to<JsonArray>();
+    auto entries = makeUniqueNoThrow<SyncLogEntry[]>(RECENT);
+    const int count = entries ? SyncLog::readRecent(entries.get(), RECENT, 2048) : -1;
+    for (int i = 0; i < count; i++) {
+      JsonObject item = recent.add<JsonObject>();
+      item["utc"] = entries[i].clockKnown() ? entries[i].utc : 0;
+      item["method"] = entries[i].method;
+      item["route"] = entries[i].route;
+      item["result"] = entries[i].result;
+    }
+  }
+  doc["files"]["journal"] = Storage.exists(DiagnosticsLog::LOG_PATH);
+  doc["files"]["report"] = Storage.exists(Diagnostics::REPORT_PATH);
+  String body;
+  serializeJson(doc, body);
+  server->send(200, "application/json", body);
+}
+
+// The diagnostics files live under the hidden /.crosspoint folder, which /download refuses
+// unless Show Hidden Files is on. Serve them by name from a fixed list instead.
+void CrossPointWebServer::handleDiagnosticsFile() const {
+  struct Entry {
+    const char* name;
+    const char* path;
+    const char* contentType;
+  };
+  static constexpr Entry FILES[] = {
+      {"report", Diagnostics::REPORT_PATH, "text/plain"},     {"journal", DiagnosticsLog::LOG_PATH, "text/plain"},
+      {"journal1", DiagnosticsLog::LOG_PATH_1, "text/plain"}, {"journal2", DiagnosticsLog::LOG_PATH_2, "text/plain"},
+      {"power", Diagnostics::POWER_PATH, "text/csv"},         {"bench", Diagnostics::BENCH_PATH, "text/csv"},
+  };
+  const String name = server->arg("name");
+  for (const auto& entry : FILES) {
+    if (name != entry.name) continue;
+    if (strcmp(entry.name, "journal") == 0) DiagnosticsLog::flush();
+    HalFile file = Storage.open(entry.path, O_RDONLY);
+    if (!file) {
+      server->send(404, "text/plain", "Not found");
+      return;
+    }
+    const char* slash = strrchr(entry.path, '/');
+    streamAttachment(file, String(slash ? slash + 1 : entry.path), entry.contentType);
+    return;
+  }
+  server->send(400, "text/plain", "Unknown file");
+}
+
+void CrossPointWebServer::handleDiagnosticsReport() const {
+  switch (Diagnostics::exportReport()) {
+    case Diagnostics::ExportResult::Saved:
+      server->send(200, "application/json", "{\"file\":\"/api/diagnostics/file?name=report\"}");
+      return;
+    case Diagnostics::ExportResult::OutOfMemory:
+      server->send(503, "text/plain", "Out of memory");
+      return;
+    default:
+      server->send(500, "text/plain", "Report could not be written");
+      return;
+  }
 }
 
 void CrossPointWebServer::handleStatus() const {
@@ -803,6 +958,8 @@ void CrossPointWebServer::handleStatus() const {
   doc["pluginCapabilities"] = firmwareidentity::PLUGIN_CAPABILITIES;
   doc["ip"] = ipAddr;
   doc["mode"] = apMode ? "AP" : "STA";
+  // The portal opens in the reader's language until its own switch says otherwise.
+  doc["language"] = I18N.getLanguage() == Language::FR ? "fr" : "en";
   doc["rssi"] = apMode ? 0 : WiFi.RSSI();
   doc["freeHeap"] = ESP.getFreeHeap();
   doc["uptime"] = millis() / 1000;
@@ -1070,9 +1227,13 @@ void CrossPointWebServer::handleDownload() const {
     filename = nameBuf;
   }
 
+  streamAttachment(file, filename, contentType.c_str());
+}
+
+void CrossPointWebServer::streamAttachment(HalFile& file, const String& filename, const char* contentType) const {
   server->setContentLength(file.size());
   server->sendHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
-  server->send(200, contentType.c_str(), "");
+  server->send(200, contentType, "");
 
   NetworkClient client = server->client();
   const size_t chunkSize = 4096;
@@ -1684,9 +1845,11 @@ void CrossPointWebServer::handleSettingsPage() const {
 }
 
 void CrossPointWebServer::handleGetStatusBars() const {
+  const I18n::ScopedLanguage language(portalLanguage(*server));
   JsonDocument doc;
   writeReaderStatusBarJson(doc["top"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top));
   writeReaderStatusBarJson(doc["bottom"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom));
+  // XTC books are gone; the stored value is kept for older firmware and echoed back.
   doc["xtcMode"] = SETTINGS.xtcStatusBarMode;
   doc["displayTextSize"] = SETTINGS.displayStatusBarTextSize;
   doc["clockAvailable"] = halClock.canDisplayTime();
@@ -1709,7 +1872,6 @@ void CrossPointWebServer::handleGetStatusBars() const {
   labels["centered"] = tr(STR_CENTER_STATUS_BAR);
   labels["separator"] = tr(STR_SEPARATOR);
   labels["textSize"] = tr(STR_STATUS_BAR_TEXT_SIZE);
-  labels["xtcMode"] = tr(STR_XTC_STATUS_BAR);
   labels["preview"] = tr(STR_PREVIEW);
 
   JsonArray options = doc["options"].to<JsonArray>();
@@ -1751,7 +1913,6 @@ void CrossPointWebServer::handleGetStatusBars() const {
     separators.add(readerStatusBarSeparatorGlyph(static_cast<ReaderStatusBarSeparator>(i)));
   }
   addLabels("textSizes", {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE});
-  addLabels("xtcModes", {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP, StrId::STR_STATUS_BAR_BOTH});
 
   String payload;
   serializeJson(doc, payload);
@@ -1821,6 +1982,7 @@ void CrossPointWebServer::handlePostStatusBars() {
 }
 
 void CrossPointWebServer::handleGetSettings() const {
+  const I18n::ScopedLanguage language(portalLanguage(*server));
   // Own one request-scoped catalog; release descriptors and nested options
   // when the response completes instead of retaining them throughout reading.
   sdFontSystem.refreshIfDirty();
@@ -1892,7 +2054,7 @@ void CrossPointWebServer::handleGetSettings() const {
         if (s.nameId == StrId::STR_FONT_FAMILY && !fontFamilies.empty()) {
           constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
           options.add(fontFamilyLabel(I18N.get(StrId::STR_LEXEND_DECA), builtinRange));
-          options.add(fontFamilyLabel(I18N.get(StrId::STR_BITTER), builtinRange));
+          options.add(builtinBitterLabel());
           for (const auto& family : fontFamilies) {
             options.add(fontFamilyLabel(family.name, fontFamilyPointSizeRange(family)));
           }
@@ -2078,6 +2240,8 @@ void CrossPointWebServer::handlePostSettings() {
     return;
   }
 
+  // The portal edits the diagnostics settings too: turn the journal on or off to match.
+  Diagnostics::applySettings();
   LOG_DBG("WEB", "Applied %d setting(s)", applied);
   server->send(200, "text/plain", String("Applied ") + String(applied) + " setting(s)");
   sdFontSystem.releaseRegistry();

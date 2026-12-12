@@ -378,18 +378,13 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   // UI Theme. Raw values are persisted in settings; keep existing values stable.
-  enum UI_THEME {
-    CLASSIC = 0,
-    LYRA = 1,
-    LYRA_3_COVERS = 2,
-    ROUNDEDRAFF = 3,
-    LYRA_CAROUSEL = 4,
-    MINIMAL = 5,
-    DASHBOARD = 6,
-    COVER_GRID = 7,
-    BOOKORBIT = 8,
-    UI_THEME_COUNT = 9
-  };
+  // Stored values. 2 (Lyra 3 Covers), 3 (RoundedRaff), 4 (Lyra Carousel), 6 (Dashboard)
+  // and 7 (Cover Grid) belonged to removed themes: they load as BOOKORBIT and must not
+  // be reused, since an older firmware would read them as those themes.
+  enum UI_THEME { CLASSIC = 0, LYRA = 1, MINIMAL = 5, BOOKORBIT = 8, UI_THEME_COUNT = 9 };
+  static constexpr bool isRetiredUiTheme(const uint8_t value) {
+    return value == 2 || value == 3 || value == 4 || value == 6 || value == 7;
+  }
   enum RECENT_BOOKS_VIEW { RECENT_BOOKS_LIST = 0, RECENT_BOOKS_GRID = 1, RECENT_BOOKS_VIEW_COUNT };
 
   // Image rendering in EPUB reader
@@ -529,7 +524,28 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t keepClockInSleep = 0;
   // Let Check for Updates offer this fork's release candidates (GitHub pre-releases) as well
   // as its final releases. Off by default: candidates are test builds.
-  uint8_t otaIncludePrereleases = 0;
+  // Update channel, under its first name's key so an older firmware still reads it:
+  // 0 stable releases, 1 release candidates too (the old toggle on), 2 manual (SD card only;
+  // an older firmware reads 2 as an invalid toggle and falls back to stable).
+  // Stored values never move: 1 was "Release candidates", which offered every pre-release,
+  // and is now Alpha with the same behaviour; Beta came later as 3. Shown in the order
+  // Stable, Beta, Alpha, Manual (SettingsList.cpp).
+  enum UPDATE_CHANNEL : uint8_t {
+    UPDATE_CHANNEL_STABLE = 0,
+    UPDATE_CHANNEL_ALPHA = 1,
+    UPDATE_CHANNEL_MANUAL = 2,
+    UPDATE_CHANNEL_BETA = 3
+  };
+  uint8_t otaIncludePrereleases = UPDATE_CHANNEL_STABLE;
+  // OrbitInk Diagnostics (src/diagnostics, lib/Diagnostics). The SD journal is off by default
+  // in every build; ORBITINK_DIAG_LOG_DEFAULT=1 turns it on in debug builds only.
+#ifndef ORBITINK_DIAG_LOG_DEFAULT
+#define ORBITINK_DIAG_LOG_DEFAULT 0
+#endif
+  uint8_t diagLogEnabled = ORBITINK_DIAG_LOG_DEFAULT;
+  uint8_t diagLogLevel = 1;  // DiagnosticsLog::Level: 0 errors, 1 info, 2 debug (debug builds)
+  uint8_t diagLogSize = 1;   // DiagnosticsLog::SIZE_CHOICES_BYTES index: 256 KB, 1 MB, 4 MB
+  uint8_t diagAnonymize = 1;
   // Set once an NTP sync succeeds. Used to skip re-syncing on every WiFi connect.
   // Resetting to 0 (e.g. via the web UI) forces a re-sync on next WiFi connect.
   uint8_t clockHasBeenSynced = 0;
@@ -659,9 +675,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
   // UI Theme
-  uint8_t uiTheme = LYRA;
+  uint8_t uiTheme = BOOKORBIT;  // New installs start on the OrbitInk (BookOrbit) theme.
   uint8_t swapLibraryFileBrowser = 0;
-  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL || uiTheme == DASHBOARD; }
+  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL; }
   bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }
   // Recently Opened layout in Library; keep the original raw values for older settings.
   uint8_t recentBooksView = RECENT_BOOKS_LIST;
@@ -704,7 +720,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryShowXtc = 1;
   uint8_t libraryShowTxt = 1;
   uint8_t libraryShowMarkdown = 1;
-  uint8_t libraryHideFinishedBooks = 0;
+  // Library status filter, under its historical key: 0 all books, 1 hide finished books,
+  // 2 finished books only (the Library's status tabs).
+  enum LibraryStatusFilter : uint8_t {
+    LIBRARY_STATUS_ALL = 0,
+    LIBRARY_STATUS_NOT_FINISHED = 1,
+    LIBRARY_STATUS_FINISHED = 2
+  };
+  uint8_t libraryHideFinishedBooks = LIBRARY_STATUS_ALL;
   // Hide file extensions in the file browser right-side value column (0 = show, 1 = hide)
   uint8_t hideFileExtension = 0;
   // File browser display row style (0 = one-line theme list, 1 = two-line compact display)
@@ -762,6 +785,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;
   // Master switch for automatic reading statistics; Time Left pace remains independent.
   uint8_t trackReadingStats = 1;
+  // Session summary over Home after closing a book (needs reading statistics).
+  uint8_t sessionSummary = 1;
 
   ~CrossPointSettings() = default;
 

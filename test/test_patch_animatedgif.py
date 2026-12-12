@@ -30,6 +30,7 @@ class PatchAnimatedGifTest(unittest.TestCase):
         source.mkdir(parents=True)
         (source / "AnimatedGIF.h").write_text(PATCH.OLD_SNIPPET)
         (source / "gif.inl").write_text(PATCH.PALETTE_OLD + PATCH.COPY_OLD)
+        (source / "AnimatedGIF.cpp").write_text(PATCH.FRAME_TIMER_OLD * PATCH.FRAME_TIMER_SITES)
         return library
 
     def test_active_environment_and_idempotence(self):
@@ -44,6 +45,9 @@ class PatchAnimatedGifTest(unittest.TestCase):
         self.assertEqual((sibling / "src" / "gif.inl").read_text(), PATCH.PALETTE_OLD + PATCH.COPY_OLD)
         self.assertIn(PATCH.PALETTE_NEW, first["gif.inl"].decode())
         self.assertIn(PATCH.COPY_NEW, first["gif.inl"].decode())
+        self.assertEqual(first["AnimatedGIF.cpp"].decode(), PATCH.FRAME_TIMER_NEW * PATCH.FRAME_TIMER_SITES)
+        self.assertEqual((sibling / "src" / "AnimatedGIF.cpp").read_text(),
+                         PATCH.FRAME_TIMER_OLD * PATCH.FRAME_TIMER_SITES)
 
     def test_unknown_decoder_source_fails_without_rewriting_it(self):
         source = self.library() / "src" / "gif.inl"

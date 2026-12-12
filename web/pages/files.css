@@ -1258,7 +1258,6 @@ dialog.modal-overlay {
 /* Mobile responsive styles */
     @media (max-width: 600px) {
       body {
-        padding: 10px;
         font-size: 14px;
       }
       .card {
@@ -1274,15 +1273,8 @@ dialog.modal-overlay {
       .page-header-left {
         gap: 8px;
       }
-      h1 {
-        font-size: 1.3em;
-      }
       .breadcrumb-inline {
         font-size: 0.95em;
-      }
-      .nav-links a {
-        padding: 6px 12px;
-        font-size: 0.9em;
       }
       .action-buttons {
         gap: 6px;

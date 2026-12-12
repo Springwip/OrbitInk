@@ -5,8 +5,11 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstring>
 
 #include "AppCapabilities.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
@@ -134,6 +137,56 @@ void drawAlsoReadingCell(const BookOrbitHomePageContext& context, const Rect& ti
   tiles.drawTileFooter(tile, rowTitle(book));
 }
 
+// R3 01-home on the Metalio: under the goal, "Also reading" and two rows, each a cover, the
+// title, the author and the progress, a chevron and a rule. The A4's canvas has no room for
+// them: R3 shows nothing there (the books stay in the Library and the BookOrbit catalog).
+// Native offsets from the slot's top (Metalio 776): label baseline +43, rows every 104 from
+// +74 (cover 59 x 84, title baseline +28, author +67, chevron +26, rule +91).
+constexpr int kEditorialRows = 2;
+constexpr int kRowsTop = 74;
+constexpr int kRowPitch = 104;
+
+bool editorialRoom(const BookOrbitHomeTile& at) { return at.rect.height >= kRowsTop + kEditorialRows * kRowPitch - 13; }
+
+Rect editorialRowRect(const Rect& tile, const int index) {
+  return Rect{tile.x, tile.y + kRowsTop + index * kRowPitch, tile.width, kRowPitch - 13};
+}
+
+Rect editorialCoverRect(const Rect& tile, const int index) {
+  const Rect row = editorialRowRect(tile, index);
+  return Rect{row.x, row.y, 59, 84};
+}
+
+void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rect& tile) {
+  using OrbitInkUi::Align;
+  const GfxRenderer& renderer = context.renderer;
+  const BookOrbitHomeModel& model = context.model;
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{tile.x, tile.y + 8, tile.width, 50}, tile.y + 43,
+                       tr(STR_HOME_ALSO_READING), Align::Start, EpdFontFamily::BOLD);
+  const int shown = std::min(model.rowCount, kEditorialRows);
+  for (int i = 0; i < shown; i++) {
+    const BookOrbitHomeModel::Row& book = model.rows[static_cast<size_t>(i)];
+    const Rect row = editorialRowRect(tile, i);
+    drawBookRowCover(context, book, editorialCoverRect(tile, i));
+    const int x = row.x + 75;
+    const int width = row.width - 75 - 50;
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, row.y, width, 40}, row.y + 28, rowTitle(book), Align::Start,
+                         EpdFontFamily::BOLD);
+    char line[96];
+    const char* author = book.local != nullptr ? book.local->author.c_str() : "";
+    char percent[8] = "";
+    if (book.progress >= 0.0f) formatPercent(book.progress, percent, sizeof(percent));
+    if (author[0] && percent[0]) {
+      snprintf(line, sizeof(line), "%s \xC2\xB7 %s", author, percent);
+    } else {
+      snprintf(line, sizeof(line), "%s", author[0] ? author : percent);
+    }
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{x, row.y + 42, width, 36}, row.y + 67, line);
+    drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), row.x + row.width - 39, row.y + 26);
+    OrbitInkUi::drawRule(renderer, row.x, row.y + 91, row.width);
+  }
+}
+
 class AlsoReadingWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -148,6 +201,10 @@ void AlsoReadingWidget::draw(const BookOrbitHomePageContext& context, const Book
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
   const Size size = at.size();
+  if (at.editorial) {
+    if (model.rowCount > 0 && editorialRoom(at)) drawAlsoReadingEditorial(context, tile);
+    return;
+  }
   if (size == Size::S1x1) return drawAlsoReadingCell(context, tile);
   char link[24];
   formatAlsoReadingLink(model, link, sizeof(link));
@@ -174,6 +231,12 @@ void AlsoReadingWidget::addStops(const BookOrbitHomePageContext& context, const 
       stops.add(rect, radius, outset, Action::OpenCatalogBook, row.remoteArg);
     }
   };
+  if (at.editorial) {
+    if (!editorialRoom(at)) return;
+    for (int i = 0; i < std::min(model.rowCount, kEditorialRows); i++)
+      addRow(editorialRowRect(at.rect, i), 0, kRingOutset, i);
+    return;
+  }
   // One cell has no room for the link: it opens the next book, or the link without one.
   if (at.size() == Size::S1x1) {
     if (model.rowCount == 0) return stops.add(at.rect, kTileRadius, kRingOutset, linkAction);
@@ -187,6 +250,11 @@ void AlsoReadingWidget::addStops(const BookOrbitHomePageContext& context, const 
 // Every size draws the rows' covers, the cell's included.
 void AlsoReadingWidget::addCovers(const BookOrbitHomeLayout::Grid& grid, const BookOrbitHomeTile& at,
                                   BookOrbitHomeStore::CoverPlan& covers) const {
+  if (at.editorial) {
+    if (!editorialRoom(at)) return;
+    const Rect cover = editorialCoverRect(at.rect, 0);
+    return covers.add(BookOrbitHomeStore::CoverPlan::List::Rows, kEditorialRows, cover.width, cover.height);
+  }
   const Rect cover = rowCoverRect(bookRowRect(grid, at.rect, 0));
   covers.add(BookOrbitHomeStore::CoverPlan::List::Rows, alsoReadingRowSlots(at.size()), cover.width, cover.height);
 }

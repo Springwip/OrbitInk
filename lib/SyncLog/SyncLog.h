@@ -2,6 +2,8 @@
 
 #include <cstddef>
 
+struct SyncLogEntry;
+
 // Foreground sync diagnostics only. Never pass server URLs, headers, payloads,
 // book names or server-provided messages to this log.
 namespace SyncLog {
@@ -9,6 +11,9 @@ inline constexpr const char* PATH = "/.crossink/sync.log";
 inline constexpr const char* PREVIOUS_PATH = "/.crossink/sync.previous.log";
 inline constexpr size_t MAX_BYTES = 64 * 1024;
 bool record(const char* method, const char* endpoint, int httpCode, const char* outcome);
+// Reads up to `max` entries from the last `tailBytes` of the log, newest first. Returns the
+// count: 0 when there is no log yet, -1 when the read buffer could not be allocated.
+int readRecent(SyncLogEntry* out, int max, size_t tailBytes);
 
 // Declared before request resources so the log is written after their cleanup.
 class Request {

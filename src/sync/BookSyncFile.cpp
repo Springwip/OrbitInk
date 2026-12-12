@@ -5,7 +5,6 @@
 #include <HalStorage.h>
 #include <KOReaderDocumentId.h>
 #include <Logging.h>
-#include <Xtc.h>
 
 #include <cstdio>
 #include <cstring>
@@ -35,7 +34,6 @@ bool parseHex(const std::string& hex, uint8_t (&out)[16]) {
 
 std::string BookSyncFile::cachePathFor(const std::string& bookPath) {
   if (FsHelpers::hasEpubExtension(bookPath)) return Epub::resolveCachePathForFilePath(bookPath, "/.crosspoint");
-  if (FsHelpers::hasXtcExtension(bookPath)) return Xtc(bookPath, "/.crosspoint").getCachePath();
   return {};
 }
 
@@ -102,7 +100,7 @@ std::string BookSyncFile::documentId(const std::string& bookPath) {
   }
   if (id.empty()) return id;
 
-  // Only the pull reads sync_ids.bin, and XTC has no position to pull. A
+  // Only the pull reads sync_ids.bin. A
   // finished book is left out so the map stays close to books being read.
   uint8_t raw[16];
   if (FsHelpers::hasEpubExtension(bookPath) && parseHex(id, raw) && !BookReadingStats::peekCompleted(cachePath)) {

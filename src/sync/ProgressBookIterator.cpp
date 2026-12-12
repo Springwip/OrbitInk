@@ -213,3 +213,7 @@ ProgressBookIterator::Result ProgressBookIterator::nextLegacy(std::string& bookP
   }
   return Result::Book;
 }
+
+bool ProgressBookIterator::recordedPath(const std::string& cachePath, std::string& bookPath) {
+  return readPath(cachePath, bookPath);
+}

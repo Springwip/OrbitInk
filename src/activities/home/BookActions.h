@@ -15,7 +15,7 @@ namespace BookActions {
 
 std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std::string& fullPath,
                                                                       bool includeRemoveFromRecents);
-// EPUB: reboot into progress sync for this book. XTC: send its stats in place.
+// Reboots into progress sync for this EPUB book.
 void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
                   PendingOverlayResume returnResume);
 bool hasClearableBookCache(const std::string& path);

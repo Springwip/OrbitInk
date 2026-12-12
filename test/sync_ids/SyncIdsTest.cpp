@@ -154,3 +154,52 @@ TEST_F(SyncIdsTest, CompactionDropsBooksThatAreGone) {
   // Dropped books must record themselves again later.
   EXPECT_NE(SyncIds::generation(), before);
 }
+
+TEST_F(SyncIdsTest, InspectReportsEntriesStaleAndDamage) {
+  SyncIds::Health health = SyncIds::inspect();
+  EXPECT_FALSE(health.present);
+  EXPECT_FALSE(health.readable);
+
+  uint8_t a[16], b[16], c[16];
+  id(a, 1);
+  id(b, 2);
+  id(c, 3);
+  HalFile file;
+  ASSERT_TRUE(Storage.openFileForWrite("t", "/a.epub", file));
+  file.close();
+  ASSERT_TRUE(SyncIds::record("/a.epub", a));
+  ASSERT_TRUE(SyncIds::record("/gone.epub", b));
+  ASSERT_TRUE(SyncIds::record("/c.epub", c));
+  health = SyncIds::inspect();
+  EXPECT_TRUE(health.present);
+  EXPECT_TRUE(health.readable);
+  EXPECT_EQ(health.entries, 3u);
+  EXPECT_EQ(health.stale, 2u);  // /gone.epub and /c.epub are not on the card
+  EXPECT_EQ(health.damaged, 0u);
+
+  // Flip a byte of the last entry's path: its CRC fails.
+  auto* bytes = Storage.bytes(SyncIds::PATH);
+  (*bytes)[bytes->size() - 6] ^= 0xFF;
+  health = SyncIds::inspect();
+  EXPECT_EQ(health.entries, 2u);
+  EXPECT_EQ(health.damaged, 1u);
+
+  // Compaction drops the damaged and the stale entries.
+  ASSERT_TRUE(SyncIds::compact());
+  health = SyncIds::inspect();
+  EXPECT_EQ(health.entries, 1u);
+  EXPECT_EQ(health.stale, 0u);
+  EXPECT_EQ(health.damaged, 0u);
+}
+
+TEST_F(SyncIdsTest, InspectCountsATornTailAsDamage) {
+  uint8_t a[16], b[16];
+  id(a, 1);
+  id(b, 2);
+  ASSERT_TRUE(SyncIds::record("/a.epub", a));
+  ASSERT_TRUE(SyncIds::record("/b.epub", b));
+  Storage.bytes(SyncIds::PATH)->resize(Storage.bytes(SyncIds::PATH)->size() - 5);
+  const SyncIds::Health health = SyncIds::inspect();
+  EXPECT_EQ(health.entries, 1u);
+  EXPECT_EQ(health.damaged, 1u);
+}

@@ -41,5 +41,17 @@ void reset();
 using Visit = bool (*)(const uint8_t (&id)[16], const std::string& path, void* context);
 bool forEach(Visit visit, void* context, uint32_t* entries = nullptr, uint32_t* stale = nullptr);
 // Rewrites the file without entries for missing books, under a new generation.
+// Damaged entries and an unusable header go too (Sync Data Check repair).
 bool compact();
+
+// Read-only health of the file for the Sync Data Check. `damaged` counts entries that
+// fail their CRC plus a partial entry left at the end by an interrupted append.
+struct Health {
+  bool present = false;   // the file, its backup or its temporary copy exists
+  bool readable = false;  // header intact and for the configured match method
+  uint32_t entries = 0;
+  uint32_t stale = 0;  // entries whose book is no longer on the card
+  uint32_t damaged = 0;
+};
+Health inspect();
 }  // namespace SyncIds

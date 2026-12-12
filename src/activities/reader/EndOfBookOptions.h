@@ -11,7 +11,7 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// Shared End-of-Book next-book menu for the EPUB and XTC readers. Collects up to
+// Shared End-of-Book next-book menu for the EPUB reader. Collects up to
 // MAX_SUGGESTIONS sibling books once per reader session, handles the menu input, and
 // draws the end screen. With no suggestions the end screen keeps its historical
 // plain-title look and behavior.
@@ -59,7 +59,7 @@ class EndOfBookOptions {
   std::string folder;
   // Written by the render task in loadOnce(), immutable afterwards; the main task only
   // reads it after isLoaded is observed true (acquire), so no further locking is needed.
-  std::vector<std::string> names;
+  std::vector<std::string> names;  // full paths of the suggested books
   // Built once with the suggestions so render() does not allocate on each e-ink refresh.
   std::vector<std::string> rowLabels;
   std::array<freeink::ui::ListItem, MAX_SUGGESTIONS + 1> rowItems{};

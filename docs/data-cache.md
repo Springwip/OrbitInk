@@ -58,7 +58,7 @@ The Library screen lists the books on your SD card. See the [User Guide](./user-
 To make the Library fast, OrbitInk keeps an index of your books (titles, authors, file locations, and sort order) in `.crosspoint`. It checks the index against the SD card on the first visit after the reader starts, after you change files in the File Browser, and after a download or file transfer. Other visits reuse the saved index. If you changed files from a computer while the reader stayed on or asleep, choose **Refresh Library** to scan the card again.
 
 - If a Library refresh is interrupted, run **Refresh Library** again to finish updating the list.
-- **Library Settings > Use Book Metadata** chooses between the title and author inside each EPUB and the filename. TXT, Markdown, and XTC files always use the filename.
+- **Library Settings > Use Book Metadata** chooses between the title and author inside each EPUB and the filename. TXT and Markdown files always use the filename. XTC files left from older firmware are not books any more and are not listed.
 - **Date Added** uses the time the file arrived on the card. Some copy tools keep the original file's date, which can change the order.
 - **Recently Opened** shows only books in your reading history (up to 18), newest first. Marking a book unfinished does not add it to the history. Opening it does.
 

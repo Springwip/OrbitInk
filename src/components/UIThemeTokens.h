@@ -3,6 +3,7 @@
 #include <BoardConfig.h>
 #endif
 #include <FreeInkUIGfxRenderer.h>
+#include <FreeInkUIIcon.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
 
@@ -13,6 +14,8 @@
 #include "AppCapabilities.h"
 #include "CrossPointSettings.h"
 #include "UITheme.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 
 namespace UiThemeTokensDetail {
 inline int16_t scaledListMetric(const int metric) {
@@ -65,23 +68,6 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   return freeink::ui::listVisibleRows(rect, props.rowHeight, props.rowGap);
 }
 
-inline void configureUiListSectionHeaders(freeink::ui::ListProps& props, const freeink::ui::ThemeTokens& tokens) {
-  if (SETTINGS.uiTheme != CrossPointSettings::UI_THEME::ROUNDEDRAFF) return;
-
-  props.headerText = tokens.titleText;
-  props.headerText.bold = true;
-  props.sectionGap = halTiltSensor.isAvailable() ? 10 : 20;
-}
-
-inline const char* uiListSectionHeaderLabel(std::string& storage, const char* label) {
-  if (SETTINGS.uiTheme != CrossPointSettings::UI_THEME::ROUNDEDRAFF) return label;
-
-  storage = label != nullptr ? label : "";
-  std::transform(storage.begin(), storage.end(), storage.begin(),
-                 [](const unsigned char c) { return static_cast<char>(std::toupper(c)); });
-  return storage.c_str();
-}
-
 // Merges the active UITheme's shape with uiScale-derived sizes. Touch builds
 // retain FreeInkUI's larger font-derived rows; button devices use the theme's
 // compact one-line/two-line metrics, scaled with the selected UI font size.
@@ -101,5 +87,26 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.headerUnderline = static_cast<uint8_t>(metrics.headerUnderlineSize);
   tokens.headerTitleAlign = static_cast<fui::TextAlign>(metrics.headerTitleAlign);
   tokens.bodyText.bold = metrics.listTitleBold;
+  if (OrbitInkUi::chromeApplies()) {
+    // OrbitInk rows (R3 07-settings): bold labels on the 24 px margins, a rule between rows,
+    // and touch rows of at least 64 reference px.
+    using namespace OrbitInkTokens;
+    tokens.listSeparator = fui::Paint::solid(fui::Color::Black);
+    tokens.listInset = static_cast<int16_t>(kMargin - r3(8));
+    tokens.listSidePadding = static_cast<int16_t>(r3(8));
+    tokens.listTouchMinRowHeight = static_cast<int16_t>(r3(64));
+    tokens.listRowRadius = 0;
+    tokens.bodyText.bold = true;
+    tokens.headerUnderline = 0;
+  }
   return tokens;
+}
+
+// OrbitInk rows show the chevron icon where CrossInk wrote a ">" value: a row that opens a
+// sub-page. Call on each built item; other values are left alone.
+inline void uiNavigationCaret(freeink::ui::ListItem& item) {
+  if (!OrbitInkUi::chromeApplies() || item.value == nullptr || item.value[0] != '>' || item.value[1] != '\0') return;
+  static const freeink::ui::BitmapRef chevron = freeink::ui::bitmapFromIcon(ORBITINK_SMALL_ICON(chevron_right));
+  item.value = nullptr;
+  item.valueIcon = &chevron;
 }

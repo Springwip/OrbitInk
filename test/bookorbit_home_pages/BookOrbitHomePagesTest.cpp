@@ -114,9 +114,13 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFillEverySlotOfTheirLayout) {
 
 TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   const pages::Page home = pages::defaultPage(Template::Home, {true, false, false});
-  EXPECT_EQ(home.layout, Layout::Home);
+  EXPECT_EQ(home.layout, Layout::Essentials);
   EXPECT_EQ(home.widgets[0], Widget::CurrentBook);
-  EXPECT_EQ(home.widgets[5], Widget::AlsoReading);
+  EXPECT_EQ(home.widgets[1], Widget::Week);
+  EXPECT_EQ(home.widgets[2], Widget::Streak);
+  EXPECT_EQ(home.widgets[3], Widget::Goal);
+  EXPECT_EQ(home.widgets[4], Widget::AlsoReading);
+  EXPECT_EQ(home.widgets[5], Widget::BookOrbit);
 
   const pages::Page reading = pages::defaultPage(Template::Home, {false, false, false});
   EXPECT_EQ(reading.layout, Layout::Reading);
@@ -130,14 +134,18 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   EXPECT_EQ(library.widgets[1], Widget::Shelf);
   EXPECT_EQ(library.shelves[1], pages::kDefaultBottomShelf);
 
+  // The design system's statistics page: the week, the records, the year, then the
+  // highlight or this device's activity.
   const pages::Page stats = pages::defaultPage(Template::Stats, {true, true, true});
-  EXPECT_EQ(stats.layout, Layout::Stats);
-  EXPECT_EQ(stats.widgets[2], Widget::Badge);
-  EXPECT_EQ(stats.widgets[6], Widget::Highlight);
+  EXPECT_EQ(stats.layout, Layout::Reading);
+  EXPECT_EQ(stats.widgets[0], Widget::Week);
+  EXPECT_EQ(stats.widgets[1], Widget::Records);
+  EXPECT_EQ(stats.widgets[2], Widget::Year);
+  EXPECT_EQ(stats.widgets[3], Widget::Highlight);
 
   const pages::Page plain = pages::defaultPage(Template::Stats, {true, false, false});
-  EXPECT_EQ(plain.layout, Layout::StatsWide);
-  EXPECT_EQ(plain.widgets[5], Widget::Activity);
+  EXPECT_EQ(plain.layout, Layout::Reading);
+  EXPECT_EQ(plain.widgets[3], Widget::Activity);
 
   const pages::Page empty = pages::defaultPage(Template::Empty, {});
   EXPECT_EQ(empty.layout, Layout::Mosaic);
@@ -154,7 +162,7 @@ TEST_F(BookOrbitHomePagesTest, NoFileLeavesTheDefaultThreePages) {
   EXPECT_EQ(config.pages[1].origin, Template::Library);
   EXPECT_EQ(config.pages[2].origin, Template::Stats);
   for (const pages::PageEntry& entry : config.pages) EXPECT_EQ(entry.flags, 0);
-  EXPECT_EQ(pages::shownPage(config, 0, {}).layout, Layout::Home);
+  EXPECT_EQ(pages::shownPage(config, 0, {}).layout, Layout::Essentials);
   EXPECT_EQ(pages::shownPage(config, 1, {}).layout, Layout::Library);
 }
 
@@ -209,7 +217,7 @@ TEST_F(BookOrbitHomePagesTest, SavedPagesComeBack) {
   EXPECT_STREQ(loaded.layouts[2].name, "Big and small");
   EXPECT_STREQ(loaded.layouts[0].name, "");
   // The other pages keep their defaults; Stats moved along to make room.
-  EXPECT_EQ(pages::shownPage(loaded, 0, {}).layout, Layout::Home);
+  EXPECT_EQ(pages::shownPage(loaded, 0, {}).layout, Layout::Essentials);
   EXPECT_EQ(loaded.pages[2].origin, Template::Stats);
 }
 
@@ -520,7 +528,7 @@ TEST_F(BookOrbitHomePagesTest, TheEditorGoesThroughTheCustomLayoutsInUse) {
   ASSERT_TRUE(pages::placeTile(config.layouts[1], Slot{0, 0, 4, 2}));
   ASSERT_TRUE(pages::placeTile(config.layouts[3], Slot{0, 0, 2, 1}));
   EXPECT_EQ(pages::layoutCount(config), kBuiltIn + 2);
-  EXPECT_EQ(pages::layoutPosition(config, Layout::Compact), kBuiltIn - 1);
+  EXPECT_EQ(pages::layoutPosition(config, Layout::Essentials), kBuiltIn - 1);
   EXPECT_EQ(pages::layoutPosition(config, pages::customLayout(1)), kBuiltIn);
   EXPECT_EQ(pages::layoutPosition(config, pages::customLayout(3)), kBuiltIn + 1);
   EXPECT_EQ(pages::layoutAtPosition(config, kBuiltIn + 1), pages::customLayout(3));

@@ -51,6 +51,7 @@ SHORT_PWRBTN_BOOKORBIT_SYNC = 41  # CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_
 # the actions: 37, BookOrbit Sync on v1.6.1, is Back Home there, which never starts a sync.
 BOOKORBIT_SHORTCUT_IDS = 3
 SYNC_BEHAVIOR_SMART = 1
+UI_THEME_LYRA = 1
 UI_THEME_BOOKORBIT = 8
 BOOKORBIT_SYNC_FAILED = 7  # BookOrbitSyncActivity::SYNC_FAILED
 SYNC_MARKER_MAGIC = 0x424F5359  # "BOSY", BookOrbitSmartSync::MARKER_MAGIC
@@ -106,9 +107,11 @@ class SimFs:
         path.write_text(json.dumps(data))
 
     def write_settings(self, **values) -> None:
-        """Replaces the device settings: what is not given takes its default."""
+        """Replaces the device settings: what is not given takes its default, except the
+        theme: scenarios were written for the former Lyra default (new installs now start
+        on the BookOrbit theme), so they keep Lyra unless they choose a theme."""
         (self.crosspoint / "crossink-settings.json").write_text(
-            json.dumps({"bookOrbitShortcutIds": BOOKORBIT_SHORTCUT_IDS, **values}))
+            json.dumps({"bookOrbitShortcutIds": BOOKORBIT_SHORTCUT_IDS, "uiTheme": UI_THEME_LYRA, **values}))
 
     def update_settings(self, **values) -> None:
         self._update_json("crossink-settings.json", values)
@@ -311,8 +314,9 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
 TO_CATALOG = ["6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
 # The catalog's root, left once built: it counts the books on the card as it builds.
 CATALOG_ROOT = ";".join(TO_CATALOG + ["13000:QUIT"])
-# The BookOrbit Home's tile, the page's second stop without books: Confirm syncs the Home,
-# over two restarts, so such a run can only end on its timeout.
+# The BookOrbit Home's heading sync action (R3 01-home), the default "Essentials" page's
+# second stop (after the current book, or the empty state's Open library): Confirm syncs the
+# Home, over two restarts, so such a run can only end on its timeout.
 HOME_TILE_SYNC = "3000:DOWN:120;4500:CONFIRM:120"
 
 

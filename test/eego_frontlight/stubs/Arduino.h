@@ -3,6 +3,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+// The real Arduino.h pulls in <math.h>; FrontlightManager relies on it for
+// powf/logf on boards without the Picco-only <cmath> include.
+#include <math.h>
 inline unsigned long fakeNow = 0;
 inline unsigned long millis() { return fakeNow; }
 inline void delay(unsigned long ms) { fakeNow += ms; }

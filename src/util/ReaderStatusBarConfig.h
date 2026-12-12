@@ -105,7 +105,9 @@ constexpr bool validDisplayStatusBarItemValue(const int value, const bool clockA
 }
 
 struct DisplayStatusBarConfig {
-  std::array<ReaderStatusBarItem, 3> slots{ReaderStatusBarItem::Empty, ReaderStatusBarItem::Empty,
+  // The OrbitInk screens' status bar (design system mockups): the time at the left, the
+  // battery at the right. A board without a clock reads the clock slot as empty.
+  std::array<ReaderStatusBarItem, 3> slots{ReaderStatusBarItem::Clock, ReaderStatusBarItem::Empty,
                                            ReaderStatusBarItem::Battery};
   ReaderStatusBarBatteryStyle batteryStyle = ReaderStatusBarBatteryStyle::IconAndPercent;
 

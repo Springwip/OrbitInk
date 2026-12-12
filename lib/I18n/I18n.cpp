@@ -20,13 +20,16 @@ namespace {
 using namespace language_cache;
 constexpr size_t KEY_COUNT = static_cast<size_t>(StrId::_COUNT);
 static_assert(KEY_COUNT <= MAX_KEYS);
+const char* english(uint16_t id) { return i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[id]; }
+// Per task, so a web handler's language never leaks into the render task's text.
+thread_local const LangStrings* taskLanguage = nullptr;
+#if ORBITINK_SD_UI_LANGUAGES
 constexpr size_t MAX_FILENAME = 128;
 
 Key keyAt(size_t i) {
   const auto& entry = TRANSLATION_KEYS[i];
   return {entry.keyHash, entry.englishHash, entry.name, entry.id, entry.formatted};
 }
-const char* english(uint16_t id) { return i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[id]; }
 const Schema SCHEMA{KEY_COUNT, keyAt, english};
 int readInput(void* context, void* bytes, size_t count) { return static_cast<HalFile*>(context)->read(bytes, count); }
 bool readFlash(void* context, size_t offset, void* bytes, size_t count) {
@@ -49,9 +52,15 @@ uint64_t microseconds() {
   return esp_timer_get_time();
 #endif
 }
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }  // namespace
 
 I18n::I18n() { selectBuiltin(Language::EN); }
+I18n::ScopedLanguage::ScopedLanguage(Language language)
+    : previous_(taskLanguage), strings_(getLanguageStrings(isLanguageBuiltIn(language) ? language : Language::EN)) {
+  taskLanguage = &strings_;
+}
+I18n::ScopedLanguage::~ScopedLanguage() { taskLanguage = previous_; }
 void I18n::selectBuiltin(Language language) {
   if (!isLanguageBuiltIn(language)) language = Language::EN;
   const auto index = static_cast<uint8_t>(language);
@@ -68,9 +77,15 @@ I18n& I18n::getInstance() {
 const char* I18n::get(StrId id) const {
   const size_t index = static_cast<size_t>(id);
   if (index >= KEY_COUNT) return "???";
+  if (taskLanguage) {
+    const uint16_t offset = taskLanguage->offsets[index];
+    return offset == I18N_ENGLISH_FALLBACK_OFFSET ? english(static_cast<uint16_t>(index)) : taskLanguage->data + offset;
+  }
   // A key missing from an installed pack (an older or partial SD file) falls back to the
   // same language's built-in table when there is one, then to English.
+#if ORBITINK_SD_UI_LANGUAGES
   if (activeData_ && offsets_[index] != MISSING) return reinterpret_cast<const char*>(activeData_ + offsets_[index]);
+#endif
   const uint16_t offset = builtin_.offsets[index];
   // Reserve one offset for English fallback; localized blobs may use the other 16 bits.
   return offset == I18N_ENGLISH_FALLBACK_OFFSET ? english(static_cast<uint16_t>(index)) : builtin_.data + offset;
@@ -79,7 +94,9 @@ bool I18n::hasTranslation(StrId id) const {
   const size_t index = static_cast<size_t>(id);
   if (index >= KEY_COUNT) return false;
   if (std::strcmp(active_.code, "EN") == 0) return true;
+#if ORBITINK_SD_UI_LANGUAGES
   if (activeData_ && offsets_[index] != MISSING) return true;
+#endif
   return builtin_.offsets[index] != I18N_ENGLISH_FALLBACK_OFFSET;
 }
 void I18n::begin(const char* preferredCode, uint64_t generation) {
@@ -88,6 +105,11 @@ void I18n::begin(const char* preferredCode, uint64_t generation) {
   if (!preferredCode || std::strcmp(preferredCode, "EN") == 0) return;
   selectBuiltin(languageFromCode(preferredCode));
   LOG_INF("LANG", "Built-in fallback %s", active_.code);
+#if !ORBITINK_SD_UI_LANGUAGES
+  (void)generation;
+  if (std::strcmp(active_.code, preferredCode) != 0)
+    LOG_ERR("LANG", "Interface language %s is not built in; using %s", preferredCode, active_.name);
+#else
   const uint64_t start = microseconds();
   if (!flash_.begin()) {
     LOG_ERR("LANG", "Cannot open cached language %s; using %s", preferredCode, active_.name);
@@ -143,6 +165,7 @@ void I18n::begin(const char* preferredCode, uint64_t generation) {
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
   benchmark();
 #endif
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }
 const char* I18n::getLanguageName(Language lang) const {
   const size_t index = static_cast<size_t>(lang);
@@ -209,6 +232,12 @@ Result I18n::discover(Catalog& catalog, void* context, bool (*continueWork)(void
   }
   if (mapping_.data && !cachedAdded && !catalog.add(active_.code, active_.name, "", true)) return Result::TooLarge;
   catalog.cachedGeneration = generation_;
+#if !ORBITINK_SD_UI_LANGUAGES
+  // Built-in languages only: nothing is read from the SD card.
+  (void)context;
+  (void)continueWork;
+  return projection ? Result::Invalid : Result::Ok;
+#else
   const char* projectedFilename = nullptr;
   if (projection) {
     if (!projection->path || !projection->metadata) return Result::Invalid;
@@ -337,17 +366,28 @@ Result I18n::discover(Catalog& catalog, void* context, bool (*continueWork)(void
               return std::strcmp(catalog.text + a.name, catalog.text + b.name) < 0;
             });
   return Result::Ok;
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }
 const char* I18n::sourceContract() { return i18n_strings::SOURCE_SHA256; }
 const char* I18n::keysetContract() { return i18n_strings::KEYSET_SHA256; }
 bool I18n::supportedDownload(const char* code) {
-  if (!code) return false;
+  if (!ORBITINK_SD_UI_LANGUAGES || !code) return false;
   for (size_t i = 1; i < getLanguageCount(); ++i)
     if (!std::strcmp(code, LANGUAGE_CODES[i])) return true;
   return false;
 }
 Result I18n::validateSource(const char* path, const char* code, const char* source, const char* keyset, void* context,
                             bool (*continueWork)(void*)) const {
+#if !ORBITINK_SD_UI_LANGUAGES
+  (void)path;
+  (void)code;
+  (void)source;
+  (void)keyset;
+  (void)context;
+  (void)continueWork;
+  LOG_ERR("LANG", "Interface languages from the SD card are not part of this firmware");
+  return Result::Invalid;
+#else
   if (!supportedDownload(code) || !source || !keyset || std::strcmp(source, sourceContract()) ||
       std::strcmp(keyset, keysetContract())) {
     LOG_ERR("LANG", "Download source contract mismatch");
@@ -367,8 +407,15 @@ Result I18n::validateSource(const char* path, const char* code, const char* sour
   file.close();
   if (result != Result::Ok) LOG_ERR("LANG", "Download validation: %s", resultName(result));
   return result;
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }
 Result I18n::prepare(const char* path, Installed& result) {
+#if !ORBITINK_SD_UI_LANGUAGES
+  (void)path;
+  (void)result;
+  LOG_ERR("LANG", "Interface languages from the SD card are not part of this firmware");
+  return Result::StorageUnavailable;
+#else
   if (prepared_) {
     LOG_ERR("LANG", "Restart required before another language slot update");
     return Result::RestartRequired;
@@ -415,8 +462,10 @@ Result I18n::prepare(const char* path, Installed& result) {
             static_cast<unsigned long long>(microseconds() - start), result.slot,
             static_cast<unsigned long long>(result.generation));
   return status;
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }
 void I18n::benchmark() const {
+#if ORBITINK_SD_UI_LANGUAGES
   if (!mapping_.data) return;
   constexpr size_t SAMPLES = 31;
   constexpr size_t ROUNDS = 8;
@@ -460,4 +509,5 @@ void I18n::benchmark() const {
             unsigned(sink));
   }
   if (!matchesEnglish) LOG_INF("LANG-BENCH", "Install English benchmark to compare identical embedded/mapped strings");
+#endif  // ORBITINK_SD_UI_LANGUAGES
 }

@@ -38,7 +38,9 @@
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitIcons.h"
 #include "components/icons/libraryIcons.h"
+#include "components/icons/listIcons.h"
 #include "fontIds.h"
+#include "sync/KeptPosition.h"
 
 namespace fui = freeink::ui;
 
@@ -52,6 +54,10 @@ constexpr int16_t HEADER_CONTROL_SORT = 0;
 constexpr int16_t HEADER_CONTROL_FILTER = 1;
 // Hold threshold for the book action menu (firmware convention, as in Recent Books).
 constexpr unsigned long LONG_PRESS_MS = 1000;
+// Download missing books: how many books one run fetches, and how many listing pages it
+// reads to find them. A run is started by hand and can be started again for the rest.
+constexpr int MAX_BATCH_BOOKS = 30;
+constexpr int MAX_BATCH_SCAN_PAGES = 50;
 // Marker appended (right-aligned) to catalog rows whose book already exists on the
 // device. U+2022 bullet: guaranteed by the built-in fonts' default glyph intervals.
 constexpr char ON_DEVICE_MARKER[] = "\xE2\x80\xA2";
@@ -112,6 +118,12 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
 
   selectorIndex = 0;
   navLevel = NavLevel::Root;
+  r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+  rootAllCategories = false;
+  r3Focus = 0;
+  r3FocusVisible = false;
+  exitLanding = 0;
+  recentShelf.clear();
   bookList.local = false;
   bookList.onDeviceFiles = false;
   localOnDeviceCount = -1;
@@ -155,12 +167,14 @@ void BookOrbitCatalogBrowserActivity::onExit() {
   window.rows().clear();
   if (bookList.onDeviceFiles) BookOrbitLocalBooks::clear();
 
+  // The R3 navigation may have picked Library or Settings: the restart lands there.
+  const auto landing = static_cast<SilentLanding>(exitLanding);
   if (WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
-    silentRestart();
+    silentRestartToLanding(landing);
   } else if (networkBoot) {
-    silentRestart();
+    silentRestartToLanding(landing);
   }
 }
 
@@ -283,6 +297,7 @@ bool BookOrbitCatalogBrowserActivity::preventAutoSleep() {
       return true;
     case BrowserState::BROWSING:
     case BrowserState::ERROR:
+    case BrowserState::NOTICE:
       return false;
   }
   return false;
@@ -326,10 +341,17 @@ bool BookOrbitCatalogBrowserActivity::loadRoot(const bool allowNetwork) {
   if (localOnDeviceCount < 0) localOnDeviceCount = static_cast<int>(BookOrbitLocalBooks::count());
   localInProgressCount = BookOrbitCatalogRows::collectInProgress(nullptr);
 
+  // The R3 shelf: from the list cache, or fetched with the rest of a network root load.
+  if (r3Layout) loadRecentShelf(allowNetwork);
+
   RenderLock lock(*this);  // the render task draws the rows replaced here
   startListing(sections.size() + BookOrbitCatalogRows::ROOT_EXTRA_ROWS);
   listFreedForDownload = false;
   BookOrbitCatalogRows::appendRoot(window.rows(), sections, counts, localOnDeviceCount, localInProgressCount);
+
+  // Search heads the screen, but Confirm on entry still opens the first section, as
+  // before Search moved up: Up reaches it.
+  if (window.end() > 1) selectorIndex = 1;
   settleListingState();
   lock.unlock();
   requestUpdate();
@@ -609,7 +631,11 @@ void BookOrbitCatalogBrowserActivity::restoreBookListAfterDownload() {
 }
 
 void BookOrbitCatalogBrowserActivity::navigateBack() {
-  if (navLevel == NavLevel::Root) {
+  if (navLevel == NavLevel::Root && rootAllCategories) {
+    // Back from the full root list returns to the R3 cards.
+    rootAllCategories = false;
+    requestUpdate();
+  } else if (navLevel == NavLevel::Root) {
     leaveCatalog();
   } else if (navLevel == NavLevel::Books && bookList.fromFacet) {
     reopenListing(NavLevel::FacetList, facetList.page, facetList.selectorIndex, facetList.topIndex);
@@ -809,13 +835,30 @@ void BookOrbitCatalogBrowserActivity::loop() {
 
   switch (state) {
     case BrowserState::ERROR:
+      if (r3RootShown()) {
+        handleR3RootInput(backRequested);
+        return;
+      }
       if (backRequested) handleErrorBack();
       return;
+    case BrowserState::NOTICE: {
+      int tapX, tapY;
+      if (backRequested || mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+          mappedInput.wasScreenTapped(tapX, tapY)) {
+        state = BrowserState::BROWSING;
+        requestUpdate();
+      }
+      return;
+    }
     case BrowserState::CHECK_WIFI:
     case BrowserState::LOADING:
       if (backRequested) leaveCatalog();
       return;
     case BrowserState::BROWSING:
+      if (r3RootShown()) {
+        handleR3RootInput(backRequested);
+        return;
+      }
       handleBrowsingInput(backRequested);
       return;
     case BrowserState::DOWNLOADING:
@@ -1035,6 +1078,8 @@ bool BookOrbitCatalogBrowserActivity::listOptionsAvailable() const {
 }
 
 bool BookOrbitCatalogBrowserActivity::sectionsShown() const {
+  // The root is always grouped (Books, Browse, On this device).
+  if (navLevel == NavLevel::Root) return true;
   return SETTINGS.libraryListExpanded != 0 && navLevel == NavLevel::Books && !bookList.local;
 }
 
@@ -1084,6 +1129,9 @@ void BookOrbitCatalogBrowserActivity::applyListChoice(const ListOption option, c
       return;
     case BookOrbitCatalogListOptions::Change::Listing:
       reloadListing(query);
+      return;
+    case BookOrbitCatalogListOptions::Change::DownloadMissing:
+      downloadMissingBooks();
       return;
   }
 }
@@ -1277,6 +1325,13 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
       openLocalBook(finalPath);
       return;
     }
+    // Reading continuity: where another reader left this book, kept for the first open,
+    // which offers it. A book tapped on Home and being read elsewhere opens straight away.
+    if (KeptPosition::fetchForNewBook(finalPath) && downloadFromHome) {
+      LOG_INF("BookOrbit", "Opening %s at its position on another reader", finalPath.c_str());
+      openLocalBook(finalPath);
+      return;
+    }
   } else if (result == HttpDownloader::ABORTED) {
     LOG_DBG("BookOrbit", "Download cancelled");
     if (goHomeAfterCancel) {
@@ -1305,6 +1360,136 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
     state = BrowserState::ERROR;
   }
 
+  requestUpdate();
+}
+
+void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
+  struct Missing {
+    int64_t id;
+    std::string title;
+  };
+  {
+    RenderLock lock(*this);
+    state = BrowserState::LOADING;
+    statusMessage = tr(STR_LOADING);
+  }
+  requestUpdate(true);
+
+  // Which books of the listing are not on the card, from the server's pages in the
+  // listing's order. The rows on screen may hold only part of it.
+  std::vector<Missing> missing;
+  missing.reserve(MAX_BATCH_BOOKS);
+  bool moreMissing = false;
+  int listed = 0;
+  for (int page = 1; page <= MAX_BATCH_SCAN_PAGES; page++) {
+    BookOrbitBookPage result;
+    if (!BookOrbitCatalogClient::fetchBooks(bookList.query, page, result)) {
+      showFetchError();
+      return;
+    }
+    if (result.books.empty()) break;
+    std::vector<std::string> paths(result.books.size());
+    BookOrbitCatalogDownload::findOnDevice(result.books, paths.data());
+    for (size_t i = 0; i < result.books.size(); i++) {
+      if (!paths[i].empty()) continue;
+      if (static_cast<int>(missing.size()) == MAX_BATCH_BOOKS) {
+        moreMissing = true;
+        break;
+      }
+      missing.push_back({result.books[i].id, result.books[i].title});
+    }
+    listed += static_cast<int>(result.books.size());
+    if (moreMissing || listed >= result.total) break;
+  }
+  LOG_INF("BookOrbit", "Download missing books: %u of %d listed books to fetch%s",
+          static_cast<unsigned>(missing.size()), listed, moreMissing ? " (first run of several)" : "");
+
+  int downloaded = 0;
+  int failed = 0;
+  bool cardFull = false;
+  bool cancelled = false;
+  char label[64];
+  for (size_t i = 0; i < missing.size() && !cancelled && !cardFull; i++) {
+    const Missing& book = missing[i];
+    snprintf(label, sizeof(label), tr(STR_BOOKORBIT_BATCH_PROGRESS_FORMAT), static_cast<int>(i + 1),
+             static_cast<int>(missing.size()));
+    batchLabel = label;
+    showDownloadScreen(book.title);
+
+    BookOrbitBookDetail detail;
+    BookOrbitCatalogFile epubFile;
+    if (!BookOrbitCatalogClient::fetchBookDetail(book.id, detail) ||
+        !BookOrbitCatalogDownload::findEpubFile(detail, epubFile)) {
+      LOG_ERR("BookOrbit", "Download missing books: no EPUB details for book %lld", static_cast<long long>(book.id));
+      failed++;
+      continue;
+    }
+    const std::string finalPath = BookOrbitCatalogDownload::destination(detail, epubFile);
+    // A copy put on the card by other means at the server's path is this book: recorded,
+    // not fetched again.
+    if (BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
+      BookOrbitDownloadIndex::record(book.id, finalPath);
+      continue;
+    }
+    if (!BookOrbitCatalogDownload::makeFolders(finalPath)) {
+      failed++;
+      continue;
+    }
+    const HttpDownloader::DownloadError result =
+        BookOrbitCatalogDownload::transfer(book.id, epubFile.id, epubFile.downloadVariant, finalPath, *this);
+    switch (result) {
+      case HttpDownloader::OK:
+        downloaded++;
+        break;
+      case HttpDownloader::ABORTED:
+        cancelled = true;
+        break;
+      case HttpDownloader::INSUFFICIENT_SPACE:
+        cardFull = true;
+        break;
+      default:
+        LOG_ERR("BookOrbit", "Download missing books: book %lld failed (err=%d)", static_cast<long long>(book.id),
+                static_cast<int>(result));
+        failed++;
+        break;
+    }
+  }
+  batchLabel.clear();
+  if (downloaded > 0) localOnDeviceCount = -1;  // recounted by the next root
+  LOG_INF("BookOrbit", "Download missing books: %d downloaded, %d failed%s%s", downloaded, failed,
+          cancelled ? ", cancelled" : "", cardFull ? ", card full" : "");
+  if (cancelled && goHomeAfterCancel) {
+    leaveCatalog();
+    return;
+  }
+  if (cancelled) mappedInput.suppressNextBackRelease();
+
+  // The transfers freed the listing: back on the same page and row, then the outcome on top.
+  if (listFreedForDownload) {
+    restoreBookListAfterDownload();
+    if (state != BrowserState::BROWSING) {
+      requestUpdate();
+      return;
+    }
+  }
+  char summary[96];
+  if (missing.empty()) {
+    snprintf(summary, sizeof(summary), "%s", tr(STR_BOOKORBIT_BATCH_NOTHING));
+  } else if (cardFull) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_CARD_FULL_FORMAT), downloaded);
+  } else if (failed > 0) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_FAILED_FORMAT), downloaded, failed);
+  } else if (moreMissing && !cancelled) {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_MORE_FORMAT), downloaded);
+  } else {
+    snprintf(summary, sizeof(summary), tr(STR_BOOKORBIT_BATCH_DONE_FORMAT), downloaded,
+             static_cast<int>(missing.size()));
+  }
+  {
+    RenderLock lock(*this);
+    statusMessage = summary;
+    state = BrowserState::NOTICE;
+  }
   requestUpdate();
 }
 
@@ -1393,7 +1578,12 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
     item.label = entry.title.c_str();
     // The subtitle carries the author; without it two same-title search results
     // are indistinguishable.
-    if (!entry.subtitle.empty()) item.subtitle = entry.subtitle.c_str();
+    if (const char* count = BookOrbitCatalogRows::rootCount(entry)) {
+      item.value = count;  // a root section's count, right-aligned
+    } else if (!entry.subtitle.empty()) {
+      item.subtitle = entry.subtitle.c_str();
+    }
+    if (entry.type == EntryType::SEARCH) item.icon = fui::bitmapFromIcon(icon_search_32);
     if (entry.onDevice) item.value = ON_DEVICE_MARKER;
     if (sections) item.sectionHeading = window.heading(i);
     item.actionValue = static_cast<int16_t>(i);
@@ -1408,7 +1598,6 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   props.action = ACTION_ROW;
   props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);  // physical buttons stay in loop()
   props.valueInset = 8;  // air between the on-device dot and the row edge
-  if (sections) configureUiListSectionHeaders(props, screen.theme());
   const auto rowsPerScreen = configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
   visibleRows = rowsPerScreen > 0 ? rowsPerScreen : 1;
   // Clamped for this frame only: the loop owns topIndex, and a listing being rebuilt
@@ -1461,6 +1650,10 @@ std::string BookOrbitCatalogBrowserActivity::headerTitle() const {
 
 void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (r3RootShown()) {
+    renderR3Root();
+    return;
+  }
 
   const bool listOptionsShown = listOptionsAvailable();
   const std::string title = headerTitle();
@@ -1481,9 +1674,14 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
     renderer.displayBuffer();
     return;
   }
+  if (state == BrowserState::NOTICE) {
+    BookOrbitCatalogScreens::drawStatus(renderer, mappedInput, statusMessage.c_str());
+    renderer.displayBuffer();
+    return;
+  }
   if (state == BrowserState::DOWNLOADING) {
-    BookOrbitCatalogScreens::drawDownload(renderer, mappedInput, statusMessage.c_str(), downloadProgress,
-                                          downloadTotal);
+    BookOrbitCatalogScreens::drawDownload(renderer, mappedInput, statusMessage.c_str(), downloadProgress, downloadTotal,
+                                          batchLabel.c_str());
     renderer.displayBuffer();
     return;
   }

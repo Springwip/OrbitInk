@@ -291,18 +291,23 @@ TEST_F(LibraryBuilderTest, DirectoryEntriesAreEnumeratedOnceWithoutReopening) {
   EXPECT_EQ(fake::directorySeeks, 0u);
 }
 
-TEST_F(LibraryBuilderTest, FileTypesKeepMarkdownSeparateAndIncludeXtch) {
+TEST_F(LibraryBuilderTest, FileTypesKeepMarkdownSeparateAndIgnoreLeftoverXtc) {
   EXPECT_EQ(fileTypeFor("book.epub"), FileEpub);
-  EXPECT_EQ(fileTypeFor("book.xtc"), FileXtc);
-  EXPECT_EQ(fileTypeFor("book.xtch"), FileXtc);
   EXPECT_EQ(fileTypeFor("book.txt"), FileTxt);
   EXPECT_EQ(fileTypeFor("book.md"), FileMarkdown);
+  // XTC books are no longer supported: files left on the card are not books.
+  EXPECT_EQ(fileTypeFor("book.xtc"), 0);
+  EXPECT_EQ(fileTypeFor("book.xtch"), 0);
+  fake::add("/graphic.xtc");
   fake::add("/graphic.xtch");
   ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(stats.books, 2u);  // a.epub and b.epub from SetUp()
   LibraryIndexFile index;
   ASSERT_TRUE(index.open(INDEX));
   ClixRecord record{};
-  EXPECT_TRUE(recordAtPath(index, "/graphic.xtch", record));
+  EXPECT_FALSE(recordAtPath(index, "/graphic.xtc", record));
+  EXPECT_FALSE(recordAtPath(index, "/graphic.xtch", record));
+  EXPECT_TRUE(recordAtPath(index, "/a.epub", record));
 }
 
 TEST_F(LibraryBuilderTest, WideDirectoryTreeOpensOnlyTheRootByPath) {

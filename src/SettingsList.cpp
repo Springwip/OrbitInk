@@ -34,16 +34,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                               CrossPointSettings::REFRESH_30, CrossPointSettings::REFRESH_NEVER}));
   add(SettingInfo::Toggle(StrId::STR_READER_DARK_MODE, &CrossPointSettings::screenInverted, "screenInverted",
                           StrId::STR_CAT_DISPLAY));
-  add(SettingInfo::Enum(StrId::STR_UI_THEME, &CrossPointSettings::uiTheme,
-                        {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_DASHBOARD,
-                         StrId::STR_THEME_LYRA, StrId::STR_THEME_LYRA_EXTENDED, StrId::STR_THEME_LYRA_CAROUSEL,
-                         StrId::STR_THEME_ROUNDEDRAFF, StrId::STR_THEME_COVER_GRID, StrId::STR_BOOKORBIT},
-                        "uiTheme", StrId::STR_CAT_DISPLAY)
+  add(SettingInfo::Enum(
+          StrId::STR_UI_THEME, &CrossPointSettings::uiTheme,
+          {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_LYRA, StrId::STR_BOOKORBIT}, "uiTheme",
+          StrId::STR_CAT_DISPLAY)
           .withEnumRawValues({CrossPointSettings::UI_THEME::CLASSIC, CrossPointSettings::UI_THEME::MINIMAL,
-                              CrossPointSettings::UI_THEME::DASHBOARD, CrossPointSettings::UI_THEME::LYRA,
-                              CrossPointSettings::UI_THEME::LYRA_3_COVERS, CrossPointSettings::UI_THEME::LYRA_CAROUSEL,
-                              CrossPointSettings::UI_THEME::ROUNDEDRAFF, CrossPointSettings::UI_THEME::COVER_GRID,
-                              CrossPointSettings::UI_THEME::BOOKORBIT}));
+                              CrossPointSettings::UI_THEME::LYRA, CrossPointSettings::UI_THEME::BOOKORBIT}));
   add(SettingInfo::Toggle(StrId::STR_SWAP_LIBRARY_FILE_BROWSER, &CrossPointSettings::swapLibraryFileBrowser,
                           "swapLibraryFileBrowser", StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(StrId::STR_UI_SCALE, &CrossPointSettings::uiScale, {StrId::STR_SMALL, StrId::STR_LARGE},
@@ -327,8 +323,33 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                          "readingIdleTimeThresholdUnits", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_TRACK_READING_STATS, &CrossPointSettings::trackReadingStats, "trackReadingStats",
                           StrId::STR_CAT_SYSTEM));
-  add(SettingInfo::Toggle(StrId::STR_OTA_INCLUDE_PRERELEASES, &CrossPointSettings::otaIncludePrereleases,
-                          "otaIncludePrereleases", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_SESSION_SUMMARY_SETTING, &CrossPointSettings::sessionSummary, "sessionSummary",
+                          StrId::STR_CAT_SYSTEM));
+  {
+    // Shown Stable, Beta, Alpha, Manual; the stored values keep their meaning (see UPDATE_CHANNEL).
+    auto channel = SettingInfo::Enum(StrId::STR_UPDATE_CHANNEL, &CrossPointSettings::otaIncludePrereleases,
+                                     {StrId::STR_UPDATE_CHANNEL_STABLE, StrId::STR_UPDATE_CHANNEL_BETA,
+                                      StrId::STR_UPDATE_CHANNEL_ALPHA, StrId::STR_UPDATE_CHANNEL_MANUAL},
+                                     "otaIncludePrereleases", StrId::STR_CAT_SYSTEM);
+    channel.enumRawValues = {CrossPointSettings::UPDATE_CHANNEL_STABLE, CrossPointSettings::UPDATE_CHANNEL_BETA,
+                             CrossPointSettings::UPDATE_CHANNEL_ALPHA, CrossPointSettings::UPDATE_CHANNEL_MANUAL};
+    add(std::move(channel));
+  }
+  // OrbitInk Diagnostics journal. Debug is offered only where the build compiles debug lines.
+  add(SettingInfo::Toggle(StrId::STR_DIAG_LOG, &CrossPointSettings::diagLogEnabled, "diagLogEnabled",
+                          StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_DIAG_LOG_LEVEL, &CrossPointSettings::diagLogLevel,
+#if LOG_LEVEL >= 2
+                        {StrId::STR_DIAG_LEVEL_ERRORS, StrId::STR_DIAG_LEVEL_INFO, StrId::STR_DIAG_LEVEL_DEBUG},
+#else
+                        {StrId::STR_DIAG_LEVEL_ERRORS, StrId::STR_DIAG_LEVEL_INFO},
+#endif
+                        "diagLogLevel", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_DIAG_LOG_SIZE, &CrossPointSettings::diagLogSize,
+                        {StrId::STR_DIAG_SIZE_256K, StrId::STR_DIAG_SIZE_1M, StrId::STR_DIAG_SIZE_4M}, "diagLogSize",
+                        StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Toggle(StrId::STR_DIAG_ANONYMIZE, &CrossPointSettings::diagAnonymize, "diagAnonymize",
+                          StrId::STR_CAT_SYSTEM));
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so
   // it stays off the Settings screen (edited from the swipe-down panel).
@@ -500,9 +521,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         StrId::STR_STATUS_BARS));
   add(SettingInfo::Toggle(StrId::STR_BATTERY, &CrossPointSettings::statusBarBattery, "statusBarBattery",
                           StrId::STR_STATUS_BARS));
-  add(SettingInfo::Enum(StrId::STR_XTC_STATUS_BAR, &CrossPointSettings::xtcStatusBarMode,
-                        {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP, StrId::STR_STATUS_BAR_BOTH},
-                        "xtcStatusBarMode", StrId::STR_STATUS_BARS));
   add(SettingInfo::Enum(StrId::STR_STATUS_BAR_TEXT_SIZE, &CrossPointSettings::statusBarTextSize,
                         {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE}, "statusBarTextSize",
                         StrId::STR_STATUS_BARS));

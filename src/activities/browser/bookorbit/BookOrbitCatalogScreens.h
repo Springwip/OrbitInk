@@ -26,9 +26,10 @@ void drawStatus(GfxRenderer& renderer, const MappedInputManager& input, const ch
 // The error heading and its message, wrapped, with Back.
 void drawError(GfxRenderer& renderer, const MappedInputManager& input, const char* message);
 
-// The book being downloaded, its progress once the size is known, and Cancel.
+// The book being downloaded, its progress once the size is known, and Cancel. batch, when
+// set, says where a run of downloads is ("Book 3 of 12").
 void drawDownload(GfxRenderer& renderer, const MappedInputManager& input, const char* title, size_t downloaded,
-                  size_t total);
+                  size_t total, const char* batch = nullptr);
 
 // The listing's button hints: Back, Confirm's action for the selected row, and on
 // button-only devices Sort and Filter for a server book list (listButtons).

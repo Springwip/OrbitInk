@@ -165,7 +165,7 @@ int main(){
 }
 '''
 
-for kind in ('Epub', 'Xtc'):
+for kind in ('Epub',):
     source = (ROOT / f'src/activities/reader/{kind}ReaderActivity.cpp').read_text()
     methods = ''.join(method(source, f'void {kind}ReaderActivity::{name}(')
                       for name in ('recordCurrentPageReadingTime', 'flushDeferredReadingStats',

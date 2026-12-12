@@ -172,3 +172,19 @@ TEST_F(SyncParkedTest, ATruncatedTrailingSlotIsOverwritten) {
   EXPECT_TRUE(SyncParked::find(hex('a'), entry));
   EXPECT_TRUE(SyncParked::find(hex('b'), entry));
 }
+
+TEST_F(SyncParkedTest, CountsAndClearsDamagedSlotsOnly) {
+  EXPECT_EQ(SyncParked::damaged(), 0u);  // no file
+  ASSERT_TRUE(SyncParked::park(change('a', 10)));
+  ASSERT_TRUE(SyncParked::park(change('b', 11)));
+  ASSERT_TRUE(SyncParked::park(change('c', 12)));
+  ASSERT_TRUE(SyncParked::remove(hex('c')));  // an empty slot is not damage
+  EXPECT_EQ(SyncParked::damaged(), 0u);
+  (*Storage.bytes(SyncParked::PATH))[100] ^= 0xFF;  // inside slot 0
+  EXPECT_EQ(SyncParked::damaged(), 1u);
+  EXPECT_EQ(SyncParked::count(), 1u);
+  ASSERT_TRUE(SyncParked::clearDamaged());
+  EXPECT_EQ(SyncParked::damaged(), 0u);
+  SyncParked::Entry entry;
+  EXPECT_TRUE(SyncParked::find(hex('b'), entry));  // the intact entry stays
+}

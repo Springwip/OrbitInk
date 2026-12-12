@@ -3,11 +3,14 @@
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Memory.h>
 
 #include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <initializer_list>
+
+#include "SyncLogEntry.h"
 
 namespace {
 // Allowlist routes instead of logging arbitrary URLs, query values or hashes.
@@ -65,4 +68,21 @@ bool SyncLog::record(const char* method, const char* endpoint, const int httpCod
   const bool closed = file.close();
   if (!written || !closed) LOG_ERR("SyncLog", "Cannot save complete sync log entry");
   return written && closed;
+}
+
+int SyncLog::readRecent(SyncLogEntry* out, const int max, const size_t tailBytes) {
+  // Heap, released on return: the tail is up to a few KB, too much for a caller's stack.
+  auto tail = makeUniqueNoThrow<char[]>(tailBytes + 1);
+  if (!tail) {
+    LOG_ERR("SyncLog", "Not enough memory to read the sync log");
+    return -1;
+  }
+  HalFile file = Storage.open(PATH, O_RDONLY);
+  if (!file) return 0;  // no sync yet
+  const size_t size = file.size();
+  file.seek(size > tailBytes ? size - tailBytes : 0);
+  const int read = file.read(tail.get(), tailBytes);
+  file.close();
+  if (read <= 0) return 0;
+  return SyncLogEntry::parseTailNewestFirst(tail.get(), static_cast<size_t>(read), out, max);
 }

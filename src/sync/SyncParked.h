@@ -50,5 +50,11 @@ bool find(const std::string& hexId, Entry& out);
 bool remove(const std::string& hexId);
 // True when nothing is parked (cheap: lets book open skip hashing).
 bool empty();
+// Parked entries, read-only (OrbitInk Diagnostics).
+uint32_t count();
+// Slots that hold something but fail their CRC (a write cut by a power loss): they already
+// read as empty, so nothing is lost by zeroing them (Sync Data Check).
+uint32_t damaged();
+bool clearDamaged();
 void clear();
 }  // namespace SyncParked

@@ -30,7 +30,6 @@ class StatsUploadActivity final : public Activity {
   enum class Scope : uint8_t {
     Library,       // Every book on the SD card ("Sync Books"); does not need the Library index.
     Folder,        // A File Browser folder and its subfolders ("Sync Folder").
-    Book,          // One book without a KOReader position (XTC): stats only.
     ReadingStats,  // Overall stats plus every book's saved stats, found by walking the card.
     Clippings,     // Two-way clippings for every EPUB on the card.
   };
@@ -40,13 +39,9 @@ class StatsUploadActivity final : public Activity {
   // `confirmed`: the caller already asked, so start without the confirmation screen.
   StatsUploadActivity(GfxRenderer& renderer, MappedInputManager& input, std::string path, Scope scope = Scope::Folder,
                       bool confirmed = false)
-      : Activity("StatsUpload", renderer, input),
-        scope(scope),
-        autoStart(confirmed || scope == Scope::Book),
-        path(std::move(path)) {}
+      : Activity("StatsUpload", renderer, input), scope(scope), autoStart(confirmed), path(std::move(path)) {}
   // Book scope: the Library/File Browser view to return to. Kept here, not in
   // global state, so leaving another way (Home, sleep) leaves nothing stale.
-  void setReturnTo(PendingOverlayResume resume) { returnTo = std::move(resume); }
   // Started from a screen over a reader: reopen that book afterwards, the way a
   // reader-started sync resumes after its silent restart. The EPUB reader then
   // runs `readerMenuAction` (an EpubReaderMenuAction) to reopen that screen.
@@ -97,8 +92,7 @@ class StatsUploadActivity final : public Activity {
   State state = State::Ready;
   const Scope scope;
   const bool autoStart = false;  // A single book or a pre-confirmed bulk sync skips Ready.
-  std::string path;              // Folder root or single book; empty for Library.
-  PendingOverlayResume returnTo;
+  std::string path;              // Folder root; empty for Library.
   std::string returnBookPath;
   uint8_t returnMenuAction = 0;
   bool runReturnMenuAction = false;
@@ -181,13 +175,11 @@ class StatsUploadActivity final : public Activity {
   bool clippingPullFinished = false;
   bool clippingCancelled = false;
   static bool cancelClippings(void* context);
-  bool singleBookTaken = false;
   bool ownsWifi = false;
   bool initialConfirm = false;
   std::string message;
   NextBook nextBook(std::string& bookPath);
   const char* title() const;
-  bool singleBook() const { return scope == Scope::Book; }
   bool targeted() const { return scope == Scope::ReadingStats || scope == Scope::Clippings; }
   void start();
   void prepareNext();

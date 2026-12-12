@@ -65,8 +65,7 @@ follow this size; reader pagination is unaffected.
 `readerStatusBars.top.hidden` and `readerStatusBars.bottom.hidden` are optional
 booleans. Missing values default to `false`. Hiding a bar preserves all of its
 slots and options, removes its text and progress lane from reader geometry, and
-reflows EPUB/TXT around the saved text position. XTC preserves its fixed-layout
-page and clears the displayed status strip. These fields round-trip through
+reflows EPUB/TXT around the saved text position. These fields round-trip through
 settings export/import and the web status-bar editor.
 
 `readerStatusBars.top.centered` and `readerStatusBars.bottom.centered` are
@@ -130,6 +129,13 @@ EPUB layout cache formats. As with in-memory Back history, changing font or
 layout may shift the destination page.
 
 ## `/.crosspoint/home_carousel_cache_<index>.bin`
+
+**Retired.** The Lyra Carousel theme was removed in OrbitInk Next, so these
+snapshots are no longer written or read. When the settings load migrates a
+removed theme to OrbitInk, `home_carousel_cache_<index>.bin`,
+`home_carousel_cache.bin` and `home_carousel_cache.tmp` are deleted once.
+Firmware that still has the carousel rebuilds them on demand after a rollback.
+The history below describes the format that older firmware writes.
 
 ### Version 7
 
@@ -739,8 +745,8 @@ list.
 ### `/.crosspoint/sync_ids.bin` (version 1)
 
 Document id -> book path for books with saved progress, stats or clippings on
-this reader, read by the progress pull. XTC books and finished books are never
-recorded. Unlike the other sync files it is appended to, so each record carries
+this reader, read by the progress pull. Finished books (and XTC books, from
+older firmware) are never recorded. Unlike the other sync files it is appended to, so each record carries
 its own CRC and there is no trailing file CRC; rewrites (rename, removal,
 compaction) still use the `.tmp` swap. A confirmed Document Matching change
 deletes it, together with `sync_parked.bin` and every scope's cursor, first walk
@@ -791,8 +797,8 @@ opening a book with nothing kept stops at the missing file.
 
 ### `<book cache>/sync.bin` (version 2)
 
-In the book's `epub_<hash>/` or `xtc_<hash>/` folder; only written when that
-folder already exists.
+In the book's `epub_<hash>/` folder (older firmware also wrote it in `xtc_<hash>/`);
+only written when that folder already exists.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -987,7 +993,7 @@ Versioned records take precedence over legacy records. Downgrading firmware
 can expose a position one save behind; after a downgrade, legacy writes do not
 override a surviving versioned slot on re-upgrade. Export or back up both slots
 before switching firmware. This change does not invalidate EPUB layout caches.
-TXT and XTC progress formats are unchanged.
+TXT progress formats are unchanged.
 
 This fork keeps a second pair of slots in the book's content-keyed state directory,
 `/.crosspoint/book_<contentHash>/progress.bin` and its `.bak`, in the same format. Every
@@ -2568,7 +2574,7 @@ book progress, and separate global/book statistics are unchanged. Deleted local
 history is not downloaded again, so it cannot be re-uploaded to a different server
 or account later. Unsynced offline history has no age-based cutoff.
 
-Only accepted page intervals in the existing EPUB/XTC stats paths contribute.
+Only accepted page intervals in the existing EPUB stats paths contribute.
 Idle intervals over the configured threshold are rejected in full; menus,
 dictionary, input lock, overlays, and reader exit use the existing timer boundaries.
 The existing ten-second session minimum applies. Durations remain whole seconds,
@@ -2780,9 +2786,7 @@ while other valid sessions continue to upload. Device display continues to use t
 imported aggregate stats never enter this local measured-session outbox.
 
 Automatic BookOrbit export requires a resolved book match. EPUB progress normally
-supplies the matching metadata. XTC's stats-only protocol currently supplies no
-title/author, so its sessions require an existing or manually established match
-to the corresponding EPUB in BookOrbit.
+supplies the matching metadata.
 
 ## Protected EPUB `<book>.key`
 
@@ -2832,6 +2836,33 @@ is versioned and validated in retained RAM; it adds no SD/NVS file format.
 `/.crosspoint/sync-prepared/` holds disposable version-1 records for one explicit Sync Books/Folder run. It is cleared before preparation and when the activity finishes. A path-CRC filename is checked against the full stored book path. Each record uses the SyncFiles trailing CRC, starts with a version byte and path string16, then the saved spine/page/page-count (u16), visible offset (u32), offset-present byte, document/XPath strings16, percentage (float), device string16, and optional metadata. Metadata has a presence byte, filename/title/authors/ISBN/ASIN/series strings16, and optional series index (presence byte plus float). Reading validates the saved-position fields against current progress; these files never replace pending flags or acknowledge an upload.
 
 Clipping uploads use `/.crosspoint/clipping-sync/upload.tmp` as a disposable JSON body. It is fully written and closed before TLS, read in bounded chunks, and removed on every exit. Existing persistent progress and clipping formats are unchanged.
+
+## OrbitInk Diagnostics files
+
+Everything lives in `/.crosspoint/diagnostics/`. Nothing is written there unless the
+user turns on Settings > System > Diagnostics > SD Card Journal (off by default; on by
+default only in the `eego_a4-debug` build), except the files the user asks for from the
+Diagnostics Center (benchmark row, report).
+
+| File | Content | Size bound |
+| --- | --- | --- |
+| `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 256 KB, 1 MB or 4 MB (setting), split over 3 files; the oldest is dropped on rotation. |
+| `power.csv`, `power.1.csv` | Wake and sleep rows in the battery diagnostic log format (CSV v3 above), written only while the journal is on. | Rotates at 96 KB. |
+| `bench.csv` | One row per benchmark run: `utc,version,git_sha,device,sd_write_kbps,sd_read_kbps,sd_verified,cpu_fnv_4mb_ms,psram_copy_mbps,display_full_ms,display_fast_ms,heap_free,heap_largest`. | Grows by one ~120-byte row per manual run. |
+| `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.crossink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
+
+Journal lines are buffered in RAM (16 KB in PSRAM, 4 KB internal RAM when PSRAM is
+missing) and appended when 4 KB are pending, every 30 s, before sleep, before a
+network restart and before USB Drive hands the card to a computer. Lines that do not
+fit the buffer are counted and reported as dropped, never blocking the caller.
+
+Anonymization replaces URLs, host/user/server/title/author/email/SSID/BSSID values,
+IPv4 and MAC addresses, e-mail addresses, 32-character hashes, the `crossink-<MAC>`
+device id and user file names (books, images) with placeholders; lines from the Wi-Fi
+credential, OPDS and KOReader authentication modules keep only their lead-in. Turning
+anonymization off writes raw lines and is meant only for a card that stays private.
+No cache format changes; deleting the folder (Diagnostics Center > Delete Diagnostic
+Files) is always safe.
 
 ## Sync diagnostic logs
 

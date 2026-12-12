@@ -49,6 +49,7 @@ class SavedItemsHomeActivity final : public Activity {
 
   void reloadSavedBooks();
   void openSavedItems(int bookIndex);
+  bool handleAnnotationsNav(const ActivityResult& result, const SavedBookEntry& entry);
   void openBookmarkList(const SavedBookEntry& entry);
   void openClippingList(const SavedBookEntry& entry);
   void showSavedKindMenu(int bookIndex);

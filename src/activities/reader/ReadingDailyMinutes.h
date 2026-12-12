@@ -49,6 +49,9 @@ class Reader {
 
   // Minutes read on a day, 0 when the day is unknown or out of the file's window.
   uint16_t minutes(uint32_t dayIndex);
+  // Whether the file could be read: without it, only global_stats.bin's day bits say
+  // which days were read.
+  bool isValid() const { return valid; }
   // The part of minutes() the BookOrbit Home snapshot does not hold yet.
   uint16_t pendingMinutes(uint32_t dayIndex);
   // Seconds read per ReadingTimeBucket since the file was created.

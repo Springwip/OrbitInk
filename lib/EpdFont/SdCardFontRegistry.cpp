@@ -8,6 +8,7 @@
 #include "../../src/ReaderFontSizeStep.h"
 #if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
+#include <ScalableBuiltins.h>
 #endif
 
 #include <algorithm>
@@ -504,6 +505,11 @@ bool SdCardFontRegistry::readIndex(uint64_t fingerprint) {
     family.indexHash = entry.hash;
     family.indexCount = entry.count;
     next += entry.bytes;
+#if CROSSINK_SCALABLE_FONTS
+    // The Bitter SD pack backs the built-in Bitter choice; listing it again as
+    // a custom family would show two "Bitter" entries for the same files.
+    if (isSdBuiltinFamilyName(family.name.c_str())) continue;
+#endif
     families_.push_back(std::move(family));
   }
   file.close();

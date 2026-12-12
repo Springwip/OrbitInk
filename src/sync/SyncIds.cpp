@@ -315,4 +315,31 @@ bool compact() {
   return rewrite([](const uint8_t (&)[16], const std::string& stored) { return Storage.exists(stored.c_str()); },
                  nullptr, true);
 }
+Health inspect() {
+  Health health;
+  const std::string base(PATH);
+  health.present =
+      Storage.exists(PATH) || Storage.exists((base + ".bak").c_str()) || Storage.exists((base + ".tmp").c_str());
+  FsFile file;
+  Header header;
+  if (!openValid(file, header)) return health;
+  health.readable = true;
+  uint8_t id[16];
+  std::string path;
+  path.reserve(64);
+  for (Step step = readEntry(file, id, path); step != Step::End; step = readEntry(file, id, path)) {
+    if (step == Step::Torn) {
+      ++health.damaged;
+      break;
+    }
+    if (step == Step::Corrupt) {
+      ++health.damaged;
+      continue;
+    }
+    ++health.entries;
+    if (!Storage.exists(path.c_str())) ++health.stale;
+  }
+  file.close();
+  return health;
+}
 }  // namespace SyncIds

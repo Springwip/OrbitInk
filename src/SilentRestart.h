@@ -103,7 +103,11 @@ static_assert(isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_SHELVES)),
               "Every network boot target must pass RTC target validation");
 
-bool silentRestart();                                            // home screen
+bool silentRestart();  // home screen
+// Where a home-target restart lands: Home, or a main destination the R3 navigation picked
+// on a screen that has to restart to leave (the BookOrbit catalog, with Wi-Fi up).
+enum class SilentLanding : uint32_t { Home = 0, Library = 1, Settings = 2 };
+bool silentRestartToLanding(SilentLanding landing);
 bool silentRestartToReader(bool cleanImageBaseOnEntry = false);  // currently-open EPUB (APP_STATE.openEpubPath)
 // Reboots immediately after an activity releases exclusive raw storage.
 bool restartToHomeAfterStorageHandoff();

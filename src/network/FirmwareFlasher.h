@@ -1,5 +1,7 @@
 #pragma once
 
+#include <esp_partition.h>
+
 #include <cstddef>
 #include <cstdint>
 
@@ -69,6 +71,23 @@ Result validateOpenImageFile(HalFile& file, size_t partitionSize);
 // Flash a file that validateOpenImageFile() has just accepted. This function
 // never reopens `file`; the caller must keep it open until this returns.
 Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx);
+
+// The OTA app slot the reader is not running from (the version before the last update,
+// or the newer one after a switch back), or nullptr when there is none.
+const esp_partition_t* otherAppPartition();
+
+struct PartitionVersion {
+  char name[41] = {0};  // OrbitInk version from the image's tag; "" for an image without one
+  bool sameAsRunning = false;
+};
+
+// validateImageFile() for the image already in an app slot, read from flash. Fills
+// `version` (may be null) from the image's OrbitInk version tag.
+Result validatePartitionImage(const esp_partition_t* partition, PartitionVersion* version);
+
+// Validates the other app slot's image as above, then points otadata at it. The caller
+// restarts afterwards. Nothing is written when the image is refused.
+Result bootOtherPartition();
 
 const char* resultName(Result r);
 

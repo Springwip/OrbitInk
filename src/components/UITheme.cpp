@@ -19,13 +19,11 @@
 #include "DeviceCapabilities.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "components/OrbitInkTokens.h"
+#include "components/TouchActionButtons.h"
 #include "components/themes/BaseTheme.h"
-#include "components/themes/dashboard/DashboardTheme.h"
-#include "components/themes/lyra/Lyra3CoversTheme.h"
-#include "components/themes/lyra/LyraCarouselTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
-#include "components/themes/roundedraff/RoundedRaffTheme.h"
 #include "fontIds.h"
 
 namespace {
@@ -85,72 +83,42 @@ void UITheme::reload() {
   setTheme(themeType);
 }
 
-bool UITheme::supportsCoverGrid() {
-#if defined(SIMULATOR)
-  return
-#if defined(SIMULATOR_DEVICE_EEGO_A4)
-      true;
-#else
-      false;
-#endif
-#else
-  return psramHeapAvailable();
-#endif
-}
-
-bool UITheme::hasCoverGridHome() {
-  return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::COVER_GRID && supportsCoverGrid();
-}
-
 bool UITheme::hasBookOrbitHome() { return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::BOOKORBIT; }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  if (type == CrossPointSettings::UI_THEME::COVER_GRID && !supportsCoverGrid()) {
-    type = CrossPointSettings::UI_THEME::LYRA;
+  orbitInkTheme = type == CrossPointSettings::UI_THEME::BOOKORBIT;
+#if CROSSINK_APP_CAP_TOUCH
+  // Dialog and screen action buttons take R3's shape with the OrbitInk theme.
+  TouchActionButtons::Style buttons;
+  if (orbitInkTheme) {
+    buttons.radius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
+    buttons.frame = OrbitInkTokens::kFrame;
+    buttons.boldLabels = true;
   }
+  TouchActionButtons::setStyle(buttons);
+#endif
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
       currentTheme = std::make_unique<BaseTheme>();
       currentMetrics = &BaseMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::COVER_GRID:
     case CrossPointSettings::UI_THEME::LYRA:
       LOG_DBG("UI", "Using Lyra theme");
       currentTheme = std::make_unique<LyraTheme>();
       currentMetrics = &LyraMetrics::values;
       break;
-    case CrossPointSettings::UI_THEME::ROUNDEDRAFF:
-      LOG_DBG("UI", "Using RoundedRaff theme");
-      currentTheme = std::make_unique<RoundedRaffTheme>();
-      currentMetrics = &RoundedRaffMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_3_COVERS:
-      LOG_DBG("UI", "Using Lyra 3 Covers theme");
-      currentTheme = std::make_unique<Lyra3CoversTheme>();
-      currentMetrics = &Lyra3CoversMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA_CAROUSEL:
-      LOG_DBG("UI", "Using Lyra Carousel theme");
-      currentTheme = std::make_unique<LyraCarouselTheme>();
-      currentMetrics = &LyraCarouselMetrics::values;
-      break;
-    // The BookOrbit theme only replaces Home (BookOrbitHomeUi); every other screen is Minimal's.
+    // The BookOrbit theme only replaces Home (BookOrbitHomeUi); every other screen is
+    // Minimal's, which is also what Home falls back to if BookOrbit Home cannot start.
+    // Removed theme values are migrated when settings load; any left over land here too.
     case CrossPointSettings::UI_THEME::BOOKORBIT:
     case CrossPointSettings::UI_THEME::MINIMAL:
+    default:
+      if (type != CrossPointSettings::UI_THEME::BOOKORBIT && type != CrossPointSettings::UI_THEME::MINIMAL)
+        LOG_ERR("UI", "Unknown theme %d, using the OrbitInk theme's screens", static_cast<int>(type));
       LOG_DBG("UI", "Using Minimal theme");
       currentTheme = std::make_unique<MinimalTheme>();
       currentMetrics = &MinimalMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::DASHBOARD:
-      LOG_DBG("UI", "Using Dashboard theme");
-      currentTheme = std::make_unique<DashboardTheme>();
-      currentMetrics = &DashboardMetrics::values;
-      break;
-    default:
-      LOG_ERR("UI", "Unknown theme %d, falling back to Classic", static_cast<int>(type));
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
       break;
   }
   rebuildMetricVariants();
@@ -165,6 +133,18 @@ void UITheme::rebuildMetricVariants() {
     metrics.batteryBarHeight += increase;
     metrics.headerHeight += increase;
     metrics.homeTopPadding += increase;
+#if CROSSINK_APP_CAP_TOUCH
+    // Touch variants of the OrbitInk theme: dialogs, choice lists and the loading popup
+    // use R3's shapes (components.md: cards 8 px radius and 2 px outline, buttons 5 px
+    // radius, solid selected and bold labels), like every OrbitInk screen around them.
+    if (orbitInkTheme && index >= 3) {
+      metrics.popupFrameThickness = OrbitInkTokens::kFrame;
+      metrics.popupCornerRadius = OrbitInkTokens::r3(OrbitInkTokens::kCardRadius);
+      metrics.optionPopupSelectionRadius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
+      metrics.optionPopupSelectionLight = false;
+      metrics.optionPopupOptionFontBold = true;
+    }
+#endif
   }
 }
 
@@ -298,7 +278,7 @@ UIIcon UITheme::getFileIcon(const std::string& filename) {
   if (filename.back() == '/') {
     return Folder;
   }
-  if (FsHelpers::hasEpubExtension(filename) || FsHelpers::hasXtcExtension(filename)) {
+  if (FsHelpers::hasEpubExtension(filename)) {
     return Book;
   }
   if (FsHelpers::hasTxtExtension(filename) || FsHelpers::hasMarkdownExtension(filename)) {

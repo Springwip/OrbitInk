@@ -232,16 +232,16 @@ def scenario_home_customize_page() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
         edit = [*TO_CUSTOMIZE, "7600:CONFIRM:120",  # Edit this page
-                "9600:RIGHT:120",  # Home's layout, then Library's
-                "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets, Streak chosen
-                "13200:DOWN:120", "13800:CONFIRM:120",  # the next one: This week
+                "9600:RIGHT:120",  # Essentials, the default, wraps round to the Home layout
+                "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets: Streak
+                "13200:DOWN:120", "13800:CONFIRM:120",  # the next one: Yearly goal
                 "15600:BACK:120", "18000:QUIT"]
         output = run_simulator(fs, input_script=";".join(edit), choice="none", timeout_s=30)
-        assert "Saving Home page 1: layout 1" in output, "the edit saved no page"
+        assert "Saving Home page 1: layout 0" in output, "the edit saved no page"
         flags, layout, widgets = read_home_pages(fs)[0]
         expected = [HOME_WIDGET[name] for name in
-                    ("current_book", "week", "week", "goal", "bookorbit", "also_reading")]
-        assert (flags, layout, widgets) == (1, HOME_LAYOUT_LIBRARY, expected), (flags, layout, widgets)
+                    ("current_book", "goal", "streak", "goal", "also_reading", "bookorbit")]
+        assert (flags, layout, widgets) == (1, HOME_LAYOUT_HOME, expected), (flags, layout, widgets)
 
         # The popup now offers Reset this page, after Edit.
         reset = [*TO_CUSTOMIZE, "7600:DOWN:120", "8400:CONFIRM:120", "11000:QUIT"]
@@ -263,7 +263,8 @@ def timed(*steps: str | tuple[str, int], start: int = 3000, gap: int = 900) -> l
 
 
 def type_first_key(wait: int) -> list[str | tuple[str, int]]:
-    """The keyboard's first key, typed with the buttons: Down then Up comes back to it. On
+    """The keyboard's first key ("q": the OrbitInk keyboard keeps its digits on the ?123
+    page), typed with the buttons: Down then Up comes back to it. On
     a touch reader the key focus starts hidden, and a first Confirm only reveals it; a move
     reveals it too, so the same steps type the key with or without a touchscreen."""
     return [("DOWN", wait), "UP", "CONFIRM"]
@@ -291,7 +292,7 @@ def scenario_home_pages_and_layouts() -> None:
         assert (added["flags"], added["layout"], added["name"]) == (1, HOME_LAYOUT_MOSAIC, ""), added
         assert added["slots"] == [(HOME_WIDGET["current_book"], 0)], added
 
-        # On that page: Rename types "1" (the first key) after "Page 2"; then Layouts, after
+        # On that page: Rename types "q" (the first key) after "Page 2"; then Layouts, after
         # Edit, Rename, Reset, Move this page right, Add a page and Delete: New layout
         # copies its mosaic, whose first tile becomes a 1x1 (four rows up the size list,
         # from 2x2).
@@ -301,17 +302,17 @@ def scenario_home_pages_and_layouts() -> None:
                        "CONFIRM",
                        ("CONFIRM", 400), ("CONFIRM", 1000), ("UP", 600), "UP", "UP", "CONFIRM", ("BACK", 800))
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=50)
-        assert read_home_page_entries(fs)[1]["name"] == "Page 21", read_home_page_entries(fs)[1]
+        assert read_home_page_entries(fs)[1]["name"] == "Page 2q", read_home_page_entries(fs)[1]
         assert "Saving custom layout 1: 6 tiles" in output, "the new layout was not saved"
         layouts = read_home_custom_layouts(fs)
         assert layouts[0][:2] == [(0, 0, 1, 1), (2, 0, 2, 2)], layouts[0]
         assert not any(layouts[1:]), layouts
 
-        # Edit this page: six layouts on from the mosaic, Custom 1 follows Compact. Then
+        # Edit this page: seven layouts on from the mosaic, Custom 1 follows Essentials. Then
         # deleting Custom 1 (Layouts, the seventh choice of the page's Customize; Delete
         # this layout comes after Edit its tiles and Rename this layout) is refused.
         apply = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("CONFIRM", 600),
-                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
+                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
                       ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                       "CONFIRM",
                       ("CONFIRM", 400), ("DOWN", 400), "DOWN", "CONFIRM", ("CONFIRM", 400))
@@ -345,7 +346,7 @@ def scenario_home_move_rename_restore() -> None:
         fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
         centred = [(0, 0, 1, 1), (1, 0, 2, 1), (3, 0, 1, 1), (0, 1, 4, 2)]
         write_home_page_list(fs, [("home", ""), ("empty", "Alpha"), ("empty", "Beta"), ("empty", "Gamma")],
-                             [(centred, ""), ([(0, 0, 4, 2)], "Custom 11")])
+                             [(centred, ""), ([(0, 0, 4, 2)], "Custom 1q")])
         # On Alpha: Edit, Rename, Move this page right, Add a page, Delete, Layouts, Restore.
         # Move right twice: the popup comes back on it; then Back closes it.
         move = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
@@ -357,14 +358,14 @@ def scenario_home_move_rename_restore() -> None:
             read_home_page_entries(fs)
 
         # On Home: Edit, Add a page, Layouts > Custom 1 > Rename this layout. The keyboard
-        # types "1" (its first key) after "Custom 1", which Custom 2 is called: a number then
+        # types "q" (its first key) after "Custom 1", which Custom 2 is called: a number then
         # sets it apart. OK is Up, then Left from the first key.
         rename = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
                        ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", *type_first_key(1200), "UP", "LEFT", "CONFIRM")
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=40)
         assert "Renaming custom layout 1" in output, "the layout was not renamed"
         names = read_home_custom_layout_names(fs)
-        assert names[:2] == ["Custom 11 2", "Custom 11"], names
+        assert names[:2] == ["Custom 1q 2", "Custom 1q"], names
         assert read_home_custom_layouts(fs)[0] == centred, read_home_custom_layouts(fs)[0]
 
         # On Home: Restore the default pages, the fourth choice; Cancel is selected first.
@@ -405,7 +406,7 @@ def scenario_home_portal_pages() -> None:
                 offered = json.load(response)
             assert offered["theme"] and offered["preview"], offered
             assert [p["template"] for p in offered["pages"]] == [0, 1, 2], offered["pages"]
-            assert len(offered["builtIn"]) == 11 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
+            assert len(offered["builtIn"]) == 12 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
             assert HOME_WIDGET["shelf"] not in [w["id"] for w in offered["widgets"]], offered["widgets"]
             assert not offered["refresh"], "a hotspot offers to refresh the lists"
             status, _, reason = post_home_pages(url, {}, "/api/home-pages/refresh-lists")
@@ -503,8 +504,10 @@ def scenario_home_download_returns_home() -> None:
 
 
 def scenario_home_also_reading_link() -> None:
-    """The BookOrbit Home's "All (N) >" link opens the catalog on Continue reading, over
-    the root that Back returns to, and N is that listing's total as the sync counted it."""
+    """The sync counts the books in progress for the Home's "Also reading" (the Metalio's R3
+    Home lists two of them; the A4's has no room, as in the design). On the A4 the books in
+    progress stay one tap away through the navigation bar's BookOrbit destination, which
+    opens the catalog root."""
     manifest, _ = load_seed()
     reading_total = sim_device(manifest).catalog_page(size=1, format="epub", readStatus="reading")["total"]
     with sd_card(manifest) as fs:
@@ -514,14 +517,12 @@ def scenario_home_also_reading_link() -> None:
         assert home_snapshot_continue_total(fs) == reading_total, \
             f"snapshot counts {home_snapshot_continue_total(fs)} books in progress, the server {reading_total}"
 
-        # Without books the link is the page's third stop, after the BookOrbit tile.
-        script = ";".join(["3000:DOWN:120", "3500:DOWN:120", "4500:CONFIRM:120", "14000:QUIT"])
+        # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4).
+        script = ";".join(["3000:TAP:339,728", "14000:QUIT"])
         run_simulator(fs, input_script=script, choice="none", timeout_s=40)
 
         caches = fs.list_caches()
-        assert any("sections" in c for c in caches), "the catalog root was never loaded"
-        listings = set(listings_by_key(caches, 2, 4))  # (sort, readStatus)
-        assert listings == {("recently_read", "reading")}, f"the link did not open Continue reading: {listings}"
+        assert any("sections" in c for c in caches), "the BookOrbit destination did not open the catalog root"
 
 
 def scenario_home_shelf_sources() -> None:
