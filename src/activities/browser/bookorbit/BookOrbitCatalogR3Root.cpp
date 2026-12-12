@@ -125,6 +125,8 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
     if (n < max) out[n++] = R3Target{rect, action, static_cast<int16_t>(value)};
   };
   add(searchRect(), R3Action::Search, 0);
+  // The heading's action: download every book of the library that is not on the card.
+  if (state != BrowserState::ERROR) add(OrbitInkUi::headingActionRect(renderer), R3Action::DownloadMissing, 0);
   if (state == BrowserState::ERROR) {
     // drawEmptyState() puts its button 190 px under the illustration's top (266).
     const int top = r3(266) + r3(358) - r3(168);
@@ -164,7 +166,8 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
   const int focus = std::clamp(r3Focus, 0, std::max(0, focusable - 1));
 
   OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawHeading(renderer, "BookOrbit", tr(STR_BOOKORBIT_TAGLINE));
+  OrbitInkUi::drawHeading(renderer, "BookOrbit", tr(STR_BOOKORBIT_TAGLINE),
+                          state == BrowserState::ERROR ? nullptr : &ORBITINK_ICON(download));
 
   // Search field (catalog-search-bg): the outline, the icon and the hint in UI 12 bold.
   const Rect search = searchRect();
@@ -318,6 +321,12 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
       downloadBook(bookId, title, "", /*openExisting=*/true);
       return;
     }
+    case R3Action::DownloadMissing:
+      // As the listing's sort picker does: the All books listing, then its missing books.
+      openBookListing(BookOrbitCatalogClient::sectionBookQuery("all-books"), tr(STR_BOOKORBIT_SECTION_ALL_BOOKS),
+                      /*fromFacet=*/false);
+      if (state == BrowserState::BROWSING && navLevel == NavLevel::Books) downloadMissingBooks();
+      return;
     case R3Action::AllCategories:
       rootAllCategories = true;
       requestUpdate();

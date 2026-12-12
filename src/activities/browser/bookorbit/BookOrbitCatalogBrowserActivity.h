@@ -183,14 +183,23 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // The root's sections stay the rows above; R3 shows them as a search field, four
   // category cards, the recently added books and an "All categories" button, which
   // opens the full root list.
-  enum class R3Action : uint8_t { Search, Category, RecentList, RecentDownload, AllCategories, Retry, Nav };
+  enum class R3Action : uint8_t {
+    Search,
+    Category,
+    RecentList,
+    RecentDownload,
+    AllCategories,
+    Retry,
+    Nav,
+    DownloadMissing
+  };
   struct R3Target {
     Rect rect;
     R3Action action;
     int16_t value;  // the row (Category), the recent book (Recent*), the destination (Nav)
   };
   static constexpr int R3_RECENT_MAX = 3;
-  static constexpr int R3_TARGETS_MAX = 16;
+  static constexpr int R3_TARGETS_MAX = 18;  // search, download, 4 cards, 3 x 2 shelf, all, 4 nav
   bool r3Layout = false;
   // The full root list is showing ("All categories"), not the R3 cards.
   bool rootAllCategories = false;
