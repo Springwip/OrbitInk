@@ -31,11 +31,15 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
+#include "components/OrbitNavBar.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "sync/BookSyncFile.h"
 #include "sync/SyncPending.h"
 
@@ -47,13 +51,17 @@ constexpr fui::ActionId ACTION_DELETE = 3;
 constexpr fui::ActionId ACTION_CONTROL = 2;
 // The status tabs (All, Not finished, Finished): touch only, outside the selection order.
 constexpr fui::ActionId ACTION_STATUS = 4;
+constexpr fui::ActionId ACTION_NAV = 5;
+constexpr fui::ActionId ACTION_EMPTY = 6;
+constexpr int EMPTY_ACTION_CATALOG = 0;
+constexpr int EMPTY_ACTION_RESET_FILTER = 1;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
 constexpr int HEADER_CONTROL_SIZE = 44;
 constexpr int HEADER_CONTROL_GAP = 10;
 constexpr int FOOTER_HEIGHT = 28;
 constexpr int GRID_COLUMNS = 3;
-constexpr int GRID_PAGE_SIZE = 9;
+constexpr int GRID_PAGE_SIZE = 9;  // legacy 3 x 3 grid
 constexpr int GRID_GAP = 8;
 constexpr int GRID_SELECTION_PADDING = 4;
 constexpr int GRID_SELECTION_OUTLINE_GAP = 2;
@@ -108,6 +116,8 @@ void LibraryActivity::onEnter() {
     // The activity can be constructed while a landscape reader is still active.
     // Refresh FreeInkUI's captured screen size and safe area after rotating.
     app.setDevice(uiTarget.deviceContext());
+    r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+    gridPercentPage = -1;
     if (RECENT_BOOKS.pruneMissing()) RECENT_BOOKS.saveToFile();
     applySharedUiTheme(app, uiTarget);
     seriesScratch.reserve(128);
@@ -126,6 +136,8 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_DELETE, &LibraryActivity::onDeleteEvent, this);
     app.on(ACTION_CONTROL, &LibraryActivity::onControlEvent, this);
     app.on(ACTION_STATUS, &LibraryActivity::onStatusEvent, this);
+    app.on(ACTION_NAV, &LibraryActivity::onNavEvent, this);
+    app.on(ACTION_EMPTY, &LibraryActivity::onEmptyEvent, this);
     app.setScreen(&LibraryActivity::listScreen, this);
     if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
     gridCoversPageStart = -1;
@@ -156,7 +168,7 @@ void LibraryActivity::onEnter() {
       // Touch lists hide selection, so reset()'s first-build follow would
       // otherwise discard the restored scroll position.
       listNav.followOnBuild = false;
-      gridPageStart = ((selection - CONTROL_COUNT) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE;
+      gridPageStart = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
       loadGridProgress();
     }
     ignoreConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
@@ -442,7 +454,29 @@ int LibraryActivity::rowCount() const {
 }
 
 bool LibraryActivity::gridEnabled() const {
-  return sort == Sort::RecentlyRead && SETTINGS.recentBooksView == CrossPointSettings::RECENT_BOOKS_GRID;
+  // R3 offers the cover grid in every sort; the legacy themes only for recent books.
+  return (r3Layout || sort == Sort::RecentlyRead) && SETTINGS.recentBooksView == CrossPointSettings::RECENT_BOOKS_GRID;
+}
+
+int LibraryActivity::gridRows() const {
+  if (!r3Layout) return GRID_COLUMNS;
+  // R3 tiles are 246 x 192 reference px from y 304 to the navigation: two rows on the A4,
+  // three on the taller Metalio.
+  using OrbitInkTokens::r3Span;
+  return std::max(1, (OrbitNavBar::top(renderer) - OrbitInkTokens::r3(304)) / r3Span(304, 192));
+}
+
+int LibraryActivity::gridPageSize() const {
+  return r3Layout ? std::min(GRID_PAGE_MAX, 2 * gridRows()) : GRID_PAGE_SIZE;
+}
+
+void LibraryActivity::setGridView(const bool grid) {
+  const uint8_t view = grid ? CrossPointSettings::RECENT_BOOKS_GRID : CrossPointSettings::RECENT_BOOKS_LIST;
+  if (SETTINGS.recentBooksView == view) return;
+  SETTINGS.recentBooksView = view;
+  if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library view");
+  resetViewport();
+  requestUpdate();
 }
 
 void LibraryActivity::loadGridProgress() {
@@ -634,10 +668,11 @@ void LibraryActivity::applyFilter() {
 void LibraryActivity::resetViewport() {
   recentBadgeWork.reset();
   swipeDelete.close();
-  selection = rowCount() || !mappedInput.hasTouchHardware() ? CONTROL_COUNT : 3;
+  selection = rowCount() || !mappedInput.hasTouchHardware() ? CONTROL_COUNT : (r3Layout ? 1 : 3);
   showSelection = !mappedInput.hasTouchHardware();
   topIndex = 0;
   gridPageStart = 0;
+  gridPercentPage = -1;
   loadedGridPageStart = -1;
   nextGridCoverRow = -1;
   gridProgressRow = -1;
@@ -654,10 +689,11 @@ void LibraryActivity::reloadAfterBookAction() {
   listNav.top = topIndex;
   listNav.follow(rowCount());
   topIndex = listNav.top;
-  gridPageStart = ((selection - CONTROL_COUNT) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE;
+  gridPageStart = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
   loadedGridPageStart = -1;
   nextGridCoverRow = -1;
   gridProgressRow = -1;
+  gridPercentPage = -1;
   loadGridProgress();
   requestUpdate();
 }
@@ -678,6 +714,7 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
     uiReady = false;
     handler(result);
     finishedCache.clear();
+    gridPercentPage = -1;
     requestUpdate();
   });
 }
@@ -699,7 +736,8 @@ void LibraryActivity::openSortPicker(const int selectedIndex) {
                                       StrId::STR_LIBRARY_RECENTLY_OPENED,
                                       StrId::STR_LIBRARY_SERIES,
                                       StrId::STR_LIBRARY_GENRE};
-  const bool buttonOnly = !mappedInput.hasTouchHardware();
+  // R3 has no direction button: its sort list starts with the direction, as on buttons.
+  const bool buttonOnly = !mappedInput.hasTouchHardware() || r3Layout;
   auto onSelect = [this, buttonOnly](const int selected) {
     if (buttonOnly && selected == 0) {
       descending = !descending;
@@ -775,6 +813,15 @@ void LibraryActivity::openSettings() {
 
 void LibraryActivity::activateControl(const int control) {
   app.clearTapFlash();
+  if (r3Layout) {
+    // R3 controls: More (search, settings, rescan), Search, Sort, Grid, List.
+    if (control == 0) openMenu();
+    if (control == 1) openSearch();
+    if (control == 2) openSortPicker();
+    if (control == 3) setGridView(true);
+    if (control == 4) setGridView(false);
+    return;
+  }
   if (control == 0) refreshLibrary();
   if (control == 1) openSearch();
   if (control == 2) openSettings();
@@ -810,6 +857,45 @@ void LibraryActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
     self->showBookActionMenu(event.value);
   else
     self->openBook(event.value);
+}
+
+void LibraryActivity::onNavEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<LibraryActivity*>(user);
+  self->app.clearTapFlash();
+  switch (static_cast<OrbitNavBar::Destination>(event.value)) {
+    case OrbitNavBar::Destination::Home:
+      self->onGoHome();
+      break;
+    case OrbitNavBar::Destination::Catalog:
+      self->index.close();
+      activityManager.goToBookOrbitCatalog();
+      break;
+    case OrbitNavBar::Destination::Settings:
+      self->index.close();
+      activityManager.goToSettings();
+      break;
+    default:
+      break;  // Library is this screen
+  }
+}
+
+void LibraryActivity::onEmptyEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<LibraryActivity*>(user);
+  self->app.clearTapFlash();
+  if (event.value == EMPTY_ACTION_RESET_FILTER) {
+    self->query.clear();
+    if (SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_ALL) {
+      SETTINGS.libraryHideFinishedBooks = CrossPointSettings::LIBRARY_STATUS_ALL;
+      if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library status filter");
+    }
+    self->finishedCache.clear();
+    self->applyFilter();
+    self->resetViewport();
+    self->requestUpdate();
+    return;
+  }
+  self->index.close();
+  activityManager.goToBookOrbitCatalog();
 }
 
 void LibraryActivity::onControlEvent(const fui::ActionEvent& event, void* user) {
@@ -964,7 +1050,7 @@ void LibraryActivity::loop() {
 
 void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
   using Type = LibraryInputBuffer::Type;
-  if (input.type == Type::TouchRelease && input.x >= 0 && input.y >= 0) {
+  if (!r3Layout && input.type == Type::TouchRelease && input.x >= 0 && input.y >= 0) {
     const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
     const auto back = TouchHeaderBackButton::layout(header).touchRect;
     if (input.y < header.y + header.height && input.x >= back.x && input.x < back.x + back.width && input.y >= back.y &&
@@ -1038,9 +1124,9 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
        (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right))) {
     if (mappedInput.hasTouchHardware()) showSelection = false;
     if (gridEnabled()) {
-      const int lastPage = rowCount() > 0 ? ((rowCount() - 1) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE : 0;
+      const int lastPage = rowCount() > 0 ? ((rowCount() - 1) / gridPageSize()) * gridPageSize() : 0;
       const bool nextPage = swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left;
-      gridPageStart = std::clamp(gridPageStart + (nextPage ? GRID_PAGE_SIZE : -GRID_PAGE_SIZE), 0, lastPage);
+      gridPageStart = std::clamp(gridPageStart + (nextPage ? gridPageSize() : -gridPageSize()), 0, lastPage);
       if (rowCount() > 0) selection = CONTROL_COUNT + gridPageStart;
       loadedGridPageStart = -1;
       nextGridCoverRow = -1;
@@ -1081,7 +1167,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     selection = next;
     if (gridEnabled()) {
       if (selection >= CONTROL_COUNT) {
-        const int nextPage = ((selection - CONTROL_COUNT) / GRID_PAGE_SIZE) * GRID_PAGE_SIZE;
+        const int nextPage = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
         if (nextPage != gridPageStart) {
           loadedGridPageStart = -1;
           nextGridCoverRow = -1;
@@ -1100,7 +1186,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
   if (mappedInput.hasTouchHardware()) {
     if (input.type == Type::Next) move(ButtonNavigator::nextIndex(selection, count));
     if (input.type == Type::Previous) move(ButtonNavigator::previousIndex(selection, count));
-    const int page = gridEnabled() ? GRID_PAGE_SIZE : listNav.pageRowsFor(rowCount());
+    const int page = gridEnabled() ? gridPageSize() : listNav.pageRowsFor(rowCount());
     if (input.type == Type::NextPage) move(ButtonNavigator::nextPageIndex(selection, count, page));
     if (input.type == Type::PreviousPage) move(ButtonNavigator::previousPageIndex(selection, count, page));
   } else if (rowCount() > 0) {
@@ -1109,7 +1195,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     const auto moveBook = [&](const int next) { move(CONTROL_COUNT + next); };
     if (input.type == Type::Next) moveBook(ButtonNavigator::nextIndex(row, bookCount));
     if (input.type == Type::Previous) moveBook(ButtonNavigator::previousIndex(row, bookCount));
-    const int page = gridEnabled() ? GRID_PAGE_SIZE : listNav.pageRowsFor(bookCount);
+    const int page = gridEnabled() ? gridPageSize() : listNav.pageRowsFor(bookCount);
     if (input.type == Type::NextPage) moveBook(ButtonNavigator::nextPageIndex(row, bookCount, page));
     if (input.type == Type::PreviousPage) moveBook(ButtonNavigator::previousPageIndex(row, bookCount, page));
   }
@@ -1352,6 +1438,10 @@ void LibraryActivity::buildSortHeader(UiApp::ScreenType& screen) {
 }
 
 void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
+  if (r3Layout) {
+    buildR3Screen(screen);
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   int bounds[4]{};
   renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
@@ -1455,6 +1545,148 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
     FilenameUiFontScope fonts(uiTarget, renderer);
     screen.list(props);
   }
+  queueRecentBadges(props);
+}
+
+namespace {
+using OrbitInkTokens::r3;
+using OrbitInkTokens::r3Span;
+
+// A 76 x 76 reference-px square action at (x, y): filled ink when `active`, else outlined.
+// Physical focus adds an inner ring.
+void drawSquareAction(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon, const bool active,
+                      const bool focused) {
+  using namespace OrbitInkTokens;
+  if (active) {
+    renderer.fillRoundedRect(box.x, box.y, box.width, box.height, kButtonRadius, Color::Black);
+    if (focused) renderer.drawRoundedRect(box.x + 4, box.y + 4, box.width - 8, box.height - 8, 2, 3, false);
+  } else {
+    renderer.drawRoundedRect(box.x, box.y, box.width, box.height, focused ? 2 * kFrame : kFrame, kButtonRadius, true);
+  }
+  drawLucideIcon(renderer, icon, box.x + (box.width - icon.w) / 2, box.y + (box.height - icon.h) / 2, !active);
+}
+
+// A header icon without a frame (R3 header-action); focus draws the frame.
+void drawHeaderAction(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon, const bool focused) {
+  if (focused) renderer.drawRoundedRect(box.x, box.y, box.width, box.height, 2, OrbitInkTokens::kButtonRadius, true);
+  drawLucideIcon(renderer, icon, box.x + (box.width - icon.w) / 2, box.y + (box.height - icon.h) / 2);
+}
+
+fui::Rect toUi(const Rect& r) {
+  return fui::Rect{static_cast<int16_t>(r.x), static_cast<int16_t>(r.y), static_cast<int16_t>(r.width),
+                   static_cast<int16_t>(r.height)};
+}
+}  // namespace
+
+void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
+  using namespace OrbitInkTokens;
+  const bool focus = showSelection;
+  OrbitInkUi::drawStatusBand(renderer);
+  // The subtitle carries what the legacy screen printed above the list: a failure, an
+  // unsorted index, or the active search.
+  const char* subtitle = nullptr;
+  if (filterFailed)
+    subtitle = tr(STR_LIBRARY_SEARCH_FAILED);
+  else if (scanFailed)
+    subtitle = I18n::getInstance().get(scanFailureText);
+  else if (index.ranksDegraded())
+    subtitle = tr(STR_LIBRARY_UNSORTED);
+  else if (!query.empty())
+    subtitle = query.c_str();
+  OrbitInkUi::drawHeading(renderer, tr(STR_LIBRARY), subtitle);
+  // R3 has one header action, Search. More (search, Library settings, rescan) sits left of
+  // it so no existing feature loses its entry.
+  const Rect search = OrbitInkUi::headingActionRect(renderer);
+  const Rect more{search.x - kAction, search.y, kAction, kAction};
+  drawHeaderAction(renderer, more, ORBITINK_ICON(more), focus && selection == 0);
+  drawHeaderAction(renderer, search, ORBITINK_ICON(search), focus && selection == 1);
+  screen.frame().hit(toUi(more), ACTION_CONTROL, 0, fui::InputTouch);
+  screen.frame().hit(toUi(search), ACTION_CONTROL, 1, fui::InputTouch);
+
+  // Status filters: three 164 x 76 segments (filter-bg-0..2), the active one in ink.
+  static constexpr StrId LABELS[] = {StrId::STR_BOOKORBIT_STATUS_ALL, StrId::STR_LIBRARY_STATUS_NOT_FINISHED,
+                                     StrId::STR_BOOKORBIT_STATUS_FINISHED};
+  for (int i = 0; i < 3; i++) {
+    const int ref = 26 + 168 * i;
+    const Rect box{r3(ref), r3(130), r3Span(ref, 164), r3Span(130, 76)};
+    const bool active = SETTINGS.libraryHideFinishedBooks == i;
+    if (active)
+      renderer.fillRoundedRect(box.x, box.y, box.width, box.height, kButtonRadius, Color::Black);
+    else
+      renderer.drawRoundedRect(box.x, box.y, box.width, box.height, kFrame, kButtonRadius, true);
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{box.x + r3(5), box.y, box.width - 2 * r3(5), box.height},
+                         r3(174), I18N.get(LABELS[i]), OrbitInkUi::Align::Center, EpdFontFamily::BOLD, !active);
+    const int hitRef = 24 + 168 * i;
+    screen.frame().hit(fui::Rect{static_cast<int16_t>(r3(hitRef)), static_cast<int16_t>(r3(130)),
+                                 static_cast<int16_t>(r3Span(hitRef, 168)), static_cast<int16_t>(r3Span(130, 76))},
+                       ACTION_STATUS, static_cast<int16_t>(i), fui::InputTouch);
+  }
+
+  if (rowCount() == 0) {
+    buildR3EmptyState(screen);
+  } else {
+    // Sort and view row (y 216): the sort label opens the existing sort list; grid and list.
+    const Rect sortBox{r3(24), r3(216), r3Span(24, 330), r3Span(216, 76)};
+    if (focus && selection == 2)
+      renderer.drawRoundedRect(sortBox.x, sortBox.y, sortBox.width, sortBox.height, 2, kButtonRadius, true);
+    drawLucideIcon(renderer, ORBITINK_ICON(sort), r3(24), r3(232));
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(60), r3(216), r3Span(60, 290), r3Span(216, 76)}, r3(260),
+                         sortLabel(), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    screen.frame().hit(toUi(sortBox), ACTION_CONTROL, 2, fui::InputTouch);
+    const bool grid = gridEnabled();
+    const Rect gridBox{r3(366), r3(216), r3Span(366, 76), r3Span(216, 76)};
+    const Rect listBox{r3(452), r3(216), r3Span(452, 76), r3Span(216, 76)};
+    drawSquareAction(renderer, gridBox, ORBITINK_ICON(grid), grid, focus && selection == 3);
+    drawSquareAction(renderer, listBox, ORBITINK_ICON(list), !grid, focus && selection == 4);
+    screen.frame().hit(toUi(gridBox), ACTION_CONTROL, 3, fui::InputTouch);
+    screen.frame().hit(toUi(listBox), ACTION_CONTROL, 4, fui::InputTouch);
+
+    const int navTop = OrbitNavBar::top(renderer);
+    int bounds[4]{};
+    renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
+    screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(r3(304)), static_cast<int16_t>(bounds[1]),
+                                                  static_cast<int16_t>(renderer.getScreenHeight() - navTop),
+                                                  static_cast<int16_t>(bounds[3])});
+    if (grid) {
+      buildR3Grid(screen);
+    } else {
+      fui::ListProps props;
+      props.rowProvider = &LibraryActivity::provideRow;
+      props.rowProviderCtx = this;
+      props.count = static_cast<uint16_t>(rowCount());
+      props.selectedIndex = showSelection ? static_cast<int16_t>(selection - CONTROL_COUNT) : -1;
+      const auto reveal = swipeDelete.reveal(ACTION_DELETE);
+      props.reveal = &reveal;
+      props.action = ACTION_ROW;
+      props.inputMask = fui::InputTouch | fui::InputLongPress;
+      props.iconSize = 28;
+      props.labelText = screen.theme().bodyText;
+      props.labelText.bold = true;
+      props.labelText.maxLines = 1;
+      props.headerText = screen.theme().bodyText;
+      props.headerText.bold = true;
+      props.rtl = I18N.isRightToLeft();
+      configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
+      props.subtitleText.maxLines = 3;
+      listNav.selected = showSelection ? selection - CONTROL_COUNT : -1;
+      listNav.top = topIndex;
+      listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, rowCount(), props);
+      topIndex = listNav.top;
+      {
+        FilenameUiFontScope fonts(uiTarget, renderer);
+        screen.list(props);
+      }
+      queueRecentBadges(props);
+    }
+  }
+
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Library);
+  for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+    screen.frame().hit(toUi(OrbitNavBar::cell(renderer, i)), ACTION_NAV, static_cast<int16_t>(i), fui::InputTouch);
+  }
+}
+
+void LibraryActivity::queueRecentBadges(const fui::ListProps& props) {
   if (sort == Sort::RecentlyRead && !SETTINGS.libraryHideFinishedBooks && listNav.trusts(props.count)) {
     // Use the actual full-row count after layout. The row provider can be
     // called for a clipped preview or a row that never appears at all.
@@ -1473,10 +1705,110 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   }
 }
 
+void LibraryActivity::buildR3EmptyState(UiApp::ScreenType& screen) {
+  // Rendering a failure is not "no books": the subtitle already says what went wrong.
+  if (scanFailed || filterFailed) return;
+  // R3 02-library-empty: the illustration at y 260 under the filters, then the heading,
+  // the explanation and one primary action. A search or status filter offers its reset.
+  const bool narrowed = !query.empty() || SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_ALL;
+  const char* heading = sort == Sort::RecentlyRead && !narrowed ? tr(STR_NO_RECENT_BOOKS) : tr(STR_LIBRARY_NO_BOOKS);
+  const char* explanation = narrowed ? tr(STR_LIBRARY_FILTER_EMPTY_HINT) : tr(STR_LIBRARY_EMPTY_HINT);
+  const char* action = narrowed ? tr(STR_LIBRARY_RESET_FILTER) : tr(STR_LIBRARY_BROWSE_CATALOG);
+  const Rect button = OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(260), ORBITINK_LARGE_ICON(library),
+                                                 heading, explanation, action);
+  if (button.width > 0)
+    screen.frame().hit(toUi(button), ACTION_EMPTY,
+                       static_cast<int16_t>(narrowed ? EMPTY_ACTION_RESET_FILTER : EMPTY_ACTION_CATALOG),
+                       fui::InputTouch);
+}
+
+void LibraryActivity::loadGridPercents() {
+  if (gridPercentPage == gridPageStart) return;
+  gridPercentPage = gridPageStart;
+  const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
+  RecentBook book;
+  for (int slot = 0; slot < GRID_PAGE_MAX; ++slot) {
+    gridPercents[slot] = -1.0f;
+    if (slot >= visible || !readBook(gridPageStart + slot, book)) continue;
+    // Both read one small progress record; neither opens the book.
+    gridPercents[slot] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+                                                                : RecentBookProgress::loadPercent(book);
+  }
+}
+
+void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
+  using namespace OrbitInkTokens;
+  // R3 02-library: 246 x 192 tiles in two columns (x 24 and 282) from y 304. In a tile:
+  // the 108 x 132 cover centred at the top, the title (baseline +153), the author (+176)
+  // and the progress track (x +15, y +184, 216 x 7).
+  const auto dy = [](const int ref) { return r3(304 + ref) - r3(304); };
+  const int tileWidth = r3Span(24, 246);
+  const int tileHeight = r3Span(304, 192);
+  const int coverWidth = r3Span(93, 108);
+  const int coverHeight = r3Span(304, 132);
+  if (coverWidth != gridCoverWidth || coverHeight != gridCoverHeight) {
+    gridCoverWidth = static_cast<int16_t>(coverWidth);
+    gridCoverHeight = static_cast<int16_t>(coverHeight);
+    loadedGridPageStart = -1;
+    nextGridCoverRow = -1;
+  }
+  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
+    gridCovers->invalidate();
+    gridCoversPageStart = gridPageStart;
+  }
+  loadGridPercents();
+  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
+  const int authorFont = renderer.filenameFontId(SMALL_FONT_ID);
+  const int selectedRow = showSelection ? selection - CONTROL_COUNT : -1;
+  const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
+  for (int slot = 0; slot < visible; ++slot) {
+    const int row = gridPageStart + slot;
+    const Rect tile{(slot % 2) ? r3(282) : r3(24), r3(304) + (slot / 2) * tileHeight, tileWidth, tileHeight};
+    if (!readBook(row, rowScratch)) continue;
+    const int coverX = tile.x + (tile.width - coverWidth) / 2;
+    if (drawCoverThumb(rowScratch, coverX, tile.y, coverWidth, coverHeight)) {
+      // R3 outlines every cover (1 px ink), so a white cover keeps its edge.
+      renderer.drawRect(coverX, tile.y, coverWidth, coverHeight, true);
+    } else {
+      // R3 placeholder: the title in capitals at the top, the book mark in the middle and
+      // the author at the bottom of an outlined cover.
+      renderer.fillRect(coverX, tile.y, coverWidth, coverHeight, false);
+      renderer.drawRoundedRect(coverX, tile.y, coverWidth, coverHeight, 1, 2, true);
+      char upper[96];
+      BookOrbitHomeText::copyUppercase(rowScratch.title.c_str(), upper, sizeof(upper));
+      const int line = renderer.getLineHeight(authorFont);
+      OrbitInkUi::drawWrapped(
+          renderer, authorFont, Rect{coverX + r3(5), tile.y + r3(8), coverWidth - 2 * r3(5), 2 * line},
+          tile.y + r3(8) + renderer.getFontAscenderSize(authorFont), line, upper, 2, OrbitInkUi::Align::Center);
+      const auto& mark = ORBITINK_ICON(book);
+      drawLucideIcon(renderer, mark, coverX + (coverWidth - mark.w) / 2, tile.y + (coverHeight - mark.h) / 2 + r3(6));
+      if (!rowScratch.author.empty()) {
+        BookOrbitHomeText::copyUppercase(rowScratch.author.c_str(), upper, sizeof(upper));
+        OrbitInkUi::drawText(renderer, authorFont,
+                             Rect{coverX + r3(3), tile.y + coverHeight - r3(24), coverWidth - 2 * r3(3), r3(20)},
+                             tile.y + coverHeight - r3(8), upper, OrbitInkUi::Align::Center);
+      }
+    }
+    const Rect textBox{tile.x + r3(4), tile.y + dy(133), r3Span(28, 238), dy(28)};
+    OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + dy(153), rowScratch.title.c_str(),
+                         OrbitInkUi::Align::Center, EpdFontFamily::BOLD);
+    if (!rowScratch.author.empty())
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(176), rowScratch.author.c_str(),
+                           OrbitInkUi::Align::Center);
+    if (slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
+      const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
+      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + dy(184), r3Span(39, 216), kTrack},
+                               std::clamp(permille, 0, 1000));
+    }
+    if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
+    screen.frame().hit(toUi(tile), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
+  }
+}
+
 void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int count = rowCount();
-  const int pageCount = (count + GRID_PAGE_SIZE - 1) / GRID_PAGE_SIZE;
+  const int pageCount = (count + gridPageSize() - 1) / gridPageSize();
   const auto title = screen.take(fui::LayoutAnchor::Top,
                                  static_cast<int16_t>(uiTarget.lineHeight(screen.theme().bodyText.font) + GRID_GAP));
   fui::Rect pageIndicator{};
@@ -1497,7 +1829,7 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
   }
 
   const int selectedRow = selection - CONTROL_COUNT;
-  if (selectedRow >= gridPageStart && selectedRow < gridPageStart + GRID_PAGE_SIZE && selectedRow < count &&
+  if (selectedRow >= gridPageStart && selectedRow < gridPageStart + gridPageSize() && selectedRow < count &&
       readBook(selectedRow, rowScratch)) {
     const bool hasProgress = gridProgressRow == selectedRow && RecentBookProgress::hasPercent(gridProgress);
     subtitleScratch.clear();
@@ -1529,7 +1861,7 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
     gridCovers->invalidate();
     gridCoversPageStart = gridPageStart;
   }
-  const int visible = std::min(GRID_PAGE_SIZE, count - gridPageStart);
+  const int visible = std::min(gridPageSize(), count - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {
     const int row = gridPageStart + slot;
     const int col = slot % GRID_COLUMNS;
@@ -1538,28 +1870,8 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
                          static_cast<int16_t>(area.y + line * (cellHeight + GRID_GAP)), cellWidth, cellHeight};
     const int16_t x = static_cast<int16_t>(cell.x + (cell.width - coverWidth) / 2);
     const int16_t y = static_cast<int16_t>(cell.y + (cell.height - coverHeight) / 2);
-    bool drawn = false;
     const bool available = readBook(row, rowScratch);
-    if (available) {
-      const RecentBook* recent = recentBookForPath(rowScratch.path);
-      if (recent && !recent->coverBmpPath.empty()) {
-        const std::string path = UITheme::getCoverThumbPath(recent->coverBmpPath, coverWidth, coverHeight);
-        const uint32_t key = CoverRegionCache::keyFor(path.c_str(), x, y, coverWidth, coverHeight);
-        if (!path.empty() && gridCovers && gridCovers->restore(key)) {
-          drawn = true;
-        } else if (!path.empty()) {
-          // A missing thumbnail fails the open quietly: no exists() probe before it.
-          HalFile file = Storage.open(path.c_str(), O_RDONLY);
-          if (file) {
-            Bitmap bitmap(file);
-            if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0)
-              drawn = renderer.drawBitmap(bitmap, x, y, coverWidth, coverHeight);
-            file.close();
-          }
-          if (drawn && gridCovers) gridCovers->store(key, x, y, coverWidth, coverHeight);
-        }
-      }
-    }
+    const bool drawn = available && drawCoverThumb(rowScratch, x, y, coverWidth, coverHeight);
     if (!drawn) {
       renderer.fillRoundedRect(x, y, coverWidth, coverHeight, GRID_COVER_CORNER_RADIUS, Color::White);
       if (coverWidth >= 36 && coverHeight >= 36)
@@ -1586,7 +1898,7 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
     const int startX = pageIndicator.x + (pageIndicator.width - dotsWidth) / 2;
     for (int page = 0; page < pageCount; ++page) {
       const int x = startX + page * (dotSize + dotGap);
-      if (page == gridPageStart / GRID_PAGE_SIZE)
+      if (page == gridPageStart / gridPageSize())
         renderer.fillRect(x, pageIndicator.y + 4, dotSize, dotSize, true);
       else
         renderer.drawRect(x, pageIndicator.y + 4, dotSize, dotSize, true);
@@ -1594,9 +1906,30 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
   }
 }
 
+bool LibraryActivity::drawCoverThumb(const RecentBook& book, const int x, const int y, const int width,
+                                     const int height) {
+  const RecentBook* recent = recentBookForPath(book.path);
+  if (!recent || recent->coverBmpPath.empty()) return false;
+  const std::string path = UITheme::getCoverThumbPath(recent->coverBmpPath, width, height);
+  if (path.empty()) return false;
+  const uint32_t key = CoverRegionCache::keyFor(path.c_str(), x, y, width, height);
+  if (gridCovers && gridCovers->restore(key)) return true;
+  bool drawn = false;
+  // A missing thumbnail fails the open quietly: no exists() probe before it.
+  HalFile file = Storage.open(path.c_str(), O_RDONLY);
+  if (file) {
+    Bitmap bitmap(file);
+    if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0)
+      drawn = renderer.drawBitmap(bitmap, x, y, width, height);
+    file.close();
+  }
+  if (drawn && gridCovers) gridCovers->store(key, x, y, width, height);
+  return drawn;
+}
+
 void LibraryActivity::loadGridPageCovers() {
   if (!gridEnabled() || gridCoverWidth <= 0 || gridCoverHeight <= 0 || gridPageStart == loadedGridPageStart) return;
-  const int pageEnd = std::min(gridPageStart + GRID_PAGE_SIZE, rowCount());
+  const int pageEnd = std::min(gridPageStart + gridPageSize(), rowCount());
   if (nextGridCoverRow < 0) {
     nextGridCoverRow = gridPageStart;
     gridCoverAdded = false;
@@ -1659,7 +1992,9 @@ void LibraryActivity::render(RenderLock&&) {
   for (int pass = 0; pass < 8; ++pass) {
     renderer.clearScreen();
     const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-    if (mappedInput.hasTouchHardware())
+    if (r3Layout) {
+      // buildR3Screen() draws its own status band, heading and navigation.
+    } else if (mappedInput.hasTouchHardware())
       TouchHeaderBackButton::draw(
           renderer, uiTarget, header, tr(STR_LIBRARY), false,
           3 * HEADER_CONTROL_SIZE + 2 * HEADER_CONTROL_GAP + TouchHeaderBackButton::controlRightInset() + 10);
@@ -1673,6 +2008,14 @@ void LibraryActivity::render(RenderLock&&) {
   }
   uiReady = true;
   if (actionPopup.processRender(renderer, mappedInput)) return;
+  if (r3Layout) {
+    if (pendingCacheDeletedFeedback)
+      GUI.drawPopup(renderer, tr(STR_BOOK_CACHE_DELETED));
+    else
+      renderer.displayBuffer();
+    recentBadgeIdleSince = millis();
+    return;
+  }
   const char* confirmLabel = !mappedInput.hasTouchHardware() && rowCount() == 0 ? ""
                              : selection < CONTROL_COUNT                        ? tr(STR_SELECT)
                                                                                 : tr(STR_OPEN);

@@ -85,6 +85,12 @@ class LibraryActivity final : public Activity {
   int gridProgressRow = -1;
   float gridProgress = -1.0f;
   bool uiReady = false;
+  // The R3 layout: the BookOrbit theme on a touch reader. Fixed for the visit.
+  bool r3Layout = false;
+  // Reading progress of the R3 grid page's books (percent, negative unknown).
+  static constexpr int GRID_PAGE_MAX = 9;
+  float gridPercents[GRID_PAGE_MAX]{};
+  int gridPercentPage = -1;
   bool initialScanPending = false;
   bool confirmLongPressCaptured = false;
   bool ignoreConfirmRelease = false;
@@ -147,9 +153,24 @@ class LibraryActivity final : public Activity {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onControlEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onStatusEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onNavEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onEmptyEvent(const freeink::ui::ActionEvent& event, void* user);
   static void provideRow(void* user, uint16_t row, freeink::ui::ListItem& item);
   void buildListScreen(UiApp::ScreenType& screen);
   void buildGrid(UiApp::ScreenType& screen);
+  // The OrbitInk R3 screen (02-library): status band, heading, status filters, sort and
+  // view row, a two-column cover grid or the list, the main navigation.
+  void buildR3Screen(UiApp::ScreenType& screen);
+  void buildR3Grid(UiApp::ScreenType& screen);
+  void buildR3EmptyState(UiApp::ScreenType& screen);
+  // Queues the finished-badge checks of the recent rows the list just laid out.
+  void queueRecentBadges(const freeink::ui::ListProps& props);
+  void loadGridPercents();
+  // Draws a book's generated cover thumbnail; false when there is none to draw.
+  bool drawCoverThumb(const RecentBook& book, int x, int y, int width, int height);
+  int gridPageSize() const;
+  int gridRows() const;
+  void setGridView(bool grid);
   void loadGridPageCovers();
   bool loadGridCover(int row);
   void loadGridProgress();
