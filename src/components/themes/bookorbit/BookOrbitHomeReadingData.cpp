@@ -78,7 +78,11 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
         snapshot ? static_cast<uint16_t>(std::min<uint32_t>(
                        UINT16_MAX, static_cast<uint32_t>(server.minutes(day)) + daily.pendingMinutes(day)))
                  : daily.minutes(day);
-    const bool read = minutes > 0 || readingHistoryHasDay(stats.readingHistoryAnchorDay, stats.readingHistoryBits, day);
+    // A reading day is a day with at least a minute read, as the week total counts it: a
+    // book opened for a few seconds sets a day bit in global_stats.bin (10 s floor) but
+    // must not start a streak. The bits only stand in when the daily file is missing.
+    const bool read = minutes > 0 || (!daily.isValid() && readingHistoryHasDay(stats.readingHistoryAnchorDay,
+                                                                               stats.readingHistoryBits, day));
 
     // Days only known from the history bits were read for an unknown time.
     uint8_t level = 0;
