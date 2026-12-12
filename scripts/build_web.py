@@ -30,6 +30,9 @@ OUT = os.path.join(ROOT, "src", "network", "html")
 JS_OUT = os.path.join(OUT, "js")
 
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
+# Page heading under the shared "My device" eyebrow.
+HEADINGS = {"runner": "Plugin runner", "home": "Overview", "files": "Library / files", "settings": "Settings",
+            "fonts": "Fonts", "home-pages": "Home screen"}
 PAGES = {
     "runner": ("RunnerPageHtml", "Plugins - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
     "home":     ("HomePageHtml",     "OrbitInk",                   "home",     ""),
@@ -149,10 +152,10 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
     script = f"<script>\n{page_js}\n</script>" if page_js else ""
     values = {
         "title": title, "v": v, "head_extra": head_extra,
-        "styles": page_css, "body": page_html, "script": script,
+        "styles": page_css, "body": page_html, "script": script, "heading": HEADINGS[slug],
         "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "", "cls_homescreen": "",
     }
-    values[f"cls_{active}"] = ' class="active"'
+    values[f"cls_{active}"] = ' aria-current="page"'
     html = minify_html(render(base, values))
     orig, comp = emit_gzip(os.path.join(OUT, f"{ident}.generated.h"), ident, html)
     print(f"{ident:18} {orig:>7}B -> {comp:>6}B gz")

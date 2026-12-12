@@ -115,19 +115,11 @@ h3 {
 .empty { color: var(--label-color); text-align: center; padding: 20px; }
 @media (max-width: 600px) {
         body {
-          padding: 16px 12px 40px;
           font-size: 14px;
         }
         .card {
           padding: 16px;
           margin: 12px 0;
-        }
-        h1 {
-          font-size: 1.5em;
-        }
-        .nav-links a {
-          padding: 7px 14px;
-          font-size: 0.9em;
         }
         .family {
           align-items: flex-start;

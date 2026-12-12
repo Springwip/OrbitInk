@@ -11,19 +11,30 @@
   </style>
 </head>
 <body>
-  <h1><img class="logo-mark" src="/logo.png?v={{ v }}" alt="" /><span class="wordmark">OrbitInk</span></h1>
-
-  <div class="nav-links">
-    <a href="/"{{ cls_home }}>Home</a>
-    <a href="/files"{{ cls_files }}>File Manager</a>
-    <a href="/settings"{{ cls_settings }}>Settings</a>
-    <a href="/fonts"{{ cls_fonts }}>Fonts</a>
-    <a href="/home-pages"{{ cls_homescreen }}>Home Screen</a>
+<nav class="sidebar" aria-label="Portal">
+  <div class="brand-row">
+    <a class="brand" href="/"><img class="logo-mark" src="/logo.png?v={{ v }}" alt="" /><span class="wordmark">ORBITINK</span></a>
+    <button type="button" class="menu-btn" id="navToggle" aria-expanded="false" aria-controls="navList" aria-label="Menu"><span class="ic ic-menu"></span></button>
   </div>
+  <div class="nav-list" id="navList">
+    <p class="brand-sub">Device management</p>
+    <a href="/"{{ cls_home }}><span class="ic ic-home"></span>Overview</a>
+    <a href="/files"{{ cls_files }}><span class="ic ic-library"></span>Library / files</a>
+    <a href="/home-pages"{{ cls_homescreen }}><span class="ic ic-display"></span>Home screen</a>
+    <a href="/fonts"{{ cls_fonts }}><span class="ic ic-font"></span>Fonts</a>
+    <a href="/#diagnostics"><span class="ic ic-diagnostics"></span>Diagnostics</a>
+    <a href="/settings"{{ cls_settings }}><span class="ic ic-settings"></span>Settings</a>
+    <div class="device-chip"><span class="ic ic-success"></span><span><b id="navDevice">OrbitInk</b><small id="navNetwork">Local network</small></span></div>
+  </div>
+</nav>
+<main class="main">
+  <p class="eyebrow">My device</p>
+  <h1 class="page-title">{{ heading }}</h1>
 
 {{ body }}
 
   <p class="footer">OrbitInk &bull; Your reading. In sync.</p>
+</main>
 
 <dialog id="webMessageDialog" class="web-dialog" aria-labelledby="webDialogTitle" aria-describedby="webDialogMessage">
   <form method="dialog">
@@ -37,6 +48,34 @@
 </dialog>
 <div id="webToast" class="toast" role="status" aria-live="polite"></div>
 <script>
+// One /api/status request per page: the sidebar shows the device, pages reuse the result.
+const portalStatus = fetch('/api/status').then(r => {
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  return r.json();
+});
+portalStatus.then(d => {
+  document.getElementById('navDevice').textContent = d.device || 'OrbitInk';
+  document.getElementById('navNetwork').textContent = d.mode === 'AP' ? 'Device hotspot' : 'Local network';
+}, () => {
+  document.getElementById('navNetwork').textContent = 'Connection lost';
+});
+
+const navToggle = document.getElementById('navToggle');
+const navList = document.getElementById('navList');
+function setNavOpen(open) {
+  navToggle.setAttribute('aria-expanded', open);
+  navList.classList.toggle('open', open);
+  navToggle.firstChild.className = 'ic ' + (open ? 'ic-close' : 'ic-menu');
+}
+navToggle.addEventListener('click', () => setNavOpen(navToggle.getAttribute('aria-expanded') !== 'true'));
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && navList.classList.contains('open')) {
+    setNavOpen(false);
+    navToggle.focus();
+  }
+});
+navList.addEventListener('click', e => { if (e.target.closest('a')) setNavOpen(false); });
+
 const webMessageDialog = document.getElementById('webMessageDialog');
 const webDialogTitle = document.getElementById('webDialogTitle');
 const webDialogMessage = document.getElementById('webDialogMessage');

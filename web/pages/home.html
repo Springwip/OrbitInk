@@ -1,61 +1,55 @@
-<div class="overview-head">
-      <p class="eyebrow">My device</p>
-      <h2 class="overview-title">Overview</h2>
-    </div>
-<div class="summary-grid">
-      <div class="summary-card">
-        <span class="summary-label">Battery</span>
-        <span class="summary-value" id="summary-battery">&ndash;</span>
-        <span class="summary-note" id="summary-battery-note"></span>
+<div class="metric-grid">
+      <div class="metric-card">
+        <span class="metric-head"><span class="ic ic-battery-full" id="summary-battery-icon"></span>Battery</span>
+        <span class="metric-value" id="summary-battery">&ndash;</span>
+        <span class="metric-note" id="summary-battery-note"></span>
       </div>
-      <div class="summary-card">
-        <span class="summary-label">Library</span>
-        <span class="summary-value" id="summary-library">&ndash;</span>
-        <span class="summary-note" id="summary-library-note"></span>
+      <div class="metric-card">
+        <span class="metric-head"><span class="ic ic-library"></span>Library</span>
+        <span class="metric-value" id="summary-library">&ndash;</span>
+        <span class="metric-note" id="summary-library-note"></span>
       </div>
-      <div class="summary-card">
-        <span class="summary-label">BookOrbit</span>
-        <span class="summary-value" id="summary-bookorbit">&ndash;</span>
-        <span class="summary-note" id="summary-bookorbit-note"></span>
+      <div class="metric-card">
+        <span class="metric-head"><span class="ic ic-sync"></span>BookOrbit</span>
+        <span class="metric-value" id="summary-bookorbit">&ndash;</span>
+        <span class="metric-note" id="summary-bookorbit-note"></span>
       </div>
     </div>
 <div class="overview-grid">
-<div class="card" id="activity-card">
-      <h2>Recent activity</h2>
-      <p class="card-subtitle">BookOrbit and KOReader sync, newest first</p>
+<section class="card" id="activity-card" aria-labelledby="activity-title">
+      <h2 id="activity-title">Recent activity</h2>
       <div id="activity-rows"><div class="info-row"><span class="label">Loading…</span></div></div>
-    </div>
-<div class="card">
-      <h2>Device Status</h2>
+    </section>
+<section class="card" id="device-card" aria-labelledby="device-title">
+      <h2 id="device-title">Device status</h2>
+      <p class="device-model" id="device-model">&ndash;</p>
+      <p class="device-version">Version &middot; <span id="version">&ndash;</span></p>
+      <a class="device-link" href="/home-pages">Open home screen preview</a>
       <div class="info-row">
         <span class="label">Serial #</span>
         <span class="value" id="serial"></span>
       </div>
       <div class="info-row">
-        <span class="label">Version</span>
-        <span class="value" id="version"></span>
+        <span class="label">Wi-Fi</span>
+        <span class="value" id="wifi-status">&ndash;</span>
       </div>
       <div class="info-row">
-        <span class="label">WiFi Status</span>
-        <span class="status">Connected</span>
-      </div>
-      <div class="info-row">
-        <span class="label">IP Address</span>
+        <span class="label">IP address</span>
         <span class="value" id="ip-address"></span>
       </div>
       <div class="info-row">
-        <span class="label">Free Memory</span>
+        <span class="label">Free memory</span>
         <span class="value" id="free-heap"></span>
       </div>
-    </div>
+    </section>
 </div>
-<div class="card" id="diagnostics-card">
-      <h2>Diagnostics</h2>
+<button type="button" class="export-card" id="diag-report-btn" onclick="generateDiagnosticsReport()"><span class="ic ic-export"></span>Export system report</button>
+<section class="card" id="diagnostics" aria-labelledby="diagnostics-title">
+      <h2 id="diagnostics-title">Diagnostics</h2>
       <div id="diagnostics-rows"><div class="info-row"><span class="label">Loading…</span></div></div>
       <div class="diagnostics-actions">
-        <button class="btn-small btn-add" id="diag-report-btn" onclick="generateDiagnosticsReport()">Generate report</button>
-        <a class="btn-small" id="diag-report-link" href="/api/diagnostics/file?name=report" hidden>Download report</a>
+        <a class="btn-small" id="diag-report-link" href="/api/diagnostics/file?name=report" hidden>Download last report</a>
         <a class="btn-small" id="diag-journal-link" href="/api/diagnostics/file?name=journal" hidden>Download journal</a>
       </div>
       <p class="diagnostics-note">The SD journal is set under Settings, System. Reports are anonymized.</p>
-    </div>
+    </section>

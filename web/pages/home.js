@@ -1,23 +1,20 @@
-async function fetchStatus() {
-      try {
-        const response = await fetch('/api/status');
-        if (!response.ok) {
-          throw new Error('Failed to fetch status: ' + response.status + ' ' + response.statusText);
-        }
-        const data = await response.json();
-        document.getElementById('version').textContent = data.version || 'N/A';
-        document.getElementById('serial').textContent = data.serial || 'N/A';
-        document.getElementById('ip-address').textContent = data.ip || 'N/A';
-        document.getElementById('free-heap').textContent = Number.isFinite(data.freeHeap)
-          ? data.freeHeap.toLocaleString() + ' bytes'
-          : 'N/A';
-      } catch (error) {
-        console.error('Error fetching status:', error);
-      }
+function renderStatus(data) {
+      document.getElementById('device-model').textContent = data.device || 'N/A';
+      document.getElementById('version').textContent = data.version || 'N/A';
+      document.getElementById('serial').textContent = data.serial || 'N/A';
+      document.getElementById('wifi-status').textContent = data.mode === 'AP'
+        ? 'Device hotspot'
+        : 'Connected' + (data.rssi ? ' (' + data.rssi + ' dBm)' : '');
+      document.getElementById('ip-address').textContent = data.ip || 'N/A';
+      document.getElementById('free-heap').textContent = Number.isFinite(data.freeHeap)
+        ? data.freeHeap.toLocaleString() + ' bytes'
+        : 'N/A';
     }
 
-    // Fetch status on page load
-    fetchStatus();
+    portalStatus.then(renderStatus, error => {
+      document.getElementById('device-model').textContent = 'Unavailable';
+      console.error('Error fetching status:', error);
+    });
 
     function batteryUse(b) {
       const rate = (tenths, unit) => (tenths / 10).toFixed(1) + ' %/' + unit;
@@ -103,13 +100,23 @@ async function fetchStatus() {
           when.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     }
 
+    function icon(name) {
+      const i = document.createElement('span');
+      i.className = 'ic ic-' + name;
+      i.setAttribute('aria-hidden', 'true');
+      return i;
+    }
+
     function setSummary(id, value, note) {
       document.getElementById('summary-' + id).textContent = value;
       document.getElementById('summary-' + id + '-note').textContent = note || '';
     }
 
     function renderSummary(d) {
-      setSummary('battery', d.battery.known ? d.battery.percent + ' %' : 'N/A',
+      // Three segments like the device status bar.
+      document.getElementById('summary-battery-icon').className = 'ic ic-battery-' +
+        (!d.battery.known || d.battery.percent >= 67 ? 'full' : d.battery.percent >= 34 ? 'medium' : 'low');
+      setSummary('battery', d.battery.known ? d.battery.percent + '%' : 'N/A',
         d.battery.known && d.battery.awakeTenthsPerHour >= 0
           ? (d.battery.awakeTenthsPerHour / 10).toFixed(1) + ' %/h while reading'
           : '');
@@ -138,20 +145,26 @@ async function fetchStatus() {
         return;
       }
       rows.replaceChildren(...recent.map(entry => {
+        const ok = syncSucceeded(entry.result);
+        const label = syncRouteLabel(entry);
         const row = document.createElement('div');
         row.className = 'activity-row';
         const text = document.createElement('div');
+        text.className = 'activity-text';
         const title = document.createElement('span');
         title.className = 'activity-title';
-        title.textContent = syncRouteLabel(entry);
-        const detail = document.createElement('span');
-        detail.className = 'activity-detail' + (syncSucceeded(entry.result) ? '' : ' failed');
-        detail.textContent = syncResultLabel(entry.result);
-        text.append(title, detail);
+        title.textContent = label;
+        text.append(title);
+        if (!ok) {
+          const detail = document.createElement('span');
+          detail.className = 'activity-detail';
+          detail.textContent = 'Failed: ' + syncResultLabel(entry.result);
+          text.append(detail);
+        }
         const time = document.createElement('span');
         time.className = 'activity-time';
         time.textContent = syncTime(entry.utc);
-        row.append(text, time);
+        row.append(icon(!ok ? 'error' : label === 'Reading statistics' ? 'stats' : 'sync'), text, time);
         return row;
       }));
     }
@@ -200,7 +213,7 @@ async function fetchStatus() {
         window.location.href = document.getElementById('diag-report-link').href;
       } catch (error) {
         console.error('Error generating the report:', error);
-        alert('The report could not be generated. Check the SD card.');
+        showWebAlert('The report could not be generated. Check the SD card.');
       } finally {
         button.disabled = false;
       }
