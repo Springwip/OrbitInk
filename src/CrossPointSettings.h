@@ -379,8 +379,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   // UI Theme. Raw values are persisted in settings; keep existing values stable.
   // Stored values. 2 (Lyra 3 Covers), 3 (RoundedRaff), 4 (Lyra Carousel), 6 (Dashboard)
-  // and 7 (Cover Grid) belonged to removed themes and must not be reused, since an
-  // older firmware would read them as those themes.
+  // and 7 (Cover Grid) belonged to removed themes: they load as BOOKORBIT and must not
+  // be reused, since an older firmware would read them as those themes.
   enum UI_THEME { CLASSIC = 0, LYRA = 1, MINIMAL = 5, BOOKORBIT = 8, UI_THEME_COUNT = 9 };
   static constexpr bool isRetiredUiTheme(const uint8_t value) {
     return value == 2 || value == 3 || value == 4 || value == 6 || value == 7;
@@ -667,7 +667,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
   // UI Theme
-  uint8_t uiTheme = LYRA;
+  uint8_t uiTheme = BOOKORBIT;  // New installs start on the OrbitInk (BookOrbit) theme.
   uint8_t swapLibraryFileBrowser = 0;
   bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL; }
   bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }

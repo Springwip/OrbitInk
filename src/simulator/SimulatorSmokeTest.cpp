@@ -6300,6 +6300,56 @@ class SimulatorSmokeTest {
   // check removes, damages and restores it to prove the Lexend Deca fallback.
   // Fresh installs start on the OrbitInk (BookOrbit) theme and removed themes load as it;
   // the rest of this flow was written for the former Lyra default, so it then uses Lyra.
+  void verifyThemeDefaultsAndUseLyra() {
+    constexpr char marker[] = "/.crosspoint/smoke-theme-default.done";
+    if (!Storage.exists(marker)) {
+      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
+        fail("Fresh settings did not default to the OrbitInk theme (%u)", static_cast<unsigned>(SETTINGS.uiTheme));
+      if (!Storage.writeFile(marker, "1")) fail("Cannot write the theme default marker");
+    }
+    JsonDocument saved;
+    SETTINGS.toJson(saved);
+    for (uint8_t value = 0; value < CrossPointSettings::UI_THEME_COUNT; ++value) {
+      JsonDocument doc;
+      doc.set(saved);
+      doc["uiTheme"] = value;
+      SETTINGS.fromJson(doc.as<JsonVariantConst>());
+      const uint8_t expected = CrossPointSettings::isRetiredUiTheme(value) ? CrossPointSettings::BOOKORBIT : value;
+      if (SETTINGS.uiTheme != expected)
+        fail("Stored theme %u loaded as %u, expected %u", static_cast<unsigned>(value),
+             static_cast<unsigned>(SETTINGS.uiTheme), static_cast<unsigned>(expected));
+    }
+    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    // Full load path: a settings file left by a build with Lyra Carousel moves
+    // to OrbitInk, is saved again, and the carousel snapshots are deleted.
+    {
+      RenderLock lock;
+      const char* caches[] = {"/.crosspoint/home_carousel_cache_0.bin", "/.crosspoint/home_carousel_cache_2.bin",
+                              "/.crosspoint/home_carousel_cache.tmp"};
+      for (const char* path : caches)
+        if (!Storage.writeFile(path, "frame")) fail("Cannot write carousel cache fixture %s", path);
+      SETTINGS.uiTheme = 4;  // Former Lyra Carousel value.
+      if (!SETTINGS.saveToFile()) fail("Cannot save settings with a removed theme");
+      SETTINGS.uiTheme = CrossPointSettings::LYRA;
+      if (!SETTINGS.loadFromFile()) fail("Settings with a removed theme did not load");
+      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
+        fail("Removed theme file loaded as %u, expected OrbitInk", static_cast<unsigned>(SETTINGS.uiTheme));
+      for (const char* path : caches)
+        if (Storage.exists(path)) fail("Carousel cache %s survived the theme migration", path);
+      SETTINGS.uiTheme = 0;
+      if (!SETTINGS.loadFromFile() || SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
+        fail("Migrated theme was not saved back to the settings file");
+    }
+    {
+      RenderLock lock;
+      SETTINGS.uiTheme = CrossPointSettings::LYRA;
+      UITheme::getInstance().reload();
+      if (!SETTINGS.saveToFile()) fail("Cannot save the smoke test theme");
+    }
+    activityManager.goHome();
+    LOG_INF("SMOKE", "OrbitInk theme default and removed-theme migration passed");
+  }
+
   void verifyBitterSdPack() {
     namespace fs = std::filesystem;
     RenderLock lock;
@@ -9336,6 +9386,7 @@ class SimulatorSmokeTest {
     switch (step) {
       case SmokeStep::Start:
         LOG_INF("SMOKE", "Starting simulator smoke test");
+        verifyThemeDefaultsAndUseLyra();
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DICTIONARY_HINTS")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };

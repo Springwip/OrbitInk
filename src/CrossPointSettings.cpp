@@ -48,6 +48,26 @@ void readAndValidate(FsFile& file, uint8_t& member, const uint8_t maxValue) {
 }
 
 namespace {
+
+// Set when a removed theme is migrated during load. The Lyra Carousel theme
+// left one full-frame snapshot per recent book on the card; nothing reads
+// them any more, so they are deleted once, right after the migration.
+// Firmware that still has the carousel rebuilds them on demand after a rollback.
+bool retiredThemeCleanupPending = false;
+
+void removeRetiredThemeCaches() {
+  retiredThemeCleanupPending = false;
+  char path[56];
+  for (int i = 0; i < 8; ++i) {  // The carousel kept at most 3.
+    snprintf(path, sizeof(path), "/.crosspoint/home_carousel_cache_%d.bin", i);
+    if (Storage.exists(path)) Storage.remove(path);
+  }
+  for (const char* legacy : {"/.crosspoint/home_carousel_cache.bin", "/.crosspoint/home_carousel_cache.tmp"}) {
+    if (Storage.exists(legacy)) Storage.remove(legacy);
+  }
+  LOG_INF("CPS", "Removed theme caches deleted");
+}
+
 constexpr uint8_t SETTINGS_FILE_VERSION = 2;
 // Which numbering the saved BookOrbit Sync shortcuts use (see SHORT_PWRBTN::BOOKORBIT_SYNC).
 // Absent from files written up to v1.6.0+bookorbit.2. Bump it, and give the previous
@@ -717,6 +737,14 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       value = 0;
       needsResave = true;
     }
+    if (info.valuePtr == &CrossPointSettings::uiTheme && isRetiredUiTheme(value)) {
+      // A removed theme (Lyra 3 Covers, RoundedRaff, Lyra Carousel, Dashboard,
+      // Cover Grid) moves to the OrbitInk (BookOrbit) theme, never to the default.
+      LOG_INF("CPS", "Removed theme %u replaced by the OrbitInk theme", static_cast<unsigned>(value));
+      value = BOOKORBIT;
+      needsResave = true;
+      retiredThemeCleanupPending = true;
+    }
     if (strcmp(info.key, "sdFontSizeRange") == 0 && value == SD_FONT_RANGE_NO_EMOJI_LEGACY) {
       value = SD_FONT_RANGE_ALL;
       needsResave = true;
@@ -1168,6 +1196,7 @@ bool CrossPointSettings::loadFromFile() {
         }
       }
       migrateLanguageBinaryFile();
+      if (result && retiredThemeCleanupPending) removeRetiredThemeCaches();
       return result ? JsonLoadStatus::Loaded : JsonLoadStatus::Failed;
     }
     return JsonLoadStatus::MissingOrEmpty;
@@ -1191,6 +1220,7 @@ bool CrossPointSettings::loadFromFile() {
   if (Storage.exists(SETTINGS_FILE_BIN)) {
     if (loadFromBinaryFile()) {
       applyLegacyStatusBarSettings(*this);
+      if (retiredThemeCleanupPending) removeRetiredThemeCaches();
       bottomReaderStatusBar = migrateBottomStatusBar(
           {statusBarChapterPageCount != 0, stablePageNumbers != 0, statusBarBookProgressPercentage != 0, statusBarTitle,
            statusBarTimeLeft, statusBarBattery != 0, statusBarBookPercentageFormat, statusBarProgressBar,
@@ -1319,10 +1349,14 @@ bool CrossPointSettings::loadFromBinaryFile() {
       // values that were briefly assigned to themes that are not currently
       // exposed) may be on disk. Map anything outside the active theme count
       // to LYRA so the migration is deterministic instead of leaning on
-      // readAndValidate's no-op-on-invalid behaviour.
+      // readAndValidate's no-op-on-invalid behaviour. Removed themes become
+      // the OrbitInk (BookOrbit) theme.
       uint8_t rawTheme = LYRA;
       serialization::readPod(inputFile, rawTheme);
-      uiTheme = (rawTheme < UI_THEME_COUNT) ? rawTheme : static_cast<uint8_t>(LYRA);
+      if (isRetiredUiTheme(rawTheme)) retiredThemeCleanupPending = true;
+      uiTheme = isRetiredUiTheme(rawTheme)    ? static_cast<uint8_t>(BOOKORBIT)
+                : (rawTheme < UI_THEME_COUNT) ? rawTheme
+                                              : static_cast<uint8_t>(LYRA);
     }
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);
