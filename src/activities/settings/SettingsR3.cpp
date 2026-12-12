@@ -155,7 +155,7 @@ void SettingsActivity::renderR3Root() {
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeading(renderer, tr(STR_SETTINGS_TITLE), tr(STR_SETTINGS_R3_SUBTITLE));
 
-  const int navTop = returnToParentOnClose ? renderer.getScreenHeight() : OrbitNavBar::top(renderer);
+  const int navTop = OrbitNavBar::top(renderer);
   for (int row = 0; row < kRowCount; row++) {
     const int top = rowTop(row);
     if (top + r3(kRowStep) > navTop) break;
@@ -175,8 +175,9 @@ void SettingsActivity::renderR3Root() {
                                kButtonRadius, true);
     }
   }
-  // Opened from the reader's panel, Settings is a step of reading: no main navigation there.
-  if (!returnToParentOnClose) OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Settings);
+  // The main navigation is always there, also when Settings opened over another screen (the
+  // quick menu, the reader): Back still returns to that screen.
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Settings);
   renderer.displayBuffer();
 }
 
@@ -187,7 +188,7 @@ bool SettingsActivity::handleR3RootInput() {
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     r3FocusVisible = false;
-    if (!returnToParentOnClose && y >= OrbitNavBar::top(renderer)) {
+    if (y >= OrbitNavBar::top(renderer)) {
       for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
         if (!inside(OrbitNavBar::cell(renderer, i), x, y)) continue;
         switch (static_cast<OrbitNavBar::Destination>(i)) {
