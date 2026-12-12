@@ -524,6 +524,10 @@ static bool silentRestartToHome(const uint32_t payload, const char* const descri
 
 bool silentRestart() { return silentRestartToHome(0, "target=home"); }
 
+bool silentRestartToLanding(const SilentLanding landing) {
+  return silentRestartToHome(static_cast<uint32_t>(landing), "target=home landing");
+}
+
 bool restartToHomeAfterStorageHandoff() { return silentRestartToHome(0, "target=home after storage handoff", true); }
 
 void armSilentRestartReaderPageBuild(const std::string& bookPath, const uint16_t spineIndex, const uint16_t targetPage,
@@ -2043,6 +2047,12 @@ void setup() {
       LOG_ERR("MAIN", "Minimal network boot target failed; returning home");
       silentRestart();
     }
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Library)) {
+    activityManager.goToLibrary();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
+    activityManager.goToSettings();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              APP_STATE.pendingOverlayResume.returnsToBookList()) {
     if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {

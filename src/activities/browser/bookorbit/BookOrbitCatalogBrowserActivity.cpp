@@ -118,6 +118,12 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
 
   selectorIndex = 0;
   navLevel = NavLevel::Root;
+  r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+  rootAllCategories = false;
+  r3Focus = 0;
+  r3FocusVisible = false;
+  exitLanding = 0;
+  recentShelf.clear();
   bookList.local = false;
   bookList.onDeviceFiles = false;
   localOnDeviceCount = -1;
@@ -161,12 +167,14 @@ void BookOrbitCatalogBrowserActivity::onExit() {
   window.rows().clear();
   if (bookList.onDeviceFiles) BookOrbitLocalBooks::clear();
 
+  // The R3 navigation may have picked Library or Settings: the restart lands there.
+  const auto landing = static_cast<SilentLanding>(exitLanding);
   if (WiFi.getMode() != WIFI_MODE_NULL) {
     WiFi.disconnect(false);
     delay(30);
-    silentRestart();
+    silentRestartToLanding(landing);
   } else if (networkBoot) {
-    silentRestart();
+    silentRestartToLanding(landing);
   }
 }
 
@@ -333,10 +341,14 @@ bool BookOrbitCatalogBrowserActivity::loadRoot(const bool allowNetwork) {
   if (localOnDeviceCount < 0) localOnDeviceCount = static_cast<int>(BookOrbitLocalBooks::count());
   localInProgressCount = BookOrbitCatalogRows::collectInProgress(nullptr);
 
+  // The R3 shelf: from the list cache, or fetched with the rest of a network root load.
+  if (r3Layout) loadRecentShelf(allowNetwork);
+
   RenderLock lock(*this);  // the render task draws the rows replaced here
   startListing(sections.size() + BookOrbitCatalogRows::ROOT_EXTRA_ROWS);
   listFreedForDownload = false;
   BookOrbitCatalogRows::appendRoot(window.rows(), sections, counts, localOnDeviceCount, localInProgressCount);
+
   // Search heads the screen, but Confirm on entry still opens the first section, as
   // before Search moved up: Up reaches it.
   if (window.end() > 1) selectorIndex = 1;
@@ -619,7 +631,11 @@ void BookOrbitCatalogBrowserActivity::restoreBookListAfterDownload() {
 }
 
 void BookOrbitCatalogBrowserActivity::navigateBack() {
-  if (navLevel == NavLevel::Root) {
+  if (navLevel == NavLevel::Root && rootAllCategories) {
+    // Back from the full root list returns to the R3 cards.
+    rootAllCategories = false;
+    requestUpdate();
+  } else if (navLevel == NavLevel::Root) {
     leaveCatalog();
   } else if (navLevel == NavLevel::Books && bookList.fromFacet) {
     reopenListing(NavLevel::FacetList, facetList.page, facetList.selectorIndex, facetList.topIndex);
@@ -819,6 +835,10 @@ void BookOrbitCatalogBrowserActivity::loop() {
 
   switch (state) {
     case BrowserState::ERROR:
+      if (r3RootShown()) {
+        handleR3RootInput(backRequested);
+        return;
+      }
       if (backRequested) handleErrorBack();
       return;
     case BrowserState::NOTICE: {
@@ -835,6 +855,10 @@ void BookOrbitCatalogBrowserActivity::loop() {
       if (backRequested) leaveCatalog();
       return;
     case BrowserState::BROWSING:
+      if (r3RootShown()) {
+        handleR3RootInput(backRequested);
+        return;
+      }
       handleBrowsingInput(backRequested);
       return;
     case BrowserState::DOWNLOADING:
@@ -1627,6 +1651,10 @@ std::string BookOrbitCatalogBrowserActivity::headerTitle() const {
 
 void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (r3RootShown()) {
+    renderR3Root();
+    return;
+  }
 
   const bool listOptionsShown = listOptionsAvailable();
   const std::string title = headerTitle();
