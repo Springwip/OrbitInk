@@ -7,6 +7,7 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SettingsActivity.h"
+#include "UpdatesR3.h"
 #include "activities/ActivityManager.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -104,6 +105,7 @@ void SettingsActivity::openR3Row(const int row) {
   if (row == RowDiagnostics) {
     openSubmenu(SettingAction::SystemDiagnostics);
   } else if (row == RowAbout) {
+    r3UpdatesList = false;
     openSubmenu(SettingAction::SystemFirmware);
   } else {
     // Start on the first real row: the R3 category view has no tab band to focus.
@@ -249,6 +251,85 @@ bool SettingsActivity::handleR3RootInput() {
   buttonNavigator.onRelease(previousButtons, [this] {
     if (r3FocusVisible) r3RootFocus = ButtonNavigator::previousIndex(r3RootFocus, kRowCount);
     r3FocusVisible = true;
+    requestUpdate();
+  });
+  return true;
+}
+
+bool SettingsActivity::r3UpdatesShown() const {
+  return r3Layout && !r3RootShown && !r3UpdatesList && r3OpenRow == RowAbout &&
+         activeSubmenu == SettingAction::SystemFirmware && parentSubmenu == SettingAction::None;
+}
+
+bool SettingsActivity::r3StepBack() {
+  if (r3Layout && r3UpdatesList && r3OpenRow == RowAbout && activeSubmenu == SettingAction::SystemFirmware) {
+    r3UpdatesList = false;
+    requestUpdate();
+    return true;
+  }
+  if (!r3BackReturnsToRoot()) return false;
+  showR3Root();
+  return true;
+}
+
+void SettingsActivity::runFirmwareEntry(const StrId nameId) {
+  for (int i = 0; i < settingsCount; i++) {
+    if ((*currentSettings)[i].nameId != nameId) continue;
+    selectedSettingIndex = i + 1;
+    // The same path as the row in the list: the channel picker, the online or SD update,
+    // or the previous-version check.
+    toggleCurrentSetting();
+    requestUpdate();
+    return;
+  }
+  LOG_ERR("SET", "Firmware entry %d missing", static_cast<int>(nameId));
+}
+
+bool SettingsActivity::handleR3UpdatesInput() {
+  if (!r3UpdatesShown()) return false;
+  int x = 0;
+  int y = 0;
+  if (mappedInput.wasScreenTapped(x, y)) {
+    switch (UpdatesR3::hitTest(renderer, x, y, false, true)) {
+      case UpdatesR3::Hit::Back:
+        showR3Root();
+        break;
+      case UpdatesR3::Hit::More:
+        r3UpdatesList = true;
+        selectedSettingIndex = 0;
+        showSettingSelection = false;
+        topIndex = 0;
+        requestUpdate();
+        break;
+      case UpdatesR3::Hit::Channel:
+        runFirmwareEntry(StrId::STR_UPDATE_CHANNEL);
+        break;
+      case UpdatesR3::Hit::Previous:
+      case UpdatesR3::Hit::Rollback:
+        runFirmwareEntry(StrId::STR_FIRMWARE_ROLLBACK);
+        break;
+      case UpdatesR3::Hit::Check:
+        runFirmwareEntry(StrId::STR_CHECK_UPDATES);
+        break;
+      default:
+        break;
+    }
+    return true;
+  }
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+    showR3Root();
+    return true;
+  }
+  if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    runFirmwareEntry(StrId::STR_CHECK_UPDATES);
+    return true;
+  }
+  // Down shows the full firmware list (SD card update, release notes, About).
+  const auto down = mappedInput.menuButton(MappedInputManager::Button::Down);
+  buttonNavigator.onRelease({down, down}, [this] {
+    r3UpdatesList = true;
+    selectedSettingIndex = 1;
+    showSettingSelection = true;
     requestUpdate();
   });
   return true;

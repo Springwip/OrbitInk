@@ -34,6 +34,7 @@
 #include "OrphanCachesActivity.h"
 #include "SyncCheckActivity.h"
 #include "SyncHistoryActivity.h"
+#include "UpdatesR3.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
@@ -1357,11 +1358,12 @@ void SettingsActivity::loop() {
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
   if (handleR3RootInput()) return;
+  if (handleR3UpdatesInput()) return;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, headerTitle())) {
-    if (r3BackReturnsToRoot()) {
-      showR3Root();
+    if (r3StepBack()) {
+      // handled
     } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
@@ -1398,10 +1400,7 @@ void SettingsActivity::loop() {
       closeRootSettings();
       return;
     }
-    if (r3BackReturnsToRoot()) {
-      showR3Root();
-      return;
-    }
+    if (r3StepBack()) return;
     if (activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
@@ -1543,8 +1542,8 @@ bool SettingsActivity::handleHomeGesture() {
     onGoHome();
   } else if (optionPopup.isActive()) {
     optionPopup.dismiss(mappedInput, [this] { requestUpdate(); });
-  } else if (r3BackReturnsToRoot()) {
-    showR3Root();
+  } else if (r3StepBack()) {
+    // handled
   } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
     closeSubmenu();
     requestUpdate();
@@ -2294,6 +2293,16 @@ void SettingsActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
   if (r3RootShown) {
     renderR3Root();
+    return;
+  }
+  if (r3UpdatesShown()) {
+    renderer.clearScreen();
+    std::string channel;
+    for (const auto& setting : systemFirmwareSettings) {
+      if (setting.nameId == StrId::STR_UPDATE_CHANNEL) channel = settingValueText(setting);
+    }
+    UpdatesR3::draw(renderer, channel.c_str(), nullptr, true);
+    renderer.displayBuffer();
     return;
   }
 

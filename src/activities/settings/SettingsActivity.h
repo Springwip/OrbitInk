@@ -395,6 +395,13 @@ class SettingsActivity final : public Activity {
   // Whether Back (or the header) on the current view goes back to the category rows.
   bool r3BackReturnsToRoot() const;
   const char* headerTitle() const;
+  // R3 About opens the Updates screen (11-firmware); its header action shows the full list.
+  bool r3UpdatesList = false;
+  bool r3UpdatesShown() const;
+  bool handleR3UpdatesInput();
+  void runFirmwareEntry(StrId nameId);
+  // Back, the header arrow or Home on an R3 view: Updates list -> Updates, category -> rows.
+  bool r3StepBack();
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

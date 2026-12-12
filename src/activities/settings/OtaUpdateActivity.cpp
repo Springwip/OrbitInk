@@ -9,6 +9,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "UpdatesR3.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "components/CompactHeader.h"
 #include "components/TouchActionButtons.h"
@@ -121,6 +122,19 @@ void OtaUpdateActivity::onExit() {
 }
 
 void OtaUpdateActivity::render(RenderLock&&) {
+  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
+    // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
+    renderer.clearScreen();
+    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_CANDIDATES),
+                              tr(STR_UPDATE_CHANNEL_MANUAL)};
+    const uint8_t channel = SETTINGS.otaIncludePrereleases < 3 ? SETTINGS.otaIncludePrereleases : 0;
+    char error[160];
+    snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
+             tr(STR_UPDATES_R3_NOTHING_INSTALLED));
+    UpdatesR3::draw(renderer, channels[channel], error, false);
+    renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+    return;
+  }
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const int pageWidth = safe.width;
@@ -294,6 +308,26 @@ void OtaUpdateActivity::loop() {
       finish();
     }
 
+    return;
+  }
+
+  if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
+    int x = 0;
+    int y = 0;
+    if (mappedInput.wasScreenTapped(x, y)) {
+      const auto hit = UpdatesR3::hitTest(renderer, x, y, true, false);
+      if (hit == UpdatesR3::Hit::Retry) {
+        onWifiSelectionComplete(hasActiveWifiConnection());
+      } else if (hit == UpdatesR3::Hit::Back) {
+        finish();
+      }
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      onWifiSelectionComplete(hasActiveWifiConnection());
+      return;
+    }
+    if (mappedInput.wasPressed(MappedInputManager::Button::Back)) finish();
     return;
   }
 
