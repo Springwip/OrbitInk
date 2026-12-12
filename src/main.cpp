@@ -478,6 +478,40 @@ const char* wakeupRouteName(const HalGPIO::WakeupReason reason) {
   }
 }
 
+// The wake route a silent restart reports in the diagnostics journal and power.csv:
+// these restarts are the firmware's own (memory reclaim, network boots), not wakes.
+static const char* silentRestartRouteName(const uint32_t target) {
+  switch (target) {
+    case 0:
+      return "RestartHome";
+    case 1:
+      return "RestartReader";
+    case static_cast<uint32_t>(NetworkBootTarget::OTA):
+      return "RestartOTA";
+    case static_cast<uint32_t>(NetworkBootTarget::OPDS):
+      return "RestartOPDS";
+    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC):
+    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH):
+      return "RestartKOReader";
+    case static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER):
+      return "RestartTransfer";
+    case static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS):
+    case static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS):
+    case static_cast<uint32_t>(NetworkBootTarget::PLUGINS):
+      return "RestartDownloads";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC):
+      return "RestartSync";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD):
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG):
+      return "RestartCatalog";
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH):
+    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_SHELVES):
+      return "RestartHomeRefresh";
+    default:
+      return "Restart";
+  }
+}
+
 void logMemoryStats(const char* phase) {
 #if defined(BOARD_HAS_PSRAM)
   LOG_INF("MEM", "%s: heap free=%u total=%u min=%u maxAlloc=%u psram free=%u total=%u min=%u maxAlloc=%u", phase,
@@ -577,6 +611,9 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   if (target == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC)) renderer.clearScreen();
   GUI.drawPopup(renderer, tr(STR_LOADING));
   delay(50);
+  // Logged before the flush below so the journal says why the next boot is a SW reset.
+  LOG_INF("DIAG", "Silent restart to %s (payload 0x%08lx)", silentRestartRouteName(target),
+          static_cast<unsigned long>(payload));
   // The last popup can read SD fonts. Flush after it, while rendering is
   // quiescent; a successfully detached USB volume must never be reopened here.
   DiagnosticsLog::flush();
@@ -1535,6 +1572,8 @@ static bool shouldSyncBookOrbitBeforeSleep() {
 // The caller sets the token. requireFlush: give up, clearing the token, when the SD card
 // cannot be flushed first, as restartWithSilentToken() does.
 static bool restartForSleepSync(const bool requireFlush) {
+  // Keep the lines that explain this restart: the journal is otherwise lost with RAM.
+  DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     LOG_ERR("SLP", "SD card not flushed before the BookOrbit sleep sync restart");
     if (requireFlush) {
@@ -1560,6 +1599,9 @@ static bool restartForSleepSync(const bool requireFlush) {
 // card could not be flushed, and the device then sleeps without the sync.
 static void restartIntoSleepSync(const bool powerHeldAtSleep, const bool isQuickResumeSleep) {
   LOG_INF("SLP", "Restarting into the BookOrbit sleep sync");
+  // The sleep starts now for the power journal: a wake during the sync restarts the
+  // device without ever reaching powerDownForDeepSleep(), and would leave no sleep row.
+  Diagnostics::recordSleep();
   // The light goes out with the sleep screen, not once the sync is over.
   Frontlight.setOn(false);
   clearSilentRestartReaderPageBuild();
@@ -1814,7 +1856,14 @@ void setup() {
     const unsigned yoe = year - era * 400;
     const unsigned doy = (153 * (rtcMonth + (rtcMonth > 2 ? -3 : 9)) + 2) / 5 + rtcDay - 1;
     const int64_t days = era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-    trustedtime::adopt(days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond);
+    const int64_t rtcEpoch = days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond;
+    // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
+    // 0.1.0-alpha.1): adopt() keeps the later of the two, so this line says which one ran
+    // ahead across the sleep or restart that preceded this boot.
+    const int64_t systemEpoch = static_cast<int64_t>(time(nullptr));
+    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s), reset %s", (long long)systemEpoch,
+            (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch), resetReasonName(rawResetReason));
+    trustedtime::adopt(rtcEpoch);
   }
 #endif
   trustedtime::init();
@@ -1903,7 +1952,10 @@ void setup() {
 #endif
   mirrorWakeShortPressToNvs();
   // Needs SETTINGS for the clock's UTC offset, so it cannot run any earlier.
-  Diagnostics::recordStart(sleepSyncBoot ? "SleepSync" : wakeupRouteName(wakeupReason));
+  Diagnostics::recordStart(sleepSyncBoot                             ? "SleepSync"
+                           : isSleepSyncWake                         ? "SleepSyncWake"
+                           : (isSilentReboot && isValidSilentTarget) ? silentRestartRouteName(snapshotTarget)
+                                                                     : wakeupRouteName(wakeupReason));
   const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
   I18N.begin(SETTINGS.languageCode, SETTINGS.languageCacheGeneration);
   HyphenationPackStore::begin();
