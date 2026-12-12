@@ -195,6 +195,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme on touch, Settings opens on seven categories (R3): Display,
+  Reading, Controls, BookOrbit, System, Diagnostics and About (firmware and updates), with
+  the navigation bar. Each opens its existing list under its own title, and Back returns to
+  the categories. Every setting stays where it was; other themes keep the four tabs.
 - With the BookOrbit theme on touch, bookmarks and clippings share one R3 Annotations screen
   with a tab for each: chapter, position and text on each row, a tap opens the book there,
   a long press deletes, and Return to book goes straight back to the page.

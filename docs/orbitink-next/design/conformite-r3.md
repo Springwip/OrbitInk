@@ -29,7 +29,8 @@ validation matérielle.
 | 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 02468a6 |
 | 05 | Panneau de lecture (A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | c6086cf |
 | 06 | Dictionnaire (définition, entrée longue, indexation terminée, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 2091fd7 |
-| 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 07 | Réglages, racine (7 catégories, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; listes de réglages inchangées | (ce lot) |
+| 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
@@ -343,3 +344,51 @@ Coût mesuré (A4, firmware.bin) : 6 244 272 o (+4 928 o, dont l'illustration su
 
 À valider sur appareil : saut exact au signet / à l'extrait, appui long pour supprimer,
 rafraîchissement au changement d'onglet.
+
+### 07 — Réglages
+
+Captures : `docs/orbitink-next/images/r3/07-settings-*.png` (maquette R3 / avant / après,
+simulateur). Thème BookOrbit sur liseuse tactile en portrait : Réglages s'ouvre sur les sept
+catégories R3 (titre « Réglages », sous-titre « Personnalisation », rangées icône / titre /
+sous-titre / chevron / filet aux coordonnées du JSON, barre de navigation avec Réglages
+actif). Thèmes hérités, liseuses à boutons et paysage : les quatre onglets, inchangés.
+
+Correspondance des catégories (aucun réglage retiré, aucun déplacé) :
+
+| Rangée R3 | Ouvre |
+|---|---|
+| Affichage | onglet Affichage |
+| Lecture | onglet Lecteur |
+| Commandes | onglet Commandes |
+| BookOrbit | écran des réglages BookOrbit (compte, serveur, synchro) |
+| Système | onglet Système complet (toutes ses entrées, y compris firmware) |
+| Diagnostics | sous-menu Système > Diagnostics |
+| À propos | nouvelle liste : Rechercher une mise à jour, Canal, Mise à jour par carte SD, Version précédente, Notes de version, À propos |
+
+Actions : toucher une rangée ou Confirmer ouvre la catégorie ; Retour (bouton, flèche de
+l'en-tête ou touche Accueil) depuis la liste d'une catégorie revient aux catégories, sur la
+rangée d'où l'on vient ; Retour depuis les catégories ferme Réglages comme avant. Les
+sous-menus gardent leur retour habituel vers leur liste parente. La barre de navigation
+mène à Accueil, Bibliothèque et Catalogue (réglages enregistrés avant de partir).
+
+Écarts justifiés :
+
+1. **Listes des catégories au style actuel** : R3 ne dessine que la racine (« Category rows
+   preserve every existing setting in subsections »). L'en-tête prend le nom de la catégorie,
+   la bande d'onglets disparaît ; les rangées, valeurs, interrupteurs et fenêtres de choix
+   sont ceux d'avant, pour ne rien perdre ni casser. Leur mise au style R3 relève de la
+   revue graphique globale.
+2. **Firmware présent deux fois** : les entrées firmware restent dans Système (chemins
+   connus, tests de fumée) et sont regroupées sous À propos comme le veut R3.
+3. **Pas de barre de navigation quand Réglages s'ouvre depuis le panneau de lecture**
+   (règle R3 : jamais de navigation principale dans le lecteur) ; Retour y revient au panneau.
+4. **Focus boutons** : contour autour de la rangée choisie, seulement après un appui sur un
+   bouton physique ; un toucher n'ouvre pas la catégorie avec une ligne surlignée.
+5. **Gauche / Droite** dans une catégorie passent encore d'un onglet à l'autre (Affichage,
+   Lecture, Commandes, Système), comme avant ; le titre suit.
+
+Coût mesuré (A4, firmware.bin) : 6 248 672 o (+4 400 o), RAM statique +24 o, réserve OTA
+304 928 o (plancher 300 Ko : voir la décision en attente sur la place en flash).
+
+À valider sur appareil : temps d'ouverture de Réglages (une page de moins à dessiner
+qu'avant), retour depuis chaque catégorie, sortie par la barre de navigation.
