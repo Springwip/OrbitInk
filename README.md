@@ -34,6 +34,32 @@ merged with the owner's explicit approval.
 | `beta` | Experimental integrations and the Metalio E-Ink 4 Plus port; this branch starts from it and merges it regularly |
 | `develop/orbitink-next` | This program |
 
+## Screens (R3 interface)
+
+Every screen below is the current R3 interface, captured with the firmware's own renderer in
+the simulators (`eego-a4-simulator` 552×768, `metalio-4plus-simulator` 680×1212) on a demo
+card. These are simulator captures, not photos of a device. The per-screen comparison with
+the R3 mockups is in [docs/orbitink-next/design/conformite-r3.md](docs/orbitink-next/design/conformite-r3.md).
+
+**EEGO Reader A4**
+
+<img src="docs/orbitink-next/images/r3/gallery-a4-en.png" alt="R3 screens on the EEGO A4 simulator, English" width="100%">
+<img src="docs/orbitink-next/images/r3/gallery-a4-fr.png" alt="R3 screens on the EEGO A4 simulator, French" width="100%">
+
+**Metalio E-Ink 4 Plus**
+
+<img src="docs/orbitink-next/images/r3/gallery-metalio-en.png" alt="R3 screens on the Metalio E-Ink 4 Plus simulator, English" width="100%">
+<img src="docs/orbitink-next/images/r3/gallery-metalio-fr.png" alt="R3 screens on the Metalio E-Ink 4 Plus simulator, French" width="100%">
+
+**Web portal** (Chromium on the simulator's portal: desktop, tablet and mobile; R3 mockup,
+previous portal, current portal)
+
+<img src="docs/orbitink-next/images/r3/14-portal-desktop.png" alt="R3 web portal, desktop" width="100%">
+<img src="docs/orbitink-next/images/r3/14-portal-mobile.png" alt="R3 web portal, mobile, with the menu open" width="100%">
+
+The dictionary capture uses an English book and dictionary in both languages. The French
+web portal is in progress (see Languages).
+
 ## Status of the six lots
 
 Status words used below: **Planned**, **In development**, **Implemented**, **Automated
@@ -69,11 +95,7 @@ Details, measurements and the device checklist:
 [docs/orbitink-next/lot1-diagnostics.md](docs/orbitink-next/lot1-diagnostics.md).
 
 <p>
-<img src="docs/orbitink-next/images/sim-a4-diagnostics-center.png" alt="Diagnostics Center, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-metalio-diagnostics-center.png" alt="Diagnostics Center, Metalio E-Ink 4 Plus simulator" width="240">
 </p>
-
-*Simulator captures: `eego-a4-simulator` (552×768, BookOrbit theme, left) and `metalio-4plus-simulator` (right).*
 
 ### Lot 2 — BookOrbit Advanced
 
@@ -87,13 +109,7 @@ Details, measurements and the device checklist:
 Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbit.md).
 
 <p>
-<img src="docs/orbitink-next/images/sim-a4-download-missing.png" alt="Sort menu with Download missing books, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-download-missing-result.png" alt="Download missing books result, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-sync-history.png" alt="Sync History with a sample log, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-continuity-prompt.png" alt="Position from another reader offered on first open, EEGO A4 simulator" width="240">
 </p>
-
-*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme); the sync history shows a sample log, the continuity prompt a position served by the mock server.*
 
 ### Lot 3 — Performance & Power
 
@@ -105,40 +121,24 @@ Details: [docs/orbitink-next/lot2-bookorbit.md](docs/orbitink-next/lot2-bookorbi
 Details and the measurement procedure:
 [docs/orbitink-next/lot3-performance.md](docs/orbitink-next/lot3-performance.md).
 
-<img src="docs/orbitink-next/images/sim-a4-battery-use.png" alt="Diagnostics Center with the Battery use row, EEGO A4 simulator" width="240">
-
-*Simulator capture, `eego-a4-simulator` (552×768, BookOrbit theme): without a battery, the row reads "Not enough data yet".*
-
 ### Lot 4 — Reading Experience
 
 | Feature | Status |
 | --- | --- |
 | 4a. Next volume of the series on the end-of-book screen, from the Library index, wherever it is filed | Implemented · Simulator |
 | 4b. Sleep timer in the reader menu: 15 to 90 minutes, or the end of the chapter | Implemented · Automated tests (menu catalog) · Simulator |
-| 4c. Design system, first screen: compact BookOrbit Home (Essentials layout by default), Inter Bold figures for big numbers, rules instead of boxed tiles, light current-book card | Implemented · Automated tests · Simulator (EEGO A4 and Metalio, English and French) |
+| 4c. Design system, first screen: compact BookOrbit Home (Essentials layout by default), Inter Bold figures for big numbers, rules instead of boxed tiles, light current-book card | Implemented, then redrawn to R3 (see Screens) |
 | 4d. Dictionary indexing: progress bar during the first lookup, Back to stop, indexing right after a dictionary is chosen (settings or per book) or installed from the plugin catalog; validated lookup behaviour unchanged | Implemented · Automated tests · Simulator |
-| 4e. Design system, Diagnostics Center: a summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the detailed list; a bar only where the whole is known, a dash where the value is unavailable | Implemented · Simulator |
-| 4f. Design system, Statistics: the default page shows the week in big figures with its seven days charted, then the records, the year and the highlight of the day | Implemented · Automated tests · Simulator |
-| 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
-| 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
-| 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
+| 4e. Design system, Diagnostics Center: a summary of four figure tiles (battery, firmware slot, free RAM, free PSRAM) over the detailed list; a bar only where the whole is known, a dash where the value is unavailable | Implemented, then redrawn to R3 (see Screens) |
+| 4f. Design system, Statistics: the default page shows the week in big figures with its seven days charted, then the records, the year and the highlight of the day | Implemented, then redrawn to R3 (see Screens) |
+| 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented, then redrawn to R3 (see Screens) |
+| 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented, then redrawn to R3 (see Screens) |
+| 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented, then redrawn to R3 (see Screens) |
 | R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary, annotations, Settings root, Diagnostics, firmware updates, keyboard, boot / sleep brand screen (new logo, SD card error) and web portal (sidebar, responsive menu, Overview) done · Automated tests · Simulator; final global review next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
 | 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
 | Named reading profiles | Planned |
 
 Details: [docs/orbitink-next/lot4-lecture.md](docs/orbitink-next/lot4-lecture.md).
-
-<img src="docs/orbitink-next/images/sim-a4-next-in-series.png" alt="End of book offering the next volume of the series, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-sleep-timer.png" alt="Sleep timer choices in the reader menu, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-dictionary-indexing.png" alt="Dictionary indexing during the first lookup, then the dictionary ready screen, EEGO A4 simulator" width="480">
-
-*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): three test EPUBs of one series; the sleep timer choices.*
-
-<img src="docs/orbitink-next/images/sim-a4-home-before-after.png" alt="BookOrbit Home before and after the compact design, EEGO A4 simulator, English and French" width="720">
-
-*Simulator captures, `eego-a4-simulator` (552 x 768): BookOrbit Home before (left), then
-the compact Home in English and French. The test card has no reading history, so the
-counters read zero. The design reference is [docs/design-system.md](docs/design-system.md).*
 
 ### Lot 5 — Firmware Management
 
@@ -153,15 +153,6 @@ counters read zero. The design reference is [docs/design-system.md](docs/design-
 | 5f. Check Sync Data: state of every BookOrbit sync file (intact, on its backup, unreadable), damaged or stale entries, and a repair that keeps all readable data (Settings > System > Diagnostics; also in the diagnostic report) | Implemented · Simulator |
 
 Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.md).
-
-<img src="docs/orbitink-next/images/sim-a4-server-compat.png" alt="Diagnostics Center with the BookOrbit server row, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-settings-backups.png" alt="Settings Backups list, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-settings-restore.png" alt="Restore confirmation, EEGO A4 simulator" width="240">
-<img src="docs/orbitink-next/images/sim-a4-orphan-caches.png" alt="Caches of Removed Books, EEGO A4 simulator" width="480">
-<img src="docs/orbitink-next/images/sim-a4-update-channel-notes.png" alt="What's New and Update Channel, EEGO A4 simulator" width="480">
-<img src="docs/orbitink-next/images/sim-a4-sync-check.png" alt="Check Sync Data, EEGO A4 simulator" width="480">
-
-*Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): BookOrbit server row (mock server), settings backups and restore confirmation, caches of removed books (found, freed, scanned again), What's New and the update channel, sync data check (damaged index, after repair, French).*
 
 ## Firmware space and removed features
 
@@ -248,8 +239,10 @@ headroom on the EEGO A4, and lot 6 adds nothing to the EEGO A4 build.
 
 The interface supports English (reference and fallback) and French, both built in (from
 `beta`). Every OrbitInk Next
-string is translated into both before a lot is counted as done. The web portal has no
-translation mechanism yet and stays in English.
+string is translated into both before a lot is counted as done. The web portal must also be
+available in English and French (owner's decision, 12 December 2026, part of R3): default
+to the reader's language, switch from the portal, English as reference and fallback. In
+development; until it lands the portal is in English only.
 
 ## Tests
 
