@@ -8,6 +8,12 @@
 
 namespace TouchActionButtons {
 
+namespace {
+Style currentStyle;
+}  // namespace
+
+void setStyle(const Style& style) { currentStyle = style; }
+
 Layout vertical(const Rect container, const uint8_t count, const int buttonHeight, const int gap) {
   Layout result;
   result.container = container;
@@ -45,11 +51,20 @@ void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* 
   for (uint8_t i = 0; i < layout.count; ++i) {
     const Rect& button = layout.buttons[i];
     const bool selected = static_cast<int>(i) == selectedIndex;
-    if (selected) renderer.fillRect(button.x, button.y, button.width, button.height, true);
-    renderer.drawRect(button.x, button.y, button.width, button.height, true);
+    if (currentStyle.radius > 0) {
+      if (selected) {
+        renderer.fillRoundedRect(button.x, button.y, button.width, button.height, currentStyle.radius, Color::Black);
+      } else {
+        renderer.drawRoundedRect(button.x, button.y, button.width, button.height, currentStyle.frame,
+                                 currentStyle.radius, true);
+      }
+    } else {
+      if (selected) renderer.fillRect(button.x, button.y, button.width, button.height, true);
+      renderer.drawRect(button.x, button.y, button.width, button.height, true);
+    }
     const char* label = labels[i] != nullptr ? labels[i] : "";
     const EpdFontFamily::Style style =
-        static_cast<int>(i) == primaryIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+        currentStyle.boldLabels || static_cast<int>(i) == primaryIndex ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const int textWidth = renderer.getTextWidth(fontId, label, style);
     const int textY = button.y + (button.height - renderer.getLineHeight(fontId)) / 2;
     renderer.drawText(fontId, button.x + (button.width - textWidth) / 2, textY, label, !selected, style);

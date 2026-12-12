@@ -81,6 +81,8 @@ class UITheme {
   std::array<ThemeMetrics, CROSSINK_APP_CAP_TOUCH ? 6 : 3> metricVariants{};
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
+  // The OrbitInk theme: on touch screens its dialogs take R3's card and button shapes.
+  bool orbitInkTheme = false;
   std::unique_ptr<BaseTheme> currentTheme;
 };
 

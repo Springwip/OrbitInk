@@ -31,6 +31,15 @@ Layout vertical(Rect container, uint8_t count, int buttonHeight = kDefaultHeight
 // Optional finger-placement margin; callers should keep it within half the gap between buttons.
 int indexAt(const Layout& layout, int x, int y, int touchPadding = 0);
 
+// How buttons are drawn: square 1 px outlines and regular labels by default; the OrbitInk
+// theme sets R3's shape (5 px radius, 2 px outline, bold labels) when it is chosen.
+struct Style {
+  int radius = 0;
+  int frame = 1;
+  bool boldLabels = false;
+};
+void setStyle(const Style& style);
+
 void draw(const GfxRenderer& renderer, const Layout& layout, const char* const* labels, int primaryIndex = -1,
           int selectedIndex = -1, int fontId = 0);
 

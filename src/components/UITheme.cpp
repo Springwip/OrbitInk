@@ -19,6 +19,8 @@
 #include "DeviceCapabilities.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "components/OrbitInkTokens.h"
+#include "components/TouchActionButtons.h"
 #include "components/themes/BaseTheme.h"
 #include "components/themes/lyra/LyraTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -84,6 +86,17 @@ void UITheme::reload() {
 bool UITheme::hasBookOrbitHome() { return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::BOOKORBIT; }
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
+  orbitInkTheme = type == CrossPointSettings::UI_THEME::BOOKORBIT;
+#if CROSSINK_APP_CAP_TOUCH
+  // Dialog and screen action buttons take R3's shape with the OrbitInk theme.
+  TouchActionButtons::Style buttons;
+  if (orbitInkTheme) {
+    buttons.radius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
+    buttons.frame = OrbitInkTokens::kFrame;
+    buttons.boldLabels = true;
+  }
+  TouchActionButtons::setStyle(buttons);
+#endif
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
@@ -120,6 +133,18 @@ void UITheme::rebuildMetricVariants() {
     metrics.batteryBarHeight += increase;
     metrics.headerHeight += increase;
     metrics.homeTopPadding += increase;
+#if CROSSINK_APP_CAP_TOUCH
+    // Touch variants of the OrbitInk theme: dialogs, choice lists and the loading popup
+    // use R3's shapes (components.md: cards 8 px radius and 2 px outline, buttons 5 px
+    // radius, solid selected and bold labels), like every OrbitInk screen around them.
+    if (orbitInkTheme && index >= 3) {
+      metrics.popupFrameThickness = OrbitInkTokens::kFrame;
+      metrics.popupCornerRadius = OrbitInkTokens::r3(OrbitInkTokens::kCardRadius);
+      metrics.optionPopupSelectionRadius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
+      metrics.optionPopupSelectionLight = false;
+      metrics.optionPopupOptionFontBold = true;
+    }
+#endif
   }
 }
 
