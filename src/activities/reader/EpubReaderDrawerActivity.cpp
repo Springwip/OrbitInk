@@ -601,9 +601,12 @@ void EpubReaderDrawerActivity::discoverFonts() {
   fontSettingIndexes.reserve(CrossPointSettings::BUILTIN_FONT_COUNT + families.size());
   constexpr auto builtinRange = BUILTIN_FONT_POINT_SIZE_RANGE;
   fontLabels.push_back(fontFamilyLabel(tr(STR_LEXEND_DECA), builtinRange));
-  fontLabels.push_back(builtinBitterLabel());
   fontSettingIndexes.push_back(0);
-  fontSettingIndexes.push_back(1);
+  // Bitter only once its SD pack is on the card, or while it is still the chosen font.
+  if (builtinBitterAvailable() || draft.fontFamily == 1) {
+    fontLabels.push_back(builtinBitterLabel());
+    fontSettingIndexes.push_back(1);
+  }
   for (size_t i = 0; i < families.size(); ++i) {
     fontLabels.push_back(fontFamilyLabel(families[i].name, fontFamilyPointSizeRange(families[i])));
     fontSettingIndexes.push_back(static_cast<uint8_t>(CrossPointSettings::BUILTIN_FONT_COUNT + i));

@@ -9,6 +9,16 @@
 
 #include "FontFamilyLabel.h"
 
+// Whether Bitter can be offered: always on bitmap builds, only with its SD pack on
+// scalable ones. Font lists leave it out otherwise (unless it is the current choice).
+inline bool builtinBitterAvailable() {
+#if CROSSINK_SCALABLE_FONTS
+  return scalableBuiltinSdPackPresent();
+#else
+  return true;
+#endif
+}
+
 // Bitter is a built-in choice backed by the SD pack on scalable builds; say so
 // when the pack is missing, since the reader then falls back to Lexend Deca.
 inline std::string builtinBitterLabel() {
