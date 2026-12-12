@@ -17,12 +17,15 @@
 #include <HalSystem.h>
 #include <HalTiltSensor.h>
 #include <I18n.h>
+#include <InflateStream.h>
+#include <new>
 #include <LibraryBuilder.h>
 #include <LibraryScanSleepToken.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <SPI.h>
 #include <TrustedTime.h>
+#include <UiFontPack.generated.h>
 #include <WallClock.h>
 #include <builtinFonts/all.h>
 #include <uzlib.h>
@@ -250,45 +253,145 @@ EpdFont bitter16BoldItalicFont(&bitter_16_bolditalic);
 EpdFontFamily bitter16FontFamily(&bitter16RegularFont, &bitter16BoldFont, &bitter16ItalicFont, &bitter16BoldItalicFont);
 
 #endif
+// Inter UI faces keep their glyph, interval and kerning tables in flash, but
+// their bitmaps ship deflated (scripts/build_ui_font_pack.py, lossless) and are
+// inflated into PSRAM by inflateUiFonts() before the first draw. withoutBitmap()
+// runs at compile time, so the raw bitmap arrays are never linked, and the
+// bitmap-less EpdFontData stays in flash until inflateUiFonts() points each
+// EpdFont at a PSRAM copy that carries the inflated bitmap.
+constexpr EpdFontData withoutBitmap(EpdFontData data) {
+  data.bitmap = nullptr;
+  return data;
+}
+struct UiFontPackFace {
+  EpdFont* font;
+  const uint8_t* deflate;
+  size_t deflateBytes;
+  size_t bytes;
+  uint32_t hash;
+  const char* name;
+};
+#define UI_FONT_PACK_DATA(face) constexpr EpdFontData face##Packed = withoutBitmap(face);
+#define UI_FONT_PACK_FACE(font, face) \
+  UiFontPackFace { &font, face##BitmapDeflate, sizeof(face##BitmapDeflate), face##BitmapBytes, face##BitmapHash, #face }
+
 #if ORBITINK_UI_DENSITY_HIGH
 // 297 ppi panel: every UI font one step up (8->11, 10->14, 12->16 pt) under the
 // same font IDs, so the themes keep their roles and only the glyphs grow.
-EpdFont smallFont(&inter_11_regular);
+UI_FONT_PACK_DATA(inter_11_regular)
+UI_FONT_PACK_DATA(inter_14_regular)
+UI_FONT_PACK_DATA(inter_14_bold)
+UI_FONT_PACK_DATA(inter_16_regular)
+UI_FONT_PACK_DATA(inter_16_bold)
+EpdFont smallFont(&inter_11_regularPacked);
 EpdFontFamily smallFontFamily(&smallFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_14);
 
-EpdFont ui10RegularFont(&inter_14_regular);
-EpdFont ui10BoldFont(&inter_14_bold);
+EpdFont ui10RegularFont(&inter_14_regularPacked);
+EpdFont ui10BoldFont(&inter_14_boldPacked);
 EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
-EpdFont ui12RegularFont(&inter_16_regular);
-EpdFont ui12BoldFont(&inter_16_bold);
+EpdFont ui12RegularFont(&inter_16_regularPacked);
+EpdFont ui12BoldFont(&inter_16_boldPacked);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
 EpdFont displayFont(&display_24_bold);
 EpdFont titleFont(&title_18_bold);
+
+const UiFontPackFace uiFontPackFaces[] = {
+    UI_FONT_PACK_FACE(smallFont, inter_11_regular),     UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_14_bold),     UI_FONT_PACK_FACE(ui12RegularFont, inter_16_regular),
+    UI_FONT_PACK_FACE(ui12BoldFont, inter_16_bold)};
 #else
-EpdFont smallFont(&inter_8_regular);
+UI_FONT_PACK_DATA(inter_8_regular)
+UI_FONT_PACK_DATA(inter_10_regular)
+UI_FONT_PACK_DATA(inter_10_bold)
+UI_FONT_PACK_DATA(inter_12_regular)
+UI_FONT_PACK_DATA(inter_12_bold)
+EpdFont smallFont(&inter_8_regularPacked);
 EpdFontFamily smallFontFamily(&smallFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
-EpdFont ui10RegularFont(&inter_10_regular);
-EpdFont ui10BoldFont(&inter_10_bold);
+EpdFont ui10RegularFont(&inter_10_regularPacked);
+EpdFont ui10BoldFont(&inter_10_boldPacked);
 EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
-EpdFont ui12RegularFont(&inter_12_regular);
-EpdFont ui12BoldFont(&inter_12_bold);
+EpdFont ui12RegularFont(&inter_12_regularPacked);
+EpdFont ui12BoldFont(&inter_12_boldPacked);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
 EpdFont displayFont(&display_19_bold);
 EpdFont titleFont(&title_14_bold);
+
+const UiFontPackFace uiFontPackFaces[] = {
+    UI_FONT_PACK_FACE(smallFont, inter_8_regular),      UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
+    UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold),     UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
+    UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
 #endif
 // OrbitInk R3 display (titles, big numbers) and title (book titles) fonts: Inter Bold,
 // Latin only, the same face for both styles.
 EpdFontFamily displayFontFamily(&displayFont, &displayFont);
 EpdFontFamily titleFontFamily(&titleFont, &titleFont);
+
+uint32_t uiFontPackHash(const uint8_t* data, const size_t size) {
+  uint32_t value = 2166136261u;
+  for (size_t i = 0; i < size; ++i) value = (value ^ data[i]) * 16777619u;
+  return value;
+}
+
+// Inflated UI faces live for the whole run (the UI always draws with them):
+// one block per face holds a copy of its EpdFontData followed by the bitmap.
+// PSRAM first; internal RAM only where there is no PSRAM (simulator) or as a
+// last resort. A face that still cannot be inflated borrows a working face,
+// so menus stay readable instead of drawing nothing.
+void inflateUiFonts() {
+  static bool done = false;
+  if (done) return;
+  done = true;
+  const unsigned long started = millis();
+  constexpr size_t header = (sizeof(EpdFontData) + 3u) & ~size_t(3u);
+  size_t total = 0;
+  const EpdFontData* working = nullptr;
+  bool failed[std::size(uiFontPackFaces)] = {};
+  InflateStream stream;
+  for (size_t i = 0; i < std::size(uiFontPackFaces); ++i) {
+    const UiFontPackFace& face = uiFontPackFaces[i];
+    uint8_t* block = nullptr;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+    // Owned for the life of the firmware run; never freed.
+    block = static_cast<uint8_t*>(heap_caps_malloc(header + face.bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+    if (!block) block = static_cast<uint8_t*>(heap_caps_malloc(header + face.bytes, MALLOC_CAP_DEFAULT));
+#else
+    block = static_cast<uint8_t*>(std::malloc(header + face.bytes));  // Owned for the whole simulator run.
+#endif
+    uint8_t* bitmap = block ? block + header : nullptr;
+    bool ok = block != nullptr && stream.init(false);
+    if (ok) {
+      stream.setSource(face.deflate, face.deflateBytes);
+      ok = stream.read(bitmap, face.bytes) && uiFontPackHash(bitmap, face.bytes) == face.hash;
+    }
+    if (!ok) {
+      LOG_ERR("MAIN", "UI font %s could not be inflated", face.name);
+      failed[i] = true;
+#if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
+      heap_caps_free(block);
+#else
+      std::free(block);
+#endif
+      continue;
+    }
+    auto* data = new (block) EpdFontData(*face.font->data);
+    data->bitmap = bitmap;
+    face.font->data = data;
+    total += header + face.bytes;
+    if (!working) working = data;
+  }
+  for (size_t i = 0; i < std::size(uiFontPackFaces); ++i)
+    if (failed[i] && working) uiFontPackFaces[i].font->data = working;
+  LOG_INF("MAIN", "UI fonts inflated: %u bytes in %lu ms", static_cast<unsigned>(total), millis() - started);
+}
 
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
@@ -1561,6 +1664,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   // caller selects the reader-sized stack. Lightweight network targets use
   // 8 KB; reader rendering retains its 16 KB budget.
   activityManager.begin(useReaderRenderStack ? READER_RENDER_TASK_STACK_BYTES : NETWORK_RENDER_TASK_STACK_BYTES);
+
+  inflateUiFonts();
 
   // Initialize font decompressor for compressed reader fonts
   if (!fontDecompressor.init()) {
