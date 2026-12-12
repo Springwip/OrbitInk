@@ -26,6 +26,7 @@ validation matérielle.
 | 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 577208e |
 | 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 57a1c1d |
 | 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | (ce lot) |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
 ### 01 — Accueil
@@ -136,4 +137,45 @@ OTA 332 592 o.
 
 À valider sur appareil : retour au catalogue puis à la Bibliothèque après redémarrage
 silencieux, lisibilité des nombres des cartes, zone tactile de la case de téléchargement.
+
+### 13 — Démarrage et veille (écran de marque)
+
+Captures : `docs/orbitink-next/images/r3/13-brand-*.png` (maquette R3 / avant / après).
+Nouveau logo officiel (Joel, 12/12/2026) : fichiers de marque repris tels quels de `main`
+(`assets/branding/`, copie sélective, sans fusion). La marque monochrome est en noir pur :
+rendu 1 bit sans tramage.
+
+Mis en œuvre (thème BookOrbit sur liseuse tactile) : marque officielle dans son carré R3
+(184 px à (184, 236) sur l'A4, 228 px à (228, 425) sur la Metalio), mot-symbole ORBITINK,
+devise, état « Démarrage… » au démarrage. La veille par défaut reprend la même composition
+sans la ligne d'état, sombre ou claire selon le réglage. Thèmes hérités : même mise en page
+qu'avant, avec la nouvelle marque 120 px.
+
+Écarts justifiés :
+
+1. **Maquette R3** dessinée avec l'ancienne marque ; la nouvelle la remplace à géométrie
+   identique (consigne de Joel).
+2. **Mot-symbole** en Inter Bold 19 (39,6 px) sur l'A4 au lieu de 48 px : seule police de
+   titre embarquée ; une police de 48 px coûterait ~10 Ko pour un seul mot.
+3. **Gris** de la devise rendu en noir (règle monochrome R3).
+4. **Pas de numéro de version** au démarrage (R3 n'en a pas ; Réglages > À propos le donne).
+5. **Veille** : R3 n'a pas de maquette ; composition du démarrage sans l'état. Les images
+   personnalisées et la couverture du livre restent prioritaires comme avant.
+6. **Carte SD absente** (13-system-error) : écran hérité ; les réglages (donc le thème) ne
+   sont pas lisibles sans carte. À reprendre avec les autres états d'erreur.
+7. **Écran de démarrage** non capturable au simulateur (il est remplacé avant la première
+   capture) ; il appelle la même fonction que la veille avec la ligne d'état.
+8. **Orientation** : la marque 120 px générée par le script de `main` était tournée de 90°
+   (le blit `drawImage` ne fait pas pivoter l'image) ; le script la pré-tourne désormais.
+   La marque R3 est dessinée pixel par pixel (`drawIcon`), droite quelle que soit
+   l'orientation.
+
+Portail web : `web/assets/logo.png` remplacé par la marque 64 px de `main` (inversée en mode
+sombre par le CSS existant) ; mise en conformité R3 du portail avec l'écran 14.
+
+Coût mesuré (A4, firmware.bin) : 6 225 504 o (+4 496 o ; marque 184 px 4 232 o), RAM
+statique inchangée, réserve OTA 328 096 o. Metalio : marque 228 px (6 612 o).
+
+À valider sur appareil : orientation et netteté de la marque au démarrage et en veille
+(A4), contraste en veille sombre.
 

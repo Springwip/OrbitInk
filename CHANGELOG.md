@@ -195,6 +195,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- New OrbitInk logo on the boot and sleep screens and in the web portal. With the
+  BookOrbit theme, boot and the default sleep screen follow the R3 brand screen: a large
+  mark, the ORBITINK wordmark and the tagline, and "Starting…" while booting.
 - With the BookOrbit theme, the BookOrbit catalog opens on the validated R3 screen: a
   search box, four category cards with their book counts, the latest additions with a
   download button, a link to all categories, a clear offline state with Retry, and the
