@@ -351,6 +351,22 @@ void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char
 
   renderer.fillRect(0, rect.y, renderer.getScreenWidth(), rect.height, false);
 
+  if (OrbitInkUi::chromeApplies()) {
+    // OrbitInk chrome: the shared status band, then the title on the heading line under it
+    // (the compact headers draw their own back action and title over an empty one).
+    if (title && title[0]) {
+      namespace oi = OrbitInkTokens;
+      const int width = renderer.getScreenWidth() - 2 * oi::kMargin;
+      const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, width);
+      const int baseline = std::min(oi::r3(91), rect.y + rect.height - oi::r3(8));
+      const Rect box{oi::kMargin, oi::kStatusBand, width, std::max(0, rect.y + rect.height - oi::kStatusBand)};
+      OrbitInkUi::drawText(renderer, filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : font, box, baseline,
+                           title, OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    }
+    if (showStatus) drawDisplayStatusBar(renderer, rect.y);
+    return;
+  }
+
   if (title) {
     const int titleFontId = filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : UI_12_FONT_ID;
     constexpr int titleInsetX = 12;

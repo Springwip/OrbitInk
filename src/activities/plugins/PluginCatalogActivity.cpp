@@ -1818,6 +1818,7 @@ void PluginCatalogActivity::rebuildRowItems() {
     row.label = label;
     row.subtitle = subtitle && subtitle[0] ? subtitle : nullptr;
     row.value = value && value[0] ? value : nullptr;
+    uiNavigationCaret(row);
     row.actionValue = static_cast<int16_t>(rowItems.size());
     rowItems.push_back(row);
   };

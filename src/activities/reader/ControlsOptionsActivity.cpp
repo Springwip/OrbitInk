@@ -437,6 +437,7 @@ void ControlsOptionsActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
       item.toggleChecked = setting.valuePtr != nullptr && SETTINGS.*(setting.valuePtr) != 0;
       item.value = nullptr;
     }
+    uiNavigationCaret(item);
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);
   }

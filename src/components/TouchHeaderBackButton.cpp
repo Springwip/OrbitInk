@@ -8,6 +8,8 @@
 #include "UIThemeTokens.h"
 #include "components/CompactHeader.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/touchHeaderIcons.h"
@@ -37,6 +39,14 @@ int effectiveVerticalOffset(const Layout& layout, const Rect& header, const int 
 }  // namespace
 
 Layout layout(const Rect& header) {
+  if (OrbitInkUi::chromeApplies()) {
+    // OrbitInk sub-page heading (as About > Updates): the back action 76 x 76 at (24, 48), the
+    // title from x 104 on the heading's line, under the status band.
+    using namespace OrbitInkTokens;
+    const Rect action{header.x + kMargin, kHeaderActionY, kAction, kAction};
+    return {action, Rect{header.x, header.y, std::min(r3(104), header.width), std::max(0, header.height - 1)},
+            header.x + r3(104)};
+  }
   const int actionWidth = std::min(actionSize, header.width);
   const int actionHeight = std::min(actionSize, header.height);
   // Center the action lane vertically so taller theme headers split their
@@ -120,6 +130,20 @@ void draw(GfxRenderer& renderer, const Rect& header, const char* title, const bo
 void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& header, const char* title,
           const bool readerContext, const int rightReserve, const char* subtitle, const int verticalOffset,
           const bool showStatus) {
+  if (OrbitInkUi::chromeApplies()) {
+    using namespace OrbitInkTokens;
+    const Layout back = layout(header);
+    GUI.drawHeader(renderer, header, "", subtitle, readerContext, showStatus);
+    const int reservedRight = rightReserve > 0 ? rightReserve : defaultRightReserve;
+    const int titleWidth = std::max(0, header.x + header.width - reservedRight - back.titleX);
+    const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
+    OrbitInkUi::drawText(renderer, font, Rect{back.titleX, kTitleTop, titleWidth, kTitleHeight}, r3(91), title,
+                         OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    const auto& icon = ORBITINK_ICON(back);
+    drawLucideIcon(renderer, icon, back.iconRect.x + (back.iconRect.width - icon.w) / 2,
+                   back.iconRect.y + (back.iconRect.height - icon.h) / 2);
+    return;
+  }
   Layout back = layout(header);
   const int offset = effectiveVerticalOffset(back, header, verticalOffset);
   back.iconRect.y += offset;

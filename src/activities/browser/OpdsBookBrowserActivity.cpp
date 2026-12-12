@@ -464,6 +464,7 @@ void OpdsBookBrowserActivity::provideRow(void* user, const uint16_t index, fui::
       snprintf(label.data(), label.size(), "(%ld) >", static_cast<long>(entry.count));
       item.value = label.data();
     }
+    uiNavigationCaret(item);
   }
   item.actionValue = static_cast<int16_t>(index);
 }

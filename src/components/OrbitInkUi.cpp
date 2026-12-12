@@ -182,39 +182,48 @@ void drawBattery(const GfxRenderer& renderer, const int x, const int y, const in
   }
 }
 
+bool chromeApplies() { return UITheme::hasBookOrbitHome() && gpio.hasTouch(); }
+
 void drawStatusBand(const GfxRenderer& renderer) {
+  // One status band for every OrbitInk screen, smaller than R3's 20 px figures (EEGO A4 field
+  // report, 0.1.0-alpha.1): the clock and the percentage in the small UI font, the battery at
+  // the small icon size, all centred on R3's band (rule at 44). The EEGO A4 joins Wi-Fi only
+  // for a task, so it shows no Wi-Fi mark; the Metalio keeps it.
   const int screenWidth = renderer.getScreenWidth();
-  const int baseline = r3(28);  // R3 status text baseline 27.6
+  const int centre = kStatusRuleY / 2;
+  const int textFont = SMALL_FONT_ID;
+  const int baseline = centre + (renderer.getFontAscenderSize(textFont) * 2) / 5;
+  const int textTop = centre - kStatusTextHeight / 2;
   char text[16];
   if (halClock.canDisplayTime() &&
       halClock.formatCurrentTime(text, sizeof(text), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-    drawText(renderer, UI_10_FONT_ID, Rect{kMargin, kStatusTextTop, r3Span(24, 130), kStatusTextHeight}, baseline, text,
+    drawText(renderer, textFont, Rect{kMargin, textTop, r3Span(24, 130), kStatusTextHeight}, baseline, text,
              Align::Start, EpdFontFamily::BOLD);
   }
-  // The right group is anchored to the right margin so a wider panel keeps R3's spacing.
-  // The percentage ends where R3's box ends; Wi-Fi and the charging mark keep R3's places
-  // unless a wider font (the Metalio's) pushes them left, keeping R3's gaps.
-  const int shift = screenWidth - r3(552);
   const uint16_t percent = powerManager.getBatteryPercentage();
   if (percent <= 100) {
     snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
   } else {
     snprintf(text, sizeof(text), "-");
   }
-  const int percentRight = shift + kStatusPercentX + kStatusPercentWidth;
-  const int percentWidth = renderer.getTextWidth(UI_10_FONT_ID, text, EpdFontFamily::BOLD);
-  const int percentLeft = std::min(shift + kStatusPercentX, percentRight - percentWidth);
-  drawText(renderer, UI_10_FONT_ID, Rect{percentLeft, kStatusTextTop, percentRight - percentLeft, kStatusTextHeight},
-           baseline, text, Align::End, EpdFontFamily::BOLD);
-  const int wifiX =
-      std::min(shift + kStatusWifiX, percentLeft - (kStatusPercentX - kStatusWifiX - kSmallIcon) - kSmallIcon);
+  // From the right margin: the battery, a small gap, the percentage, then the marks.
+  const int batteryLeft = screenWidth - kMargin - kSmallIcon;
+  drawBattery(renderer, batteryLeft, centre - kSmallIcon / 2, kSmallIcon, percent);
+  const int gap = r3(6);
+  const int percentWidth = renderer.getTextWidth(textFont, text, EpdFontFamily::BOLD);
+  const int percentLeft = batteryLeft - gap - percentWidth;
+  drawText(renderer, textFont, Rect{percentLeft, textTop, percentWidth, kStatusTextHeight}, baseline, text, Align::End,
+           EpdFontFamily::BOLD);
+  int markRight = percentLeft - gap;
+#if CROSSINK_DEVICE_METALIO_EINK4PLUS
+  markRight -= kSmallIcon;
   drawLucideIcon(renderer, hasActiveStationWifiConnection() ? ORBITINK_SMALL_ICON(wifi) : ORBITINK_SMALL_ICON(wifi_off),
-                 wifiX, kStatusSmallIconY);
+                 markRight, centre - kSmallIcon / 2);
+  markRight -= gap;
+#endif
   if (gpio.isUsbConnected()) {
-    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), wifiX - (kStatusWifiX - kStatusChargingX),
-                   kStatusSmallIconY);
+    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), markRight - kSmallIcon, centre - kSmallIcon / 2);
   }
-  drawBattery(renderer, shift + kStatusBatteryX, kStatusBatteryY, kIcon, percent);
   drawRule(renderer, kMargin, kStatusRuleY, screenWidth - 2 * kMargin);
 }
 

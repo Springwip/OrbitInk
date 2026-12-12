@@ -7,6 +7,8 @@
 #include <string>
 
 #include "HeaderDate.h"
+#include "OrbitInkTokens.h"
+#include "OrbitInkUi.h"
 #include "UITheme.h"
 #include "fontIds.h"
 
@@ -23,6 +25,8 @@ int visibleHeaderHeight(const ThemeMetrics& metrics) {
 }
 
 int headerHeight(const ThemeMetrics& metrics) {
+  // OrbitInk chrome: the status band and the heading line end at y 116 (R3 sub-page).
+  if (OrbitInkUi::chromeApplies()) return OrbitInkTokens::r3(116) - metrics.topPadding;
   return gpio.hasTouch() ? kTouchHeaderHeight + UITheme::getDisplayStatusBarHeightIncrease()
                          : visibleHeaderHeight(metrics);
 }
@@ -58,6 +62,15 @@ void drawTitle(const GfxRenderer& renderer, const char* title, const bool showDa
   const Rect header = headerOverride ? *headerOverride : headerRect(renderer);
   const int pageWidth = header.x + header.width;
   GUI.drawHeader(renderer, header, "");
+  if (OrbitInkUi::chromeApplies()) {
+    using namespace OrbitInkTokens;
+    const int width = pageWidth - 2 * kMargin - (showDate ? headerDateReservedWidth(renderer) : 0);
+    const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, width);
+    OrbitInkUi::drawText(renderer, font, Rect{header.x + kMargin, kTitleTop, width, kTitleHeight}, r3(91), title,
+                         OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    if (showDate) drawHeaderDateAtBaseline(renderer, pageWidth, r3(91));
+    return;
+  }
 
   const int titleX = header.x + metrics.contentSidePadding;
   const int batteryStartX = pageWidth - metrics.contentSidePadding - metrics.batteryWidth;

@@ -44,6 +44,9 @@ void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
 // The status band (y 0-46): the clock, then charging, Wi-Fi, the exact percentage and the
 // three-segment battery at the right, the rule at y 44.
 void drawStatusBand(const GfxRenderer& renderer);
+// True when screens wear the OrbitInk chrome (status band, headings, rows): the OrbitInk
+// (BookOrbit) theme on a touch reader.
+bool chromeApplies();
 // The battery glyph alone, drawn to the R3 geometry at `size` px (26 A4, 32 Metalio):
 // `percent` 0-100 picks 0-3 segments; above 100 means unknown (an empty shell and a dash).
 void drawBattery(const GfxRenderer& renderer, int x, int y, int size, int percent, bool black = true);

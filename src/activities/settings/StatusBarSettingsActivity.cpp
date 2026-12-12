@@ -503,6 +503,7 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
         row.value = thicknessLabel(config.progressBarThickness);
       }
     }
+    uiNavigationCaret(row);
     items.push_back(row);
   }
   fui::ListProps props;
