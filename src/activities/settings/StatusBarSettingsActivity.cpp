@@ -39,7 +39,7 @@ enum BarItem {
 // The display (UI header) bar has three slots, then its own option rows.
 constexpr int DISPLAY_BATTERY_ROW = 3;
 constexpr int DISPLAY_TEXT_SIZE_ROW = 4;
-constexpr int ROOT_TEXT_SIZE_ROW = 3;
+constexpr int ROOT_TEXT_SIZE_ROW = 2;
 
 constexpr ReaderStatusBarItem pickerItems[] = {
     ReaderStatusBarItem::Clock,
@@ -85,19 +85,6 @@ std::string itemLabel(const ReaderStatusBarItem item) {
   }
 }
 
-const char* xtcModeLabel(const uint8_t mode) {
-  switch (mode) {
-    case CrossPointSettings::XTC_STATUS_BAR_BOTTOM:
-      return tr(STR_BOTTOM);
-    case CrossPointSettings::XTC_STATUS_BAR_TOP:
-      return tr(STR_TOP);
-    case CrossPointSettings::XTC_STATUS_BAR_BOTH:
-      return tr(STR_STATUS_BAR_BOTH);
-    default:
-      return tr(STR_HIDE);
-  }
-}
-
 const char* progressModeLabel(const uint8_t mode) {
   switch (mode) {
     case CrossPointSettings::BOOK_PROGRESS:
@@ -121,7 +108,7 @@ const char* thicknessLabel(const uint8_t thickness) {
 }
 
 constexpr StrId textSizeNames[] = {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE};
-constexpr StrId rootLabels[] = {StrId::STR_TOP_STATUS_BAR, StrId::STR_BOTTOM_STATUS_BAR, StrId::STR_XTC_STATUS_BAR,
+constexpr StrId rootLabels[] = {StrId::STR_TOP_STATUS_BAR, StrId::STR_BOTTOM_STATUS_BAR,
                                 StrId::STR_STATUS_BAR_TEXT_SIZE};
 
 constexpr StrId batteryStyleNames[] = {StrId::STR_BATTERY_ICON_AND_PERCENT, StrId::STR_BATTERY_ICON_ONLY,
@@ -292,17 +279,7 @@ void StatusBarSettingsActivity::openOptionPicker() {
     requestUpdate();
     return;
   }
-  if (view == View::Root) {
-    const std::vector<std::string> options = {tr(STR_HIDE), tr(STR_BOTTOM), tr(STR_TOP), tr(STR_STATUS_BAR_BOTH)};
-    optionPopup.show(StrId::STR_XTC_STATUS_BAR, options, SETTINGS.xtcStatusBarMode, [this](const int selected) {
-      if (SETTINGS.xtcStatusBarMode != selected) SETTINGS.legacyXtcTopUsesBottom = 0;
-      SETTINGS.xtcStatusBarMode = static_cast<uint8_t>(selected);
-      SETTINGS.saveToFile();
-      requestUpdate();
-    });
-    requestUpdate();
-    return;
-  }
+  if (view == View::Root) return;
 
   const auto position = selectedPosition();
   const int item = selectedIndex;
@@ -482,9 +459,8 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
       if (i == 0) row.sectionHeading = tr(STR_LAYOUT);
     } else if (view == View::Root) {
       row.label = I18N.get(rootLabels[i]);
-      row.value = i == 2   ? xtcModeLabel(SETTINGS.xtcStatusBarMode)
-                  : i == 3 ? I18N.get(textSizeNames[std::min<uint8_t>(SETTINGS.statusBarTextSize, 2)])
-                           : ">";
+      row.value =
+          i == ROOT_TEXT_SIZE_ROW ? I18N.get(textSizeNames[std::min<uint8_t>(SETTINGS.statusBarTextSize, 2)]) : ">";
     } else {
       const int item = i;
       if (item <= SLOT_RIGHT_3) {

@@ -67,10 +67,8 @@ uint32_t revision(const EpubReaderUtils::Progress& progress) {
   return progress_record::crc32(bytes, 16);
 }
 
-bool validPath(const std::string& path, bool extras = false) {
-  if (path.empty() || path.size() > 255 || path.front() != '/' ||
-      (!FsHelpers::hasEpubExtension(path) && !(extras && FsHelpers::hasXtcExtension(path))))
-    return false;
+bool validPath(const std::string& path, [[maybe_unused]] bool extras = false) {
+  if (path.empty() || path.size() > 255 || path.front() != '/' || !FsHelpers::hasEpubExtension(path)) return false;
   // Do not expose internal/hidden files through the progress API.
   for (size_t at = 0; at < path.size(); ++at) {
     if (static_cast<unsigned char>(path[at]) < 32 || path[at] == '\\' ||

@@ -10,7 +10,7 @@ namespace fui = freeink::ui;
 
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
-constexpr int ROW_COUNT = 10;
+constexpr int ROW_COUNT = 9;
 }  // namespace
 
 LibrarySettingsActivity::LibrarySettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -58,12 +58,9 @@ void LibrarySettingsActivity::toggle(const int row) {
       SETTINGS.libraryShowEpub = !SETTINGS.libraryShowEpub;
       break;
     case 7:
-      SETTINGS.libraryShowXtc = !SETTINGS.libraryShowXtc;
-      break;
-    case 8:
       SETTINGS.libraryShowTxt = !SETTINGS.libraryShowTxt;
       break;
-    case 9:
+    case 8:
       SETTINGS.libraryShowMarkdown = !SETTINGS.libraryShowMarkdown;
       break;
     default:
@@ -149,8 +146,7 @@ void LibrarySettingsActivity::provideRow(void*, const uint16_t row, fui::ListIte
   static constexpr StrId labels[] = {
       StrId::STR_LIBRARY_USE_METADATA,   StrId::STR_LIBRARY_LIST_VIEW, StrId::STR_LIBRARY_RECENTLY_OPENED_VIEW,
       StrId::STR_LIBRARY_FINISHED_BOOKS, StrId::STR_LIBRARY_SERIES,    StrId::STR_LIBRARY_GENRE,
-      StrId::STR_LIBRARY_EPUBS,          StrId::STR_LIBRARY_XTC_XTCH,  StrId::STR_LIBRARY_TXT,
-      StrId::STR_LIBRARY_MARKDOWN};
+      StrId::STR_LIBRARY_EPUBS,          StrId::STR_LIBRARY_TXT,       StrId::STR_LIBRARY_MARKDOWN};
   item.label = I18N.get(labels[row]);
   item.actionValue = static_cast<int16_t>(row);
   if (row == 1) {
@@ -182,12 +178,9 @@ void LibrarySettingsActivity::provideRow(void*, const uint16_t row, fui::ListIte
       item.toggleChecked = SETTINGS.libraryShowEpub;
       break;
     case 7:
-      item.toggleChecked = SETTINGS.libraryShowXtc;
-      break;
-    case 8:
       item.toggleChecked = SETTINGS.libraryShowTxt;
       break;
-    case 9:
+    case 8:
       item.toggleChecked = SETTINGS.libraryShowMarkdown;
       break;
   }

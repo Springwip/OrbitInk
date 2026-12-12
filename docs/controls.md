@@ -78,8 +78,7 @@ to go forward.
 fingers. While reading an EPUB or TXT book, move two fingers apart to make the
 text bigger, or together to make it smaller. Each pinch changes the font by one
 size step. You can turn it off in **Settings > Controls > Taps & Gestures**.
-It needs **Touch Reader Controls** to be on. It cannot resize XTC books,
-because their pages are saved as images.
+It needs **Touch Reader Controls** to be on.
 
 ## Two-finger Screen Rotation
 
@@ -98,8 +97,7 @@ to hide it, and tap the same spot again to bring it back. Hiding it does not
 change page layout or page breaks, and it only lasts for the current reading
 session. To choose what the top and bottom bars show, see **Status Bars** in
 [Reader Features](./reader-features.md#reader-status-bars). The tap works while
-**Touch Reader Controls** is on. In XTC books with an XTC status bar turned on,
-tap its top or bottom edge to hide and restore it.
+**Touch Reader Controls** is on.
 
 ## Two-finger Swipe Actions
 
@@ -119,7 +117,7 @@ Available actions depend on the device and the book:
 | --- | --- |
 | **Increase Brightness** / **Decrease Brightness** | Devices with a frontlight |
 | **Increase Warmth** / **Decrease Warmth** | Devices with an adjustable warm/cool frontlight |
-| **Select Chapter** | EPUB and XTC books with a chapter list |
+| **Select Chapter** | EPUB books with a chapter list |
 | **Next Chapter** / **Previous Chapter** | EPUB books |
 | **Increase Font Size** / **Decrease Font Size** | EPUB and TXT books |
 | **Back/Home** | Goes back one screen, or to the Home screen if there is nowhere to go back to |
@@ -127,9 +125,7 @@ Available actions depend on the device and the book:
 
 Brightness and warmth change while you drag, and a longer swipe gives finer
 adjustments. Use a clear, mostly straight motion so both fingers are read as
-one gesture. **Select Chapter** opens the chapter list. In XTC books, the
-chapter and font-size actions do nothing, because the pages are saved
-images.
+one gesture. **Select Chapter** opens the chapter list.
 
 ## Edge Gestures
 
@@ -145,7 +141,7 @@ supported hardware, **Select Chapter**, chapter changes, font-size changes, and
 **Back/Home** and **Home/Reader**. Unlike two-finger swipes, edge slides need
 only one finger, and the same action can be used on more than one edge.
 Brightness and warmth change while you drag. Other actions run when you lift
-your finger. XTC books cannot be resized or use the EPUB chapter actions.
+your finger.
 
 ## Side Button Actions
 
@@ -169,8 +165,7 @@ you can choose:
   orientation changes. The labels describe the direction the page turns.
 - **Ignore** to leave a press unassigned.
 
-XTC books have pages saved as images, so font-size and page-rotation actions do not
-apply. **Orientation Aware** is a separate switch that makes the buttons follow
+**Orientation Aware** is a separate switch that makes the buttons follow
 the way you hold the device.
 
 ## Power, Back, and Menu Button Actions

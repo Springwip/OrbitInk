@@ -85,7 +85,6 @@ add_subdirectory(firmware_version)
 add_subdirectory(font_cache_manager)
 add_subdirectory(reader_drawer_model)
 add_subdirectory(stable_page_navigation)
-add_subdirectory(xtc_navigation)
 add_subdirectory(touch_reader_preview)
 add_subdirectory(dictionary_word_parts)
 add_subdirectory(dictionary_lookup)
@@ -254,7 +253,6 @@ add_test(NAME BmpRowWindowTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_bmp_row_window.py)
 add_test(NAME IdleTtfLookaheadGuardsTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_idle_ttf_lookahead.py)
-add_subdirectory(xtc_parser)
 
 add_test(NAME EegoPanelIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)

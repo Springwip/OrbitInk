@@ -4,7 +4,6 @@
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <Txt.h>
-#include <Xtc.h>
 
 #include <cstdint>
 
@@ -38,16 +37,6 @@ int readerFontIdForRenderer(const GfxRenderer* renderer) { return renderer ? SET
 
 namespace SleepCoverAssets {
 
-bool prepareXtc(const Xtc& xtc) {
-  bool success = true;
-  if (shouldPrepareFullCover()) {
-    success = xtc.generateCoverBmp() && success;
-  }
-  // Minimal and Dashboard thumbnails depend on the final sleep orientation and
-  // calibrated bounds. SleepActivity prepares them after selecting that orientation.
-  return success;
-}
-
 bool prepareTxt(const Txt& txt) {
   if (!shouldPrepareFullCover() && !shouldPrepareMinimalCover() && !shouldPrepareDashboardCover()) {
     return true;
@@ -67,13 +56,6 @@ bool prepareFullCoverForPath(const std::string& bookPath, const bool cropped, co
       return false;
     }
     return epub.generateCoverBmp(cropped, renderer, readerFontIdForRenderer(renderer), toneProfile);
-  }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!xtc.load()) {
-      return false;
-    }
-    return xtc.generateCoverBmp();
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     Txt txt(bookPath, "/.crosspoint");
@@ -96,13 +78,6 @@ bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& 
     return epub.generateAdaptiveThumbBmp(coverRect.width, coverRect.height, &renderer,
                                          readerFontIdForRenderer(&renderer));
   }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!xtc.load()) {
-      return false;
-    }
-    return xtc.generateThumbBmp(static_cast<uint16_t>(coverRect.width), static_cast<uint16_t>(coverRect.height));
-  }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     Txt txt(bookPath, "/.crosspoint");
     return txt.generateCoverBmp();
@@ -124,13 +99,6 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
     return epub.generateAdaptiveThumbBmp(coverRect.width, coverRect.height, &renderer,
                                          readerFontIdForRenderer(&renderer));
   }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!xtc.load()) {
-      return false;
-    }
-    return xtc.generateThumbBmp(static_cast<uint16_t>(coverRect.width), static_cast<uint16_t>(coverRect.height));
-  }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     Txt txt(bookPath, "/.crosspoint");
     return txt.generateCoverBmp();
@@ -141,9 +109,6 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
 std::string reusableCoverPathFor(const std::string& bookPath) {
   if (FsHelpers::hasEpubExtension(bookPath)) {
     return Epub(bookPath, "/.crosspoint").getThumbBmpPath();
-  }
-  if (FsHelpers::hasXtcExtension(bookPath)) {
-    return Xtc(bookPath, "/.crosspoint").getThumbBmpPath();
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     return Txt(bookPath, "/.crosspoint").getCoverBmpPath();
@@ -157,9 +122,6 @@ std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, 
   std::string coverPath;
   if (FsHelpers::hasEpubExtension(bookPath)) {
     coverPath = Epub(bookPath, "/.crosspoint").getCoverBmpPath(cropped, toneProfile);
-  } else if (FsHelpers::hasXtcExtension(bookPath)) {
-    if (sourceBitmap) *sourceBitmap = true;
-    coverPath = Xtc(bookPath, "/.crosspoint").getCoverBmpPath();
   } else if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
     coverPath = Txt(bookPath, "/.crosspoint").getCoverBmpPath(toneProfile, sourceBitmap);
   }

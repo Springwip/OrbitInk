@@ -57,7 +57,7 @@ Nested flows use the `ActivityManager` stack with `startActivityForResult()`, `s
 Top-level activity groups:
 
 - `src/activities/home/`: home and library navigation
-- `src/activities/reader/`: EPUB/XTC/TXT reading flows
+- `src/activities/reader/`: EPUB/TXT reading flows
 - `src/activities/settings/`: settings menus and configuration
 - `src/activities/network/`: Wi-Fi selection, AP/STA mode, file transfer server
 - `src/activities/boot_sleep/`: boot and sleep transitions
@@ -72,7 +72,6 @@ flowchart TD
     A[Select book] --> B[ReaderActivity]
     B --> C{Format}
     C -->|EPUB| D[EPUB loader]
-    C -->|XTC| X[XTC reader]
     C -->|TXT| T[TXT reader]
 
     D --> E[Metadata and TOC]
@@ -103,7 +102,7 @@ This diagram zooms into the EPUB path to show the main control and data flow fro
 flowchart TD
     A[ReaderActivity onEnter] --> B{File type}
     B -->|EPUB| C[Create Epub object]
-    B -->|XTC/TXT| Z[Use format-specific reader]
+    B -->|TXT| Z[Use TXT reader]
 
     C --> D[Epub load]
     D --> E[Locate container and OPF]

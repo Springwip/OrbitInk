@@ -69,7 +69,7 @@ def store_path(path: str, kind: str, clipping: bool = False) -> Path:
 
 
 def native_hashes(root: Path, paths: list[str]) -> dict[str, int]:
-    # TXT/XTC cache names use the simulator toolchain's std::hash, which varies
+    # TXT cache names use the simulator toolchain's std::hash, which varies
     # by standard library. Compile this helper with that native compiler.
     source = root / "hash.cpp"
     source.write_text(
@@ -104,8 +104,6 @@ def available_port() -> int:
 def run(program: Path) -> None:
     cases = [
         ("/books/Café.epub", "/books/Renamed café.EPUB", "epub"),
-        ("/books/Pages.xtc", "/books/Renamed pages.xtc", "xtc"),
-        ("/books/Gray.xtch", "/books/Renamed gray.xtch", "xtc"),
         ("/books/Text.txt", "/books/Renamed text.txt", "txt"),
         ("/books/Notes.md", "/books/Renamed notes.md", "txt"),
         ("/books/Cache conflict.epub", "/books/Occupied cache.epub", "epub"),

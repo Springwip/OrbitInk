@@ -7,7 +7,6 @@
 #include <OwnedFileSwap.h>
 #include <Serialization.h>
 #include <Txt.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -142,30 +141,6 @@ float loadEpubProgressPercent(const RecentBook& book) {
   return progressPercent;
 }
 
-float loadXtcProgressPercent(const RecentBook& book) {
-  Xtc xtc(book.path, "/.crosspoint");
-  if (!xtc.load()) {
-    return -1.0f;
-  }
-
-  FsFile file;
-  if (!OwnedFileSwap::recover(xtc.getCachePath() + "/progress.bin") ||
-      !Storage.openFileForRead("RBPR", xtc.getCachePath() + "/progress.bin", file)) {
-    return -1.0f;
-  }
-
-  uint8_t data[4];
-  const int bytesRead = file.read(data, sizeof(data));
-  file.close();
-  if (bytesRead != 4) {
-    return -1.0f;
-  }
-
-  const uint32_t currentPage = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
-                               (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
-  return clampProgressPercent(static_cast<float>(xtc.calculateProgress(currentPage)));
-}
-
 float loadTxtProgressPercent(const RecentBook& book) {
   Txt txt(book.path, "/.crosspoint");
   if (!txt.load()) {
@@ -238,9 +213,6 @@ float loadTxtProgressPercent(const RecentBook& book) {
 float RecentBookProgress::loadPercent(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
     return loadEpubProgressPercent(book);
-  }
-  if (FsHelpers::hasXtcExtension(book.path)) {
-    return loadXtcProgressPercent(book);
   }
   if (FsHelpers::hasTxtExtension(book.path) || FsHelpers::hasMarkdownExtension(book.path)) {
     return loadTxtProgressPercent(book);

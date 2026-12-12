@@ -13,7 +13,6 @@
 #include <LibraryText.h>
 #include <Memory.h>
 #include <Utf8.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -69,8 +68,9 @@ constexpr int GRID_SELECTION_OUTER_INSET = GRID_SELECTION_PADDING + GRID_SELECTI
 constexpr int GRID_COVER_CORNER_RADIUS = 2;
 
 uint8_t visibleLibraryFileTypes() {
-  return (SETTINGS.libraryShowEpub ? library::FileEpub : 0) | (SETTINGS.libraryShowXtc ? library::FileXtc : 0) |
-         (SETTINGS.libraryShowTxt ? library::FileTxt : 0) | (SETTINGS.libraryShowMarkdown ? library::FileMarkdown : 0);
+  // XTC records left in an older index (type bit 2) are never shown.
+  return (SETTINGS.libraryShowEpub ? library::FileEpub : 0) | (SETTINGS.libraryShowTxt ? library::FileTxt : 0) |
+         (SETTINGS.libraryShowMarkdown ? library::FileMarkdown : 0);
 }
 
 const RecentBook* recentBookForPath(const std::string& path) {
@@ -443,8 +443,8 @@ void LibraryActivity::buildStatusTabs(UiApp::ScreenType& screen) {
 }
 
 bool LibraryActivity::hasActiveFilter() const {
-  return !query.empty() || !SETTINGS.libraryShowEpub || !SETTINGS.libraryShowXtc || !SETTINGS.libraryShowTxt ||
-         !SETTINGS.libraryShowMarkdown || SETTINGS.libraryHideFinishedBooks;
+  return !query.empty() || !SETTINGS.libraryShowEpub || !SETTINGS.libraryShowTxt || !SETTINGS.libraryShowMarkdown ||
+         SETTINGS.libraryHideFinishedBooks;
 }
 
 int LibraryActivity::rowCount() const {
@@ -650,13 +650,6 @@ void LibraryActivity::applyFilter() {
           }
           cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(path));
         }
-      } else if (type == library::FileXtc) {
-        if (!readIndexedPath(record)) {
-          filterFailed = true;
-          filteredCount = 0;
-          break;
-        }
-        cachePath = Xtc(path, "/.crosspoint").getCachePath();
       }
       if (excludedByStatus(!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted)) continue;
     }
@@ -1950,7 +1943,7 @@ bool LibraryActivity::loadGridCover(const int row) {
   if (!readBook(row, book)) return false;
   const RecentBook* recent = recentBookForPath(book.path);
   if (!recent || recent->coverState == RecentBook::CoverState::Missing) return false;
-  if (!FsHelpers::hasEpubExtension(book.path) && !FsHelpers::hasXtcExtension(book.path)) return false;
+  if (!FsHelpers::hasEpubExtension(book.path)) return false;
   const std::string thumbPath = UITheme::getCoverThumbPath(recent->coverBmpPath, gridCoverWidth, gridCoverHeight);
   if (hasValidGridThumb(thumbPath, gridCoverWidth, gridCoverHeight)) return false;
   if (FsHelpers::hasEpubExtension(book.path)) {
@@ -1971,19 +1964,7 @@ bool LibraryActivity::loadGridCover(const int row) {
     }
     return false;
   }
-#if ORBITINK_APP_CAP_XTC
-  Xtc xtc(book.path, "/.crosspoint");
-  if (!xtc.load()) {
-    LOG_ERR("LIB", "Cannot load XTC cover for %s", book.path.c_str());
-    return false;
-  }
-  if (!xtc.generateThumbBmp(gridCoverWidth, gridCoverHeight)) return false;
-  if (!RECENT_BOOKS.updateBook(book.path, recent->title, recent->author, xtc.getThumbBmpPath(), recent->coverState))
-    LOG_ERR("LIB", "Cannot update XTC cover path for %s", book.path.c_str());
-  return true;
-#else
   return false;
-#endif
 }
 
 void LibraryActivity::render(RenderLock&&) {

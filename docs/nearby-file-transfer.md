@@ -13,7 +13,7 @@ computer.
 
 - Both readers must run compatible OrbitInk versions and be nearby.
 - The receiving reader needs enough free SD-card space for the complete file.
-- Supported file types are EPUB, TXT, XTC, XTCH, PNG, and BMP.
+- Supported file types are EPUB, TXT, PNG, and BMP.
 
 ## Receive a File
 
@@ -60,7 +60,7 @@ screens on both readers, then try again.
 
 **Unsupported file type**
 
-Nearby File Transfer only supports EPUB, TXT, XTC, XTCH, PNG, and BMP files.
+Nearby File Transfer only supports EPUB, TXT, PNG, and BMP files.
 Use the web file manager, Calibre Wireless, or USB for other file types.
 
 **Not enough space on the SD card**

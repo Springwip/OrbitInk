@@ -65,8 +65,7 @@ follow this size; reader pagination is unaffected.
 `readerStatusBars.top.hidden` and `readerStatusBars.bottom.hidden` are optional
 booleans. Missing values default to `false`. Hiding a bar preserves all of its
 slots and options, removes its text and progress lane from reader geometry, and
-reflows EPUB/TXT around the saved text position. XTC preserves its fixed-layout
-page and clears the displayed status strip. These fields round-trip through
+reflows EPUB/TXT around the saved text position. These fields round-trip through
 settings export/import and the web status-bar editor.
 
 `readerStatusBars.top.centered` and `readerStatusBars.bottom.centered` are
@@ -739,8 +738,8 @@ list.
 ### `/.crosspoint/sync_ids.bin` (version 1)
 
 Document id -> book path for books with saved progress, stats or clippings on
-this reader, read by the progress pull. XTC books and finished books are never
-recorded. Unlike the other sync files it is appended to, so each record carries
+this reader, read by the progress pull. Finished books (and XTC books, from
+older firmware) are never recorded. Unlike the other sync files it is appended to, so each record carries
 its own CRC and there is no trailing file CRC; rewrites (rename, removal,
 compaction) still use the `.tmp` swap. A confirmed Document Matching change
 deletes it, together with `sync_parked.bin` and every scope's cursor, first walk
@@ -791,8 +790,8 @@ opening a book with nothing kept stops at the missing file.
 
 ### `<book cache>/sync.bin` (version 2)
 
-In the book's `epub_<hash>/` or `xtc_<hash>/` folder; only written when that
-folder already exists.
+In the book's `epub_<hash>/` folder (older firmware also wrote it in `xtc_<hash>/`);
+only written when that folder already exists.
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -987,7 +986,7 @@ Versioned records take precedence over legacy records. Downgrading firmware
 can expose a position one save behind; after a downgrade, legacy writes do not
 override a surviving versioned slot on re-upgrade. Export or back up both slots
 before switching firmware. This change does not invalidate EPUB layout caches.
-TXT and XTC progress formats are unchanged.
+TXT progress formats are unchanged.
 
 This fork keeps a second pair of slots in the book's content-keyed state directory,
 `/.crosspoint/book_<contentHash>/progress.bin` and its `.bak`, in the same format. Every
@@ -2568,7 +2567,7 @@ book progress, and separate global/book statistics are unchanged. Deleted local
 history is not downloaded again, so it cannot be re-uploaded to a different server
 or account later. Unsynced offline history has no age-based cutoff.
 
-Only accepted page intervals in the existing EPUB/XTC stats paths contribute.
+Only accepted page intervals in the existing EPUB stats paths contribute.
 Idle intervals over the configured threshold are rejected in full; menus,
 dictionary, input lock, overlays, and reader exit use the existing timer boundaries.
 The existing ten-second session minimum applies. Durations remain whole seconds,
@@ -2780,9 +2779,7 @@ while other valid sessions continue to upload. Device display continues to use t
 imported aggregate stats never enter this local measured-session outbox.
 
 Automatic BookOrbit export requires a resolved book match. EPUB progress normally
-supplies the matching metadata. XTC's stats-only protocol currently supplies no
-title/author, so its sessions require an existing or manually established match
-to the corresponding EPUB in BookOrbit.
+supplies the matching metadata.
 
 ## Protected EPUB `<book>.key`
 

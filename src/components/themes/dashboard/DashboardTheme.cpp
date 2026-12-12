@@ -8,7 +8,6 @@
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cmath>
@@ -368,8 +367,6 @@ bool showBookStatsForPath(const std::string& path) {
   if (!SETTINGS.shouldTrackReadingStats()) return false;
   if (FsHelpers::hasEpubExtension(path))
     return BookStatsTracking::isBookEnabled(Epub::cachePathForFilePath(path, "/.crosspoint"));
-  if (FsHelpers::hasXtcExtension(path))
-    return BookStatsTracking::isBookEnabled(Xtc(path, "/.crosspoint").getCachePath());
   return false;
 }
 

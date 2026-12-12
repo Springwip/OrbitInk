@@ -251,7 +251,7 @@ depuis un onglet revient au panneau ; Retour sur le panneau le ferme.
 3. **Signets** ouvre la liste ; ajouter un signet reste dans « Plus » et dans le geste
    habituel.
 4. **Libellés** en Inter 12 gras (23 px R3) et icônes 26 / 32 px comme le reste de R3.
-5. **Lecteurs TXT et XTC** : menu inchangé (R3 ne décrit que l'EPUB).
+5. **Lecteur TXT** : menu inchangé (R3 ne décrit que l’EPUB ; le lecteur XTC a depuis été retiré).
 
 Coût mesuré (A4, firmware.bin) : 6 235 680 o (+4 768 o), RAM statique +16 o, réserve OTA
 317 920 o.

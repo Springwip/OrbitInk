@@ -4,7 +4,6 @@
 #include <FsHelpers.h>
 #include <Logging.h>
 #include <Txt.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstring>
@@ -78,9 +77,6 @@ std::string getBookCachePath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").getCachePath();
   }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").getCachePath();
-  }
   if (FsHelpers::hasTxtExtension(path)) {
     return Txt(path, "/.crosspoint").getCachePath();
   }
@@ -92,7 +88,7 @@ const PreservedCacheFile* preservedFilesForPath(const std::string& path, size_t&
     count = std::size(EPUB_USER_STATE_FILES);
     return EPUB_USER_STATE_FILES;
   }
-  if (FsHelpers::hasXtcExtension(path) || FsHelpers::hasTxtExtension(path)) {
+  if (FsHelpers::hasTxtExtension(path)) {
     count = std::size(PAGE_PROGRESS_FILES);
     return PAGE_PROGRESS_FILES;
   }
@@ -375,9 +371,6 @@ bool clearBookCacheForPath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").clearCache();
   }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").clearCache();
-  }
   if (FsHelpers::hasTxtExtension(path)) {
     return Txt(path, "/.crosspoint").clearCache();
   }
@@ -443,6 +436,7 @@ bool isBookCacheDirectoryName(const char* name) {
 
   constexpr char EPUB_PREFIX[] = "epub_";
   constexpr char TXT_PREFIX[] = "txt_";
+  // Caches of XTC books (no longer readable) stay recognised so Files & Cache can remove them.
   constexpr char XTC_PREFIX[] = "xtc_";
 
   return strncmp(name, EPUB_PREFIX, std::size(EPUB_PREFIX) - 1) == 0 ||
@@ -465,7 +459,7 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
     return false;
   }
 
-  const bool includeStatsFiles = FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
+  const bool includeStatsFiles = FsHelpers::hasEpubExtension(path);
   if (!recoverInterruptedPreservation(cachePath, preservedFiles, preservedCount, includeStatsFiles, "upload_preserve_"))
     return false;
   if (sourceChanged && !BookSyncFile::onFileChanged(path)) return false;

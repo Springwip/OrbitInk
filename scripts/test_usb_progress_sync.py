@@ -54,7 +54,6 @@ inline std::vector<std::string> paths={"/Book.epub", "/Unread.epub", "/Note.txt"
 struct StorageStub { bool exists(const char*) { return true; } };
 inline StorageStub Storage;
 namespace FsHelpers {
-inline bool hasXtcExtension(const std::string& p) { return p.size()>=4 && p.substr(p.size()-4)==".xtc"; }
 inline bool hasEpubExtension(const std::string& p) { return p.size()>=5 && p.substr(p.size()-5)==".epub"; }
 std::string normalisePath(const std::string& p);
 }
@@ -157,7 +156,7 @@ class FolderBookIterator {
   if(!cardOk) return Result::Error;
   if(offset==paths.size()) return Result::Done;
   path=paths[offset++];
-  if(!FsHelpers::hasXtcExtension(path) && !FsHelpers::hasEpubExtension(path)) return Result::Entry;
+  if(!FsHelpers::hasEpubExtension(path)) return Result::Entry;
   return Result::Book;
  }
  private:

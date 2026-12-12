@@ -74,19 +74,9 @@ inline bool hasEpubExtension(const String& fileName) {
   return hasEpubExtension(std::string_view{fileName.c_str(), fileName.length()});
 }
 
-// XTC books (.xtc / .xtch). OrbitInk device builds set ORBITINK_APP_CAP_XTC=0 to keep the
-// A4's OTA reserve (platformio.ini): then no file is an XTC book, every XTC branch of the
-// app compiles out and the linker drops the XTC reader and parser. Simulators keep it on.
-#ifndef ORBITINK_APP_CAP_XTC
-#define ORBITINK_APP_CAP_XTC 1
-#endif
-
-// Check for either .xtc or .xtch extension (case-insensitive)
-#if ORBITINK_APP_CAP_XTC
-bool hasXtcExtension(std::string_view fileName);
-#else
-constexpr bool hasXtcExtension(std::string_view) { return false; }
-#endif
+// XTC books (.xtc / .xtch) are no longer supported. Files and records left from older
+// firmware are recognised only so they can be skipped quietly.
+bool isRetiredBookFormat(std::string_view fileName);
 
 // Check for .txt extension (case-insensitive)
 bool hasTxtExtension(std::string_view fileName);

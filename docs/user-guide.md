@@ -109,7 +109,7 @@ The Browse Files screen lets you look through the folders on the SD card. The fu
 - **Navigate List:** Use **Left** (or **Up**), or **Right** (or **Down**) to move the selection cursor up and down through folders and books. You can also long-press these buttons to scroll a full page up or down.
 - **Open Selection:** Press **Confirm** to open a folder or start reading a selected book. Selecting a `.bmp` file will open the image viewer.
 - **Delete Files or Folders:** Hold and release **Confirm** to open the selected file or folder action menu, then choose **Delete**. You will be given an option to either confirm or cancel. Folder deletion is limited to empty folders.
-- **Book Actions:** EPUB and XTC files can also show options such as **Delete Cache**, **Mark Finished**, and **Track Reading Stats** from the same action menu. Turning tracking off for a book keeps its saved stats; it only stops new tracking for that book. Other actions in the menu include renaming and, for books, sending to another nearby reader.
+- **Book Actions:** EPUB files can also show options such as **Delete Cache**, **Mark Finished**, and **Track Reading Stats** from the same action menu. Turning tracking off for a book keeps its saved stats; it only stops new tracking for that book. Other actions in the menu include renaming and, for books, sending to another nearby reader.
 
 ### 3.4 Library Screen
 
@@ -132,7 +132,7 @@ refresh after file changes or transfers.
   book titles and authors or filenames, compact or expanded rows, and a list or cover grid
   for **Recently Opened View**. You can also hide finished books, show series
   and genre, and filter which book formats appear.
-- **Book actions:** EPUB and XTC books can offer **Reading Stats** without
+- **Book actions:** EPUB books can offer **Reading Stats** without
   opening the book, when tracking is enabled for the device and that book.
   The action menu also includes book-specific controls such as **Mark Finished**
   and **Track Reading Stats** where supported.
@@ -285,7 +285,6 @@ individual global changes. **Delete Book Cache** does not reset these choices.
   - **Percentage Format**: Show book progress as `10%` (default), `10.1%`, or `10.12%`.
   - **Progress Bar**: Hide it, or show a progress bar for the **Book** or the **Chapter**. **Progress Bar Thickness** can be Thin, Medium, or Thick.
   - **Hide**: Turn a whole bar off.
-  - **XTC Status Bar**: For XTC books, choose **Hide**, **Bottom**, **Top**, or **Both**.
   - **Status Bar Text Size**: **Small**, **Medium**, or **Large** for all bars.
 
 On touchscreen readers, when **Tap to Hide Status Bar** is enabled (the default
@@ -316,7 +315,7 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
   - **Long-press Back** (default **Browse Files**): the action for holding **Back**.
   - **Long-press Menu** (default **Off**): the action for holding **Confirm** (the menu button). Choose any of the shortcut actions above, such as **Sync Book** or **Library**.
 
-- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text; they cannot rotate or resize pre-rendered XTC pages.
+- **Side Buttons**: Assign a **Short-press** and **Long-press** action separately for **Left/Up** and **Right/Down** while reading. Choose page or chapter turns, font-size changes, **Rotate Page CCW**, **Rotate Page CW**, **Rotate Page 180°**, or other shortcuts. Set an action to **Ignore** to leave that press unassigned. **Orientation Aware** and the **Up + Down Combo** shortcut are also here on supported devices. Rotation and font-size actions apply to EPUB and TXT text.
 
 - **Quick Actions**: Pick a small menu of up to five actions and a shortcut that opens it; see [Quick Actions](./controls.md#quick-actions-triggers).
 
@@ -638,7 +637,7 @@ across the page turn in that direction. The top and bottom gesture bands are
 reserved for vertical gestures, so taps in those bands do not turn pages.
 
 In the **EPUB reader**, swipe down to open the reader menu and swipe up to
-return Home. **XTC** and **TXT** books have fewer swipe shortcuts. These vertical gestures are separate from the page-turn
+return Home. **TXT** books have fewer swipe shortcuts. These vertical gestures are separate from the page-turn
 settings above.
 
 Choose **Disabled** in **Next Page** or **Previous Page** to stop touch page
@@ -659,19 +658,17 @@ move two fingers together in that direction while reading. Available actions
 are **Not Set**, **Increase Brightness**, **Decrease Brightness**, **Increase
 Warmth**, **Decrease Warmth**, **Select Chapter**, **Next Chapter**, **Previous Chapter**, **Increase
 Font Size**, and **Decrease Font Size**. Brightness and warmth options appear
-only when the hardware supports them; Select Chapter opens the chapter list in EPUB and XTC books, Next/Previous Chapter apply to EPUBs, and font
+only when the hardware supports them; Select Chapter opens the chapter list in EPUB books, Next/Previous Chapter apply to EPUBs, and font
 size options apply to EPUB and TXT books. Each direction starts as **Not Set**,
 and each action can be assigned to only one direction; choosing it again moves
-it to the new direction. On image-based XTC books, Next/Previous Chapter and font-size actions
-do nothing because those pages are saved as images. See [Two-finger Swipe
+it to the new direction. See [Two-finger Swipe
 Actions](./controls.md#two-finger-swipe-actions) for the complete list and
 reader-specific limitations.
 
 On supported multi-touch devices, enable **Pinch to Resize Font** in the same
 menu, then move two fingers apart to increase the font or together to decrease
 it. Each completed pinch changes one available font-size step. Pinch resizing
-works in EPUB and TXT readers; XTC pages are pre-rendered and cannot be
-resized. Pinch input also requires reader touch input to remain enabled.
+works in EPUB and TXT readers. Pinch input also requires reader touch input to remain enabled.
 
 ### Slider Controls
 
@@ -732,9 +729,9 @@ Left/Right tab and Up/Down row navigation.
 reader defaults without deleting progress, bookmarks, clippings, or stats.
 **Delete Book Cache** rebuilds cached book data and keeps those reader choices.
 
-TXT and XTC books have their own menus and a smaller set of options; the
+TXT books have their own menu and a smaller set of options; the
 five-tab layout above is for EPUBs. For stats tracking, use **Track Reading
-Stats** in the EPUB **Settings** tab or the XTC Reader Menu. For format-specific
+Stats** in the EPUB **Settings** tab. For format-specific
 features, see [Reader Features](./reader-features.md).
 
 Press **Back** at any time to close the menu and return to your current page.
@@ -773,6 +770,7 @@ OrbitInk is in active development. These are the current limits:
   before uploading it.
 - **Image formats:** Most JPG, PNG, and non-interlaced GIF images in EPUBs display correctly. GIF covers and thumbnails are supported; animated GIFs show their first frame. Damaged, oversized, interlaced GIFs and progressive JPEGs are not supported.
 - **Built-in reader fonts:** Chinese, Japanese, Korean, Arabic, Greek, Hebrew, and Farsi need a custom SD card font; see [Supported Languages](#supported-languages).
+- **XTC books:** The XTC/XTCH format is no longer supported. Files left on the card are not deleted, are not listed in Library and open nothing; convert them to EPUB to read them.
 
 ---
 

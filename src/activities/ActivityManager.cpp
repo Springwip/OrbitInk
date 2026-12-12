@@ -19,7 +19,6 @@
 #endif
 #include <Logging.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 
@@ -119,7 +118,7 @@ std::string fileNameFromPath(const std::string& path) {
 }
 
 bool isNearbyTransferFile(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path) || FsHelpers::hasTxtExtension(path);
+  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path);
 }
 
 FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRenderer& renderer,
@@ -137,8 +136,6 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
     if (FsHelpers::hasEpubExtension(currentPath)) {
       context.showReadingStatsAction =
           BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, "/.crosspoint"));
-    } else if (FsHelpers::hasXtcExtension(currentPath)) {
-      context.showReadingStatsAction = BookStatsTracking::isEnabled(Xtc(currentPath, "/.crosspoint").getCachePath());
     }
     context.bookTitle = activity.getCurrentBookTitle();
     context.bookPath = currentPath;

@@ -1817,6 +1817,7 @@ void CrossPointWebServer::handleGetStatusBars() const {
   JsonDocument doc;
   writeReaderStatusBarJson(doc["top"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top));
   writeReaderStatusBarJson(doc["bottom"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom));
+  // XTC books are gone; the stored value is kept for older firmware and echoed back.
   doc["xtcMode"] = SETTINGS.xtcStatusBarMode;
   doc["displayTextSize"] = SETTINGS.displayStatusBarTextSize;
   doc["clockAvailable"] = halClock.canDisplayTime();
@@ -1839,7 +1840,6 @@ void CrossPointWebServer::handleGetStatusBars() const {
   labels["centered"] = tr(STR_CENTER_STATUS_BAR);
   labels["separator"] = tr(STR_SEPARATOR);
   labels["textSize"] = tr(STR_STATUS_BAR_TEXT_SIZE);
-  labels["xtcMode"] = tr(STR_XTC_STATUS_BAR);
   labels["preview"] = tr(STR_PREVIEW);
 
   JsonArray options = doc["options"].to<JsonArray>();
@@ -1881,7 +1881,6 @@ void CrossPointWebServer::handleGetStatusBars() const {
     separators.add(readerStatusBarSeparatorGlyph(static_cast<ReaderStatusBarSeparator>(i)));
   }
   addLabels("textSizes", {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE});
-  addLabels("xtcModes", {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP, StrId::STR_STATUS_BAR_BOTH});
 
   String payload;
   serializeJson(doc, payload);

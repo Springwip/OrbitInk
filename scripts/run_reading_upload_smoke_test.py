@@ -182,7 +182,7 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        modes = ['clippings-download', 'folder-download', 'ok', 'folder-xtc', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'xtc-book', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
+        modes = ['clippings-download', 'folder-download', 'ok', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
         if args.touch:
             modes += ['folder-done-touch']
         modes += ['folder-done-confirm']
@@ -221,7 +221,8 @@ def main():
                         env['CROSSINK_READING_TEST_INVALID_BOOK'] = '1'
                     if mode == 'folder-skip-all':
                         env['CROSSINK_READING_TEST_ALL_FAIL'] = '1'
-                if mode in ('folder-xtc', 'all-books', 'stats-entry', 'stats-twice', 'xtc-book'):
+                if mode in ('all-books', 'stats-entry', 'stats-twice'):
+                    # A leftover XTC book with saved stats: XTC is no longer supported, so it is ignored.
                     env['CROSSINK_READING_TEST_XTC'] = '1'
                 if mode in ('stats-entry', 'stats-twice'):
                     env['CROSSINK_READING_TEST_STATS_ENTRY'] = '1'
@@ -235,8 +236,6 @@ def main():
                     env['CROSSINK_READING_TEST_MARK_PENDING'] = '/read/first.epub'
                 if mode in ('clippings-only', 'clippings-twice', 'clippings-download'):
                     env['CROSSINK_READING_TEST_CLIPPINGS_ONLY'] = '1'
-                if mode == 'xtc-book':
-                    env['CROSSINK_READING_TEST_XTC_BOOK'] = '1'
                 if mode in ('all-books', 'stats-entry', 'stats-twice'):
                     env['CROSSINK_READING_TEST_ALL'] = '1'
                 if mode in ('disabled', 'cancel'):
@@ -432,19 +431,15 @@ def main():
                     # ends on the summary instead of stopping at the first one.
                     assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 2 and len(clippings) == 1, requests
                     assert 'Finished: synced=0 skipped=1 failed=2' in log, log[-10000:]
-                elif mode == 'xtc-book':
-                    # Sync Book on an XTC: overall plus that book's stats, no position or clippings.
-                    assert not progress and not clippings and len(globals_sent) == 1 and len(stats) == 1, requests
-                    assert stats[0]['items'][0]['document'] == hashlib.md5(b'comic.xtc').hexdigest()
-                    assert 'Finished: synced=1 skipped=0 failed=0' in log, log[-10000:]
                 elif mode in ('stats-entry', 'stats-twice'):
                     # Sync Reading Stats: overall stats plus every book's stats in one
                     # batched request, found by walking the card. No progress or clippings.
-                    expected = {hashlib.md5(name.encode()).hexdigest() for name in ('first.epub', 'second.EPUB', 'comic.xtc')}
+                    # The leftover comic.xtc is not a book any more: its stats are not sent.
+                    expected = {hashlib.md5(name.encode()).hexdigest() for name in ('first.epub', 'second.EPUB')}
                     runs = 2 if mode == 'stats-twice' else 1
                     assert not progress and not clippings and len(globals_sent) == runs and len(stats) == runs, requests
                     assert {item['document'] for item in stats[0]['items']} == expected, requests
-                    assert 'Extras: global=0 stats=3 statsFailed=0 clippings=0 clippingsFailed=0' in log, log[-10000:]
+                    assert 'Extras: global=0 stats=2 statsFailed=0 clippings=0 clippingsFailed=0' in log, log[-10000:]
                     if mode == 'stats-twice':
                         # Caught up: only the book changed since the first sync.
                         assert [i['document'] for i in stats[1]['items']] == [hashlib.md5(b'first.epub').hexdigest()], requests
@@ -460,19 +455,18 @@ def main():
                     assert all(path.endswith(hashlib.md5(b'first.epub').hexdigest()) for path, _ in clippings), requests
                     assert clippings[0][0].endswith(hashlib.md5(b'first.epub').hexdigest()), requests
                     assert 'Extras: global=7 stats=0 statsFailed=0 clippings=1 clippingsFailed=0' in log, log[-10000:]
-                elif mode in ('folder-xtc', 'all-books'):
-                    # XTC adds a stats upload without a position; Library scope also reaches
-                    # books outside /read (outside.epub has no saved progress).
-                    expected = {hashlib.md5(name.encode()).hexdigest() for name in ('first.epub', 'second.EPUB', 'comic.xtc')}
+                elif mode == 'all-books':
+                    # The leftover comic.xtc is ignored (XTC is no longer supported); Library
+                    # scope also reaches books outside /read (outside.epub has no saved progress).
+                    expected = {hashlib.md5(name.encode()).hexdigest() for name in ('first.epub', 'second.EPUB')}
                     assert len(progress) == 2 and len(globals_sent) == 1 and len(clippings) == 1, requests
-                    assert {b['items'][0]['document'] for b in stats} == expected and len(stats) == 3, requests
-                    # The XTC counts as synced and unread.epub is skipped. Sync Books walks
-                    # the card, so the deleted outside.epub is simply not there.
+                    assert {b['items'][0]['document'] for b in stats} == expected and len(stats) == 2, requests
+                    # unread.epub is skipped. Sync Books walks the card, so the deleted
+                    # outside.epub is simply not there.
                     skipped = 1
-                    assert f'Finished: synced=3 skipped={skipped} failed=0' in log, log[-10000:]
-                    # XTC books have no position to pull, so they never enter the id map.
+                    assert f'Finished: synced=2 skipped={skipped} failed=0' in log, log[-10000:]
                     assert not any(p.endswith('.xtc') for p in read_sync_ids(fs)), read_sync_ids(fs)
-                    assert 'Extras: global=0 stats=3 statsFailed=0 clippings=1 clippingsFailed=0' in log, log[-10000:]
+                    assert 'Extras: global=0 stats=2 statsFailed=0 clippings=1 clippingsFailed=0' in log, log[-10000:]
                 elif mode == 'unsupported':
                     # A 404 from the clipping route marks extras unsupported after the
                     # first book, while both books' independent progress still syncs.

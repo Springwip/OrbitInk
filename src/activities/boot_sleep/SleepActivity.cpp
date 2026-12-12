@@ -14,7 +14,6 @@
 #include <PNGdec.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cmath>
@@ -29,7 +28,6 @@
 #include "../reader/EpubReaderActivity.h"
 #include "../reader/EpubReaderUtils.h"
 #include "../reader/TxtReaderActivity.h"
-#include "../reader/XtcReaderActivity.h"
 #include "AppCapabilities.h"
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
@@ -274,9 +272,6 @@ RecentBook recentBookForPath(const std::string& path) {
 std::string bookStatsCachePathFor(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub::cachePathForFilePath(path, "/.crosspoint");
-  }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").getCachePath();
   }
   return {};
 }
@@ -1046,7 +1041,7 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   FsFile file;
   if (Storage.openFileForRead("SLP", coverBmpPath, file)) {
-    // Converted caches already contain panel levels; copied BMPs and XTC covers contain source levels.
+    // Converted caches already contain panel levels; copied BMPs contain source levels.
     const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
     Bitmap bitmap(file, useImageLevels, sourceBitmap ? toneProfile : imageToneProfile(useImageLevels));
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
@@ -1203,9 +1198,6 @@ void SleepActivity::renderOverlaySleepScreen(Bitmap* cover) const {
       return false;
     }
 
-    if (FsHelpers::hasXtcExtension(path)) {
-      return XtcReaderActivity::drawCurrentPageToBuffer(path, renderer);
-    }
     if (FsHelpers::checkFileExtension(path, ".txt")) {
       return TxtReaderActivity::drawCurrentPageToBuffer(path, renderer);
     }

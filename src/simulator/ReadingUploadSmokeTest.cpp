@@ -6,7 +6,6 @@
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
-#include <Xtc.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -172,14 +171,15 @@ bool prepareReadingUploadSmokeTest() {
     require(EpubReaderUtils::saveProgress(epub, 999, 2, 10), "invalid saved chapter fixture");
   }
   if (std::getenv("CROSSINK_READING_TEST_XTC")) {
-    // XTC has no KOReader position; only its saved stats should sync.
+    // A leftover XTC book with the stats cache older firmware kept for it
+    // (/.crosspoint/xtc_<hash>/). XTC is no longer supported: sync ignores it.
     require(Storage.writeFile("/read/sub/comic.xtc", "XTC fixture"), "XTC fixture");
-    const Xtc xtc("/read/sub/comic.xtc", "/.crosspoint");
-    xtc.setupCacheDir();
+    const std::string cache = "/.crosspoint/xtc_" + std::to_string(std::hash<std::string>{}("/read/sub/comic.xtc"));
+    require(Storage.mkdir(cache.c_str()), "XTC cache folder");
     BookReadingStats stats;
     stats.sessionCount = 2;
     stats.totalReadingSeconds = 90;
-    require(stats.save(xtc.getCachePath()), "XTC saved stats");
+    require(stats.save(cache), "XTC saved stats");
   }
   GlobalReadingStats global;
   global.totalReadingSeconds = 120;

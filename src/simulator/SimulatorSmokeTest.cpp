@@ -106,8 +106,6 @@
 #include "activities/reader/ReaderRuling.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/TxtReaderActivity.h"
-#include "activities/reader/XtcReaderActivity.h"
-#include "activities/reader/XtcReaderMenuActivity.h"
 #include "activities/settings/AboutActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/DictionarySelectActivity.h"
@@ -774,18 +772,6 @@ struct ReaderDrawerLayoutSmokeTest {
             {
               SavedItemsHomeActivity screen(renderer, mappedInputManager);
               verifyScreen(screen, "saved-items");
-            }
-            {
-              XtcReaderMenuActivity screen(renderer, mappedInputManager, "Short XTC title", true, false, true, true);
-              verifyScreen(screen, "xtc-menu");
-            }
-            {
-              XtcReaderMenuActivity screen(
-                  renderer, mappedInputManager,
-                  "A very long XTC book title that needs to wrap across multiple lines without "
-                  "making its Back header taller than Settings or other reader screens",
-                  true, false, true, true);
-              verifyScreen(screen, "xtc-menu-long-title");
             }
             ++cases;
             if (!valid) {
@@ -1608,51 +1594,6 @@ struct StatusBarFeatureSmokeTest {
       return false;
     return true;
   }
-  static bool xtc(RenderLock& lock, const Capture& capture) {
-    // A real fixed-layout bitmap with black baked-in strips and a central line.
-    const uint16_t width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
-    const uint32_t bytes = ((width + 7) / 8) * height;
-    xtc::XtcHeader header{};
-    header.magic = xtc::XTC_MAGIC;
-    header.versionMajor = 1;
-    header.pageCount = 1;
-    header.pageTableOffset = sizeof(header);
-    header.dataOffset = sizeof(header) + sizeof(xtc::PageTableEntry);
-    const xtc::PageTableEntry entry{header.dataOffset, static_cast<uint32_t>(sizeof(xtc::XtgPageHeader)) + bytes, width,
-                                    height};
-    const xtc::XtgPageHeader page{xtc::XTG_MAGIC, width, height, 0, 0, bytes, 0};
-    auto file = Storage.open("/books/status-feature.xtc", O_WRONLY | O_CREAT | O_TRUNC);
-    if (!file) return false;
-    file.write(reinterpret_cast<const uint8_t*>(&header), sizeof(header));
-    file.write(reinterpret_cast<const uint8_t*>(&entry), sizeof(entry));
-    file.write(reinterpret_cast<const uint8_t*>(&page), sizeof(page));
-    std::vector<uint8_t> pixels(bytes, 0xff);
-    const size_t stride = (width + 7) / 8;
-    for (int y = 0; y < height; ++y) {
-      if (y < 18 || y >= height - 18 || y == height / 2) std::fill_n(pixels.data() + y * stride, stride, 0);
-    }
-    if (file.write(pixels.data(), pixels.size()) != pixels.size()) return false;
-    file.close();
-    auto book = std::make_unique<Xtc>("/books/status-feature.xtc", "/.crosspoint");
-    if (!book->load()) return false;
-    XtcReaderActivity reader(renderer, mappedInputManager, std::move(book), 1);
-    SETTINGS.xtcStatusBarMode = CrossPointSettings::XTC_STATUS_BAR_BOTH;
-    SETTINGS.legacyXtcTopUsesBottom = 1;
-    for (const unsigned mask : {0, 1, 3, 2, 0}) {
-      SETTINGS.topReaderStatusBar.hidden = mask & 1;
-      SETTINGS.bottomReaderStatusBar.hidden = mask & 2;
-      reader.renderPage(0);
-      if (reader.currentPage != 0 || !renderer.isPixelBlack(width / 2, height / 2)) return false;
-      int marginTop, marginRight, marginBottom, marginLeft;
-      renderer.getOrientedViewableTRBL(&marginTop, &marginRight, &marginBottom, &marginLeft);
-      // Sample the visible strips, beyond the existing physical panel gutter.
-      if (mask == 3 && (renderer.isPixelBlack(width / 2, marginTop + 1) ||
-                        renderer.isPixelBlack(width / 2, height - marginBottom - 1)))
-        return false;
-      capture("xtc-legacy-hidden-" + std::to_string(mask));
-    }
-    return true;
-  }
 };
 
 struct DictionaryPagingSmokeTest {
@@ -2046,91 +1987,6 @@ struct ScreenCalibrationSmokeTest {
         }
       }
     }
-    return true;
-  }
-
-  static bool legacyXtcThumbnails() {
-    constexpr uint16_t width = 16, height = 24;
-    constexpr uint32_t bytes = width / 8 * height;
-    xtc::XtcHeader header{};
-    header.magic = xtc::XTC_MAGIC;
-    header.versionMajor = 1;
-    header.pageCount = 1;
-    header.pageTableOffset = sizeof(header);
-    header.dataOffset = sizeof(header) + sizeof(xtc::PageTableEntry);
-    const xtc::PageTableEntry entry{header.dataOffset, static_cast<uint32_t>(sizeof(xtc::XtgPageHeader)) + bytes, width,
-                                    height};
-    const xtc::XtgPageHeader page{xtc::XTG_MAGIC, width, height, 0, 0, bytes, 0};
-    uint8_t pixels[bytes];
-    std::fill_n(pixels, bytes, 0xff);
-    const std::string bookPath = "/books/theme-cover.xtc";
-    auto file = Storage.open(bookPath.c_str(), O_WRONLY | O_CREAT | O_TRUNC);
-    if (!file) return false;
-    bool written = file.write(reinterpret_cast<const uint8_t*>(&header), sizeof(header)) == sizeof(header);
-    written &= file.write(reinterpret_cast<const uint8_t*>(&entry), sizeof(entry)) == sizeof(entry);
-    written &= file.write(reinterpret_cast<const uint8_t*>(&page), sizeof(page)) == sizeof(page);
-    written &= file.write(pixels, bytes) == bytes;
-    file.close();
-    Xtc xtc(bookPath, "/.crosspoint");
-    if (!written || !xtc.load()) return false;
-    RecentBook book;
-    book.path = bookPath;
-    book.title = "Legacy thumbnail";
-    book.coverBmpPath = xtc.getThumbBmpPath();
-    Storage.mkdir(book.coverBmpPath.substr(0, book.coverBmpPath.find_last_of('/')).c_str());
-    renderer.setOrientation(GfxRenderer::LandscapeClockwise);
-    renderer.setViewableInsets(ScreenInsets{{{32, 0, 32, 32}}});
-    for (const auto theme : {CrossPointSettings::MINIMAL, CrossPointSettings::DASHBOARD}) {
-      SETTINGS.uiTheme = theme;
-      UITheme::getInstance().reload();
-      const bool dashboard = theme == CrossPointSettings::DASHBOARD;
-      const auto& metrics = UITheme::getInstance().getMetrics();
-      const auto cover =
-          dashboard ? DashboardTheme::getHomeCoverRect(renderer) : MinimalTheme::getHomeCoverRect(renderer);
-      const auto exact = xtc.getThumbBmpPath(cover.width, cover.height);
-      std::string legacy = xtc.getThumbBmpPath();
-      legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(cover.height));
-      Storage.remove(exact.c_str());
-      if (!coverFixture(legacy, cover.width + 32, cover.height, true)) return false;
-      // Without a correctly sized cache, legacy artwork must not replace the
-      // normal placeholder. Compare complete renders with/without a cache path.
-      const auto drawHome = [&](const bool withPath) {
-        RecentBook recent = book;
-        if (!withPath) recent.coverBmpPath.clear();
-        bool rendered = false, stored = false, restored = false;
-        const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-        const int top = metrics.homeTopPadding + UITheme::getHeaderRect(renderer, 0).y - metrics.topPadding;
-        renderer.clearScreen();
-        GUI.drawRecentBookCover(renderer, Rect{safe.x, top, safe.width, metrics.homeCoverTileHeight}, {recent}, 0,
-                                rendered, stored, restored, [] { return false; });
-      };
-      drawHome(false);
-      const std::vector<uint8_t> missing(renderer.getFrameBuffer(),
-                                         renderer.getFrameBuffer() + renderer.getBufferSize());
-      drawHome(true);
-      if (!std::equal(missing.begin(), missing.end(), renderer.getFrameBuffer())) return false;
-      HomeActivity home(renderer, mappedInputManager);
-      home.recentBooks = {book};
-      home.loadRecentCovers(metrics.homeCoverHeight);
-      if (!thumbnailFits(exact, cover)) return false;
-      for (const bool statsSleep : {false, true}) {
-        if (dashboard && statsSleep) continue;
-        const auto sleep = dashboard ? DashboardTheme::getSleepCoverRect(renderer)
-                                     : MinimalTheme::getSleepCoverRect(renderer, statsSleep);
-        const auto sleepExact = xtc.getThumbBmpPath(sleep.width, sleep.height);
-        legacy = xtc.getThumbBmpPath();
-        legacy.replace(legacy.find("[HEIGHT]"), 8, std::to_string(sleep.height));
-        Storage.remove(sleepExact.c_str());
-        if (!coverFixture(legacy, sleep.width + 32, sleep.height, true)) return false;
-        const auto cached = dashboard ? SleepCoverAssets::cachedDashboardCoverPathFor(bookPath, renderer)
-                                      : SleepCoverAssets::cachedMinimalCoverPathFor(bookPath, renderer, statsSleep);
-        if (!cached.empty()) return false;
-        const bool prepared = dashboard ? SleepCoverAssets::prepareDashboardCoverForPath(bookPath, renderer)
-                                        : SleepCoverAssets::prepareMinimalCoverForPath(bookPath, renderer, statsSleep);
-        if (!prepared || !thumbnailFits(sleepExact, sleep)) return false;
-      }
-    }
-    LOG_INF("SMOKE", "Minimal/Dashboard XTC legacy cache regeneration passed");
     return true;
   }
 
@@ -2972,11 +2828,7 @@ struct ReaderMenuOrientationSmokeTest {
     const auto epubCache = epub->getCachePath();
     EpubReaderActivity epubReader(renderer, mappedInputManager, std::move(epub),
                                   EpubReaderActivity::BookReaderSettingsData{}, 1);
-    if (!resetCounter(epubReader, epubCache)) return false;
-    auto xtc = std::make_unique<Xtc>("/books/counter.xtc", "/.crosspoint");
-    const auto xtcCache = xtc->getCachePath();
-    XtcReaderActivity xtcReader(renderer, mappedInputManager, std::move(xtc), 1);
-    return resetCounter(xtcReader, xtcCache);
+    return resetCounter(epubReader, epubCache);
   }
   template <typename Reader>
   static OptionPopup& popup(Reader& reader) {
@@ -3534,10 +3386,8 @@ class SimulatorSmokeTest {
     switch (kind) {
       case 0:
         return "EpubReader";
-      case 1:
-        return "TxtReader";
       default:
-        return "XtcReader";
+        return "TxtReader";
     }
   }
 
@@ -4187,10 +4037,6 @@ class SimulatorSmokeTest {
     }
     {
       TxtReaderActivity reader(renderer, input, nullptr, 0);
-      popupCheck(reader);
-    }
-    {
-      XtcReaderActivity reader(renderer, input, nullptr, 0);
       popupCheck(reader);
     }
     // Suggestions must ignore page-turn assignments, including swapped or disabled reader keys.
@@ -6125,7 +5971,6 @@ class SimulatorSmokeTest {
     if (!StatusBarFeatureSmokeTest::settings(lock, capture)) fail("Status bar popup controls failed");
     renderer.setOrientation(GfxRenderer::Portrait);
     if (!StatusBarFeatureSmokeTest::txt(lock, capture)) fail("TXT hide/show offset or reopen failed");
-    if (!StatusBarFeatureSmokeTest::xtc(lock, capture)) fail("XTC bitmap hide/show failed");
     JsonDocument invalid;
     SETTINGS.toJson(invalid);
     invalid["displayStatusBarTextSize"] = 99;
@@ -7712,8 +7557,10 @@ class SimulatorSmokeTest {
       case 17: {
         RenderLock lock;
         captureStatusBarScreen("metadata-clipping-detail");
-        activityManager.replaceActivity(std::make_unique<XtcReaderMenuActivity>(
-            renderer, mappedInputManager, "Latin book title 一 Հայերեն", true, false, true, true));
+        // The book actions menu shows the title in its header (was the XTC reader menu).
+        activityManager.replaceActivity(std::make_unique<FileBrowserActionActivity>(
+            renderer, mappedInputManager, "Latin book title 一 Հայերեն",
+            std::vector<FileBrowserActionActivity::MenuItem>{{FileBrowserAction::Delete, StrId::STR_DELETE}}));
         queueStep("Metadata book menu", SmokeStep::Start, 6);
         break;
       }
@@ -7960,7 +7807,6 @@ class SimulatorSmokeTest {
       if (!ScreenCalibrationSmokeTest::themeCoverGeneration(
               [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
         fail("Theme thumbnail generation did not match its displayed size");
-      if (!ScreenCalibrationSmokeTest::legacyXtcThumbnails()) fail("Theme reused an old XTC thumbnail size");
       LOG_INF("SMOKE", "Simulator smoke test passed: Minimal/Dashboard calibrated home and sleep artwork");
       std::_Exit(0);
     }
@@ -9777,7 +9623,7 @@ class SimulatorSmokeTest {
         }
         if (std::getenv("CROSSINK_STATS_TEST_READER_RESET")) {
           if (!ReaderMenuOrientationSmokeTest::resetCounters()) fail("Live reader reset lost its counter identity");
-          LOG_INF("SMOKE", "EPUB and XTC live reader counter resets passed");
+          LOG_INF("SMOKE", "EPUB live reader counter reset passed");
           std::_Exit(0);
         }
         if (std::getenv("CROSSINK_SYNC_DIAGNOSTICS_CAPTURES") || std::getenv("CROSSINK_PROGRESS_DISCOVERY_TEST"))
@@ -9864,7 +9710,8 @@ class SimulatorSmokeTest {
               const auto count = std::count_if(actions.begin(), actions.end(), [](const auto& item) {
                 return item.action == FileBrowserAction::SyncProgress;
               });
-              if (count != (std::string(path) == "/read/notes.txt" ? 0 : 1))
+              // A leftover XTC file is no longer a book: no Sync Book entry.
+              if (count != (std::string(path) == "/read/first.epub" ? 1 : 0))
                 fail("Book menu sync availability mismatch");
             }
             if (!WIFI_STORE.addCredential("reading-smoke", "")) fail("Cannot save test Wi-Fi");
@@ -9887,21 +9734,7 @@ class SimulatorSmokeTest {
           if (currentBook)
             activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
                 renderer, mappedInputManager, "/read/first.epub", DocumentMatchMethod::FILENAME, SETTINGS.orientation));
-          else if (std::getenv("CROSSINK_READING_TEST_XTC_BOOK")) {
-            // The real Library menu path: stats sync in place, then back to Library.
-            PendingOverlayResume resume;
-            resume.origin = PendingOverlayOrigin::Library;
-            BookActions::syncProgress(renderer, mappedInputManager, "/read/sub/comic.xtc", std::move(resume));
-            inputScript.clear();
-            scriptIndex = 0;
-            inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-            inputScript.push_back(render("XTC Sync Book result", 100));
-            inputScript.push_back(assertActivity("StatsUpload"));
-            addTap(MappedInputManager::Button::Back);
-            inputScript.push_back(assertActivity("Library"));
-            step = SmokeStep::ReaderInput;
-            break;
-          } else if (std::getenv("CROSSINK_READING_TEST_CLIPPINGS_ONLY")) {
+          else if (std::getenv("CROSSINK_READING_TEST_CLIPPINGS_ONLY")) {
             // Sync Clippings lists the clippings folder; no overall stats, stats, or progress.
             // Started as if from File Transfer opened inside a book: leaving reopens it.
             auto sync = std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, std::string{},
@@ -10530,7 +10363,7 @@ class SimulatorSmokeTest {
             activityManager.simulatorCurrentActivity() != homeBeforeNoOp) {
           fail("Home/Reader was not a no-op on Home");
         }
-        if (++homeReaderReaderKind < 3) {
+        if (++homeReaderReaderKind < 2) {
           activityManager.replaceActivity(std::make_unique<HomeReaderSmokeActivity>(
               homeReaderSmokeReaderName(homeReaderReaderKind), true, renderer, mappedInputManager, true));
           queueStep("Home/Reader next reader type", SmokeStep::HomeReaderReader);

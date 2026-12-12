@@ -519,9 +519,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         StrId::STR_STATUS_BARS));
   add(SettingInfo::Toggle(StrId::STR_BATTERY, &CrossPointSettings::statusBarBattery, "statusBarBattery",
                           StrId::STR_STATUS_BARS));
-  add(SettingInfo::Enum(StrId::STR_XTC_STATUS_BAR, &CrossPointSettings::xtcStatusBarMode,
-                        {StrId::STR_HIDE, StrId::STR_BOTTOM, StrId::STR_TOP, StrId::STR_STATUS_BAR_BOTH},
-                        "xtcStatusBarMode", StrId::STR_STATUS_BARS));
   add(SettingInfo::Enum(StrId::STR_STATUS_BAR_TEXT_SIZE, &CrossPointSettings::statusBarTextSize,
                         {StrId::STR_SMALL, StrId::STR_MEDIUM, StrId::STR_LARGE}, "statusBarTextSize",
                         StrId::STR_STATUS_BARS));

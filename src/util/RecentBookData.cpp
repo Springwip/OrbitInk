@@ -20,9 +20,6 @@ std::string cachePath(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
     return Epub::resolveCachePathForFilePath(book.path, "/.crosspoint");
   }
-  if (FsHelpers::hasXtcExtension(book.path)) {
-    return "/.crosspoint/xtc_" + std::to_string(std::hash<std::string>{}(book.path));
-  }
   if (FsHelpers::hasTxtExtension(book.path) || FsHelpers::hasMarkdownExtension(book.path)) {
     return "/.crosspoint/txt_" + std::to_string(std::hash<std::string>{}(book.path));
   }
@@ -41,7 +38,7 @@ BookReadingStats visibleStats(const RecentBook& book, BookReadingStats stats) {
 }
 
 BookReadingStats loadStats(const RecentBook& book) {
-  if (!FsHelpers::hasEpubExtension(book.path) && !FsHelpers::hasXtcExtension(book.path)) {
+  if (!FsHelpers::hasEpubExtension(book.path)) {
     return BookReadingStats{};
   }
   return visibleStats(book, BookReadingStats::load(cachePath(book)));

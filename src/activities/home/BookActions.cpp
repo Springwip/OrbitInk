@@ -10,7 +10,6 @@
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <Memory.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -24,7 +23,6 @@
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
 #include "activities/RenderLock.h"
-#include "activities/network/StatsUploadActivity.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/BookStatsActivity.h"
 #include "activities/reader/BookStatsTracking.h"
@@ -41,16 +39,11 @@
 namespace BookActions {
 namespace {
 
-bool hasReadingStats(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
-}
+bool hasReadingStats(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
 
 std::string bookStatsCachePath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
     return Epub(path, "/.crosspoint").getCachePath();
-  }
-  if (FsHelpers::hasXtcExtension(path)) {
-    return Xtc(path, "/.crosspoint").getCachePath();
   }
   return "";
 }
@@ -65,9 +58,7 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
   if (hasClearableBookCache(fullPath)) {
     items.push_back({FileBrowserAction::DeleteCache, StrId::STR_DELETE_CACHE});
   }
-  // XTC books have no KOReader position, but their reading stats still sync.
-  if ((FsHelpers::hasEpubExtension(fullPath) || FsHelpers::hasXtcExtension(fullPath)) &&
-      ReadingSyncUpload::syncEntriesOffered()) {
+  if (FsHelpers::hasEpubExtension(fullPath) && ReadingSyncUpload::syncEntriesOffered()) {
     items.push_back({FileBrowserAction::SyncProgress, StrId::STR_SYNC_BOOK});
   }
   if (FsHelpers::hasEpubExtension(fullPath)) {
@@ -95,23 +86,6 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
 
 void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
                   PendingOverlayResume returnResume) {
-  if (FsHelpers::hasXtcExtension(fullPath) && Storage.exists(fullPath.c_str())) {
-    if (!KOREADER_STORE.hasCredentials()) {
-      startGlobalSyncProgress();  // Opens account settings, same as for EPUB.
-      return;
-    }
-    // No position to map and no reader to resume: send this book's stats in place.
-    auto sync =
-        makeUniqueNoThrow<StatsUploadActivity>(renderer, mappedInput, fullPath, StatsUploadActivity::Scope::Book);
-    if (!sync) {
-      LOG_ERR("BookActions", "Cannot allocate XTC sync: %s", fullPath.c_str());
-      drawToast(renderer, tr(STR_SYNC_FAILED_MSG));
-      return;
-    }
-    sync->setReturnTo(std::move(returnResume));
-    activityManager.replaceActivity(std::move(sync));
-    return;
-  }
   if (!FsHelpers::hasEpubExtension(fullPath) || !Storage.exists(fullPath.c_str())) {
     LOG_ERR("BookActions", "Cannot sync missing or unsupported book: %s", fullPath.c_str());
     drawToast(renderer, tr(STR_SYNC_FAILED_MSG));
@@ -151,13 +125,11 @@ void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const 
   startGlobalSyncProgress();
 }
 
-bool hasClearableBookCache(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasXtcExtension(path);
-}
+bool hasClearableBookCache(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
 
 bool canSendNearby(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path) || FsHelpers::hasXtcExtension(path) ||
-         FsHelpers::hasPngExtension(path) || FsHelpers::hasBmpExtension(path);
+  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path) || FsHelpers::hasPngExtension(path) ||
+         FsHelpers::hasBmpExtension(path);
 }
 
 void clearFileMetadata(const std::string& fullPath) {
@@ -165,15 +137,13 @@ void clearFileMetadata(const std::string& fullPath) {
     Epub(fullPath, "/.crosspoint").clearCache();
     BookmarkStore::deleteForFilePath(fullPath, "epub");
     ClippingStore::deleteForFilePath(fullPath, "epub");
-  } else if (FsHelpers::hasXtcExtension(fullPath)) {
-    BookmarkStore::deleteForFilePath(fullPath, "xtc");
   } else if (FsHelpers::hasTxtExtension(fullPath) || FsHelpers::hasMarkdownExtension(fullPath)) {
     BookmarkStore::deleteForFilePath(fullPath, "txt");
   }
 }
 
 bool clearBookCache(const std::string& fullPath) {
-  if (FsHelpers::hasEpubExtension(fullPath) || FsHelpers::hasXtcExtension(fullPath)) {
+  if (FsHelpers::hasEpubExtension(fullPath)) {
     return clearBookCachePreservingUserState(fullPath);
   }
   return false;
@@ -269,9 +239,6 @@ bool isBookCompletedForList(const std::string& fullPath) {
       cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(fullPath));
       if (!Storage.exists(cachePath.c_str())) return false;
     }
-  } else if (FsHelpers::hasXtcExtension(fullPath)) {
-    cachePath = Xtc(fullPath, "/.crosspoint").getCachePath();
-    if (!Storage.exists(cachePath.c_str())) return false;
   } else {
     return false;
   }
@@ -292,25 +259,13 @@ bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled) {
 }
 
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed) {
-  const bool isEpub = FsHelpers::hasEpubExtension(fullPath);
-  const bool isXtc = FsHelpers::hasXtcExtension(fullPath);
-  if (!isEpub && !isXtc) {
+  if (!FsHelpers::hasEpubExtension(fullPath)) {
     return false;
   }
 
   Epub epub(fullPath, "/.crosspoint");
-  Xtc xtc(fullPath, "/.crosspoint");
-  std::string cachePath;
-  if (isEpub) {
-    epub.setupCacheDir();
-    cachePath = epub.getCachePath();
-  } else {
-    if (!xtc.load()) {
-      return false;
-    }
-    xtc.setupCacheDir();
-    cachePath = xtc.getCachePath();
-  }
+  epub.setupCacheDir();
+  const std::string cachePath = epub.getCachePath();
 
   BookReadingStats stats = BookReadingStats::load(cachePath);
   completed = !stats.isCompleted;
@@ -343,7 +298,7 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
   // recents if it is opened again after being marked unfinished.
   if (SETTINGS.removeReadBooksFromRecents && completed) RECENT_BOOKS.removeByPath(fullPath);
 
-  if (isEpub && completed && SETTINGS.moveFinishedToReadFolder && fullPath.rfind("/Read/", 0) != 0) {
+  if (completed && SETTINGS.moveFinishedToReadFolder && fullPath.rfind("/Read/", 0) != 0) {
     // This EPUB has not been opened by the reader, so getTitle()/getAuthor()
     // would be empty. Load only metadata before migrating the saved items.
     std::string title;

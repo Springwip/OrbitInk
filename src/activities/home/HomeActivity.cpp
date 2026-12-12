@@ -11,7 +11,6 @@
 #include <MemoryBudget.h>
 #include <Serialization.h>
 #include <Utf8.h>
-#include <Xtc.h>
 
 #include <algorithm>
 #include <array>
@@ -168,9 +167,6 @@ std::string getReusableCoverPath(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
     return book.cachePath.empty() ? Epub(book.path, "/.crosspoint").getThumbBmpPath()
                                   : Epub(book.path, Epub::ResolvedCachePath{book.cachePath}).getThumbBmpPath();
-  }
-  if (FsHelpers::hasXtcExtension(book.path)) {
-    return Xtc(book.path, "/.crosspoint").getThumbBmpPath();
   }
   return book.coverBmpPath;
 }
@@ -547,9 +543,6 @@ bool HomeActivity::loadCoverGridThumbnails() {
       if (FsHelpers::hasEpubExtension(book.path)) {
         auto epub = makeUniqueNoThrow<Epub>(book.path, "/.crosspoint");
         if (epub) book.coverBmpPath = epub->getThumbBmpPath();
-      } else if (FsHelpers::hasXtcExtension(book.path)) {
-        auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-        if (xtc) book.coverBmpPath = xtc->getThumbBmpPath();
       }
       pathsChanged = pathsChanged || !book.coverBmpPath.empty();
     }
@@ -578,13 +571,6 @@ bool HomeActivity::loadCoverGridThumbnails() {
       if (!epub->generateThumbBmpFromSource(width, height, &renderer, SETTINGS.getReaderFontId())) {
         LOG_ERR("HOME", "Cannot create cover grid thumbnail: %s", book.path.c_str());
       }
-    } else if (FsHelpers::hasXtcExtension(book.path)) {
-      auto xtc = makeUniqueNoThrow<Xtc>(book.path, "/.crosspoint");
-      if (!xtc) {
-        LOG_ERR("HOME", "Cannot allocate XTC for cover grid thumbnail");
-        continue;
-      }
-      if (xtc->load()) xtc->generateThumbBmp(static_cast<uint16_t>(width), static_cast<uint16_t>(height));
     }
   }
   recentsLoaded = true;
@@ -686,29 +672,11 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
             }
             coverRendered = false;
             requestUpdate();
-          } else if (FsHelpers::hasXtcExtension(book.path)) {
-            Xtc xtc(book.path, "/.crosspoint");
-            if (xtc.load()) {
-              showLoadingProgress(10 + progress * progressIncrement);
-              bool success = true;
-              if (centerMissing)
-                success =
-                    xtc.generateThumbBmp(LyraCarouselTheme::kCenterThumbW, LyraCarouselTheme::kCenterThumbH) && success;
-              if (sideMissing)
-                success =
-                    xtc.generateThumbBmp(LyraCarouselTheme::kSideCoverW, LyraCarouselTheme::kSideCoverH) && success;
-              if (success) {
-                if (bookIdx < bookUpdated.size()) bookUpdated[bookIdx] = true;
-              }
-              coverRendered = false;
-              requestUpdate();
-            }
           }
         }
       } else {
         // Non-carousel: generate the active theme's thumbnail size.
-        const bool supportsExactHomeThumb =
-            FsHelpers::hasEpubExtension(book.path) || FsHelpers::hasXtcExtension(book.path);
+        const bool supportsExactHomeThumb = FsHelpers::hasEpubExtension(book.path);
         const bool useExactHomeThumb = (isDashboard || isMinimal) && supportsExactHomeThumb;
         // Never pass fully clipped bounds to converters: zero dimensions select
         // their default thumbnail size instead of the layout's image size.
@@ -737,19 +705,6 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
             }
             coverRendered = false;
             requestUpdate();
-          } else if (FsHelpers::hasXtcExtension(book.path)) {
-            Xtc xtc(book.path, "/.crosspoint");
-            if (xtc.load()) {
-              showLoadingProgress(10 + progress * progressIncrement);
-              const bool success = useExactHomeThumb ? xtc.generateThumbBmp(static_cast<uint16_t>(homeCover.width),
-                                                                            static_cast<uint16_t>(homeCover.height))
-                                                     : xtc.generateThumbBmp(coverHeight);
-              if (success) {
-                if (bookIdx < bookUpdated.size()) bookUpdated[bookIdx] = true;
-              }
-              coverRendered = false;
-              requestUpdate();
-            }
           }
         }
       }
@@ -1910,9 +1865,6 @@ void HomeActivity::loadBookOrbitThumbnails() {
             !epub.hasCoverImage()) {
           markCoverMissing(book);
         }
-      } else if (FsHelpers::hasXtcExtension(book.path)) {
-        Xtc xtc(book.path, "/.crosspoint");
-        if (xtc.load()) xtc.generateThumbBmp(static_cast<uint16_t>(size.width), static_cast<uint16_t>(size.height));
       }
     }
   }
@@ -3252,8 +3204,7 @@ void HomeActivity::onReadingStatsOpen() {
   std::string bookTitle =
       highlightedBookIdx >= 0 ? recentBooks[highlightedBookIdx].title : std::string(tr(STR_READING_STATS));
   const bool hasBookStats =
-      highlightedBookIdx >= 0 && (FsHelpers::hasEpubExtension(recentBooks[highlightedBookIdx].path) ||
-                                  FsHelpers::hasXtcExtension(recentBooks[highlightedBookIdx].path));
+      highlightedBookIdx >= 0 && FsHelpers::hasEpubExtension(recentBooks[highlightedBookIdx].path);
   std::string cachePath = hasBookStats ? RecentBookData::cachePath(recentBooks[highlightedBookIdx]) : std::string{};
   const bool showBookStats = !cachePath.empty() && BookStatsTracking::isBookEnabled(cachePath);
   if (!showBookStats) {

@@ -8,7 +8,6 @@
 #include <Memory.h>
 #include <ProgressMapper.h>
 #include <SyncLog.h>
-#include <Xtc.h>
 
 #include <cmath>
 #include <cstdio>
@@ -245,9 +244,7 @@ StatsUploadClient::Result ReadingSyncUpload::globalStats(StatsUploadClient& clie
 
 bool ReadingSyncUpload::loadBookStats(const std::string& path, BookReadingStats& stats) {
   if (!SETTINGS.shouldTrackReadingStats()) return false;
-  // XTC books keep stats in their own cache folder; they have no KOReader position.
-  const auto cache = FsHelpers::hasXtcExtension(path) ? Xtc(path, "/.crosspoint").getCachePath()
-                                                      : Epub::resolveCachePathForFilePath(path, "/.crosspoint");
+  const auto cache = Epub::resolveCachePathForFilePath(path, "/.crosspoint");
   return BookStatsTracking::isEnabled(cache) && BookReadingStats::loadForUpload(cache, stats);
 }
 
@@ -292,7 +289,7 @@ ReadingSyncUpload::ExtrasResult ReadingSyncUpload::extras(const std::string& pat
     result.statsHttpCode = StatsUploadClient::lastHttpCode;
   }
   // These independent snapshots must still be attempted after a stats failure.
-  // Clippings are EPUB-only; XTC books never save any.
+  // Clippings are EPUB-only.
   if (KOREADER_STORE.getSyncClippings() && FsHelpers::hasEpubExtension(path)) {
     result.clippings = ClippingsUpload::sync(path, document, cancel, context);
     result.clippingsHttpCode = StatsUploadClient::lastHttpCode;

@@ -43,7 +43,7 @@ and filename are shared with the server.
 The last two actions appear when their **What to Sync** setting is on and the
 server supports them. They do not move your reading position.
 
-EPUB books can share progress, stats, and clippings. XTC books share stats only.
+EPUB books can share progress, stats, and clippings.
 TXT and Markdown books are skipped. Turning tracking off keeps saved history
 but stops new stats from being recorded.
 
@@ -141,9 +141,9 @@ clipping on the server.
 
 ## Sync a Selected Book
 
-Touch and hold an EPUB or XTC in **Library** or **Browse Files**, or highlight it
+Touch and hold an EPUB in **Library** or **Browse Files**, or highlight it
 and hold **Confirm**, then choose **Sync Book**. EPUB sync opens that book when
-finished. XTC sync sends stats and returns Home.
+finished.
 
 If account settings open instead, finish setup there, then return to the book's
 menu and try **Sync Book** again.
