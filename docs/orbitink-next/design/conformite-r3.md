@@ -33,9 +33,9 @@ validation matérielle.
 | 08 | Diagnostics (normal, erreur de synchro, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | b2c6686 |
 | 11 | Mises à jour du firmware (normal, choix du canal, échec, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | a157348 |
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
-| 10 | Clavier (lettres, symboles, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 10 | Clavier (lettres, symboles, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 50c8b09 |
 | 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous (erreur carte SD comprise) | 213c11d |
-| 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
+| 14 | Portail web (Vue d'ensemble, barre latérale, en-tête et menu mobiles, bureau / tablette / mobile) | Conforme, écarts listés ci-dessous ; autres pages du portail dans le nouveau cadre | (ce lot) |
 
 ### 01 — Accueil
 
@@ -500,3 +500,50 @@ Coût mesuré (A4, firmware.bin) : 6 199 472 o (+4 496 o), RAM statique +24 o, r
 
 À valider sur appareil : recherche réelle d'une mise à jour (Wi-Fi), échec sans réseau,
 changement de canal, bouton Version précédente quand l'autre emplacement est valide.
+
+### 14 — Portail web
+
+Captures : `docs/orbitink-next/images/r3/14-portal-*.png` (maquette R3 / après en bureau
+1280 × 820, tablette 768 × 1080 et mobile 390 × 1200, menu mobile ouvert, autres pages ;
+navigateur Chromium sur le portail réel du simulateur, données de démonstration du
+simulateur). Toutes les pages du portail partagent le cadre R3 : barre latérale encre de
+240 px à partir de 900 px de large (marque, « Device management », six destinations de
+50 px au pas de 58 px avec icône de 24 px, appareil connecté en bas), en dessous un
+en-tête de 68 px avec un bouton menu de 54 × 48 qui déplie la même liste (Échap ou un lien
+la referme et rend le focus au bouton), marges de 20 px, sur-titre « My device » et titre
+de 34 px. Vue d'ensemble : cartes batterie (icône 3 segments selon le pourcentage),
+bibliothèque et BookOrbit en 3 / 2 / 1 colonnes de 98 px avec 14 px d'écart, activité
+récente (journal de synchro réel, icônes synchro / statistiques / erreur, heure locale du
+navigateur) et état de l'appareil en 64 : 36 sur bureau, empilés sinon, puis le bouton
+« Export system report » (génère le rapport puis le télécharge, comme avant). Aucun
+cadriciel, aucune ressource externe ; icônes R3 en masques CSS dans `/style.css` (servi
+une fois et mis en cache). Portail en anglais, comme le reste du portail.
+
+Écarts justifiés :
+
+1. **Destinations BookOrbit et Mises à jour** : absentes de la barre latérale. Le portail
+   n'a ni page BookOrbit (le compte se règle sur la liseuse) ni mise à jour du firmware par
+   le navigateur (elle se fait sur la liseuse, écran 11) ; la spécification demande de
+   masquer ou d'expliquer une destination sans route existante. « Diagnostics » mène à la
+   carte Diagnostics de la Vue d'ensemble, qui en est l'emplacement réel.
+2. **« Fonts » au lieu de « Fonts & languages »** : la page ne gère que les polices.
+3. **Logo** : la marque officielle actuelle (`/logo.png`, inversée sur fond encre) plutôt que
+   celle de la maquette, comme sur la liseuse.
+4. **Notes sous les valeurs** : chaque carte garde sa ligne de contexte réelle (consommation
+   en lecture, « As of the last Library scan », heure de la dernière synchro) ; une valeur
+   absente s'affiche « N/A » avec la raison.
+5. **État de l'appareil** : en plus du modèle et de la version, les lignes d'avant (numéro
+   de série, Wi-Fi, adresse IP, mémoire libre) et le lien vers l'aperçu de l'écran
+   d'accueil ; la carte Diagnostics complète (journal SD, mémoire, image firmware, VCOM,
+   batterie, synchro, serveur, dernier démarrage, téléchargements) reste sous le bouton
+   d'export : aucune fonction retirée.
+6. **Police** : Inter si le navigateur l'a, sinon la police système (pas de police web
+   embarquée, pour la taille du firmware).
+
+Coût mesuré : pages et feuille de style compressées +5 331 o (gzip -9 comme la CI) ; A4
+firmware.bin 5 568 080 o (+5 488 o avec l'écran d'erreur de la carte SD), RAM statique
+inchangée, réserve OTA 985 520 o ; Metalio 5 592 562 o, réserve 961 038 o.
+
+À valider sur appareil : ouverture du portail depuis un téléphone et un ordinateur, menu
+mobile, export du rapport, temps de chargement des pages sur le Wi-Fi réel.
+

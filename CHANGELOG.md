@@ -282,6 +282,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - With the BookOrbit theme on touch, an SD card that is missing or cannot be read at
   start-up shows the OrbitInk brand screen with "SD card error" and the existing
   explanation of what to do, instead of plain text.
+- The web portal follows R3: an ink sidebar (Overview, Library / files, Home screen,
+  Fonts, Diagnostics, Settings) with the connected device at the bottom, a header with a
+  menu button below 900 px, and an Overview with battery, library and BookOrbit cards,
+  recent sync activity with icons, device status and an Export system report button. Every
+  page, route and existing action is kept.
 - KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
   Server, the Sync Progress quick action and the reader's sync entries sync progress with a
   KOReader-compatible server, so the reader keeps working alongside KOReader devices.
