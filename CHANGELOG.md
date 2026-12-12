@@ -279,6 +279,9 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   at the bottom of the screen and a black Done key. Digits move to the ?123 page; Shift,
   accents on long press, the symbol pages, passwords, URLs and button navigation are
   unchanged.
+- With the BookOrbit theme on touch, an SD card that is missing or cannot be read at
+  start-up shows the OrbitInk brand screen with "SD card error" and the existing
+  explanation of what to do, instead of plain text.
 - KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
   Server, the Sync Progress quick action and the reader's sync entries sync progress with a
   KOReader-compatible server, so the reader keeps working alongside KOReader devices.

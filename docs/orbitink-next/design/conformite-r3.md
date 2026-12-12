@@ -34,7 +34,7 @@ validation matérielle.
 | 11 | Mises à jour du firmware (normal, choix du canal, échec, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | a157348 |
 | 09 | Annotations (signets, extraits, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 76923b3 |
 | 10 | Clavier (lettres, symboles, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
-| 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
+| 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous (erreur carte SD comprise) | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
 ### 01 — Accueil
@@ -169,8 +169,13 @@ qu'avant, avec la nouvelle marque 120 px.
 4. **Pas de numéro de version** au démarrage (R3 n'en a pas ; Réglages > À propos le donne).
 5. **Veille** : R3 n'a pas de maquette ; composition du démarrage sans l'état. Les images
    personnalisées et la couverture du livre restent prioritaires comme avant.
-6. **Carte SD absente** (13-system-error) : écran hérité ; les réglages (donc le thème) ne
-   sont pas lisibles sans carte. À reprendre avec les autres états d'erreur.
+6. **Carte SD absente ou illisible** (13-system-error, captures
+   `13-sd-error-a4.png`) : écran de marque avec « Erreur de carte SD » en ligne d'état et
+   l'explication existante (cause réelle et marche à suivre) entre la devise et l'état,
+   en police courante, ou petite si elle ne tient pas : jamais coupée. Sans carte les
+   réglages ne sont pas lus : le thème par défaut (OrbitInk) et l'anglais s'appliquent,
+   comme sur l'appareil. Écart : l'état dit « Erreur de carte SD » et non « Carte SD non
+   détectée », car la même page couvre aussi la carte illisible et le volume non monté.
 7. **Écran de démarrage** non capturable au simulateur (il est remplacé avant la première
    capture) ; il appelle la même fonction que la veille avec la ligne d'état.
 8. **Orientation** : la marque 120 px générée par le script de `main` était tournée de 90°
