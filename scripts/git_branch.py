@@ -91,7 +91,7 @@ def get_git_short_sha(project_dir):
 def get_git_dirty(project_dir):
     try:
         status = subprocess.check_output(
-            ['git', 'status', '--porcelain', '--untracked-files=no'],
+            ['git', 'status', '--porcelain', '--untracked-files=no', '--ignore-submodules=dirty'],
             text=True, stderr=subprocess.PIPE, cwd=project_dir
         )
         return '1' if status.strip() else '0'
