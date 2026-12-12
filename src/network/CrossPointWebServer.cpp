@@ -67,6 +67,8 @@
 #include "html/HomePagesPageHtml.generated.h"
 #include "html/LogoPng.generated.h"
 #include "html/PluginHostJs.generated.h"
+#include "html/PortalFrJson.generated.h"
+#include "html/PortalI18nJs.generated.h"
 #include "html/SettingsPageHtml.generated.h"
 #include "html/StyleCss.generated.h"
 #include "html/js/jszip_minJs.generated.h"
@@ -78,6 +80,16 @@
 #include "util/OpdsDownloadFolder.h"
 #include "util/ReaderStatusBarJson.h"
 #include "util/StringUtils.h"
+
+// Language the portal page asked for (its orbitink_lang cookie, set by the language switch),
+// else the device's own. Device texts in API answers follow it.
+static Language portalLanguage(WebServer& server) {
+  const String cookie = server.header("Cookie");
+  const int at = cookie.indexOf("orbitink_lang=");
+  if (at < 0) return I18N.getLanguage();
+  const char* value = cookie.c_str() + at + 14;
+  return value[0] == 'f' && value[1] == 'r' ? Language::FR : Language::EN;
+}
 
 namespace {
 // Folders/files to hide from the web interface file browser.
@@ -396,6 +408,8 @@ void CrossPointWebServer::begin() {
   server->on("/files", HTTP_GET, [this] { handleFileList(); });
   server->on("/js/jszip.min.js", HTTP_GET, [this] { handleJszip(); });
   server->on("/style.css", HTTP_GET, [this] { handleStyleCss(); });
+  server->on("/lang/fr.json", HTTP_GET, [this] { handlePortalFrench(); });
+  server->on("/i18n.js", HTTP_GET, [this] { handlePortalI18nJs(); });
   server->on("/logo.png", HTTP_GET, [this] { handleLogo(); });
 
   server->on("/plugin-host.js", HTTP_GET, [this] {
@@ -528,8 +542,10 @@ void CrossPointWebServer::begin() {
 
   // The BookOrbit Home's pages and layouts, and the device's own preview of a page.
   server->on("/home-pages", HTTP_GET, [this] { handleHomePagesPage(); });
-  server->on("/api/home-pages", HTTP_GET,
-             [this] { BookOrbitHomePagesApi::sendPages(*server, previewRenderer != nullptr, !apMode); });
+  server->on("/api/home-pages", HTTP_GET, [this] {
+    const I18n::ScopedLanguage language(portalLanguage(*server));
+    BookOrbitHomePagesApi::sendPages(*server, previewRenderer != nullptr, !apMode);
+  });
   server->on("/api/home-pages", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) BookOrbitHomePagesApi::receivePages(*server);
   });
@@ -556,9 +572,9 @@ void CrossPointWebServer::begin() {
   server->onNotFound([this] { handleNotFound(); });
 
   // Collect WebDAV headers and register handler
-  const char* davHeaders[] = {"Depth",      "Destination", "Overwrite",     "If",
-                              "Lock-Token", "Timeout",     "If-None-Match", "Host"};
-  server->collectHeaders(davHeaders, 8);
+  const char* davHeaders[] = {"Depth",   "Destination",   "Overwrite", "If",    "Lock-Token",
+                              "Timeout", "If-None-Match", "Host",      "Cookie"};
+  server->collectHeaders(davHeaders, 9);
   server->addHandler(new WebDAVHandler());  // Note: WebDAVHandler will be deleted by WebServer when server is stopped
 
   server->begin();
@@ -787,6 +803,20 @@ void CrossPointWebServer::handleStyleCss() const {
   server->send_P(200, "text/css", StyleCss, StyleCssCompressedSize);
 }
 
+// French portal dictionary, served once and cached like the stylesheet (?v= changes with it).
+void CrossPointWebServer::handlePortalFrench() const {
+  server->sendHeader("Content-Encoding", "gzip");
+  server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+  server->send_P(200, "application/json", PortalFrJson, PortalFrJsonCompressedSize);
+}
+
+// Shared language runtime of every portal page (web/assets/i18n.js), cached the same way.
+void CrossPointWebServer::handlePortalI18nJs() const {
+  server->sendHeader("Content-Encoding", "gzip");
+  server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
+  server->send_P(200, "application/javascript", PortalI18nJs, PortalI18nJsCompressedSize);
+}
+
 void CrossPointWebServer::handleLogo() const {
   // Raw PNG (already compressed); no Content-Encoding.
   server->sendHeader("Cache-Control", "public, max-age=31536000, immutable");
@@ -928,6 +958,8 @@ void CrossPointWebServer::handleStatus() const {
   doc["pluginCapabilities"] = firmwareidentity::PLUGIN_CAPABILITIES;
   doc["ip"] = ipAddr;
   doc["mode"] = apMode ? "AP" : "STA";
+  // The portal opens in the reader's language until its own switch says otherwise.
+  doc["language"] = I18N.getLanguage() == Language::FR ? "fr" : "en";
   doc["rssi"] = apMode ? 0 : WiFi.RSSI();
   doc["freeHeap"] = ESP.getFreeHeap();
   doc["uptime"] = millis() / 1000;
@@ -1813,6 +1845,7 @@ void CrossPointWebServer::handleSettingsPage() const {
 }
 
 void CrossPointWebServer::handleGetStatusBars() const {
+  const I18n::ScopedLanguage language(portalLanguage(*server));
   JsonDocument doc;
   writeReaderStatusBarJson(doc["top"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top));
   writeReaderStatusBarJson(doc["bottom"].to<JsonObject>(), SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom));
@@ -1949,6 +1982,7 @@ void CrossPointWebServer::handlePostStatusBars() {
 }
 
 void CrossPointWebServer::handleGetSettings() const {
+  const I18n::ScopedLanguage language(portalLanguage(*server));
   // Own one request-scoped catalog; release descriptors and nested options
   // when the response completes instead of retaining them throughout reading.
   sdFontSystem.refreshIfDirty();

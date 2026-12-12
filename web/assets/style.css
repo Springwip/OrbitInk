@@ -110,7 +110,23 @@ body {
 .nav-list > a[aria-current="page"] { background: #4c4c4c; font-weight: 700; }
 .nav-list > a:not([aria-current]):hover { background: #333; }
 .nav-list > a:focus-visible, .menu-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
-.device-chip { display: flex; gap: 10px; margin: auto 0 0; padding: 24px 10px 0; }
+.i18n-wait body { visibility: hidden; }
+.lang-switch { display: flex; gap: 6px; margin: auto 10px 0; padding-top: 16px; }
+.lang-switch button {
+  min-width: 48px;
+  min-height: 44px;
+  border: 1px solid #626262;
+  border-radius: 6px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.lang-switch button[aria-pressed="true"] { background: #fff; color: #202020; border-color: #fff; }
+.lang-switch button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.device-chip { display: flex; gap: 10px; padding: 18px 10px 0; }
 .device-chip .ic { width: 22px; height: 22px; margin-top: 2px; }
 .device-chip b { display: block; font-size: 16px; }
 .device-chip small { display: block; color: #ccc; font-size: 13px; }

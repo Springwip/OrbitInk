@@ -268,7 +268,7 @@ function renderFileTable() {
         // Checkbox cell + folder row
         fileTableContent += `<tr class="folder-row">`;
         fileTableContent += `<td><input type="checkbox" class="select-item" data-path="${encodeURIComponent(folderPath)}" data-name="${escapeHtml(file.name)}" data-type="folder"></td>`;
-        fileTableContent += `<td><span class="file-icon">📁</span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link">${escapeHtml(file.name)}</a></td>`;
+        fileTableContent += `<td><span class="file-icon">📁</span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link" translate="no">${escapeHtml(file.name)}</a></td>`;
         fileTableContent += '<td><span class="folder-badge">FOLDER</span></td>';
         fileTableContent += "<td>-</td>";
         fileTableContent += `<td class="actions-col"><div class="action-icon-group"><button class="delete-btn file-action-btn" data-action="delete" data-name="${escapeHtml(file.name)}" data-path="${encodeURIComponent(folderPath)}" data-is-folder="true" title="Delete folder">🗑️</button></div></td>`;
@@ -284,9 +284,9 @@ function renderFileTable() {
         const fileIsImage = isImageFile(file.name);
         fileTableContent += `<td><span class="file-icon">${file.isEpub ? "📗" : fileIsImage ? "🖼️" : "📄"}</span>`;
         if (fileIsImage) {
-          fileTableContent += `<a href="${downloadUrl(filePath)}" class="file-link image-preview-link">${escapeHtml(file.name)}</a>`;
+          fileTableContent += `<a href="${downloadUrl(filePath)}" class="file-link image-preview-link" translate="no">${escapeHtml(file.name)}</a>`;
         } else {
-          fileTableContent += `<a rel="noopener noreferrer" target="_blank" href="${downloadUrl(filePath)}" class="file-link">${escapeHtml(file.name)}</a>`;
+          fileTableContent += `<a rel="noopener noreferrer" target="_blank" href="${downloadUrl(filePath)}" class="file-link" translate="no">${escapeHtml(file.name)}</a>`;
         }
         fileTableContent += "</td>";
         fileTableContent += file.isEpub

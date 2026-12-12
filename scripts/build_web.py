@@ -79,14 +79,15 @@ def esbuild_commands():
 def minify_page_assets(paths):
     """Minify page JS/CSS in one esbuild run. Returns {path: text}, or {} when
     esbuild is unavailable so callers fall back to the unminified sources."""
+    base = os.path.commonpath([os.path.dirname(p) for p in paths])
     with tempfile.TemporaryDirectory() as out:
         for cmd in esbuild_commands():
             try:
-                subprocess.run(cmd + ["--minify", f"--outdir={out}", "--log-level=error", *paths],
+                subprocess.run(cmd + ["--minify", f"--outdir={out}", f"--outbase={base}", "--log-level=error", *paths],
                                check=True, capture_output=True, timeout=180)
             except (OSError, subprocess.SubprocessError):
                 continue
-            return {p: read(out, os.path.basename(p)) for p in paths}
+            return {p: read(out, os.path.relpath(p, base)) for p in paths}
     print("build_web: esbuild not available (needs Node/npx); page JS/CSS left unminified")
     return {}
 
@@ -136,12 +137,20 @@ def emit_gzip(path, ident, text):
 # Cache-busting version derived from the shared assets' content.
 style_css = read(WEB, "assets", "style.css")
 logo_png = open(os.path.join(WEB, "assets", "logo.png"), "rb").read()
-v = hashlib.sha1(style_css.encode("utf-8") + logo_png).hexdigest()[:8]
+# French portal dictionary (English text -> French), compacted; English is the pages themselves.
+import json
+portal_fr = json.dumps(json.load(open(os.path.join(WEB, "i18n", "fr.json"), encoding="utf-8")),
+                       ensure_ascii=False, separators=(",", ":"))
+# Shared language runtime (served once at /i18n.js, cached like /style.css).
+portal_i18n_js = read(WEB, "assets", "i18n.js")
+v = hashlib.sha1(style_css.encode("utf-8") + logo_png + portal_fr.encode("utf-8")
+                 + portal_i18n_js.encode("utf-8")).hexdigest()[:8]
 
 base = read(WEB, "templates", "base.html")
 
 page_assets = [os.path.join(WEB, "pages", f"{slug}.{ext}") for slug in PAGES for ext in ("css", "js")]
-minified = minify_page_assets([p for p in page_assets if os.path.getsize(p)])
+i18n_path = os.path.join(WEB, "assets", "i18n.js")
+minified = minify_page_assets([p for p in page_assets if os.path.getsize(p)] + [i18n_path])
 
 for slug, (ident, title, active, head_extra) in PAGES.items():
     css_path = os.path.join(WEB, "pages", f"{slug}.css")
@@ -163,6 +172,13 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
 # Shared CSS (served once at /style.css).
 orig, comp = emit_gzip(os.path.join(OUT, "StyleCss.generated.h"), "StyleCss", minify_css(style_css))
 print(f"{'StyleCss':18} {orig:>7}B -> {comp:>6}B gz")
+
+i18n_min = minified.get(i18n_path) or portal_i18n_js
+orig, comp = emit_gzip(os.path.join(OUT, "PortalI18nJs.generated.h"), "PortalI18nJs", i18n_min)
+print(f"{'PortalI18nJs':18} {orig:>7}B -> {comp:>6}B gz")
+
+orig, comp = emit_gzip(os.path.join(OUT, "PortalFrJson.generated.h"), "PortalFrJson", portal_fr)
+print(f"{'PortalFrJson':18} {orig:>7}B -> {comp:>6}B gz")
 
 # Logo (already PNG-compressed: served raw at /logo.png).
 emit_header(os.path.join(OUT, "LogoPng.generated.h"), "LogoPng", logo_png)

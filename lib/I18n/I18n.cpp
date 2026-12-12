@@ -41,6 +41,8 @@ bool eraseFlash(void* context, size_t offset, size_t count) {
 bool verifyFlash(void* context, size_t offset, const void* bytes, size_t count) {
   return static_cast<AssetCacheStorage*>(context)->verify(offset, bytes, count);
 }
+// Per task, so a web handler's language never leaks into the render task's text.
+thread_local const LangStrings* taskLanguage = nullptr;
 uint64_t microseconds() {
 #if defined(SIMULATOR)
   return std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now().time_since_epoch())
@@ -52,6 +54,11 @@ uint64_t microseconds() {
 }  // namespace
 
 I18n::I18n() { selectBuiltin(Language::EN); }
+I18n::ScopedLanguage::ScopedLanguage(Language language)
+    : previous_(taskLanguage), strings_(getLanguageStrings(isLanguageBuiltIn(language) ? language : Language::EN)) {
+  taskLanguage = &strings_;
+}
+I18n::ScopedLanguage::~ScopedLanguage() { taskLanguage = previous_; }
 void I18n::selectBuiltin(Language language) {
   if (!isLanguageBuiltIn(language)) language = Language::EN;
   const auto index = static_cast<uint8_t>(language);
@@ -68,6 +75,10 @@ I18n& I18n::getInstance() {
 const char* I18n::get(StrId id) const {
   const size_t index = static_cast<size_t>(id);
   if (index >= KEY_COUNT) return "???";
+  if (taskLanguage) {
+    const uint16_t offset = taskLanguage->offsets[index];
+    return offset == I18N_ENGLISH_FALLBACK_OFFSET ? english(static_cast<uint16_t>(index)) : taskLanguage->data + offset;
+  }
   // A key missing from an installed pack (an older or partial SD file) falls back to the
   // same language's built-in table when there is one, then to English.
   if (activeData_ && offsets_[index] != MISSING) return reinterpret_cast<const char*>(activeData_ + offsets_[index]);

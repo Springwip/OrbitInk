@@ -17,6 +17,20 @@ class I18n {
   I18n& operator=(const I18n&) = delete;
 
   const char* get(StrId id) const;
+  // Pins the calling task's tr() to one built-in language while the guard lives, without
+  // touching the device language: the web portal answers in the language its page asked for
+  // while the reader keeps drawing in its own.
+  class ScopedLanguage {
+   public:
+    explicit ScopedLanguage(Language language);
+    ~ScopedLanguage();
+    ScopedLanguage(const ScopedLanguage&) = delete;
+    ScopedLanguage& operator=(const ScopedLanguage&) = delete;
+
+   private:
+    const LangStrings* previous_;
+    LangStrings strings_;
+  };
   const char* operator[](StrId id) const { return get(id); }
   // True when the active language has its own text for id (English always does).
   bool hasTranslation(StrId id) const;

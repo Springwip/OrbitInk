@@ -69,3 +69,31 @@ target_compile_options(LanguageAllocationTest PRIVATE -Wall -Wextra -Werror -fno
 add_test(NAME LanguageAllocationTest COMMAND LanguageAllocationTest)
 
 add_test(NAME LanguageTemplateTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/language_template_test.py ${REPO_ROOT})
+
+# Per-request portal language: needs French built in, like the device firmware.
+set(LANGUAGE_GENERATED_FR "${CMAKE_CURRENT_BINARY_DIR}/generated-fr")
+file(MAKE_DIRECTORY "${LANGUAGE_GENERATED_FR}")
+add_custom_command(OUTPUT ${LANGUAGE_GENERATED_FR}/I18nKeys.h ${LANGUAGE_GENERATED_FR}/I18nStrings.h
+  ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/gen_i18n.py
+  ${REPO_ROOT}/lib/I18n/translations ${LANGUAGE_GENERATED_FR} --strip-unused --builtin-langs en,fr
+  --src-dirs ${REPO_ROOT}/src ${REPO_ROOT}/lib
+  DEPENDS ${REPO_ROOT}/scripts/gen_i18n.py ${REPO_ROOT}/lib/I18n/translations/english.yaml
+    ${REPO_ROOT}/lib/I18n/translations/french.yaml ${REPO_ROOT}/lib/I18n/languages.json ${LANGUAGE_USAGE}
+  WORKING_DIRECTORY ${REPO_ROOT} VERBATIM)
+add_custom_target(LanguageTestSchemaFr DEPENDS ${LANGUAGE_GENERATED_FR}/I18nKeys.h
+  ${LANGUAGE_GENERATED_FR}/I18nStrings.h ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp)
+find_package(Threads REQUIRED)
+add_executable(I18nScopedLanguageTest I18nScopedLanguageTest.cpp
+  ${REPO_ROOT}/lib/I18n/I18n.cpp ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp
+  ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp
+  ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
+add_dependencies(I18nScopedLanguageTest LanguageTestSchemaFr)
+target_include_directories(I18nScopedLanguageTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
+  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
+  ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(I18nScopedLanguageTest PRIVATE SIMULATOR CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BACKEND_PSRAM)
+target_compile_features(I18nScopedLanguageTest PRIVATE cxx_std_20)
+target_compile_options(I18nScopedLanguageTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
+target_link_libraries(I18nScopedLanguageTest PRIVATE Threads::Threads)
+add_test(NAME I18nScopedLanguageTest COMMAND I18nScopedLanguageTest)

@@ -4,6 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>{{ title }}</title>
+  <script>
+// French pages stay hidden until translated (at most 1.5 s), so English never flashes first.
+// The last device language seen is remembered, so English portals never wait.
+if ((localStorage.getItem('orbitink_lang') || localStorage.getItem('orbitink_device_lang')) !== 'en') {
+  document.documentElement.classList.add('i18n-wait');
+  setTimeout(() => document.documentElement.classList.remove('i18n-wait'), 1500);
+}
+  </script>
   <link rel="stylesheet" href="/style.css?v={{ v }}" />
 {{ head_extra }}
   <style>
@@ -24,6 +32,10 @@
     <a href="/fonts"{{ cls_fonts }}><span class="ic ic-font"></span>Fonts</a>
     <a href="/#diagnostics"><span class="ic ic-diagnostics"></span>Diagnostics</a>
     <a href="/settings"{{ cls_settings }}><span class="ic ic-settings"></span>Settings</a>
+    <div class="lang-switch" role="group" aria-label="Language" translate="no">
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+      <button type="button" data-lang="fr" aria-pressed="false">FR</button>
+    </div>
     <div class="device-chip"><span class="ic ic-success"></span><span><b id="navDevice">OrbitInk</b><small id="navNetwork">Local network</small></span></div>
   </div>
 </nav>
@@ -33,7 +45,7 @@
 
 {{ body }}
 
-  <p class="footer">OrbitInk &bull; Your reading. In sync.</p>
+  <p class="footer" translate="no">OrbitInk &bull; Your reading. In sync.</p>
 </main>
 
 <dialog id="webMessageDialog" class="web-dialog" aria-labelledby="webDialogTitle" aria-describedby="webDialogMessage">
@@ -47,12 +59,25 @@
   </form>
 </dialog>
 <div id="webToast" class="toast" role="status" aria-live="polite"></div>
+<script src="/i18n.js?v={{ v }}" data-dict="/lang/fr.json?v={{ v }}"></script>
 <script>
+// If /i18n.js could not load, the portal stays usable in English.
+const portalI18n = window.portalI18n || {
+  t: text => text,
+  apply: () => document.documentElement.classList.remove('i18n-wait'),
+  chosen: null,
+};
 // One /api/status request per page: the sidebar shows the device, pages reuse the result.
 const portalStatus = fetch('/api/status').then(r => {
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 });
+if (portalI18n.chosen === 'en' || portalI18n.chosen === 'fr') portalI18n.apply(portalI18n.chosen);
+else portalStatus.then(d => {
+  const lang = d.language === 'fr' ? 'fr' : 'en';
+  localStorage.setItem('orbitink_device_lang', lang);
+  portalI18n.apply(lang);
+}, () => portalI18n.apply('en'));
 portalStatus.then(d => {
   document.getElementById('navDevice').textContent = d.device || 'OrbitInk';
   document.getElementById('navNetwork').textContent = d.mode === 'AP' ? 'Device hotspot' : 'Local network';
