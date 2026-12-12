@@ -138,6 +138,7 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_STATUS, &LibraryActivity::onStatusEvent, this);
     app.on(ACTION_NAV, &LibraryActivity::onNavEvent, this);
     app.on(ACTION_EMPTY, &LibraryActivity::onEmptyEvent, this);
+    if (app.handlerOverflowed()) LOG_ERR("LIB", "Touch handler table overflowed; a control's action is silently dead");
     app.setScreen(&LibraryActivity::listScreen, this);
     if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
     gridCoversPageStart = -1;
