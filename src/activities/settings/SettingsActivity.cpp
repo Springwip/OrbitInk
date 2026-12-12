@@ -415,6 +415,7 @@ void SettingsActivity::rebuildSettingsLists() {
   systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
   systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
   systemDiagnosticsSettings = buildSystemDiagnosticsSettingsList(allSettings);
+  systemFirmwareSettings = buildSystemFirmwareSettingsList(allSettings);
   systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
   systemReadingStatsSettings = buildSystemReadingStatsSettingsList(allSettings);
   systemGlobalStatsSettings = buildSystemGlobalStatsSettingsList(allSettings);
@@ -536,6 +537,9 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::SystemFilesCache:
           currentSettings = &systemFilesCacheSettings;
           break;
+        case SettingAction::SystemFirmware:
+          currentSettings = &systemFirmwareSettings;
+          break;
         case SettingAction::SystemReadingStats:
           currentSettings = &systemReadingStatsSettings;
           break;
@@ -597,6 +601,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_READING_STATS;
     case SettingAction::SystemGlobalStats:
       return StrId::STR_ALL_TIME_STATS;
+    case SettingAction::SystemFirmware:
+      return StrId::STR_ABOUT;
     default:
       return StrId::STR_NONE_OPT;
   }
@@ -1165,6 +1171,12 @@ void SettingsActivity::onEnter() {
 
   rebuildSettingsLists();
 
+  r3Layout = r3LayoutApplies();
+  r3RootShown = r3Layout;
+  r3RootFocus = 0;
+  r3OpenRow = 0;
+  r3FocusVisible = false;
+
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -1179,6 +1191,8 @@ void SettingsActivity::onEnter() {
     enterCategory(categoryCount - 1);
     openSubmenu(SettingAction::SystemDevice);
     pendingLanguageDownloads = true;
+    r3RootShown = false;
+    r3OpenRow = 4;  // R3 System
   }
 
   // Trigger first update
@@ -1256,6 +1270,8 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
     RenderLock lock(*this);
     if (themeChanged) {
       UITheme::getInstance().reload();
+      // Leaving the BookOrbit theme brings the tabs back; the category rows return with it.
+      r3Layout = r3LayoutApplies();
     }
     const auto spec = uiScaleSpec();
     uiTarget.setFont(fui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
@@ -1340,10 +1356,13 @@ void SettingsActivity::loop() {
     return;
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
+  if (handleR3RootInput()) return;
 
   const auto& metrics = UITheme::getInstance().getMetrics();
-  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, settingsHeaderTitle(isFileBrowserView()))) {
-    if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
+  if (TouchHeaderBackButton::wasTapped(mappedInput, renderer, headerTitle())) {
+    if (r3BackReturnsToRoot()) {
+      showR3Root();
+    } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
       closeSubmenu();
       requestUpdate();
     } else {
@@ -1357,6 +1376,12 @@ void SettingsActivity::loop() {
   // Handle actions with early return
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     showSettingSelection = true;
+    if (r3Layout && selectedSettingIndex == 0 && settingsCount > 0) {
+      // No tab band to cycle in the R3 category view: Confirm lands on the first row.
+      selectedSettingIndex = 1;
+      requestUpdate();
+      return;
+    }
     if (!isFileBrowserView() && selectedSettingIndex == 0) {
       enterCategory((selectedCategoryIndex < categoryCount - 1) ? (selectedCategoryIndex + 1) : 0);
       hasChangedCategory = true;
@@ -1371,6 +1396,10 @@ void SettingsActivity::loop() {
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     if (isFileBrowserView()) {
       closeRootSettings();
+      return;
+    }
+    if (r3BackReturnsToRoot()) {
+      showR3Root();
       return;
     }
     if (activeSubmenu != SettingAction::None) {
@@ -1431,6 +1460,8 @@ void SettingsActivity::loop() {
 
   // Buttons walk the tab band (index 0) plus the rows (1..settingsCount).
   const auto moveSelection = [this](int index, const bool forward) {
+    // The R3 category view has no tab band: the walk wraps from the last row to the first.
+    if (r3Layout && index == 0 && settingsCount > 0) index = forward ? 1 : settingsCount;
     while (index > 0 && index <= settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER) {
       index = forward ? ButtonNavigator::nextIndex(index, settingsCount + 1)
                       : ButtonNavigator::previousIndex(index, settingsCount + 1);
@@ -1468,6 +1499,8 @@ void SettingsActivity::loop() {
       showSettingSelection = true;
       enterCategory(forward ? ButtonNavigator::nextIndex(selectedCategoryIndex, categoryCount)
                             : ButtonNavigator::previousIndex(selectedCategoryIndex, categoryCount));
+      // R3 rows Display, Reading, Controls, System match the four tabs.
+      r3OpenRow = selectedCategoryIndex == 3 ? 4 : selectedCategoryIndex;
       requestUpdate();
     };
     if (classicNavigation) {
@@ -1510,6 +1543,8 @@ bool SettingsActivity::handleHomeGesture() {
     onGoHome();
   } else if (optionPopup.isActive()) {
     optionPopup.dismiss(mappedInput, [this] { requestUpdate(); });
+  } else if (r3BackReturnsToRoot()) {
+    showR3Root();
   } else if (!isFileBrowserView() && activeSubmenu != SettingAction::None) {
     closeSubmenu();
     requestUpdate();
@@ -2147,8 +2182,12 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     tabStyles.active = tabStyles.selected;
     tabProps.tabStyles = tabStyles;
   }
+  if (r3Layout) {
+    // R3 category view: the header names the category, there is no tab band.
+    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+  } else
 #if CROSSINK_APP_CAP_TOUCH
-  if (landscapeTouch) {
+      if (landscapeTouch) {
     // Landscape has width to spare but little vertical room. Keep categories
     // in a left rail so the settings list can use the full remaining height.
     const fui::Rect body = screen.body();
@@ -2181,7 +2220,8 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   }
 
-  const StrId submenuTitle = activeSubmenuTitleId();
+  // A category's own root list is already named by the R3 header.
+  const StrId submenuTitle = r3BackReturnsToRoot() ? StrId::STR_NONE_OPT : activeSubmenuTitleId();
   if (submenuTitle != StrId::STR_NONE_OPT) {
     fui::TextStyle titleStyle = screen.theme().smallText;
     titleStyle.bold = true;
@@ -2252,12 +2292,16 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
 
 void SettingsActivity::render(RenderLock&&) {
   if (optionPopup.processRender(renderer, mappedInput)) return;
+  if (r3RootShown) {
+    renderR3Root();
+    return;
+  }
 
   renderer.clearScreen();
 
   const auto pageWidth = renderer.getScreenWidth();
   const auto& metrics = UITheme::getInstance().getMetrics();
-  const char* title = settingsHeaderTitle(isFileBrowserView());
+  const char* title = isFileBrowserView() ? settingsHeaderTitle(true) : headerTitle();
 
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::drawCompact(renderer, title);

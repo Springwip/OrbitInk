@@ -71,6 +71,7 @@ enum class SettingAction {
   DownloadFonts,
   TtfRendering,
   ClockSync,
+  SystemFirmware,  // R3 About: firmware, updates and release notes
 };
 
 struct SettingInfo {
@@ -281,6 +282,7 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> systemAdvancedSettings;
   std::vector<SettingInfo> systemDiagnosticsSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
+  std::vector<SettingInfo> systemFirmwareSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;
   std::vector<SettingInfo> systemGlobalStatsSettings;
@@ -375,6 +377,24 @@ class SettingsActivity final : public Activity {
   void closeRootSettings();
   void finishToParent();
   bool isFileBrowserView() const { return view == View::FileBrowser; }
+
+  // R3 (07-settings): with the BookOrbit theme on a portrait touch reader, Settings opens on
+  // seven category rows; a row opens the matching tab (or submenu, or BookOrbit settings) with
+  // its own title and Back returns to the rows. Every other theme keeps the four tabs.
+  bool r3Layout = false;
+  bool r3RootShown = false;
+  int r3RootFocus = 0;
+  bool r3FocusVisible = false;  // the focus outline appears once a button moves it
+  // The row that opened the current view, for its title and to come back to it.
+  int r3OpenRow = 0;
+  bool r3LayoutApplies() const;
+  void renderR3Root();
+  bool handleR3RootInput();
+  void openR3Row(int row);
+  void showR3Root();
+  // Whether Back (or the header) on the current view goes back to the category rows.
+  bool r3BackReturnsToRoot() const;
+  const char* headerTitle() const;
 
  public:
   explicit SettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool dismissOnUpSwipe = false,

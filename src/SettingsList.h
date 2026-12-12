@@ -1180,6 +1180,20 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   return systemSettings;
 }
 
+// R3 "About" category (07-settings): the firmware rows of System, gathered under one entry.
+// System keeps them too, so no path to an existing screen changes.
+inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(6);
+  settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
+  addSettingByName(settings, allSettings, StrId::STR_UPDATE_CHANNEL);
+  settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
+  settings.push_back(SettingInfo::Action(StrId::STR_FIRMWARE_ROLLBACK, SettingAction::FirmwareRollback));
+  settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
+  settings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
+  return settings;
+}
+
 inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   settings.reserve(1);
