@@ -1357,19 +1357,9 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::OpenStats:
       onReadingStatsOpen();
       break;
-    case BookOrbitHomeUi::Action::OpenStatistics: {
-      StatisticsData data;
-      {
-        RenderLock lock(*this);
-        bookOrbitUi->fillStatistics(data);
-      }
-      startActivityForResult(std::make_unique<StatisticsActivity>(renderer, mappedInput, data),
-                             [this](const ActivityResult&) {
-                               mappedInput.suppressNextConfirmRelease();
-                               requestUpdate();
-                             });
+    case BookOrbitHomeUi::Action::OpenStatistics:
+      onStatisticsOpen();
       break;
-    }
     case BookOrbitHomeUi::Action::OpenSavedItems:
       onSavedItemsOpen();
       break;
@@ -2192,8 +2182,27 @@ void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 
+void HomeActivity::onStatisticsOpen() {
+  StatisticsData data;
+  {
+    RenderLock lock(*this);
+    bookOrbitUi->fillStatistics(data);
+  }
+  startActivityForResult(std::make_unique<StatisticsActivity>(renderer, mappedInput, data),
+                         [this](const ActivityResult&) {
+                           mappedInput.suppressNextConfirmRelease();
+                           requestUpdate();
+                         });
+}
+
 void HomeActivity::onReadingStatsOpen() {
   if (!SETTINGS.shouldTrackReadingStats()) return;
+  // OrbitInk: the Menu's Reading stats tile opens the same Statistics page as the Home
+  // cards, so the app has one statistics screen (per-book details stay in the reader).
+  if (bookOrbitUi) {
+    onStatisticsOpen();
+    return;
+  }
   const int highlightedBookIdx = getHighlightedBookIndex();
   std::string bookTitle =
       highlightedBookIdx >= 0 ? recentBooks[highlightedBookIdx].title : std::string(tr(STR_READING_STATS));

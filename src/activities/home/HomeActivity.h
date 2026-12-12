@@ -132,6 +132,7 @@ class HomeActivity final : public Activity {
   void onFileTransferOpen();
   void onPluginsOpen();
   void onReadingStatsOpen();
+  void onStatisticsOpen();
   void onSavedItemsOpen();
 
   // Reads hasBookmarks and hasClippings once per entry, before a menu that lists them.
