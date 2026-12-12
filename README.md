@@ -177,9 +177,10 @@ French in [docs/orbitink-next/optimisation-flash.md](docs/orbitink-next/optimisa
 
 Kept on purpose (owner's decision): OPDS, BookOrbit, KOReader Sync, the web portal in the
 firmware, the full TLS certificate bundle, current Inter glyphs, INFO logs, the SPIFFS
-partition and the current partition table. Approved next steps: one printf engine,
-removal of SD-card interface languages (English and French stay built in), then a single
-TLS stack that verifies every server, then the move of internal data to `/.orbitink/`.
+partition and the current partition table. Done during the audit: one printf engine (P9)
+and removal of SD-card interface languages (P10, English and French stay built in), which
+bring the EEGO A4 past 1 MiB of OTA headroom. Next cycle: a single TLS stack that verifies
+every server, then the move of internal data to `/.orbitink/`.
 
 ## Measurements
 
@@ -237,7 +238,8 @@ device.
 | After the bilingual web portal (English and French) | 5,582,528 B (+14,448 B: French dictionary 9,753 B and language runtime 1,349 B gzip), OTA headroom 971,072 B, static RAM unchanged | 5,607,086 B (+14,524 B), static RAM unchanged |
 | After the R3 global review (BookOrbit catalog sections named in the reader's language) | 5,582,848 B (+320 B), OTA headroom 970,752 B, static RAM 129,376 B | 5,607,426 B (+340 B), static RAM 134,356 B |
 | P9: one printf engine and one scanf engine instead of five (newlib wrappers, same output) | 5,550,048 B (−32,800 B), OTA headroom 1,003,552 B, static RAM 129,376 B | 5,580,538 B (−26,888 B), OTA headroom 973,062 B, static RAM 134,356 B |
-| OTA slot headroom (6,553,600 B slot) | 1,003,552 B | 973,062 B |
+| P10: interface languages no longer read from the SD card (English and French stay built in) | 5,503,120 B (−46,928 B), OTA headroom 1,050,480 B, static RAM 126,392 B (−2,984 B) | 5,533,918 B (−46,620 B), OTA headroom 1,019,682 B, static RAM 131,364 B (−2,992 B) |
+| OTA slot headroom (6,553,600 B slot) | 1,050,480 B | 1,019,682 B |
 | Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
@@ -252,7 +254,10 @@ string is translated into both before a lot is counted as done. The web portal i
 English and French too (owner's decision, 12 December 2026, part of R3): it follows the
 reader's language, has an EN / FR switch, keeps English as reference and fallback, and
 uses one shared French dictionary instead of copies of the pages
-([localization policy](docs/development/localization-policy.md#web-portal)).
+([localization policy](docs/development/localization-policy.md#web-portal)). Interface
+translations are no longer read from the SD card: a YAML file in `/.crossink/languages/`
+is ignored, and a language installed by an earlier firmware starts in English while its
+installed copy stays for a rollback.
 
 ## Tests
 

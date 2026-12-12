@@ -25,12 +25,16 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   SD card, and each firmware carries the translations that match its own keys. On the
   EEGO A4, French costs about 33 KB of application flash. It uses no RAM, because the
   tables are read from flash.
-- **SD-card translations.** A YAML file in `/.crossink/languages/`, selected in
-  **Language**, is installed in the resource partition (`spiffs`, 2 x 64 KB slots) and
-  overrides the built-in text. A key that it lacks falls back to the built-in
-  translation, then to English. This lets you test a fix or a custom wording without
-  reflashing. The release ZIP `orbitink-languages-<version>.zip` carries the French
-  file generated from the same commit as the firmware.
+- **No SD-card translations.** Since 12 December 2026 (flash study P10) the firmware
+  does not read interface translations from the SD card: `ORBITINK_SD_UI_LANGUAGES = 0`
+  in `lib/I18n/I18n.h` leaves the installer, its key table and its 3 KB lookup index
+  out of the firmware (about 47 KB of flash). A YAML file in `/.crossink/languages/` is
+  ignored, and **Language** lists English and French only. To try a wording, change
+  the YAML source and rebuild. The installer's code and native tests stay in the
+  repository, built with the value 1. The release ZIP `orbitink-languages-<version>.zip`
+  still carries the French file and the editor template for translators, and the
+  hyphenation packs. The two 64 KB language slots of the resource partition are no
+  longer written; the partition table is unchanged.
 - **No online language packs.** OrbitInk publishes no language catalog and depends on
   no CrossInk language publication. Online language downloads are turned off at build
   time (`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 0` in `include/AppCapabilities.h`): the
@@ -43,9 +47,9 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
 - **Frozen registry.** `lib/I18n/languages.json` keeps every historical language
   identity and its order. Never remove or reorder an entry: saved settings store
   indices and codes and keyboard layouts use the codes. A reader set to another
-  language, such as Portuguese (`PT2`, no longer supported), keeps
-  its installed pack while that pack matches the firmware's keys, and otherwise shows
-  English.
+  language, such as Portuguese (`PT2`, no longer supported), or one installed from the
+  SD card by an earlier firmware, starts in English. The installed copy is not erased:
+  rolling back to an earlier firmware finds it again.
 
 ### Why built-in rather than the resource partition
 
@@ -103,9 +107,8 @@ adds or changes text.
 
 ## Versions, updates and rollbacks
 
-- Built-in translations are generated from the same commit as the firmware. A
-  translation file is validated against the firmware's English source and key set
-  before it is installed, so a reader never installs one made for other keys.
+- Built-in translations are generated from the same commit as the firmware, so they
+  always match its keys.
 - The selected language is saved as a code (`EN`, `FR`). It survives updates and
   rollbacks, and its built-in table always matches the running firmware.
 
@@ -114,8 +117,9 @@ adds or changes text.
 The download mechanism is kept in the code. To offer online packs again, OrbitInk would
 need its own catalog signing key (public half in `src/network/AssetCatalogSignature.cpp`,
 private half in the `ASSET_CATALOG_SIGNING_KEY` secret), a GitHub Pages site for
-`gh-pages`, `ASSET_DOWNLOAD_BASE_URL` pointing to it, and
-`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 1`. The manual simulator check
+`gh-pages`, `ASSET_DOWNLOAD_BASE_URL` pointing to it,
+`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 1` and `ORBITINK_SD_UI_LANGUAGES = 1` (the
+build refuses the first without the second). The manual simulator check
 `run_simulator_smoke_test.py --asset-downloads` drives a German pack and must move to
 French first. This is not planned while English and French are built in.
 

@@ -304,6 +304,12 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Removed
 
+- Interface translations are no longer read from the SD card: **Language** offers English
+  and French, both built in, and a YAML file in `/.crossink/languages/` is ignored. A
+  reader set to a language installed from the SD card by an earlier firmware starts in
+  English; the installed copy and the saved choice are kept, so going back to that
+  firmware restores it. This frees about 47 KB of firmware space and 3 KB of memory.
+  Hyphenation packs, dictionaries and book languages are not affected.
 - The Bitter reading font is no longer built into the firmware: it is read from a resource
   pack on the SD card (`/fonts/Bitter/`, made by `scripts/build_bitter_pack.py` with its
   OFL licence). This frees about 420 KB of firmware space. A saved Bitter choice is kept;

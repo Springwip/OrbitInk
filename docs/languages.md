@@ -11,9 +11,11 @@ download or SD card. English is the fallback for any missing text. Other interfa
 languages are not maintained, and OrbitInk offers no online language download (see the
 [localization policy](development/localization-policy.md)).
 
-You can still install an edited translation from your SD card, as described below. A
-translation installed this way that lacks a text falls back to the built-in French,
-then to English.
+Interface translations are not read from the SD card: a YAML file in
+`/.crossink/languages` is ignored. A reader that installed another language with an
+earlier firmware starts in English after the update; choose English or French in
+**Language**. The installed copy is left in place, so an earlier firmware still finds it
+after a rollback.
 
 The web portal is also in English and French. It follows the reader's language; the
 **EN / FR** buttons in its sidebar (or its mobile menu) switch the portal alone and are
@@ -22,32 +24,6 @@ remembered by your browser.
 Hyphenation packs help split long words at the end of a line. They follow the
 book's language, independently of your menu language, and are not limited to
 English and French.
-
-## Install a language from SD
-
-1. Download `orbitink-languages-<version>.zip` for your firmware from the
-   [OrbitInk releases](https://github.com/Springwip/OrbitInk/releases).
-2. Unzip it and copy the `.crossink/languages` folder to the root of your SD
-   card. Turn on **Show hidden files**
-   in your file manager if you cannot see the `.crossink` folder.
-3. On the reader, open **Settings > System > Device > Language** and select the
-   language. The reader prepares it, saves your choice, and restarts to Home.
-
-If you edit a language file later, select it again to apply your changes. Editing
-or removing the file alone does not change the installed language. Keep the file
-if you want to reapply or reinstall it again.
-
-Good to know:
-
-- Missing translations use the built-in text of the same language, otherwise English.
-- A file with an error is rejected; your current language stays in use.
-- Keep only one file for each language code. Two files with the same code cannot
-  be selected until you remove the duplicate or give it a different code.
-- After a firmware update, new or changed menu text uses the built-in translation
-  (or English) until you reapply an updated file.
-- Translations change text. They do not add fonts, keyboards, or support for new
-  writing systems.
-- Reapplying an unchanged translation may return without restarting.
 
 ## Hyphenation packs
 
@@ -172,18 +148,6 @@ in a book's text still appear.
 Books adjust automatically after a pack changes. You do not need to clear the
 book cache, and your bookmarks and reading position are kept.
 
-## Create or edit a translation
-
-1. Open [Inky's Language Tools](https://inky.crossink.dev/#language-tools).
-2. Choose a language to edit, or start a new translation.
-3. Edit the menu text and download the language file. Keep any placeholders
-   shown by the tool, since the reader fills these with names or numbers.
-4. Copy the file into `.crossink/languages` on the SD card.
-5. Choose it in **Settings > System > Device > Language** to apply it.
-
-Select the language again after each edit. Keep a separate copy of your changes
-before downloading an update. Missing translations appear in English.
-
 <a id="add-missing-characters-with-ui-font"></a>
 
 ## Add missing characters with UI Fallback Font
@@ -222,16 +186,16 @@ font returns when you leave those screens.
 ## SD cards and recovery
 
 The EEGO A4 keeps
-installed languages and hyphenation packs in `/.crosspoint/asset-cache.bin` on
-SD. Keep this file on the card. You do not need to erase the reader to use language packs.
+installed hyphenation packs in `/.crosspoint/asset-cache.bin` on
+SD. Keep this file on the card. You do not need to erase the reader to use hyphenation packs.
 
-The original YAML and hyphenation source files can be removed after installation,
+The hyphenation source files can be removed after installation,
 but a replacement SD card needs its own installed packs. If installed packs stop
-loading, OrbitInk falls back to English and to built-in English and French hyphenation.
+loading, OrbitInk falls back to built-in English and French hyphenation.
 
 To recover a damaged installed-pack cache, remove only
-`/.crosspoint/asset-cache.bin`, then reinstall your language and hyphenation packs.
-This resets both kinds of installed packs without removing your books.
+`/.crosspoint/asset-cache.bin`, then reinstall your hyphenation packs.
+This resets installed packs without removing your books.
 
 Normal firmware updates preserve installed packs. A full device erase, switching
 firmware, or replacing the SD card may require reinstalling them.

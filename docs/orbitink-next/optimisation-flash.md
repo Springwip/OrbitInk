@@ -24,7 +24,8 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 | KOReader Sync réactivé | 5 560 816 o | +21 200 o | 992 784 o | 129 360 o (0) | 5 585 306 o (+23 174) |
 | Fin de R3 : clavier, écrans de démarrage, portail bilingue, revue globale (cc7d1ef, pour mémoire) | 5 582 848 o | +22 032 o | 970 752 o | 129 376 o (+16) | 5 607 426 o (+22 120) |
 | P9. Un seul moteur printf/scanf | 5 550 048 o | −32 800 o | 1 003 552 o | 129 376 o (0) | 5 580 538 o (−26 888) |
-| **Total depuis R3 Diagnostics** | **5 550 048 o** | **−703 504 o** | **1 003 552 o** | **−64 o** | **réserve 973 062 o** |
+| P10. Langues d'interface SD retirées | 5 503 120 o | −46 928 o | 1 050 480 o | 126 392 o (−2 984) | 5 533 918 o (−46 620) |
+| **Total depuis R3 Diagnostics** | **5 503 120 o** | **−750 432 o** | **1 050 480 o** | **−3 048 o** | **réserve 1 019 682 o** |
 
 ## Étape 1 : Bitter sur la carte SD
 
@@ -453,3 +454,70 @@ Pile : jusqu'à 128 o de plus le temps d'un `printf` (journaux IDF), sur la tâc
 - Export Diagnostics (Réglages > Diagnostics > Exporter) : rapport complet et lisible.
 - Horloge de la barre d'état et dates des statistiques (`strftime`) inchangées.
 - Ouverture d'un livre protégé LCP et synchro BookOrbit (lecture des dates par `sscanf`).
+
+## P10 : langues d'interface lues depuis la carte SD retirées (A4 et Metalio)
+
+Autorisé par Joel le 12/12 (14:11Z) : l'anglais et le français restent intégrés ; césure,
+dictionnaires et langues des livres inchangés. Étude : `etudes-structurelles.md`, section 4.
+
+### Ce qui change
+
+Le commutateur `ORBITINK_SD_UI_LANGUAGES` (défaut 0, `lib/I18n/I18n.h`) retire du firmware
+l'installateur de traductions YAML (`/.crossink/languages/`), sa table de clés
+`TRANSLATION_KEYS` (35 760 o) et son index de recherche en RAM interne (2 984 o).
+
+- **Langue** (Réglages > Système > Appareil) liste seulement English et Français ; un
+  fichier YAML posé sur la carte est ignoré. La note sous la liste dit maintenant
+  « Sélectionnez pour appliquer et redémarrer » (plus de chemin SD).
+- Au démarrage, une langue installée par un firmware précédent (autre que EN ou FR)
+  donne l'anglais. Le choix enregistré (`language`, `languageCacheGeneration`) et la copie
+  installée (SPIFFS, ou `/.crosspoint/asset-cache.bin` en secours) ne sont pas effacés :
+  un retour au firmware précédent les retrouve. Journal : « Interface language XX is not
+  built in; using English ».
+- `prepare()` et `validateSource()` refusent ; `supportedDownload()` répond non. Le
+  téléchargement de langues était déjà coupé (`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 0`) ;
+  la compilation refuse désormais de l'activer sans les langues SD.
+- Les deux emplacements de langue de 64 Kio de SPIFFS ne sont plus écrits. La table de
+  partitions ne change pas ; la césure garde ses emplacements.
+- Le code de l'installateur reste dans le dépôt : ses tests natifs le compilent avec la
+  valeur 1. Il reste environ 2 Ko de l'analyseur, encore tiré par le service de
+  téléchargement de ressources (branche « traduction » jamais atteinte).
+
+### Mesures
+
+| Mesure | Avant (P9) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 550 048 o | 5 503 120 o | −46 928 o |
+| RAM statique A4 | 129 376 o | 126 392 o | −2 984 o |
+| Metalio 4 Plus (app) | 5 580 538 o | 5 533 918 o | −46 620 o |
+| RAM statique Metalio | 134 356 o | 131 364 o | −2 992 o |
+
+Réserve OTA : **1 050 480 o sur l'A4** (objectif d'1 Mio, 1 048 576 o, atteint) et
+1 019 682 o sur la Metalio (il manque 28 894 o, que le lot TLS P7 du cycle suivant
+devrait apporter).
+
+La map de l'A4 confirme que `TRANSLATION_KEYS`, `language_cache::install` et
+`language_cache::validate` ne sont plus liés.
+
+### Tests
+
+- Nouveau test natif `I18nBuiltinOnlyTest` (configuration du firmware), lancé trois fois :
+  démarrage en anglais, en français, et avec une langue `DE` installée par un ancien
+  firmware (donne l'anglais). Il vérifie que la liste ne propose que EN et FR même avec
+  un YAML sur la carte, et que l'installation, la validation et le téléchargement refusent
+  sans changer la langue.
+- Les tests de l'installateur (`I18nIntegrationTest`, `LanguageBuiltinTest`,
+  `date_formatting`) le compilent avec `ORBITINK_SD_UI_LANGUAGES=1` : ils sont inchangés.
+- `scripts/test_sd_language_boot.py` vérifie maintenant qu'une langue installée par un
+  ancien firmware démarre en anglais sans effacer le choix ni la copie installée. Ses cas
+  « sélecteur » (installer, réappliquer, refuser un fichier SD) testaient la
+  fonctionnalité retirée et ont été supprimés avec elle.
+
+### À valider sur l'appareil
+
+- Réglages > Système > Appareil > Langue : English et Français seulement ; passer de l'un
+  à l'autre redémarre dans la bonne langue.
+- Un fichier `/.crossink/languages/*.yaml` présent sur la carte n'apparaît pas et ne
+  provoque pas d'erreur.
+- Mise à jour depuis un firmware réglé sur une langue SD : démarrage en anglais ; retour
+  au firmware précédent : la langue installée revient.
