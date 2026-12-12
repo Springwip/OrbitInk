@@ -5,6 +5,7 @@
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalPowerManager.h>
+#include <I18n.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -13,8 +14,10 @@
 #include "CrossPointSettings.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
+#include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#include "images/LogoR3.h"
 #include "network/WifiUtils.h"
 
 namespace OrbitInkUi {
@@ -238,4 +241,31 @@ Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::I
   drawButton(renderer, button, action, true);
   return button;
 }
+void drawBrandScreen(const GfxRenderer& renderer, const char* state) {
+  // R3 13-system. The Metalio does not scale the A4 rows: it centres the block in its taller
+  // screen, so each device has its own rows (box top, height, baseline).
+#if ORBITINK_UI_DENSITY_HIGH
+  // Mark (228, 425); wordmark (30, 664, 624 x 77); tagline (30, 744, 624 x 50); state (30, 1086, 624 x 59).
+  constexpr int kLogoTop = 425, kNameTop = 664, kNameH = 77, kNameBase = 719, kTagTop = 744, kTagH = 50, kTagBase = 778,
+                kStateTop = 1086, kStateH = 59, kStateBase = 1124;
+#else
+  // Mark (184, 236); wordmark (24, 429, 504 x 62); tagline (24, 494, 504 x 40); state (24, 663, 504 x 48).
+  constexpr int kLogoTop = 236, kNameTop = 429, kNameH = 62, kNameBase = 473, kTagTop = 494, kTagH = 40, kTagBase = 521,
+                kStateTop = 663, kStateH = 48, kStateBase = 694;
+#endif
+  const int screenWidth = renderer.getScreenWidth();
+  const int width = screenWidth - 2 * kMargin;
+  renderer.clearScreen();
+  renderer.drawIcon(LogoR3, (screenWidth - kLogoR3Size) / 2, kLogoTop, kLogoR3Size);
+  drawText(renderer, DISPLAY_FONT_ID, Rect{kMargin, kNameTop, width, kNameH}, kNameBase, tr(STR_ORBITINK_WORDMARK),
+           Align::Center, EpdFontFamily::BOLD);
+  drawText(renderer, UI_12_FONT_ID, Rect{kMargin, kTagTop, width, kTagH}, kTagBase, tr(STR_ORBITINK_TAGLINE),
+           Align::Center);
+  if (state && state[0]) {
+    drawText(renderer, UI_12_FONT_ID, Rect{kMargin, kStateTop, width, kStateH}, kStateBase, state, Align::Center,
+             EpdFontFamily::BOLD);
+  }
+}
+
+bool brandScreenApplies(const bool hasTouch) { return hasTouch && UITheme::hasBookOrbitHome(); }
 }  // namespace OrbitInkUi

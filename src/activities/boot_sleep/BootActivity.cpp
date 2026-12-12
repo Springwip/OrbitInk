@@ -15,6 +15,7 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "ImageFolderIndex.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "images/Logo120.h"
@@ -125,7 +126,13 @@ bool tryDrawRotatingBootImage(const GfxRenderer& renderer) {
   return pickAndDraw(true);
 }
 
-void drawDefaultBootLogo(const GfxRenderer& renderer) {
+void drawDefaultBootLogo(const GfxRenderer& renderer, const bool r3Brand) {
+  if (r3Brand) {
+    // R3 13-system: the official mark, wordmark and tagline, then the state. No version line
+    // (R3 has none; Settings > About shows it).
+    OrbitInkUi::drawBrandScreen(renderer, tr(STR_STARTING));
+    return;
+  }
   const auto pageWidth = renderer.getScreenWidth();
   const auto pageHeight = renderer.getScreenHeight();
 
@@ -143,7 +150,7 @@ void BootActivity::onEnter() {
   Activity::onEnter();
 
   if (!SETTINGS.customBootscreenEnabled || (!tryDrawPinnedBootImage(renderer) && !tryDrawRotatingBootImage(renderer))) {
-    drawDefaultBootLogo(renderer);
+    drawDefaultBootLogo(renderer, OrbitInkUi::brandScreenApplies(mappedInput.hasTouchHardware()));
   }
 
   renderer.displayBuffer();
