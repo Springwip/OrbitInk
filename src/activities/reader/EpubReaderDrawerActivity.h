@@ -106,7 +106,7 @@ class EpubReaderDrawerActivity final : public Activity {
  private:
   using RowId = ReaderDrawerCatalogItem;
 
-  using UiApp = freeink::ui::FreeInkApp<48, 11>;
+  using UiApp = freeink::ui::FreeInkApp<48, 12>;
   static constexpr freeink::ui::ActionId ACTION_ROW = 1;
   static constexpr freeink::ui::ActionId ACTION_TAB = 2;
   static constexpr freeink::ui::ActionId ACTION_DISMISS = 3;
@@ -118,6 +118,8 @@ class EpubReaderDrawerActivity final : public Activity {
   // ACTION_STEP + 3); the keypad grid's digit/dot/OK keys share one action.
   static constexpr freeink::ui::ActionId ACTION_KEYPAD_KEY = 10;
   static constexpr freeink::ui::ActionId ACTION_KEYPAD_BACKSPACE = 11;
+  // R3 05-reader panel (EpubReaderDrawerR3.cpp): value is the R3Action.
+  static constexpr freeink::ui::ActionId ACTION_R3 = 12;
   static constexpr size_t WINDOW_SIZE = 20;
 
   std::shared_ptr<Epub> epub;
@@ -233,6 +235,7 @@ class EpubReaderDrawerActivity final : public Activity {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onTabEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onDismissEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onR3Event(const freeink::ui::ActionEvent& event, void* user);
   static void onBackEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onSliderEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onStepEvent(const freeink::ui::ActionEvent& event, void* user);
@@ -241,6 +244,32 @@ class EpubReaderDrawerActivity final : public Activity {
   static void onKeypadBackspaceEvent(const freeink::ui::ActionEvent& event, void* user);
 
   void buildDrawer(UiApp::ScreenType& screen);
+
+  // R3 05-reader: with the BookOrbit theme on touch the drawer opens on a panel of eight
+  // actions over the lower page; Font, Layout and More lead to the existing tabs, whose
+  // Back returns to the panel.
+  enum class R3Action : uint8_t {
+    Font,
+    Layout,
+    Light,
+    Refresh,
+    Chapters,
+    Bookmarks,
+    Dictionary,
+    Sync,
+    More,
+    Close,
+    Count
+  };
+  bool r3Mode = false;
+  bool r3PanelShown = false;
+  int8_t r3Focus = -1;  // -1: no button focus yet
+  void buildR3Panel(UiApp::ScreenType& screen);
+  bool r3ActionAvailable(R3Action action) const;
+  void activateR3(R3Action action);
+  void showR3Panel(bool shown);
+  bool handleR3ButtonInput();
+  int r3PanelTop() const;
   void drawButtonBookHeader();
   bool showsSamplePreview() const;
   bool showsSamplePreviewAaNote(const ReaderSettingsDraft& settings) const;

@@ -4814,6 +4814,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       onGoHome();
       return;
     }
+    case EpubReaderMenuAction::REFRESH_SCREEN:
+      // As the long-press menu's Refresh screen does.
+      prepareManualRefresh();
+      requestUpdate();
+      return;
+    case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
+      activityManager.openFrontlightPanelOver(*this);
+      return;
     case EpubReaderMenuAction::DELETE_STATS: {
       if (!statsTrackingActive) break;
       pauseReadingPaceTimer("delete_stats_confirm");

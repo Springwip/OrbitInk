@@ -558,6 +558,12 @@ void EpubReaderDrawerActivity::onEnter() {
   app.on(ACTION_CONFIRM, &EpubReaderDrawerActivity::onConfirmEvent, this);
   app.on(ACTION_KEYPAD_KEY, &EpubReaderDrawerActivity::onKeypadKeyEvent, this);
   app.on(ACTION_KEYPAD_BACKSPACE, &EpubReaderDrawerActivity::onKeypadBackspaceEvent, this);
+  app.on(ACTION_R3, &EpubReaderDrawerActivity::onR3Event, this);
+  // R3 05-reader: the BookOrbit theme on touch opens on the reading panel; a drawer
+  // reopened inside a pane (after a setting's own screen) stays there.
+  r3Mode = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+  r3PanelShown = r3Mode && state.pane == ReaderDrawerPane::Root;
+  r3Focus = -1;
   if (app.handlerOverflowed()) {
     LOG_ERR("ERDM", "Touch menu handler table overflowed; a control's action is silently dead");
   }
@@ -933,6 +939,7 @@ void EpubReaderDrawerActivity::drawerScreen(UiApp::ScreenType& screen, void* use
 }
 
 int16_t EpubReaderDrawerActivity::drawerHeight() const {
+  if (r3PanelShown) return static_cast<int16_t>(renderer.getScreenHeight() - r3PanelTop());
   if (CROSSINK_APP_READER_SAMPLE_PREVIEW) return renderer.getScreenHeight();
   fui::SheetProps sheet;
   sheet.ruleWidth = DRAWER_RULE_WIDTH;
@@ -982,6 +989,10 @@ bool EpubReaderDrawerActivity::samplePreviewBesideControls() const {
 }
 
 void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
+  if (r3PanelShown) {
+    buildR3Panel(screen);
+    return;
+  }
   fui::SheetProps sheet;
   const bool buttonDevice = !mappedInput.hasTouchHardware();
   sheet.anchor = fui::SheetEdge::Bottom;
@@ -1709,6 +1720,11 @@ void EpubReaderDrawerActivity::closePane() {
   buttonSliderState.editing = false;
   percentKeypadActive = false;
   if (state.pane == ReaderDrawerPane::Root) {
+    // R3: Back from a tab returns to the reading panel, Back there closes the drawer.
+    if (r3Mode && !r3PanelShown) {
+      showR3Panel(true);
+      return;
+    }
     closeAndReturn(true);
     return;
   }
@@ -2903,6 +2919,17 @@ void EpubReaderDrawerActivity::loop() {
   if (DrawerHandle::wasDismissSwipe(mappedInput, drawerHandleRect,
                                     mappedInput.hasTouchHardware() ? fui::SheetEdge::Bottom : fui::SheetEdge::Top)) {
     closeAndReturn(true);
+    return;
+  }
+  if (r3PanelShown) {
+    if (uiReady) {
+      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+      if (snap.touchReleased) {
+        app.route(snap);
+        return;
+      }
+    }
+    handleR3ButtonInput();
     return;
   }
   const auto swipe = mappedInput.wasSwipe();

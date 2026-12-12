@@ -245,6 +245,9 @@ class ActivityManager {
   bool isCurrentActivity(const Activity* activity) const { return currentActivity.get() == activity; }
   bool canSnapshotForSleepOverlay() const;
   bool requestManualReaderRefresh();
+  // The frontlight panel over that activity, as the top-edge swipe opens it. False when
+  // the board has no light (and no reader details to show) or memory is short.
+  bool openFrontlightPanelOver(Activity& activity);
   bool handleShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
   bool handleQuickLockUnlock(QuickLockTrigger trigger);
   void persistGlobalSettings();

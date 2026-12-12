@@ -1470,6 +1470,10 @@ bool ActivityManager::canSnapshotForSleepOverlay() const {
   return currentActivity && currentActivity->canSnapshotForSleepOverlay();
 }
 
+bool ActivityManager::openFrontlightPanelOver(Activity& activity) {
+  return openFrontlightPanel(activity, renderer, mappedInput);
+}
+
 bool ActivityManager::requestManualReaderRefresh() {
   RenderLock lock;
   if (!currentActivity || !currentActivity->isReaderActivity() || !currentActivity->prepareManualRefresh()) {
