@@ -47,6 +47,10 @@ class KeyboardEntryActivity : public Activity {
   InputType inputType;
   size_t minLength;
   bool passwordVisible = false;
+  // R3 10-keyboard (BookOrbit theme, touch, portrait): status band, back + title heading,
+  // outlined field, letters without the digit row (digits on the ?123 page), keys anchored
+  // to the bottom. Fixed for the activity's lifetime.
+  bool r3Layout = false;
   // Fixed UI font metric, captured before input starts. Querying the renderer
   // during hit testing can wait for an entire e-ink refresh on TTF builds.
   int inputLineHeight = 0;
@@ -146,6 +150,11 @@ class KeyboardEntryActivity : public Activity {
 
   freeink::ui::Rect keyboardRect() const;
   int textFieldMargin() const;
+  // Top of the first input line.
+  int inputTop() const;
+  bool centeredText() const;
+  void renderR3Chrome();
+  void drawR3OkKey(const freeink::ui::Interaction* interactions, size_t count);
 
   static constexpr uint16_t LONG_PRESS_MS = 500;
   static constexpr uint16_t DEL_LONG_PRESS_MS = 1500;
