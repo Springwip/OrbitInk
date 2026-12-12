@@ -268,6 +268,15 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 - The Library has All, Not finished and Finished tabs under the sort row. They work with
   every sort and with search, and the choice is kept. An earlier firmware reads the new
   Finished-only choice as All.
+- The built-in Lexend Deca reading font and the Inter interface fonts are stored
+  compressed (lossless) and unpacked into PSRAM: Lexend when a book first needs it, Inter
+  at start-up. Text looks exactly the same. This frees about 190 KB of firmware space on
+  the EEGO A4 and 250 KB on the Metalio 4 Plus.
+- Only the built-in reading family in use stays in PSRAM: switching between Lexend Deca
+  and Bitter, or to an SD-card font, releases the other one.
+- KOReader Sync is back on the EEGO A4 and the Metalio 4 Plus: Settings > System > Sync
+  Server, the Sync Progress quick action and the reader's sync entries sync progress with a
+  KOReader-compatible server, so the reader keeps working alongside KOReader devices.
 
 #### Removed
 

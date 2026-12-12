@@ -19,7 +19,10 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 | XTC supprimé complètement | 5 778 400 o | −1 360 o | 775 200 o | 129 480 o (−8) | 5 858 836 o (−1 318) |
 | 4. Cinq thèmes hérités supprimés | 5 731 680 o | −46 720 o | 821 920 o | 129 344 o (−136) | – |
 | 5. OrbitInk par défaut et migration | 5 732 240 o | +560 o | 821 360 o | 129 344 o (0) | 5 814 152 o (−44 684 pour 4 et 5) |
-| **Total depuis R3 Diagnostics** | **5 732 240 o** | **−521 312 o** | **821 360 o** | **−96 o** | – |
+| P1. Lexend Deca compressée en flash | 5 629 216 o | −103 024 o | 924 384 o | 129 360 o (+16) | 5 711 160 o (−102 992) |
+| P2. Bitmaps Inter compressées | 5 539 616 o | −89 600 o | 1 013 984 o | 129 360 o (0) | 5 562 132 o (−149 028) |
+| KOReader Sync réactivé | 5 560 816 o | +21 200 o | 992 784 o | 129 360 o (0) | 5 585 306 o (+23 174) |
+| **Total depuis R3 Diagnostics** | **5 560 816 o** | **−692 736 o** | **992 784 o** | **−80 o** | **réserve 968 294 o** |
 
 ## Étape 1 : Bitter sur la carte SD
 
@@ -251,3 +254,118 @@ des thèmes conservés : leurs chemins de dessin n'ont pas changé.
    `home_carousel_cache_*.bin` ont disparu de `/.crosspoint/`.
 2. Revenir à la version précédente : l'accueil reste en OrbitInk.
 3. Choisir l'écran de veille Dashboard : il s'affiche comme avant.
+
+## P1 : Lexend Deca compressée en flash (sans perte)
+
+Autorisée par Joel le 12/12 (12:55Z). Lexend Deca reste intégrée au firmware : c'est
+la police de lecture de Joel et la police de secours quand la carte SD manque.
+
+### Ce qui change
+
+- `scripts/build_scalable_font_assets.py` compresse chaque fichier TTF de Lexend
+  (zlib niveau 9, flux brut) et vérifie à la compilation que la décompression redonne
+  exactement les mêmes octets. Il génère aussi la taille et une empreinte FNV-1a.
+- Au premier usage, `ScalableBuiltins.cpp` décompresse les quatre styles en PSRAM
+  (mémoire interne seulement s'il n'y a pas de PSRAM), contrôle l'empreinte, puis ouvre
+  la police directement depuis ce tampon, sans copie. En cas d'échec : message d'erreur
+  dans le journal et repli sur le chemin habituel (aucune police affichée cassée).
+- L'identifiant de cache des pages est calculé sur le TTF d'origine : les mises en page
+  déjà construites restent valables.
+
+### Une seule famille intégrée résidente
+
+Demande de Joel (13:10Z) : pas de cohabitation inutile de familles en PSRAM.
+`releaseUnusedScalableBuiltins()` libère la famille intégrée qui n'est plus choisie :
+
+| Police de lecture choisie | PSRAM occupée par les polices intégrées |
+| --- | --- |
+| Lexend Deca | 238 220 o (Lexend seule) |
+| Bitter (pack SD) | 421 280 o (Bitter seule) |
+| Police personnelle de la carte SD | 0 (les deux sont libérées) |
+
+Le test de fumée enchaîne 8 bascules Lexend ⇄ Bitter et vérifie à chaque tour qu'une
+seule famille est prête, qu'aucune entrée Lexend périmée ne reste dans le moteur de rendu
+et que la mémoire résidente revient exactement à la même valeur.
+
+### Mesures
+
+| Mesure | Avant (étape 5) | Après | Écart |
+| --- | --- | --- | --- |
+| Lexend Deca dans la flash | 238 220 o | 134 588 o | −103 632 o |
+| firmware.bin A4 | 5 732 240 o | 5 629 216 o | −103 024 o |
+| RAM statique A4 | 129 344 o | 129 360 o | +16 o |
+| Metalio 4 Plus (app) | 5 814 152 o | 5 711 160 o | −102 992 o |
+| PSRAM, Lexend choisie | 0 (lue dans la flash) | 238 220 o | +238 220 o |
+| Décompression (simulateur) | – | 2 à 3 ms | à mesurer sur l'appareil |
+
+## P2 : bitmaps des polices d'interface Inter compressées (sans perte)
+
+### Ce qui change
+
+- `scripts/build_ui_font_pack.py` compresse le tableau de bitmaps de chaque police
+  d'interface Inter (5 tailles par appareil) dans `UiFontPack.generated.h` (fichier
+  généré, ignoré par git), avec taille et empreinte FNV-1a.
+- Les tables de glyphes, d'intervalles et de crénage restent en flash. La copie sans
+  bitmap des descripteurs est calculée à la compilation : les bitmaps bruts ne sont
+  plus liés dans le firmware.
+- `inflateUiFonts()` s'exécute au démarrage, avant le premier affichage : un bloc PSRAM
+  par police contient une copie de son descripteur suivie du bitmap décompressé, et la
+  police pointe vers ce bloc. La RAM interne ne grossit pas. Une police impossible à
+  décompresser emprunte une police valide, pour que les menus restent lisibles.
+- Les glyphes sont identiques (compression sans perte, empreinte contrôlée) : aucun
+  changement visuel, et les glyphes Inter actuels sont tous conservés.
+
+### Mesures
+
+| Mesure | Avant (P1) | Après | Écart |
+| --- | --- | --- | --- |
+| Bitmaps Inter A4 dans la flash | 167 656 o | 77 111 o | −90 545 o |
+| Bitmaps Inter Metalio dans la flash | 239 946 o | 90 203 o | −149 743 o |
+| firmware.bin A4 | 5 629 216 o | 5 539 616 o | −89 600 o |
+| RAM statique A4 | 129 360 o | 129 360 o | 0 |
+| Metalio 4 Plus (app) | 5 711 160 o | 5 562 132 o | −149 028 o |
+| RAM statique Metalio | 134 324 o | 134 324 o | 0 |
+| PSRAM A4 (permanente) | 0 | 167 656 o + 5 descripteurs | +≈168 Ko |
+| PSRAM Metalio (permanente) | 0 | 239 946 o + 5 descripteurs | +≈240 Ko |
+| Décompression au démarrage (simulateur A4) | – | 1 ms | à mesurer sur l'appareil |
+
+### Tests
+
+- Test de fumée du simulateur EEGO A4 : réussi (journal « UI fonts inflated: 168896
+  bytes »). Chaque écran du test dessine du texte avec ces polices.
+- Suite native : 2 629 tests sur 2 629 (voir `tests-natifs.md`).
+
+### À valider sur l'appareil
+
+1. Démarrage : le journal série affiche « UI fonts inflated » avec un temps de quelques
+   millisecondes, et l'interface s'affiche normalement.
+2. Lexend : ouvrir un livre ; le journal affiche « Lexend Deca inflated in … ms ».
+3. Mémoire : relever dans Diagnostics la PSRAM libre et le plus grand bloc libre après le
+   démarrage, après 10 changements de police Lexend ⇄ Bitter, 10 recherches dans le
+   dictionnaire, 5 synchronisations BookOrbit et 10 ouvertures de livres ; les comparer
+   à la version précédente. La PSRAM libre doit revenir au même niveau après chaque
+   série (pas de fuite) et le plus grand bloc ne doit pas se réduire au fil des séries.
+
+## KOReader Sync réactivé (A4 et Metalio)
+
+Autorisé par Joel le 12/12 (12:55Z). Le commutateur `CROSSINK_APP_CAP_KOREADER_SYNC`
+passe à 1 pour toutes les compilations (`platformio.ini`) : il avait été mis à 0 pour
+faire tenir les liseuses Xteink, abandonnées depuis.
+
+Ce qui revient : Réglages > Système > Sync Server (compte, adresse du serveur, mode
+KOSync ou CrossPoint Sync), l'action rapide Sync Progress, les entrées de synchro du
+lecteur, l'authentification au démarrage réseau. Les huit réglages du compte sont de
+nouveau enregistrés ; un fichier de réglages qui les contient déjà les retrouve.
+BookOrbit n'est pas touché : les deux synchros restent indépendantes.
+
+| Mesure | Avant (P2) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 539 616 o | 5 560 816 o | +21 200 o |
+| RAM statique A4 | 129 360 o | 129 360 o | 0 |
+| Metalio 4 Plus (app) | 5 562 132 o | 5 585 306 o | +23 174 o |
+| RAM statique Metalio | 134 324 o | 134 332 o | +8 o |
+
+Réserve OTA : 992 784 o sur l'A4, 968 294 o sur la Metalio. L'objectif d'1 Mio
+(1 048 576 o) sera atteint avec P9 (printf unique, ≈ −33 Ko) et P10 (chargement des
+langues depuis la SD retiré, ≈ −47 Ko) sur les deux appareils.
+
