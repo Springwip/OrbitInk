@@ -16,6 +16,7 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
 | XTC désactivé sur les appareils (`ORBITINK_APP_CAP_XTC=0`) | 6 194 976 o | −58 576 o | 358 624 o | – | – |
 | Écran R3 Mises à jour (a157348, pour mémoire) | 6 199 472 o | +4 496 o | 354 128 o | 129 480 o | 6 279 768 o |
 | 1. Bitter sur la carte SD | 5 779 760 o | −419 712 o | 773 840 o | 129 488 o (+8) | 5 860 154 o (−419 614) |
+| XTC supprimé complètement | 5 778 400 o | −1 360 o | 775 200 o | 129 480 o (−8) | 5 858 836 o (−1 318) |
 
 ## Étape 1 : Bitter sur la carte SD
 
@@ -95,3 +96,68 @@ viennent du simulateur : ils devront être confirmés sur l'appareil.
    SD absent) », aucun redémarrage.
 3. Remettre le pack : Bitter revient.
 4. Mesurer le temps d'ouverture d'un livre et de la première page en Bitter, avant et après.
+
+## Suppression complète du format XTC
+
+Décision de Joel du 12/12/2026 (08:58Z, précisée à 09:37Z) : retirer entièrement la prise
+en charge des livres XTC (`.xtc`, `.xtch`) sur les deux appareils. La première étape
+(08:58Z) désactivait seulement le format dans les compilations des appareils
+(`ORBITINK_APP_CAP_XTC=0`, −58 576 o). Celle-ci supprime le code lui-même.
+
+### Ce qui disparaît
+
+- Le lecteur XTC (`XtcReaderActivity`, son menu, sa table des chapitres, sa navigation) et
+  la bibliothèque `lib/Xtc` (analyseur, types).
+- Le réglage de barre d'état propre à XTC et l'option « Haut et bas » qui n'existait que
+  pour lui, la case « XTC » des filtres de la bibliothèque, les chemins XTC de l'accueil,
+  des couvertures de veille, de la synchronisation des statistiques, de la synchronisation
+  USB, du transfert Nearby et du portail web.
+- Les tests qui ne portaient que sur XTC (analyseur, navigation, remplacement d'un livre
+  XTC). Les autres tests ont été adaptés, aucun n'a été assoupli.
+
+### Fichiers XTC encore présents sur la carte
+
+- **Jamais supprimés.** Le firmware ne touche pas à ces fichiers.
+- **Ignorés sans erreur** : l'index de la bibliothèque ne les compte pas comme des livres
+  (test natif `LibraryBuilderTest.FileTypesKeepMarkdownSeparateAndIgnoreLeftoverXtc`), le
+  navigateur de fichiers ne les affiche pas, la synchronisation ne les envoie pas.
+- **Récents** : une entrée XTC est retirée de la liste des livres récents au chargement.
+
+### Données enregistrées et retour à la version précédente
+
+- Les valeurs enregistrées des réglages XTC (`xtcStatusBarMode`, `libraryShowXtc`,
+  `legacyXtcTopUsesBottom`) restent lues et réécrites telles quelles : la version
+  précédente les retrouve.
+- Le préfixe de cache `xtc_` reste reconnu par Fichiers et cache, et le bit 2 des types de
+  fichiers de la bibliothèque reste réservé.
+- Après un retour à la version précédente, les livres XTC réapparaissent (index
+  reconstruit) ; seule leur place dans les récents est perdue.
+
+### Mesures
+
+| Mesure | Avant (Bitter sur SD) | Après | Écart |
+| --- | --- | --- | --- |
+| firmware.bin A4 | 5 779 760 o | 5 778 400 o | −1 360 o |
+| Réserve OTA A4 | 773 840 o | 775 200 o | +1 360 o |
+| RAM statique A4 | 129 488 o | 129 480 o | −8 o |
+| Metalio 4 Plus (app) | 5 860 154 o | 5 858 836 o | −1 318 o |
+| RAM statique Metalio | 134 460 o | 134 428 o | −32 o |
+| PSRAM | – | – | 0 |
+
+Le gain brut du format XTC est de 59 936 o sur l'A4 (58 576 o à l'étape de désactivation,
+1 360 o ici) : l'essentiel du code était déjà écarté par la désactivation. Cette étape
+retire surtout du code source (environ 5 500 lignes) et des tests, ce qui simplifie la
+maintenance. Aucun effet sur le temps de rendu : aucun chemin de lecture EPUB n'a changé.
+
+### Tests
+
+- Compilations A4 et Metalio réussies.
+- Tests natifs : aucun nouvel échec par rapport à `develop/orbitink-next` avant la
+  suppression (les échecs restants existaient déjà, voir l'audit).
+- Test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`, EEGO A4) : réussi.
+
+### À valider sur l'appareil
+
+1. Laisser un fichier `.xtc` sur la carte, démarrer : aucune erreur, le fichier n'apparaît
+   ni dans la bibliothèque ni dans le navigateur de fichiers.
+2. Synchroniser avec BookOrbit : aucune entrée XTC envoyée.

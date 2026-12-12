@@ -277,7 +277,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
   without the pack, or with a damaged one, books use Lexend Deca and the font list shows
   "Bitter (SD pack missing)". A custom SD family named Bitter becomes the built-in choice.
   Books in Bitter rebuild their page layout once.
-- XTC books (`.xtc`, `.xtch`) are no longer opened on the EEGO A4 or the Metalio 4 Plus:
-  the format is off in the device builds (`ORBITINK_APP_CAP_XTC=0`), which gives back
-  about 57 KB of firmware space for the update reserve. The files stay on the card and the
-  simulators still build the format, so it can be turned back on.
+- XTC books (`.xtc`, `.xtch`) are no longer supported on the EEGO A4 or the Metalio 4 Plus:
+  the XTC reader, its parser, its menus, the XTC status-bar option, the Library and
+  file-browser filters and the XTC paths in Home, sleep covers, sync and the web portal
+  are removed (about 60 KB of firmware space in total). XTC files on the card are never
+  deleted: they no longer appear in the Library or the file browser, are dropped from
+  recents, and sync ignores them. Settings and caches saved by an earlier version stay
+  readable, so going back to the previous version still opens them.
