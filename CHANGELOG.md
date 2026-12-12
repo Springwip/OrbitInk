@@ -195,6 +195,10 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme, Home's week and streak cards open the new Statistics screen:
+  reading time and daily average for this week, month or year, a chart on a real scale,
+  finished books and pages read (all time) and the annual goal. Home's "This week" now
+  counts the calendar week, Monday to today, like the Statistics screen.
 - New OrbitInk logo on the boot and sleep screens and in the web portal. With the
   BookOrbit theme, boot and the default sleep screen follow the R3 brand screen: a large
   mark, the ORBITINK wordmark and the tagline, and "Starting…" while booting.

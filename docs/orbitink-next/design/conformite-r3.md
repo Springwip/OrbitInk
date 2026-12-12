@@ -26,7 +26,8 @@ validation matérielle.
 | 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 577208e |
 | 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 57a1c1d |
 | 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
-| 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | (ce lot) |
+| 04 | Statistiques (semaine, mois, année, sans lecture, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 13 | Démarrage et veille par défaut (écran de marque, nouveau logo, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous ; états d'erreur à faire | 213c11d |
 | 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
 ### 01 — Accueil
@@ -178,4 +179,43 @@ statique inchangée, réserve OTA 328 096 o. Metalio : marque 228 px (6 612 o).
 
 À valider sur appareil : orientation et netteté de la marque au démarrage et en veille
 (A4), contraste en veille sombre.
+
+### 04 — Statistiques
+
+Captures : `docs/orbitink-next/images/r3/04-statistics-*.png` (maquette R3 / avant / après).
+Nouvel écran (`StatisticsActivity`), ouvert depuis les cartes « Cette semaine » et « Série »
+de l'Accueil R3 (thème BookOrbit, tactile), Retour vers l'Accueil. L'ancien écran
+« Statistiques de lecture » (par livre, moments de la journée, tous les appareils) reste
+accessible par le menu.
+
+Mis en œuvre : en-tête avec retour, sélecteur Semaine / Mois / Année (toucher ou boutons),
+temps de lecture de la période et moyenne par jour écoulé, graphique à l'échelle réelle
+(zéro en bas, trois paliers choisis selon la plus haute barre : minutes pour la semaine et
+le mois, heures pour l'année), cartes Terminés et Pages lues, objectif annuel. Metalio :
+cartes « Session moy. » et « Meilleure série » en plus, et barre de l'objectif (maquette
+Metalio). Les minutes viennent des mêmes données que l'Accueil (serveur BookOrbit + lecture
+locale pas encore envoyée).
+
+Écarts justifiés :
+
+1. **Terminés et Pages lues** : totaux de toujours, marqués « au total ». Les statistiques
+   ne gardent pas ces compteurs par période ; R3 interdit de calculer des valeurs absentes.
+2. **Carte « Cette semaine » de l'Accueil** : compte désormais la semaine civile (lundi à
+   aujourd'hui), comme l'écran Statistiques ; elle comptait les 7 derniers jours, ce qui
+   donnait deux « semaines » différentes.
+3. **Mois** : une barre par jour, repères 1, 8, 15, 22, 29 ; **Année** : une barre par mois
+   (R3 n'a que la maquette Semaine).
+4. **Grands nombres** en Inter Bold 19 (40 px) au lieu de 60 px ; moyenne au format R3 de
+   l'Accueil (« 47 min » au lieu de « 47 m »).
+5. **Lignes de grille** pointillées (gris R3 sans équivalent 1 bit).
+6. **Sans date connue** (horloge jamais réglée) : message à la place des périodes.
+7. **Année** : dans les derniers jours de décembre, la fenêtre de 52 semaines peut ne plus
+   contenir les premiers jours de janvier ; l'année ne compte alors que les jours connus.
+8. **Pas de barre de navigation** : conforme à la maquette (écran secondaire).
+
+Coût mesuré (A4, firmware.bin) : 6 230 912 o (+5 408 o), RAM statique +32 o, réserve OTA
+322 688 o.
+
+À valider sur appareil : lecture du graphique (barres fines du mois), cohérence des totaux
+avec BookOrbit après synchro.
 
