@@ -18,7 +18,17 @@ bool readEegoUid(char (&uid)[9]) {
     LOG_ERR("ABOUT", "Failed to read EEGO factory UID");
     return false;
   }
-  snprintf(uid, sizeof(uid), "%lu", static_cast<unsigned long>(value));
+  // The factory UID is the 24-bit MAC suffix: at most eight decimal digits.
+  if (value > 0xFFFFFFu) {
+    LOG_ERR("ABOUT", "EEGO factory UID out of range: %lu", static_cast<unsigned long>(value));
+    return false;
+  }
+  const int written = snprintf(uid, sizeof(uid), "%lu", static_cast<unsigned long>(value));
+  if (written <= 0 || static_cast<size_t>(written) >= sizeof(uid)) {
+    uid[0] = '\0';
+    LOG_ERR("ABOUT", "Failed to format EEGO factory UID");
+    return false;
+  }
   return true;
 #else
   return false;

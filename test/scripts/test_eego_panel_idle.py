@@ -36,6 +36,7 @@ assert 'HalSpiBus::Lock spiLock;' in hal and 'einkDisplay.controllerIdle();' in 
 harness = r'''
 #include <cassert>
 #include <climits>
+#include <cstdint>
 unsigned long now = 0;
 unsigned long millis() { return now; }
 bool busy = false;

@@ -108,7 +108,9 @@ struct BookReaderSettingsData {
 };
 BookReaderSettingsData loadBookReaderSettingsFile(const std::string&) { return {}; }
 struct DictionaryClippingRequest {};
-struct ActivityResult { std::variant<std::monostate, DictionaryClippingRequest> data; };
+struct DictionaryHistoryRequest {};
+struct ActivityResult { std::variant<std::monostate, DictionaryClippingRequest, DictionaryHistoryRequest> data; };
+enum class EpubReaderMenuAction : uint8_t { LOOKUP_HISTORY };
 namespace MemoryBudget { void logHeapShape(const char*) {} }
 void releaseReaderSdFontCachesForLowMemory(GfxRenderer&, const char*, const char*) {}
 void drawToast(GfxRenderer&, int) {}
@@ -159,6 +161,7 @@ struct EpubReaderActivity : Activity {
   void resumeReadingPaceTimer(const char*) {}
   void clearPendingManualPageTurns() {}
   void startClipSelection(const DictionaryClippingRequest*) {}
+  void onReaderMenuConfirm(EpubReaderMenuAction, bool) {}
   static std::unique_ptr<Page> reloadDictionaryLookupPageCallback(void*, int) { return {}; }
   template<typename Callback>
   void startActivityForResult(std::unique_ptr<DictionaryWordSelectActivity> child, Callback) {

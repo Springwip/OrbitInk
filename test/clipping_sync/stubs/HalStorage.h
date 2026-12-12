@@ -1,5 +1,7 @@
 #pragma once
 #include <algorithm>
+#include <cstddef>
+#include <cstdint>
 #include <cstring>
 #include <map>
 #include <string>
@@ -15,7 +17,7 @@ inline bool failBookmarkClose = false;
 inline int maxBookmarkWriteBytes = -1;
 inline std::string failBookmarkRenameFrom;
 
-constexpr int O_WRONLY = 1, O_CREAT = 2, O_TRUNC = 4, O_APPEND = 8;
+constexpr int O_RDONLY = 0, O_WRONLY = 1, O_CREAT = 2, O_TRUNC = 4, O_APPEND = 8;
 class FsFile {
  public:
   bool attach(std::string* bytes, bool writing) {
