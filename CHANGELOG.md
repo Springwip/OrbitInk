@@ -195,6 +195,11 @@ E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Changed
 
+- With the BookOrbit theme, the BookOrbit catalog opens on the validated R3 screen: a
+  search box, four category cards with their book counts, the latest additions with a
+  download button, a link to all categories, a clear offline state with Retry, and the
+  navigation bar. After a Wi-Fi session the reader restarts and lands directly on the
+  Library or Settings chosen from the bar. Deeper catalog lists are unchanged.
 - With the BookOrbit theme, the Library follows the validated R3 design: a two-column cover
   grid with each book's title, author and progress, the All / Unfinished / Finished
   filters, the sort and a grid or list switch, and the navigation bar. The cover grid now

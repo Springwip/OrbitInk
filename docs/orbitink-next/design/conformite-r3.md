@@ -24,8 +24,9 @@ validation matérielle.
 | # | Écran | État | Commit |
 |---|---|---|---|
 | 01 | Accueil (normal, vide, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 577208e |
-| 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
-| 03–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
+| 02 | Bibliothèque (grille, liste, filtres, vide, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | 57a1c1d |
+| 03 | Catalogue BookOrbit, racine (normal, hors ligne, A4 + Metalio, EN + FR) | Conforme, écarts listés ci-dessous | (ce lot) |
+| 04–14 | Autres écrans | À faire, ordre de la matrice des écarts | — |
 
 ### 01 — Accueil
 
@@ -94,3 +95,45 @@ Coût mesuré (A4, firmware.bin) : 6 214 448 o (+5 056 o depuis l'Accueil R3), R
 À valider sur appareil : lisibilité des titres en Inter 10 gras sur la grille, contraste
 du tramage des barres de progression, recadrage des couvertures, appui long sur une tuile
 (menu du livre).
+
+### 03 — Catalogue BookOrbit (racine)
+
+Captures : `docs/orbitink-next/images/r3/03-catalog-*.png` (maquette R3 / avant / après).
+Même condition que la Bibliothèque : thème BookOrbit sur liseuse tactile ; les thèmes
+hérités et les sous-niveaux du catalogue gardent l'affichage existant.
+
+Mis en œuvre : bandeau d'état, titre et accroche, champ de recherche, quatre cartes de
+facettes (pictogramme selon la section, nombre du tableau de bord ou tiret, chevron),
+étagère « Ajoutés récemment » (rangées qui tiennent : 1 sur l'A4, 3 sur la Metalio ;
+titre, auteur, case de téléchargement), lien « Toutes les catégories », état hors ligne
+(pictogramme, message, bouton Réessayer), barre de navigation. Les boutons physiques
+déplacent un cadre de sélection sur les mêmes cibles.
+
+Navigation : Bibliothèque et Réglages depuis la barre ; quand le Wi-Fi est actif (ou
+après un démarrage réseau), la liseuse redémarre en silence comme aujourd'hui puis ouvre
+directement l'écran demandé (`silentRestartToLanding`), sinon l'écran s'ouvre tout de suite.
+
+Écarts justifiés :
+
+1. **Noms de catégories** : fournis par le serveur, donc en anglais même en français.
+2. **Couvertures de l'étagère** : couverture de remplacement ; la racine ne télécharge pas
+   de couvertures (une requête par livre et plusieurs secondes d'attente au démarrage).
+3. **Rangée « Ajoutés récemment »** : ouvre la liste « Ajoutés récemment » ; la case de
+   droite télécharge le livre (ou l'ouvre s'il est déjà sur la carte). Pas d'écran de
+   détail (absent de R3).
+4. **Bouton hors ligne** : « Réessayer » (R3 : « Réessayer la connexion », trop long sur
+   l'A4 en français).
+5. **Sous-niveaux** (listes, facettes, recherche) : affichage existant, R3 n'en a pas de
+   maquette.
+6. **Confirmer à l'entrée** active la recherche (première cible) au lieu d'ouvrir la
+   première section.
+7. **Metalio** : textes plus gros que la maquette (même taille physique que l'A4).
+8. **Toutes les catégories** : liste complète des sections de la racine (y compris celles
+   déjà en cartes) ; Retour revient aux cartes.
+
+Coût mesuré (A4, firmware.bin) : 6 221 008 o (+6 560 o depuis la Bibliothèque R3), réserve
+OTA 332 592 o.
+
+À valider sur appareil : retour au catalogue puis à la Bibliothèque après redémarrage
+silencieux, lisibilité des nombres des cartes, zone tactile de la case de téléchargement.
+
