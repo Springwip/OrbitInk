@@ -45,8 +45,8 @@ tests**, **Simulator** (checked with the firmware's real renderer in the simulat
 | 1. OrbitInk Diagnostics | SD journal, Diagnostics Center, benchmarks, anonymized report, web portal | Implemented · Automated tests · Simulator. Device: pending |
 | 2. BookOrbit Advanced | Offline library, sync engine, reading continuity, cloud settings | Implemented · Simulator (2a, 2b, 2c); 2d waits for a server endpoint |
 | 3. Performance & Power | Measured comparisons, power presets | In development (3a implemented · Simulator; 3b waits for device measurements) |
-| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system | In development (4a to 4j implemented · Simulator) |
-| 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks | In development (5a, 5b, 5c implemented · Automated tests · Simulator) |
+| 4. Reading Experience | Reading profiles, timers, session summary, next volume, dictionary indexing progress, cancel and index at install, OrbitInk design system, R3 interface | In development (4a to 4j implemented · Simulator; R3 interface nearly complete, see below; named profiles planned) |
+| 5. Firmware Management | Update channels, rollback, settings backup, compatibility checks, sync data check | Implemented (5a to 5f) · Automated tests · Simulator. Device: pending |
 | 6. Audio (Metalio only) | Study and architecture of a native audiobook player tied to BookOrbit | Planned (study until the device arrives, early 2027) |
 
 The full audit and technical roadmap (in French) is in
@@ -122,7 +122,7 @@ Details and the measurement procedure:
 | 4g. Design system, web portal Overview: battery, library and BookOrbit summary cards and the recent sync activity from the device's sync log | Implemented · Automated tests · Simulator |
 | 4h. Design system, BookOrbit catalog root: search at the top, sections grouped under Books, Browse and On this device, counts right-aligned; Confirm on entry still opens the first section | Implemented · Integration tests · Simulator |
 | 4i. Design system, Library: All, Not finished and Finished tabs under the sort row, on every sort and on search, kept between visits (the existing finished-books filter, with a new finished-only value) | Implemented · Simulator |
-| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary, annotations, Settings root, Diagnostics and boot / sleep brand screen (new logo) done · Automated tests · Simulator; other screens next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
+| R3 interface: every screen to the validated R3 design reference (`design/orbitink-interface` at e08d8d7, read only), EEGO A4 and Metalio, English and French | In development: foundations (fonts, icons, status band with three-segment battery, navigation bar, cards), Home, Library, BookOrbit catalog root, Statistics, reading panel, dictionary, annotations, Settings root, Diagnostics, firmware updates, keyboard, boot / sleep brand screen (new logo, SD card error) and web portal (sidebar, responsive menu, Overview) done · Automated tests · Simulator; final global review next ([conformity](docs/orbitink-next/design/conformite-r3.md)) |
 | 4j. Session summary: after a book is closed, Home shows once the reading time, pages read, progress and time left of that session (Settings > System > Reading Stats > Session Summary, on by default) | Implemented · Automated tests · Simulator |
 | Named reading profiles | Planned |
 
@@ -162,6 +162,27 @@ Details: [docs/orbitink-next/lot5-firmware.md](docs/orbitink-next/lot5-firmware.
 <img src="docs/orbitink-next/images/sim-a4-sync-check.png" alt="Check Sync Data, EEGO A4 simulator" width="480">
 
 *Simulator captures, `eego-a4-simulator` (552×768, BookOrbit theme): BookOrbit server row (mock server), settings backups and restore confirmation, caches of removed books (found, freed, scanned again), What's New and the update channel, sync data check (damaged index, after repair, French).*
+
+## Firmware space and removed features
+
+To keep the R3 interface and the remaining lots within the OTA slot without losing a
+feature the owner uses, these changes were made on this branch (each measured, details in
+French in [docs/orbitink-next/optimisation-flash.md](docs/orbitink-next/optimisation-flash.md)):
+
+| Change | Effect | Status |
+| --- | --- | --- |
+| Bitter reading font moved to the SD card (`/fonts/Bitter/`, pack built by `scripts/build_bitter_pack.py`); Lexend Deca stays built in and is used when the pack is missing or damaged | −419,712 B on the EEGO A4 | Implemented · Automated tests · Simulator |
+| XTC books removed from both devices (reader, parser, menus, settings, portal); leftover `.xtc` files are ignored | −59,936 B | Implemented · Simulator |
+| Five legacy themes removed (Lyra 3 Covers, Lyra Carousel, Cover Grid, Rounded Raff, Dashboard); Classic, Lyra, Minimal and BookOrbit kept | −46,720 B | Implemented · Simulator |
+| OrbitInk (BookOrbit) theme by default on new installs; a removed theme moves to it once; rollback reads the setting back | +560 B | Implemented · Simulator |
+| Lexend Deca and the Inter interface bitmaps stored compressed (lossless), unpacked into PSRAM; only the reading family in use stays resident | −192,624 B on the EEGO A4, about −250 KB on the Metalio | Implemented · Automated tests · Simulator. Device: PSRAM check pending |
+| KOReader Sync re-enabled on both devices (progress sync with KOReader-compatible servers) | +21,200 B | Implemented · Simulator |
+
+Kept on purpose (owner's decision): OPDS, BookOrbit, KOReader Sync, the web portal in the
+firmware, the full TLS certificate bundle, current Inter glyphs, INFO logs, the SPIFFS
+partition and the current partition table. Approved next steps: one printf engine,
+removal of SD-card interface languages (English and French stay built in), then a single
+TLS stack that verifies every server, then the move of internal data to `/.orbitink/`.
 
 ## Measurements
 
@@ -215,9 +236,9 @@ device.
 | After Inter interface bitmaps stored compressed | 5,539,616 B (−89,600 B), OTA headroom 1,013,984 B | not rebuilt yet |
 | After KOReader Sync re-enabled | 5,560,816 B (+21,200 B), OTA headroom 992,784 B | not rebuilt yet |
 | After R3 keyboard | 5,562,592 B (+1,776 B), OTA headroom 991,008 B | not rebuilt yet |
-| After R3 SD card error and web portal | 5,568,080 B (+5,488 B: web pages 5,331 B gzip), OTA headroom 985,520 B | not rebuilt yet |
-| OTA slot headroom (6,553,600 B slot) | 985,520 B | 427,840 B (after lot 1) |
-| Static RAM change since `beta` | +976 B | +552 B (after lot 1) |
+| After R3 SD card error and web portal | 5,568,080 B (+5,488 B: web pages 5,331 B gzip), OTA headroom 985,520 B | 5,592,562 B (static RAM 134,340 B) |
+| OTA slot headroom (6,553,600 B slot) | 985,520 B | 961,038 B |
+| Static RAM change since `beta` | +976 B (129,368 B used) | +552 B after lot 1; 134,340 B used now |
 
 The diagnostics journal uses no memory while it is off; when on it takes 18.4 KB of PSRAM.
 Lot budgets are set in the roadmap: the whole program must leave at least 300 KB of OTA
@@ -232,23 +253,29 @@ translation mechanism yet and stays in English.
 
 ## Tests
 
-- Native unit tests for the diagnostics library; translation completeness test.
-- The complete native suite shows no new failure against `beta`; the failures that remain
-  also fail on `beta` (see the lot documents).
-- Simulator runs on the EEGO A4 and Metalio E-Ink 4 Plus profiles, and a mock BookOrbit
-  server for lot 2a.
+- Native suite (CTest): 2,629 of 2,629 pass; the 25 failures that already existed are
+  fixed and explained in [docs/orbitink-next/tests-natifs.md](docs/orbitink-next/tests-natifs.md).
+- Simulator smoke test passes on the EEGO A4 profile after every step; integration
+  scenarios (Home, local books, catalog) pass except `catalog_sort_filter`, which already
+  failed before and is explained in the coming audit. Translation completeness test.
+- Simulator runs on the EEGO A4 and Metalio E-Ink 4 Plus profiles, with a mock BookOrbit
+  server.
 - No physical validation yet: each lot document lists what must be checked on a device.
 
 ## Next steps
 
-1. Merge `beta` once `main` and `beta` are synchronized.
-2. The rest of lot 4 (Reading Experience) and of lot 5, then the lot 6 study; lot 3b once device measurements exist.
-3. Device checks on the EEGO A4 for each finished lot.
+1. Finish R3 (global review, PSRAM checks), then one printf engine and removal of
+   SD-card interface languages, the single verified TLS stack, the Classic / Lyra /
+   Minimal themes folded into OrbitInk, and the move of internal data to `/.orbitink/`.
+2. Full audit and validation of this branch, then a merge into `beta` with the owner's
+   approval and an EEGO A4 beta prerelease (never "latest").
+3. Named reading profiles and the lot 6 study; lot 3b once device measurements exist;
+   device checks on the EEGO A4 for each finished lot.
 
 ## Building
 
 PlatformIO environments: `eego_a4`, `eego_a4-debug`, `metalio_eink4plus` (beta, must not be
-flashed before the Metalio on-arrival checks), `simulator`, `metalio-4plus-simulator`. See
+flashed before the Metalio on-arrival checks), `eego-a4-simulator`, `metalio-4plus-simulator`. See
 [docs/development/getting-started.md](docs/development/getting-started.md).
 
 Do not install builds from this branch on a reader you depend on.
