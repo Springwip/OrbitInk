@@ -4,6 +4,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstring>
 
@@ -76,10 +77,13 @@ void drawRow(const GfxRenderer& renderer, const int row, const freeink::Icon& ic
   drawLucideIcon(renderer, icon, r3(28), at(ref + 27));
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(70), top, r3(330), r3Span(ref, 33)}, at(ref + 24), title,
                        Align::Start, EpdFontFamily::BOLD);
-  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(70), at(ref + 35), r3(330), r3Span(ref + 35, 45)}, at(ref + 61),
-                       subtitle);
-  // The value keeps the right column (128 px) and may reach left over the subtitle's end.
+  // The value keeps the right column and may reach left over the subtitle's end: the
+  // subtitle then stops short of it instead of running under it.
   const int valueRight = width - kMargin;
+  const int valueWidth = std::min(r3(200), renderer.getTextWidth(UI_10_FONT_ID, value, EpdFontFamily::BOLD));
+  const int subtitleWidth = std::max(r3(80), std::min(r3(330), valueRight - valueWidth - r3(12) - r3(70)));
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(70), at(ref + 35), subtitleWidth, r3Span(ref + 35, 45)},
+                       at(ref + 61), subtitle);
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{valueRight - r3(200), top, r3(200), r3Span(ref, 80)}, at(ref + 46),
                        value, Align::End, EpdFontFamily::BOLD);
   OrbitInkUi::drawRule(renderer, kMargin, at(ref + 83), width - 2 * kMargin);
