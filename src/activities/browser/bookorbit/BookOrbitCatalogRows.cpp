@@ -86,6 +86,27 @@ const char* rootGroupHeading(const Entry& entry) {
   }
 }
 
+// The reader's own name for a section BookOrbit lists, so the catalog follows the reader's
+// language; the server's title is kept for a section the reader does not know.
+std::string sectionTitle(const BookOrbitCatalogSection& section) {
+  static constexpr struct {
+    const char* id;
+    StrId name;
+  } NAMES[] = {
+      {"recent", StrId::STR_HOME_RECENTLY_ADDED},
+      {"continue-reading", StrId::STR_BOOKORBIT_SECTION_CONTINUE},
+      {"all-books", StrId::STR_BOOKORBIT_SECTION_ALL_BOOKS},
+      {"authors", StrId::STR_HOME_AUTHORS},
+      {"series", StrId::STR_HOME_SERIES},
+      {"collections", StrId::STR_BOOKORBIT_SECTION_COLLECTIONS},
+      {"libraries", StrId::STR_BOOKORBIT_SECTION_LIBRARIES},
+  };
+  for (const auto& name : NAMES) {
+    if (section.id == name.id) return I18N.get(name.name);
+  }
+  return section.title;
+}
+
 void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSection>& sections,
                 const BookOrbitCatalogCounts& counts, const int onDeviceCount, const size_t inProgressCount) {
   // Search first, as a field at the top of the catalog.
@@ -99,7 +120,7 @@ void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSect
     if (isFacetSection(section.id)) continue;
     Entry entry;
     entry.type = Entry::Type::SECTION;
-    entry.title = section.title;
+    entry.title = sectionTitle(section);
     setRootCount(entry, sectionCount(counts, section.id));
     entry.sectionId = section.id;
     rows.push_back(std::move(entry));
@@ -118,7 +139,7 @@ void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSect
       if (section.id != id) continue;
       Entry entry;
       entry.type = Entry::Type::FACET_SECTION;
-      entry.title = section.title;
+      entry.title = sectionTitle(section);
       setRootCount(entry, sectionCount(counts, section.id));
       entry.sectionId = section.id;
       rows.push_back(std::move(entry));
