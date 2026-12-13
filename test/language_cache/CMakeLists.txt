@@ -44,7 +44,7 @@ target_include_directories(I18nIntegrationTool PRIVATE ${CMAKE_CURRENT_SOURCE_DI
   ${LANGUAGE_GENERATED} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
   ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
 # The SD-card language installer is not in the OrbitInk firmware (I18n.h); its tests build it.
-target_compile_definitions(I18nIntegrationTool PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1 CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BENCHMARK CROSSINK_LANGUAGE_BACKEND_PSRAM)
+target_compile_definitions(I18nIntegrationTool PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1 CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BACKEND_PSRAM)
 target_compile_features(I18nIntegrationTool PRIVATE cxx_std_20)
 target_compile_options(I18nIntegrationTool PRIVATE -Wall -Wextra -Werror)
 add_test(NAME I18nIntegrationTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration_test.py
