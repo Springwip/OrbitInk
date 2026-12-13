@@ -4,7 +4,7 @@ on:
   push:
     # The development and validation lines too: their checks (translations, simulator
     # capabilities, builds, tests) must hold before anything reaches main.
-    branches: [main, develop/orbitink-next, beta]
+    branches: [main, develop, beta]
   pull_request:
 
 # A newer commit supersedes older PR validation; keep main pushes independent.
