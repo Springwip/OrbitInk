@@ -113,12 +113,12 @@ adds or changes text.
 
 ## Future option: online language packs
 
-The download mechanism is kept in the code. To offer online packs again, OrbitInk would
-need its own catalog signing key (public half in `src/network/AssetCatalogSignature.cpp`,
-private half in the `ASSET_CATALOG_SIGNING_KEY` secret), a GitHub Pages site for
-`gh-pages`, `ASSET_DOWNLOAD_BASE_URL` pointing to it,
-`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 1` and `ORBITINK_SD_UI_LANGUAGES = 1` (the
-build refuses the first without the second). The manual simulator check
+The download mechanism is kept in the code, but its screens (Download Languages and
+the What's New update offer) were removed in 0.1.0-beta.2. To offer online packs again,
+OrbitInk would need its own catalog signing key (public half in
+`src/network/AssetCatalogSignature.cpp`, private half in the `ASSET_CATALOG_SIGNING_KEY`
+secret), a GitHub Pages site for `gh-pages`, `ASSET_DOWNLOAD_BASE_URL` pointing to it,
+`ORBITINK_SD_UI_LANGUAGES = 1`, and those screens back. The manual simulator check
 `run_simulator_smoke_test.py --asset-downloads` drives a German pack and must move to
 French first. This is not planned while English and French are built in.
 
