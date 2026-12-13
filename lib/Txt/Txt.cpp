@@ -199,6 +199,12 @@ bool Txt::readContent(uint8_t* buffer, size_t offset, size_t length) const {
   }
 
   // read() returns -1 on an SD error: keep it signed so the error is not taken as data.
+  // Callers ask for bytes that lie inside the file, so a short read is an error too: the
+  // end of the buffer would still hold the previous page.
   const int bytesRead = file.read(buffer, length);
-  return bytesRead > 0;
+  if (bytesRead < 0 || static_cast<size_t>(bytesRead) != length) {
+    LOG_ERR("TXT", "Read %d of %zu bytes at %zu", bytesRead, length, offset);
+    return false;
+  }
+  return true;
 }

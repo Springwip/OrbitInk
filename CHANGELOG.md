@@ -92,7 +92,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   (SdFat patch from CrossPoint Reader #4150, MIT).
 - A card read error while opening an EPUB chapter, its preview or a TXT page is now
   reported as an error. It was taken for a huge length, so the parser could read past its
-  buffer (fix from Matcha Reader 419e92b1, MIT).
+  buffer (fix from Matcha Reader 419e92b1, MIT). A TXT page read cut short is refused
+  too, instead of showing the end of the previous page.
 - KOReader sync refuses to send to the BookOrbit server's host, which already receives
   progress through BookOrbit sync, so one position is never sent twice to the same server.
   With such a server, Sync in the reader runs BookOrbit sync, the KOReader Sync page and
