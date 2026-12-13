@@ -36,10 +36,9 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   hyphenation packs. The two 64 KB language slots of the resource partition are no
   longer written; the partition table is unchanged.
 - **No online language packs.** OrbitInk publishes no language catalog and depends on
-  no CrossInk language publication. Online language downloads are turned off at build
-  time (`ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS = 0` in `include/AppCapabilities.h`): the
-  **Download Languages** row is hidden and What's New never offers a language
-  download. Hyphenation pack downloads are a separate feature and are not affected;
+  no CrossInk language publication. The firmware has no online language download:
+  the **Download Languages** list and What's New's language buttons were removed
+  (0.1.0-beta.2), and What's New shows a single OK button. Hyphenation pack downloads are a separate feature and are not affected;
   they still come from CrossInk BookOrbit's catalog, and the same packs ship in the
   OrbitInk release ZIP for SD installation. English and French hyphenation are built
   in (French patterns cost about 7 KB of flash), so French books need no pack; the

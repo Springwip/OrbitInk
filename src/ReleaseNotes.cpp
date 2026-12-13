@@ -4,8 +4,6 @@
 
 #include <cstring>
 
-#include "AppCapabilities.h"
-
 namespace {
 constexpr StrId DIAGNOSTICS_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_DIAGNOSTICS};
 constexpr StrId SYNC_HISTORY_PATH[] = {StrId::STR_SETTINGS_TITLE, StrId::STR_CAT_SYSTEM, StrId::STR_DIAGNOSTICS,
@@ -58,11 +56,4 @@ bool releaseNotesNeedLanguageUpdate() {
     if (item.body != StrId::_COUNT && !I18N.hasTranslation(item.body)) return true;
   }
   return false;
-}
-
-bool releaseNotesOfferLanguageUpdate(const char* preferredCode, const char* activeCode, const uint16_t updateTried) {
-  if (!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS) return false;  // No language catalog to download from.
-  if (!preferredCode || !activeCode || updateTried >= RELEASE_NOTES_REVISION) return false;
-  if (!std::strcmp(preferredCode, "EN") || !I18n::supportedDownload(preferredCode)) return false;
-  return std::strcmp(preferredCode, activeCode) != 0 || releaseNotesNeedLanguageUpdate();
 }

@@ -106,6 +106,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Source code for button-only readers and for bitmap-only font builds, which no OrbitInk
   reader uses (about 2,200 lines). The EEGO A4 and Metalio E-Ink 4 Plus firmware behave
   the same; their images are 32 and 16 bytes smaller.
+- The "Download Languages" list and the What's New "Install Languages", "Update" and "Later"
+  buttons, which no OrbitInk firmware could reach: English and French are built in and
+  language downloads are off. What's New now shows a single OK button. EEGO A4 image
+  2,880 bytes smaller, Metalio E-Ink 4 Plus 3,040 bytes smaller.
 - Development files: 39 unused screenshots and the scripts `release.sh`,
   `script_profile_mem.sh` and `register_unit_tests_target.py`, which nothing used.
 - The script test `test_reader_drawer.py`: the landscape drawer layout it checked no

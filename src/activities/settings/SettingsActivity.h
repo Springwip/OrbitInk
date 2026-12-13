@@ -64,7 +64,6 @@ enum class SettingAction {
   SettingsBackups,
   FirmwareRollback,
   Language,
-  DownloadLanguages,
   ManageHyphenation,
   FilenameFallbackFont,
   KeyboardLayouts,
@@ -309,15 +308,7 @@ class SettingsActivity final : public Activity {
   OptionPopup optionPopup;
   HeapObject<I18n::Catalog> languageCatalog;
   I18n::Option pendingLanguage;
-  bool languageDownloadsOpen = false;
   bool languageRestartRequired = false;
-  bool pendingLanguageDownloads = false;
-  bool openLanguageDownloadsPending = false;
-  bool pendingLanguageDownloadConnect = false;
-  bool pendingLanguageDownloadAction = false;
-  uint8_t languageDownloadRow = 0;  // Index into LANGUAGE_CODES of the tapped download row.
-  mutable char languageDownloadLabel[256] = {};
-  char languageRuntimeNote[96] = {};
   std::vector<FilenameFontSystem::Family> filenameFontNames;
   char pendingFilenameFont[64] = {};
   bool filenameFontSelectionPending = false;
@@ -358,10 +349,6 @@ class SettingsActivity final : public Activity {
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();
   void openLanguagePicker();
-  void openLanguageDownloads();
-  void selectLanguageDownload();
-  void startLanguageDownload();
-  int languageSourceIndex(const char* code) const;
   void openFilenameFontPicker();
   void applyLanguage(const I18n::Option& selected);
   void openIdleTimeThresholdPicker();
@@ -407,7 +394,6 @@ class SettingsActivity final : public Activity {
   bool allowGlobalHomeSwipeGesture() const override { return !dismissOnUpSwipe && !optionPopup.isActive(); }
   bool handleHomeGesture() override;
   // Opens System > Device with the Download Languages popup once the activity enters.
-  void openLanguageDownloadsOnEnter() { openLanguageDownloadsPending = true; }
   void enableTouchscreenRecovery() { touchscreenRecovery = true; }
 #ifdef SIMULATOR
   void simulatorOpenFrontButtons();
@@ -417,7 +403,6 @@ class SettingsActivity final : public Activity {
   const std::vector<FilenameFontSystem::Family>& simulatorFilenameFontNames() const { return filenameFontNames; }
   freeink::ui::Rect simulatorSafeRect() const { return app.device().safeRect(); }
   SettingAction simulatorActiveSubmenu() const { return activeSubmenu; }
-  bool simulatorLanguageDownloadsOpen() const { return languageDownloadsOpen && optionPopup.isActive(); }
 #endif
   void onEnter() override;
   void onExit() override;

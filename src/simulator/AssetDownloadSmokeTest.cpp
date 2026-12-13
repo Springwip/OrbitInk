@@ -24,7 +24,6 @@
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/HyphenationManagerActivity.h"
-#include "activities/settings/SettingsActivity.h"
 #include "network/AssetDownloadService.h"
 
 extern ActivityManager activityManager;
@@ -38,9 +37,7 @@ struct AssetDownloadSmokeTest {
   using Result = AssetDownloadService::Result;
   using Status = AssetDownloadService::Status;
   using Button = MappedInputManager::Button;
-  unsigned phase = 0, inputPhase = 0, settle = 0, offlinePhase = 0, managerPhase = 0, updatePhase = 0,
-           settingsPhase = 0;
-  int navLeft = 0;
+  unsigned phase = 0, inputPhase = 0, settle = 0, managerPhase = 0, updatePhase = 0;
   bool seen = false;
   int touchX = 0, touchY = 0;
   bool touching = false;
@@ -442,68 +439,6 @@ struct AssetDownloadSmokeTest {
     require(false, "German missing from UI language table");
     return 0;
   }
-  // Opens Settings > Download Languages and taps German. An Install row boots the network
-  // directly; an installed/active row opens a popup whose Update does the same.
-  void driveSettings(bool installed, const char* nextStage) {
-    if (settingsPhase == 0) {
-      activityManager.pushActivity(makeUniqueNoThrow<SettingsActivity>(renderer, mappedInputManager));
-      settingsPhase = 1;
-      return;
-    }
-    auto* settings = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
-    if (!settings) return;
-    const int row = germanTranslationIndex();
-    if (settingsPhase == 1) {
-      settings->openLanguageDownloads();
-      navLeft = row - static_cast<int>(I18n::languageFromCode(I18N.getCode()));
-      settingsPhase = 2;
-      return;
-    }
-    if (!settings->optionPopup.isActive()) return;
-    if (settingsPhase == 2) {
-      require(settings->languageDownloadsOpen && settings->languageCatalog, "Downloads did not show languages");
-      require(WiFi.getMode() == WIFI_OFF, "Downloads connected Wi-Fi");
-      require(std::strstr(settings->optionPopup.simulatorOptionLabel(0), tr(STR_HYPHENATION_BUILT_IN)),
-              "English is not Built in");
-      require(std::strstr(settings->optionPopup.simulatorOptionLabel(row),
-                          installed ? tr(STR_ASSET_CURRENT) : tr(STR_HYPHENATION_INSTALL_ACTION)),
-              "German row has the wrong status");
-      captureMatrix(installed ? "assets-language-downloads-installed" : "assets-language-downloads-install");
-      if (mappedInputManager.hasTouchHardware()) {
-        if (!installed) setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
-        tapPopup(settings->optionPopup, row);
-        settingsPhase = 3;
-      } else if (navLeft) {
-        tap(navLeft > 0 ? Button::Down : Button::Up);
-        navLeft += navLeft > 0 ? -1 : 1;
-      } else {
-        if (!installed) setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
-        tap(Button::Confirm);
-        settingsPhase = 3;
-      }
-      return;
-    }
-    if (!installed || settings->languageDownloadsOpen || settings->pendingLanguageDownloadAction ||
-        std::strcmp(settings->optionPopup.simulatorOptionLabel(0), tr(STR_UPDATE)))
-      return;  // Install rows have no further step; wait for the actions popup otherwise.
-    if (settingsPhase == 3) {
-      require(!std::strcmp(settings->optionPopup.simulatorOptionLabel(1), tr(STR_CANCEL)),
-              "active language does not offer Update and Cancel");
-      captureMatrix("assets-language-active-actions");
-      if (mappedInputManager.hasTouchHardware()) {
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
-        tapPopup(settings->optionPopup, 0);
-        settingsPhase = 5;
-      } else {
-        tap(Button::Up);  // Default Cancel -> Update.
-        settingsPhase = 4;
-      }
-    } else if (settingsPhase == 4) {
-      setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
-      tap(Button::Confirm);
-      settingsPhase = 5;
-    }
-  }
   void tick() {
     if (inputTick()) return;
     if (initialStage < 0) initialStage = stage();
@@ -548,33 +483,6 @@ struct AssetDownloadSmokeTest {
         setenv("CROSSINK_ASSET_SMOKE_STAGE", "1", 1);
         tapPopup(manager->popup_, 2);
         managerPhase = 8;
-        return;
-      }
-      if (offlinePhase == 0 && activityManager.isHomeActivity()) {
-        activityManager.pushActivity(makeUniqueNoThrow<SettingsActivity>(renderer, mappedInputManager));
-        offlinePhase = 1;
-        return;
-      }
-      if (offlinePhase > 0 && offlinePhase < 4) {
-        auto* settings = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
-        if (!settings) return;
-        if (offlinePhase == 1) {
-          settings->openLanguageDownloads();
-          require(settings->languageDownloadsOpen && settings->languageCatalog && settings->optionPopup.isActive(),
-                  "offline Downloads did not show local catalog");
-          require(std::strstr(settings->optionPopup.simulatorOptionLabel(0), tr(STR_HYPHENATION_BUILT_IN)) &&
-                      std::strstr(settings->optionPopup.simulatorOptionLabel(germanTranslationIndex()),
-                                  tr(STR_HYPHENATION_INSTALL_ACTION)),
-                  "offline Downloads do not list built-in English and installable languages");
-          require(WiFi.getMode() == WIFI_OFF, "offline Downloads connected Wi-Fi");
-          captureMatrix("assets-offline-language-sources");
-          tap(Button::Back);
-          offlinePhase = 2;
-        } else {
-          require(!settings->languageDownloadsOpen && !settings->optionPopup.isActive(), "offline Cancel failed");
-          activityManager.popActivity();
-          offlinePhase = 4;
-        }
         return;
       }
       if (!activityManager.isHomeActivity()) return;
@@ -653,16 +561,14 @@ struct AssetDownloadSmokeTest {
       return;
     }
     if (bootStage == 4) {
-      if (settingsPhase == 0) {
-        if (!activityManager.isHomeActivity()) return;
-        require(HyphenationPackStore::isInstalled("de"), "hyphenation activation did not persist");
-        require(!std::strcmp(I18N.getCode(), "DE"), "translation activation did not persist");
-        checkProgress();
-        capture("assets-language-home");
-        // Seed an edited source so the next stage meets the overwrite prompt.
-        std::ofstream("fs_/.crossink/languages/DE.yaml", std::ios::binary | std::ios::app) << "\n# local edit\n";
-      }
-      driveSettings(true, "12");  // Active language: Update goes straight to the network boot.
+      if (!activityManager.isHomeActivity()) return;
+      require(HyphenationPackStore::isInstalled("de"), "hyphenation activation did not persist");
+      require(!std::strcmp(I18N.getCode(), "DE"), "translation activation did not persist");
+      checkProgress();
+      capture("assets-language-home");
+      // Seed an edited source so the next stage meets the overwrite prompt.
+      std::ofstream("fs_/.crossink/languages/DE.yaml", std::ios::binary | std::ios::app) << "\n# local edit\n";
+      startNetwork(Kind::Translation, "12");
       return;
     }
     if (bootStage == 2) {
@@ -699,10 +605,6 @@ struct AssetDownloadSmokeTest {
       require(!(activity && ready(*activity)), "hyphenation install stopped at a prompt");
       return;
     }
-    if (bootStage == 11 && settingsPhase > 0) {
-      driveSettings(false, "3");
-      return;
-    }
     if (bootStage == 7 || bootStage == 10 || bootStage == 11) {
       if (!activity) {
         if (phase < (bootStage == 11 ? 3u : 1u) || !activityManager.isHomeActivity()) return;
@@ -720,7 +622,7 @@ struct AssetDownloadSmokeTest {
           require(!edited, "approved overwrite kept the edited source");
           if (std::getenv("CROSSINK_ASSET_SMOKE_HYPHENATION_ONLY")) success();
           if (!std::getenv("CROSSINK_ASSET_SMOKE_EXPECT_TRANSLATION_REJECTION")) heldCompanion(true);
-          driveSettings(false, "3");  // Install row: straight to the network boot.
+          startNetwork(Kind::Translation, "3");
         }
         return;
       }

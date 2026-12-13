@@ -42,9 +42,5 @@ extern const size_t RELEASE_NOTES_COUNT;
 
 // True when at least one string in the current notes is missing from the active UI language.
 // Translations identical to English are stored as missing, so every note string must read
-// differently from English in each language, or that language is always offered Update.
+// differently from English in each language (the simulator smoke test checks it).
 bool releaseNotesNeedLanguageUpdate();
-// True when What's New should offer a one-click download of the saved UI language: it is a downloadable
-// non-English language, and it is either not the active language (for example after upgrading from firmware
-// with built-in translations) or its pack lacks the current notes. updateTried guards against offering it forever.
-bool releaseNotesOfferLanguageUpdate(const char* preferredCode, const char* activeCode, uint16_t updateTried);

@@ -8,13 +8,10 @@
 #include <cstdio>
 #include <cstring>
 
-#include "AppCapabilities.h"
 #include "AppVersion.h"
-#include "AssetDownloadActivity.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "MappedInputManager.h"
-#include "SilentRestart.h"
 #include "activities/ActivityManager.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -43,13 +40,10 @@ Rect ReleaseNotesActivity::headerRect() const {
   return UITheme::getHeaderRect(renderer, UITheme::getInstance().getMetrics().headerHeight, safe);
 }
 
-const char* ReleaseNotesActivity::primaryLabel() const { return primaryText; }
+const char* ReleaseNotesActivity::primaryLabel() const { return tr(STR_OK); }
 
-int ReleaseNotesActivity::actionCount() const {
-  // Touch FirstRun adds Later; button devices close with Back, so only the main action is on screen.
-  // Without language downloads the main action only closes the notes, so Later would repeat it.
-  return ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS && mappedInput.hasTouch() && mode == Mode::FirstRun ? 2 : 1;
-}
+// English and French are built in, so the only action is OK, which closes the notes.
+int ReleaseNotesActivity::actionCount() const { return 1; }
 
 namespace {
 // On-screen action buttons sit at the bottom of the content area, above the button hints when present.
@@ -76,12 +70,6 @@ Rect ReleaseNotesActivity::simulatorActionRect(const int index) const {
 void ReleaseNotesActivity::onEnter() {
   Activity::onEnter();
   if (mode == Mode::FirstRun) activityManager.markReleaseNotesShown();
-
-  // Use the saved preference, not the active code: after upgrading from firmware with built-in
-  // translations, a saved non-English language with no installed pack runs as English.
-  const char* code = SETTINGS.languageCode;
-  updateOffered = releaseNotesOfferLanguageUpdate(code, I18N.getCode(), APP_STATE.releaseNotesUpdateTried);
-  languageIndex = static_cast<int>(I18n::languageFromCode(code));
   page = 0;
   layout();
   requestUpdate();
@@ -93,7 +81,7 @@ void ReleaseNotesActivity::onExit() {
 }
 
 void ReleaseNotesActivity::markSeen() {
-  if (mode != Mode::FirstRun || leavingForUpdate || seenMarked) return;
+  if (mode != Mode::FirstRun || seenMarked) return;
   seenMarked = true;
   if (APP_STATE.releaseNotesSeen >= RELEASE_NOTES_REVISION) return;
   APP_STATE.releaseNotesSeen = RELEASE_NOTES_REVISION;
@@ -164,22 +152,12 @@ void ReleaseNotesActivity::layout() {
   contentWidth = std::max(1, safe.width - 2 * metrics.contentSidePadding);
   const int width = contentWidth;
 
-  if (updateOffered) {
-    snprintf(primaryText, sizeof(primaryText), tr(STR_UPDATE_LANGUAGE_FORMAT),
-             I18N.getLanguageName(static_cast<Language>(languageIndex)));
-  } else {
-    // English and French are built in: with no language download there is nothing to install.
-    snprintf(primaryText, sizeof(primaryText), "%s",
-             ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS ? tr(STR_INSTALL_LANGUAGES) : tr(STR_OK));
-  }
-
   const Rect header = headerRect();
   bodyTop = header.y + header.height + metrics.verticalSpacing;
   bodyBottom = actionLayout(renderer, !mappedInput.hasTouch(), actionCount()).container.y;
   bodyBottom -= lineHeight + metrics.verticalSpacing;  // Reserved row for the page indicator, clear of the buttons.
 
   lines.reserve(48);
-  if (updateOffered) addItem(primaryText, tr(STR_LANGUAGE_PACK_OUTDATED), nullptr, 0, nullptr, width);
   for (size_t i = 0; i < RELEASE_NOTES_COUNT; ++i) {
     const ReleaseNoteItem& item = RELEASE_NOTES[i];
     if (!releaseNoteShown(item)) continue;
@@ -235,43 +213,8 @@ void ReleaseNotesActivity::previousPage() {
 void ReleaseNotesActivity::close() { finish(); }
 
 void ReleaseNotesActivity::onPrimaryAction() {
-  if (updateOffered) {
-    startUpdate();
-    return;
-  }
-  if (!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS) {
-    markSeen();
-    close();
-    return;
-  }
-  if (mode == Mode::FromSettings) {
-    MenuResult result;
-    result.action = RESULT_OPEN_LANGUAGE_DOWNLOADS;
-    setResult(std::move(result));
-    finish();
-    return;
-  }
   markSeen();
-  activityManager.goToSettings(false, true);
-}
-
-// Mirrors SettingsActivity::startLanguageDownload(): persist, then reboot into the network downloader.
-void ReleaseNotesActivity::startUpdate() {
-  const uint16_t previousTried = APP_STATE.releaseNotesUpdateTried;
-  APP_STATE.releaseNotesUpdateTried = RELEASE_NOTES_REVISION;
-  APP_STATE.pendingOverlayResume.clear();
-  if (APP_STATE.saveToFile() && SETTINGS.saveToFile()) {
-    RenderLock restartLock(*this);
-    leavingForUpdate = true;  // releaseNotesSeen stays unset so the translated notes show after the download.
-    silentRestartToNetwork(
-        NetworkBootTarget::DOWNLOAD_ASSETS,
-        AssetDownloadActivity::bootPayload(AssetCatalog::Kind::Translation, static_cast<uint8_t>(languageIndex)));
-  } else {
-    LOG_ERR("NOTES", "Cannot save state before network restart");
-    APP_STATE.releaseNotesUpdateTried = previousTried;
-    errorText = StrId::STR_LANGUAGE_SAVE_FAILED;
-    requestUpdate();
-  }
+  close();
 }
 
 void ReleaseNotesActivity::loop() {
@@ -297,10 +240,6 @@ void ReleaseNotesActivity::loop() {
                                                    TouchActionButtons::kDefaultGap / 2);
     if (action == 0) {
       onPrimaryAction();
-      return;
-    }
-    if (action == 1) {
-      close();
       return;
     }
   }
@@ -371,9 +310,7 @@ void ReleaseNotesActivity::render(RenderLock&&) {
   closeBox();
 
   const int footerY = bodyBottom;
-  if (errorText != StrId::_COUNT) {
-    renderer.drawText(UI_10_FONT_ID, x, footerY, I18N.get(errorText), true, EpdFontFamily::BOLD);
-  } else if (pageStarts.size() > 1) {
+  if (pageStarts.size() > 1) {
     char indicator[32];
     snprintf(indicator, sizeof(indicator), tr(STR_SYNC_PAGE_TOTAL_FORMAT), page + 1,
              static_cast<int>(pageStarts.size()));
@@ -381,7 +318,7 @@ void ReleaseNotesActivity::render(RenderLock&&) {
     renderer.drawText(UI_10_FONT_ID, x + contentWidth - width, footerY, indicator);
   }
 
-  const char* labels[2] = {primaryLabel(), tr(STR_LATER)};
+  const char* labels[1] = {primaryLabel()};
   if (mappedInput.hasTouch()) {
     TouchActionButtons::draw(renderer, actionLayout(renderer, false, actionCount()), labels, 0, -1, UI_10_FONT_ID);
   } else {

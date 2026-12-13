@@ -77,35 +77,7 @@
 
 namespace fui = freeink::ui;
 
-// Downloaded interface languages are installed by the SD-card language installer (I18n.h).
-static_assert(!ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS || ORBITINK_SD_UI_LANGUAGES,
-              "ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS needs ORBITINK_SD_UI_LANGUAGES");
-
 namespace {
-// Download Languages lists only the languages this repository publishes packs for
-// (isLanguagePublished, generated from lib/I18n/translations). Rows map to the frozen
-// Language registry, whose indices stay stable for saved settings.
-size_t publishedLanguageCount() {
-  size_t count = 0;
-  for (uint8_t i = 0; i < getLanguageCount(); ++i) count += isLanguagePublished(static_cast<Language>(i));
-  return count;
-}
-int publishedLanguageAt(size_t row) {
-  for (uint8_t i = 0; i < getLanguageCount(); ++i) {
-    if (!isLanguagePublished(static_cast<Language>(i))) continue;
-    if (row-- == 0) return i;
-  }
-  return -1;
-}
-int publishedLanguageRow(int index) {
-  int row = 0;
-  for (int i = 0; i < static_cast<int>(getLanguageCount()); ++i) {
-    if (!isLanguagePublished(static_cast<Language>(i))) continue;
-    if (i == index) return row;
-    ++row;
-  }
-  return 0;  // An unpublished current language (an SD file) highlights English.
-}
 
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_TAB = 2;
@@ -921,120 +893,6 @@ void SettingsActivity::openLanguagePicker() {
   requestUpdate();
 }
 
-int SettingsActivity::languageSourceIndex(const char* code) const {
-  for (size_t i = 0; languageCatalog && i < languageCatalog->count; ++i)
-    if (!std::strcmp(languageCatalog->code(i), code)) return static_cast<int>(i);
-  return -1;
-}
-void SettingsActivity::openLanguageDownloads() {
-  RenderLock lock(*this);
-  optionPopup.clear();
-  languageCatalog.reset();
-  // Reuse the same bounded offline catalog as Language to tell installed languages
-  // from ones to install; online TLS/catalog RAM is acquired only after the
-  // network restart that an Install row triggers.
-  languageCatalog.init(MemoryPool::None);
-  const auto status = languageCatalog ? I18N.discover(*languageCatalog.get()) : language_cache::Result::Memory;
-  if (status != language_cache::Result::Ok) {
-    LOG_ERR("LANG", "Offline Downloads catalog: %s", language_cache::resultName(status));
-    languageCatalog.reset();
-    languageError = status == language_cache::Result::Memory ? StrId::STR_MEMORY_ERROR : StrId::STR_LANGUAGE_IO_ERROR;
-    return;
-  }
-  const int currentIndex = static_cast<int>(I18n::languageFromCode(I18N.getCode()));
-  languageDownloadsOpen = true;
-  std::snprintf(languageRuntimeNote, sizeof(languageRuntimeNote), "%s %s / %llx", tr(STR_CURRENT_VERSION),
-                I18N.getCode(), static_cast<unsigned long long>(I18N.getGeneration()));
-  // Rows are the published subset of the firmware's language table; the shared
-  // scratch label is rebuilt per row, so no per-language storage is kept.
-  optionPopup.showBorrowed(
-      StrId::STR_DOWNLOAD_LANGUAGES,
-      OptionLabels(
-          this, publishedLanguageCount(),
-          [](const void* owner, size_t row) {
-            const auto* self = static_cast<const SettingsActivity*>(owner);
-            const auto index = static_cast<size_t>(publishedLanguageAt(row));
-            const char* code = LANGUAGE_CODES[index];
-            const char* status = index == 0                             ? tr(STR_HYPHENATION_BUILT_IN)
-                                 : !std::strcmp(code, I18N.getCode())   ? tr(STR_ASSET_CURRENT)
-                                 : self->languageSourceIndex(code) >= 0 ? tr(STR_INSTALLED)
-                                                                        : tr(STR_HYPHENATION_INSTALL_ACTION);
-            std::snprintf(self->languageDownloadLabel, sizeof(self->languageDownloadLabel), "%s (%s): %s",
-                          I18N.getLanguageName(static_cast<Language>(index)), code, status);
-            return static_cast<const char*>(self->languageDownloadLabel);
-          },
-          [](const void* owner, size_t row) {
-            const auto* self = static_cast<const SettingsActivity*>(owner);
-            const int source = self->languageSourceIndex(LANGUAGE_CODES[publishedLanguageAt(row)]);
-            return source >= 0 && self->languageCatalog->disabled(source);
-          }),
-      publishedLanguageRow(currentIndex),
-      [this](int row) {
-        languageDownloadsOpen = false;
-        const int index = row >= 0 ? publishedLanguageAt(static_cast<size_t>(row)) : -1;
-        if (index > 0 && index < static_cast<int>(getLanguageCount())) {
-          languageDownloadRow = index;
-          pendingLanguageDownloadAction = true;
-        }
-      },
-      OptionPopup::Note(languageRuntimeNote, tr(STR_LANGUAGE_APPLY_HINT)));
-  optionPopup.setInertOptionIndex(0);
-  optionPopup.setCancelCallback([this] { languageDownloadsOpen = false; });
-  requestUpdate();
-}
-void SettingsActivity::startLanguageDownload() {
-  {
-    RenderLock lock(*this);
-    optionPopup.clear();
-    languageCatalog.reset();
-  }
-  APP_STATE.pendingOverlayResume.clear();
-  if (APP_STATE.saveToFile() && SETTINGS.saveToFile()) {
-    RenderLock restartLock(*this);
-    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS,
-                           AssetDownloadActivity::bootPayload(AssetCatalog::Kind::Translation, languageDownloadRow));
-  } else {
-    LOG_ERR("ASSET", "Cannot save state before network restart");
-    languageError = StrId::STR_LANGUAGE_SAVE_FAILED;
-  }
-}
-void SettingsActivity::selectLanguageDownload() {
-  const char* code = LANGUAGE_CODES[languageDownloadRow];
-  const int source = languageSourceIndex(code);
-  if (source < 0) {
-    startLanguageDownload();  // Not installed: download and install in one step.
-    return;
-  }
-  const bool active = !std::strcmp(code, I18N.getCode());
-#if !ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
-  // No language catalog: every listed language is built in, so a row only switches to it.
-  if (active) {
-    pendingLanguageDownloads = true;  // Already in use: keep the list open.
-  } else {
-    RenderLock lock(*this);
-    languageCatalog->select(source, pendingLanguage);
-  }
-  return;
-#endif
-  RenderLock lock(*this);
-  const char* choices[] = {tr(STR_ASSET_USE), tr(STR_UPDATE), tr(STR_CANCEL)};
-  const int first = active ? 1 : 0;  // The active language only offers Update / Cancel.
-  optionPopup.show(
-      I18N.getLanguageName(static_cast<Language>(languageDownloadRow)), choices + first, 3 - first, 2 - first,
-      [this, first](int choice) {
-        choice += first;
-        if (choice == 0)
-          languageCatalog->select(languageSourceIndex(LANGUAGE_CODES[languageDownloadRow]), pendingLanguage);
-        else if (choice == 1)
-          pendingLanguageDownloadConnect = true;
-        else
-          pendingLanguageDownloads = true;
-      },
-      OptionPopup::Note(languageRuntimeNote, ""));
-  optionPopup.setCancelCallback([this] { pendingLanguageDownloads = true; });
-  requestUpdate();
-}
-
 void SettingsActivity::applyLanguage(const I18n::Option& selected) {
   if (languageRestartRequired) {
     languageError = StrId::STR_HYPHENATION_APPLY_HINT;
@@ -1185,16 +1043,6 @@ void SettingsActivity::onEnter() {
   app.on(ACTION_TAB, &SettingsActivity::onTabEvent, this);
   app.setScreen(&SettingsActivity::settingsScreen, this);
 
-  if (openLanguageDownloadsPending && !isFileBrowserView()) {
-    // Land on System > Device, then show the Download Languages popup from loop().
-    openLanguageDownloadsPending = false;
-    enterCategory(categoryCount - 1);
-    openSubmenu(SettingAction::SystemDevice);
-    pendingLanguageDownloads = true;
-    r3RootShown = false;
-    r3OpenRow = 4;  // R3 System
-  }
-
   // Trigger first update
   requestUpdate();
 }
@@ -1305,21 +1153,6 @@ void SettingsActivity::loop() {
     requestUpdate();
     return;
   }
-  if (pendingLanguageDownloads) {
-    pendingLanguageDownloads = false;
-    openLanguageDownloads();
-    return;
-  }
-  if (pendingLanguageDownloadAction) {
-    pendingLanguageDownloadAction = false;
-    selectLanguageDownload();
-    return;
-  }
-  if (pendingLanguageDownloadConnect) {
-    pendingLanguageDownloadConnect = false;
-    startLanguageDownload();
-    return;
-  }
   if (pendingLanguage.code[0]) {
     const auto selected = pendingLanguage;
     pendingLanguage.code[0] = '\0';
@@ -1344,13 +1177,6 @@ void SettingsActivity::loop() {
         languageRestartRequired ? OptionPopup::Note(tr(STR_ASSET_USE), tr(STR_HYPHENATION_APPLY_HINT))
                                 : OptionPopup::Note(tr(STR_LANGUAGE_INSTALL_FAILED), I18N.get(error)));
     requestUpdate();
-    return;
-  }
-  if (languageDownloadsOpen) {
-    // This popup's callbacks only queue work. Serialize its shared label scratch
-    // with render/getLayout, without imposing a lock on other Settings callbacks.
-    RenderLock lock(*this);
-    optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
     return;
   }
   if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
@@ -1684,14 +1510,7 @@ void SettingsActivity::toggleCurrentSetting() {
           LOG_ERR("SET", "OOM: Release Notes activity");
           return;
         }
-        startActivityForResult(std::move(notes), [this](const ActivityResult& result) {
-          const auto* menu = std::get_if<MenuResult>(&result.data);
-          if (!result.isCancelled && menu && menu->action == ReleaseNotesActivity::RESULT_OPEN_LANGUAGE_DOWNLOADS) {
-            if (activeSubmenu == SettingAction::None) openSubmenu(SettingAction::SystemDevice);
-            pendingLanguageDownloads = true;  // Handled in loop(), once the Settings screen is current again.
-          }
-          requestUpdate();
-        });
+        startActivityForResult(std::move(notes), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
       case SettingAction::DiagnosticsCenter: {
@@ -1864,9 +1683,6 @@ void SettingsActivity::toggleCurrentSetting() {
           LOG_ERR("HYPH", "OOM: hyphenation manager");
         }
         break;
-      case SettingAction::DownloadLanguages:
-        openLanguageDownloads();
-        break;
       case SettingAction::Language:
         openLanguagePicker();
         break;
@@ -2031,7 +1847,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::CheckForUpdates:
       case SettingAction::DiagnosticsCenter:
       case SettingAction::DownloadFonts:
-      case SettingAction::DownloadLanguages:
       case SettingAction::KeyboardLayouts:
       case SettingAction::KOReaderSync:
       case SettingAction::ManageHyphenation:
