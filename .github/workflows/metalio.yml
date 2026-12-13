@@ -130,6 +130,10 @@ jobs:
           PLATFORMIO_BUILD_FLAGS: -lcrypto -Wl,--allow-multiple-definition
         run: pio run -e metalio-4plus-simulator
 
+      - name: Run the What's New smoke test
+        # Same check as ci.yml, with the Metalio note and its screen.
+        run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --release-notes
+
       - name: Render the gallery
         run: python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --out gallery
 
