@@ -15,7 +15,7 @@ OrbitInk can run in the [CrossPoint simulator](https://github.com/uxjulia/crossp
 - the 768 × 552 panel (552 × 768 in portrait), with the A4's screen insets and corner clearances;
 - the A4's scalable fonts and its `eego_a4` firmware device type.
 
-The simulator package does not know the A4. `test/integration/ci/patch_simulator_package.py` adds the board to the fetched copy. It is idempotent (a no-op once applied) and also upgrades a package patched by an earlier version of its directory-order shim; anything else it cannot recognise stops with a message to reinstall the package. `test/integration/ci/test_patch_simulator_package.py` checks both on a fresh install, before the patcher runs:
+The simulator package does not know the A4. `test/integration/ci/patch_simulator_package.py` adds the board to the fetched copy. It is idempotent (a no-op once applied) and also upgrades a package patched by an earlier version of its directory-order shim; anything else it cannot recognise stops with a message to reinstall the package. `test/integration/ci/test_patch_simulator_package.py` checks both on a fresh install, before the patcher runs. The patched simulator lists folders like a FAT card (existing entries keep their slot, a new one takes the first free slot); `CROSSINK_SIM_DIR_ORDER=reverse` or `shuffle:<seed>` orders entries first seen together otherwise, and `CROSSINK_SIM_DIR_ORDER_LOG=1` prints each slot assignment with the timestamp it used (`[SIMDIR]` lines):
 
 ```sh
 pio pkg install -e eego-a4-simulator
