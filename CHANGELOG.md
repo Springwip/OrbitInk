@@ -22,6 +22,9 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
   its volumes in series order. Books keeps every book with the sort choices. A status
   chip to the right of the sort row filters on any status, not finished or finished.
 - Library covers are drawn for every EPUB, including books never opened on this reader.
+- Library: a one-volume series shows as a single book, the status chip reads "Status"
+  until a filter is on, and the grid rows keep a gap under each progress track.
+- The navigation bar labels share one size on every screen.
 
 #### Changed
 
@@ -40,8 +43,11 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
   including the reader status bar and the book statistics.
 - Statistics labels are written in full ("7-day average", "Average session"); the
   daily average is labelled as such.
-- The total reading time on the Home statistics is this reader's own and is labelled
-  "time on this reader".
+- The Home statistics records row is this reader's own throughout, best streak included,
+  and its time is labelled "on this reader".
+- Statistics: "0 h" instead of a bare "0" or "-" when nothing was read, decimals with a
+  comma in French ("0,0 pages/min"), pages per session instead of a second "days read",
+  and the Year figures sit a full line above their labels on the Metalio.
 - Settings sub-pages are titled with their own name (Frontlight, not Display), open
   with no highlighted row after a tap, and every row that opens another screen ends in
   a chevron. French labels: "Calibrage", "Début", "Thème de l'interface", "Échelle de
