@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitInkFormat.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/bookOrbitHomeIconSet.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"

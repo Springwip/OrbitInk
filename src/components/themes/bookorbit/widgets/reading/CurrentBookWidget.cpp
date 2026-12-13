@@ -6,9 +6,9 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/BookReadingStats.h"
+#include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"

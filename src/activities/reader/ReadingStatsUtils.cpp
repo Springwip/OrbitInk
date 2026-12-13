@@ -1,11 +1,11 @@
 #include "ReadingStatsUtils.h"
-#include "../../components/OrbitInkFormat.h"
 
 #include <HalClock.h>
 
 #include <cstdio>
 #include <ctime>
 
+#include "../../components/OrbitInkFormat.h"
 #include "CrossPointSettings.h"
 
 namespace {

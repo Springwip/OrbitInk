@@ -1,5 +1,4 @@
 #include "BookReadingStats.h"
-#include "../../components/OrbitInkFormat.h"
 
 #include <HalStorage.h>
 #include <I18n.h>
@@ -9,6 +8,7 @@
 #include <cstring>
 #include <optional>
 
+#include "../../components/OrbitInkFormat.h"
 #include "TwoSlotFile.h"
 #include "util/StatsStorage.h"
 
