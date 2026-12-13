@@ -30,7 +30,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   volume's title, then its number ("Volume 2") where a book shows its author.
 - Settings > Display > Swap Library/Files, formerly a Minimal theme option, now works
   with OrbitInk: the navigation bar's Library tab becomes Files and opens the file
-  browser, and the Menu offers the Library in place of Browse Files.
+  browser, which then keeps the navigation bar with Files marked; the Menu offers the
+  Library in place of Browse Files, as a page with a back arrow. The bar's labels keep
+  the same size whichever way the switch is set.
 
 #### Changed
 

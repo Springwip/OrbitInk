@@ -210,7 +210,9 @@ device model and build.
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
 - **Swap Library/Files**: The navigation bar's **Library** tab becomes **Files** and opens
-  **Browse Files**; the Home menu then offers **Library** in its place.
+  **Browse Files**, which keeps the bar; tapping **Files** again goes back to the card's
+  first folder. The Home menu then offers **Library** in its place, as a page with a back
+  arrow and no navigation bar.
 
   The Home screen and menus always use the OrbitInk (BookOrbit) look: Home as pages of
   tiles, modeled on BookOrbit's dashboard (see **[BookOrbit Home](./bookorbit-home.md)**).

@@ -26,7 +26,8 @@ existing touchscreen and Up + Down behavior.
 Home has its own gestures: see
 [BookOrbit Home](./reader-features.md#bookorbit-home). The navigation bar at the bottom
 opens Home, **Library**, **BookOrbit** and **Settings**. With **Settings > Display > Swap
-Library/Files** on, its second tab is **Files** and opens Browse Files.
+Library/Files** on, its second tab is **Files** and opens Browse Files with the bar
+still shown; the Library then opens from the Home menu as a page with a back arrow.
 
 ### Browse Files
 
