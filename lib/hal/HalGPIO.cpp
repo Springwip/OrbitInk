@@ -49,11 +49,9 @@ bool HalGPIO::isToggleSwitchOn() const { return inputMgr.isToggleSwitchOn(); }
 
 void HalGPIO::update() {
   if (InputWake::capturing()) {
-#if CROSSINK_APP_CAP_TOUCH
     // Touch remains owned by the main thread. Physical buttons come from the
     // independent sampler; on C3 this also avoids a second ADC reader.
     inputMgr.update();
-#endif
     buttonFrame = InputWake::takeFrame();
     if (buttonFrame.pressed || buttonFrame.released) {
       LOG_DBG("INPUT", "Buttons @%lu: state=%02x press=%02x release=%02x held=%lu",
@@ -110,7 +108,6 @@ unsigned long HalGPIO::getPowerButtonHeldTime() const {
   return InputWake::capturing() ? buttonFrame.powerHeldMs : inputMgr.getPowerButtonHeldTime();
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 bool HalGPIO::hasTouch() const { return inputMgr.hasTouch(); }
 
 bool HalGPIO::supportsMultiTouch() const { return inputMgr.supportsMultiTouch(); }
@@ -176,7 +173,6 @@ bool HalGPIO::wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEn
 }
 
 bool HalGPIO::wasTouchActivity() const { return inputMgr.wasTouchActivity(); }
-#endif
 
 void HalGPIO::setSharedConfirmPowerShortPressEmitsPower(const bool enabled) {
   InputWake::setSharedConfirmPowerShortPressEmitsPower(enabled);

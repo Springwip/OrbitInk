@@ -78,7 +78,7 @@ class UITheme {
   // Global text-size changes select an immutable variant, rather than rewriting
   // shared metrics or putting a ~300-byte copy on each nested render stack.
   // Theme replacement already runs under the activity render lock.
-  std::array<ThemeMetrics, CROSSINK_APP_CAP_TOUCH ? 6 : 3> metricVariants{};
+  std::array<ThemeMetrics, 6> metricVariants{};
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
   // The OrbitInk theme: on touch screens its dialogs take R3's card and button shapes.

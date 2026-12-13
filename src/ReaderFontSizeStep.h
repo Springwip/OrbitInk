@@ -5,11 +5,7 @@
 
 // Whole-point sizes supported by the scalable reader font path.
 inline constexpr uint8_t SCALABLE_READER_FONT_SIZES[] = {8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22};
-#if CROSSINK_SCALABLE_FONTS
 inline constexpr auto& BUILTIN_READER_FONT_SIZES = SCALABLE_READER_FONT_SIZES;
-#else
-inline constexpr uint8_t BUILTIN_READER_FONT_SIZES[] = {10, 12, 14, 16};
-#endif
 
 inline uint8_t closestBuiltinReaderPointSize(uint8_t target) {
   uint8_t best = BUILTIN_READER_FONT_SIZES[0];

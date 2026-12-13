@@ -106,13 +106,6 @@ inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 37> shortcutAction
 inline bool supportsTiltPageTurn() { return halTiltSensor.isAvailable(); }
 
 inline bool isActionAvailable(const uint8_t action) {
-#if !CROSSINK_APP_CAP_KOREADER_SYNC
-  // The X3/X4 builds of this fork ship without the KOReader sync screens, so no
-  // picker may offer the action. Its persisted number is untouched: a settings
-  // file still holding it simply finds it unavailable, exactly as a frontlight
-  // toggle is unavailable on a board with no frontlight.
-  if (action == CrossPointSettings::SYNC_PROGRESS) return false;
-#endif
   if (action == CrossPointSettings::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
   if (action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::NEARBY_POSITION_SYNC ||
       action == CrossPointSettings::LIBRARY || action == CrossPointSettings::SELECT_CHAPTER ||

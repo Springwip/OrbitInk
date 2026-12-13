@@ -81,15 +81,9 @@ class MappedInputManager {
   void setMenuMode(bool enabled);
   bool isMenuMode() const { return navigationContext.load(std::memory_order_relaxed) & MENU_MODE; }
   void setPowerAsConfirmInReaderMode(bool enabled) { powerAsConfirmInReaderMode = enabled; }
-#if CROSSINK_APP_CAP_TOUCH
   void setReaderTouchscreenOverride(bool enabled) { readerTouchscreenOverride = enabled; }
   void setTouchscreenRecoveryOverride(bool enabled) { touchscreenRecoveryOverride = enabled; }
   bool isTouchscreenRecoveryOverrideEnabled() const { return touchscreenRecoveryOverride; }
-#else
-  constexpr void setReaderTouchscreenOverride(bool) {}
-  constexpr void setTouchscreenRecoveryOverride(bool) {}
-  constexpr bool isTouchscreenRecoveryOverrideEnabled() const { return false; }
-#endif
 
   void update() const;
   void suppressNextBackRelease() { releaseSuppression.suppressBack(); }
@@ -111,7 +105,6 @@ class MappedInputManager {
   bool isPhysicalPressed(Button button) const;
   const GfxRenderer& getRenderer() const { return renderer; }
   enum class RowTouch : uint8_t { None, Down, Tap };
-#if CROSSINK_APP_CAP_TOUCH
   bool hasTouch() const;
   bool hasTouchHardware() const;
   // Multi-touch follows the same touch gate as all other screen input,
@@ -192,56 +185,6 @@ class MappedInputManager {
   bool wasReaderLightPanelGesture() const;
   // Reader-menu shortcut: a long press of the capacitive home key.
   bool wasReaderMenuHold() const;
-#else
-  constexpr bool hasTouch() const { return false; }
-  constexpr bool hasTouchHardware() const { return false; }
-  constexpr bool supportsMultiTouch() const { return false; }
-  constexpr bool getTwoFingerTouch(int&, int&, int&, int&) const { return false; }
-  constexpr bool wasCompletedMultiTouchSwipe(CompletedSwipe&) const { return false; }
-  constexpr bool wasCompletedMultiTouchRotation(CompletedRotation&) const { return false; }
-  constexpr bool getEdgeSlideProgress(EdgeSlideProgress&) { return false; }
-  constexpr void resetEdgeSlide() {}
-  constexpr bool hasHomeKey() const { return false; }
-  constexpr bool isHomeButtonLockedInReader() const { return false; }
-  constexpr bool wasScreenTapped(int&, int&) const { return false; }
-  constexpr bool wasScreenTapped(int&, int&, unsigned long&) const { return false; }
-  constexpr bool isScreenTouchLongPress(int&, int&, unsigned long) const { return false; }
-  constexpr bool wasScreenLongPress(int&, int&) const { return false; }
-  constexpr bool wasScreenTouchDown(int&, int&) const { return false; }
-  constexpr bool isScreenTouchTapCandidate(int&, int&, unsigned long&) const { return false; }
-  constexpr bool isScreenTouchHeld(int&, int&) const { return false; }
-  constexpr void suppressCurrentTouchContact() {}
-  constexpr bool wasItemTapped(int&) const { return false; }
-  constexpr bool wasItemTouchedDown(int&) const { return false; }
-  constexpr bool wasTabTapped(int&) const { return false; }
-  constexpr bool wasTabTouchedDown(int&) const { return false; }
-  constexpr bool wasCoverTapped(int&) const { return false; }
-  constexpr bool wasCoverTouchedDown(int&) const { return false; }
-  constexpr bool wasScreenTouchReleased() const { return false; }
-  constexpr bool wasTapInRect(int, int, int, int) const { return false; }
-  constexpr bool wasListItemTapped(int&, int, int, int, int, bool) const { return false; }
-  constexpr bool wasListItemTouchedDown(int&, int, int, int, int, bool) const { return false; }
-  constexpr bool isListItemTouchLongPressed(int&, int, int, int, int, bool, unsigned long) const { return false; }
-  constexpr void suppressNextTouchTap() {}
-  constexpr RowTouch rowTouch(int&, int, int, int, int = 0, int = INT32_MAX, int = 0) const { return RowTouch::None; }
-  constexpr RowTouch colTouch(int&, int, int, int, int, int, int = 0) const { return RowTouch::None; }
-  constexpr SwipeDir wasSwipe() const { return SwipeDir::None; }
-  constexpr bool wasSwipeWithPoints(SwipeDir& direction, int&, int&, int&, int&) const {
-    direction = SwipeDir::None;
-    return false;
-  }
-  constexpr bool wasLeftEdgeGesture() const { return false; }
-  constexpr bool wasBottomEdgeUpSwipe() const { return false; }
-  constexpr bool wasHomeGesture() const { return false; }
-  constexpr void queueDeferredHomeGesture() {}
-  constexpr void clearDeferredHomeGesture() const {}
-  constexpr bool wasMenuGesture() const { return false; }
-  constexpr bool wasLightPanelGesture() const { return false; }
-  constexpr bool wasReaderMenuGesture() const { return false; }
-  constexpr bool wasReaderHomeGesture() const { return false; }
-  constexpr bool wasReaderLightPanelGesture() const { return false; }
-  constexpr bool wasReaderMenuHold() const { return false; }
-#endif
   // Directions for tabbed menus, derived from the physical button layout.
   Button menuButton(Button direction) const;
   // Upper increases on vertical layouts; right increases on horizontal layouts.
@@ -270,11 +213,9 @@ class MappedInputManager {
   void simulatorInjectPress(Button button);
   void simulatorInjectRelease(Button button);
   void simulatorClearInputFrame();
-#if CROSSINK_APP_CAP_TOUCH
   void simulatorInjectTouchDown(int x, int y);
   void simulatorInjectTouchMove(int x, int y);
   void simulatorInjectTouchRelease(int x, int y);
-#endif
 #endif
 
  private:
@@ -286,7 +227,6 @@ class MappedInputManager {
   std::atomic<uint8_t> navigationContext{0};
   uint8_t menuOrientation() const { return navigationContext.load(std::memory_order_relaxed) & (MENU_MODE - 1); }
   bool powerAsConfirmInReaderMode = false;
-#if CROSSINK_APP_CAP_TOUCH
   bool usesFrontlightSwipeLayout() const;
   bool readerTouchscreenOverride = false;
   bool touchscreenRecoveryOverride = false;
@@ -296,7 +236,6 @@ class MappedInputManager {
   int edgeSlideLastX = 0;
   int edgeSlideLastY = 0;
   bool edgeSlideQualified = false;
-#endif
   mutable ReleaseSuppression releaseSuppression;
   mutable uint8_t suppressedFrontReleases = 0;
 #ifdef SIMULATOR
@@ -309,17 +248,14 @@ class MappedInputManager {
   // One-frame synthetic releases let a chord route through the existing
   // activity navigation path without allocating an event object.
   mutable std::array<bool, BUTTON_COUNT> injectedReleases{};
-#if CROSSINK_APP_CAP_TOUCH
   mutable bool suppressTouchTap = false;
   mutable bool deferredHomeGesture = false;
-#endif
 #ifdef SIMULATOR
   std::array<bool, BUTTON_COUNT> simulatorPressed{};
   std::array<bool, BUTTON_COUNT> simulatorReleased{};
   std::array<bool, BUTTON_COUNT> simulatorHeld{};
   std::array<unsigned long, BUTTON_COUNT> simulatorPressStart{};
   std::array<unsigned long, BUTTON_COUNT> simulatorReleasedHeldTime{};
-#if CROSSINK_APP_CAP_TOUCH
   struct SimulatorTouch {
     bool pressed = false;
     bool pressedThisFrame = false;
@@ -334,7 +270,6 @@ class MappedInputManager {
   mutable SimulatorTouch simulatorTouch;
   mutable bool suppressSimulatedTouchContact = false;
 #endif
-#endif
 
   bool mapButton(Button button, bool (HalGPIO::*fn)(uint8_t) const) const;
   bool wasPhysicallyReleased(Button button) const;
@@ -343,7 +278,6 @@ class MappedInputManager {
   uint8_t mappedFrontButtonFor(Button button) const;
   bool shouldUsePowerAsConfirmFallback() const;
   bool shouldMirrorPowerAsConfirmHold() const;
-#if CROSSINK_APP_CAP_TOUCH
   bool touchInputEnabled() const;
   bool hasHomeKeyHardware() const;
   bool wasBackGesture() const;
@@ -360,9 +294,4 @@ class MappedInputManager {
   mutable bool touchHeldOverrideValid = false;
   mutable unsigned long touchHeldOverrideMs = 0;
   mutable unsigned long touchHeldOverrideAt = 0;
-#else
-  constexpr bool wasBackGesture() const { return false; }
-  constexpr bool wasFrontButtonHintTapped(uint8_t) const { return false; }
-  constexpr bool wasFrontButtonHintTouchedDown(uint8_t) const { return false; }
-#endif
 };

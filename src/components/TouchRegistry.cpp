@@ -1,7 +1,5 @@
 #include "TouchRegistry.h"
 
-#if CROSSINK_APP_CAP_TOUCH
-
 namespace {
 bool contains(const Rect& rect, const int x, const int y) {
   return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
@@ -51,4 +49,3 @@ bool TouchRegistry::hitTest(const int x, const int y, const Kind kind, int& outI
   }
   return false;
 }
-#endif

@@ -1,5 +1,4 @@
 #pragma once
-#if CROSSINK_SCALABLE_FONTS
 #include <EpdFontFamily.h>
 #include <FtFont.h>
 #include <HalStorage.h>
@@ -144,4 +143,3 @@ class HalScalableFont {
   // Declared last so it releases borrowed bytes/the stream before their owners.
   freeink::font::FtFont font_;
 };
-#endif

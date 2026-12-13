@@ -18,6 +18,7 @@
 #include "AboutActivity.h"
 #include "AppCapabilities.h"
 #include "AppVersion.h"
+#include "AssetDownloadActivity.h"
 #include "BackupStatsActivity.h"
 #include "BookOrbitSettingsActivity.h"
 #include "ButtonRemapActivity.h"
@@ -28,27 +29,17 @@
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
 #include "DiagnosticsActivity.h"
-#include "FilenameFontSystem.h"
-#include "FontSelectionActivity.h"
-#include "HyphenationManagerActivity.h"
-#include "OrphanCachesActivity.h"
-#include "SyncCheckActivity.h"
-#include "SyncHistoryActivity.h"
-#include "UpdatesR3.h"
-#include "components/OrbitInkUi.h"
-#include "diagnostics/Diagnostics.h"
-#include "util/PluginEvents.h"
-#if CROSSINK_SCALABLE_FONTS
-#include "TtfRenderOptionsActivity.h"
-#endif
-#include "AssetDownloadActivity.h"
 #include "DictionaryIndexActivity.h"
+#include "FilenameFontSystem.h"
 #include "FirmwareRollbackActivity.h"
+#include "FontSelectionActivity.h"
 #include "FrontlightTimePickerActivity.h"
+#include "HyphenationManagerActivity.h"
 #include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
+#include "OrphanCachesActivity.h"
 #include "QuickActions.h"
 #include "QuickActionsActivity.h"
 #include "ReleaseNotesActivity.h"
@@ -59,6 +50,10 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
+#include "SyncCheckActivity.h"
+#include "SyncHistoryActivity.h"
+#include "TtfRenderOptionsActivity.h"
+#include "UpdatesR3.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -67,15 +62,18 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/frontlightHeaderIcons.h"
+#include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
+#include "util/PluginEvents.h"
 
 namespace fui = freeink::ui;
 
@@ -112,7 +110,6 @@ int publishedLanguageRow(int index) {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_TAB = 2;
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
-#if CROSSINK_SCALABLE_FONTS
 StrId uiFontErrorString(const FontLoadError error) {
   switch (error) {
     case FontLoadError::Memory:
@@ -128,7 +125,6 @@ StrId uiFontErrorString(const FontLoadError error) {
       return StrId::STR_FONT_DATA_UNREADABLE;
   }
 }
-#endif
 }  // namespace
 
 const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER,
@@ -141,7 +137,6 @@ constexpr size_t controlsParentBaseCount = 3;
 constexpr size_t controlsHomeButtonCount = 4;
 constexpr size_t controlsPowerMinCount = 2;
 constexpr size_t controlsPowerMaxCount = 3;
-constexpr size_t controlsFrontButtonCount = 7;
 constexpr size_t controlsSideButtonBaseCount = 7;
 
 void formatFrontlightScheduleTime(const uint16_t timeOfDay, char* const buf, const size_t len) {
@@ -158,11 +153,7 @@ bool useLandscapeTouchLayout(const GfxRenderer& renderer) {
   // Layout is an app capability decision, not a live GT911 probe or SDK board
   // profile result. The simulator supplies touch through its own device
   // profile, while firmware can construct Settings during touch reinitialization.
-#if CROSSINK_APP_CAP_TOUCH
   return renderer.getScreenWidth() > renderer.getScreenHeight();
-#else
-  return false;
-#endif
 }
 
 uint8_t enumDisplayIndexForRawValue(const SettingInfo& setting, uint8_t rawValue) {
@@ -407,7 +398,6 @@ void SettingsActivity::rebuildSettingsLists() {
   displayFrontlightSettings = buildDisplayFrontlightSettingsList(allSettings);
   readerSettings = buildReaderSettingsParentList(allSettings);
   readerFontSettings = buildReaderFontSettingsList(allSettings);
-#if CROSSINK_SCALABLE_FONTS
   if (needsFonts && sdFontSystem.isScalableFamily(SETTINGS.sdFontFamilyName)) {
     const auto fontSize =
         std::find_if(readerFontSettings.begin(), readerFontSettings.end(),
@@ -415,7 +405,6 @@ void SettingsActivity::rebuildSettingsLists() {
     const auto insertAt = fontSize == readerFontSettings.end() ? readerFontSettings.end() : std::next(fontSize);
     readerFontSettings.insert(insertAt, SettingInfo::Action(StrId::STR_TTF_RENDERING, SettingAction::TtfRendering));
   }
-#endif
   readerPageLayoutSettings = buildReaderPageLayoutSettingsList(allSettings);
   readerScreenMarginSettings = buildReaderScreenMarginSettingsList(allSettings);
   systemSettings = buildSystemSettingsParentList(allSettings);
@@ -434,30 +423,20 @@ void SettingsActivity::rebuildSettingsLists() {
   controlsEdgeGestureSettings = buildControlsEdgeGestureSettingsList(allSettings);
   const size_t expectedSideButtonCount =
       controlsSideButtonBaseCount + (hasSideButtonChordSetting(allSettings) ? 1u : 0u);
-  const bool hasFrontButtons = deviceHasFrontButtons();
-  // Capability is constant for a given target; keep both device paths.
-  // cppcheck-suppress knownConditionTrueFalse
-  if (hasFrontButtons) {
-    controlsFrontButtonSettings = buildControlsFrontButtonSettingsList(allSettings);
-  }
   controlsSideButtonSettings = buildControlsSideButtonSettingsList(allSettings);
 
   // Front Buttons and Menu Navigation are both absent from touch-device menus.
   const size_t expectedControlsCount = controlsParentBaseCount + SLIDE_SWITCH_SETTINGS_COUNT +
-                                       // cppcheck-suppress knownConditionTrueFalse
-                                       (hasFrontButtons ? 2u : 0u) + (gpio.hasHomeKey() ? 1u : 0u) +
+                                       (gpio.hasHomeKey() ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
                                        (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
-  // cppcheck-suppress knownConditionTrueFalse
-  const size_t expectedFrontButtonCount = hasFrontButtons ? controlsFrontButtonCount : 0u;
   if (controlsSettings.size() != expectedControlsCount ||
       (gpio.hasHomeKey() && controlsHomeButtonSettings.size() != controlsHomeButtonCount) ||
       controlsPowerSettings.size() < controlsPowerMinCount || controlsPowerSettings.size() > controlsPowerMaxCount ||
-      controlsFrontButtonSettings.size() != expectedFrontButtonCount ||
-      controlsSideButtonSettings.size() != expectedSideButtonCount) {
+      !controlsFrontButtonSettings.empty() || controlsSideButtonSettings.size() != expectedSideButtonCount) {
     LOG_ERR("SET", "Unexpected controls menu counts: controls=%u/%u home=%u power=%u front=%u side=%u",
             static_cast<uint32_t>(controlsSettings.size()), static_cast<uint32_t>(expectedControlsCount),
             static_cast<uint32_t>(controlsHomeButtonSettings.size()),
@@ -852,7 +831,6 @@ void SettingsActivity::openCharacterSpacingPicker() {
 }
 
 void SettingsActivity::openFilenameFontPicker() {
-#if CROSSINK_SCALABLE_FONTS
   RenderLock lock(*this);
   optionPopup.clear();
   if (!filenameFontSystem.discover(filenameFontNames)) {
@@ -891,7 +869,6 @@ void SettingsActivity::openFilenameFontPicker() {
   }
   optionPopup.setOptionNotes(std::move(notes));
   requestUpdate();
-#endif
 }
 
 void SettingsActivity::openLanguagePicker() {
@@ -1305,7 +1282,6 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
 }
 
 void SettingsActivity::loop() {
-#if CROSSINK_SCALABLE_FONTS
   if (filenameFontSelectionPending) {
     filenameFontSelectionPending = false;
     RenderLock lock(*this);
@@ -1329,7 +1305,6 @@ void SettingsActivity::loop() {
     requestUpdate();
     return;
   }
-#endif
   if (pendingLanguageDownloads) {
     pendingLanguageDownloads = false;
     openLanguageDownloads();
@@ -1455,16 +1430,12 @@ void SettingsActivity::loop() {
   // Swipes scroll the viewport; the selection stays put (it may scroll
   // off-screen) and button navigation pulls the view back to it.
   const auto swipe = mappedInput.wasSwipe();
-#if CROSSINK_APP_CAP_TOUCH
   // Settings opened from the frontlight panel keeps its quick exit, but only
   // from the lower-edge gesture band. Ordinary upward swipes scroll the list
   // in both portrait and landscape.
   const bool dismissFromBottomEdge =
       dismissOnUpSwipe && swipe == MappedInputManager::SwipeDir::Up && mappedInput.wasBottomEdgeUpSwipe();
   if (dismissFromBottomEdge) {
-#else
-  if (dismissOnUpSwipe && swipe == MappedInputManager::SwipeDir::Up) {
-#endif
     SETTINGS.saveToFile();
     finishToParent();
     return;
@@ -1780,9 +1751,7 @@ void SettingsActivity::toggleCurrentSetting() {
                                statusBarResultHandler);
         break;
       case SettingAction::KOReaderSync:
-#if CROSSINK_APP_CAP_KOREADER_SYNC
         startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
-#endif
         break;
       case SettingAction::BookOrbitSync:
         startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput), resultHandler);
@@ -1801,9 +1770,7 @@ void SettingsActivity::toggleCurrentSetting() {
         return;
       }
       case SettingAction::OPDSBrowser:
-#if CROSSINK_APP_CAP_OPDS
         startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
-#endif
         break;
       case SettingAction::Network:
         startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, false),
@@ -1873,7 +1840,6 @@ void SettingsActivity::toggleCurrentSetting() {
         silentRestartToManageFonts();
         break;
       case SettingAction::TtfRendering: {
-#if CROSSINK_SCALABLE_FONTS
         auto activity =
             makeUniqueNoThrow<TtfRenderOptionsActivity>(renderer, mappedInput, SETTINGS.sdFontFamilyName, false);
         if (!activity) {
@@ -1886,7 +1852,6 @@ void SettingsActivity::toggleCurrentSetting() {
           }
           rebuildSettingsLists();
         });
-#endif
         break;
       }
       case SettingAction::FilenameFallbackFont:
@@ -2119,9 +2084,7 @@ void SettingsActivity::settingsScreen(UiApp::ScreenType& screen, void* user) {
 
 void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-#if CROSSINK_APP_CAP_TOUCH
   const bool landscapeTouch = useLandscapeTouchLayout(renderer);
-#endif
   const fui::Rect safe = screen.frame().safeRect();
   // Draw and lay out against the same header. The tab's top rule shares the
   // header's final underline pixel rather than leaving a second divider above it.
@@ -2227,9 +2190,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   if (r3Layout) {
     // R3 category view: the header names the category, there is no tab band.
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
-  } else
-#if CROSSINK_APP_CAP_TOUCH
-      if (landscapeTouch) {
+  } else if (landscapeTouch) {
     // Landscape has width to spare but little vertical room. Keep categories
     // in a left rail so the settings list can use the full remaining height.
     const fui::Rect body = screen.body();
@@ -2251,9 +2212,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     screen.target().fill(fui::Rect{static_cast<int16_t>(body.x + railWidth - 1), body.y, 1, body.height},
                          fui::Paint::solid(fui::Color::Black));
     screen.insetContent(fui::Insets{0, 0, 0, static_cast<int16_t>(railWidth + metrics.verticalSpacing)});
-  } else
-#endif
-  {
+  } else {
     const fui::Rect tabRect = screen.takeTop(tabBand);
     if (!borderedTabs && tabsFocused) {
       screen.target().fill(tabRect, fui::Paint::dither(fui::Color::LightGray));

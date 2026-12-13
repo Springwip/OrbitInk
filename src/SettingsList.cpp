@@ -103,11 +103,9 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
       StrId::STR_PARA_ALIGNMENT, &CrossPointSettings::paragraphAlignment,
       {StrId::STR_JUSTIFY, StrId::STR_DIR_LEFT, StrId::STR_CENTER, StrId::STR_DIR_RIGHT, StrId::STR_BOOK_S_STYLE},
       "paragraphAlignment", StrId::STR_CAT_READER));
-#if CROSSINK_SCALABLE_FONTS
   add(SettingInfo::Enum(StrId::STR_PUBLISHER_FONTS, &CrossPointSettings::publisherFonts,
                         {StrId::STR_OFF, StrId::STR_PUBLISHER_FONTS_ACCENTS, StrId::STR_PUBLISHER_FONTS_ALL},
                         "publisherFonts", StrId::STR_CAT_READER));
-#endif
   add(SettingInfo::Toggle(StrId::STR_EMBEDDED_STYLE, &CrossPointSettings::embeddedStyle, "embeddedStyle",
                           StrId::STR_CAT_READER));
   add(SettingInfo::Toggle(StrId::STR_HYPHENATION, &CrossPointSettings::hyphenationEnabled, "hyphenationEnabled",
@@ -146,14 +144,11 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         StrId::STR_CAT_READER));
 
   // --- Controls ---
-#if CROSSINK_APP_CAP_TOUCH
   add(SettingInfo::Enum(StrId::STR_WORD_HOLD_ACTION, &CrossPointSettings::wordHoldAction,
                         {StrId::STR_LOOKUP_SHORT, StrId::STR_CLIP, StrId::STR_ASK}, "wordHoldAction",
                         StrId::STR_CAT_CONTROLS));
-#endif
   add(SettingInfo::Toggle(StrId::STR_PINCH_FONT_RESIZE, &CrossPointSettings::pinchFontResizeEnabled,
                           "pinchFontResizeEnabled", StrId::STR_CAT_CONTROLS));
-#if CROSSINK_APP_CAP_TOUCH
   // Two-finger and edge gestures exist only on touch hardware; on X3/X4 these rows
   // were dead UI and their tables dead flash. The settings fields themselves
   // stay in CrossPointSettings, so persisted values survive either build.
@@ -213,7 +208,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_RIGHT_EDGE_DOWN, &CrossPointSettings::rightEdgeDown, twoFingerSwipeActions,
                         "rightEdgeDown", StrId::STR_CAT_CONTROLS)
           .withEnumRawValues(twoFingerSwipeActionValues));
-#endif
   add(SettingInfo::Toggle(StrId::STR_ORIENTATION_AWARE, &CrossPointSettings::sideButtonOrientationAware,
                           "sideButtonOrientationAware", StrId::STR_CAT_CONTROLS));
   add(buildSideButtonActionSetting(StrId::STR_SHORT_PWR_BTN, &CrossPointSettings::sideButtonUpShort,
@@ -361,7 +355,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
   // Account and server only: koMatchMethod below stays in every build because
   // Nearby Position Sync reads it to choose its coordinate space.
-#if CROSSINK_APP_CAP_KOREADER_SYNC
   add(SettingInfo::DynamicEnum(
       StrId::STR_SERVER_TYPE, {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER, StrId::STR_OTHER},
       [] { return static_cast<uint8_t>(KOREADER_STORE.getServerType()); },
@@ -409,14 +402,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
         KOREADER_STORE.saveToFile();
       },
       "koServerUrl", StrId::STR_SYNC_SERVER));
-#endif
   add(SettingInfo::DynamicEnum(
       StrId::STR_DOCUMENT_MATCHING, {StrId::STR_FILENAME, StrId::STR_BINARY},
       [] { return static_cast<uint8_t>(KOREADER_STORE.getMatchMethod()); },
       // The web settings page warns before saving a change.
       [](uint8_t v) { DocumentMatching::set(static_cast<DocumentMatchMethod>(v)); }, "koMatchMethod",
       StrId::STR_SYNC_SERVER));
-#if CROSSINK_APP_CAP_KOREADER_SYNC
   add(SettingInfo::DynamicEnum(
       StrId::STR_SEND_METADATA, {StrId::STR_OFF, StrId::STR_ON},
       [] { return static_cast<uint8_t>(KOREADER_STORE.getSendMetadata()); },
@@ -434,7 +425,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
         KOREADER_STORE.saveToFile();
       },
       "koSyncBehavior", StrId::STR_SYNC_SERVER));
-#endif
 
   // --- BookOrbit Sync (web-only, uses BookOrbitCredentialStore) ---
   add(SettingInfo::DynamicString(

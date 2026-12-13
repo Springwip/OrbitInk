@@ -87,7 +87,6 @@ bool UITheme::hasBookOrbitHome() { return SETTINGS.uiTheme == CrossPointSettings
 
 void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
   orbitInkTheme = type == CrossPointSettings::UI_THEME::BOOKORBIT;
-#if CROSSINK_APP_CAP_TOUCH
   // Dialog and screen action buttons take R3's shape with the OrbitInk theme.
   TouchActionButtons::Style buttons;
   if (orbitInkTheme) {
@@ -96,7 +95,6 @@ void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
     buttons.boldLabels = true;
   }
   TouchActionButtons::setStyle(buttons);
-#endif
   switch (type) {
     case CrossPointSettings::UI_THEME::CLASSIC:
       LOG_DBG("UI", "Using Classic theme");
@@ -133,7 +131,6 @@ void UITheme::rebuildMetricVariants() {
     metrics.batteryBarHeight += increase;
     metrics.headerHeight += increase;
     metrics.homeTopPadding += increase;
-#if CROSSINK_APP_CAP_TOUCH
     // Touch variants of the OrbitInk theme: dialogs, choice lists and the loading popup
     // use R3's shapes (components.md: cards 8 px radius and 2 px outline, buttons 5 px
     // radius, solid selected and bold labels), like every OrbitInk screen around them.
@@ -144,20 +141,15 @@ void UITheme::rebuildMetricVariants() {
       metrics.optionPopupSelectionLight = false;
       metrics.optionPopupOptionFontBold = true;
     }
-#endif
   }
 }
 
 const ThemeMetrics& UITheme::getMetrics() const {
   const uint8_t setting = SETTINGS.displayStatusBarTextSize;
   const size_t size = setting < 3 ? setting : 0;
-#if CROSSINK_APP_CAP_TOUCH
   // Touch initializes after static construction on some profiles. Both sets
   // already exist, so this lookup never mutates a published metric object.
   return metricVariants[size + (gpio.hasTouch() ? 3 : 0)];
-#else
-  return metricVariants[size];
-#endif
 }
 
 int UITheme::getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,

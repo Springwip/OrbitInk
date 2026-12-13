@@ -1,6 +1,6 @@
 #pragma once
 #include <Arduino.h>
-#define FREEINK_CAP_TOUCH 0
+#define FREEINK_CAP_TOUCH 1
 #define FREEINK_CAP_USB_MSC 0
 namespace BoardConfig {
 enum class Board { XteinkX3, XteinkX3Uc8279, XteinkX4 };

@@ -1,19 +1,16 @@
 #include "ActivityManager.h"
 
-#include "activities/plugins/PluginCatalogActivity.h"
-
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
-#endif
-
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
 #include <HalPowerManager.h>
+#include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <I18n.h>
+
+#include "activities/plugins/PluginCatalogActivity.h"
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
 #include <LanguageBenchmark.h>
 #endif
@@ -273,7 +270,6 @@ bool isLightSwipeAction(const uint8_t action) {
          action == CrossPointSettings::TWO_FINGER_SWIPE_DECREASE_WARMTH;
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 void finishLiveLightSwipe(LiveLightSwipeState& state, ActivityManager& activityManager) {
   if (state.changed) activityManager.persistGlobalSettings();
   state = {};
@@ -312,7 +308,6 @@ void cancelLiveLightSwipe(Activity& activity, ActivityManager& activityManager, 
   state.blocked = true;
   state.changed = false;
 }
-#endif
 
 uint8_t actionForTwoFingerDirection(const TwoFingerSwipe::Direction direction) {
   switch (direction) {
@@ -330,7 +325,6 @@ uint8_t actionForTwoFingerDirection(const TwoFingerSwipe::Direction direction) {
   return CrossPointSettings::TWO_FINGER_SWIPE_NOT_SET;
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 bool applyLiveTwoFingerLightSwipe(Activity& activity, MappedInputManager& mappedInput, GfxRenderer& renderer,
                                   ActivityManager& activityManager, LiveLightSwipeState& state,
                                   LiveLightSwipeState& edgeState) {
@@ -409,7 +403,6 @@ bool applyLiveTwoFingerLightSwipe(Activity& activity, MappedInputManager& mapped
   updateLiveLightSwipe(activity, activityManager, state, SwipeAdjustment::amount(std::max(0, displacement), axisSize));
   return true;
 }
-#endif
 
 bool applyTwoFingerSwipeAction(Activity& activity, MappedInputManager& mappedInput, const GfxRenderer& renderer,
                                ActivityManager& activityManager) {
@@ -428,7 +421,6 @@ bool applyTwoFingerSwipeAction(Activity& activity, MappedInputManager& mappedInp
   return applyConfiguredSwipeAction(activity, activityManager, action, SwipeAdjustment::amount(distance, axisSize));
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 bool applyEdgeSlideAction(Activity& activity, MappedInputManager& mappedInput, ActivityManager& activityManager,
                           LiveLightSwipeState& state) {
   MappedInputManager::EdgeSlideProgress progress;
@@ -488,7 +480,6 @@ bool applyEdgeSlideAction(Activity& activity, MappedInputManager& mappedInput, A
   mappedInput.suppressCurrentTouchContact();
   return applyConfiguredSwipeAction(activity, activityManager, action);
 }
-#endif
 
 bool applyTwoFingerRotation(Activity& activity, MappedInputManager& mappedInput) {
   if (!SETTINGS.twoFingerRotationEnabled) return false;
@@ -501,12 +492,8 @@ bool applyTwoFingerRotation(Activity& activity, MappedInputManager& mappedInput)
 }  // namespace
 
 void ActivityManager::begin(const uint32_t renderTaskStackBytes) {
-#if CROSSINK_APP_CAP_TOUCH
   touchHardwareAvailable = mappedInput.hasTouchHardware();
-#endif
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess::configure(renderingMutex);
-#endif
 #if defined(configNUM_CORES) && configNUM_CORES > 1
   constexpr BaseType_t renderTaskCore = 1;
 #else
@@ -601,7 +588,6 @@ void ActivityManager::loop() {
     }
   }
 
-#if CROSSINK_APP_CAP_TOUCH
   // Touch firmware can finish loading after the first wake render (EEGO A4).
   // Rebuild the screen and its touch targets when readiness changes, without
   // waiting for a navigation action or delaying the rest of boot.
@@ -615,7 +601,6 @@ void ActivityManager::loop() {
     finishLiveLightSwipe(edgeLightSwipe, *this);
   if (twoFingerLightSwipe.tracking && twoFingerLightSwipe.owner != currentActivity.get())
     finishLiveLightSwipe(twoFingerLightSwipe, *this);
-#endif
 
   if (currentActivity) {
     if (mappedInput.isMenuMode() != currentActivity->usesMenuButtonOrientation()) {
@@ -625,20 +610,16 @@ void ActivityManager::loop() {
     mappedInput.setPowerAsConfirmInReaderMode(currentActivity->allowPowerAsConfirmInReaderMode());
 
     if (currentActivity->blocksGlobalInput()) {
-#if CROSSINK_APP_CAP_TOUCH
       if (edgeLightSwipe.active) finishLiveLightSwipe(edgeLightSwipe, *this);
       if (twoFingerLightSwipe.tracking) finishLiveLightSwipe(twoFingerLightSwipe, *this);
-#endif
       mappedInput.resetEdgeSlide();
       currentActivity->loop();
     } else {
-#if CROSSINK_APP_CAP_TOUCH
       if (currentActivity->name != "FrontlightPanel" &&
           applyLiveTwoFingerLightSwipe(*currentActivity, mappedInput, renderer, *this, twoFingerLightSwipe,
                                        edgeLightSwipe)) {
         return;
       }
-#endif
       // Completed two-finger gestures are recognized before normal one-finger
       // activity gestures. A rotation has priority over translation in the SDK,
       // so a contact sequence can trigger at most one action here.
@@ -652,11 +633,9 @@ void ActivityManager::loop() {
         return;
       }
 
-#if CROSSINK_APP_CAP_TOUCH
       if (applyEdgeSlideAction(*currentActivity, mappedInput, *this, edgeLightSwipe)) {
         return;
       }
-#endif
 
       // Frontlight quick panel: top-edge down-swipe on drawer-layout boards, except
       // that the open EPUB reader exposes the same action across the whole page.
@@ -1180,10 +1159,6 @@ bool ActivityManager::goToPlugins(const bool networkBootReady) {
 }
 
 void ActivityManager::goToBrowser() {
-#if !CROSSINK_APP_CAP_OPDS
-  LOG_ERR("ACT", "OPDS browser not in this build");
-  return;
-#else
   const auto& servers = OPDS_STORE.getServers();
   // Skip the server picker when there's only one server configured
   if (servers.size() == 1) {
@@ -1191,7 +1166,6 @@ void ActivityManager::goToBrowser() {
   } else {
     replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }
-#endif
 }
 
 bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {
@@ -1228,13 +1202,6 @@ void ActivityManager::goToBookOrbitAuth() {
 }
 
 bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool networkBootReady) {
-#if !CROSSINK_APP_CAP_OPDS
-  // Also reached by an OPDS network boot armed by an earlier build: Home takes over.
-  (void)serverIndex;
-  (void)networkBootReady;
-  LOG_ERR("ACT", "OPDS browser not in this build");
-  return false;
-#else
 #ifndef SIMULATOR
   if (!networkBootReady && !networkScreenCanOpenInPlace()) {
     silentRestartToNetwork(NetworkBootTarget::OPDS, serverIndex);
@@ -1262,16 +1229,13 @@ bool ActivityManager::goToOpdsServer(const uint32_t serverIndex, const bool netw
   }
   replaceActivity(std::move(browser));
   return true;
-#endif
 }
 
 void ActivityManager::goToReader(std::string path, const bool suppressBackRelease, const bool allowFastInitialRefresh,
                                  const bool cleanImageBaseOnEntry, const bool keepWakeFrame) {
-#if CROSSINK_APP_CAP_OPDS
   // OPDS credentials are unrelated to local reading and may contain several
   // heap-backed strings. Home reloads them lazily when it becomes active.
   OPDS_STORE.release();
-#endif
   replaceActivity(std::make_unique<ReaderActivity>(renderer, mappedInput, std::move(path), suppressBackRelease,
                                                    allowFastInitialRefresh, cleanImageBaseOnEntry, keepWakeFrame));
 }

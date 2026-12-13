@@ -1,15 +1,13 @@
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
-#endif
+#include "FontCacheManager.h"
+
 #include <FontDecompressor.h>
+#include <HalScalableFont.h>
 #include <Logging.h>
 #include <SdCardFont.h>
 #include <Utf8.h>
 
 #include <algorithm>
 #include <cstring>
-
-#include "FontCacheManager.h"
 
 namespace {
 
@@ -65,9 +63,7 @@ void FontCacheManager::releaseInactiveSdFontCaches(const int activeFontId) {
 
 bool FontCacheManager::prewarmCache(int fontId, const char* utf8Text, uint8_t styleMask,
                                     const PreparationPolicy policy) {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   // SD card font prewarm path: prewarm all requested styles in one call
   auto it = sdCardFonts_.find(fontId);
   if (it != sdCardFonts_.end()) {
@@ -87,7 +83,6 @@ bool FontCacheManager::prewarmCache(int fontId, const char* utf8Text, uint8_t st
     if (!(styleMask & (1 << i))) continue;
     auto style = static_cast<EpdFontFamily::Style>(i);
     const EpdFontData* data = fontMap_.at(fontId).getData(style);
-#if CROSSINK_SCALABLE_FONTS
     if (data && data->bitmapHandler && utf8Text) {
       const auto& family = fontMap_.at(fontId);
       const char* text = utf8Text;
@@ -111,7 +106,6 @@ bool FontCacheManager::prewarmCache(int fontId, const char* utf8Text, uint8_t st
       }
       continue;
     }
-#endif
     if (!data || !data->groups) continue;
     int missed = fontDecompressor_->prewarmCache(data, utf8Text);
     if (missed < 0) {
@@ -243,9 +237,7 @@ bool FontCacheManager::PrewarmScope::endScanAndPrewarm() {
     if (font == manager_->fontMap_.end()) continue;
     const auto* data = font->second.getData(static_cast<EpdFontFamily::Style>(group & 3));
     if (!data || !data->groups) continue;
-#if CROSSINK_SCALABLE_FONTS
     if (data->bitmapHandler) continue;
-#endif
     compressed[compressedCount++] = group;
     compressedMask |= uint16_t(1) << group;
   }
@@ -331,7 +323,6 @@ FontCacheManager::PrewarmScope FontCacheManager::createPrewarmScope(const Prepar
   return PrewarmScope(*this, policy);
 }
 
-#if CROSSINK_SCALABLE_FONTS
 bool FontCacheManager::isScalableFont(const int fontId) const {
   const auto it = fontMap_.find(fontId);
   if (it == fontMap_.end() || sdCardFonts_.count(fontId)) return false;
@@ -381,4 +372,3 @@ FontCacheManager::IdleResult FontCacheManager::prewarmIdleSlice(IdleScalableJob&
   }
   return IdleResult::Complete;
 }
-#endif

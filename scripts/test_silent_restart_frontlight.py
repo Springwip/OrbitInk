@@ -24,8 +24,10 @@ LIGHT_ON = 1 << 30
 def run(work, target=None, magic=MAGIC):
     env = {key: value for key, value in os.environ.items()
            if not key.startswith(("CROSSPOINT_SIM_", "CROSSINK_SIMULATOR_SMOKE"))}
+    # A firmware restart relaunches the simulator without the first script; the
+    # OPDS fallback restarts Home, so the relaunched process needs its own QUIT.
     env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT="500:QUIT",
-               CROSSPOINT_SIM_WAKE_REASON="power")
+               CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_REBOOT="500:QUIT", CROSSPOINT_SIM_WAKE_REASON="power")
     if target is not None:
         env.update(CROSSPOINT_SIM_SILENT_REBOOT_MAGIC=str(magic),
                    CROSSPOINT_SIM_SILENT_REBOOT_TARGET=str(target),

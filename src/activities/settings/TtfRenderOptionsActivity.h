@@ -1,7 +1,5 @@
 #pragma once
 
-#if CROSSINK_SCALABLE_FONTS
-
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
@@ -72,5 +70,3 @@ class TtfRenderOptionsActivity final : public Activity {
   bool allowPowerAsConfirmInReaderMode() const override { return readerMode_; }
   bool allowGlobalHomeGesture() const override { return false; }
 };
-
-#endif

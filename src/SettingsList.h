@@ -633,24 +633,15 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // Action) only for touch devices; the eight Sync Server account entries only with its
 // build switch; Two-tone Text AA only on the EEGO A4.
 // getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
-#if CROSSINK_APP_CAP_KOREADER_SYNC
 inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
-#else
-inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 0;
-#endif
-#if CROSSINK_SCALABLE_FONTS
 inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
-#else
-inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 0;
-#endif
 #if FREEINK_DEVICE_EEGO_A4
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 #else
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
-inline constexpr size_t BASE_SETTINGS_CAPACITY = 112 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES +
-                                                 (CROSSINK_APP_CAP_TOUCH ? 10 : 0) + BASE_SETTINGS_KOREADER_ENTRIES +
-                                                 BASE_SETTINGS_EEGO_ENTRIES;
+inline constexpr size_t BASE_SETTINGS_CAPACITY =
+    112 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -713,11 +704,10 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
       }
     }
   }
-  if (!deviceHasFrontButtons()) {
-    v.erase(
-        std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_MENU_NAVIGATION; }),
-        v.end());
-  }
+  // Menu navigation only applies to front-button readers; OrbitInk's are touch.
+  v.erase(
+      std::remove_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_MENU_NAVIGATION; }),
+      v.end());
   const bool hasTouch = gpio.hasTouch();
   if (!hasTouch) {
     v.erase(std::remove_if(v.begin(), v.end(),
@@ -950,21 +940,16 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   const bool hasTiltNextPageOnlySetting = hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
   const bool hasTiltSensitivitySetting = hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY);
   const bool hasTapsGestures = hasSettingByName(allSettings, StrId::STR_NEXT_PAGE);
-  const bool hasFrontButtons = deviceHasFrontButtons();
   const bool hasHomeKey = gpio.hasHomeKey();
 
   std::vector<SettingInfo> settings;
-  settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasFrontButtons ? 2u : 0u) +
-                   (hasTiltPageTurnSetting ? 1u : 0u) + (hasTiltPageTurnDirectionSetting ? 1u : 0u) +
-                   (hasTiltNextPageOnlySetting ? 1u : 0u) + (hasTiltSensitivitySetting ? 1u : 0u) +
-                   (hasTapsGestures ? 1u : 0u));
+  settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasTiltPageTurnSetting ? 1u : 0u) +
+                   (hasTiltPageTurnDirectionSetting ? 1u : 0u) + (hasTiltNextPageOnlySetting ? 1u : 0u) +
+                   (hasTiltSensitivitySetting ? 1u : 0u) + (hasTapsGestures ? 1u : 0u));
   if (hasHomeKey) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_HOME_BUTTON, SettingAction::ControlsHomeButton));
   }
   settings.push_back(SettingInfo::Submenu(StrId::STR_POWER_BUTTON, SettingAction::ControlsPowerButton));
-  if (hasFrontButtons) {
-    settings.push_back(SettingInfo::Submenu(StrId::STR_FRONT_BUTTONS, SettingAction::ControlsFrontButtons));
-  }
   settings.push_back(SettingInfo::Submenu(StrId::STR_SIDE_BUTTONS, SettingAction::ControlsSideButtons));
   settings.push_back(SettingInfo::Action(StrId::STR_QUICK_ACTIONS, SettingAction::QuickActions));
   if (hasTapsGestures) {
@@ -974,7 +959,6 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   if (hasTiltPageTurnDirectionSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
   if (hasTiltSensitivitySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
   if (hasTiltNextPageOnlySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
-  if (hasFrontButtons) addSettingByKey(settings, allSettings, "menuNavigation");
   return settings;
 }
 
@@ -1171,13 +1155,9 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
-#if CROSSINK_APP_CAP_KOREADER_SYNC
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
-#if CROSSINK_APP_CAP_OPDS
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
-#endif
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   addSettingByName(systemSettings, allSettings, StrId::STR_UPDATE_CHANNEL);
@@ -1233,9 +1213,7 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
 #if ORBITINK_APP_CAP_LANGUAGE_DOWNLOADS
   settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_LANGUAGES, SettingAction::DownloadLanguages));
 #endif
-#if CROSSINK_SCALABLE_FONTS
   settings.push_back(SettingInfo::Action(StrId::STR_FILENAME_FALLBACK_FONT, SettingAction::FilenameFallbackFont));
-#endif
   settings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
   // Offered whatever the clock source: this fork also shows a clock on devices without an
   // RTC, reading the system clock, so gating these on a clock chip would leave that clock

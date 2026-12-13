@@ -1,6 +1,5 @@
 #include "BookFontSystem.h"
 
-#if CROSSINK_SCALABLE_FONTS
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -201,4 +200,3 @@ bool BookFontSystem::restoreFaces(const uint32_t mask, const uint32_t loaded, co
     if (mask & (1U << i)) registerFamily(faces_[i].family);
   return faceSignature(mask) == signature;
 }
-#endif

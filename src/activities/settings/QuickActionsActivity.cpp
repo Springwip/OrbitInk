@@ -39,33 +39,22 @@ std::string triggerLabel(const QuickActions::Trigger trigger) {
 std::vector<QuickActions::Trigger> availableTriggers() {
   std::vector<QuickActions::Trigger> triggers = {QuickActions::Trigger::None, QuickActions::Trigger::ShortPower,
                                                  QuickActions::Trigger::LongPower, QuickActions::Trigger::PowerUp};
-#if CROSSINK_APP_CAP_TOUCH
   if (deviceSupportsSideButtonChord(gpio)) {
     triggers.push_back(QuickActions::Trigger::UpDown);
   }
-#endif
   triggers.push_back(QuickActions::Trigger::SideUpShort);
   triggers.push_back(QuickActions::Trigger::SideUpLong);
   triggers.push_back(QuickActions::Trigger::SideDownShort);
   triggers.push_back(QuickActions::Trigger::SideDownLong);
-  if (deviceHasFrontButtons()) {
-    triggers.push_back(QuickActions::Trigger::FrontLeftLong);
-    triggers.push_back(QuickActions::Trigger::FrontRightLong);
-  }
   if (gpio.hasHomeKey()) {
     triggers.push_back(QuickActions::Trigger::TapHome);
     triggers.push_back(QuickActions::Trigger::LongPressHome);
     triggers.push_back(QuickActions::Trigger::DoubleTapHome);
   }
-#if CROSSINK_APP_CAP_TOUCH
   if (!gpio.hasTouch()) {
     triggers.push_back(QuickActions::Trigger::LongBack);
     triggers.push_back(QuickActions::Trigger::LongMenu);
   }
-#else
-  triggers.push_back(QuickActions::Trigger::LongBack);
-  triggers.push_back(QuickActions::Trigger::LongMenu);
-#endif
   return triggers;
 }
 

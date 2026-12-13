@@ -15,5 +15,5 @@ gtest_discover_tests(TouchActionButtonsTest)
 # TouchActionButtons.h pulls BaseTheme.h, which checks the app capability
 # macros; this host test models a touch build.
 target_compile_definitions(TouchActionButtonsTest PRIVATE
-  SIMULATOR CROSSINK_APP_CAP_TOUCH=1 CROSSINK_APP_CAP_USB_DRIVE=0
+  SIMULATOR CROSSINK_APP_CAP_USB_DRIVE=0
 )

@@ -4,10 +4,6 @@
 
 #include "AppCapabilities.h"
 
-// Current button-only images target X3/X4/X4 Classic. Use the image capability
-// so a failed touch probe on another device cannot advertise front buttons.
-inline constexpr bool deviceHasFrontButtons() { return !CROSSINK_APP_CAP_TOUCH; }
-
 // Picco's physical slide switch locks screen input across the whole app.
 // Host tests can exercise this policy without enabling Picco hardware drivers.
 inline constexpr bool deviceUsesGlobalTouchscreenLock() {
@@ -33,11 +29,7 @@ inline bool deviceUsesHorizontalSideButtonsForMenus(const HalGPIO& gpio) { retur
 
 inline bool deviceUsesSideButtonHintGutters(const HalGPIO& gpio) {
   if (!deviceHasEdgeSideButtons(gpio)) return false;
-#if CROSSINK_APP_CAP_TOUCH
   return !gpio.hasTouch();
-#else
-  return true;
-#endif
 }
 
 // Touch readers can safely dedicate both side buttons to a chord because Back

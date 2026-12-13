@@ -144,12 +144,6 @@ struct TouchPageTurn {
 
 inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
                                          const bool rtlBook = false) {
-#if !CROSSINK_APP_CAP_TOUCH
-  (void)renderer;
-  (void)input;
-  (void)rtlBook;
-  return {false, false, false, 0, 0, 0};
-#else
   TouchPageTurn result{false, false, false, 0, 0, 0};
   if (!input.hasTouch()) {
     return result;
@@ -201,7 +195,6 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   result.next = nextTaps && (!previousTaps || nextZone);
   result.prev = previousTaps && (!nextTaps || !nextZone);
   return result;
-#endif
 }
 
 inline bool isBottomStatusBarTap(const GfxRenderer& renderer, const int y, const int statusBarHeight) {

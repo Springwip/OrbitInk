@@ -162,7 +162,6 @@ struct OpdsCatalogSmokeTest {
         editor->selectedIndex = 5;
         editor->topIndex = 4;
         render();
-#if CROSSINK_APP_CAP_TOUCH
         if (mappedInputManager.hasTouchHardware()) {
           freeink::ui::Interaction hit;
           bool found = false;
@@ -181,9 +180,7 @@ struct OpdsCatalogSmokeTest {
           mappedInputManager.simulatorInjectTouchRelease(x, y);
           editor->loop();
           mappedInputManager.simulatorClearInputFrame();
-        } else
-#endif
-        {
+        } else {
           editor->handleSelection();
         }
         require(!editor->editServer.useServerFilename, "toggle did not switch off");
@@ -218,7 +215,6 @@ struct OpdsCatalogSmokeTest {
         editor->selectedIndex = 6;
         editor->topIndex = 6;
         render();
-#if CROSSINK_APP_CAP_TOUCH
         if (mappedInputManager.hasTouchHardware()) {
           freeink::ui::Interaction hit;
           bool found = false;
@@ -237,9 +233,7 @@ struct OpdsCatalogSmokeTest {
           mappedInputManager.simulatorInjectTouchRelease(x, y);
           editor->loop();
           mappedInputManager.simulatorClearInputFrame();
-        } else
-#endif
-        {
+        } else {
           editor->handleSelection();
         }
         break;

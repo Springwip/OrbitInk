@@ -1,10 +1,8 @@
 #include <FontCatalogIndex.h>
 #include <FontInstaller.h>
-#include <HalStorage.h>
-#if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
+#include <HalStorage.h>
 #include <TrueTypeFormat.h>
-#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -27,7 +25,6 @@ static void put(const char* path, const Bytes& bytes) {
   f.write(reinterpret_cast<const char*>(bytes.data()), bytes.size());
   assert(f.good());
 }
-#if CROSSINK_SCALABLE_FONTS
 static void put32(Bytes& b, size_t at, uint32_t value) {
   for (unsigned i = 0; i < 4; ++i) b[at + i] = value >> (24 - 8 * i);
 }
@@ -60,7 +57,6 @@ static void rejected(const Bytes& bytes) {
   assert(!FontInstaller::finishUpload(path, true));
   assert(!Storage.exists(path));
 }
-#endif
 int main(int argc, char** argv) {
   assert(argc == 3);
   char temp[] = "/tmp/crossink-otf-XXXXXX";
@@ -74,7 +70,7 @@ int main(int argc, char** argv) {
   const char* names[] = {"Regular.otf", "Bold.OTF", "Italic.TtF", "BoldItalic.oTf"};
   const char* sources[] = {"bitter_regular.ttf", "bitter_bold.ttf", "bitter_italic.ttf", "bitter_bolditalic.ttf"};
   for (int i = 0; i < 4; ++i) {
-    assert(FontInstaller::isValidCpfontFilename(names[i]) == bool(CROSSINK_SCALABLE_FONTS));
+    assert(FontInstaller::isValidCpfontFilename(names[i]));
     put((std::string("/fonts/Serif/") + names[i]).c_str(), read(fonts + sources[i]));
   }
   // A folder named Bitter is the SD pack behind the built-in Bitter choice:
@@ -90,8 +86,7 @@ int main(int argc, char** argv) {
   SdCardFontRegistry registry;
   assert(registry.loadNames());
   assert(registry.findFamily("Bitmap"));
-  assert(bool(registry.findFamily("Cff")) == bool(CROSSINK_SCALABLE_FONTS));
-#if CROSSINK_SCALABLE_FONTS
+  assert(registry.findFamily("Cff"));
   assert(!registry.findFamily("Bitter"));
   const auto* family = registry.findFamily("Serif");
   assert(family && family->isScalable() && family->files.size() == 4);
@@ -185,11 +180,5 @@ int main(int argc, char** argv) {
   std::puts(
       "PASS: real SDK CFF rendering; four styles, four loading modes, three sizes rendered; malformed formats and "
       "cleanup");
-#else
-  assert(!registry.findFamily("Serif"));
-  assert(!FontInstaller::validateCpfontFile("/fonts/Serif/Regular.otf"));
-  assert(!FontInstaller::validateCpfontFile("/fonts/Serif/Italic.TtF"));
-  std::puts("PASS: C3 gate excludes TTF/OTF, preserves bitmap discovery and validation");
-#endif
   std::filesystem::remove_all(testRoot);
 }

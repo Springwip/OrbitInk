@@ -215,6 +215,27 @@ jobs:
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
 
+      - name: Run the script regression tests
+        # Production functions compiled against small fakes (USB transfer, relay and
+        # restart, clipping matcher, per-book settings, wolfSSL patches), then checks
+        # that drive the simulator built above (OPDS folders, shortcuts, Quick Lock,
+        # silent restart light, web rename), then the web portal scripts under Node.
+        run: |
+          AJ=.pio/libdeps/eego-a4-simulator/ArduinoJson/src
+          python3 scripts/test_usb_progress_framing.py --arduinojson "$AJ"
+          python3 scripts/test_usb_sync_relay.py --arduinojson "$AJ"
+          for test in usb_serial_transfer usb_drive_restart clipping_page_matcher \
+                      image_grayscale_settings reader_settings_transitions web_i18n web_minify \
+                      wolfssl_buffer_growth wolfssl_buffer_patch wolfssl_debug_patch wolfssl_rsa_fallback \
+                      reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
+                      silent_restart_frontlight web_rename_state web_rename_content_keyed; do
+            echo "::group::$test"
+            python3 "scripts/test_$test.py"
+            echo "::endgroup::"
+          done
+          python3 scripts/test_rotate_shortcuts.py --home
+          node --test scripts/test_web_epub_repair.cjs scripts/test_web_feedback.cjs scripts/test_web_files.cjs
+
       - name: Dump server logs on failure
         if: failure()
         run: docker compose -f test/integration/docker-compose.yml logs --tail 300

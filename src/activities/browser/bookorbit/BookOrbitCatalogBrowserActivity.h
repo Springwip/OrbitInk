@@ -65,7 +65,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // 24 interaction slots cover the densest page at the smallest UI scale, plus the
   // header's sort and filter controls on touch builds. Button-only builds keep 24: the
   // FreeInkApp<24> code is shared with other screens, a second size would cost ~7 KB.
-  using UiApp = freeink::ui::FreeInkApp<CROSSINK_APP_CAP_TOUCH ? 26 : 24, 4>;
+  using UiApp = freeink::ui::FreeInkApp<26, 4>;
 
   // NOTICE: a message over the listing (the outcome of Download missing books); Back or
   // Confirm returns to the listing.

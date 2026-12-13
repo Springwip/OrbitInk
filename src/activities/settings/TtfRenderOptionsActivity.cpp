@@ -1,7 +1,5 @@
 #include "TtfRenderOptionsActivity.h"
 
-#if CROSSINK_SCALABLE_FONTS
-
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -341,5 +339,3 @@ void TtfRenderOptionsActivity::render(RenderLock&&) {
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   renderer.displayBuffer();
 }
-
-#endif

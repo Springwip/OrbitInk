@@ -143,10 +143,8 @@ void KeyboardEntryActivity::onEnter() {
   inputLineHeight = renderer.getLineHeight(UI_12_FONT_ID);
   r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome() &&
              renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
-#if CROSSINK_APP_CAP_TOUCH
   pendingFeedback = 0;
   feedbackSequence = 0;
-#endif
   cursorPos = text.length();
   layoutId = inputType == InputType::Url ? fui::KeyboardLayoutId::QwertyEn : keyboard_layouts::startingLayout();
   const uint16_t enabledLayouts = keyboard_layouts::enabled();
@@ -176,15 +174,12 @@ void KeyboardEntryActivity::onEnter() {
 
 void KeyboardEntryActivity::onExit() { Activity::onExit(); }
 
-#if CROSSINK_APP_CAP_TOUCH
 void KeyboardEntryActivity::showTouchFeedback(const int16_t value) {
   // Keep zero reserved for no feedback, including after sequence wraparound.
   feedbackSequence = feedbackSequence == UINT16_MAX ? 1 : feedbackSequence + 1;
   pendingFeedback.store((static_cast<uint32_t>(feedbackSequence) << 16) | static_cast<uint16_t>(value));
   requestUpdate();
 }
-
-#endif
 
 const fui::KeyboardLayout& KeyboardEntryActivity::currentLayout() const {
   if (symbols) return fui::builtinKeyboardLayout(layoutId, shifted, true);
@@ -603,7 +598,6 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
 }
 
 void KeyboardEntryActivity::loop() {
-#if CROSSINK_APP_CAP_TOUCH
   if (r3Layout) {
     using namespace OrbitInkTokens;
     if (mappedInput.wasTapInRect(r3(24), r3(48), r3Span(24, 76), r3Span(48, 76))) {
@@ -677,7 +671,6 @@ void KeyboardEntryActivity::loop() {
       return;
     }
   }
-#endif
 
   if (!cursorMode && mappedInput.wasPressed(MappedInputManager::Button::Up)) {
     upHeld = true;
@@ -838,9 +831,7 @@ void KeyboardEntryActivity::loop() {
 }
 
 void KeyboardEntryActivity::render(RenderLock&&) {
-#if CROSSINK_APP_CAP_TOUCH
   const uint32_t feedback = pendingFeedback.load();
-#endif
   renderer.clearScreen();
 
   const auto pageWidth = renderer.getScreenWidth();
@@ -1101,16 +1092,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   target.setFont(fui::GfxRendererTarget::FONT_BODY, UI_12_FONT_ID);
   const fui::DeviceContext device = target.deviceContext();
   const fui::InputSnapshot noInput{};
-#if CROSSINK_APP_CAP_TOUCH
   auto& frameInteractions = paintInteractions;
   frameInteractions.clearFlash();
   if (feedback && !cursorMode && !buttonSelectionVisible.load()) {
     frameInteractions.setFlash(ACTION_KEY, static_cast<int16_t>(feedback & 0xFFFF));
   }
-#else
-  auto& frameInteractions = interactions;
-  frameInteractions.beginPublishCycle();
-#endif
   fui::Frame<56> frame(target, device, noInput, frameInteractions);
 
   fui::KeyboardProps props;
@@ -1212,13 +1198,11 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   props.bottomHitOverflow = static_cast<int16_t>(std::max(0, calibratedBottom - keysRect.bottom()));
   fui::keyboard(frame, keysRect, props);
   if (r3Layout) drawR3OkKey(frameInteractions.data(), frameInteractions.count());
-#if CROSSINK_APP_CAP_TOUCH
   interactions.beginPublishCycle();
   interactions.clear();
   for (size_t i = 0; i < frameInteractions.count(); ++i) {
     interactions.addInteraction(frameInteractions.data()[i]);
   }
-#endif
   interactions.publish();
   interactionsReady.store(true, std::memory_order_release);
 
@@ -1229,14 +1213,12 @@ void KeyboardEntryActivity::render(RenderLock&&) {
   GUI.drawSideButtonHints(renderer, ">", "<");
 
   renderer.displayBuffer();
-#if CROSSINK_APP_CAP_TOUCH
   // Only acknowledge the frame actually displayed. A newer press (including
   // the same key again) must survive an older refresh completing.
   uint32_t expected = feedback;
   if (feedback && pendingFeedback.compare_exchange_strong(expected, 0)) {
     requestUpdate();  // Remove the flash even if typing has stopped.
   }
-#endif
 }
 
 void KeyboardEntryActivity::renderR3Chrome() {

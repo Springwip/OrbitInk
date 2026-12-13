@@ -189,7 +189,6 @@ int EpubReaderClippingListActivity::getDetailLinesPerPage() const {
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int lineStep = renderer.getLineHeight(renderer.filenameFontId(UI_10_FONT_ID)) + DETAIL_LINE_GAP;
-#if CROSSINK_APP_CAP_TOUCH
   if (mappedInput.hasTouchHardware()) {
     const Rect header = clippingHeaderRect(renderer, safe, mappedInput);
     const Rect openButton = touchDetailOpenButtonRect(safe, metrics);
@@ -197,7 +196,6 @@ int EpubReaderClippingListActivity::getDetailLinesPerPage() const {
     const int textBottom = openButton.y - metrics.verticalSpacing - TOUCH_DETAIL_PAGE_LABEL_RESERVE;
     return std::max(1, (textBottom - textStart) / std::max(1, lineStep));
   }
-#endif
   const int available = safe.height - DETAIL_START_Y - DETAIL_BOTTOM_RESERVE;
   return std::max(1, available / std::max(1, lineStep));
 }
@@ -393,7 +391,6 @@ void EpubReaderClippingListActivity::loop() {
     int touchY = 0;
     int detailTouchTop = safe.y + DETAIL_START_Y;
     int detailTouchBottom = safe.y + safe.height - DETAIL_BOTTOM_RESERVE;
-#if CROSSINK_APP_CAP_TOUCH
     if (mappedInput.hasTouchHardware()) {
       const Rect openButton = touchDetailOpenButtonRect(safe, metrics);
       if (!selectedClippingOrphaned() &&
@@ -404,7 +401,6 @@ void EpubReaderClippingListActivity::loop() {
       detailTouchTop = header.y + header.height + metrics.verticalSpacing;
       detailTouchBottom = openButton.y;
     }
-#endif
     if (!longPressConfirmHandled && mappedInput.isScreenTouchLongPress(touchX, touchY, ReaderUtils::DELETE_HOLD_MS) &&
         touchY >= detailTouchTop && touchY < detailTouchBottom) {
       mappedInput.suppressNextTouchTap();
@@ -584,7 +580,6 @@ void EpubReaderClippingListActivity::renderDetail() {
   }
 
   int textStartY = DETAIL_START_Y + contentY;
-#if CROSSINK_APP_CAP_TOUCH
   const bool showTouchControls = mappedInput.hasTouchHardware();
   Rect openButton{};
   if (showTouchControls) {
@@ -593,9 +588,7 @@ void EpubReaderClippingListActivity::renderDetail() {
     TouchHeaderBackButton::draw(renderer, uiTarget, header, chapter, true);
     textStartY = header.y + header.height + metrics.verticalSpacing;
     openButton = touchDetailOpenButtonRect(safe, metrics);
-  } else
-#endif
-  {
+  } else {
     const std::string title = renderer.truncatedText(renderer.filenameFontId(UI_12_FONT_ID), chapter,
                                                      contentWidth - DETAIL_SIDE_MARGIN * 2, EpdFontFamily::BOLD);
     const int titleX = contentX + (contentWidth - renderer.getTextWidth(renderer.filenameFontId(UI_12_FONT_ID),
@@ -621,18 +614,15 @@ void EpubReaderClippingListActivity::renderDetail() {
     snprintf(pageBuf, sizeof(pageBuf), "%d/%d", detailPage + 1, detailPageCount);
     const int pageLabelWidth = renderer.getTextWidth(SMALL_FONT_ID, pageBuf);
     int pageLabelY = safe.y + safe.height - 35;
-#if CROSSINK_APP_CAP_TOUCH
     if (showTouchControls) {
       pageLabelY = openButton.y - metrics.verticalSpacing - renderer.getLineHeight(SMALL_FONT_ID);
     }
-#endif
     renderer.drawText(SMALL_FONT_ID, contentX + contentWidth - DETAIL_SIDE_MARGIN - pageLabelWidth, pageLabelY,
                       pageBuf);
   }
 
   // An orphaned highlight has no place in the book to open (jumpToSelectedClipping()).
   const bool canOpen = !selectedClippingOrphaned();
-#if CROSSINK_APP_CAP_TOUCH
   if (showTouchControls) {
     if (!canOpen) return;
     renderer.fillRectDither(openButton.x, openButton.y, openButton.width, openButton.height, Color::White);
@@ -644,7 +634,6 @@ void EpubReaderClippingListActivity::renderDetail() {
     renderer.drawText(UI_10_FONT_ID, labelX, labelY, label, true, EpdFontFamily::BOLD);
     return;
   }
-#endif
 
   const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), canOpen ? tr(STR_OPEN) : "",
                                             detailPage > 0 ? tr(STR_DIR_UP) : "",

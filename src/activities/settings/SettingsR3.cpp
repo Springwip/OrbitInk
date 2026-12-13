@@ -225,14 +225,12 @@ bool SettingsActivity::handleR3RootInput() {
     return true;
   }
 
-#if CROSSINK_APP_CAP_TOUCH
   if (dismissOnUpSwipe && mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Up &&
       mappedInput.wasBottomEdgeUpSwipe()) {
     SETTINGS.saveToFile();
     finishToParent();
     return true;
   }
-#endif
 
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     closeRootSettings();

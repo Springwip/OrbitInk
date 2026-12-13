@@ -1,7 +1,5 @@
 #include "TtfRenderProfileStore.h"
 
-#if CROSSINK_SCALABLE_FONTS
-
 #include <algorithm>
 #include <cstring>
 
@@ -120,5 +118,3 @@ bool TtfRenderProfileStore::setProfile(const char* family, const TtfRenderProfil
 }
 
 bool TtfRenderProfileStore::resetProfile(const char* family) { return setProfile(family, {}); }
-
-#endif

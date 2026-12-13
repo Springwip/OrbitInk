@@ -4,14 +4,8 @@
 #include <Epub/FootnoteEntry.h>
 #include <Epub/Page.h>
 #include <Epub/Section.h>
-#include <Memory.h>
-
-#include "BackgroundBuildMemoryGuard.h"
-#if CROSSINK_SCALABLE_FONTS
 #include <FontCacheManager.h>
-
-#include "IdleTtfLookahead.h"
-#endif
+#include <Memory.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 
@@ -23,6 +17,7 @@
 #include <string_view>
 #include <vector>
 
+#include "BackgroundBuildMemoryGuard.h"
 #include "BookLoadingFeedback.h"
 #include "BookPageEstimate.h"
 #include "BookReadingStats.h"
@@ -34,6 +29,7 @@
 #include "EpubReaderMenuModel.h"
 #include "FootnoteLinkTargets.h"
 #include "GlobalReadingStats.h"
+#include "IdleTtfLookahead.h"
 #include "ManualPageTurnQueue.h"
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
@@ -42,13 +38,11 @@
 #include "ReadingSessionStats.h"
 #include "StableReadingPace.h"
 #include "activities/Activity.h"
+#include "activities/reader/ReaderPinchGesture.h"
 #include "activities/reader/TouchReaderPreviewModel.h"
 #include "components/OptionPopup.h"
 #include "sync/KeptPosition.h"
 #include "sync/SyncPending.h"
-#if CROSSINK_APP_CAP_TOUCH
-#include "activities/reader/ReaderPinchGesture.h"
-#endif
 
 struct Clipping;
 
@@ -69,12 +63,10 @@ class EpubReaderActivity final : public Activity {
   friend struct ClippingSelectionSmokeTest;
 #endif
  public:
-#if CROSSINK_SCALABLE_FONTS
   void requestUpdate(bool immediate = false) override {
     idleTtfReady.store(false, std::memory_order_relaxed);
     Activity::requestUpdate(immediate);
   }
-#endif
   bool usesFullScreenReaderVerticalSwipes() const override { return true; }
 
   struct ReaderSettingsSnapshot {
@@ -229,7 +221,6 @@ class EpubReaderActivity final : public Activity {
   // render may recompose exactly this page without refreshing the panel.
   uint32_t panelPageSectionId = 0;
   int panelPage = -1;
-#if CROSSINK_SCALABLE_FONTS
   // One fixed ~2 KiB job replaces retaining deserialized pages across loop ticks.
   FontCacheManager::IdleScalableJob idleTtfJob;
   std::atomic<bool> idleTtfReady{false};
@@ -255,10 +246,6 @@ class EpubReaderActivity final : public Activity {
   void retainLookaheadPage(std::unique_ptr<Page> page, int pageIndex);
   std::unique_ptr<Page> takeLookaheadPage(int pageIndex);
   void dropLookaheadPage();
-#else
-  static std::unique_ptr<Page> takeLookaheadPage(int) { return nullptr; }
-  static void dropLookaheadPage() {}
-#endif
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmFontId = 0;
@@ -343,10 +330,8 @@ class EpubReaderActivity final : public Activity {
   std::optional<uint16_t> pendingResolvedReferencePage;
   uint16_t pendingParagraphIndex = UINT16_MAX;
   ReaderDrawerState touchReaderDrawerState{};
-#if CROSSINK_APP_CAP_TOUCH
   std::unique_ptr<TouchReaderPreviewModel> touchReaderPreviewModel;
   bool touchReaderPreviewAllocationAttempted = false;
-#endif
   uint16_t pendingClippingIndex = UINT16_MAX;
   bool pendingScreenshot = false;
   bool pendingSyncSaveError = false;
@@ -408,10 +393,8 @@ class EpubReaderActivity final : public Activity {
 
   // Footnote support
   std::vector<FootnoteEntry> currentPageFootnotes;
-#if CROSSINK_APP_CAP_TOUCH
   ReaderPinchGesture pinchFontGesture;
   FootnoteLinkTargets currentPageFootnoteTouchTargets{};
-#endif
   using SavedPosition = EpubLinkReturnState::Position;
   static constexpr int MAX_FOOTNOTE_DEPTH = EpubLinkReturnState::MAX_DEPTH;
   SavedPosition savedPositions[MAX_FOOTNOTE_DEPTH] = {};
@@ -668,12 +651,10 @@ class EpubReaderActivity final : public Activity {
   void openQuickActionsPopup();
   void executeFootnoteQuickAction(bool suppressInitialPowerRelease = false);
   void openFootnoteSelect(bool returnToReaderMenu);
-#if CROSSINK_APP_CAP_TOUCH
   bool handlePinchFontResize();
   void resetPinchFontGesture();
   void buildFootnoteTouchTargets(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft);
   bool handleTouchFootnoteLink(int touchX, int touchY);
-#endif
   void suppressPowerShortcutRelease();
   bool consumeLongPowerButtonRelease();
   bool consumeLongPowerButtonHold();
@@ -761,10 +742,8 @@ class EpubReaderActivity final : public Activity {
   }
   void loop() override;
   void render(RenderLock&& lock) override;
-#if CROSSINK_APP_CAP_TOUCH
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;
-#endif
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     cleanImageBasePending = true;

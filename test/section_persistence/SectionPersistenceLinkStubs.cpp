@@ -40,6 +40,7 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() { return P
 bool ChapterHtmlSlimParser::finishParse() { return true; }
 void ChapterHtmlSlimParser::abortParse() {}
 void ChapterHtmlSlimParser::releaseInputFile() {}
+uint32_t ChapterHtmlSlimParser::publisherBodyFontFamily(const std::string&, const CssParser&) { return 0; }
 
 bool Page::serialize(Print& file) const {
   constexpr uint32_t marker = 0x50414745;

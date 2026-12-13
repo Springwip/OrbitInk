@@ -1,12 +1,11 @@
 #pragma once
 
+#include <HalScalableFont.h>
+
 #include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
-#endif
 
 class GfxRenderer;
 class SdCardFont;
@@ -36,24 +35,14 @@ class SdCardFontManager {
   std::array<uint8_t, 2> contentSizeTargetsForBody(uint8_t bodySize) const {
     return contentSizeTargets(bodySize, contentSizeScales_);
   }
-#if CROSSINK_SCALABLE_FONTS
   bool loadFamilyClosest(const SdCardFontFamilyInfo& family, GfxRenderer& renderer, uint8_t targetPointSize,
                          const freeink::font::FtFont::RenderOptions& renderOptions);
-#endif
 
-#if CROSSINK_SCALABLE_FONTS
   // Reuse an active reader face, or load a temporary dictionary family
   // without computing identities for persistent EPUB layouts.
   bool loadDictionaryFamily(const SdCardFontFamilyInfo& family, GfxRenderer& renderer, uint8_t pointSize,
                             const freeink::font::FtFont::RenderOptions& options);
-#endif
-  bool hasTemporaryScalableFamily() const {
-#if CROSSINK_SCALABLE_FONTS
-    return temporaryScalable_;
-#else
-    return false;
-#endif
-  }
+  bool hasTemporaryScalableFamily() const { return temporaryScalable_; }
 
   // Load a known file path without constructing a registry family. Used by
   // dictionary lookup to avoid allocating a whole catalog for one family.
@@ -88,35 +77,21 @@ class SdCardFontManager {
 
   // True when the most recent scalable-font load found both an invalid
   // whole-file OpenType checksum and unusable basic-text probe data.
-  bool lastLoadHadIntegrityWarning() const {
-#if CROSSINK_SCALABLE_FONTS
-    return lastLoadHadIntegrityWarning_;
-#else
-    return false;
-#endif
-  }
+  bool lastLoadHadIntegrityWarning() const { return lastLoadHadIntegrityWarning_; }
 
   // Scalable faces are shared by every point size in the active family. This
   // distinguishes a catalog entry from a family whose TTF bytes are actually
   // resident and can therefore change size without another SD read.
   bool hasResidentScalableFamily(const char* familyName) const {
-#if CROSSINK_SCALABLE_FONTS
     return familyName && loadedFamilyName_ == familyName && scalable_[0] != nullptr;
-#else
-    (void)familyName;
-    return false;
-#endif
   }
 
-#if CROSSINK_SCALABLE_FONTS
   // Update the resident faces without rereading their TTF files. Existing
   // renderer registrations are replaced because metrics and cache identity
   // depend on these options.
   bool setScalableRenderOptions(GfxRenderer& renderer, const freeink::font::FtFont::RenderOptions& renderOptions);
-#endif
 
  private:
-#if CROSSINK_SCALABLE_FONTS
   std::unique_ptr<HalScalableFont> scalable_[4];
   uint32_t scalableHash_ = 0;
   int activeScalableId_ = 0;
@@ -127,7 +102,6 @@ class SdCardFontManager {
   void refreshScalableHash();
   int registerScalableSize(GfxRenderer& renderer, uint8_t size);
   bool registerScalableContentSizes(GfxRenderer& renderer);
-#endif
   void loadContentSizes(const SdCardFontFamilyInfo& family, GfxRenderer& renderer);
   std::array<const SdCardFontFileInfo*, 2> selectContentFiles(const SdCardFontFamilyInfo& family) const;
   struct LoadedFont {

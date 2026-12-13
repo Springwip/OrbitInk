@@ -1,5 +1,5 @@
 #include "ScalableBuiltins.h"
-#if CROSSINK_SCALABLE_FONTS
+
 #include <Arduino.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -278,4 +278,3 @@ void releaseUnusedScalableBuiltins(GfxRenderer& renderer, const int keepFamily) 
   resetFaces(kLexend);
   LOG_DBG("TTF", "Released built-in Lexend Deca");
 }
-#endif

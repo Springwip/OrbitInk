@@ -1,21 +1,18 @@
 #include "SdCardFontRegistry.h"
 
 #include <FsHelpers.h>
+#include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <MemoryBudget.h>
-
-#include "../../src/ReaderFontSizeStep.h"
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
 #include <ScalableBuiltins.h>
-#endif
 
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
 #include <cstring>
 
+#include "../../src/ReaderFontSizeStep.h"
 #include "FontCatalogIndex.h"
 #include "FontFileTypes.h"
 
@@ -131,7 +128,6 @@ bool scanFamilySummary(const char* dirPath, SdCardFontFamilyInfo& family) {
 
     uint8_t size = 0, style = 0;
     if (!SdCardFontRegistry::parseFilename(name, size, style)) {
-#if CROSSINK_SCALABLE_FONTS
       // A family is either bitmap or scalable. Once the first outline face selects the
       // scalable path, continue counting its other unique style files.
       if ((!scalable && count != 0) || !fontfiles::isScalable(name)) continue;
@@ -151,7 +147,6 @@ bool scanFamilySummary(const char* dirPath, SdCardFontFamilyInfo& family) {
       seenStyles |= styleMask;
       scalable = true;
       ++count;
-#endif
       continue;
     }
     if (scalable) continue;
@@ -265,7 +260,6 @@ bool writeFamilyDetails(HalFile& index, const char* dirPath, const uint16_t expe
 
     uint8_t size = 0, style = 0;
     if (summary.scalable) {
-#if CROSSINK_SCALABLE_FONTS
       if (!fontfiles::isScalable(name)) continue;
       const int length = std::snprintf(path, sizeof(path), "%s/%s", dirPath, name);
       if (length <= 0 || static_cast<size_t>(length) >= sizeof(path)) continue;
@@ -283,9 +277,6 @@ bool writeFamilyDetails(HalFile& index, const char* dirPath, const uint16_t expe
       seenStyles |= styleMask;
       size = 0;
       style = info.style;
-#else
-      continue;
-#endif
     } else if (!SdCardFontRegistry::parseFilename(name, size, style)) {
       continue;
     }
@@ -505,11 +496,9 @@ bool SdCardFontRegistry::readIndex(uint64_t fingerprint) {
     family.indexHash = entry.hash;
     family.indexCount = entry.count;
     next += entry.bytes;
-#if CROSSINK_SCALABLE_FONTS
     // The Bitter SD pack backs the built-in Bitter choice; listing it again as
     // a custom family would show two "Bitter" entries for the same files.
     if (isSdBuiltinFamilyName(family.name.c_str())) continue;
-#endif
     families_.push_back(std::move(family));
   }
   file.close();

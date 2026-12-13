@@ -1,6 +1,5 @@
 #pragma once
 
-#if CROSSINK_SCALABLE_FONTS
 #include <HalScalableFont.h>
 
 #include <array>
@@ -48,4 +47,3 @@ class BookFontSystem {
   static int fontId(uint32_t family, uint8_t points);
 };
 extern BookFontSystem bookFontSystem;
-#endif

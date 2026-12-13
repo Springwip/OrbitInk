@@ -79,7 +79,8 @@ def run(program: Path) -> None:
                 post({"index": 0, "name": "Older client", "url": "https://calibre.example/opds"})
                 saved = servers()[0]
                 assert saved["downloadFolder"] == "/Books/Calibre" and saved["hasPassword"]
-                assert saved["filenameFormat"] == "server_filename" and "password" not in saved
+                # The legacy "server_filename" format is stored as the server-filename flag.
+                assert saved["useServerFilename"] is True and "password" not in saved
                 post({"name": "Root", "url": "https://root.example", "downloadFolder": "/"})
                 assert servers()[1]["downloadFolder"] == "/"
                 before = store.read_bytes()
@@ -99,14 +100,18 @@ def run(program: Path) -> None:
                       "downloadFolder": "/" + "b" * 62})
                 assert len(servers()) == 3 and len(servers()[2]["downloadFolder"].encode()) == 63
                 # Force a disk failure and verify the API reports it, preserving RAM state.
-                snapshot = store.read_bytes()
-                store.chmod(0o444)
-                try:
-                    post({"index": 0, "name": "Failed update", "downloadFolder": "/Failed"}, 500)
-                    assert servers()[0]["downloadFolder"] == ""
-                    assert store.read_bytes() == snapshot
-                finally:
-                    store.chmod(0o644)
+                # A read-only file cannot stop root from writing, so this check needs an unprivileged user (CI).
+                if os.geteuid() == 0:
+                    print("SKIP: save failure check needs a non-root user")
+                else:
+                    snapshot = store.read_bytes()
+                    store.chmod(0o444)
+                    try:
+                        post({"index": 0, "name": "Failed update", "downloadFolder": "/Failed"}, 500)
+                        assert servers()[0]["downloadFolder"] == ""
+                        assert store.read_bytes() == snapshot
+                    finally:
+                        store.chmod(0o644)
                 print("PASS: real OPDS API inheritance/root/custom, old clients, validation, streamed JSON, save failure")
                 print("PASS: shared default normalization and independent server overrides")
             except BaseException:

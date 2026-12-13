@@ -1,7 +1,5 @@
 #pragma once
 
-#if CROSSINK_SCALABLE_FONTS
-
 #include <ArduinoJson.h>
 #include <FtFont.h>
 #include <PersistableStore.h>
@@ -51,5 +49,3 @@ class TtfRenderProfileStore : public PersistableStore<TtfRenderProfileStore> {
 };
 
 #define TTF_RENDER_PROFILES TtfRenderProfileStore::getInstance()
-
-#endif

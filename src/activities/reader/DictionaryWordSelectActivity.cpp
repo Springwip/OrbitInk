@@ -199,7 +199,6 @@ bool DictionaryWordSelectActivity::buildWorkingSet(const bool consumeInitialConf
   }
   navigator.loadView(workingSet_.words.get(), workingSet_.wordCount, workingSet_.rows.get(), workingSet_.rowCount,
                      workingSet_.textPool.get(), consumeInitialConfirm);
-#if CROSSINK_APP_CAP_TOUCH
   navigator.setTouchDragCursorVisible(false);
   bool initialTouchHit = false;
   if (initialTouchX_ >= 0 && initialTouchY_ >= 0) {
@@ -220,9 +219,6 @@ bool DictionaryWordSelectActivity::buildWorkingSet(const bool consumeInitialConf
     applyWordHoldAction_ = touchDragLookup_;
     resetTouchDragTracking(initialTouchX_, initialTouchY_);
   }
-#else
-  navigator.setTouchDragCursorVisible(false);
-#endif
   return true;
 }
 
@@ -793,11 +789,7 @@ void DictionaryWordSelectActivity::finishTouchLookupOnCurrentPage(const std::str
                                                                   const DictionaryClippingRequest& request) {
   pendingClippingRequest_ = request;
   hasPendingClippingRequest_ = true;
-#if CROSSINK_APP_CAP_TOUCH
   showTouchSelectionActions(phrase, wordCount);
-#else
-  controller.lookupOrPopup(phrase, wordCount);
-#endif
 }
 
 bool DictionaryWordSelectActivity::continueTouchSelectionOnNextPage() {
@@ -871,14 +863,12 @@ bool DictionaryWordSelectActivity::continueTouchSelectionOnNextPage() {
     crossPageLookupWordCount_ = prefixWordCount;
     crossPageMergedFirstWord_ = std::move(mergedFirstWord);
     crossPageFirstWordWasMerged_ = firstWordWasMerged;
-#if CROSSINK_APP_CAP_TOUCH
     // The finger is still at the old page's bottom. Keep the new first-word
     // endpoint until it moves again, instead of selecting the whole next page.
     int x = touchDragX_, y = touchDragY_;
     mappedInput.isScreenTouchHeld(x, y);
     resetTouchDragTracking(x, y);
     touchDragOffsetX_ = touchDragOffsetY_ = 0;
-#endif
   }
   requestUpdate();
   return true;
@@ -995,7 +985,6 @@ void DictionaryWordSelectActivity::openDictionarySwitch() {
   });
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 void DictionaryWordSelectActivity::showTouchSelectionActions(std::string phrase, const size_t wordCount) {
   RenderLock lock(*this);
   applyWordHoldAction_ = false;
@@ -1278,7 +1267,6 @@ bool DictionaryWordSelectActivity::beginTouchPress(const TextSelectionOverlay::L
   requestUpdate();
   return true;
 }
-#endif
 
 void DictionaryWordSelectActivity::loop() {
   if (ignoreInitialBackRelease_) {
@@ -1362,9 +1350,7 @@ void DictionaryWordSelectActivity::loop() {
     return;
   }
 
-#if CROSSINK_APP_CAP_TOUCH
   if (handleTouchSelection()) return;
-#endif
 
   if (navigator.isEmpty()) {
     if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
@@ -1469,9 +1455,7 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
         navigator.renderHighlight(renderer, lineHeight, foregroundBlack);
       }
       DictUtils::drawWordSelectButtonHints(renderer, mappedInput, navigator);
-#if CROSSINK_APP_CAP_TOUCH
       drawTouchSelection();
-#endif
       renderer.displayBuffer(HalDisplay::FAST_REFRESH);
       prevHighlightIdx_ = currIdx;
       nextRenderMode_ = snapshotPrimed ? RenderMode::Differential : RenderMode::FullPage;
@@ -1491,9 +1475,7 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   }
 
   if (!page) {
-#if CROSSINK_APP_CAP_TOUCH
     drawTouchSelection();
-#endif
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
     return;
   }
@@ -1538,9 +1520,7 @@ void DictionaryWordSelectActivity::render(RenderLock&&) {
   }
 
   DictUtils::drawWordSelectButtonHints(renderer, mappedInput, navigator);
-#if CROSSINK_APP_CAP_TOUCH
   drawTouchSelection();
-#endif
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 
   prevHighlightIdx_ = currIdx;

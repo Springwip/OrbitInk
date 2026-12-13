@@ -45,10 +45,10 @@ class EegoA4ReleaseTest(unittest.TestCase):
                 self.assertEqual(get('board_build.partitions'), 'partitions.csv')
                 self.assertEqual(get('custom_firmware_device_type'), 'eego_a4')
                 flags = get('build_flags')
-                for define in ('FREEINK_DEVICE_EEGO_A4', 'CROSSINK_APP_CAP_TOUCH',
+                for define in ('FREEINK_DEVICE_EEGO_A4',
                                'FREEINK_FB_PSRAM', 'FREEINK_CAP_USB_MSC',
                                'CROSSINK_APP_CAP_USB_DRIVE', 'USE_BLOCK_DEVICE_INTERFACE',
-                               'CROSSINK_SCALABLE_FONTS', 'ARDUINO_USB_MODE'):
+                               'ARDUINO_USB_MODE'):
                     self.assertIn(f'-D{define}=1', flags)
                 self.assertIn('-DBOARD_HAS_PSRAM', flags)
                 self.assertEqual([f for f in flags if f.startswith('-DLOG_LEVEL=')],
