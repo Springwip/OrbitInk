@@ -744,6 +744,9 @@ bool startGlobalSyncProgress(const bool networkBootReady, const uint8_t readerOr
 
   if (!KOREADER_STORE.hasCredentials()) {
     if (networkBootReady) return false;
+    // KOReader Sync points at the BookOrbit server, which BookOrbit Sync already serves:
+    // sync through BookOrbit rather than open a settings page where sync is off.
+    if (KOREADER_STORE.sharesReservedServer()) return startGlobalBookOrbitSync();
     activityManager.pushActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
     return true;
   }

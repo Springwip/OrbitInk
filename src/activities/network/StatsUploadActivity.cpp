@@ -49,7 +49,9 @@ void StatsUploadActivity::onEnter() {
   Activity::onEnter();
   sdFontSystem.releaseForNetwork(renderer);
   initialConfirm = mappedInput.isPressed(MappedInputManager::Button::Confirm);
-  if (!KOREADER_STORE.hasCredentials()) fail(tr(STR_SYNC_SERVER_SETUP_FIRST));
+  if (!KOREADER_STORE.hasCredentials())
+    fail(KOREADER_STORE.sharesReservedServer() ? tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT)
+                                               : tr(STR_SYNC_SERVER_SETUP_FIRST));
   requestUpdate();
 }
 

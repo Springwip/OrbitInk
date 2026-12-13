@@ -5056,6 +5056,13 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     }
     case EpubReaderMenuAction::SYNC: {
 #if CROSSINK_APP_CAP_KOREADER_SYNC
+      if (KOREADER_STORE.sharesReservedServer()) {
+        // KOReader Sync points at the BookOrbit server, already served by BookOrbit Sync:
+        // sync this book through BookOrbit, never twice to the same server.
+        onReaderMenuConfirm(EpubReaderMenuAction::BOOKORBIT_SYNC, returnToReaderMenu,
+                            BOOKORBIT_STORE.hasCredentials() ? replacementResume : nullptr);
+        return;
+      }
       if (!KOREADER_STORE.hasCredentials()) {
         pauseReadingPaceTimer("koreader_settings");
         if (!saveProgressBeforeRestart()) {
@@ -5551,7 +5558,8 @@ bool EpubReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult
   resume.selectedIndex = result.state.selectedAction;
   resume.bookPath = epub->getPath();
   if (result.action == FrontlightPanelAction::SyncProgress) {
-    if (!KOREADER_STORE.hasCredentials()) return startGlobalSyncProgress();
+    // The reader's SYNC action also routes a BookOrbit-owned server to BookOrbit Sync.
+    if (!KOREADER_STORE.hasCredentials() && !KOREADER_STORE.sharesReservedServer()) return startGlobalSyncProgress();
     resume.readerOrientation = SETTINGS.orientation;
     resume.preserveReaderOrientation = true;
     // Use the reader's save-and-handoff path; a direct network restart skips onExit().

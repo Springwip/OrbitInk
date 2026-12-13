@@ -348,9 +348,9 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       // No default server: nothing is sent anywhere until one is entered.
       rowValue = KOREADER_STORE.getServerUrl();
       if (rowValue.empty()) rowValue = tr(STR_NOT_SET);
-      // BookOrbit Sync already sends every position there: KOReader Sync stays off, and the
-      // row names the sync that owns this server instead of the address.
-      if (KOREADER_STORE.sharesReservedServer()) rowValue = tr(STR_BOOKORBIT_SYNC);
+      // BookOrbit Sync already sends every position there: KOReader Sync stays off. The
+      // address stays visible and the line under it says why.
+      if (KOREADER_STORE.sharesReservedServer()) item.subtitle = tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT);
       break;
     case ROW_SERVER_TYPE:
       rowValue = I18N.get(SERVER_TYPES[static_cast<int>(KOREADER_STORE.getServerType())]);
@@ -362,7 +362,10 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_SIGN_UP:
     case ROW_AUTHENTICATE:
-      rowValue = needsCredentials ? tr(STR_SET_CREDENTIALS_FIRST) : ">";
+      // Credentials are there but the server is BookOrbit's: name the sync that owns it.
+      rowValue = KOREADER_STORE.sharesReservedServer() ? tr(STR_BOOKORBIT_SYNC)
+                 : needsCredentials                    ? tr(STR_SET_CREDENTIALS_FIRST)
+                                                       : ">";
       break;
     case ROW_INCLUDE_STATS:
     case ROW_INCLUDE_CLIPPINGS:

@@ -91,6 +91,10 @@ void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const 
     drawToast(renderer, tr(STR_SYNC_FAILED_MSG));
     return;
   }
+  if (KOREADER_STORE.sharesReservedServer()) {
+    drawToast(renderer, tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT));
+    return;
+  }
   if (!KOREADER_STORE.hasCredentials()) {
     startGlobalSyncProgress();  // Opens account settings without changing the current book.
     return;

@@ -1005,8 +1005,10 @@ void KOReaderSyncActivity::render(RenderLock&&) {
     top += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top, tr(STR_NO_CREDENTIALS_MSG), 2, true,
                                             EpdFontFamily::BOLD, 4) +
            16;
-    UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top, tr(STR_KOREADER_SETUP_HINT), 3, true,
-                                     EpdFontFamily::BOLD, 4);
+    UITheme::drawCenteredWrappedText(
+        renderer, textArea, UI_10_FONT_ID, top,
+        KOREADER_STORE.sharesReservedServer() ? tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT) : tr(STR_KOREADER_SETUP_HINT), 3,
+        true, EpdFontFamily::BOLD, 4);
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
