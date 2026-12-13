@@ -202,7 +202,7 @@ class LibraryActivity final : public Activity {
   void closeSeries();
   void openStatusPicker();
   int gridTop() const;
-  void volumeTitle(int row, const std::string& title, std::string& out);
+  void volumeLabel(int row, std::string& out);
   void resolveRecentBadgeWhileIdle();
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
@@ -231,6 +231,7 @@ class LibraryActivity final : public Activity {
   void loadGridPageCovers();
   bool loadGridCover(int row);
   void loadGridProgress();
+  uint8_t tabBit() const;
   bool gridEnabled() const;
   void buildSortHeader(UiApp::ScreenType& screen);
   void buildStatusTabs(UiApp::ScreenType& screen);

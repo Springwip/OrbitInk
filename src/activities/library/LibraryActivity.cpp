@@ -503,8 +503,10 @@ int LibraryActivity::rowCount() const {
 }
 
 bool LibraryActivity::gridEnabled() const {
-  // R3 offers the cover grid in every sort; the legacy themes only for recent books.
-  return (r3Layout || sort == Sort::RecentlyRead) && SETTINGS.recentBooksView == CrossPointSettings::RECENT_BOOKS_GRID;
+  // R3: each tab keeps its own choice, the cover grid unless switched to the list. The
+  // legacy themes share one choice and offer the grid only for recent books.
+  if (r3Layout) return (SETTINGS.libraryListTabs & tabBit()) == 0;
+  return sort == Sort::RecentlyRead && SETTINGS.recentBooksView == CrossPointSettings::RECENT_BOOKS_GRID;
 }
 
 int LibraryActivity::gridRows() const {
@@ -519,7 +521,18 @@ int LibraryActivity::gridPageSize() const {
   return r3Layout ? std::min(GRID_PAGE_MAX, 2 * gridRows()) : GRID_PAGE_SIZE;
 }
 
+uint8_t LibraryActivity::tabBit() const { return static_cast<uint8_t>(1u << static_cast<uint8_t>(view)); }
+
 void LibraryActivity::setGridView(const bool grid) {
+  if (r3Layout) {
+    const uint8_t tabs = grid ? (SETTINGS.libraryListTabs & ~tabBit()) : (SETTINGS.libraryListTabs | tabBit());
+    if (tabs == SETTINGS.libraryListTabs) return;
+    SETTINGS.libraryListTabs = tabs;
+    if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library view");
+    resetViewport();
+    requestUpdate();
+    return;
+  }
   const uint8_t view = grid ? CrossPointSettings::RECENT_BOOKS_GRID : CrossPointSettings::RECENT_BOOKS_LIST;
   if (SETTINGS.recentBooksView == view) return;
   SETTINGS.recentBooksView = view;
@@ -1597,10 +1610,12 @@ void LibraryActivity::provideRow(void* user, const uint16_t row, fui::ListItem& 
   }
   item.label = self->rowScratch.title.c_str();
   if (self->seriesOpen) {
-    self->volumeTitle(row, self->rowScratch.title, self->groupHeading);
-    item.label = self->groupHeading.c_str();
+    // On a series page the header names the author: each row gives its volume instead.
+    self->volumeLabel(row, self->groupHeading);
+    if (!self->groupHeading.empty()) item.subtitle = self->groupHeading.c_str();
+  } else if (!self->rowScratch.author.empty()) {
+    item.subtitle = self->rowScratch.author.c_str();
   }
-  if (!self->rowScratch.author.empty()) item.subtitle = self->rowScratch.author.c_str();
   if (self->sort != Sort::RecentlyRead && SETTINGS.libraryUseMetadata && !self->seriesOpen &&
       (SETTINGS.libraryShowSeries || SETTINGS.libraryShowGenre)) {
     library::ClixRecord record{};
@@ -2120,8 +2135,8 @@ void LibraryActivity::loadGridPercents() {
 }
 
 // On an open series: "Volume 2 · Title" when the volume number is known.
-void LibraryActivity::volumeTitle(const int row, const std::string& title, std::string& out) {
-  out = title;
+void LibraryActivity::volumeLabel(const int row, std::string& out) {
+  out.clear();
   library::ClixRecord record{};
   uint32_t bits = library::CLIX_UNKNOWN_SERIES_POSITION;
   const uint16_t ordinal = ordinalForRow(row);
@@ -2139,8 +2154,8 @@ void LibraryActivity::volumeTitle(const int row, const std::string& title, std::
     snprintf(number, sizeof(number), "%d", static_cast<int>(position));
   else
     snprintf(number, sizeof(number), "%.1f", static_cast<double>(position));
-  char text[320];
-  snprintf(text, sizeof(text), tr(STR_LIBRARY_VOLUME_TITLE_FORMAT), number, title.c_str());
+  char text[48];
+  snprintf(text, sizeof(text), tr(STR_LIBRARY_VOLUME_FORMAT), number);
   out = text;
 }
 
@@ -2222,17 +2237,27 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     const char* title = rowScratch.title.c_str();
     if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty()) {
       title = seriesScratch.c_str();
-    } else if (seriesOpen) {
-      volumeTitle(row, rowScratch.title, subtitleScratch);
-      title = subtitleScratch.c_str();
     }
     OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + dy(150), title, OrbitInkUi::Align::Center,
                          EpdFontFamily::BOLD);
     if (stack) {
       char counts[64];
       formatStackCounts(stackSize(row), std::max<int>(0, gridFinished[slot]), counts, sizeof(counts));
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), counts, OrbitInkUi::Align::Center);
-    } else if (!rowScratch.author.empty() && !seriesOpen) {
+      // The design's "author · N volumes · M read" when it fits the tile, else the counts.
+      const char* line = counts;
+      if (!rowScratch.author.empty()) {
+        subtitleScratch = rowScratch.author;
+        subtitleScratch.append(" · ");
+        subtitleScratch.append(counts);
+        if (renderer.getTextWidth(authorFont, subtitleScratch.c_str()) <= textBox.width) line = subtitleScratch.c_str();
+      }
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), line, OrbitInkUi::Align::Center);
+    } else if (seriesOpen) {
+      // A volume: its title, then "Volume 2" where a book shows its author.
+      volumeLabel(row, subtitleScratch);
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), subtitleScratch.c_str(),
+                           OrbitInkUi::Align::Center);
+    } else if (!rowScratch.author.empty()) {
       OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), rowScratch.author.c_str(),
                            OrbitInkUi::Align::Center);
     }

@@ -730,6 +730,9 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryHideFinishedBooks = LIBRARY_STATUS_ALL;
   // OrbitInk Library tab: 0 All (series stacks and single books), 1 Books, 2 Series.
   uint8_t libraryView = 0;
+  // OrbitInk Library: one bit per tab (1 << libraryView) set when that tab shows the list;
+  // clear (the default) is the cover grid of the validated design.
+  uint8_t libraryListTabs = 0;
   // Hide file extensions in the file browser right-side value column (0 = show, 1 = hide)
   uint8_t hideFileExtension = 0;
   // File browser display row style (0 = one-line theme list, 1 = two-line compact display)

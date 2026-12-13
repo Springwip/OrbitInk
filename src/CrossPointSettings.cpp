@@ -612,6 +612,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["libraryShowMarkdown"] = libraryShowMarkdown;
   doc["libraryHideFinishedBooks"] = libraryHideFinishedBooks;
   doc["libraryView"] = libraryView;
+  doc["libraryListTabs"] = libraryListTabs;
 
   doc["disablePageTurnGestures"] = disablePageTurnGestures;
   doc["frontButtonBack"] = frontButtonBack;
@@ -876,6 +877,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   readLibraryChoice("libraryShowMarkdown", libraryShowMarkdown, 2);
   readLibraryChoice("libraryHideFinishedBooks", libraryHideFinishedBooks, 3);
   readLibraryChoice("libraryView", libraryView, 3);
+  readLibraryChoice("libraryListTabs", libraryListTabs, 8);
 
   // Only the generic-file fallback imports CrossPoint's combined touch mode.
   // Explicit CrossInk gesture keys identify a CrossInk document, even at the old path.
