@@ -190,7 +190,7 @@ void ControlsOptionsActivity::moveSelection(bool forward) {
   for (int i = 0; i < settingsCount; i++) {
     selectedIndex = forward ? ButtonNavigator::nextIndex(selectedIndex, settingsCount)
                             : ButtonNavigator::previousIndex(selectedIndex, settingsCount);
-    if ((*currentSettings)[selectedIndex].type != SettingType::SECTION_HEADER) {
+    if (!settingRowSkipsFocus((*currentSettings)[selectedIndex])) {
       topIndex = followListSelection(selectedIndex, topIndex, visibleRows, settingsCount);
       break;
     }
@@ -370,7 +370,7 @@ void ControlsOptionsActivity::optionsScreen(UiApp::ScreenType& screen, void* use
 void ControlsOptionsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<ControlsOptionsActivity*>(user);
   if (self->optionPopup.isActive() || event.value < 0 || event.value >= self->settingsCount) return;
-  if ((*self->currentSettings)[event.value].type == SettingType::SECTION_HEADER) return;
+  if (settingRowSkipsFocus((*self->currentSettings)[event.value])) return;
   self->selectedIndex = event.value;
   self->app.clearTapFlash();
   self->toggleCurrentSetting();

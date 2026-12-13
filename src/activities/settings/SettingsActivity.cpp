@@ -1238,7 +1238,7 @@ void SettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<SettingsActivity*>(user);
   if (self->optionPopup.isActive()) return;
   if (event.value < 0 || event.value >= static_cast<int16_t>(self->settingsCount)) return;
-  if ((*self->currentSettings)[event.value].type == SettingType::SECTION_HEADER) return;
+  if (settingRowSkipsFocus((*self->currentSettings)[event.value])) return;
   self->selectedSettingIndex = event.value + 1;
   if (self->isFileBrowserView()) self->showSettingSelection = false;
   // Most rows repaint a different surface (popup, sub-activity, new value);
@@ -1483,9 +1483,13 @@ void SettingsActivity::loop() {
   const auto moveSelection = [this](int index, const bool forward) {
     // The R3 category view has no tab band: the walk wraps from the last row to the first.
     if (r3Layout && index == 0 && settingsCount > 0) index = forward ? 1 : settingsCount;
-    while (index > 0 && index <= settingsCount && (*currentSettings)[index - 1].type == SettingType::SECTION_HEADER) {
+    // Bounded: a page whose rows all skip focus must not spin the input loop.
+    for (int guard = 0; guard <= settingsCount && index > 0 && index <= settingsCount &&
+                        settingRowSkipsFocus((*currentSettings)[index - 1]);
+         ++guard) {
       index = forward ? ButtonNavigator::nextIndex(index, settingsCount + 1)
                       : ButtonNavigator::previousIndex(index, settingsCount + 1);
+      if (r3Layout && index == 0) index = forward ? 1 : settingsCount;
     }
     selectedSettingIndex = index;
     showSettingSelection = true;

@@ -309,61 +309,52 @@ TEST(ScaledFallback, MatchesDrawingFromTheOwningFont) {
   }
 }
 
-// Disabled list rows (R3-D): drawTextDither thins glyph ink to a logical checkerboard,
-// never adds ink outside the solid glyph, and draws Black exactly like drawText.
-TEST(DitheredText, ThinsGlyphInkToACheckerboardInEveryOrientation) {
+// Disabled list rows (R3-D): gray text is drawn solid in the regular weight, never as a
+// dither pattern that breaks thin strokes; Black and White draw exactly like drawText.
+TEST(DitheredText, GrayDrawsTheRegularWeightSolid) {
   fakeheap::reset(false);
   EpdGlyph glyph{5, 3, 80, 0, 3, 4, 0};
   EpdUnicodeInterval interval{'Z', 'Z', 0};
-  const uint8_t packed[] = {0xFF, 0xFF, 0xFF, 0xFC};
-  EpdFontData data{};
-  data.bitmap = packed;
-  data.glyph = &glyph;
-  data.intervals = &interval;
-  data.intervalCount = 1;
-  data.advanceY = 8;
-  data.ascender = 3;
-  data.is2Bit = true;
-  EpdFont font(&data);
+  const uint8_t regularBits[] = {0xFF, 0xC0, 0x00, 0x00};  // top row inked only
+  const uint8_t boldBits[] = {0xFF, 0xFF, 0xFF, 0xFC};     // fully inked
+  EpdFontData regularData{};
+  regularData.bitmap = regularBits;
+  regularData.glyph = &glyph;
+  regularData.intervals = &interval;
+  regularData.intervalCount = 1;
+  regularData.advanceY = 8;
+  regularData.ascender = 3;
+  regularData.is2Bit = true;
+  EpdFontData boldData = regularData;
+  EpdGlyph boldGlyph = glyph;
+  boldData.glyph = &boldGlyph;
+  boldData.bitmap = boldBits;
+  EpdFont regular(&regularData), bold(&boldData);
   HalDisplay display(80, 80);
   GfxRenderer renderer(display);
   renderer.begin();
-  renderer.insertFont(1, EpdFontFamily(&font));
+  renderer.insertFont(1, EpdFontFamily(&regular, &bold));
   for (int orientation = 0; orientation < 4; ++orientation) {
     renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
     renderer.clearScreen();
-    renderer.drawText(1, 20, 20, "Z", true);
-    const auto solid = display.bw;
-    std::vector<std::pair<int, int>> solidInk;
-    for (int y = 0; y < 60; ++y)
-      for (int x = 0; x < 60; ++x)
-        if (renderer.isPixelBlack(x, y)) solidInk.emplace_back(x, y);
-    ASSERT_FALSE(solidInk.empty()) << orientation;
-
+    renderer.drawText(1, 20, 20, "Z", true, EpdFontFamily::REGULAR);
+    const auto regularFrame = display.bw;
     renderer.clearScreen();
-    renderer.drawTextDither(1, 20, 20, "Z", Color::Black);
-    EXPECT_EQ(display.bw, solid) << orientation;
+    renderer.drawText(1, 20, 20, "Z", true, EpdFontFamily::BOLD);
+    const auto boldFrame = display.bw;
+    ASSERT_NE(regularFrame, boldFrame) << orientation;
 
     for (const Color gray : {Color::DarkGray, Color::LightGray}) {
       renderer.clearScreen();
-      renderer.drawTextDither(1, 20, 20, "Z", gray);
-      size_t kept = 0;
-      for (int y = 0; y < 60; ++y) {
-        for (int x = 0; x < 60; ++x) {
-          if (!renderer.isPixelBlack(x, y)) continue;
-          ++kept;
-          EXPECT_EQ((x + y) & 1, 0) << orientation << ' ' << x << ',' << y;
-          EXPECT_TRUE(std::find(solidInk.begin(), solidInk.end(), std::make_pair(x, y)) != solidInk.end());
-        }
-      }
-      EXPECT_GT(kept, 0u) << orientation;
-      EXPECT_LT(kept, solidInk.size()) << orientation;
+      renderer.drawTextDither(1, 20, 20, "Z", gray, EpdFontFamily::BOLD);
+      EXPECT_EQ(display.bw, regularFrame) << orientation << ' ' << int(gray);
     }
-
-    // Leaves no state behind: the next plain drawText is solid again.
     renderer.clearScreen();
-    renderer.drawText(1, 20, 20, "Z", true);
-    EXPECT_EQ(display.bw, solid) << orientation;
+    renderer.drawTextDither(1, 20, 20, "Z", Color::Black, EpdFontFamily::BOLD);
+    EXPECT_EQ(display.bw, boldFrame) << orientation;
+    renderer.clearScreen();
+    renderer.drawTextDither(1, 20, 20, "Z", Color::Clear, EpdFontFamily::BOLD);
+    EXPECT_NE(display.bw, boldFrame) << orientation;
   }
 }
 }  // namespace

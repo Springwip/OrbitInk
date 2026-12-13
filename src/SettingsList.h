@@ -93,6 +93,12 @@ inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
                                               setting.valuePtr == &CrossPointSettings::previousPageGesture);
 }
 
+// Rows the buttons step over: section headers, and settings drawn disabled (their row has
+// item.enabled = false). A disabled row that takes focus is a dead end (R3-D).
+inline bool settingRowSkipsFocus(const SettingInfo& setting) {
+  return setting.type == SettingType::SECTION_HEADER || isPageGestureSettingDisabled(setting);
+}
+
 inline bool isSideButtonActionSetting(const SettingInfo& setting) {
   return settingKeyIs(setting, "sideButtonUpShort") || settingKeyIs(setting, "sideButtonUpLong") ||
          settingKeyIs(setting, "sideButtonDownShort") || settingKeyIs(setting, "sideButtonDownLong");
