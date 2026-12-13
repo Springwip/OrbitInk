@@ -515,7 +515,8 @@ int LibraryActivity::gridRows() const {
   // R3 tiles are 246 x 192 reference px from y 296 to the navigation: two rows on the A4,
   // three on the taller Metalio.
   using OrbitInkTokens::r3Span;
-  return std::max(1, (contentBottom() - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
+  // The nested Library (Swap Library/Files) keeps the same tiles and spacing as the tab.
+  return std::max(1, (OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
 }
 
 bool LibraryActivity::nestedScreen() const { return r3Layout && SETTINGS.isLibraryFileBrowserSwapped(); }
@@ -2225,7 +2226,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   // The rows share the room left above the navigation, so a progress track (the last
   // 7 px of a tile) never touches the cover of the row below.
   const int rows = gridRows();
-  const int room = contentBottom() - r3(topRef);
+  const int room = OrbitNavBar::top(renderer) - r3(topRef);
   // A third of the spare room (up to 6 px) stays above the navigation rule for the last
   // row's track; the rest goes between the rows.
   const int spare = std::max(0, room - rows * tileHeight);

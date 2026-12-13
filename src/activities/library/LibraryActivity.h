@@ -227,7 +227,7 @@ class LibraryActivity final : public Activity {
   bool drawCoverThumb(const RecentBook& book, int x, int y, int width, int height);
   int gridPageSize() const;
   // With Swap Library/Files the Library is a nested screen reached from the Menu: back
-  // arrow, no navigation bar, the grid and list reach the bottom margin.
+  // arrow, no navigation bar; the list reaches the bottom margin, the grid keeps the tab's tiles.
   bool nestedScreen() const;
   int contentBottom() const;
   Rect nestedBackRect() const;
