@@ -200,13 +200,13 @@ jobs:
         run: |
           # A FAT card fixes no folder order (freed entries are reused): the same
           # contracts must hold with every simulator listing reversed. Each run
-          # records the order the sync walked (and the simulator's slot trace), and
-          # the reversed run must have walked the opposite order.
-          export CROSSINK_SMOKE_WALK_LOG="$RUNNER_TEMP/walk-order.jsonl" CROSSINK_SIM_DIR_ORDER_LOG=1
+          # checks its walk against the simulator's slot trace, and the reversed
+          # run must have walked the opposite order of the default one.
+          export CROSSINK_SMOKE_WALK_LOG="$RUNNER_TEMP/walk-order.jsonl"
           python3 scripts/run_reading_upload_smoke_test.py
           CROSSINK_SIM_DIR_ORDER=reverse python3 scripts/run_reading_upload_smoke_test.py
           python3 scripts/run_reading_upload_smoke_test.py --check-walk-log "$CROSSINK_SMOKE_WALK_LOG"
-          unset CROSSINK_SMOKE_WALK_LOG CROSSINK_SIM_DIR_ORDER_LOG
+          unset CROSSINK_SMOKE_WALK_LOG
           python3 scripts/run_stats_upload_smoke_test.py
           python3 scripts/run_kosync_settings_smoke_test.py
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
