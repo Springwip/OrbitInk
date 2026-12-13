@@ -81,11 +81,16 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   // Check if credentials are set
   // True only with a username, a password and a server that is not BookOrbit's own.
   bool hasCredentials() const;
+  // A username, a password and a server, whichever server it is: the saved account, even
+  // when hasCredentials() is false because the server is BookOrbit's.
+  bool hasConfiguredAccount() const;
   // The app names the server BookOrbit Sync already uses (no dependency on that store
   // here). KOReader Sync to that same server would send every position twice.
   using ReservedServerFn = std::string (*)();
   void setReservedServer(ReservedServerFn fn) { reservedServer = fn; }
   bool sharesReservedServer() const;
+  // Same test for any address, such as a server named by a USB companion request.
+  bool isReservedServer(const std::string& url) const;
 
   // Server URL management
   void setServerUrl(const std::string& url);

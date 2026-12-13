@@ -79,13 +79,18 @@ bool prepareReadingUploadSmokeTest() {
   load(R"({"cfgVersion":3,"username":"a","password":"b"})");
   require(KOREADER_STORE.getServerUrl() == "https://sync.crosspointreader.com", "v3 account pins former default");
   load(R"({"cfgVersion":4,"username":"a","password":"b"})");
-  require(KOREADER_STORE.getBaseUrl().empty() && !KOREADER_STORE.hasCredentials(), "no default server");
+  require(
+      KOREADER_STORE.getBaseUrl().empty() && !KOREADER_STORE.hasCredentials() && !KOREADER_STORE.hasConfiguredAccount(),
+      "no default server");
   // KOReader Sync never targets BookOrbit's own server: positions would go there twice.
   {
     const std::string bookOrbitUrl = BOOKORBIT_STORE.getServerUrl();
     BOOKORBIT_STORE.setServerUrl("https://Books.Example.invalid/");
     load(R"({"cfgVersion":4,"username":"a","password":"b","serverUrl":"http://books.example.invalid:80"})");
     require(KOREADER_STORE.sharesReservedServer() && !KOREADER_STORE.hasCredentials(), "BookOrbit server refused");
+    // The saved account still counts for USB stats matching: refusing the server changes
+    // where positions go, not whose outbox a USB upload may retire.
+    require(KOREADER_STORE.hasConfiguredAccount(), "refused server keeps the saved account");
     load(R"({"cfgVersion":4,"username":"a","password":"b","serverUrl":"https://sync.example.invalid"})");
     require(!KOREADER_STORE.sharesReservedServer() && KOREADER_STORE.hasCredentials(), "another server accepted");
     BOOKORBIT_STORE.setServerUrl(bookOrbitUrl);

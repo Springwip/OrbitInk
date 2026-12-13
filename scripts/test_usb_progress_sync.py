@@ -84,6 +84,8 @@ struct Store {
  DocumentMatchMethod getMatchMethod() { return method; }
  bool getSendMetadata() { return metadata; }
  bool hasCredentials() { return credentials; }
+ bool hasConfiguredAccount() { return credentials; }
+ bool isReservedServer(const std::string& url) { return url.find("bookorbit.example.com") != std::string::npos; }
  std::string getBaseUrl() { return "https://sync.example.com/"; }
  std::string getUsername() { return "test-user"; }
 };
@@ -285,6 +287,8 @@ int main() {
  assert(reply["error"]=="reader_changed");
  run(R"({"op":"extras","kind":"global","server":"","username":"usb-user","stats":true,"clippings":true})");
  assert(reply["error"]=="invalid_account");
+ run(R"({"op":"extras","kind":"global","server":"https://bookorbit.example.com/api/v1/koreader","username":"usb-user","stats":true,"clippings":true})");
+ assert(reply["error"]=="bookorbit_server");
  credentials=true;
  run(R"({"op":"extras","kind":"global","server":"https://other.example.com","username":"usb-user","stats":true,"clippings":true})");
  assert(reply["stats"]["result"]=="account_mismatch");

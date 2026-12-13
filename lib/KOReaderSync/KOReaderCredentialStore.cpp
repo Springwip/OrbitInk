@@ -174,8 +174,15 @@ bool KOReaderCredentialStore::hasCredentials() const {
   return hasUserAndPassword() && !getBaseUrl().empty() && !sharesReservedServer();
 }
 
-bool KOReaderCredentialStore::sharesReservedServer() const {
-  return reservedServer != nullptr && syncserver::same(getBaseUrl(), reservedServer());
+bool KOReaderCredentialStore::hasConfiguredAccount() const {
+  ensureLoaded();
+  return hasUserAndPassword() && !getBaseUrl().empty();
+}
+
+bool KOReaderCredentialStore::sharesReservedServer() const { return isReservedServer(getBaseUrl()); }
+
+bool KOReaderCredentialStore::isReservedServer(const std::string& url) const {
+  return reservedServer != nullptr && syncserver::same(url, reservedServer());
 }
 
 void KOReaderCredentialStore::setServerUrl(const std::string& url) {

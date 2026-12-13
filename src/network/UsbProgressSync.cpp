@@ -45,7 +45,7 @@ bool matchesConfiguredAccount(JsonVariantConst request) {
 // account's queued/parked state when both server and username agree.
 void settle(JsonVariantConst request, JsonDocument& response, const std::string& path, const std::string& id) {
   response["settled"] = false;
-  if (!KOREADER_STORE.hasCredentials() || !matchesConfiguredAccount(request)) return;
+  if (!KOREADER_STORE.hasConfiguredAccount() || !matchesConfiguredAccount(request)) return;
   if (!SyncParked::remove(id) || !SyncPending::clearExisting(path, SyncPending::PROGRESS_BIT)) {
     LOG_ERR("USBSync", "Cannot settle previous sync state");
     response["settlement_error"] = true;
@@ -175,6 +175,9 @@ void extras(JsonVariantConst request, JsonDocument& response) {
       strlen(username) != request["username"].as<JsonString>().size() || !request["stats"].is<bool>() ||
       !request["clippings"].is<bool>())
     return fail(response, "invalid_account");
+  // BookOrbit Sync already sends this reader's data to the BookOrbit server: a USB relay
+  // to the same host would send it a second time.
+  if (KOREADER_STORE.isReservedServer(server)) return fail(response, "bookorbit_server");
   char reader[32];
   if (!KOReaderSyncClient::readerId(reader, sizeof(reader))) return fail(response, "device_id_failed");
   if (!request["device_id"].isNull() && strcmp(reader, request["device_id"] | "") != 0)
@@ -192,8 +195,10 @@ void extras(JsonVariantConst request, JsonDocument& response) {
   const bool stats = request["stats"].as<bool>();
   // Daily/session acknowledgments consume the reader's shared outbox. A
   // different USB account must not retire data intended for its Wi-Fi account.
-  const bool sameAccount = KOREADER_STORE.hasCredentials() && matchesConfiguredAccount(request);
-  const bool statsAccount = !KOREADER_STORE.hasCredentials() || sameAccount;
+  // The saved account, even when KOReader Sync is off because BookOrbit owns its server:
+  // refusing that server must not let another USB account retire this reader's outbox.
+  const bool sameAccount = KOREADER_STORE.hasConfiguredAccount() && matchesConfiguredAccount(request);
+  const bool statsAccount = !KOREADER_STORE.hasConfiguredAccount() || sameAccount;
   if (stats && !statsAccount) {
     response["stats"]["result"] = "account_mismatch";
     response["stats"]["http_code"] = 0;
