@@ -632,7 +632,8 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   // the previous index still holds it, so the book's own metadata is read again.
   std::string sourceSeries;
   std::string sourceVolume;
-  const bool hasSourceSeries = st.seriesOverrides && st.seriesOverrides->find(fullPath, sourceSeries, sourceVolume);
+  const bool hasSourceSeries =
+      st.seriesOverrides && st.seriesOverrides->find(fullPath, fileSize, modificationTime, sourceSeries, sourceVolume);
   if (hasSourceSeries && sourceSeries.empty()) reuseMetadata = false;
   // A fold update invalidates derived sort keys, not the stored book metadata.
   const bool reuseSortKeys = reuseMetadata && st.previous->header().foldVersion == CLIX_FOLD_VERSION;
@@ -1814,6 +1815,10 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   st.metadataCache = nullptr;
   metadataCache.close();
   st.seriesOverrides = nullptr;
+  // Entries the walk met for another file than the one recorded: forgotten after the build.
+  uint64_t staleSeries[SeriesOverrides::MAX_STALE];
+  const size_t staleSeriesCount = seriesOverrides.staleCount();
+  std::copy(seriesOverrides.stale(), seriesOverrides.stale() + staleSeriesCount, staleSeries);
   seriesOverrides.close();
   LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
@@ -1882,8 +1887,11 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   stats.walkMs = millis() - startMs;
   stats.indexReplaced = ok;
-  // The books whose series was taken away were read again and installed: forget them.
-  if (ok && clearedSeries) dropClearedSeriesOverrides();
+  // The books whose series was taken away were read again and installed: forget them, and
+  // the entries for files that are no longer the recorded ones.
+  if ((ok && clearedSeries) || staleSeriesCount > 0) {
+    pruneSeriesOverrides(ok && clearedSeries, staleSeries, staleSeriesCount);
+  }
   LOG_INF("LIBIDX",
           "%s: %u books, %u folders, %u parsed, %u metadata reused, %u cached, replaced %u, %u dup dropped, "
           "%u unreadable, %ums",

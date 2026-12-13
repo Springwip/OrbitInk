@@ -87,6 +87,8 @@ class HalDisplay {
 
   // Power management
   void deepSleep();
+  // How light the panel's four image gray levels look (black, dark, light, white; 0-255).
+  void imageGrayLevels(uint8_t levels[4]) const;
   // EEGO A4 only: true while the SDK's VCOM history (freeink-sdk 8e9bf29) holds fewer
   // than three valid readings and this device has not yet spent its measurement budget.
   // Until then the panel runs on the stock VCOM 0x32, which leaves some panels fuzzy.

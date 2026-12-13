@@ -47,6 +47,11 @@ Installed packs offer **Update**, **Delete**, and **Cancel**. **Update** downloa
 and reinstalls the pack. If you edited its SD file, you are asked before it is
 replaced. English is always available and cannot be removed.
 
+Downloaded packs come from CrossInk BookOrbit's asset site
+(`agosez.github.io/CrossInk-Bookorbit/assets/`), listed in a catalog verified with that
+project's signing key. OrbitInk does not host or sign its own packs yet (planned for 0.1.0-beta.3), so
+the download only works while that site carries them. Installing from SD does not depend on it.
+
 ### Install from SD
 
 1. Download `orbitink-hyphenation-<version>.zip` from the

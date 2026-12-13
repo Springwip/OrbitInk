@@ -198,6 +198,44 @@ def scenario_sleep_sync_keeps_progress_reset() -> None:
         peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
 
 
+def scenario_sync_progress_reset_converges() -> None:
+    """The book's progress was reset in BookOrbit. A manual sync that applies the reset
+    tells the server this device is back at the start, so what it uploads afterwards is
+    shared again instead of held back behind the reset (the server keeps every upload of a
+    device to itself until that device has pushed the start of the book)."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][6]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+
+    try:
+        admin, file_id = web_session(manifest, seeded)
+        admin.reset_progress(file_id)
+        served = peer.get_progress(book_hash)
+        assert served.get("device_id") == "bookorbit-web" and float(served.get("percentage", 1)) == 0, \
+            f"the server does not serve the reset: {served}"
+
+        with sd_card(manifest) as fs:
+            # Further on than the reset, with no sync history: the choice screen, answered Apply.
+            fs.open_book(seeded, progress=(4, 0, 1))
+            output = sync(fs, "apply")
+            assert "Progress reset: start of the book confirmed to the server" in output, \
+                "applying the reset did not push the start of the book"
+            progress = read_progress_bin(fs.book_state_dir(LIBRARY / seeded["file"]) / "progress.bin")
+            assert progress is not None and progress["spine"] == 0, f"the reset was not applied: {progress}"
+
+            # Read on, then upload: the server shares it, the reset is done.
+            fs.open_book(seeded, progress=(3, 0, 1))
+            sync(fs, "upload")
+
+        remote = peer.get_progress(book_hash)
+        assert remote.get("device_id") == SIM_DEVICE_ID and float(remote.get("percentage", 0)) > 0.5, \
+            f"the upload after the reset was held back: {remote}"
+    finally:
+        peer.put_progress(book_hash, "/body/DocFragment[1]/body", 0.0)
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
 def scenario_sleep_sync_cancel() -> None:
     """A Power press during the sleep sync cancels it and wakes the device the way a
     power-button wake would."""

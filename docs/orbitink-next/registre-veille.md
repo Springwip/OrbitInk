@@ -20,7 +20,7 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | Source | Dépôt, branche | Dernière analyse | Point analysé |
 | --- | --- | --- | --- |
 | CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branche `feat-metalio-eink4plus`) | 12/12/2026 | jusqu'à 326ab3e, 63f1df6, fcb990c (11/12), ac4b53b (12/12) |
-| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 12/12/2026 | jusqu'à 9582f66 ; OrbitInk épingle 8e9bf29 |
+| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 12/12/2026 | jusqu'à 9582f66 ; OrbitInk épingle 9582f66 depuis la bêta.2 |
 | CrossInk | uxjulia/CrossInk, `main` et `development` | 12/12/2026 | `main` à v2.0.0 ; `development` jusqu'aux commits du 11/12 (2a1d32f8, 02d28a22) |
 | CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` | 12/12/2026 | v2.0.0+bookorbit.2 (01/12), entièrement intégré |
 | Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 12/12/2026 | v3.12.0 ; `main` jusqu'à 1cdf39a9 |
@@ -34,8 +34,8 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | Source | Commit d'origine | Changement | Cible | Intégration OrbitInk |
 | --- | --- | --- | --- | --- |
 | FreeInk SDK | 8e9bf29 | VCOM de l'A4 mesuré à la demande, plus d'attente de ~9 s au réveil | A4 | Épinglé sur toutes les branches |
-| FreeInk SDK | 96590be, 86852d5, ebbd3f5 (montée à 9582f66) | Forme d'onde des gris de l'A4 (gris foncé distinct du noir), API `imageGrayLevels()`, passe noire après nettoyage | A4 | Prévu en 0.1.0-beta.2 |
-| CrossPoint | 326ab3e | Tramage des images calé sur les gris réels de la dalle | les deux | Prévu en 0.1.0-beta.2, avec la montée du SDK |
+| FreeInk SDK | 96590be, 86852d5, ebbd3f5 (montée à 9582f66) | Forme d'onde des gris de l'A4 (gris foncé distinct du noir), API `imageGrayLevels()`, passe noire après nettoyage | A4 | Intégré sur develop pour 0.1.0-beta.2 (validé en simulateur et par les tests du pilote ; pas encore sur l'A4) |
+| CrossPoint | 326ab3e | Tramage des images calé sur les gris réels de la dalle | les deux | Adapté sur develop pour 0.1.0-beta.2 (profil Even d'OrbitInk : seuils aux milieux des gris mesurés, étiquette `_lv…` dans les noms de cache) |
 | CrossInk dev | acf0cc092 | Mise en page EPUB conservée après une recherche au dictionnaire | les deux | À porter |
 | CrossInk dev | bd824ecfe | Envois du transfert de fichiers plus fiables | les deux | À porter |
 | CrossInk dev | ff0c6d84b | Requêtes réseau des plugins bornées avant la veille | les deux | À porter (préféré à CrossPoint f97dfce70) |

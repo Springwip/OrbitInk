@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <string_view>
 
 // What BookOrbit Smart sync remembers of a book between two syncs, and the decision it
 // takes from it. Free of storage and network code so the rules can be tested on their
@@ -119,6 +120,17 @@ constexpr int pageOutOf(const Position& recorded, const int pageCount) {
 constexpr bool onlyRedated(const Position& remote, const Marker& marker) {
   return marker.hasPosition() && remote.spineIndex == marker.spineIndex &&
          remote.pageNumber - pageOutOf(marker.position(), remote.pageCount) <= PAGE_TOLERANCE;
+}
+
+// What BookOrbit serves while a progress reset made on the server (the book read again
+// from the start) waits for this device: the start of the book, 0 %, under the web
+// reader's id. Until the device itself pushes the start, the server records but holds
+// back every position it uploads for the book (koreader.service.ts, resolveResetHold).
+constexpr std::string_view RESET_DEVICE_ID = "bookorbit-web";
+constexpr std::string_view RESET_START_XPATH = "/body/DocFragment[1]/body";
+
+constexpr bool isServerReset(const std::string_view deviceId, const std::string_view progress, const float percentage) {
+  return deviceId == RESET_DEVICE_ID && progress == RESET_START_XPATH && percentage <= 0.0f;
 }
 
 enum class Decision : uint8_t {

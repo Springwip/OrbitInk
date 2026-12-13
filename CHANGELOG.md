@@ -42,6 +42,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- EEGO A4: dark gray now looks like dark gray instead of black. Images and covers are
+  dithered to the grays the screen really shows, and cached covers are converted again once
+  (FreeInk SDK 9582f66, after CrossPoint 326ab3e).
 - What's New shows once more after updating from beta.1 and describes beta.2: the Library by
   series, one look everywhere, clearer statistics, the BookOrbit and KOReader sync changes and the main fixes.
 - Releases are built by GitHub Actions from the exact commit they are tagged on, with a
@@ -92,6 +95,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- After a book's progress was reset in BookOrbit and the reset applied on the device, its
+  later positions stayed on the server unseen by your other readers. Applying the reset now
+  tells BookOrbit the device is back at the start, so they are shared again.
 - Hyphenation languages: tapping English or French (both built in) closed the list and
   left a blank screen that no key could leave. Both rows now stay inert and the list
   stays open. Since French hyphenation was built in, only one built-in row was inert.

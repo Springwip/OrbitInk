@@ -339,3 +339,5 @@ void HalDisplay::controllerIdle() {
   einkDisplay.controllerIdle();
 #endif
 }
+
+void HalDisplay::imageGrayLevels(uint8_t levels[4]) const { einkDisplay.imageGrayLevels(levels); }

@@ -1861,14 +1861,84 @@ TEST_F(LibraryBuilderTest, ServerSeriesFollowsMovesAndAnEmptyOneLetsTheEpubDecid
   EXPECT_EQ(seriesAtPath("/moved.epub"), "Server series");
   EXPECT_EQ(seriesAtPath("/b.epub"), "Epub series");
 
-  removeSeriesOverride("/moved.epub");
+  // Deleted, then another book (no series of its own) put at that path: it is not the
+  // recorded book, so the series is not its.
+  fake::add("/moved.epub", "another book", 2);
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_EQ(seriesAtPath("/moved.epub"), "");
 }
 
+// Deleting a book anywhere (on the device, the web portal, WebDAV, USB) and putting another one
+// at its path does not hand the new book the old one's series, and the entry is forgotten.
+TEST_F(LibraryBuilderTest, AnotherBookAtTheSamePathDoesNotInheritTheServerSeries) {
+  bookMetadata["/a.epub"].series = "Epub series";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_EQ(seriesAtPath("/a.epub"), "Server series");
+
+  fake::files.erase("/a.epub");
+  fake::add("/a.epub", "a different book", 2);
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+  SeriesOverrides overrides;
+  EXPECT_FALSE(overrides.load()) << "the entry for the deleted book should be gone";
+}
+
+// Same size, another file: the modification time tells them apart.
+TEST_F(LibraryBuilderTest, AnotherBookOfTheSameSizeDoesNotInheritTheServerSeries) {
+  bookMetadata["/a.epub"].series = "Epub series";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  fake::add("/a.epub", "book", 7);  // as many bytes as the recorded file, written later
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+}
+
+// The same book downloaded again (a new version, another size) is recorded again and stays in
+// its series.
+TEST_F(LibraryBuilderTest, ABookDownloadedAgainKeepsItsServerSeries) {
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_EQ(seriesAtPath("/a.epub"), "Server series");
+  fake::add("/a.epub", "the same book, a newer and longer version", 9);
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+}
+
+TEST_F(LibraryBuilderTest, ServerSeriesIsOnlyRecordedForABookOnTheCard) {
+  EXPECT_FALSE(setSeriesOverride("/missing.epub", "Server series", "1"));
+  EXPECT_FALSE(fake::files.count("/.crosspoint/library_series.bin"));
+}
+
+// A book in no series that had none writes nothing: a batch download of such books costs no
+// rewrite of the list.
+TEST_F(LibraryBuilderTest, ABookWithoutServerSeriesWritesNothing) {
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "", ""));
+  EXPECT_FALSE(fake::files.count("/.crosspoint/library_series.bin"));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Server series", "2"));
+  ASSERT_TRUE(fake::files.count("/.crosspoint/library_series.bin"));
+  // Every write goes through a temporary file renamed over the list: a new node.
+  const auto before = fake::files["/.crosspoint/library_series.bin"];
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "", ""));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Server series", "2"));  // unchanged
+  EXPECT_EQ(fake::files["/.crosspoint/library_series.bin"], before);
+  EXPECT_FALSE(fake::files.count("/.crosspoint/library_series.tmp"));
+}
+
+TEST_F(LibraryBuilderTest, ABatchOfServerSeriesIsRecordedAtOnce) {
+  fake::add("/c.epub");
+  const SeriesOverride batch[] = {
+      {"/a.epub", "Server series", "1"}, {"/b.epub", "", ""}, {"/c.epub", "Server series", "3"}};
+  ASSERT_TRUE(setSeriesOverrides(batch, 3));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+  EXPECT_EQ(seriesAtPath("/b.epub"), "");
+  EXPECT_EQ(seriesAtPath("/c.epub"), "Server series");
+}
+
 TEST_F(LibraryBuilderTest, DamagedServerSeriesListIsIgnored) {
   bookMetadata["/a.epub"].series = "Epub series";
-  fake::add("/.crosspoint/library_series.bin", "LSO1\x05\x00\xff\xff");
+  fake::add("/.crosspoint/library_series.bin", "LSO3\x05\x00\xff\xff");
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
   // A new entry replaces the damaged list rather than failing on it.

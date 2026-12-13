@@ -1,4 +1,5 @@
 #include <Arduino.h>
+#include <BitmapHelpers.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
 #include <FilePublication.h>
@@ -1644,6 +1645,12 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   display.begin();
 #else
   display.begin(seamless);
+  {
+    // Images dither to the gray levels this panel shows (BitmapHelpers.h).
+    uint8_t levels[4];
+    display.imageGrayLevels(levels);
+    setPanelGrayLevels(levels);
+  }
 #endif
   renderer.begin();
   renderer.setViewableInsets(HalScreenCalibration::load());

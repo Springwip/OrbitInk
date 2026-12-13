@@ -134,14 +134,38 @@ std::string destination(const BookOrbitBookDetail& detail, const BookOrbitCatalo
                                                  detail.author);
 }
 
-void rememberSeries(const BookOrbitBookDetail& detail, const std::string& path) {
-  // Before the transfer: a failed download leaves an entry for a path with no book, which the
-  // Library never meets; the next download of the book rewrites it.
-  if (!library::setSeriesOverride(path, detail.series, detail.seriesIndex)) {
-    LOG_ERR("BookOrbit", "Series of book %lld not kept; the Library shows the EPUB's",
-            static_cast<long long>(detail.id));
+void rememberSeries(const std::string& series, const std::string& volume, const std::string& path) {
+  // Once the book is on the card: the entry holds the file's size, so another book put at
+  // that path later does not inherit the series. Nothing is written for a book in no series
+  // that had none.
+  if (!library::setSeriesOverride(path, series, volume)) {
+    LOG_ERR("BookOrbit", "Series of %s not kept; the Library shows the EPUB's", path.c_str());
   }
   // A book already on the card is not downloaded again, so nothing else tells the Library.
+  library::invalidateLibraryIndex();
+}
+
+void SeriesBatch::add(const BookOrbitBookDetail& detail, const std::string& path) {
+  if (!entries_) {
+    entries_ = makeUniqueNoThrow<library::SeriesOverride[]>(CAPACITY);
+    if (!entries_) {
+      LOG_ERR("BookOrbit", "No memory to batch series; recording %s alone", path.c_str());
+      rememberSeries(detail.series, detail.seriesIndex, path);
+      return;
+    }
+  }
+  if (count_ == CAPACITY) flush();
+  entries_[count_++] = {path, detail.series, detail.seriesIndex};
+}
+
+void SeriesBatch::flush() {
+  if (count_ == 0) return;
+  if (!library::setSeriesOverrides(entries_.get(), count_)) {
+    LOG_ERR("BookOrbit", "Series of %u downloaded books not all kept; the Library shows the EPUBs'",
+            static_cast<unsigned>(count_));
+  }
+  for (size_t i = 0; i < count_; ++i) entries_[i] = library::SeriesOverride{};
+  count_ = 0;
   library::invalidateLibraryIndex();
 }
 

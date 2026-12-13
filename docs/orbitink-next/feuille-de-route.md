@@ -325,6 +325,9 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
    - séries et continuité de lecture, avec l'étude du code séries de Matcha Reader (lot S3) ;
    - un thème OrbitInk unique, par fusion des anciennes classes (option C du nettoyage, voir section 11) ;
    - les tests encore absents de la CI ;
+   - les packs de césure hébergés et signés par OrbitInk, qui ne dépendront plus du site ni de
+     la clé de CrossInk BookOrbit (décision du coordinateur du 13/12, 22:11Z ; en bêta.2, cette
+     dépendance figure dans les limites connues) ;
    - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis

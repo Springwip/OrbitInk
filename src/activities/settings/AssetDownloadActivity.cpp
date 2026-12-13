@@ -21,10 +21,11 @@
 #include "network/HttpDownloader.h"
 #include "util/StringUtils.h"
 
-// This fork's release workflows publish its hyphenation packs to
-// its own GitHub Pages site (scripts/export_pages_language_assets.py); upstream's
-// host only carries packs for upstream's key set. CROSSINK_ASSET_BASE_URL still
-// overrides it at build time. Catalog data cannot select a host or redirect.
+// Hyphenation packs still come from CrossInk BookOrbit's GitHub Pages site, listed in a
+// catalog verified with that project's signing key: OrbitInk does not host or sign its own
+// yet (0.1.0-beta.3; known limitation of 0.1.0-beta.2, docs/languages.md).
+// CROSSINK_ASSET_BASE_URL overrides the host at build time. Catalog data cannot select a
+// host or redirect.
 #ifndef ASSET_DOWNLOAD_BASE_URL
 #define ASSET_DOWNLOAD_BASE_URL "https://agosez.github.io/CrossInk-Bookorbit/assets/"
 #endif
