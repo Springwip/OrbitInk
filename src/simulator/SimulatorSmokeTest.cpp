@@ -9522,7 +9522,9 @@ class SimulatorSmokeTest {
           scriptIndex = 0;
           inputCompletionStep = SmokeStep::Done;
           inputScript.push_back(render("Sync settings", 100));
-          for (int i = 0; i < 3; ++i) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+          // The first Down only shows the focus (opened without a button press), then three
+          // reach Server Type.
+          for (int i = 0; i < 4; ++i) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
           addTap(MappedInputManager::Button::Confirm);
           inputScript.push_back(render("Sync server types", 200));
           step = SmokeStep::ReaderInput;
@@ -9608,7 +9610,9 @@ class SimulatorSmokeTest {
             }
             activityManager.replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
             inputScript.push_back(render("Sync Server settings", 10));
-            // Up wraps to Send Metadata, then Document Matching.
+            // Opened without a button press, no row is highlighted (R3): the first Up only shows
+            // the focus. Then Up wraps to Send Metadata, then Document Matching.
+            addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
             addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
             addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
             addTap(MappedInputManager::Button::Confirm);
