@@ -179,7 +179,7 @@ bool isWebSettingAvailable(const SettingInfo& setting) {
     return false;
   }
 
-  if (setting.nameId == StrId::STR_MENU_NAVIGATION && !deviceHasFrontButtons()) {
+  if (setting.nameId == StrId::STR_MENU_NAVIGATION) {
     return false;
   }
 
@@ -520,7 +520,6 @@ void CrossPointWebServer::begin() {
   });
 
   // OPDS server endpoints
-#if CROSSINK_APP_CAP_OPDS
   // Without OPDS these answer 404, and the web settings page leaves its OPDS card out.
   server->on("/api/opds", HTTP_GET, [this] { handleGetOpdsServers(); });
   server->on("/api/opds", HTTP_POST, [this] {
@@ -529,7 +528,6 @@ void CrossPointWebServer::begin() {
   server->on("/api/opds/delete", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleDeleteOpdsServer();
   });
-#endif
 
   // Wi-Fi credential endpoints
   server->on("/api/wifi", HTTP_GET, [this] { handleGetWifiNetworks(); });
@@ -2821,11 +2819,7 @@ void CrossPointWebServer::handleFontList() const {
     yield();
   }
 
-#if CROSSINK_SCALABLE_FONTS
   json.append("],\"ttfSupported\":true,\"maxFamilies\":");
-#else
-  json.append("],\"ttfSupported\":false,\"maxFamilies\":");
-#endif
   json.appendUnsigned(SdCardFontRegistry::MAX_SD_FAMILIES);
   json.append("}");
   json.flush();
@@ -2910,7 +2904,6 @@ void CrossPointWebServer::handleFontUploadData() {
 
       // Validate the complete file after closing it; multipart chunks may
       // split the signature at any byte boundary.
-#if CROSSINK_SCALABLE_FONTS
       const auto& path = fontUpload.filePath;
       if (fontfiles::isScalable(path.c_str()) &&
           fontUpload.bytesWritten + fontUpload.bufferPos + upload.currentSize > 2 * 1024 * 1024) {
@@ -2918,7 +2911,6 @@ void CrossPointWebServer::handleFontUploadData() {
         LOG_ERR("WEB", "Scalable font exceeds 2 MiB limit");
         break;
       }
-#endif
 
       // Buffer writes for efficiency
       size_t remaining = upload.currentSize;

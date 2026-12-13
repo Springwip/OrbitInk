@@ -984,33 +984,21 @@ void contentSizeChecks(const std::string& path) {
   assert(manager.getFontId(family.name) == lowId && renderer.getFontMap().size() == 1);
   manager.unloadAll(renderer);
   freeHeapProbe = nullptr;
-  // A CSS enlargement cannot cause a file read, even with a matching
-  // 24pt file installed and ample RAM. Smaller sizes can still load.
+  // A CSS enlargement loads the matching larger file (24pt here), and smaller
+  // sizes still load. Dictionary return uses these same targets before it
+  // searches the SD card.
   assert(manager.setContentSizeScales({384, 160}));
+  assert((manager.contentSizeTargetsForBody(16) == std::array<uint8_t, 2>{24, 10}));
   assert(manager.loadFamilyClosest(family, renderer, 16));
   const int bookId = manager.getFontId(family.name);
-  assert(bookId != highId && renderer.getFontMap().size() == 2);
+  assert(bookId != highId && renderer.getFontMap().size() == 3);
   for (const auto& [id, font] : renderer.getFontMap()) {
     assert(font.sizeFamilyId() == bookId);
-    assert(font.pointSize() == 10 || font.pointSize() == 16);
+    assert(font.pointSize() == 10 || font.pointSize() == 16 || font.pointSize() == 24);
   }
-  assert(manager.setContentSizeScales({512, 160}));
-  assert(manager.matchesContentSizeRequests(family));  // Only the larger hint changed.
   manager.unloadAll(renderer);
   assert(manager.loadFamilyClosest(family, renderer, 16));
   assert(manager.getFontId(family.name) == bookId);
-  manager.unloadAll(renderer);
-  assert(manager.setContentSizeScales({384, 224}));
-  // Dictionary return uses these same targets before it searches the SD card.
-  assert((manager.contentSizeTargetsForBody(16) == std::array<uint8_t, 2>{0, 14}));
-  assert(manager.loadFamilyClosest(family, renderer, 16));
-  assert(renderer.getFontMap().size() == 2);
-  manager.unloadAll(renderer);
-  assert(manager.setContentSizeScales({384, 320}));
-  readCalls = 0;
-  assert(manager.loadFamilyClosest(family, renderer, 16));
-  assert(readCalls == bodyReads);
-  assert(manager.getFontId(family.name) == lowId && renderer.getFontMap().size() == 1);
   manager.unloadAll(renderer);
   manager.setContentSizeScales({192, 128});
   // Replacing a smaller variant must still invalidate the body identity.

@@ -150,21 +150,17 @@ struct AssetDownloadSmokeTest {
   }
   bool inputTick() {
     if (inputPhase == 1) {
-#if CROSSINK_APP_CAP_TOUCH
       if (touching)
         mappedInputManager.simulatorInjectTouchDown(touchX, touchY);
       else
-#endif
         mappedInputManager.simulatorInjectPress(button);
       inputPhase = 2;
       return true;
     }
     if (inputPhase == 2) {
-#if CROSSINK_APP_CAP_TOUCH
       if (touching)
         mappedInputManager.simulatorInjectTouchRelease(touchX, touchY);
       else
-#endif
         mappedInputManager.simulatorInjectRelease(button);
       touching = false;
       inputPhase = 0;

@@ -193,9 +193,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   ReaderDrawerCatalog catalog{};
   auto& font = catalog[static_cast<size_t>(ReaderDrawerTab::Font)];
   font.add(ReaderDrawerCatalogItem::ReaderFont);
-#if CROSSINK_SCALABLE_FONTS
   font.add(ReaderDrawerCatalogItem::PublisherFonts);
-#endif
   font.add(ReaderDrawerCatalogItem::DictionaryFont);
   font.add(ReaderDrawerCatalogItem::Spacing);
   font.add(ReaderDrawerCatalogItem::TextAa);
@@ -252,9 +250,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   auto& settings = catalog[static_cast<size_t>(ReaderDrawerTab::Settings)];
   settings.add(ReaderDrawerCatalogItem::StatusBar);
   settings.add(ReaderDrawerCatalogItem::Controls);
-#if CROSSINK_APP_CAP_TOUCH
   if (!available.buttonDevice) settings.add(ReaderDrawerCatalogItem::BookWordHoldAction);
-#endif
   settings.add(ReaderDrawerCatalogItem::BookDictionary);
   settings.add(ReaderDrawerCatalogItem::RenderMode);
   settings.add(ReaderDrawerCatalogItem::IndexingMethod);
@@ -277,23 +273,10 @@ constexpr bool readerDrawerPreviewsEnum(const ReaderDrawerCatalogItem row) {
          row == ReaderDrawerCatalogItem::RuledLines;
 }
 
-// Only settings with an existing live text preview reserve sample space.
-constexpr bool readerDrawerShowsSamplePreview(const ReaderDrawerPane pane, const ReaderDrawerTab tab,
-                                              const ReaderDrawerCatalogItem option) {
-  return (pane == ReaderDrawerPane::Root && tab == ReaderDrawerTab::Font) || pane == ReaderDrawerPane::ReaderFont ||
-         pane == ReaderDrawerPane::FontFamily || pane == ReaderDrawerPane::CharacterSpacing ||
-         pane == ReaderDrawerPane::Spacing || pane == ReaderDrawerPane::Margins ||
-         (pane == ReaderDrawerPane::EnumOptions && readerDrawerPreviewsEnum(option));
-}
-
 constexpr bool readerDrawerSliderPreviewsText(const ReaderDrawerPane pane) {
   return pane == ReaderDrawerPane::CharacterSpacing || pane == ReaderDrawerPane::Spacing ||
          pane == ReaderDrawerPane::Margins;
 }
-
-// A landscape body is too short to stack a readable sample above the controls,
-// so every preview pane puts the sample in a full-height column beside them.
-constexpr bool readerDrawerSamplePreviewBesideControls(const bool landscape) { return landscape; }
 
 constexpr bool shouldRenderReaderDrawerAntiAliasing(const bool previewRendered, const bool textAntiAliasing,
                                                     const bool foregroundBlack) {

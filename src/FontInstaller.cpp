@@ -2,12 +2,10 @@
 
 #include <FontFileTypes.h>
 #include <FsHelpers.h>
+#include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <SdCardFontSystem.h>
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
-#endif
 
 #include <cctype>
 #include <cstring>
@@ -21,7 +19,6 @@ bool isSafeFontPathChar(const char c) {
   return static_cast<unsigned char>(c) >= 0x80 || std::isalnum(static_cast<unsigned char>(c)) || c == '-' || c == '_' ||
          c == ' ' || c == '.' || c == '(' || c == ')';
 }
-#if CROSSINK_SCALABLE_FONTS
 // Match discovery names: folder names for grouped scalable fonts, metadata for loose files.
 // Scan skipped duplicate styles too, so they cannot reappear after deletion.
 bool deleteScalableFamily(const char* path, const char* family, const char* folderName = nullptr) {
@@ -59,7 +56,6 @@ bool deleteScalableFamily(const char* path, const char* family, const char* fold
     }
   }
 }
-#endif
 }  // namespace
 
 bool FontInstaller::isValidFamilyName(const char* name) {
@@ -115,7 +111,6 @@ void FontInstaller::buildFontPath(const char* family, const char* filename, char
 FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
   if (!isValidFamilyName(familyName)) return Error::INVALID_FAMILY_NAME;
   sdFontSystem.markRegistryDirty();
-#if CROSSINK_SCALABLE_FONTS
   if (registry_.lastDiscoveryFailed()) return Error::SD_WRITE_ERROR;
   const auto* scalable = registry_.findSummary(familyName);
   if (scalable && scalable->isScalable()) {
@@ -132,7 +127,6 @@ FontInstaller::Error FontInstaller::deleteFamily(const char* familyName) {
     }
     return Error::OK;
   }
-#endif
   // A family may exist in either root (or, edge case, both). Remove from both.
   const char* roots[] = {SdCardFontRegistry::FONTS_DIR_HIDDEN, SdCardFontRegistry::FONTS_DIR_VISIBLE};
   bool removedAny = false;

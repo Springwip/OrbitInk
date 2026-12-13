@@ -106,17 +106,18 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   const auto& font = minimal[static_cast<size_t>(ReaderDrawerTab::Font)];
 #if FREEINK_DEVICE_EEGO_A4
   constexpr int extraToneRow = 1;
-  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TwoToneTextAa);
+  EXPECT_EQ(font.items[5], ReaderDrawerCatalogItem::TwoToneTextAa);
 #else
   constexpr int extraToneRow = 0;
 #endif
-  EXPECT_EQ(font.count, 8 + extraToneRow);
-  EXPECT_EQ(font.items[3], ReaderDrawerCatalogItem::TextAa);
+  EXPECT_EQ(font.count, 9 + extraToneRow);
   EXPECT_EQ(font.items[0], ReaderDrawerCatalogItem::ReaderFont);
-  EXPECT_EQ(font.items[4 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
-  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::Focus);
-  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
-  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
+  EXPECT_EQ(font.items[1], ReaderDrawerCatalogItem::PublisherFonts);
+  EXPECT_EQ(font.items[4], ReaderDrawerCatalogItem::TextAa);
+  EXPECT_EQ(font.items[5 + extraToneRow], ReaderDrawerCatalogItem::TextDarkness);
+  EXPECT_EQ(font.items[6 + extraToneRow], ReaderDrawerCatalogItem::Focus);
+  EXPECT_EQ(font.items[7 + extraToneRow], ReaderDrawerCatalogItem::GuideDots);
+  EXPECT_EQ(font.items[8 + extraToneRow], ReaderDrawerCatalogItem::RuledLines);
 
   const auto& layout = minimal[static_cast<size_t>(ReaderDrawerTab::Layout)];
   EXPECT_EQ(layout.count, 9);
@@ -165,12 +166,13 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   EXPECT_EQ(location.items[6], ReaderDrawerCatalogItem::DisplayQr);
 
   const auto& settings = complete[static_cast<size_t>(ReaderDrawerTab::Settings)];
-  EXPECT_EQ(settings.count, 11);
+  EXPECT_EQ(settings.count, 12);
   EXPECT_EQ(settings.items[0], ReaderDrawerCatalogItem::StatusBar);
   EXPECT_EQ(settings.items[1], ReaderDrawerCatalogItem::Controls);
-  EXPECT_EQ(settings.items[6], ReaderDrawerCatalogItem::TrackBookStats);
-  EXPECT_EQ(settings.items[7], ReaderDrawerCatalogItem::ResetReadingPace);
-  EXPECT_EQ(settings.items[10], ReaderDrawerCatalogItem::ResetBookReaderSettings);
+  EXPECT_EQ(settings.items[2], ReaderDrawerCatalogItem::BookWordHoldAction);
+  EXPECT_EQ(settings.items[7], ReaderDrawerCatalogItem::TrackBookStats);
+  EXPECT_EQ(settings.items[8], ReaderDrawerCatalogItem::ResetReadingPace);
+  EXPECT_EQ(settings.items[11], ReaderDrawerCatalogItem::ResetBookReaderSettings);
 }
 
 TEST(ReaderDrawerModel, StatsRowsFollowGlobalAndBookTrackingChoices) {
@@ -331,22 +333,6 @@ TEST(PendingOverlayResume, ConsumptionIsOneShot) {
   EXPECT_FALSE(consumePendingOverlayResumeOnce(stored, second));
 }
 
-TEST(ReaderDrawerModel, SamplePreviewCoversLiveTextSettingsOnly) {
-  using Pane = ReaderDrawerPane;
-  using Tab = ReaderDrawerTab;
-  using Row = ReaderDrawerCatalogItem;
-  EXPECT_TRUE(readerDrawerShowsSamplePreview(Pane::Root, Tab::Font, Row::FontSize));
-  for (const auto pane : {Pane::ReaderFont, Pane::FontFamily, Pane::Spacing, Pane::Margins})
-    EXPECT_TRUE(readerDrawerShowsSamplePreview(pane, Tab::Layout, Row::FontSize));
-  for (const auto row : {Row::FontSize, Row::Alignment, Row::RuledLines})
-    EXPECT_TRUE(readerDrawerShowsSamplePreview(Pane::EnumOptions, Tab::Layout, row));
-  for (const auto tab : {Tab::Layout, Tab::More, Tab::Location, Tab::Settings})
-    EXPECT_FALSE(readerDrawerShowsSamplePreview(Pane::Root, tab, Row::FontSize));
-  for (const auto row : {Row::Orientation, Row::DictionaryFontFamily, Row::DictionaryFontSize, Row::Images})
-    EXPECT_FALSE(readerDrawerShowsSamplePreview(Pane::EnumOptions, Tab::Layout, row));
-  EXPECT_FALSE(readerDrawerShowsSamplePreview(Pane::DictionaryFont, Tab::Font, Row::FontSize));
-}
-
 TEST(PendingOverlayResume, FileBrowserReturnPreservesLargeListPosition) {
   PendingOverlayResume stored;
   stored.origin = PendingOverlayOrigin::FileBrowser;
@@ -364,14 +350,7 @@ TEST(PendingOverlayResume, FileBrowserReturnPreservesLargeListPosition) {
   EXPECT_TRUE(stored.fileBrowserPath.empty());
 }
 
-TEST(ReaderDrawerModel, LandscapePreviewPanesPlaceSamplePreviewBesideControls) {
-  EXPECT_TRUE(readerDrawerSamplePreviewBesideControls(true));
-  EXPECT_FALSE(readerDrawerSamplePreviewBesideControls(false));
-}
-
-TEST(ReaderDrawerModelTest, CharacterSpacingReservesPreviewAndUsesSliderInput) {
+TEST(ReaderDrawerModelTest, CharacterSpacingUsesSliderInput) {
   EXPECT_TRUE(readerDrawerStepChangesSettings(ReaderDrawerPane::CharacterSpacing));
-  EXPECT_TRUE(readerDrawerShowsSamplePreview(ReaderDrawerPane::CharacterSpacing, ReaderDrawerTab::Font,
-                                             ReaderDrawerCatalogItem::CharacterSpacing));
   EXPECT_TRUE(readerDrawerSliderPreviewsText(ReaderDrawerPane::CharacterSpacing));
 }

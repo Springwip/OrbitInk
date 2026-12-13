@@ -18,12 +18,10 @@
 #include "CrossPointSettings.h"
 #include "EpubReaderMenuModel.h"
 #include "TouchReaderPreviewModel.h"
-#include "activities/Activity.h"
-#include "util/ButtonNavigator.h"
-#if CROSSINK_SCALABLE_FONTS
 #include "TtfRenderProfileStore.h"
+#include "activities/Activity.h"
 #include "components/OptionPopup.h"
-#endif
+#include "util/ButtonNavigator.h"
 
 class EpubReaderDrawerActivity final : public Activity {
  public:
@@ -50,8 +48,7 @@ class EpubReaderDrawerActivity final : public Activity {
       GlobalSettingsEditCallback endGlobalSettingsEditCallback = nullptr, void* endGlobalSettingsEditContext = nullptr,
       const char* dictionaryFontFamilyName = nullptr, uint8_t dictionaryFontPointSize = 0,
       bool hasDictionaryFontOverride = false, DictionaryFontChangedCallback dictionaryFontChangedCallback = nullptr,
-      void* dictionaryFontChangedContext = nullptr,
-      ReaderDrawerState initialState = initialReaderDrawerState(CROSSINK_APP_CAP_TOUCH),
+      void* dictionaryFontChangedContext = nullptr, ReaderDrawerState initialState = initialReaderDrawerState(true),
       std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr);
 
   using SaveBookWordHoldAction = bool (*)(void* ctx, uint8_t action);
@@ -63,13 +60,11 @@ class EpubReaderDrawerActivity final : public Activity {
 
   // Button menu only: shown under the book title. Set before the activity starts.
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
-#if CROSSINK_SCALABLE_FONTS
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
     publisherBodyFontProbe = probe;
     publisherBodyFontContext = context;
   }
-#endif
 
 #ifdef SIMULATOR
   friend struct ReaderDrawerLayoutSmokeTest;
@@ -89,12 +84,8 @@ class EpubReaderDrawerActivity final : public Activity {
   // A dirty preview can rebuild the page area itself; after a TTF ID change,
   // an unavailable text snapshot is replaced with a safe blank background.
   bool requiresFreshBackdrop() const override {
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
-    return false;  // The full-screen menu paints every pixel itself.
-#else
     return readerDrawerNeedsExternalBackdrop(previewDirty, previewModel && previewModel->valid(),
                                              previewFontMetricsChanged);
-#endif
   }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
   bool allowGlobalHomeGesture() const override { return true; }
@@ -128,7 +119,6 @@ class EpubReaderDrawerActivity final : public Activity {
   // Touch devices use the reader's current-page preview instead.
   std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel;
   bool previewUnavailable = false;
-  freeink::ui::Rect samplePreviewBounds{};
   // Centipercent (0-10000, hundredths of a percent) so the keypad can type a decimal
   // destination; 1.00% is 100 here.
   int percent = 0;
@@ -143,14 +133,12 @@ class EpubReaderDrawerActivity final : public Activity {
   const bool chapterPageCountEstimated = false;
   const uint32_t stablePageSeed = 0;
   std::string chapterTitle;
-#if CROSSINK_SCALABLE_FONTS
   uint32_t publisherBodyFontFamily = 0;
   PublisherBodyFontProbe publisherBodyFontProbe = nullptr;
   void* publisherBodyFontContext = nullptr;
   char publisherBodyFontName[64] = {};
   bool publisherBodyFontNameResolved = false;
   void resolvePublisherBodyFontName();
-#endif
   bool publisherBodyFontActive() const;
   // Touch uses the Percent keypad directly. Button devices start on the slider
   // and can open this keypad by holding Confirm, as in the old selector.
@@ -274,11 +262,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool handleR3ButtonInput();
   int r3PanelTop() const;
   void drawButtonBookHeader();
-  bool showsSamplePreview() const;
-  bool showsSamplePreviewAaNote(const ReaderSettingsDraft& settings) const;
-  bool samplePreviewBesideControls() const;
   void renderPreviewUnavailable();
-  void renderSamplePreviewText(const ReaderSettingsDraft& settings, int fontId);
   void buildTabBar(UiApp::ScreenType& screen, freeink::ui::Rect rect, bool drawBottomRule);
   void buildPaneHeader(UiApp::ScreenType& screen);
   void buildRows(UiApp::ScreenType& screen);
@@ -348,7 +332,6 @@ class EpubReaderDrawerActivity final : public Activity {
   void renderPreviewText(const ReaderSettingsDraft& previewSettings, int previewFontId);
   void discoverFonts();
   void refreshTtfRenderingRow();
-#if CROSSINK_SCALABLE_FONTS
   OptionPopup ttfResetPopup;
   TtfRenderProfile ttfRenderProfile{};
   TtfRenderProfile initialTtfRenderProfile{};
@@ -358,7 +341,6 @@ class EpubReaderDrawerActivity final : public Activity {
   void showTtfRenderingOptions(RowId row);
   bool saveTtfRenderingProfile();
   void finishTtfRenderingEdit();
-#endif
   void discoverDictionaries();
   bool saveBookDictionary(const std::string& path);
   const char* rowLabel(RowId row) const;

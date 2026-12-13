@@ -1,17 +1,13 @@
 #pragma once
 
 #include <AppCapabilities.h>
-#include <I18n.h>
-
-#include <cstddef>
-#include <memory>
-
-#if CROSSINK_APP_CAP_TOUCH
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <I18n.h>
 
 #include <atomic>
-#endif
+#include <cstddef>
+#include <memory>
 
 #include "IntervalSelectionLayout.h"
 #include "MappedInputManager.h"
@@ -81,7 +77,6 @@ class IntervalSelectionActivity final : public Activity {
   bool draggingBar = false;
   ButtonNavigator buttonNavigator;
 
-#if CROSSINK_APP_CAP_TOUCH
   using UiApp = freeink::ui::FreeInkApp<8, 3>;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
@@ -97,7 +92,6 @@ class IntervalSelectionActivity final : public Activity {
   static void onStepEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildSliderScreen(UiApp::ScreenType& screen);
   void formatEndpoint(int endpoint, char* buf, size_t len) const;
-#endif
   Rect pickerHeaderRect() const;
   Rect legacyBarRect() const;
   IntervalSelectionLayout legacyLayout() const;

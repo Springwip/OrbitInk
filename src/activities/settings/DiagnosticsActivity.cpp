@@ -118,14 +118,12 @@ void DiagnosticsActivity::loop() {
   if (handleR3Input()) return;
   if (uiReady) {
     auto input = touchSnapshotFrom(mappedInput);
-#if CROSSINK_APP_CAP_TOUCH
     if (mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None) {
       input.touchPressed = false;
       input.touchReleased = true;
       input.touchX = -1;
       input.touchY = -1;
     }
-#endif
     if (input.touchPressed || input.touchReleased) {
       const bool wasTouchActive = app.touchActive();
       const auto event = app.route(input);

@@ -143,7 +143,6 @@ struct PluginCatalogSmokeTest {
         require(home.getMenuItemCount() == 7, "OPDS still occupies a Home row");
       }
       capture(home, "home-all-actions");
-#if CROSSINK_APP_CAP_TOUCH
       bool settingsVisible = false;
       {
         RenderLock lock;
@@ -157,7 +156,6 @@ struct PluginCatalogSmokeTest {
           }
       }
       require(settingsVisible, "Settings missing from first Home page");
-#endif
       // Two servers exercise the existing picker without making a network request.
       if (OPDS_STORE.getCount() < 2)
         require(OPDS_STORE.addServer({"Second OPDS", "https://second.example.invalid"}), "Second OPDS fixture");
@@ -193,7 +191,6 @@ struct PluginCatalogSmokeTest {
         mappedInputManager.simulatorClearInputFrame();
         phase = -5;
       } else {
-#if CROSSINK_APP_CAP_TOUCH
         capture(menu, "file-transfer");
         freeink::ui::Interaction hit;
         bool found = false;
@@ -217,10 +214,6 @@ struct PluginCatalogSmokeTest {
         menu.loop();
         mappedInputManager.simulatorClearInputFrame();
         phase = -10;
-#else
-        activityManager.goHome(HomeMenuItem::FILE_TRANSFER);
-        phase = 0;
-#endif
       }
       return;
     }
@@ -384,9 +377,7 @@ struct PluginCatalogSmokeTest {
           home.loop();
         }
         mappedInputManager.simulatorClearInputFrame();
-      }
-#if CROSSINK_APP_CAP_TOUCH
-      else {
+      } else {
         int tapX = -1, tapY = -1;
         {
           RenderLock lock;
@@ -417,7 +408,6 @@ struct PluginCatalogSmokeTest {
         }
         mappedInputManager.simulatorClearInputFrame();
       }
-#endif
       phase = -2;
       return;
     }
@@ -642,7 +632,6 @@ struct PluginCatalogSmokeTest {
         std::string token;
         require(pluginhttp::loadTokenFromFile("/plugins/json/token.json", "access_token", token) && token == "old",
                 "oversized token replaced previous value");
-#if CROSSINK_APP_CAP_TOUCH
         // Exercise the published touch target, then the normal main-loop download.
         freeink::ui::Interaction hit;
         bool found = false;
@@ -666,12 +655,6 @@ struct PluginCatalogSmokeTest {
         mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
         activity.loop();
         mappedInputManager.simulatorClearInputFrame();
-#else
-        {
-          RenderLock lock;
-          activity.downloadItem(0);
-        }
-#endif
         ++phase;
         break;
       }

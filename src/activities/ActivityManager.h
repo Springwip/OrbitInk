@@ -30,7 +30,6 @@ class Activity;  // forward declaration
 struct BookOrbitCatalogLink;
 class RenderLock;  // forward declaration
 
-#if CROSSINK_APP_CAP_TOUCH
 struct LiveLightSwipeState {
   Activity* owner = nullptr;
   bool tracking = false;
@@ -50,7 +49,6 @@ struct LiveLightSwipeState {
   bool vertical = false;
   uint8_t initialValue = 0;
 };
-#endif
 
 enum class RequestUpdateResult { Rendered, Rejected };
 enum class HomeMenuItem { NONE, FILE_BROWSER, LIBRARY, BOOKORBIT_BROWSER, FILE_TRANSFER, SETTINGS_MENU, PLUGINS };
@@ -77,10 +75,8 @@ class ActivityManager {
   MappedInputManager& mappedInput;
   std::vector<std::unique_ptr<Activity>> stackActivities;
   std::unique_ptr<Activity> currentActivity;
-#if CROSSINK_APP_CAP_TOUCH
   LiveLightSwipeState edgeLightSwipe;
   LiveLightSwipeState twoFingerLightSwipe;
-#endif
 
   void exitActivity(const RenderLock& lock);
   // Apply navigation and render requests without polling the outgoing activity.
@@ -127,9 +123,7 @@ class ActivityManager {
   unsigned long perfEnterMs = 0;
   bool perfFirstFramePending = false;
 #endif
-#if CROSSINK_APP_CAP_TOUCH
   bool touchHardwareAvailable = false;
-#endif
   void enterCurrentActivity();
   static void renderTaskTrampoline(void* param);
   [[noreturn]] virtual void renderTaskLoop();

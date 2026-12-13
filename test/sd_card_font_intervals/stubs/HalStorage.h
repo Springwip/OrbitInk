@@ -21,7 +21,19 @@ class HalFile {
   FILE* file_ = nullptr;
 
  public:
+  HalFile() = default;
+  HalFile(const HalFile&) = delete;
+  HalFile& operator=(const HalFile&) = delete;
+  HalFile(HalFile&& other) noexcept : file_(std::exchange(other.file_, nullptr)) {}
+  HalFile& operator=(HalFile&& other) noexcept {
+    close();
+    file_ = std::exchange(other.file_, nullptr);
+    return *this;
+  }
   ~HalFile() { close(); }
+  explicit operator bool() const { return file_ != nullptr; }
+  bool allocationFailed() const { return false; }
+  size_t size() const { return fileSize(); }
   bool open(const char* path) {
     close();
     if (failOpen || (enforceSingleReader && openFiles != 0)) return false;
@@ -55,4 +67,10 @@ class HalFile {
 };
 inline struct {
   bool openFileForRead(const char*, const char* path, HalFile& file) { return file.open(path); }
+  // HalScalableFont's file loader (scalable SD fonts); this suite only uses .cpfont files.
+  HalFile open(const char* path) {
+    HalFile file;
+    file.open(path);
+    return file;
+  }
 } Storage;

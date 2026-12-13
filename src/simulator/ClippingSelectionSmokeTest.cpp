@@ -1,4 +1,4 @@
-#if defined(SIMULATOR) && CROSSINK_APP_CAP_TOUCH
+#if defined(SIMULATOR)
 #include "ClippingSelectionSmokeTest.h"
 
 #include <Arduino.h>

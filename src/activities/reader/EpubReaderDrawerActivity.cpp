@@ -19,6 +19,7 @@
 #include <cstring>
 #include <iterator>
 
+#include "BookFontSystem.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
@@ -31,11 +32,7 @@
 #include "StablePageSelectionModel.h"
 #include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
-#include "util/ImageDisplayMode.h"
-#if CROSSINK_SCALABLE_FONTS
-#include "BookFontSystem.h"
 #include "activities/settings/TtfRenderOptionsActivity.h"
-#endif
 #include "components/DrawerHandle.h"
 #include "components/ReaderBookSummary.h"
 #include "components/ReaderSliderHints.h"
@@ -51,6 +48,7 @@
 #include "util/BuiltinFontLabel.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
+#include "util/ImageDisplayMode.h"
 #include "util/ReaderBookProgress.h"
 #include "util/SleepTimer.h"
 
@@ -524,11 +522,7 @@ void EpubReaderDrawerActivity::onEnter() {
   if (mappedInput.hasTouchHardware()) mappedInput.setReaderTouchscreenOverride(true);
 
   // Preprocessor-only: the build switch is not defined in every environment.
-#if CROSSINK_APP_CAP_KOREADER_SYNC
   constexpr bool hasKOReaderSync = true;
-#else
-  constexpr bool hasKOReaderSync = false;
-#endif
   const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
       {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
        !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasKOReaderSync, true});
@@ -582,10 +576,7 @@ void EpubReaderDrawerActivity::onExit() {
   if (!psramHeapAvailable()) dictionaryRegistry.clear();
   // The reader remains active beneath this drawer. Keep the small catalog for
   // its resident scalable family so reopening Font Size avoids an SD rescan.
-#if CROSSINK_SCALABLE_FONTS
-  if (!sdFontSystem.hasResidentScalableFamily(SETTINGS.sdFontFamilyName))
-#endif
-    sdFontSystem.releaseRegistry();
+  if (!sdFontSystem.hasResidentScalableFamily(SETTINGS.sdFontFamilyName)) sdFontSystem.releaseRegistry();
   if (mappedInput.hasTouchHardware()) mappedInput.setReaderTouchscreenOverride(false);
   Activity::onExit();
 }
@@ -615,15 +606,12 @@ void EpubReaderDrawerActivity::discoverFonts() {
 
 void EpubReaderDrawerActivity::refreshTtfRenderingRow() {
   paneRows.erase(std::remove(paneRows.begin(), paneRows.end(), RowId::TtfRendering), paneRows.end());
-#if CROSSINK_SCALABLE_FONTS
   if (state.pane == ReaderDrawerPane::ReaderFont && sdFontSystem.isScalableFamily(draft.sdFontFamilyName.data())) {
     const auto spacing = std::find(paneRows.begin(), paneRows.end(), RowId::CharacterSpacing);
     if (spacing != paneRows.end()) paneRows.insert(std::next(spacing), RowId::TtfRendering);
   }
-#endif
 }
 
-#if CROSSINK_SCALABLE_FONTS
 void EpubReaderDrawerActivity::rebuildTtfRenderingRows() {
   paneRows = {RowId::TtfHinting, RowId::TtfRaster};
   if (ttfRenderProfile.hinting == 1) paneRows.push_back(RowId::TtfInterpreter);
@@ -685,7 +673,6 @@ void EpubReaderDrawerActivity::showTtfRenderingOptions(const RowId row) {
   openEnumOptions(row, TtfRenderOptionsActivity::titleId(optionRow), *options, std::move(values),
                   TtfRenderOptionsActivity::selectedOption(ttfRenderProfile, optionRow));
 }
-#endif
 
 void EpubReaderDrawerActivity::discoverDictionaries() {
   // The drawer opens on every menu press. With PSRAM, reuse the per-boot scan
@@ -799,11 +786,9 @@ void EpubReaderDrawerActivity::markSettingChanged(const ReaderSettingsChangeMask
 
 void EpubReaderDrawerActivity::closeAndReturn(const bool cancelled, const EpubReaderMenuAction action,
                                               const bool reopenDrawer) {
-#if CROSSINK_SCALABLE_FONTS
   // ActivityManager copies the result before onExit(). Resolve a pending TTF
   // edit here so the reader knows its old font ID and section need replacing.
   finishTtfRenderingEdit();
-#endif
   const bool changed = didChangeSettings;
   commitSettings();
   ownedPreviewModel.reset();
@@ -941,7 +926,6 @@ void EpubReaderDrawerActivity::drawerScreen(UiApp::ScreenType& screen, void* use
 
 int16_t EpubReaderDrawerActivity::drawerHeight() const {
   if (r3PanelShown) return static_cast<int16_t>(renderer.getScreenHeight() - r3PanelTop());
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW) return renderer.getScreenHeight();
   fui::SheetProps sheet;
   sheet.ruleWidth = DRAWER_RULE_WIDTH;
   const int16_t grabberBand = DrawerHandle::bandHeight(sheet);
@@ -971,22 +955,8 @@ int16_t EpubReaderDrawerActivity::drawerHeight() const {
 }
 
 fui::Rect EpubReaderDrawerActivity::previewBounds() const {
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW) return samplePreviewBounds;
   const int16_t height = static_cast<int16_t>(renderer.getScreenHeight() - drawerHeight());
   return fui::Rect{0, 0, renderer.getScreenWidth(), height};
-}
-
-bool EpubReaderDrawerActivity::showsSamplePreview() const {
-  if (!CROSSINK_APP_READER_SAMPLE_PREVIEW) return false;
-  return readerDrawerShowsSamplePreview(state.pane, state.tab, enumOptionRow);
-}
-
-bool EpubReaderDrawerActivity::showsSamplePreviewAaNote(const ReaderSettingsDraft& settings) const {
-  return CROSSINK_APP_READER_SAMPLE_PREVIEW && state.pane == ReaderDrawerPane::FontFamily && settings.textAntiAliasing;
-}
-
-bool EpubReaderDrawerActivity::samplePreviewBesideControls() const {
-  return readerDrawerSamplePreviewBesideControls(isLandscapeOrientation(renderer.getOrientation()));
 }
 
 void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
@@ -1001,17 +971,8 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
   sheet.radius = 0;
   sheet.ruleWidth = DRAWER_RULE_WIDTH;
   const int16_t tabBarHeight = static_cast<int16_t>(TAB_BAR_HEIGHT + TAB_BAR_VERTICAL_PADDING * 2);
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW) {
-    screen.target().fill(screen.device().screen(), fui::Paint::solid(fui::Color::White));
-    const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    screen.setContentMarginFromScreen(fui::Insets{
-        static_cast<int16_t>(safe.y), static_cast<int16_t>(renderer.getScreenWidth() - safe.x - safe.width),
-        static_cast<int16_t>(renderer.getScreenHeight() - safe.y - safe.height), static_cast<int16_t>(safe.x)});
-    drawerHandleRect = {};
-  } else {
-    const fui::Rect sheetContent = screen.sheet(sheet, drawerHeight());
-    drawerHandleRect = DrawerHandle::registerTap(screen.frame(), sheetContent, sheet, ACTION_DISMISS);
-  }
+  const fui::Rect sheetContent = screen.sheet(sheet, drawerHeight());
+  drawerHandleRect = DrawerHandle::registerTap(screen.frame(), sheetContent, sheet, ACTION_DISMISS);
   int16_t buttonHeaderHeight = 0;
   if (buttonDevice) {
     const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -1026,40 +987,6 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
   // become taller with the row.
   const fui::Rect tabs = buttonDevice ? screen.takeTop(tabBarHeight) : screen.takeBottom(tabBarHeight);
   buildTabBar(screen, tabs, buttonDevice);
-  samplePreviewBounds = {};
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
-  if (showsSamplePreview()) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    // In portrait, keep the sample at its pre-header height so the new book
-    // progress row does not remove a line. Landscape needs room for its rows.
-    const int previewBaseHeight =
-        screen.body().height + (isLandscapeOrientation(renderer.getOrientation()) ? 0 : buttonHeaderHeight);
-    int previewHeight = previewBaseHeight * metrics.previewHeightPercent / 100;
-    if (readerDrawerSliderPreviewsText(state.pane) && !samplePreviewBesideControls()) {
-      // Keep the sample height unchanged; smaller hints free space between the controls.
-      ReaderSliderRowProps row;
-      row.label = row.value = row.minimumLabel = row.maximumLabel = " ";
-      row.captionGap = COMPACT_SLIDER_CAPTION_GAP;
-      const int controlsHeight =
-          screen.theme().headerHeight +
-          (state.pane == ReaderDrawerPane::CharacterSpacing ? 1 : 2) * readerSliderRowHeight(screen, row) +
-          2 * (screen.target().lineHeight(screen.theme().smallText.font) + screen.theme().spaceSm) +
-          screen.theme().spaceSm + sheet.ruleWidth + metrics.verticalSpacing;
-      previewHeight = std::min(previewHeight, std::max(0, screen.body().height - controlsHeight));
-    }
-    if (samplePreviewBesideControls()) {
-      // Give the sample the full body height in a right-hand column; the pane
-      // header and controls keep the left column.
-      const fui::Rect body = screen.body();
-      const int16_t width = static_cast<int16_t>(body.width * LANDSCAPE_SAMPLE_PREVIEW_WIDTH_PERCENT / 100);
-      samplePreviewBounds = fui::Rect{static_cast<int16_t>(body.right() - width), body.y, width, body.height};
-      screen.insetContent(fui::Insets{0, static_cast<int16_t>(width + metrics.verticalSpacing), 0, 0});
-    } else {
-      samplePreviewBounds =
-          screen.takeTop(static_cast<int16_t>(previewHeight), static_cast<int16_t>(metrics.verticalSpacing));
-    }
-  }
-#endif
   screen.insetContent(fui::Insets{sheet.ruleWidth, DRAWER_SIDE_INSET, 0, DRAWER_SIDE_INSET});
 
   switch (state.pane) {
@@ -1094,11 +1021,9 @@ void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
     case ReaderDrawerPane::EnumOptions:
       buildEnumOptionsPane(screen);
       break;
-#if CROSSINK_SCALABLE_FONTS
     case ReaderDrawerPane::TtfRendering:
       buildTtfRenderingPane(screen);
       break;
-#endif
     default:
       buildSimplePane(screen);
       break;
@@ -1161,10 +1086,7 @@ void EpubReaderDrawerActivity::buildPaneHeader(UiApp::ScreenType& screen) {
   header.sidePadding = screen.theme().headerSidePadding;
   header.minTouchSize = screen.theme().minTouchSize;
   // Two sliders and their button hints need the landscape column's full height.
-  const bool compactSliders =
-      CROSSINK_APP_READER_SAMPLE_PREVIEW && samplePreviewBesideControls() && readerDrawerSliderPreviewsText(state.pane);
-  const int16_t height =
-      compactSliders ? screen.target().lineHeight(header.titleText.font) + 10 : screen.theme().headerHeight;
+  const int16_t height = screen.theme().headerHeight;
   const fui::Rect rect = screen.takeTop(height);
   fui::header(screen.frame(), rect, header);
 
@@ -1296,7 +1218,6 @@ void EpubReaderDrawerActivity::buildSpacingPane(UiApp::ScreenType& screen) {
   word.decrement = ACTION_STEP + 3;
   word.increment = ACTION_STEP + 3;
   configureReaderSliderScale(word, "-4", "4");
-  line.compact = word.compact = CROSSINK_APP_READER_SAMPLE_PREVIEW && samplePreviewBesideControls();
   line.captionGap = COMPACT_SLIDER_CAPTION_GAP;
   word.captionGap = COMPACT_SLIDER_CAPTION_GAP;
   line.focused = !mappedInput.hasTouchHardware() && buttonSliderState.focus == 0;
@@ -1333,7 +1254,6 @@ void EpubReaderDrawerActivity::buildMarginsPane(UiApp::ScreenType& screen) {
   horizontal.decrement = ACTION_STEP + 3;
   horizontal.increment = ACTION_STEP + 3;
   configureReaderSliderScale(horizontal, "5", "150");
-  vertical.compact = horizontal.compact = CROSSINK_APP_READER_SAMPLE_PREVIEW && samplePreviewBesideControls();
   vertical.captionGap = COMPACT_SLIDER_CAPTION_GAP;
   horizontal.captionGap = COMPACT_SLIDER_CAPTION_GAP;
   vertical.focused = !mappedInput.hasTouchHardware() && buttonSliderState.focus == 0;
@@ -1591,7 +1511,7 @@ void EpubReaderDrawerActivity::buildFontFamilyPane(UiApp::ScreenType& screen) {
   const int top = std::clamp<int>(state.paneTopIndex, 0, std::max(0, total - visibleRows));
   state.paneTopIndex = static_cast<int16_t>(top);
   const int drawCount = std::min<int>({visibleRows, WINDOW_SIZE, total - top});
-  if (!CROSSINK_APP_READER_SAMPLE_PREVIEW) evenlySpaceDrawerListRows(props, listBounds, drawCount);
+  evenlySpaceDrawerListRows(props, listBounds, drawCount);
   const int selectedFontIndex = currentFontSelectionIndex();
   for (int i = 0; i < drawCount; ++i) {
     itemWindow[static_cast<size_t>(i)] = fui::ListItem{};
@@ -1619,9 +1539,8 @@ void EpubReaderDrawerActivity::buildEnumOptionsPane(UiApp::ScreenType& screen) {
   const int top = std::clamp<int>(state.paneTopIndex, 0, std::max(0, total - visibleRows));
   state.paneTopIndex = static_cast<int16_t>(top);
   const int drawCount = std::min<int>({visibleRows, WINDOW_SIZE, total - top});
-  if (!CROSSINK_APP_READER_SAMPLE_PREVIEW &&
-      (enumOptionRow == RowId::FontSize || enumOptionRow == RowId::DictionaryFontFamily ||
-       enumOptionRow == RowId::DictionaryFontSize)) {
+  if (enumOptionRow == RowId::FontSize || enumOptionRow == RowId::DictionaryFontFamily ||
+      enumOptionRow == RowId::DictionaryFontSize) {
     evenlySpaceDrawerListRows(props, listBounds, drawCount);
   }
   const int selectedIndex = previewedEnumOptionIndex >= 0 ? previewedEnumOptionIndex : enumOptionSelectedIndex;
@@ -1642,7 +1561,6 @@ void EpubReaderDrawerActivity::buildEnumOptionsPane(UiApp::ScreenType& screen) {
                                screen.theme().listScrollInset);
 }
 
-#if CROSSINK_SCALABLE_FONTS
 void EpubReaderDrawerActivity::buildTtfRenderingPane(UiApp::ScreenType& screen) {
   buildPaneHeader(screen);
   const auto& rows = activeRows();
@@ -1677,7 +1595,6 @@ void EpubReaderDrawerActivity::buildTtfRenderingPane(UiApp::ScreenType& screen) 
                                screen.theme().listScrollWidth, screen.theme().listScrollSide,
                                screen.theme().listScrollInset);
 }
-#endif
 
 void EpubReaderDrawerActivity::openPane(const ReaderDrawerPane pane) {
   state.pane = pane;
@@ -1706,14 +1623,12 @@ void EpubReaderDrawerActivity::openPane(const ReaderDrawerPane pane) {
   if (pane == ReaderDrawerPane::DictionaryFont) {
     paneRows = {RowId::DictionaryFontFamily, RowId::DictionaryFontSize};
   }
-#if CROSSINK_SCALABLE_FONTS
   if (pane == ReaderDrawerPane::TtfRendering) {
     ttfRenderProfile = TTF_RENDER_PROFILES.profileFor(draft.sdFontFamilyName.data());
     initialTtfRenderProfile = ttfRenderProfile;
     ttfRenderingChanged = false;
     rebuildTtfRenderingRows();
   }
-#endif
   requestUpdate();
 }
 
@@ -1733,11 +1648,9 @@ void EpubReaderDrawerActivity::closePane() {
     state.pane = enumOptionReturnPane;
   } else if (state.pane == ReaderDrawerPane::FontFamily || state.pane == ReaderDrawerPane::CharacterSpacing) {
     state.pane = ReaderDrawerPane::ReaderFont;
-#if CROSSINK_SCALABLE_FONTS
   } else if (state.pane == ReaderDrawerPane::TtfRendering) {
     finishTtfRenderingEdit();
     state.pane = ReaderDrawerPane::ReaderFont;
-#endif
   } else {
     state.pane = ReaderDrawerPane::Root;
   }
@@ -1749,9 +1662,7 @@ void EpubReaderDrawerActivity::closePane() {
   if (state.pane == ReaderDrawerPane::DictionaryFont) {
     paneRows = {RowId::DictionaryFontFamily, RowId::DictionaryFontSize};
   }
-#if CROSSINK_SCALABLE_FONTS
   if (state.pane == ReaderDrawerPane::TtfRendering) rebuildTtfRenderingRows();
-#endif
   state.paneTopIndex = 0;
   state.selectedIndex = 0;
   if (!mappedInput.hasTouchHardware() && state.pane == ReaderDrawerPane::Root) buttonFocusActive = false;
@@ -1759,9 +1670,7 @@ void EpubReaderDrawerActivity::closePane() {
 }
 
 void EpubReaderDrawerActivity::changeTab(const ReaderDrawerTab tab) {
-#if CROSSINK_SCALABLE_FONTS
   finishTtfRenderingEdit();
-#endif
   state.tab = tab;
   state.pane = ReaderDrawerPane::Root;
   percentKeypadActive = false;
@@ -1832,11 +1741,8 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
       openPane(ReaderDrawerPane::ReaderFont);
       return;
     case RowId::TtfRendering:
-#if CROSSINK_SCALABLE_FONTS
       openPane(ReaderDrawerPane::TtfRendering);
-#endif
       return;
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfHinting:
     case RowId::TtfRaster:
     case RowId::TtfInterpreter:
@@ -1860,7 +1766,6 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
       requestUpdate();
       return;
     }
-#endif
     case RowId::FontFamily:
       if (publisherBodyFontActive()) return;
       discoverFonts();
@@ -2337,7 +2242,6 @@ void EpubReaderDrawerActivity::selectEnumOption(const int index) {
       }
       notifyDictionaryFontChanged();
       break;
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfHinting:
     case RowId::TtfRaster:
     case RowId::TtfInterpreter:
@@ -2354,7 +2258,6 @@ void EpubReaderDrawerActivity::selectEnumOption(const int index) {
       saveTtfRenderingProfile();
       break;
     }
-#endif
     default:
       return;
   }
@@ -2695,43 +2598,10 @@ void EpubReaderDrawerActivity::renderPreviewContents(const ReaderSettingsDraft& 
   const fui::Rect preview = previewBounds();
   renderer.fillRect(preview.x, preview.y, preview.width, preview.height, ReaderUtils::readerDarkModeEnabled());
   renderPreviewText(previewSettings, previewFontId);
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW) {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    const int labelTextHeight = renderer.getTextHeight(UI_10_FONT_ID);
-    const bool showAaNote = showsSamplePreviewAaNote(previewSettings);
-    const int noteHeight = showAaNote ? labelTextHeight + 2 : 0;
-    const char* name = previewSettings.sdFontFamilyName[0]
-                           ? previewSettings.sdFontFamilyName.data()
-                           : (previewSettings.fontFamily == 0 ? tr(STR_LEXEND_DECA) : tr(STR_BITTER));
-    char label[128];
-    std::snprintf(label, sizeof(label), "%s \"%s\", %upt", tr(STR_PREVIEW), name, previewSettings.readerFontPointSize);
-    const int labelY = preview.bottom() - metrics.previewPadding - labelTextHeight - noteHeight;
-    const int separatorY = labelY - 4;
-    renderer.drawLine(preview.x, separatorY, preview.right() - 1, separatorY, ReaderUtils::readerForegroundBlack());
-    renderer.beginTextClip(preview.x, preview.y, preview.width, preview.height);
-    renderer.drawText(UI_10_FONT_ID, preview.x + metrics.previewPadding, labelY, label,
-                      ReaderUtils::readerForegroundBlack());
-    if (showAaNote) {
-      std::snprintf(label, sizeof(label), "%s: %s", tr(STR_TEXT_AA), tr(STR_PREVIEW_UNAVAILABLE));
-      renderer.drawText(SMALL_FONT_ID, preview.x + metrics.previewPadding, labelY + labelTextHeight + 6, label,
-                        ReaderUtils::readerForegroundBlack());
-    }
-    renderer.endTextClip();
-    if (samplePreviewBesideControls()) {
-      renderer.drawLine(preview.x, preview.y, preview.x, preview.bottom() - 1, ReaderUtils::readerForegroundBlack());
-    } else {
-      renderer.drawLine(preview.x, preview.bottom() - 1, preview.right() - 1, preview.bottom() - 1,
-                        ReaderUtils::readerForegroundBlack());
-    }
-  }
 }
 
 void EpubReaderDrawerActivity::renderPreviewText(const ReaderSettingsDraft& previewSettings, const int previewFontId) {
   const GfxRenderer::TextDarknessScope darkness(renderer, previewSettings.textDarkness);
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW) {
-    renderSamplePreviewText(previewSettings, previewFontId);
-    return;
-  }
   const fui::Rect preview = previewBounds();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, false, false);
   const int clipTop = std::max<int>(preview.y, safe.y);
@@ -2777,30 +2647,6 @@ void EpubReaderDrawerActivity::renderPreviewText(const ReaderSettingsDraft& prev
   renderer.endTextClip();
 }
 
-void EpubReaderDrawerActivity::renderSamplePreviewText(const ReaderSettingsDraft& settings, const int fontId) {
-  if (!previewModel || !previewModel->valid()) return;
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const fui::Rect area = previewBounds();
-  const int labelTextHeight = renderer.getTextHeight(UI_10_FONT_ID);
-  const int labelHeight =
-      labelTextHeight + (showsSamplePreviewAaNote(settings) ? labelTextHeight + 2 : 0) + metrics.previewPadding + 8;
-  const int textHeight = std::max(0, area.height - labelHeight - metrics.previewPadding);
-  // The sample is a short page: show top AND bottom margins proportionally
-  // to its height, while horizontal margins and font sizes remain actual pixels.
-  const int marginY =
-      settings.screenMarginVertical * textHeight / std::max(1, static_cast<int>(renderer.getScreenHeight()));
-  const int marginX = settings.screenMarginHorizontal;
-  const int top = area.y + metrics.previewPadding + marginY;
-  const int width = std::max(1, area.width - marginX * 2);
-  renderer.beginTextClip(area.x + marginX, top, width, std::max(0, textHeight - marginY * 2));
-  previewModel->renderText(renderer, fontId, area.x + marginX, top, width, settings.lineHeightPercent,
-                           settings.wordSpacing, settings.paragraphAlignment, settings.focusReadingEnabled,
-                           settings.guideReadingEnabled, ReaderUtils::readerForegroundBlack(),
-                           top + std::max(0, textHeight - marginY * 2),
-                           CrossPointSettings::characterSpacingLevel(settings.characterSpacing), settings.ruledLines);
-  renderer.endTextClip();
-}
-
 void EpubReaderDrawerActivity::renderPreviewUnavailable() {
   const fui::Rect preview = previewBounds();
   renderer.fillRect(preview.x, preview.y, preview.width, preview.height, ReaderUtils::readerDarkModeEnabled());
@@ -2812,9 +2658,6 @@ void EpubReaderDrawerActivity::renderPreviewUnavailable() {
 bool EpubReaderDrawerActivity::renderPreview(int& previewFontId,
                                              std::optional<FontCacheManager::PrewarmScope>& prewarmScope) {
   previewFontId = -1;
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
-  if (!showsSamplePreview()) return false;
-#endif
   if (!previewDirty) return false;
   previewDirty = false;
   const auto releasePreviewIfBelowReserve = [this, &previewFontId] {
@@ -2842,7 +2685,6 @@ bool EpubReaderDrawerActivity::renderPreview(int& previewFontId,
     renderer.fillRect(preview.x, preview.y, preview.width, preview.height, ReaderUtils::readerDarkModeEnabled());
     return true;
   }
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW && releasePreviewIfBelowReserve()) return false;
   if (fontPreviewLoading) {
     GUI.drawPopup(renderer, tr(STR_LOADING), true);
     fontPreviewLoading = false;
@@ -2902,7 +2744,6 @@ void EpubReaderDrawerActivity::renderPreviewWithAntiAliasing(const int previewFo
 }
 
 void EpubReaderDrawerActivity::loop() {
-#if CROSSINK_SCALABLE_FONTS
   if (ttfResetPopup.handleInput(mappedInput, [this] { requestUpdate(); })) {
     if (!ttfResetPopup.isActive()) {
       // The centered popup can cover reader pixels above the drawer. Restore
@@ -2912,7 +2753,6 @@ void EpubReaderDrawerActivity::loop() {
     }
     return;
   }
-#endif
   if (mappedInput.wasBottomEdgeUpSwipe()) {
     closeAndReturn(false, EpubReaderMenuAction::GO_HOME, false);
     return;
@@ -3138,10 +2978,8 @@ void EpubReaderDrawerActivity::loop() {
 }
 
 void EpubReaderDrawerActivity::render(RenderLock&&) {
-#if CROSSINK_SCALABLE_FONTS
   if (ttfResetPopup.processRender(renderer, mappedInput)) return;
   resolvePublisherBodyFontName();
-#endif
   const bool buttonDevice = !mappedInput.hasTouchHardware();
   const int16_t drawerEdge =
       buttonDevice ? drawerHeight() : static_cast<int16_t>(renderer.getScreenHeight() - drawerHeight());
@@ -3159,25 +2997,10 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
   // Keep prewarmed glyphs resident through the BW and optional touch grayscale passes.
   std::optional<FontCacheManager::PrewarmScope> previewPrewarmScope;
   bool previewRendered;
-#if !CROSSINK_APP_READER_SAMPLE_PREVIEW
   previewRendered = renderPreview(previewFontId, previewPrewarmScope);
-#endif
   uiReady = false;
-  if (CROSSINK_APP_READER_SAMPLE_PREVIEW && fontPreviewLoading) {
-    GUI.drawPopup(renderer, tr(STR_LOADING), true);
-    fontPreviewLoading = false;
-  }
   renderUiApp(app, uiTarget);
   if (buttonDevice) drawButtonBookHeader();
-#if CROSSINK_APP_READER_SAMPLE_PREVIEW
-  previewDirty = true;  // The full-screen UI cleared the sample area as well.
-  previewRendered = renderPreview(previewFontId, previewPrewarmScope);
-  if (showsSamplePreview() && previewUnavailable) {
-    renderUiApp(app, uiTarget);  // A failed font selection rolled the draft back; repaint its values too.
-    drawButtonBookHeader();
-    renderPreviewUnavailable();
-  }
-#endif
   uiReady = true;
   if (!mappedInput.hasTouchHardware()) {
     const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -3219,8 +3042,7 @@ void EpubReaderDrawerActivity::render(RenderLock&&) {
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
   // Button menus repaint the sample on every navigation step. A grayscale pass
   // here would add a second panel refresh and flash the preview each time.
-  if (!CROSSINK_APP_READER_SAMPLE_PREVIEW &&
-      shouldRenderReaderDrawerAntiAliasing(previewRendered, draft.textAntiAliasing,
+  if (shouldRenderReaderDrawerAntiAliasing(previewRendered, draft.textAntiAliasing,
                                            ReaderUtils::readerForegroundBlack()) &&
       !sdFontSystem.fontUsesMonochromeRaster(renderer, previewFontId, draft.sdFontFamilyName.data())) {
     renderPreviewWithAntiAliasing(previewFontId);
@@ -3251,10 +3073,8 @@ const char* EpubReaderDrawerActivity::paneTitle() const {
       return tr(STR_BOOK_DICTIONARY);
     case ReaderDrawerPane::EnumOptions:
       return I18N.get(enumOptionTitle);
-#if CROSSINK_SCALABLE_FONTS
     case ReaderDrawerPane::TtfRendering:
       return tr(STR_TTF_RENDERING);
-#endif
     case ReaderDrawerPane::Chapters:
       return tr(STR_SELECT_CHAPTER);
     case ReaderDrawerPane::Root:
@@ -3381,7 +3201,6 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_FONT_FAMILY);
     case RowId::DictionaryFontSize:
       return tr(STR_FONT_SIZE);
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfHinting:
       return TtfRenderOptionsActivity::rowLabel(TtfRenderOptionsActivity::Row::Hinting);
     case RowId::TtfRaster:
@@ -3396,7 +3215,6 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return TtfRenderOptionsActivity::rowLabel(TtfRenderOptionsActivity::Row::StemDarkening);
     case RowId::TtfReset:
       return TtfRenderOptionsActivity::rowLabel(TtfRenderOptionsActivity::Row::Reset);
-#endif
     default:
       break;
   }
@@ -3404,15 +3222,10 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
 }
 
 bool EpubReaderDrawerActivity::publisherBodyFontActive() const {
-#if CROSSINK_SCALABLE_FONTS
   return draft.publisherFonts == static_cast<uint8_t>(PublisherFonts::All) && draft.embeddedStyle &&
          draft.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::Light) && publisherBodyFontName[0];
-#else
-  return false;
-#endif
 }
 
-#if CROSSINK_SCALABLE_FONTS
 void EpubReaderDrawerActivity::resolvePublisherBodyFontName() {
   if (publisherBodyFontNameResolved || state.pane != ReaderDrawerPane::ReaderFont || !epub || !draft.embeddedStyle ||
       draft.publisherFonts != static_cast<uint8_t>(PublisherFonts::All) ||
@@ -3426,14 +3239,11 @@ void EpubReaderDrawerActivity::resolvePublisherBodyFontName() {
   if (!bookFontSystem.copyFamilyName(publisherBodyFontFamily, publisherBodyFontName, sizeof(publisherBodyFontName)))
     std::snprintf(publisherBodyFontName, sizeof(publisherBodyFontName), "%s", tr(STR_PUBLISHER_FONTS));
 }
-#endif
 
 const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, const size_t bufferSize) const {
   switch (row) {
     case RowId::FontFamily: {
-#if CROSSINK_SCALABLE_FONTS
       if (publisherBodyFontActive()) return publisherBodyFontName;
-#endif
       if (draft.sdFontFamilyName[0] != '\0') return draft.sdFontFamilyName.data();
       static constexpr std::array<StrId, CrossPointSettings::BUILTIN_FONT_COUNT> labels = {StrId::STR_LEXEND_DECA,
                                                                                            StrId::STR_BITTER};
@@ -3454,7 +3264,6 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
     case RowId::FontSize:
       std::snprintf(buffer, bufferSize, "%upt", draft.readerFontPointSize);
       return buffer;
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfHinting:
       return TtfRenderOptionsActivity::rowValue(TtfRenderOptionsActivity::Row::Hinting, ttfRenderProfile);
     case RowId::TtfRaster:
@@ -3469,7 +3278,6 @@ const char* EpubReaderDrawerActivity::rowValue(const RowId row, char* buffer, co
       return TtfRenderOptionsActivity::rowValue(TtfRenderOptionsActivity::Row::StemDarkening, ttfRenderProfile);
     case RowId::TtfReset:
       return TtfRenderOptionsActivity::rowValue(TtfRenderOptionsActivity::Row::Reset, ttfRenderProfile);
-#endif
     case RowId::Orientation: {
       return I18N.get(readerOrientationLabel(draft.orientation));
     }
@@ -3540,9 +3348,7 @@ bool EpubReaderDrawerActivity::rowIsToggle(const RowId row) const {
     case RowId::ExtraSpacing:
     case RowId::ForceIndents:
     case RowId::EmbeddedStyle:
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfStemDarkening:
-#endif
       return true;
     default:
       return false;
@@ -3595,10 +3401,8 @@ bool EpubReaderDrawerActivity::rowToggleValue(const RowId row) const {
       return draft.extraParagraphSpacing;
     case RowId::ForceIndents:
       return draft.forceParagraphIndents;
-#if CROSSINK_SCALABLE_FONTS
     case RowId::TtfStemDarkening:
       return ttfRenderProfile.stemDarkening;
-#endif
     case RowId::EmbeddedStyle:
       return draft.embeddedStyle;
     default:

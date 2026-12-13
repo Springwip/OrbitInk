@@ -12,10 +12,8 @@
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
 #include "activities/Activity.h"
-#include "components/OptionPopup.h"
-#if CROSSINK_APP_CAP_TOUCH
 #include "activities/reader/ReaderPinchGesture.h"
-#endif
+#include "components/OptionPopup.h"
 
 class TxtReaderActivity final : public Activity {
   PluginReaderEvents pluginEvents;
@@ -39,9 +37,7 @@ class TxtReaderActivity final : public Activity {
   bool longPressMenuHandled = false;
   bool skipRecentBookUpdateOnEntry = false;
   ReaderProgressSaveDebouncer progressSaveDebouncer;
-#if CROSSINK_APP_CAP_TOUCH
   ReaderPinchGesture pinchFontGesture;
-#endif
 
   // Streaming text reader - stores file offsets for each page
   std::vector<size_t> pageOffsets;  // File offset for start of each page
@@ -104,10 +100,8 @@ class TxtReaderActivity final : public Activity {
   // Font changes and layout invalidation share the caller's RenderLock.
   void rebuildTextLayout();
   bool applyReaderOrientation(uint8_t orientation);
-#if CROSSINK_APP_CAP_TOUCH
   bool handlePinchFontResize();
   void resetPinchFontGesture();
-#endif
 
   BookLoadingFeedback openingFeedback;
   bool showOpeningFeedback() {
@@ -134,10 +128,8 @@ class TxtReaderActivity final : public Activity {
   }
   void loop() override;
   void render(RenderLock&&) override;
-#if CROSSINK_APP_CAP_TOUCH
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;
   bool handleTwoFingerRotation(bool clockwise) override;
-#endif
   bool prepareManualRefresh() override {
     pagesUntilFullRefresh = -1;
     return true;

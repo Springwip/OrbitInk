@@ -99,7 +99,6 @@ class HalGPIO {
   bool wasAnyReleased() const;
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
-#if CROSSINK_APP_CAP_TOUCH
   bool hasTouch() const;
   bool supportsMultiTouch() const;
   TouchSnapshot getTouchSnapshot() const;
@@ -125,17 +124,6 @@ class HalGPIO {
   unsigned long lastTouchHeldMs() const;
   bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
   bool wasTouchActivity() const;
-#else
-  constexpr bool hasTouch() const { return false; }
-  constexpr bool supportsMultiTouch() const { return false; }
-  constexpr TouchSnapshot getTouchSnapshot() const { return {}; }
-  constexpr bool wasCompletedMultiTouchSwipe(CompletedMultiTouchSwipe&) const { return false; }
-  constexpr bool wasCompletedMultiTouchRotation(CompletedMultiTouchRotation&) const { return false; }
-  constexpr bool hasHomeKey() const { return false; }
-  constexpr bool wasHomeKeyPressed() const { return false; }
-  constexpr bool wasHomeKeyTapped() const { return false; }
-  constexpr bool wasHomeKeyLongPressed() const { return false; }
-#endif
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
 
   // Verify the physical power button through debounce, then require a long

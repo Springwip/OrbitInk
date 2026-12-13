@@ -245,22 +245,13 @@ void FrontlightPanelActivity::openGlobalSettings() {
 }
 
 void FrontlightPanelActivity::openSyncDialog() {
-  // BookOrbit is this fork's sync provider; upstream's KOReader entry keeps its
-  // guard so the list follows the CROSSINK_APP_CAP_KOREADER_SYNC build switch
-  // (preprocessor-only: the macro is not defined on every environment).
-#if CROSSINK_APP_CAP_KOREADER_SYNC
+  // BookOrbit is this fork's sync provider; KOReader-compatible sync is offered
+  // through Sync Book.
   static constexpr std::array<StrId, 4> OPTIONS = {StrId::STR_BOOKORBIT_SYNC, StrId::STR_SYNC_BOOK,
                                                    StrId::STR_NEARBY_POSITION_SYNC, StrId::STR_SEND_NEARBY_BOOK};
   static constexpr std::array<FrontlightPanelAction, 4> ACTIONS = {
       FrontlightPanelAction::BookOrbitSync, FrontlightPanelAction::SyncProgress,
       FrontlightPanelAction::NearbyPositionSync, FrontlightPanelAction::SendNearbyBook};
-#else
-  static constexpr std::array<StrId, 3> OPTIONS = {StrId::STR_BOOKORBIT_SYNC, StrId::STR_NEARBY_POSITION_SYNC,
-                                                   StrId::STR_SEND_NEARBY_BOOK};
-  static constexpr std::array<FrontlightPanelAction, 3> ACTIONS = {FrontlightPanelAction::BookOrbitSync,
-                                                                   FrontlightPanelAction::NearbyPositionSync,
-                                                                   FrontlightPanelAction::SendNearbyBook};
-#endif
   drawerState.syncDialogOpen = true;
   // Upstream keeps every row visible and greys out what the context cannot serve;
   // the fork's row set differs (BookOrbit first, KOReader behind its build switch),

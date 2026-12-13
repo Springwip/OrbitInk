@@ -10,11 +10,9 @@
 
 #include "../Activity.h"
 #include "CrossPointSettings.h"
+#include "components/TextSelectionOverlay.h"
 #include "util/DictionaryLookupController.h"
 #include "util/WordSelectNavigator.h"
-#if CROSSINK_APP_CAP_TOUCH
-#include "components/TextSelectionOverlay.h"
-#endif
 
 class DictionaryWordSelectActivity final : public Activity {
 #ifdef SIMULATOR
@@ -63,13 +61,7 @@ class DictionaryWordSelectActivity final : public Activity {
     navigator.setHighlightSnapshotStorage(&highlightSnapshotStorage_);
   }
 
-  bool blocksGlobalInput() const override {
-#if CROSSINK_APP_CAP_TOUCH
-    return touchSelectionActive_;
-#else
-    return false;
-#endif
-  }
+  bool blocksGlobalInput() const override { return touchSelectionActive_; }
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -150,7 +142,6 @@ class DictionaryWordSelectActivity final : public Activity {
   char dictionaryFontFamilyName_[64] = "";
   uint8_t dictionaryFontPointSize_ = 0;
   uint8_t wordHoldAction_;
-#if CROSSINK_APP_CAP_TOUCH
   bool touchSelectionActive_ = false;
   bool touchLookupEnabled_ = false;
   bool ignoreTouchUntilRelease_ = false;
@@ -183,7 +174,6 @@ class DictionaryWordSelectActivity final : public Activity {
   bool touchDragReleased_ = false;
   bool touchPressPending_ = false;
   bool touchTapPending_ = false;
-#endif
   void* readerContext_ = nullptr;
   ReaderPageLoadFn readerPageLoad_ = nullptr;
   int activePageOffset_ = 0;

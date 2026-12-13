@@ -1,7 +1,6 @@
 #pragma once
 
 #include <AppCapabilities.h>
-#if CROSSINK_APP_CAP_TOUCH
 #include <FreeInkUICore.h>
 
 class GfxRenderer;
@@ -48,4 +47,3 @@ void placeActions(const GfxRenderer& renderer, Layout& layout, Rect firstWord, R
 int actionAt(const Layout& layout, int x, int y);
 void draw(const GfxRenderer& renderer, const Layout& layout, bool showActions);
 }  // namespace TextSelectionOverlay
-#endif

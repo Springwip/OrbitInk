@@ -8,7 +8,6 @@
 #include "AppCapabilities.h"
 #include "components/themes/BaseTheme.h"
 
-#if CROSSINK_APP_CAP_TOUCH
 class TouchRegistry {
  public:
   enum Kind : uint8_t { Item = 0, Back = 1, Tab = 2, Cover = 3, Button = 4 };
@@ -43,24 +42,3 @@ class TouchRegistry {
   std::atomic<uint8_t> live_{0};
   bool enabled_ = false;
 };
-#else
-// Header-only empty type lets shared render code compile while the compiler
-// removes every registration call from button-only images.
-class TouchRegistry {
- public:
-  enum Kind : uint8_t { Item = 0, Back = 1, Tab = 2, Cover = 3, Button = 4 };
-
-  static TouchRegistry& getInstance() {
-    static TouchRegistry instance;
-    return instance;
-  }
-
-  constexpr void setEnabled(bool) {}
-  constexpr bool isEnabled() const { return false; }
-  constexpr void beginFrame() {}
-  constexpr void add(const Rect&, int, Kind) {}
-  constexpr void publish() {}
-  constexpr void clear() {}
-  constexpr bool hitTest(int, int, Kind, int&) const { return false; }
-};
-#endif

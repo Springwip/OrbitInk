@@ -1,12 +1,10 @@
 #include "GfxRenderer.h"
-#if CROSSINK_SCALABLE_FONTS
-#include <HalScalableFont.h>
-#endif
 
 #include <BidiUtils.h>
 #include <BuildScratch.h>
 #include <FontDecompressor.h>
 #include <HalGPIO.h>
+#include <HalScalableFont.h>
 #if defined(CROSSINK_LANGUAGE_BENCHMARK)
 #include <LanguageBenchmark.h>
 #endif
@@ -137,9 +135,7 @@ void appendShapedRtlTokens(const char* text, std::string& shapedOut) {
 }  // namespace
 
 const uint8_t* GfxRenderer::getGlyphBitmap(const EpdFontData* fontData, const EpdGlyph* glyph) const {
-#if CROSSINK_SCALABLE_FONTS
   if (fontData->bitmapHandler) return fontData->bitmapHandler(fontData->glyphMissCtx, glyph);
-#endif
   if (fontData->groups != nullptr) {
     auto* fd = fontCacheManager_ ? fontCacheManager_->getDecompressor() : nullptr;
     if (!fd) {
@@ -371,39 +367,13 @@ void GfxRenderer::insertFont(const int fontId, EpdFontFamily font) {
     LOG_ERR("GFX", "Font ID %d already registered, ignoring duplicate", fontId);
     return;
   }
-#if !CROSSINK_SCALABLE_FONTS
-  if (fontId && font.sizeFamilyId() && font.pointSize() >= 8 && font.pointSize() <= 44) {
-    const auto slot = std::find(bitmapSizeSources_.begin(), bitmapSizeSources_.end(), 0);
-    if (slot != bitmapSizeSources_.end()) *slot = fontId;
-  }
-#endif
 }
 
 void GfxRenderer::removeFont(const int fontId) {
   ruledFontCached_ = false;
   fontMap.erase(fontId);
   sdCardFonts_.erase(fontId);
-#if !CROSSINK_SCALABLE_FONTS
-  const auto slot = std::find(bitmapSizeSources_.begin(), bitmapSizeSources_.end(), fontId);
-  if (slot != bitmapSizeSources_.end()) *slot = 0;
-#endif
 }
-
-#if !CROSSINK_SCALABLE_FONTS
-GfxRenderer::BitmapTextSize GfxRenderer::bitmapTextSize(const int fontId) const {
-  const auto id = static_cast<uint32_t>(fontId);
-  if ((id & 0xFFFF0000U) != BITMAP_SIZE_ID_BASE || fontMap.count(fontId)) return {fontId};
-  const auto slot = (id & 0xFFFFU) >> 6;
-  if (slot >= bitmapSizeSources_.size() || !bitmapSizeSources_[slot]) return {fontId};
-  const int source = bitmapSizeSources_[slot];
-  const auto it = fontMap.find(source);
-  if (it == fontMap.end()) return {fontId};
-  const int sourcePoints = it->second.pointSize();
-  const int points = id & 63;
-  if (points <= sourcePoints || points > 44) return {fontId};
-  return {source, sourcePoints, points};
-}
-#endif
 
 int GfxRenderer::filenameFontId(const int primaryFontId) const {
   const auto it = filenameFontMap_.find(primaryFontId);
@@ -928,36 +898,6 @@ static void renderCharImpl(const GfxRenderer& renderer, GfxRenderer::RenderMode 
   renderer.drawGlyphBitmap(bitmap, width, height, frame, is2Bit, renderMode, pixelState);
 }
 
-#if !CROSSINK_SCALABLE_FONTS
-// Sample the native glyph directly. A large heading can use both grayscale
-// text planes without allocating a second bitmap or changing the glyph cache.
-static void drawEnlargedGlyph(const GfxRenderer& renderer, GfxRenderer::RenderMode mode,
-                              const EpdFontFamily::GlyphData& data, int left, int top, int width, int height,
-                              bool black) {
-  if (!data.glyph || !data.fontData || width <= 0 || height <= 0 ||
-      !renderer.glyphIntersectsStrip(left, top, left + width - 1, top + height - 1))
-    return;
-  const auto* bitmap = renderer.getGlyphBitmap(data.fontData, data.glyph);
-  if (!bitmap) return;
-  const int srcWidth = data.glyph->width;
-  const int srcHeight = data.glyph->height;
-  const int stepX = (srcWidth << 16) / width;
-  const int stepY = (srcHeight << 16) / height;
-  for (int row = 0, sy = stepY / 2; row < height; ++row, sy += stepY) {
-    const int srcRow = (sy >> 16) * srcWidth;
-    for (int col = 0, sx = stepX / 2; col < width; ++col, sx += stepX) {
-      const int index = srcRow + (sx >> 16);
-      if (data.fontData->is2Bit) {
-        const uint8_t raw = (bitmap[index >> 2] >> (6 - 2 * (index & 3))) & 3;
-        draw2BitFontPixel(renderer, mode, left + col, top + row, raw, black);
-      } else if (bitmap[index >> 3] & (0x80 >> (index & 7))) {
-        renderer.drawPixel(left + col, top + row, black);
-      }
-    }
-  }
-}
-#endif
-
 // Draw an unscaled glyph placed by a logical frame. Equivalent to calling
 // drawPixel() for each ink pixel, but the clip test, orientation rotation,
 // strip-band check and address math are resolved once per glyph rather than
@@ -1169,9 +1109,7 @@ const char* resolveVisualText(const char* text, std::string& visualBuffer, const
 
 int GfxRenderer::getTextWidth(const int fontId, const char* text, const EpdFontFamily::Style style,
                               const BidiUtils::BidiBaseDir baseDir, const int8_t characterSpacing) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   if (text == nullptr || *text == '\0') {
     return 0;
   }
@@ -1227,9 +1165,7 @@ void GfxRenderer::selectRuledFont(int fontId) const {
 }
 
 bool GfxRenderer::getLatinBodyBounds(int fontId, TextVerticalBounds& body, TextVerticalBounds& extent) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const std::lock_guard<std::mutex> lock(ruledFontMutex_);
   selectRuledFont(fontId);
   if (latinBodyValid_) {
@@ -1272,9 +1208,7 @@ GfxRenderer::TextVerticalBounds GfxRenderer::getTextVerticalBounds(const int fon
                                                                    int8_t spacing) const {
   TextVerticalBounds bounds;
   if (!text || !*text) return bounds;
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto sd = sdCardFonts_.find(bitmapTextSize(fontId).sourceId);
   SdCardFont::MetricsScope metrics(sd == sdCardFonts_.end() ? nullptr : sd->second);
   if (style == EpdFontFamily::REGULAR) {
@@ -1367,25 +1301,6 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     bounds->include(scaledTop, scaledY(top + height) - scaledTop);
   };
   const auto drawGlyph = [&](uint32_t cp, int cursorX, int baseline, bool supSub, bool smallCaps = false) {
-#if !CROSSINK_SCALABLE_FONTS
-    if (size.enlarged()) {
-      const auto data = font.getGlyphData(cp, style);
-      if (!data.glyph || !data.glyph->width || !data.glyph->height) return;
-      const auto bearing = [supSub, smallCaps](int value) {
-        return supSub ? value / 2 : smallCaps ? scaleSmallCapsMetric(value) : value;
-      };
-      const auto extent = [supSub, smallCaps](int value) {
-        return supSub ? (value + 1) / 2 : smallCaps ? smallCapsScaledExtent(value) : value;
-      };
-      const int sourceLeft = cursorX + bearing(data.glyph->left);
-      const int sourceTop = baseline - bearing(data.glyph->top);
-      const int left = scaledX(sourceLeft);
-      const int top = scaledY(sourceTop);
-      drawEnlargedGlyph(*this, renderMode, data, left, top, scaledX(sourceLeft + extent(data.glyph->width)) - left,
-                        scaledY(sourceTop + extent(data.glyph->height)) - top, black);
-      return;
-    }
-#endif
     if (supSub)
       renderCharScaled(*this, renderMode, font, cp, cursorX, baseline, black, style);
     else if (smallCaps)
@@ -1401,9 +1316,7 @@ void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, 
     return metrics;
   };
 
-#if CROSSINK_SCALABLE_FONTS
   if (letters && font.getData(style)->dynamicGlyphHandler) letters = nullptr;
-#endif
   uint32_t cp;
   int trackingGaps = 0;
   uint32_t prevCp = 0;
@@ -3000,9 +2913,7 @@ bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8
 }
 
 int GfxRenderer::getSpaceWidth(const int fontId, const EpdFontFamily::Style style) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   // Advance table fast-path for SD card fonts during layout
   auto sdIt = sdCardFonts_.find(size.sourceId);
@@ -3027,9 +2938,7 @@ int GfxRenderer::getSpaceWidth(const int fontId, const EpdFontFamily::Style styl
 
 int GfxRenderer::getSpaceAdvance(const int fontId, const uint32_t leftCp, const uint32_t rightCp,
                                  const EpdFontFamily::Style style) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   // Advance table fast-path for SD card fonts during layout.
   // Kern data is not loaded during layout (consistent with previous metadataOnly behavior),
@@ -3058,9 +2967,7 @@ int GfxRenderer::getSpaceAdvance(const int fontId, const uint32_t leftCp, const 
 
 int GfxRenderer::getKerning(const int fontId, const uint32_t leftCp, const uint32_t rightCp,
                             const EpdFontFamily::Style style, const int8_t characterSpacing) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   const auto fontIt = fontMap.find(size.sourceId);
   if (fontIt == fontMap.end()) return 0;
@@ -3072,9 +2979,7 @@ int GfxRenderer::getKerning(const int fontId, const uint32_t leftCp, const uint3
 
 int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFontFamily::Style style,
                                  const uint32_t followingCp, const int8_t characterSpacing) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   const int resolvedFontId = size.sourceId;
   const auto sdIt = sdCardFonts_.find(resolvedFontId);
@@ -3254,9 +3159,7 @@ int GfxRenderer::getTextAdvanceX(const int fontId, const char* text, const EpdFo
 
 bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const EpdFontFamily::Style style,
                                       int32_t& advanceFP, int& top) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   const auto fontIt = fontMap.find(size.sourceId);
   if (fontIt == fontMap.end()) return false;
@@ -3286,9 +3189,7 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
     fontCacheManager_->recordText(utf8, fontId, style);
     return 0;
   }
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto fontIt = fontMap.find(fontId);
   if (fontIt == fontMap.end()) return 0;
   const EpdFontFamily& font = fontIt->second;
@@ -3339,9 +3240,7 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
 }
 
 int GfxRenderer::getFontAscenderSize(const int fontId) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   const auto fontIt = fontMap.find(size.sourceId);
   if (fontIt == fontMap.end()) {
@@ -3353,9 +3252,7 @@ int GfxRenderer::getFontAscenderSize(const int fontId) const {
 }
 
 int GfxRenderer::getLineHeight(const int fontId) const {
-#if CROSSINK_SCALABLE_FONTS
   ScalableFontAccess access;
-#endif
   const auto size = bitmapTextSize(fontId);
   const auto fontIt = fontMap.find(size.sourceId);
   if (fontIt == fontMap.end()) {
@@ -3745,10 +3642,8 @@ uint8_t GfxRenderer::getFontPointSize(const int fontId) const {
   if (size.enlarged()) return size.points;
   const auto it = fontMap.find(fontId);
   if (it != fontMap.end()) {
-#if CROSSINK_SCALABLE_FONTS
     const auto* data = it->second.getData();
     if (data && data->sizeFamily) return data->pointSize;
-#endif
     const uint8_t points = it->second.pointSize();
     return points >= 8 && points <= 44 ? points : 0;
   }
@@ -3761,7 +3656,6 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
   if (baseSize.enlarged() && points == baseSize.points) return fontId;
   const auto it = fontMap.find(baseSize.sourceId);
   if (it == fontMap.end()) return fontId;
-#if CROSSINK_SCALABLE_FONTS
   const auto* scalable = it->second.getData();
   if (scalable && scalable->sizeFamily) {
     if (scalable->pointSize == points) return fontId;
@@ -3773,7 +3667,6 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
     }
     return fontId;
   }
-#endif
   if (!it->second.sizeFamilyId()) return fontId;
   const auto& base = it->second;
   if (base.pointSize() < 8 || base.pointSize() > 44) return fontId;
@@ -3803,18 +3696,6 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
       }
     }
   }
-#if !CROSSINK_SCALABLE_FONTS
-  // Closest native size wins within the available range. When a request would
-  // exceed that range or collapse into the body size, enlarge the bitmap we
-  // already have. No font face, glyph buffer, or SD file is added for this size.
-  if (points <= 44 && points > base.pointSize() && (points > largest || chosenSize == base.pointSize())) {
-    const auto slot = std::find(bitmapSizeSources_.begin(), bitmapSizeSources_.end(), chosenId);
-    if (slot != bitmapSizeSources_.end()) {
-      const int alias = BITMAP_SIZE_ID_BASE + (static_cast<int>(slot - bitmapSizeSources_.begin()) << 6) + points;
-      if (!fontMap.count(alias)) return alias;
-    }
-  }
-#endif
   return chosenId;
 }
 

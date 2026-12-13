@@ -426,7 +426,7 @@ lists on the reader then), `423` during a WebSocket upload.
 
 ## OPDS Server API
 
-A build compiled without the OPDS browser (`CROSSINK_APP_CAP_OPDS=0`) answers 404 on these endpoints and the web settings page leaves its OPDS section out. The EEGO A4 build includes it.
+Every OrbitInk build (EEGO A4 and Metalio E-Ink 4 Plus) includes the OPDS browser and these endpoints.
 
 ### `GET /api/opds`
 

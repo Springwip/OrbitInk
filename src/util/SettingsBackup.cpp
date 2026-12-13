@@ -33,11 +33,7 @@ const char* settingsFiles(const size_t index) {
     case 0:
       return CrossPointSettings::getFilePath();
     case 1:
-#if CROSSINK_SCALABLE_FONTS
       return TtfRenderProfileStore::getFilePath();
-#else
-      return nullptr;
-#endif
     case 2:
       return WifiCredentialStore::getFilePath();
     case 3:

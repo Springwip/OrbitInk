@@ -81,6 +81,7 @@ class HalFile : public Print {
   }
   uint32_t modificationTime() const { return data_ ? data_->modified : 0; }
   bool isOpen() const { return static_cast<bool>(data_); }
+  bool allocationFailed() const { return false; }
   explicit operator bool() const { return isOpen(); }
 
  private:
@@ -109,6 +110,7 @@ class HalStorage {
     return true;
   }
 
+  HalFile open(const char* path) { return open(path, O_RDONLY); }
   HalFile open(const char* path, oflag_t) {
     const auto found = files_.find(path);
     return found == files_.end() ? HalFile{} : HalFile(found->second);

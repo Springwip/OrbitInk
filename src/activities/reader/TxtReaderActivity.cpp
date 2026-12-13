@@ -207,14 +207,12 @@ bool TxtReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult&
 void TxtReaderActivity::loop() {
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   if (quickActionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-#if CROSSINK_APP_CAP_TOUCH
   // TXT has no reader drawer: the bottom edge exits directly on every touch device.
   if (mappedInput.wasBottomEdgeUpSwipe()) {
     onGoHome();
     return;
   }
   if (handlePinchFontResize()) return;
-#endif
   const auto touch = ReaderUtils::detectTouchPageTurn(renderer, mappedInput);
   if (SETTINGS.tapToHideStatusBar && touch.tapped &&
       (ReaderUtils::isBottomStatusBarTap(renderer, touch.y, UITheme::getInstance().getStatusBarHeight(renderer)) ||
@@ -389,7 +387,6 @@ void TxtReaderActivity::rebuildTextLayout() {
   requestUpdate();
 }
 
-#if CROSSINK_APP_CAP_TOUCH
 bool TxtReaderActivity::handlePinchFontResize() {
   if (!SETTINGS.pinchFontResizeEnabled || !mappedInput.supportsMultiTouch()) {
     resetPinchFontGesture();
@@ -414,9 +411,7 @@ bool TxtReaderActivity::handlePinchFontResize() {
 }
 
 void TxtReaderActivity::resetPinchFontGesture() { pinchFontGesture.reset(); }
-#endif
 
-#if CROSSINK_APP_CAP_TOUCH
 // Virtual overrides pin their bodies through the vtable even when
 // supportsMultiTouch() folds to false, so non-touch builds gate them out.
 bool TxtReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) {
@@ -430,13 +425,10 @@ bool TxtReaderActivity::handleTwoFingerSwipeAction(const CrossPointSettings::TWO
   changeReaderFontSize(action == CrossPointSettings::TWO_FINGER_SWIPE_INCREASE_FONT_SIZE, FontSizeStepMode::Clamp);
   return true;
 }
-#endif
 
-#if CROSSINK_APP_CAP_TOUCH
 bool TxtReaderActivity::handleTwoFingerRotation(const bool clockwise) {
   return applyReaderOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation, clockwise));
 }
-#endif
 
 bool TxtReaderActivity::applyReaderOrientation(const uint8_t orientation) {
   {

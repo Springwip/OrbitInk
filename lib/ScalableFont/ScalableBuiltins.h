@@ -1,5 +1,4 @@
 #pragma once
-#if CROSSINK_SCALABLE_FONTS
 #include <strings.h>
 
 #include <cstddef>
@@ -32,4 +31,3 @@ void releaseScalableBuiltinSdFamily(GfxRenderer& renderer);
 // -1 when an SD card family is in use. Released families load again on demand.
 // Call under RenderLock.
 void releaseUnusedScalableBuiltins(GfxRenderer& renderer, int keepFamily);
-#endif

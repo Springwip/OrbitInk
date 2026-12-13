@@ -101,6 +101,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   falls back to sorting by title, and its empty state offers "Show all books".
 - The update screen centers the versions and shows the whole version number.
 
+#### Removed
+
+- Source code for button-only readers and for bitmap-only font builds, which no OrbitInk
+  reader uses (about 2,200 lines). The EEGO A4 and Metalio E-Ink 4 Plus firmware behave
+  the same; their images are 32 and 16 bytes smaller.
+
 ### 0.1.0-beta.1 (in preparation)
 
 First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
