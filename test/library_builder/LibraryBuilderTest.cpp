@@ -14,6 +14,7 @@
 #include "LibraryIndexFile.h"
 #include "LibraryMetadataCache.h"
 #include "LibraryScanPolicy.h"
+#include "LibrarySeriesOverrides.h"
 #include "LibrarySort.h"
 #include "LibraryText.h"
 #include "Memory.h"
@@ -1800,4 +1801,98 @@ TEST_F(LibraryBuilderTest, ResourcePolicyHandlesRootAliasesAndExplicitSubroots) 
   ASSERT_TRUE(buildLibraryIndex("./", stats, false));
   ASSERT_TRUE(index.open(INDEX));
   EXPECT_EQ(index.bookCount(), 2u);
+}
+
+namespace {
+std::string seriesAtPath(const std::string& path, uint32_t* position = nullptr) {
+  LibraryIndexFile index;
+  if (!index.open(INDEX)) return "<no index>";
+  ClixRecord record{};
+  std::string series;
+  if (!recordAtPath(index, path, record) || !index.readSeries(record, series)) return "<no record>";
+  if (position && !index.readSeriesPosition(record, *position)) return "<no position>";
+  return series;
+}
+}  // namespace
+
+// A BookOrbit download keeps the server's series: it groups a volume filed in a series folder
+// with an older one at the root, and wins over a different series in the EPUB.
+TEST_F(LibraryBuilderTest, ServerSeriesWinsOverTheEpubsAndJoinsVolumesAcrossFolders) {
+  const std::string inFolder = "/Books/Les Rois Maudits/02.5 - La Reine.epub";
+  fake::add(inFolder);
+  bookMetadata["/a.epub"].series = "Les Rois Maudits";
+  bookMetadata["/a.epub"].seriesIndex = "1";
+  bookMetadata["/b.epub"].series = "Wrong series";
+  bookMetadata["/b.epub"].seriesIndex = "9";
+  ASSERT_TRUE(setSeriesOverride(inFolder, "Les Rois Maudits", "2.5"));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Les Rois Maudits", "3"));
+
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath(inFolder), "Les Rois Maudits");
+  EXPECT_EQ(seriesAtPath("/b.epub"), "Les Rois Maudits");
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  EXPECT_EQ(pathAt(index, SortOrder::SeriesAsc, 0), "/a.epub");
+  EXPECT_EQ(pathAt(index, SortOrder::SeriesAsc, 1), inFolder);
+  EXPECT_EQ(pathAt(index, SortOrder::SeriesAsc, 2), "/b.epub");
+}
+
+TEST_F(LibraryBuilderTest, ServerSeriesAppliesWithoutReadingEpubMetadataAndOnUnchangedBooks) {
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "");
+  // Recorded after the first build, for a book the next build does not reparse.
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Earthsea", "2"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, false));
+  uint32_t position = CLIX_UNKNOWN_SERIES_POSITION;
+  EXPECT_EQ(seriesAtPath("/a.epub", &position), "Earthsea");
+  EXPECT_NE(position, CLIX_UNKNOWN_SERIES_POSITION);
+}
+
+TEST_F(LibraryBuilderTest, ServerSeriesFollowsMovesAndAnEmptyOneLetsTheEpubDecide) {
+  bookMetadata["/b.epub"].series = "Epub series";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "Server series", "2"));
+  ASSERT_TRUE(setSeriesOverride("/b.epub", "", ""));  // the server says none: the EPUB decides
+  fake::files["/moved.epub"] = fake::files["/a.epub"];
+  fake::files.erase("/a.epub");
+  relocateSeriesOverride("/a.epub", "/moved.epub");
+
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/moved.epub"), "Server series");
+  EXPECT_EQ(seriesAtPath("/b.epub"), "Epub series");
+
+  removeSeriesOverride("/moved.epub");
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/moved.epub"), "");
+}
+
+TEST_F(LibraryBuilderTest, DamagedServerSeriesListIsIgnored) {
+  bookMetadata["/a.epub"].series = "Epub series";
+  fake::add("/.crosspoint/library_series.bin", "LSO1\x05\x00\xff\xff");
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+  // A new entry replaces the damaged list rather than failing on it.
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", ""));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+}
+
+// BookOrbit takes a book out of its series: the next build reads the EPUB again instead of
+// keeping the old series from the previous index, then forgets the entry.
+TEST_F(LibraryBuilderTest, ServerSeriesTakenAwayFallsBackToTheEpubOnce) {
+  bookMetadata["/a.epub"].series = "Epub series";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_EQ(seriesAtPath("/a.epub"), "Server series");
+
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "", ""));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_TRUE(stats.indexReplaced);
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+  SeriesOverrides overrides;
+  EXPECT_FALSE(overrides.load()) << "the taken-away entry should be gone";
+
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_FALSE(stats.indexReplaced) << "nothing changed since";
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
 }

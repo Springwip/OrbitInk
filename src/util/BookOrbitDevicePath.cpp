@@ -1,5 +1,7 @@
 #include "BookOrbitDevicePath.h"
 
+#include <LibraryDepth.h>
+
 #include <algorithm>
 #include <cctype>
 #include <numeric>
@@ -48,7 +50,7 @@ std::string join(const std::vector<std::string>& segments) {
 
 namespace BookOrbitDevicePath {
 
-std::string sanitizeRelativePath(const std::string& devicePath) {
+std::string sanitizeRelativePath(const std::string& devicePath, const size_t maxFolders) {
   std::vector<std::string> segments;
   std::string raw;
   // One pass over the path, flushing a segment at every separator and at the end. A
@@ -71,22 +73,43 @@ std::string sanitizeRelativePath(const std::string& devicePath) {
   segments.pop_back();
   if (!endsWithEpubExtension(filename)) filename += EPUB_EXTENSION;
 
-  // Shed directories, deepest first, until the path fits — the only bound on nesting.
-  // A template groups from the top down ("Series/<name>"), so what survives is the
-  // grouping. The filename always fits: the sanitizer caps a segment below the limit.
+  // Shed directories, deepest first, until the path fits in both length and folder
+  // count. A template groups from the top down ("Series/<name>"), so what survives is
+  // the grouping. The filename always fits: the sanitizer caps a segment below the limit.
   segments.push_back(std::move(filename));
-  while (segments.size() > 1 && joinedLength(segments) > MAX_RELATIVE_PATH_BYTES) {
+  while (segments.size() > 1 &&
+         (joinedLength(segments) > MAX_RELATIVE_PATH_BYTES || segments.size() - 1 > maxFolders)) {
     segments.erase(segments.end() - 2);
   }
   return join(segments);
 }
 
+size_t foldersAllowedBelow(const std::string& downloadFolder) {
+  size_t depth = 0;
+  bool inSegment = false;
+  for (const char c : downloadFolder) {
+    if (isSeparator(c)) {
+      inSegment = false;
+    } else if (!inSegment) {
+      inSegment = true;
+      depth++;
+    }
+  }
+  const auto limit = static_cast<size_t>(library::LIBRARY_MAX_DEPTH);
+  return depth >= limit ? 0 : limit - depth;
+}
+
 }  // namespace BookOrbitDevicePath
 
 std::string BookOrbitDevicePath::catalogFilename(const std::string& devicePath, const std::string& title,
-                                                 const std::string& author) {
-  const std::string fromServer = sanitizeRelativePath(devicePath);
+                                                 const std::string& author, const size_t maxFolders) {
+  const std::string fromServer = sanitizeRelativePath(devicePath, maxFolders);
   if (!fromServer.empty()) return "/" + fromServer;
   const std::string suffix = author.empty() ? "" : (" - " + author);
   return "/" + StringUtils::sanitizeFilename(title + suffix) + ".epub";
+}
+
+std::string BookOrbitDevicePath::catalogDestination(const std::string& downloadFolder, const std::string& devicePath,
+                                                    const std::string& title, const std::string& author) {
+  return downloadFolder + catalogFilename(devicePath, title, author, foldersAllowedBelow(downloadFolder));
 }

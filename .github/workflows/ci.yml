@@ -243,7 +243,7 @@ jobs:
                       reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
                       silent_restart_frontlight web_rename_state web_rename_content_keyed \
                       reader_restart_stats reader_stats_latency usb_drive_storage image_probe_framebuffer \
-                      tls_fragment_config webdav_get; do
+                      tls_fragment_config webdav_get web_diagnostics_bundle; do
             echo "::group::$test"
             python3 "scripts/test_$test.py"
             echo "::endgroup::"

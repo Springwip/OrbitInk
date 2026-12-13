@@ -16,6 +16,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
+- The Library takes a book's series and volume from BookOrbit when it is downloaded, before
+  the EPUB's own, so a series stacks even when its files carry no series. With a naming template that files each series in its own folder, its
+  volumes still stack with the older ones at the root.
+- **Download all diagnostics** on the web portal's home page: one text file with a new
+  report, the three journal files oldest first, the power and benchmark logs, always
+  anonymized.
 - Library tabs All, Books and Series. All and Series show each series as one stack with
   its first volume's cover, the series name, the author and "N volumes · M read"; All
   also lists the books outside any series. Tapping a stack opens the series page, with
@@ -89,6 +95,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Hyphenation languages: tapping English or French (both built in) closed the list and
   left a blank screen that no key could leave. Both rows now stay inert and the list
   stays open. Since French hyphenation was built in, only one built-in row was inert.
+- A BookOrbit naming template that nests books more than five folders deep from the root
+  of the card no longer hides them from the Library: the deepest folders are left out, as
+  for an overlong path.
 - A power cut while a file was being written could make two files on the card share the
   same data (a progress file holding another file's contents). The card's allocation table
   is now written before the folder entry, so a cut can only leave unused space behind
@@ -121,6 +130,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Removed
 
+- The Journal Level and Journal Size settings. The SD journal keeps every line the
+  firmware writes (errors and information) in 4 MB over three files, about 42 hours of
+  use; a level or size saved by an older version is ignored.
 - Source code for button-only readers and for bitmap-only font builds, which no OrbitInk
   reader uses (about 2,200 lines). The EEGO A4 and Metalio E-Ink 4 Plus firmware behave
   the same; their images are 32 and 16 bytes smaller.

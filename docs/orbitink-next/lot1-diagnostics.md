@@ -8,8 +8,8 @@ aucune partie propre à un appareil hors lecture VCOM).
 | Fonction | Où | État |
 | --- | --- | --- |
 | Journal sur carte SD, désactivé par défaut | Réglages > Système > Diagnostics > Journal sur carte SD | Fait |
-| Verbosité : erreurs, information (défaut), débogage (builds de débogage seulement, le firmware quotidien ne compile pas les lignes DBG) | Niveau du journal | Fait |
-| Taille totale 256 Ko, 1 Mo (défaut) ou 4 Mo, répartie sur 3 fichiers tournants | Taille du journal | Fait |
+| Verbosité : toutes les lignes compilées sont enregistrées (erreurs et information ; DBG seulement dans les builds de débogage) ; le réglage Niveau du journal a été retiré en 0.1.0-beta.2 | — | Fait (bêta.2) |
+| Taille totale fixe de 4 Mo, répartie sur 3 fichiers tournants ; le réglage Taille du journal a été retiré en 0.1.0-beta.2 | `DiagnosticsLog::TOTAL_BYTES` | Fait (bêta.2) |
 | Écritures groupées : tampon RAM (16 Ko en PSRAM, 4 Ko en RAM interne sans PSRAM), écriture à 4 Ko en attente, toutes les 30 s, avant veille, avant redémarrage réseau et avant le mode USB | `lib/Diagnostics/DiagnosticsLog` | Fait |
 | Catégories : démarrage, système, affichage, VCOM, synchro, réseau, alimentation, lecture, performance | préfixe de 4 lettres sur chaque ligne | Fait |
 | Anonymisation (activée par défaut) : URL, hôtes, identifiants, titres, auteurs, SSID/BSSID, IP, MAC, e-mails, empreintes, `crossink-<MAC>`, noms de fichiers ; modules Wi-Fi/OPDS/KOReader réduits à leur début de ligne | Anonymiser le journal | Fait |
@@ -17,6 +17,7 @@ aucune partie propre à un appareil hors lecture VCOM).
 | Centre de diagnostic : journal, RAM interne, PSRAM, espace firmware, carte SD, état VCOM, batterie, synchro BookOrbit (livres en attente, positions en suspens, dernière requête), dernier démarrage (cause, réveil), dernier benchmark | Réglages > Système > Diagnostics > Centre de diagnostic | Fait |
 | Benchmarks reproductibles : écriture/lecture SD 256 Ko vérifiée, CPU (FNV 4 Mo), copie PSRAM 2 Mo, rafraîchissement complet et rapide | Actions > Lancer les benchmarks (`bench.csv`) | Fait |
 | Rapport complet anonymisé | Actions > Exporter le rapport (`report.txt`), ou portail web | Fait |
+| Paquet unique anonymisé (rapport, journaux système et alimentation, benchmarks) : « Download all diagnostics » | portail web (`POST /api/diagnostics/bundle`) | Fait (bêta.2), durée sur l'A4 non mesurée |
 | Suppression des fichiers de diagnostic | Actions > Supprimer les fichiers | Fait |
 | Portail web : carte Diagnostics sur l'accueil, génération et téléchargement du rapport et du journal | `/api/diagnostics*` | Fait |
 

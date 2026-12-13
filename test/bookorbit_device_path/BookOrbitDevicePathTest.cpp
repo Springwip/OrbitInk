@@ -6,6 +6,7 @@
 
 #include <string>
 
+#include "LibraryDepth.h"
 #include "util/BookOrbitDevicePath.h"
 
 namespace {
@@ -66,8 +67,8 @@ TEST(BookOrbitDevicePath, KeepsNonAsciiTitles) {
 }
 
 TEST(BookOrbitDevicePath, KeepsEveryFolderAnUnusualTemplateAsksFor) {
-  // Nesting is bounded by the path budget alone: the catalog lists its downloads from
-  // the index, which records where each one went, so depth costs nothing to find.
+  // Without a folder limit nesting is bounded by the path budget alone; downloads pass
+  // the limit the Library's scan depth leaves (see the FolderLimit tests below).
   EXPECT_EQ(sanitizeRelativePath("a/b/c/d/e/Neuromancer.epub"), "a/b/c/d/e/Neuromancer.epub");
 }
 
@@ -101,6 +102,44 @@ TEST(BookOrbitDevicePath, CatalogFilenameFallsBackToTitleAndAuthor) {
   EXPECT_EQ(BookOrbitDevicePath::catalogFilename("", "Neuromancer", "William Gibson"),
             "/Neuromancer - William Gibson.epub");
   EXPECT_EQ(BookOrbitDevicePath::catalogFilename("../..", "Neuromancer", ""), "/Neuromancer.epub");
+}
+
+TEST(BookOrbitDevicePath, FolderLimitShedsTheDeepestFoldersFirst) {
+  EXPECT_EQ(sanitizeRelativePath("a/b/c/d/e/Neuromancer.epub", 2), "a/b/Neuromancer.epub");
+  EXPECT_EQ(sanitizeRelativePath("a/b/Neuromancer.epub", 2), "a/b/Neuromancer.epub");
+  EXPECT_EQ(sanitizeRelativePath("a/b/Neuromancer.epub", 0), "Neuromancer.epub");
+}
+
+TEST(BookOrbitDevicePath, FolderLimitAndLengthBothApply) {
+  const std::string wide = repeat('w', 100);
+  // Two folders allowed, but the second would push the path past the budget.
+  EXPECT_EQ(sanitizeRelativePath("a/" + wide + "/" + wide + "/Neuromancer.epub", 2), "a/" + wide + "/Neuromancer.epub");
+}
+
+TEST(BookOrbitDevicePath, FoldersAllowedBelowCountsTheDownloadFolderDepth) {
+  using BookOrbitDevicePath::foldersAllowedBelow;
+  const auto max = static_cast<size_t>(library::LIBRARY_MAX_DEPTH);
+  EXPECT_EQ(foldersAllowedBelow(""), max);
+  EXPECT_EQ(foldersAllowedBelow("/"), max);
+  EXPECT_EQ(foldersAllowedBelow("/Books"), max - 1);
+  EXPECT_EQ(foldersAllowedBelow("/Books/"), max - 1);
+  EXPECT_EQ(foldersAllowedBelow("//Books//BookOrbit"), max - 2);
+  EXPECT_EQ(foldersAllowedBelow("/a/b/c/d/e"), 0u);
+  EXPECT_EQ(foldersAllowedBelow("/a/b/c/d/e/f"), 0u);
+}
+
+TEST(BookOrbitDevicePath, CatalogDestinationKeepsTheBookWithinTheLibrarysReach) {
+  // "/Books" + 4 template folders reaches the Library's deepest level; a fifth is shed.
+  const std::string destination =
+      BookOrbitDevicePath::catalogDestination("/Books", "a/b/c/d/e/Neuromancer.epub", "Neuromancer", "William Gibson");
+  EXPECT_EQ(destination, "/Books/a/b/c/d/Neuromancer.epub");
+  size_t folders = 0;
+  for (const char c : destination) folders += c == '/' ? 1 : 0;
+  EXPECT_EQ(folders - 1, static_cast<size_t>(library::LIBRARY_MAX_DEPTH));
+  EXPECT_EQ(BookOrbitDevicePath::catalogDestination("/Books", "Sprawl/Neuromancer.epub", "Neuromancer", ""),
+            "/Books/Sprawl/Neuromancer.epub");
+  EXPECT_EQ(BookOrbitDevicePath::catalogDestination("/Books", "", "Neuromancer", "William Gibson"),
+            "/Books/Neuromancer - William Gibson.epub");
 }
 
 }  // namespace

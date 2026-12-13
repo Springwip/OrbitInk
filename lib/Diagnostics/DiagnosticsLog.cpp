@@ -30,8 +30,7 @@ constexpr size_t ROTATED_FILES = 3;
 std::mutex ringMutex;
 diag::LineRing ring;
 HeapByteBuffer storage;
-bool active = false;              // guarded by ringMutex
-Level activeLevel = Level::Info;  // guarded by ringMutex
+bool active = false;  // guarded by ringMutex
 Config current;
 bool psram = false;
 bool storagePaused = false;
@@ -45,24 +44,15 @@ uint32_t errorsByCategory[static_cast<size_t>(diag::Category::Count)]{};
 char* chunkBuffer() { return reinterpret_cast<char*>(storage.get()) + ring.capacity(); }
 char* lineBuffer() { return chunkBuffer() + CHUNK_BYTES; }
 
-int levelRank(const char* level) {
-  if (level[0] == 'E') return 0;
-  if (level[0] == 'I') return 1;
-  return 2;
-}
-
-void sink(const char* level, const char*, const char* line) {
+void sink(const char*, const char*, const char* line) {
   const size_t length = strnlen(line, 256);
   std::lock_guard<std::mutex> lock(ringMutex);
-  if (!active || levelRank(level) > static_cast<int>(activeLevel)) return;
+  if (!active) return;
   // logPrintf cuts lines at its 256-byte buffer, newline included: terminate those here.
   ring.push(line, length, length > 0 && line[length - 1] != '\n');
 }
 
-uint32_t perFileLimit() {
-  const uint8_t choice = current.sizeChoice < SIZE_CHOICE_COUNT ? current.sizeChoice : 1;
-  return SIZE_CHOICES_BYTES[choice] / ROTATED_FILES;
-}
+constexpr uint32_t perFileLimit() { return TOTAL_BYTES / ROTATED_FILES; }
 
 bool rotate() {
   if (Storage.exists(LOG_PATH_2) && !Storage.remove(LOG_PATH_2)) return false;
@@ -138,10 +128,6 @@ bool apply(const Config& config) {
     LOG_INF("DIAG", "Journal off");
     return true;
   }
-  {
-    std::lock_guard<std::mutex> lock(ringMutex);
-    activeLevel = config.level;
-  }
   current = config;
   if (!turningOn) return true;
 
@@ -166,9 +152,7 @@ bool apply(const Config& config) {
   droppedTotal = 0;
   lastFlushMs = millis();
   setLogSink(&sink);
-  LOG_INF("DIAG", "Journal on: level %u, %lu KB, %s buffer %u B", static_cast<unsigned>(config.level),
-          static_cast<unsigned long>(SIZE_CHOICES_BYTES[config.sizeChoice < SIZE_CHOICE_COUNT ? config.sizeChoice : 1] /
-                                     1024),
+  LOG_INF("DIAG", "Journal on: %lu KB, %s buffer %u B", static_cast<unsigned long>(TOTAL_BYTES / 1024),
           psram ? "PSRAM" : "internal", static_cast<unsigned>(ringBytes));
   return true;
 }

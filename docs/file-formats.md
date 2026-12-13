@@ -501,6 +501,27 @@ struct PayloadHeader {           // 32 bytes, then the four strings back to back
 };
 ```
 
+## `/.crosspoint/library_series.bin`
+
+The series and volume BookOrbit records for a downloaded book, which the Library uses before
+the EPUB's own (server metadata first, the EPUB as the fallback, never the file or folder
+name). Written when a catalog download starts or finds the book already in place
+(`BookOrbitCatalogDownload::rememberSeries`), followed when a book is renamed or moved, read
+by each Library build (`library::SeriesOverrides`).
+
+| Bytes | Field |
+| --- | --- |
+| 4 | Magic `LSO1` |
+| 2 | Entry count (`uint16_t`, little-endian), at most 2048; past it the oldest entries go |
+| per entry | `uint16_t` path length (1 to 1024), the path; `uint8_t` series length, the series (UTF-8, at most 255 bytes); `uint8_t` volume length, the volume as the server wrote it (`"2.5"`) |
+
+A book in no series on the server has no entry. A book whose series the server took away keeps
+an entry with an empty series: the previous index still holds the old series, so the next
+build reads that book's EPUB again, installs, and then drops those entries. Every change
+rewrites the file through `library_series.tmp`. A damaged file is ignored (the EPUB series
+applies) and the next change replaces it. A build keeps 16 bytes per entry in RAM (path hash
+and record offset) and reads a record back only when a path's hash matches.
+
 ## `book.bin`
 
 ### Version 10
@@ -2822,10 +2843,11 @@ Diagnostics Center (benchmark row, report).
 
 | File | Content | Size bound |
 | --- | --- | --- |
-| `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 256 KB, 1 MB or 4 MB (setting), split over 3 files; the oldest is dropped on rotation. |
+| `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 4 MB, split over 3 files; the oldest is dropped on rotation. Every line the build produces is kept (errors and info in a release build); the level and size an older firmware saved are ignored. |
 | `power.csv`, `power.1.csv` | Wake and sleep rows in the battery diagnostic log format (CSV v3 above), written only while the journal is on. | Rotates at 96 KB. |
 | `bench.csv` | One row per benchmark run: `utc,version,git_sha,device,sd_write_kbps,sd_read_kbps,sd_verified,cpu_fnv_4mb_ms,psram_copy_mbps,display_full_ms,display_fast_ms,heap_free,heap_largest`. | Grows by one ~120-byte row per manual run. |
 | `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.crossink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
+| `orbitink-diagnostics.txt` | Written on demand by the portal's **Download all diagnostics** (`POST /api/diagnostics/bundle`, then `/api/diagnostics/file?name=bundle`): a new `report.txt`, `system.2.log`, `system.1.log`, `system.log`, `power.1.csv`, `power.csv` and `bench.csv`, each under a `===== <path> =====` heading, every line anonymized even when the journal's own anonymization is off. Written through `orbitink-diagnostics.txt.tmp`. | About the size of the files it copies (4.3 MB at most). |
 
 Journal lines are buffered in RAM (16 KB in PSRAM, 4 KB internal RAM when PSRAM is
 missing) and appended when 4 KB are pending, every 30 s, before sleep, before a

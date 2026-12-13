@@ -133,6 +133,7 @@ class CrossPointWebServer {
   void handleStatus() const;
   void handleDiagnostics() const;
   void handleDiagnosticsReport() const;
+  void handleDiagnosticsBundle() const;
   void handleDiagnosticsFile() const;
   // Sends an open file as a download and closes it.
   void streamAttachment(HalFile& file, const String& filename, const char* contentType) const;

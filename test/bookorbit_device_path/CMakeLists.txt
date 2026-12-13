@@ -8,6 +8,7 @@ add_executable(BookOrbitDevicePathTest
 target_include_directories(BookOrbitDevicePathTest PRIVATE
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/Utf8
+  ${REPO_ROOT}/lib/LibraryIndex
 )
 
 target_link_libraries(BookOrbitDevicePathTest PRIVATE

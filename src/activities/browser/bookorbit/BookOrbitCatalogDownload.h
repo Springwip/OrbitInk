@@ -69,6 +69,10 @@ std::string destination(const BookOrbitBookDetail& detail, const BookOrbitCatalo
  * template gives it is not in the download index, so its row was not marked. The details
  * name that path and the library file's size: a file there of that size is this book.
  */
+// Keeps the series and volume BookOrbit records for the book at `path`, which the Library uses
+// before the EPUB's own (an empty series lets the EPUB decide). Call once the path is known.
+void rememberSeries(const BookOrbitBookDetail& detail, const std::string& path);
+
 bool isAlreadyAt(const std::string& path, const BookOrbitCatalogFile& file);
 
 // Creates the download folder and, when the server's naming template nests the book

@@ -4,6 +4,7 @@
 #include <FilePublication.h>
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
+#include <LibrarySeriesOverrides.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <ZipFile.h>
@@ -129,8 +130,19 @@ bool findEpubFile(const BookOrbitBookDetail& detail, BookOrbitCatalogFile& outFi
 }
 
 std::string destination(const BookOrbitBookDetail& detail, const BookOrbitCatalogFile& file) {
-  return BOOKORBIT_STORE.getDownloadFolder() +
-         BookOrbitDevicePath::catalogFilename(file.devicePath, detail.title, detail.author);
+  return BookOrbitDevicePath::catalogDestination(BOOKORBIT_STORE.getDownloadFolder(), file.devicePath, detail.title,
+                                                 detail.author);
+}
+
+void rememberSeries(const BookOrbitBookDetail& detail, const std::string& path) {
+  // Before the transfer: a failed download leaves an entry for a path with no book, which the
+  // Library never meets; the next download of the book rewrites it.
+  if (!library::setSeriesOverride(path, detail.series, detail.seriesIndex)) {
+    LOG_ERR("BookOrbit", "Series of book %lld not kept; the Library shows the EPUB's",
+            static_cast<long long>(detail.id));
+  }
+  // A book already on the card is not downloaded again, so nothing else tells the Library.
+  library::invalidateLibraryIndex();
 }
 
 bool isAlreadyAt(const std::string& path, const BookOrbitCatalogFile& file) {
