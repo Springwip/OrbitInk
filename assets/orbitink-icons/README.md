@@ -1,19 +1,13 @@
-# OrbitInk R3 icons
+# OrbitInk icons
 
-The 74 symbols of the OrbitInk R3 design (`design/orbitink-interface` at `e08d8d7`,
-`assets/icons/26/*.svg` and `manifest.json`), copied unchanged: a 24-unit viewBox, a
-1.7-unit stroke (1.5 for the battery outline). They are the same MIT-licensed work as the
-rest of this repository.
+These are the monochrome R3 icons from the [design reference](../../docs/interface-concept/icons/README.md). The firmware uses one-bit bitmaps rather than rendering SVGs on the reader.
 
-The firmware carries no SVG renderer: `scripts/generate_icons.py --library orbitink`
-rasterizes the icons a manifest lists to one-bit `freeink::Icon` headers at build-asset time.
+Run `python3 scripts/generate_icons.py --library orbitink` to regenerate the icon headers. The manifests in `src/components/icons/` select the sizes used by each device:
 
-| Manifest | Sizes (EEGO A4 / Metalio) | Use |
-|---|---|---|
-| `src/components/icons/orbitInkIcons.manifest` | 26 / 32 | every R3 icon |
-| `src/components/icons/orbitInkSmallIcons.manifest` | 20 / 25 | status band, Resume pill, chevrons |
-| `src/components/icons/orbitInkLargeIcons.manifest` | 48 / 60 | empty and error states |
+- `orbitInkIcons.manifest`: 26 / 32 px (A4 / Metalio).
+- `orbitInkSmallIcons.manifest`: 20 / 25 px.
+- `orbitInkLargeIcons.manifest`: 48 / 60 px.
 
-The battery level is not rasterized: `OrbitInkUi::drawBattery()` draws the same outline,
-terminal and three segment slots to whole pixels, so each segment keeps a white pixel
-around it at both sizes (`battery.md` in the design branch).
+The vectors share a 24-unit viewBox and a 1.7-unit stroke (1.5 for the battery). The battery is drawn dynamically by `OrbitInkUi::drawBattery()` with three segments; see [battery states](../../docs/interface-concept/icons/battery.md).
+
+The icons are covered by OrbitInk's [MIT license](../../LICENSE).
