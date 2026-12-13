@@ -1223,7 +1223,8 @@ bool Epub::hasCoverImage() const {
 }
 
 std::string Epub::getCoverBmpPath(bool cropped, ImageToneProfile toneProfile) const {
-  const auto coverFileName = std::string("cover") + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile);
+  const auto coverFileName =
+      std::string("cover") + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile);
   return cachePath + "/" + coverFileName + "_v2.bmp";
 }
 

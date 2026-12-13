@@ -789,7 +789,7 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   // Rebuild when the image, screen bounds, sizing mode or tone mapping changes.
   const std::string key = path + '|' + std::to_string(fingerprint) + '|' + std::to_string(renderer.getScreenWidth()) +
                           'x' + std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f") +
-                          coverToneSuffix(toneProfile) + "|v2";
+                          coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile) + "|v2";
   const std::string cachePath = "/.crosspoint/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
   if (!Storage.exists(cachePath.c_str())) {
     const std::string tmpPath = cachePath + ".tmp";

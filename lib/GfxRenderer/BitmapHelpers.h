@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 
@@ -134,11 +135,30 @@ struct ImageTonePalette {
 
 inline constexpr ImageTonePalette legacyTonePalette{{30, 50, 140}, {15, 30, 80, 210}};
 inline constexpr ImageTonePalette evenTonePalette{{43, 128, 213}, {0, 85, 170, 255}};
-constexpr const ImageTonePalette& paletteFor(ImageToneProfile profile) {
+
+// The panel's four image gray levels as its display driver measured them (black, dark, light,
+// white; 0 = black, 255 = white), which Even images dither to, split at the midpoints (after
+// CrossPoint 326ab3e). Even spacing until setPanelGrayLevels() runs at display start, which
+// also sets the cache-name tag (ImageToneProfile.h).
+inline ImageTonePalette g_panelTonePalette = evenTonePalette;
+inline void setPanelGrayLevels(const uint8_t levels[4]) {
+  ImageTonePalette palette{};
+  for (int i = 0; i < 4; ++i) palette.levels[i] = levels[i];
+  for (int i = 0; i < 3; ++i) palette.thresholds[i] = static_cast<uint8_t>((levels[i] + levels[i + 1] + 1) / 2);
+  g_panelTonePalette = palette;
+  if (memcmp(levels, evenTonePalette.levels, sizeof(evenTonePalette.levels)) == 0) {
+    g_panelGrayLevelsTag[0] = '\0';
+  } else {
+    snprintf(g_panelGrayLevelsTag, sizeof(g_panelGrayLevelsTag), "_lv%02x%02x%02x%02x", levels[0], levels[1], levels[2],
+             levels[3]);
+  }
+}
+inline const ImageTonePalette& paletteFor(ImageToneProfile profile) {
   switch (profile) {
     case ImageToneProfile::Legacy:
       return legacyTonePalette;
     case ImageToneProfile::Even:
+      return g_panelTonePalette;
     case ImageToneProfile::PiccoCover:
       return evenTonePalette;
   }

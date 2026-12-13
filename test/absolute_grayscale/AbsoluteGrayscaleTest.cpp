@@ -101,3 +101,32 @@ TEST(AbsoluteGrayscale, NonDitheredPngQuantizationUsesFourEvenLevels) {
   EXPECT_EQ(quantizeGrayTo4Level(192), 3);
   EXPECT_EQ(quantizeGrayTo4Level(255), 3);
 }
+
+// After CrossPoint 326ab3e: Even images dither to the gray levels the panel's driver reports
+// (EEGO A4: 0, 87, 168, 255), split at the midpoints, and their cached copies carry the levels.
+TEST(AbsoluteGrayscale, EvenImagesDitherToThePanelsOwnGrayLevels) {
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  setPanelGrayLevels(a4);
+  EXPECT_STREQ(panelGrayLevelsTag(ImageToneProfile::Even), "_lv0057a8ff");
+  EXPECT_STREQ(panelGrayLevelsTag(ImageToneProfile::Legacy), "");
+  const ImageTonePalette& palette = paletteFor(ImageToneProfile::Even);
+  EXPECT_EQ(palette.levels[1], 87);
+  EXPECT_EQ(palette.levels[2], 168);
+  EXPECT_EQ(palette.thresholds[0], 44);   // (0 + 87) / 2, rounded
+  EXPECT_EQ(palette.thresholds[1], 128);  // (87 + 168) / 2, rounded
+  EXPECT_EQ(palette.thresholds[2], 212);  // (168 + 255) / 2, rounded
+  for (uint8_t level = 0; level < 4; ++level) {
+    AtkinsonDitherer atkinson(1, ImageToneProfile::Even);
+    EXPECT_EQ(atkinson.processPixel(a4[level], 0), level);
+  }
+  AtkinsonDitherer belowDark(1, ImageToneProfile::Even);
+  EXPECT_EQ(belowDark.processPixel(43, 0), 0);
+  // Legacy and Picco images keep their own palettes.
+  EXPECT_EQ(paletteFor(ImageToneProfile::Legacy).levels[1], legacyTonePalette.levels[1]);
+  EXPECT_EQ(paletteFor(ImageToneProfile::PiccoCover).levels[1], 85);
+
+  const uint8_t even[4] = {0, 85, 170, 255};
+  setPanelGrayLevels(even);
+  EXPECT_STREQ(panelGrayLevelsTag(ImageToneProfile::Even), "");
+  EXPECT_EQ(paletteFor(ImageToneProfile::Even).thresholds[0], 43);
+}
