@@ -1,0 +1,205 @@
+[
+  {
+    "id": "01-home",
+    "title": "Home",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "empty",
+      "offline"
+    ]
+  },
+  {
+    "id": "02-library",
+    "title": "Library",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "03-catalog",
+    "title": "BookOrbit catalog",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "offline"
+    ]
+  },
+  {
+    "id": "04-statistics",
+    "title": "Statistics",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "05-reader",
+    "title": "Reader menu",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": []
+  },
+  {
+    "id": "06-dictionary",
+    "title": "Dictionary",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "indexing"
+    ]
+  },
+  {
+    "id": "07-settings",
+    "title": "Settings",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": []
+  },
+  {
+    "id": "08-diagnostics",
+    "title": "Diagnostics",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "error"
+    ]
+  },
+  {
+    "id": "09-annotations",
+    "title": "Annotations",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "empty"
+    ]
+  },
+  {
+    "id": "10-keyboard",
+    "title": "Keyboard",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": []
+  },
+  {
+    "id": "11-firmware",
+    "title": "Firmware",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "error"
+    ]
+  },
+  {
+    "id": "12-audio",
+    "title": "Audio (Metalio only)",
+    "devices": [
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": []
+  },
+  {
+    "id": "13-system",
+    "title": "Startup / sleep",
+    "devices": [
+      "a4",
+      "metalio"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ],
+    "variants": [
+      "error"
+    ]
+  },
+  {
+    "id": "14-web-portal",
+    "title": "Web portal",
+    "devices": [
+      "browser"
+    ],
+    "modes": [
+      "desktop",
+      "tablet",
+      "mobile"
+    ],
+    "locales": [
+      "en",
+      "fr"
+    ]
+  }
+]

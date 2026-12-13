@@ -1,0 +1,4 @@
+-r requirements.txt
+pytest==9.2.0
+# Générateur NVS officiel d'Espressif : référence indépendante pour les tests du lecteur NVS.
+esp-idf-nvs-partition-gen==0.4.0

@@ -1,0 +1,8 @@
+# R3 native geometry
+
+| Device | Portrait | Nominal ppi | Derived active area |
+|---|---:|---:|---:|
+| EEGO A4 | 552×768 | 238 | 58.91×81.96 mm |
+| Metalio 4 Plus | 684×1216 | 297 | 58.50×104.00 mm |
+
+Both nearly same physical width. Metalio has 981.33 reference units of height, not scaled A4 canvas. Use s=684/552 for Metalio, s=1 A4; native x=round(x*s), right=round((x+w)*s), width=right-x. Same for y. Native actual canvas bounds prevail. Reference margin 24, gap 12, target action >=76×76 (approximately 8mm), footer 80, primary title 40–42, body 24–26, secondary 19–22, numbers 37–40, visual icon 26; Metalio approximate 30/15/94–95/99–100/50–52/30–32/24–27/46–50/32. Use native rounded edge pairs; no fractional hitboxes or overlap. Body font actual metrics determine wrapping. Preserve existing large UI scale, paginate/reflow when needed. Landscape and actual safe insets must be audited separately; no claim that portrait diagrams validate rotation. Keyboard compact keys exception only. Main footer starts A4 y688, Metalio y1117 (rounded edge); it never overlays content. Header system band y0–46, clock left, optional separate charging glyph x376 y12 size20, Wi-Fi x402 y12 size20, exact % x430 y6 w58 h32, battery x496 y12 size26. For battery states and thresholds see [battery](icons/battery.md); all generic battery references in screen geometry select dynamic state in status, generic full alias in metric cards. Use nearest available asset size to native icon size: 16/20/26/32/48; Metalio reference 26 uses 32, reference 20 may use 26, reference 48 may scale from 48 vector to native target, rasterize at actual target from vector if needed. SVG export width/height are not resolution limits. Actual font metrics and one-bit raster checks mandatory.

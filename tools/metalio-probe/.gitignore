@@ -1,0 +1,26 @@
+# Environnement isolé et caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Résultats d'extraction : ne JAMAIS versionner (dépôt public), même sur cette branche.
+metalio-4plus-*/
+reanalyses/
+sortie*/
+resultats*/
+brut/
+rapports/
+partage/
+restauration/
+*.bin
+*.bin.partiel
+*.bin.incomplet
+*.elf
+*.log
+SHA256SUMS
+nvs-complet.json
+efuses.json
+vcom*.json
+vcom-reponse.txt
+puce.json

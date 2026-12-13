@@ -1,0 +1,145 @@
+{
+  "revision": "R3",
+  "screen": "13-system",
+  "device": "a4",
+  "locale": "en",
+  "variant": "error",
+  "canvas": {
+    "w": 552,
+    "h": 768
+  },
+  "referenceCanvas": {
+    "width": 552,
+    "height": 768
+  },
+  "scale": 1,
+  "coordinateOrigin": "top-left; native rectangles rounded by edges, right/bottom exclusive",
+  "elements": [
+    {
+      "id": "canvas",
+      "type": "block",
+      "reference": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "native": {
+        "x": 0,
+        "y": 0,
+        "width": 552,
+        "height": 768
+      },
+      "fill": "#FAFAF7",
+      "stroke": "none",
+      "cornerRadiusReference": 0,
+      "strokeReference": 2
+    },
+    {
+      "id": "official-logo",
+      "type": "official brand",
+      "reference": {
+        "x": 184,
+        "y": 236,
+        "width": 184,
+        "height": 184
+      },
+      "native": {
+        "x": 184,
+        "y": 236,
+        "width": 184,
+        "height": 184
+      },
+      "asset": "assets/branding/orbitink-mark.svg",
+      "role": "official mark; unchanged geometry"
+    },
+    {
+      "id": "boot-name",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 429,
+        "width": 504,
+        "height": 62
+      },
+      "native": {
+        "x": 24,
+        "y": 429,
+        "width": 504,
+        "height": 62
+      },
+      "lines": [
+        "ORBITINK"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 48,
+      "fontSizeNative": 48,
+      "fontWeight": 700,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        473.44
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "boot-tagline",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 494,
+        "width": 504,
+        "height": 40
+      },
+      "native": {
+        "x": 24,
+        "y": 494,
+        "width": 504,
+        "height": 40
+      },
+      "lines": [
+        "Your reading. In sync."
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 24,
+      "fontSizeNative": 24,
+      "fontWeight": 400,
+      "fill": "#626262",
+      "align": "middle",
+      "baselinesReference": [
+        520.72
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    },
+    {
+      "id": "boot-state",
+      "type": "text",
+      "reference": {
+        "x": 24,
+        "y": 663,
+        "width": 504,
+        "height": 48
+      },
+      "native": {
+        "x": 24,
+        "y": 663,
+        "width": 504,
+        "height": 48
+      },
+      "lines": [
+        "SD card not detected"
+      ],
+      "fontFamily": "Inter, Arial, sans-serif",
+      "fontSizeReference": 25,
+      "fontSizeNative": 25,
+      "fontWeight": 600,
+      "fill": "#202020",
+      "align": "middle",
+      "baselinesReference": [
+        694
+      ],
+      "overflow": "wrap as specified; reflow or ellipsis in real font; no shrinking without approval"
+    }
+  ],
+  "hitTargets": []
+}

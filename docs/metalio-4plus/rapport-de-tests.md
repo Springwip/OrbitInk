@@ -29,19 +29,24 @@ BookOrbit, explorateur de fichiers, bibliothèque, menu Transferts, Réglages, p
   297 ppi. Vérification visuelle de chaque capture.
 - ✅ Les images de livres s'affichent correctement. Avant correctif, elles étaient corrompues au-delà de 64 Ko de
   framebuffer ; le rendu de la même page sur le profil X4 Pro (retiré depuis) a servi de référence.
-- ⚠️ Les écrans qui ont besoin d'un serveur BookOrbit ne sont pas encore capturés.
+- ✅ Écrans connectés à BookOrbit capturés (11 décembre 2026) par `scripts/metalio_readme_gallery.py`, contre un
+  serveur BookOrbit jetable (Docker) : accueil BookOrbit synchronisé, bibliothèque, statistiques, lecture,
+  dictionnaire, catalogue distant, personnalisation de l'accueil, réglages. 8 écrans sur 8, avec l'interface
+  d'avant R3. Ces captures et leur script sont conservés par le tag `v0.1.0-beta.1`
+  (`docs/images/metalio-4plus/`, `scripts/metalio_readme_gallery.py`).
 
 ## Test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`)
 
 | Profil | Résultat |
 | --- | --- |
-| `metalio-4plus-simulator` | s'arrête dans le menu du lecteur (« Reader restored by simulated Home key tap at drawer root ») |
-| `eego-a4-simulator` | s'arrête **au même endroit** (constaté aussi sur l'ancien profil X4 Pro) |
+| `metalio-4plus-simulator` | ✅ réussi en entier (11 décembre 2026, après le commit 28defb8) |
+| `eego-a4-simulator` | ✅ réussi en entier |
 
-L'arrêt existe aussi sur le profil de référence : il ne vient pas du travail sur le 4 Plus. Le test faisait aussi
-une hypothèse de géométrie : il touchait le bouton tactile du panneau d'éclairage à mi-hauteur d'écran. Il vise
-maintenant la position publiée par le panneau. Toutes les étapes avant cet arrêt passent sur l'écran du Metalio :
-démarrage, navigation, accueil, explorateur, panneau d'éclairage, réglages, lecteur et synchronisation.
+Le test s'arrêtait auparavant dans le menu du lecteur (« Reader restored by simulated Home key tap at drawer
+root ») sur tous les profils. C'était un défaut du test : il envoyait deux appuis sur la touche Accueil à environ
+240 ms d'intervalle, ce que le firmware lit à juste titre comme un double appui (fenêtre de 300 ms). Le test attend
+maintenant la fin de cette fenêtre. Le test faisait aussi une hypothèse de géométrie : il touchait le bouton tactile
+du panneau d'éclairage à mi-hauteur d'écran. Il vise maintenant la position publiée par le panneau.
 
 ## Tests natifs (CTest, `test/`)
 
