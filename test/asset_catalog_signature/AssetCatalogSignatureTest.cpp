@@ -10,7 +10,6 @@
 
 #include "AssetCatalogSignature.h"
 
-using AssetCatalog::Kind;
 using AssetCatalogSignature::Envelope;
 
 namespace {
@@ -35,7 +34,7 @@ std::string hex(const uint8_t* bytes, size_t length) {
   return out;
 }
 
-std::string signedLines(const char* kind = "translation") {
+std::string signedLines(const char* kind = "hyphenation") {
   return std::string("CrossInk signed asset catalog 1\nkind=") + kind + "\ncatalog=" + std::string(64, 'a') +
          "\nnotices=" + std::string(64, 'b') + "\nsources=" + std::string(64, 'c') + "\n";
 }
@@ -65,27 +64,28 @@ struct TestKey {
     EXPECT_EQ(wc_ecc_sign_hash(digest, sizeof(digest), der, &length, &rng, &key), 0);
     return lines + "signature=" + hex(der, length) + "\n";
   }
-  const char* verify(const std::string& text, Kind kind, Envelope& out) const {
-    return AssetCatalogSignature::verifyWithKey(text.data(), text.size(), kind, publicKey, out);
+  const char* verify(const std::string& text, Envelope& out) const {
+    return AssetCatalogSignature::verifyWithKey(text.data(), text.size(), publicKey, out);
   }
 };
 
-const char* verifyBuiltIn(const std::string& text, Kind kind, Envelope& out) {
-  return AssetCatalogSignature::verify(text.data(), text.size(), kind, out);
+const char* verifyBuiltIn(const std::string& text, Envelope& out) {
+  return AssetCatalogSignature::verify(text.data(), text.size(), out);
 }
 }  // namespace
 
 TEST(AssetCatalogSignature, AcceptsTheReleaseKeysOpenSslSignature) {
   Envelope out;
-  EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, Kind::Hyphenation, out), nullptr);
+  EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, out), nullptr);
   EXPECT_STREQ(out.catalog, "b028b1de2d88f6a1af0a32f69e1a5506227c3d6454cf36b53f33416970fcbeed");
   EXPECT_STREQ(out.notices, "31605e4cf4944705e228beffae25b01f0dd49d3e25138ccf5c945ab67af95354");
   EXPECT_STREQ(out.sources, "d7e8ae0ac7ddd7dc9b17ed8acac6d5c8e6e1c7e802c3520edc28cff590eacd7d");
 }
 
-TEST(AssetCatalogSignature, RefusesTheReleaseEnvelopeForTheOtherKind) {
+TEST(AssetCatalogSignature, RefusesATranslationEnvelope) {
+  TestKey signer;
   Envelope out;
-  EXPECT_STREQ(verifyBuiltIn(RELEASE_ENVELOPE, Kind::Translation, out), "envelope kind");
+  EXPECT_STREQ(signer.verify(signer.sign(signedLines("translation")), out), "envelope kind");
 }
 
 TEST(AssetCatalogSignature, RefusesAnyChangeToTheSignedLines) {
@@ -94,7 +94,7 @@ TEST(AssetCatalogSignature, RefusesAnyChangeToTheSignedLines) {
     const size_t at = text.find(field) + std::strlen(field);
     text[at] = text[at] == '0' ? '1' : '0';
     Envelope out;
-    EXPECT_STREQ(verifyBuiltIn(text, Kind::Hyphenation, out), "signature does not match the catalog key") << field;
+    EXPECT_STREQ(verifyBuiltIn(text, out), "signature does not match the catalog key") << field;
     EXPECT_STREQ(out.catalog, "") << "a refused envelope vouches for nothing";
   }
 }
@@ -104,10 +104,10 @@ TEST(AssetCatalogSignature, AcceptsItsOwnKeyOnly) {
   TestKey other;
   const std::string text = signer.sign(signedLines());
   Envelope out;
-  EXPECT_EQ(signer.verify(text, Kind::Translation, out), nullptr);
+  EXPECT_EQ(signer.verify(text, out), nullptr);
   EXPECT_STREQ(out.sources, std::string(64, 'c').c_str());
-  EXPECT_STREQ(other.verify(text, Kind::Translation, out), "signature does not match the catalog key");
-  EXPECT_NE(verifyBuiltIn(text, Kind::Translation, out), nullptr);
+  EXPECT_STREQ(other.verify(text, out), "signature does not match the catalog key");
+  EXPECT_NE(verifyBuiltIn(text, out), nullptr);
 }
 
 TEST(AssetCatalogSignature, RefusesMalformedEnvelopes) {
@@ -129,7 +129,7 @@ TEST(AssetCatalogSignature, RefusesMalformedEnvelopes) {
   };
   for (const auto& text : cases) {
     Envelope out;
-    EXPECT_NE(signer.verify(text, Kind::Translation, out), nullptr) << text;
+    EXPECT_NE(signer.verify(text, out), nullptr) << text;
   }
 }
 
@@ -138,9 +138,9 @@ TEST(AssetCatalogSignature, SimulatorAlsoTrustsTheSmokeTestKey) {
   const std::string text = smoke.sign(signedLines("hyphenation"));
   Envelope out;
   unsetenv("CROSSINK_SIM_ASSET_CATALOG_KEY");
-  EXPECT_NE(verifyBuiltIn(text, Kind::Hyphenation, out), nullptr);
+  EXPECT_NE(verifyBuiltIn(text, out), nullptr);
   setenv("CROSSINK_SIM_ASSET_CATALOG_KEY", hex(smoke.publicKey, sizeof(smoke.publicKey)).c_str(), 1);
-  EXPECT_EQ(verifyBuiltIn(text, Kind::Hyphenation, out), nullptr);
-  EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, Kind::Hyphenation, out), nullptr) << "the release key still holds";
+  EXPECT_EQ(verifyBuiltIn(text, out), nullptr);
+  EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, out), nullptr) << "the release key still holds";
   unsetenv("CROSSINK_SIM_ASSET_CATALOG_KEY");
 }

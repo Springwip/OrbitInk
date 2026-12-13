@@ -32,9 +32,9 @@ struct Envelope {
 // Checks the envelope against this build's catalog key, and in the simulator also against
 // CROSSINK_SIM_ASSET_CATALOG_KEY (the smoke test signs its fixtures with a throwaway key).
 // Returns nullptr when it holds, else the reason, for the log.
-const char* verify(const char* text, size_t length, AssetCatalog::Kind kind, Envelope& out);
+// The envelope must name the hyphenation catalog (kind=hyphenation).
+const char* verify(const char* text, size_t length, Envelope& out);
 // One of the envelope's hex digests as bytes; false unless it is 64 lowercase hex digits.
 bool decodeDigest(const char (&hex)[65], uint8_t (&out)[32]);
-const char* verifyWithKey(const char* text, size_t length, AssetCatalog::Kind kind,
-                          const uint8_t (&publicKey)[PUBLIC_KEY_BYTES], Envelope& out);
+const char* verifyWithKey(const char* text, size_t length, const uint8_t (&publicKey)[PUBLIC_KEY_BYTES], Envelope& out);
 }  // namespace AssetCatalogSignature

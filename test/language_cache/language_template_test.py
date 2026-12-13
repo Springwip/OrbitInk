@@ -87,25 +87,8 @@ assert len([item for item in catalog["languages"] if "translation" in item]) == 
 assert "OOK" not in {item["code"] for item in catalog["languages"]}
 assert new_locales <= {item["code"] for item in catalog["languages"] if "translation" in item}
 for code in new_locales:
-    for key in ("STR_SETTINGS_TITLE", "STR_DOWNLOAD_LANGUAGES", "STR_HYPHENATION_PACKS"):
+    for key in ("STR_SETTINGS_TITLE", "STR_LANGUAGE", "STR_HYPHENATION_PACKS"):
         assert sources[code][key] != english[key], f"{code} missing localized {key}"
-
-# The exported budget is the production on-flash layout, not just text length.
-header = (root / "lib/LanguageCache/LanguageCache.h").read_text()
-parser = (root / "lib/LanguageCache/LanguageCache.cpp").read_text()
-assert f'SLOT_SIZE = {catalog["limits"]["cacheBytes"]}' in header
-assert f'HEADER_SIZE = {catalog["limits"]["cacheHeaderBytes"]}' in header
-assert f'MAX_KEYS = {catalog["limits"]["maxKeys"]}' in header
-assert 'MAX_SOURCE_SIZE = 256 * 1024' in header and catalog["limits"]["sourceBytes"] == 256 * 1024
-assert f'RECORD_SIZE = {catalog["limits"]["cacheRecordBytes"]}' in parser
-assert f'LINE_SIZE = {catalog["limits"]["lineBytes"] + 1}' in parser
-assert f'UNKNOWN_LIMIT = {catalog["limits"]["unknownKeys"]}' in parser
-assert f'CODE_SIZE = {catalog["limits"]["codeBytes"] + 1}' in header
-assert f'NAME_SIZE = {catalog["limits"]["nameBytes"] + 1}' in header
-assert f'end - key > {catalog["limits"]["keyBytes"]}' in parser
-assert f'count == {catalog["limits"]["printfArgs"]}' in parser
-assert f'width > {catalog["limits"]["printfWidth"]}' in parser
-assert f'precision > {catalog["limits"]["printfPrecision"]}' in parser
 
 with tempfile.TemporaryDirectory(prefix="crossink-template-") as temporary:
     output = Path(temporary)

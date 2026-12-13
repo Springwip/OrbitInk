@@ -1,5 +1,5 @@
 #pragma once
-#include "I18n.h"
+inline bool sourceValid = true;  // the full pack validator has its own tests
 namespace hyphenation_pack {
 enum class Result { Ok, Invalid, Cancelled };
 }

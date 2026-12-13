@@ -212,7 +212,7 @@ FORMAT_KEYS = {
 
 
 def format_signature(text):
-    """Match the bounded printf argument contract enforced by LanguageCache."""
+    """Bounded printf argument contract that every translation must match."""
     pattern = re.compile(r'%[-+ #0]*(\*|[0-9]*)(?:\.(\*|[0-9]*))?'
                          r'(hh|ll|h|l|j|z|t|L)?([diouxXaAeEfFgGcsp])')
     lengths = {None: 0, "h": 1, "hh": 2, "l": 3, "ll": 4, "j": 5, "z": 6, "t": 7, "L": 8}

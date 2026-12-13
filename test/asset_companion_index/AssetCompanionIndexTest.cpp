@@ -21,10 +21,9 @@ bool collect(const Reference& reference, void* context) {
   static_cast<std::vector<Reference>*>(context)->push_back(reference);
   return true;
 }
-bool parse(const std::string& json, size_t chunk = 1, std::vector<Reference>* output = nullptr,
-           AssetCatalog::Kind kind = AssetCatalog::Kind::Hyphenation) {
+bool parse(const std::string& json, size_t chunk = 1, std::vector<Reference>* output = nullptr) {
   std::vector<Reference> local;
-  Parser parser({kind, "de", revision, collect, output ? output : &local});
+  Parser parser({"de", revision, collect, output ? output : &local});
   for (size_t i = 0; i < json.size(); i += chunk) {
     if (!parser.feed(json.data() + i, std::min(chunk, json.size() - i))) return false;
   }
@@ -51,13 +50,12 @@ TEST(AssetCompanionIndex, BoundedMemoryAndEveryChunkBoundary) {
   }
 }
 TEST(AssetCompanionIndex, ExactKindCodeAndRequiredFields) {
-  EXPECT_TRUE(parse("{\"translation\":{\"de\":{\"files\":[" + referenceJson() + "]}}}", 1, nullptr,
-                    AssetCatalog::Kind::Translation));
+  // The translation map (interface packs, built into the firmware) is skipped, not read.
+  EXPECT_FALSE(parse("{\"translation\":{\"de\":{\"files\":[" + referenceJson() + "]}}}"));
   for (const auto& json : {"{}", "[]", "{\"hyphenation\":{}}", "{\"hyphenation\":{\"de\":{}}}",
                            "{\"hyphenation\":{\"DE\":{\"files\":[]}}}", "{\"hyphenation\":{\"de\":{\"files\":[]}}}",
                            "{\"hyphenation\":{\"de\":false}}", "{\"hyphenation\":[]}"})
     EXPECT_FALSE(parse(json)) << json;
-  EXPECT_FALSE(parse(doc(referenceJson()), 1, nullptr, AssetCatalog::Kind::Translation));
   for (const std::string field : {"path", "bytes", "sha256"}) {
     auto json = doc(referenceJson());
     replace(json, "\"" + field + "\":", "\"other\":");
@@ -167,18 +165,18 @@ TEST(AssetCompanionIndex, WholeIndexLimitAndIncompletePrefixes) {
 }
 TEST(AssetCompanionIndex, CallbackFailureAndFinishProtocol) {
   auto reject = [](const Reference&, void*) { return false; };
-  Parser rejected({AssetCatalog::Kind::Hyphenation, "de", revision, reject, nullptr});
+  Parser rejected({"de", revision, reject, nullptr});
   const auto json = doc(referenceJson());
   EXPECT_FALSE(rejected.feed(json.data(), json.size()));
   EXPECT_NE(rejected.error(), nullptr);
   EXPECT_FALSE(rejected.finish());
   std::vector<Reference> out;
-  Parser accepted({AssetCatalog::Kind::Hyphenation, "de", revision, collect, &out});
+  Parser accepted({"de", revision, collect, &out});
   EXPECT_TRUE(accepted.feed(json.data(), json.size()));
   EXPECT_EQ(accepted.receivedBytes(), json.size());
   EXPECT_TRUE(accepted.finish());
   EXPECT_FALSE(accepted.feed("", 0));
-  Parser bad({AssetCatalog::Kind::Hyphenation, "DE TOO LONG OR UNSAFE", revision, collect, &out});
+  Parser bad({"DE TOO LONG OR UNSAFE", revision, collect, &out});
   EXPECT_FALSE(bad.feed(json.data(), json.size()));
 }
 TEST(AssetCompanionIndex, V3ThirteenReferencesAndOpaqueZip) {

@@ -7,7 +7,6 @@
 #include <BoardConfig.h>
 #endif
 #include <HalStorage.h>
-#include <LanguageCache.h>
 #include <Logging.h>
 
 #include <algorithm>
@@ -21,10 +20,11 @@ AssetCacheStorage::Mapping mapping;
 hyphenation_pack::Store store;
 bool initialized = false;
 
-// Same partition, separate ownership: the last two slots belong to UI I18n.
-size_t capacity() {
-  return flash.size() < 2 * language_cache::SLOT_SIZE ? 0 : language_cache::slotOffset(flash.size(), 0);
-}
+// The last two 64 KiB slots of the partition held interface languages installed from the
+// SD card by earlier firmware. They stay reserved: the packs keep their flash positions and
+// a rollback still finds its language.
+constexpr size_t RESERVED_LANGUAGE_SLOTS = 2 * 65536;
+size_t capacity() { return flash.size() < RESERVED_LANGUAGE_SLOTS ? 0 : flash.size() - RESERVED_LANGUAGE_SLOTS; }
 bool contains(size_t offset, size_t size) { return offset <= capacity() && size <= capacity() - offset; }
 bool readFlash(void*, size_t offset, void* bytes, size_t size) {
   return contains(offset, size) && flash.read(offset, bytes, size);

@@ -462,6 +462,9 @@ dictionnaires et langues des livres inchangés. Étude : `etudes-structurelles.m
 
 ### Ce qui change
 
+> Mise à jour du 13/12 : le moteur lui-même (`lib/LanguageCache`, le commutateur et
+> ses tests) a été retiré du dépôt ; la description ci-dessous est l'état du 12/12.
+
 Le commutateur `ORBITINK_SD_UI_LANGUAGES` (défaut 0, `lib/I18n/I18n.h`) retire du firmware
 l'installateur de traductions YAML (`/.crossink/languages/`), sa table de clés
 `TRANSLATION_KEYS` (35 760 o) et son index de recherche en RAM interne (2 984 o).

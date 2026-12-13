@@ -63,19 +63,16 @@ class I18nTest(unittest.TestCase):
             executable = output / "check"
             include_dirs = [
                 output, ROOT / "test/language_cache/stubs", ROOT / "lib/I18n",
-                ROOT / "lib/LanguageCache", ROOT / "lib/AssetCacheStorage", ROOT / "lib/HalFlashPartition", ROOT / "lib/Memory",
             ]
             subprocess.run(
                 ["c++", "-std=c++20", "-DSIMULATOR", "-Wall", "-Wextra", "-Werror",
                  *["-I" + str(path) for path in include_dirs],
                  str(output / "check.cpp"), str(output / "I18nStrings.cpp"),
                  str(ROOT / "lib/I18n/I18n.cpp"),
-                 str(ROOT / "lib/LanguageCache/LanguageCache.cpp"),
-                 str(ROOT / "lib/AssetCacheStorage/AssetCacheStorage.cpp"), str(ROOT / "lib/HalFlashPartition/HalFlashPartition.cpp"),
                  "-o", str(executable)],
                 check=True,
             )
-            env = dict(os.environ, CROSSINK_LANGUAGE_FLASH=str(output / "absent-flash.bin"))
+            env = dict(os.environ)
             for index, code in enumerate(languages):
                 result = subprocess.run([str(executable), code], env=env, capture_output=True)
                 self.assertEqual(result.returncode, 0, result.stderr.decode())

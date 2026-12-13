@@ -1,6 +1,7 @@
 #ifdef SIMULATOR
 #include "AssetDownloadSmokeTest.h"
 
+#include <Epub/hyphenation/LanguageRegistry.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -24,6 +25,7 @@
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/HyphenationManagerActivity.h"
+#include "network/AssetCatalogSignature.h"
 #include "network/AssetDownloadService.h"
 
 extern ActivityManager activityManager;
@@ -33,7 +35,6 @@ extern MappedInputManager mappedInputManager;
 // Host-only functional integration. HTTP responses come from a disposable mock
 // root; neither .invalid hosts nor simulator TLS qualify a production endpoint.
 struct AssetDownloadSmokeTest {
-  using Kind = AssetCatalog::Kind;
   using Result = AssetDownloadService::Result;
   using Status = AssetDownloadService::Status;
   using Button = MappedInputManager::Button;
@@ -45,9 +46,6 @@ struct AssetDownloadSmokeTest {
   Button button = Button::Confirm;
   AssetDownloadService::Source source;
   std::string editedHash;
-  std::string activeFlashBefore;
-  uint64_t activeGenerationBefore = 0;
-  uint32_t patternIdentityBefore = 0;
 
   static void require(bool condition, const char* message) {
     if (condition) return;
@@ -87,22 +85,10 @@ struct AssetDownloadSmokeTest {
                 progress.visibleTextOffset == 1234,
             "EPUB reading position changed");
   }
-  static std::string flashBytes() {
-    const char* path = std::getenv("CROSSINK_LANGUAGE_FLASH");
-    require(path && *path, "isolated language flash path missing");
-    std::ifstream input(path, std::ios::binary);
-    require(bool(input), "cannot read language flash image");
-    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-  }
-  static void unchanged(bool hyphenation) {
+  // A download alone changes neither the interface language nor the active hyphenation.
+  static void unchanged(bool installed) {
     require(originalUi() && !std::strcmp(I18N.getCode(), originalUi()), "download changed active UI language");
-    const char* generation = std::getenv("CROSSINK_ASSET_SMOKE_UI_GENERATION");
-    require(generation && I18N.getGeneration() == std::strtoull(generation, nullptr, 10),
-            "download changed active UI generation");
-    const char* savedGeneration = std::getenv("CROSSINK_ASSET_SMOKE_SETTINGS_GENERATION");
-    require(savedGeneration && SETTINGS.languageCacheGeneration == std::strtoull(savedGeneration, nullptr, 10),
-            "download changed saved UI generation");
-    require(HyphenationPackStore::isInstalled("de") == !hyphenation, "download changed active hyphenation");
+    require(HyphenationPackStore::isInstalled("de") == installed, "download changed active hyphenation");
     checkProgress();
   }
   void tap(Button value) {
@@ -180,12 +166,10 @@ struct AssetDownloadSmokeTest {
     require(false, "German missing from language registry");
     return 0;
   }
-  static void startNetwork(Kind kind, const char* nextStage) {
+  static void startNetwork(const char* nextStage) {
     setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
     RenderLock lock;
-    silentRestartToNetwork(
-        NetworkBootTarget::DOWNLOAD_ASSETS,
-        AssetDownloadActivity::bootPayload(kind, kind == Kind::Hyphenation ? germanIndex() : germanTranslationIndex()));
+    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS, AssetDownloadActivity::bootPayload(germanIndex()));
   }
   static std::string localHyphenationSource() {
     std::ifstream input("fs_/.crossink/hyphenation/hyph-de.cphyph", std::ios::binary);
@@ -199,25 +183,24 @@ struct AssetDownloadSmokeTest {
     std::_Exit(0);
   }
   Result discover(AssetDownloadActivity& activity) {
-    return AssetDownloadService::discover(activity.kind_, activity.selection_.entry, source);
+    return AssetDownloadService::discover(activity.selection_.entry, source);
   }
   Result download(AssetDownloadActivity& activity, bool approved = false,
                   const AssetDownloadService::Callbacks& callbacks = {}) {
     return AssetDownloadService::download(activity.selection_, activity.selection_.entry, activity.endpoints_, approved,
                                           callbacks);
   }
-  static const char* kindName(Kind kind) { return kind == Kind::Hyphenation ? "hyphenation" : "translation"; }
   static std::filesystem::path companionRoot(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry& entry) {
     return std::filesystem::path("fs_/.crosspoint/asset-sources") / entry.sha256 / catalog.revision;
   }
   static std::filesystem::path mockSnapshot(const AssetCatalog::Metadata& catalog) {
     return std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "snapshots" / catalog.revision;
   }
-  static std::filesystem::path expectation(Kind kind, const AssetCatalog::Entry& entry) {
-    return std::filesystem::path("asset-expected") / (std::string(kindName(kind)) + "-" + entry.code + ".txt");
+  static std::filesystem::path expectation(const AssetCatalog::Entry& entry) {
+    return std::filesystem::path("asset-expected") / (std::string("hyphenation-") + entry.code + ".txt");
   }
   static std::string firstCompanion(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry& entry) {
-    std::ifstream list(expectation(catalog.kind, entry));
+    std::ifstream list(expectation(entry));
     std::string relative;
     require(bool(std::getline(list, relative)) && relative.rfind("source/", 0) == 0, "companion fixture list missing");
     return relative;
@@ -239,7 +222,7 @@ struct AssetDownloadSmokeTest {
     const auto root = companionRoot(catalog, entry);
     require(std::filesystem::is_regular_file(root / "complete.txt"),
             "payload reported complete without companion marker");
-    std::ifstream list(expectation(catalog.kind, entry));
+    std::ifstream list(expectation(entry));
     require(bool(list), "companion expectation list missing");
     std::string relative;
     size_t count = 0, largest = 0, archives = 0;
@@ -251,9 +234,9 @@ struct AssetDownloadSmokeTest {
       ++count;
     }
     require(count >= 3, "empty delivered companion set");
-    LOG_INF("SMOKE", "Companion closure %s/%s verified: %u files/indexes, largest %u bytes, %u opaque archives",
-            kindName(catalog.kind), entry.code, static_cast<unsigned>(count), static_cast<unsigned>(largest),
-            static_cast<unsigned>(archives));
+    LOG_INF("SMOKE",
+            "Companion closure hyphenation/%s verified: %u files/indexes, largest %u bytes, %u opaque archives",
+            entry.code, static_cast<unsigned>(count), static_cast<unsigned>(largest), static_cast<unsigned>(archives));
   }
   void companionChecks(AssetDownloadActivity& activity, bool initiallyMissing) {
     const auto& catalog = activity.selection_;
@@ -295,7 +278,7 @@ struct AssetDownloadSmokeTest {
     delivered(catalog, entry);
     require(discover(activity) == Result::Ok && source.sha256 == originalHash,
             "companion repair changed payload bytes");
-    unchanged(activity.kind_ == Kind::Hyphenation);
+    unchanged(false);
   }
   void transactionChecks(AssetDownloadActivity& activity) {
     auto& entry = activity.selection_.entry;
@@ -303,8 +286,7 @@ struct AssetDownloadSmokeTest {
     auto previous = entry;
     std::strcpy(previous.previous, entry.sha256);
     std::memset(previous.sha256, 'a', 64);
-    require(AssetDownloadService::discover(activity.kind_, previous, source) == Result::Ok &&
-                source.status == Status::Previous,
+    require(AssetDownloadService::discover(previous, source) == Result::Ok && source.status == Status::Previous,
             "previous hash not classified");
     const std::string local = std::string("fs_") + source.path;
     {
@@ -315,7 +297,7 @@ struct AssetDownloadSmokeTest {
     require(discover(activity) == Result::Ok && source.status == Status::Different, "manual bytes not classified");
     editedHash = source.sha256;
     require(download(activity) == Result::OverwriteRequired, "unknown source silently overwritten");
-    unchanged(activity.kind_ == Kind::Hyphenation);
+    unchanged(false);
   }
   void preservationChecks(AssetDownloadActivity& activity) {
     require(discover(activity) == Result::Ok && source.status == Status::Different && source.sha256 == editedHash,
@@ -324,8 +306,7 @@ struct AssetDownloadSmokeTest {
     require(download(activity, true) == Result::Ok, "approved replacement failed");
     require(discover(activity) == Result::Ok && source.status == Status::Current, "replacement not current");
     const std::string local = std::string("fs_") + source.path;
-    const auto duplicate = std::filesystem::path(local).parent_path() /
-                           (activity.kind_ == Kind::Hyphenation ? "duplicate.cphyph" : "duplicate.yaml");
+    const auto duplicate = std::filesystem::path(local).parent_path() / "duplicate.cphyph";
     std::filesystem::copy_file(local, duplicate);
     require(discover(activity) == Result::Collision && download(activity, true) == Result::Collision,
             "duplicate source accepted");
@@ -345,8 +326,7 @@ struct AssetDownloadSmokeTest {
     callbacks.verifying = [](void* context) { static_cast<Cancel*>(context)->value = true; };
     require(download(activity, false, callbacks) == Result::Cancelled, "verification cancellation failed");
     auto& entry = activity.selection_.entry;
-    const auto payload = mockSnapshot(activity.selection_) / kindName(activity.kind_) /
-                         (std::string(entry.sha256) + (activity.kind_ == Kind::Hyphenation ? ".cphyph" : ".yaml"));
+    const auto payload = mockSnapshot(activity.selection_) / "hyphenation" / (std::string(entry.sha256) + ".cphyph");
     std::fstream mock(payload, std::ios::binary | std::ios::in | std::ios::out);
     require(bool(mock), "mock payload absent");
     char original;
@@ -362,7 +342,7 @@ struct AssetDownloadSmokeTest {
     require(discover(activity) == Result::Ok && source.status == Status::Current, "failed transfer changed source");
     require(!Storage.exists((std::string(source.path) + ".old").c_str()), "successful replacement kept backup");
     companionChecks(activity, false);
-    unchanged(activity.kind_ == Kind::Hyphenation);
+    unchanged(false);
   }
   // Every other supplied catalog asset still downloads through real streaming
   // transport, SHA, format/capacity validation and SD publication.
@@ -370,15 +350,8 @@ struct AssetDownloadSmokeTest {
     auto catalog = makeUniqueNoThrow<AssetCatalog::Catalog>();
     require(bool(catalog), "fixture catalog allocation failed");
     AssetCatalog::Options options;
-    options.expectedKind = activity.kind_;
     options.expectedChannel = activity.selection_.channel;
-    options.expectedSource = activity.selection_.source;
-    options.expectedKeyset = activity.selection_.keyset;
-    options.supportedTranslation = [](const char* code, void*) { return I18n::supportedDownload(code); };
-    char relative[AssetCatalog::MAX_CATALOG_PATH];
-    require(AssetCatalog::catalogPath(options, relative, sizeof(relative)), "fixture catalog path invalid");
-    std::ifstream input(std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) /
-                            (activity.kind_ == Kind::Hyphenation ? "hyphenation.json" : relative),
+    std::ifstream input(std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "hyphenation.json",
                         std::ios::binary);
     require(bool(input), "fixture catalog absent");
     AssetCatalog::Parser parser(*catalog, options);
@@ -386,6 +359,16 @@ struct AssetDownloadSmokeTest {
     while (input.read(bytes.data(), bytes.size()) || input.gcount())
       require(parser.feed(bytes.data(), size_t(input.gcount())), "fixture catalog parse failed");
     require(parser.finish(), "fixture catalog incomplete");
+    // The companion indexes are trusted through the signed envelope, as in the real flow.
+    std::ifstream signature(std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "hyphenation.json.sig",
+                            std::ios::binary);
+    char text[AssetCatalogSignature::MAX_ENVELOPE_BYTES];
+    signature.read(text, sizeof(text));
+    AssetCatalogSignature::Envelope envelope;
+    require(signature.gcount() > 0 && !AssetCatalogSignature::verify(text, size_t(signature.gcount()), envelope) &&
+                AssetCatalogSignature::decodeDigest(envelope.notices, catalog->noticesSha256) &&
+                AssetCatalogSignature::decodeDigest(envelope.sources, catalog->sourcesSha256),
+            "fixture catalog signature invalid");
     return catalog;
   }
   void downloadCatalog(AssetDownloadActivity* activity) {
@@ -393,19 +376,9 @@ struct AssetDownloadSmokeTest {
     for (size_t i = 0; i < catalog->count; ++i) {
       if (!std::strcmp(catalog->entries[i].code, activity->selection_.entry.code))
         continue;  // Selected asset uses the real flow.
-      auto result = AssetDownloadService::download(*catalog, catalog->entries[i], activity->endpoints_, false);
-      if (result == Result::OverwriteRequired && activity->kind_ == Kind::Translation &&
-          !std::strcmp(catalog->entries[i].code, originalUi())) {
-        // --language-file seeds a manual source for the initial RTL locale.
-        // Assert refusal first, then explicitly approve replacement of that
-        // known fixture while its already-active flash mapping stays pinned.
-        AssetDownloadService::Source manual;
-        require(AssetDownloadService::discover(activity->kind_, catalog->entries[i], manual) == Result::Ok &&
-                    manual.status == Status::Different && !std::strcmp(manual.path, "/.crossink/languages/smoke.yaml"),
-                "overwrite request was not the seeded manual language");
-        unchanged(false);
-        result = AssetDownloadService::download(*catalog, catalog->entries[i], activity->endpoints_, true);
-      }
+      const auto* language = findLanguageEntry(catalog->entries[i].code);
+      if (language && language->hyphenator) continue;  // Built into the firmware: never installed from SD.
+      const auto result = AssetDownloadService::download(*catalog, catalog->entries[i], activity->endpoints_, false);
       if (result != Result::Ok)
         LOG_ERR("SMOKE", "Asset %s: %s", catalog->entries[i].code, AssetDownloadService::resultName(result));
       require(result == Result::Ok, "catalog asset download failed");
@@ -416,7 +389,7 @@ struct AssetDownloadSmokeTest {
   // where the service-level preservation checks can run before activation.
   static std::filesystem::path heldCompanion(bool hold) {
     const auto root = std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "snapshots";
-    std::ifstream list("asset-expected/translation-DE.txt");
+    std::ifstream list("asset-expected/hyphenation-de.txt");
     std::string relative;
     if (!std::getline(list, relative) || !std::filesystem::is_directory(root)) return {};
     for (const auto& snapshot : std::filesystem::directory_iterator(root)) {
@@ -433,17 +406,10 @@ struct AssetDownloadSmokeTest {
     }
     return {};
   }
-  static uint8_t germanTranslationIndex() {
-    for (uint8_t i = 1; i < getLanguageCount(); ++i)
-      if (!std::strcmp(LANGUAGE_CODES[i], "DE")) return i;
-    require(false, "German missing from UI language table");
-    return 0;
-  }
   void tick() {
     if (inputTick()) return;
     if (initialStage < 0) initialStage = stage();
     const int bootStage = initialStage;
-    require(bootStage != 9, "identical active translation unexpectedly restarted");
     if (bootStage == 0) {
       // Exercise the public manager before entering the online downloader.
       if (managerPhase == 0 && activityManager.isHomeActivity()) {
@@ -488,8 +454,6 @@ struct AssetDownloadSmokeTest {
       if (!activityManager.isHomeActivity()) return;
       require(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT"), "requires isolated HTTP mock root");
       setenv("CROSSINK_ASSET_SMOKE_UI", I18N.getCode(), 1);
-      setenv("CROSSINK_ASSET_SMOKE_UI_GENERATION", std::to_string(I18N.getGeneration()).c_str(), 1);
-      setenv("CROSSINK_ASSET_SMOKE_SETTINGS_GENERATION", std::to_string(SETTINGS.languageCacheGeneration).c_str(), 1);
       require(WIFI_STORE.addCredential("asset-smoke", ""), "cannot save synthetic open Wi-Fi fixture");
       WIFI_STORE.setLastConnectedSsid("asset-smoke");
       APP_STATE.openEpubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
@@ -504,28 +468,13 @@ struct AssetDownloadSmokeTest {
       require(progressFile.write(position, sizeof(position)) == sizeof(position) && progressFile.sync() &&
                   progressFile.close(),
               "cannot persist EPUB progress fixture");
+      // Hold back one companion so the first install stops at Retry, where the
+      // service-level preservation checks run before the real activation.
+      if (!std::getenv("CROSSINK_ASSET_SMOKE_EMPTY_CATALOG"))
+        require(!heldCompanion(true).empty(), "no companion to hold");
       activityManager.pushActivity(makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInputManager, "de"));
       managerPhase = 7;
       return;
-    }
-    if (bootStage == 6) {
-      if (!activityManager.isHomeActivity()) return;
-      unchanged(false);
-      require(!std::strcmp(SETTINGS.languageCode, originalUi()), "failed save selected a different language");
-      LOG_INF("SMOKE",
-              "Simulator smoke test passed: language save failure, Cancel, mutation guard and explicit restart "
-              "preserve active language and progress");
-      std::_Exit(0);
-    }
-    if (bootStage == 8) {
-      if (!activityManager.isHomeActivity()) return;
-      const char* previous = std::getenv("CROSSINK_ASSET_SMOKE_UPDATED_GENERATION");
-      require(previous && !std::strcmp(I18N.getCode(), "DE") &&
-                  I18N.getGeneration() == std::strtoull(previous, nullptr, 10) + 1 &&
-                  SETTINGS.languageCacheGeneration == I18N.getGeneration(),
-              "changed same-code translation did not activate after unchanged no-op");
-      checkProgress();
-      success();
     }
     if (bootStage == 2 && updatePhase > 0) {
       // Installed packs offer Update / Delete / Cancel; Update goes straight to the network boot.
@@ -560,17 +509,6 @@ struct AssetDownloadSmokeTest {
       }
       return;
     }
-    if (bootStage == 4) {
-      if (!activityManager.isHomeActivity()) return;
-      require(HyphenationPackStore::isInstalled("de"), "hyphenation activation did not persist");
-      require(!std::strcmp(I18N.getCode(), "DE"), "translation activation did not persist");
-      checkProgress();
-      capture("assets-language-home");
-      // Seed an edited source so the next stage meets the overwrite prompt.
-      std::ofstream("fs_/.crossink/languages/DE.yaml", std::ios::binary | std::ios::app) << "\n# local edit\n";
-      startNetwork(Kind::Translation, "12");
-      return;
-    }
     if (bootStage == 2) {
       if (!activityManager.isHomeActivity()) return;
       require(HyphenationPackStore::isInstalled("de"), "hyphenation activation did not persist");
@@ -581,28 +519,45 @@ struct AssetDownloadSmokeTest {
       updatePhase = 1;
       return;
     }
-    const bool expectTranslationRejection =
-        bootStage == 3 && std::getenv("CROSSINK_ASSET_SMOKE_EXPECT_TRANSLATION_REJECTION");
     const bool expectEmpty = bootStage == 1 && std::getenv("CROSSINK_ASSET_SMOKE_EMPTY_CATALOG");
     if (expectEmpty && phase == 1 && activityManager.isHomeActivity()) {
-      unchanged(true);
+      unchanged(false);
       LOG_INF("SMOKE", "Simulator smoke test passed: empty catalog exits to Home without transfer or activation");
       std::_Exit(0);
     }
-    if (expectTranslationRejection && phase == 1 && activityManager.isHomeActivity()) {
-      unchanged(false);
-      LOG_INF("SMOKE", "Asset smoke: obsolete translation catalog rejected; Cancel returned Home without activation");
-      success();
-    }
     auto* activity = dynamic_cast<AssetDownloadActivity*>(activityManager.simulatorCurrentActivity());
     if (bootStage == 1 && !expectEmpty) {
-      // Install runs unattended: catalog -> discover -> download -> activate -> restart.
-      if (activity && phase == 0) {
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", "2", 1);
-        phase = 1;
+      // A held-back companion stops the unattended install at Retry: run the service-level
+      // preservation checks there, then Retry downloads, activates and restarts to Home.
+      if (!activity) {
+        require(!(phase > 0 && activityManager.isHomeActivity()), "hyphenation install exited without activating");
+        return;
       }
-      require(!(phase == 1 && activityManager.isHomeActivity()), "hyphenation install exited without activating");
-      require(!(activity && ready(*activity)), "hyphenation install stopped at a prompt");
+      if (!ready(*activity) || phase >= 2) return;
+      if (phase == 0) {
+        require(activity->catalogReady_ && activity->simulatorLastError_ == StrId::STR_DOWNLOAD_FAILED &&
+                    !std::strcmp(activity->popup_.simulatorOptionLabel(1), tr(STR_RETRY)),
+                "held companion did not stop the install at Retry");
+        require(!heldCompanion(false).empty(), "held companion not restored");
+        unchanged(false);
+        companionChecks(*activity, true);
+        require(download(*activity) == Result::Ok, "download failed after companion restored");
+        require(discover(*activity) == Result::Ok && source.status == Status::Current, "download was not current");
+        delivered(activity->selection_, activity->selection_.entry);
+        transactionChecks(*activity);
+        preservationChecks(*activity);
+        setenv("CROSSINK_ASSET_SMOKE_STAGE", "2", 1);
+        if (mappedInputManager.hasTouchHardware()) {
+          tapOption(*activity, 1);
+          phase = 2;
+        } else {
+          tap(Button::Down);  // Cancel -> Retry.
+          phase = 1;
+        }
+        return;
+      }
+      tapOption(*activity, 1);
+      phase = 2;
       return;
     }
     if (bootStage == 7 || bootStage == 10 || bootStage == 11) {
@@ -614,15 +569,13 @@ struct AssetDownloadSmokeTest {
         if (bootStage == 7) {
           std::ofstream("fs_/.crossink/hyphenation/hyph-de.cphyph", std::ios::binary | std::ios::app)
               << "\n# local edit\n";
-          startNetwork(Kind::Hyphenation, "10");
+          startNetwork("10");
         } else if (bootStage == 10) {
           require(edited, "overwrite Cancel replaced the edited source");
-          startNetwork(Kind::Hyphenation, "11");
+          startNetwork("11");
         } else {
           require(!edited, "approved overwrite kept the edited source");
-          if (std::getenv("CROSSINK_ASSET_SMOKE_HYPHENATION_ONLY")) success();
-          if (!std::getenv("CROSSINK_ASSET_SMOKE_EXPECT_TRANSLATION_REJECTION")) heldCompanion(true);
-          startNetwork(Kind::Translation, "3");
+          success();
         }
         return;
       }
@@ -659,175 +612,17 @@ struct AssetDownloadSmokeTest {
       phase = bootStage == 11 ? 3 : 1;
       return;
     }
-    if (bootStage == 3 && !expectTranslationRejection) {
-      // Install runs unattended. A held-back companion makes it stop at Retry, so the
-      // service-level preservation checks can run before the real activation.
-      if (!activity) {
-        require(!(phase > 0 && phase != 3 && activityManager.isHomeActivity()),
-                "translation install exited without activating");
-        return;
-      }
-      if (!ready(*activity)) return;
-      const bool saveFailure = std::getenv("CROSSINK_ASSET_SMOKE_SAVE_FAILURE");
-      if (phase == 0) {
-        require(activity->catalogReady_ && activity->simulatorLastError_ == StrId::STR_DOWNLOAD_FAILED &&
-                    !std::strcmp(activity->popup_.simulatorOptionLabel(1), tr(STR_RETRY)),
-                "held companion did not stop the install at Retry");
-        heldCompanion(false);
-        unchanged(false);
-        companionChecks(*activity, true);
-        downloadCatalog(activity);
-        unchanged(false);
-        require(download(*activity) == Result::Ok, "download failed after companion restored");
-        require(discover(*activity) == Result::Ok && source.status == Status::Current, "download was not current");
-        delivered(activity->selection_, activity->selection_.entry);
-        transactionChecks(*activity);
-        preservationChecks(*activity);
-        if (saveFailure) {
-          // A directory at the atomic temporary-file path forces the real SD
-          // writer to fail, without changing the previously saved settings.
-          require(std::filesystem::create_directory("fs_/.crosspoint/crossink-settings.json.tmp"),
-                  "cannot create settings write fault");
-          // The simulator removes stale temporary paths before opening them;
-          // keep this directory nonempty so that cleanup also fails.
-          std::ofstream blocker("fs_/.crosspoint/crossink-settings.json.tmp/blocker");
-          blocker << "forced settings write failure";
-          blocker.close();
-          require(!blocker.fail(), "cannot populate settings write fault");
-        }
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", saveFailure ? "6" : "4", 1);
-        if (mappedInputManager.hasTouchHardware()) {
-          tapOption(*activity, 1);
-          phase = 2;
-        } else {
-          tap(Button::Down);  // Cancel -> Retry.
-          phase = 1;
-        }
-        return;
-      }
-      if (phase == 1) {
-        tapOption(*activity, 1);
-        phase = 2;
-        return;
-      }
-      if (phase == 3 || activity->simulatorLastError_ == StrId::STR_DOWNLOAD_FAILED) return;  // Retry still pending.
-      require(saveFailure && activity->simulatorLastError_ == StrId::STR_LANGUAGE_SAVE_FAILED,
-              "translation install stopped at a prompt");
-      if (phase == 5) {
-        tapOption(*activity, 1);
-        phase = 3;
-        return;
-      }
-      require(activity->restartRequired_, "settings failure did not expose restart recovery");
-      unchanged(false);
-      require(!std::strcmp(SETTINGS.languageCode, originalUi()), "failed save did not roll settings back");
-      language_cache::Installed ignored;
-      require(I18N.prepare(activity->source_.path, ignored) == language_cache::Result::RestartRequired,
-              "second flash mutation allowed after failed settings save");
-      captureMatrix("assets-language-save-failure");
-      require(std::filesystem::remove("fs_/.crosspoint/crossink-settings.json.tmp/blocker") &&
-                  std::filesystem::remove("fs_/.crosspoint/crossink-settings.json.tmp"),
-              "cannot clear write fault");
-      if (mappedInputManager.hasTouchHardware()) {
-        tapOption(*activity, 1);  // Explicit OK restarts using the previous saved locale.
-        phase = 3;
-      } else {
-        tap(Button::Down);  // Cancel -> OK.
-        phase = 5;
-      }
-      return;
-    }
-    if (bootStage == 12 || bootStage == 13) {
-      // DE is active and its SD copy was edited: the install must ask before replacing it.
-      if (activity && !seen) {
-        seen = true;
-        activeFlashBefore = flashBytes();
-        activeGenerationBefore = I18N.getGeneration();
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", "9", 1);  // Unchanged must never restart.
-      }
-      if (!activity) {
-        if (!seen || !activityManager.isHomeActivity()) return;
-        require(bootStage == 12 && phase == 1, "translation install exited without the expected prompt");
-        std::ifstream edited("fs_/.crossink/languages/DE.yaml");
-        std::string yaml{std::istreambuf_iterator<char>(edited), std::istreambuf_iterator<char>()};
-        require(yaml.find("# local edit") != std::string::npos, "overwrite Cancel replaced the edited source");
-        require(!std::strcmp(I18N.getCode(), "DE"), "overwrite Cancel changed the language");
-        checkProgress();
-        startNetwork(Kind::Translation, "13");
-        return;
-      }
-      if (!ready(*activity) || phase == 1 || phase == 3) return;
-      const bool info = activity->simulatorLastError_ == StrId::STR_ASSET_CURRENT;
-      if (phase == 0) {
-        require(!info && !std::strcmp(activity->popup_.simulatorOptionLabel(0), tr(STR_CANCEL)) &&
-                    !std::strcmp(activity->popup_.simulatorOptionLabel(1), tr(STR_DOWNLOAD)),
-                "edited source did not ask before overwrite");
-        if (bootStage == 12) {
-          captureMatrix("assets-language-overwrite");
-          tapOption(*activity, 0);
-          phase = 1;
-        } else if (!mappedInputManager.hasTouchHardware() && phase == 0) {
-          tap(Button::Down);
-          phase = 4;
-        } else {
-          tapOption(*activity, 1);
-          phase = 2;
-        }
-        return;
-      }
-      if (phase == 4) {
-        tapOption(*activity, 1);
-        phase = 2;
-        return;
-      }
-      if (!info) return;
-      require(phase == 2 && !activity->restartRequired_ && I18N.getGeneration() == activeGenerationBefore &&
-                  SETTINGS.languageCacheGeneration == activeGenerationBefore && flashBytes() == activeFlashBefore,
-              "identical active translation rewrote flash, advanced generation or requested restart");
-      checkProgress();
-      captureMatrix("assets-language-unchanged");
-      // Changing real source metadata must still prepare successfully after the
-      // no-op, proving it did not consume this boot's single flash mutation.
-      const auto path = std::string("fs_") + activity->source_.path;
-      std::ifstream input(path, std::ios::binary);
-      std::string yaml{std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-      input.close();
-      const auto name = yaml.find("_language_name:");
-      const auto end = yaml.find('\n', name);
-      require(name != std::string::npos && end != std::string::npos, "language metadata fixture missing");
-      yaml.replace(name, end - name, "_language_name: \"Deutsch Updated\"");
-      std::ofstream output(path, std::ios::binary | std::ios::trunc);
-      output << yaml;
-      output.close();
-      require(!output.fail(), "cannot update same-code source metadata");
-      setenv("CROSSINK_ASSET_SMOKE_UPDATED_GENERATION", std::to_string(activeGenerationBefore).c_str(), 1);
-      setenv("CROSSINK_ASSET_SMOKE_STAGE", "8", 1);
-      phase = 3;
-      activity->pending_ = AssetDownloadActivity::Pending::Activate;
-      return;
-    }
     if (!activity || !ready(*activity)) return;
     if (expectEmpty) {
       require(!activity->catalogReady_ && !activity->selection_.entry.bytes &&
                   activity->simulatorLastError_ == StrId::STR_ASSET_UNAVAILABLE,
               "empty catalog reported an invalid catalog or network failure");
       require(!Storage.exists("/.crossink/hyphenation/hyph-de.cphyph"), "empty catalog downloaded a source");
-      unchanged(true);
+      unchanged(false);
       require(phase == 0, "empty catalog exit did not return Home");
       captureMatrix("assets-empty-catalog");
       ++phase;
       tap(Button::Confirm);
-      return;
-    }
-    if (expectTranslationRejection) {
-      require(!activity->catalogReady_ && activity->simulatorLastError_ == StrId::STR_ASSET_CATALOG_INVALID,
-              "obsolete translation did not reach catalog validation rejection");
-      require(!Storage.exists("/.crossink/languages/DE.yaml"), "rejected catalog downloaded a source");
-      unchanged(false);
-      require(phase == 0, "rejected catalog Cancel did not return Home");
-      capture("assets-obsolete-translation-rejected");
-      ++phase;
-      tap(Button::Confirm);  // Error popup defaults to Cancel rather than Retry.
       return;
     }
   }

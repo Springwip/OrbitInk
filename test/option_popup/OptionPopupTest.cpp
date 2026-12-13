@@ -165,7 +165,7 @@ TEST(OptionPopup, InertRowIgnoresTouchAndConfirmAndResetsOnReuse) {
   int selections = 0;
   const char* options[] = {"English: Built in"};
   popup.show("Packs", options, 1, 0, [&](int) { ++selections; });
-  popup.setInertOptionIndex(0);
+  popup.markOptionInert(0);
   popup.render(renderer);
   touch.touchPopup(popup, popup.simulatorOptionRect(0).y + 10, [] {});
   EXPECT_TRUE(popup.isActive());
@@ -183,6 +183,29 @@ TEST(OptionPopup, InertRowIgnoresTouchAndConfirmAndResetsOnReuse) {
   EXPECT_FALSE(popup.isActive());
 }
 
+// English and French are both built in: every inert row stays open on touch.
+TEST(OptionPopup, SeveralInertRowsIgnoreTouch) {
+  GfxRenderer renderer;
+  HalGPIO gpio;
+  MappedInputManager input(gpio, renderer);
+  OptionPopup popup;
+  PopupTouchHarness touch(input);
+  int selections = 0;
+  const char* options[] = {"English: Built in", "French: Built in", "German: Install"};
+  popup.show("Packs", options, 3, 2, [&](int) { ++selections; });
+  popup.markOptionInert(0);
+  popup.markOptionInert(1);
+  popup.render(renderer);
+  for (const int row : {0, 1}) {
+    touch.touchPopup(popup, popup.simulatorOptionRect(row).y + 10, [] {});
+    EXPECT_TRUE(popup.isActive()) << row;
+    EXPECT_EQ(selections, 0) << row;
+  }
+  touch.touchPopup(popup, popup.simulatorOptionRect(2).y + 10, [] {});
+  EXPECT_EQ(selections, 1);
+  EXPECT_FALSE(popup.isActive());
+}
+
 TEST(OptionPopup, InertTouchPreservesAnotherRowsHighlightAndConfirmAction) {
   GfxRenderer renderer;
   HalGPIO gpio;
@@ -191,7 +214,7 @@ TEST(OptionPopup, InertTouchPreservesAnotherRowsHighlightAndConfirmAction) {
   int selected = -1;
   const char* options[] = {"English: Built in", "German: Install"};
   popup.show("Packs", options, 2, 1, [&](int value) { selected = value; });
-  popup.setInertOptionIndex(0);
+  popup.markOptionInert(0);
   popup.render(renderer);
   EXPECT_FALSE(popup.simulatorOptionDisabled(0));
   const auto row = popup.simulatorOptionRect(0);

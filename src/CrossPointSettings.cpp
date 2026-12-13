@@ -48,6 +48,15 @@ void readAndValidate(FsFile& file, uint8_t& member, const uint8_t maxValue) {
 }
 
 namespace {
+// A saved interface language code: a letter, then letters, digits, '-' or '_' (31 at most).
+bool validLanguageCode(const char* code) {
+  const auto letter = [](char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); };
+  const size_t n = std::strlen(code);
+  if (!n || n >= sizeof(CrossPointSettings::languageCode) || !letter(code[0])) return false;
+  for (size_t i = 0; i < n; ++i)
+    if (!letter(code[i]) && !(code[i] >= '0' && code[i] <= '9') && code[i] != '-' && code[i] != '_') return false;
+  return true;
+}
 
 // Set when a removed theme is migrated during load. The Lyra Carousel theme
 // left one full-frame snapshot per recent book on the card; nothing reads
@@ -623,7 +632,6 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["bookOrbitShortcutIds"] = BOOKORBIT_SHORTCUT_IDS_CURRENT;
   doc["filenameFallbackFont"] = filenameFallbackFont;
   doc["language"] = languageCode;
-  doc["languageCacheGeneration"] = languageCacheGeneration;
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
@@ -1117,7 +1125,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   }
   if (doc["language"].is<const char*>()) {
     const char* code = doc["language"].as<const char*>();
-    if (language_cache::validCode(code)) {
+    if (validLanguageCode(code)) {
       std::strcpy(languageCode, code);
       for (char* p = languageCode; *p; ++p)
         if (*p >= 'a' && *p <= 'z') *p -= 'a' - 'A';
@@ -1126,7 +1134,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     const auto legacy = doc["language"].as<uint8_t>();
     if (legacy < getLanguageCount()) std::strcpy(languageCode, LANGUAGE_CODES[legacy]);
   }
-  languageCacheGeneration = doc["languageCacheGeneration"] | uint64_t{0};
   const char* filenameFont = doc["filenameFallbackFont"] | "";
   if (std::strlen(filenameFont) < sizeof(filenameFallbackFont) && !std::strchr(filenameFont, '/') &&
       !std::strchr(filenameFont, '\\') && std::strcmp(filenameFont, ".") != 0 && std::strcmp(filenameFont, "..") != 0) {
@@ -1253,7 +1260,6 @@ bool CrossPointSettings::migrateLanguageBinaryFile() {
       serialization::readPod(f, oldIndex);
       if (oldIndex < V1_LANGUAGE_COUNT) {
         std::strcpy(languageCode, LANGUAGE_CODES[static_cast<uint8_t>(V1_LANGUAGES[oldIndex])]);
-        languageCacheGeneration = 0;
       }
     }
   }

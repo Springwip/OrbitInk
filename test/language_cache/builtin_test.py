@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Compile actual I18n with default, subset and all tables; exercise SD precedence."""
+"""Compile actual I18n with default, subset and all built-in tables."""
 import importlib.util
 import os
 from pathlib import Path
@@ -35,83 +35,25 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
             command += ["--builtin-langs", setting]
         subprocess.run(command, check=True, capture_output=True)
         binary = build / "i18n"
-        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-DSIMULATOR", "-DORBITINK_SD_UI_LANGUAGES=1", "-Wall", "-Wextra", "-Werror",
-                        *["-I" + str(p) for p in [root / "test/language_cache/stubs", build, root / "lib/I18n",
-                          root / "lib/LanguageCache", root / "lib/AssetCacheStorage", root / "lib/HalFlashPartition", root / "lib/Memory"]],
-                        str(root / "test/language_cache/I18nIntegrationTool.cpp"), str(root / "lib/I18n/I18n.cpp"),
-                        str(build / "I18nStrings.cpp"), str(root / "lib/LanguageCache/LanguageCache.cpp"),
-                        str(root / "lib/AssetCacheStorage/AssetCacheStorage.cpp"), str(root / "lib/HalFlashPartition/HalFlashPartition.cpp"), "-o", str(binary)],
+        subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-DSIMULATOR", "-Wall", "-Wextra", "-Werror",
+                        *["-I" + str(p) for p in [root / "test/language_cache/stubs", build, root / "lib/I18n"]],
+                        str(root / "test/language_cache/I18nBuiltinTool.cpp"), str(root / "lib/I18n/I18n.cpp"),
+                        str(build / "I18nStrings.cpp"), "-o", str(binary)],
                        check=True, capture_output=True)
-        sd = build / "sd/.crossink/languages"
-        sd.mkdir(parents=True)
-        flash = build / "flash.bin"
-        env = dict(os.environ, CROSSINK_TEST_SD=str(build / "sd"), CROSSINK_LANGUAGE_FLASH=str(flash))
 
-        def run(*args):
-            result = subprocess.run([str(binary), *map(str, args)], env=env, text=True, capture_output=True)
-            assert result.returncode == 0, (setting, args, result.stdout, result.stderr)
-            return result.stdout.strip()
+        def boot(code):
+            result = subprocess.run([str(binary), code], text=True, capture_output=True)
+            assert result.returncode == 0, (setting, code, result.stdout, result.stderr)
+            return result.stdout.strip().split("|")
 
-        def lookup(code, key, generation=0):
-            return run("lookup", code, generation, key)
-
-        # The Python generator and C++ installer must enforce the same printf contract.
-        formats = ["", "plain", "%%", "%s", "%u", "%i", "%d", "%x", "%lu", "%llu",
-                   "%zu", "%hhd", "%Lf", "%*.*s", "%1024.128f", "%1025u", "%.129s",
-                   "%n", "%1$s", "%", "%q", "%s" * 32, "%s" * 33]
-        if setting is None:
-            for reference in formats:
-                for translated in formats:
-                    a, b = generator.format_signature(reference), generator.format_signature(translated)
-                    expected_format = a is not None and b is not None and a == b
-                    assert run("format", reference, translated) == str(int(expected_format)), (reference, translated)
-
-        choices = run("scan").splitlines()
-        assert choices[0].startswith("EN|")
-        assert {line.split("|")[0] for line in choices} == set(expected), (setting, choices, expected)
-        assert not flash.exists(), "Reading a builtin must not provision flash"
-        for code in expected:
-            assert run("boot", code).split("|")[0] == code
         french = generator.parse_yaml_file(str(sources / "french.yaml"))
-        fallback = french["STR_SETTINGS_TITLE"] if "FR" in expected else "Settings"
-        assert lookup("FR", "STR_SETTINGS_TITLE") == fallback
+        for code in expected:
+            assert boot(code)[0] == code, (setting, code)
+        assert boot("FR")[2] == (french["STR_SETTINGS_TITLE"] if "FR" in expected else "Settings")
         if "AR" in expected:
-            assert run("boot", "AR").endswith("|1")
-            assert run("boot", "HE").endswith("|1")
-        # An SD source with the SAME identity must override embedded translations.
-        sample = sd / "french.yaml"
-        sample.write_text('_language_code: "FR"\n_language_name: "SD French"\n'
-                          'STR_SETTINGS_TITLE: "SD TEST FRENCH"\n')
-        choices = run("scan").splitlines()
-        assert sum(line.startswith("FR|") for line in choices) == 1
-        assert any(line.startswith("FR|SD French|0|/.crossink/languages/") for line in choices)
-        assert run("install", "FR", 0, "/.crossink/languages/french.yaml") == "FR|1"
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
-        english = generator.parse_yaml_file(str(sources / "english.yaml"))
-        missing = "STR_BROWSE_FILES"
-        assert french[missing] != english[missing]
-        assert lookup("FR", missing, 1) == (french[missing] if "FR" in expected else english[missing]), \
-            "A key missing from the cache uses the built-in translation, then English"
-        sample.write_text(sample.read_text().replace("SD TEST FRENCH", "SD REVISED"))
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
-        assert run("install", "FR", 1, "/.crossink/languages/french.yaml") == "FR|2"
-        assert lookup("FR", "STR_SETTINGS_TITLE", 1) == "SD TEST FRENCH"
-        sample.unlink()
-        assert lookup("FR", "STR_SETTINGS_TITLE", 2) == "SD REVISED"
-        choices = run("scan", "FR", 2).splitlines()
-        assert sum(line.startswith("FR|") for line in choices) == 1
-        assert any(line.startswith("FR|SD French|0|") for line in choices)
-        assert lookup("FR", "STR_SETTINGS_TITLE", 999) == fallback
-        flash.write_bytes(b"\xff" * 0x360000)
-        assert lookup("FR", "STR_SETTINGS_TITLE", 2) == fallback
-        flash.unlink()
-        # All release sources plus all builtins fit the bounded catalog.
-        published = set()
-        for path in sources.glob("*.yaml"):
-            if path.name != "english.yaml":
-                shutil.copy2(path, sd / path.name)
-                published.add(generator.parse_yaml_file(str(path))["_language_code"])
-        assert len(run("scan").splitlines()) == len(set(expected) | published | {"EN"})
+            assert boot("AR")[1] == "1" and boot("HE")[1] == "1"
+        if "DE" not in expected:
+            assert boot("DE") == ["EN", "0", "Settings"], "A language that is not built in starts in English"
 
     # Invalid options must fail the CLI, not quietly produce English-only output.
     result = subprocess.run(command[:-2] + ["--builtin-langs", "NOT-A-LANGUAGE"], capture_output=True)
@@ -138,4 +80,4 @@ with tempfile.TemporaryDirectory(prefix="crossink-builtins-") as temporary:
         assert "Missing" in str(error)
     else:
         raise AssertionError("Missing selected identity must fail")
-print("Builtin matrix passed: default EN, explicit subset, all registered languages, invalid config, SD precedence/reboot/fallback")
+print("Builtin matrix passed: default EN, explicit subset, all registered languages, invalid config, fallback to English")

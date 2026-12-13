@@ -10,7 +10,7 @@
 #include <thread>
 
 int main() {
-  I18N.begin("EN", 0);
+  I18N.begin("EN");
   const std::string english = tr(STR_SETTINGS_TITLE);
   assert(english == "Settings");
   {

@@ -95,6 +95,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - After a book's progress was reset in BookOrbit and the reset applied on the device, its
   later positions stayed on the server unseen by your other readers. Applying the reset now
   tells BookOrbit the device is back at the start, so they are shared again.
+- Hyphenation languages: tapping English or French (both built in) closed the list and
+  left a blank screen that no key could leave. Both rows now stay inert and the list
+  stays open. Since French hyphenation was built in, only one built-in row was inert.
 - A BookOrbit naming template that nests books more than five folders deep from the root
   of the card no longer hides them from the Library: the deepest folders are left out, as
   for an overlong path.
@@ -140,6 +143,13 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   buttons, which no OrbitInk firmware could reach: English and French are built in and
   language downloads are off. What's New now shows a single OK button. EEGO A4 image
   2,880 bytes smaller, Metalio E-Ink 4 Plus 3,040 bytes smaller.
+- The engine that installed interface languages from the SD card or a download
+  (`lib/LanguageCache`, about 3,700 lines with its tests), which OrbitInk had already
+  switched off: English and French stay built in and Language lists only them. The
+  scripts `test_sd_language_boot.py` and `test_inky_language_export.py`, and the smoke
+  test options for language packs, went with it. Hyphenation pack downloads are
+  unchanged. EEGO A4 image 8,412 bytes smaller (232 bytes less RAM), Metalio E-Ink 4
+  Plus 11,066 bytes smaller (240 bytes less RAM).
 - The Classic, Lyra and Minimal themes from Settings > Display: OrbitInk is the only
   theme. A reader on one of them switches to OrbitInk at its next start and keeps every
   other setting. The Minimal and Dashboard sleep screens stay.

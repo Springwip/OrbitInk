@@ -416,7 +416,7 @@ bool parseIndex(Workspace& w, size_t index) {
     w.result = Result::Invalid;
     return false;
   }
-  AssetCompanionIndex::Options options{w.catalog->kind, w.entry->code, w.catalog->revision, recordReference, &w};
+  AssetCompanionIndex::Options options{w.entry->code, w.catalog->revision, recordReference, &w};
   // The bounded parser is temporary; it cannot share the chunk buffer because
   // reference callbacks use that buffer's sibling spool scratch synchronously.
   auto parser = makeUniqueNoThrow<AssetCompanionIndex::Parser>(options);
@@ -480,8 +480,7 @@ bool complete(Workspace& w) {
       reinterpret_cast<char*>(w.buffer), sizeof(w.buffer),
       "CrossInk recipient companions "
       "1\nrevision=%s\nkind=%s\ncode=%s\npayload=%s\nbytes=%lu\nnotices=%lu:%s\nsources=%lu:%s\nreferences=%u:%s\n",
-      w.catalog->revision, w.catalog->kind == AssetCatalog::Kind::Hyphenation ? "hyphenation" : "translation",
-      w.entry->code, w.entry->sha256, static_cast<unsigned long>(w.entry->bytes),
+      w.catalog->revision, "hyphenation", w.entry->code, w.entry->sha256, static_cast<unsigned long>(w.entry->bytes),
       static_cast<unsigned long>(w.indexBytes[0]), w.hashes[0], static_cast<unsigned long>(w.indexBytes[1]),
       w.hashes[1], unsigned(w.count), w.digest);
 #if defined(__GNUC__) && !defined(__clang__)

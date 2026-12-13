@@ -21,7 +21,8 @@ class AssetDownloadActivity final : public Activity {
   bool preventAutoSleep() override { return busy_; }
   bool requiresFreshBackdrop() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
-  static uint32_t bootPayload(AssetCatalog::Kind kind, uint8_t languageIndex = 0);
+  // A hyphenation pack download, by LanguageRegistry index, across the network restart.
+  static uint32_t bootPayload(uint8_t languageIndex);
   static bool validBootPayload(uint32_t payload);
 
  private:
@@ -29,8 +30,7 @@ class AssetDownloadActivity final : public Activity {
   friend struct AssetDownloadSmokeTest;
   StrId simulatorLastError_ = StrId::_COUNT;
 #endif
-  enum class Pending { None, Fetch, Download, Overwrite, Activate, Restart, Exit, Install };
-  AssetCatalog::Kind kind_;
+  enum class Pending { None, Fetch, Download, Overwrite, Activate, Exit, Install };
   uint8_t wantedIndex_;
   AssetCatalog::Selection selection_;
   AssetDownloadService::Source source_;
@@ -38,7 +38,6 @@ class AssetDownloadActivity final : public Activity {
   Pending pending_ = Pending::None;
   bool busy_ = false;
   bool catalogReady_ = false;
-  bool restartRequired_ = false;
   bool cancelled_ = false;
   bool overwriteApproved_ = false;
   char progress_[64] = {};

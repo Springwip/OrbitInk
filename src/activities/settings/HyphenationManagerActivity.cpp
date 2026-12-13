@@ -45,7 +45,7 @@ void HyphenationManagerActivity::showLanguages() {
     return;
   }
   catalog_->count = 0;
-  int builtInIndex = -1;
+  uint32_t builtInRows = 0;  // French and English are both built in
   const auto appendRow = [&](const char* code, const char* status, int onlineIndex) {
     const size_t i = catalog_->count++;
     auto& row = catalog_->rows[i];
@@ -63,7 +63,7 @@ void HyphenationManagerActivity::showLanguages() {
   };
   for (size_t i = 0; i < languages.size; ++i) {
     const auto& entry = languages.data[i];
-    if (entry.hyphenator) builtInIndex = static_cast<int>(i);
+    if (entry.hyphenator && i < 32) builtInRows |= uint32_t{1} << i;
     appendRow(entry.primaryTag,
               entry.hyphenator                                      ? tr(STR_HYPHENATION_BUILT_IN)
               : HyphenationPackStore::isInstalled(entry.primaryTag) ? tr(STR_INSTALLED)
@@ -91,7 +91,9 @@ void HyphenationManagerActivity::showLanguages() {
         pending_ = Pending::Select;
       },
       OptionPopup::Note(tr(STR_HYPHENATION_APPLY_HINT), ""));
-  popup_.setInertOptionIndex(builtInIndex);
+  for (int row = 0; row < 32; ++row) {
+    if ((builtInRows >> row) & 1u) popup_.markOptionInert(row);
+  }
   popup_.setCancelCallback([this] { finish(); });
   requestUpdate();
 }
@@ -103,7 +105,11 @@ const HyphenationManagerActivity::Row* HyphenationManagerActivity::selectedRow()
 }
 void HyphenationManagerActivity::select() {
   const auto* row = selectedRow();
-  if (!row) return;
+  if (!row) {
+    // Built-in rows are inert; never leave the screen without its list.
+    showLanguages();
+    return;
+  }
   const bool localOnly = row->onlineIndex < 0;
   const bool hasSource = HyphenationPackStore::hasSource(row->code);
   if (!HyphenationPackStore::isInstalled(row->code)) {
@@ -144,8 +150,7 @@ void HyphenationManagerActivity::connect() {
   APP_STATE.pendingOverlayResume.clear();
   if (APP_STATE.saveToFile() && SETTINGS.saveToFile()) {
     RenderLock restartLock(*this);
-    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS,
-                           AssetDownloadActivity::bootPayload(AssetCatalog::Kind::Hyphenation, row->onlineIndex));
+    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS, AssetDownloadActivity::bootPayload(row->onlineIndex));
     return;
   }
   LOG_ERR("ASSET", "Cannot save state before network restart");
@@ -154,7 +159,11 @@ void HyphenationManagerActivity::connect() {
 void HyphenationManagerActivity::apply(bool remove) {
   RenderLock lock(*this);
   const auto* row = selectedRow();
-  if (!row) return;
+  if (!row) {
+    // Built-in rows are inert; never leave the screen without its list.
+    showLanguages();
+    return;
+  }
   const char* code = row->code;
   popup_.clear();
   GUI.drawPopup(renderer, tr(STR_LOADING), true);

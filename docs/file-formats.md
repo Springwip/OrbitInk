@@ -2633,43 +2633,19 @@ existing page estimates or measured daily time on the server. A missing `daily`
 field means no daily measurements in that request, not zero time for its flagged
 dates. Old aggregate totals cannot recover unknown historical daily durations.
 
-## Internal language cache (v1)
+## Reserved former language slots
 
-The last 128 KiB of the existing `spiffs` data partition contains two 64 KiB
-slots. No application partition or partition-table entry changes. All integer
-fields are explicitly serialized little-endian; no packed C++ structs are cast
-onto flash bytes.
-
-A slot begins with a 256-byte header: a 16-byte `CILANG` v1 ownership marker,
-commit word at offset 16, 64-bit generation at 20, total used bytes at 28,
-16-bit record count at 32, RTL flag at 34, and CRC32 at 36. Fixed NUL-terminated
-UTF-8/ASCII metadata fields are code[32] at 40, name[96] at 72, and keyboard[32]
-at 168. Reserved header bytes are zero. CRC32 covers bytes 20 through the end
-of used data with the checksum field treated as zero. The commit word is
-written last. The marker identifies language-cache contents; permission to use
-the region comes from its firmware data-partition role. Applying a language may
-replace previous filesystem contents in the target slot. Other partition bytes
-and the pinned language slot remain unchanged. Interrupted initial provisioning
-can be retried without needing an intact prior ownership marker.
-
-Records follow sequentially: 64-bit FNV-1a key identity, 64-bit FNV-1a English
-reference signature, 16-bit string length including NUL, then the UTF-8 string.
-Only translated entries known at installation are stored. Firmware matches
-stable identities/signatures at startup and builds a uint16_t offset per current
-StrId; 0xffff means English fallback. Numeric StrId order is not an on-flash ABI.
-Checksums, lengths, UTF-8, metadata, and current-key duplicates are validated
-before a mapping is exposed. The mapping remains pinned until restart.
-
-Settings keep the preferred code in the existing `language` JSON key and the
-selected generation in `languageCacheGeneration`. A zero generation permits a
-legacy preference to find the newest matching valid slot. Normal saves use a
-synced `.tmp` and recoverable `.bak`; a remaining backup denotes an unfinished
-publication and is restored before settings are loaded or saved.
+The last 128 KiB of the `spiffs` data partition held two 64 KiB slots of interface
+translations installed from the SD card. OrbitInk builds its languages into the
+firmware and no longer writes them (13 December 2026: the engine was removed). The
+area stays reserved so the hyphenation banks keep their place
+(`RESERVED_LANGUAGE_SLOTS` in `src/HyphenationPackStore.cpp`). The settings key
+`languageCacheGeneration` written by earlier firmware is ignored.
 
 ### SD-backed cache on PSRAM devices
 
 On PSRAM devices with a missing or undersized `spiffs` partition, OrbitInk uses `/.crosspoint/asset-cache.bin`. The image is
-`0x360000` bytes. The two UI language slots occupy its last 128 KiB. Two
+`0x360000` bytes. Its last 128 KiB are the reserved former language slots. Two
 equal-sized hyphenation banks occupy the preceding bytes.
 
 Until the SD image exists, startup reads existing slots and banks from compatible
@@ -2685,10 +2661,10 @@ normal reader or USB activity, and writes are rejected while a read session is
 active. No additional PSRAM buffer is needed for this read optimization.
 
 Each selected mapping is copied to a fallible PSRAM allocation and kept immutable
-until reboot, without retaining an SD file handle. Language slots are 64 KiB;
-the active hyphenation mapping uses only the bank's used bytes, bounded by
-`0x1a0000`. There is no internal-RAM allocation fallback. Missing/corrupt data or
-allocation failure leaves the built-in language/patterns available.
+until reboot, without retaining an SD file handle. The active hyphenation mapping
+uses only the bank's used bytes, bounded by `0x1a0000`. There is no internal-RAM
+allocation fallback. Missing/corrupt data or allocation failure leaves the built-in
+patterns available.
 
 ## SD hyphenation packs and flash banks
 

@@ -81,8 +81,7 @@ bool number(const char* s) {
 }  // namespace
 
 Parser::Parser(const Options& options) : options_(options) {
-  if (!code(options.code) || !hex(options.revision, 40) || !options.onReference ||
-      (options.kind != AssetCatalog::Kind::Hyphenation && options.kind != AssetCatalog::Kind::Translation)) {
+  if (!code(options.code) || !hex(options.revision, 40) || !options.onReference) {
     fail("Invalid parser options");
   }
 }
@@ -225,7 +224,7 @@ bool Parser::keyComplete() {
       mask = 2;
     else
       return fail("Unknown index kind");
-    const bool selected = (mask == 1) == (options_.kind == AssetCatalog::Kind::Hyphenation);
+    const bool selected = mask == 1;
     frame.field = selected ? Field::SelectedKind : Field::OtherKind;
   } else if (frame.role == Role::SelectedMap || frame.role == Role::OtherMap) {
     if (!code(token_)) return fail("Invalid code");
