@@ -581,6 +581,65 @@ class ReleaseWorkflowTest(unittest.TestCase):
                     results['prepare-language-assets'] = outcome
                     self.assertFalse(all(results[job] == 'success' for job in self.needs(draft)))
 
+    def test_release_builds_and_drafts_from_the_run_commit_only(self):
+        # Replaces release_candidate.yml's "rc = exact source commit" cases (removed on
+        # 13 December 2026). release.yml has no source-commit input: every job checks out
+        # the commit the run was started on, and the draft, its tag and the language
+        # catalog point at that same commit.
+        text = (ROOT / '.github/workflows/release.yml').read_text()
+        self.assertNotIn('source_commit', text)
+        jobs = self.jobs('release.yml')
+        for name, job in jobs.items():
+            with self.subTest(job=name):
+                self.assertIn('uses: actions/checkout@', job)
+                self.assertNotRegex(job, r'(?m)^\s+ref:', 'a checkout must not leave the run commit')
+        draft = jobs['publish-release']
+        self.assertIn('target_commitish: ${{ github.sha }}', draft)
+        self.assertIn('--source-commit "${{ github.sha }}" --status release-build', draft)
+        self.assertIn('at commit ${{ github.sha }}', draft)
+        self.assertIn('draft: true', draft)
+        for name in ('build-release', 'publish-language-assets', 'publish-release'):
+            self.assertIn('prepare-release', self.needs(jobs[name]))
+
+    def test_release_check_executes_version_branch_and_tag_rules(self):
+        # Run the real check step against a local "origin": no network, no release.
+        step = self.jobs('release.yml')['prepare-release'].split(
+            '      - name: Check the version, the branch and the tag\n', 1)[1]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('\n      - ', 1)[0])
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            origin, work = root / 'origin.git', root / 'work'
+            git = ['git', '-c', 'user.name=Release test', '-c',
+                   'user.email=release-test@example.invalid', '-c', 'commit.gpgsign=false']
+            subprocess.run(['git', 'init', '-q', '--bare', str(origin)], check=True)
+            subprocess.run(['git', 'init', '-q', str(work)], check=True)
+            subprocess.run(git + ['-C', str(work), 'commit', '--allow-empty', '-qm', 'source'],
+                           check=True)
+            subprocess.run(['git', '-C', str(work), 'remote', 'add', 'origin', str(origin)],
+                           check=True)
+            subprocess.run(git + ['-C', str(work), 'tag', 'v0.1.0-beta.1'], check=True)
+            subprocess.run(['git', '-C', str(work), 'push', '-q', 'origin', '--tags'], check=True,
+                           capture_output=True)
+            cases = (
+                ('0.1.0-alpha.2', 'develop', True, ''),
+                ('v0.1.0-beta.2', 'develop', True, ''),
+                ('0.1.0-rc.1', 'develop', True, ''),
+                ('0.1.0', 'main', True, ''),
+                ('0.1.0-beta.2', 'main', False, 'built from develop'),
+                ('0.1.0', 'develop', False, 'built from main'),
+                ('0.1.0-beta.1', 'develop', False, 'already exists'),
+                ('0.1.0-rc1', 'develop', False, 'is not X.Y.Z'),
+                ('0.1.0+bookorbit.1', 'main', False, 'is not X.Y.Z'),
+                ('0.1', 'main', False, 'is not X.Y.Z'),
+            )
+            for version, branch, ok, message in cases:
+                with self.subTest(version=version, branch=branch):
+                    env = dict(os.environ, VERSION_INPUT=version, GITHUB_REF_NAME=branch)
+                    result = subprocess.run(['bash', '-e', '-c', script], cwd=work, env=env,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                    self.assertIn(message, result.stdout)
+
     def test_shared_workflow_prepares_both_destinations_without_release_events(self):
         path = ROOT / '.github/workflows/publish-language-assets.yml'
         text = path.read_text()

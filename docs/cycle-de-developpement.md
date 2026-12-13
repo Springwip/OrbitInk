@@ -106,7 +106,9 @@ branche.
   la mauvaise branche ou un tag existant, construit les binaires, leurs `.sha256` et
   l'archive debug (ELF + carte) depuis ce commit exact, et crée un brouillon de release.
   Le mainteneur remplace le texte par les notes de version et publie ; le tag est alors
-  créé sur ce commit.
+  créé sur ce commit. Aucun job ne peut viser un autre commit que celui du lancement
+  (pas d'entrée « commit source ») ; `test/scripts/test_language_asset_publication.py`
+  le vérifie et exécute les contrôles de version, de branche et de tag.
 - Toute alpha, bêta ou RC est une **préversion** GitHub, jamais « latest », et n'est jamais
   servie par le canal OTA stable.
 - Tags d'archive (sans release) : `archive/beta` (b22ec18), `archive/design-orbitink-interface`
