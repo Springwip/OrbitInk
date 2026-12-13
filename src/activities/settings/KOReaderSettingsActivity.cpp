@@ -365,10 +365,13 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_SIGN_UP:
     case ROW_AUTHENTICATE:
-      // Credentials are there but the server is BookOrbit's: name the sync that owns it.
-      rowValue = KOREADER_STORE.sharesReservedServer() ? tr(STR_BOOKORBIT_SYNC)
-                 : needsCredentials                    ? tr(STR_SET_CREDENTIALS_FIRST)
-                                                       : ">";
+      if (KOREADER_STORE.sharesReservedServer()) {
+        // Actions that cannot run with BookOrbit's server: shown off, not as a setting value.
+        rowValue = tr(STR_DISABLED);
+        item.enabled = false;
+      } else {
+        rowValue = needsCredentials ? tr(STR_SET_CREDENTIALS_FIRST) : ">";
+      }
       break;
     case ROW_INCLUDE_STATS:
     case ROW_INCLUDE_CLIPPINGS:

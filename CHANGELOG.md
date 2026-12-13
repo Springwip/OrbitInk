@@ -69,8 +69,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   account saved by an earlier version keeps the server it was using.
 - Settings > System > KOReader Sync (was "Sync Server"): full two-line labels, no
   bracketed values, a chevron on Sign up and Authenticate once credentials are saved, no
-  highlighted row after a tap, and the server row reads "BookOrbit Sync" when it points
-  at the BookOrbit server.
+  highlighted row after a tap, and when the server is BookOrbit's, a line under the
+  server row says why KOReader sync is off and Sign up and Authenticate read "Disabled".
 - Settings sub-pages show the focused row with the same rounded outline as the Settings
   root and the Menu, instead of a grey band.
 
