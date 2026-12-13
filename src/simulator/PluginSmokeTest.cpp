@@ -22,6 +22,7 @@
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/DetailsActivity.h"
+#include "components/OrbitNavBar.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "network/CrossPointWebServer.h"
@@ -75,7 +76,6 @@ struct PluginCatalogSmokeTest {
       LOG_INF("PLUGINTEST", "Copied device key rejected");
       std::_Exit(0);
     }
-    static const uint8_t originalTheme = SETTINGS.uiTheme;
     static int phase = -4;
     static int homePass = 0;
     static int pendingRelease = -1;
@@ -126,7 +126,7 @@ struct PluginCatalogSmokeTest {
     if (phase == -8) {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
+        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
         UITheme::getInstance().reload();
       }
       activityManager.goHome();
@@ -134,28 +134,36 @@ struct PluginCatalogSmokeTest {
       return;
     }
     if (phase == -7) {
-      require(activityManager.isCurrentActivityNamed("Home"), "Full Home menu fixture");
+      require(activityManager.isCurrentActivityNamed("Home"), "Full Home fixture");
       auto& home = *static_cast<HomeActivity*>(activityManager.simulatorCurrentActivity());
       {
         RenderLock lock;
         home.hasReadingStats = home.hasBookmarks = true;
         home.selectorIndex = 0;
-        require(home.getMenuItemCount() == 7, "OPDS still occupies a Home row");
       }
       capture(home, "home-all-actions");
-      bool settingsVisible = false;
+      // OrbitInk Home: Settings lives on the navigation bar, not in the Menu.
+      const Rect settings = OrbitNavBar::cell(renderer, static_cast<int>(OrbitNavBar::Destination::Settings));
+      const int tapX = settings.x + settings.width / 2;
+      const int tapY = settings.y + settings.height / 2;
+      mappedInputManager.simulatorInjectTouchDown(tapX, tapY);
       {
         RenderLock lock;
-        for (int y = 0; y < renderer.getScreenHeight() && !settingsVisible; y += 4)
-          for (int x = 0; x < renderer.getScreenWidth(); x += 4) {
-            int id = -1;
-            if (TouchRegistry::getInstance().hitTest(x, y, TouchRegistry::Item, id) && id == 6) {
-              settingsVisible = true;
-              break;
-            }
-          }
+        home.loop();
       }
-      require(settingsVisible, "Settings missing from first Home page");
+      mappedInputManager.simulatorClearInputFrame();
+      mappedInputManager.simulatorInjectTouchRelease(tapX, tapY);
+      {
+        RenderLock lock;
+        home.loop();
+      }
+      mappedInputManager.simulatorClearInputFrame();
+      phase = -12;
+      return;
+    }
+    if (phase == -12) {
+      if (activityManager.isCurrentActivityNamed("Home")) return;
+      require(activityManager.isCurrentActivityNamed("Settings"), "Navigation bar Settings opened the wrong screen");
       // Two servers exercise the existing picker without making a network request.
       if (OPDS_STORE.getCount() < 2)
         require(OPDS_STORE.addServer({"Second OPDS", "https://second.example.invalid"}), "Second OPDS fixture");
@@ -167,20 +175,8 @@ struct PluginCatalogSmokeTest {
       require(activityManager.isCurrentActivityNamed("NetworkModeSelection"), "File Transfer menu missing");
       auto& menu = *static_cast<NetworkModeSelectionActivity*>(activityManager.simulatorCurrentActivity());
       if (phase == -6) {
-        for (int theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
-          if (CrossPointSettings::isRetiredUiTheme(theme)) continue;
-          {
-            RenderLock lock;
-            SETTINGS.uiTheme = theme;
-            UITheme::getInstance().reload();
-            menu.ui.reset();
-          }
-          capture(menu, ("file-transfer-theme-" + std::to_string(theme)).c_str());
-        }
         {
           RenderLock lock;
-          SETTINGS.uiTheme = originalTheme;
-          UITheme::getInstance().reload();
           menu.ui.reset();
           menu.selectedIndex = 0;
         }
@@ -338,21 +334,14 @@ struct PluginCatalogSmokeTest {
         LOG_INF("PLUGINTEST", "Protected AES-128/AES-256, wrapped keys, expiry and tamper checks passed");
       }
       SETTINGS.pluginsEnabled = 1;
-      const int theme = homePass / 2;
-      if (theme >= CrossPointSettings::UI_THEME_COUNT) {
-        RenderLock lock;
-        SETTINGS.uiTheme = originalTheme;
-        UITheme::getInstance().reload();
+      // OrbitInk is the only theme: one pass by button, one by touch.
+      if (homePass >= 2) {
         phase = -8;
-        return;
-      }
-      if (CrossPointSettings::isRetiredUiTheme(theme)) {
-        homePass += 2;  // removed theme values: nothing to show
         return;
       }
       {
         RenderLock lock;
-        SETTINGS.uiTheme = theme;
+        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
         UITheme::getInstance().reload();
         if (!OPDS_STORE.hasServers())
           require(OPDS_STORE.addServer({"Fixture OPDS", "https://example.invalid"}), "OPDS fixture");
@@ -367,9 +356,8 @@ struct PluginCatalogSmokeTest {
       {
         RenderLock lock;
         require(home.hasPlugins, "Home lost Plugins");
-        require(home.getMenuItemCount() == 5, "Home menu count lost an action");
       }
-      capture(home, ("home-theme-" + std::to_string(homePass / 2)).c_str());
+      capture(home, homePass == 0 ? "home-plugins-button" : "home-plugins-touch");
       if (homePass % 2 == 0 || !mappedInputManager.hasTouch()) {
         mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Confirm);
         {
