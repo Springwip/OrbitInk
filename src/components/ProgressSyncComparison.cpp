@@ -8,6 +8,9 @@
 #include <cstdio>
 
 #include "UITheme.h"
+#include "components/OrbitInkFormat.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "fontIds.h"
 
 namespace ProgressSyncComparison {
@@ -73,7 +76,13 @@ void drawTextOnBaseline(const GfxRenderer& renderer, const int fontId, const int
 //   [=========                          ]
 //   Chapter name...
 void drawProgressCard(const GfxRenderer& renderer, const Rect& card, const Card& info) {
-  renderer.drawRect(card.x, card.y, card.width, card.height, true);
+  // OrbitInk (R3): the rounded 2 px card, the rounded badge and the R3 progress track.
+  const bool r3 = OrbitInkUi::chromeApplies();
+  if (r3) {
+    OrbitInkUi::drawCard(renderer, card);
+  } else {
+    renderer.drawRect(card.x, card.y, card.width, card.height, true);
+  }
 
   const int x = card.x + RESULT_CARD_PADDING;
   const int innerWidth = std::max(1, card.width - RESULT_CARD_PADDING * 2);
@@ -88,7 +97,11 @@ void drawProgressCard(const GfxRenderer& renderer, const Rect& card, const Card&
     const char* badge = tr(STR_SYNC_AHEAD);
     const int badgeWidth = renderer.getTextWidth(SMALL_FONT_ID, badge) + RESULT_BADGE_PADDING_X * 2;
     const int badgeX = right - badgeWidth;
-    renderer.fillRect(badgeX, y, badgeWidth, titleLineHeight, true);
+    if (r3) {
+      renderer.fillRoundedRect(badgeX, y, badgeWidth, titleLineHeight, OrbitInkTokens::kButtonRadius, Color::Black);
+    } else {
+      renderer.fillRect(badgeX, y, badgeWidth, titleLineHeight, true);
+    }
     const int badgeTextY = y + (titleLineHeight - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
     renderer.drawText(SMALL_FONT_ID, badgeX + RESULT_BADGE_PADDING_X, badgeTextY, badge, false);
     titleRight = badgeX - smallGap;
@@ -107,7 +120,16 @@ void drawProgressCard(const GfxRenderer& renderer, const Rect& card, const Card&
 
   // Row 2: large percentage with the page position right-aligned on the same baseline.
   char percentStr[16];
-  snprintf(percentStr, sizeof(percentStr), "%.1f%%", info.percentage * 100);
+  if (r3) {
+    // OrbitInk: the interface's decimal separator, and French's space before the sign ("42,5 %").
+    const char separator = OrbitInkFormat::decimalSeparator(I18N.getCode());
+    char number[12];
+    OrbitInkFormat::tenths(static_cast<uint32_t>(std::max(0L, displayedTenths(info.percentage))), separator, number,
+                           sizeof(number));
+    snprintf(percentStr, sizeof(percentStr), separator == ',' ? "%s %%" : "%s%%", number);
+  } else {
+    snprintf(percentStr, sizeof(percentStr), "%.1f%%", info.percentage * 100);
+  }
   const char* percentLabel = info.available ? percentStr : tr(STR_UNAVAILABLE);
   renderer.drawText(UI_12_FONT_ID, x, y, percentLabel, true, EpdFontFamily::BOLD);
   const int percentRight = x + renderer.getTextWidth(UI_12_FONT_ID, percentLabel, EpdFontFamily::BOLD) + smallGap;
@@ -119,11 +141,17 @@ void drawProgressCard(const GfxRenderer& renderer, const Rect& card, const Card&
   y += renderer.getLineHeight(UI_12_FONT_ID) + RESULT_CARD_ROW_GAP;
 
   // Row 3: progress bar.
-  if (info.available) renderer.drawRect(x, y, innerWidth, RESULT_CARD_BAR_HEIGHT, true);
   const float clamped = std::min(1.0f, std::max(0.0f, info.percentage));
-  const int fillWidth = static_cast<int>((innerWidth - 4) * clamped);
-  if (info.available && fillWidth > 0) {
-    renderer.fillRect(x + 2, y + 2, fillWidth, RESULT_CARD_BAR_HEIGHT - 4, true);
+  if (r3) {
+    if (info.available) {
+      const int track = OrbitInkTokens::kTrack;
+      OrbitInkUi::drawProgress(renderer, Rect{x, y + (RESULT_CARD_BAR_HEIGHT - track) / 2, innerWidth, track},
+                               static_cast<int>(std::lround(clamped * 1000.0f)));
+    }
+  } else if (info.available) {
+    renderer.drawRect(x, y, innerWidth, RESULT_CARD_BAR_HEIGHT, true);
+    const int fillWidth = static_cast<int>((innerWidth - 4) * clamped);
+    if (fillWidth > 0) renderer.fillRect(x + 2, y + 2, fillWidth, RESULT_CARD_BAR_HEIGHT - 4, true);
   }
   y += RESULT_CARD_BAR_HEIGHT + RESULT_CARD_ROW_GAP;
 

@@ -9682,6 +9682,9 @@ class SimulatorSmokeTest {
             break;
           }
           const bool currentBook = std::getenv("CROSSINK_READING_TEST_CURRENT");
+          // Earlier checks leave Lyra on; CROSSINK_SIMULATOR_SMOKE_THEME=8 shows the sync screens
+          // under the OrbitInk theme for the gallery. Unset, nothing changes.
+          applyRequestedTheme();
           if (currentBook)
             activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
                 renderer, mappedInputManager, "/read/first.epub", DocumentMatchMethod::FILENAME, SETTINGS.orientation));
