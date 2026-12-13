@@ -14,8 +14,24 @@ The development line that preceded OrbitInk is archived in
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,
 with the OrbitInk look on every screen. Work in progress on `develop/orbitink-next`.
 
+#### Added
+
+- Library tabs All, Books and Series. All and Series show each series as one stack with
+  its first volume's cover, the series name, the author and "N volumes · M read"; All
+  also lists the books outside any series. Tapping a stack opens the series page, with
+  its volumes in series order. Books keeps every book with the sort choices. A status
+  chip to the right of the sort row filters on any status, not finished or finished.
+- Library covers are drawn for every EPUB, including books never opened on this reader.
+
 #### Changed
 
+- The Menu shows Statistics when reading statistics are enabled.
+- The navigation bar uses the small font for a label that does not fit, the same on
+  every screen ("Bibliothèque" in French).
+- BookOrbit page rows that open a screen end in a chevron; Authenticate and Browse
+  catalog read "Set credentials first" until credentials are saved.
+- French texts use the straight apostrophe throughout; "Lecture" sub-page description
+  reads "Police, mise en page, dictionnaire".
 - The Menu is a list of rows (Files, Plugins, Statistics, Saved, File transfer, Customize
   Home), each with a one-line description, above the navigation bar.
 - The theme is named OrbitInk in Settings.
@@ -28,8 +44,8 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
   "time on this reader".
 - Settings sub-pages are titled with their own name (Frontlight, not Display), open
   with no highlighted row after a tap, and every row that opens another screen ends in
-  a chevron. French labels: "Calibrage", "Début", "Thème de l’interface", "Échelle de
-  l’interface".
+  a chevron. French labels: "Calibrage", "Début", "Thème de l'interface", "Échelle de
+  l'interface".
 - BookOrbit page: labels on two lines, "Sync on sleep" as a switch, "Home lists" row.
 - Display settings hide the status bar row under the OrbitInk theme, which draws its own.
 - Home custom pages leave room for the page dots; small tiles show their value above the
