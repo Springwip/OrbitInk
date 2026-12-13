@@ -18,6 +18,7 @@
 #include <WiFi.h>
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdlib>
 #include <exception>
@@ -5637,6 +5638,34 @@ class SimulatorSmokeTest {
     if (activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered) {
       fail("Render was rejected for %s", name);
     }
+    captureGalleryScreen(name);
+  }
+
+  // CROSSINK_SIMULATOR_SMOKE_GALLERY=<dir>: every rendered step is also written as a
+  // numbered PGM, so one smoke run gives a gallery of the screens it walks through (the
+  // screen-coherence review). Off by default; it changes nothing the test checks.
+  static void captureGalleryScreen(const char* name) {
+    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_GALLERY");
+    if (!output) return;
+    static int counter = 0;
+    std::filesystem::create_directories(output);
+    std::string file;
+    for (const char* c = name; *c && file.size() < 80; ++c) {
+      file += std::isalnum(static_cast<unsigned char>(*c)) ? *c : '_';
+    }
+    char prefix[8];
+    std::snprintf(prefix, sizeof(prefix), "%04d-", counter++);
+    const auto path = std::filesystem::path(output) / (std::string(prefix) + file + ".pgm");
+    RenderLock lock;
+    FILE* image = std::fopen(path.c_str(), "wb");
+    if (!image) return;
+    const int width = renderer.getScreenWidth();
+    const int height = renderer.getScreenHeight();
+    std::fprintf(image, "P5\n%d %d\n255\n", width, height);
+    for (int y = 0; y < height; ++y) {
+      for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
+    }
+    std::fclose(image);
   }
 
   void queueStep(const char* name, SmokeStep nextStep, int framesToSettle = 3) {
