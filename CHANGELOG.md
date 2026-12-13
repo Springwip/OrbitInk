@@ -64,6 +64,12 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
 
 #### Fixed
 
+- On a touch reader, the Menu and the BookOrbit page show their highlighted row as soon
+  as a button is pressed, and keep it until the next tap; opened with a button, the
+  BookOrbit page shows it at once.
+- The active tab of the navigation bar stays bold when French labels use the smaller size.
+- The simulators build the KOReader Sync screens like the device firmware, so the reading
+  sync checks cover the book menu's Sync Book again.
 - The Library "All" view was empty when no book had been opened on this reader: it now
   falls back to sorting by title, and its empty state offers "Show all books".
 - The update screen centers the versions and shows the whole version number.
