@@ -88,6 +88,10 @@ struct BookOrbitBookDetail {
   int64_t id = 0;
   std::string title;
   std::string author;
+  // The series the server records for the book and its volume as written there ("2.5");
+  // empty when it is in none. The Library takes them over the EPUB's own.
+  std::string series;
+  std::string seriesIndex;
   std::vector<BookOrbitCatalogFile> files;
 };
 

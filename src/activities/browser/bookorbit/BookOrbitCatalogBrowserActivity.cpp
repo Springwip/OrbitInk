@@ -1265,6 +1265,7 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   // the copy they had, and a new book never sits half-written under its own name.
   const std::string finalPath =
       replacePath.empty() ? BookOrbitCatalogDownload::destination(detail, epubFile) : replacePath;
+  BookOrbitCatalogDownload::rememberSeries(detail, finalPath);
   // A copy already at that path opens instead of downloading again (on the X3/X4, a
   // restart too), and the index records it for the next listings. A different size
   // downloads, and the update replaces it.
@@ -1425,6 +1426,7 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
       continue;
     }
     const std::string finalPath = BookOrbitCatalogDownload::destination(detail, epubFile);
+    BookOrbitCatalogDownload::rememberSeries(detail, finalPath);
     // A copy put on the card by other means at the server's path is this book: recorded,
     // not fetched again.
     if (BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {

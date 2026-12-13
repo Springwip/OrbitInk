@@ -5,6 +5,7 @@
 #include <FsHelpers.h>
 #include <HalStorage.h>
 #include <LibraryBuilder.h>
+#include <LibrarySeriesOverrides.h>
 #include <Logging.h>
 #include <Txt.h>
 #include <Utf8.h>
@@ -215,6 +216,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
     }
     commitMetadata();
     BookOrbitDownloadIndex::relocate(oldPath, newPath);
+    library::relocateSeriesOverride(oldPath, newPath);
     if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
     updateSyncAfterRename(oldPath, newPath);
     return RenameMigrationResult::KeepRenamed;
@@ -289,6 +291,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
 
   commitMetadata();
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
+  library::relocateSeriesOverride(oldPath, newPath);
   // A not-yet-uploaded book keeps its place in the next sync's push.
   if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
   updateSyncAfterRename(oldPath, newPath);
@@ -333,6 +336,8 @@ bool migrateMovedEpubState(const std::string& oldPath, const std::string& newPat
   }
 
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
+
+  library::relocateSeriesOverride(oldPath, newPath);
   if (!SyncPending::renamePath(oldPath, newPath)) {
     LOG_ERR("BookMove", "Failed to move pending sync entry %s -> %s", oldPath.c_str(), newPath.c_str());
     ok = false;

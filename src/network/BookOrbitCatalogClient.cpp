@@ -568,14 +568,16 @@ bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBook
   const std::string url = BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) +
                           "?deviceId=" + BookOrbitSyncClient::deviceId();
   JsonDocument filter;
-  bookOrbitSetFilter(filter,
-                     R"({"id":true,"title":true,"authors":true,"files":[{"id":true,"format":true,"sizeBytes":true,)"
-                     R"("devicePath":true,"downloadVariant":true}]})");
+  bookOrbitSetFilter(filter, R"({"id":true,"title":true,"authors":true,"seriesName":true,"seriesIndex":true,)"
+                             R"("files":[{"id":true,"format":true,"sizeBytes":true,)"
+                             R"("devicePath":true,"downloadVariant":true}]})");
   JsonDocument doc;
   if (!fetchJson(url, filter, doc)) return false;
 
   outDetail.id = doc["id"] | bookId;
   outDetail.title = std::string(doc["title"] | "");
+  outDetail.series = std::string(doc["seriesName"] | "");
+  outDetail.seriesIndex = std::string(doc["seriesIndex"] | "");
   JsonArrayConst authors = doc["authors"].as<JsonArrayConst>();
   if (!authors.isNull() && authors.size() > 0) {
     outDetail.author = std::string(authors[0].as<const char*>() ? authors[0].as<const char*>() : "");

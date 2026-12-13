@@ -22,15 +22,10 @@
 #include <cstdint>
 #include <string>
 
+#include "LibraryDepth.h"
 #include "LibraryFormat.h"
 
 namespace library {
-
-// Directory levels below the scan root that are walked. The measured corpus is
-// two deep (genre/author/book); the cap exists because a corrupted FAT can
-// contain a directory that contains itself, and an uncapped walk would never
-// return.
-inline constexpr int LIBRARY_MAX_DEPTH = 5;
 
 // Duplicate identities remembered while one directory is enumerated. The
 // fixed, fallible allocation is 8 KiB at this cap; unlike std::vector it cannot

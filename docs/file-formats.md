@@ -501,6 +501,27 @@ struct PayloadHeader {           // 32 bytes, then the four strings back to back
 };
 ```
 
+## `/.crosspoint/library_series.bin`
+
+The series and volume BookOrbit records for a downloaded book, which the Library uses before
+the EPUB's own (server metadata first, the EPUB as the fallback, never the file or folder
+name). Written when a catalog download starts or finds the book already in place
+(`BookOrbitCatalogDownload::rememberSeries`), followed when a book is renamed or moved, read
+by each Library build (`library::SeriesOverrides`).
+
+| Bytes | Field |
+| --- | --- |
+| 4 | Magic `LSO1` |
+| 2 | Entry count (`uint16_t`, little-endian), at most 2048; past it the oldest entries go |
+| per entry | `uint16_t` path length (1 to 1024), the path; `uint8_t` series length, the series (UTF-8, at most 255 bytes); `uint8_t` volume length, the volume as the server wrote it (`"2.5"`) |
+
+A book in no series on the server has no entry. A book whose series the server took away keeps
+an entry with an empty series: the previous index still holds the old series, so the next
+build reads that book's EPUB again, installs, and then drops those entries. Every change
+rewrites the file through `library_series.tmp`. A damaged file is ignored (the EPUB series
+applies) and the next change replaces it. A build keeps 16 bytes per entry in RAM (path hash
+and record offset) and reads a record back only when a path's hash matches.
+
 ## `book.bin`
 
 ### Version 10

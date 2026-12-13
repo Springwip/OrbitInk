@@ -28,6 +28,7 @@
 #include "LibraryIndexFile.h"
 #include "LibraryMetadataCache.h"
 #include "LibraryScanPolicy.h"
+#include "LibrarySeriesOverrides.h"
 #include "LibrarySort.h"
 #include "LibraryText.h"
 
@@ -547,6 +548,10 @@ struct WalkState {
   LibraryIndexFile* previous = nullptr;
   // Parses kept across cancelled or failed builds; null when metadata is off.
   LibraryMetadataCache* metadataCache = nullptr;
+  // Series the book's source gave it (BookOrbit), used before the EPUB's own.
+  SeriesOverrides* seriesOverrides = nullptr;
+  // A reused book's series changed through seriesOverrides: the index must be written again.
+  bool seriesChanged = false;
   BuildStats* stats = nullptr;
   uint16_t enriched = 0;
   HalFile folders;  // folder section, staged separately then copied in
@@ -623,6 +628,12 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
                     priorRecord.metadataStatus == expectedStatus &&
                     (!extractionExpected || st.previous->header().formatVersion >= 7);
   }
+  // The series the book's source gave it. An empty one was taken away since the last build:
+  // the previous index still holds it, so the book's own metadata is read again.
+  std::string sourceSeries;
+  std::string sourceVolume;
+  const bool hasSourceSeries = st.seriesOverrides && st.seriesOverrides->find(fullPath, sourceSeries, sourceVolume);
+  if (hasSourceSeries && sourceSeries.empty()) reuseMetadata = false;
   // A fold update invalidates derived sort keys, not the stored book metadata.
   const bool reuseSortKeys = reuseMetadata && st.previous->header().foldVersion == CLIX_FOLD_VERSION;
 
@@ -774,6 +785,15 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   entry.authorLen = static_cast<uint8_t>(utf8SafeTruncateBuffer(
       displayAuthor.data(), static_cast<int>(std::min(displayAuthor.size(), STAGE_AUTHOR_BYTES))));
   memcpy(entry.author, displayAuthor.data(), entry.authorLen);
+  // The server's series wins over the EPUB's: it is what the user maintains for the book.
+  if (hasSourceSeries && !sourceSeries.empty()) {
+    const uint32_t position = parseSeriesPosition(sourceVolume);
+    if (reuseMetadata && (series != sourceSeries || entry.seriesPosition != position)) st.seriesChanged = true;
+    series = std::move(sourceSeries);
+    entry.seriesPosition = position;
+    LOG_DBG("LIBIDX", "Series from the book's source for %s: %s, volume %s", fullPath.c_str(), series.c_str(),
+            sourceVolume.c_str());
+  }
   entry.seriesLen = static_cast<uint8_t>(
       utf8SafeTruncateBuffer(series.data(), static_cast<int>(std::min(series.size(), STAGE_METADATA_BYTES))));
   if (entry.seriesLen > 0) memcpy(entry.series, series.data(), entry.seriesLen);
@@ -1759,6 +1779,9 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
     metadataCache.open(&serviceSort, &buildCancelled);
     st.metadataCache = &metadataCache;
   }
+  SeriesOverrides seriesOverrides;
+  if (seriesOverrides.load()) st.seriesOverrides = &seriesOverrides;
+  const bool clearedSeries = seriesOverrides.hasCleared();
 
   if (!Storage.openFileForWrite("LIBIDX", STAGE_PATH, st.stage) ||
       !Storage.openFileForWrite("LIBIDX", folderStagePath, st.folders)) {
@@ -1790,6 +1813,8 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   const bool foldersClosed = st.folders.close();
   st.metadataCache = nullptr;
   metadataCache.close();
+  st.seriesOverrides = nullptr;
+  seriesOverrides.close();
   LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
   if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
@@ -1812,7 +1837,7 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   if (previous.isOpen() && previous.header().formatVersion == CLIX_FORMAT_VERSION &&
       previous.header().foldVersion == CLIX_FOLD_VERSION &&
       previous.header().metadataEnabled == static_cast<uint8_t>(readMetadata) && st.books == priorCount &&
-      st.reused == priorCount && stats.metadataReused == priorCount && st.creationTimesUnchanged &&
+      st.reused == priorCount && stats.metadataReused == priorCount && st.creationTimesUnchanged && !st.seriesChanged &&
       st.unreadableSkipped == 0 && !st.dedupDegraded &&
       (previous.header().flags & (CLIX_FLAG_RANKS_DEGRADED | CLIX_FLAG_DEDUP_DEGRADED | CLIX_FLAG_ARRIVAL_DEGRADED)) ==
           0) {
@@ -1857,6 +1882,8 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
 
   stats.walkMs = millis() - startMs;
   stats.indexReplaced = ok;
+  // The books whose series was taken away were read again and installed: forget them.
+  if (ok && clearedSeries) dropClearedSeriesOverrides();
   LOG_INF("LIBIDX",
           "%s: %u books, %u folders, %u parsed, %u metadata reused, %u cached, replaced %u, %u dup dropped, "
           "%u unreadable, %ums",

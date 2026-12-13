@@ -16,6 +16,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
+- The Library takes a book's series and volume from BookOrbit when it is downloaded, before
+  the EPUB's own, so a series stacks even when its files carry no series. With a naming template that files each series in its own folder, its
+  volumes still stack with the older ones at the root.
 - **Download all diagnostics** on the web portal's home page: one text file with a new
   report, the three journal files oldest first, the power and benchmark logs, always
   anonymized.
@@ -89,6 +92,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- A BookOrbit naming template that nests books more than five folders deep from the root
+  of the card no longer hides them from the Library: the deepest folders are left out, as
+  for an overlong path.
 - A power cut while a file was being written could make two files on the card share the
   same data (a progress file holding another file's contents). The card's allocation table
   is now written before the folder entry, so a cut can only leave unused space behind

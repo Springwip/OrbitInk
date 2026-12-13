@@ -433,8 +433,8 @@ std::string place(Run& run, const Item& item, const BookOrbitBookDetail& detail,
     run.duplicates++;
     return kept;
   }
-  const std::string target = BOOKORBIT_STORE.getDownloadFolder() +
-                             BookOrbitDevicePath::catalogFilename(file.devicePath, detail.title, detail.author);
+  const std::string target = BookOrbitDevicePath::catalogDestination(BOOKORBIT_STORE.getDownloadFolder(),
+                                                                     file.devicePath, detail.title, detail.author);
   // Paths differing only by case name the same file on FAT: already in place.
   if (target.size() > PATH_MAX_LEN || strcasecmp(target.c_str(), item.path.c_str()) == 0) return item.path;
   if (Storage.exists(target.c_str())) {
