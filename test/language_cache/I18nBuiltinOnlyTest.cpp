@@ -16,7 +16,9 @@ static_assert(ORBITINK_SD_UI_LANGUAGES == 0, "this test checks the firmware conf
 
 int main(int argc, char** argv) {
   assert(argc == 3);
-  const std::filesystem::path sd = std::filesystem::temp_directory_path() / "orbitink-builtin-only-sd";
+  // One folder per test case: ctest runs the three cases in parallel.
+  const std::filesystem::path sd =
+      std::filesystem::temp_directory_path() / (std::string("orbitink-builtin-only-sd-") + argv[1] + "-" + argv[2]);
   std::filesystem::remove_all(sd);
   std::filesystem::create_directories(sd / ".crossink/languages");
   std::ofstream(sd / ".crossink/languages/de.yaml") << "_language_name: \"Deutsch\"\n_language_code: \"DE\"\n";
