@@ -101,19 +101,20 @@ class EegoA4ReleaseTest(unittest.TestCase):
 
     def test_workflows_build_and_publish_a4(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
-        self.assertRegex(ci, r'environment: \[[^\n]*\beego_a4, eego_a4-debug\]')
-        # This fork names release assets after ASSET_VERSION, the version with "+bookorbit.N"
-        # sanitised to "-bookorbit.N", and leaves out upstream's signed release catalog (see
-        # release.yml), so the stable firmware is listed once: in the GitHub release files.
-        for workflow in ('release.yml', 'release_candidate.yml'):
-            content = (ROOT / '.github/workflows' / workflow).read_text()
-            self.assertIn('- environment: eego_a4\n            firmware: orbitink-eego_a4', content)
-            suffix = ('v${{ env.ASSET_VERSION }}' if workflow == 'release.yml'
-                      else '${{ env.RC_BRANCH_SAFE }}-${{ env.RC_HASH_SHORT }}-RC')
-            self.assertEqual(content.count(f'orbitink-eego_a4-{suffix}.bin'), 1)
-        release = (ROOT / '.github/workflows/release.yml').read_text()
-        self.assertIn('${{ matrix.firmware }}-v${{ needs.prepare-release.outputs.asset_version }}.bin', release)
-
+        self.assertRegex(ci, r'environment: \[[^\n]*\beego_a4, eego_a4-debug\b[^\n]*\]')
+        # Releases (alpha, beta, rc and final) are all built by release.yml from develop or
+        # main. This fork names release assets after ASSET_VERSION, the version with any
+        # character outside [A-Za-z0-9._-] replaced by "-", and leaves out upstream's signed
+        # release catalog, so each A4 file is listed once in the GitHub release files.
+        workflows = ROOT / '.github/workflows'
+        self.assertFalse((workflows / 'release_candidate.yml').exists())
+        release = (workflows / 'release.yml').read_text()
+        self.assertIn('- environment: eego_a4\n            firmware: orbitink-eego_a4', release)
+        self.assertIn('ASSET: ${{ matrix.firmware }}-v${{ needs.prepare-release.outputs.asset_version }}',
+                      release)
+        base = 'release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}'
+        for suffix in ('.bin\n', '.bin.sha256\n', '-debug.zip\n'):
+            self.assertEqual(release.count(base + suffix), 1, suffix)
 
 if __name__ == '__main__':
     unittest.main()
