@@ -1956,7 +1956,8 @@ struct ScreenCalibrationSmokeTest {
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
     renderer.setViewableInsets(ScreenInsets{});
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL}) {
+    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
+                               CrossPointSettings::BOOKORBIT}) {
       SETTINGS.uiTheme = variant;
       UITheme::getInstance().reload();
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
@@ -2234,7 +2235,8 @@ struct ScreenCalibrationSmokeTest {
     std::strcpy(entries[0].number, "1. Calibration first footnote");
     std::strcpy(entries[1].number, "2. Calibration second footnote");
     bool valid = true;
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL}) {
+    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
+                               CrossPointSettings::BOOKORBIT}) {
       SETTINGS.uiTheme = variant;
       UITheme::getInstance().reload();
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
@@ -2428,7 +2430,8 @@ struct ScreenCalibrationSmokeTest {
     for (const auto& insets :
          {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}}}) {
       renderer.setViewableInsets(insets);
-      for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL}) {
+      for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
+                                 CrossPointSettings::BOOKORBIT}) {
         SETTINGS.uiTheme = variant;
         UITheme::getInstance().reload();
         for (const auto rotation :
@@ -2490,7 +2493,8 @@ struct ScreenCalibrationSmokeTest {
     const auto orientation = renderer.getOrientation();
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL}) {
+    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
+                               CrossPointSettings::BOOKORBIT}) {
       SETTINGS.uiTheme = variant;
       UITheme::getInstance().reload();
       for (const bool custom : {false, true}) {
