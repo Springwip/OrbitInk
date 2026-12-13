@@ -117,6 +117,9 @@ licences et attributions, rapports de tests et d'audit, captures authentiques de
 simulateurs. Chaque fonction est qualifiée sans ambiguïté : prévue, développée, testée,
 validée physiquement, publiée.
 
+Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
+rédigées en anglais, comme le README et le dépôt.
+
 ## 10. Priorités
 
 Stabilité, sécurité, qualité du code, performances, autonomie, protection des données et
