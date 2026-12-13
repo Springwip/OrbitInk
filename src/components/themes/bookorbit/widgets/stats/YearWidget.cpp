@@ -34,8 +34,10 @@ struct Heatmap {
   int x = 0;  // the first column's left edge
   int y = 0;  // Monday's top edge
   int weeks = YEAR_WEEKS;
-  int pitch = 8;
-  int cellSize = 7;
+  // The cells grow with the UI type (ORBITINK_UI_PX), so the Metalio grid fills its row
+  // and keeps its months and initials in step with their larger font.
+  int pitch = ORBITINK_UI_PX(8);
+  int cellSize = ORBITINK_UI_PX(7);
   // Month names go monthsY over the grid, left of nothing before monthsMinX; none when
   // monthsY is 0.
   int monthsY = 0;
@@ -92,7 +94,9 @@ void drawHeatmapInitials(const BookOrbitHomePageContext& context, const int x, c
   for (const int day : {0, 3, 6}) {
     char initial[5];
     copyInitial(initials, day, initial, sizeof(initial));
-    context.renderer.drawText(SMALL_FONT_ID, x, map.y + day * map.pitch + map.cellSize / 2 - 11, initial);
+    // Centred on its row whatever the font's height.
+    const int line = context.renderer.getLineHeight(SMALL_FONT_ID);
+    context.renderer.drawText(SMALL_FONT_ID, x, map.y + day * map.pitch + map.cellSize / 2 - line / 2 - 1, initial);
   }
 }
 
@@ -163,15 +167,15 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       return;
     case Size::S4x1: {
       tiles.drawTileHeader(tile, tr(STR_HOME_YEAR_IN_READING));
-      map.pitch = 7;
-      map.cellSize = 6;
+      map.pitch = ORBITINK_UI_PX(7);
+      map.cellSize = ORBITINK_UI_PX(6);
       map.x = tile.x + tile.width - kPad - (map.weeks - 1) * map.pitch - map.cellSize;
       map.y = tile.y + ORBITINK_UI_PX(44);
       map.monthsY = tile.y + ORBITINK_UI_PX(10);
       map.monthsMinX = tile.x + kPad + 12 +
                        context.renderer.getTextWidth(UI_10_FONT_ID, tr(STR_HOME_YEAR_IN_READING), EpdFontFamily::BOLD);
       drawHeatmap(context, map);
-      drawHeatmapInitials(context, map.x - 14, map);
+      drawHeatmapInitials(context, map.x - ORBITINK_UI_PX(14), map);
       return;
     }
     case Size::S2x2:
@@ -185,11 +189,13 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   map.weeks = weeksAcross(tile.width - 2 * kPad - kInitialsWidth, map.pitch, map.cellSize);
   map.x = tile.x + tile.width - kPad - map.weeks * map.pitch;
   map.y = tile.y + ORBITINK_UI_PX(50) + spare;
-  map.monthsY = map.y - 21;
+  // The month names stand one small line above the grid, never over it.
+  map.monthsY = map.y - context.renderer.getLineHeight(SMALL_FONT_ID) - ORBITINK_UI_PX(1);
   drawHeatmap(context, map);
-  drawHeatmapInitials(context, tile.x + kPad - 2, map);
+  // The initials sit just left of the grid, wherever its right-aligned weeks start.
+  drawHeatmapInitials(context, map.x - kInitialsWidth, map);
   // Half the width has room for two figures.
-  drawYearFigures(context, tile, map.y + 7 * map.pitch + 6 + spare, at.size() == Size::S4x2 ? 3 : 2);
+  drawYearFigures(context, tile, map.y + 7 * map.pitch + ORBITINK_UI_PX(6) + spare, at.size() == Size::S4x2 ? 3 : 2);
 }
 
 void YearWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,
