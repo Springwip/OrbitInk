@@ -1,18 +1,19 @@
-name: Beta build
+name: Metalio 4 Plus build and gallery
 
-# Builds the beta branch for both devices and renders the Metalio E-Ink 4 Plus
-# screen gallery from the simulator (the real renderer at 1216x684).
-# The images are test builds: no OTA token is embedded, and nothing is released.
+# Builds the Metalio E-Ink 4 Plus firmware, checks its factory image layout (ESP32-S31
+# bootloader at 0x2000) and renders the screen gallery from the simulator (the real
+# renderer at 1216x684). Formerly "Beta build" on the beta branch; the EEGO A4 is built
+# by ci.yml. The images are test builds: nothing is released from here.
 on:
   push:
-    branches: [beta]
+    branches: [develop]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: beta-${{ github.ref }}
+  group: metalio-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -22,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        environment: [metalio_eink4plus, eego_a4]
+        environment: [metalio_eink4plus]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -30,7 +31,7 @@ jobs:
 
       - uses: ./.github/actions/setup-platformio
         with:
-          cache-scope: beta-${{ matrix.environment }}
+          cache-scope: metalio-${{ matrix.environment }}
           core-version: ${{ matrix.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
 
       - name: Build ${{ matrix.environment }}
@@ -46,7 +47,7 @@ jobs:
           source=$(find "$build" -maxdepth 1 -name 'firmware-*.bin' ! -name '*.factory.bin' | head -n1)
           if [ -z "$source" ]; then source="$build/firmware.bin"; fi
           short_sha=$(git rev-parse --short HEAD)
-          name="orbitink-${{ matrix.environment }}-beta-${short_sha}"
+          name="orbitink-${{ matrix.environment }}-test-${short_sha}"
           mkdir -p out
           cp "$source" "out/${name}.bin"
           # Bootloader, partition table and app in one image, for the first install by cable.
@@ -72,7 +73,7 @@ jobs:
             echo "## ${{ matrix.environment }} @ ${short_sha}"
             grep -E "RAM:\s|Flash:\s" pio.log | while read -r line; do echo "- ${line}"; done
             echo
-            echo "Beta test build. Not validated on hardware unless the test report says so."
+            echo "Test build. Not validated on hardware unless the test report says so."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload firmware

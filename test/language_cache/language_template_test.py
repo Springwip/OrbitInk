@@ -156,7 +156,7 @@ for invalid in ["", "bad\nversion", "bad\x00version"]:
     except ValueError:
         pass
 
-for workflow in ["release.yml", "release_candidate.yml"]:
+for workflow in ["release.yml"]:  # release_candidate.yml removed 13/12/2026
     text = (root / ".github/workflows" / workflow).read_text()
     # Stable builds package the triggering commit; RC rebuilds may select an
     # older exact firmware commit and must use that same source for languages.

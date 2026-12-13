@@ -4,7 +4,7 @@ on:
   push:
     # The development and validation lines too: their checks (translations, simulator
     # capabilities, builds, tests) must hold before anything reaches main.
-    branches: [main, develop, beta]
+    branches: [main, develop]
   pull_request:
 
 # A newer commit supersedes older PR validation; keep main pushes independent.
@@ -94,7 +94,7 @@ jobs:
       - uses: $/.github/actions/setup-platformio
         with:
           cache-scope: ${{ matrix.environment }}
-          # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer (as in beta.yml).
+          # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer (as in metalio.yml).
           core-version: ${{ matrix.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
 
       - name: Verify EEGO A4 build and release contracts
