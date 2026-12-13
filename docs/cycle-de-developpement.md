@@ -123,10 +123,12 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 - Sélection du binaire propre à l'appareil (`orbitink-<appareil>-v<version>.bin`),
   vérification SHA-256 et de l'appareil visé avant écriture, deux slots et retour à la
   version précédente, sauvegardes des réglages.
-- Une release ne porte que les binaires validés à son niveau pour chaque appareil. Tant que
-  la sélection OTA retient la release la plus récente avant de chercher le binaire de
-  l'appareil, chaque préversion doit porter le binaire de chaque appareil qui suit ce
-  canal (correctif prévu, voir la feuille de route).
+- Une release ne porte que les binaires validés à son niveau pour chaque appareil. Une
+  release sans le binaire de l'appareil est ignorée par la liste OTA : l'appareil retient
+  la plus récente de celles qui le contiennent (`ReleaseJsonParser`, test
+  `testReleaseListVisitsEachReleaseWithFirmware`). Limite : seules les 5 dernières releases
+  sont lues ; si aucune d'elles ne contient le binaire d'un appareil, il ne voit pas de mise
+  à jour candidate et reste sur sa version (le canal stable ou la carte SD restent possibles).
 
 ## 10. Appareils validés indépendamment
 

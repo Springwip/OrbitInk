@@ -301,9 +301,8 @@ Last full technical validation: 12 December 2026, before `0.1.0-beta.1`.
    journal without levels (4 MB, one anonymized download), the FreeInk SDK update for
    the A4's gray levels, the per-book statistics page in the OrbitInk design.
 3. Next cycle: TLS security (one verified TLS stack), series and reading continuity
-   (roadmap section 12), and the groundwork of roadmap section 13 (multi-device update
-   selection, inherited-feature review, device measurements). Then named reading
-   profiles, the Classic / Lyra / Minimal themes folded into OrbitInk, the lot 6 study and
+   (roadmap section 12), and the groundwork of roadmap section 13 (inherited-feature
+   review, device measurements). Then named reading profiles, the Classic / Lyra / Minimal themes folded into OrbitInk, the lot 6 study and
    lot 3b once device measurements exist.
 
 ## Building

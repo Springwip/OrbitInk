@@ -382,8 +382,10 @@ avant toute nouvelle fonction, sans bloquer la bêta.2 :
    binaires, `.sha256` et archive debug du même commit. Fait le 13/12.
 3. CI complète : les deux appareils, la suite native et les tests de fumée de synchro
    (CI2, 13/12).
-4. OTA multi-appareils : en canal candidates ou alpha, retenir la release la plus récente
-   **qui contient le binaire de l'appareil**, au lieu de la plus récente tout court.
+4. OTA multi-appareils : vérifié le 13/12, la liste OTA ignore déjà les releases sans le
+   binaire de l'appareil (test natif existant). Reste à surveiller : la liste ne lit que
+   les 5 dernières releases ; à élargir seulement si des préversions d'un seul appareil
+   s'enchaînent.
 5. Recensement des fonctions héritées (extensions, Nearby, OPDS/Calibre, synchro KOReader,
    thèmes historiques, polices SD…) : usage, coût en flash, en code et en tests ; retraits
    seulement après analyse et accord du mainteneur.
