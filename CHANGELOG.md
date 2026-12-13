@@ -16,6 +16,11 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
+- Files can select several files and folders at once (the check mark in the heading, or
+  **Select** in an item's menu), then move them to a chosen folder or delete them after a
+  confirmation. Books keep their reading position, statistics, bookmarks, BookOrbit link and
+  series when moved; a folder moves book by book, so an interrupted move loses nothing and
+  finishes when run again. Hidden and system items are never touched.
 - The Library takes a book's series and volume from BookOrbit when it is downloaded, before
   the EPUB's own, so a series stacks even when its files carry no series. With a naming template that files each series in its own folder, its
   volumes still stack with the older ones at the root.
@@ -42,6 +47,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- Files uses the OrbitInk icons in its heading, and a touch screen no longer shows a gray
+  focused row until a button moves the focus, as in the Library.
 - EEGO A4: dark gray now looks like dark gray instead of black. Images and covers are
   dithered to the grays the screen really shows, and cached covers are converted again once
   (FreeInk SDK 9582f66, after CrossPoint 326ab3e).

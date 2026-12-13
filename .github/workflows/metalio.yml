@@ -134,6 +134,11 @@ jobs:
         # Same check as ci.yml, with the Metalio note and its screen.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --release-notes
 
+      - name: Run the file selection smoke test
+        # Multi-select in Files: a folder of books moves with its reading data, a hidden
+        # file stays out, Delete asks first.
+        run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --file-selection
+
       - name: Render the gallery
         run: python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --out gallery
 

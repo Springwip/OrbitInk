@@ -38,6 +38,12 @@ enum class FileBrowserAction : int {
   Open = 64,
   Download = 65,
   Redownload = 66,
+  // File browser multi-select.
+  SelectItems = 67,
+  MoveSelection = 68,
+  DeleteSelection = 69,
+  SelectAll = 70,
+  CancelSelection = 71,
 };
 
 class FileBrowserActionActivity final : public Activity {

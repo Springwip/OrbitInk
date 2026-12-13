@@ -446,6 +446,8 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_TILT_SETTINGS"] = "1"
         if args.receive_folder:
             env["CROSSINK_SIMULATOR_SMOKE_RECEIVE_FOLDER"] = "1"
+        if args.file_selection:
+            env["CROSSINK_SIMULATOR_SMOKE_FILE_SELECTION"] = "1"
         if args.receive_folder_captures:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.receive_folder_captures).resolve())
         env["CROSSINK_SIMULATOR_SMOKE_BOOK"] = simulator_book_path
@@ -528,6 +530,10 @@ def run_smoke(args: argparse.Namespace) -> int:
 
     if args.text_darkness and "Simulator smoke test passed: text darkness" not in proc.stdout:
         print("Simulator did not complete text darkness checks", file=sys.stderr)
+        return 2
+
+    if args.file_selection and "Simulator smoke test passed: file selection" not in proc.stdout:
+        print("Simulator did not complete file selection checks", file=sys.stderr)
         return 2
 
     if args.bookmarks and "Simulator smoke test passed: bookmarks" not in proc.stdout:
@@ -629,6 +635,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
     parser.add_argument("--screen-calibration", action="store_true", help="Check screen calibration button/touch editing, save, cancel, reset and rotations")
     parser.add_argument("--receive-folder", action="store_true", help="Check receive folder selection, navigation and cancellation")
+    parser.add_argument("--file-selection", action="store_true", help="Check file browser multi-select: move a folder of books with their reading data, delete after confirmation")
     parser.add_argument("--receive-folder-captures", help="Directory for receive folder picker framebuffer captures (PGM)")
     parser.add_argument("--status-bar-captures", help="Directory for status bar feature framebuffer captures (PGM)")
     parser.add_argument("--asset-downloads", action="store_true", help="Check mocked online catalog/download/explicit activation across minimal-boot reboots (requires test-only .invalid compiled endpoint)")

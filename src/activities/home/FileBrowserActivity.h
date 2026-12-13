@@ -3,6 +3,7 @@
 #include <FileIndex.h>
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <I18n.h>
 
 #include <array>
 #include <atomic>
@@ -26,9 +27,12 @@ class FileBrowserActivity final : public Activity {
   // FreeInkApp hosts the file list (themed rows, icons, touch routing); the
   // header stays on GUI.drawHeader for the battery indicator. Four of the
   // interactions and one handler belong to the OrbitInk navigation bar.
-  using UiApp = freeink::ui::FreeInkApp<24, 5>;
+  using UiApp = freeink::ui::FreeInkApp<28, 6>;
 
   // Deletion
+  bool deleteFileNow(const std::string& fullPath);
+  bool deleteDirectoryNow(const std::string& dirPath);
+  void reloadAfterChange();
   void promptDeleteFile(const std::string& fullPath, const std::string& entry);
   void promptDeleteDirectory(const std::string& fullPath, const std::string& entry,
                              bool ignoreInitialConfirmRelease = false);
@@ -52,6 +56,8 @@ class FileBrowserActivity final : public Activity {
 
   size_t selectorIndex = 0;
   bool showFileSelection = true;
+  // A physical button moved the focus: touch screens show the focused row only then.
+  bool buttonFocus = false;
 
   bool lockLongPressBack = false;
   bool longPressBackHandled = false;
@@ -64,12 +70,35 @@ class FileBrowserActivity final : public Activity {
   bool lockNextConfirmRelease = false;
 
   Mode mode = Mode::Books;
+  // Picker heading and touch button (a move destination reads "Move to…" / "Move here").
+  StrId pickerTitle = StrId::STR_SELECT_RECEIVE_FOLDER;
+  StrId pickerConfirm = StrId::STR_SELECT;
+
+  // Multi-select (Books mode): names of the current folder's entries, folders with
+  // their trailing '/'. Main loop writes under RenderLock; the render task reads.
+  bool selecting = false;
+  std::vector<std::string> selectedEntries;
+  bool isEntrySelected(const std::string& entry) const;
+  bool entrySelectable(const std::string& entry) const;
+  void enterSelection(const std::string& firstEntry);
+  void leaveSelection();
+  void toggleEntrySelection(size_t row);
+  void toggleSelectAll();
+  bool allSelected();
+  std::vector<std::string> selectedPaths() const;
+  void showSelectionMenu(bool ignoreInitialConfirmRelease = false);
+  void moveSelectionTo();
+  void deleteSelection();
+  void showBatchResult(StrId format, size_t done, size_t total);
+  static void onBatchEvent(const freeink::ui::ActionEvent& event, void* user);
 
   // Files state
   static constexpr size_t INDEX_ROW_CACHE_SIZE = 32;
   std::string basepath = "/";
 #ifdef SIMULATOR
   freeink::ui::Rect directorySelectRect;
+  freeink::ui::Rect selectIconRect;
+  freeink::ui::Rect batchRects[3];
 #endif
   std::vector<std::string> files;
   std::unique_ptr<char[]> fileNameBuffer;
@@ -140,9 +169,19 @@ class FileBrowserActivity final : public Activity {
   bool simulatorTouchActive() const { return app.touchActive(); }
   void simulatorOpenContextMenu() { showFileActionMenu(entryNameAt(selectorIndex)); }
   freeink::ui::Rect simulatorDirectorySelectRect() const { return directorySelectRect; }
+  freeink::ui::Rect simulatorSelectIconRect() const { return selectIconRect; }
+  // 0 = All/None, 1 = Move, 2 = Delete.
+  freeink::ui::Rect simulatorBatchRect(const int i) const { return batchRects[i]; }
+  bool simulatorSelecting() const { return selecting; }
+  size_t simulatorSelectedCount() const { return selectedEntries.size(); }
+  void simulatorOpenFolder(const std::string& path);
 #endif
   explicit FileBrowserActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string initialPath = "/",
                                Mode mode = Mode::Books);
+  void setPickerLabels(const StrId title, const StrId confirm) {
+    pickerTitle = title;
+    pickerConfirm = confirm;
+  }
   bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
   void onFrontlightPanelClosed() override;
   void onEnter() override;

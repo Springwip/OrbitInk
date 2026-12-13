@@ -277,6 +277,17 @@ class HalStorage {
     }
     return true;
   }
+  // Like FAT: only an empty directory can be removed.
+  bool rmdir(const char* path) {
+    const auto found = fake::files.find(path);
+    if (found == fake::files.end() || !found->second->directory) return false;
+    const std::string prefix = std::string(path) + "/";
+    for (const auto& [name, node] : fake::files) {
+      if (name.starts_with(prefix)) return false;
+    }
+    fake::files.erase(found);
+    return true;
+  }
   bool rename(const char* from, const char* to) {
     if (!fake::failRenameToPath.empty() && fake::failRenameToPath == to) {
       fake::failRenameToPath.clear();

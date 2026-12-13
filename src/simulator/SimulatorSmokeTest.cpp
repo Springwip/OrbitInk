@@ -8089,6 +8089,194 @@ class SimulatorSmokeTest {
     }
   }
 
+  // File browser multi-select: a folder of books and a loose file move together into
+  // another folder (each book keeps its cache, so its reading position), a hidden file
+  // stays out of the batch, then Delete asks first and removes only after OK.
+  unsigned fileSelectionPhase = 0;
+
+  static bool writeSmokeFile(const char* path, const char* text) {
+    FsFile file;
+    if (!Storage.openFileForWrite("SMOKE", path, file)) return false;
+    const size_t length = strlen(text);
+    const bool written = file.write(reinterpret_cast<const uint8_t*>(text), length) == length;
+    return file.close() && written;
+  }
+
+  static bool copySmokeFile(const char* from, const char* to) {
+    FsFile in;
+    FsFile out;
+    if (!Storage.openFileForRead("SMOKE", from, in)) return false;
+    if (!Storage.openFileForWrite("SMOKE", to, out)) {
+      in.close();
+      return false;
+    }
+    uint8_t buffer[512];
+    bool ok = true;
+    for (int got = in.read(buffer, sizeof(buffer)); got > 0; got = in.read(buffer, sizeof(buffer))) {
+      ok = ok && out.write(buffer, static_cast<size_t>(got)) == static_cast<size_t>(got);
+    }
+    in.close();
+    return out.close() && ok;
+  }
+
+  FileBrowserActivity* fileSelectionBrowser(const char* why) {
+    auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
+    if (!browser) fail("File selection: browser missing (%s)", why);
+    return browser;
+  }
+
+  void tapRect(const freeink::ui::Rect& rect, const char* what) {
+    if (rect.width <= 0 || rect.height <= 0) fail("File selection: %s not laid out", what);
+    const int x = rect.x + rect.width / 2;
+    const int y = rect.y + rect.height / 2;
+    inputScript.push_back(touchDown(x, y));
+    inputScript.push_back(touchRelease(x, y));
+  }
+
+  void tickFileSelection() {
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
+    }
+    inputScript.clear();
+    scriptIndex = 0;
+    static constexpr const char* OLD_BOOK = "/select-src/Series/v1.epub";
+    static constexpr const char* NEW_BOOK = "/select-dst/Series/v1.epub";
+    switch (fileSelectionPhase++) {
+      case 0: {
+        if (!mappedInputManager.hasTouchHardware()) fail("File selection smoke needs a touch simulator");
+        const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        if (!book || !Storage.exists(book)) fail("File selection: smoke book missing");
+        Storage.mkdir("/select-src/Series");
+        Storage.mkdir("/select-dst");
+        if (!copySmokeFile(book, OLD_BOOK) || !writeSmokeFile("/select-src/notes.txt", "notes") ||
+            !writeSmokeFile("/select-src/.hidden.txt", "hidden"))
+          fail("File selection: fixture not written");
+        // Stand-in for a reading position: a file in the book's path-keyed cache.
+        const std::string oldCache = Epub::cachePathForFilePath(OLD_BOOK, "/.crosspoint");
+        Storage.mkdir(oldCache.c_str());
+        if (!writeSmokeFile((oldCache + "/smoke-progress.bin").c_str(), "page 42"))
+          fail("File selection: cache marker not written");
+        RECENT_BOOKS.addOrUpdateBook(OLD_BOOK, "Series 1", "Author", "");
+        SETTINGS.showHiddenFiles = 1;
+        activityManager.replaceActivity(
+            std::make_unique<FileBrowserActivity>(renderer, mappedInputManager, "/select-src"));
+        queueStep("File selection fixture", SmokeStep::Start, 4);
+        break;
+      }
+      case 1: {
+        auto* browser = fileSelectionBrowser("fixture");
+        if (browser->simulatorSelecting()) fail("File selection: started in selection mode");
+        tapRect(browser->simulatorSelectIconRect(), "header Select icon");
+        inputScript.push_back(render("File selection mode", 4));
+        break;
+      }
+      case 2: {
+        auto* browser = fileSelectionBrowser("select icon");
+        if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 0)
+          fail("File selection: header icon did not start an empty selection");
+        tapRect(browser->simulatorBatchRect(0), "All button");
+        inputScript.push_back(render("File selection all", 4));
+        break;
+      }
+      case 3: {
+        auto* browser = fileSelectionBrowser("all");
+        // Series/ and notes.txt; the hidden file is listed but never selectable.
+        if (browser->simulatorSelectedCount() != 2)
+          fail("File selection: All selected %u items, expected 2",
+               static_cast<unsigned>(browser->simulatorSelectedCount()));
+        tapRect(browser->simulatorBatchRect(1), "Move button");
+        inputScript.push_back(render("File selection destination picker", 4));
+        break;
+      }
+      case 4: {
+        auto* picker = fileSelectionBrowser("picker");
+        if (picker->simulatorSelecting()) fail("File selection: Move did not open the destination picker");
+        picker->simulatorOpenFolder("/select-dst");
+        queueStep("File selection picker at destination", SmokeStep::Start, 4);
+        break;
+      }
+      case 5: {
+        auto* picker = fileSelectionBrowser("picker destination");
+        if (picker->simulatorFolderPath() != "/select-dst") fail("File selection: picker not at destination");
+        tapRect(picker->simulatorDirectorySelectRect(), "Move here button");
+        inputScript.push_back(render("File selection moved", 6));
+        break;
+      }
+      case 6: {
+        auto* browser = fileSelectionBrowser("after move");
+        if (browser->simulatorSelecting()) fail("File selection: still selecting after the move");
+        if (!Storage.exists(NEW_BOOK) || Storage.exists("/select-src/Series") ||
+            !Storage.exists("/select-dst/notes.txt") || Storage.exists("/select-src/notes.txt"))
+          fail("File selection: items not moved");
+        if (!Storage.exists("/select-src/.hidden.txt") || Storage.exists("/select-dst/.hidden.txt"))
+          fail("File selection: the hidden file was touched");
+        const std::string newCache = Epub::cachePathForFilePath(NEW_BOOK, "/.crosspoint");
+        if (!Storage.exists((newCache + "/smoke-progress.bin").c_str()))
+          fail("File selection: the book's reading data stayed at its old path");
+        bool recentMoved = false;
+        for (const auto& recent : RECENT_BOOKS.getBooks()) {
+          if (recent.path == OLD_BOOK) fail("File selection: recents still name the old path");
+          recentMoved = recentMoved || recent.path == NEW_BOOK;
+        }
+        if (!recentMoved) fail("File selection: recents lost the moved book");
+        browser->simulatorOpenFolder("/select-dst");
+        queueStep("File selection at destination", SmokeStep::Start, 4);
+        break;
+      }
+      case 7: {
+        auto* browser = fileSelectionBrowser("destination");
+        tapRect(browser->simulatorSelectIconRect(), "header Select icon");
+        inputScript.push_back(render("File selection mode at destination", 4));
+        break;
+      }
+      case 8: {
+        auto* browser = fileSelectionBrowser("destination select");
+        tapRect(browser->simulatorBatchRect(0), "All button");
+        inputScript.push_back(render("File selection all at destination", 4));
+        break;
+      }
+      case 9: {
+        auto* browser = fileSelectionBrowser("destination all");
+        if (browser->simulatorSelectedCount() != 2) fail("File selection: All did not select both moved items");
+        tapRect(browser->simulatorBatchRect(2), "Delete button");
+        inputScript.push_back(render("File selection delete confirmation", 4));
+        inputScript.push_back(assertActivity("Confirmation"));
+        addTap(MappedInputManager::Button::Back);
+        inputScript.push_back(render("File selection delete cancelled", 4));
+        break;
+      }
+      case 10: {
+        auto* browser = fileSelectionBrowser("cancel");
+        if (!Storage.exists(NEW_BOOK) || !Storage.exists("/select-dst/notes.txt"))
+          fail("File selection: cancelling the confirmation deleted something");
+        if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 2)
+          fail("File selection: cancelling the confirmation lost the selection");
+        tapRect(browser->simulatorBatchRect(2), "Delete button");
+        inputScript.push_back(render("File selection delete asked again", 4));
+        inputScript.push_back(assertActivity("Confirmation"));
+        // Cancel holds the focus; the destructive choice takes a deliberate move first.
+        addTap(MappedInputManager::Button::Up);
+        inputScript.push_back(render("File selection delete focus on Confirm", 4));
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("File selection deleted", 6));
+        break;
+      }
+      case 11: {
+        auto* browser = fileSelectionBrowser("deleted");
+        if (Storage.exists("/select-dst/Series") || Storage.exists("/select-dst/notes.txt"))
+          fail("File selection: Delete left items behind");
+        if (browser->simulatorSelecting()) fail("File selection: still selecting after Delete");
+        if (!Storage.exists("/select-src/.hidden.txt")) fail("File selection: the hidden file was deleted");
+        SETTINGS.showHiddenFiles = 0;
+        LOG_INF("SMOKE",
+                "Simulator smoke test passed: file selection (header Select, All, Move into a picked folder with "
+                "the book's reading data, hidden file untouched, Delete cancelled then confirmed)");
+        std::_Exit(0);
+      }
+    }
+  }
+
   // What's New: shown once over Home, Close marks it seen and saves, Settings reopens it without touching that state.
   void tickReleaseNotes() {
     if (scriptIndex < inputScript.size()) {
@@ -9152,6 +9340,10 @@ class SimulatorSmokeTest {
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RECEIVE_FOLDER")) {
       tickReceiveFolder();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_SELECTION")) {
+      tickFileSelection();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ABOUT")) {
