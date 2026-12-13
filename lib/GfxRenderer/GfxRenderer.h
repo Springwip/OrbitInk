@@ -430,6 +430,8 @@ class GfxRenderer {
   void drawText(int fontId, int x, int y, const char* text, bool black = true,
                 EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                 BidiUtils::BidiBaseDir baseDir = BidiUtils::BidiBaseDir::AUTO, int8_t characterSpacing = 0) const;
+  // The name is FreeInkUI's hook for gray text (GfxRendererTarget::tryDrawTextDither looks
+  // it up), not a description: nothing is dithered here.
   // Gray text for FreeInkUI foregrounds (a disabled row). The UI draws in the 1-bit
   // plane, where any dither pattern breaks 1-2 px glyph strokes, so gray text is drawn
   // as solid ink in the regular weight: lighter than the bold labels it sits among,

@@ -1011,7 +1011,13 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
 
 void LibraryActivity::openBook(const int row) {
   RecentBook book;
-  if (!readBook(row, book)) return;
+  if (!readBook(row, book)) {
+    // The "Book unavailable" row: its index record could not be read, so it offers the
+    // rebuild instead of a dead tap (R3-D: a focusable row must do something).
+    app.clearTapFlash();
+    refreshLibrary();
+    return;
+  }
   app.clearTapFlash();
   recentBadgeWork.reset();
   index.close();
@@ -1590,8 +1596,9 @@ void LibraryActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 void LibraryActivity::provideRow(void* user, const uint16_t row, fui::ListItem& item) {
   auto* self = static_cast<LibraryActivity*>(user);
   if (!self->readBook(row, self->rowScratch, false)) {
+    // Stays enabled: activating it rebuilds the index (openBook), the one useful action.
     item.label = tr(STR_LIBRARY_UNAVAILABLE);
-    item.enabled = false;
+    item.subtitle = tr(STR_LIBRARY_RESCAN);
     return;
   }
   if (self->isStack(row)) {
