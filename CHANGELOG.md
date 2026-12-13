@@ -9,6 +9,38 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 0.1.0-beta.2 (in development)
+
+Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,
+with the OrbitInk look on every screen. Work in progress on `develop/orbitink-next`.
+
+#### Changed
+
+- The Menu is a list of rows (Files, Plugins, Statistics, Saved, File transfer, Customize
+  Home), each with a one-line description, above the navigation bar.
+- The theme is named OrbitInk in Settings.
+- The clock and battery sit further from the screen corners.
+- Durations read the same on every screen: "< 1 min", "45 min", "3 h", "5 h 08",
+  including the reader status bar and the book statistics.
+- Statistics labels are written in full ("7-day average", "Average session"); the
+  daily average is labelled as such.
+- The total reading time on the Home statistics is this reader's own and is labelled
+  "time on this reader".
+- Settings sub-pages are titled with their own name (Frontlight, not Display), open
+  with no highlighted row after a tap, and every row that opens another screen ends in
+  a chevron. French labels: "Calibrage", "Début", "Thème de l’interface", "Échelle de
+  l’interface".
+- BookOrbit page: labels on two lines, "Sync on sleep" as a switch, "Home lists" row.
+- Display settings hide the status bar row under the OrbitInk theme, which draws its own.
+- Home custom pages leave room for the page dots; small tiles show their value above the
+  detail.
+
+#### Fixed
+
+- The Library "All" view was empty when no book had been opened on this reader: it now
+  falls back to sorting by title, and its empty state offers "Show all books".
+- The update screen centers the versions and shows the whole version number.
+
 ### 0.1.0-beta.1 (in preparation)
 
 First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
