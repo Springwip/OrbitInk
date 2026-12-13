@@ -76,7 +76,7 @@ n'existe que dans le lecteur EPUB).
 ## 4c — Design system : accueil compact (premier prototype)
 
 Référence : branche `design/orbitink-interface` (7a00323), documents copiés dans
-[`docs/design-system.md`](../design-system.md) et [`docs/interface-concept/`](../interface-concept/README.md)
+[`docs/design-system.md`](../design-system.md) et [`docs/interface-concept/`](../interface-concept/history/r1/README.md)
 (maquettes SVG : documentation seulement, rien dans le firmware). Analyse de faisabilité
 validée avant implémentation.
 
@@ -222,7 +222,7 @@ choix d'un livre précis ne se fait que si ce dictionnaire n'est pas déjà inde
 
 ## 4e — Design system : centre de diagnostic
 
-Maquette : `docs/interface-concept/mockups/08-diagnostics.svg`. En tête du centre de
+Maquette : `docs/interface-concept/history/r1/mockups/08-diagnostics.svg`. En tête du centre de
 diagnostic, un résumé en quatre tuiles au style de l'accueil (filet, libellé, grand chiffre
 Inter Bold, ligne d'explication) : batterie (niveau, barre, tension ou « En charge »),
 emplacement firmware (part occupée au dixième, barre, Kio libres), RAM interne libre (plus
@@ -253,7 +253,7 @@ de la liste aux boutons, action « Banc d'essai » puis retour sans rémanence.
 
 ## 4f — Design system : statistiques
 
-Maquette : `docs/interface-concept/mockups/04-statistics.svg`. La page Statistiques par défaut
+Maquette : `docs/interface-concept/history/r1/mockups/04-statistics.svg`. La page Statistiques par défaut
 (thème BookOrbit) devient : la semaine en grand (total en chiffres Inter Bold, moyenne
 par jour à droite, les sept jours en colonnes avec leurs minutes), puis les records (temps
 total, pages, livres terminés, meilleure série), le relevé de l'année, et le surlignage du
@@ -288,7 +288,7 @@ temps d'affichage de la page comparable (journal PERF de `eego_a4-debug`).
 
 ## 4g — Design system : vue d'ensemble du portail web
 
-Maquette : `docs/interface-concept/mockups/09-web-portal.svg`. La page d'accueil du portail
+Maquette : `docs/interface-concept/history/r1/mockups/09-web-portal.svg`. La page d'accueil du portail
 (toujours en anglais) s'ouvre sur « My device / Overview » puis trois cartes de synthèse :
 
 - **Battery** : niveau, et la consommation en lecture quand le journal SD la fournit ;
@@ -338,7 +338,7 @@ lecture hors ligne.
 
 ## 4h — Design system : racine du catalogue BookOrbit
 
-Maquette : `docs/interface-concept/mockups/03-catalog.svg`. La racine du catalogue garde
+Maquette : `docs/interface-concept/history/r1/mockups/03-catalog.svg`. La racine du catalogue garde
 sa liste (mêmes rangées, même navigation aux boutons et au toucher), réorganisée :
 
 - **Rechercher dans le catalogue** en tête, avec l'icône loupe, comme le champ de la
@@ -385,7 +385,7 @@ recherche atteinte par Haut.
 
 ## 4i — Design system : onglets de statut de la Bibliothèque
 
-Maquette : `docs/interface-concept/mockups/02-library.svg`. Sous la ligne « Trier par »,
+Maquette : `docs/interface-concept/history/r1/mockups/02-library.svg`. Sous la ligne « Trier par »,
 trois onglets : **Tous**, **Non terminés**, **Terminés** ; l'onglet actif est plein (noir,
 texte blanc), sans gris tramé. Ils s'appliquent à tous les tris (récemment ouverts, titre,
 auteur, série…) et à la recherche, et le choix est gardé.

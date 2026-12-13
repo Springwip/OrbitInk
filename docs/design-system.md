@@ -1,8 +1,13 @@
 # OrbitInk design system — proposal 01
 
+> [!NOTE]
+> Proposal 01 (R1) and the firmware implementation status below are kept as the record of lot 4c.
+> The current visual reference is R3: [design system R3](interface-concept/design-system.md) and
+> [screen index](interface-concept/README.md).
+
 ## Status and intent
 
-Design-only reference for OrbitInk Next. No implementation, performance result or hardware validation is claimed. Preserve the current logo, name and “Your reading. In sync.” tagline, and retain all upstream credits and licenses. The visual direction is editorial, minimal, connected, and native to E-Ink: Swiss-inspired typography and functional restraint, not a copy of another product. The [concept gallery](interface-concept/README.md) contains original vector mockups in French with fictional data.
+Design-only reference for OrbitInk Next. No implementation, performance result or hardware validation is claimed. Preserve the current logo, name and “Your reading. In sync.” tagline, and retain all upstream credits and licenses. The visual direction is editorial, minimal, connected, and native to E-Ink: Swiss-inspired typography and functional restraint, not a copy of another product. The [concept gallery](interface-concept/history/r1/README.md) contains original vector mockups in French with fictional data.
 
 ## Display and density
 

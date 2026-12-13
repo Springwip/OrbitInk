@@ -1,0 +1,9 @@
+# Web portal — R3
+
+Native browser layouts (CSS pixels), not e-reader framebuffer coordinates. Desktop 1280×820, tablet 768×1080, mobile 390×1200 reference viewport. Responsive flow uses actual content height; document may scroll. Desktop >=900px sidebar 240px, main starts x264; tablet 600–899 and mobile <600 top header 68px, menu control 54×48, content margin 20px. Cards 3/2/1 columns with 14px gaps and 98px height; activity/device cards 64:36 split desktop, stacked otherwise. Sidebar rows 216×50, 58px pitch, icon 24px. Main title 34px, value 30px, labels 13–16px. Use existing routes, auth and API; no CDN/new framework, no fake events. Actual sync log and measured data only. Mark unavailable data explicitly. Responsive menu expands to same destinations; keyboard focus trap only for modal, Esc/close returns focus. Preserve every current feature. All controls >=44 CSS px, no horizontal scroll. Exact coordinates, icon IDs, labels, role/action and focus order are in paired JSON files. Actual browser screenshot validation, compressed asset/heap cost and offline/errors required.
+
+| Profile | EN | FR |
+|---|---|---|
+| desktop | [SVG](../visual-mockups/web/desktop/en/14-web-portal.svg) · [JSON](../technical-layouts/web/desktop/en/14-web-portal.json) | [SVG](../visual-mockups/web/desktop/fr/14-web-portal.svg) · [JSON](../technical-layouts/web/desktop/fr/14-web-portal.json) |
+| tablet | [SVG](../visual-mockups/web/tablet/en/14-web-portal.svg) · [JSON](../technical-layouts/web/tablet/en/14-web-portal.json) | [SVG](../visual-mockups/web/tablet/fr/14-web-portal.svg) · [JSON](../technical-layouts/web/tablet/fr/14-web-portal.json) |
+| mobile | [SVG](../visual-mockups/web/mobile/en/14-web-portal.svg) · [JSON](../technical-layouts/web/mobile/en/14-web-portal.json) | [SVG](../visual-mockups/web/mobile/fr/14-web-portal.svg) · [JSON](../technical-layouts/web/mobile/fr/14-web-portal.json) |

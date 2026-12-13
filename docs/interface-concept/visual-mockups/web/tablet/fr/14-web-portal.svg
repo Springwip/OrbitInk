@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="768" height="1080" viewBox="0 0 768 1080" role="img"><title>OrbitInk R3 web portal tablet fr — fictional data</title><rect id="background" x="0" y="0" width="768" height="1080" rx="0" fill="#F3F2ED" stroke="none"/>
+<rect id="mobile-header" x="0" y="0" width="768" height="68" rx="0" fill="#202020" stroke="none"/>
+<svg x="14" y="9" width="50" height="50" viewBox="40 -22 204 204"><g fill="none" stroke="#FFFFFF" stroke-linejoin="round">
+    <ellipse cx="140" cy="80" rx="94" ry="36" transform="rotate(-32 140 80)" stroke-width="7"/>
+    <path d="M99 39Q119 35 140 49Q161 35 181 39V110Q160 106 140 120Q120 106 99 110Z" fill="#000000" stroke-width="7"/>
+    <path d="M140 49V120" stroke-width="5"/>
+    <path d="M110 59Q122 59 131 65 M110 74Q122 74 131 80 M149 65Q158 59 170 59 M149 80Q158 74 170 74" stroke-width="4.5" stroke-linecap="round"/>
+    <circle cx="220" cy="29" r="12" fill="#FFFFFF" stroke="#000000" stroke-width="5"/>
+  </g></svg>
+<text id="brand" x="72" y="41.59" font-family="Inter, Arial, sans-serif" font-size="23" font-weight="700" fill="#fff">ORBITINK</text>
+<g id="menu-icon" transform="translate(716 22) scale(1.0833333333333333)"><path d="M3 5H21M3 12H21M3 19H21" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="eyebrow" x="20" y="103.28999999999999" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="700" fill="#626262">MON APPAREIL</text>
+<text id="title" x="20" y="148.72" font-family="Inter, Arial, sans-serif" font-size="34" font-weight="700" fill="#202020">Vue d’ensemble</text>
+<rect id="metric-card0" x="20" y="180" width="357" height="98" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<g id="metric-icon0" transform="translate(34 193) scale(1)"><path d="M4.1 6.5H17.9Q19.5 6.5 19.5 8.1V15.9Q19.5 17.5 17.9 17.5H4.1Q2.5 17.5 2.5 15.9V8.1Q2.5 6.5 4.1 6.5Z M20 10H22V14H20" fill="none" stroke="#202020" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M5 9H8.2V15H5Z" fill="#202020"/><path d="M9.5 9H12.7V15H9.5Z" fill="#202020"/><path d="M14 9H17.2V15H14Z" fill="#202020"/></g>
+<text id="metric-label0" x="68" y="206.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#626262">BATTERIE</text>
+<text id="metric-value0" x="34" y="252.9" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#202020">84%</text>
+<rect id="metric-card1" x="391" y="180" width="357" height="98" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<g id="metric-icon1" transform="translate(405 193) scale(1)"><path d="M3 4H7V20H3ZM10 3H14V20H10ZM16 5L19 4L22 19L19 20Z" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="metric-label1" x="439" y="206.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#626262">BIBLIOTHÈQUE</text>
+<text id="metric-value1" x="405" y="252.9" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#202020">127 livres</text>
+<rect id="metric-card2" x="20" y="290" width="357" height="98" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<g id="metric-icon2" transform="translate(34 303) scale(1)"><path d="M4 9A8 8 0 0 1 19 6L21 8M21 3V8H16M20 15A8 8 0 0 1 5 18L3 16M3 21V16H8" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="metric-label2" x="68" y="316.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="600" fill="#626262">BOOKORBIT</text>
+<text id="metric-value2" x="34" y="362.9" font-family="Inter, Arial, sans-serif" font-size="30" font-weight="700" fill="#202020">À jour</text>
+<rect id="activity" x="20" y="414" width="728" height="232" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<text id="activity-title" x="36" y="450.76" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#202020">Activité récente</text>
+<g id="activity-icon0" transform="translate(36 483) scale(0.875)"><path d="M4 9A8 8 0 0 1 19 6L21 8M21 3V8H16M20 15A8 8 0 0 1 5 18L3 16M3 21V16H8" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="activity-label0" x="68" y="498.62" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#202020">Progression synchronisée</text>
+<text id="activity-time0" x="690" y="498.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#626262">13:58</text>
+<rect id="activity-rule0" x="36" y="521" width="696" height="1" rx="0" fill="#CCCCCC" stroke="none"/>
+<g id="activity-icon1" transform="translate(36 537) scale(0.875)"><path d="M4 20V13H8V20ZM10 20V8H14V20ZM16 20V3H20V20Z" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="activity-label1" x="68" y="552.62" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#202020">Statistiques de lecture</text>
+<text id="activity-time1" x="690" y="552.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#626262">13:54</text>
+<rect id="activity-rule1" x="36" y="575" width="696" height="1" rx="0" fill="#CCCCCC" stroke="none"/>
+<g id="activity-icon2" transform="translate(36 591) scale(0.875)"><path d="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM8 8L16 16M16 8L8 16" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="activity-label2" x="68" y="606.62" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="600" fill="#202020">Échec de synchro précédent</text>
+<text id="activity-time2" x="690" y="606.29" font-family="Inter, Arial, sans-serif" font-size="13" font-weight="400" fill="#626262">12:20</text>
+<rect id="activity-rule2" x="36" y="629" width="696" height="1" rx="0" fill="#CCCCCC" stroke="none"/>
+<rect id="device-card" x="20" y="662" width="728" height="152" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<text id="device-title" x="36" y="699.26" font-family="Inter, Arial, sans-serif" font-size="22" font-weight="700" fill="#202020">État de l’appareil</text>
+<text id="device-model" x="36" y="739.61" font-family="Inter, Arial, sans-serif" font-size="17" font-weight="600" fill="#202020">EEGO Reader A4</text>
+<text id="device-version" x="36" y="772.62" font-family="Inter, Arial, sans-serif" font-size="14" font-weight="400" fill="#626262">Version · exemple</text>
+<rect id="export-card" x="20" y="828" width="728" height="60" rx="6" fill="#FAFAF7" stroke="#CCCCCC"/>
+<g id="export-icon" transform="translate(32 846) scale(1)"><path d="M12 14V3M7 8L12 3L17 8M4 12V21H20V12" fill="none" stroke="#202020" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<text id="export-label" x="68" y="863.28" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="600" fill="#202020">Exporter le rapport système</text></svg>
