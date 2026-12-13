@@ -440,7 +440,10 @@ Use the same server and account on every device you want to sync. There is no
 default server: sync stays off until you enter a **Server URL**. An account saved
 by an earlier version keeps the server it was using. The BookOrbit server is
 refused here, because BookOrbit sync already sends it your progress; use
-**Settings > BookOrbit** for it.
+**Settings > BookOrbit** for it. The check compares host names, so another sync
+service behind the same host name (one reverse proxy for both) is refused too:
+give it its own host name. With such a server, **Sync** in the reader runs
+BookOrbit sync instead, and this page says why KOReader sync is off.
 
 **Server Type** should match the service you use:
 

@@ -74,6 +74,9 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
 
 - KOReader sync refuses to send to the BookOrbit server's host, which already receives
   progress through BookOrbit sync, so one position is never sent twice to the same server.
+  With such a server, Sync in the reader runs BookOrbit sync, the KOReader Sync page and
+  the sync screens say why KOReader sync is off, and a USB companion upload to that host
+  is refused. An account saved that way stops syncing through KOReader after the update.
 - On a touch reader, the Menu and the BookOrbit page show their highlighted row as soon
   as a button is pressed, and keep it until the next tap; opened with a button, the
   BookOrbit page shows it at once.
