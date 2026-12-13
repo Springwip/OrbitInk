@@ -167,8 +167,10 @@ rédigées en anglais, comme le README et le dépôt.
 
 ## 13. Séquence jusqu'à la version 1.0
 
-Fixée par le mainteneur le 13 décembre 2026 : finaliser la bêta.2 ; bêta.3 avec la
-migration des données vers `/.orbitink/` ; si les bêtas se passent bien, optimisation du
+Fixée par le mainteneur le 13 décembre 2026 : finaliser la bêta.2 ; bêta.3 (après la
+publication de la bêta.2) avec la migration des données vers `/.orbitink/`, la sécurité
+TLS, les séries et la continuité de lecture, un thème OrbitInk unique, les tests absents
+de la CI et les retouches des essais physiques de la bêta.2 ; si les bêtas se passent bien, optimisation du
 code puis version finale 1.0 ; ensuite seulement, une phase d'intégration de ce que les
 autres projets suivis apportent de positif. Détail dans la
 [feuille de route](orbitink-next/feuille-de-route.md#12-cycle-suivant-après-la-préversion-bêta-a4-en-cours).

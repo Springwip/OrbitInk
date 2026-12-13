@@ -310,7 +310,14 @@ retiré retombe sur l'interface OrbitInk).
 Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
 
 1. finaliser la bêta.2 ;
-2. bêta.3 : migration des données vers `/.orbitink/` (lot S2) ;
+2. bêta.3, qui ne démarre qu'après la publication de la bêta.2. Contenu arrêté par le
+   mainteneur le 13/12 (17:42Z) :
+   - migration des données vers `/.orbitink/` (lot S2) ;
+   - sécurité TLS : vraie vérification des certificats pour BookOrbit et l'OTA (lot S1) ;
+   - séries et continuité de lecture, avec l'étude du code séries de Matcha Reader (lot S3) ;
+   - un thème OrbitInk unique, par fusion des anciennes classes (option C du nettoyage, voir section 11) ;
+   - les tests encore absents de la CI ;
+   - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
    apportent de positif, intégré et optimisé pour OrbitInk.
