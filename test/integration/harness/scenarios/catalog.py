@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
+from kosync import BASE_URL, AdminClient, request_json
 from server import DROP, load_seed, server_cutting_downloads, sim_device, stall, want_to_read_epubs
 from sim import (CATALOG_ROOT, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG, SimFs,
                  presses, run_simulator, sd_card)
@@ -284,6 +285,67 @@ def scenario_catalog_download_naming() -> None:
             (first["id"], book_path, expected.stat().st_size)], "the index did not record the copy after the others"
         state = json.loads((fs.crosspoint / "state.json").read_text())
         assert state.get("openEpubPath") == book_path, "Confirm did not open the copy in place"
+
+
+# A layout that files a series' books in a folder named after it and leaves the others in
+# the download folder itself, with BookOrbit's optional segments (<...> drops out when a
+# value inside it is empty).
+SERIES_FOLDER_PATTERN = "<{series}/><{seriesIndex} - >{title}< - {subtitle}> - {authors}"
+
+
+def scenario_catalog_download_series_folders() -> None:
+    """With a naming template that files series in their own folder, a series book lands in
+    <download folder>/<series>/ under its volume number, decimal included, and a book with no
+    series lands in the download folder itself. The server renders the template; the test
+    proves the firmware creates the series folder and keeps the standalone book out of one.
+
+    Three runs on one card with /Books as the download folder: the first only lists All
+    books, so the first row can be given a series (volume 2.5) before the second downloads
+    it; the third downloads the second row, which has none. The account's template and the
+    book's series are put back afterwards."""
+    manifest, _ = load_seed()
+    sim = sim_device(manifest)
+    admin = AdminClient(BASE_URL)
+    admin.login(manifest["user"]["username"], manifest["user"]["password"])
+    pattern_url = admin.api("/koreader/file-naming-pattern")
+    seeded_pattern = request_json("GET", pattern_url, admin._headers(), ok=(200,))["pattern"]
+
+    with sd_card(manifest, download_folder="/Books") as fs:
+        run_simulator(fs, input_script=";".join([*TO_ALL_BOOKS, "16000:QUIT"]), choice="apply", timeout_s=60)
+        listings = book_listings(fs.list_caches())
+        assert listings and len(listings[0]["items"]) >= 2, "All books did not list two books"
+        first, second = listings[0]["items"][:2]
+        series_book = admin.api(f"/books/{first['id']}/metadata")
+        try:
+            request_json("PATCH", series_book, admin._headers(),
+                         {"seriesName": "Les Rois Maudits", "seriesIndex": "2.5"}, ok=(200,))
+            request_json("PUT", pattern_url, admin._headers(), {"pattern": SERIES_FOLDER_PATTERN}, ok=(200,))
+
+            def device_path(book: dict) -> str:
+                return next(f["devicePath"] for f in sim.catalog_book_detail(book["id"])["files"]
+                            if f["format"].lower() == "epub")
+
+            in_series, standalone = device_path(first), device_path(second)
+            assert in_series.startswith("Les Rois Maudits/02.5 - "), f"unexpected series path {in_series!r}"
+            assert "/" not in standalone, f"a book with no series should not get a folder: {standalone!r}"
+
+            for presses_before, path in (([], in_series), (["15000:DOWN"], standalone)):
+                script = ";".join([*TO_ALL_BOOKS, *presses_before, "16000:CONFIRM", "24000:QUIT"])
+                output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
+                                       after_reboot_script="12000:QUIT")
+                assert DOWNLOAD_STARTED.search(output), f"the download of {path!r} did not start"
+                target = fs.fs / "Books" / path
+                assert target.exists() and target.stat().st_size > 0, \
+                    f"{path!r} is missing; EPUBs on the card: " \
+                    f"{sorted(p.relative_to(fs.fs).as_posix() for p in fs.fs.rglob('*.epub'))}"
+            assert (fs.fs / "Books" / "Les Rois Maudits").is_dir(), "the series folder was not created"
+            downloaded = sorted(p.relative_to(fs.fs).as_posix() for p in fs.fs.rglob("*.epub"))
+            assert downloaded == sorted([f"Books/{in_series}", f"Books/{standalone}"]), \
+                f"unexpected downloads: {downloaded}"
+        finally:
+            request_json("PUT", pattern_url, admin._headers(), {"pattern": seeded_pattern}, ok=(200,))
+            request_json("PATCH", series_book, admin._headers(), {"seriesName": None, "seriesIndex": None},
+                         ok=(200,))
 
 
 def scenario_catalog_download_resumes() -> None:
