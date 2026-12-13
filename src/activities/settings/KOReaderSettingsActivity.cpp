@@ -7,6 +7,7 @@
 
 #include <cstring>
 
+#include "InputFocus.h"
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
@@ -69,6 +70,7 @@ void KOReaderSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* u
     self->selectedIndex = static_cast<size_t>(event.value);
     self->listNav.selected = event.value;
     self->topIndex = self->listNav.top;
+    self->focusShown = true;
   }
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
@@ -83,6 +85,9 @@ void KOReaderSettingsActivity::onEnter() {
   selectedIndex = 0;
   listNav.selected = 0;
   listNav.top = 0;
+  // Opened by a tap, no row is highlighted (R3, as on the BookOrbit page); a button
+  // press shows the focus, and a page opened with the buttons shows it at once.
+  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware());
   uiReady = false;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
@@ -123,6 +128,10 @@ void KOReaderSettingsActivity::loop() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (!focusShown) {
+      revealFocus();
+      return;
+    }
     handleSelection();
     return;
   }
@@ -151,8 +160,22 @@ void KOReaderSettingsActivity::loop() {
     return;
   }
 
-  buttonNavigator.onNext([this] { moveSelection((selectedIndex + 1) % ROW_COUNT); });
-  buttonNavigator.onPrevious([this] { moveSelection((selectedIndex + ROW_COUNT - 1) % ROW_COUNT); });
+  buttonNavigator.onNext([this] {
+    if (!focusShown) return revealFocus();
+    moveSelection((selectedIndex + 1) % ROW_COUNT);
+  });
+  buttonNavigator.onPrevious([this] {
+    if (!focusShown) return revealFocus();
+    moveSelection((selectedIndex + ROW_COUNT - 1) % ROW_COUNT);
+  });
+}
+
+void KOReaderSettingsActivity::revealFocus() {
+  {
+    RenderLock lock(*this);
+    focusShown = true;
+  }
+  requestUpdate();
 }
 
 void KOReaderSettingsActivity::handleSelection() {
@@ -322,14 +345,12 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       rowValue = KOREADER_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "******";
       break;
     case ROW_SERVER_URL:
+      // No default server: nothing is sent anywhere until one is entered.
       rowValue = KOREADER_STORE.getServerUrl();
-      if (rowValue.empty()) {
-        // Show which server the default actually is, scheme stripped for space
-        std::string defaultUrl = KOREADER_STORE.getBaseUrl();
-        const auto schemeEnd = defaultUrl.find("://");
-        if (schemeEnd != std::string::npos) defaultUrl.erase(0, schemeEnd + 3);
-        rowValue = std::string(tr(STR_DEFAULT_VALUE)) + ": " + defaultUrl;
-      }
+      if (rowValue.empty()) rowValue = tr(STR_NOT_SET);
+      // BookOrbit Sync already sends every position there: KOReader Sync stays off, and the
+      // row names the sync that owns this server instead of the address.
+      if (KOREADER_STORE.sharesReservedServer()) rowValue = tr(STR_BOOKORBIT_SYNC);
       break;
     case ROW_SERVER_TYPE:
       rowValue = I18N.get(SERVER_TYPES[static_cast<int>(KOREADER_STORE.getServerType())]);
@@ -341,7 +362,7 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_SIGN_UP:
     case ROW_AUTHENTICATE:
-      if (needsCredentials) rowValue = std::string("[") + tr(STR_SET_CREDENTIALS_FIRST) + "]";
+      rowValue = needsCredentials ? tr(STR_SET_CREDENTIALS_FIRST) : ">";
       break;
     case ROW_INCLUDE_STATS:
     case ROW_INCLUDE_CLIPPINGS:
@@ -372,6 +393,9 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
   }
   if (row == headerErrorRow) rowValue = tr(STR_FAILED_LOWER);
   if (!rowValue.empty()) item.value = rowValue.c_str();
+  uiNavigationCaret(item);
+  // Without the OrbitInk chevron, a bare ">" would read as a value.
+  if (item.value && item.value[0] == '>' && item.value[1] == '\0') item.value = nullptr;
 }
 
 void KOReaderSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
@@ -390,6 +414,9 @@ void KOReaderSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the value and the row edge
+  // Full labels on two lines rather than "URL du se…" beside a long address.
+  props.labelText = screen.theme().bodyText;
+  props.labelText.maxLines = 2;
   configureUiList(props, screen.theme(), screen.body());
   // Bold group headings, as in Library settings; Rounded Raff restyles them below.
   props.headerText = screen.theme().bodyText;
@@ -399,6 +426,8 @@ void KOReaderSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   // Section headings make rows variable height; ListNav pages by what was drawn.
   listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, ROW_COUNT, props);
   topIndex = listNav.top;
+  // After syncToProps, which writes the selection: opened by a tap, no row is highlighted.
+  if (!focusShown) props.selectedIndex = -1;
   screen.list(props);
 }
 
