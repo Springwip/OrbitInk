@@ -68,6 +68,85 @@ uint16_t runningPartitionChipId() { return 0xFFFF; }
 """
 
 
+# Directory listings in creation order, like a FAT card. The package returns raw
+# readdir() order, which on ext4 is a hash order seeded per filesystem: the same
+# fixture walked "sub/" before "first.epub" on the CI runner and after it locally,
+# so order-sensitive sync scenarios passed here and failed there. FAT lists entries
+# in on-disk slot order, so a newly created file comes after the existing ones; the
+# snapshot below sorts by birth time (then name) to match, and is taken again on
+# every rewind, which is how the firmware's close/reopen walkers resume.
+HALFILE_FAT_ORDER = """\
+  // FAT-like listing order (OrbitInk patch_simulator_package.py).
+  std::vector<std::string> fatOrder;
+  size_t fatNext = 0;
+  bool fatLoaded = false;
+  bool fatFailed = false;
+
+  static void birthTime(const std::string &p, long long &sec, long &nsec) {
+    sec = 0;
+    nsec = 0;
+#if defined(__APPLE__)
+    struct stat st;
+    if (::stat(p.c_str(), &st) == 0) {
+      sec = st.st_birthtimespec.tv_sec;
+      nsec = st.st_birthtimespec.tv_nsec;
+    }
+#elif defined(__linux__) && defined(STATX_BTIME)
+    struct statx sx;
+    if (::statx(AT_FDCWD, p.c_str(), AT_SYMLINK_NOFOLLOW, STATX_BTIME | STATX_CTIME, &sx) == 0) {
+      const auto &t = (sx.stx_mask & STATX_BTIME) ? sx.stx_btime : sx.stx_ctime;
+      sec = t.tv_sec;
+      nsec = t.tv_nsec;
+    }
+#else
+    struct stat st;
+    if (::stat(p.c_str(), &st) == 0) sec = st.st_ctime;
+#endif
+  }
+
+  void loadFatOrder() {
+    struct Item {
+      long long sec;
+      long nsec;
+      std::string name;
+    };
+    std::vector<Item> items;
+    fatLoaded = true;
+    fatFailed = false;
+    fatNext = 0;
+    fatOrder.clear();
+    rewinddir(dir);
+    for (;;) {
+      errno = 0;
+      struct dirent *e = readdir(dir);
+      if (!e) {
+        fatFailed = errno != 0;
+        break;
+      }
+      if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
+      std::string child = path;
+      if (child.back() != '/') child += '/';
+      child += e->d_name;
+      Item item{0, 0, e->d_name};
+      birthTime(child, item.sec, item.nsec);
+      items.push_back(std::move(item));
+    }
+    std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
+      if (a.sec != b.sec) return a.sec < b.sec;
+      if (a.nsec != b.nsec) return a.nsec < b.nsec;
+      return a.name < b.name;
+    });
+    for (auto &item : items) fatOrder.push_back(std::move(item.name));
+  }
+
+  const char *nextEntryName() {
+    if (!fatLoaded) loadFatOrder();
+    return fatNext < fatOrder.size() ? fatOrder[fatNext++].c_str() : nullptr;
+  }
+
+"""
+
+
 def patch(path: Path, marker: str | tuple[str, ...], transform) -> bool:
     """Apply ``transform`` unless ``marker`` is already present. True = changed.
 
@@ -254,6 +333,22 @@ def patch_env(env: str) -> None:
             "  void deepSleep();\n",
             "  void deepSleep();\n  void controllerIdle() {}\n", 1)):
         changed.append("HalDisplay::controllerIdle")
+
+    # 9. Directory walks in FAT-like creation order (see HALFILE_FAT_ORDER).
+    if patch(src / "HalStorage.cpp", "loadFatOrder", lambda t: replace_all(t, (
+            ("  bool isDir() const { return dir != nullptr; }\n",
+             HALFILE_FAT_ORDER + "  bool isDir() const { return dir != nullptr; }\n"),
+            ("      if (!readdir(impl->dir))\n        return false;\n",
+             "      if (!impl->nextEntryName())\n        return false;\n"),
+            ("    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n",
+             "    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n    impl->fatLoaded = false;\n"),
+            ("    errno = 0;\n    struct dirent *entry = readdir(impl->dir);\n    if (!entry) {\n      if (errno != 0) {\n",
+             "    const char *entryName = impl->nextEntryName();\n    if (!entryName) {\n      if (impl->fatFailed) {\n"),
+            ("    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n      continue; // raw iteration",
+             "    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration"),
+            ("    childFsPath += entry->d_name;\n", "    childFsPath += entryName;\n"),
+    ))):
+        changed.append("FAT-like directory order")
 
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
