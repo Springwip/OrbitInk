@@ -509,7 +509,7 @@ bool LibraryActivity::gridEnabled() const {
 
 int LibraryActivity::gridRows() const {
   if (!r3Layout) return GRID_COLUMNS;
-  // R3 tiles are 246 x 192 reference px from y 304 to the navigation: two rows on the A4,
+  // R3 tiles are 246 x 192 reference px from y 296 to the navigation: two rows on the A4,
   // three on the taller Metalio.
   using OrbitInkTokens::r3Span;
   return std::max(1, (OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
@@ -610,7 +610,8 @@ int LibraryActivity::stackSize(const int row) const {
 
 bool LibraryActivity::isStack(const int row) const {
   if (!grouped() || seriesOpen || row < 0 || row >= rowCount() || !entryLength) return false;
-  return view == View::Series || entryLength[row] > 1;
+  // A one-volume series is a single book, never a stack (it still shows under Series).
+  return entryLength[row] > 1;
 }
 
 bool LibraryActivity::readSeriesName(const int baseRow, std::string& out) {
@@ -817,7 +818,9 @@ void LibraryActivity::openStatusPicker() {
   requestUpdate();
 }
 
-int LibraryActivity::gridTop() const { return seriesOpen ? 216 : 304; }
+// The grid starts 8 px above the R3 reference (304) so two rows keep a gap above the
+// navigation bar for the last row's progress track.
+int LibraryActivity::gridTop() const { return seriesOpen ? 216 : 296; }
 
 void LibraryActivity::applyFilter() {
   filterRows();
@@ -1968,7 +1971,9 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
       snprintf(label, sizeof(label), "%s", sortLabel());
     else
       snprintf(label, sizeof(label), "%s", tr(STR_LIBRARY_ALPHABETICAL));  // the tab names the view
-    static constexpr StrId STATUS[] = {StrId::STR_LIBRARY_STATUS_ANY, StrId::STR_LIBRARY_STATUS_NOT_FINISHED,
+    // The chip reads "Status" until a filter is on, then names it: "Any status" beside the
+    // "All" tab read as a second "All".
+    static constexpr StrId STATUS[] = {StrId::STR_LIBRARY_STATUS_CHIP, StrId::STR_LIBRARY_STATUS_NOT_FINISHED,
                                        StrId::STR_BOOKORBIT_STATUS_FINISHED};
     const char* status = I18N.get(STATUS[std::min<int>(SETTINGS.libraryHideFinishedBooks, 2)]);
     const int top = r3(sortRef);
@@ -2141,7 +2146,7 @@ void LibraryActivity::volumeTitle(const int row, const std::string& title, std::
 
 void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   using namespace OrbitInkTokens;
-  // R3 02-library: 246 x 192 tiles in two columns (x 24 and 282) from y 304 (216 on an open
+  // R3 02-library: 246 x 192 tiles in two columns (x 24 and 282) from y 296 (216 on an open
   // series). In a tile: the 108 x 132 cover centred at the top, the title (baseline +153),
   // the author (+176) and the progress track (x +15, y +184, 216 x 7). A stack shows two
   // sheets behind its first volume's cover and its volumes and read count instead of
@@ -2152,6 +2157,11 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const int tileHeight = r3Span(topRef, 192);
   const int coverWidth = r3Span(93, 108);
   const int coverHeight = r3Span(topRef, 132);
+  // The rows share the room left above the navigation, so a progress track (the last
+  // 7 px of a tile) never touches the cover of the row below.
+  const int rows = gridRows();
+  const int room = OrbitNavBar::top(renderer) - r3(topRef);
+  const int rowPitch = tileHeight + (rows > 1 ? std::max(0, room - rows * tileHeight) / (rows - 1) : 0);
   if (coverWidth != gridCoverWidth || coverHeight != gridCoverHeight) {
     gridCoverWidth = static_cast<int16_t>(coverWidth);
     gridCoverHeight = static_cast<int16_t>(coverHeight);
@@ -2169,7 +2179,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {
     const int row = gridPageStart + slot;
-    const Rect tile{(slot % 2) ? r3(282) : r3(24), r3(topRef) + (slot / 2) * tileHeight, tileWidth, tileHeight};
+    const Rect tile{(slot % 2) ? r3(282) : r3(24), r3(topRef) + (slot / 2) * rowPitch, tileWidth, tileHeight};
     if (!readBook(row, rowScratch)) continue;
     const bool stack = isStack(row);
     // A stack: the cover moves left by one sheet step; two sheets peek out on its right,

@@ -27,6 +27,13 @@ void draw(const GfxRenderer& renderer, const Destination current) {
   const freeink::Icon* icons[] = {&ORBITINK_ICON(home), &ORBITINK_ICON(library), &ORBITINK_ICON(catalog),
                                   &ORBITINK_ICON(settings)};
   const char* labels[] = {tr(STR_HOME), tr(STR_NAV_LIBRARY), tr(STR_BOOKORBIT), tr(STR_SETTINGS_TITLE)};
+  // One size for the four labels: when one is too wide for its cell in the bold UI font
+  // (French "Bibliothèque"), all four are set one size down rather than any being cut.
+  int font = UI_10_FONT_ID;
+  for (int i = 0; i < static_cast<int>(Destination::Count); i++) {
+    if (renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD) > cell(renderer, i).width - 4)
+      font = SMALL_FONT_ID;
+  }
   for (int i = 0; i < static_cast<int>(Destination::Count); i++) {
     const Rect area = cell(renderer, i);
     const int center = area.x + area.width / 2;
@@ -35,13 +42,8 @@ void draw(const GfxRenderer& renderer, const Destination current) {
     if (active) renderer.fillRect(center - kNavMarkerWidth / 2, y + 1, kNavMarkerWidth, kNavMarkerHeight);
     const freeink::Icon& icon = *icons[i];
     drawLucideIcon(renderer, icon, center - icon.w / 2, y + kNavIconOffset);
-    // A label too wide for its cell in the bold UI font (French "Bibliothèque") is set one
-    // size down rather than cut, on every screen whether its tab is active or not.
     const auto style = active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const Rect labelBox{area.x + 2, y + kNavLabelOffset, area.width - 4, kNavLabelHeight};
-    const int font = renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD) <= labelBox.width
-                         ? UI_10_FONT_ID
-                         : SMALL_FONT_ID;
     OrbitInkUi::drawTextInBox(renderer, font, labelBox, labels[i], OrbitInkUi::Align::Center, style);
   }
 }
