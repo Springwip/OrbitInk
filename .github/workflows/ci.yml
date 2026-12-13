@@ -211,6 +211,10 @@ jobs:
           python3 scripts/run_kosync_settings_smoke_test.py
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
 
+      - name: Run the What's New smoke test
+        # The notes show once over Home, open again from Settings, and page by touch.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --release-notes
+
       - name: Test the USB companion handler
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
@@ -319,6 +323,14 @@ jobs:
             -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
           cmake --build build/native -j"$(nproc)"
           ctest --test-dir build/native -j"$(nproc)" --output-on-failure
+
+      - name: Test the SdFat patches
+        # The patch hook and a fault-injected SdFat cache (CrossPoint #4150: the FAT is
+        # written before the data). The test needs SdFat as published, before any patch,
+        # so it gets its own copy outside the project's build folders.
+        run: |
+          pio pkg install --storage-dir "$RUNNER_TEMP/sdfat" --library "greiman/SdFat@2.3.1"
+          python3 test/scripts/test_sdfat_patches.py "$RUNNER_TEMP/sdfat/SdFat"
 
   # This job is used as the PR required actions check, allows for changes to other steps in the future without breaking
   # PR requirements.
