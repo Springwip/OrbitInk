@@ -469,7 +469,12 @@ def main():
                     # Clippings upload one request per clipping: 1 on the first sync, then
                     # both of first.epub's on the second.
                     runs = 3 if mode == 'clippings-twice' else 1
-                    assert not progress and not stats and not globals_sent and len(clippings) == runs, requests
+                    # On failure, show the firmware's sync log too: a duplicate upload is only
+                    # explained by which flow (push, catch-up, pull) sent it.
+                    sync_log = '\n'.join(line for line in log.splitlines()
+                                          if any(tag in line for tag in ('StatsSync', 'ClippingsSync', 'BCID', 'SMOKE')))
+                    assert not progress and not stats and not globals_sent and len(clippings) == runs, (
+                        requests, sync_log[-8000:])
                     if mode == 'clippings-twice':
                         assert clippings[-1][1]['items'][0]['text'] == 'A later clipping', requests
                     assert all(path.endswith(hashlib.md5(b'first.epub').hexdigest()) for path, _ in clippings), requests
