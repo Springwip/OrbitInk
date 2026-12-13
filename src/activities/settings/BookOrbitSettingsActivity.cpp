@@ -40,8 +40,9 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
                                      StrId::STR_OPDS_DOWNLOAD_FOLDER,
                                      StrId::STR_SYNC_BEHAVIOR,
                                      StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
-                                     StrId::STR_HOME};
+                                     StrId::STR_BOOKORBIT_HOME_LISTS};
 constexpr int HOME_ROW = 8;
+constexpr int SYNC_ON_SLEEP_ROW = 7;
 // The Home page: the refresh of the lists Customize picks shelves from.
 constexpr int HOME_ITEMS = 1;
 constexpr int REFRESH_ROW = 0;
@@ -317,8 +318,8 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     } else if (i == 6) {
       values[i] = BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART ? tr(STR_SMART_SYNC)
                                                                                     : tr(STR_ASK_EVERY_TIME);
-    } else if (i == 7) {
-      values[i] = BOOKORBIT_STORE.getSyncOnSleep() ? tr(STR_ON) : tr(STR_OFF);
+    } else if (i == SYNC_ON_SLEEP_ROW) {
+      // Drawn as a switch (below).
     } else if (i == HOME_ROW) {
       // A page of its own: no value.
     } else {
@@ -333,6 +334,10 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     fui::ListItem item;
     item.label = I18N.get(page == Page::Home ? homeNames[i] : menuNames[i]);
     if (!values[i].empty()) item.value = values[i].c_str();
+    if (page != Page::Home && i == SYNC_ON_SLEEP_ROW) {
+      item.toggle = true;
+      item.toggleChecked = BOOKORBIT_STORE.getSyncOnSleep();
+    }
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);
   }
@@ -344,6 +349,9 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the value and the row edge
+  // Full labels on two lines rather than "Server U…" beside a long URL (0.1.0-beta.1 report).
+  props.labelText = screen.theme().bodyText;
+  props.labelText.maxLines = 2;
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
   topIndex = scrollListBy(topIndex, 0, visibleRows, count);  // clamp to range
@@ -357,7 +365,7 @@ void BookOrbitSettingsActivity::render(RenderLock&&) {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const char* title = page == Page::Home ? tr(STR_HOME) : tr(STR_BOOKORBIT_SYNC);
+  const char* title = page == Page::Home ? tr(STR_BOOKORBIT_HOME_LISTS) : tr(STR_BOOKORBIT_SYNC);
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
   } else {
