@@ -4,6 +4,9 @@
 #include <I18n.h>
 #include <WiFi.h>
 
+#include <cstdio>
+#include <cstring>
+
 #include "AppVersion.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -21,6 +24,16 @@
 #include "util/SettingsBackup.h"
 
 namespace {
+// "v0.1.0-beta.1" or "0.1.0-beta.1-eego_a4" read "0.1.0-beta.1".
+void shownVersion(const char* in, char* out, const size_t size) {
+  if (in && (in[0] == 'v' || in[0] == 'V')) ++in;
+  snprintf(out, size, "%s", in ? in : "");
+  static constexpr char kSuffix[] = "-" CROSSINK_FIRMWARE_DEVICE_TYPE;
+  const size_t length = strlen(out);
+  const size_t suffix = sizeof(kSuffix) - 1;
+  if (length > suffix && strcmp(out + length - suffix, kSuffix) == 0) out[length - suffix] = '\0';
+}
+
 bool hasActiveWifiConnection() { return WiFi.status() == WL_CONNECTED && WiFi.localIP() != IPAddress(0, 0, 0, 0); }
 
 StrId failureMessageFor(const OtaUpdater::OtaUpdaterError error) {
@@ -178,11 +191,15 @@ void OtaUpdateActivity::render(RenderLock&&) {
     UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_CHECKING_UPDATE));
   } else if (state == WAITING_CONFIRMATION) {
     UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_NEW_UPDATE), true, EpdFontFamily::BOLD);
-    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, top + height + metrics.verticalSpacing,
-                      (std::string(tr(STR_CURRENT_VERSION)) + AppVersion::version()).c_str());
-    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding,
-                      top + height * 2 + metrics.verticalSpacing * 2,
-                      (std::string(tr(STR_NEW_VERSION)) + updater.getLatestVersion()).c_str());
+    // Both versions as the Updates page shows them: no "v" tag prefix, no device suffix.
+    char current[48];
+    char latest[48];
+    shownVersion(AppVersion::version(), current, sizeof(current));
+    shownVersion(updater.getLatestVersion().c_str(), latest, sizeof(latest));
+    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top + height + metrics.verticalSpacing,
+                              (std::string(tr(STR_CURRENT_VERSION)) + current).c_str());
+    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top + height * 2 + metrics.verticalSpacing * 2,
+                              (std::string(tr(STR_NEW_VERSION)) + latest).c_str(), true, EpdFontFamily::BOLD);
 
     if (mappedInput.hasTouch()) {
       const auto actions = getOtaActionLayout(renderer);
