@@ -9,6 +9,11 @@
 #include <string>
 #include <unordered_map>
 
+// Fault injection: the read() call numbered stubFailReadCall (counted over every file from 0)
+// fails with -1, as HalFile::read() does on an SD error.
+inline int stubFailReadCall = -1;
+inline int stubReadCalls = 0;
+
 class HalFile : public Print {
   std::string contents_;
   size_t offset_ = 0;
@@ -22,6 +27,7 @@ class HalFile : public Print {
   size_t position() const { return offset_; }
   size_t size() const { return contents_.size(); }
   int read(void* out, size_t count) {
+    if (stubReadCalls++ == stubFailReadCall) return -1;
     count = std::min(count, contents_.size() - offset_);
     std::memcpy(out, contents_.data() + offset_, count);
     offset_ += count;

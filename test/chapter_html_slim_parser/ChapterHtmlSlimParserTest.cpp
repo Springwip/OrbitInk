@@ -43,6 +43,8 @@ class ChapterHtmlSlimParserTest : public ::testing::TestWithParam<const char*> {
 
   void SetUp() override {
     Storage.files.clear();
+    stubFailReadCall = -1;
+    stubReadCalls = 0;
     GfxRenderer::loanActive = false;
     GfxRenderer::fileProbeHadLoan = false;
     MemoryBudget::imageAllowed = true;
@@ -2705,4 +2707,29 @@ TEST_F(ChapterHtmlSlimParserTest, RemovedByteOrderMarkRetainsItsSourceCharacter)
   ASSERT_EQ(parser.currentTextBlock->words.size(), 1U);
   EXPECT_EQ(parser.currentTextBlock->words[0], "before");
   EXPECT_EQ(parser.currentTextBlock->sourceLengthAt(0, 6), 7U);
+}
+
+// An SD read error (-1) must stop each reader of the chapter file, never pass on as a huge length.
+TEST_F(ChapterHtmlSlimParserTest, BodyFontScanStopsOnSdReadError) {
+  parser.parseFile_.setContents("<html><body><p>Body text.</p></body></html>");
+  parser.activeParser = XML_ParserCreate(nullptr);
+  ASSERT_NE(parser.activeParser, nullptr);
+  stubFailReadCall = stubReadCalls;
+  EXPECT_FALSE(parser.detectBodyFont());
+}
+
+TEST_F(ChapterHtmlSlimParserTest, ParseStepReportsSdReadError) {
+  Storage.files[filepath] = "<html><body><p>" + std::string(4096, 'a') + "</p></body></html>";
+  ASSERT_TRUE(parser.beginParse());
+  stubFailReadCall = stubReadCalls;
+  EXPECT_EQ(parser.parseStep(), ChapterHtmlSlimParser::ParseStatus::Error);
+  parser.abortParse();
+}
+
+TEST_F(ChapterHtmlSlimParserTest, PreviewBlockSearchStopsOnSdReadError) {
+  Storage.files[filepath] = "<html><body><p id='note'>Note text.</p></body></html>";
+  parser.previewAnchor = "note";
+  stubFailReadCall = stubReadCalls;
+  parser.locatePreviewBlockStart();
+  EXPECT_EQ(parser.previewStartOrdinal, 0u);
 }

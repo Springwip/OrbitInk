@@ -198,6 +198,7 @@ bool Txt::readContent(uint8_t* buffer, size_t offset, size_t length) const {
     return false;
   }
 
-  size_t bytesRead = file.read(buffer, length);
+  // read() returns -1 on an SD error: keep it signed so the error is not taken as data.
+  const int bytesRead = file.read(buffer, length);
   return bytesRead > 0;
 }

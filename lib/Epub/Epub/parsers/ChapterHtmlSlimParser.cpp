@@ -985,13 +985,14 @@ void ChapterHtmlSlimParser::locatePreviewBlockStart() {
   }
 
   while (!locator.done()) {
-    const size_t len = file.read(buf.get(), PARSE_BUFFER_SIZE);
+    // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
+    const int len = file.read(buf.get(), PARSE_BUFFER_SIZE);
     const bool isFinal = file.available() == 0;
-    if (len == 0 && !isFinal) {
+    if (len < 0 || (len == 0 && !isFinal)) {
       LOG_ERR("EHP", "File read error while locating preview block");
       break;
     }
-    if (!locator.feed(buf.get(), static_cast<int>(len), isFinal) || isFinal) {
+    if (!locator.feed(buf.get(), len, isFinal) || isFinal) {
       break;
     }
   }
@@ -4658,13 +4659,14 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
       LOG_ERR("EHP", "OOM: body font scan buffer");
       return false;
     }
-    const size_t length = file.read(buffer, PARSE_BUFFER_SIZE);
-    if (length == 0) {
+    // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
+    const int length = file.read(buffer, PARSE_BUFFER_SIZE);
+    if (length <= 0) {
       LOG_ERR("EHP", "Body font scan read failed");
       return false;
     }
-    consumed += length;
-    if (XML_ParseBuffer(parser, static_cast<int>(length), file.available() == 0) == XML_STATUS_ERROR) {
+    consumed += static_cast<size_t>(length);
+    if (XML_ParseBuffer(parser, length, file.available() == 0) == XML_STATUS_ERROR) {
       // The layout pass reports malformed XML and handles tolerated trailing data.
       break;
     }
@@ -4818,15 +4820,16 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     return ParseStatus::Error;
   }
 
-  const size_t len = parseFile_.read(buf, PARSE_BUFFER_SIZE);
+  // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
+  const int len = parseFile_.read(buf, PARSE_BUFFER_SIZE);
   parseFileOffset_ = parseFile_.position();
-  if (len == 0 && parseFile_.available() > 0) {
+  if (len < 0 || (len == 0 && parseFile_.available() > 0)) {
     LOG_ERR("EHP", "File read error");
     return ParseStatus::Error;
   }
 
   const bool done = parseFile_.available() == 0;
-  const XML_Status parseStatus = XML_ParseBuffer(activeParser, static_cast<int>(len), done);
+  const XML_Status parseStatus = XML_ParseBuffer(activeParser, len, done);
   if (parseStatus == XML_STATUS_ERROR && !previewStopRequested) {
     if (htmlEnded_) {
       LOG_DBG("EHP", "Ignoring trailing data after </html>: %s", XML_ErrorString(XML_GetErrorCode(activeParser)));
