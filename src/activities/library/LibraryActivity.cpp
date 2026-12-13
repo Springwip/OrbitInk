@@ -31,6 +31,7 @@
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
+#include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
@@ -411,7 +412,7 @@ library::SortOrder LibraryActivity::indexOrder() const {
 const char* LibraryActivity::sortLabel() const {
   switch (sort) {
     case Sort::Title:
-      return tr(STR_TITLE);
+      return tr(STR_LIBRARY_ALPHABETICAL);  // the name the All and Series tabs use
     case Sort::AuthorLast:
       return tr(STR_LIBRARY_AUTHOR_LAST_NAME);
     case Sort::AuthorFirst:
@@ -1019,7 +1020,7 @@ void LibraryActivity::openBook(const int row) {
 
 void LibraryActivity::openSortPicker(const int selectedIndex) {
   static constexpr StrId choices[] = {StrId::STR_LIBRARY_DATE_ADDED,
-                                      StrId::STR_TITLE,
+                                      StrId::STR_LIBRARY_ALPHABETICAL,
                                       StrId::STR_LIBRARY_AUTHOR_LAST_NAME,
                                       StrId::STR_LIBRARY_AUTHOR_FIRST_NAME,
                                       StrId::STR_LIBRARY_RECENTLY_OPENED,
@@ -2134,7 +2135,7 @@ void LibraryActivity::loadGridPercents() {
   }
 }
 
-// On an open series: "Volume 2 · Title" when the volume number is known.
+// On an open series: "Volume 2" ("Tome 2" in French) when the volume number is known.
 void LibraryActivity::volumeLabel(const int row, std::string& out) {
   out.clear();
   library::ClixRecord record{};
@@ -2152,8 +2153,9 @@ void LibraryActivity::volumeLabel(const int row, std::string& out) {
   char number[16];
   if (position == static_cast<float>(static_cast<int>(position)))
     snprintf(number, sizeof(number), "%d", static_cast<int>(position));
-  else
-    snprintf(number, sizeof(number), "%.1f", static_cast<double>(position));
+  else  // One decimal, with the interface language's separator: "Tome 2,5", "Volume 2.5".
+    OrbitInkFormat::tenths(static_cast<uint32_t>(position * 10.0f + 0.5f),
+                           OrbitInkFormat::decimalSeparator(I18N.getCode()), number, sizeof(number));
   char text[48];
   snprintf(text, sizeof(text), tr(STR_LIBRARY_VOLUME_FORMAT), number);
   out = text;
@@ -2171,8 +2173,8 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const auto dy = [topRef](const int ref) { return r3(topRef + ref) - r3(topRef); };
   const int tileWidth = r3Span(24, 246);
   const int tileHeight = r3Span(topRef, 192);
-  const int coverWidth = r3Span(93, 108);
-  const int coverHeight = r3Span(topRef, 132);
+  int coverWidth = r3Span(93, 108);
+  int coverHeight = r3Span(topRef, 132);
   // The rows share the room left above the navigation, so a progress track (the last
   // 7 px of a tile) never touches the cover of the row below.
   const int rows = gridRows();
@@ -2181,6 +2183,28 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   // row's track; the rest goes between the rows.
   const int spare = std::max(0, room - rows * tileHeight);
   const int rowPitch = tileHeight + (rows > 1 ? (spare - std::min(spare / 3, r3(6))) / (rows - 1) : 0);
+  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
+  const int authorFont = renderer.filenameFontId(SMALL_FONT_ID);
+  // Text lines under the cover, from the fonts' own metrics: on the Metalio the UI fonts
+  // grow more than the 11/8 layout scale, so the R3 offsets alone let the title touch the
+  // cover and a stack's author touch the title. The cover gives up the height the text
+  // needs, never the text its lines (on the A4 the R3 offsets already fit).
+  const int smallLine = renderer.getLineHeight(authorFont) - 1;
+  const int smallDescent = smallLine + 1 - renderer.getFontAscenderSize(authorFont);
+  const int titleAscent = renderer.getFontAscenderSize(titleFont);
+  const auto titleBaselineFor = [&](const int cover) { return std::max(dy(150), cover + r3(2) + titleAscent); };
+  int titleBaseline = titleBaselineFor(coverHeight);
+  const int stackBottom = titleBaseline + 2 * smallLine + smallDescent + 1;
+  const int bookBottom = titleBaseline + (dy(180) - dy(150)) + kTrack;
+  const int excess = std::max(stackBottom, bookBottom) - tileHeight;
+  if (excess > 0) {
+    const int fullHeight = coverHeight;
+    coverHeight -= excess;
+    coverWidth = coverWidth * coverHeight / fullHeight;
+    titleBaseline = titleBaselineFor(coverHeight);
+  }
+  const int authorBaseline = titleBaseline + (dy(173) - dy(150));
+  const int trackTop = titleBaseline + (dy(180) - dy(150));
   if (coverWidth != gridCoverWidth || coverHeight != gridCoverHeight) {
     gridCoverWidth = static_cast<int16_t>(coverWidth);
     gridCoverHeight = static_cast<int16_t>(coverHeight);
@@ -2192,8 +2216,6 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     gridCoversPageStart = gridPageStart;
   }
   loadGridPercents();
-  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
-  const int authorFont = renderer.filenameFontId(SMALL_FONT_ID);
   const int selectedRow = showSelection ? selection - CONTROL_COUNT : -1;
   const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {
@@ -2238,32 +2260,34 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty()) {
       title = seriesScratch.c_str();
     }
-    OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + dy(150), title, OrbitInkUi::Align::Center,
+    OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + titleBaseline, title, OrbitInkUi::Align::Center,
                          EpdFontFamily::BOLD);
     if (stack) {
       char counts[64];
       formatStackCounts(stackSize(row), std::max<int>(0, gridFinished[slot]), counts, sizeof(counts));
-      // The design's "author · N volumes · M read" when it fits the tile, else the counts.
-      const char* line = counts;
+      // One rule on every device and language: the author on its own line, the counts
+      // under it (a stack has no progress track, so the line is free). Both sit a little
+      // higher than a book's author line, so the counts stay inside the tile.
+      int baseline = tile.y + authorBaseline;
       if (!rowScratch.author.empty()) {
-        subtitleScratch = rowScratch.author;
-        subtitleScratch.append(" · ");
-        subtitleScratch.append(counts);
-        if (renderer.getTextWidth(authorFont, subtitleScratch.c_str()) <= textBox.width) line = subtitleScratch.c_str();
+        baseline = tile.y + titleBaseline + smallLine;
+        OrbitInkUi::drawText(renderer, authorFont, textBox, baseline, rowScratch.author.c_str(),
+                             OrbitInkUi::Align::Center);
+        baseline += smallLine;
       }
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), line, OrbitInkUi::Align::Center);
+      OrbitInkUi::drawText(renderer, authorFont, textBox, baseline, counts, OrbitInkUi::Align::Center);
     } else if (seriesOpen) {
       // A volume: its title, then "Volume 2" where a book shows its author.
       volumeLabel(row, subtitleScratch);
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), subtitleScratch.c_str(),
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + authorBaseline, subtitleScratch.c_str(),
                            OrbitInkUi::Align::Center);
     } else if (!rowScratch.author.empty()) {
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), rowScratch.author.c_str(),
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + authorBaseline, rowScratch.author.c_str(),
                            OrbitInkUi::Align::Center);
     }
     if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
-      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + dy(180), r3Span(39, 216), kTrack},
+      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + trackTop, r3Span(39, 216), kTrack},
                                std::clamp(permille, 0, 1000));
     }
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
