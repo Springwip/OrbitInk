@@ -213,6 +213,9 @@ jobs:
       - name: Check translations
         run: python3 scripts/check_translations.py
 
+      - name: Check simulator capabilities against the devices
+        run: python3 scripts/check_simulator_caps.py
+
       - name: Test the translation checker and generators
         run: |
           python3 test/scripts/test_check_translations.py

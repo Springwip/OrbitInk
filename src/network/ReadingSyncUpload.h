@@ -44,9 +44,10 @@ bool loadBookStats(const std::string& path, BookReadingStats& stats);
 // or a first upload), and the matching What to Sync toggle on.
 bool canSyncReadingStats();
 bool canSyncClippings();
-// Whether Sync Book, Sync Folder and Sync Books are offered at all. This fork builds
-// without the Sync Server screens (CROSSINK_APP_CAP_KOREADER_SYNC), so nothing can sign in
-// there: only an account saved before that, which still works, gets these entries.
+// Whether Sync Book, Sync Folder and Sync Books are offered at all. The EEGO A4 and
+// Metalio builds have the Sync Server screens (CROSSINK_APP_CAP_KOREADER_SYNC), so the
+// entries are always there; a build without them offers the entries only to an account
+// saved before, which still works.
 bool syncEntriesOffered();
 ExtrasResult extras(const std::string& path, const std::string& document, bool (*cancel)(void*) = nullptr,
                     void* context = nullptr);
