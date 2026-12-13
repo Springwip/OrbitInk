@@ -307,6 +307,14 @@ retiré retombe sur l'interface OrbitInk).
 
 ## 12. Cycle suivant (après la préversion bêta A4 en cours)
 
+Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
+
+1. finaliser la bêta.2 ;
+2. bêta.3 : migration des données vers `/.orbitink/` (lot S2) ;
+3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
+4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
+   apportent de positif, intégré et optimisé pour OrbitInk.
+
 Demande du mainteneur du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
 livraison de la préversion bêta A4 actuelle **et** la prise en compte de ses retours. Tout
 reste sur `develop`, un lot à la fois, avec des commits identifiables et réversibles ;
@@ -329,14 +337,21 @@ mainteneur, phase RC sous gel de `develop`, `main` seulement avec sa validation.
 - Mesures : mémoire (interne et PSRAM), taille du firmware (gain attendu ~115 Ko net),
   temps de connexion et de synchro.
 
-### Lot S2 — Migration du stockage vers `/.orbitink/` : abandonné
+### Lot S2 — Migration du stockage vers `/.orbitink/` : bêta.3
 
-Abandonné par décision du mainteneur le 13 décembre 2026. Renommer les dossiers de la carte
-n'apporte rien à la lecture, et une migration exposerait progressions, statistiques,
-réglages et identifiants à une perte, surtout lors d'un retour à un firmware antérieur.
-Les dossiers `/.crosspoint/` et `/.crossink/` restent les emplacements des données ; ils sont
-documentés comme noms historiques. Une nouvelle fonction range ses fichiers dans ces
-dossiers existants.
+Abandonnée le 13 décembre 2026 au matin, puis reprise par le mainteneur le même jour
+(17:41Z) : la migration sera le contenu de la bêta.3, une fois la bêta.2 finalisée. Les
+données (progressions, statistiques, réglages, identifiants, clippings, files de synchro)
+quittent `/.crosspoint/` et `/.crossink/` pour `/.orbitink/`. Exigences avant tout code :
+
+- conception présentée au mainteneur (problème, options, risques, recommandation) ;
+- migration par copie vérifiée puis bascule, reprise sûre après une coupure à n'importe
+  quelle étape, jamais de suppression des anciens dossiers tant que la copie n'est pas
+  confirmée ;
+- retour à un firmware antérieur sans perte (les anciens dossiers restent lisibles par
+  une version précédente, ou la procédure de retour est documentée et testée) ;
+- tests automatisés de la migration (interruptions, carte pleine, données partielles ou
+  corrompues) et essais physiques sur l'EEGO A4.
 
 ### Lot S3 — Séries et continuité de lecture
 

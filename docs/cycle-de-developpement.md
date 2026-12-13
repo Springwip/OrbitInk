@@ -165,7 +165,15 @@ commits) des documents passés restent telles quelles.
 Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
 rédigées en anglais, comme le README et le dépôt.
 
-## 13. Priorités
+## 13. Séquence jusqu'à la version 1.0
+
+Fixée par le mainteneur le 13 décembre 2026 : finaliser la bêta.2 ; bêta.3 avec la
+migration des données vers `/.orbitink/` ; si les bêtas se passent bien, optimisation du
+code puis version finale 1.0 ; ensuite seulement, une phase d'intégration de ce que les
+autres projets suivis apportent de positif. Détail dans la
+[feuille de route](orbitink-next/feuille-de-route.md#12-cycle-suivant-après-la-préversion-bêta-a4-en-cours).
+
+## 14. Priorités
 
 Stabilité, sécurité, qualité du code, performances, autonomie, protection des données et
 fiabilité passent avant tout le reste.

@@ -76,7 +76,7 @@ a changé.
 | Point | Pourquoi | Suite |
 | --- | --- | --- |
 | Synchro BookOrbit, OPDS, catalogue, polices, plugins et KOReader Sync n'authentifient pas le serveur (wolfSSL `setInsecure`) | Changement de sécurité qui demande sa propre validation | Lot S1 TLS du cycle suivant |
-| Données internes dans `/.crosspoint/` et `/.crossink/` | Migration réversible à concevoir | Lot S2 `/.orbitink/` |
+| Données internes dans `/.crosspoint/` et `/.crossink/` | Migration réversible à concevoir | Lot S2 `/.orbitink/` (bêta.3) |
 | Réserve OTA Metalio sous 1 Mio (1 019 682 o) | Seul P7 (une seule pile TLS) apporte assez sans retirer de fonctionnalité | Lot S1 |
 | Le commit `1ea3771` (mécanisme du portail bilingue) ne compile pas seul : `fr.json` arrive au commit suivant | Pas de réécriture d'historique (pas de force-push) | Sans effet sur le résultat final ; signalé pour un éventuel `git bisect` |
 | Le test de fumée `--asset-downloads` pilote encore un paquet de langue allemand | Le téléchargement de langues est coupé dans OrbitInk ; ce test manuel est documenté comme tel | À reprendre seulement si le téléchargement de langues revient |
