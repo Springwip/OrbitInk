@@ -44,6 +44,9 @@ class LibraryActivity final : public Activity {
   void simulatorOpenContextMenu() { showBookActionMenu(selection - CONTROL_COUNT); }
   bool simulatorReadBook(int row, RecentBook& book) { return readBook(row, book); }
   void simulatorSetView(uint8_t method, bool reverse, const std::string& search = "") {
+    // The smoke checks address books one per row: the Books tab.
+    view = View::Books;
+    seriesOpen = false;
     sort = static_cast<Sort>(method);
     descending = reverse;
     query = search;
@@ -51,10 +54,19 @@ class LibraryActivity final : public Activity {
     resetViewport();
   }
   void simulatorRefresh() { refreshLibrary(); }
+  // The grouped tabs: 0 All, 1 Books, 2 Series.
+  void simulatorSetTab(uint8_t tab) { setView(static_cast<View>(tab)); }
+  bool simulatorSeriesOpen() const { return seriesOpen; }
+  int simulatorStackSize(int row) const { return stackSize(row); }
+  void simulatorOpenRow(int row) { activateRow(row); }
 #endif
 
  private:
   enum class Sort : uint8_t { DateAdded, Title, AuthorLast, AuthorFirst, RecentlyRead, Series, Genre };
+  // R3 tabs (0.1.0-beta.2): All = series stacks and books without a series, Books = every
+  // book with the chosen sort, Series = one stack per series. Values match
+  // SETTINGS.libraryView.
+  enum class View : uint8_t { All, Books, Series };
   // Touch header controls precede the book rows; button-only navigation visits books directly.
   static constexpr int CONTROL_COUNT = 5;
   // One handler per ACTION_* registered in onEnter() (row, delete, control, status, nav, empty).
@@ -71,6 +83,29 @@ class LibraryActivity final : public Activity {
   int selection = CONTROL_COUNT;
   bool showSelection = true;
   int topIndex = 0;
+  View view = View::Books;
+  // The Books tab's sort, kept while a grouped tab reads the index in series order.
+  Sort booksSort = Sort::RecentlyRead;
+  bool booksDescending = true;
+  // A grouped tab's rows: each entry is a run of rows in the filtered series order, its
+  // first row and its length (1 for a book without a series). Rebuilt with the filter.
+  std::unique_ptr<uint16_t[]> entryFirst;
+  std::unique_ptr<uint16_t[]> entryLength;
+  uint16_t entryCount = 0;
+  bool groupFailed = false;
+  // The open series: its run of rows, title and author; Back returns to the tab.
+  bool seriesOpen = false;
+  uint16_t seriesFirst = 0;
+  uint16_t seriesLength = 0;
+  std::string seriesTitle;
+  std::string seriesAuthor;
+  int seriesReturnSelection = 0;
+  int seriesReturnTop = 0;
+  int seriesReturnPage = 0;
+  // Finished volumes of the R3 grid page's stacks (-1 unknown), like gridPercents.
+  int16_t gridFinished[9]{};
+  int seriesFinished = 0;
+  std::string seriesKey;  // the open series' folded name, to find it again after a filter
   int gridPageStart = 0;
   int loadedGridPageStart = -1;
   int nextGridCoverRow = -1;
@@ -147,6 +182,27 @@ class LibraryActivity final : public Activity {
   RecentBadgeWork recentBadgeWork;
   uint32_t recentBadgeIdleSince = 0;
   bool isFinishedRow(int row);
+  // Grouped tabs (R3 only).
+  bool grouped() const;
+  void setView(View next);
+  void buildEntries();
+  // The row in the filtered index order that a visible row shows (its first volume for a
+  // stack); -1 when out of range.
+  int baseRowFor(int row) const;
+  int baseRowCount() const;
+  // Volumes behind a visible row: >1 for a stack, 1 for a book. Series tab: every series is
+  // a stack, even of one volume.
+  int stackSize(int row) const;
+  bool isStack(int row) const;
+  bool readSeriesName(int baseRow, std::string& out);
+  bool finishedBaseRow(int baseRow);
+  int finishedInStack(int row);
+  void activateRow(int row);
+  void openSeries(int row);
+  void closeSeries();
+  void openStatusPicker();
+  int gridTop() const;
+  void volumeTitle(int row, const std::string& title, std::string& out);
   void resolveRecentBadgeWhileIdle();
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
@@ -184,6 +240,7 @@ class LibraryActivity final : public Activity {
   library::SortOrder indexOrder() const;
   int rowCount() const;
   uint16_t ordinalForRow(int row);
+  uint16_t ordinalForBaseRow(int row);
   uint16_t filteredSourceRow(uint16_t row) const;
   bool readBook(int row, RecentBook& book, bool fullPath = true);
   uint32_t groupForRow(int row);
@@ -201,7 +258,9 @@ class LibraryActivity final : public Activity {
   static void onScanProgress(void* context, const library::BuildProgress& progress);
   void readRecentBook(size_t historyRow, RecentBook& book) const;
   void resolveRecents();
+  // Filters the index rows (search, file types, status), then regroups a grouped tab.
   void applyFilter();
+  void filterRows();
   void resetViewport();
   void reloadAfterBookAction();
   void openBook(int row);

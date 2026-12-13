@@ -1,0 +1,4 @@
+add_executable(LibraryGroupsTest LibraryGroupsTest.cpp)
+target_include_directories(LibraryGroupsTest PRIVATE ${REPO_ROOT}/lib/LibraryIndex)
+target_link_libraries(LibraryGroupsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(LibraryGroupsTest)
