@@ -216,8 +216,9 @@ jobs:
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
 
       - name: Run the script regression tests
-        # Production functions compiled against small fakes (USB transfer, relay and
-        # restart, clipping matcher, per-book settings, wolfSSL patches), then checks
+        # Production functions compiled against small fakes (USB transfer, relay, restart
+        # and drive storage, clipping matcher, per-book settings, reader statistics across
+        # restarts, framebuffer loans, WebDAV GET, TLS fragment and wolfSSL patches), then checks
         # that drive the simulator built above (OPDS folders, shortcuts, Quick Lock,
         # silent restart light, web rename), then the web portal scripts under Node.
         run: |
@@ -228,7 +229,9 @@ jobs:
                       image_grayscale_settings reader_settings_transitions web_i18n web_minify \
                       wolfssl_buffer_growth wolfssl_buffer_patch wolfssl_debug_patch wolfssl_rsa_fallback \
                       reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
-                      silent_restart_frontlight web_rename_state web_rename_content_keyed; do
+                      silent_restart_frontlight web_rename_state web_rename_content_keyed \
+                      reader_restart_stats reader_stats_latency usb_drive_storage image_probe_framebuffer \
+                      tls_fragment_config webdav_get; do
             echo "::group::$test"
             python3 "scripts/test_$test.py"
             echo "::endgroup::"

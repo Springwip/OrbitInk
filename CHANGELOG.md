@@ -113,7 +113,7 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Development files: 39 unused screenshots and the scripts `release.sh`,
   `script_profile_mem.sh` and `register_unit_tests_target.py`, which nothing used.
 - The script test `test_reader_drawer.py`: the landscape drawer layout it checked no
-  longer exists (a tap above the reading drawer now closes it). The 21 other script
+  longer exists (a tap above the reading drawer now closes it). The 27 other script
   tests in `scripts/`, which no automated check ran and 7 of which no longer passed, are
   repaired and now run in continuous integration.
 
