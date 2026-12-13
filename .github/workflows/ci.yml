@@ -215,6 +215,14 @@ jobs:
         # The notes show once over Home, open again from Settings, and page by touch.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --release-notes
 
+      - name: Run the hyphenation pack smoke tests
+        # Install/remove reboots, then the signed online catalog against a local mock
+        # (built-in English and French rows stay inert), and an empty catalog.
+        run: |
+          python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --hyphenation
+          python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads
+          python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads --asset-empty-catalog
+
       - name: Test the USB companion handler
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
