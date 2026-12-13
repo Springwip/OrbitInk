@@ -22,6 +22,7 @@
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitNavBar.h"
 #include "components/TouchRegistry.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -570,9 +571,105 @@ void MinimalTheme::drawCompactFileBrowserList(const GfxRenderer& renderer, Rect 
 
 void MinimalTheme::setHomeButtonHintSelection(const int selectedIndex) { homeButtonHintSelection = selectedIndex; }
 
+namespace {
+// R3 Menu (0.1.0-beta.1 report): rows like the Settings root, an icon, a title, a line
+// saying what is behind it and a chevron, one row every 76 reference px from y 149.
+constexpr int kR3MenuFirstRowTop = 149;
+constexpr int kR3MenuRowStep = 76;
+
+int r3MenuRowTop(const int row) {
+  return OrbitInkTokens::r3(kR3MenuFirstRowTop) + row * OrbitInkTokens::r3(kR3MenuRowStep);
+}
+
+struct R3MenuRow {
+  const freeink::Icon* icon;
+  StrId subtitle;
+};
+
+R3MenuRow r3MenuRow(const UIIcon icon) {
+  switch (icon) {
+    case UIIcon::Folder:
+      return {&ORBITINK_ICON(storage), StrId::STR_MENU_R3_FILES_SUB};
+    case UIIcon::Plugins:
+      return {&ORBITINK_ICON(grid), StrId::STR_MENU_R3_PLUGINS_SUB};
+    case UIIcon::Chart:
+      return {&ORBITINK_ICON(stats), StrId::STR_MENU_R3_STATS_SUB};
+    case UIIcon::BookmarkIcon:
+      return {&ORBITINK_ICON(annotations), StrId::STR_MENU_R3_SAVED_SUB};
+    case UIIcon::Transfer:
+      return {&ORBITINK_ICON(web), StrId::STR_MENU_R3_TRANSFER_SUB};
+    case UIIcon::HomeLayout:
+      return {&ORBITINK_ICON(layout), StrId::STR_MENU_R3_CUSTOMIZE_SUB};
+    case UIIcon::Library:
+      return {&ORBITINK_ICON(library), StrId::STR_NONE_OPT};
+    case UIIcon::Settings:
+      return {&ORBITINK_ICON(settings), StrId::STR_NONE_OPT};
+    default:
+      return {&ORBITINK_ICON(more), StrId::STR_NONE_OPT};
+  }
+}
+
+int r3MenuVisibleRows(const GfxRenderer& renderer) {
+  const int bottom = OrbitNavBar::top(renderer);
+  int rows = 0;
+  while (r3MenuRowTop(rows) + OrbitInkTokens::r3(kR3MenuRowStep) <= bottom) rows++;
+  return std::max(1, rows);
+}
+
+Rect r3MenuRowRect(const GfxRenderer& renderer, const int row) {
+  using namespace OrbitInkTokens;
+  return Rect{kMargin, r3MenuRowTop(row) - r3(5), renderer.getScreenWidth() - 2 * kMargin, r3(kR3MenuRowStep)};
+}
+
+void drawR3Menu(const GfxRenderer& renderer, const int buttonCount, const int selectedIndex,
+                const std::function<const char*(int index)>& buttonLabel,
+                const std::function<UIIcon(int index)>& rowIcon) {
+  using namespace OrbitInkTokens;
+  using OrbitInkUi::Align;
+  const int width = renderer.getScreenWidth();
+  OrbitInkUi::drawStatusBand(renderer);
+  OrbitInkUi::drawHeading(renderer, tr(STR_MENU), tr(STR_MENU_R3_SUBTITLE));
+  const int perPage = r3MenuVisibleRows(renderer);
+  const int first = std::clamp(selectedIndex, 0, buttonCount - 1) / perPage * perPage;
+  for (int i = first; i < std::min(buttonCount, first + perPage); ++i) {
+    const int row = i - first;
+    const int top = r3MenuRowTop(row);
+    const auto at = [top](const int reference) { return top + r3(reference) - r3(kR3MenuFirstRowTop); };
+    const R3MenuRow spec = r3MenuRow(rowIcon != nullptr ? rowIcon(i) : UIIcon::Folder);
+    drawLucideIcon(renderer, *spec.icon, r3(28), at(169));
+    const int textX = r3(70);
+    const int textWidth = r3(480) - textX;
+    const char* label = buttonLabel != nullptr ? buttonLabel(i) : "";
+    if (spec.subtitle != StrId::STR_NONE_OPT) {
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, at(149), textWidth, r3Span(149, 33)}, at(173), label,
+                           Align::Start, EpdFontFamily::BOLD);
+      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, at(184), textWidth, r3Span(184, 31)}, at(205),
+                           I18N.get(spec.subtitle));
+    } else {
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, at(149), textWidth, r3Span(149, 66)}, at(190), label,
+                           Align::Start, EpdFontFamily::BOLD);
+    }
+    drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), at(169));
+    OrbitInkUi::drawRule(renderer, kMargin, at(218), width - 2 * kMargin);
+    const Rect band = r3MenuRowRect(renderer, row);
+    TouchRegistry::getInstance().add(band, i, TouchRegistry::Item);
+    if (i == selectedIndex && !gpio.hasTouch()) {
+      renderer.drawRoundedRect(band.x - r3(4), band.y + r3(2), band.width + 2 * r3(4), band.height - r3(4), 2,
+                               kButtonRadius, true);
+    }
+  }
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home);
+}
+}  // namespace
+
 Rect MinimalTheme::buttonMenuPanelRect(const GfxRenderer& renderer, const int buttonCount) {
   if (buttonCount <= 0) {
     return Rect{0, 0, 0, 0};
+  }
+  if (OrbitInkUi::chromeApplies()) {
+    // The rows down to the navigation bar: a tap on the bar is not a tap outside the menu.
+    const int top = r3MenuRowTop(0) - OrbitInkTokens::r3(5);
+    return Rect{0, top, renderer.getScreenWidth(), renderer.getScreenHeight() - top};
   }
   return menuGrid(renderer, buttonCount).block;
 }
@@ -745,6 +842,10 @@ void MinimalTheme::drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCo
   (void)rect;
 
   if (buttonCount <= 0) {
+    return;
+  }
+  if (OrbitInkUi::chromeApplies()) {
+    drawR3Menu(renderer, buttonCount, selectedIndex, buttonLabel, rowIcon);
     return;
   }
 

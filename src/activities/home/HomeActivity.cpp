@@ -41,6 +41,8 @@
 #include "StatisticsActivity.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/OrbitInkUi.h"
+#include "components/OrbitNavBar.h"
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -186,6 +188,19 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
   HomeMenuEntries items;
   // The BookOrbit theme has no Browse or Settings hint to reach the rest, so its menu holds them too.
   const bool fullMenu = UITheme::hasBookOrbitHome();
+  // Under the OrbitInk chrome the navigation bar already holds Library, BookOrbit and
+  // Settings: the Menu lists only what the bar does not reach (0.1.0-beta.1 report).
+  if (OrbitInkUi::chromeApplies()) {
+    items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
+    if (hasPlugins) items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
+    if (hasReadingStats) items.push({tr(STR_HOME_STATS), Chart, HomeMenuAction::ReadingStats});
+    if (hasBookmarks || hasClippings) {
+      items.push({savedItemsLabel(hasBookmarks, hasClippings), BookmarkIcon, HomeMenuAction::Bookmarks});
+    }
+    items.push({tr(STR_FILE_TRANSFER), Transfer, HomeMenuAction::FileTransfer});
+    items.push({tr(STR_HOME_CUSTOMIZE), UIIcon::HomeLayout, HomeMenuAction::CustomizeHome});
+    return items;
+  }
   if (SETTINGS.isLibraryFileBrowserSwapped()) {
     items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
   } else {
@@ -1651,6 +1666,31 @@ void HomeActivity::loop() {
 
       int touchX = 0;
       int touchY = 0;
+      // OrbitInk Menu: its navigation bar works as on every top-level screen; Home closes
+      // the Menu (0.1.0-beta.1 report).
+      if (OrbitInkUi::chromeApplies() && mappedInput.wasScreenTapped(touchX, touchY) &&
+          touchY >= OrbitNavBar::top(renderer)) {
+        for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+          if (!containsPoint(OrbitNavBar::cell(renderer, i), touchX, touchY)) continue;
+          switch (static_cast<OrbitNavBar::Destination>(i)) {
+            case OrbitNavBar::Destination::Library:
+              onLibraryOpen();
+              return;
+            case OrbitNavBar::Destination::Catalog:
+              activityManager.goToBookOrbitCatalog();
+              return;
+            case OrbitNavBar::Destination::Settings:
+              onSettingsOpen();
+              return;
+            default:
+              break;
+          }
+        }
+        minimalMenuOpen = false;
+        minimalHomeNavIndex = -1;
+        requestUpdate();
+        return;
+      }
       if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
           !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
         minimalMenuOpen = false;
