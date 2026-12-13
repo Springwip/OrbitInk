@@ -202,6 +202,10 @@ jobs:
           python3 scripts/run_kosync_settings_smoke_test.py
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
 
+      - name: Test the USB companion handler
+        # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
+        run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
+
       - name: Dump server logs on failure
         if: failure()
         run: docker compose -f test/integration/docker-compose.yml logs --tail 300
