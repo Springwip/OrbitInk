@@ -6,15 +6,15 @@
 // the server's series and volume here, by the book's path; the Library build then takes them
 // over the EPUB's (server metadata first, EPUB as the fallback, never the file or folder name).
 //
-// /.crosspoint/library_series.bin: magic "LSO2", u16 count, then per book u16 path length,
-// the path, u32 file size, u8 series length, the series, u8 volume length, the volume as the
+// /.crosspoint/library_series.bin: magic "LSO3", u16 count, then per book u16 path length,
+// the path, u32 file size, u32 modification time, u8 series length, the series, u8 volume length, the volume as the
 // server wrote it ("2.5"). Every change rewrites the file through a temporary one, so a power
 // cut leaves the old or the new list. A book in no series is not listed: its EPUB decides. A
 // book whose series was taken away keeps an entry with an empty series until the next Library
 // build has read its EPUB again (the index still holds the old series), then the entry goes.
 //
-// An entry is recorded once the book is on the card and holds its size: it applies only to a
-// file of that size at that path. A book deleted on the device, from the web portal, over
+// An entry is recorded once the book is on the card and holds its size and modification
+// time: it applies only to that file at that path. A book deleted on the device, from the web portal, over
 // WebDAV or USB, and another one put at the same path later, does not inherit the series; the
 // next Library build forgets such an entry.
 //
@@ -37,8 +37,8 @@ struct SeriesOverride {
   std::string volume;
 };
 
-// Records the series and volume the source gave the book at `path`, bound to the size of the
-// file there now; an empty series takes an earlier one away. Writes nothing when nothing
+// Records the series and volume the source gave the book at `path`, bound to the size and
+// modification time of the file there now; an empty series takes an earlier one away. Writes nothing when nothing
 // changes (a book in no series that had none). Past the cap, the oldest entries go. False when
 // the book is not on the card or the file could not be written (the Library then shows the
 // EPUB's series, as before).
@@ -57,10 +57,10 @@ class SeriesOverrides {
  public:
   // False when there is no file or it cannot be read: find() then finds nothing.
   bool load();
-  // The series and volume recorded for the book of `fileSize` bytes at `path`, if any. An
+  // The series and volume recorded for the file at `path` (same size and modification time), if any. An
   // empty series: the source took the book's series away since the last build, so its EPUB
   // must be read again. An entry for another file at that path is remembered as stale.
-  bool find(const std::string& path, uint32_t fileSize, std::string& series, std::string& volume);
+  bool find(const std::string& path, uint32_t fileSize, uint32_t modified, std::string& series, std::string& volume);
   bool hasCleared() const { return hasCleared_; }
   // Path hashes of the entries find() met for another file, for pruneSeriesOverrides().
   static constexpr size_t MAX_STALE = 16;  // more wait for the next build

@@ -512,11 +512,11 @@ at a time), followed when a book is renamed or moved, read by each Library build
 
 | Bytes | Field |
 | --- | --- |
-| 4 | Magic `LSO2` (`LSO1`, without the file size, was never released and reads as damaged) |
+| 4 | Magic `LSO3` (`LSO1` and `LSO2`, without the file's full identity, were never released and read as damaged) |
 | 2 | Entry count (`uint16_t`, little-endian), at most 2048; past it the oldest entries go |
-| per entry | `uint16_t` path length (1 to 1024), the path; `uint32_t` size of the book's file when recorded; `uint8_t` series length, the series (UTF-8, at most 255 bytes); `uint8_t` volume length, the volume as the server wrote it (`"2.5"`) |
+| per entry | `uint16_t` path length (1 to 1024), the path; `uint32_t` size and `uint32_t` FAT modification time of the book's file when recorded; `uint8_t` series length, the series (UTF-8, at most 255 bytes); `uint8_t` volume length, the volume as the server wrote it (`"2.5"`) |
 
-An entry applies only to a file of the recorded size at its path: a book deleted (on the
+An entry applies only to the recorded file (same size and modification time) at its path: a book deleted (on the
 device, from the web portal, over WebDAV or USB) and another one put at the same path does not
 inherit the series, and the next Library build forgets the entry. A book in no series on the server has no entry. A book whose series the server took away keeps
 an entry with an empty series: the previous index still holds the old series, so the next

@@ -13,8 +13,8 @@ namespace {
 
 constexpr char PATH[] = "/.crosspoint/library_series.bin";
 constexpr char TMP_PATH[] = "/.crosspoint/library_series.tmp";
-// "LSO1" lists (no file size) predate 0.1.0-beta.2 and were never released: read as damaged.
-constexpr char MAGIC[4] = {'L', 'S', 'O', '2'};
+// "LSO1" (no file identity) and "LSO2" (size only) lists were never released: read as damaged.
+constexpr char MAGIC[4] = {'L', 'S', 'O', '3'};
 constexpr size_t HEADER_BYTES = sizeof(MAGIC) + sizeof(uint16_t);
 constexpr size_t MAX_PATH_BYTES = 1024;  // longer is a damaged file, not a path
 constexpr size_t MAX_TEXT_BYTES = 255;
@@ -22,6 +22,7 @@ constexpr size_t MAX_TEXT_BYTES = 255;
 struct Record {
   std::string path;
   uint32_t size = 0;
+  uint32_t modified = 0;  // the file's FAT modification time
   std::string series;
   std::string volume;
 };
@@ -41,12 +42,14 @@ bool readRecord(HalFile& file, Record& record) {
   uint8_t volumeLength = 0;
   return readExact(file, &pathLength, sizeof(pathLength)) && pathLength > 0 && pathLength <= MAX_PATH_BYTES &&
          readString(file, record.path, pathLength) && readExact(file, &record.size, sizeof(record.size)) &&
+         readExact(file, &record.modified, sizeof(record.modified)) &&
          readExact(file, &seriesLength, sizeof(seriesLength)) && readString(file, record.series, seriesLength) &&
          readExact(file, &volumeLength, sizeof(volumeLength)) && readString(file, record.volume, volumeLength);
 }
 
 size_t recordBytes(const Record& record) {
-  return sizeof(uint16_t) + record.path.size() + sizeof(uint32_t) + 1 + record.series.size() + 1 + record.volume.size();
+  return sizeof(uint16_t) + record.path.size() + 2 * sizeof(uint32_t) + 1 + record.series.size() + 1 +
+         record.volume.size();
 }
 
 bool writeRecord(HalFile& file, const Record& record) {
@@ -56,6 +59,7 @@ bool writeRecord(HalFile& file, const Record& record) {
   return file.write(&pathLength, sizeof(pathLength)) == sizeof(pathLength) &&
          file.write(record.path.data(), record.path.size()) == record.path.size() &&
          file.write(&record.size, sizeof(record.size)) == sizeof(record.size) &&
+         file.write(&record.modified, sizeof(record.modified)) == sizeof(record.modified) &&
          file.write(&seriesLength, sizeof(seriesLength)) == sizeof(seriesLength) &&
          file.write(record.series.data(), record.series.size()) == record.series.size() &&
          file.write(&volumeLength, sizeof(volumeLength)) == sizeof(volumeLength) &&
@@ -78,7 +82,7 @@ bool openList(HalFile& file, uint16_t& count) {
 }
 
 bool sameEntry(const Record& a, const Record& b) {
-  return a.size == b.size && a.series == b.series && a.volume == b.volume;
+  return a.size == b.size && a.modified == b.modified && a.series == b.series && a.volume == b.volume;
 }
 
 // What one rewrite of the list does.
@@ -208,12 +212,13 @@ std::string clip(const std::string& text) {
   return text.size() > MAX_TEXT_BYTES ? text.substr(0, MAX_TEXT_BYTES) : text;
 }
 
-// The size of the book at `path`; false when there is no such file.
-bool bookSize(const std::string& path, uint32_t& size) {
+// The size and modification time of the book at `path`; false when there is no such file.
+bool bookIdentity(const std::string& path, uint32_t& size, uint32_t& modified) {
   HalFile file = Storage.open(path.c_str(), O_RDONLY);
   if (!file) return false;
   const bool isFile = !file.isDirectory();
   size = static_cast<uint32_t>(file.fileSize());
+  modified = file.modificationTime();
   file.close();
   return isFile;
 }
@@ -232,7 +237,8 @@ bool setSeriesOverrides(const SeriesOverride* overrides, const size_t count) {
   for (size_t i = 0; i < count; ++i) {
     const SeriesOverride& entry = overrides[i];
     Record& record = records[used];
-    if (entry.path.empty() || entry.path.size() > MAX_PATH_BYTES || !bookSize(entry.path, record.size)) {
+    if (entry.path.empty() || entry.path.size() > MAX_PATH_BYTES ||
+        !bookIdentity(entry.path, record.size, record.modified)) {
       LOG_ERR("LIBSER", "No book at %s to record its series", entry.path.c_str());
       ok = false;
       continue;
@@ -295,7 +301,8 @@ bool SeriesOverrides::load() {
   return count_ > 0;
 }
 
-bool SeriesOverrides::find(const std::string& path, const uint32_t fileSize, std::string& series, std::string& volume) {
+bool SeriesOverrides::find(const std::string& path, const uint32_t fileSize, const uint32_t modified,
+                           std::string& series, std::string& volume) {
   if (count_ == 0) return false;
   const uint64_t hash = clixPathHash(path.data(), path.size());
   const Slot* end = slots_.get() + count_;
@@ -306,7 +313,7 @@ bool SeriesOverrides::find(const std::string& path, const uint32_t fileSize, std
     --slot;
     Record record;
     if (!file_.seekSet(slot->offset) || !readRecord(file_, record) || record.path != path) continue;
-    if (record.size != fileSize) {
+    if (record.size != fileSize || record.modified != modified) {
       // Another file than the one recorded (deleted, then another book put there).
       LOG_DBG("LIBSER", "Series entry for %s is for another file; ignored", path.c_str());
       if (staleCount_ < MAX_STALE) stale_[staleCount_++] = hash;

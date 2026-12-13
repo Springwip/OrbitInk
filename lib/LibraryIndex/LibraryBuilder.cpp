@@ -633,7 +633,7 @@ bool findPrior(WalkState& st, const uint64_t pathHash, uint32_t& position, uint1
   std::string sourceSeries;
   std::string sourceVolume;
   const bool hasSourceSeries =
-      st.seriesOverrides && st.seriesOverrides->find(fullPath, fileSize, sourceSeries, sourceVolume);
+      st.seriesOverrides && st.seriesOverrides->find(fullPath, fileSize, modificationTime, sourceSeries, sourceVolume);
   if (hasSourceSeries && sourceSeries.empty()) reuseMetadata = false;
   // A fold update invalidates derived sort keys, not the stored book metadata.
   const bool reuseSortKeys = reuseMetadata && st.previous->header().foldVersion == CLIX_FOLD_VERSION;

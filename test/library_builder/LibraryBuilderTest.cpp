@@ -1884,6 +1884,27 @@ TEST_F(LibraryBuilderTest, AnotherBookAtTheSamePathDoesNotInheritTheServerSeries
   EXPECT_FALSE(overrides.load()) << "the entry for the deleted book should be gone";
 }
 
+// Same size, another file: the modification time tells them apart.
+TEST_F(LibraryBuilderTest, AnotherBookOfTheSameSizeDoesNotInheritTheServerSeries) {
+  bookMetadata["/a.epub"].series = "Epub series";
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  fake::add("/a.epub", "book", 7);  // as many bytes as the recorded file, written later
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+}
+
+// The same book downloaded again (a new version, another size) is recorded again and stays in
+// its series.
+TEST_F(LibraryBuilderTest, ABookDownloadedAgainKeepsItsServerSeries) {
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  ASSERT_EQ(seriesAtPath("/a.epub"), "Server series");
+  fake::add("/a.epub", "the same book, a newer and longer version", 9);
+  ASSERT_TRUE(setSeriesOverride("/a.epub", "Server series", "1"));
+  ASSERT_TRUE(buildLibraryIndex("/", stats, true));
+  EXPECT_EQ(seriesAtPath("/a.epub"), "Server series");
+}
+
 TEST_F(LibraryBuilderTest, ServerSeriesIsOnlyRecordedForABookOnTheCard) {
   EXPECT_FALSE(setSeriesOverride("/missing.epub", "Server series", "1"));
   EXPECT_FALSE(fake::files.count("/.crosspoint/library_series.bin"));
@@ -1917,7 +1938,7 @@ TEST_F(LibraryBuilderTest, ABatchOfServerSeriesIsRecordedAtOnce) {
 
 TEST_F(LibraryBuilderTest, DamagedServerSeriesListIsIgnored) {
   bookMetadata["/a.epub"].series = "Epub series";
-  fake::add("/.crosspoint/library_series.bin", "LSO2\x05\x00\xff\xff");
+  fake::add("/.crosspoint/library_series.bin", "LSO3\x05\x00\xff\xff");
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
   // A new entry replaces the damaged list rather than failing on it.

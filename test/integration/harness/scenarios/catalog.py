@@ -290,7 +290,7 @@ def scenario_catalog_download_naming() -> None:
 # A layout that files a series' books in a folder named after it and leaves the others in
 # the download folder itself, with BookOrbit's optional segments (<...> drops out when a
 # value inside it is empty).
-SERIES_FOLDER_PATTERN = "<{series}/><{seriesIndex} - >{title}< - {subtitle}> - {authors}"
+SERIES_FOLDER_PATTERN = "<{series}/><{seriesIndex} - >{title}< - {subtitle}>< - {authors}>"
 
 
 def scenario_catalog_download_series_folders() -> None:
@@ -373,8 +373,9 @@ def scenario_catalog_download_series_folders() -> None:
 
 
 # BookOrbit's per-device templates: one for books in a series, one for the others.
-DEVICE_SERIES_PATTERN = "<{series}/><{seriesIndex} - >{title}< - {subtitle}> - {authors}"
-DEVICE_STANDALONE_PATTERN = "{title} - {authors}"
+# Authors in <...> as well: a book with none (every seeded book here) gets no dangling " -".
+DEVICE_SERIES_PATTERN = "<{series}/><{seriesIndex} - >{title}< - {subtitle}>< - {authors}>"
+DEVICE_STANDALONE_PATTERN = "{title}< - {authors}>"
 # Five template folders under /Books: one more than the Library's scan depth leaves.
 DEVICE_DEEP_SERIES_PATTERN = "Series/{series}/Volume/{seriesIndex}/Files/{title}"
 
@@ -427,10 +428,16 @@ def scenario_catalog_download_device_series_patterns() -> None:
                          {"seriesName": "Les Rois Maudits", "seriesIndex": "2.5"}, ok=(200,))
             set_device_patterns(DEVICE_SERIES_PATTERN)
 
+            # The rows are the books the device listed, by id: the first is given a series, the
+            # second must have none of its own on the server.
+            second_detail = sim.catalog_book_detail(second["id"])
+            assert not second_detail.get("seriesName"), f"the second row has a series: {second_detail}"
             in_series, standalone = device_path(first), device_path(second)
             assert in_series.startswith("Les Rois Maudits/02.5 - "), f"unexpected series path {in_series!r}"
-            assert "/" not in standalone and " - " in standalone, \
-                f"the standalone template was not applied: {standalone!r}"
+            # The account template files books in folders: no folder means the device's
+            # standalone template applied.
+            assert "/" not in standalone and standalone.startswith(second_detail["title"]) \
+                and not standalone.endswith(" -.epub"), f"the standalone template was not applied: {standalone!r}"
             download(fs, [], in_series)
             download(fs, ["15000:DOWN"], standalone)
             assert epubs(fs) == sorted([f"Books/{in_series}", f"Books/{standalone}"]), \
