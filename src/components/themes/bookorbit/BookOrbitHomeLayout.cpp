@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "AppCapabilities.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 
 namespace BookOrbitHomeLayout {
@@ -27,11 +28,17 @@ int shelfCoverWidth(const Rect& tile, const int count) {
 
 Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook) {
   Grid out;
-  out.top = kContentTop + UITheme::getTopStatusBarInset(renderer);
+  // OrbitInk chrome: the page's title sits on the shared heading line (as Library and
+  // Settings), so the tiles start under it.
+  out.top =
+      OrbitInkUi::chromeApplies() ? OrbitInkTokens::r3(104) : kContentTop + UITheme::getTopStatusBarInset(renderer);
   out.contentWidth = renderer.getScreenWidth() - 2 * kMargin;
   out.cellWidth = (out.contentWidth - (kColumns - 1) * kGap) / kColumns;
   // Touch boards keep the main navigation bar at the bottom.
-  const int bottom = renderer.getScreenHeight() - (gpio.hasTouch() ? kNavBarHeight : kContentBottomInset);
+  // Under the OrbitInk chrome the page dots sit just above the bar: the tiles stop short
+  // of them (0.1.0-beta.1 report: the dots overlapped the last tiles).
+  const int bottom = renderer.getScreenHeight() - (gpio.hasTouch() ? kNavBarHeight : kContentBottomInset) -
+                     (OrbitInkUi::chromeApplies() ? OrbitInkTokens::r3(18) : 0);
   out.height = bottom - out.top;
   out.rowHeight = (out.height - (kRowCount - 1) * kGap) / kRowCount;
   for (int row = 0; row <= kRowCount; row++) out.rowTop[row] = out.top + row * (out.rowHeight + kGap);

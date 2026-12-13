@@ -811,6 +811,25 @@ void BookOrbitHomeUi::drawNavigation(const int page) const {
   renderer.drawText(UI_10_FONT_ID, (renderer.getScreenWidth() - width) / 2, y + 7, name, true, EpdFontFamily::BOLD);
 }
 
+// OrbitInk chrome: a custom page's title on the shared heading line, as on every other
+// page (the page dots stay above the navigation bar, a layout counter goes under the
+// title); otherwise the CrossInk title row.
+void BookOrbitHomeUi::drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const int pageCount,
+                                   const int currentPage) const {
+  if (OrbitInkUi::chromeApplies()) return OrbitInkUi::drawHeading(renderer, title, nullptr, nullptr);
+  tiles.drawTitleRow(title, pageCount, currentPage);
+}
+
+void BookOrbitHomeUi::drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const char* counter) const {
+  if (OrbitInkUi::chromeApplies()) {
+    if (!counter || !counter[0]) return OrbitInkUi::drawHeading(renderer, title, nullptr, nullptr);
+    char line[96];
+    snprintf(line, sizeof(line), "%s (%s)", title, counter);
+    return OrbitInkUi::drawHeading(renderer, line, nullptr, nullptr);
+  }
+  tiles.drawTitleRow(title, counter);
+}
+
 void BookOrbitHomeUi::drawTitle(const int page) const {
   const BookOrbitHomeTiles tiles(renderer);
   const int pageCount = stops.pageCount();
@@ -818,7 +837,7 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
   char title[64];
   if (drawing()) {
     customLayoutName(drawnLayout, title, sizeof(title));
-    return tiles.drawTitleRow(title, "");
+    return drawTitleRow(tiles, title, "");
   }
   // While editing, the layout's number replaces the page dots: it shows where the layouts
   // wrap around.
@@ -830,11 +849,11 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
     char counter[12];
     snprintf(counter, sizeof(counter), "%d / %d", BookOrbitHomePages::layoutPosition(config, shown) + 1,
              BookOrbitHomePages::layoutCount(config));
-    return tiles.drawTitleRow(title, counter);
+    return drawTitleRow(tiles, title, counter);
   }
   if (page > 0) {
     pageName(page, title, sizeof(title));
-    return tiles.drawTitleRow(title, pageCount, currentPage);
+    return drawTitleRow(tiles, title, pageCount, currentPage);
   }
   const char* heading = model.hasToday ? greeting(model.today) : tr(STR_HOME);
   if (model.hasToday && model.snapshot && model.snapshot->displayName[0] != '\0') {
@@ -842,7 +861,7 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
   } else {
     snprintf(title, sizeof(title), "%s", heading);
   }
-  tiles.drawTitleRow(title, pageCount, currentPage);
+  drawTitleRow(tiles, title, pageCount, currentPage);
 }
 
 void BookOrbitHomeUi::paintPage(const int page) {
@@ -852,7 +871,11 @@ void BookOrbitHomeUi::paintPage(const int page) {
   if (editorial) {
     drawEditorialHeading();
   } else {
-    drawTopBar();
+    if (OrbitInkUi::chromeApplies()) {
+      OrbitInkUi::drawStatusBand(renderer);
+    } else {
+      drawTopBar();
+    }
     drawTitle(page);
   }
   if (drawing()) {

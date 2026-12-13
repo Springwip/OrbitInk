@@ -30,6 +30,8 @@ struct BookOrbitHomeTile;
 // and each widget draws itself in its tile (widgets/BookOrbitHomeWidget.h).
 struct StatisticsData;
 
+class BookOrbitHomeTiles;
+
 class BookOrbitHomeUi final {
  public:
   using Action = BookOrbitHomeStops::Action;
@@ -180,6 +182,8 @@ class BookOrbitHomeUi final {
   void drawEmptySlot(const BookOrbitHomeTile& tile) const;
   void drawDraft() const;
   void drawTitle(int page) const;
+  void drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, int pageCount, int currentPage) const;
+  void drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const char* counter) const;
   bool navBarShown() const;
   void drawNavBar() const;
   void drawPageDots(int y) const;
