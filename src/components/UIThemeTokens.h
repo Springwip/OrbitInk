@@ -65,6 +65,17 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   // two-line height and avoid overlapping the following item.
   if (props.labelText.maxLines > 1) props.rowHeight = std::max(props.rowHeight, tokens.rowHeight);
   if (props.rowGap < 0) props.rowGap = tokens.listRowGap;
+  if (OrbitInkUi::chromeApplies() && !props.toggleCheckbox) {
+    // OrbitInk switch (0.1.0-beta.1 field report: Settings still showed CrossInk's square
+    // switch): a fully rounded track with a round knob, inked when on.
+    using namespace OrbitInkTokens;
+    props.toggleWidth = static_cast<int16_t>(r3(44));
+    props.toggleHeight = static_cast<int16_t>(r3(24));
+    props.toggleRadius = static_cast<uint8_t>(r3(12));
+    props.toggleKnobInset = static_cast<int16_t>(r3(4));
+    props.toggleKnobRadius = static_cast<uint8_t>(r3(8));
+    props.toggleBorderWidth = 2;
+  }
   return freeink::ui::listVisibleRows(rect, props.rowHeight, props.rowGap);
 }
 

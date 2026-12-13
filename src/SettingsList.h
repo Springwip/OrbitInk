@@ -1074,6 +1074,17 @@ inline std::vector<SettingInfo> buildControlsSideButtonSettingsList(const std::v
   return settings;
 }
 
+// The OrbitInk touch chrome draws one fixed status band (clock + battery) on every screen and
+// ignores the display status bar slots, so its settings page would edit nothing: drop the row
+// there (0.1.0-beta.1 field report). Reader status bars keep their own page.
+inline void hideDisplayStatusBarUnderOrbitInkChrome(std::vector<SettingInfo>& displaySettings, const bool chrome) {
+  if (!chrome) return;
+  displaySettings.erase(
+      std::remove_if(displaySettings.begin(), displaySettings.end(),
+                     [](const SettingInfo& setting) { return setting.action == SettingAction::DisplayStatusBar; }),
+      displaySettings.end());
+}
+
 inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> displaySettings;
   displaySettings.reserve(10);

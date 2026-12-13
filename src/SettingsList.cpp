@@ -36,8 +36,8 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_DISPLAY));
   add(SettingInfo::Enum(
           StrId::STR_UI_THEME, &CrossPointSettings::uiTheme,
-          {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_LYRA, StrId::STR_BOOKORBIT}, "uiTheme",
-          StrId::STR_CAT_DISPLAY)
+          {StrId::STR_THEME_CLASSIC, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_LYRA, StrId::STR_THEME_ORBITINK},
+          "uiTheme", StrId::STR_CAT_DISPLAY)
           .withEnumRawValues({CrossPointSettings::UI_THEME::CLASSIC, CrossPointSettings::UI_THEME::MINIMAL,
                               CrossPointSettings::UI_THEME::LYRA, CrossPointSettings::UI_THEME::BOOKORBIT}));
   add(SettingInfo::Toggle(StrId::STR_SWAP_LIBRARY_FILE_BROWSER, &CrossPointSettings::swapLibraryFileBrowser,

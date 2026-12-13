@@ -35,6 +35,7 @@
 #include "SyncCheckActivity.h"
 #include "SyncHistoryActivity.h"
 #include "UpdatesR3.h"
+#include "components/OrbitInkUi.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/PluginEvents.h"
 #if CROSSINK_SCALABLE_FONTS
@@ -393,6 +394,7 @@ void SettingsActivity::rebuildSettingsLists() {
   dictionaryRegistry.refreshIfDirty();
   const auto allSettings = getSettingsList(needsFonts ? &sdFontSystem.registry() : nullptr, &dictionaryRegistry);
   displaySettings = buildGroupedDisplaySettingsList(allSettings);
+  hideDisplayStatusBarUnderOrbitInkChrome(displaySettings, OrbitInkUi::chromeApplies());
 #ifndef SIMULATOR
   if (!CrossPointSettings::fadingFixSupported()) {
     displaySettings.erase(
@@ -700,6 +702,16 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
         syncQuickResumeTimeoutForSleepScreen(sleepScreenChanged, quickResumeTimeoutChanged);
         SETTINGS.saveToFile();
         rebuildSettingsLists();
+        // A theme change can add or drop rows above this one (Display > Status bar under the
+        // OrbitInk chrome): keep the selection on the setting that was just changed.
+        if (selectedSetting.valuePtr != nullptr) {
+          for (int i = 0; i < settingsCount; ++i) {
+            if ((*currentSettings)[i].valuePtr == selectedSetting.valuePtr) {
+              selectedSettingIndex = i + 1;
+              break;
+            }
+          }
+        }
         requestUpdate();
         if (settingKeyIs(selectedSetting, "dictionary")) indexChosenDictionary();
       },

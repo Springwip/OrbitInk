@@ -129,6 +129,7 @@
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
 #include "components/HeaderDate.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
@@ -3719,6 +3720,17 @@ class SimulatorSmokeTest {
     if (std::none_of(display.begin(), display.end(),
                      [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }))
       fail("Display status bar setting is missing");
+    {
+      auto plain = display;
+      hideDisplayStatusBarUnderOrbitInkChrome(plain, false);
+      if (plain.size() != display.size()) fail("Display status bar hidden outside the OrbitInk chrome");
+      auto chrome = display;
+      hideDisplayStatusBarUnderOrbitInkChrome(chrome, true);
+      if (std::any_of(chrome.begin(), chrome.end(),
+                      [](const auto& item) { return item.action == SettingAction::DisplayStatusBar; }) ||
+          chrome.size() + 1 != display.size())
+        fail("Display status bar row still offered under the OrbitInk chrome");
+    }
     SETTINGS.fromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Display status bar migration and persistence passed");
   }
@@ -7770,7 +7782,8 @@ class SimulatorSmokeTest {
         break;
       }
       case 1: {
-        const auto settings = buildGroupedDisplaySettingsList(getSettingsList());
+        auto settings = buildGroupedDisplaySettingsList(getSettingsList());
+        hideDisplayStatusBarUnderOrbitInkChrome(settings, OrbitInkUi::chromeApplies());
         const auto it = std::find_if(settings.begin(), settings.end(), [](const auto& setting) {
           return setting.action == SettingAction::ScreenCalibration;
         });
