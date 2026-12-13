@@ -68,6 +68,13 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
   as a button is pressed, and keep it until the next tap; opened with a button, the
   BookOrbit page shows it at once.
 - The active tab of the navigation bar stays bold when French labels use the smaller size.
+- Library stacks show the author on one line and the volume counts under it, on every
+  device and in every language; the grid lines follow the font size, so nothing overlaps
+  on the Metalio.
+- A half volume reads "Tome 2,5" in French; the title order is called "Alphabetical order"
+  on every tab and in the sort list.
+- Year in reading: the grid is centred on its card and the month names no longer touch
+  its first row. The reader-only total time reads "on device" in English.
 - The simulators build the KOReader Sync screens like the device firmware, so the reading
   sync checks cover the book menu's Sync Book again.
 - The Library "All" view was empty when no book had been opened on this reader: it now
