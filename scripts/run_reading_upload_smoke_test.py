@@ -71,27 +71,52 @@ def read_stats_caught_up(fs):
     return bool(data[offset] & 0x01)
 
 
-def expected_book_order(log):
-    """Document ids of first.epub and second.EPUB in the order the sync visits them.
+def walked_book_order(log):
+    """Document ids of first.epub and second.EPUB in the order the sync walked them.
 
-    The sync walks the EPUB caches, which ReadingUploadSmokeTest.cpp creates for
-    first.epub then second.EPUB. For the default and reverse simulator orders that
-    order is known in advance; a shuffled order is read from the device's own log
-    of the walk, never from what the test server received.
+    Read from the device's own log of the walk (one progress lookup per book),
+    never from what the test server received. The walk follows the listing of
+    /read, where first.epub and the sub/ folder (holding second.EPUB) sit side by
+    side; the simulator's FAT slot table sets that order and
+    CROSSINK_SIM_DIR_ORDER changes it.
     """
     first = hashlib.md5(b'first.epub').hexdigest()
     second = hashlib.md5(b'second.EPUB').hexdigest()
-    order = os.environ.get('CROSSINK_SIM_DIR_ORDER', '')
-    if order == '':
-        return [first, second]
-    if order == 'reverse':
-        return [second, first]
     walked = []
     for doc in re.findall(r'\[KOSync\] Getting progress: \S*/syncs/progress/([0-9a-f]{32})', log):
         if doc in (first, second) and doc not in walked:
             walked.append(doc)
     assert len(walked) == 2, ('walk order not in the log', walked)
     return walked
+
+
+def record_walk(mode, walked, log):
+    """Prints the walk (and the simulator's slot trace) and keeps it for --check-walk-log."""
+    names = {hashlib.md5(b'first.epub').hexdigest(): 'first.epub', hashlib.md5(b'second.EPUB').hexdigest(): 'second.EPUB'}
+    order = os.environ.get('CROSSINK_SIM_DIR_ORDER', '') or 'default'
+    print(f'walk {mode} [{order}]: ' + ', '.join(names[doc] for doc in walked))
+    for line in log.splitlines():
+        if line.startswith('[SIMDIR]') and line.rstrip().split('/read/')[-1].split()[0] in ('first.epub', 'sub'):
+            print('  ' + line)
+    path = os.environ.get('CROSSINK_SMOKE_WALK_LOG')
+    if path:
+        with open(path, 'a') as out:
+            out.write(json.dumps({'order': order, 'mode': mode, 'walk': walked}) + '\n')
+
+
+def check_walk_log(path):
+    """The reversed listing must walk the books in the opposite order, mode by mode."""
+    walks = {}
+    for line in Path(path).read_text().splitlines():
+        entry = json.loads(line)
+        walks.setdefault(entry['mode'], {})[entry['order']] = entry['walk']
+    checked = 0
+    for mode, by_order in sorted(walks.items()):
+        if 'default' in by_order and 'reverse' in by_order:
+            assert by_order['reverse'] == by_order['default'][::-1], (mode, by_order)
+            checked += 1
+    assert checked, ('no mode ran in both default and reverse order', walks)
+    print(f'PASS: reverse listing walked the opposite order in {checked} modes')
 
 
 def read_progress_snapshot(fs, name='progress-result.json'):
@@ -104,7 +129,12 @@ def main():
     parser.add_argument('--program', type=Path, default=ROOT / '.pio/build/eego-a4-simulator/program')
     parser.add_argument('--mode', action='append', help='Run only the named scenarios (repeatable)')
     parser.add_argument('--touch', action='store_true', help='Include the touch Back check (requires a touch simulator)')
+    parser.add_argument('--check-walk-log', type=Path,
+                        help='Only check a CROSSINK_SMOKE_WALK_LOG file: reverse runs walked the opposite order')
     args = parser.parse_args()
+    if args.check_walk_log:
+        check_walk_log(args.check_walk_log)
+        return
     requests = []
     second = []  # requests after the harness starts a second sync
     gets = []
@@ -217,7 +247,7 @@ def main():
                 status = 401
             if mode == 'unsupported' and self.path.startswith('/api/v1/'):
                 status = 404
-            if mode == 'counter-unsupported' and self.path.startswith('/api/v1/stats/counters/'):
+            if mode.startswith('counter-unsupported') and self.path.startswith('/api/v1/stats/counters/'):
                 status = 404
             if mode == 'folder-global-failure' and self.path == '/api/v1/stats/counters/global':
                 status = 500
@@ -244,7 +274,7 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        modes = ['clippings-download', 'folder-download', 'ok', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
+        modes = ['clippings-download', 'folder-download', 'ok', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'counter-unsupported-twice', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
         if args.touch:
             modes += ['folder-done-touch']
         modes += ['folder-done-confirm']
@@ -294,7 +324,8 @@ def main():
                     env['CROSSINK_READING_TEST_XTC'] = '1'
                 if mode in ('stats-entry', 'stats-twice'):
                     env['CROSSINK_READING_TEST_STATS_ENTRY'] = '1'
-                if mode in ('stats-twice', 'clippings-twice', 'feed-twice', 'feed-parked', 'feed-batch-404', 'feed-batch-500'):
+                if mode in ('stats-twice', 'clippings-twice', 'feed-twice', 'feed-parked', 'feed-batch-404', 'feed-batch-500',
+                            'counter-unsupported-twice'):
                     env['CROSSINK_READING_TEST_TWICE'] = '1'
                 if mode.startswith('feed-'):
                     env['CROSSINK_READING_TEST_FEED'] = '1'
@@ -547,7 +578,8 @@ def main():
                     # slots): every book reached up to and including first.epub sends its
                     # stats, then the clipping 404 stops all extras.
                     first_doc = hashlib.md5(b'first.epub').hexdigest()
-                    order = expected_book_order(log)
+                    order = walked_book_order(log)
+                    record_walk(mode, order, log)
                     assert len(globals_sent) == 1 and [body['document'] for body in progress] == order, requests
                     reached = order[:order.index(first_doc) + 1]
                     assert [item['document'] for body in stats for item in body['items']] == reached, requests
@@ -556,24 +588,40 @@ def main():
                     assert api[-1].startswith('/api/v1/clippings/'), requests
                     assert 'Finished: synced=2 skipped=1 failed=0' in log, log[-10000:]
                     assert 'Extras: global=3 stats=0 statsFailed=0 clippings=0 clippingsFailed=0' in log, log[-10000:]
-                elif mode == 'counter-unsupported':
+                elif mode in ('counter-unsupported', 'counter-unsupported-twice'):
                     # Missing counter routes leave capability unknown. Progress continues
                     # and the separately supported clipping route remains available.
+                    # counter-unsupported-twice then runs Sync Reading Stats with the
+                    # counters still missing: its requests follow the first sync's.
+                    second_run = next((i for i, (path, _) in enumerate(requests)
+                                       if path == '/api/v1/stats/counters/global' and i > 0), len(requests))
+                    first_run = requests[:second_run]
+                    stats = [body for path, body in first_run if path == '/api/v1/stats/counters/books']
+                    globals_sent = [body for path, body in first_run if path == '/api/v1/stats/counters/global']
                     assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 2 and len(clippings) == 1, requests
                     # first.epub's accepted clipping confirms the server. A counters 404 after
                     # that is a server failure (the book stays queued); one before it, while
                     # support is still unknown, is "unsupported" (also kept queued). So the
                     # failure count follows folder order, which a FAT card does not fix.
                     first_doc = hashlib.md5(b'first.epub').hexdigest()
-                    order = expected_book_order(log)
+                    order = walked_book_order(log)
+                    record_walk(mode, order, log)
                     assert [item['document'] for body in stats for item in body['items']] == order, requests
                     failed_after = 1 if order[0] == first_doc else 0
                     assert f'Finished: synced=2 skipped=1 failed={failed_after}' in log, log[-10000:]
                     assert (f'Extras: global=3 stats=0 statsFailed={failed_after} clippings=1 clippingsFailed=0'
                             in log), log[-10000:]
                     # Either way no book's stats were accepted, so none may be lost: the stats
-                    # catch-up stays open and the next sync sends both books again.
+                    # catch-up stays open...
                     assert not read_stats_caught_up(fs), ('stats catch-up closed', order, log[-6000:])
+                    if mode == 'counter-unsupported-twice':
+                        # ...and the next sync sends each of the two books again, once.
+                        assert 'Starting second sync' in log, log[-10000:]
+                        again = [item['document'] for path, body in requests[second_run:]
+                                 if path == '/api/v1/stats/counters/books' for item in body['items']]
+                        assert sorted(again) == sorted(order), (again, requests[second_run:])
+                        assert not any(path == '/syncs/progress' or path.startswith('/api/v1/clippings/')
+                                       for path, _ in requests[second_run:]), requests[second_run:]
                 else:
                     assert len(progress) == (1 if mode in ('folder-mixed', 'folder-equal', 'folder-ask') else 2), requests
                     assert all(0 < body['percentage'] < 1 and body['progress'] for body in progress)

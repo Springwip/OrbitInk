@@ -79,13 +79,14 @@ uint16_t runningPartitionChipId() { return 0xFFFF; }
 # birth time, then name; CROSSINK_SIM_DIR_ORDER=reverse or shuffle:<seed> orders
 # them otherwise, so tests can check that sync results do not depend on order.
 HALFILE_FAT_ORDER = """\
-  // FAT-like slot table (OrbitInk patch_simulator_package.py).
+  // FAT-like slot table v2 (OrbitInk patch_simulator_package.py).
   std::vector<std::string> fatOrder;
   size_t fatNext = 0;
   bool fatLoaded = false;
   bool fatFailed = false;
 
-  static void birthTime(const std::string &p, long long &sec, long &nsec) {
+  // Returns the clock used: "btime", or "ctime" where the filesystem has none.
+  static const char *birthTime(const std::string &p, long long &sec, long &nsec) {
     sec = 0;
     nsec = 0;
 #if defined(__APPLE__)
@@ -94,16 +95,21 @@ HALFILE_FAT_ORDER = """\
       sec = st.st_birthtimespec.tv_sec;
       nsec = st.st_birthtimespec.tv_nsec;
     }
+    return "btime";
 #elif defined(__linux__) && defined(STATX_BTIME)
     struct statx sx;
     if (::statx(AT_FDCWD, p.c_str(), AT_SYMLINK_NOFOLLOW, STATX_BTIME | STATX_CTIME, &sx) == 0) {
-      const auto &t = (sx.stx_mask & STATX_BTIME) ? sx.stx_btime : sx.stx_ctime;
+      const bool btime = (sx.stx_mask & STATX_BTIME) && sx.stx_btime.tv_sec;
+      const auto &t = btime ? sx.stx_btime : sx.stx_ctime;
       sec = t.tv_sec;
       nsec = t.tv_nsec;
+      return btime ? "btime" : "ctime";
     }
+    return "none";
 #else
     struct stat st;
     if (::stat(p.c_str(), &st) == 0) sec = st.st_ctime;
+    return "ctime";
 #endif
   }
 
@@ -115,12 +121,15 @@ HALFILE_FAT_ORDER = """\
       std::string name;
     };
     std::vector<Item> items;
+    const bool trace = std::getenv("CROSSINK_SIM_DIR_ORDER_LOG");
     for (auto &name : names) {
       std::string child = dirPath;
       if (child.back() != '/') child += '/';
       child += name;
       Item item{0, 0, std::move(name)};
-      birthTime(child, item.sec, item.nsec);
+      const char *clock = birthTime(child, item.sec, item.nsec);
+      if (trace)
+        std::fprintf(stderr, "[SIMDIR] new %s %s=%lld.%09ld\\n", child.c_str(), clock, item.sec, item.nsec);
       items.push_back(std::move(item));
     }
     std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
@@ -165,14 +174,19 @@ HALFILE_FAT_ORDER = """\
     std::lock_guard<std::mutex> guard(slotsLock);
     auto &slots = slotsByDir[path];
     std::vector<std::string> fresh;
+    const bool trace = std::getenv("CROSSINK_SIM_DIR_ORDER_LOG");
     for (auto &slot : slots)
-      if (!slot.empty() && std::find(present.begin(), present.end(), slot) == present.end()) slot.clear();
+      if (!slot.empty() && std::find(present.begin(), present.end(), slot) == present.end()) {
+        if (trace) std::fprintf(stderr, "[SIMDIR] freed %s/%s\\n", path.c_str(), slot.c_str());
+        slot.clear();
+      }
     for (const auto &name : present)
       if (std::find(slots.begin(), slots.end(), name) == slots.end()) fresh.push_back(name);
     orderNewEntries(path, fresh);
     size_t freeSlot = 0;
     for (auto &name : fresh) {
       while (freeSlot < slots.size() && !slots[freeSlot].empty()) ++freeSlot;
+      if (trace) std::fprintf(stderr, "[SIMDIR] slot %s/%s = %zu\\n", path.c_str(), name.c_str(), freeSlot);
       if (freeSlot < slots.size())
         slots[freeSlot] = std::move(name);
       else
@@ -220,34 +234,48 @@ def replace_all(text: str, pairs) -> str:
     return text
 
 
-# 21f789b's first version of step 9 (a birth-time snapshot per rewind) carried this
-# marker. A package patched by it has no anchors left for the slot table, so it is
-# taken back out first; a clone that was patched then needs no reinstall.
-OLD_FAT_ORDER_MARKER = "  // FAT-like listing order (OrbitInk patch_simulator_package.py).\n"
-OLD_FAT_ORDER_PAIRS = (
+# Earlier versions of step 9, newest first: (marker, pairs that undo its edits).
+# A package patched by one of them lacks the anchors the current step needs, so
+# that version is taken back out first; a clone patched then needs no reinstall.
+_STOCK_PAIRS = (
     ("      if (!impl->nextEntryName())\n        return false;\n",
      "      if (!readdir(impl->dir))\n        return false;\n"),
     ("    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n    impl->fatLoaded = false;\n",
      "    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n"),
     ("    const char *entryName = impl->nextEntryName();\n    if (!entryName) {\n      if (impl->fatFailed) {\n",
      "    errno = 0;\n    struct dirent *entry = readdir(impl->dir);\n    if (!entry) {\n      if (errno != 0) {\n"),
-    ("    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration",
-     "    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n      continue; // raw iteration"),
     ("    childFsPath += entryName;\n", "    childFsPath += entry->d_name;\n"),
+)
+OLD_FAT_ORDER_VERSIONS = (
+    # ceb0275..a5f002a: slot table without the CROSSINK_SIM_DIR_ORDER_LOG trace.
+    ("  // FAT-like slot table (OrbitInk patch_simulator_package.py).\n", _STOCK_PAIRS + (
+        ("    if (!*entryName || strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n"
+         "      continue; // raw iteration",
+         "    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n"
+         "      continue; // raw iteration"),
+        ("#include <map>\n#include <mutex>\n#include <vector>\n", "#include <vector>\n"),
+    )),
+    # 21f789b: birth-time snapshot per rewind.
+    ("  // FAT-like listing order (OrbitInk patch_simulator_package.py).\n", _STOCK_PAIRS + (
+        ("    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration",
+         "    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n"
+         "      continue; // raw iteration"),
+    )),
 )
 
 
 def remove_old_fat_order(text: str) -> str:
-    """Undo 21f789b's step 9 so the current one can apply to the stock layout."""
-    start = text.find(OLD_FAT_ORDER_MARKER)
-    if start < 0:
-        return text
-    end = text.find("  bool isDir() const { return dir != nullptr; }\n", start)
-    if end < 0:
-        raise SystemExit("old FAT-order patch found but its end is missing; reinstall the "
-                         "package (rm -rf .pio/libdeps/<env>/simulator; pio pkg install -e <env>)")
-    return replace_all(text[:start] + text[end:], OLD_FAT_ORDER_PAIRS)
-
+    """Undo an earlier step 9 so the current one applies to the stock layout."""
+    for marker, pairs in OLD_FAT_ORDER_VERSIONS:
+        start = text.find(marker)
+        if start < 0:
+            continue
+        end = text.find("  bool isDir() const { return dir != nullptr; }\n", start)
+        if end < 0:
+            raise SystemExit("old FAT-order patch found but its end is missing; reinstall the "
+                             "package (rm -rf .pio/libdeps/<env>/simulator; pio pkg install -e <env>)")
+        return replace_all(text[:start] + text[end:], pairs)
+    return text
 
 def patch_env(env: str) -> None:
     src = ROOT / ".pio" / "libdeps" / env / "simulator" / "src"
@@ -410,7 +438,7 @@ def patch_env(env: str) -> None:
         changed.append("HalDisplay::controllerIdle")
 
     # 9. Directory walks in FAT-like creation order (see HALFILE_FAT_ORDER).
-    if patch(src / "HalStorage.cpp", "FAT-like slot table", lambda t: replace_all(remove_old_fat_order(t), (
+    if patch(src / "HalStorage.cpp", "FAT-like slot table v2", lambda t: replace_all(remove_old_fat_order(t), (
             ("  bool isDir() const { return dir != nullptr; }\n",
              HALFILE_FAT_ORDER + "  bool isDir() const { return dir != nullptr; }\n"),
             ("      if (!readdir(impl->dir))\n        return false;\n",
