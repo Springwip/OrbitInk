@@ -13,7 +13,7 @@ performances, autonomie, interface, capacités de l'appareil, maintenance.
   compilés et liés, jamais essayés.
 - ✅ Galerie des écrans BookOrbit connectés, du lecteur et du dictionnaire, capturée au simulateur en local le
   11 décembre 2026, avant l'interface R3. Cette galerie et son script (`scripts/metalio_readme_gallery.py`) sont
-  conservés par le tag `v0.1.0-beta.1` ; les captures actuelles sont celles de l'interface R3 du README.
+  conservés par le tag `archive/beta` (commit b22ec18 de la 0.1.0-beta.1) ; les captures actuelles sont celles de l'interface R3 du README.
 - ⬜ Une galerie Metalio produite par la CI (serveur BookOrbit de test).
 
 ## Étape 2 — Appareil reçu (début 2027)

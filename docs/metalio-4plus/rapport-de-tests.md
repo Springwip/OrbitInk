@@ -32,7 +32,7 @@ BookOrbit, explorateur de fichiers, bibliothèque, menu Transferts, Réglages, p
 - ✅ Écrans connectés à BookOrbit capturés (11 décembre 2026) par `scripts/metalio_readme_gallery.py`, contre un
   serveur BookOrbit jetable (Docker) : accueil BookOrbit synchronisé, bibliothèque, statistiques, lecture,
   dictionnaire, catalogue distant, personnalisation de l'accueil, réglages. 8 écrans sur 8, avec l'interface
-  d'avant R3. Ces captures et leur script sont conservés par le tag `v0.1.0-beta.1`
+  d'avant R3. Ces captures et leur script sont conservés par le tag `archive/beta` (commit b22ec18 de la 0.1.0-beta.1)
   (`docs/images/metalio-4plus/`, `scripts/metalio_readme_gallery.py`).
 
 ## Test de fumée du simulateur (`scripts/run_simulator_smoke_test.py`)
