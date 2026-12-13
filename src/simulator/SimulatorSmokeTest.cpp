@@ -144,6 +144,22 @@ extern MappedInputManager mappedInputManager;
 extern bool dispatchButtonShortcut(const ButtonShortcutController::Result& result);
 extern CrossPointSettings::SHORT_PWRBTN getPowerButtonAction();
 
+// Settings files no longer carry a theme: every load comes back on OrbitInk. Most of this
+// flow still renders through the theme it set in memory (Lyra), so its settings round
+// trips keep that theme; verifyThemeDefaultsAndUseLyra() checks the real load behaviour.
+static bool smokeFromJson(JsonVariantConst doc, const bool importingCrossPoint = false) {
+  const uint8_t theme = SETTINGS.uiTheme;
+  const bool loaded = SETTINGS.fromJson(doc, importingCrossPoint);
+  SETTINGS.uiTheme = theme;
+  return loaded;
+}
+static bool smokeLoadSettings() {
+  const uint8_t theme = SETTINGS.uiTheme;
+  const bool loaded = SETTINGS.loadFromFile();
+  SETTINGS.uiTheme = theme;
+  return loaded;
+}
+
 // Use a detached reader so these boundary checks cannot race its render task.
 struct EpubReaderCompletionSmokeTest {
   static std::optional<uint32_t> statusAnchor;
@@ -510,7 +526,7 @@ struct ReaderDrawerLayoutSmokeTest {
       SETTINGS.textDarkness = level;
       valid &= SETTINGS.saveToFile();
       SETTINGS.textDarkness = 255;
-      SETTINGS.loadFromFile();
+      smokeLoadSettings();
       valid &= SETTINGS.textDarkness == level;
     }
     EpubReaderDrawerActivity drawer(renderer, mappedInputManager, {}, nullptr, 0.0f, 0, 0, false, false, false, false,
@@ -589,7 +605,7 @@ struct ReaderDrawerLayoutSmokeTest {
     }
     renderer.setRenderMode(GfxRenderer::BW);
     renderer.removeFont(bitmapId);
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     valid &= SETTINGS.saveToFile();
     return valid;
   }
@@ -853,7 +869,7 @@ struct ReaderDrawerLayoutSmokeTest {
         JsonDocument legacy;
         legacy["imageRendering"] = rendering;
         legacy["imageGrayscale"] = grayscale;
-        SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+        smokeFromJson(legacy.as<JsonVariantConst>());
         valid &= images->valueGetter() == ImageDisplayMode::selected(rendering, grayscale);
         JsonDocument saved;
         SETTINGS.toJson(saved);
@@ -861,7 +877,7 @@ struct ReaderDrawerLayoutSmokeTest {
         valid &= SETTINGS.saveToFile();
         SETTINGS.imageRendering = 0;
         SETTINGS.imageGrayscale = 1;
-        SETTINGS.loadFromFile();
+        smokeLoadSettings();
         valid &= SETTINGS.imageRendering == rendering && SETTINGS.imageGrayscale == grayscale;
       }
     }
@@ -914,7 +930,7 @@ struct ReaderDrawerLayoutSmokeTest {
       capture("image-display-reader");
       drawer.onExit();
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     valid &= SETTINGS.saveToFile();
     return valid;
   }
@@ -1215,7 +1231,7 @@ struct StatusBarFeatureSmokeTest {
           !choose(editor, mappedInputManager.hasTouchHardware() ? chapterIndex : chapterIndex + 1, lock))
         return false;
       editor.onExit();
-      if (!SETTINGS.loadFromFile() ||
+      if (!smokeLoadSettings() ||
           SETTINGS.readerStatusBar(position).slots[0] != ReaderStatusBarItem::ChapterProgressPercentage)
         return false;
       // Compare actual glyph pixels against the existing book-percentage formatter.
@@ -1291,7 +1307,7 @@ struct StatusBarFeatureSmokeTest {
     editor.render(std::move(lock));
     capture("centered-settings-middle-dot");
     editor.onExit();
-    if (!SETTINGS.loadFromFile()) return false;
+    if (!smokeLoadSettings()) return false;
     const auto saved = SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom);
     SETTINGS.setReaderStatusBar(ReaderStatusBarPosition::Bottom, original);
     SETTINGS.saveToFile();
@@ -3026,7 +3042,7 @@ class SimulatorSmokeTest {
             !controller.updateUpDown(4, false, false, action, false).consumeInput)
           fail("Recovery chord repeated or leaked a button release");
         SETTINGS.disableReaderTouchscreen = 1;
-        if (!SETTINGS.loadFromFile() || SETTINGS.disableReaderTouchscreen)
+        if (!smokeLoadSettings() || SETTINGS.disableReaderTouchscreen)
           fail("Recovered touch setting did not survive a reload");
       }
     }
@@ -3338,7 +3354,7 @@ class SimulatorSmokeTest {
       old["longPressButtonBehavior"] = legacyMode;
       old["pageTurnGesture"] = C::SWIPE_ONLY;
       old["previousPageGesture"] = C::INVERTED_TAP;
-      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      smokeFromJson(old.as<JsonVariantConst>());
       const uint8_t left = legacyMode == C::CHAPTER_SKIP         ? C::SIDE_PREVIOUS_CHAPTER
                            : legacyMode == C::FONT_SIZE_CHANGE   ? C::SIDE_DECREASE_FONT
                            : legacyMode == C::ORIENTATION_FLIP   ? C::SIDE_ROTATE_FLIP
@@ -3354,14 +3370,14 @@ class SimulatorSmokeTest {
           SETTINGS.previousPageGesture != C::INVERTED_TAP)
         fail("Legacy front/touch migration failed");
       old["frontButtonLeftLong"] = C::LIBRARY;
-      SETTINGS.fromJson(old.as<JsonVariantConst>());
+      smokeFromJson(old.as<JsonVariantConst>());
       if (SETTINGS.frontButtonLeftLong != C::LIBRARY || SETTINGS.frontButtonRightLong != right)
         fail("Partial front migration replaced explicit choice");
       JsonDocument saved;
       SETTINGS.toJson(saved);
       if (!saved["touchReaderControls"].isNull() || !saved["longPressButtonBehavior"].isNull())
         fail("Retired settings exported again");
-      SETTINGS.fromJson(saved.as<JsonVariantConst>());
+      smokeFromJson(saved.as<JsonVariantConst>());
       if (SETTINGS.frontButtonLeftLong != C::LIBRARY || SETTINGS.frontButtonRightLong != right)
         fail("Front assignments did not survive round trip");
     }
@@ -3514,7 +3530,7 @@ class SimulatorSmokeTest {
         SETTINGS.pageTurnGesture != C::TAP_AND_SWIPE)
       fail("Cannot restore page gestures");
     mappedInputManager.setReaderMode(false);
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Gesture shortcut migration, catalogs, gates, front releases and lock checks passed");
   }
 
@@ -3584,7 +3600,7 @@ class SimulatorSmokeTest {
     SETTINGS.toJson(original);
     const auto orientation = renderer.getOrientation();
     if (!StatusBarFeatureSmokeTest::tapRouting()) fail("Reader status-bar tap routing failed");
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     renderer.setOrientation(orientation);
     SETTINGS.pageTurnGesture = savedNext;
     SETTINGS.previousPageGesture = savedPrevious;
@@ -3602,7 +3618,7 @@ class SimulatorSmokeTest {
       legacy.set(original);
       legacy.remove("displayStatusBar");
       legacy["showClockOutsideReader"] = clock;
-      SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+      smokeFromJson(legacy.as<JsonVariantConst>());
       if (SETTINGS.displayStatusBar.slots[0] != (clock ? ReaderStatusBarItem::Clock : ReaderStatusBarItem::Empty) ||
           SETTINGS.displayStatusBar.slots[2] != ReaderStatusBarItem::Battery)
         fail("Display clock migration failed");
@@ -3618,7 +3634,7 @@ class SimulatorSmokeTest {
       legacy["readerStatusBars"]["top"].remove("battery");
       legacy["readerStatusBars"]["bottom"].remove("battery");
       legacy["hideBatteryPercentage"] = hide;
-      SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+      smokeFromJson(legacy.as<JsonVariantConst>());
       if (SETTINGS.topReaderStatusBar.batteryStyle != expectedReader[hide] ||
           SETTINGS.bottomReaderStatusBar.batteryStyle != expectedReader[hide] ||
           SETTINGS.displayStatusBar.batteryStyle != expectedDisplay[hide])
@@ -3626,12 +3642,12 @@ class SimulatorSmokeTest {
       JsonDocument migrated;
       SETTINGS.toJson(migrated);
       migrated["hideBatteryPercentage"] = 0;  // A stale legacy key must not override saved styles.
-      SETTINGS.fromJson(migrated.as<JsonVariantConst>());
+      smokeFromJson(migrated.as<JsonVariantConst>());
       if (SETTINGS.bottomReaderStatusBar.batteryStyle != expectedReader[hide] ||
           SETTINGS.displayStatusBar.batteryStyle != expectedDisplay[hide])
         fail("Battery style did not survive a save round trip for hideBatteryPercentage=%u", hide);
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     SETTINGS.displayStatusBar.slots = {ReaderStatusBarItem::Date, ReaderStatusBarItem::Clock,
                                        ReaderStatusBarItem::Empty};
     SETTINGS.topReaderStatusBar.slots[ReaderStatusBarConfig::CENTER] = ReaderStatusBarItem::Clock;
@@ -3640,7 +3656,7 @@ class SimulatorSmokeTest {
     SETTINGS.toJson(saved);
     if (!saved["showClockOutsideReader"].isNull()) fail("Obsolete clock setting was saved");
     SETTINGS.displayStatusBar = DisplayStatusBarConfig{};
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.displayStatusBar.slots[0] != ReaderStatusBarItem::Date ||
         SETTINGS.displayStatusBar.slots[1] != ReaderStatusBarItem::Clock ||
         SETTINGS.displayStatusBar.slots[2] != ReaderStatusBarItem::Empty)
@@ -3664,7 +3680,7 @@ class SimulatorSmokeTest {
           chrome.size() + 1 != display.size())
         fail("Display status bar row still offered under the OrbitInk chrome");
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     LOG_INF("SMOKE", "Display status bar migration and persistence passed");
   }
 
@@ -3953,7 +3969,7 @@ class SimulatorSmokeTest {
         }
       }
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     input.setReaderMode(false);
     input.setMenuMode(true);
     SETTINGS.frontButtonOrientationAware = C::FRONT_ORIENTATION_AWARE_OFF;
@@ -4105,7 +4121,7 @@ class SimulatorSmokeTest {
       }
     }
     // Slider value direction is independent of menu row direction and reader preferences.
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     SETTINGS.frontButtonBack = HalGPIO::BTN_BACK;
     SETTINGS.frontButtonConfirm = HalGPIO::BTN_CONFIRM;
     SETTINGS.frontButtonLeft = HalGPIO::BTN_LEFT;
@@ -4241,7 +4257,7 @@ class SimulatorSmokeTest {
         drawer.onExit();
       }
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     renderer.setOrientation(savedOrientation);
     ButtonNavigator::setMappedInputManager(mappedInputManager);
     gpio.beginFrame();
@@ -4296,7 +4312,7 @@ class SimulatorSmokeTest {
       JsonDocument saved;
       SETTINGS.toJson(saved);
       SETTINGS.quickActionSlots[0] = CrossPointSettings::IGNORE;
-      SETTINGS.fromJson(saved.as<JsonVariantConst>());
+      smokeFromJson(saved.as<JsonVariantConst>());
       if (SETTINGS.quickActionSlots[0] != CrossPointSettings::ROTATE_FLIP)
         fail("Rotate Page 180 Quick Action did not survive reload");
     }
@@ -4313,7 +4329,7 @@ class SimulatorSmokeTest {
       JsonDocument saved;
       SETTINGS.toJson(saved);
       SETTINGS.*setting.valuePtr = 255;
-      SETTINGS.fromJson(saved.as<JsonVariantConst>());
+      smokeFromJson(saved.as<JsonVariantConst>());
       if (SETTINGS.*setting.valuePtr != raw) fail("Rotate Page 180 did not reload: %s", setting.key);
     };
     // Home uses the same shared catalog on hardware with a Home key.
@@ -4411,7 +4427,7 @@ class SimulatorSmokeTest {
           fail("Raw Rotate shortcut failed");
       }
     }
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     ReaderUtils::applyOrientation(renderer, SETTINGS.orientation);
     LOG_INF("SMOKE", "Simulator smoke test passed: Rotate Page 180 shortcut pickers and EPUB/TXT handlers");
   }
@@ -4429,22 +4445,22 @@ class SimulatorSmokeTest {
 
     for (const uint8_t power : WifiTransmitPower::TRANSMIT_POWER_LEVELS) {
       saved["wifiTransmitPower"] = power;
-      if (!SETTINGS.fromJson(saved.as<JsonVariantConst>()) || SETTINGS.wifiTransmitPower != power ||
+      if (!smokeFromJson(saved.as<JsonVariantConst>()) || SETTINGS.wifiTransmitPower != power ||
           WifiTransmitPower::getLimit() != power)
         fail("Wi-Fi transmit power did not survive JSON import");
       if (!SETTINGS.saveToFile()) fail("Cannot save Wi-Fi transmit power");
       SETTINGS.wifiTransmitPower = 255;
       WifiTransmitPower::setLimit(0);
-      if (!SETTINGS.loadFromFile() || SETTINGS.wifiTransmitPower != power || WifiTransmitPower::getLimit() != power)
+      if (!smokeLoadSettings() || SETTINGS.wifiTransmitPower != power || WifiTransmitPower::getLimit() != power)
         fail("Wi-Fi transmit power did not survive a settings reload");
     }
     saved.remove("wifiTransmitPower");
     SETTINGS.wifiTransmitPower = 34;
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.wifiTransmitPower != 0 || WifiTransmitPower::getLimit() != 0)
       fail("Old settings must leave Wi-Fi transmit power at Default");
     saved["wifiTransmitPower"] = 255;
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.wifiTransmitPower != 0 || WifiTransmitPower::getLimit() != 0)
       fail("Invalid Wi-Fi transmit power did not fall back to Default");
 
@@ -4482,12 +4498,12 @@ class SimulatorSmokeTest {
     if (editor.simulatorOptionPopupActive() || SETTINGS.wifiTransmitPower != 34 || WifiTransmitPower::getLimit() != 34)
       fail("Wi-Fi power picker did not select 8.5 dBm");
     SETTINGS.wifiTransmitPower = 0;
-    if (!SETTINGS.loadFromFile() || SETTINGS.wifiTransmitPower != 34)
+    if (!smokeLoadSettings() || SETTINGS.wifiTransmitPower != 34)
       fail("Wi-Fi power picker did not persist its selection");
     editor.render(std::move(lock));
     captureStatusBarScreen("wifi-power-selected");
     editor.onExit();
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     if (!SETTINGS.saveToFile()) fail("Cannot restore Wi-Fi power test settings");
     LOG_INF("SMOKE", "Simulator smoke test passed: Wi-Fi transmit power defaults, validation, persistence and picker");
   }
@@ -4527,7 +4543,7 @@ class SimulatorSmokeTest {
       SETTINGS.shortPwrBtn = CrossPointSettings::READING_STATS;
       JsonDocument disabled;
       SETTINGS.toJson(disabled);
-      SETTINGS.fromJson(disabled.as<JsonVariantConst>());
+      smokeFromJson(disabled.as<JsonVariantConst>());
       if (SETTINGS.shortPwrBtn != CrossPointSettings::READING_STATS)
         fail("Disabled stats tracking discarded a persisted shortcut");
       const auto hidden = getSettingsList();
@@ -4581,19 +4597,19 @@ class SimulatorSmokeTest {
     for (const uint8_t sensitivity :
          {TiltSensitivity::LOW_SENSITIVITY, TiltSensitivity::NORMAL, TiltSensitivity::HIGH_SENSITIVITY}) {
       sensitivitySettings["tiltSensitivity"] = sensitivity;
-      SETTINGS.fromJson(sensitivitySettings.as<JsonVariantConst>());
+      smokeFromJson(sensitivitySettings.as<JsonVariantConst>());
       if (SETTINGS.tiltSensitivity != sensitivity) fail("Tilt sensitivity JSON import changed a valid value");
       if (!SETTINGS.saveToFile()) fail("Cannot save tilt sensitivity");
       SETTINGS.tiltSensitivity = 255;
-      if (!SETTINGS.loadFromFile() || SETTINGS.tiltSensitivity != sensitivity)
+      if (!smokeLoadSettings() || SETTINGS.tiltSensitivity != sensitivity)
         fail("Tilt sensitivity did not survive disk reload");
     }
     sensitivitySettings.remove("tiltSensitivity");
-    SETTINGS.fromJson(sensitivitySettings.as<JsonVariantConst>());
+    smokeFromJson(sensitivitySettings.as<JsonVariantConst>());
     if (SETTINGS.tiltSensitivity != TiltSensitivity::NORMAL) fail("Old settings must restore Normal tilt sensitivity");
     sensitivitySettings["tiltSensitivity"] = 255;
     SETTINGS.tiltSensitivity = TiltSensitivity::HIGH_SENSITIVITY;
-    SETTINGS.fromJson(sensitivitySettings.as<JsonVariantConst>());
+    smokeFromJson(sensitivitySettings.as<JsonVariantConst>());
     if (SETTINGS.tiltSensitivity != TiltSensitivity::NORMAL) fail("Invalid tilt sensitivity must fall back to Normal");
     if (!QuickActions::supportsTiltPageTurn()) {
       SETTINGS.tiltPageTurn = 1;
@@ -4603,10 +4619,10 @@ class SimulatorSmokeTest {
       SETTINGS.tiltPageTurn = 0;
       SETTINGS.tiltPageTurnDirection = 0;
       SETTINGS.tiltNextPageOnly = 0;
-      if (!SETTINGS.loadFromFile() || SETTINGS.tiltPageTurn != 1 || SETTINGS.tiltPageTurnDirection != 2 ||
+      if (!smokeLoadSettings() || SETTINGS.tiltPageTurn != 1 || SETTINGS.tiltPageTurnDirection != 2 ||
           SETTINGS.tiltNextPageOnly != 1)
         fail("Failed IMU probe lost saved tilt settings");
-      SETTINGS.fromJson(original.as<JsonVariantConst>());
+      smokeFromJson(original.as<JsonVariantConst>());
       if (!SETTINGS.saveToFile()) fail("Cannot restore tilt settings after persistence check");
       LOG_INF("SMOKE", "Simulator smoke test passed: tilt settings persist and remain hidden without a gyroscope");
       return;
@@ -4616,17 +4632,17 @@ class SimulatorSmokeTest {
     SETTINGS.tiltNextPageOnly = 1;
     if (!SETTINGS.saveToFile()) fail("Cannot save tilt preference");
     SETTINGS.tiltNextPageOnly = 0;
-    if (!SETTINGS.loadFromFile() || SETTINGS.tiltNextPageOnly != 1) fail("Tilt preference did not reload from disk");
+    if (!smokeLoadSettings() || SETTINGS.tiltNextPageOnly != 1) fail("Tilt preference did not reload from disk");
     JsonDocument saved;
     SETTINGS.toJson(saved);
     SETTINGS.tiltNextPageOnly = 0;
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.tiltNextPageOnly != 1) fail("Tilt preference did not survive JSON export/import");
     saved.remove("tiltNextPageOnly");
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.tiltNextPageOnly != 0) fail("Old settings export must restore bidirectional tilt");
     saved["tiltNextPageOnly"] = 255;
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.tiltNextPageOnly != 0) fail("Invalid tilt preference did not fall back to Off");
 
     // Activate the actual Controls row, then reload its saved value.
@@ -4654,8 +4670,7 @@ class SimulatorSmokeTest {
     editor.render(std::move(lock));
     captureStatusBarScreen("tilt-next-page-only-on");
     SETTINGS.tiltNextPageOnly = 0;
-    if (!SETTINGS.loadFromFile() || SETTINGS.tiltNextPageOnly != 1)
-      fail("Controls row did not persist tilt preference");
+    if (!smokeLoadSettings() || SETTINGS.tiltNextPageOnly != 1) fail("Controls row did not persist tilt preference");
     // Exercise the real sensitivity picker and its persisted selection.
     press(mappedInputManager.menuButton(MappedInputManager::Button::Up));
     press(MappedInputManager::Button::Confirm);
@@ -4671,10 +4686,10 @@ class SimulatorSmokeTest {
     editor.render(std::move(lock));
     captureStatusBarScreen("tilt-sensitivity-high");
     SETTINGS.tiltSensitivity = TiltSensitivity::NORMAL;
-    if (!SETTINGS.loadFromFile() || SETTINGS.tiltSensitivity != TiltSensitivity::HIGH_SENSITIVITY)
+    if (!smokeLoadSettings() || SETTINGS.tiltSensitivity != TiltSensitivity::HIGH_SENSITIVITY)
       fail("Tilt sensitivity picker did not persist High");
     editor.onExit();
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     if (!SETTINGS.saveToFile()) fail("Cannot restore tilt test settings");
     LOG_INF("SMOKE", "Simulator smoke test passed: tilt settings order, device toggle, disk and JSON persistence");
   }
@@ -4688,7 +4703,7 @@ class SimulatorSmokeTest {
     SETTINGS.toJson(navigationOriginal);
     SETTINGS.menuNavigation = CrossPointSettings::MENU_NAV_DIRECTIONAL;
     JsonDocument legacyNavigation;
-    SETTINGS.fromJson(legacyNavigation.as<JsonVariantConst>());
+    smokeFromJson(legacyNavigation.as<JsonVariantConst>());
     if (SETTINGS.menuNavigation != CrossPointSettings::MENU_NAV_DIRECTIONAL)
       fail("Missing menu navigation must preserve the Directional default");
     for (const uint8_t mode : {CrossPointSettings::MENU_NAV_DIRECTIONAL, CrossPointSettings::MENU_NAV_CLASSIC}) {
@@ -4697,15 +4712,15 @@ class SimulatorSmokeTest {
       SETTINGS.toJson(saved);
       if (saved["menuNavigation"].as<uint8_t>() != mode) fail("Menu navigation missing from settings JSON");
       SETTINGS.menuNavigation = 255;
-      SETTINGS.fromJson(saved.as<JsonVariantConst>());
+      smokeFromJson(saved.as<JsonVariantConst>());
       if (SETTINGS.menuNavigation != mode) fail("Menu navigation JSON round trip failed");
     }
     SETTINGS.menuNavigation = CrossPointSettings::MENU_NAV_DIRECTIONAL;
     legacyNavigation["menuNavigation"] = 255;
-    SETTINGS.fromJson(legacyNavigation.as<JsonVariantConst>());
+    smokeFromJson(legacyNavigation.as<JsonVariantConst>());
     if (SETTINGS.menuNavigation != CrossPointSettings::MENU_NAV_DIRECTIONAL)
       fail("Invalid menu navigation must preserve the default");
-    SETTINGS.fromJson(navigationOriginal.as<JsonVariantConst>());
+    smokeFromJson(navigationOriginal.as<JsonVariantConst>());
     const auto gestures = buildControlsTapsGesturesSettingsList(all);
     if (gpio.hasTouch()) {
       if (hasSettingByName(all, StrId::STR_TOUCH_READER_CONTROLS)) fail("Retired touch setting still visible");
@@ -4763,7 +4778,7 @@ class SimulatorSmokeTest {
       editor.render(std::move(editorLock));
       captureStatusBarScreen("front-button-shortcuts");
       editor.onExit();
-      SETTINGS.fromJson(beforeEditor.as<JsonVariantConst>());
+      smokeFromJson(beforeEditor.as<JsonVariantConst>());
     } else if (!gestures.empty()) {
       fail("Touch gestures exposed on a button-only device");
     }
@@ -4785,24 +4800,24 @@ class SimulatorSmokeTest {
       for (uint8_t spacing = 0; spacing <= CrossPointSettings::MAX_WORD_SPACING; ++spacing) {
         JsonDocument savedSpacing;
         savedSpacing["wordSpacing"] = spacing;
-        SETTINGS.fromJson(savedSpacing.as<JsonVariantConst>(), importingCrossPoint);
+        smokeFromJson(savedSpacing.as<JsonVariantConst>(), importingCrossPoint);
         if (SETTINGS.wordSpacing != spacing) fail("CrossInk word spacing changed during settings load");
       }
     }
     JsonDocument crossPointSpacing;
     crossPointSpacing["wordSpacing"] = 100;
-    SETTINGS.fromJson(crossPointSpacing.as<JsonVariantConst>(), true);
+    smokeFromJson(crossPointSpacing.as<JsonVariantConst>(), true);
     if (SETTINGS.wordSpacing != 0) fail("CrossPoint normal word spacing did not migrate to level 0");
     JsonDocument migratedSpacing;
     SETTINGS.toJson(migratedSpacing);
     SETTINGS.wordSpacing = 4;
-    SETTINGS.fromJson(migratedSpacing.as<JsonVariantConst>());
+    smokeFromJson(migratedSpacing.as<JsonVariantConst>());
     if (SETTINGS.wordSpacing != 0) fail("Migrated word spacing did not survive reload");
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     for (uint8_t mode = 0; mode <= CrossPointSettings::PAGE_TURN_GESTURE_DISABLED; ++mode) {
       JsonDocument legacy;
       legacy["pageTurnGesture"] = mode;
-      SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+      smokeFromJson(legacy.as<JsonVariantConst>());
       if (SETTINGS.pageTurnGesture != mode || SETTINGS.previousPageGesture != mode) {
         fail("Legacy page gesture migration mismatch");
       }
@@ -4813,7 +4828,7 @@ class SimulatorSmokeTest {
       JsonDocument crosspoint;
       crosspoint["touchReaderControls"] = mode;
       crosspoint["disableReaderTouchscreen"] = 1;
-      SETTINGS.fromJson(crosspoint.as<JsonVariantConst>(), true);
+      smokeFromJson(crosspoint.as<JsonVariantConst>(), true);
       if (SETTINGS.disableReaderTouchscreen || SETTINGS.disablePageTurnGestures ||
           SETTINGS.pageTurnGesture != importedGestures[mode] ||
           SETTINGS.previousPageGesture != importedGestures[mode]) {
@@ -4824,7 +4839,7 @@ class SimulatorSmokeTest {
       SETTINGS.disableReaderTouchscreen = 1;
       SETTINGS.pageTurnGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
       SETTINGS.previousPageGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
-      SETTINGS.fromJson(migrated.as<JsonVariantConst>());
+      smokeFromJson(migrated.as<JsonVariantConst>());
       if (SETTINGS.disableReaderTouchscreen || SETTINGS.disablePageTurnGestures ||
           SETTINGS.pageTurnGesture != importedGestures[mode] ||
           SETTINGS.previousPageGesture != importedGestures[mode]) {
@@ -4835,11 +4850,11 @@ class SimulatorSmokeTest {
     JsonDocument locked;
     locked["touchReaderControls"] = 1;
     locked["disableReaderTouchscreen"] = 1;
-    SETTINGS.fromJson(locked.as<JsonVariantConst>());
+    smokeFromJson(locked.as<JsonVariantConst>());
     if (!SETTINGS.disableReaderTouchscreen) fail("CrossInk touch lock was lost");
     locked["pageTurnGesture"] = CrossPointSettings::TAP_ONLY;
     locked["previousPageGesture"] = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
-    SETTINGS.fromJson(locked.as<JsonVariantConst>(), true);
+    smokeFromJson(locked.as<JsonVariantConst>(), true);
     if (!SETTINGS.disableReaderTouchscreen || SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::PAGE_TURN_GESTURE_DISABLED) {
       fail("Legacy CrossInk gesture settings were treated as CrossPoint");
@@ -4853,7 +4868,7 @@ class SimulatorSmokeTest {
     SETTINGS.previousPageGesture = CrossPointSettings::TAP_AND_SWIPE;
     SETTINGS.customBootscreenEnabled = 1;
     SETTINGS.tapToHideStatusBar = 1;
-    SETTINGS.fromJson(saved.as<JsonVariantConst>());
+    smokeFromJson(saved.as<JsonVariantConst>());
     if (SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY || SETTINGS.customBootscreenEnabled ||
         SETTINGS.tapToHideStatusBar) {
@@ -4893,7 +4908,7 @@ class SimulatorSmokeTest {
     SETTINGS.disableReaderTouchscreen = 1;
     SETTINGS.pageTurnGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
     SETTINGS.previousPageGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
-    if (!SETTINGS.loadFromFile() || SETTINGS.disableReaderTouchscreen ||
+    if (!smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY || SETTINGS.wordSpacing != 4) {
       fail("CrossInk settings file did not take precedence over CrossPoint settings");
@@ -4902,7 +4917,7 @@ class SimulatorSmokeTest {
     // A corrupt CrossInk file still blocks the foreign fallback. It is safer
     // to leave settings unchanged than to silently import CrossPoint values.
     if (!Storage.writeFile(crossInkSettingsPath, "{")) fail("Could not corrupt CrossInk settings test fixture");
-    if (SETTINGS.loadFromFile() || SETTINGS.disableReaderTouchscreen ||
+    if (smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY) {
       fail("Corrupt CrossInk settings fell through to CrossPoint settings");
@@ -4916,7 +4931,7 @@ class SimulatorSmokeTest {
     SETTINGS.disableReaderTouchscreen = 1;
     SETTINGS.pageTurnGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
     SETTINGS.previousPageGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
-    if (!SETTINGS.loadFromFile() || SETTINGS.disableReaderTouchscreen ||
+    if (!smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY || !Storage.exists(crossInkSettingsPath) ||
         Storage.exists(CROSSINK_SETTINGS_FILE_BAK) || SETTINGS.wordSpacing != 4) {
@@ -4924,11 +4939,11 @@ class SimulatorSmokeTest {
     }
 
     if (!Storage.remove(crossInkSettingsPath)) fail("Could not remove CrossInk settings migration fixture");
-    if (!SETTINGS.loadFromFile() || SETTINGS.wordSpacing != 0 || !Storage.exists(crossInkSettingsPath)) {
+    if (!smokeLoadSettings() || SETTINGS.wordSpacing != 0 || !Storage.exists(crossInkSettingsPath)) {
       fail("CrossPoint word spacing file migration failed");
     }
     SETTINGS.wordSpacing = 4;
-    if (!SETTINGS.loadFromFile() || SETTINGS.wordSpacing != 0) {
+    if (!smokeLoadSettings() || SETTINGS.wordSpacing != 0) {
       fail("Migrated word spacing was not saved to CrossInk settings");
     }
     LOG_INF("SMOKE", "CrossPoint word spacing migration and CrossInk spacing preservation passed");
@@ -4965,7 +4980,7 @@ class SimulatorSmokeTest {
     SETTINGS.recentBooksView = CrossPointSettings::RECENT_BOOKS_LIST;
     SETTINGS.libraryShowMarkdown = 1;
     SETTINGS.libraryHideFinishedBooks = 0;
-    SETTINGS.fromJson(librarySaved.as<JsonVariantConst>());
+    smokeFromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.librarySortMethod != 3 || SETTINGS.librarySortDescending || !SETTINGS.libraryListExpanded ||
         SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_GRID || SETTINGS.libraryShowMarkdown ||
         !SETTINGS.libraryHideFinishedBooks) {
@@ -4975,17 +4990,17 @@ class SimulatorSmokeTest {
     librarySaved["libraryShowTxt"] = 2;
     librarySaved["libraryHideFinishedBooks"] = 3;
     librarySaved["recentBooksView"] = 2;
-    SETTINGS.fromJson(librarySaved.as<JsonVariantConst>());
+    smokeFromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.librarySortMethod != 3 || SETTINGS.libraryShowTxt != 1 || !SETTINGS.libraryHideFinishedBooks ||
         SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_LIST) {
       fail("Invalid Library settings were not rejected");
     }
     librarySaved.remove("recentBooksView");
     SETTINGS.recentBooksView = CrossPointSettings::RECENT_BOOKS_GRID;
-    SETTINGS.fromJson(librarySaved.as<JsonVariantConst>());
+    smokeFromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_LIST)
       fail("Missing Recently Opened view did not default to List");
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
   }
 
   static void verifyUpDownShortcutAvailability() {
@@ -5089,14 +5104,14 @@ class SimulatorSmokeTest {
       SETTINGS.quickActionSlots[0] = action;
       JsonDocument roundTrip;
       SETTINGS.toJson(roundTrip);
-      SETTINGS.fromJson(savedNavigationSettings.as<JsonVariantConst>());
-      SETTINGS.fromJson(roundTrip.as<JsonVariantConst>());
+      smokeFromJson(savedNavigationSettings.as<JsonVariantConst>());
+      smokeFromJson(roundTrip.as<JsonVariantConst>());
       if (SETTINGS.shortPwrBtn != action || SETTINGS.longPwrBtn != action || SETTINGS.powerChordAction != chord ||
           SETTINGS.sideButtonUpLong != action || SETTINGS.longPressMenuAction != longPress ||
           SETTINGS.longPressBackAction != longPress || SETTINGS.quickActionSlots[0] != action)
         fail("Navigation assignments did not survive settings reload");
     }
-    SETTINGS.fromJson(savedNavigationSettings.as<JsonVariantConst>());
+    smokeFromJson(savedNavigationSettings.as<JsonVariantConst>());
     for (const auto action :
          {CrossPointSettings::TWO_FINGER_SWIPE_BACK_HOME, CrossPointSettings::TWO_FINGER_SWIPE_HOME_READER}) {
       if (!CrossPointSettings::isTwoFingerSwipeActionAvailable(action, false, false))
@@ -5106,13 +5121,13 @@ class SimulatorSmokeTest {
         if (gpio.supportsMultiTouch()) SETTINGS.twoFingerSwipeUp = action;
         JsonDocument swipeRoundTrip;
         SETTINGS.toJson(swipeRoundTrip);
-        SETTINGS.fromJson(savedNavigationSettings.as<JsonVariantConst>());
-        SETTINGS.fromJson(swipeRoundTrip.as<JsonVariantConst>());
+        smokeFromJson(savedNavigationSettings.as<JsonVariantConst>());
+        smokeFromJson(swipeRoundTrip.as<JsonVariantConst>());
         if (SETTINGS.leftEdgeUp != action || (gpio.supportsMultiTouch() && SETTINGS.twoFingerSwipeUp != action))
           fail("Navigation swipe did not survive settings reload");
       }
     }
-    SETTINGS.fromJson(savedNavigationSettings.as<JsonVariantConst>());
+    smokeFromJson(savedNavigationSettings.as<JsonVariantConst>());
     if (gpio.hasHomeKey()) {
       const auto homeSettings = buildControlsHomeButtonSettingsList(allSettings);
       for (const char* key : {"homeButtonTapAction", "homeButtonDoubleTapAction", "homeButtonLongPressAction"}) {
@@ -5127,7 +5142,7 @@ class SimulatorSmokeTest {
         JsonDocument homeRoundTrip;
         SETTINGS.toJson(homeRoundTrip);
         SETTINGS.*field = CrossPointSettings::IGNORE;
-        SETTINGS.fromJson(homeRoundTrip.as<JsonVariantConst>());
+        smokeFromJson(homeRoundTrip.as<JsonVariantConst>());
         if (SETTINGS.*field != CrossPointSettings::HOME_READER) {
           fail("Home/Reader Home-button assignment did not survive settings reload");
         }
@@ -5145,7 +5160,7 @@ class SimulatorSmokeTest {
     SETTINGS.shortPwrBtn = CrossPointSettings::IGNORE;
     SETTINGS.powerChordAction = CrossPointSettings::CHORD_DISABLED;
     SETTINGS.quickActionSlots[0] = CrossPointSettings::IGNORE;
-    SETTINGS.fromJson(shortcutRoundTrip.as<JsonVariantConst>());
+    smokeFromJson(shortcutRoundTrip.as<JsonVariantConst>());
     if (SETTINGS.shortPwrBtn != CrossPointSettings::HOME_READER ||
         SETTINGS.powerChordAction != CrossPointSettings::CHORD_HOME_READER ||
         SETTINGS.quickActionSlots[0] != CrossPointSettings::HOME_READER) {
@@ -5180,7 +5195,7 @@ class SimulatorSmokeTest {
       legacyFork["longPwrBtn"] = 33;
       legacyFork["powerChordAction"] = 31;
       legacyFork["longPressMenuAction"] = 24;
-      SETTINGS.fromJson(legacyFork.as<JsonVariantConst>());
+      smokeFromJson(legacyFork.as<JsonVariantConst>());
       if (SETTINGS.longPwrBtn != CrossPointSettings::BOOKORBIT_SYNC ||
           SETTINGS.powerChordAction != CrossPointSettings::CHORD_BOOKORBIT_SYNC ||
           SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC) {
@@ -5197,7 +5212,7 @@ class SimulatorSmokeTest {
       v2Fork["powerChordAction"] = 33;
       v2Fork["longPressMenuAction"] = 25;
       v2Fork["quickActionSlots"][0] = 37;
-      SETTINGS.fromJson(v2Fork.as<JsonVariantConst>());
+      smokeFromJson(v2Fork.as<JsonVariantConst>());
       if (SETTINGS.longPwrBtn != CrossPointSettings::BOOKORBIT_SYNC ||
           SETTINGS.sideButtonUpShort != CrossPointSettings::BOOKORBIT_SYNC ||
           SETTINGS.powerChordAction != CrossPointSettings::CHORD_BOOKORBIT_SYNC ||
@@ -5212,13 +5227,13 @@ class SimulatorSmokeTest {
       upstream["shortPwrBtn"] = 37;
       upstream["powerChordAction"] = 31;
       upstream["longPressMenuAction"] = 24;
-      SETTINGS.fromJson(upstream.as<JsonVariantConst>());
+      smokeFromJson(upstream.as<JsonVariantConst>());
       if (SETTINGS.longPwrBtn != CrossPointSettings::LIBRARY || SETTINGS.shortPwrBtn != CrossPointSettings::BACK_HOME ||
           SETTINGS.powerChordAction != CrossPointSettings::CHORD_LIBRARY ||
           SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_LIBRARY) {
         fail("Library and Back Home shortcuts saved by upstream were mistaken for BookOrbit Sync");
       }
-      SETTINGS.fromJson(current.as<JsonVariantConst>());
+      smokeFromJson(current.as<JsonVariantConst>());
     }
     if (!gpio.hasTouch() &&
         std::find(chordSetting->enumRawValues.begin(), chordSetting->enumRawValues.end(),
@@ -5396,7 +5411,7 @@ class SimulatorSmokeTest {
     chapterSettings["longPressMenuAction"] = CrossPointSettings::LONG_MENU_SELECT_CHAPTER;
     chapterSettings["longPressBackAction"] = CrossPointSettings::LONG_MENU_SELECT_CHAPTER;
     chapterSettings["quickActionSlots"][0] = CrossPointSettings::SELECT_CHAPTER;
-    SETTINGS.fromJson(chapterSettings.as<JsonVariantConst>());
+    smokeFromJson(chapterSettings.as<JsonVariantConst>());
     if (SETTINGS.shortPwrBtn != CrossPointSettings::SELECT_CHAPTER ||
         SETTINGS.longPwrBtn != CrossPointSettings::SELECT_CHAPTER ||
         SETTINGS.powerChordAction != CrossPointSettings::CHORD_SELECT_CHAPTER ||
@@ -5405,7 +5420,7 @@ class SimulatorSmokeTest {
         SETTINGS.quickActionSlots[0] != CrossPointSettings::SELECT_CHAPTER) {
       fail("Select Chapter settings did not survive reload");
     }
-    SETTINGS.fromJson(originalChapterSettings.as<JsonVariantConst>());
+    smokeFromJson(originalChapterSettings.as<JsonVariantConst>());
 
     const uint8_t savedTrackReadingStats = SETTINGS.trackReadingStats;
     SETTINGS.trackReadingStats = 0;
@@ -5432,7 +5447,7 @@ class SimulatorSmokeTest {
     }
     legacy["sideButtonLayout"] = CrossPointSettings::NEXT_PREV;
     legacy["sideButtonLongPress"] = CrossPointSettings::SIDE_LONG_CHAPTER_SKIP;
-    SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+    smokeFromJson(legacy.as<JsonVariantConst>());
     if (SETTINGS.sideButtonUpShort != CrossPointSettings::PAGE_TURN ||
         SETTINGS.sideButtonDownShort != CrossPointSettings::PREVIOUS_PAGE ||
         SETTINGS.sideButtonUpLong != CrossPointSettings::SIDE_NEXT_CHAPTER ||
@@ -5441,7 +5456,7 @@ class SimulatorSmokeTest {
 
     legacy["sideButtonLayout"] = CrossPointSettings::SIDE_BUTTONS_DISABLED;
     legacy["sideButtonLongPress"] = CrossPointSettings::SIDE_LONG_FONT_SIZE;
-    SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+    smokeFromJson(legacy.as<JsonVariantConst>());
     if (SETTINGS.sideButtonUpShort != CrossPointSettings::IGNORE ||
         SETTINGS.sideButtonDownShort != CrossPointSettings::IGNORE ||
         SETTINGS.sideButtonUpLong != CrossPointSettings::SIDE_INCREASE_FONT ||
@@ -5449,12 +5464,12 @@ class SimulatorSmokeTest {
       fail("Disabled layout with font hold migration failed");
 
     legacy["sideButtonUpShort"] = CrossPointSettings::LIBRARY;
-    SETTINGS.fromJson(legacy.as<JsonVariantConst>());
+    smokeFromJson(legacy.as<JsonVariantConst>());
     if (SETTINGS.sideButtonUpShort != CrossPointSettings::LIBRARY ||
         SETTINGS.sideButtonDownShort != CrossPointSettings::IGNORE)
       fail("Partially migrated side-button choices were overwritten");
 
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     const auto sideSettings = buildControlsSideButtonSettingsList(getSettingsList());
     const size_t expected = 7 + (deviceSupportsSideButtonChord(gpio) ? 1u : 0u);
     if (sideSettings.size() != expected) fail("Side-button menu row count mismatch");
@@ -5819,7 +5834,7 @@ class SimulatorSmokeTest {
           SETTINGS.topReaderStatusBar.hidden = false;
           SETTINGS.bottomReaderStatusBar.hidden = false;
           SETTINGS.displayStatusBarTextSize = 0;
-          if (!SETTINGS.loadFromFile()) fail("Cannot reload status bar feature settings");
+          if (!smokeLoadSettings()) fail("Cannot reload status bar feature settings");
           if (SETTINGS.topReaderStatusBar.hidden != bool(mask & 1) ||
               SETTINGS.bottomReaderStatusBar.hidden != bool(mask & 2) ||
               SETTINGS.topReaderStatusBar.slots != topSlots || SETTINGS.bottomReaderStatusBar.slots != bottomSlots ||
@@ -5862,12 +5877,12 @@ class SimulatorSmokeTest {
     JsonDocument invalid;
     SETTINGS.toJson(invalid);
     invalid["displayStatusBarTextSize"] = 99;
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
+    smokeFromJson(invalid.as<JsonVariantConst>());
     if (SETTINGS.displayStatusBarTextSize != 0) fail("Invalid global status size accepted");
     invalid.remove("displayStatusBarTextSize");
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
+    smokeFromJson(invalid.as<JsonVariantConst>());
     if (SETTINGS.displayStatusBarTextSize != 0) fail("Old settings did not default global size to Small");
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     renderer.setOrientation(originalOrientation);
     UITheme::getInstance().reload();
     renderer.clearScreen();
@@ -5908,7 +5923,7 @@ class SimulatorSmokeTest {
         JsonDocument saved;
         SETTINGS.toJson(saved);
         SETTINGS.statusBarTextSize = 0;
-        SETTINGS.fromJson(saved.as<JsonVariantConst>());
+        smokeFromJson(saved.as<JsonVariantConst>());
         if (SETTINGS.statusBarTextSize != size) fail("Status bar text size did not survive settings round trip");
         const int height = UITheme::getReaderStatusBarTextHeight(renderer);
         if (height <= previousHeight) fail("Larger status bar text did not reserve more reading space");
@@ -5957,12 +5972,12 @@ class SimulatorSmokeTest {
     SETTINGS.toJson(invalid);
     invalid["statusBarTextSize"] = 99;
     SETTINGS.statusBarTextSize = 0;
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
+    smokeFromJson(invalid.as<JsonVariantConst>());
     if (SETTINGS.statusBarTextSize != 0) fail("Invalid status bar text size was not rejected");
     invalid.remove("statusBarTextSize");
-    SETTINGS.fromJson(invalid.as<JsonVariantConst>());
+    smokeFromJson(invalid.as<JsonVariantConst>());
     if (SETTINGS.statusBarTextSize != 0) fail("Legacy settings did not retain Small status bar text");
-    SETTINGS.fromJson(original.as<JsonVariantConst>());
+    smokeFromJson(original.as<JsonVariantConst>());
     renderer.setOrientation(originalOrientation);
     renderer.clearScreen();
     LOG_INF("SMOKE", "Status bar text sizes, persistence, empty bars, auto-turn and crowded layout passed");
@@ -6263,10 +6278,13 @@ class SimulatorSmokeTest {
 
   // Bitter ships as an SD pack (/fonts/Bitter/). The runner installs it; this
   // check removes, damages and restores it to prove the Lexend Deca fallback.
-  // Fresh installs start on the OrbitInk (BookOrbit) theme and removed themes load as it;
-  // the rest of this flow was written for the former Lyra default, so it then uses Lyra.
+  // OrbitInk is the only theme a device can be on: fresh installs start on it, and every
+  // stored theme (Classic, Lyra, Minimal, or one removed earlier) loads as it. The rest of
+  // this flow still renders through Lyra, set in memory only, until the remaining theme
+  // classes are merged into OrbitInk.
   void verifyThemeDefaultsAndUseLyra() {
     constexpr char marker[] = "/.crosspoint/smoke-theme-default.done";
+    constexpr char settingsPath[] = "/.crosspoint/crossink-settings.json";
     if (!Storage.exists(marker)) {
       if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
         fail("Fresh settings did not default to the OrbitInk theme (%u)", static_cast<unsigned>(SETTINGS.uiTheme));
@@ -6274,36 +6292,47 @@ class SimulatorSmokeTest {
     }
     JsonDocument saved;
     SETTINGS.toJson(saved);
-    for (uint8_t value = 0; value < CrossPointSettings::UI_THEME_COUNT; ++value) {
+    if (!saved["uiTheme"].isNull()) fail("Settings still save a theme choice");
+    for (uint8_t value = 0; value < CrossPointSettings::UI_THEME_COUNT + 2; ++value) {
       JsonDocument doc;
       doc.set(saved);
       doc["uiTheme"] = value;
+      SETTINGS.uiTheme = CrossPointSettings::LYRA;
       SETTINGS.fromJson(doc.as<JsonVariantConst>());
-      const uint8_t expected = CrossPointSettings::isRetiredUiTheme(value) ? CrossPointSettings::BOOKORBIT : value;
-      if (SETTINGS.uiTheme != expected)
-        fail("Stored theme %u loaded as %u, expected %u", static_cast<unsigned>(value),
-             static_cast<unsigned>(SETTINGS.uiTheme), static_cast<unsigned>(expected));
+      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
+        fail("Stored theme %u loaded as %u, expected OrbitInk", static_cast<unsigned>(value),
+             static_cast<unsigned>(SETTINGS.uiTheme));
     }
     SETTINGS.fromJson(saved.as<JsonVariantConst>());
-    // Full load path: a settings file left by a build with Lyra Carousel moves
-    // to OrbitInk, is saved again, and the carousel snapshots are deleted.
-    {
+    // Full load path: a settings file left by a build with Lyra Carousel moves to OrbitInk,
+    // is saved again without the theme, and the carousel snapshots are deleted; one left
+    // on Lyra moves to OrbitInk too.
+    for (const uint8_t storedTheme : {static_cast<uint8_t>(4), static_cast<uint8_t>(CrossPointSettings::LYRA)}) {
       RenderLock lock;
       const char* caches[] = {"/.crosspoint/home_carousel_cache_0.bin", "/.crosspoint/home_carousel_cache_2.bin",
                               "/.crosspoint/home_carousel_cache.tmp"};
-      for (const char* path : caches)
-        if (!Storage.writeFile(path, "frame")) fail("Cannot write carousel cache fixture %s", path);
-      SETTINGS.uiTheme = 4;  // Former Lyra Carousel value.
-      if (!SETTINGS.saveToFile()) fail("Cannot save settings with a removed theme");
+      const bool carousel = storedTheme == 4;  // Former Lyra Carousel value.
+      if (carousel) {
+        for (const char* path : caches)
+          if (!Storage.writeFile(path, "frame")) fail("Cannot write carousel cache fixture %s", path);
+      }
+      JsonDocument doc;
+      doc.set(saved);
+      doc["uiTheme"] = storedTheme;
+      std::string json;
+      serializeJson(doc, json);
+      if (!Storage.writeFile(settingsPath, json.c_str())) fail("Cannot write settings with theme %u", storedTheme);
       SETTINGS.uiTheme = CrossPointSettings::LYRA;
-      if (!SETTINGS.loadFromFile()) fail("Settings with a removed theme did not load");
+      if (!SETTINGS.loadFromFile()) fail("Settings with theme %u did not load", storedTheme);
       if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
-        fail("Removed theme file loaded as %u, expected OrbitInk", static_cast<unsigned>(SETTINGS.uiTheme));
-      for (const char* path : caches)
-        if (Storage.exists(path)) fail("Carousel cache %s survived the theme migration", path);
-      SETTINGS.uiTheme = 0;
-      if (!SETTINGS.loadFromFile() || SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
-        fail("Migrated theme was not saved back to the settings file");
+        fail("Theme %u file loaded as %u, expected OrbitInk", storedTheme, static_cast<unsigned>(SETTINGS.uiTheme));
+      if (carousel) {
+        for (const char* path : caches)
+          if (Storage.exists(path)) fail("Carousel cache %s survived the theme migration", path);
+      }
+      JsonDocument reloaded;
+      if (deserializeJson(reloaded, Storage.readFile(settingsPath).c_str()) || !reloaded["uiTheme"].isNull())
+        fail("Theme %u was not dropped from the settings file", storedTheme);
     }
     {
       RenderLock lock;
@@ -7146,7 +7175,7 @@ class SimulatorSmokeTest {
         SETTINGS.toJson(saved);
         saved["filenameFallbackFont"] = std::string(family);  // own bytes before mutating the settings buffer
         SETTINGS.filenameFallbackFont[0] = '\0';
-        SETTINGS.fromJson(saved.as<JsonVariantConst>());
+        smokeFromJson(saved.as<JsonVariantConst>());
         if (std::strcmp(SETTINGS.filenameFallbackFont, family) != 0) fail("Filename JSON round trip failed");
         captureStatusBarScreen("filename-device-selected");
         Storage.mkdir("/books/日本語");
@@ -10730,7 +10759,7 @@ class SimulatorSmokeTest {
               SETTINGS.ruledLines = level;
               if (!SETTINGS.saveToFile()) fail("Cannot save ruled lines");
               SETTINGS.ruledLines = 255;
-              SETTINGS.loadFromFile();
+              smokeLoadSettings();
               if (SETTINGS.ruledLines != level) fail("Ruled line setting did not persist");
             }
             if (reader->requestUpdateAndWait() != RequestUpdateResult::Rendered) fail("Reader redraw was rejected");
@@ -12112,7 +12141,7 @@ class SimulatorSmokeTest {
         RenderLock lock;
         if (SETTINGS.menuNavigation != action.x) fail("Menu navigation selection failed");
         SETTINGS.menuNavigation = 255;
-        if (!SETTINGS.loadFromFile() || SETTINGS.menuNavigation != action.x)
+        if (!smokeLoadSettings() || SETTINGS.menuNavigation != action.x)
           fail("Menu navigation did not survive reloading saved settings");
         break;
       }

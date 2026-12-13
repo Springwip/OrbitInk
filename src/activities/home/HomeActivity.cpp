@@ -191,7 +191,13 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
   // Under the OrbitInk chrome the navigation bar already holds Library, BookOrbit and
   // Settings: the Menu lists only what the bar does not reach (0.1.0-beta.1 report).
   if (OrbitInkUi::chromeApplies()) {
-    items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
+    // Swap Library/Files puts the file browser on the bar's Library tab: the Menu then
+    // holds the Library instead.
+    if (SETTINGS.isLibraryFileBrowserSwapped()) {
+      items.push({tr(STR_LIBRARY), Library, HomeMenuAction::Library});
+    } else {
+      items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
+    }
     if (hasPlugins) items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
     // The Statistics page has its own empty state: offer it whenever stats are tracked.
     if (SETTINGS.shouldTrackReadingStats()) items.push({tr(STR_HOME_STATS), Chart, HomeMenuAction::ReadingStats});
@@ -720,7 +726,7 @@ void HomeActivity::loopBookOrbitHome() {
       bookOrbitUi->showPage(0);
       requestUpdate();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_LIBRARY) {
-      onLibraryOpen();
+      activityManager.goToLibraryTab();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_CATALOG) {
       activityManager.goToBookOrbitCatalog();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_SETTINGS) {
@@ -1675,7 +1681,7 @@ void HomeActivity::loop() {
           if (!containsPoint(OrbitNavBar::cell(renderer, i), touchX, touchY)) continue;
           switch (static_cast<OrbitNavBar::Destination>(i)) {
             case OrbitNavBar::Destination::Library:
-              onLibraryOpen();
+              activityManager.goToLibraryTab();
               return;
             case OrbitNavBar::Destination::Catalog:
               activityManager.goToBookOrbitCatalog();

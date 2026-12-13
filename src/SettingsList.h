@@ -627,8 +627,8 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 //
 // UI consumers own their descriptors; persistence visits and releases each entry.
 // The count is this fork's: upstream's 112 common entries less its five two-finger and
-// eight Sync Server account entries, plus the seven BookOrbit ones, the clock latch
-// toggle and the release-candidate update toggle. Publisher Fonts is compiled only on
+// eight Sync Server account entries and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
+// ones, the clock latch toggle and the release-candidate update toggle. Publisher Fonts is compiled only on
 // scalable-font builds; ten entries (nine two-finger and edge gestures, and Word Hold
 // Action) only for touch devices; the eight Sync Server account entries only with its
 // build switch; Two-tone Text AA only on the EEGO A4.
@@ -641,7 +641,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    112 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
+    111 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -762,12 +762,6 @@ inline std::vector<SettingInfo> getSettingsList(const SdCardFontRegistry* regist
                                     s.nameId == StrId::STR_SUNLIGHT_FADING_FIX;
                            }),
             v.end());
-
-    const auto themeIt =
-        std::find_if(v.begin(), v.end(), [](const SettingInfo& s) { return s.nameId == StrId::STR_UI_THEME; });
-    if (themeIt != v.end()) {
-      removeEnumRawValue(*themeIt, static_cast<uint8_t>(CrossPointSettings::UI_THEME::CLASSIC));
-    }
   }
   if (!gpio.hasHomeKey()) {
     v.erase(std::remove_if(v.begin(), v.end(),
@@ -1095,10 +1089,7 @@ inline std::vector<SettingInfo> buildGroupedDisplaySettingsList(const std::vecto
   displaySettings.push_back(SettingInfo::Action(StrId::STR_SCREEN_CALIBRATION, SettingAction::ScreenCalibration));
   addDisplaySetting(StrId::STR_REFRESH_FREQ);
   addDisplaySetting(StrId::STR_READER_DARK_MODE);
-  addDisplaySetting(StrId::STR_UI_THEME);
-  if (SETTINGS.supportsLibraryFileBrowserSwap()) {
-    addDisplaySetting(StrId::STR_SWAP_LIBRARY_FILE_BROWSER);
-  }
+  addDisplaySetting(StrId::STR_SWAP_LIBRARY_FILE_BROWSER);
   addDisplaySetting(StrId::STR_UI_SCALE);
   addDisplaySetting(StrId::STR_SUNLIGHT_FADING_FIX);
 

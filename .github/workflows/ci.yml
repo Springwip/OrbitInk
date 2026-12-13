@@ -215,6 +215,14 @@ jobs:
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
 
+      - name: Install Playwright for the web portal tests
+        # test_web_epub_repair.cjs and test_web_feedback.cjs drive the portal pages in
+        # headless Chromium. A pinned Playwright, outside the repository, found by NODE_PATH.
+        run: |
+          npm install --no-save --no-audit --no-fund --prefix "$RUNNER_TEMP/playwright" playwright@1.63.0
+          "$RUNNER_TEMP/playwright/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
+
       - name: Run the script regression tests
         # Production functions compiled against small fakes (USB transfer, relay, restart
         # and drive storage, clipping matcher, per-book settings, reader statistics across

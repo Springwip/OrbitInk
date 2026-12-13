@@ -7,8 +7,9 @@
 class GfxRenderer;
 
 // The OrbitInk main navigation (R3 components.md): Home, Library, BookOrbit and Settings along
-// the bottom, never in the reader. Statistics opens from the Home metric cards. One shared
-// drawing for every top-level screen; each screen maps a tap on cell(i) to its navigation.
+// the bottom, never in the reader. With Swap Library/Files the Library tab is Files and opens
+// the file browser (ActivityManager::goToLibraryTab); `current` Count marks no tab. Statistics opens from the Home
+// metric cards. One shared drawing for every top-level screen; each screen maps a tap on cell(i) to its navigation.
 namespace OrbitNavBar {
 enum class Destination : uint8_t { Home = 0, Library, Catalog, Settings, Count };
 

@@ -203,7 +203,7 @@ bool SettingsActivity::handleR3RootInput() {
             break;
           case OrbitNavBar::Destination::Library:
             SETTINGS.saveToFile();
-            activityManager.goToLibrary();
+            activityManager.goToLibraryTab();
             break;
           case OrbitNavBar::Destination::Catalog:
             SETTINGS.saveToFile();

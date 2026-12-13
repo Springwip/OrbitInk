@@ -178,6 +178,9 @@ class ActivityManager {
   void markReleaseNotesShown() { releaseNotesShown = true; }
   void goToFileBrowser(std::string path = {});
   void goToLibrary();
+  // The navigation bar's Library tab: the Library, or the file browser when Swap
+  // Library/Files is on.
+  void goToLibraryTab();
   void goToBrowser();
   bool goToPlugins(bool networkBootReady = false);
   bool goToOpdsServer(uint32_t serverIndex, bool networkBootReady = false);

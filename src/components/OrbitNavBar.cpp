@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 
+#include "CrossPointSettings.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
@@ -24,9 +25,12 @@ Rect cell(const GfxRenderer& renderer, const int index) {
 void draw(const GfxRenderer& renderer, const Destination current) {
   const int y = top(renderer);
   OrbitInkUi::drawRule(renderer, kMargin, y, renderer.getScreenWidth() - 2 * kMargin);
-  const freeink::Icon* icons[] = {&ORBITINK_ICON(home), &ORBITINK_ICON(library), &ORBITINK_ICON(catalog),
-                                  &ORBITINK_ICON(settings)};
-  const char* labels[] = {tr(STR_HOME), tr(STR_NAV_LIBRARY), tr(STR_BOOKORBIT), tr(STR_SETTINGS_TITLE)};
+  // Swap Library/Files turns the Library tab into the file browser's Files tab.
+  const bool files = SETTINGS.isLibraryFileBrowserSwapped();
+  const freeink::Icon* icons[] = {&ORBITINK_ICON(home), files ? &ORBITINK_ICON(storage) : &ORBITINK_ICON(library),
+                                  &ORBITINK_ICON(catalog), &ORBITINK_ICON(settings)};
+  const char* labels[] = {tr(STR_HOME), files ? tr(STR_NAV_FILES) : tr(STR_NAV_LIBRARY), tr(STR_BOOKORBIT),
+                          tr(STR_SETTINGS_TITLE)};
   // One size for the four labels: when one is too wide for its cell in the bold UI font
   // (French "Bibliothèque"), all four are set one size down rather than any being cut.
   int font = UI_10_FONT_ID;

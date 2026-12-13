@@ -1102,12 +1102,9 @@ void SettingsActivity::finishToParent() {
 }
 
 void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valuePtr) {
-  // Theme and UI-scale changes take effect immediately, on this screen —
-  // reload the theme and re-derive the app's fonts and tokens so the very
-  // next repaint is in the new look.
-  const bool themeChanged = valuePtr == &CrossPointSettings::uiTheme;
-  const bool scaleChanged = valuePtr == &CrossPointSettings::uiScale;
-  if (!themeChanged && !scaleChanged) {
+  // A UI-scale change takes effect immediately, on this screen: re-derive the
+  // app's fonts and tokens so the very next repaint is in the new look.
+  if (valuePtr != &CrossPointSettings::uiScale) {
     return;
   }
 
@@ -1116,11 +1113,6 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
   // release it before requestUpdate() triggers the next repaint.
   {
     RenderLock lock(*this);
-    if (themeChanged) {
-      UITheme::getInstance().reload();
-      // Leaving the BookOrbit theme brings the tabs back; the category rows return with it.
-      r3Layout = r3LayoutApplies();
-    }
     const auto spec = uiScaleSpec();
     uiTarget.setFont(fui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
     uiTarget.setFont(fui::GfxRendererTarget::FONT_BODY, spec.bodyFontId);

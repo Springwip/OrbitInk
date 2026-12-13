@@ -22,7 +22,7 @@ _Screenshots taken in the simulator, with invented books, covers and reading dat
 
 ## Turning it on
 
-Go to **Settings > Display > UI Theme** and choose **BookOrbit**. The theme works
+Home always uses this layout (OrbitInk's only theme). It works
 without a BookOrbit account. The tiles that need the server then use the reading done on
 the device. With an account (see
 [Setting up your BookOrbit account](./bookorbit-integration.md#setting-up-your-bookorbit-account)),
@@ -287,7 +287,5 @@ Deleting that file has the same effect as **Restore the default pages**. See
   Replace one, or delete a page that lists one.
 - **"A page uses this layout".** Give that page another layout first, then delete the
   layout.
-- **The portal says the device uses another theme.** The pages are still saved, but they
-  only show once **Settings > Display > UI Theme** is BookOrbit.
 - **The portal's preview says there is not enough memory.** Try again in a moment. The
   reader draws the preview while its Wi-Fi is on, when memory is tight. Saving does not need the preview.

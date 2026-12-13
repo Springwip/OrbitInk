@@ -2144,7 +2144,7 @@ void setup() {
     }
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              snapshotPayload == static_cast<uint32_t>(SilentLanding::Library)) {
-    activityManager.goToLibrary();
+    activityManager.goToLibraryTab();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
     activityManager.goToSettings();
