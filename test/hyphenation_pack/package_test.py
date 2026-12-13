@@ -51,7 +51,7 @@ for name, digest in manifest["sha256"].items():
 with tempfile.TemporaryDirectory() as temp:
     temp = Path(temp)
     archive = temp / "rc.zip"
-    subprocess.run([sys.executable, root / "scripts/package_languages.py", "--version", "2.0.0-test",
+    subprocess.run([sys.executable, root / "scripts/package_hyphenation_release.py", "--version", "2.0.0-test",
                     "--output", archive], check=True)
     with zipfile.ZipFile(archive) as bundle:
         for name, data in expanded.items():
@@ -81,14 +81,12 @@ for code, raw in (("en", b"12345"), ("da", b"1234"), ("da", b"\0\0\0\4" + b"x" *
 print("Nine legacy and fifteen SD packs, RC ZIP, checksums, notices and flash installation passed")
 
 
-# Build the exact products for the S3 publisher without network writes.
-from types import SimpleNamespace
-import publish_language_assets as publish
+# Build the exact signed-catalog products for the Pages publisher without network writes.
+import hyphenation_assets as publish
 
 for channel in ('stable', 'rc'):
-    publish.args = SimpleNamespace(channel=channel)
-    legacy, legacy_files = publish.build_hyphenation()
-    scoped, scoped_files = publish.build_finnish_hyphenation()
+    legacy, legacy_files = publish.build_hyphenation(channel)
+    scoped, scoped_files = publish.build_finnish_hyphenation(channel)
     assert set(item['code'] for item in legacy['entries']) == set(module.CODES)
     assert publish.catalog_key(legacy) == f'catalogs/{channel}/hyphenation.json'
     assert [item['code'] for item in scoped['entries']] == ['fi']

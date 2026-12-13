@@ -192,10 +192,8 @@ add_subdirectory(asset_catalog_signature)
 add_subdirectory(http_header)
 add_subdirectory(swipe_delete)
 add_subdirectory(touch_action_buttons)
-add_test(NAME LanguageAssetPublicationRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_language_asset_publication.py)
-add_test(NAME ReleaseDownloadPreparationRegression
-  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_release_download_preparation.py)
+add_test(NAME HyphenationAssetPublicationRegression
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_hyphenation_asset_publication.py)
 add_test(NAME DisplaySdkCompatibilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_display_sdk_compatibility.py)
 

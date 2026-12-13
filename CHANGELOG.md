@@ -160,6 +160,19 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   test options for language packs, went with it. Hyphenation pack downloads are
   unchanged. EEGO A4 image 8,412 bytes smaller (232 bytes less RAM), Metalio E-Ink 4
   Plus 11,066 bytes smaller (240 bytes less RAM).
+- Code left over from Xteink readers: the X3 battery capacity check at start-up, the
+  Sunlight Fading Fix setting (hidden on every OrbitInk reader) and the X4 Pro "Never"
+  refresh choice, which no OrbitInk reader offered. Nothing changes on the EEGO A4 or the
+  Metalio E-Ink 4 Plus, apart from a smaller image: EEGO A4 2,224 bytes smaller (8 bytes
+  less RAM), Metalio E-Ink 4 Plus 1,628 bytes smaller.
+- The publication of interface language packs, which no OrbitInk firmware reads: releases
+  no longer carry `orbitink-languages-<version>.zip` or the translator template, and the
+  scripts that built and published them (`package_languages.py`,
+  `publish_language_assets.py`, `export_github_language_assets.py`,
+  `prepare_release_downloads.py`, `generate_language_template.py`, the
+  `publish-language-assets.yml` workflow) are gone with their tests. Releases carry
+  `orbitink-hyphenation-<version>.zip` instead, and the signed hyphenation download
+  publication is unchanged.
 - The Classic, Lyra and Minimal themes from Settings > Display: OrbitInk is the only
   theme. A reader on one of them switches to OrbitInk at its next start and keeps every
   other setting. The Minimal and Dashboard sleep screens stay.

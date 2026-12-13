@@ -38,7 +38,6 @@ add_test(NAME LanguageGeneratorTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURREN
 add_test(NAME LanguageBuiltinTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/builtin_test.py ${REPO_ROOT})
 add_test(NAME I18nTranslationTest COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_i18n.py)
 
-add_test(NAME LanguageTemplateTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/language_template_test.py ${REPO_ROOT})
 
 # Per-request portal language: needs French built in, like the device firmware.
 set(LANGUAGE_GENERATED_FR "${CMAKE_CURRENT_BINARY_DIR}/generated-fr")

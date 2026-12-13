@@ -433,6 +433,18 @@ struct AssetDownloadSmokeTest {
           require(manager->popup_.isActive() && manager->pending_ == HyphenationManagerActivity::Pending::None &&
                       !HyphenationPackStore::isInstalled("en") && WiFi.getMode() == WIFI_OFF,
                   "English selection triggered an action");
+          // French is built in too: a tap on its row must also leave the list open
+          // (only one built-in row used to be inert, and the screen went blank).
+          require(std::strstr(manager->simulatorLabel(1), tr(STR_HYPHENATION_BUILT_IN)) &&
+                      !manager->simulatorOptionDisabled(1),
+                  "built-in French row missing or crossed out");
+          tapPopup(manager->popup_, 1);
+          managerPhase = 3;
+        } else if (managerPhase == 3) {
+          require(manager->popup_.isActive() && manager->pending_ == HyphenationManagerActivity::Pending::None &&
+                      WiFi.getMode() == WIFI_OFF,
+                  "French selection closed the list");
+          captureMatrix("hyphenation-manager-built-in-tapped");
           tap(Button::Back);
           managerPhase = 5;
         } else {

@@ -12,8 +12,7 @@ key for key. The checks, all run by CI:
 - valid UTF-8 in NFC form, LF line endings, no BOM and no control characters;
 - no value left identical to English unless lib/I18n/same-as-english.json allows it;
 - no visible CrossInk name (technical paths such as /.crossink stay as they are);
-- each translation fits the built-in table (64 KiB) and the downloadable pack
-  cache slot (64 KiB);
+- each translation fits the built-in table (64 KiB);
 - no new string literal drawn directly on screen by firmware code;
 - unused English keys are reported as warnings.
 
@@ -29,7 +28,6 @@ import unicodedata
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import gen_i18n  # noqa: E402
-from generate_language_template import LIMITS  # noqa: E402
 
 TRANSLATIONS = ROOT / "lib/I18n/translations"
 ALLOWLIST = ROOT / "lib/I18n/same-as-english.json"
@@ -107,16 +105,6 @@ def load(path, report):
         return None
 
 
-def cache_bytes(entries, english, data):
-    """Bytes a translation takes in the 64 KiB pack cache slot (generate_language_template)."""
-    used = LIMITS["cacheHeaderBytes"]
-    for key in entries:
-        value = data.get(key, "")
-        if value and value != english[key]:
-            used += LIMITS["cacheRecordBytes"] + len(value.encode("utf-8")) + 1
-    return used
-
-
 def check_sources(report, sizes):
     files = sorted(TRANSLATIONS.glob("*.yaml"))
     names = {path.name for path in files}
@@ -180,12 +168,9 @@ def check_sources(report, sizes):
             elif value != source and key in allowed:
                 report.error(ALLOWLIST.name, f"{code} {key} is translated now; remove it from the list")
         blob = sum(len(data[k].encode("utf-8")) + 1 for k in active_keys if data.get(k) and data[k] != english[k])
-        pack = cache_bytes(active_keys, english, data)
-        sizes.append((code, blob, pack))
+        sizes.append((code, blob))
         if blob > BLOB_LIMIT:
             report.error(name, f"built-in table {blob} B exceeds {BLOB_LIMIT} B")
-        if pack > LIMITS["cacheBytes"]:
-            report.error(name, f"pack cache {pack} B exceeds {LIMITS['cacheBytes']} B")
     for key in keys:
         if key not in active:
             report.warn("english.yaml", f"unused key {key}")
@@ -217,8 +202,8 @@ def main():
     for warning in report.warnings:
         print(("::warning::" if github else "warning: ") + warning)
     if args.report or github:
-        for code, blob, pack in sizes:
-            print(f"{code}: built-in table {blob}/{BLOB_LIMIT} B, pack cache {pack}/{LIMITS['cacheBytes']} B")
+        for code, blob in sizes:
+            print(f"{code}: built-in table {blob}/{BLOB_LIMIT} B")
     for error in report.errors:
         print(("::error::" if github else "error: ") + error)
     if report.errors:

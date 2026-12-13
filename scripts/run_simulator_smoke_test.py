@@ -161,11 +161,10 @@ def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
                 expected.write_text("\n".join([*lines, "notices.json", "sources.json"]) + "\n")
         print(f"Asset smoke uses copied, unpublished snapshot and complete indexed companions: {source}", flush=True)
     else:
-        from generate_language_template import generate
         from package_hyphenation import CODES, pack_bytes
-        generated = generate("simulator-local-fixture")
-        contract = json.loads(generated["language-template.json"])
-        common = {"schema": 1, "channel": "stable", "revision": contract["sourceCommit"],
+        # Any fixed 40-hex revision: the mock catalog is local and never published.
+        revision = hashlib.sha1(b"simulator-local-fixture").hexdigest()
+        common = {"schema": 1, "channel": "stable", "revision": revision,
                   "format": 1, "requires": 0, "notices": "notices.json", "sources": "sources.json"}
         hyphenation = dict(common, kind="hyphenation", entries=[])
         for code in CODES:

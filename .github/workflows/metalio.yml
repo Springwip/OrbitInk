@@ -139,6 +139,12 @@ jobs:
         # file stays out, Delete asks first.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --file-selection
 
+      - name: Run the hyphenation pack smoke tests
+        # Same checks as ci.yml on the Metalio screen.
+        run: |
+          python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --hyphenation
+          python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --asset-downloads
+
       - name: Render the gallery
         run: python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --out gallery
 

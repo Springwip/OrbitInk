@@ -15,7 +15,6 @@ inline int16_t chargerStatus = 0;
 inline uint64_t rtcMs = 100000;
 inline int wakeupCause = 0;
 inline bool gaugeFails = false;
-inline bool calibrationPending = false;
 inline bool usbPowered = false;
 inline bool pressOnWake = false;
 inline bool powerPressed = false;

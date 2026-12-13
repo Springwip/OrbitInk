@@ -54,7 +54,7 @@ the download only works while that site carries them. Installing from SD does no
 
 ### Install from SD
 
-1. Download `orbitink-languages-<version>.zip` from the
+1. Download `orbitink-hyphenation-<version>.zip` from the
    [OrbitInk release](https://github.com/Springwip/OrbitInk/releases) that matches your
    firmware. Unzip it and copy just the `hyph-xx.cphyph` files you want from
    its `.crossink/hyphenation` folder into the same folder on your SD card.

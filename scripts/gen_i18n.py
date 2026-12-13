@@ -176,11 +176,9 @@ def load_translations(
 
 
 def published_languages(translations_dir: str) -> List[str]:
-    """Codes of the languages this repository publishes as downloadable packs.
+    """Codes of the languages that have a source file in the translations directory.
 
-    English is built in; every other language is published exactly when it has a
-    source file in the translations directory (scripts/generate_language_template.py
-    builds the download catalog from the same files). Only the identity line is read.
+    English always counts. Only the identity line of each file is read.
     """
     codes = {"EN"}
     for path in sorted(Path(translations_dir).glob("*.yaml")):

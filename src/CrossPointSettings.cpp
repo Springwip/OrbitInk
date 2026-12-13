@@ -29,16 +29,6 @@
 #include "util/ReaderStatusBarJson.h"
 #include "util/TwoFingerSwipe.h"
 
-bool CrossPointSettings::fadingFixSupported() {
-  const auto board = BoardConfig::ACTIVE.board;
-  if (board == BoardConfig::Board::XteinkX4 || board == BoardConfig::Board::XteinkX3) return true;
-#ifndef SIMULATOR
-  return board == BoardConfig::Board::XteinkX3Uc8279;
-#else
-  return false;
-#endif
-}
-
 void readAndValidate(FsFile& file, uint8_t& member, const uint8_t maxValue) {
   uint8_t tempValue;
   serialization::readPod(file, tempValue);
@@ -1366,7 +1356,10 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, frontButtonRight, FRONT_BUTTON_HARDWARE_COUNT);
     frontButtonMappingRead = true;
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, fadingFix);
+    {
+      uint8_t retiredFadingFix;  // Xteink-only sunlight fix: read to keep later fields aligned
+      serialization::readPod(inputFile, retiredFadingFix);
+    }
     if (++settingsRead >= fileSettingsCount) break;
     serialization::readPod(inputFile, embeddedStyle);
     if (++settingsRead >= fileSettingsCount) break;
@@ -1533,13 +1526,9 @@ bool CrossPointSettings::verifySleepScreenMigrationContract() {
 
 bool CrossPointSettings::isRefreshNeverAvailable() {
   // Never is opt-in per device. A frontlight does not establish that a panel
-  // can run without periodic cleanup; validate new devices before adding them.
-  switch (BoardConfig::ACTIVE.board) {
-    case BoardConfig::Board::XteinkX4Pro:
-      return Frontlight.present();
-    default:
-      return false;
-  }
+  // can run without periodic cleanup, and neither the EEGO A4 nor the Metalio
+  // E-Ink 4 Plus has been validated without it; add a device only after that.
+  return false;
 }
 
 int CrossPointSettings::getRefreshFrequency() const {
