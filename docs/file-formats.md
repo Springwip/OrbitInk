@@ -2846,10 +2846,11 @@ Diagnostics Center (benchmark row, report).
 
 | File | Content | Size bound |
 | --- | --- | --- |
-| `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 256 KB, 1 MB or 4 MB (setting), split over 3 files; the oldest is dropped on rotation. |
+| `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 4 MB, split over 3 files; the oldest is dropped on rotation. Every line the build produces is kept (errors and info in a release build); the level and size an older firmware saved are ignored. |
 | `power.csv`, `power.1.csv` | Wake and sleep rows in the battery diagnostic log format (CSV v3 above), written only while the journal is on. | Rotates at 96 KB. |
 | `bench.csv` | One row per benchmark run: `utc,version,git_sha,device,sd_write_kbps,sd_read_kbps,sd_verified,cpu_fnv_4mb_ms,psram_copy_mbps,display_full_ms,display_fast_ms,heap_free,heap_largest`. | Grows by one ~120-byte row per manual run. |
 | `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.crossink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
+| `orbitink-diagnostics.txt` | Written on demand by the portal's **Download all diagnostics** (`POST /api/diagnostics/bundle`, then `/api/diagnostics/file?name=bundle`): a new `report.txt`, `system.2.log`, `system.1.log`, `system.log`, `power.1.csv`, `power.csv` and `bench.csv`, each under a `===== <path> =====` heading, every line anonymized even when the journal's own anonymization is off. Written through `orbitink-diagnostics.txt.tmp`. | About the size of the files it copies (4.3 MB at most). |
 
 Journal lines are buffered in RAM (16 KB in PSRAM, 4 KB internal RAM when PSRAM is
 missing) and appended when 4 KB are pending, every 30 s, before sleep, before a

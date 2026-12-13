@@ -7,12 +7,12 @@
 
 // OrbitInk Diagnostics journal: an optional copy of the firmware log on the SD card.
 //
-// Off by default. When on, every formatted log line at or under the chosen level is
-// copied into a 16 KB buffer (PSRAM when available) by the task that logged it; only the
+// Off by default. When on, every formatted log line the build produces (errors and info
+// in a release build) is copied into a 16 KB buffer (PSRAM when available) by the task that logged it; only the
 // main loop writes the buffer to the card, in batches (4 KB or every 30 s, and before
 // sleep), so logging never waits on the SD card and the card sees a few appends per
 // minute. Files rotate under /.crosspoint/diagnostics/ (system.log, system.1.log,
-// system.2.log), bounded by the chosen total size. Each line is prefixed with its
+// system.2.log), 4 MB in all. Each line is prefixed with its
 // category; anonymization rewrites personal data before it reaches the card.
 namespace DiagnosticsLog {
 
@@ -21,18 +21,12 @@ inline constexpr const char* LOG_PATH = "/.crosspoint/diagnostics/system.log";
 inline constexpr const char* LOG_PATH_1 = "/.crosspoint/diagnostics/system.1.log";
 inline constexpr const char* LOG_PATH_2 = "/.crosspoint/diagnostics/system.2.log";
 
-// Values of the persisted "diagLogLevel" setting. Debug lines exist only in builds
-// compiled with LOG_LEVEL >= 2; release builds offer Errors and Info.
-enum class Level : uint8_t { Errors = 0, Info = 1, Debug = 2 };
-
-// Values of the persisted "diagLogSize" setting: total size of the three files.
-inline constexpr uint32_t SIZE_CHOICES_BYTES[] = {256u * 1024u, 1024u * 1024u, 4u * 1024u * 1024u};
-inline constexpr uint8_t SIZE_CHOICE_COUNT = sizeof(SIZE_CHOICES_BYTES) / sizeof(SIZE_CHOICES_BYTES[0]);
+// Total size of the three files: about 42 hours awake at the ~97 KB an hour an EEGO A4
+// journal measured (errors and info).
+inline constexpr uint32_t TOTAL_BYTES = 4u * 1024u * 1024u;
 
 struct Config {
   bool enabled = false;
-  Level level = Level::Info;
-  uint8_t sizeChoice = 1;
   bool anonymize = true;
 };
 

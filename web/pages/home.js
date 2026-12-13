@@ -219,4 +219,22 @@ function renderStatus(data) {
       }
     }
 
+    // One anonymized file: a new report, the journals, the power and benchmark logs.
+    async function downloadAllDiagnostics() {
+      const button = document.getElementById('diag-bundle-btn');
+      button.disabled = true;
+      try {
+        const response = await fetch('/api/diagnostics/bundle', { method: 'POST' });
+        if (!response.ok) throw new Error('HTTP ' + response.status);
+        const result = await response.json();
+        await fetchDiagnostics();
+        window.location.href = result.file;
+      } catch (error) {
+        console.error('Error preparing the diagnostics:', error);
+        showWebAlert('The diagnostics could not be prepared. Check the SD card.');
+      } finally {
+        button.disabled = false;
+      }
+    }
+
     fetchDiagnostics();

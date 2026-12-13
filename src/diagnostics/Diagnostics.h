@@ -20,6 +20,10 @@ inline constexpr const char* POWER_PATH_1 = "/.crosspoint/diagnostics/power.1.cs
 inline constexpr const char* BENCH_PATH = "/.crosspoint/diagnostics/bench.csv";
 inline constexpr const char* REPORT_PATH = "/.crosspoint/diagnostics/report.txt";
 inline constexpr const char* REPORT_TMP_PATH = "/.crosspoint/diagnostics/report.txt.tmp";
+// Everything in one file for the portal's "Download all diagnostics": a fresh report, the
+// three journals oldest first, the power and benchmark logs. Always anonymized.
+inline constexpr const char* BUNDLE_PATH = "/.crosspoint/diagnostics/orbitink-diagnostics.txt";
+inline constexpr const char* BUNDLE_TMP_PATH = "/.crosspoint/diagnostics/orbitink-diagnostics.txt.tmp";
 
 // Reads the diagnostics settings and turns the journal on or off accordingly.
 void applySettings();
@@ -101,6 +105,9 @@ bool parseBenchRow(const char* row, BenchResult& out);
 enum class ExportResult : uint8_t { Saved, StorageUnavailable, OutOfMemory, WriteFailed };
 // Writes REPORT_PATH (anonymized) through a temporary file.
 ExportResult exportReport();
+// Writes a new report, then BUNDLE_PATH (anonymized, whatever the journal setting says)
+// through a temporary file.
+ExportResult exportBundle();
 // Deletes the journal, power, benchmark and report files.
 bool clearAll();
 

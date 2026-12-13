@@ -16,6 +16,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
+- **Download all diagnostics** on the web portal's home page: one text file with a new
+  report, the three journal files oldest first, the power and benchmark logs, always
+  anonymized.
 - Library tabs All, Books and Series. All and Series show each series as one stack with
   its first volume's cover, the series name, the author and "N volumes · M read"; All
   also lists the books outside any series. Tapping a stack opens the series page, with
@@ -118,6 +121,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Removed
 
+- The Journal Level and Journal Size settings. The SD journal keeps every line the
+  firmware writes (errors and information) in 4 MB over three files, about 42 hours of
+  use; a level or size saved by an older version is ignored.
 - Source code for button-only readers and for bitmap-only font builds, which no OrbitInk
   reader uses (about 2,200 lines). The EEGO A4 and Metalio E-Ink 4 Plus firmware behave
   the same; their images are 32 and 16 bytes smaller.

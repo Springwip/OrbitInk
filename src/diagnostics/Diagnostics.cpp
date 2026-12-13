@@ -49,11 +49,6 @@ bool journalOn() { return SETTINGS.diagLogEnabled != 0; }
 DiagnosticsLog::Config configFromSettings() {
   DiagnosticsLog::Config config;
   config.enabled = SETTINGS.diagLogEnabled != 0;
-  uint8_t level = SETTINGS.diagLogLevel;
-  const uint8_t maxLevel = LOG_LEVEL >= 2 ? 2 : (LOG_LEVEL >= 1 ? 1 : 0);
-  if (level > maxLevel) level = maxLevel;
-  config.level = static_cast<DiagnosticsLog::Level>(level);
-  config.sizeChoice = SETTINGS.diagLogSize < DiagnosticsLog::SIZE_CHOICE_COUNT ? SETTINGS.diagLogSize : 1;
   config.anonymize = SETTINGS.diagAnonymize != 0;
   return config;
 }
@@ -341,8 +336,7 @@ void describeVcom(const Vcom& vcom, char* out, const size_t capacity) {
 void applySettings() { DiagnosticsLog::apply(configFromSettings()); }
 
 void settingChanged(uint8_t CrossPointSettings::* field) {
-  if (field == &CrossPointSettings::diagLogEnabled || field == &CrossPointSettings::diagLogLevel ||
-      field == &CrossPointSettings::diagLogSize || field == &CrossPointSettings::diagAnonymize) {
+  if (field == &CrossPointSettings::diagLogEnabled || field == &CrossPointSettings::diagAnonymize) {
     applySettings();
   }
 }
@@ -671,9 +665,9 @@ ExportResult exportReport() {
   w.line("[journal]");
   const auto& j = s.journal;
   w.line(
-      "enabled=%d level=%u size_choice=%u anonymize=%d buffer=%lu psram=%d pending=%lu dropped=%lu flushes=%lu "
+      "enabled=%d size_kb=%lu anonymize=%d buffer=%lu psram=%d pending=%lu dropped=%lu flushes=%lu "
       "failed=%lu written=%llu",
-      j.active ? 1 : 0, SETTINGS.diagLogLevel, SETTINGS.diagLogSize, SETTINGS.diagAnonymize ? 1 : 0,
+      j.active ? 1 : 0, static_cast<unsigned long>(DiagnosticsLog::TOTAL_BYTES / 1024), SETTINGS.diagAnonymize ? 1 : 0,
       static_cast<unsigned long>(j.bufferBytes), j.psramBuffer ? 1 : 0, static_cast<unsigned long>(j.pendingBytes),
       static_cast<unsigned long>(j.droppedLines), static_cast<unsigned long>(j.flushes),
       static_cast<unsigned long>(j.failedFlushes), static_cast<unsigned long long>(j.writtenBytes));
@@ -722,9 +716,49 @@ ExportResult exportReport() {
   return ExportResult::Saved;
 }
 
+ExportResult exportBundle() {
+  const ExportResult report = exportReport();  // flushes the journal too
+  if (report != ExportResult::Saved) return report;
+  auto scratch = makeHeapByteBufferNoThrow(TAIL_BYTES + REPORT_LINE_BYTES);
+  if (!scratch) {
+    LOG_ERR("DIAG", "Bundle: out of memory");
+    return ExportResult::OutOfMemory;
+  }
+  char* tailBuffer = reinterpret_cast<char*>(scratch.get());
+  HalFile file = Storage.open(BUNDLE_TMP_PATH, O_WRONLY | O_CREAT | O_TRUNC);
+  if (!file) {
+    LOG_ERR("DIAG", "Bundle: cannot create the file");
+    return ExportResult::WriteFailed;
+  }
+  ReportWriter w(file, tailBuffer + TAIL_BYTES);
+  w.line("OrbitInk diagnostics (anonymized)");
+  // Oldest journal first, so the lines read in the order they were written. Every line goes
+  // through the anonymizer again, journal anonymization on or off.
+  for (const char* path : {REPORT_PATH, DiagnosticsLog::LOG_PATH_2, DiagnosticsLog::LOG_PATH_1,
+                           DiagnosticsLog::LOG_PATH, POWER_PATH_1, POWER_PATH, BENCH_PATH}) {
+    w.line("");
+    w.line("===== %s =====", path);
+    w.tail(path, SIZE_MAX, tailBuffer, TAIL_BYTES);
+  }
+  const bool written = w.ok();
+  const bool closed = file.close();
+  if (!written || !closed) {
+    LOG_ERR("DIAG", "Bundle: write failed");
+    Storage.remove(BUNDLE_TMP_PATH);
+    return ExportResult::WriteFailed;
+  }
+  if ((Storage.exists(BUNDLE_PATH) && !Storage.remove(BUNDLE_PATH)) || !Storage.rename(BUNDLE_TMP_PATH, BUNDLE_PATH)) {
+    LOG_ERR("DIAG", "Bundle: cannot publish the file");
+    return ExportResult::WriteFailed;
+  }
+  LOG_INF("DIAG", "Bundle saved");
+  return ExportResult::Saved;
+}
+
 bool clearAll() {
   bool ok = DiagnosticsLog::clearFiles();
-  for (const char* path : {POWER_PATH, POWER_PATH_1, BENCH_PATH, REPORT_PATH, REPORT_TMP_PATH}) {
+  for (const char* path :
+       {POWER_PATH, POWER_PATH_1, BENCH_PATH, REPORT_PATH, REPORT_TMP_PATH, BUNDLE_PATH, BUNDLE_TMP_PATH}) {
     if (Storage.exists(path) && !Storage.remove(path)) ok = false;
   }
   LOG_INF("DIAG", "Diagnostics files cleared");

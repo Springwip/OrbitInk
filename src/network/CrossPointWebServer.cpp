@@ -463,6 +463,7 @@ void CrossPointWebServer::begin() {
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
   server->on("/api/diagnostics", HTTP_GET, [this] { handleDiagnostics(); });
   server->on("/api/diagnostics/report", HTTP_POST, [this] { handleDiagnosticsReport(); });
+  server->on("/api/diagnostics/bundle", HTTP_POST, [this] { handleDiagnosticsBundle(); });
   server->on("/api/diagnostics/file", HTTP_GET, [this] { handleDiagnosticsFile(); });
   server->on("/api/files", HTTP_GET, [this] { handleFileListData(); });
   server->on("/download", HTTP_GET, [this] { handleDownload(); });
@@ -914,6 +915,7 @@ void CrossPointWebServer::handleDiagnosticsFile() const {
       {"report", Diagnostics::REPORT_PATH, "text/plain"},     {"journal", DiagnosticsLog::LOG_PATH, "text/plain"},
       {"journal1", DiagnosticsLog::LOG_PATH_1, "text/plain"}, {"journal2", DiagnosticsLog::LOG_PATH_2, "text/plain"},
       {"power", Diagnostics::POWER_PATH, "text/csv"},         {"bench", Diagnostics::BENCH_PATH, "text/csv"},
+      {"bundle", Diagnostics::BUNDLE_PATH, "text/plain"},
   };
   const String name = server->arg("name");
   for (const auto& entry : FILES) {
@@ -941,6 +943,20 @@ void CrossPointWebServer::handleDiagnosticsReport() const {
       return;
     default:
       server->send(500, "text/plain", "Report could not be written");
+      return;
+  }
+}
+
+void CrossPointWebServer::handleDiagnosticsBundle() const {
+  switch (Diagnostics::exportBundle()) {
+    case Diagnostics::ExportResult::Saved:
+      server->send(200, "application/json", "{\"file\":\"/api/diagnostics/file?name=bundle\"}");
+      return;
+    case Diagnostics::ExportResult::OutOfMemory:
+      server->send(503, "text/plain", "Out of memory");
+      return;
+    default:
+      server->send(500, "text/plain", "Diagnostics could not be written");
       return;
   }
 }
