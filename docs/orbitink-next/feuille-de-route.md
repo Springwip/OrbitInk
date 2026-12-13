@@ -289,6 +289,14 @@ thème par défaut des nouvelles installations, et un appareil qui utilisait un 
 passe à OrbitInk. L'écran de veille Dashboard reste disponible. Détail et mesures :
 [optimisation-flash.md](optimisation-flash.md).
 
+Mise à jour du 13/12/2026 (décision du mainteneur, option B du nettoyage) : Classic, Lyra et
+Minimal ont quitté les réglages (682e541). OrbitInk est le seul thème : le réglage `uiTheme` n'est
+plus enregistré et toute valeur lue devient OrbitInk. Le code de ces thèmes reste lié jusqu'à
+l'option C de la bêta.3 (section 12) : `LyraTheme`, `MinimalTheme` (il porte aussi le Menu R3
+d'OrbitInk, `drawR3Menu`, à déplacer avant toute suppression), `BaseTheme`, les branches
+CLASSIC/LYRA/MINIMAL de `UITheme.cpp`, `HomeActivity.cpp` et `ButtonRemapActivity.cpp`, et les
+passages du smoke principal qui rendent encore ces thèmes en mémoire.
+
 Préalable, à faire plus tard : un inventaire des thèmes hérités (`src/components/themes/` :
 BaseTheme, Lyra, Minimal et les thèmes BookOrbit), avec pour
 chacun :

@@ -77,7 +77,7 @@ struct BookmarkListSmokeTest {
               "fixture add failed");
         }
         BOOKMARKS.unload();
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;  // Home stays behind its child screens.
+        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
         UITheme::getInstance().reload();
         activityManager.goHome();
         break;
