@@ -43,6 +43,7 @@ class BookOrbitSettingsActivity final : public Activity {
   ButtonNavigator buttonNavigator;
 
   size_t selectedIndex = 0;
+  bool focusShown = true;  // false until a button press on a page opened by touch
 
   freeink::ui::GfxRendererTarget uiTarget;  // must precede `app`: the app holds a reference to it
   UiApp app;

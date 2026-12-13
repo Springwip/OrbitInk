@@ -208,11 +208,11 @@ std::string formatUtcOffset(uint8_t biasedQ) {
 std::string formatCompactDuration(const uint32_t seconds) {
   char buf[24];
   if (seconds < 60) {
-    snprintf(buf, sizeof(buf), "%lus", static_cast<unsigned long>(seconds));
+    snprintf(buf, sizeof(buf), "%lu s", static_cast<unsigned long>(seconds));
   } else if (seconds % 60 == 0) {
-    snprintf(buf, sizeof(buf), "%lum", static_cast<unsigned long>(seconds / 60));
+    snprintf(buf, sizeof(buf), "%lu min", static_cast<unsigned long>(seconds / 60));
   } else {
-    snprintf(buf, sizeof(buf), "%lum %lus", static_cast<unsigned long>(seconds / 60),
+    snprintf(buf, sizeof(buf), "%lu min %02lu s", static_cast<unsigned long>(seconds / 60),
              static_cast<unsigned long>(seconds % 60));
   }
   return buf;
@@ -629,6 +629,12 @@ void SettingsActivity::openSubmenu(SettingAction action) {
   while (selectedSettingIndex > 0 && selectedSettingIndex <= settingsCount &&
          (*currentSettings)[selectedSettingIndex - 1].type == SettingType::SECTION_HEADER) {
     selectedSettingIndex = ButtonNavigator::nextIndex(selectedSettingIndex, settingsCount + 1);
+  }
+  // R3, as for the category rows: a sub-page opened by a tap starts with no highlighted
+  // row (0.1.0-beta.2 control C5); a button press keeps the focus on the first row.
+  if (r3Layout && !r3FocusVisible) {
+    selectedSettingIndex = 0;
+    showSettingSelection = false;
   }
 }
 
@@ -2047,6 +2053,35 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (isPageGestureSettingDisabled(setting)) return tr(STR_DISABLED);
   if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (settingShowsNavigationCaret(setting)) return ">";
+  // R3: every row that opens another screen ends in a chevron (0.1.0-beta.2 control C7);
+  // rows that run a command at once (back up, clear the cache…) have none.
+  if (OrbitInkUi::chromeApplies() && setting.type == SettingType::ACTION) {
+    switch (setting.action) {
+      case SettingAction::About:
+      case SettingAction::BookOrbitSync:
+      case SettingAction::CheckForUpdates:
+      case SettingAction::DiagnosticsCenter:
+      case SettingAction::DownloadFonts:
+      case SettingAction::DownloadLanguages:
+      case SettingAction::KeyboardLayouts:
+      case SettingAction::KOReaderSync:
+      case SettingAction::ManageHyphenation:
+      case SettingAction::Network:
+      case SettingAction::OPDSBrowser:
+      case SettingAction::OrphanCaches:
+      case SettingAction::Plugins:
+      case SettingAction::ReleaseNotes:
+      case SettingAction::RemapFrontButtons:
+      case SettingAction::RemapFrontButtonsReader:
+      case SettingAction::ScreenCalibration:
+      case SettingAction::SdFirmwareUpdate:
+      case SettingAction::SettingsBackups:
+      case SettingAction::SyncHistory:
+        return ">";
+      default:
+        break;
+    }
+  }
   if (setting.type == SettingType::TOGGLE && setting.valuePtr != nullptr) {
     return SETTINGS.*(setting.valuePtr) ? tr(STR_ON) : tr(STR_OFF);
   }
@@ -2223,8 +2258,9 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
   }
 
-  // A category's own root list is already named by the R3 header.
-  const StrId submenuTitle = r3BackReturnsToRoot() ? StrId::STR_NONE_OPT : activeSubmenuTitleId();
+  // A category's own root list is already named by the R3 header, and in R3 a sub-page's
+  // name is the header itself (headerTitle()).
+  const StrId submenuTitle = r3Layout ? StrId::STR_NONE_OPT : activeSubmenuTitleId();
   if (submenuTitle != StrId::STR_NONE_OPT) {
     fui::TextStyle titleStyle = screen.theme().smallText;
     titleStyle.bold = true;

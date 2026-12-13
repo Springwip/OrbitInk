@@ -76,6 +76,7 @@ void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* 
   auto* self = static_cast<BookOrbitSettingsActivity*>(user);
   if (event.value < 0 || event.value >= self->rowCount()) return;
   self->selectedIndex = static_cast<size_t>(event.value);
+  self->focusShown = true;
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
   self->app.clearTapFlash();
@@ -86,6 +87,9 @@ void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
 
   selectedIndex = networkBoot ? REFRESH_ROW : 0;
+  // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
+  // the first button press shows the focus on the first row.
+  focusShown = networkBoot || !mappedInput.hasTouchHardware();
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -134,6 +138,11 @@ void BookOrbitSettingsActivity::loop() {
   }
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+    if (!focusShown) {
+      focusShown = true;
+      requestUpdate();
+      return;
+    }
     handleSelection();
     return;
   }
@@ -151,12 +160,22 @@ void BookOrbitSettingsActivity::loop() {
 
   const int count = rowCount();
   buttonNavigator.onNext([this, count] {
+    if (!focusShown) {
+      focusShown = true;
+      requestUpdate();
+      return;
+    }
     selectedIndex = (selectedIndex + 1) % count;
     topIndex = followListSelection(static_cast<int>(selectedIndex), topIndex, visibleRows, count);
     requestUpdate();
   });
 
   buttonNavigator.onPrevious([this, count] {
+    if (!focusShown) {
+      focusShown = true;
+      requestUpdate();
+      return;
+    }
     selectedIndex = (selectedIndex + count - 1) % count;
     topIndex = followListSelection(static_cast<int>(selectedIndex), topIndex, visibleRows, count);
     requestUpdate();
@@ -345,7 +364,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focusShown ? static_cast<int16_t>(selectedIndex) : static_cast<int16_t>(-1);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   props.valueInset = 8;               // air between the value and the row edge

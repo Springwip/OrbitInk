@@ -137,6 +137,11 @@ const char* SettingsActivity::headerTitle() const {
   if (r3OpenRow == RowDiagnostics || r3OpenRow == RowAbout) {
     if (selectedCategoryIndex == 3) return I18N.get(rowSpec(r3OpenRow).title);
   }
+  // A sub-page (Éclairage, Police…) is titled by its own name, not its category's.
+  if (!r3BackReturnsToRoot() && activeSubmenu != SettingAction::None) {
+    const StrId submenuTitle = activeSubmenuTitleId();
+    if (submenuTitle != StrId::STR_NONE_OPT) return I18N.get(submenuTitle);
+  }
   switch (selectedCategoryIndex) {
     case 0:
       return I18N.get(rowSpec(RowDisplay).title);
