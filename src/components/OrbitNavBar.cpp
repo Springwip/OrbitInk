@@ -45,6 +45,12 @@ void draw(const GfxRenderer& renderer, const Destination current) {
     const auto style = active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     const Rect labelBox{area.x + 2, y + kNavLabelOffset, area.width - 4, kNavLabelHeight};
     OrbitInkUi::drawTextInBox(renderer, font, labelBox, labels[i], OrbitInkUi::Align::Center, style);
+    // The small UI font has no bold face: overprint the active label one pixel to the
+    // right so French keeps the bold active tab that English gets from UI_10 bold.
+    if (active && font == SMALL_FONT_ID) {
+      const Rect shifted{labelBox.x + 1, labelBox.y, labelBox.width, labelBox.height};
+      OrbitInkUi::drawTextInBox(renderer, font, shifted, labels[i], OrbitInkUi::Align::Center, style);
+    }
   }
 }
 }  // namespace OrbitNavBar
