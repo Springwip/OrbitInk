@@ -162,6 +162,7 @@ jobs:
         run: |
           cp platformio.local.example.ini platformio.local.ini
           pio pkg install -e eego-a4-simulator
+          python3 test/integration/ci/test_patch_simulator_package.py eego-a4-simulator
           python3 test/integration/ci/patch_simulator_package.py eego-a4-simulator
 
       - name: Build the EEGO A4 simulator

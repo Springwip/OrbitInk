@@ -202,8 +202,9 @@ def patch(path: Path, marker: str | tuple[str, ...], transform) -> bool:
         return False
     updated = transform(text)
     if updated == text:
-        raise SystemExit(f"anchor not found in {path}; upstream layout changed, "
-                         "update this patcher")
+        raise SystemExit(f"anchor not found in {path}; upstream layout changed or an older "
+                         "version of this patcher ran: reinstall the package (rm -rf "
+                         ".pio/libdeps/<env>/simulator; pio pkg install -e <env>) or update this patcher")
     path.write_text(updated)
     return True
 
@@ -212,10 +213,40 @@ def replace_all(text: str, pairs) -> str:
     """Apply every (old, new) pair once; an anchor that is missing aborts."""
     for old, new in pairs:
         if old not in text:
-            raise SystemExit(f"anchor not found: {old[:60]!r}; upstream layout "
-                             "changed, update this patcher")
+            raise SystemExit(f"anchor not found: {old[:60]!r}; upstream layout changed or an "
+                             "older version of this patcher ran: reinstall the package (rm -rf "
+                             ".pio/libdeps/<env>/simulator; pio pkg install -e <env>) or update this patcher")
         text = text.replace(old, new, 1)
     return text
+
+
+# 21f789b's first version of step 9 (a birth-time snapshot per rewind) carried this
+# marker. A package patched by it has no anchors left for the slot table, so it is
+# taken back out first; a clone that was patched then needs no reinstall.
+OLD_FAT_ORDER_MARKER = "  // FAT-like listing order (OrbitInk patch_simulator_package.py).\n"
+OLD_FAT_ORDER_PAIRS = (
+    ("      if (!impl->nextEntryName())\n        return false;\n",
+     "      if (!readdir(impl->dir))\n        return false;\n"),
+    ("    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n    impl->fatLoaded = false;\n",
+     "    rewinddir(impl->dir);\n    impl->directoryPosition = 0;\n"),
+    ("    const char *entryName = impl->nextEntryName();\n    if (!entryName) {\n      if (impl->fatFailed) {\n",
+     "    errno = 0;\n    struct dirent *entry = readdir(impl->dir);\n    if (!entry) {\n      if (errno != 0) {\n"),
+    ("    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration",
+     "    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n      continue; // raw iteration"),
+    ("    childFsPath += entryName;\n", "    childFsPath += entry->d_name;\n"),
+)
+
+
+def remove_old_fat_order(text: str) -> str:
+    """Undo 21f789b's step 9 so the current one can apply to the stock layout."""
+    start = text.find(OLD_FAT_ORDER_MARKER)
+    if start < 0:
+        return text
+    end = text.find("  bool isDir() const { return dir != nullptr; }\n", start)
+    if end < 0:
+        raise SystemExit("old FAT-order patch found but its end is missing; reinstall the "
+                         "package (rm -rf .pio/libdeps/<env>/simulator; pio pkg install -e <env>)")
+    return replace_all(text[:start] + text[end:], OLD_FAT_ORDER_PAIRS)
 
 
 def patch_env(env: str) -> None:
@@ -379,7 +410,7 @@ def patch_env(env: str) -> None:
         changed.append("HalDisplay::controllerIdle")
 
     # 9. Directory walks in FAT-like creation order (see HALFILE_FAT_ORDER).
-    if patch(src / "HalStorage.cpp", "FAT-like slot table", lambda t: replace_all(t, (
+    if patch(src / "HalStorage.cpp", "FAT-like slot table", lambda t: replace_all(remove_old_fat_order(t), (
             ("  bool isDir() const { return dir != nullptr; }\n",
              HALFILE_FAT_ORDER + "  bool isDir() const { return dir != nullptr; }\n"),
             ("      if (!readdir(impl->dir))\n        return false;\n",

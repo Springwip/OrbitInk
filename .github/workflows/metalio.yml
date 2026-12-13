@@ -121,6 +121,7 @@ jobs:
         run: |
           cp platformio.local.example.ini platformio.local.ini
           pio pkg install -e metalio-4plus-simulator
+          python3 test/integration/ci/test_patch_simulator_package.py metalio-4plus-simulator
           python3 test/integration/ci/patch_simulator_package.py metalio-4plus-simulator
 
       - name: Build the Metalio 4 Plus simulator
