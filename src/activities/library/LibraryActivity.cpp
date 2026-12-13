@@ -54,6 +54,7 @@ constexpr fui::ActionId ACTION_NAV = 5;
 constexpr fui::ActionId ACTION_EMPTY = 6;
 constexpr int EMPTY_ACTION_CATALOG = 0;
 constexpr int EMPTY_ACTION_RESET_FILTER = 1;
+constexpr int EMPTY_ACTION_ALL_BOOKS = 2;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
 constexpr int HEADER_CONTROL_SIZE = 44;
@@ -127,6 +128,13 @@ void LibraryActivity::onEnter() {
                ? static_cast<Sort>(SETTINGS.librarySortMethod)
                : Sort::RecentlyRead;
     descending = SETTINGS.librarySortDescending != 0;
+    // "Recently opened" lists only the books opened on this reader. With none yet (fresh
+    // install, history cleared) the R3 "All" tab would read "No recent books" over a full
+    // card (0.1.0-beta.1 report): show the books by title for this visit instead.
+    if (r3Layout && sort == Sort::RecentlyRead && RECENT_BOOKS.getCount() == 0) {
+      sort = Sort::Title;
+      descending = false;
+    }
     if (restoreSyncReturn) {
       if (resume.tab <= static_cast<uint8_t>(Sort::Genre)) sort = static_cast<Sort>(resume.tab);
       descending = resume.pane != 0;
@@ -884,6 +892,17 @@ void LibraryActivity::onEmptyEvent(const fui::ActionEvent& event, void* user) {
     }
     self->finishedCache.clear();
     self->applyFilter();
+    self->resetViewport();
+    self->requestUpdate();
+    return;
+  }
+  if (event.value == EMPTY_ACTION_ALL_BOOKS) {
+    self->sort = Sort::Title;
+    self->descending = false;
+    SETTINGS.librarySortMethod = static_cast<uint8_t>(Sort::Title);
+    SETTINGS.librarySortDescending = false;
+    if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save Library sort");
+    self->refreshIndexIfNeeded(true);
     self->resetViewport();
     self->requestUpdate();
     return;
@@ -1705,15 +1724,21 @@ void LibraryActivity::buildR3EmptyState(UiApp::ScreenType& screen) {
   // R3 02-library-empty: the illustration at y 260 under the filters, then the heading,
   // the explanation and one primary action. A search or status filter offers its reset.
   const bool narrowed = !query.empty() || SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_ALL;
-  const char* heading = sort == Sort::RecentlyRead && !narrowed ? tr(STR_NO_RECENT_BOOKS) : tr(STR_LIBRARY_NO_BOOKS);
-  const char* explanation = narrowed ? tr(STR_LIBRARY_FILTER_EMPTY_HINT) : tr(STR_LIBRARY_EMPTY_HINT);
-  const char* action = narrowed ? tr(STR_LIBRARY_RESET_FILTER) : tr(STR_LIBRARY_BROWSE_CATALOG);
+  // With no recent book, the way out is the whole card (sorted by title), not the catalog.
+  const bool recentOnly = sort == Sort::RecentlyRead && !narrowed;
+  const char* heading = recentOnly ? tr(STR_NO_RECENT_BOOKS) : tr(STR_LIBRARY_NO_BOOKS);
+  const char* explanation = narrowed     ? tr(STR_LIBRARY_FILTER_EMPTY_HINT)
+                            : recentOnly ? tr(STR_LIBRARY_RECENT_EMPTY_HINT)
+                                         : tr(STR_LIBRARY_EMPTY_HINT);
+  const char* action = narrowed     ? tr(STR_LIBRARY_RESET_FILTER)
+                       : recentOnly ? tr(STR_LIBRARY_SHOW_ALL_BOOKS)
+                                    : tr(STR_LIBRARY_BROWSE_CATALOG);
+  const int actionId = narrowed     ? EMPTY_ACTION_RESET_FILTER
+                       : recentOnly ? EMPTY_ACTION_ALL_BOOKS
+                                    : EMPTY_ACTION_CATALOG;
   const Rect button = OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(260), ORBITINK_LARGE_ICON(library),
                                                  heading, explanation, action);
-  if (button.width > 0)
-    screen.frame().hit(toUi(button), ACTION_EMPTY,
-                       static_cast<int16_t>(narrowed ? EMPTY_ACTION_RESET_FILTER : EMPTY_ACTION_CATALOG),
-                       fui::InputTouch);
+  if (button.width > 0) screen.frame().hit(toUi(button), ACTION_EMPTY, static_cast<int16_t>(actionId), fui::InputTouch);
 }
 
 void LibraryActivity::loadGridPercents() {
