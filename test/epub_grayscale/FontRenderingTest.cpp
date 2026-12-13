@@ -308,4 +308,62 @@ TEST(ScaledFallback, MatchesDrawingFromTheOwningFont) {
     }
   }
 }
+
+// Disabled list rows (R3-D): drawTextDither thins glyph ink to a logical checkerboard,
+// never adds ink outside the solid glyph, and draws Black exactly like drawText.
+TEST(DitheredText, ThinsGlyphInkToACheckerboardInEveryOrientation) {
+  fakeheap::reset(false);
+  EpdGlyph glyph{5, 3, 80, 0, 3, 4, 0};
+  EpdUnicodeInterval interval{'Z', 'Z', 0};
+  const uint8_t packed[] = {0xFF, 0xFF, 0xFF, 0xFC};
+  EpdFontData data{};
+  data.bitmap = packed;
+  data.glyph = &glyph;
+  data.intervals = &interval;
+  data.intervalCount = 1;
+  data.advanceY = 8;
+  data.ascender = 3;
+  data.is2Bit = true;
+  EpdFont font(&data);
+  HalDisplay display(80, 80);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  renderer.insertFont(1, EpdFontFamily(&font));
+  for (int orientation = 0; orientation < 4; ++orientation) {
+    renderer.setOrientation(static_cast<GfxRenderer::Orientation>(orientation));
+    renderer.clearScreen();
+    renderer.drawText(1, 20, 20, "Z", true);
+    const auto solid = display.bw;
+    std::vector<std::pair<int, int>> solidInk;
+    for (int y = 0; y < 60; ++y)
+      for (int x = 0; x < 60; ++x)
+        if (renderer.isPixelBlack(x, y)) solidInk.emplace_back(x, y);
+    ASSERT_FALSE(solidInk.empty()) << orientation;
+
+    renderer.clearScreen();
+    renderer.drawTextDither(1, 20, 20, "Z", Color::Black);
+    EXPECT_EQ(display.bw, solid) << orientation;
+
+    for (const Color gray : {Color::DarkGray, Color::LightGray}) {
+      renderer.clearScreen();
+      renderer.drawTextDither(1, 20, 20, "Z", gray);
+      size_t kept = 0;
+      for (int y = 0; y < 60; ++y) {
+        for (int x = 0; x < 60; ++x) {
+          if (!renderer.isPixelBlack(x, y)) continue;
+          ++kept;
+          EXPECT_EQ((x + y) & 1, 0) << orientation << ' ' << x << ',' << y;
+          EXPECT_TRUE(std::find(solidInk.begin(), solidInk.end(), std::make_pair(x, y)) != solidInk.end());
+        }
+      }
+      EXPECT_GT(kept, 0u) << orientation;
+      EXPECT_LT(kept, solidInk.size()) << orientation;
+    }
+
+    // Leaves no state behind: the next plain drawText is solid again.
+    renderer.clearScreen();
+    renderer.drawText(1, 20, 20, "Z", true);
+    EXPECT_EQ(display.bw, solid) << orientation;
+  }
+}
 }  // namespace

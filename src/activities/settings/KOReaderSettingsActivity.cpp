@@ -55,6 +55,24 @@ constexpr fui::ActionId ACTION_ROW = 1;
 bool serverLacksExtensions() { return KOREADER_STORE.getServerSupport() == SyncServerSupport::UNSUPPORTED; }
 
 bool isExtensionRow(const int row) { return row == ROW_INCLUDE_STATS || row == ROW_INCLUDE_CLIPPINGS; }
+
+// Rows drawn disabled (gray, no chevron): they take neither focus nor taps. Keep in step
+// with the item.enabled = false cases in fillRow().
+bool isRowDisabled(const int row) {
+  if (isExtensionRow(row)) return serverLacksExtensions();
+  if (row == ROW_SIGN_UP || row == ROW_AUTHENTICATE) return KOREADER_STORE.sharesReservedServer();
+  return false;
+}
+
+// Next enabled row from `from` in direction `step` (+1/-1), wrapping; `from` if none.
+size_t nextEnabledRow(const size_t from, const int step) {
+  size_t row = from;
+  for (int i = 0; i < ROW_COUNT; ++i) {
+    row = (row + ROW_COUNT + step) % ROW_COUNT;
+    if (!isRowDisabled(static_cast<int>(row))) return row;
+  }
+  return from;
+}
 }  // namespace
 
 KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -65,6 +83,7 @@ KOReaderSettingsActivity::KOReaderSettingsActivity(GfxRenderer& renderer, Mapped
 void KOReaderSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<KOReaderSettingsActivity*>(user);
   if (event.value < 0 || event.value >= ROW_COUNT) return;
+  if (isRowDisabled(event.value)) return;
   {
     // listNav and the viewport are render-owned; the render task may be mid-pass on S3.
     RenderLock lock(*self);
@@ -163,11 +182,11 @@ void KOReaderSettingsActivity::loop() {
 
   buttonNavigator.onNext([this] {
     if (!focusShown) return revealFocus();
-    moveSelection((selectedIndex + 1) % ROW_COUNT);
+    moveSelection(nextEnabledRow(selectedIndex, 1));
   });
   buttonNavigator.onPrevious([this] {
     if (!focusShown) return revealFocus();
-    moveSelection((selectedIndex + ROW_COUNT - 1) % ROW_COUNT);
+    moveSelection(nextEnabledRow(selectedIndex, -1));
   });
 }
 
@@ -182,7 +201,7 @@ void KOReaderSettingsActivity::revealFocus() {
 void KOReaderSettingsActivity::handleSelection() {
   if (optionPopup.isActive()) return;
   // Stats and clippings need the CrossPoint extension API.
-  if (isExtensionRow(static_cast<int>(selectedIndex)) && serverLacksExtensions()) return;
+  if (isRowDisabled(static_cast<int>(selectedIndex))) return;
 
   switch (selectedIndex) {
     case ROW_USERNAME:

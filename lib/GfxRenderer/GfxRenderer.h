@@ -68,6 +68,9 @@ class GfxRenderer {
   HalDisplay& display;
   RenderMode renderMode;
   uint8_t textDarkness_ = 0;
+  // Set only for the duration of drawTextDither(): glyph ink in the BW plane is
+  // thinned to a checkerboard so the text reads as gray (disabled rows).
+  mutable bool textInkDither_ = false;
   mutable bool absoluteGrayPlanes = false;
   Orientation orientation;
   bool fadingFix;
@@ -430,6 +433,12 @@ class GfxRenderer {
   void drawText(int fontId, int x, int y, const char* text, bool black = true,
                 EpdFontFamily::Style style = EpdFontFamily::REGULAR,
                 BidiUtils::BidiBaseDir baseDir = BidiUtils::BidiBaseDir::AUTO, int8_t characterSpacing = 0) const;
+  // Gray text for FreeInkUI dithered foregrounds (a disabled row). Black and White draw
+  // solid; either gray thins the glyph ink to a 50% checkerboard in the BW plane. A 25%
+  // pattern would leave 1-2 px strokes unreadable, so both grays share the 50% one.
+  // Grayscale planes keep their normal anti-aliased text.
+  void drawTextDither(int fontId, int x, int y, const char* text, Color color,
+                      EpdFontFamily::Style style = EpdFontFamily::REGULAR) const;
   // Guard text/background pixels while a table cell is rendered. The guard is
   // intentionally single-level and scoped by the caller; nested use is a
   // programming error caught in debug builds.

@@ -119,6 +119,10 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
     tokens.listRow.selected = outline;
     tokens.listRow.active = outline;
     tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+    // Disabled rows (R3-D): Graphite text, value and chevron, drawn as dithered ink by
+    // GfxRenderer::drawTextDither, so an unavailable action no longer looks tappable.
+    // A solid gray: textStyleWithForeground() carries only solid paints into the label.
+    tokens.listRow.disabled.foreground = fui::Paint::solid(fui::Color::DarkGray);
   }
   return tokens;
 }

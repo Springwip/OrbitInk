@@ -1000,6 +1000,23 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
     return;
   }
 #endif
+  if (textInkDither_ && mode == BW) {
+    // Gray text (drawTextDither): only rare disabled labels take this per-pixel path, so
+    // the fast rasterizer below stays untouched. drawPixel() re-applies the text clip,
+    // orientation and strip band.
+    for (int gy = std::max(clip.top, 0); gy < std::min(clip.bottom, height); ++gy) {
+      for (int gx = std::max(clip.left, 0); gx < std::min(clip.right, width); ++gx) {
+        const int index = gy * width + gx;
+        const uint8_t ink = twoBit ? ((bitmap[index >> 2] >> (6 - (index & 3) * 2)) & 3)
+                                   : ((bitmap[index >> 3] >> (7 - (index & 7))) & 1);
+        if (ink == 0) continue;
+        const int lx = frame.x + gx * frame.dxX + gy * frame.dyX;
+        const int ly = frame.y + gx * frame.dxY + gy * frame.dyY;
+        if (((lx + ly) & 1) == 0) drawPixel(lx, ly, state);
+      }
+    }
+    return;
+  }
   const glyphBitmap::Plane plane = mode == BW              ? glyphBitmap::Plane::BW
                                    : mode == GRAYSCALE_MSB ? glyphBitmap::Plane::GrayMSB
                                                            : glyphBitmap::Plane::GrayLSB;
@@ -1311,6 +1328,18 @@ void GfxRenderer::drawText(const int fontId, const int x, const int y, const cha
                            const EpdFontFamily::Style style, const BidiUtils::BidiBaseDir baseDir,
                            const int8_t characterSpacing) const {
   drawOrMeasureText(fontId, x, y, text, black, style, baseDir, characterSpacing, nullptr);
+}
+
+void GfxRenderer::drawTextDither(const int fontId, const int x, const int y, const char* text, const Color color,
+                                 const EpdFontFamily::Style style) const {
+  if (color == Color::Clear) return;
+  if (color == Color::Black || color == Color::White) {
+    drawText(fontId, x, y, text, color == Color::Black, style);
+    return;
+  }
+  textInkDither_ = true;
+  drawText(fontId, x, y, text, true, style);
+  textInkDither_ = false;
 }
 
 void GfxRenderer::drawOrMeasureText(const int fontId, const int x, const int y, const char* text, const bool black,

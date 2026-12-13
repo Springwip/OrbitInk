@@ -73,6 +73,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   server row says why KOReader sync is off and Sign up and Authenticate read "Disabled".
 - Settings sub-pages show the focused row with the same rounded outline as the Settings
   root and the Menu, instead of a grey band.
+- Unavailable rows in OrbitInk lists are drawn in gray instead of black, so they no longer
+  look tappable. On the KOReader Sync page the buttons skip them and taps are ignored.
 
 #### Fixed
 
