@@ -23,22 +23,10 @@ existing touchscreen and Up + Down behavior.
 
 ## Home-screen swipes
 
-The **BookOrbit** theme has its own gestures: see
-[BookOrbit Home](./reader-features.md#bookorbit-home).
-
-The **Minimal** Home screen has swipe shortcuts. Start the
-swipe on the main part of the Home screen. You do not need to start at the edge.
-
-| Gesture         | What it does |
-| --------------- | ------------ |
-| Swipe **down**  | Opens **Settings** |
-| Swipe **right** | Opens **Browse Files** (or **Library**, if **Swap Library/File Browser** is on) |
-| Swipe **up**    | Opens the Home menu |
-| Swipe **left**  | Shows the next recent book |
-| Tap the book cover | Opens the book |
-
-The **Lyra** Home screen has one swipe: swipe **left** to show the next recent
-book. Use the on-screen menu for everything else.
+Home has its own gestures: see
+[BookOrbit Home](./reader-features.md#bookorbit-home). The navigation bar at the bottom
+opens Home, **Library**, **BookOrbit** and **Settings**. With **Settings > Display > Swap
+Library/Files** on, its second tab is **Files** and opens Browse Files.
 
 ### Browse Files
 
@@ -48,23 +36,14 @@ or swipe right starting from the left edge.
 
 ### The Home menu
 
-Swipe up on the Minimal Home screen to see shortcuts. Which ones
-appear depends on what you have set up:
+Back on Home opens the menu. It lists what the navigation bar does not reach:
 
-Open File Transfer to access OPDS Browser.
-
-- **Library** (or **Browse Files** when swapped)
-- **OPDS Browser**, if you have added an OPDS server
+- **Browse Files** (or **Library**, when Swap Library/Files is on)
+- **Plugins**, if any are installed
+- **Statistics**, while reading stats are tracked
 - **Bookmarks & Clippings**, if you have saved any
-- **Reading Stats**, if reading stats tracking is on
 - **File Transfer**
-
-Tap an item to open it. Tap outside the panel to close it.
-
-### Switching recent books
-
-If your reading history has at least two books, swipe left on the Lyra or
-Minimal Home screen to switch to the other recent book.
+- **Customize**, to rearrange the Home pages
 
 ## Going back
 

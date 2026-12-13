@@ -396,7 +396,7 @@ For the full controls reference, see [Controls](./controls.md).
 
 ## BookOrbit Home
 
-The **BookOrbit** theme (**Settings > Display > UI Theme**) replaces the Home screen with pages of tiles. Clock, date and battery stay in the status bar, which you configure as usual.
+The Home screen is made of pages of tiles (the BookOrbit theme, OrbitInk's only one). Clock, date and battery stay in the status bar, which you configure as usual.
 
 - **Home**: the current book, your reading streak, the week's reading, your yearly goal, and the other books you are reading.
 - **Library** (with a BookOrbit account): the Discover and Recently Added shelves, links into the catalog, and an **On card** tile: the books in the Library (as of its last scan), how many of them came from the catalog, and how full the card is, as a bar with the used and total space beside it. Selecting a book opens it if it is on the card; otherwise it is downloaded, and Home comes back once the download is done or cancelled.

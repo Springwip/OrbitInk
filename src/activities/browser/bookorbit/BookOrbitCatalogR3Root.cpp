@@ -351,7 +351,7 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
     exitLanding = static_cast<uint32_t>(library ? SilentLanding::Library : SilentLanding::Settings);
     onGoHome();
   } else if (library) {
-    activityManager.goToLibrary();
+    activityManager.goToLibraryTab();
   } else {
     activityManager.goToSettings();
   }

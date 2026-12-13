@@ -1172,8 +1172,15 @@ void LibraryActivity::onNavEvent(const fui::ActionEvent& event, void* user) {
       self->index.close();
       activityManager.goToSettings();
       break;
+    case OrbitNavBar::Destination::Library:
+      // With Swap Library/Files the tab is the file browser; otherwise it is this screen.
+      if (SETTINGS.isLibraryFileBrowserSwapped()) {
+        self->index.close();
+        activityManager.goToFileBrowser();
+      }
+      break;
     default:
-      break;  // Library is this screen
+      break;
   }
 }
 
@@ -2074,7 +2081,9 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     }
   }
 
-  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Library);
+  // Reached from the Menu when the Library tab holds the file browser: no tab is current.
+  OrbitNavBar::draw(renderer, SETTINGS.isLibraryFileBrowserSwapped() ? OrbitNavBar::Destination::Count
+                                                                     : OrbitNavBar::Destination::Library);
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
     screen.frame().hit(toUi(OrbitNavBar::cell(renderer, i)), ACTION_NAV, static_cast<int16_t>(i), fui::InputTouch);
   }

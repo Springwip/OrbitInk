@@ -8,7 +8,7 @@ device is available yet, and for side-by-side checks with other profiles.
 
 Usage:
   python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --out .pio/gallery
-  python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --only home_bookorbit
+  python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --only home_book
 
 Build the env first (pio run -e <env>). On Linux without a display the script
 wraps the simulator in xvfb-run.
@@ -30,9 +30,11 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "test" / "epubs"
 
 # Values of CrossPointSettings enums the shots set (see src/CrossPointSettings.h).
-UI_THEME_LYRA = 1
-UI_THEME_BOOKORBIT = 8
 BOOKORBIT_SHORTCUT_IDS = 3
+# The navigation bar's cell centres (OrbitNavBar: four cells between the margins, 80
+# reference px high at the bottom), per simulator env.
+NAV = {"metalio-4plus-simulator": ((108, 264, 420, 576), 1166),
+       "eego-a4-simulator": ((87, 213, 339, 465), 728)}
 
 BOOKS = [
     "test_kerning_ligature.epub",
@@ -54,23 +56,23 @@ class Shot:
     at_ms: int = 6000
 
 
-def shots() -> list[Shot]:
+def tap(env: str, cell: int, at_ms: int) -> str:
+    xs, y = NAV[env]
+    return f"{at_ms}:TAP:{xs[cell]},{y}"
+
+
+def shots(env: str) -> list[Shot]:
     reading = {"openEpubPath": OPEN_BOOK, "lastSleepFromReader": True, "showBootScreen": False}
     return [
-        Shot("home_lyra", "Home (Lyra theme), no book open", {"uiTheme": UI_THEME_LYRA}),
-        Shot("home_lyra_book", "Home (Lyra theme), book open", {"uiTheme": UI_THEME_LYRA},
-             {"openEpubPath": OPEN_BOOK}),
-        Shot("home_bookorbit", "BookOrbit Home, no server", {"uiTheme": UI_THEME_BOOKORBIT},
-             {"openEpubPath": OPEN_BOOK}),
-        Shot("reader_page", "Reader, first page", {"uiTheme": UI_THEME_BOOKORBIT}, reading, at_ms=9000),
-        Shot("browse_files", "Browse Files", {"uiTheme": UI_THEME_LYRA}, None, "7000:CONFIRM", at_ms=9000),
-        Shot("library", "Library", {"uiTheme": UI_THEME_LYRA}, None, "7000:DOWN;8000:CONFIRM", at_ms=10500),
-        Shot("file_transfer", "File Transfer menu", {"uiTheme": UI_THEME_LYRA}, None,
-             "7000:DOWN;7600:DOWN;8400:CONFIRM", at_ms=10500),
-        Shot("settings", "Settings, Display tab", {"uiTheme": UI_THEME_LYRA}, None,
-             "7000:DOWN;7600:DOWN;8200:DOWN;9000:CONFIRM", at_ms=11000),
-        Shot("reader_page_next", "Reader, after a page turn", {"uiTheme": UI_THEME_BOOKORBIT}, reading,
-             "8000:DOWN", at_ms=11000),
+        Shot("home", "Home, no book open"),
+        Shot("home_book", "Home, book open", {}, {"openEpubPath": OPEN_BOOK}),
+        Shot("reader_page", "Reader, first page", {}, reading, at_ms=9000),
+        Shot("menu", "Home menu", {}, None, "7000:BACK:120", at_ms=9000),
+        Shot("library", "Library", {}, None, tap(env, 1, 7000), at_ms=10500),
+        Shot("browse_files", "Browse Files (Swap Library/Files on)", {"swapLibraryFiles": 1}, None,
+             tap(env, 1, 7000), at_ms=10500),
+        Shot("settings", "Settings", {}, None, tap(env, 3, 7000), at_ms=10500),
+        Shot("reader_page_next", "Reader, after a page turn", {}, reading, "8000:DOWN", at_ms=11000),
     ]
 
 
@@ -125,7 +127,7 @@ def run_shot(program: Path, shot: Shot, out: Path, timeout_s: int) -> bool:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--env", default="metalio-4plus-simulator")
+    parser.add_argument("--env", default="metalio-4plus-simulator", choices=sorted(NAV))
     parser.add_argument("--out", type=Path, default=ROOT / ".pio" / "gallery")
     parser.add_argument("--only", action="append", default=[])
     parser.add_argument("--timeout", type=int, default=90)
@@ -136,7 +138,7 @@ def main() -> int:
         sys.exit(f"{program} missing: run `pio run -e {args.env}` first")
     args.out.mkdir(parents=True, exist_ok=True)
 
-    selected = [s for s in shots() if not args.only or s.name in args.only]
+    selected = [s for s in shots(args.env) if not args.only or s.name in args.only]
     index = []
     failed = 0
     for shot in selected:

@@ -37,8 +37,8 @@ PROGRAM = ROOT / ".pio" / "build" / SIM_ENV / "program"
 PANEL = (552, 768)
 DOWNLOAD_STARTED = re.compile(r"(?:Restarting into the download of|Downloading) book (\d+)")
 # A listing's sort and filter: the header's two controls (their centres on the EEGO A4's
-# portrait screen).
-LIST_SORT, LIST_FILTER = "TAP:455,72", "TAP:508,72"
+# portrait screen, OrbitInk header).
+LIST_SORT, LIST_FILTER = "TAP:455,103", "TAP:509,103"
 
 # The simulator's fixed fake MAC (simulator package esp_mac.h) drives both the
 # credential obfuscation and the device id the firmware reports to the server.
@@ -51,8 +51,6 @@ SHORT_PWRBTN_BOOKORBIT_SYNC = 41  # CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_
 # the actions: 37, BookOrbit Sync on v1.6.1, is Back Home there, which never starts a sync.
 BOOKORBIT_SHORTCUT_IDS = 3
 SYNC_BEHAVIOR_SMART = 1
-UI_THEME_LYRA = 1
-UI_THEME_BOOKORBIT = 8
 BOOKORBIT_SYNC_FAILED = 7  # BookOrbitSyncActivity::SYNC_FAILED
 SYNC_MARKER_MAGIC = 0x424F5359  # "BOSY", BookOrbitSmartSync::MARKER_MAGIC
 SYNC_MARKER_FILE = "bookorbit_sync.bin"
@@ -107,11 +105,10 @@ class SimFs:
         path.write_text(json.dumps(data))
 
     def write_settings(self, **values) -> None:
-        """Replaces the device settings: what is not given takes its default, except the
-        theme: scenarios were written for the former Lyra default (new installs now start
-        on the BookOrbit theme), so they keep Lyra unless they choose a theme."""
+        """Replaces the device settings: what is not given takes its default. The theme is
+        always OrbitInk (Classic, Lyra and Minimal left the settings)."""
         (self.crosspoint / "crossink-settings.json").write_text(
-            json.dumps({"bookOrbitShortcutIds": BOOKORBIT_SHORTCUT_IDS, "uiTheme": UI_THEME_LYRA, **values}))
+            json.dumps({"bookOrbitShortcutIds": BOOKORBIT_SHORTCUT_IDS, **values}))
 
     def update_settings(self, **values) -> None:
         self._update_json("crossink-settings.json", values)
@@ -310,8 +307,9 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
     return [f"{start_ms + i * step_ms}:{key}" for i in range(count)]
 
 
-# Home menu -> BookOrbit catalog, from a boot with no open book.
-TO_CATALOG = ["6000:DOWN", "6500:DOWN", "7000:CONFIRM"]
+# The navigation bar's BookOrbit tab, then the catalog root's "All categories" (anchored
+# above the bar), from a boot with no open book: the sections list, focus on its first row.
+TO_CATALOG = ["5000:TAP:339,728", "8500:TAP:275,630"]
 # The catalog's root, left once built: it counts the books on the card as it builds.
 CATALOG_ROOT = ";".join(TO_CATALOG + ["13000:QUIT"])
 # The BookOrbit Home's heading sync action (R3 01-home), the default "Essentials" page's

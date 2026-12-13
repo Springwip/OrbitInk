@@ -49,7 +49,7 @@ os.environ.setdefault("CROSSINK_SIM_ENV", "eego-a4-simulator")
 import readme_gallery_data as data  # noqa: E402
 from kosync import BASE_URL, ENV, AdminClient, KosyncDevice, partial_md5  # noqa: E402
 from formats import write_progress_bin  # noqa: E402
-from sim import (HOME_TILE_SYNC, PANEL, PROGRAM, UI_THEME_BOOKORBIT, SimFs, file_transfer_portal,  # noqa: E402
+from sim import (HOME_TILE_SYNC, PANEL, PROGRAM, SimFs, file_transfer_portal,  # noqa: E402
                  run_simulator)
 
 WORK = ROOT / ".pio" / "readme-gallery"
@@ -233,7 +233,7 @@ def build_card(files: list[Path], card_root: Path) -> SimFs:
         shutil.rmtree(card_root)
     card_root.mkdir(parents=True)
     card = SimFs(card_root, KOSYNC)
-    card.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+    card.write_settings()
     for path in files[: len(ON_CARD)]:
         card.place(path, f"/books/{path.name}")
     data.write_dictionary(card.path(DICTIONARY_DIR))

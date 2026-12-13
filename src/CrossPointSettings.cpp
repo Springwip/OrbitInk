@@ -726,14 +726,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
       value = 0;
       needsResave = true;
     }
-    if (info.valuePtr == &CrossPointSettings::uiTheme && isRetiredUiTheme(value)) {
-      // A removed theme (Lyra 3 Covers, RoundedRaff, Lyra Carousel, Dashboard,
-      // Cover Grid) moves to the OrbitInk (BookOrbit) theme, never to the default.
-      LOG_INF("CPS", "Removed theme %u replaced by the OrbitInk theme", static_cast<unsigned>(value));
-      value = BOOKORBIT;
-      needsResave = true;
-      retiredThemeCleanupPending = true;
-    }
     if (strcmp(info.key, "sdFontSizeRange") == 0 && value == SD_FONT_RANGE_NO_EMOJI_LEGACY) {
       value = SD_FONT_RANGE_ALL;
       needsResave = true;
@@ -940,12 +932,24 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     }
   }
 
+  // OrbitInk is the only theme: any stored "uiTheme" (Classic, Lyra, Minimal or a theme
+  // removed earlier) loads as OrbitInk and leaves the file at the next save.
+  const uint8_t storedTheme = doc["uiTheme"] | static_cast<uint8_t>(BOOKORBIT);
+  if (!doc["uiTheme"].isNull()) {
+    if (storedTheme != BOOKORBIT) {
+      LOG_INF("CPS", "Theme %u replaced by the OrbitInk theme", static_cast<unsigned>(storedTheme));
+    }
+    if (isRetiredUiTheme(storedTheme)) retiredThemeCleanupPending = true;
+    needsResave = true;
+  }
+  uiTheme = BOOKORBIT;
+
   if (doc["fileBrowserDisplay"].isNull()) {
     if (!doc["fileBrowserPreview"].isNull()) {
       fileBrowserDisplay = clamp(doc["fileBrowserPreview"] | static_cast<uint8_t>(FILE_BROWSER_DISPLAY_1_LINE),
                                  FILE_BROWSER_DISPLAY_COUNT, FILE_BROWSER_DISPLAY_1_LINE);
       needsResave = true;
-    } else if (uiTheme == MINIMAL) {
+    } else if (storedTheme == MINIMAL) {
       fileBrowserDisplay = FILE_BROWSER_DISPLAY_2_LINES;
       needsResave = true;
     }
@@ -1336,18 +1340,15 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, sleepScreenCoverFilter, SLEEP_SCREEN_COVER_FILTER_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     {
-      // Older builds wrote uiTheme via raw readPod, so any byte (including
-      // values that were briefly assigned to themes that are not currently
-      // exposed) may be on disk. Map anything outside the active theme count
-      // to LYRA so the migration is deterministic instead of leaning on
-      // readAndValidate's no-op-on-invalid behaviour. Removed themes become
-      // the OrbitInk (BookOrbit) theme.
-      uint8_t rawTheme = LYRA;
+      // Older builds wrote uiTheme via raw readPod, so any byte may be on disk.
+      // OrbitInk is the only theme: every value loads as OrbitInk.
+      uint8_t rawTheme = BOOKORBIT;
       serialization::readPod(inputFile, rawTheme);
+      if (rawTheme != BOOKORBIT) {
+        LOG_INF("CPS", "Theme %u replaced by the OrbitInk theme", static_cast<unsigned>(rawTheme));
+      }
       if (isRetiredUiTheme(rawTheme)) retiredThemeCleanupPending = true;
-      uiTheme = isRetiredUiTheme(rawTheme)    ? static_cast<uint8_t>(BOOKORBIT)
-                : (rawTheme < UI_THEME_COUNT) ? rawTheme
-                                              : static_cast<uint8_t>(LYRA);
+      uiTheme = BOOKORBIT;
     }
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);

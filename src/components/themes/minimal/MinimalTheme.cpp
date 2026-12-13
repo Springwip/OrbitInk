@@ -602,7 +602,7 @@ R3MenuRow r3MenuRow(const UIIcon icon) {
     case UIIcon::HomeLayout:
       return {&ORBITINK_ICON(layout), StrId::STR_MENU_R3_CUSTOMIZE_SUB};
     case UIIcon::Library:
-      return {&ORBITINK_ICON(library), StrId::STR_NONE_OPT};
+      return {&ORBITINK_ICON(library), StrId::STR_MENU_R3_LIBRARY_SUB};
     case UIIcon::Settings:
       return {&ORBITINK_ICON(settings), StrId::STR_NONE_OPT};
     default:

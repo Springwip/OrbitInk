@@ -5,7 +5,7 @@ nav_order: 1.5
 
 # OrbitInk User Guide
 
-This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For Minimal Home-screen gestures, see [Touch Navigation](./touch-navigation.md).
+This guide covers day-to-day device use. Your books, settings, and reading progress are stored on the SD card, the small memory card inside the device. For focused reference material, see [Reader Features](./reader-features.md), [Controls](./controls.md), [SD Card Fonts](./sd-card-fonts.md), [File Transfer](./webserver.md), [Plugins](./sd-plugins.md), and [Troubleshooting](./troubleshooting.md). For touch gestures, see [Touch Navigation](./touch-navigation.md).
 
 - [OrbitInk User Guide](#orbitink-user-guide)
   - [1. Hardware Overview](#1-hardware-overview)
@@ -92,7 +92,7 @@ Upon turning the device on for the first time, you will be placed on the **[Home
 
 ### 3.1 Home Screen
 
-The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. The layout depends on your **UI Theme**. To start reading, see **[Reading Mode](#4-reading-mode)**.
+The Home screen is the main menu. It shows the book you are reading and these entries: **[Browse Files](#33-browse-files-screen)**, **[Library](#34-library-screen)**, **OPDS Browser** (once you have added an OPDS server), **Reading Stats** and **Bookmarks**/**Clippings** (when there is something to show), **[File Transfer](#35-file-transfer-screen)**, and **[Settings](#36-settings)**. To start reading, see **[Reading Mode](#4-reading-mode)**.
 
 To add extra services, enable **Settings > System > Plugins**, then open
 **Home > Plugins**. See [Plugins](./sd-plugins.md) for Plugin Hub, manual
@@ -209,23 +209,15 @@ device model and build.
 
 - **Dark Mode**: Show the screen with inverted colors (light text on a dark background).
 
-- **UI Theme**: Set the look of the Home screen and menus (the default for a new install is "BookOrbit"):
-  - "Minimal" - A minimal theme with a large book cover
-  - "Lyra" - A theme with simple icons featuring your current book
-  - "BookOrbit" - Home as pages of tiles, modeled on BookOrbit's dashboard: the
-    current book, streak, week and other books being read, then the catalog's
-    shelves, then your reading statistics. It works from the SD card and never
-    waits on the network. Its pages can be rearranged from the menu's **Customize**
-    or the web portal. See **[BookOrbit Home](./bookorbit-home.md)**.
+- **Swap Library/Files**: The navigation bar's **Library** tab becomes **Files** and opens
+  **Browse Files**; the Home menu then offers **Library** in its place.
 
-  Themes that show reading stats hide those stats while **Track Reading Stats** is off.
-
-  The Dashboard, Lyra Extended, Lyra Carousel, Cover Grid and RoundedRaff themes
-  were removed. A device that used one of them switches to "BookOrbit" at the
-  next start; every other setting is kept. The **Dashboard** sleep screen is still
-  available under **Sleep Screen**.
-
-- **Swap Library/File Browser** (Minimal theme): Swaps the places of **Library** and **Browse Files** in this theme.
+  The Home screen and menus always use the OrbitInk (BookOrbit) look: Home as pages of
+  tiles, modeled on BookOrbit's dashboard (see **[BookOrbit Home](./bookorbit-home.md)**).
+  The Classic, Lyra and Minimal themes were removed, like Dashboard, Lyra Extended, Lyra
+  Carousel, Cover Grid and RoundedRaff before them: a device that used one switches to
+  OrbitInk at the next start, and every other setting is kept. The **Minimal** and
+  **Dashboard** sleep screens are still available under **Sleep Screen**.
 
 - **UI Scale**: **Small** or **Large** menus and text.
 

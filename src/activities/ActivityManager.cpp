@@ -1137,6 +1137,14 @@ void ActivityManager::goToLibrary() {
   replaceActivity(std::move(library));
 }
 
+void ActivityManager::goToLibraryTab() {
+  if (SETTINGS.isLibraryFileBrowserSwapped()) {
+    goToFileBrowser();
+  } else {
+    goToLibrary();
+  }
+}
+
 bool ActivityManager::goToPlugins(const bool networkBootReady) {
 #ifndef SIMULATOR
   if (!networkBootReady && !networkScreenCanOpenInPlace()) {

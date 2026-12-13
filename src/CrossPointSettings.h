@@ -674,11 +674,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t longPressButtonBehavior = OFF;  // Legacy binary migration only.
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
-  // UI Theme
-  uint8_t uiTheme = BOOKORBIT;  // New installs start on the OrbitInk (BookOrbit) theme.
+  // UI Theme. Always OrbitInk (BookOrbit): Classic, Lyra and Minimal left the settings in
+  // 0.1.0-beta.2 and every stored value loads as OrbitInk. Not persisted any more; the
+  // other theme classes stay until they are merged into OrbitInk.
+  uint8_t uiTheme = BOOKORBIT;
+  // Swap Library/Files: the navigation bar's Library tab opens the file browser and the
+  // Menu offers the Library. Saved as "swapLibraryFiles": the former Minimal-only
+  // "swapLibraryFileBrowser" had the opposite default meaning and is not carried over.
   uint8_t swapLibraryFileBrowser = 0;
-  bool supportsLibraryFileBrowserSwap() const { return uiTheme == MINIMAL; }
-  bool isLibraryFileBrowserSwapped() const { return supportsLibraryFileBrowserSwap() && swapLibraryFileBrowser; }
+  bool isLibraryFileBrowserSwapped() const { return swapLibraryFileBrowser != 0; }
   // Recently Opened layout in Library; keep the original raw values for older settings.
   uint8_t recentBooksView = RECENT_BOOKS_LIST;
   // UI scale (list fonts + row heights); touch boards default one step larger

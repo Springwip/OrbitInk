@@ -11,7 +11,7 @@ import urllib.parse
 
 from formats import read_progress_bin, write_progress_bin
 from server import load_seed, sim_device
-from sim import (CATALOG_ROOT, HOME_TILE_SYNC, LIBRARY, TO_CATALOG, UI_THEME_BOOKORBIT, SimFs, file_transfer_portal,
+from sim import (CATALOG_ROOT, HOME_TILE_SYNC, LIBRARY, TO_CATALOG, SimFs, file_transfer_portal,
                  portal_request, presses, run_simulator, sd_card, sleep_sync)
 
 
@@ -149,7 +149,6 @@ def scenario_sleep_sync_device_scan() -> None:
 
     with sd_card(manifest) as fs:
         fs.enable_sync_on_sleep()
-        fs.update_settings(uiTheme=UI_THEME_BOOKORBIT)
         open_path = fs.open_book(seeded, progress=(4, 0, 1))
 
         # 1. Misplaced books move to their catalog location.
@@ -204,7 +203,7 @@ def scenario_home_refresh_device_scan() -> None:
                    for f in item["files"] if f["fileHash"] == book["hash"])
 
     with sd_card(manifest) as fs:
-        fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
+        fs.write_settings()
         copies = [fs.place(LIBRARY / book["file"], f"/Inbox/{name}") for name in ("copied.epub", "copied (1).epub")]
 
         output = run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=25)

@@ -28,6 +28,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Each Library tab remembers grid or list on its own, the cover grid by default. Stacks
   show their author with the volume counts when the line fits. A series page shows each
   volume's title, then its number ("Volume 2") where a book shows its author.
+- Settings > Display > Swap Library/Files, formerly a Minimal theme option, now works
+  with OrbitInk: the navigation bar's Library tab becomes Files and opens the file
+  browser, and the Menu offers the Library in place of Browse Files.
 
 #### Changed
 
@@ -110,6 +113,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   buttons, which no OrbitInk firmware could reach: English and French are built in and
   language downloads are off. What's New now shows a single OK button. EEGO A4 image
   2,880 bytes smaller, Metalio E-Ink 4 Plus 3,040 bytes smaller.
+- The Classic, Lyra and Minimal themes from Settings > Display: OrbitInk is the only
+  theme. A reader on one of them switches to OrbitInk at its next start and keeps every
+  other setting. The Minimal and Dashboard sleep screens stay.
 - Development files: 39 unused screenshots and the scripts `release.sh`,
   `script_profile_mem.sh` and `register_unit_tests_target.py`, which nothing used.
 - The script test `test_reader_drawer.py`: the landscape drawer layout it checked no
