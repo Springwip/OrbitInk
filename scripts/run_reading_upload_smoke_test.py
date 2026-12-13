@@ -15,6 +15,20 @@ import threading
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def write_recompressed_copy(source, target, level):
+    """Writes source's EPUB entries again at another compression level: the same book
+    content under a different content hash (KOReader partial MD5)."""
+    import zipfile
+    with zipfile.ZipFile(source) as zin, zipfile.ZipFile(target, 'w') as zout:
+        for info in zin.infolist():
+            data = zin.read(info.filename)
+            if info.compress_type == zipfile.ZIP_STORED:
+                zout.writestr(info, data)
+            else:
+                zout.writestr(info, data, compress_type=zipfile.ZIP_DEFLATED, compresslevel=level)
+    assert source.read_bytes() != target.read_bytes()
+
+
 def read_sync_ids(fs):
     """Parses /.crosspoint/sync_ids.bin (docs/file-formats.md), checking every CRC."""
     import zlib
@@ -202,9 +216,15 @@ def main():
                 for folder in ('read/sub', 'read/.hidden', 'read-sibling'):
                     (fs / folder).mkdir(parents=True)
                 fixture = ROOT / 'test/epubs/test_reader_rendering_matrix.epub'
-                for book in ('read/first.epub', 'read/sub/second.EPUB', 'read/unread.epub',
-                             'read/.hidden/hidden.epub', 'read-sibling/outside.epub'):
-                    shutil.copy2(fixture, fs / book)
+                # Each path holds its own book: same text and structure (the progress and
+                # clipping fixtures point into it) but other bytes, so another content hash.
+                # Progress and clippings also live under the book's content hash
+                # (book_<hash>/, EpubReaderUtils::loadProgress), so byte-identical copies
+                # would be one book sharing one state: unread.epub would not be unread.
+                shutil.copy2(fixture, fs / 'read/first.epub')
+                for level, book in enumerate(('read/sub/second.EPUB', 'read/unread.epub',
+                                              'read/.hidden/hidden.epub', 'read-sibling/outside.epub'), 1):
+                    write_recompressed_copy(fixture, fs / book, level)
                 (fs / 'read/notes.txt').write_text('Not an EPUB')
                 (fs / 'My Clippings.txt').write_text('Local export stays here\n')
                 env = os.environ.copy()

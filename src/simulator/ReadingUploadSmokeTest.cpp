@@ -19,6 +19,7 @@
 #include "clippings/ClippingIdentity.h"
 #include "network/ClippingsUpload.h"
 #include "network/ReadingSyncUpload.h"
+#include "util/BookContentId.h"
 #include "util/FolderBookIterator.h"
 #include "util/StatsStorage.h"
 
@@ -213,6 +214,18 @@ bool prepareReadingUploadSmokeTest() {
     for (const auto* path : {"/read/first.epub", "/read/sub/second.EPUB"}) {
       Epub epub(path, "/.crosspoint");
       const std::string primary = epub.getCachePath() + "/progress.bin";
+      if (std::strcmp(variant, "legacy4") == 0 || std::strcmp(variant, "missing") == 0) {
+        // Progress has a second, content-keyed home (book_<hash>/, EpubReaderUtils::loadProgress).
+        // A legacy or missing record only exists where no such copy was ever written:
+        // leave one behind and the book still has a usable position to upload.
+        const std::string stateDir = BookContentId::bookStateDirName(path);
+        require(!stateDir.empty(), "content-keyed progress home");
+        for (const char* suffix : {"/progress.bin", "/progress.bin.bak"}) {
+          const std::string statePath = stateDir + suffix;
+          if (Storage.exists(statePath.c_str()))
+            require(Storage.remove(statePath.c_str()), "remove content-keyed progress fixture");
+        }
+      }
       if (std::strcmp(variant, "zero") == 0 || std::strcmp(variant, "past-end") == 0) {
         require(EpubReaderUtils::saveProgress(epub, 0, 2, std::strcmp(variant, "zero") == 0 ? 0 : 2),
                 "unusable saved page count fixture");

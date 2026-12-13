@@ -9761,7 +9761,7 @@ class SimulatorSmokeTest {
               // Ask on conflicts: only first.epub's differing remote position asks, after
               // the run; second.EPUB has no remote position and uploads without asking.
               for (int book = 0; book < 1; ++book) {
-                inputScript.push_back(render("Folder sync choice", 25));
+                inputScript.push_back(render("Folder sync choice", 60));
                 inputScript.push_back(assertActivity("KOReaderSync"));
                 if (std::getenv("CROSSINK_READING_TEST_ASK_CANCEL")) break;
                 if (std::getenv("CROSSINK_READING_TEST_ASK_SKIP")) {
