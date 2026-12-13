@@ -70,7 +70,6 @@ class GfxRenderer {
   uint8_t textDarkness_ = 0;
   mutable bool absoluteGrayPlanes = false;
   Orientation orientation;
-  bool fadingFix;
   uint8_t* frameBuffer = nullptr;
   uint32_t frameBufferLoans = 0;
   uint16_t panelWidth = HalDisplay::DISPLAY_WIDTH;
@@ -179,11 +178,7 @@ class GfxRenderer {
 
  public:
   explicit GfxRenderer(HalDisplay& halDisplay)
-      : display(halDisplay),
-        renderMode(BW),
-        orientation(Portrait),
-        fadingFix(false),
-        bitmapScratchMutex_(xSemaphoreCreateMutex()) {
+      : display(halDisplay), renderMode(BW), orientation(Portrait), bitmapScratchMutex_(xSemaphoreCreateMutex()) {
     assert(bitmapScratchMutex_ != nullptr && "Failed to create GfxRenderer bitmap scratch mutex");
   }
   GfxRenderer(const GfxRenderer&) = delete;
@@ -248,7 +243,6 @@ class GfxRenderer {
   Orientation getOrientation() const { return orientation; }
 
   // Fading fix control
-  void setFadingFix(const bool enabled) { fadingFix = enabled; }
 
   // Screen ops
   int getScreenWidth() const;
@@ -258,12 +252,11 @@ class GfxRenderer {
   // Non-blocking refresh: starts the waveform and returns so CPU work (e.g.
   // grayscale strip rendering) can overlap the panel's refresh time. The
   // framebuffer must stay untouched until waitRefreshComplete(). Falls back to
-  // a blocking refresh when fadingFix is enabled or the panel lacks deferral
-  // support. See HalDisplay::displayBufferAsync for the baseline contract.
+  // a blocking refresh when the panel lacks deferral support. See HalDisplay::displayBufferAsync for the baseline
+  // contract.
   void displayBufferAsync(HalDisplay::RefreshMode refreshMode = HalDisplay::FAST_REFRESH) const;
   void waitRefreshComplete() const;
-  // True when displayBufferAsync() genuinely overlaps: panel defers and
-  // fadingFix isn't forcing the blocking path. Callers can skip overlap
+  // True when displayBufferAsync() genuinely overlaps (the panel defers). Callers can skip overlap
   // scaffolding (e.g. whole-plane grayscale buffers) when false.
   bool supportsAsyncRefresh() const;
   bool supportsAsyncGrayscaleBase() const;

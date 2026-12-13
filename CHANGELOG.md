@@ -156,8 +156,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Code left over from Xteink readers: the X3 battery capacity check at start-up, the
   Sunlight Fading Fix setting (hidden on every OrbitInk reader) and the X4 Pro "Never"
   refresh choice, which no OrbitInk reader offered. Nothing changes on the EEGO A4 or the
-  Metalio E-Ink 4 Plus, apart from a smaller image: EEGO A4 2,140 bytes smaller (8 bytes
-  less RAM), Metalio E-Ink 4 Plus 1,532 bytes smaller.
+  Metalio E-Ink 4 Plus, apart from a smaller image: EEGO A4 2,224 bytes smaller (8 bytes
+  less RAM), Metalio E-Ink 4 Plus 1,628 bytes smaller.
 - The publication of interface language packs, which no OrbitInk firmware reads: releases
   no longer carry `orbitink-languages-<version>.zip` or the translator template, and the
   scripts that built and published them (`package_languages.py`,

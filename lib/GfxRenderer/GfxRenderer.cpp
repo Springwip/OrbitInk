@@ -2594,7 +2594,7 @@ void GfxRenderer::invertRect(const int x, const int y, const int width, const in
 }
 
 void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const bool turnOffScreen) const {
-  display.displayBuffer(refreshMode, fadingFix || turnOffScreen);
+  display.displayBuffer(refreshMode, turnOffScreen);
 }
 
 size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t* dst,
@@ -2631,20 +2631,14 @@ void GfxRenderer::writeFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uin
 }
 
 void GfxRenderer::displayBufferAsync(const HalDisplay::RefreshMode refreshMode) const {
-  // The async path has no turn-off-screen hook, which the sunlight fading fix
-  // relies on; keep those users on the blocking path.
-  if (fadingFix) {
-    display.displayBuffer(refreshMode, fadingFix);
-    return;
-  }
   display.displayBufferAsync(refreshMode);
 }
 
 void GfxRenderer::waitRefreshComplete() const { display.waitRefreshComplete(); }
 
-bool GfxRenderer::supportsAsyncRefresh() const { return !fadingFix && display.supportsAsyncRefresh(); }
+bool GfxRenderer::supportsAsyncRefresh() const { return display.supportsAsyncRefresh(); }
 
-bool GfxRenderer::supportsAsyncGrayscaleBase() const { return !fadingFix && display.supportsAsyncGrayscaleBase(); }
+bool GfxRenderer::supportsAsyncGrayscaleBase() const { return display.supportsAsyncGrayscaleBase(); }
 
 std::string GfxRenderer::truncatedText(const int fontId, const char* text, const int maxWidth,
                                        const EpdFontFamily::Style style) const {
@@ -3430,7 +3424,7 @@ bool GfxRenderer::displayRetainedGrayscaleOverlay(int x, int y, int width, int h
 
 void GfxRenderer::displayGrayscaleBase(HalDisplay::RefreshMode fallback, const bool turnOffScreen) const {
   absoluteGrayPlanes = false;
-  display.displayGrayscaleBase(fallback, fadingFix || turnOffScreen);
+  display.displayGrayscaleBase(fallback, turnOffScreen);
 }
 
 void GfxRenderer::preconditionGrayscale() const { display.preconditionGrayscale(); }
@@ -3458,7 +3452,7 @@ void GfxRenderer::copyGrayscaleLsbBuffers() const { display.copyGrayscaleLsbBuff
 void GfxRenderer::copyGrayscaleMsbBuffers() const { display.copyGrayscaleMsbBuffers(frameBuffer); }
 
 void GfxRenderer::displayGrayBuffer(const bool turnOffScreen) const {
-  display.displayGrayBuffer(fadingFix || turnOffScreen);
+  display.displayGrayBuffer(turnOffScreen);
   absoluteGrayPlanes = false;
 }
 
@@ -3593,7 +3587,7 @@ bool GfxRenderer::displayAbsoluteGrayscaleBase(HalDisplay::RefreshMode fallback)
 #ifdef SIMULATOR
   return false;
 #else
-  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, fallback, fadingFix)) return false;
+  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Absolute, fallback, false)) return false;
   absoluteGrayPlanes = true;
   return true;
 #endif
@@ -3604,7 +3598,7 @@ bool GfxRenderer::displayDirectGrayscaleBase(HalDisplay::RefreshMode fallback) c
 #ifdef SIMULATOR
   return false;
 #else
-  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, fallback, fadingFix)) return false;
+  if (!display.displayGrayscaleBase(HalDisplay::GrayscaleMode::Direct, fallback, false)) return false;
   // Direct uploads complete planes, so grayPlanePixel() must use the absolute
   // encoding rather than overlay masks.
   absoluteGrayPlanes = true;
@@ -3682,16 +3676,10 @@ int GfxRenderer::getFontIdForSize(const int fontId, const uint8_t points) const 
   return chosenId;
 }
 
-bool GfxRenderer::supportsDeferredGrayscaleBase() const {
-  return !fadingFix && display.supportsDeferredGrayscaleBase();
-}
+bool GfxRenderer::supportsDeferredGrayscaleBase() const { return display.supportsDeferredGrayscaleBase(); }
 
 bool GfxRenderer::displayGrayscaleBaseAsync(HalDisplay::RefreshMode fallback) const {
   absoluteGrayPlanes = false;
-  if (fadingFix) {
-    displayGrayscaleBase(fallback);
-    return false;
-  }
   return display.displayGrayscaleBaseAsync(fallback);
 }
 
