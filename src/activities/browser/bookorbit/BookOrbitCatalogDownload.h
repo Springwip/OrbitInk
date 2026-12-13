@@ -1,7 +1,10 @@
 #pragma once
 
+#include <LibrarySeriesOverrides.h>
+
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -70,8 +73,24 @@ std::string destination(const BookOrbitBookDetail& detail, const BookOrbitCatalo
  * name that path and the library file's size: a file there of that size is this book.
  */
 // Keeps the series and volume BookOrbit records for the book at `path`, which the Library uses
-// before the EPUB's own (an empty series lets the EPUB decide). Call once the path is known.
-void rememberSeries(const BookOrbitBookDetail& detail, const std::string& path);
+// before the EPUB's own (an empty series lets the EPUB decide). Call once the book is there.
+void rememberSeries(const std::string& series, const std::string& volume, const std::string& path);
+
+// The same for the books of a batch download, written to the card CAPACITY at a time instead
+// of once per book: the list is rewritten whole on every write. A power cut loses at most the
+// unwritten ones, which fall back to their EPUB's series until downloaded again.
+class SeriesBatch {
+ public:
+  static constexpr size_t CAPACITY = 16;
+  ~SeriesBatch() { flush(); }
+  void add(const BookOrbitBookDetail& detail, const std::string& path);
+  void flush();
+
+ private:
+  // On the heap (about 1.5 KB), allocated by the first add: the download loop's stack is busy.
+  std::unique_ptr<library::SeriesOverride[]> entries_;
+  size_t count_ = 0;
+};
 
 bool isAlreadyAt(const std::string& path, const BookOrbitCatalogFile& file);
 

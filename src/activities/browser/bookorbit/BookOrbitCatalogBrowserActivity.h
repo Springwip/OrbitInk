@@ -122,6 +122,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // Where the BookOrbit Home sent this session; consumed once Wi-Fi is up.
   BookOrbitCatalogLink entryLink;
   PendingDownload pendingDownload;
+  // The series and volume BookOrbit gives the book being downloaded, kept for the Library.
+  std::string downloadSeries;
+  std::string downloadVolume;
   BrowserState state = BrowserState::LOADING;
   std::string errorMessage;
   std::string statusMessage;  // the status line, or the title of the book downloading

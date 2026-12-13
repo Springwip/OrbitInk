@@ -1265,13 +1265,16 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
   // the copy they had, and a new book never sits half-written under its own name.
   const std::string finalPath =
       replacePath.empty() ? BookOrbitCatalogDownload::destination(detail, epubFile) : replacePath;
-  BookOrbitCatalogDownload::rememberSeries(detail, finalPath);
+  // Kept for the Library once the book is on the card (transferBook()).
+  downloadSeries = detail.series;
+  downloadVolume = detail.seriesIndex;
   // A copy already at that path opens instead of downloading again (on the X3/X4, a
   // restart too), and the index records it for the next listings. A different size
   // downloads, and the update replaces it.
   if (openExisting && BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
     LOG_INF("BookOrbit", "Book %lld is already at %s, opening it", static_cast<long long>(bookId), finalPath.c_str());
     BookOrbitDownloadIndex::record(bookId, finalPath);
+    BookOrbitCatalogDownload::rememberSeries(downloadSeries, downloadVolume, finalPath);
     openLocalBook(finalPath);
     return;
   }
@@ -1300,6 +1303,9 @@ bool BookOrbitCatalogBrowserActivity::restartForDownload(const int64_t bookId, c
 void BookOrbitCatalogBrowserActivity::runPendingDownload(const bool wifiConnected) {
   const PendingDownload job = std::move(pendingDownload);
   pendingDownload = PendingDownload{};
+  // A download resumed after a restart no longer has the book's details: its EPUB decides.
+  downloadSeries.clear();
+  downloadVolume.clear();
   if (!wifiConnected) {
     // Backing out of Wi-Fi cancels the download: back to where it was started.
     if (downloadFromHome) {
@@ -1322,6 +1328,7 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
 
   if (result == HttpDownloader::OK) {
     localOnDeviceCount = -1;  // recounted by the next root
+    BookOrbitCatalogDownload::rememberSeries(downloadSeries, downloadVolume, finalPath);
     if (!reopenPath.empty()) {
       openLocalBook(finalPath);
       return;
@@ -1406,6 +1413,7 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
           static_cast<unsigned>(missing.size()), listed, moreMissing ? " (first run of several)" : "");
 
   int downloaded = 0;
+  BookOrbitCatalogDownload::SeriesBatch seriesBatch;  // flushed after the loop, or on any return
   int failed = 0;
   bool cardFull = false;
   bool cancelled = false;
@@ -1426,11 +1434,11 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
       continue;
     }
     const std::string finalPath = BookOrbitCatalogDownload::destination(detail, epubFile);
-    BookOrbitCatalogDownload::rememberSeries(detail, finalPath);
     // A copy put on the card by other means at the server's path is this book: recorded,
     // not fetched again.
     if (BookOrbitCatalogDownload::isAlreadyAt(finalPath, epubFile)) {
       BookOrbitDownloadIndex::record(book.id, finalPath);
+      seriesBatch.add(detail, finalPath);
       continue;
     }
     if (!BookOrbitCatalogDownload::makeFolders(finalPath)) {
@@ -1442,6 +1450,7 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
     switch (result) {
       case HttpDownloader::OK:
         downloaded++;
+        seriesBatch.add(detail, finalPath);
         break;
       case HttpDownloader::ABORTED:
         cancelled = true;
@@ -1457,6 +1466,7 @@ void BookOrbitCatalogBrowserActivity::downloadMissingBooks() {
     }
   }
   batchLabel.clear();
+  seriesBatch.flush();
   if (downloaded > 0) localOnDeviceCount = -1;  // recounted by the next root
   LOG_INF("BookOrbit", "Download missing books: %d downloaded, %d failed%s%s", downloaded, failed,
           cancelled ? ", cancelled" : "", cardFull ? ", card full" : "");

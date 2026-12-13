@@ -13,13 +13,15 @@ namespace {
 
 constexpr char PATH[] = "/.crosspoint/library_series.bin";
 constexpr char TMP_PATH[] = "/.crosspoint/library_series.tmp";
-constexpr char MAGIC[4] = {'L', 'S', 'O', '1'};
+// "LSO1" lists (no file size) predate 0.1.0-beta.2 and were never released: read as damaged.
+constexpr char MAGIC[4] = {'L', 'S', 'O', '2'};
 constexpr size_t HEADER_BYTES = sizeof(MAGIC) + sizeof(uint16_t);
 constexpr size_t MAX_PATH_BYTES = 1024;  // longer is a damaged file, not a path
 constexpr size_t MAX_TEXT_BYTES = 255;
 
 struct Record {
   std::string path;
+  uint32_t size = 0;
   std::string series;
   std::string volume;
 };
@@ -38,21 +40,26 @@ bool readRecord(HalFile& file, Record& record) {
   uint8_t seriesLength = 0;
   uint8_t volumeLength = 0;
   return readExact(file, &pathLength, sizeof(pathLength)) && pathLength > 0 && pathLength <= MAX_PATH_BYTES &&
-         readString(file, record.path, pathLength) && readExact(file, &seriesLength, sizeof(seriesLength)) &&
-         readString(file, record.series, seriesLength) && readExact(file, &volumeLength, sizeof(volumeLength)) &&
-         readString(file, record.volume, volumeLength);
+         readString(file, record.path, pathLength) && readExact(file, &record.size, sizeof(record.size)) &&
+         readExact(file, &seriesLength, sizeof(seriesLength)) && readString(file, record.series, seriesLength) &&
+         readExact(file, &volumeLength, sizeof(volumeLength)) && readString(file, record.volume, volumeLength);
 }
 
-bool writeRecord(HalFile& file, const std::string& path, const std::string& series, const std::string& volume) {
-  const auto pathLength = static_cast<uint16_t>(path.size());
-  const auto seriesLength = static_cast<uint8_t>(series.size());
-  const auto volumeLength = static_cast<uint8_t>(volume.size());
+size_t recordBytes(const Record& record) {
+  return sizeof(uint16_t) + record.path.size() + sizeof(uint32_t) + 1 + record.series.size() + 1 + record.volume.size();
+}
+
+bool writeRecord(HalFile& file, const Record& record) {
+  const auto pathLength = static_cast<uint16_t>(record.path.size());
+  const auto seriesLength = static_cast<uint8_t>(record.series.size());
+  const auto volumeLength = static_cast<uint8_t>(record.volume.size());
   return file.write(&pathLength, sizeof(pathLength)) == sizeof(pathLength) &&
-         file.write(path.data(), path.size()) == path.size() &&
+         file.write(record.path.data(), record.path.size()) == record.path.size() &&
+         file.write(&record.size, sizeof(record.size)) == sizeof(record.size) &&
          file.write(&seriesLength, sizeof(seriesLength)) == sizeof(seriesLength) &&
-         file.write(series.data(), series.size()) == series.size() &&
+         file.write(record.series.data(), record.series.size()) == record.series.size() &&
          file.write(&volumeLength, sizeof(volumeLength)) == sizeof(volumeLength) &&
-         file.write(volume.data(), volume.size()) == volume.size();
+         file.write(record.volume.data(), record.volume.size()) == record.volume.size();
 }
 
 // Opens the list and reads its count; false when there is none or it is damaged.
@@ -70,15 +77,93 @@ bool openList(HalFile& file, uint16_t& count) {
   return true;
 }
 
-// Copies the list without `dropPath` (empty: drop nothing) and, with `dropCleared`, without
-// the entries whose series was taken away, renamed `renameFrom` -> `renameTo` when given, then
-// appends `add`: with its series, or as a taken-away entry when the dropped path had a series.
-// The oldest entries go past the cap.
-bool rewrite(const std::string& dropPath, const std::string& renameFrom, const std::string& renameTo, const Record* add,
-             const bool dropCleared = false) {
+bool sameEntry(const Record& a, const Record& b) {
+  return a.size == b.size && a.series == b.series && a.volume == b.volume;
+}
+
+// What one rewrite of the list does.
+struct Change {
+  const Record* adds = nullptr;  // recorded books, each replacing an entry at its path
+  size_t addCount = 0;
+  std::string renameFrom;  // a moved book's entry, given the path renameTo
+  std::string renameTo;
+  bool dropCleared = false;         // forget the taken-away entries
+  const uint64_t* stale = nullptr;  // forget the entries at these path hashes
+  size_t staleCount = 0;
+};
+
+const Record* addFor(const Change& change, const std::string& path) {
+  for (size_t i = 0; i < change.addCount; ++i) {
+    if (change.adds[i].path == path) return &change.adds[i];
+  }
+  return nullptr;
+}
+
+bool dropped(const Change& change, const Record& record) {
+  if (change.dropCleared && record.series.empty()) return true;
+  if (change.staleCount == 0) return false;
+  const uint64_t hash = clixPathHash(record.path.data(), record.path.size());
+  return std::find(change.stale, change.stale + change.staleCount, hash) != change.stale + change.staleCount;
+}
+
+// Rewrites the list once with `change` applied: the old entries less the dropped ones and
+// those the adds replace (a move's target path counts as replaced), the moved one renamed,
+// then the adds: with their series, or as taken-away entries when their path had a series.
+// The oldest entries go past the cap. Writes nothing when the result is the old list.
+bool rewrite(const Change& change) {
+  // Per add: 1 when its path is listed, 2 when that entry has a series.
+  std::unique_ptr<uint8_t[]> listed;
+  if (change.addCount > 0) {
+    listed = makeUniqueNoThrow<uint8_t[]>(change.addCount);
+    if (!listed) {
+      LOG_ERR("LIBSER", "No memory to save the series list");
+      return false;
+    }
+    std::fill(listed.get(), listed.get() + change.addCount, 0);
+  }
   HalFile in;
   uint16_t count = 0;
   const bool hasList = openList(in, count);
+  const auto isRenameTarget = [&change](const Record& record) {
+    return !change.renameFrom.empty() && record.path == change.renameTo;
+  };
+
+  // First pass: how many old entries stay, and whether anything changes at all.
+  uint16_t kept = 0;
+  bool changed = false;
+  if (hasList) {
+    Record record;
+    for (uint16_t i = 0; i < count; ++i) {
+      if (!readRecord(in, record)) {
+        changed = true;  // a torn tail: rewrite what was whole
+        break;
+      }
+      if (dropped(change, record) || isRenameTarget(record)) {
+        changed = true;
+        continue;
+      }
+      if (const Record* add = addFor(change, record.path)) {
+        listed[add - change.adds] = record.series.empty() ? 1 : 2;
+        if (!sameEntry(*add, record)) changed = true;
+        continue;
+      }
+      if (!change.renameFrom.empty() && record.path == change.renameFrom) changed = true;
+      ++kept;
+    }
+    in.seekSet(HEADER_BYTES);
+  }
+  // An add is written with its series, or empty over an entry that had one.
+  size_t addsWritten = 0;
+  for (size_t i = 0; i < change.addCount; ++i) {
+    const bool withSeries = !change.adds[i].series.empty();
+    if (withSeries || listed[i] == 2) ++addsWritten;
+    if (withSeries && listed[i] == 0) changed = true;
+  }
+  if (!changed) {
+    if (hasList) in.close();
+    return true;
+  }
+
   HalFile out = Storage.open(TMP_PATH, O_WRONLY | O_CREAT | O_TRUNC);
   if (!out) {
     if (hasList) in.close();
@@ -87,37 +172,26 @@ bool rewrite(const std::string& dropPath, const std::string& renameFrom, const s
   }
   uint16_t written = 0;
   bool ok = out.write(MAGIC, sizeof(MAGIC)) == sizeof(MAGIC) && out.write(&written, sizeof(written)) == sizeof(written);
-  const uint16_t room = SERIES_OVERRIDES_MAX_ENTRIES - (add ? 1 : 0);
-  // Records kept from the old list: all but the dropped one, then only the newest `room`.
-  uint16_t kept = 0;
-  bool hadSeries = false;
+  const size_t room = SERIES_OVERRIDES_MAX_ENTRIES > addsWritten ? SERIES_OVERRIDES_MAX_ENTRIES - addsWritten : 0;
+  size_t skip = kept > room ? kept - room : 0;
   if (hasList && ok) {
     Record record;
     for (uint16_t i = 0; i < count && ok; ++i) {
-      if (!readRecord(in, record)) break;  // a torn tail: keep what was whole
-      if (record.path != dropPath && !(dropCleared && record.series.empty())) ++kept;
-    }
-    in.seekSet(HEADER_BYTES);
-    uint16_t skip = kept > room ? kept - room : 0;
-    for (uint16_t i = 0; i < count && ok; ++i) {
       if (!readRecord(in, record)) break;
-      if (record.path == dropPath) {
-        hadSeries = !record.series.empty();
-        continue;
-      }
-      if (dropCleared && record.series.empty()) continue;
+      if (dropped(change, record) || isRenameTarget(record) || addFor(change, record.path)) continue;
       if (skip > 0) {
         --skip;
         continue;
       }
-      if (!renameFrom.empty() && record.path == renameFrom) record.path = renameTo;
-      ok = writeRecord(out, record.path, record.series, record.volume);
+      if (!change.renameFrom.empty() && record.path == change.renameFrom) record.path = change.renameTo;
+      ok = writeRecord(out, record);
       ++written;
     }
   }
   if (hasList) in.close();
-  if (ok && add && (!add->series.empty() || hadSeries)) {
-    ok = writeRecord(out, add->path, add->series, add->volume);
+  for (size_t i = 0; i < change.addCount && ok; ++i) {
+    if (change.adds[i].series.empty() && listed[i] != 2) continue;
+    ok = writeRecord(out, change.adds[i]);
     ++written;
   }
   ok = ok && out.seekSet(sizeof(MAGIC)) && out.write(&written, sizeof(written)) == sizeof(written);
@@ -134,28 +208,66 @@ std::string clip(const std::string& text) {
   return text.size() > MAX_TEXT_BYTES ? text.substr(0, MAX_TEXT_BYTES) : text;
 }
 
+// The size of the book at `path`; false when there is no such file.
+bool bookSize(const std::string& path, uint32_t& size) {
+  HalFile file = Storage.open(path.c_str(), O_RDONLY);
+  if (!file) return false;
+  const bool isFile = !file.isDirectory();
+  size = static_cast<uint32_t>(file.fileSize());
+  file.close();
+  return isFile;
+}
+
 }  // namespace
 
+bool setSeriesOverrides(const SeriesOverride* overrides, const size_t count) {
+  if (count == 0) return true;
+  auto records = makeUniqueNoThrow<Record[]>(count);
+  if (!records) {
+    LOG_ERR("LIBSER", "No memory for %u series entries", static_cast<unsigned>(count));
+    return false;
+  }
+  size_t used = 0;
+  bool ok = true;
+  for (size_t i = 0; i < count; ++i) {
+    const SeriesOverride& entry = overrides[i];
+    Record& record = records[used];
+    if (entry.path.empty() || entry.path.size() > MAX_PATH_BYTES || !bookSize(entry.path, record.size)) {
+      LOG_ERR("LIBSER", "No book at %s to record its series", entry.path.c_str());
+      ok = false;
+      continue;
+    }
+    record.path = entry.path;
+    record.series = clip(entry.series);
+    record.volume = clip(entry.volume);
+    ++used;
+  }
+  Change change;
+  change.adds = records.get();
+  change.addCount = used;
+  return rewrite(change) && ok;
+}
+
 bool setSeriesOverride(const std::string& path, const std::string& series, const std::string& volume) {
-  if (path.empty() || path.size() > MAX_PATH_BYTES) return false;
-  const Record record{path, clip(series), clip(volume)};
-  return rewrite(path, std::string(), std::string(), &record);
+  const SeriesOverride entry{path, series, volume};
+  return setSeriesOverrides(&entry, 1);
 }
 
 void relocateSeriesOverride(const std::string& oldPath, const std::string& newPath) {
   if (oldPath == newPath || newPath.empty() || newPath.size() > MAX_PATH_BYTES || !Storage.exists(PATH)) return;
-  rewrite(newPath, oldPath, newPath, nullptr);
+  Change change;
+  change.renameFrom = oldPath;
+  change.renameTo = newPath;
+  rewrite(change);
 }
 
-void removeSeriesOverride(const std::string& path) {
+void pruneSeriesOverrides(const bool dropCleared, const uint64_t* stale, const size_t staleCount) {
   if (!Storage.exists(PATH)) return;
-  const Record cleared{path, std::string(), std::string()};
-  rewrite(path, std::string(), std::string(), &cleared);
-}
-
-void dropClearedSeriesOverrides() {
-  if (!Storage.exists(PATH)) return;
-  rewrite(std::string(), std::string(), std::string(), nullptr, /*dropCleared=*/true);
+  Change change;
+  change.dropCleared = dropCleared;
+  change.stale = stale;
+  change.staleCount = staleCount;
+  rewrite(change);
 }
 
 bool SeriesOverrides::load() {
@@ -176,15 +288,14 @@ bool SeriesOverrides::load() {
     if (!readRecord(file_, record)) break;
     slots_[count_++] = {clixPathHash(record.path.data(), record.path.size()), offset};
     if (record.series.empty()) hasCleared_ = true;
-    offset += static_cast<uint32_t>(sizeof(uint16_t) + record.path.size() + 1 + record.series.size() + 1 +
-                                    record.volume.size());
+    offset += static_cast<uint32_t>(recordBytes(record));
   }
   // A path listed twice keeps its last entry: stable sort, then find() takes the last match.
   std::stable_sort(slots_.get(), slots_.get() + count_, [](const Slot& a, const Slot& b) { return a.hash < b.hash; });
   return count_ > 0;
 }
 
-bool SeriesOverrides::find(const std::string& path, std::string& series, std::string& volume) {
+bool SeriesOverrides::find(const std::string& path, const uint32_t fileSize, std::string& series, std::string& volume) {
   if (count_ == 0) return false;
   const uint64_t hash = clixPathHash(path.data(), path.size());
   const Slot* end = slots_.get() + count_;
@@ -194,11 +305,16 @@ bool SeriesOverrides::find(const std::string& path, std::string& series, std::st
   for (const Slot* slot = last; slot != first;) {
     --slot;
     Record record;
-    if (file_.seekSet(slot->offset) && readRecord(file_, record) && record.path == path) {
-      series = std::move(record.series);
-      volume = std::move(record.volume);
-      return true;
+    if (!file_.seekSet(slot->offset) || !readRecord(file_, record) || record.path != path) continue;
+    if (record.size != fileSize) {
+      // Another file than the one recorded (deleted, then another book put there).
+      LOG_DBG("LIBSER", "Series entry for %s is for another file; ignored", path.c_str());
+      if (staleCount_ < MAX_STALE) stale_[staleCount_++] = hash;
+      return false;
     }
+    series = std::move(record.series);
+    volume = std::move(record.volume);
+    return true;
   }
   return false;
 }
