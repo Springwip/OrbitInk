@@ -229,3 +229,13 @@ TEST(BookOrbitSmartSyncMarker, APositionItCannotHoldIsRecordedAsADateAlone) {
   EXPECT_EQ(unknownCount.pageCount, 1);
   EXPECT_EQ(makeMarker(kLastSync, {3, 4, 90000}).pageCount, UINT16_MAX);
 }
+
+TEST(BookOrbitSmartSync, RecognisesTheProgressResetBookOrbitServes) {
+  using BookOrbitSmartSync::isServerReset;
+  EXPECT_TRUE(isServerReset("bookorbit-web", "/body/DocFragment[1]/body", 0.0f));
+  // The web reader's own positions and other devices' starts are ordinary progress.
+  EXPECT_FALSE(isServerReset("bookorbit-web", "/body/DocFragment[1]/body", 0.02f));
+  EXPECT_FALSE(isServerReset("bookorbit-web", "/body/DocFragment[3]/body/p[2]", 0.0f));
+  EXPECT_FALSE(isServerReset("crossink-a1b2c3", "/body/DocFragment[1]/body", 0.0f));
+  EXPECT_FALSE(isServerReset("", "", 0.0f));
+}

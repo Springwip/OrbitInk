@@ -92,6 +92,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- After a book's progress was reset in BookOrbit and the reset applied on the device, its
+  later positions stayed on the server unseen by your other readers. Applying the reset now
+  tells BookOrbit the device is back at the start, so they are shared again.
 - A BookOrbit naming template that nests books more than five folders deep from the root
   of the card no longer hides them from the Library: the deepest folders are left out, as
   for an overlong path.

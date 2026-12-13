@@ -155,7 +155,33 @@ void BookOrbitSyncActivity::endPhase() {
 
 bool BookOrbitSyncActivity::wakeRequested() const { return sleepSync && sleepSyncWakeRequested(); }
 
+bool BookOrbitSyncActivity::confirmServerReset() {
+  if (!BookOrbitSmartSync::isServerReset(remoteProgress.deviceId, remoteProgress.progress, remoteProgress.percentage)) {
+    return true;
+  }
+  // Before the local save: if the server cannot hear it, nothing changes on either side and
+  // the next sync offers the reset again, instead of a device at the start whose every
+  // later upload the server keeps to itself.
+  KOReaderProgress start;
+  start.document = documentHash;
+  start.progress = std::string(BookOrbitSmartSync::RESET_START_XPATH);
+  start.percentage = 0.0f;
+  start.device = SETTINGS.getEffectiveDeviceName();
+  start.timestamp = time(nullptr);
+  const auto result = BookOrbitSyncClient::updateProgress(start);
+  if (result != BookOrbitSyncClient::OK) {
+    LOG_ERR("BookOrbit", "Progress reset: start of the book not confirmed (result=%d, http=%d)",
+            static_cast<int>(result), BookOrbitSyncClient::lastHttpCode);
+    syncSession.reset();
+    fail(BookOrbitSyncClient::errorString(result).c_str());
+    return false;
+  }
+  LOG_INF("BookOrbit", "Progress reset: start of the book confirmed to the server");
+  return true;
+}
+
 void BookOrbitSyncActivity::saveProgressAndReturn(const CrossPointPosition& position) {
+  if (!confirmServerReset()) return;
   syncSession.reset();  // applying remote progress is local work; free the TLS session first
   assert(epub);
   const int pageCount = std::max(position.totalPages, position.pageNumber + 1);
