@@ -81,7 +81,7 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
         formatCompactReadingDuration(reading.yearMinutes * 60u / reading.yearCellCount, perDay, sizeof(perDay));
       }
       char average[48];
-      snprintf(average, sizeof(average), "%s %s", tr(STR_STATS_DAILY_AVG_LBL), perDay);
+      snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), perDay);
       tiles.drawTileFooter(tile, average);
       return;
     }

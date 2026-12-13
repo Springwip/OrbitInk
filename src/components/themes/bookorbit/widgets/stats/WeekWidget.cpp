@@ -86,7 +86,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char average[48];
   char perDay[16];
   formatCompactReadingDuration(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
-  snprintf(average, sizeof(average), "%s %s", tr(STR_STATS_DAILY_AVG_LBL), reading.weekTotal > 0 ? perDay : "-");
+  snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), reading.weekTotal > 0 ? perDay : "0m");
   const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {

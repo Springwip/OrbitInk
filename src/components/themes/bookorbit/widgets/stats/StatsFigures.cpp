@@ -52,7 +52,18 @@ void drawFigureRows(const BookOrbitHomePageContext& context, const Rect& tile, c
 
 void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
   const GlobalReadingStats& stats = *model.data.stats;
-  formatHours(stats.totalReadingSeconds / 3600u, figures.add(tr(STR_HOME_TOTAL_TIME)), 16);
+  // The record streak counts every device (BookOrbit's streak), so the total time does too:
+  // the year's minutes from the server (all devices) when they exceed this reader's own
+  // all-time total (0.1.0-beta.1 report: "16 days best streak" beside "1 h total time").
+  // Under ten hours the minutes show, so 1 h 50 no longer reads as 1 h.
+  const uint64_t totalSeconds =
+      std::max<uint64_t>(stats.totalReadingSeconds, static_cast<uint64_t>(model.reading.yearMinutes) * 60u);
+  char* total = figures.add(tr(STR_HOME_TOTAL_TIME));
+  if (totalSeconds < 10u * 3600u) {
+    formatCompactReadingDuration(static_cast<uint32_t>(totalSeconds), total, 16);
+  } else {
+    formatHours(static_cast<uint32_t>(totalSeconds / 3600u), total, 16);
+  }
   char* pages = figures.add(tr(STR_HOME_PAGES));
   if (stats.totalPagesTurned >= 1000u) {
     snprintf(pages, 16, "%lu k", static_cast<unsigned long>(stats.totalPagesTurned / 1000u));
