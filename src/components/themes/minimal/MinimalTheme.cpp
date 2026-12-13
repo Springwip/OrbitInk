@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "CalibratedThemeLayout.h"
+#include "InputFocus.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -653,7 +654,7 @@ void drawR3Menu(const GfxRenderer& renderer, const int buttonCount, const int se
     OrbitInkUi::drawRule(renderer, kMargin, at(218), width - 2 * kMargin);
     const Rect band = r3MenuRowRect(renderer, row);
     TouchRegistry::getInstance().add(band, i, TouchRegistry::Item);
-    if (i == selectedIndex && !gpio.hasTouch()) {
+    if (i == selectedIndex && InputFocus::focusVisible(gpio.hasTouch())) {
       renderer.drawRoundedRect(band.x - r3(4), band.y + r3(2), band.width + 2 * r3(4), band.height - r3(4), 2,
                                kButtonRadius, true);
     }

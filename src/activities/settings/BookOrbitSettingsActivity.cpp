@@ -12,6 +12,7 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitHomeStore.h"
+#include "InputFocus.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
@@ -88,8 +89,9 @@ void BookOrbitSettingsActivity::onEnter() {
 
   selectedIndex = networkBoot ? REFRESH_ROW : 0;
   // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
-  // the first button press shows the focus on the first row.
-  focusShown = networkBoot || !mappedInput.hasTouchHardware();
+  // the first button press shows the focus on the first row. Opened with a button (Power,
+  // or the Menu steered with the buttons), the focus is already in use and stays shown.
+  focusShown = networkBoot || InputFocus::focusVisible(mappedInput.hasTouchHardware());
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;

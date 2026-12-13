@@ -221,8 +221,10 @@ def scenario_home_theme_refresh() -> None:
         assert len(sizes) == 1, f"the banded shelves drew their covers at {sorted(sizes)}"
 
 
-# Back opens the menu on its first tile; Customize sits just before Settings, the last one.
-TO_CUSTOMIZE = ["3000:BACK:120", "4000:UP:120", "4600:UP:120", "6000:CONFIRM:120"]
+# Back opens the Menu on its first row; Up from there wraps to the last row, Customize,
+# however many rows come before it (Plugins, Statistics and Saved come and go). Under the
+# OrbitInk chrome the Menu leaves Library, BookOrbit and Settings to the navigation bar.
+TO_CUSTOMIZE = ["3000:BACK:120", "4000:UP:120", "6000:CONFIRM:120"]
 
 
 def scenario_home_customize_page() -> None:
@@ -280,7 +282,7 @@ def scenario_home_pages_and_layouts() -> None:
         fs.write_settings(uiTheme=UI_THEME_BOOKORBIT)
         # Add a page > Empty page; the keyboard's OK (Up, then Left from the first key)
         # keeps "Page 2"; the editor opens on it: the current book in its first slot.
-        add = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", ("CONFIRM", 400),
+        add = timed("BACK", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", ("CONFIRM", 400),
                     ("UP", 1000), "LEFT", "CONFIRM", ("CONFIRM", 1200), ("DOWN", 600), "CONFIRM", ("BACK", 1000))
         output = run_simulator(fs, input_script=";".join(add), choice="none", timeout_s=40)
         assert "Adding Home page 2 (template 3)" in output, "Add a page added no empty page"
@@ -296,7 +298,7 @@ def scenario_home_pages_and_layouts() -> None:
         # Edit, Rename, Reset, Move this page right, Add a page and Delete: New layout
         # copies its mosaic, whose first tile becomes a 1x1 (four rows up the size list,
         # from 2x2).
-        rename = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM",
+        rename = timed("RIGHT", ("BACK", 600), "UP", ("CONFIRM", 500), ("DOWN", 600), "CONFIRM",
                        *type_first_key(1000), "UP", "LEFT", "CONFIRM",
                        ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                        "CONFIRM",
@@ -311,7 +313,7 @@ def scenario_home_pages_and_layouts() -> None:
         # Edit this page: seven layouts on from the mosaic, Custom 1 follows Essentials. Then
         # deleting Custom 1 (Layouts, the seventh choice of the page's Customize; Delete
         # this layout comes after Edit its tiles and Rename this layout) is refused.
-        apply = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("CONFIRM", 600),
+        apply = timed("RIGHT", ("BACK", 600), "UP", ("CONFIRM", 500), ("CONFIRM", 600),
                       ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
                       ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                       "CONFIRM",
@@ -325,7 +327,7 @@ def scenario_home_pages_and_layouts() -> None:
         # Delete this page (the sixth choice; Cancel is selected first). The Stats page
         # takes its place on screen, and its Customize deletes the layout: Edit, Rename,
         # Add a page, Delete, Layouts.
-        delete = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN",
+        delete = timed("RIGHT", ("BACK", 600), "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN",
                        "DOWN", "CONFIRM", ("UP", 400), "CONFIRM",
                        ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "CONFIRM",
                        ("CONFIRM", 400), ("DOWN", 400), "DOWN", "CONFIRM")
@@ -349,7 +351,7 @@ def scenario_home_move_rename_restore() -> None:
                              [(centred, ""), ([(0, 0, 4, 2)], "Custom 1q")])
         # On Alpha: Edit, Rename, Move this page right, Add a page, Delete, Layouts, Restore.
         # Move right twice: the popup comes back on it; then Back closes it.
-        move = timed("RIGHT", ("BACK", 600), "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
+        move = timed("RIGHT", ("BACK", 600), "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
                      ("CONFIRM", 1200), ("BACK", 1200))
         output = run_simulator(fs, input_script=";".join(move), choice="none", timeout_s=40)
         assert "Moving Home page 2 to 3" in output and "Moving Home page 3 to 4" in output, \
@@ -360,7 +362,7 @@ def scenario_home_move_rename_restore() -> None:
         # On Home: Edit, Add a page, Layouts > Custom 1 > Rename this layout. The keyboard
         # types "q" (its first key) after "Custom 1", which Custom 2 is called: a number then
         # sets it apart. OK is Up, then Left from the first key.
-        rename = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
+        rename = timed("BACK", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "CONFIRM",
                        ("CONFIRM", 500), ("DOWN", 600), "CONFIRM", *type_first_key(1200), "UP", "LEFT", "CONFIRM")
         output = run_simulator(fs, input_script=";".join(rename), choice="none", timeout_s=40)
         assert "Renaming custom layout 1" in output, "the layout was not renamed"
@@ -369,7 +371,7 @@ def scenario_home_move_rename_restore() -> None:
         assert read_home_custom_layouts(fs)[0] == centred, read_home_custom_layouts(fs)[0]
 
         # On Home: Restore the default pages, the fourth choice; Cancel is selected first.
-        restore = timed("BACK", "UP", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "CONFIRM",
+        restore = timed("BACK", "UP", ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "CONFIRM",
                         ("UP", 600), "CONFIRM")
         output = run_simulator(fs, input_script=";".join(restore), choice="none", timeout_s=40)
         assert "Restoring the default Home pages" in output, "the default pages were not restored"
@@ -572,7 +574,7 @@ def scenario_home_shelf_sources() -> None:
         # The Library page's Customize > Edit this page: its top shelf's widget list opens
         # on Collection; Down to SmartScope, whose list opens on its first entry, the scope.
         # Back saves the page and syncs the Home for the new shelf.
-        edit = ["3000:RIGHT:120", "4500:BACK:120", "5500:UP:120", "6100:UP:120", "7500:CONFIRM:120",
+        edit = ["3000:RIGHT:120", "4500:BACK:120", "5500:UP:120", "7500:CONFIRM:120",
                 "9000:CONFIRM:120",  # Edit this page
                 "10500:CONFIRM:120",  # the top shelf's widgets
                 "12000:DOWN:120", "12600:CONFIRM:120",  # SmartScope

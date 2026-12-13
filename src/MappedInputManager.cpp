@@ -11,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "DeviceCapabilities.h"
 #include "GlobalActions.h"
+#include "InputFocus.h"
 #if CROSSINK_APP_CAP_TOUCH
 #include <CrossInkHalFrontlight.h>
 
@@ -127,6 +128,18 @@ void MappedInputManager::setMenuMode(const bool enabled) {
 void MappedInputManager::update() const {
   gpio.update();
   expireReleaseSuppressions();
+  // A physical button shows the focus ring on touch screens; the next touch hides it.
+  bool buttonPressed = gpio.wasAnyPressed();
+#ifdef SIMULATOR
+  buttonPressed = buttonPressed || std::any_of(simulatorPressed.begin(), simulatorPressed.end(),
+                                               [](const bool pressed) { return pressed; });
+#endif
+  int touchX = 0;
+  int touchY = 0;
+  if (buttonPressed)
+    InputFocus::buttonsInUse() = true;
+  else if (wasScreenTouchDown(touchX, touchY))
+    InputFocus::buttonsInUse() = false;
   for (const auto button : {HalGPIO::BTN_BACK, HalGPIO::BTN_CONFIRM, HalGPIO::BTN_LEFT, HalGPIO::BTN_RIGHT}) {
     if (!gpio.isPressed(button) && !gpio.wasReleased(button)) suppressedFrontReleases &= ~(1u << button);
   }
