@@ -530,7 +530,10 @@ struct PluginCatalogSmokeTest {
                   "sleep delivery removed ordinary events or was blocked by backlog");
           size_t exitCount = 0;
           for (size_t pos = 0; (pos = after.find("reader.exit", pos)) != std::string::npos; ++pos) ++exitCount;
-          require(exitCount == 2, "sleep delivery did not retain exactly two of six opt-in events");
+          // Sleep and connect delivery share four HTTP operations (091696f, CrossPoint #3908;
+          // docs/development/plugin-development.md): the sleep event takes one, three of the
+          // six opt-in exits go, three stay queued.
+          require(exitCount == 3, "sleep delivery did not retain exactly three of six opt-in events");
           pluginevents::drain(nullptr, 8);
         }
 
