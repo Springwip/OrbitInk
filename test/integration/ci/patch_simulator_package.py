@@ -75,70 +75,25 @@ uint16_t runningPartitionChipId() { return 0xFFFF; }
 # skipped a folder or visited one twice depending on the machine. On the device a
 # directory position is a cluster and byte offset: existing entries never move, a
 # new one takes a freed slot or the end. The simulator now keeps a slot table per
-# directory with exactly those rules. Entries first seen together are ordered by
-# birth time, then name; CROSSINK_SIM_DIR_ORDER=reverse or shuffle:<seed> orders
-# them otherwise, so tests can check that sync results do not depend on order.
+# directory with exactly those rules. Entries first seen together (those present
+# when the folder is first listed, or created between two listings) are ordered by
+# name, never by the host's file timestamps: those are coarse (ties) and differ
+# between machines, which made the default order vary. So the default order is the
+# same everywhere and CROSSINK_SIM_DIR_ORDER=reverse is its exact mirror;
+# shuffle:<seed> gives other orders, so tests can check that sync results do not
+# depend on order. CROSSINK_SIM_DIR_ORDER_LOG=1 prints each slot assignment.
 HALFILE_FAT_ORDER = """\
-  // FAT-like slot table v2 (OrbitInk patch_simulator_package.py).
+  // FAT-like slot table v3 (OrbitInk patch_simulator_package.py).
   std::vector<std::string> fatOrder;
   size_t fatNext = 0;
   bool fatLoaded = false;
   bool fatFailed = false;
 
-  // Returns the clock used: "btime", or "ctime" where the filesystem has none.
-  static const char *birthTime(const std::string &p, long long &sec, long &nsec) {
-    sec = 0;
-    nsec = 0;
-#if defined(__APPLE__)
-    struct stat st;
-    if (::stat(p.c_str(), &st) == 0) {
-      sec = st.st_birthtimespec.tv_sec;
-      nsec = st.st_birthtimespec.tv_nsec;
-    }
-    return "btime";
-#elif defined(__linux__) && defined(STATX_BTIME)
-    struct statx sx;
-    if (::statx(AT_FDCWD, p.c_str(), AT_SYMLINK_NOFOLLOW, STATX_BTIME | STATX_CTIME, &sx) == 0) {
-      const bool btime = (sx.stx_mask & STATX_BTIME) && sx.stx_btime.tv_sec;
-      const auto &t = btime ? sx.stx_btime : sx.stx_ctime;
-      sec = t.tv_sec;
-      nsec = t.tv_nsec;
-      return btime ? "btime" : "ctime";
-    }
-    return "none";
-#else
-    struct stat st;
-    if (::stat(p.c_str(), &st) == 0) sec = st.st_ctime;
-    return "ctime";
-#endif
-  }
-
   // Order for entries first seen in the same listing.
   static void orderNewEntries(const std::string &dirPath, std::vector<std::string> &names) {
-    struct Item {
-      long long sec;
-      long nsec;
-      std::string name;
-    };
-    std::vector<Item> items;
-    const bool trace = std::getenv("CROSSINK_SIM_DIR_ORDER_LOG");
-    for (auto &name : names) {
-      std::string child = dirPath;
-      if (child.back() != '/') child += '/';
-      child += name;
-      Item item{0, 0, std::move(name)};
-      const char *clock = birthTime(child, item.sec, item.nsec);
-      if (trace)
-        std::fprintf(stderr, "[SIMDIR] new %s %s=%lld.%09ld\\n", child.c_str(), clock, item.sec, item.nsec);
-      items.push_back(std::move(item));
-    }
-    std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
-      if (a.sec != b.sec) return a.sec < b.sec;
-      if (a.nsec != b.nsec) return a.nsec < b.nsec;
-      return a.name < b.name;
-    });
-    names.clear();
-    for (auto &item : items) names.push_back(std::move(item.name));
+    std::sort(names.begin(), names.end());
+    if (std::getenv("CROSSINK_SIM_DIR_ORDER_LOG"))
+      for (const auto &name : names) std::fprintf(stderr, "[SIMDIR] new %s/%s\\n", dirPath.c_str(), name.c_str());
     const char *order = std::getenv("CROSSINK_SIM_DIR_ORDER");
     if (order && std::strcmp(order, "reverse") == 0) std::reverse(names.begin(), names.end());
     if (order && std::strncmp(order, "shuffle:", 8) == 0) {
@@ -246,15 +201,18 @@ _STOCK_PAIRS = (
      "    errno = 0;\n    struct dirent *entry = readdir(impl->dir);\n    if (!entry) {\n      if (errno != 0) {\n"),
     ("    childFsPath += entryName;\n", "    childFsPath += entry->d_name;\n"),
 )
-OLD_FAT_ORDER_VERSIONS = (
-    # ceb0275..a5f002a: slot table without the CROSSINK_SIM_DIR_ORDER_LOG trace.
-    ("  // FAT-like slot table (OrbitInk patch_simulator_package.py).\n", _STOCK_PAIRS + (
+_SLOT_TABLE_PAIRS = _STOCK_PAIRS + (
         ("    if (!*entryName || strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n"
          "      continue; // raw iteration",
          "    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n"
          "      continue; // raw iteration"),
         ("#include <map>\n#include <mutex>\n#include <vector>\n", "#include <vector>\n"),
-    )),
+)
+OLD_FAT_ORDER_VERSIONS = (
+    # ecabe77: slot table ordering new entries by host birth time, with the trace.
+    ("  // FAT-like slot table v2 (OrbitInk patch_simulator_package.py).\n", _SLOT_TABLE_PAIRS),
+    # ceb0275..a5f002a: the same without the CROSSINK_SIM_DIR_ORDER_LOG trace.
+    ("  // FAT-like slot table (OrbitInk patch_simulator_package.py).\n", _SLOT_TABLE_PAIRS),
     # 21f789b: birth-time snapshot per rewind.
     ("  // FAT-like listing order (OrbitInk patch_simulator_package.py).\n", _STOCK_PAIRS + (
         ("    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration",
@@ -438,7 +396,7 @@ def patch_env(env: str) -> None:
         changed.append("HalDisplay::controllerIdle")
 
     # 9. Directory walks in FAT-like creation order (see HALFILE_FAT_ORDER).
-    if patch(src / "HalStorage.cpp", "FAT-like slot table v2", lambda t: replace_all(remove_old_fat_order(t), (
+    if patch(src / "HalStorage.cpp", "FAT-like slot table v3", lambda t: replace_all(remove_old_fat_order(t), (
             ("  bool isDir() const { return dir != nullptr; }\n",
              HALFILE_FAT_ORDER + "  bool isDir() const { return dir != nullptr; }\n"),
             ("      if (!readdir(impl->dir))\n        return false;\n",

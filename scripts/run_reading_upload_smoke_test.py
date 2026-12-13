@@ -90,14 +90,31 @@ def walked_book_order(log):
     return walked
 
 
-def record_walk(mode, walked, log):
-    """Prints the walk (and the simulator's slot trace) and keeps it for --check-walk-log."""
-    names = {hashlib.md5(b'first.epub').hexdigest(): 'first.epub', hashlib.md5(b'second.EPUB').hexdigest(): 'second.EPUB'}
-    order = os.environ.get('CROSSINK_SIM_DIR_ORDER', '') or 'default'
-    print(f'walk {mode} [{order}]: ' + ', '.join(names[doc] for doc in walked))
+def check_walk(mode, walked, log):
+    """The walk must follow the simulator's own slot trace for /read, in this run.
+
+    first.epub and the sub/ folder (second.EPUB) are first listed together, so the
+    slot table orders them by name; CROSSINK_SIM_DIR_ORDER=reverse gives the exact
+    mirror. The walk is also kept for --check-walk-log, which compares the runs.
+    """
+    entry_doc = {'first.epub': hashlib.md5(b'first.epub').hexdigest(),
+                 'sub': hashlib.md5(b'second.EPUB').hexdigest()}
+    seen, slot = [], {}
     for line in log.splitlines():
-        if line.startswith('[SIMDIR]') and line.rstrip().split('/read/')[-1].split()[0] in ('first.epub', 'sub'):
-            print('  ' + line)
+        found = re.match(r'\[SIMDIR\] new \S*/fs_/read/(first\.epub|sub)$', line.strip())
+        if found:
+            seen.append(found[1])
+        found = re.match(r'\[SIMDIR\] slot \S*/fs_/read/(first\.epub|sub) = (\d+)$', line.strip())
+        if found:
+            slot[found[1]] = int(found[2])
+    assert sorted(seen) == sorted(slot) == sorted(entry_doc), ('no slot trace for /read', seen, slot)
+    by_slot = sorted(slot, key=slot.get)
+    assert walked == [entry_doc[name] for name in by_slot], ('walk does not follow the slots', walked, slot)
+    order = os.environ.get('CROSSINK_SIM_DIR_ORDER', '') or 'default'
+    if order in ('default', 'reverse'):
+        expected = sorted(entry_doc, reverse=order == 'reverse')
+        assert by_slot == expected, ('slots ignore the listing order', order, slot)
+    print(f'walk {mode} [{order}]: ' + ', '.join(by_slot))
     path = os.environ.get('CROSSINK_SMOKE_WALK_LOG')
     if path:
         with open(path, 'a') as out:
@@ -306,7 +323,8 @@ def main():
                 (fs / 'read/notes.txt').write_text('Not an EPUB')
                 (fs / 'My Clippings.txt').write_text('Local export stays here\n')
                 env = os.environ.copy()
-                env.update(SDL_VIDEODRIVER='dummy', CROSSINK_SIMULATOR_SMOKE_TEST='1',
+                # The slot trace lets each run check its walk against the simulator's listing.
+                env.update(SDL_VIDEODRIVER='dummy', CROSSINK_SIMULATOR_SMOKE_TEST='1', CROSSINK_SIM_DIR_ORDER_LOG='1',
                            CROSSINK_READING_TEST_SERVER=f'http://127.0.0.1:{server.server_port}')
                 for key in tuple(env):
                     if key.startswith('CROSSINK_STATS_TEST_') or key.startswith('CROSSINK_READING_TEST_') and key != 'CROSSINK_READING_TEST_SERVER':
@@ -579,7 +597,7 @@ def main():
                     # stats, then the clipping 404 stops all extras.
                     first_doc = hashlib.md5(b'first.epub').hexdigest()
                     order = walked_book_order(log)
-                    record_walk(mode, order, log)
+                    check_walk(mode, order, log)
                     assert len(globals_sent) == 1 and [body['document'] for body in progress] == order, requests
                     reached = order[:order.index(first_doc) + 1]
                     assert [item['document'] for body in stats for item in body['items']] == reached, requests
@@ -605,7 +623,7 @@ def main():
                     # failure count follows folder order, which a FAT card does not fix.
                     first_doc = hashlib.md5(b'first.epub').hexdigest()
                     order = walked_book_order(log)
-                    record_walk(mode, order, log)
+                    check_walk(mode, order, log)
                     assert [item['document'] for body in stats for item in body['items']] == order, requests
                     failed_after = 1 if order[0] == first_doc else 0
                     assert f'Finished: synced=2 skipped=1 failed={failed_after}' in log, log[-10000:]

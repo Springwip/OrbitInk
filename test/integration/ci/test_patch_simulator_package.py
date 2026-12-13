@@ -9,7 +9,8 @@ Run it on a freshly installed, unpatched package (before the patcher itself):
 It works on copies in a temporary folder and never touches .pio/. Two cases:
   1. Patching twice: the second run changes nothing.
   2. A package patched by an earlier version of step 9 (21f789b's birth-time
-     snapshot, a5f002a's slot table without trace) is upgraded in place to the
+     snapshot, a5f002a's slot table without trace, ecabe77's birth-time slot
+     order) is upgraded in place to the
      same result as a stock package. Each old patcher comes from git history when
      the clone has it, otherwise its HalStorage.cpp layout is rebuilt from the
      pairs the current patcher undoes.
@@ -24,7 +25,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 PATCHER = Path(__file__).with_name("patch_simulator_package.py")
-OLD_COMMITS = ("a5f002a", "21f789b")  # same order as OLD_FAT_ORDER_VERSIONS
+OLD_COMMITS = ("ecabe77", "a5f002a", "21f789b")  # same order as OLD_FAT_ORDER_VERSIONS
 
 
 def load(path: Path, name: str):
