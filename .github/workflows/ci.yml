@@ -258,9 +258,11 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: actions/setup-python@v6
+      # Python 3.14 plus the pinned PlatformIO CLI: TlsFragmentConfigRegression reads
+      # every firmware profile through `pio project config`.
+      - uses: ./.github/actions/setup-platformio
         with:
-          python-version: "3.14"
+          cache-scope: native-tests
 
       - name: Install wolfSSL, OpenSSL and zlib
         # wolfSSL is required here: without it the asset catalog signature tests would be
