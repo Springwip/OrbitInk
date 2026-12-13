@@ -515,7 +515,18 @@ int LibraryActivity::gridRows() const {
   // R3 tiles are 246 x 192 reference px from y 296 to the navigation: two rows on the A4,
   // three on the taller Metalio.
   using OrbitInkTokens::r3Span;
-  return std::max(1, (OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
+  return std::max(1, (contentBottom() - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
+}
+
+bool LibraryActivity::nestedScreen() const { return r3Layout && SETTINGS.isLibraryFileBrowserSwapped(); }
+
+int LibraryActivity::contentBottom() const {
+  return nestedScreen() ? renderer.getScreenHeight() - OrbitInkTokens::kMargin : OrbitNavBar::top(renderer);
+}
+
+Rect LibraryActivity::nestedBackRect() const {
+  using namespace OrbitInkTokens;
+  return Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)};
 }
 
 int LibraryActivity::gridPageSize() const {
@@ -1173,11 +1184,7 @@ void LibraryActivity::onNavEvent(const fui::ActionEvent& event, void* user) {
       activityManager.goToSettings();
       break;
     case OrbitNavBar::Destination::Library:
-      // With Swap Library/Files the tab is the file browser; otherwise it is this screen.
-      if (SETTINGS.isLibraryFileBrowserSwapped()) {
-        self->index.close();
-        activityManager.goToFileBrowser();
-      }
+      // The bar is drawn only when this screen is the tab (no Swap Library/Files).
       break;
     default:
       break;
@@ -1371,6 +1378,14 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     const auto back = TouchHeaderBackButton::layout(header).touchRect;
     if (input.y < header.y + header.height && input.x >= back.x && input.x < back.x + back.width && input.y >= back.y &&
         input.y < back.y + back.height) {
+      pendingInput.clear();
+      onGoHome();
+      return;
+    }
+  }
+  if (input.type == Type::TouchRelease && !seriesOpen && nestedScreen()) {
+    const Rect back = nestedBackRect();
+    if (input.x >= back.x && input.x < back.x + back.width && input.y >= back.y && input.y < back.y + back.height) {
       pendingInput.clear();
       onGoHome();
       return;
@@ -1960,7 +1975,23 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
                          Rect{r3(104), r3(106), screenWidth - r3(104) - kMargin, r3Span(106, 24)}, r3(124),
                          line.c_str());
   } else {
-    OrbitInkUi::drawHeading(renderer, tr(STR_LIBRARY), subtitle);
+    if (nestedScreen()) {
+      // With Swap Library/Files the Library is reached from the Menu: a nested screen with a
+      // back arrow and no navigation bar (R3 interactions: no persistent navigation in a
+      // nested screen). The arrow is touch only; Back and the edge swipe return Home too.
+      drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
+      const int textLeft = r3(104);
+      const int textRight = OrbitInkUi::headingActionRect(renderer).x - kAction;
+      OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{textLeft, kTitleTop, textRight - textLeft, kTitleHeight},
+                           r3(91), tr(STR_LIBRARY), OrbitInkUi::Align::Start);
+      if (subtitle && subtitle[0]) {
+        OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
+                             Rect{textLeft, kSubtitleTop, screenWidth - textLeft - kMargin, kSubtitleHeight}, r3(124),
+                             subtitle);
+      }
+    } else {
+      OrbitInkUi::drawHeading(renderer, tr(STR_LIBRARY), subtitle);
+    }
     // R3 has one header action, Search. More (search, Library settings, rescan) sits left of
     // it so no existing feature loses its entry.
     const Rect search = OrbitInkUi::headingActionRect(renderer);
@@ -2042,7 +2073,7 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
   if (rowCount() == 0) {
     buildR3EmptyState(screen);
   } else {
-    const int navTop = OrbitNavBar::top(renderer);
+    const int navTop = contentBottom();
     int bounds[4]{};
     renderer.getOrientedViewableTRBL(&bounds[0], &bounds[1], &bounds[2], &bounds[3]);
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(r3(gridTop())), static_cast<int16_t>(bounds[1]),
@@ -2081,9 +2112,9 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     }
   }
 
-  // Reached from the Menu when the Library tab holds the file browser: no tab is current.
-  OrbitNavBar::draw(renderer, SETTINGS.isLibraryFileBrowserSwapped() ? OrbitNavBar::Destination::Count
-                                                                     : OrbitNavBar::Destination::Library);
+  // Reached from the Menu when the Library tab holds the file browser: a nested screen, no bar.
+  if (nestedScreen()) return;
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Library);
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
     screen.frame().hit(toUi(OrbitNavBar::cell(renderer, i)), ACTION_NAV, static_cast<int16_t>(i), fui::InputTouch);
   }
@@ -2194,7 +2225,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   // The rows share the room left above the navigation, so a progress track (the last
   // 7 px of a tile) never touches the cover of the row below.
   const int rows = gridRows();
-  const int room = OrbitNavBar::top(renderer) - r3(topRef);
+  const int room = contentBottom() - r3(topRef);
   // A third of the spare room (up to 6 px) stays above the navigation rule for the last
   // row's track; the rest goes between the rows.
   const int spare = std::max(0, room - rows * tileHeight);

@@ -226,6 +226,11 @@ class LibraryActivity final : public Activity {
   // Draws a book's generated cover thumbnail; false when there is none to draw.
   bool drawCoverThumb(const RecentBook& book, int x, int y, int width, int height);
   int gridPageSize() const;
+  // With Swap Library/Files the Library is a nested screen reached from the Menu: back
+  // arrow, no navigation bar, the grid and list reach the bottom margin.
+  bool nestedScreen() const;
+  int contentBottom() const;
+  Rect nestedBackRect() const;
   int gridRows() const;
   void setGridView(bool grid);
   void loadGridPageCovers();

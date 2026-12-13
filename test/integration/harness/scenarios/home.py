@@ -565,7 +565,9 @@ def scenario_removed_theme_boots_orbitink() -> None:
 
 def scenario_home_swap_library_files() -> None:
     """Swap Library/Files (Display): the navigation bar's second cell, Library by default,
-    opens the file browser once the swap is on."""
+    opens the file browser once the swap is on. The file browser is then a tab: its own
+    navigation bar's Settings cell opens Settings, and the Library, reached from the Menu, is
+    a nested screen whose back arrow returns Home."""
     manifest, _ = load_seed()
     # The navigation bar's second cell (R3: 150-276 x 688-768 on the A4).
     script = ";".join(["4000:TAP:213,728", "9000:QUIT"])
@@ -575,6 +577,21 @@ def scenario_home_swap_library_files() -> None:
             output = run_simulator(fs, input_script=script, choice="none", timeout_s=20)
             assert f"Entering activity: {opened}" in output, f"swap {swapped}: the Library tab did not open {opened}"
             assert f"Entering activity: {other}" not in output, f"swap {swapped}: the Library tab opened {other}"
+
+    with sd_card(manifest) as fs:
+        fs.write_settings(swapLibraryFiles=1)
+        # Files tab, then its bar's Settings cell (465, 728).
+        script = ";".join(["4000:TAP:213,728", "7000:TAP:465,728", "10000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="none", timeout_s=20)
+        tail = output[output.index("Entering activity: FileBrowser"):]
+        assert "Entering activity: Settings" in tail, "the Files tab's navigation bar did not open Settings"
+    with sd_card(manifest) as fs:
+        fs.write_settings(swapLibraryFiles=1)
+        # Back opens the Menu on Library; Confirm opens it; the back arrow (24-100 x 48-124) returns Home.
+        script = ";".join(["4000:BACK:120", "5500:CONFIRM:120", "9000:TAP:60,85", "12000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="none", timeout_s=22)
+        tail = output[output.index("Entering activity: Library"):]
+        assert "Entering activity: Home" in tail, "the nested Library's back arrow did not return Home"
 
 
 def scenario_home_shelf_sources() -> None:

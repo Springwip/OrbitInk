@@ -33,10 +33,16 @@ void draw(const GfxRenderer& renderer, const Destination current) {
                           tr(STR_SETTINGS_TITLE)};
   // One size for the four labels: when one is too wide for its cell in the bold UI font
   // (French "Bibliothèque"), all four are set one size down rather than any being cut.
+  // The second cell is measured with both of its labels so the size does not change
+  // when Swap Library/Files is toggled.
+  int labelWidth = cell(renderer, 0).width - 4;
+  for (int i = 1; i < static_cast<int>(Destination::Count); i++) {
+    if (cell(renderer, i).width - 4 < labelWidth) labelWidth = cell(renderer, i).width - 4;
+  }
+  const char* fitted[] = {labels[0], tr(STR_NAV_LIBRARY), tr(STR_NAV_FILES), labels[2], labels[3]};
   int font = UI_10_FONT_ID;
-  for (int i = 0; i < static_cast<int>(Destination::Count); i++) {
-    if (renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD) > cell(renderer, i).width - 4)
-      font = SMALL_FONT_ID;
+  for (const char* label : fitted) {
+    if (renderer.getTextWidth(UI_10_FONT_ID, label, EpdFontFamily::BOLD) > labelWidth) font = SMALL_FONT_ID;
   }
   for (int i = 0; i < static_cast<int>(Destination::Count); i++) {
     const Rect area = cell(renderer, i);

@@ -24,8 +24,9 @@ class FileBrowserActivity final : public Activity {
 
  private:
   // FreeInkApp hosts the file list (themed rows, icons, touch routing); the
-  // header stays on GUI.drawHeader for the battery indicator.
-  using UiApp = freeink::ui::FreeInkApp<20, 4>;
+  // header stays on GUI.drawHeader for the battery indicator. Four of the
+  // interactions and one handler belong to the OrbitInk navigation bar.
+  using UiApp = freeink::ui::FreeInkApp<24, 5>;
 
   // Deletion
   void promptDeleteFile(const std::string& fullPath, const std::string& entry);
@@ -107,6 +108,10 @@ class FileBrowserActivity final : public Activity {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onSettingsEvent(const freeink::ui::ActionEvent& event, void* user);
   static void onSelectDirectoryEvent(const freeink::ui::ActionEvent& event, void* user);
+  static void onNavEvent(const freeink::ui::ActionEvent& event, void* user);
+  // With Swap Library/Files under the OrbitInk chrome the book browser is the Files tab and
+  // carries the navigation bar; otherwise it is a nested screen reached from the Menu.
+  bool showsNavBar() const;
   void buildListScreen(UiApp::ScreenType& screen);
   void selectDirectory();
   void activateSelected();

@@ -33,6 +33,8 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/OrbitInkUi.h"
+#include "components/OrbitNavBar.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -58,6 +60,7 @@ constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_DELETE = 4;
 constexpr fui::ActionId ACTION_SETTINGS = 2;
 constexpr fui::ActionId ACTION_SELECT_DIRECTORY = 3;
+constexpr fui::ActionId ACTION_NAV = 5;
 // Entries a directory lists from RAM before the browser switches to its SD index. PSRAM
 // boards hold ten times more: a large folder then scrolls without an index read per row,
 // and hasHeapForFileEntryAppend() still stops the list early (falling back to the index).
@@ -491,6 +494,7 @@ void FileBrowserActivity::onEnter() {
   app.on(ACTION_DELETE, &FileBrowserActivity::onDeleteEvent, this);
   app.on(ACTION_SETTINGS, &FileBrowserActivity::onSettingsEvent, this);
   app.on(ACTION_SELECT_DIRECTORY, &FileBrowserActivity::onSelectDirectoryEvent, this);
+  app.on(ACTION_NAV, &FileBrowserActivity::onNavEvent, this);
   app.setScreen(&FileBrowserActivity::listScreen, this);
   requestUpdate();
 }
@@ -1126,6 +1130,43 @@ void FileBrowserActivity::onSelectDirectoryEvent(const fui::ActionEvent&, void* 
   self->selectDirectory();
 }
 
+bool FileBrowserActivity::showsNavBar() const {
+  return mode == Mode::Books && OrbitInkUi::chromeApplies() && SETTINGS.isLibraryFileBrowserSwapped();
+}
+
+void FileBrowserActivity::onNavEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<FileBrowserActivity*>(user);
+  if (!self->showsNavBar()) return;
+  self->app.clearTapFlash();
+  switch (static_cast<OrbitNavBar::Destination>(event.value)) {
+    case OrbitNavBar::Destination::Home:
+      self->onGoHome();
+      break;
+    case OrbitNavBar::Destination::Library:
+      // This screen is the Files tab: a tap returns to the card's root.
+      if (self->basepath != "/") {
+        {
+          RenderLock lock(*self);
+          self->basepath = "/";
+          self->loadFilesLocked();
+          self->selectorIndex = 0;
+          self->topIndex = 0;
+          self->showFileSelection = true;
+        }
+        self->requestUpdate();
+      }
+      break;
+    case OrbitNavBar::Destination::Catalog:
+      activityManager.goToBookOrbitCatalog();
+      break;
+    case OrbitNavBar::Destination::Settings:
+      activityManager.goToSettings();
+      break;
+    default:
+      break;
+  }
+}
+
 void FileBrowserActivity::selectDirectory() {
   if (mode != Mode::PickDirectory) return;
   ActivityResult result{FilePathResult{normalizeDirectoryPath(basepath)}};
@@ -1473,10 +1514,24 @@ void FileBrowserActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 
 void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
-  // Content below the GUI.drawHeader band, above the button hints.
+  // Content below the GUI.drawHeader band, above the button hints or the navigation bar.
+  const bool navBar = showsNavBar();
+  const int bottomReserve =
+      navBar ? renderer.getScreenHeight() - OrbitNavBar::top(renderer) : UITheme::getButtonHintsReserve(renderer);
   setUiContentMargin(screen, renderer,
                      fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput)), 0,
-                                 static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
+                                 static_cast<int16_t>(bottomReserve), 0});
+  if (navBar) {
+    // With Swap Library/Files this screen is the Files tab. Reached from the Menu otherwise,
+    // it is a nested screen and keeps only its back arrow.
+    OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Library);
+    for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+      const Rect cell = OrbitNavBar::cell(renderer, i);
+      screen.frame().hit(fui::Rect{static_cast<int16_t>(cell.x), static_cast<int16_t>(cell.y),
+                                   static_cast<int16_t>(cell.width), static_cast<int16_t>(cell.height)},
+                         ACTION_NAV, static_cast<int16_t>(i), fui::InputTouch);
+    }
+  }
 
   if (mode == Mode::Books && mappedInput.hasTouchHardware()) {
     const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
