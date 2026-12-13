@@ -70,7 +70,7 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Settings > System > KOReader Sync (was "Sync Server"): full two-line labels, no
   bracketed values, a chevron on Sign up and Authenticate once credentials are saved, no
   highlighted row after a tap, and when the server is BookOrbit's, a line under the
-  server row says why KOReader sync is off and Sign up and Authenticate read "Disabled".
+  server row says why KOReader sync is off and Sign up and Authenticate read "Unavailable".
 - Settings sub-pages show the focused row with the same rounded outline as the Settings
   root and the Menu, instead of a grey band.
 - Unavailable rows in OrbitInk lists have a regular-weight label among the bold ones, so

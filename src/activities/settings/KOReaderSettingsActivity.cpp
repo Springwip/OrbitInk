@@ -385,8 +385,8 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
     case ROW_SIGN_UP:
     case ROW_AUTHENTICATE:
       if (KOREADER_STORE.sharesReservedServer()) {
-        // Actions that cannot run with BookOrbit's server: shown off, not as a setting value.
-        rowValue = tr(STR_DISABLED);
+        // Actions that cannot run with BookOrbit's server: marked unavailable, not as a switch that is off.
+        rowValue = tr(STR_UNAVAILABLE);
         item.enabled = false;
       } else {
         rowValue = needsCredentials ? tr(STR_SET_CREDENTIALS_FIRST) : ">";

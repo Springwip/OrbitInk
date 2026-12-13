@@ -6,6 +6,7 @@ import hashlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -44,6 +45,53 @@ def read_sync_ids(fs):
         out[path.decode()] = entry_id.hex()
         offset += 21 + length
     return out
+
+
+def read_sync_pending(fs):
+    """sync_pending.bin: version byte, entries of (mask, u16 path length, path), CRC32."""
+    path = fs / '.crosspoint/sync_pending.bin'
+    data = path.read_bytes()[1:-4] if path.exists() else b''
+    entries, offset = {}, 0
+    while offset < len(data):
+        mask, length = data[offset], int.from_bytes(data[offset + 1:offset + 3], 'little')
+        entries[data[offset + 3:offset + 3 + length].decode()] = mask
+        offset += 3 + length
+    return entries
+
+
+def read_stats_caught_up(fs):
+    """sync_state.bin: version, u16+url, u16+username, flags (bit 0 = stats catch-up done)."""
+    path = fs / '.crosspoint/sync_state.bin'
+    if not path.exists():
+        return False  # no state saved yet: every catch-up is still to do
+    data = path.read_bytes()
+    offset = 1
+    for _ in range(2):
+        offset += 2 + int.from_bytes(data[offset:offset + 2], 'little')
+    return bool(data[offset] & 0x01)
+
+
+def expected_book_order(log):
+    """Document ids of first.epub and second.EPUB in the order the sync visits them.
+
+    The sync walks the EPUB caches, which ReadingUploadSmokeTest.cpp creates for
+    first.epub then second.EPUB. For the default and reverse simulator orders that
+    order is known in advance; a shuffled order is read from the device's own log
+    of the walk, never from what the test server received.
+    """
+    first = hashlib.md5(b'first.epub').hexdigest()
+    second = hashlib.md5(b'second.EPUB').hexdigest()
+    order = os.environ.get('CROSSINK_SIM_DIR_ORDER', '')
+    if order == '':
+        return [first, second]
+    if order == 'reverse':
+        return [second, first]
+    walked = []
+    for doc in re.findall(r'\[KOSync\] Getting progress: \S*/syncs/progress/([0-9a-f]{32})', log):
+        if doc in (first, second) and doc not in walked:
+            walked.append(doc)
+    assert len(walked) == 2, ('walk order not in the log', walked)
+    return walked
 
 
 def read_progress_snapshot(fs, name='progress-result.json'):
@@ -493,17 +541,39 @@ def main():
                     assert not any(p.endswith('.xtc') for p in read_sync_ids(fs)), read_sync_ids(fs)
                     assert 'Extras: global=0 stats=2 statsFailed=0 clippings=1 clippingsFailed=0' in log, log[-10000:]
                 elif mode == 'unsupported':
-                    # A 404 from the clipping route marks extras unsupported after the
-                    # first book, while both books' independent progress still syncs.
-                    assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 1 and len(clippings) == 1, requests
+                    # A 404 from the clipping route marks extras unsupported, while both
+                    # books' independent progress still syncs. Only first.epub has a
+                    # clipping, and folder order is not fixed (a FAT card reuses freed
+                    # slots): every book reached up to and including first.epub sends its
+                    # stats, then the clipping 404 stops all extras.
+                    first_doc = hashlib.md5(b'first.epub').hexdigest()
+                    order = expected_book_order(log)
+                    assert len(globals_sent) == 1 and [body['document'] for body in progress] == order, requests
+                    reached = order[:order.index(first_doc) + 1]
+                    assert [item['document'] for body in stats for item in body['items']] == reached, requests
+                    assert [path for path, _ in clippings] == [f'/api/v1/clippings/{first_doc}'], requests
+                    api = [path for path, _ in requests if path.startswith('/api/v1/')]
+                    assert api[-1].startswith('/api/v1/clippings/'), requests
                     assert 'Finished: synced=2 skipped=1 failed=0' in log, log[-10000:]
                     assert 'Extras: global=3 stats=0 statsFailed=0 clippings=0 clippingsFailed=0' in log, log[-10000:]
                 elif mode == 'counter-unsupported':
                     # Missing counter routes leave capability unknown. Progress continues
                     # and the separately supported clipping route remains available.
                     assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 2 and len(clippings) == 1, requests
-                    assert 'Finished: synced=2 skipped=1 failed=1' in log, log[-10000:]
-                    assert 'Extras: global=3 stats=0 statsFailed=1 clippings=1 clippingsFailed=0' in log, log[-10000:]
+                    # first.epub's accepted clipping confirms the server. A counters 404 after
+                    # that is a server failure (the book stays queued); one before it, while
+                    # support is still unknown, is "unsupported" (also kept queued). So the
+                    # failure count follows folder order, which a FAT card does not fix.
+                    first_doc = hashlib.md5(b'first.epub').hexdigest()
+                    order = expected_book_order(log)
+                    assert [item['document'] for body in stats for item in body['items']] == order, requests
+                    failed_after = 1 if order[0] == first_doc else 0
+                    assert f'Finished: synced=2 skipped=1 failed={failed_after}' in log, log[-10000:]
+                    assert (f'Extras: global=3 stats=0 statsFailed={failed_after} clippings=1 clippingsFailed=0'
+                            in log), log[-10000:]
+                    # Either way no book's stats were accepted, so none may be lost: the stats
+                    # catch-up stays open and the next sync sends both books again.
+                    assert not read_stats_caught_up(fs), ('stats catch-up closed', order, log[-6000:])
                 else:
                     assert len(progress) == (1 if mode in ('folder-mixed', 'folder-equal', 'folder-ask') else 2), requests
                     assert all(0 < body['percentage'] < 1 and body['progress'] for body in progress)
@@ -536,15 +606,9 @@ def main():
                     assert 'Starting second sync' in log, log[-10000:]
                     if mode == 'stats-twice':
                         assert log.count('catch-up complete') == 1, log[-10000:]
-                    # sync_pending.bin: version byte, entries of (mask, u16 path length, path), CRC32.
-                    data = (fs / '.crosspoint/sync_pending.bin').read_bytes()[1:-4]
                     bit = 0x02 if mode == 'stats-twice' else 0x04
-                    offset = 0
-                    while offset < len(data):
-                        mask, length = data[offset], int.from_bytes(data[offset + 1:offset + 3], 'little')
-                        entry = data[offset + 3:offset + 3 + length].decode()
+                    for entry, mask in read_sync_pending(fs).items():
                         assert not mask & bit, ('pending bit not cleared', entry, mask)
-                        offset += 3 + length
                 if mode.startswith('folder-ask-skip'):
                     # Skip book keeps the unreconciled remote position for a later push to compare with.
                     parked = (fs / '.crosspoint/sync_parked.bin').read_bytes()
