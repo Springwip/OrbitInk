@@ -24,7 +24,7 @@ The receiving reader only applies the position after you confirm it.
 - Both readers must have the same EPUB open.
 - Both readers must be near each other.
 
-OrbitInk checks that both readers have the same book using the **Document Matching** setting from **Settings > System > Sync Server**. With **Filename** matching it compares file names. With **Binary** matching it compares the contents of the EPUB file.
+OrbitInk checks that both readers have the same book using the **Document Matching** setting from **Settings > System > KOReader Sync**. With **Filename** matching it compares file names. With **Binary** matching it compares the contents of the EPUB file.
 
 ## How To Use It
 

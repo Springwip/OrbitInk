@@ -61,9 +61,19 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
 - Display settings hide the status bar row under the OrbitInk theme, which draws its own.
 - Home custom pages leave room for the page dots; small tiles show their value above the
   detail.
+- KOReader sync has no default server any more: a new account needs a server URL. An
+  account saved by an earlier version keeps the server it was using.
+- Settings > System > KOReader Sync (was "Sync Server"): full two-line labels, no
+  bracketed values, a chevron on Sign up and Authenticate once credentials are saved, no
+  highlighted row after a tap, and the server row reads "BookOrbit Sync" when it points
+  at the BookOrbit server.
+- Settings sub-pages show the focused row with the same rounded outline as the Settings
+  root and the Menu, instead of a grey band.
 
 #### Fixed
 
+- KOReader sync refuses to send to the BookOrbit server's host, which already receives
+  progress through BookOrbit sync, so one position is never sent twice to the same server.
 - On a touch reader, the Menu and the BookOrbit page show their highlighted row as soon
   as a button is pressed, and keep it until the next tap; opened with a button, the
   BookOrbit page shows it at once.

@@ -11,16 +11,16 @@ nearby OrbitInk readers, without an account.
 
 ## Server Sync Settings
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > System > KOReader Sync**.
 2. Enter your **Username** and **Password**. Choose **Sign Up** if you need an
    account, or **Authenticate** to check an existing one.
 3. Use the same server, account, and **Document Matching** choice on each reader.
 4. Under **What to Sync**, turn on **Reading Stats** and **Clippings** if wanted.
    Both are off until you enable them.
 
-The default is CrossPoint Sync (`https://sync.crosspointreader.com`). You can
-change **Sync Server URL** to use another server. For setup choices, see the
-[User Guide](./user-guide.md#367-sync-server-quick-setup).
+There is no default server: enter a **Server URL**, for example CrossPoint Sync
+(`https://sync.crosspointreader.com`). For setup choices, see the
+[User Guide](./user-guide.md#367-koreader-sync-quick-setup).
 
 Progress can sync with a KOReader-compatible server. Reading stats and clippings
 need CrossPoint Sync support. If the settings show **Requires CrossPoint Sync**,
@@ -36,9 +36,9 @@ and filename are shared with the server.
 | --- | --- | --- |
 | **Sync Book** | Reader Menu, frontlight panel where available, or a book's menu in Library / Browse Files | That book's progress, plus enabled stats and clippings |
 | **Sync Folder** | Touch and hold a folder in Browse Files, or highlight it and hold Confirm | Books in that folder and its subfolders |
-| **Sync Books** | Home > File Transfer > Sync Server | Books across the SD card |
-| **Sync Reading Stats** | File Transfer > Sync Server, or the upload control on Reading Stats > This Device | Overall totals and saved book stats |
-| **Sync Clippings** | File Transfer > Sync Server | Saved clippings |
+| **Sync Books** | Home > File Transfer > KOReader Sync | Books across the SD card |
+| **Sync Reading Stats** | File Transfer > KOReader Sync, or the upload control on Reading Stats > This Device | Overall totals and saved book stats |
+| **Sync Clippings** | File Transfer > KOReader Sync | Saved clippings |
 
 The last two actions appear when their **What to Sync** setting is on and the
 server supports them. They do not move your reading position.
@@ -53,7 +53,7 @@ may have its own background behavior; see [Plugins](./sd-plugins.md).
 
 ## Sync Books
 
-Choose **File Transfer > Sync Server > Sync Books**, confirm, and connect to
+Choose **File Transfer > KOReader Sync > Sync Books**, confirm, and connect to
 Wi-Fi if asked. OrbitInk checks the SD card directly, so you do not need to
 refresh Library first.
 

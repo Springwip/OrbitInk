@@ -28,8 +28,8 @@ This guide covers day-to-day device use. Your books, settings, and reading progr
       - [3.6.4 System](#364-system)
       - [3.6.5 OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries)
       - [3.6.6 Web Settings (Wi-Fi + OPDS)](#366-web-settings-wi-fi--opds)
-      - [3.6.7 Sync Server Quick Setup](#367-sync-server-quick-setup)
-        - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)](#option-a-crosspoint-sync-server-synccrosspointreadercom-default)
+      - [3.6.7 KOReader Sync Quick Setup](#367-koreader-sync-quick-setup)
+        - [Option A: CrossPoint Sync Server (`sync.crosspointreader.com`)](#option-a-crosspoint-sync-server-synccrosspointreadercom)
         - [Option B: Existing KOReader Account](#option-b-existing-koreader-account)
         - [Option C: Your Own Sync Server](#option-c-your-own-sync-server)
     - [3.7 Sleep Screen](#37-sleep-screen)
@@ -158,8 +158,8 @@ Download links for files already on the device are available in the web interfac
 
 A **Wi-Fi signal strength indicator** is displayed on-screen during joined-network web server sessions.
 
-The **Sync Server** section syncs with your sync server account (set up in
-**Settings > System > Sync Server**): **Sync Books** syncs progress, reading
+The **KOReader Sync** section syncs with your sync server account (set up in
+**Settings > System > KOReader Sync**): **Sync Books** syncs progress, reading
 stats, and clippings for every book, while **Sync Reading Stats** and **Sync
 Clippings** upload only that data. The last two appear when that data is turned
 on under **What to Sync**. See [Reading Stats Sync](./reading-stats-sync.md#ways-to-sync).
@@ -355,7 +355,7 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 - **WiFi Networks**: Save the Wi-Fi networks the device uses for file transfers and firmware updates.
 
-- **Sync Server**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
+- **KOReader Sync**: Account and options for syncing book progress with CrossPoint Sync or a KOReader-compatible server, plus reading stats and clippings on CrossPoint Sync. The sync actions themselves are in [File Transfer](#35-file-transfer-screen). See [Reading Stats Sync](reading-stats-sync.md). **Smart sync** is the default for new setups and settles simple cases for you. Setups migrated from older versions keep **Ask on conflicts**; you can switch **Sync Behavior** at any time.
 
 - **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries) below.
 
@@ -432,11 +432,15 @@ Behavior notes:
 - Leaving Password blank while editing keeps the existing saved password unchanged.
 - The web UI can save hidden-network names, but connecting to hidden networks still depends on the device-side Wi-Fi connection flow.
 
-#### 3.6.7 Sync Server Quick Setup
+#### 3.6.7 KOReader Sync Quick Setup
 
 OrbitInk can sync your reading progress between devices using a sync server. It also works with KOReader apps and devices that use the same server and account.
 
-Use the same server and account on every device you want to sync.
+Use the same server and account on every device you want to sync. There is no
+default server: sync stays off until you enter a **Server URL**. An account saved
+by an earlier version keeps the server it was using. The BookOrbit server is
+refused here, because BookOrbit sync already sends it your progress; use
+**Settings > BookOrbit** for it.
 
 **Server Type** should match the service you use:
 
@@ -447,12 +451,12 @@ Use the same server and account on every device you want to sync.
 Reading stats and clippings also need a compatible CrossPoint Sync server and
 must be turned on separately. See [Reading Stats Sync](./reading-stats-sync.md).
 
-##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`, default)
+##### Option A: CrossPoint Sync Server (`sync.crosspointreader.com`)
 
-1. Open **Settings > System > Sync Server**.
+1. Open **Settings > System > KOReader Sync**.
 2. Enter a **Username** and **Password**. Use the same details on every reader.
-3. Leave **Sync Server URL** empty to use `https://sync.crosspointreader.com`,
-   and choose **CrossPoint** as the server type.
+3. Set **Server URL** to `https://sync.crosspointreader.com` and choose
+   **CrossPoint** as the server type.
 4. On your first device, select **Sign Up** to create an account. On other
    devices, select **Authenticate**.
 
@@ -461,8 +465,8 @@ one on this server or keep using your existing server as described below.
 
 ##### Option B: Existing KOReader Account
 
-1. Open **Settings > System > Sync Server**.
-2. Set **Sync Server URL** to `https://sync.koreader.rocks` and choose **KOSync**
+1. Open **Settings > System > KOReader Sync**.
+2. Set **Server URL** to `https://sync.koreader.rocks` and choose **KOSync**
    as the server type.
 3. Enter your existing KOReader sync username and password.
 4. Select **Authenticate**. If you need a new account, choose **Sign Up** first.

@@ -32,7 +32,7 @@ trust, or in hotspot mode when you control who is connected.
 | **Create Hotspot**   | You want the reader to create its own open Wi-Fi network.              |
 
 The File Transfer screen also lists **USB Drive**,
-the **Sync Server** actions, and **Nearby Device** options. Those do not use the
+the **KOReader Sync** actions, and **Nearby Device** options. Those do not use the
 web server. See [Reading Stats Sync](./reading-stats-sync.md) and
 [Nearby File Transfer](./nearby-file-transfer.md).
 
