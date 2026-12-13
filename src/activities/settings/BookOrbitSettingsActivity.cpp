@@ -340,10 +340,11 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     } else if (i == SYNC_ON_SLEEP_ROW) {
       // Drawn as a switch (below).
     } else if (i == HOME_ROW) {
-      // A page of its own: no value.
+      values[i] = ">";  // a page of its own: a chevron under the OrbitInk theme
     } else {
-      // Authenticate and Browse Catalog both need credentials to do anything.
-      values[i] = hasCredentials ? "" : std::string("[") + tr(STR_SET_CREDENTIALS_FIRST) + "]";
+      // Authenticate and Browse Catalog both need credentials to do anything; with them,
+      // each opens a screen.
+      values[i] = hasCredentials ? ">" : tr(STR_SET_CREDENTIALS_FIRST);
     }
   }
 
@@ -353,6 +354,9 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     fui::ListItem item;
     item.label = I18N.get(page == Page::Home ? homeNames[i] : menuNames[i]);
     if (!values[i].empty()) item.value = values[i].c_str();
+    uiNavigationCaret(item);
+    // Without the OrbitInk chevron, a bare ">" would read as a value.
+    if (item.value && item.value[0] == '>' && item.value[1] == '\0') item.value = nullptr;
     if (page != Page::Home && i == SYNC_ON_SLEEP_ROW) {
       item.toggle = true;
       item.toggleChecked = BOOKORBIT_STORE.getSyncOnSleep();

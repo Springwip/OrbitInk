@@ -35,9 +35,14 @@ void draw(const GfxRenderer& renderer, const Destination current) {
     if (active) renderer.fillRect(center - kNavMarkerWidth / 2, y + 1, kNavMarkerWidth, kNavMarkerHeight);
     const freeink::Icon& icon = *icons[i];
     drawLucideIcon(renderer, icon, center - icon.w / 2, y + kNavIconOffset);
-    OrbitInkUi::drawTextInBox(renderer, UI_10_FONT_ID,
-                              Rect{area.x + 2, y + kNavLabelOffset, area.width - 4, kNavLabelHeight}, labels[i],
-                              OrbitInkUi::Align::Center, active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+    // A label too wide for its cell in the bold UI font (French "Bibliothèque") is set one
+    // size down rather than cut, on every screen whether its tab is active or not.
+    const auto style = active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    const Rect labelBox{area.x + 2, y + kNavLabelOffset, area.width - 4, kNavLabelHeight};
+    const int font = renderer.getTextWidth(UI_10_FONT_ID, labels[i], EpdFontFamily::BOLD) <= labelBox.width
+                         ? UI_10_FONT_ID
+                         : SMALL_FONT_ID;
+    OrbitInkUi::drawTextInBox(renderer, font, labelBox, labels[i], OrbitInkUi::Align::Center, style);
   }
 }
 }  // namespace OrbitNavBar

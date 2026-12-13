@@ -193,7 +193,8 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
   if (OrbitInkUi::chromeApplies()) {
     items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
     if (hasPlugins) items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
-    if (hasReadingStats) items.push({tr(STR_HOME_STATS), Chart, HomeMenuAction::ReadingStats});
+    // The Statistics page has its own empty state: offer it whenever stats are tracked.
+    if (SETTINGS.shouldTrackReadingStats()) items.push({tr(STR_HOME_STATS), Chart, HomeMenuAction::ReadingStats});
     if (hasBookmarks || hasClippings) {
       items.push({savedItemsLabel(hasBookmarks, hasClippings), BookmarkIcon, HomeMenuAction::Bookmarks});
     }
