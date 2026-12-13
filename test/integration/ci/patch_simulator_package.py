@@ -68,15 +68,18 @@ uint16_t runningPartitionChipId() { return 0xFFFF; }
 """
 
 
-# Directory listings in creation order, like a FAT card. The package returns raw
-# readdir() order, which on ext4 is a hash order seeded per filesystem: the same
-# fixture walked "sub/" before "first.epub" on the CI runner and after it locally,
-# so order-sensitive sync scenarios passed here and failed there. FAT lists entries
-# in on-disk slot order, so a newly created file comes after the existing ones; the
-# snapshot below sorts by birth time (then name) to match, and is taken again on
-# every rewind, which is how the firmware's close/reopen walkers resume.
+# Directory listings that behave like a FAT card. The package returned raw
+# readdir() order and resumed a walk by entry ordinal. readdir() order on ext4 is a
+# hash order seeded per filesystem, and an entry created during a walk (SyncLog's
+# /.crossink while Sync Clippings walks "/") shifted every later ordinal: the walk
+# skipped a folder or visited one twice depending on the machine. On the device a
+# directory position is a cluster and byte offset: existing entries never move, a
+# new one takes a freed slot or the end. The simulator now keeps a slot table per
+# directory with exactly those rules. Entries first seen together are ordered by
+# birth time, then name; CROSSINK_SIM_DIR_ORDER=reverse or shuffle:<seed> orders
+# them otherwise, so tests can check that sync results do not depend on order.
 HALFILE_FAT_ORDER = """\
-  // FAT-like listing order (OrbitInk patch_simulator_package.py).
+  // FAT-like slot table (OrbitInk patch_simulator_package.py).
   std::vector<std::string> fatOrder;
   size_t fatNext = 0;
   bool fatLoaded = false;
@@ -104,17 +107,50 @@ HALFILE_FAT_ORDER = """\
 #endif
   }
 
-  void loadFatOrder() {
+  // Order for entries first seen in the same listing.
+  static void orderNewEntries(const std::string &dirPath, std::vector<std::string> &names) {
     struct Item {
       long long sec;
       long nsec;
       std::string name;
     };
     std::vector<Item> items;
+    for (auto &name : names) {
+      std::string child = dirPath;
+      if (child.back() != '/') child += '/';
+      child += name;
+      Item item{0, 0, std::move(name)};
+      birthTime(child, item.sec, item.nsec);
+      items.push_back(std::move(item));
+    }
+    std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
+      if (a.sec != b.sec) return a.sec < b.sec;
+      if (a.nsec != b.nsec) return a.nsec < b.nsec;
+      return a.name < b.name;
+    });
+    names.clear();
+    for (auto &item : items) names.push_back(std::move(item.name));
+    const char *order = std::getenv("CROSSINK_SIM_DIR_ORDER");
+    if (order && std::strcmp(order, "reverse") == 0) std::reverse(names.begin(), names.end());
+    if (order && std::strncmp(order, "shuffle:", 8) == 0) {
+      uint32_t state = static_cast<uint32_t>(std::strtoul(order + 8, nullptr, 10)) * 2654435761u + 1u;
+      for (const char c : dirPath) state = (state ^ static_cast<uint8_t>(c)) * 16777619u;
+      for (size_t i = names.size(); i > 1; --i) {
+        state ^= state << 13;
+        state ^= state >> 17;
+        state ^= state << 5;
+        std::swap(names[i - 1], names[state % i]);
+      }
+    }
+  }
+
+  void loadFatOrder() {
+    static std::mutex slotsLock;
+    static std::map<std::string, std::vector<std::string>> slotsByDir;
     fatLoaded = true;
     fatFailed = false;
     fatNext = 0;
-    fatOrder.clear();
+    std::vector<std::string> present;
     rewinddir(dir);
     for (;;) {
       errno = 0;
@@ -124,21 +160,29 @@ HALFILE_FAT_ORDER = """\
         break;
       }
       if (strcmp(e->d_name, ".") == 0 || strcmp(e->d_name, "..") == 0) continue;
-      std::string child = path;
-      if (child.back() != '/') child += '/';
-      child += e->d_name;
-      Item item{0, 0, e->d_name};
-      birthTime(child, item.sec, item.nsec);
-      items.push_back(std::move(item));
+      present.emplace_back(e->d_name);
     }
-    std::sort(items.begin(), items.end(), [](const Item &a, const Item &b) {
-      if (a.sec != b.sec) return a.sec < b.sec;
-      if (a.nsec != b.nsec) return a.nsec < b.nsec;
-      return a.name < b.name;
-    });
-    for (auto &item : items) fatOrder.push_back(std::move(item.name));
+    std::lock_guard<std::mutex> guard(slotsLock);
+    auto &slots = slotsByDir[path];
+    std::vector<std::string> fresh;
+    for (auto &slot : slots)
+      if (!slot.empty() && std::find(present.begin(), present.end(), slot) == present.end()) slot.clear();
+    for (const auto &name : present)
+      if (std::find(slots.begin(), slots.end(), name) == slots.end()) fresh.push_back(name);
+    orderNewEntries(path, fresh);
+    size_t freeSlot = 0;
+    for (auto &name : fresh) {
+      while (freeSlot < slots.size() && !slots[freeSlot].empty()) ++freeSlot;
+      if (freeSlot < slots.size())
+        slots[freeSlot] = std::move(name);
+      else
+        slots.push_back(std::move(name));
+    }
+    fatOrder = slots;  // free slots stay as "": positions never shift
   }
 
+  // Next slot, "" for a free one (skipped by the caller but counted, like a
+  // deleted FAT entry); nullptr at the end.
   const char *nextEntryName() {
     if (!fatLoaded) loadFatOrder();
     return fatNext < fatOrder.size() ? fatOrder[fatNext++].c_str() : nullptr;
@@ -335,7 +379,7 @@ def patch_env(env: str) -> None:
         changed.append("HalDisplay::controllerIdle")
 
     # 9. Directory walks in FAT-like creation order (see HALFILE_FAT_ORDER).
-    if patch(src / "HalStorage.cpp", "loadFatOrder", lambda t: replace_all(t, (
+    if patch(src / "HalStorage.cpp", "FAT-like slot table", lambda t: replace_all(t, (
             ("  bool isDir() const { return dir != nullptr; }\n",
              HALFILE_FAT_ORDER + "  bool isDir() const { return dir != nullptr; }\n"),
             ("      if (!readdir(impl->dir))\n        return false;\n",
@@ -345,7 +389,8 @@ def patch_env(env: str) -> None:
             ("    errno = 0;\n    struct dirent *entry = readdir(impl->dir);\n    if (!entry) {\n      if (errno != 0) {\n",
              "    const char *entryName = impl->nextEntryName();\n    if (!entryName) {\n      if (impl->fatFailed) {\n"),
             ("    if (strcmp(entry->d_name, \".\") == 0 || strcmp(entry->d_name, \"..\") == 0)\n      continue; // raw iteration",
-             "    if (strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration"),
+             "    if (!*entryName || strcmp(entryName, \".\") == 0 || strcmp(entryName, \"..\") == 0)\n      continue; // raw iteration"),
+            ("#include <vector>\n", "#include <map>\n#include <mutex>\n#include <vector>\n"),
             ("    childFsPath += entry->d_name;\n", "    childFsPath += entryName;\n"),
     ))):
         changed.append("FAT-like directory order")

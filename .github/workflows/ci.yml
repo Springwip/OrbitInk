@@ -198,6 +198,9 @@ jobs:
         # clippings uploads (local fixture servers), KOReader Sync settings, plugin delivery.
         run: |
           python3 scripts/run_reading_upload_smoke_test.py
+          # A FAT card fixes no folder order (freed entries are reused): the same
+          # contracts must hold with every simulator listing reversed.
+          CROSSINK_SIM_DIR_ORDER=reverse python3 scripts/run_reading_upload_smoke_test.py
           python3 scripts/run_stats_upload_smoke_test.py
           python3 scripts/run_kosync_settings_smoke_test.py
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin

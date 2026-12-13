@@ -493,17 +493,35 @@ def main():
                     assert not any(p.endswith('.xtc') for p in read_sync_ids(fs)), read_sync_ids(fs)
                     assert 'Extras: global=0 stats=2 statsFailed=0 clippings=1 clippingsFailed=0' in log, log[-10000:]
                 elif mode == 'unsupported':
-                    # A 404 from the clipping route marks extras unsupported after the
-                    # first book, while both books' independent progress still syncs.
-                    assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 1 and len(clippings) == 1, requests
+                    # A 404 from the clipping route marks extras unsupported, while both
+                    # books' independent progress still syncs. Only first.epub has a
+                    # clipping, and folder order is not fixed (a FAT card reuses freed
+                    # slots): every book reached up to and including first.epub sends its
+                    # stats, then the clipping 404 stops all extras.
+                    first_doc = hashlib.md5(b'first.epub').hexdigest()
+                    progress_docs = [body['document'] for body in progress]
+                    assert len(globals_sent) == 1 and len(progress) == 2 and first_doc in progress_docs, requests
+                    reached = progress_docs[:progress_docs.index(first_doc) + 1]
+                    assert [item['document'] for body in stats for item in body['items']] == reached, requests
+                    assert [path for path, _ in clippings] == [f'/api/v1/clippings/{first_doc}'], requests
+                    api = [path for path, _ in requests if path.startswith('/api/v1/')]
+                    assert api[-1].startswith('/api/v1/clippings/'), requests
                     assert 'Finished: synced=2 skipped=1 failed=0' in log, log[-10000:]
                     assert 'Extras: global=3 stats=0 statsFailed=0 clippings=0 clippingsFailed=0' in log, log[-10000:]
                 elif mode == 'counter-unsupported':
                     # Missing counter routes leave capability unknown. Progress continues
                     # and the separately supported clipping route remains available.
                     assert len(globals_sent) == 1 and len(progress) == 2 and len(stats) == 2 and len(clippings) == 1, requests
-                    assert 'Finished: synced=2 skipped=1 failed=1' in log, log[-10000:]
-                    assert 'Extras: global=3 stats=0 statsFailed=1 clippings=1 clippingsFailed=0' in log, log[-10000:]
+                    # first.epub's accepted clipping confirms the server. A counters 404 after
+                    # that is a server failure (the book stays queued); one before it, while
+                    # support is still unknown, is "unsupported" (also kept queued). So the
+                    # failure count follows folder order, which a FAT card does not fix.
+                    first_doc = hashlib.md5(b'first.epub').hexdigest()
+                    stats_docs = [item['document'] for body in stats for item in body['items']]
+                    failed_after = 1 if stats_docs[0] == first_doc else 0
+                    assert f'Finished: synced=2 skipped=1 failed={failed_after}' in log, log[-10000:]
+                    assert (f'Extras: global=3 stats=0 statsFailed={failed_after} clippings=1 clippingsFailed=0'
+                            in log), log[-10000:]
                 else:
                     assert len(progress) == (1 if mode in ('folder-mixed', 'folder-equal', 'folder-ask') else 2), requests
                     assert all(0 < body['percentage'] < 1 and body['progress'] for body in progress)
