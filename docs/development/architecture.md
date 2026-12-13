@@ -1,6 +1,6 @@
 # Architecture Overview
 
-OrbitInk is firmware for the EEGO Reader A4 (ESP32-S3) and, on the `beta` branch, the Metalio E-Ink 4 Plus (ESP32-S31), built with PlatformIO.
+OrbitInk is firmware for the EEGO Reader A4 (ESP32-S3) and, in development, the Metalio E-Ink 4 Plus (ESP32-S31), built with PlatformIO.
 
 At a high level, it is firmware that uses an activity-driven application architecture loop with persistent settings/state, SD-card-first caching, and a rendering pipeline optimized for e-ink constraints.
 

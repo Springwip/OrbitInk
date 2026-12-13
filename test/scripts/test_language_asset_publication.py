@@ -541,9 +541,10 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 re.findall(r'^      - ([a-z0-9-]+)$', match[2], re.M))
 
     def test_stable_and_rc_drafts_require_successful_download_preparation(self):
+        # release_candidate.yml (upstream's release/* branch builds) was removed on
+        # 13 December 2026: alpha, beta and rc builds now come from release.yml on develop.
         for filename, draft_job, build_job in (
-                ('release.yml', 'publish-release', 'build-release'),
-                ('release_candidate.yml', 'publish-release-candidate', 'build-release-candidate')):
+                ('release.yml', 'publish-release', 'build-release'),):
             with self.subTest(workflow=filename):
                 jobs = self.jobs(filename)
                 if 'prepare-language-assets' not in jobs:
@@ -580,64 +581,64 @@ class ReleaseWorkflowTest(unittest.TestCase):
                     results['prepare-language-assets'] = outcome
                     self.assertFalse(all(results[job] == 'success' for job in self.needs(draft)))
 
-    def test_rc_override_pins_firmware_downloads_and_release_to_one_source(self):
-        jobs = self.jobs('release_candidate.yml')
-        source = '${{ inputs.source_commit || github.sha }}'
-        # This fork exports its language downloads to gh-pages from publish-language-assets,
-        # under the RC tag the build job derived, so only its checkout is pinned here.
-        languages = 'prepare-language-assets' if 'prepare-language-assets' in jobs else 'publish-language-assets'
-        for name in ('build-release-candidate', languages, 'publish-release-candidate'):
+    def test_release_builds_and_drafts_from_the_run_commit_only(self):
+        # Replaces release_candidate.yml's "rc = exact source commit" cases (removed on
+        # 13 December 2026). release.yml has no source-commit input: every job checks out
+        # the commit the run was started on, and the draft, its tag and the language
+        # catalog point at that same commit.
+        text = (ROOT / '.github/workflows/release.yml').read_text()
+        self.assertNotIn('source_commit', text)
+        jobs = self.jobs('release.yml')
+        for name, job in jobs.items():
             with self.subTest(job=name):
-                job = jobs[name]
-                self.assertIn('ref: ' + source, job)
-                if name == 'publish-language-assets':
-                    continue
-                variable = 'SOURCE_COMMIT' if name == 'prepare-language-assets' else 'RC_HASH'
-                self.assertIn(variable + ': ' + source, job)
-        draft = jobs['publish-release-candidate']
-        self.assertIn('target_commitish: ' + source, draft)
-        self.assertIn('--source-commit "$RC_HASH" --status release-build', draft)
-        if languages == 'prepare-language-assets':
-            self.assertIn('--source-commit "$SOURCE_COMMIT"', jobs['prepare-language-assets'])
+                self.assertIn('uses: actions/checkout@', job)
+                self.assertNotRegex(job, r'(?m)^\s+ref:', 'a checkout must not leave the run commit')
+        draft = jobs['publish-release']
+        self.assertIn('target_commitish: ${{ github.sha }}', draft)
+        self.assertIn('--source-commit "${{ github.sha }}" --status release-build', draft)
+        self.assertIn('at commit ${{ github.sha }}', draft)
+        self.assertIn('draft: true', draft)
+        for name in ('build-release', 'publish-language-assets', 'publish-release'):
+            self.assertIn('prepare-release', self.needs(jobs[name]))
 
-    def test_rc_metadata_executes_exact_source_validation_and_tag_derivation(self):
-        # Run the actual shell steps locally: no release or network operations.
-        # The workflow wiring above checks the GitHub expression; these cases
-        # exercise the selected SHA against the actual checkout in both jobs.
-        jobs = self.jobs('release_candidate.yml')
+    def test_release_check_executes_version_branch_and_tag_rules(self):
+        # Run the real check step against a local "origin": no network, no release.
+        step = self.jobs('release.yml')['prepare-release'].split(
+            '      - name: Check the version, the branch and the tag\n', 1)[1]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1].split('\n      - ', 1)[0])
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            subprocess.run(['git', 'init', '-q', directory], check=True)
-            subprocess.run(['git', '-C', directory, '-c', 'user.name=Release test',
-                            '-c', 'user.email=release-test@example.invalid',
-                            '-c', 'commit.gpgsign=false', 'commit', '--allow-empty',
-                            '-qm', 'source'], check=True)
-            commit = subprocess.check_output(['git', '-C', directory, 'rev-parse', 'HEAD'],
-                                             text=True).strip()
-            for name in ('build-release-candidate', 'publish-release-candidate'):
-                step = jobs[name].split('      - name: Resolve release-candidate metadata\n', 1)[1]
-                script = textwrap.dedent(step.split('        run: |\n', 1)[1]
-                                        .split('\n      - ', 1)[0])
-                for source in (commit, 'f' * 40, commit[:7], 'main'):
-                    with self.subTest(job=name, source=source):
-                        env_file, output = root / 'env', root / 'output'
-                        env_file.write_text('')
-                        output.write_text('')
-                        result = subprocess.run(['bash', '-e', '-c', script], cwd=root,
-                                                env={**os.environ, 'RC_BRANCH': 'release/next',
-                                                     'RC_HASH': source, 'GITHUB_ENV': str(env_file),
-                                                     'GITHUB_OUTPUT': str(output)},
-                                                capture_output=True, text=True)
-                        if source == commit:
-                            self.assertEqual(result.returncode, 0, result.stderr)
-                            self.assertIn('RC_TAG=rc-next-' + commit[:7], env_file.read_text())
-                            if name == 'build-release-candidate':
-                                self.assertIn('rc_tag=rc-next-' + commit[:7], output.read_text())
-                        else:
-                            self.assertNotEqual(result.returncode, 0)
-                            self.assertIn('exact source commit', result.stdout)
-                            self.assertEqual(env_file.read_text(), '')
-                            self.assertEqual(output.read_text(), '')
+            origin, work = root / 'origin.git', root / 'work'
+            git = ['git', '-c', 'user.name=Release test', '-c',
+                   'user.email=release-test@example.invalid', '-c', 'commit.gpgsign=false']
+            subprocess.run(['git', 'init', '-q', '--bare', str(origin)], check=True)
+            subprocess.run(['git', 'init', '-q', str(work)], check=True)
+            subprocess.run(git + ['-C', str(work), 'commit', '--allow-empty', '-qm', 'source'],
+                           check=True)
+            subprocess.run(['git', '-C', str(work), 'remote', 'add', 'origin', str(origin)],
+                           check=True)
+            subprocess.run(git + ['-C', str(work), 'tag', 'v0.1.0-beta.1'], check=True)
+            subprocess.run(['git', '-C', str(work), 'push', '-q', 'origin', '--tags'], check=True,
+                           capture_output=True)
+            cases = (
+                ('0.1.0-alpha.2', 'develop', True, ''),
+                ('v0.1.0-beta.2', 'develop', True, ''),
+                ('0.1.0-rc.1', 'develop', True, ''),
+                ('0.1.0', 'main', True, ''),
+                ('0.1.0-beta.2', 'main', False, 'built from develop'),
+                ('0.1.0', 'develop', False, 'built from main'),
+                ('0.1.0-beta.1', 'develop', False, 'already exists'),
+                ('0.1.0-rc1', 'develop', False, 'is not X.Y.Z'),
+                ('0.1.0+bookorbit.1', 'main', False, 'is not X.Y.Z'),
+                ('0.1', 'main', False, 'is not X.Y.Z'),
+            )
+            for version, branch, ok, message in cases:
+                with self.subTest(version=version, branch=branch):
+                    env = dict(os.environ, VERSION_INPUT=version, GITHUB_REF_NAME=branch)
+                    result = subprocess.run(['bash', '-e', '-c', script], cwd=work, env=env,
+                                            capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
+                    self.assertIn(message, result.stdout)
 
     def test_shared_workflow_prepares_both_destinations_without_release_events(self):
         path = ROOT / '.github/workflows/publish-language-assets.yml'
@@ -656,10 +657,6 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertIn('ref: ${{ inputs.source_commit }}', job)
             self.assertIn('--prepare-release "$RELEASE_TAG" --source-commit "$SOURCE_COMMIT"', job)
             self.assertNotIn('continue-on-error:', job)
-        rc = self.jobs('release_candidate.yml')
-        self.assertIn('rc_tag: ${{ steps.metadata.outputs.rc_tag }}', rc['build-release-candidate'])
-        # This fork publishes RC downloads from its own job (see release_candidate.yml).
-        self.assertIn('RC_TAG: ${{ needs.build-release-candidate.outputs.rc_tag }}', rc['publish-language-assets'])
 
 
 class ReleaseBundleTest(unittest.TestCase):

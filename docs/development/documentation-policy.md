@@ -10,18 +10,19 @@ change is not finished, and a development batch is not complete, until the
 documentation that describes it is up to date. This policy applies to every
 branch and every development session.
 
-## One README per branch
+## READMEs
 
-Each branch has a README written for its own purpose, scope and stage. It is
-not a copy of the `main` README.
+The repository has two permanent branches, `develop` and `main`
+([development cycle](../cycle-de-developpement.md)). One README serves both: on `develop`
+it describes the work in progress, and `main` receives it when a validated release
+candidate is merged, so at that point it must describe exactly what the release contains.
 
-| Branch | What its README covers |
+| README | What it covers |
 | --- | --- |
-| `main` | The official presentation of OrbitInk and the features that are integrated and validated. |
-| `beta` | Experimental integrations, the hardware port, known limitations and the validations still to do. |
-| `develop/orbitink-next` | The development programme: progress of its six batches, results, performance and next steps. |
-| `tools/metalio-probe` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
-| Temporary branches | Goal, scope, progress and validation criteria. |
+| `README.md` | The role of the two branches and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
+| `tools/metalio-probe/README.md` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
+| `docs/interface-concept/` | The R3 design reference: design only, no implementation claim. |
+| A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
 
 ## When to update
 
@@ -33,7 +34,7 @@ Update the documentation with every significant change:
 - a technical or hardware validation is completed;
 - the architecture changes;
 - the roadmap changes;
-- branches are merged or synchronized;
+- a release is built, or `develop` is merged into `main`;
 - the version changes;
 - a new limitation is found.
 
@@ -54,10 +55,9 @@ Never present an experimental feature as available in the reference version.
 
 ## Merges and synchronizations
 
-- Keep the documentation that belongs to the destination branch. Update shared
-  information without overwriting branch-specific sections.
-- When a feature reaches `main`, add its description to the official README and
-  update the README of the development branch it came from.
+- Before a release candidate is merged into `main`, check that the README and the
+  CHANGELOG describe exactly what the release contains, and nothing still in progress.
+- Historical documents keep the branch names and commits they were written with.
 
 ## Consistency
 

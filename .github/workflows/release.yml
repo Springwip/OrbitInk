@@ -1,9 +1,16 @@
 name: Compile Release
+
+# Builds a release from the branch picked in "Use workflow from" and leaves it as a
+# draft GitHub release for the maintainer to review and publish (docs/cycle-de-developpement.md):
+# - alpha, beta and rc (0.1.0-alpha.1, 0.1.0-beta.2, 0.1.0-rc.1): from develop, as a pre-release;
+# - final (0.1.0): from main, after the maintainer's approval.
+# The tag v<version> is created on the exact commit built here when the draft is published,
+# and the binaries, SHA-256 sums and debug files attached to it all come from that commit.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Compile release builds"
+        description: "Version without v: X.Y.Z-alpha.N, X.Y.Z-beta.N or X.Y.Z-rc.N from develop; X.Y.Z from main"
         required: true
         type: string
 
@@ -21,21 +28,34 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Verify release tag is on main
-        if: github.event_name == 'push'
+      - name: Check the version, the branch and the tag
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
         run: |
-          git fetch origin main:refs/remotes/origin/main
-          TAG_COMMIT="$(git rev-list -n 1 "$GITHUB_REF_NAME")"
-          git merge-base --is-ancestor "$TAG_COMMIT" origin/main
+          set -euo pipefail
+          VERSION="${VERSION_INPUT#v}"
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-(alpha|beta|rc)\.[0-9]+)?$'; then
+            echo "::error::Version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N"
+            exit 1
+          fi
+          case "$VERSION" in
+            *-*) expected=develop ;;
+            *) expected=main ;;
+          esac
+          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
+            echo "::error::$VERSION is built from $expected, not from $GITHUB_REF_NAME"
+            exit 1
+          fi
+          # A tag is never reused for another binary.
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
 
       - name: Resolve release version
         id: version
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            VERSION="${{ inputs.version }}"
-          else
-            VERSION="${GITHUB_REF_NAME#v}"
-          fi
+          VERSION="${{ inputs.version }}"
           VERSION="${VERSION#v}"
           echo "release_version=$VERSION" >> "$GITHUB_OUTPUT"
           # scripts/rename_firmware.py sanitises the version for artifact names:
@@ -52,6 +72,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # The Metalio E-Ink 4 Plus joins this list once it is validated on the device.
           - environment: eego_a4
             firmware: orbitink-eego_a4
     steps:
@@ -76,11 +97,27 @@ jobs:
           CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
+      # The .sha256 file and the debug archive (ELF + link map, to decode a crash report)
+      # come from the same build as the .bin.
+      - name: Collect release files
+        env:
+          ASSET: ${{ matrix.firmware }}-v${{ needs.prepare-release.outputs.asset_version }}
+          BUILD: .pio/build/${{ matrix.environment }}
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          cp "$BUILD/$ASSET.bin" out/
+          (cd out && sha256sum "$ASSET.bin" > "$ASSET.bin.sha256")
+          cp "$BUILD/firmware.elf" "out/$ASSET.elf"
+          cp "$BUILD/firmware.map" "out/$ASSET.map"
+          (cd out && zip -q -9 "$ASSET-debug.zip" "$ASSET.elf" "$ASSET.map" && rm "$ASSET.elf" "$ASSET.map")
+          ls -l out
+
       - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
           name: release-firmware-${{ matrix.environment }}
-          path: .pio/build/${{ matrix.environment }}/${{ matrix.firmware }}-v${{ needs.prepare-release.outputs.asset_version }}.bin
+          path: out/
           if-no-files-found: error
 
   # Upstream's prepare-language-assets job uploads the language and hyphenation
@@ -210,6 +247,10 @@ jobs:
           tag_name: v${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
           draft: true
+          make_latest: ${{ !(contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc')) }}
+          body: |
+            Built by GitHub Actions from `${{ github.ref_name }}` at commit ${{ github.sha }}.
+            Replace this text with the release notes (English) before publishing.
           # An alpha, beta or rc (version=0.1.0-alpha.1) goes out as a pre-release:
           # /releases/latest skips it, so only readers with Include Release Candidates on
           # are offered it over the air. contains() ignores case. Releases stay drafts
@@ -220,3 +261,5 @@ jobs:
             release-firmware/language-template/english_template.yaml
             release-firmware/language-template/language-template.json
             release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin
+            release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin.sha256
+            release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}-debug.zip

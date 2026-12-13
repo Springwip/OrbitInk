@@ -1,10 +1,10 @@
-# Metalio E-Ink 4 Plus — branche bêta
+# Metalio E-Ink 4 Plus — prise en charge en développement
 
 > **Statut : jamais essayé sur l'appareil.** Le firmware compile pour l'ESP32-S31, avec un profil de carte 4 Plus
 > et un pilote d'écran EPDiy, mais rien n'a tourné sur un vrai Metalio. La première installation sera un essai :
 > faites d'abord la sauvegarde intégrale (voir [Installation et restauration](installation-restauration.md)).
 
-Cette branche (`beta`) prépare la prise en charge du Metalio E-Ink 4 Plus dans OrbitInk, à côté de l'EEGO Reader A4.
+OrbitInk prépare sur `develop` la prise en charge du Metalio E-Ink 4 Plus, à côté de l'EEGO Reader A4 (ce travail a commencé sur l'ancienne branche `beta`).
 Les deux appareils partagent le même code ; chacun a son propre binaire.
 
 | Document | Contenu |
@@ -30,8 +30,9 @@ validation matérielle.
 | `metalio-4plus-simulator` | Simulateur à 1216×684, même interface que l'appareil |
 | `eego_a4` | EEGO Reader A4, inchangé par ce travail |
 
-Le workflow GitHub Actions **Beta build** (`.github/workflows/beta.yml`) construit les deux firmwares et la galerie
-de captures à chaque push sur `beta`. Les binaires sont des builds de test : aucun jeton OTA n'y est intégré.
+Le workflow GitHub Actions **Metalio 4 Plus build and gallery** (`.github/workflows/metalio.yml`, appelé « Beta build »
+jusqu'au 13 décembre 2026) construit le firmware Metalio et la galerie de captures à chaque push sur `develop` ;
+l'EEGO A4 est construit par `ci.yml`. Les binaires sont des builds de test : aucun jeton OTA n'y est intégré.
 
 Galerie en local :
 

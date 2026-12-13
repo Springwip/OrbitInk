@@ -11,7 +11,7 @@ server. It has no commercial or community purpose.
 | Device | Status |
 | --- | --- |
 | EEGO Reader A4 | Primary device. Every change must keep its existing optimizations and behavior. |
-| Metalio E-Ink 4 Plus | Second device, developed on the `beta` branch. No physical validation before the device arrives (early 2027). |
+| Metalio E-Ink 4 Plus | Second device, in development (its own `metalio_eink4plus` build). No physical validation before the device arrives (early 2027). |
 
 Support for other readers is being removed. A shared code base serves both devices;
 device-specific behavior lives in isolated hardware modules, and each device gets its
@@ -59,7 +59,9 @@ migration and a restore path.
 
 ## Branches and releases
 
-- `main`: stable firmware.
-- `beta`: development and Metalio integration.
+- `develop`: all development; alpha, beta and release-candidate builds.
+- `main`: stable firmware only.
 
-No stable release is published without Springwip's explicit approval.
+Phases are tags and GitHub releases (`vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, `vX.Y.Z`). No
+branch is created and no stable release is published without Springwip's explicit
+approval. Process: [docs/cycle-de-developpement.md](docs/cycle-de-developpement.md).
