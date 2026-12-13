@@ -106,6 +106,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Source code for button-only readers and for bitmap-only font builds, which no OrbitInk
   reader uses (about 2,200 lines). The EEGO A4 and Metalio E-Ink 4 Plus firmware behave
   the same; their images are 32 and 16 bytes smaller.
+- Development files: 39 unused screenshots and the scripts `release.sh`,
+  `script_profile_mem.sh` and `register_unit_tests_target.py`, which nothing used.
+- The script test `test_reader_drawer.py`: the landscape drawer layout it checked no
+  longer exists (a tap above the reading drawer now closes it). The 21 other script
+  tests in `scripts/`, which no automated check ran and 7 of which no longer passed, are
+  repaired and now run in continuous integration.
 
 ### 0.1.0-beta.1 (in preparation)
 

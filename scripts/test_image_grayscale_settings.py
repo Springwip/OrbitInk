@@ -26,6 +26,8 @@ FIXTURE = r'''
 struct CrossPointSettings {
   static constexpr uint8_t INDEXING_FULL_SECTION = 1, INDEXING_METHOD_COUNT = 2;
   static constexpr uint8_t MIN_SCREEN_MARGIN = 5, MAX_WORD_SPACING = 8, MAX_CHARACTER_SPACING = 10;
+  enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
+  static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
 };
 enum class PublisherFonts : uint8_t { Off, Accents, All };
 enum class EpubRenderMode : uint8_t { CrossInkDefault };
@@ -67,7 +69,9 @@ int main() {
       data.readerSettings.ruledLines = book;
       data.readerSettingsOverrideMask = changedReaderSettingsMask(data.readerSettings, globalSnapshot);
       assert(data.readerSettingsOverrideMask == (book == global ? 0 : RULED_LINES_OVERRIDE));
-      assert(!(data.readerSettingsOverrideMask & READER_LAYOUT_SETTING_OVERRIDES));
+      // Ruled lines are the only layout bit here: turning them on or off reflows
+      // (the reader clears the bit when only the line style changes).
+      assert(!(data.readerSettingsOverrideMask & READER_LAYOUT_SETTING_OVERRIDES & ~RULED_LINES_OVERRIDE));
       assert(saveBookReaderSettingsFile("", data));
       assert(loadBookReaderSettingsFile("").readerSettings.ruledLines == book);
     }

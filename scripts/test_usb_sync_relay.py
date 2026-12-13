@@ -35,11 +35,23 @@ struct FsFile {
  size_t write(const void* data,size_t n) {if(!writeOk)return 0;files[path].append(static_cast<const char*>(data),n);return n;}
  bool sync() {return syncOk;}
  bool close() {bool result=opened&&closeOk;opened=false;return result;}
+ explicit operator bool() const {return opened;}
 };
+int removes=0;
 struct StorageMock {
  bool openFileForRead(const char*,const char* path,FsFile& file) {if(!files.count(path))return false;file.path=path;file.opened=true;return true;}
- bool openFileForWrite(const char*,const char* path,FsFile& file) {file.path=path;file.opened=true;files[path].clear();return true;}
+ bool openFileForWrite(const char*,const std::string& path,FsFile& file) {file.path=path;file.opened=true;files[path].clear();return true;}
+ bool remove(const char* path) {++removes;files.erase(path);return true;}
 } Storage;
+// Downloads are staged next to their destination, then published (renamed) on success.
+namespace FilePublication {
+bool recover() {return true;}
+bool stagePath(const std::string& destination,const char*,std::string& staged) {staged=destination+".stage";return true;}
+bool publish(const char* staged,const char* destination,bool,bool) {files[destination]=files[staged];files.erase(staged);return true;}
+}
+namespace FsHelpers {
+bool writeAndCheckpoint(FsFile& file,const uint8_t* data,size_t n) {return file.write(data,n)==n;}
+}
 template<class F> struct ScopedCleanup {F f;~ScopedCleanup(){f();}};
 template<class F> ScopedCleanup(F)->ScopedCleanup<F>;
 bool writeRaw(const uint8_t* p,size_t n) {outgoing.insert(outgoing.end(),p,p+n);return true;}
@@ -99,9 +111,12 @@ int main() {
  assert(relaySyncHttp(&failed,"GET","/api/v1/stats/streak?tz=0",nullptr,nullptr,buffer,sizeof(buffer),nullptr)==404&&!failed);
  for(int fault=0;fault<3;fault++) {
  failed=false;reply(200,"data");
- if(fault==0)writeOk=false;if(fault==1)closeOk=false;if(fault==2)syncOk=false;
+ writeOk=fault!=0;closeOk=fault!=1;syncOk=fault!=2;
+ files.erase("/download.tmp");
  flow(0);
  assert(relaySyncHttp(&failed,"GET","/api/v1/clippings/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",nullptr,nullptr,nullptr,26624,"/download.tmp")==0&&failed);
+ // A failed download leaves neither the destination nor its stage behind.
+ assert(!files.count("/download.tmp")&&!files.count("/download.tmp.stage"));
  }
  failed=false;reply(200,"{}");incoming.pop_back();
  flow(2);

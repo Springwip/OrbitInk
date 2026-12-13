@@ -1,21 +1,27 @@
 #!/usr/bin/env python3
 """Check Rotate Page 180 through the simulator's production settings API.
 
-Run the simulator smoke with CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS=1 and
-CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB=1 first. Pass --home on a Home-key profile.
+By default the script starts the simulator itself, with
+CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS=1 and CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB=1,
+on an isolated SD card. Pass --base-url to check a simulator that is already running.
+Pass --home on a Home-key profile (the EEGO A4 simulator has one).
 The check restores the original shortcut selections after testing save/reload.
 """
 import argparse
 import json
+import os
+import socket
+import subprocess
+import tempfile
+import time
+from pathlib import Path
 from urllib.request import Request, urlopen
 
+ROOT = Path(__file__).resolve().parents[1]
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--base-url', default='http://127.0.0.1:8080')
-    parser.add_argument('--home', action='store_true')
-    args = parser.parse_args()
-    url = args.base_url.rstrip('/') + '/api/settings'
+
+def check(base_url, home):
+    url = base_url.rstrip('/') + '/api/settings'
 
     def read():
         with urlopen(url, timeout=10) as response:
@@ -32,7 +38,7 @@ def main():
             'sideButtonUpLong', 'sideButtonDownShort', 'sideButtonDownLong']
     if 'sideButtonChordAction' in settings:
         keys.append('sideButtonChordAction')
-    if args.home:
+    if home:
         keys += ['homeButtonTapAction', 'homeButtonDoubleTapAction', 'homeButtonLongPressAction']
     selected = {}
     original = {}
@@ -54,6 +60,57 @@ def main():
         print(f'PASS: {len(keys)} web shortcut catalogs and save/reload; oversized rows preserved')
     finally:
         save(original)
+
+
+def free_port():
+    with socket.socket() as probe:
+        probe.bind(('127.0.0.1', 0))
+        return probe.getsockname()[1]
+
+
+def run_simulator(program, home):
+    port = free_port()
+    with tempfile.TemporaryDirectory(prefix='crossink-rotate-') as directory:
+        work = Path(directory)
+        (work / 'fs_').mkdir()
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith(('CROSSPOINT_SIM_', 'CROSSINK_SIMULATOR_SMOKE'))}
+        env.update(SDL_VIDEODRIVER='dummy', CROSSINK_SIMULATOR_SMOKE_TEST='1',
+                   CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS='1', CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB='1',
+                   CROSSPOINT_SIM_HTTP_PORT=str(port))
+        with open(work / 'simulator.log', 'wb') as log:
+            process = subprocess.Popen([str(program)], cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)
+            try:
+                deadline = time.monotonic() + 60
+                while True:
+                    try:
+                        with socket.create_connection(('127.0.0.1', port), timeout=0.5):
+                            break
+                    except OSError:
+                        if process.poll() is not None or time.monotonic() >= deadline:
+                            raise RuntimeError('Simulator shortcut web server failed to start\n' +
+                                               (work / 'simulator.log').read_text(errors='replace')[-4000:])
+                        time.sleep(0.2)
+                check(f'http://127.0.0.1:{port}', home)
+            finally:
+                process.terminate()
+                try:
+                    process.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    process.kill()
+                    process.wait()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--base-url')
+    parser.add_argument('--env', default='eego-a4-simulator')
+    parser.add_argument('--home', action='store_true')
+    args = parser.parse_args()
+    if args.base_url:
+        check(args.base_url, args.home)
+    else:
+        run_simulator(ROOT / '.pio/build' / args.env / 'program', args.home)
 
 
 if __name__ == '__main__':

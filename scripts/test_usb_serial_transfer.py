@@ -105,6 +105,7 @@ int main() {
 '''
 
 FILE_STUBS = r'''
+#include "ProtectedPaths.h"
 constexpr size_t PATH_BUFFER_SIZE = 256;
 uint8_t transferBuffer[256];
 unsigned closes, reads;
@@ -134,6 +135,6 @@ with tempfile.TemporaryDirectory(prefix="crossink-usb-test-") as tmp:
     cpp = path / "test.cpp"
     cpp.write_text(HARNESS + OUTPUT + SIZE_OUTPUT + INPUT + FILE_STUBS + DOWNLOAD + TESTS)
     binary = path / "test"
-    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-I" + str(ROOT / "src/network"),
                     "-fsanitize=address,undefined", str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

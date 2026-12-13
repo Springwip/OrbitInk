@@ -23,7 +23,10 @@ FIXTURES = r'''
 #include "clippings/ClippingTextMatcher.h"
 #include "clippings/ClippingMatchTracker.h"
 #include "clippings/ClippingHighlightGeometry.h"
+#include "Memory.h"
 #define LOG_ERR(...) ((void)0)
+#define LOG_DBG(...) ((void)0)
+struct { unsigned getMaxAllocHeap() const { return 1U << 20; } } ESP;
 struct TableFragmentRow { static constexpr uint8_t MAX_SERIALIZED_CELLS = 8; };
 struct TextBlock {
   std::vector<std::string> words;
@@ -109,7 +112,7 @@ def main():
         source_path = Path(directory) / "matcher.cpp"
         binary = Path(directory) / "matcher"
         source_path.write_text(FIXTURES + source[start:end] + CASES)
-        subprocess.run(["c++", "-std=c++17", "-I" + str(ROOT / "src"),
+        subprocess.run(["c++", "-std=c++20", "-I" + str(ROOT / "src"), "-I" + str(ROOT / "lib/Memory"),
                         str(source_path), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
     print("PASS: clipping page boundaries, reflow, short clips, and failed neighbor reads")

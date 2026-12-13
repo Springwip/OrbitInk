@@ -23,18 +23,19 @@ def function(source, signature):
 def main():
     source = (ROOT / "src/main.cpp").read_text()
     production = "\n".join(function(source, signature) for signature in (
-        "static void restartWithSilentToken(",
-        "static void clearSilentRestartReaderPageBuild(",
-        "static void silentRestartToHome(",
-        "void silentRestart()",
-        "void restartToHomeAfterStorageHandoff()",
+        "static bool restartWithSilentToken(",
+        "static void clearSilentRestartReaderPageBuild() {",
+        "static bool silentRestartToHome(",
+        "bool silentRestart()",
+        "bool restartToHomeAfterStorageHandoff()",
     ))
     harness = r'''
 #include <cassert>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
-enum Event { Popup, Delay, Handoff, Restart };
+enum Event { Popup, Delay, Flush, Sync, Handoff, Restart };
 std::vector<Event> events;
 uint32_t silentRebootMagic = 0, silentRebootTarget = 0, silentRebootPayload = 0;
 uint32_t silentReaderPageBuildMagic = 1, silentReaderPageBuildBookHash = 1;
@@ -45,12 +46,23 @@ constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_VALID = 1U << 31;
 constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_ON = 1U << 30;
 bool deepSleepInProgress = false;
 struct Light { bool on = false; bool isOn() const { return on; } } Frontlight;
-struct Gui { void drawPopup(int, int) { events.push_back(Popup); } } GUI;
-int renderer = 0;
+struct Gui { template <typename R> void drawPopup(R&, int) { events.push_back(Popup); } } GUI;
 constexpr int STR_LOADING = 0;
 int tr(int value) { return value; }
 template <typename... Args> void logStub(Args...) {}
 #define LOG_DBG(...) logStub(__VA_ARGS__)
+#define LOG_INF(...) logStub(__VA_ARGS__)
+static void clearSilentRestartReaderPageBuild();
+enum class NetworkBootTarget : uint32_t { KOREADER_SYNC = 2 };
+const char* silentRestartRouteName(uint32_t) { return "home"; }
+struct RenderLock { static bool heldByCurrentTask() { return false; } };
+namespace DiagnosticsLog { void flush() { events.push_back(Flush); } }
+bool storageSyncOk = true, saveAlertQueued = false, libraryFresh = true, scanTokenFresh = false;
+bool syncStorageBeforeTransition() { events.push_back(Sync); return storageSyncOk; }
+void queueStorageSaveAlert() { saveAlertQueued = true; }
+namespace library { bool libraryIndexNeedsRefresh() { return !libraryFresh; } }
+struct { void save(bool fresh) { scanTokenFresh = fresh; } } libraryScanSleepToken;
+struct { void clearScreen() {} } renderer;
 void delay(unsigned) { events.push_back(Delay); }
 void handoffUsbOtgToSerialJtag() { events.push_back(Handoff); }
 struct Esp { void restart() { events.push_back(Restart); } } ESP;
@@ -59,19 +71,28 @@ struct Esp { void restart() { events.push_back(Restart); } } ESP;
 int main() {
   for (bool lightOn : {false, true}) {
     Frontlight.on = lightOn;
-    silentRestart();
-    assert((events == std::vector<Event>{Popup, Delay, Restart}));
+    assert(silentRestart());
+    assert((events == std::vector<Event>{Popup, Delay, Flush, Sync, Restart}));
+    assert(scanTokenFresh);  // An ordinary restart keeps the Library index.
     events.clear();
-    restartToHomeAfterStorageHandoff();
-    assert((events == std::vector<Event>{Popup, Delay, Handoff, Restart}));
+    assert(restartToHomeAfterStorageHandoff());
+    assert((events == std::vector<Event>{Popup, Delay, Flush, Sync, Handoff, Restart}));
+    assert(!scanTokenFresh);  // The host may have rewritten the card: rescan.
     assert(silentRebootMagic == SILENT_REBOOT_MAGIC);
     assert(silentRebootTarget == (SILENT_REBOOT_FRONTLIGHT_VALID |
                                  (lightOn ? SILENT_REBOOT_FRONTLIGHT_ON : 0)));
     assert(silentRebootPayload == 0 && silentReaderPageBuildMagic == 0);
     events.clear();
   }
+  // A failed storage flush must cancel the restart and its token.
+  storageSyncOk = false;
+  assert(!restartToHomeAfterStorageHandoff());
+  assert((events == std::vector<Event>{Popup, Delay, Flush, Sync}));
+  assert(saveAlertQueued && silentRebootMagic == 0 && silentRebootTarget == 0);
+  events.clear();
+  storageSyncOk = true;
   deepSleepInProgress = true;
-  restartToHomeAfterStorageHandoff();
+  assert(!restartToHomeAfterStorageHandoff());
   assert(events.empty());
 }
 '''
@@ -83,7 +104,7 @@ int main() {
         subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                         str(cpp), "-o", str(program)], check=True)
         subprocess.run([str(program)], check=True)
-    print("USB restart order, ordinary restart, light-state retention and sleep guard passed")
+    print("USB restart order, ordinary restart, light-state retention, storage-flush failure and sleep guard passed")
 
 
 if __name__ == "__main__":
