@@ -55,7 +55,7 @@ void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
   const GlobalReadingStats& stats = *model.data.stats;
   // Every figure of this row is this reader's own, the best streak included: the device has
   // no all-devices total (BookOrbit's dashboard only gives the year's minutes), and a row
-  // mixing the two would mislead. The time's label says so once ("on this reader").
+  // mixing the two would mislead. The time's label says so once ("on device").
   // Under ten hours the minutes show, so 1 h 50 no longer reads as 1 h.
   const uint64_t totalSeconds = stats.totalReadingSeconds;
   char* total = figures.add(tr(STR_HOME_TOTAL_TIME));

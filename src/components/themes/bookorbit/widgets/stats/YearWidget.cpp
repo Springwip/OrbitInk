@@ -187,12 +187,16 @@ void YearWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const int spare = std::max(0, tile.height - kYearContentHeight) / 2;
   constexpr int kInitialsWidth = ORBITINK_UI_PX(16);
   map.weeks = weeksAcross(tile.width - 2 * kPad - kInitialsWidth, map.pitch, map.cellSize);
-  map.x = tile.x + tile.width - kPad - map.weeks * map.pitch;
+  // Initials and weeks centred as one block: on a wide tile the year runs out of weeks
+  // before the width does, and right-aligning it left a blank band on the left.
+  const int block = kInitialsWidth + map.weeks * map.pitch;
+  map.x = tile.x + (tile.width - block) / 2 + kInitialsWidth;
   map.y = tile.y + ORBITINK_UI_PX(50) + spare;
-  // The month names stand one small line above the grid, never over it.
-  map.monthsY = map.y - context.renderer.getLineHeight(SMALL_FONT_ID) - ORBITINK_UI_PX(1);
+  // The month names stand one small line above the grid, their descenders ("May", "Sep")
+  // clear of the first row.
+  map.monthsY = map.y - context.renderer.getLineHeight(SMALL_FONT_ID) - ORBITINK_UI_PX(4);
   drawHeatmap(context, map);
-  // The initials sit just left of the grid, wherever its right-aligned weeks start.
+  // The initials sit just left of the grid, wherever its weeks start.
   drawHeatmapInitials(context, map.x - kInitialsWidth, map);
   // Half the width has room for two figures.
   drawYearFigures(context, tile, map.y + 7 * map.pitch + ORBITINK_UI_PX(6) + spare, at.size() == Size::S4x2 ? 3 : 2);
