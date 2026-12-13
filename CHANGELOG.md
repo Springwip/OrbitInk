@@ -84,6 +84,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- A power cut while a file was being written could make two files on the card share the
+  same data (a progress file holding another file's contents). The card's allocation table
+  is now written before the folder entry, so a cut can only leave unused space behind
+  (SdFat patch from CrossPoint Reader #4150, MIT).
 - KOReader sync refuses to send to the BookOrbit server's host, which already receives
   progress through BookOrbit sync, so one position is never sent twice to the same server.
   With such a server, Sync in the reader runs BookOrbit sync, the KOReader Sync page and

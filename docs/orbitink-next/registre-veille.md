@@ -41,6 +41,7 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossInk dev | ff0c6d84b | Requêtes réseau des plugins bornées avant la veille | les deux | À porter (préféré à CrossPoint f97dfce70) |
 | CrossPoint | 1285f49b9 | Tramage réinitialisé quand un BMP est relu | les deux | À porter |
 | CrossPoint | 10b96e6f8 | Dictionnaire : mots accentués, grecs, cyrilliques en majuscule | les deux | À porter |
+| CrossPoint | #4150 (patch SdFat `0003-sync-fat-before-data-cache`, `develop` 342a3a1) | SdFat écrit la FAT avant le répertoire : une coupure pendant une écriture ne peut plus faire partager les mêmes données à deux fichiers | les deux | Porté en 0.1.0-beta.2. Manqué par le relevé du 12/12 (signalé par l'étude EchoPoint/Matcha) |
 
 ## 3. À étudier ou à surveiller
 
@@ -75,3 +76,8 @@ ergonomie, capacités de chaque liseuse, maintenance).
 À chaque relevé : avancer la colonne « Point analysé », ajouter les nouvelles décisions,
 et renseigner le commit d'intégration quand un changement est porté. Un portage cite son
 commit d'origine et sa licence dans son message de commit.
+
+Le relevé couvre aussi les dépendances que CrossPoint patche (`scripts/sdfat_patches/`,
+`scripts/patch_*.py`) et les correctifs de stabilité des forks suivis (Matcha Reader,
+EchoPoint) : le correctif SdFat #4150 a été manqué parce que seul le code applicatif était
+relu.

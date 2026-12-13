@@ -33,6 +33,12 @@ def run(source):
         shutil.copytree(source, dependency)
         patch.apply_patches(project, dependency)
         paths = [dependency / item[1] for item in patch.PATCHES]
+        # 0003 (CrossPoint #4150): the FAT cache is written before the data cache, so a
+        # reset between the two can only leak clusters, never leave a directory entry
+        # pointing at clusters another file then reuses.
+        partition = (dependency / "src/FatLib/FatPartition.h").read_text()
+        assert "return m_fatCache.sync() && m_cache.sync() && syncDevice();" in partition, "FAT cache not synced first"
+        assert "return m_cache.sync() && m_fatCache.sync() && syncDevice();" not in partition
         timestamps = [p.stat().st_mtime_ns for p in paths]
         patch.apply_patches(project, dependency)
         assert timestamps == [p.stat().st_mtime_ns for p in paths], "Reapplied patch rewrote files"
@@ -69,7 +75,8 @@ def run(source):
             def GetLibBuilders(self):
                 raise AssertionError("SDK-only pass must not resolve app dependencies")
         patch.patch_selected_dependency(SdkPass(ARDUINO_LIB_COMPILE_FLAG="Build"))
-    print("PASS: cache read failures at all 513 lengths in both modes, dirty write retry, patch safety/idempotence")
+    print("PASS: cache read failures at all 513 lengths in both modes, dirty write retry, FAT synced before data, "
+          "patch safety/idempotence")
 
 
 if __name__ == "__main__":
