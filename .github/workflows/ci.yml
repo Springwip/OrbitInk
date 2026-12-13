@@ -329,6 +329,7 @@ jobs:
         # written before the data). The test needs SdFat as published, before any patch,
         # so it gets its own copy outside the project's build folders.
         run: |
+          mkdir -p "$RUNNER_TEMP/sdfat"
           pio pkg install --storage-dir "$RUNNER_TEMP/sdfat" --library "greiman/SdFat@2.3.1"
           python3 test/scripts/test_sdfat_patches.py "$RUNNER_TEMP/sdfat/SdFat"
 
