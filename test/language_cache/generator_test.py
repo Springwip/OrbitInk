@@ -43,15 +43,14 @@ with tempfile.TemporaryDirectory(prefix="crossink-language-generator-") as tempo
     assert dict(compatibility)["PT2"] == "Português (Portugal)"
     assert dict(compatibility)["SI"] == "Slovenščina"
     for name in ["first.zip", "second.zip"]:
-        subprocess.run([sys.executable, str(root / "scripts/package_languages.py"), "--version", "test",
+        subprocess.run([sys.executable, str(root / "scripts/package_hyphenation_release.py"), "--version", "test",
                         "--output", str(base / name)], check=True, capture_output=True)
     assert (base / "first.zip").read_bytes() == (base / "second.zip").read_bytes()
     with zipfile.ZipFile(base / "first.zip") as archive:
         names = archive.namelist()
-        assert not any(n.startswith(".crosspoint/") for n in names)
-        assert "english-template.yaml" in names
-        assert ".crossink/languages/english.yaml" not in names
-        published = len(list((root / "lib/I18n/translations").glob("*.yaml"))) - 1
-        assert len([n for n in names if n.startswith(".crossink/languages/")]) == published
+        # Interface languages are built in: the release ZIP carries hyphenation packs only.
+        assert not any(n.startswith((".crosspoint/", ".crossink/languages/")) for n in names)
+        assert not any(n.endswith(".yaml") for n in names)
+        assert any(n.startswith(".crossink/hyphenation/") for n in names)
         assert json.loads(archive.read("manifest.json"))["firmware"] == "test"
-print("Generator and packaging passed: English-only dependency, legacy identities, and reproducible release archive")
+print("Generator and packaging passed: English-only dependency, legacy identities, and reproducible hyphenation archive")

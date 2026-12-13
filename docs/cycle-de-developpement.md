@@ -107,7 +107,7 @@ branche.
   l'archive debug (ELF + carte) depuis ce commit exact, et crée un brouillon de release.
   Le mainteneur remplace le texte par les notes de version et publie ; le tag est alors
   créé sur ce commit. Aucun job ne peut viser un autre commit que celui du lancement
-  (pas d'entrée « commit source ») ; `test/scripts/test_language_asset_publication.py`
+  (pas d'entrée « commit source ») ; `test/scripts/test_hyphenation_asset_publication.py`
   le vérifie et exécute les contrôles de version, de branche et de tag.
 - Toute alpha, bêta ou RC est une **préversion** GitHub, jamais « latest », et n'est jamais
   servie par le canal OTA stable.
@@ -149,8 +149,8 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 - `metalio.yml` : build Metalio, contrôle de l'image factory de l'ESP32-S31 et galerie du
   simulateur, à chaque push sur `develop`.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
-- `release.yml` (section 8), `build-firmware.yml` (build de test manuel),
-  `publish-language-assets.yml`.
+- `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
+  quand la clé de signature existe), `build-firmware.yml` (build de test manuel).
 
 ## 12. Documentation tenue à jour
 

@@ -290,7 +290,7 @@ jobs:
         run: |
           python3 test/scripts/test_check_translations.py
           python3 test/scripts/test_i18n.py
-          python3 test/scripts/test_language_asset_publication.py
+          python3 test/scripts/test_hyphenation_asset_publication.py
 
       - name: Built-in language and generator tests
         run: |

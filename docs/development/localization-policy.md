@@ -30,9 +30,9 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   the SD-language engine (`lib/LanguageCache`, the installer and its tests) is gone
   from the repository. A YAML file in `/.crossink/languages/` is ignored, and
   **Language** lists English and French only. To try a wording, change the YAML
-  source and rebuild. The release ZIP `orbitink-languages-<version>.zip`
-  still carries the French file and the editor template for translators, and the
-  hyphenation packs. The two 64 KB language slots of the resource partition are no
+  source and rebuild. Releases no longer carry a language ZIP or an editor template:
+  the release ZIP `orbitink-hyphenation-<version>.zip` holds the hyphenation packs
+  only. The two 64 KB language slots of the resource partition are no
   longer written; the partition table is unchanged.
 - **No online language packs.** OrbitInk publishes no language catalog and depends on
   no CrossInk language publication. The firmware has no online language download:

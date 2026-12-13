@@ -83,7 +83,6 @@ class CheckTranslationsTest(unittest.TestCase):
         self.edit("french.yaml", 'STR_BROWSE_FILES: "Parcourir les fichiers"', 'STR_BROWSE_FILES: "' + "é" * 40000 + '"')
         errors = self.errors()
         self.assertIn("built-in table", errors)
-        self.assertIn("pack cache", errors)
 
 
 if __name__ == "__main__":

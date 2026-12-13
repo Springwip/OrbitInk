@@ -16,7 +16,7 @@ rustc --edition 2021 --test -O tests/generate.rs -o hypher-generate
 ./hypher-generate --exact generate_code
 ```
 
-`scripts/package_languages.py` uses the pinned, checked-in tries to build
+`scripts/package_hyphenation_release.py` uses the pinned, checked-in tries to build
 the release ZIP without a network fetch or Rust toolchain. The CPHY v1
 wrapper leaves the serialized trie payload unchanged, adjusts its root
 offset to account for the replaced header, and adds the language code,

@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Export this fork's language and hyphenation downloads into a static site tree.
+"""Export this fork's hyphenation pack downloads into a static site tree.
 
-The release workflows run this against a checkout of the gh-pages branch, which GitHub
-Pages serves at the firmware's ASSET_DOWNLOAD_BASE_URL. It writes the same paths the
-firmware requests from upstream's S3 host (scripts/publish_language_assets.py):
-immutable snapshots/<revision>/... files, then the per-contract catalogs that point at
-them. Snapshots are only ever added, so firmware built from an older commit keeps
-finding the files its catalog names.
+The release workflow runs this against a checkout of the gh-pages branch, which GitHub
+Pages serves at the firmware's ASSET_DOWNLOAD_BASE_URL. It writes the paths the firmware
+requests: immutable snapshots/<revision>/... files (scripts/hyphenation_assets.py), then
+the catalogs that point at them. Snapshots are only ever added, so firmware built from an
+older commit keeps finding the files its catalog names. Interface languages are built
+into the firmware and are not exported.
 
 Each catalog is signed in an envelope served beside it, "<catalog>.json.sig", in the format
-src/network/AssetCatalogSignature.h describes. The firmware refuses an unsigned catalog: on
-the X3 and X4 these downloads arrive over a transport that does not check certificates.
+src/network/AssetCatalogSignature.h describes. The firmware refuses an unsigned catalog.
 """
 import argparse
 import json
@@ -19,11 +18,10 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-from types import SimpleNamespace
 
-import publish_language_assets as publisher
+import hyphenation_assets as publisher
 
-CATALOG_LIMITS = {'translation': 48, 'hyphenation': 9}
+CATALOG_LIMITS = {'hyphenation': 9}
 SIGNATURE_HEADER = b'CrossInk signed asset catalog 1\n'
 SIGNATURE_SUFFIX = '.sig'
 FIRMWARE_KEY_SOURCE = Path(publisher.root) / 'src/network/AssetCatalogSignature.cpp'
@@ -111,25 +109,17 @@ def write(output, files):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--output', required=True, type=Path, help='assets/ directory of the gh-pages checkout')
-    parser.add_argument('--version', required=True, help='Firmware version or release-candidate tag being released')
     parser.add_argument('--channel', required=True, choices=['stable', 'rc'],
                         help='Catalog channel the firmware reads: rc only for versions ending in -RC')
     parser.add_argument('--signing-key', required=True, type=Path,
                         help='PEM P-256 private key matching the firmware catalog key')
     args = parser.parse_args()
-    if not re.fullmatch(r'[A-Za-z0-9._+-]+', args.version):
-        parser.error('invalid version')
     # A catalog signed with any other key would be refused by every reader.
     if public_key_hex(args.signing_key) != firmware_public_key():
         raise RuntimeError('the signing key does not match the firmware catalog key')
-    commit = subprocess.check_output(['git', '-C', str(publisher.root), 'rev-parse', 'HEAD'], text=True).strip()
-    # A non-empty prepare_release marks the snapshot as a release build, as upstream's
-    # release job does; its tag checks are upstream-specific and not repeated here.
-    publisher.args = SimpleNamespace(channel=args.channel, release_tag=None, prepare_release=args.version)
     # Finnish hyphenation has its own catalog, so firmware older than CrossInk v2.0.0 keeps
     # reading the nine-entry one.
-    bundles = [publisher.build_languages(args.version, commit), publisher.build_hyphenation(),
-               publisher.build_finnish_hyphenation()]
+    bundles = [publisher.build_hyphenation(args.channel), publisher.build_finnish_hyphenation(args.channel)]
     files, catalogs = plan(args.output, bundles)
     envelopes = signatures(bundles, catalogs, args.signing_key)
     new = sum(1 for name in files if not (args.output / name).exists())
