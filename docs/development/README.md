@@ -4,49 +4,20 @@ nav_order: 2
 has_children: true
 ---
 
-# Development Docs
+# Development
 
-This section contains technical information for building, testing, and understanding OrbitInk.
-It is written for software developers who may be new to embedded development.
+Start with [Getting started](getting-started.md) to build OrbitInk locally. [Architecture](architecture.md) explains how the code fits together, and [Testing and debugging](testing-debugging.md) is useful when something breaks.
 
-- [Getting Started](./getting-started.md)
-- [Architecture Overview](./architecture.md)
-- [Testing and Debugging](./testing-debugging.md)
-- [Icon Libraries](./icons.md)
-- [Font Development and Conversion](./font-development.md)
-- [Dictionary Development Guide](../dictionary-development.md)
-- [File formats](../file-formats.md)
-- [Web server endpoints](../webserver-endpoints.md)
-- [Plugin Development Guide](./plugin-development.md)
-- [EEGO A4 Hardware and Validation](./eego-a4-hardware.md)
-- [Documentation Policy](./documentation-policy.md)
+## Reference
 
-If you are new, start with [Getting Started](./getting-started.md).
+- [Icons](icons.md) and [fonts](font-development.md)
+- [Dictionaries](../dictionary-development.md) and [plugins](plugin-development.md)
+- [File formats](../file-formats.md) and [web server endpoints](../webserver-endpoints.md)
+- [EEGO A4 hardware](eego-a4-hardware.md)
+- [Documentation policy](documentation-policy.md)
 
-## Preparing release downloads
+## Releases
 
-**Compile Release** and **Compile Release Candidate** prepare language and
-hyphenation downloads on S3 and in `crossink-assets` before creating the firmware
-draft. Wait for the entire compile workflow to succeed before publishing the
-draft. Failed language uploads fail the compile workflow and prevent draft
-creation; publishing the release no longer starts a separate language upload.
+Check the compile workflow and its asset preparation before publishing a draft. If preparation fails, retry with the same release tag and exact source commit; never move a published tag to another build.
 
-Both destinations use the exact firmware source commit and release version.
-The release ZIP, editor template and online downloads therefore share the same
-language contract. Existing compatible catalogs and immutable snapshots remain
-available to older firmware.
-
-To retry asset preparation separately, run **Prepare language download assets**
-with the intended release tag and full 40-character source commit. This does
-not create or publish firmware. Select that same tag in the workflow's **Use
-workflow from** control. The compile workflow creates the tag before preparing
-downloads and retains it on failure so retries cannot silently change its
-source. The tag is visible before the firmware draft; it has no firmware assets
-until the remaining release steps succeed. This also keeps the existing
-`language-assets` environment's tag restrictions intact.
-
-Merge the workflow and script updates into the default branch before using this
-flow, so GitHub can dispatch the language workflow. After fixing a failed
-preparation, rerun the compile workflow to finish creating the draft. An already-created draft from an
-earlier run is not removed; confirm the current compile run succeeded before
-publishing it.
+The [previous release asset procedure](https://github.com/Springwip/OrbitInk/blob/a2fd460fe42c46b6adf298c65f37d4d011f074e7/docs/development/README.md) describes the inherited language and hyphenation publishing workflow in detail. Check the current workflow before using those instructions.
