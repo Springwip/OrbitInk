@@ -128,26 +128,29 @@ int controlRightInset() {
 }
 
 void draw(GfxRenderer& renderer, const Rect& header, const char* title, const bool readerContext,
-          const int rightReserve, const char* subtitle, const int verticalOffset, const bool showStatus) {
+          const int rightReserve, const char* subtitle, const int verticalOffset, const bool showStatus,
+          const bool showBack) {
   auto target = makeUiTarget(renderer);
-  draw(renderer, target, header, title, readerContext, rightReserve, subtitle, verticalOffset, showStatus);
+  draw(renderer, target, header, title, readerContext, rightReserve, subtitle, verticalOffset, showStatus, showBack);
 }
 
 void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& header, const char* title,
           const bool readerContext, const int rightReserve, const char* subtitle, const int verticalOffset,
-          const bool showStatus) {
+          const bool showStatus, const bool showBack) {
   if (OrbitInkUi::chromeApplies()) {
     using namespace OrbitInkTokens;
     const Layout back = layout(header);
     GUI.drawHeader(renderer, header, "", subtitle, readerContext, showStatus);
     const int reservedRight = rightReserve > 0 ? rightReserve : defaultRightReserve;
     const int right = chromeOriginX(header) == 0 ? renderer.getScreenWidth() : header.x + header.width;
-    const int titleWidth = std::max(0, right - reservedRight - back.titleX);
+    // A main destination's title starts at the margin, where the back action would sit.
+    const int titleX = showBack ? back.titleX : back.iconRect.x;
+    const int titleWidth = std::max(0, right - reservedRight - titleX);
     const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
-    OrbitInkUi::drawText(renderer, font, Rect{back.titleX, kTitleTop, titleWidth, kTitleHeight}, r3(91), title,
+    OrbitInkUi::drawText(renderer, font, Rect{titleX, kTitleTop, titleWidth, kTitleHeight}, r3(91), title,
                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
     // Same spot as the hand-drawn R3 pages (UpdatesR3, Statistics): the icon at (43, 72).
-    drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + r3(43), r3(72));
+    if (showBack) drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + r3(43), r3(72));
     return;
   }
   Layout back = layout(header);
@@ -161,10 +164,12 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
   titleStyle.align = fui::TextAlign::Left;
   titleStyle.maxLines = 1;
   const int reservedRight = rightReserve > 0 ? rightReserve : defaultRightReserve;
-  const int titleWidth = std::max(0, header.x + header.width - reservedRight - back.titleX);
-  target.text(fui::Rect{static_cast<int16_t>(back.titleX), static_cast<int16_t>(back.iconRect.y),
+  const int titleX = showBack ? back.titleX : back.iconRect.x;
+  const int titleWidth = std::max(0, header.x + header.width - reservedRight - titleX);
+  target.text(fui::Rect{static_cast<int16_t>(titleX), static_cast<int16_t>(back.iconRect.y),
                         static_cast<int16_t>(titleWidth), static_cast<int16_t>(back.iconRect.height)},
               title, titleStyle);
+  if (!showBack) return;
 
   const int iconX = back.iconRect.x + (back.iconRect.width - ICON_SIZE) / 2;
   const int iconY = back.iconRect.y + (back.iconRect.height - ICON_SIZE) / 2;

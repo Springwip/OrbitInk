@@ -580,10 +580,13 @@ def scenario_home_swap_library_files() -> None:
 
     with sd_card(manifest) as fs:
         fs.write_settings(swapLibraryFiles=1)
-        # Files tab, then its bar's Settings cell (465, 728).
-        script = ";".join(["4000:TAP:213,728", "7000:TAP:465,728", "10000:QUIT"])
+        # Files tab; a tap where a back arrow would be does nothing on the tab's root (a main
+        # destination), then its bar's Settings cell (465, 728) opens Settings.
+        script = ";".join(["4000:TAP:213,728", "6500:TAP:60,85", "8500:TAP:465,728", "11500:QUIT"])
         output = run_simulator(fs, input_script=script, choice="none", timeout_s=20)
         tail = output[output.index("Entering activity: FileBrowser"):]
+        assert "Entering activity: Home" not in tail.split("Entering activity: Settings")[0], \
+            "the Files tab's root still has a back target"
         assert "Entering activity: Settings" in tail, "the Files tab's navigation bar did not open Settings"
     with sd_card(manifest) as fs:
         fs.write_settings(swapLibraryFiles=1)

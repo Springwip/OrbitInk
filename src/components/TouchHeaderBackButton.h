@@ -33,11 +33,14 @@ bool wasTapped(const MappedInputManager& input, const GfxRenderer& renderer, con
 // Space to leave right of a header's own controls (the Library's sort and search, for
 // instance), so they clear the theme's battery indicator.
 int controlRightInset();
+// showBack false draws the heading of a main destination (a navigation bar tab): no back
+// arrow, the title at the margin. The caller must then ignore wasTapped().
 void draw(GfxRenderer& renderer, const Rect& header, const char* title, bool readerContext, int rightReserve = 0,
-          const char* subtitle = nullptr, int verticalOffset = TITLE_VERTICAL_OFFSET, bool showStatus = true);
+          const char* subtitle = nullptr, int verticalOffset = TITLE_VERTICAL_OFFSET, bool showStatus = true,
+          bool showBack = true);
 void draw(GfxRenderer& renderer, freeink::ui::GfxRendererTarget& target, const Rect& header, const char* title,
           bool readerContext, int rightReserve = 0, const char* subtitle = nullptr,
-          int verticalOffset = TITLE_VERTICAL_OFFSET, bool showStatus = true);
+          int verticalOffset = TITLE_VERTICAL_OFFSET, bool showStatus = true, bool showBack = true);
 // minRightReserve keeps the title clear of a trailing action (see TRAILING_ACTION_RESERVE).
 void drawCompact(GfxRenderer& renderer, const char* title, bool readerContext = false, bool showDate = false,
                  int verticalOffset = TITLE_VERTICAL_OFFSET, int minRightReserve = 0);

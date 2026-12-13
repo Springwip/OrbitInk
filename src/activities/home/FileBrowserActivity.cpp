@@ -1247,7 +1247,10 @@ void FileBrowserActivity::activateSelected() {
 
 void FileBrowserActivity::loop() {
   // Edge Back takes priority over the row-delete handler, which consumes horizontal swipes.
-  if (mappedInput.wasLeftEdgeGesture() || TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+  // The Files tab's root heading has no back arrow (a main destination); Back and the edge
+  // swipe still return Home.
+  const bool tabRoot = showsNavBar() && basepath == "/";
+  if (mappedInput.wasLeftEdgeGesture() || (!tabRoot && TouchHeaderBackButton::wasTapped(mappedInput, renderer))) {
     {
       RenderLock lock(*this);
       // The parent reuses this app; release the row touched before the swipe.
@@ -1714,7 +1717,8 @@ void FileBrowserActivity::render(RenderLock&&) {
           ? std::string(tr(STR_SELECT_FIRMWARE_FILE))
           : (mode == Mode::PickDirectory
                  ? std::string(tr(STR_SELECT_RECEIVE_FOLDER))
-                 : ((basepath == "/") ? std::string(tr(STR_SD_CARD)) : basepath.substr(basepath.rfind('/') + 1)));
+                 : ((basepath == "/") ? std::string(showsNavBar() ? tr(STR_NAV_FILES) : tr(STR_SD_CARD))
+                                      : basepath.substr(basepath.rfind('/') + 1)));
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
@@ -1723,7 +1727,10 @@ void FileBrowserActivity::render(RenderLock&&) {
     const auto spec = uiScaleSpec();
     if (filenameTitle) uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, renderer.filenameFontId(spec.titleFontId));
     const int rightReserve = mode == Mode::Books ? TouchHeaderBackButton::layout(header).iconRect.width + 8 : 0;
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, folderName.c_str(), false, rightReserve);
+    // The Files tab's root is a main destination: no back arrow, like the Library tab.
+    const bool showBack = !(showsNavBar() && basepath == "/");
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, folderName.c_str(), false, rightReserve, nullptr,
+                                TouchHeaderBackButton::TITLE_VERTICAL_OFFSET, true, showBack);
     uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, spec.titleFontId);
   } else {
     GUI.drawHeader(renderer, header, folderName.c_str(), nullptr, false, true, filenameTitle);
