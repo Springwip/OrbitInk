@@ -358,14 +358,6 @@ void SettingsActivity::rebuildSettingsLists() {
   const auto allSettings = getSettingsList(needsFonts ? &sdFontSystem.registry() : nullptr, &dictionaryRegistry);
   displaySettings = buildGroupedDisplaySettingsList(allSettings);
   hideDisplayStatusBarUnderOrbitInkChrome(displaySettings, OrbitInkUi::chromeApplies());
-#ifndef SIMULATOR
-  if (!CrossPointSettings::fadingFixSupported()) {
-    displaySettings.erase(
-        std::remove_if(displaySettings.begin(), displaySettings.end(),
-                       [](const SettingInfo& setting) { return setting.valuePtr == &CrossPointSettings::fadingFix; }),
-        displaySettings.end());
-  }
-#endif
   displaySleepSettings = buildDisplaySleepSettingsList(allSettings);
   displayFrontlightSettings = buildDisplayFrontlightSettingsList(allSettings);
   readerSettings = buildReaderSettingsParentList(allSettings);

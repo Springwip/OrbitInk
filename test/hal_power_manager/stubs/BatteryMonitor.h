@@ -42,7 +42,7 @@ class BatteryMonitor {
     ++power_test::chargerSetups;
     return true;
   }
-  static bool loadDesignCapacity() { return power_test::calibrationPending; }
+  static bool loadDesignCapacity() { return false; }
   bool readPercentageChecked(uint16_t& out) const {
     ++power_test::gaugeReads;
     if (power_test::gaugeFails) return false;
