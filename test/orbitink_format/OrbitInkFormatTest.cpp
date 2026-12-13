@@ -39,3 +39,17 @@ TEST(OrbitInkFormatTest, DurationsReadAsTheDesignWritesThem) {
   EXPECT_EQ(duration(308), "5 h 08");
   EXPECT_EQ(duration(1440), "24 h");
 }
+
+TEST(OrbitInkFormatTest, DecimalsUseTheInterfaceLanguageSeparator) {
+  EXPECT_EQ(OrbitInkFormat::decimalSeparator("FR"), ',');
+  EXPECT_EQ(OrbitInkFormat::decimalSeparator("EN"), '.');
+  EXPECT_EQ(OrbitInkFormat::decimalSeparator("FRX"), '.');
+  EXPECT_EQ(OrbitInkFormat::decimalSeparator(nullptr), '.');
+  char out[16];
+  OrbitInkFormat::tenths(0, ',', out, sizeof(out));
+  EXPECT_STREQ(out, "0,0");
+  OrbitInkFormat::tenths(12, '.', out, sizeof(out));
+  EXPECT_STREQ(out, "1.2");
+  OrbitInkFormat::tenths(305, ',', out, sizeof(out));
+  EXPECT_STREQ(out, "30,5");
+}

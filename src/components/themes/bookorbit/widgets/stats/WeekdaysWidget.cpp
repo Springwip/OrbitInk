@@ -6,9 +6,9 @@
 #include <array>
 #include <cstdio>
 
-#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitInkFormat.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"

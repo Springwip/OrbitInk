@@ -124,7 +124,9 @@ void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& tile, 
   for (int i = 0; i < count; i++) {
     const int x = tile.x + kPad + i * columnWidth;
     context.renderer.drawText(UI_12_FONT_ID, x, y, columns[i].first, true, EpdFontFamily::BOLD);
-    context.tiles.drawFitted(SMALL_FONT_ID, x, y + 28, columns[i].second, columnWidth - 6);
+    // The label sits one figure line below, so the larger Metalio type never touches it.
+    context.tiles.drawFitted(SMALL_FONT_ID, x, y + context.renderer.getLineHeight(UI_12_FONT_ID) + ORBITINK_UI_PX(2),
+                             columns[i].second, columnWidth - 6);
   }
 }
 

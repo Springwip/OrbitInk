@@ -37,4 +37,15 @@ inline void durationSeconds(const uint32_t seconds, char* out, const size_t size
   }
   duration((seconds + 30u) / 60u, out, size);
 }
+
+// The decimal separator of the interface language: a comma in French, a point otherwise.
+inline char decimalSeparator(const char* languageCode) {
+  return languageCode && languageCode[0] == 'F' && languageCode[1] == 'R' && languageCode[2] == '\0' ? ',' : '.';
+}
+
+// A value kept in tenths, with one decimal: 12 -> "1.2" (or "1,2").
+inline void tenths(const uint32_t value, const char separator, char* out, const size_t size) {
+  snprintf(out, size, "%lu%c%lu", static_cast<unsigned long>(value / 10u), separator,
+           static_cast<unsigned long>(value % 10u));
+}
 }  // namespace OrbitInkFormat

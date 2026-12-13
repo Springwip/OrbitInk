@@ -5,9 +5,9 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
@@ -59,8 +59,9 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const Rect& tile = at.rect;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeReadingData& reading = context.model.reading;
-  char total[16] = "0";
-  if (reading.weekTotal > 0) OrbitInkFormat::durationSeconds(reading.weekTotal * 60u, total, sizeof(total));
+  // "0 h" with no reading, like the daily average beside it and the Home card.
+  char total[16];
+  OrbitInkFormat::durationSeconds(reading.weekTotal * 60u, total, sizeof(total));
   const Size size = at.size();
   if (at.editorial && size != Size::S1x1) return drawWeekCard(context, tile);
   if (size == Size::S1x1) {
@@ -87,7 +88,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char average[48];
   char perDay[16];
   OrbitInkFormat::durationSeconds(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
-  snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), reading.weekTotal > 0 ? perDay : "0 h");
+  snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), perDay);
   const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {
@@ -105,7 +106,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
     case Size::S4x2: {
       // Design system: the week's total in big figures, the daily average on its line at
       // the right, and the days charted under them with their minutes.
-      const int valueRight = tiles.drawBigValue(tile, reading.weekTotal > 0 ? total : "0", nullptr);
+      const int valueRight = tiles.drawBigValue(tile, total, nullptr);
       const int averageWidth = context.renderer.getTextWidth(SMALL_FONT_ID, average);
       if (valueRight + ORBITINK_UI_PX(16) + averageWidth <= tile.x + tile.width - kPad) {
         tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + kAverageTop, average);

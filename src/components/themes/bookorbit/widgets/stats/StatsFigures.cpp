@@ -1,4 +1,3 @@
-#include "components/OrbitInkFormat.h"
 #include "StatsFigures.h"
 
 #include <GfxRenderer.h>
@@ -9,6 +8,7 @@
 
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "components/OrbitInkFormat.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "fontIds.h"
@@ -53,8 +53,9 @@ void drawFigureRows(const BookOrbitHomePageContext& context, const Rect& tile, c
 
 void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
   const GlobalReadingStats& stats = *model.data.stats;
-  // This reader's own all-time total, labelled as such: the device has no all-devices total
-  // (BookOrbit's dashboard only gives the year's minutes), and mixing the two would mislead.
+  // Every figure of this row is this reader's own, the best streak included: the device has
+  // no all-devices total (BookOrbit's dashboard only gives the year's minutes), and a row
+  // mixing the two would mislead. The time's label says so once ("on this reader").
   // Under ten hours the minutes show, so 1 h 50 no longer reads as 1 h.
   const uint64_t totalSeconds = stats.totalReadingSeconds;
   char* total = figures.add(tr(STR_HOME_TOTAL_TIME));
@@ -70,24 +71,27 @@ void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
     snprintf(pages, 16, "%lu", static_cast<unsigned long>(stats.totalPagesTurned));
   }
   snprintf(figures.add(tr(STR_HOME_BOOKS_FINISHED)), 16, "%lu", static_cast<unsigned long>(stats.completedBooks));
-  snprintf(figures.add(tr(STR_HOME_BEST_STREAK)), 16, "%u", static_cast<unsigned>(model.reading.longestStreak));
+  const uint16_t localBest =
+      std::max(stats.longestReadingStreak,
+               computeReadingHistoryLongestStreak(stats.readingHistoryAnchorDay, stats.readingHistoryBits));
+  snprintf(figures.add(tr(STR_HOME_BEST_STREAK)), 16, "%u", static_cast<unsigned>(localBest));
 }
 
 void addActivity(const BookOrbitHomeModel& model, Figures& figures) {
   const GlobalReadingStats& stats = *model.data.stats;
   snprintf(figures.add(tr(STR_HOME_SESSIONS)), 16, "%lu", static_cast<unsigned long>(stats.totalSessions));
   char* perSession = figures.add(tr(STR_HOME_PER_SESSION));
-  snprintf(perSession, 16, "-");
-  if (stats.totalSessions > 0) {
-    OrbitInkFormat::durationSeconds(stats.totalReadingSeconds / stats.totalSessions, perSession, 16);
-  }
+  OrbitInkFormat::durationSeconds(stats.totalSessions > 0 ? stats.totalReadingSeconds / stats.totalSessions : 0,
+                                  perSession, 16);
   const uint32_t pagesPerTenMinutes =
       stats.totalReadingSeconds > 60u
           ? static_cast<uint32_t>(static_cast<uint64_t>(stats.totalPagesTurned) * 600u / stats.totalReadingSeconds)
           : 0;
-  snprintf(figures.add(tr(STR_HOME_PAGES_PER_MIN)), 16, "%lu.%lu", static_cast<unsigned long>(pagesPerTenMinutes / 10u),
-           static_cast<unsigned long>(pagesPerTenMinutes % 10u));
-  snprintf(figures.add(tr(STR_HOME_DAYS_READ)), 16, "%u", static_cast<unsigned>(model.reading.yearDaysRead));
+  OrbitInkFormat::tenths(pagesPerTenMinutes, OrbitInkFormat::decimalSeparator(I18N.getCode()),
+                         figures.add(tr(STR_HOME_PAGES_PER_MIN)), 16);
+  // Pages per session rather than the year's days read, which the Year row already shows.
+  snprintf(figures.add(tr(STR_HOME_PAGES_PER_SESSION)), 16, "%lu",
+           static_cast<unsigned long>(stats.totalSessions > 0 ? stats.totalPagesTurned / stats.totalSessions : 0));
 }
 
 // One figure in a cell, two side by side, four in a band or a square, eight in a full
