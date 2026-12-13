@@ -1,0 +1,19 @@
+# Dépendances figées de metalio-probe (installées dans .venv par le lanceur).
+# esptool 5.7.0 : premier à identifier la variante et la PSRAM de l'ESP32-S31
+# (cible ROM depuis 5.2.0, stub de lecture rapide depuis 5.3.0).
+esptool==5.7.0
+pyserial==3.5
+esp-pylib==1.2.1
+cffi==2.1.1
+click==8.5.1
+cryptography==51.0.1
+intelhex==2.3.0
+markdown-it-py==4.3.0
+mdurl==0.1.2
+pycparser==3.12
+Pygments==2.21.0
+PyYAML==6.0.4
+reedsolo==1.7.0
+rich==15.0.0
+rich-click==1.9.9
+websockets==17.4

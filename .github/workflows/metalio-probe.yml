@@ -1,0 +1,42 @@
+name: metalio-probe
+
+# Tests of the Metalio E-Ink 4 Plus read-only probe (tools/metalio-probe/), a standalone
+# Python tool that no firmware build uses. Runs only when the tool changes.
+on:
+  push:
+    branches: [develop, main]
+    paths: ["tools/metalio-probe/**", ".github/workflows/metalio-probe.yml"]
+  pull_request:
+    paths: ["tools/metalio-probe/**", ".github/workflows/metalio-probe.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: tools/metalio-probe
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Suite de tests (lanceur, environnement isolé)
+        env:
+          METALIO_PYTHON: python
+        run: ./metalio-probe tests
+      - name: Répétition générale en simulation
+        env:
+          METALIO_PYTHON: python
+        run: ./metalio-probe --simulation --oui --duree-journal 1 --sortie "$RUNNER_TEMP/simulation"
+      - name: Aucun résultat dans l'arbre de travail
+        run: |
+          test -z "$(git status --porcelain)"
+          ! find . -path ./.venv -prune -o \( -name '*.bin' -o -name 'metalio-4plus-*' \) -print | grep .
