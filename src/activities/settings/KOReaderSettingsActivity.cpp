@@ -11,6 +11,7 @@
 #include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
+#include "SyncServerUrl.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchHeaderBackButton.h"
@@ -346,7 +347,9 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_SERVER_URL:
       // No default server: nothing is sent anywhere until one is entered.
-      rowValue = KOREADER_STORE.getServerUrl();
+      // The host alone: a full address with its path ("/api/v1/koreader") pushed the label
+      // to "URL du s…". The whole address is in the field opened by the row.
+      rowValue = syncserver::host(KOREADER_STORE.getServerUrl());
       if (rowValue.empty()) rowValue = tr(STR_NOT_SET);
       // BookOrbit Sync already sends every position there: KOReader Sync stays off. The
       // address stays visible and the line under it says why.
@@ -381,7 +384,9 @@ void KOReaderSettingsActivity::fillRow(const uint16_t row, fui::ListItem& item) 
       break;
     case ROW_SYNC_BEHAVIOR:
       item.sectionHeading = tr(STR_SYNC_OPTIONS);
-      rowValue =
+      // Label and choice are both long ("Comportement de synchronisation", "Demander en cas
+      // de conflit"): side by side the label shrank to "Comporteme…". The choice goes under it.
+      item.subtitle =
           KOREADER_STORE.getSyncBehavior() == KOReaderSyncBehavior::SMART ? tr(STR_SMART_SYNC) : tr(STR_ASK_EVERY_TIME);
       break;
     case ROW_DOCUMENT_MATCHING:
@@ -420,6 +425,9 @@ void KOReaderSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   // Full labels on two lines rather than "URL du se…" beside a long address.
   props.labelText = screen.theme().bodyText;
   props.labelText.maxLines = 2;
+  // The line under the server row says in full why KOReader Sync is off.
+  props.subtitleText = screen.theme().smallText;
+  props.subtitleText.maxLines = 3;  // three lines in French on the Metalio
   configureUiList(props, screen.theme(), screen.body());
   // Bold group headings, as in Library settings; Rounded Raff restyles them below.
   props.headerText = screen.theme().bodyText;
