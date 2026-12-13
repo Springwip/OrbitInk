@@ -29,7 +29,7 @@ The next steps are to refine the interface, improve how books are grouped into s
 
 Alpha, beta and release candidate builds come from `develop`. Once a version has passed physical testing and final validation, it moves to [`main`](https://github.com/Springwip/OrbitInk/tree/main) for a stable release.
 
-Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Release Candidates** update channel. They may contain bugs. Back up your SD card first.
+Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** or **Alpha** update channel. They may contain bugs. Back up your SD card first.
 
 For now, several network features do not verify server certificates. Avoid using them on untrusted networks. OTA downloads use verified HTTPS. Do not flash the experimental Metalio firmware before hardware validation.
 
