@@ -25,6 +25,9 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
 - Library: a one-volume series shows as a single book, the status chip reads "Status"
   until a filter is on, and the grid rows keep a gap under each progress track.
 - The navigation bar labels share one size on every screen.
+- Each Library tab remembers grid or list on its own, the cover grid by default. Stacks
+  show their author with the volume counts when the line fits. A series page shows each
+  volume's title, then its number ("Volume 2") where a book shows its author.
 
 #### Changed
 
@@ -44,10 +47,12 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
 - Statistics labels are written in full ("7-day average", "Average session"); the
   daily average is labelled as such.
 - The Home statistics records row is this reader's own throughout, best streak included,
-  and its time is labelled "on this reader".
+  and its time is labelled "this reader".
 - Statistics: "0 h" instead of a bare "0" or "-" when nothing was read, decimals with a
   comma in French ("0,0 pages/min"), pages per session instead of a second "days read",
   and the Year figures sit a full line above their labels on the Metalio.
+- Statistics, Year in reading on the Metalio: the grid's cells grow with the type and fill
+  the row, the month names stand above it and the day initials line up with their rows.
 - Settings sub-pages are titled with their own name (Frontlight, not Display), open
   with no highlighted row after a tap, and every row that opens another screen ends in
   a chevron. French labels: "Calibrage", "Début", "Thème de l'interface", "Échelle de
