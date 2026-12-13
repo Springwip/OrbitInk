@@ -1,6 +1,6 @@
 # Localization policy
 
-This policy is permanent. It applies to `main`, `beta` and `develop/orbitink-next`,
+This policy is permanent. It applies to `main` and `develop`,
 and its checks are part of the validation of every OrbitInk change.
 
 ## Supported interface languages

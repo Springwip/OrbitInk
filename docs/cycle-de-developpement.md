@@ -1,106 +1,134 @@
 # Cycle de développement, branches et releases d'OrbitInk
 
-Document de référence, permanent, défini par le mainteneur le 12 décembre 2026 (précisé le même
-jour à 17:35Z : l'intégration dans `beta` est automatique après validation technique). Il s'applique à
-toutes les sessions de développement, présentes et futures. En cas de conflit avec un
-autre document du dépôt, celui-ci prévaut ; seule une nouvelle décision du mainteneur peut le
-modifier.
+Document de référence, permanent. Défini par le mainteneur le 12 décembre 2026, puis
+réorganisé par lui le 13 décembre 2026 : deux branches permanentes, les phases de maturité
+portées par les tags et les releases. Il s'applique à toutes les sessions de développement,
+présentes et futures. En cas de conflit avec un autre document du dépôt, celui-ci prévaut ;
+seule une nouvelle décision du mainteneur peut le modifier.
 
 ## 1. Branches permanentes
 
-| Branche | Rôle | Niveau de release |
+| Branche | Rôle | Releases construites depuis la branche |
 | --- | --- | --- |
-| `develop/orbitink-next` | Tout le développement : fonctions, corrections, optimisations, reprises de projets externes, tests, documentation | `X.Y.Z-alpha.N` |
-| `beta` | Validation physique, puis consolidation finale (Release Candidate) | `X.Y.Z-beta.N`, puis `X.Y.Z-rc.N` |
-| `main` | Firmware stable uniquement | `X.Y.Z` |
+| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` (préversions) |
+| `main` | Versions stables entièrement validées, et rien d'autre. Branche par défaut du dépôt. | `vX.Y.Z` |
 
-Aucune autre branche permanente. Une branche temporaire reste exceptionnelle, justifiée
-techniquement, et n'est supprimée qu'après intégration vérifiée, sans perte de travail.
-Il n'y a pas de branche RC : la phase RC se déroule sur `beta`.
+- Aucun développement direct dans `main` : elle ne reçoit que des fusions de `develop`
+  (ou d'un correctif d'urgence, section 7), avec l'accord explicite du mainteneur.
+- **Aucune nouvelle branche sans l'autorisation explicite du mainteneur.** Le travail est
+  organisé en commits, lots, tickets et tags. Une règle GitHub interdit la création de
+  branches à tout autre que le mainteneur.
+- Les anciennes branches `beta`, `develop/orbitink-next`, `design/orbitink-interface`,
+  `docs/orbitink-vision-roadmap` et `tools/metalio-probe` ont été réconciliées dans `develop`
+  le 13 décembre 2026 ; leurs têtes sont conservées par les tags `archive/*` (section 8).
 
-## 2. Promotions : ce qui est automatique, ce qui revient au mainteneur
+## 2. Ce qui revient au mainteneur
 
-- **`develop/orbitink-next` → `beta` : automatique** une fois le travail techniquement
-  validé (compilations des deux appareils, tests automatisés, non-régression, mesures),
-  avec un bilan complet publié au moment de l'intégration.
-- **Réservé au mainteneur**, car lié à ses essais sur les appareils physiques :
-  1. Validation des essais physiques d'une préversion beta (condition pour passer en
-     phase Release Candidate).
-  2. Validation finale de la version candidate.
-  3. Autorisation d'intégrer dans `main`.
-  4. Autorisation de publier une release stable.
+Le travail technique est conduit en autonomie. Sont réservés au mainteneur :
+
+1. La validation des essais physiques d'une bêta (condition pour passer en phase RC).
+2. La validation finale de la version candidate.
+3. L'autorisation de fusionner dans `main`.
+4. La publication d'une release (préversion ou stable).
+5. La création de toute nouvelle branche.
 
 Une validation intermédiaire n'autorise jamais l'étape suivante. Des tests automatisés
 réussis ne valent jamais validation physique, et une compilation réussie ou un essai sur
-simulateur n'est jamais présenté comme tel. Le travail technique est conduit en
-autonomie, sans solliciter le mainteneur pour les choix courants.
+simulateur n'est jamais présenté comme tel.
 
-## 3. Alpha — `develop/orbitink-next`
+## 3. Alpha — `vX.Y.Z-alpha.N` depuis `develop`
 
 - Lots traités séparément, commits identifiables, cohérents et réversibles.
 - Après chaque lot : compilations des deux appareils, tests automatisés, contrôles de
   performance (flash, réserve OTA, RAM, PSRAM, temps), non-régression, captures des
-  simulateurs étiquetées comme telles.
-- Une release éventuelle depuis cette branche est une préversion `X.Y.Z-alpha.N`, jamais
-  présentée comme stable.
-- Fin du développement : **bilan complet** (contenu, commits, mesures, tests, écarts,
-  limites, points à valider sur appareil), puis intégration dans `beta` sans attendre,
-  dès que la validation technique est acquise.
+  simulateurs étiquetées comme telles. La CI de `develop` doit être verte.
+- Une alpha est une préversion, jamais présentée comme stable.
 
-## 4. Beta — validation physique sur `beta`
+## 4. Bêta — `vX.Y.Z-beta.N` depuis `develop`, pour les essais physiques
 
-Une fois la validation technique acquise :
+- Après validation technique complète et **bilan complet** (contenu, commits, mesures,
+  tests, écarts, limites, points à valider sur appareil), une bêta est construite depuis
+  `develop`. Le tag fige exactement ce que le mainteneur teste ; le développement continue
+  sur `develop` pendant ses essais.
+- Chaque bêta contient : firmware de chaque appareil concerné, commit Git exact, empreintes
+  SHA-256, changelog, limites connues, résultats des tests automatisés, instructions
+  d'installation et de récupération, protocole d'essais physiques, ELF et carte de liaison.
+- Le mainteneur réalise les essais réels : stabilité, réactivité, autonomie, ergonomie,
+  mémoire, synchro BookOrbit, nouvelles fonctions, migration des données, comportement
+  après redémarrage.
+- Une correction est faite sur `develop`, testée, puis publiée dans la bêta suivante
+  (`beta.N+1`). Cette bêta contient aussi le travail fusionné entre-temps : le bilan de
+  chaque bêta liste tout ce qui a changé depuis la précédente.
+- Passage en RC seulement après validation explicite de la phase bêta.
 
-- Intégrer dans `beta` la totalité du lot validé (fusion, jamais de rebase), vérifier la
-  cohérence et l'absence de perte, recompiler et retester après intégration.
-- Publier des préversions `X.Y.Z-beta.N`, chacune avec : firmware de chaque appareil
-  concerné, commit Git exact, empreintes SHA-256, changelog, limites connues, résultats des
-  tests automatisés, instructions d'installation et de récupération, protocole d'essais
-  physiques. Conserver les ELF et cartes de liaison des binaires distribués.
-- Le mainteneur réalise les essais réels : stabilité, réactivité, autonomie, ergonomie, mémoire,
-  synchro BookOrbit, nouvelles fonctions, migration des données, comportement après
-  redémarrage.
-- Pendant la validation : aucune nouvelle fonction dans `beta` ; les nouveaux travaux
-  restent sur `develop/orbitink-next`. Chaque correction est identifiée, testée, publiée
-  sous un nouveau numéro `beta.N+1` et reportée dans `develop/orbitink-next`.
-- Passage en RC seulement après validation explicite de la phase beta.
+## 5. Release Candidate — `vX.Y.Z-rc.N` depuis `develop`, sous gel
 
-## 5. Release Candidate — audit final sur `beta`
-
-- Préversions `X.Y.Z-rc.N`. Aucune nouvelle fonction.
-- Audit approfondi de **tout** le firmware candidat (pas seulement des derniers
-  changements) : qualité et cohérence du code, erreurs, régressions, fuites et
-  dépassements mémoire, RAM/PSRAM, réserve flash, ressources, performances, sécurité TLS
-  et réseau, protection des données et identifiants, fiabilité du stockage, résistance
-  aux interruptions, gestion d'erreurs, récupération, synchro BookOrbit, exactitude des
-  statistiques, dépendances, licences et attributions, composants inutiles, exclusions
-  matérielles par firmware, CI/CD, documentation.
+- **À partir de `rc.1`, `develop` est gelée** : seules des corrections y entrent, jusqu'à la
+  version finale ou l'abandon de la RC. Les fonctions prêtes attendent le cycle suivant.
+- Audit approfondi de **tout** le firmware candidat : qualité et cohérence du code, erreurs,
+  régressions, fuites et dépassements mémoire, RAM/PSRAM, réserve flash, ressources,
+  performances, sécurité TLS et réseau, protection des données et identifiants, fiabilité
+  du stockage, résistance aux interruptions, gestion d'erreurs, récupération, synchro
+  BookOrbit, exactitude des statistiques, dépendances, licences et attributions,
+  composants inutiles, exclusions matérielles par firmware, CI/CD, documentation.
 - Campagne complète : tests automatisés, non-régression, simulateurs. Jamais de test
-  supprimé, désactivé ou assoupli pour réussir. Toutes les anomalies corrigées ; une
-  correction qui change un comportement validé sur appareil exige de nouveaux essais
-  physiques.
+  supprimé, désactivé ou assoupli pour réussir. Une correction qui change un comportement
+  validé sur appareil exige de nouveaux essais physiques.
 - Rapport final détaillé, puis attente de la validation finale du mainteneur.
 
-## 6. Final — `main`
+## 6. Finale — `vX.Y.Z` depuis `main`
 
-- Après autorisation finale : intégrer dans `main` la version candidate validée, à
-  l'identique ; seules les différences strictement nécessaires (numéro de version,
-  documentation) sont admises, identifiables et contrôlées.
-- Dernières vérifications : compilation, tests, intégrité des binaires.
-- Publication de `X.Y.Z` uniquement après autorisation explicite.
+- Après autorisation : fusion `--no-ff` dans `main` du commit de `develop` portant la RC
+  validée. Le code est identique à la RC ; seules diffèrent la version inscrite et, si
+  nécessaire, la documentation.
+- Dernières vérifications (compilation, tests, intégrité), puis construction de `vX.Y.Z`
+  depuis `main` et publication après autorisation explicite.
 
-## 7. Versionnement et canaux OTA
+## 7. Correctif d'urgence d'une version stable
 
-- Versionnement sémantique ; quatre niveaux : alpha (`develop/orbitink-next`), beta et
-  RC (`beta`), final (`main`).
-- Toute release alpha, beta ou RC est marquée **préversion** sur GitHub, jamais
-  « latest », et ne doit jamais être servie par le canal OTA stable.
-- Le mécanisme de mise à jour doit choisir le firmware du bon appareil, de la bonne
-  version et du canal autorisé (voir le lot 5e, canal de mise à jour).
-- Un tag existant n'est jamais réutilisé pour un autre binaire ; chaque release reste
-  traçable jusqu'à son commit et ses artefacts de compilation.
+Cas rare. Avant la 1.0, préférer le retour à la version précédente (Réglages, slot OTA
+précédent) suivi d'une RC normale depuis `develop`. Si un correctif stable est
+indispensable alors que `develop` contient du travail non validé : avec l'autorisation du
+mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
+`vX.Y.(Z+1)-rc.1`, validation, fusion dans `main` puis dans `develop`, suppression de la
+branche.
 
-## 8. Appareils validés indépendamment
+## 8. Tags, releases et traçabilité
+
+- Versionnement sémantique ; un tag par version, commun aux deux liseuses :
+  `vX.Y.Z-alpha.N` (développement), `vX.Y.Z-beta.N` (essais physiques), `vX.Y.Z-rc.N`
+  (candidate), `vX.Y.Z` (stable). Le firmware ordonne alpha < beta < rc < finale
+  (`src/network/FirmwareVersion.cpp`).
+- Un tag existant n'est jamais réutilisé ni déplacé.
+- **Les releases sont construites par la CI** (workflow « Compile Release »,
+  `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions)
+  ou `main` (finale) avec le numéro de version. Le workflow refuse une version mal formée,
+  la mauvaise branche ou un tag existant, construit les binaires, leurs `.sha256` et
+  l'archive debug (ELF + carte) depuis ce commit exact, et crée un brouillon de release.
+  Le mainteneur remplace le texte par les notes de version et publie ; le tag est alors
+  créé sur ce commit.
+- Toute alpha, bêta ou RC est une **préversion** GitHub, jamais « latest », et n'est jamais
+  servie par le canal OTA stable.
+- Tags d'archive (sans release) : `archive/beta` (b22ec18), `archive/design-orbitink-interface`
+  (e08d8d7), `archive/docs-orbitink-vision-roadmap` (efdf9de), `archive/tools-metalio-probe`
+  (a7d285d). `develop/orbitink-next` a été renommée `develop` (même historique).
+
+## 9. Mises à jour OTA
+
+Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'OrbitInk.
+
+- Canal **Versions stables** : la release « latest » (jamais une préversion).
+- Canal **Versions candidates** : les 5 releases les plus récentes, préversions comprises,
+  au niveau bêta ou au-dessus ; **Alpha** à partir du niveau alpha. **Manuel** : carte SD.
+- Sélection du binaire propre à l'appareil (`orbitink-<appareil>-v<version>.bin`),
+  vérification SHA-256 et de l'appareil visé avant écriture, deux slots et retour à la
+  version précédente, sauvegardes des réglages.
+- Une release ne porte que les binaires validés à son niveau pour chaque appareil. Tant que
+  la sélection OTA retient la release la plus récente avant de chercher le binaire de
+  l'appareil, chaque préversion doit porter le binaire de chaque appareil qui suit ce
+  canal (correctif prévu, voir la feuille de route).
+
+## 10. Appareils validés indépendamment
 
 - EEGO A4 et Metalio E-Ink 4 Plus sont validés séparément : une validation A4 ne vaut pas
   pour la Metalio.
@@ -109,27 +137,31 @@ Une fois la validation technique acquise :
 - Un firmware n'est jamais distribué comme compatible avec un autre appareil.
 - L'audio et ses dépendances restent exclus à la compilation des firmwares EEGO A4.
 
-## 9. Documentation tenue à jour
+## 11. CI
 
-README propre à chaque branche, feuille de route, changelog, périmètre fonctionnel,
-documentation technique, matrice de compatibilité matérielle, registre de veille externe,
-licences et attributions, rapports de tests et d'audit, captures authentiques des
-simulateurs. Chaque fonction est qualifiée sans ambiguïté : prévue, développée, testée,
-validée physiquement, publiée.
+- `ci.yml` : à chaque push sur `develop` et `main` et sur les pull requests : build des deux
+  appareils, suite native, tests de fumée de synchronisation, intégration BookOrbit,
+  traductions, format, analyse statique.
+- `metalio.yml` : build Metalio, contrôle de l'image factory de l'ESP32-S31 et galerie du
+  simulateur, à chaque push sur `develop`.
+- `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
+- `release.yml` (section 8), `build-firmware.yml` (build de test manuel),
+  `publish-language-assets.yml`.
+
+## 12. Documentation tenue à jour
+
+Un seul README, en anglais, qui présente le rôle des deux branches et le cycle de
+publication ; feuille de route, changelog, périmètre fonctionnel, documentation technique,
+matrice de compatibilité matérielle, registre de veille externe, licences et attributions,
+rapports de tests et d'audit, captures authentiques des simulateurs, référentiel graphique
+(`docs/interface-concept/`). Chaque fonction est qualifiée sans ambiguïté : prévue,
+développée, testée, validée physiquement, publiée. Les références historiques (branches,
+commits) des documents passés restent telles quelles.
 
 Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
 rédigées en anglais, comme le README et le dépôt.
 
-## 10. Priorités
+## 13. Priorités
 
 Stabilité, sécurité, qualité du code, performances, autonomie, protection des données et
 fiabilité passent avant tout le reste.
-
-## Application au cycle en cours (12 décembre 2026)
-
-La préversion en préparation suit déjà ce processus : fin de R3 (portail bilingue
-compris), audit avec P9/P10 et validation technique sur `develop/orbitink-next`, bilan
-complet, intégration dans `beta`, puis préversion `X.Y.Z-beta.N` pour les essais physiques
-du mainteneur ; rien dans `main` sans sa validation. Le cycle suivant (TLS, migration
-`/.orbitink/`, séries) est décrit dans la [feuille de route](orbitink-next/feuille-de-route.md),
-section 12.

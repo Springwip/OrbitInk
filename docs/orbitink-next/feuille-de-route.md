@@ -1,7 +1,9 @@
 # OrbitInk Next — audit préalable et feuille de route technique
 
-Branche de travail : `develop/orbitink-next`, partie de `beta` (341459200, 11 décembre 2026) pour disposer des deux
-cibles. Les lots y sont livrés en commits distincts ; intégration dans `beta` automatique après validation technique, aucune fusion vers `main` sans accord du mainteneur (voir [cycle de développement](../cycle-de-developpement.md)).
+Branche de travail : `develop` (nommée `develop/orbitink-next` jusqu'au 13 décembre 2026, partie de `beta` 3414592
+le 11 décembre 2026 pour disposer des deux cibles). Les lots y sont livrés en commits distincts ; les alphas, bêtas et
+RC sont construites depuis `develop`, aucune fusion vers `main` sans accord du mainteneur (voir
+[cycle de développement](../cycle-de-developpement.md)).
 
 Ce document est le résultat de l'audit demandé avant toute implémentation. Il distingue ce qui existe déjà, ce qui
 demande seulement une amélioration, ce qui est nouveau, et ce qui dépend d'une évolution du serveur BookOrbit.
@@ -17,6 +19,8 @@ demande seulement une amélioration, ce qui est nouveau, et ce qui dépend d'une
 | `tools/metalio-probe` | Outil temporaire d'extraction matérielle | Distinct du Lot 1 ; jamais fusionné. |
 
 `beta` sera fusionnée régulièrement dans `develop/orbitink-next` (merge, jamais de rebase ni de force-push).
+Ce fut le cas jusqu'au 13 décembre 2026 : `beta`, l'outil `tools/metalio-probe` et le référentiel R3 sont alors
+réconciliés dans `develop` (tags `archive/*`), et la branche `beta` disparaît.
 
 ## 2. Architecture actuelle (rappel utile aux lots)
 
@@ -305,12 +309,11 @@ retiré retombe sur l'interface OrbitInk).
 
 Demande du mainteneur du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
 livraison de la préversion bêta A4 actuelle **et** la prise en compte de ses retours. Tout
-reste sur `develop/orbitink-next`, un lot à la fois, avec des commits identifiables et
-réversibles ; compilations, tests automatisés, mesures de performance et non-régression
-après chaque lot. Les promotions suivent le
-[cycle de développement](../cycle-de-developpement.md) : bilan complet et intégration
-automatique dans `beta` après validation technique (préversions `X.Y.Z-beta.N`), phase RC
-sur `beta` après les essais physiques du mainteneur, `main` seulement avec sa validation.
+reste sur `develop`, un lot à la fois, avec des commits identifiables et réversibles ;
+compilations, tests automatisés, mesures de performance et non-régression après chaque lot.
+Les promotions suivent le [cycle de développement](../cycle-de-developpement.md) : bilan
+complet, bêtas `X.Y.Z-beta.N` construites depuis `develop` pour les essais physiques du
+mainteneur, phase RC sous gel de `develop`, `main` seulement avec sa validation.
 
 ### Lot S1 — Sécurité TLS (ex-P7)
 
@@ -326,26 +329,14 @@ sur `beta` après les essais physiques du mainteneur, `main` seulement avec sa v
 - Mesures : mémoire (interne et PSRAM), taille du firmware (gain attendu ~115 Ko net),
   temps de connexion et de synchro.
 
-### Lot S2 — Migration du stockage vers `/.orbitink/`
+### Lot S2 — Migration du stockage vers `/.orbitink/` : abandonné
 
-- Répertoire unique `/.orbitink/` (casse exacte, en tenant compte du système de fichiers
-  FAT/exFAT de la carte), chemins centralisés.
-- Données à préserver intégralement : paramètres, progressions, annotations et signets,
-  statistiques, identifiants de synchro, configuration BookOrbit, réseaux Wi-Fi et
-  identifiants, polices et dictionnaires, données en attente de synchro, caches et index.
-- Migration automatique, sûre, vérifiable, réversible et reprise après interruption ; ne
-  jamais écraser une donnée plus récente ; carte pleine gérée ; retour arrière vers le
-  firmware précédent possible.
-- Suppression des anciens dossiers `/.crosspoint/` et `/.crossink/` seulement après
-  vérification de la migration, selon une procédure de récupération documentée.
-- Toute nouvelle fonctionnalité utilise exclusivement `/.orbitink/`.
-- Situations couvertes : installation neuve, migration depuis CrossPoint, depuis CrossInk,
-  anciens dossiers présents ensemble, nouveau dossier partiel, migration interrompue,
-  espace insuffisant, fichiers corrompus ou en conflit, retour à un firmware précédent ;
-  migration idempotente.
-- Recherche des références résiduelles aux anciens dossiers (code, scripts, portail,
-  tests, extensions, documentation), en gardant celles qu'exigent la migration et la
-  rétrocompatibilité.
+Abandonné par décision du mainteneur le 13 décembre 2026. Renommer les dossiers de la carte
+n'apporte rien à la lecture, et une migration exposerait progressions, statistiques,
+réglages et identifiants à une perte, surtout lors d'un retour à un firmware antérieur.
+Les dossiers `/.crosspoint/` et `/.crossink/` restent les emplacements des données ; ils sont
+documentés comme noms historiques. Une nouvelle fonction range ses fichiers dans ces
+dossiers existants.
 
 ### Lot S3 — Séries et continuité de lecture
 
@@ -378,3 +369,30 @@ sur `beta` après les essais physiques du mainteneur, `main` seulement avec sa v
 - Interface : identité R3, icônes, composants, navigation, EN + FR, adaptée aux deux écrans.
 
 Documentation, CHANGELOG, registre de veille et attributions à jour à chaque lot.
+
+## 13. Socle de travail (décisions du 13 décembre 2026)
+
+Le mainteneur a validé l'analyse « organisation Git et regard critique ». Ces points passent
+avant toute nouvelle fonction, sans bloquer la bêta.2 :
+
+1. Deux branches permanentes, `develop` et `main` ; phases portées par les tags ; gel de
+   `develop` pendant la RC ; procédure de correctif d'urgence écrite
+   ([cycle de développement](../cycle-de-developpement.md)). Fait le 13/12.
+2. Releases construites par la CI (« Compile Release ») depuis `develop` ou `main`, avec
+   binaires, `.sha256` et archive debug du même commit. Fait le 13/12.
+3. CI complète : les deux appareils, la suite native et les tests de fumée de synchro
+   (CI2, 13/12).
+4. OTA multi-appareils : en canal candidates ou alpha, retenir la release la plus récente
+   **qui contient le binaire de l'appareil**, au lieu de la plus récente tout court.
+5. Recensement des fonctions héritées (extensions, Nearby, OPDS/Calibre, synchro KOReader,
+   thèmes historiques, polices SD…) : usage, coût en flash, en code et en tests ; retraits
+   seulement après analyse et accord du mainteneur.
+6. Mesures de référence sur l'EEGO A4 (build debug) avant toute optimisation : tourne-page,
+   démarrage, réveil, consommation, mémoire interne libre.
+7. Dette « ESP32-C3 » : les deux cibles ont 8 Mo de PSRAM ; simplifier les mécanismes
+   propres au C3 quand la mesure le justifie, sans oublier les limites de la mémoire
+   interne (TLS, DMA).
+8. Découpage progressif de `EpubReaderActivity.cpp` au fil des lots, jamais en refonte.
+9. Documentation allégée (documents de fonctions absentes ou non utilisées) et guide de
+   dépôt court pour les sessions de développement (cibles S3/S31 réelles).
+

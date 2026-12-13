@@ -44,7 +44,7 @@ SDK.
 ### Target Selection
 
 - `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
-- Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed on the `beta` branch in its own environment. Not validated on hardware before the device arrives.
+- Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed in its own environment (`metalio_eink4plus`). Not validated on hardware before the device arrives.
 - `eego-a4-simulator`: the native EEGO A4 profile that the host tests and integration scenarios run on. A simulator run is not a hardware validation.
 - Code for the Xteink and other dropped readers is removed; the FreeInk SDK still carries their board profiles, which OrbitInk does not build.
 - `platformio.ini` is the capability-source build matrix. Read the matching environment's flags before adding `#if` branches; use `AppCapabilities`/device capability helpers rather than duplicating macro checks in activities.
@@ -66,7 +66,7 @@ SDK.
 ## Hardware Constraints
 
 - EEGO Reader A4: ESP32-S3R8, dual-core Xtensa at up to 240 MHz with 8 MB PSRAM. PSRAM is slower than internal DRAM and is not suitable for every DMA, ISR, or latency-sensitive buffer.
-- The EEGO A4 panel is 768x552 (1-bit framebuffer: `768 * 552 / 8 = 52992` bytes); the Metalio E-Ink 4 Plus (ESP32-S31, RISC-V, parallel panel, see `beta`) is 1216x684. Use runtime renderer dimensions because orientation and device profiles differ.
+- The EEGO A4 panel is 768x552 (1-bit framebuffer: `768 * 552 / 8 = 52992` bytes); the Metalio E-Ink 4 Plus (ESP32-S31, RISC-V, parallel panel) is 1216x684. Use runtime renderer dimensions because orientation and device profiles differ.
 - Use one framebuffer only. The A4 places it in PSRAM via `FREEINK_FB_PSRAM`.
 - Storage is exposed through SdFat, but the transport is device-specific (dedicated HSPI SD on the EEGO A4). On real hardware, only one reader can hold a file open at a time.
 
@@ -162,7 +162,7 @@ SDK.
 
 - Check `git status --short` before edits and before reporting results. Preserve unrelated user changes.
 - Changes from other e-reader projects are ported selectively, only when they serve the two devices, the reading engine, BookOrbit, security or stability. Read the source pull request before porting, keep the original author in the commit, and state the reason when a change is rejected.
-- Branches: `main` (stable) and `beta` (development, Metalio). Work branches are short-lived and deleted after merge. Nothing is merged into `main` and no stable release is published without Springwip's approval.
+- Branches: `develop` (all development; alpha, beta and release-candidate builds) and `main` (stable releases only). No other branch is created without Springwip's approval. Nothing is merged into `main` and no stable release is published without it. Process: [development cycle](../cycle-de-developpement.md).
 - Commits are authored as Springwip.
 - Before staging, ensure ignored/generated/local files such as `.pio/`, `*.generated.h`, `compile_commands.json`, and `platformio.local.ini` are not included.
 - Branch names should use repo-style prefixes such as `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, or `chore/`.

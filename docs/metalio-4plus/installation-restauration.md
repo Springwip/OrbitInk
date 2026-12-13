@@ -27,19 +27,19 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 5. Relevez le **VCOM calibré** de l'écran, toujours sur le firmware d'origine. Chaque dalle est réglée en usine.
    - Le fabricant range ce réglage dans la puce Bluetooth séparée, pas dans la flash de l'ESP32-S31 : la
      sauvegarde de l'étape 3 ne le contient donc pas.
-   - L'outil `metalio-probe` (branche `tools/metalio-probe`) le demande au firmware d'origine par la requête de
+   - L'outil `metalio-probe` (dossier `tools/metalio-probe/`) le demande au firmware d'origine par la requête de
      lecture `@VCOM panel.get`. Notez la valeur en mV et l'identifiant de dalle.
    - Si le firmware livré ne répond pas à cette requête, notez-le : OrbitInk utilisera alors la valeur générique du
      fabricant, 1200 mV.
 
 ## 2. Installation de la bêta OrbitInk
 
-1. Téléchargez l'artefact `orbitink-metalio_eink4plus-beta-<commit>` depuis le workflow **Beta build** de la branche
-   `beta`.
+1. Téléchargez l'artefact `orbitink-metalio_eink4plus-test-<commit>` depuis le workflow **Metalio 4 Plus build and
+   gallery** de la branche `develop`.
 2. Première installation, par câble :
 
    ```sh
-   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0x0 orbitink-metalio_eink4plus-beta-<commit>.factory.bin
+   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0x0 orbitink-metalio_eink4plus-test-<commit>.factory.bin
    ```
 
    L'image `factory` regroupe chargeur, table de partitions et application. Elle s'écrit à `0x0`, car elle contient
@@ -52,7 +52,7 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    | Table de partitions | `0x8000` |
    | Application OrbitInk | `0x10000` |
 
-   Le build beta vérifie à chaque fois que le chargeur est bien à `0x2000` dans l'image. Pour écrire les fichiers
+   Ce workflow vérifie à chaque fois que le chargeur est bien à `0x2000` dans l'image. Pour écrire les fichiers
    séparément, utilisez ces mêmes adresses, jamais `0x0` ou `0x1000` pour le chargeur comme sur d'autres puces ESP32.
    Les mises à jour suivantes passeront par Réglages > Système > Mise à jour depuis la carte SD.
 3. Si un VCOM calibré a été relevé, compilez avec cette valeur plutôt que d'utiliser l'artefact de la CI :
@@ -81,6 +81,6 @@ cette image à celle d'usine n'est pas garantie.
 
 ## EEGO Reader A4
 
-Rien ne change : même procédure qu'aujourd'hui, avec le binaire `orbitink-eego_a4-beta-<commit>` si vous voulez
-tester la bêta. Les adaptations d'interface du 4 Plus sont neutres sur l'EEGO : le firmware
+Rien ne change : même procédure qu'aujourd'hui, avec le binaire de la release (bêta ou stable) que vous voulez
+tester. Les adaptations d'interface du 4 Plus sont neutres sur l'EEGO : le firmware
 EEGO garde exactement les mêmes tailles de sections avant et après ces changements.

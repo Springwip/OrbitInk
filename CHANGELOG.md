@@ -12,7 +12,7 @@ The development line that preceded OrbitInk is archived in
 ### 0.1.0-beta.2 (in development)
 
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,
-with the OrbitInk look on every screen. Work in progress on `develop/orbitink-next`.
+with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
@@ -30,6 +30,10 @@ with the OrbitInk look on every screen. Work in progress on `develop/orbitink-ne
   volume's title, then its number ("Volume 2") where a book shows its author.
 
 #### Changed
+
+- Releases are built by GitHub Actions from the exact commit they are tagged on, with a
+  SHA-256 file and the debug files (ELF and link map) for each firmware. Updates over the
+  air are unchanged: they read the releases, whatever branch they were built from.
 
 - The Menu shows Statistics when reading statistics are enabled.
 - The navigation bar uses the small font for a label that does not fit, the same on
@@ -216,9 +220,9 @@ BookOrbit credentials, books, reading progress, annotations, bookmarks, statisti
 pending reading sessions stay where they are: OrbitInk reads the same folders and
 identifiers. See [Installation](docs/installation.md).
 
-### Metalio E-Ink 4 Plus (beta branch)
+### Metalio E-Ink 4 Plus (in development)
 
-Work in progress on the `beta` branch only. These builds are not part of
+Work in progress on `develop` (started on the former `beta` branch). These builds are not part of
 0.1.0-alpha.1 and must not be flashed on a device yet.
 
 #### Added
@@ -238,9 +242,9 @@ Work in progress on the `beta` branch only. These builds are not part of
   profile, which main no longer has. The 1216x684 screen gallery renders all nine screens
   as before. Checked in the simulator only.
 
-### OrbitInk Next (develop/orbitink-next branch)
+### OrbitInk Next (develop)
 
-Functional development line built on `beta`, for both the EEGO A4 and the Metalio
+Functional development line on `develop` (named `develop/orbitink-next` until 13 December 2026, started from `beta`), for both the EEGO A4 and the Metalio
 E-Ink 4 Plus. Nothing here ships until it is merged.
 
 #### Added

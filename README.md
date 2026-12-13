@@ -2,9 +2,9 @@
 
 <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
 
-# OrbitInk Next
+# OrbitInk
 
-**Development branch `develop/orbitink-next`**
+**Branch `develop`: work in progress**
 
 Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
@@ -12,10 +12,9 @@ Personal E-Ink firmware · EEGO Reader A4 · Metalio E-Ink 4 Plus
 
 ---
 
-> **This is not the reference version of OrbitInk.** This branch holds the OrbitInk Next
-> functional program while it is being built. Nothing here is in `main` or in a release,
-> and nothing here has run on a device yet. The official presentation of OrbitInk lives in
-> the README of `main`.
+> **This is the development branch.** It holds the OrbitInk Next program while it is being
+> built: alpha, beta and release-candidate builds come from here. Only `main` and its
+> stable releases are validated on a device.
 
 ## Purpose
 
@@ -25,19 +24,35 @@ Metalio E-Ink 4 Plus, built around reading and synchronization with a self-hoste
 no community.
 
 OrbitInk Next adds features in six lots, in the order their technical dependencies call
-for. Each lot is developed on this branch, measured against `beta` and documented.
+for. Each lot is developed on `develop`, measured and documented.
 
-| Branch | Role | Releases |
+## Branches and releases
+
+| Branch | Role | Releases built from it |
 | --- | --- | --- |
-| `develop/orbitink-next` | All development (this program) | `X.Y.Z-alpha.N` prereleases |
-| `beta` | Physical testing on the readers, then the release-candidate audit | `X.Y.Z-beta.N`, then `X.Y.Z-rc.N` prereleases |
-| `main` | Stable firmware only | `X.Y.Z` |
+| `develop` | All work: features, fixes, optimizations, design, documentation, audits | `vX.Y.Z-alpha.N` (development), `vX.Y.Z-beta.N` (tests on the readers), `vX.Y.Z-rc.N` (release candidate), all GitHub pre-releases |
+| `main` | Stable firmware only, fully validated; the default branch | `vX.Y.Z` |
 
-Work reaches `beta` automatically once it passes the technical validation (builds for both
-readers, automated and regression tests, measurements) with a full report. Only the owner
-validates the physical tests, the release candidate, the merge into `main` and a stable
-release. The permanent process is in
-[docs/cycle-de-developpement.md](docs/cycle-de-developpement.md) (French).
+Maturity is carried by tags and GitHub releases, never by branches, and no other branch is
+created without the owner's approval. A release cycle runs:
+
+1. **Alpha** from `develop` once the CI is green.
+2. **Beta** from `develop` after a full technical validation, for the owner's tests on the
+   readers. Work continues on `develop`; the tag freezes what is being tested.
+3. **Release candidate** from `develop` after the owner validates the physical tests.
+   `develop` then takes fixes only, until the final release.
+4. **Final** release: the validated candidate is merged into `main` with the owner's
+   approval, and `vX.Y.Z` is built from `main`.
+
+Releases are built by GitHub Actions (**Compile Release**) from the exact commit they
+are tagged on, with SHA-256 sums and debug files. Over-the-air updates read the releases,
+not the branches: the **Stable** channel only sees final releases, the **Release
+candidates** channel sees pre-releases too. The full process, including the emergency fix
+procedure, is in [docs/cycle-de-developpement.md](docs/cycle-de-developpement.md) (French).
+
+The interface design reference (R3) is in [docs/interface-concept](docs/interface-concept/README.md),
+the planning references in [docs/vision](docs/vision/roadmap.md), and the Metalio
+E-Ink 4 Plus read-only diagnostic tool in [tools/metalio-probe](tools/metalio-probe/README.md).
 
 ## Screens (R3 interface)
 
@@ -182,7 +197,8 @@ firmware, the full TLS certificate bundle, current Inter glyphs, INFO logs, the 
 partition and the current partition table. Done during the audit: one printf engine (P9)
 and removal of SD-card interface languages (P10, English and French stay built in), which
 bring the EEGO A4 past 1 MiB of OTA headroom. Next cycle: a single TLS stack that verifies
-every server, then the move of internal data to `/.orbitink/`.
+every server. The move of internal data to `/.orbitink/` was dropped on 13 December 2026:
+the legacy `/.crosspoint/` and `/.crossink/` folders stay.
 
 ## Measurements
 
@@ -280,22 +296,23 @@ Last full technical validation: 12 December 2026, before `0.1.0-beta.1`.
 
 ## Next steps
 
-1. `0.1.0-beta.1` on `beta` for the maintainer's tests on the EEGO A4.
+1. `0.1.0-beta.1` (built on the former `beta` branch, b22ec18) for the maintainer's tests on the EEGO A4.
 2. `0.1.0-beta.2`: catalog tiles and real covers in Recently added, the diagnostics
    journal without levels (4 MB, one anonymized download), the FreeInk SDK update for
    the A4's gray levels, the per-book statistics page in the OrbitInk design.
-3. Next cycle: TLS security (one verified TLS stack), internal data moved to
-   `/.orbitink/`, series and reading continuity (roadmap section 12). Then named reading
+3. Next cycle: TLS security (one verified TLS stack), series and reading continuity
+   (roadmap section 12), and the groundwork of roadmap section 13 (multi-device update
+   selection, inherited-feature review, device measurements). Then named reading
    profiles, the Classic / Lyra / Minimal themes folded into OrbitInk, the lot 6 study and
    lot 3b once device measurements exist.
 
 ## Building
 
-PlatformIO environments: `eego_a4`, `eego_a4-debug`, `metalio_eink4plus` (beta, must not be
+PlatformIO environments: `eego_a4`, `eego_a4-debug`, `metalio_eink4plus` (experimental, must not be
 flashed before the Metalio on-arrival checks), `eego-a4-simulator`, `metalio-4plus-simulator`. See
 [docs/development/getting-started.md](docs/development/getting-started.md).
 
-Do not install builds from this branch on a reader you depend on.
+Do not install development builds on a reader you depend on; use a release.
 
 ## Licensing
 
