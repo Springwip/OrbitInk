@@ -198,7 +198,8 @@ const int TRAILING_ACTION_RESERVE = actionSize + titleGap;
 
 void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::Icon& icon, const int verticalOffset) {
   Layout back = layout(header);
-  back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
+  // The OrbitInk heading is fixed (back icon at r3 72): a trailing icon shares its line.
+  if (!OrbitInkUi::chromeApplies()) back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
   const int x = header.x + header.width - back.iconRect.width + (back.iconRect.width - icon.w) / 2;
   const int y = back.iconRect.y + (back.iconRect.height - icon.h) / 2;
   auto target = makeUiTarget(renderer);
