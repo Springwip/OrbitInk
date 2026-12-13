@@ -31,6 +31,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- What's New shows once more after updating from beta.1 and describes beta.2: the Library by
+  series, one look everywhere, clearer statistics, the BookOrbit and KOReader sync changes and the main fixes.
 - Releases are built by GitHub Actions from the exact commit they are tagged on, with a
   SHA-256 file and the debug files (ELF and link map) for each firmware. Updates over the
   air are unchanged: they read the releases, whatever branch they were built from.

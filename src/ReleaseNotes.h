@@ -8,7 +8,7 @@
 // Bump RELEASE_NOTES_REVISION whenever the notes table below changes for a new release.
 // Everyone whose saved revision is lower (including fresh installs) sees What's New once.
 // Revision 1 held CrossInk 2.0.0's notes; 2 is OrbitInk Next's first set.
-constexpr uint16_t RELEASE_NOTES_REVISION = 2;
+constexpr uint16_t RELEASE_NOTES_REVISION = 3;
 // The header shows the installed OrbitInk version (AppVersion::version()), which these notes
 // describe: CROSSINK_VERSION reaches BuildInfo.cpp only, so a version bump rebuilds one file.
 // This repository's releases page, where over-the-air updates come from. It is private:
