@@ -190,6 +190,13 @@ void drawStatusBand(const GfxRenderer& renderer) {
   // the small icon size, all centred on R3's band (rule at 44). The EEGO A4 joins Wi-Fi only
   // for a task, so it shows no Wi-Fi mark; the Metalio keeps it.
   const int screenWidth = renderer.getScreenWidth();
+  // The clock and the battery sit in the top corners, which are rounded on the EEGO A4:
+  // keep them clear of the panel's corner insets (beta.1 report: too close to the edges).
+  const unsigned orientation = static_cast<unsigned>(renderer.getOrientation());
+  const auto insets = renderer.getViewableInsets().rotated(orientation);
+  const auto corners = renderer.getViewableInsets().corners(orientation);
+  const int leftX = std::max<int>(kMargin, std::max<int>(insets.edges[3], corners[0]) + r3(6));
+  const int rightX = screenWidth - std::max<int>(kMargin, std::max<int>(insets.edges[1], corners[1]) + r3(6));
   const int centre = kStatusRuleY / 2;
   const int textFont = SMALL_FONT_ID;
   const int baseline = centre + (renderer.getFontAscenderSize(textFont) * 2) / 5;
@@ -197,8 +204,8 @@ void drawStatusBand(const GfxRenderer& renderer) {
   char text[16];
   if (halClock.canDisplayTime() &&
       halClock.formatCurrentTime(text, sizeof(text), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-    drawText(renderer, textFont, Rect{kMargin, textTop, r3Span(24, 130), kStatusTextHeight}, baseline, text,
-             Align::Start, EpdFontFamily::BOLD);
+    drawText(renderer, textFont, Rect{leftX, textTop, r3Span(24, 130), kStatusTextHeight}, baseline, text, Align::Start,
+             EpdFontFamily::BOLD);
   }
   const uint16_t percent = powerManager.getBatteryPercentage();
   if (percent <= 100) {
@@ -207,7 +214,7 @@ void drawStatusBand(const GfxRenderer& renderer) {
     snprintf(text, sizeof(text), "-");
   }
   // From the right margin: the battery, a small gap, the percentage, then the marks.
-  const int batteryLeft = screenWidth - kMargin - kSmallIcon;
+  const int batteryLeft = rightX - kSmallIcon;
   drawBattery(renderer, batteryLeft, centre - kSmallIcon / 2, kSmallIcon, percent);
   const int gap = r3(6);
   const int percentWidth = renderer.getTextWidth(textFont, text, EpdFontFamily::BOLD);
