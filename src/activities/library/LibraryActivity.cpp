@@ -2147,8 +2147,9 @@ void LibraryActivity::volumeTitle(const int row, const std::string& title, std::
 void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   using namespace OrbitInkTokens;
   // R3 02-library: 246 x 192 tiles in two columns (x 24 and 282) from y 296 (216 on an open
-  // series). In a tile: the 108 x 132 cover centred at the top, the title (baseline +153),
-  // the author (+176) and the progress track (x +15, y +184, 216 x 7). A stack shows two
+  // series). In a tile: the 108 x 132 cover centred at the top, the title (baseline +150),
+  // the author (+173) and the progress track (x +15, y +180, 216 x 7), 3-4 px above the R3
+  // reference so the track never meets the next row or the navigation rule. A stack shows two
   // sheets behind its first volume's cover and its volumes and read count instead of
   // the author and track.
   const int topRef = gridTop();
@@ -2161,7 +2162,10 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   // 7 px of a tile) never touches the cover of the row below.
   const int rows = gridRows();
   const int room = OrbitNavBar::top(renderer) - r3(topRef);
-  const int rowPitch = tileHeight + (rows > 1 ? std::max(0, room - rows * tileHeight) / (rows - 1) : 0);
+  // A third of the spare room (up to 6 px) stays above the navigation rule for the last
+  // row's track; the rest goes between the rows.
+  const int spare = std::max(0, room - rows * tileHeight);
+  const int rowPitch = tileHeight + (rows > 1 ? (spare - std::min(spare / 3, r3(6))) / (rows - 1) : 0);
   if (coverWidth != gridCoverWidth || coverHeight != gridCoverHeight) {
     gridCoverWidth = static_cast<int16_t>(coverWidth);
     gridCoverHeight = static_cast<int16_t>(coverHeight);
@@ -2214,7 +2218,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
                              tile.y + coverHeight - r3(8), upper, OrbitInkUi::Align::Center);
       }
     }
-    const Rect textBox{tile.x + r3(4), tile.y + dy(133), r3Span(28, 238), dy(28)};
+    const Rect textBox{tile.x + r3(4), tile.y + dy(130), r3Span(28, 238), dy(28)};
     const char* title = rowScratch.title.c_str();
     if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty()) {
       title = seriesScratch.c_str();
@@ -2222,19 +2226,19 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
       volumeTitle(row, rowScratch.title, subtitleScratch);
       title = subtitleScratch.c_str();
     }
-    OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + dy(153), title, OrbitInkUi::Align::Center,
+    OrbitInkUi::drawText(renderer, titleFont, textBox, tile.y + dy(150), title, OrbitInkUi::Align::Center,
                          EpdFontFamily::BOLD);
     if (stack) {
       char counts[64];
       formatStackCounts(stackSize(row), std::max<int>(0, gridFinished[slot]), counts, sizeof(counts));
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(176), counts, OrbitInkUi::Align::Center);
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), counts, OrbitInkUi::Align::Center);
     } else if (!rowScratch.author.empty() && !seriesOpen) {
-      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(176), rowScratch.author.c_str(),
+      OrbitInkUi::drawText(renderer, authorFont, textBox, tile.y + dy(173), rowScratch.author.c_str(),
                            OrbitInkUi::Align::Center);
     }
     if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
-      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + dy(184), r3Span(39, 216), kTrack},
+      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + dy(180), r3Span(39, 216), kTrack},
                                std::clamp(permille, 0, 1000));
     }
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
