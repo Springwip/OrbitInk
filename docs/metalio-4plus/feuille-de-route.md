@@ -11,7 +11,10 @@ performances, autonomie, interface, capacités de l'appareil, maintenance.
 - ✅ Build GitHub Actions de la bêta.
 - ✅ Profil de carte 4 Plus dans le SDK FreeInk (patch `0002`) et pilote d'écran EPDiy + TPS65185 du fabricant,
   compilés et liés, jamais essayés.
-- ⬜ Galerie complétée avec les écrans BookOrbit connectés (serveur de test en CI), le lecteur et les dialogues.
+- ✅ Galerie des écrans BookOrbit connectés, du lecteur et du dictionnaire, capturée au simulateur en local le
+  11 décembre 2026, avant l'interface R3. Cette galerie et son script (`scripts/metalio_readme_gallery.py`) sont
+  conservés par le tag `v0.1.0-beta.1` ; les captures actuelles sont celles de l'interface R3 du README.
+- ⬜ Une galerie Metalio produite par la CI (serveur BookOrbit de test).
 
 ## Étape 2 — Appareil reçu (début 2027)
 
