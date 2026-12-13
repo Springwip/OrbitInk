@@ -109,6 +109,16 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
     tokens.listRowRadius = 0;
     tokens.bodyText.bold = true;
     tokens.headerUnderline = 0;
+    // One focus style (R3): the rounded 2 px outline of the Settings root and the Menu,
+    // not a grey band, on every sub-page list. InvertFill keeps FreeInkUI from re-filling it.
+    tokens.listRow = fui::defaultListRowStyles();
+    fui::BoxStyle outline = tokens.listRow.normal;
+    outline.border = fui::Paint::solid(fui::Color::Black);
+    outline.borderWidth = static_cast<uint8_t>(kRule);
+    outline.radius = static_cast<uint8_t>(kButtonRadius);
+    tokens.listRow.selected = outline;
+    tokens.listRow.active = outline;
+    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
   }
   return tokens;
 }
