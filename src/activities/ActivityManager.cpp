@@ -9,15 +9,12 @@
 #include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <I18n.h>
-
-#include "activities/plugins/PluginCatalogActivity.h"
-#if defined(CROSSINK_LANGUAGE_BENCHMARK)
-#include <LanguageBenchmark.h>
-#endif
 #include <Logging.h>
 #include <Memory.h>
 
 #include <algorithm>
+
+#include "activities/plugins/PluginCatalogActivity.h"
 
 #if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
 #include <esp_heap_caps.h>
@@ -532,9 +529,6 @@ void ActivityManager::renderTaskLoop() {
       // Apply Night Mode to each activity's normal-polarity frame. SleepActivity
       // preserves it for retained pages and clears it for generated sleep screens.
       display.setInverted(SETTINGS.screenInverted != 0);
-#if defined(CROSSINK_LANGUAGE_BENCHMARK)
-      language_benchmark::beginFrame(currentActivity->name.c_str());
-#endif
       mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
 #if CROSSINK_PERF_TRACE
       const unsigned long perfRenderStartedMs = millis();
@@ -556,9 +550,6 @@ void ActivityManager::renderTaskLoop() {
       } else {
         LOG_INF("PERF", "%s render: %lu ms", currentActivity->name.c_str(), perfNowMs - perfRenderStartedMs);
       }
-#endif
-#if defined(CROSSINK_LANGUAGE_BENCHMARK)
-      language_benchmark::endFrame();
 #endif
       restoredActivityNeedsRender = false;
     }

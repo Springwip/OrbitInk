@@ -3,6 +3,7 @@
 #include <I18n.h>
 
 #include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <string>
 #include <vector>
@@ -136,7 +137,11 @@ class OptionPopup {
   void setSelectionArrow(const bool enabled) { selectionArrow = enabled; }
 
   // Informational rows keep their normal appearance without dismissing the popup.
-  void setInertOptionIndex(const int index) { inertOptionIndex = index; }
+  // Marks an option as shown normally but not selectable (for example a built-in
+  // entry). Several options can be inert; only the first 32 can be marked.
+  void markOptionInert(const int index) {
+    if (index >= 0 && index < 32) inertOptions |= uint32_t{1} << index;
+  }
 
   void show(const char* titleStr, const std::vector<std::string>& options, int currentIndex,
             std::function<void(int)> onSelect, Note note = Note()) {
@@ -189,7 +194,7 @@ class OptionPopup {
       for (int i = 0; i < static_cast<int>(hitLayout.options.size()); i++) {
         if (contains(hitLayout.options[i], tx, ty)) {
           const int optionIndex = hitLayout.firstOptionIndex + i;
-          if (isDisabled(optionIndex) || optionIndex == inertOptionIndex) break;
+          if (isDisabled(optionIndex) || isInert(optionIndex)) break;
           touchDownOptionIndex = optionIndex;
           touchDownTarget = TouchTarget::Option;
           break;
@@ -237,7 +242,7 @@ class OptionPopup {
       for (int i = 0; i < static_cast<int>(hitLayout.options.size()); i++) {
         if (contains(hitLayout.options[i], tx, ty)) {
           const int optionIndex = hitLayout.firstOptionIndex + i;
-          if (!isDisabled(optionIndex) && optionIndex != inertOptionIndex) {
+          if (!isDisabled(optionIndex) && !isInert(optionIndex)) {
             selectedIndex = optionIndex;
             selectTouchOption(input, requestUpdate);
           }
@@ -524,7 +529,7 @@ class OptionPopup {
   std::vector<Note> optionNotes;
   bool skipPostSelectionUpdate_ = false;
   int primaryOptionIndex = -1;
-  int inertOptionIndex = -1;
+  uint32_t inertOptions = 0;
   int dividerAfterOption = -1;
   bool selectionArrow = false;
   ButtonNavigator buttonNavigator;
@@ -537,7 +542,7 @@ class OptionPopup {
   }
 
   void activate(int currentIndex) {
-    inertOptionIndex = -1;
+    inertOptions = 0;
     optionNotes.clear();
     layoutValid = false;
     firstOptionIndex = -1;
@@ -577,7 +582,7 @@ class OptionPopup {
 
   void activateSelection(MappedInputManager& input, const std::function<void()>& requestUpdate,
                          const bool suppressRelease) {
-    if (selectedIndex == inertOptionIndex) return;
+    if (isInert(selectedIndex)) return;
     active = false;
     suppressSelectionRelease(input, suppressRelease);
     if (onSelectCallback) onSelectCallback(selectedIndex);
@@ -592,7 +597,7 @@ class OptionPopup {
   }
 
   void save(MappedInputManager& input, const std::function<void()>& requestUpdate, const bool suppressRelease) {
-    if (isDisabled(selectedIndex) || selectedIndex == inertOptionIndex) return;
+    if (isDisabled(selectedIndex) || isInert(selectedIndex)) return;
     active = false;
     suppressSelectionRelease(input, suppressRelease);
     if (onSelectCallback) onSelectCallback(selectedIndex);
@@ -628,6 +633,7 @@ class OptionPopup {
     requestUpdate();
   }
 
+  bool isInert(const int index) const { return index >= 0 && index < 32 && (inertOptions >> index) & 1u; }
   bool isDisabled(const int index) const {
     return index >= 0 && index < static_cast<int>(labels().size()) && labels().isDisabled(index);
   }

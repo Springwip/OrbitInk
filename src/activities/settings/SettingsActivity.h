@@ -306,9 +306,8 @@ class SettingsActivity final : public Activity {
   SettingAction parentSubmenu = SettingAction::None;
 
   OptionPopup optionPopup;
-  HeapObject<I18n::Catalog> languageCatalog;
-  I18n::Option pendingLanguage;
-  bool languageRestartRequired = false;
+  // A built-in language picked in the popup, applied on the next loop (_COUNT: none).
+  Language pendingLanguage = Language::_COUNT;
   std::vector<FilenameFontSystem::Family> filenameFontNames;
   char pendingFilenameFont[64] = {};
   bool filenameFontSelectionPending = false;
@@ -350,7 +349,13 @@ class SettingsActivity final : public Activity {
   void openCharacterSpacingPicker();
   void openLanguagePicker();
   void openFilenameFontPicker();
-  void applyLanguage(const I18n::Option& selected);
+  struct BuiltinLanguages {
+    static constexpr size_t CAPACITY = 8;
+    Language items[CAPACITY] = {};
+    size_t count = 0;
+  };
+  static BuiltinLanguages builtinLanguages();
+  void applyLanguage(Language selected);
   void openIdleTimeThresholdPicker();
   void toggleCurrentSetting();
   void openSleepTimeoutPicker();

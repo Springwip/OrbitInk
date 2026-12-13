@@ -87,8 +87,8 @@ bool decodeDigest(const char (&hex)[65], uint8_t (&out)[32]) {
   return std::strlen(hex) == 64 && decodeHex(hex, 64, out, sizeof(out));
 }
 
-const char* verifyWithKey(const char* text, const size_t length, const AssetCatalog::Kind kind,
-                          const uint8_t (&publicKey)[PUBLIC_KEY_BYTES], Envelope& out) {
+const char* verifyWithKey(const char* text, const size_t length, const uint8_t (&publicKey)[PUBLIC_KEY_BYTES],
+                          Envelope& out) {
   out = {};
   if (!text || length > MAX_ENVELOPE_BYTES) return "envelope size";
   const char* cursor = text;
@@ -99,7 +99,7 @@ const char* verifyWithKey(const char* text, const size_t length, const AssetCata
 
   const char* value = nullptr;
   size_t valueLength = 0;
-  const char* kindName = kind == AssetCatalog::Kind::Translation ? "translation" : "hyphenation";
+  constexpr char kindName[] = "hyphenation";
   if (!readField(cursor, end, "kind", value, valueLength) || valueLength != std::strlen(kindName) ||
       std::memcmp(value, kindName, valueLength) != 0)
     return "envelope kind";
@@ -122,13 +122,13 @@ const char* verifyWithKey(const char* text, const size_t length, const AssetCata
   return nullptr;
 }
 
-const char* verify(const char* text, const size_t length, const AssetCatalog::Kind kind, Envelope& out) {
+const char* verify(const char* text, const size_t length, Envelope& out) {
   uint8_t key[PUBLIC_KEY_BYTES];
   if (!parseKey(ASSET_CATALOG_PUBLIC_KEY, key)) return "invalid built-in catalog key";
-  const char* error = verifyWithKey(text, length, kind, key, out);
+  const char* error = verifyWithKey(text, length, key, out);
 #ifdef SIMULATOR
   if (error && parseKey(std::getenv("CROSSINK_SIM_ASSET_CATALOG_KEY"), key))
-    error = verifyWithKey(text, length, kind, key, out);
+    error = verifyWithKey(text, length, key, out);
 #endif
   return error;
 }

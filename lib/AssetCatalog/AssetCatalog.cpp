@@ -41,17 +41,10 @@ bool hyphenationCode(const char* code) {
 bool catalogPath(const Options& options, char* output, size_t capacity) {
   if (!output || !capacity) return false;
   output[0] = '\0';
-  const bool translation = options.expectedKind == Kind::Translation;
-  if (translation && (!options.expectedSource || !options.expectedKeyset || !isHex(options.expectedSource, 64) ||
-                      !isHex(options.expectedKeyset, 64)))
-    return false;
   const char* channel = options.expectedChannel == Channel::Rc ? "rc" : "stable";
-  const int size = translation ? std::snprintf(output, capacity, "catalogs/%s/translation/%s/%s.json", channel,
-                                               options.expectedSource, options.expectedKeyset)
-                               : std::snprintf(output, capacity,
-                                               options.finnishSupplement ? "catalogs/%s/hyphenation/fi.json"
-                                                                         : "catalogs/%s/hyphenation.json",
-                                               channel);
+  const int size = std::snprintf(
+      output, capacity, options.finnishSupplement ? "catalogs/%s/hyphenation/fi.json" : "catalogs/%s/hyphenation.json",
+      channel);
   if (size < 0 || static_cast<size_t>(size) >= capacity) {
     output[0] = '\0';
     return false;
@@ -62,15 +55,10 @@ bool catalogPath(const Options& options, char* output, size_t capacity) {
 Parser::Parser(Catalog& catalog, const Options& options) : catalog_(catalog), options_(options) {
   // Reset in place; avoid a large temporary on the constrained device stack.
   catalog_.count = 0;
-  catalog_.revision[0] = catalog_.source[0] = catalog_.keyset[0] = '\0';
+  catalog_.revision[0] = '\0';
   std::memset(catalog_.noticesSha256, 0, sizeof(catalog_.noticesSha256));
   std::memset(catalog_.sourcesSha256, 0, sizeof(catalog_.sourcesSha256));
-  catalog_.kind = options.expectedKind;
   catalog_.channel = options.expectedChannel;
-  if (options_.expectedKind == Kind::Translation &&
-      (!options_.expectedSource || !options_.expectedKeyset || !isHex(options_.expectedSource, 64) ||
-       !isHex(options_.expectedKeyset, 64) || !options_.supportedTranslation))
-    fail("Missing translation contract");
 }
 bool Parser::fail(const char* reason) {
   if (!error_) error_ = reason;
@@ -301,9 +289,8 @@ bool Parser::punctuation(uint8_t ch) {
 }
 bool Parser::keyComplete(bool entry) {
   if (tokenSize_ > 31) return fail("Field name exceeds byte limit");
-  static constexpr const char* fields[] = {"schema",  "kind",    "channel",  "revision", "format", "requires",
-                                           "notices", "sources", "entries",  "source",   "keyset", "code",
-                                           "bytes",   "sha256",  "previous", "name"};
+  static constexpr const char* fields[] = {"schema",  "kind",    "channel", "revision", "format", "requires", "notices",
+                                           "sources", "entries", "code",    "bytes",    "sha256", "previous"};
   field_ = Invalid;
   for (uint8_t i = entry ? Code : Schema; i < (entry ? Invalid : Code); ++i) {
     if (std::strcmp(token_, fields[i]) == 0) {
@@ -312,8 +299,6 @@ bool Parser::keyComplete(bool entry) {
     }
   }
   if (field_ == Invalid) return fail("Unknown field");
-  if (options_.expectedKind == Kind::Hyphenation && (field_ == Source || field_ == Keyset || field_ == Name))
-    return fail("Translation field in hyphenation catalog");
   uint32_t& fieldsSeen = entry ? entryFields_ : rootFields_;
   const uint32_t bit = 1u << field_;
   if (fieldsSeen & bit) return fail("Duplicate field");
@@ -327,8 +312,7 @@ bool Parser::stringComplete() {
   char* destination = nullptr;
   switch (field_) {
     case KindField:
-      if (std::strcmp(token_, options_.expectedKind == Kind::Hyphenation ? "hyphenation" : "translation") != 0)
-        return fail("Wrong catalog kind");
+      if (std::strcmp(token_, "hyphenation") != 0) return fail("Wrong catalog kind");
       break;
     case ChannelField:
       if (std::strcmp(token_, options_.expectedChannel == Channel::Stable ? "stable" : "rc") != 0)
@@ -344,18 +328,9 @@ bool Parser::stringComplete() {
     case Sources:
       if (std::strcmp(token_, "sources.json") != 0) return fail("Invalid sources path");
       break;
-    case Source:
-      if (std::strcmp(token_, options_.expectedSource) != 0) return fail("Source contract mismatch");
-      destination = catalog_.source;
-      break;
-    case Keyset:
-      if (std::strcmp(token_, options_.expectedKeyset) != 0) return fail("Keyset contract mismatch");
-      destination = catalog_.keyset;
-      break;
     case Code:
       if (!validCode(token_) || sameCode(token_, "en")) return fail("Invalid or built-in code");
-      if (options_.expectedKind == Kind::Hyphenation &&
-          !(options_.finnishSupplement ? std::strcmp(token_, "fi") == 0 : hyphenationCode(token_)))
+      if (!(options_.finnishSupplement ? std::strcmp(token_, "fi") == 0 : hyphenationCode(token_)))
         return fail("Unsupported language code");
       destination = catalog_.entries[catalog_.count].code;
       break;
@@ -364,10 +339,6 @@ bool Parser::stringComplete() {
       if (!isHex(token_, 64)) return fail("Invalid SHA-256");
       destination =
           field_ == Sha256 ? catalog_.entries[catalog_.count].sha256 : catalog_.entries[catalog_.count].previous;
-      break;
-    case Name:
-      if (!tokenSize_) return fail("Empty name");
-      destination = catalog_.entries[catalog_.count].name;
       break;
     default:
       return fail("Unexpected string type");
@@ -396,12 +367,10 @@ bool Parser::numberComplete() {
   return true;
 }
 bool Parser::beginEntry() {
-  const size_t limit = options_.expectedKind == Kind::Hyphenation
-                           ? (options_.finnishSupplement ? 1 : MAX_HYPHENATION_ENTRIES)
-                           : MAX_ENTRIES;
+  const size_t limit = options_.finnishSupplement ? 1 : MAX_HYPHENATION_ENTRIES;
   if (catalog_.count >= limit) return fail("Too many entries");
   auto& entry = catalog_.entries[catalog_.count];
-  entry.code[0] = entry.name[0] = entry.sha256[0] = entry.previous[0] = '\0';
+  entry.code[0] = entry.sha256[0] = entry.previous[0] = '\0';
   entry.bytes = 0;
   entryFields_ = 0;
   state_ = State::EntryKeyOrEnd;
@@ -409,7 +378,6 @@ bool Parser::beginEntry() {
 }
 bool Parser::endEntry() {
   uint32_t required = (1u << Code) | (1u << Bytes) | (1u << Sha256);
-  if (options_.expectedKind == Kind::Translation) required |= 1u << Name;
   if ((entryFields_ & required) != required) return fail("Missing entry field");
   const auto& entry = catalog_.entries[catalog_.count];
   if (std::strcmp(entry.sha256, entry.previous) == 0) return fail("Previous equals current hash");
@@ -422,28 +390,14 @@ bool Parser::endEntry() {
 }
 bool Parser::endRoot() {
   uint32_t required = (1u << (Entries + 1)) - 1;
-  if (options_.expectedKind == Kind::Translation) required |= (1u << Source) | (1u << Keyset);
   if ((rootFields_ & required) != required) return fail("Missing root field");
-  if (options_.expectedKind == Kind::Translation) {
-    // Validate and bound every entry before filtering. Future language additions
-    // must not block downloads for a firmware's existing registry.
-    size_t retained = 0;
-    for (size_t i = 0; i < catalog_.count; ++i) {
-      if (!options_.supportedTranslation(catalog_.entries[i].code, options_.context)) continue;
-      if (retained != i) catalog_.entries[retained] = catalog_.entries[i];
-      ++retained;
-    }
-    catalog_.count = retained;
-  }
   state_ = State::Done;
   return true;
 }
 bool immutableAssetPath(const Metadata& catalog, const Entry& entry, char* output, size_t capacity) {
   if (!output || !capacity) return false;
-  const bool hyphenation = catalog.kind == Kind::Hyphenation;
   const int size =
-      std::snprintf(output, capacity, "snapshots/%s/%s/%s.%s", catalog.revision,
-                    hyphenation ? "hyphenation" : "translation", entry.sha256, hyphenation ? "cphyph" : "yaml");
+      std::snprintf(output, capacity, "snapshots/%s/hyphenation/%s.cphyph", catalog.revision, entry.sha256);
   if (size < 0 || static_cast<size_t>(size) >= capacity) {
     output[0] = '\0';
     return false;

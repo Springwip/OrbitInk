@@ -261,7 +261,7 @@ jobs:
 
   # Interface translations (English, French, European Portuguese): completeness, printf
   # contracts, encoding, residual English, CrossInk mentions, text drawn without tr(),
-  # built-in and pack size limits, then the language cache and pack generator tests.
+  # built-in size limits, then the built-in language and generator tests.
   translations:
     name: Translations
     runs-on: ubuntu-latest
@@ -284,14 +284,9 @@ jobs:
           python3 test/scripts/test_i18n.py
           python3 test/scripts/test_language_asset_publication.py
 
-      - name: Language cache and pack tests
-        # GCC 15 reports a false -Warray-bounds in LanguageCacheTest's undersized-
-        # partition case: the inlined write path it flags is never reached, because
-        # put() refuses a partition smaller than three slots before writing (the test
-        # checks that no mutation happened). Keep it a warning, not an error.
+      - name: Built-in language and generator tests
         run: |
-          cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release \
-            -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"
+          cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release
           cmake --build build/language-cache -j"$(nproc)"
           ctest --test-dir build/language-cache --output-on-failure
 
@@ -317,7 +312,7 @@ jobs:
           sudo apt-get install -y libwolfssl-dev libssl-dev zlib1g-dev pkg-config
 
       - name: Build and run the native test suite
-        # Same GCC 15 false -Warray-bounds as the Translations job's language cache tests.
+        # GCC 15 reports false -Warray-bounds on inlined bounded-write paths; keep them warnings.
         run: |
           cmake -S test -B build/native -DCMAKE_BUILD_TYPE=Release -DORBITINK_REQUIRE_WOLFSSL=ON \
             -DCMAKE_CXX_FLAGS="-Wno-error=array-bounds"

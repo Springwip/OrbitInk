@@ -3,29 +3,25 @@
 #include <cstddef>
 #include <cstdint>
 
-// Wire contract: docs/asset-catalog-contract-v1.md. Portable, allocation-free.
+// Wire contract: docs/asset-catalog-contract-v1.md (hyphenation catalogs only: interface
+// languages are built into the firmware). Portable, allocation-free.
 namespace AssetCatalog {
 constexpr size_t MAX_CATALOG_BYTES = 8192;
 constexpr size_t MAX_CATALOG_PATH = 192;
-constexpr size_t MAX_ENTRIES = 48;
 constexpr size_t MAX_HYPHENATION_ENTRIES = 9;
+constexpr size_t MAX_ENTRIES = MAX_HYPHENATION_ENTRIES;
 constexpr uint32_t MAX_ASSET_BYTES = 262144;
-enum class Kind : uint8_t { Hyphenation, Translation };
 enum class Channel : uint8_t { Stable, Rc };
 struct Entry {
   char code[32] = {};
-  char name[96] = {};
   char sha256[65] = {};
   char previous[65] = {};
   uint32_t bytes = 0;
 };
 // Shared catalog contract retained after selecting one asset.
 struct Metadata {
-  Kind kind = Kind::Hyphenation;
   Channel channel = Channel::Stable;
   char revision[41] = {};
-  char source[65] = {};
-  char keyset[65] = {};
   // This fork: SHA-256 of the snapshot's notices.json and sources.json, from the catalog's
   // verified signature envelope (AssetCatalogSignature). Companion downloads must match.
   // Raw digests: they outlive the released catalog here, within Selection's budget.
@@ -41,16 +37,10 @@ struct Catalog : Metadata {
   size_t count = 0;
 };
 struct Options {
-  Kind expectedKind = Kind::Hyphenation;
   Channel expectedChannel = Channel::Stable;
-  const char* expectedSource = nullptr;
-  const char* expectedKeyset = nullptr;
-  bool (*supportedTranslation)(const char* code, void* context) = nullptr;
-  void* context = nullptr;
   bool finnishSupplement = false;  // Separate URL; old firmware keeps the nine-entry catalog.
 };
 
-// Translation discovery is scoped to the firmware contract; hyphenation stays shared.
 bool catalogPath(const Options& options, char* output, size_t capacity);
 
 // Caller owns catalog and options' pointed-to data for the parser lifetime.
@@ -93,13 +83,10 @@ class Parser {
     Notices,
     Sources,
     Entries,
-    Source,
-    Keyset,
     Code,
     Bytes,
     Sha256,
     Previous,
-    Name,
     Invalid
   };
   Catalog& catalog_;

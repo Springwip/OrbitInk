@@ -17,8 +17,9 @@ struct Reference {
   char sha256[65] = {};
   uint32_t bytes = 0;
 };
+// The index lists hyphenation and translation packs; only the hyphenation map is read
+// (interface languages are built into the firmware), the translation map is skipped.
 struct Options {
-  AssetCatalog::Kind kind;
   const char* code;
   const char* revision;
   bool (*onReference)(const Reference&, void*);

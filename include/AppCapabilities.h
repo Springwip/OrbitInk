@@ -8,10 +8,9 @@
 #error "CROSSINK_APP_CAP_USB_DRIVE must be 0 or 1"
 #endif
 
-// OrbitInk builds English and French into the firmware and has no online language download
-// (docs/development/localization-policy.md). Interface languages from the SD card are not in
-// the firmware either (ORBITINK_SD_UI_LANGUAGES in lib/I18n/I18n.h). Hyphenation pack
-// downloads are a separate feature.
+// OrbitInk builds English and French into the firmware and reads no interface language
+// from the SD card or the network (docs/development/localization-policy.md). Hyphenation
+// pack downloads are a separate feature.
 
 // OrbitInk only builds for touch readers (EEGO A4, Metalio E-Ink 4 Plus): the app
 // has no button-only UI. Native simulator BoardConfig deliberately has no

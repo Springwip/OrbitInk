@@ -21,7 +21,7 @@
 #include "network/HttpDownloader.h"
 #include "util/StringUtils.h"
 
-// This fork's release workflows publish its language and hyphenation packs to
+// This fork's release workflows publish its hyphenation packs to
 // its own GitHub Pages site (scripts/export_pages_language_assets.py); upstream's
 // host only carries packs for upstream's key set. CROSSINK_ASSET_BASE_URL still
 // overrides it at build time. Catalog data cannot select a host or redirect.
@@ -38,23 +38,18 @@
 using AssetDownloadService::Result;
 using AssetDownloadService::Status;
 
-uint32_t AssetDownloadActivity::bootPayload(AssetCatalog::Kind kind, uint8_t languageIndex) {
-  return (kind == AssetCatalog::Kind::Translation ? 0x100U : 0U) | languageIndex;
-}
+uint32_t AssetDownloadActivity::bootPayload(uint8_t languageIndex) { return languageIndex; }
 bool AssetDownloadActivity::validBootPayload(uint32_t payload) {
-  // Only a registry index crosses reboot; never an untrusted path or pointer.
-  if (payload & 0x100U) return payload < 0x200U && (payload & 0xFFU) > 0 && (payload & 0xFFU) < getLanguageCount();
+  // Only a hyphenation registry index crosses reboot; never an untrusted path or pointer.
+  // An interface language payload (bit 8) from an earlier firmware is refused.
   return payload < getLanguageEntries().size;
 }
 AssetDownloadActivity::AssetDownloadActivity(GfxRenderer& renderer, MappedInputManager& input, uint32_t payload)
     : Activity("AssetDownload", renderer, input),
-      kind_((payload & 0x100U) ? AssetCatalog::Kind::Translation : AssetCatalog::Kind::Hyphenation),
       wantedIndex_(payload & 0xFFU),
       endpoints_{ASSET_DOWNLOAD_BASE_URL, ASSET_DOWNLOAD_REDIRECT_BASE_URL},
       catalogEndpoints_{ASSET_CATALOG_BASE_URL, ASSET_DOWNLOAD_REDIRECT_BASE_URL} {}
-StrId AssetDownloadActivity::title() const {
-  return kind_ == AssetCatalog::Kind::Translation ? StrId::STR_DOWNLOAD_LANGUAGES : StrId::STR_HYPHENATION_PACKS;
-}
+StrId AssetDownloadActivity::title() const { return StrId::STR_HYPHENATION_PACKS; }
 void AssetDownloadActivity::onEnter() {
   Activity::onEnter();
   mappedInput.setReaderTouchscreenOverride(true);
@@ -118,8 +113,8 @@ AssetDownloadService::Callbacks AssetDownloadActivity::callbacks() {
 OptionPopup::Note AssetDownloadActivity::busyNote() {
   if (!step_) return OptionPopup::Note(I18N.get(phase_), progress_);
   constexpr uint8_t STEP_COUNT = 3;
-  const StrId payloadName = kind_ == AssetCatalog::Kind::Translation ? StrId::STR_LANGUAGE : StrId::STR_ASSET_STEP_PACK;
-  const StrId names[STEP_COUNT] = {StrId::STR_ASSET_STEP_CATALOG, StrId::STR_ASSET_STEP_LICENSES, payloadName};
+  const StrId names[STEP_COUNT] = {StrId::STR_ASSET_STEP_CATALOG, StrId::STR_ASSET_STEP_LICENSES,
+                                   StrId::STR_ASSET_STEP_PACK};
   std::snprintf(stepLabel_, sizeof(stepLabel_), tr(STR_ASSET_STEP_FORMAT), unsigned(step_), unsigned(STEP_COUNT));
   return OptionPopup::Note(stepLabel_, I18N.get(names[step_ - 1]), I18N.get(phase_), progress_);
 }
@@ -181,16 +176,13 @@ void AssetDownloadActivity::showError(StrId error, Pending next) {
 #endif
   busy_ = false;
   const bool retry = next == Pending::Fetch || next == Pending::Install;
-  const bool decision = retry || next == Pending::Restart;
+  const bool decision = retry;
   const StrId options[] = {decision ? StrId::STR_CANCEL : StrId::STR_OK, retry ? StrId::STR_RETRY : StrId::STR_OK};
   const Pending cancelledNext = Pending::Exit;
   popup_.show(
-      next == Pending::Restart ? error : title(), options, decision ? 2 : 1, 0,
+      title(), options, decision ? 2 : 1, 0,
       [this, next, decision, cancelledNext](int index) { pending_ = decision && index == 0 ? cancelledNext : next; },
-      next == Pending::Restart
-          ? OptionPopup::Note(tr(STR_ASSET_USE), tr(STR_HYPHENATION_APPLY_HINT))
-          : OptionPopup::Note(error == StrId::STR_ASSET_CURRENT ? tr(STR_INSTALLED) : tr(STR_DOWNLOAD),
-                              I18N.get(error)));
+      OptionPopup::Note(error == StrId::STR_ASSET_CURRENT ? tr(STR_INSTALLED) : tr(STR_DOWNLOAD), I18N.get(error)));
   popup_.setCancelCallback([this, next, decision, cancelledNext] { pending_ = decision ? cancelledNext : next; });
   requestUpdate();
 }
@@ -231,7 +223,7 @@ bool AssetDownloadActivity::verifySignature(const char* catalogRelative, const u
     return false;
   }
   AssetCatalogSignature::Envelope envelope;
-  const char* error = AssetCatalogSignature::verify(text.get(), length, kind_, envelope);
+  const char* error = AssetCatalogSignature::verify(text.get(), length, envelope);
   char catalogHash[65];
   for (size_t i = 0; i < sizeof(digest); ++i) std::snprintf(catalogHash + 2 * i, 3, "%02x", digest[i]);
   if (!error && std::strcmp(envelope.catalog, catalogHash) != 0) error = "catalog does not match its signature";
@@ -258,17 +250,10 @@ void AssetDownloadActivity::fetch() {
     return;
   }
   const auto languages = getLanguageEntries();
-  const bool translation = kind_ == AssetCatalog::Kind::Translation;
-  const char* wanted = translation
-                           ? (wantedIndex_ < getLanguageCount() ? LANGUAGE_CODES[wantedIndex_] : nullptr)
-                           : (wantedIndex_ < languages.size ? languages.data[wantedIndex_].primaryTag : nullptr);
+  const char* wanted = wantedIndex_ < languages.size ? languages.data[wantedIndex_].primaryTag : nullptr;
   AssetCatalog::Options parserOptions;
-  parserOptions.finnishSupplement = !translation && wanted && std::strcmp(wanted, "fi") == 0;
-  parserOptions.expectedKind = kind_;
+  parserOptions.finnishSupplement = wanted && std::strcmp(wanted, "fi") == 0;
   parserOptions.expectedChannel = AssetDownloadService::channelForVersion(AppVersion::version());
-  parserOptions.expectedSource = I18n::sourceContract();
-  parserOptions.expectedKeyset = I18n::keysetContract();
-  parserOptions.supportedTranslation = [](const char* code, void*) { return I18n::supportedDownload(code); };
   // Parser scratch is bounded but larger than the preferred stack budget.
   // It is released before any payload transfer or source validation.
   auto parser = makeUniqueNoThrow<AssetCatalog::Parser>(*catalog, parserOptions);
@@ -353,7 +338,7 @@ void AssetDownloadActivity::confirmOverwrite() {
 void AssetDownloadActivity::installSelected() {
   step_ = 0;  // Local SD check only; no transfer.
   showBusy(StrId::STR_ASSET_VERIFYING);
-  const auto result = AssetDownloadService::discover(kind_, selection_.entry, source_, callbacks());
+  const auto result = AssetDownloadService::discover(selection_.entry, source_, callbacks());
   busy_ = false;
   if (cancelled_) {
     pending_ = Pending::Exit;
@@ -395,15 +380,11 @@ void AssetDownloadActivity::download() {
   pending_ = Pending::Activate;  // Install flow: no separate activation choice.
 }
 void AssetDownloadActivity::activate() {
-  if (restartRequired_) {
-    showError(StrId::STR_LANGUAGE_SAVE_FAILED, Pending::Restart);
-    return;
-  }
   // Recheck the local source before activation; download never selects it.
   step_ = 0;
   showBusy(StrId::STR_ASSET_VERIFYING);
   const auto& entry = selection_.entry;
-  const auto found = AssetDownloadService::discover(kind_, entry, source_, callbacks());
+  const auto found = AssetDownloadService::discover(entry, source_, callbacks());
   busy_ = false;
   if (cancelled_) {
     pending_ = Pending::Exit;
@@ -422,49 +403,19 @@ void AssetDownloadActivity::activate() {
   RenderLock lock(*this);
   popup_.clear();
   GUI.drawPopup(renderer, tr(STR_ASSET_INSTALLING));
-  if (kind_ == AssetCatalog::Kind::Hyphenation) {
-    const auto result = HyphenationPackStore::install(entry.code);
-    if (result == hyphenation_pack::Result::Ok) {
-      silentRestart();
-      return;
-    }
-    if (result == hyphenation_pack::Result::Unchanged) {
-      lock.unlock();
-      showError(StrId::STR_ASSET_CURRENT, Pending::Exit);
-      return;
-    }
-    LOG_ERR("ASSET", "Activation: %s", hyphenation_pack::resultName(result));
-  } else {
-    // Same prepare/save/rollback contract as Settings' offline language picker.
-    language_cache::Installed installed;
-    const auto result = I18N.prepare(source_.path, installed);
-    if (result == language_cache::Result::Unchanged) {
-      lock.unlock();
-      showError(StrId::STR_ASSET_CURRENT, Pending::Exit);
-      return;
-    }
-    if (result == language_cache::Result::Ok) {
-      restartRequired_ = true;
-      char previousCode[sizeof(SETTINGS.languageCode)];
-      std::strcpy(previousCode, SETTINGS.languageCode);
-      const auto previousGeneration = SETTINGS.languageCacheGeneration;
-      std::strcpy(SETTINGS.languageCode, installed.metadata.code);
-      SETTINGS.languageCacheGeneration = installed.generation;
-      if (SETTINGS.saveToFile()) {
-        silentRestart();
-        return;
-      }
-      std::strcpy(SETTINGS.languageCode, previousCode);
-      SETTINGS.languageCacheGeneration = previousGeneration;
-      LOG_ERR("ASSET", "Cannot save language selection");
-    } else
-      LOG_ERR("ASSET", "Activation: %s", language_cache::resultName(result));
+  const auto result = HyphenationPackStore::install(entry.code);
+  if (result == hyphenation_pack::Result::Ok) {
+    silentRestart();
+    return;
   }
+  if (result == hyphenation_pack::Result::Unchanged) {
+    lock.unlock();
+    showError(StrId::STR_ASSET_CURRENT, Pending::Exit);
+    return;
+  }
+  LOG_ERR("ASSET", "Activation: %s", hyphenation_pack::resultName(result));
   lock.unlock();
-  showError(restartRequired_                           ? StrId::STR_LANGUAGE_SAVE_FAILED
-            : kind_ == AssetCatalog::Kind::Hyphenation ? StrId::STR_HYPHENATION_FAILED
-                                                       : StrId::STR_LANGUAGE_INSTALL_FAILED,
-            restartRequired_ ? Pending::Restart : Pending::Install);
+  showError(StrId::STR_HYPHENATION_FAILED, Pending::Install);
 }
 void AssetDownloadActivity::loop() {
   const auto pending = pending_;
@@ -485,11 +436,6 @@ void AssetDownloadActivity::loop() {
     case Pending::Activate:
       activate();
       return;
-    case Pending::Restart: {
-      RenderLock lock(*this);
-      silentRestart();
-      return;
-    }
     case Pending::Exit:
       onGoHome();
       return;

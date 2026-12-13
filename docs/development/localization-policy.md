@@ -26,12 +26,11 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   EEGO A4, French costs about 33 KB of application flash. It uses no RAM, because the
   tables are read from flash.
 - **No SD-card translations.** Since 12 December 2026 (flash study P10) the firmware
-  does not read interface translations from the SD card: `ORBITINK_SD_UI_LANGUAGES = 0`
-  in `lib/I18n/I18n.h` leaves the installer, its key table and its 3 KB lookup index
-  out of the firmware (about 47 KB of flash). A YAML file in `/.crossink/languages/` is
-  ignored, and **Language** lists English and French only. To try a wording, change
-  the YAML source and rebuild. The installer's code and native tests stay in the
-  repository, built with the value 1. The release ZIP `orbitink-languages-<version>.zip`
+  does not read interface translations from the SD card, and since 13 December 2026
+  the SD-language engine (`lib/LanguageCache`, the installer and its tests) is gone
+  from the repository. A YAML file in `/.crossink/languages/` is ignored, and
+  **Language** lists English and French only. To try a wording, change the YAML
+  source and rebuild. The release ZIP `orbitink-languages-<version>.zip`
   still carries the French file and the editor template for translators, and the
   hyphenation packs. The two 64 KB language slots of the resource partition are no
   longer written; the partition table is unchanged.
@@ -113,14 +112,10 @@ adds or changes text.
 
 ## Future option: online language packs
 
-The download mechanism is kept in the code, but its screens (Download Languages and
-the What's New update offer) were removed in 0.1.0-beta.2. To offer online packs again,
-OrbitInk would need its own catalog signing key (public half in
-`src/network/AssetCatalogSignature.cpp`, private half in the `ASSET_CATALOG_SIGNING_KEY`
-secret), a GitHub Pages site for `gh-pages`, `ASSET_DOWNLOAD_BASE_URL` pointing to it,
-`ORBITINK_SD_UI_LANGUAGES = 1`, and those screens back. The manual simulator check
-`run_simulator_smoke_test.py --asset-downloads` drives a German pack and must move to
-French first. This is not planned while English and French are built in.
+Not planned while English and French are built in. The engine that installed
+interface languages from the SD card or the network was removed on 13 December 2026
+(it is in the history before that date). Bringing it back would also need OrbitInk's
+own catalog signing key and publication site.
 
 ## Web portal
 

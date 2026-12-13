@@ -4,12 +4,6 @@ if(CMAKE_SOURCE_DIR STREQUAL CMAKE_CURRENT_SOURCE_DIR)
   set(REPO_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../..")
   enable_testing()
 endif()
-add_executable(LanguageCacheTest LanguageCacheTest.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp)
-target_include_directories(LanguageCacheTest PRIVATE ${REPO_ROOT}/lib/LanguageCache ${REPO_ROOT}/lib/Memory)
-target_compile_features(LanguageCacheTest PRIVATE cxx_std_20)
-target_compile_options(LanguageCacheTest PRIVATE -Wall -Wextra -Werror)
-add_test(NAME LanguageCacheTest COMMAND LanguageCacheTest)
-
 add_executable(FlashReadOnlyTest FlashReadOnlyTest.cpp
   ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
 target_include_directories(FlashReadOnlyTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
@@ -35,21 +29,6 @@ add_custom_command(OUTPUT ${LANGUAGE_GENERATED}/I18nKeys.h ${LANGUAGE_GENERATED}
   WORKING_DIRECTORY ${REPO_ROOT} VERBATIM)
 add_custom_target(LanguageTestSchema DEPENDS ${LANGUAGE_GENERATED}/I18nKeys.h
   ${LANGUAGE_GENERATED}/I18nStrings.h ${LANGUAGE_GENERATED}/I18nStrings.cpp)
-add_executable(I18nIntegrationTool I18nIntegrationTool.cpp
-  ${REPO_ROOT}/lib/I18n/I18n.cpp ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp ${LANGUAGE_GENERATED}/I18nStrings.cpp
-  ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp
-  ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
-add_dependencies(I18nIntegrationTool LanguageTestSchema)
-target_include_directories(I18nIntegrationTool PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
-  ${LANGUAGE_GENERATED} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
-  ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
-# The SD-card language installer is not in the OrbitInk firmware (I18n.h); its tests build it.
-target_compile_definitions(I18nIntegrationTool PRIVATE SIMULATOR ORBITINK_SD_UI_LANGUAGES=1 CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BACKEND_PSRAM)
-target_compile_features(I18nIntegrationTool PRIVATE cxx_std_20)
-target_compile_options(I18nIntegrationTool PRIVATE -Wall -Wextra -Werror)
-add_test(NAME I18nIntegrationTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/integration_test.py
-  $<TARGET_FILE:I18nIntegrationTool> ${REPO_ROOT})
-
 add_executable(LanguageSettingsAtomicTest AtomicFileTest.cpp ${REPO_ROOT}/lib/Serialization/AtomicFile.cpp)
 target_include_directories(LanguageSettingsAtomicTest PRIVATE ${REPO_ROOT}/lib/Serialization)
 target_compile_features(LanguageSettingsAtomicTest PRIVATE cxx_std_20)
@@ -58,16 +37,6 @@ add_test(NAME LanguageSettingsAtomicTest COMMAND LanguageSettingsAtomicTest)
 add_test(NAME LanguageGeneratorTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/generator_test.py ${REPO_ROOT})
 add_test(NAME LanguageBuiltinTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/builtin_test.py ${REPO_ROOT})
 add_test(NAME I18nTranslationTest COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_i18n.py)
-
-add_executable(LanguageAllocationTest LanguageAllocationTest.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp)
-add_dependencies(LanguageAllocationTest LanguageTestSchema)
-target_include_directories(LanguageAllocationTest PRIVATE ${REPO_ROOT}/test/memory_policy/stubs
-  ${LANGUAGE_GENERATED} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/HalFlashPartition
-  ${REPO_ROOT}/lib/LanguageCache ${REPO_ROOT}/lib/Memory)
-target_compile_definitions(LanguageAllocationTest PRIVATE ARDUINO_ARCH_ESP32 CROSSINK_MEMORY_TEST)
-target_compile_features(LanguageAllocationTest PRIVATE cxx_std_20)
-target_compile_options(LanguageAllocationTest PRIVATE -Wall -Wextra -Werror -fno-exceptions -UNDEBUG)
-add_test(NAME LanguageAllocationTest COMMAND LanguageAllocationTest)
 
 add_test(NAME LanguageTemplateTest COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/language_template_test.py ${REPO_ROOT})
 
@@ -86,31 +55,25 @@ add_custom_target(LanguageTestSchemaFr DEPENDS ${LANGUAGE_GENERATED_FR}/I18nKeys
   ${LANGUAGE_GENERATED_FR}/I18nStrings.h ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp)
 find_package(Threads REQUIRED)
 add_executable(I18nScopedLanguageTest I18nScopedLanguageTest.cpp
-  ${REPO_ROOT}/lib/I18n/I18n.cpp ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp
-  ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp
-  ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
+  ${REPO_ROOT}/lib/I18n/I18n.cpp ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp)
 add_dependencies(I18nScopedLanguageTest LanguageTestSchemaFr)
 target_include_directories(I18nScopedLanguageTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
-  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
-  ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
-target_compile_definitions(I18nScopedLanguageTest PRIVATE SIMULATOR CROSSINK_ASSET_CACHE_TEST_PSRAM CROSSINK_LANGUAGE_BACKEND_PSRAM)
+  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n)
+target_compile_definitions(I18nScopedLanguageTest PRIVATE SIMULATOR)
 target_compile_features(I18nScopedLanguageTest PRIVATE cxx_std_20)
 target_compile_options(I18nScopedLanguageTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 target_link_libraries(I18nScopedLanguageTest PRIVATE Threads::Threads)
 add_test(NAME I18nScopedLanguageTest COMMAND I18nScopedLanguageTest)
 
-# Firmware configuration: built-in languages only, SD-card YAML files ignored.
+# Built-in languages only: a code that is not built in (an SD install by an earlier firmware) starts in English.
 add_executable(I18nBuiltinOnlyTest I18nBuiltinOnlyTest.cpp
-  ${REPO_ROOT}/lib/I18n/I18n.cpp ${REPO_ROOT}/lib/AssetCacheStorage/AssetCacheStorage.cpp
-  ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp ${REPO_ROOT}/lib/LanguageCache/LanguageCache.cpp
-  ${REPO_ROOT}/lib/HalFlashPartition/HalFlashPartition.cpp)
+  ${REPO_ROOT}/lib/I18n/I18n.cpp ${LANGUAGE_GENERATED_FR}/I18nStrings.cpp)
 add_dependencies(I18nBuiltinOnlyTest LanguageTestSchemaFr)
 target_include_directories(I18nBuiltinOnlyTest PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/stubs
-  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n ${REPO_ROOT}/lib/LanguageCache
-  ${REPO_ROOT}/lib/HalFlashPartition ${REPO_ROOT}/lib/AssetCacheStorage ${REPO_ROOT}/lib/Memory)
+  ${LANGUAGE_GENERATED_FR} ${REPO_ROOT}/lib/I18n)
 target_compile_definitions(I18nBuiltinOnlyTest PRIVATE SIMULATOR)
 target_compile_features(I18nBuiltinOnlyTest PRIVATE cxx_std_20)
 target_compile_options(I18nBuiltinOnlyTest PRIVATE -Wall -Wextra -Werror -UNDEBUG)
 add_test(NAME I18nBuiltinOnlyEnglishTest COMMAND I18nBuiltinOnlyTest EN EN)
 add_test(NAME I18nBuiltinOnlyFrenchTest COMMAND I18nBuiltinOnlyTest FR FR)
-add_test(NAME I18nBuiltinOnlyInstalledGermanTest COMMAND I18nBuiltinOnlyTest DE EN)
+add_test(NAME I18nBuiltinOnlyNotBuiltInTest COMMAND I18nBuiltinOnlyTest DE EN)

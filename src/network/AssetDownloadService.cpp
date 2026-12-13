@@ -3,8 +3,6 @@
 #include <Arduino.h>
 #include <FilePublication.h>
 #include <HalStorage.h>
-#include <I18n.h>
-#include <LanguageCache.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <mbedtls/sha256.h>
@@ -40,14 +38,11 @@ struct Workspace {
   char url[MAX_URL];
   Source source;
   Source original;
-  language_cache::Metadata metadata;
-  std::optional<language_cache::Inspector> inspector;
   const AssetCatalog::Metadata* catalog = nullptr;
   const AssetCatalog::Entry* entry = nullptr;
   Callbacks callbacks;
   Result validationResult = Result::Invalid;
   uint32_t lastPoll = 0;
-  size_t discoverableSources = 0;
 };
 static_assert(sizeof(Workspace) <= 3072, "Asset operation scratch budget exceeded");
 Result failure(Result result) {
@@ -78,14 +73,22 @@ bool endsFold(const char* value, const char* suffix) {
 bool safeName(const char* value) {
   return *value && !std::strchr(value, '/') && !std::strchr(value, '\\') && !std::strstr(value, "..");
 }
-bool canonicalPath(AssetCatalog::Kind kind, const char* code, char* path, size_t size) {
-  if (!language_cache::validCode(code)) return false;
-  const int n = kind == AssetCatalog::Kind::Translation
-                    ? std::snprintf(path, size, "%s/%s.yaml", language_cache::DIRECTORY, code)
-                    : std::snprintf(path, size, "%s/hyph-%s.cphyph", HyphenationPackStore::DIRECTORY, code);
+bool letter(char c) { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z'); }
+// A pack code becomes part of an SD path: a letter, then letters, digits, '-' or '_'.
+bool validCode(const char* code) {
+  const size_t n = std::strlen(code);
+  if (!n || n >= 32 || !letter(code[0])) return false;
+  for (size_t i = 0; i < n; ++i)
+    if (!letter(code[i]) && !(code[i] >= '0' && code[i] <= '9') && code[i] != '-' && code[i] != '_') return false;
+  return true;
+}
+// Finder copies these metadata companions alongside SD files. They are not payloads.
+bool isAppleDoubleFile(const char* filename) { return filename[0] == '.' && filename[1] == '_'; }
+bool canonicalPath(const char* code, char* path, size_t size) {
+  if (!validCode(code)) return false;
+  const int n = std::snprintf(path, size, "%s/hyph-%s.cphyph", HyphenationPackStore::DIRECTORY, code);
   return n > 0 && size_t(n) < size;
 }
-int readInput(void* context, void* bytes, size_t count) { return static_cast<FsFile*>(context)->read(bytes, count); }
 Result hashFile(const char* path, char* hex, Workspace& work, size_t expected = 0) {
   FsFile file;
   if (!Storage.openFileForRead("ASSET", path, file)) return failure(Result::Io);
@@ -120,16 +123,14 @@ Result hashFile(const char* path, char* hex, Workspace& work, size_t expected = 
   hex[64] = 0;
   return Result::Ok;
 }
-Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& source, Workspace& work) {
+Result scan(const AssetCatalog::Entry& entry, Source& source, Workspace& work) {
   source = {};
-  work.discoverableSources = 0;
-  if (!canonicalPath(kind, entry.code, work.canonical, sizeof(work.canonical))) {
+  if (!canonicalPath(entry.code, work.canonical, sizeof(work.canonical))) {
     LOG_ERR("ASSET", "SD check failed: invalid destination code=%s", entry.code);
     return failure(Result::Invalid);
   }
   std::strcpy(source.path, work.canonical);
-  const char* directoryPath =
-      kind == AssetCatalog::Kind::Translation ? language_cache::DIRECTORY : HyphenationPackStore::DIRECTORY;
+  const char* directoryPath = HyphenationPackStore::DIRECTORY;
   LOG_DBG("ASSET", "SD check start: code=%s dir=%s target=%s", entry.code, directoryPath, work.canonical);
   if (!Storage.exists(directoryPath)) {
     LOG_DBG("ASSET", "SD check complete: code=%s directory missing; new download", entry.code);
@@ -140,12 +141,6 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
     LOG_ERR("ASSET", "SD check failed: cannot open directory=%s code=%s", directoryPath, entry.code);
     directory.close();
     return failure(Result::Io);
-  }
-  if (kind == AssetCatalog::Kind::Translation && !work.inspector) work.inspector.emplace();
-  if (work.inspector && !work.inspector->available()) {
-    LOG_ERR("ASSET", "SD check failed: metadata workspace allocation code=%s", entry.code);
-    directory.close();
-    return failure(Result::Memory);
   }
   Result result = Result::Ok;
   size_t found = 0, sources = 0, count = 0;
@@ -176,7 +171,7 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
     work.filename[0] = '\0';
     const size_t length = file.getName(work.filename, sizeof(work.filename));
     work.filename[sizeof(work.filename) - 1] = '\0';
-    const bool metadataFile = language_cache::isAppleDoubleFile(work.filename);
+    const bool metadataFile = isAppleDoubleFile(work.filename);
     if (!length || length >= sizeof(work.filename) - 1 || (!metadataFile && !safeName(work.filename))) {
       LOG_ERR("ASSET", "SD filename rejected: name=%s", work.filename);
       LOG_ERR("ASSET", "SD filename reason=%s length=%u dir=%s",
@@ -196,18 +191,12 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
     LOG_DBG("ASSET", "SD entry: path=%s/%s bytes=%llu position=%llu directory=%u", directoryPath, work.filename,
             file.isDirectory() ? 0ULL : static_cast<unsigned long long>(file.fileSize64()),
             file.isDirectory() ? 0ULL : static_cast<unsigned long long>(file.position()), unsigned(file.isDirectory()));
-    // Match I18n::discover exactly for the publication source-count preflight:
-    // directories, long names, sidecars and uppercase extensions are excluded.
-    if (kind == AssetCatalog::Kind::Translation && !file.isDirectory() && length >= 6 && length < 127 &&
-        std::strcmp(work.filename + length - 5, ".yaml") == 0)
-      ++work.discoverableSources;
     // .old is visible only to transaction recovery, never an installable source.
     // Include an orphan .old under its logical destination so manual filenames
     // remain recoverable after power loss between the two renames.
     const bool backup = endsFold(work.filename, ".old");
     if (backup) work.filename[length - 4] = 0;
-    const char* extension = kind == AssetCatalog::Kind::Translation ? ".yaml" : ".cphyph";
-    if (!endsFold(work.filename, extension)) {
+    if (!endsFold(work.filename, ".cphyph")) {
       file.close();
       continue;
     }
@@ -223,10 +212,8 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
       continue;
     }
     ++sources;
-    if ((kind == AssetCatalog::Kind::Translation && work.discoverableSources > I18n::Catalog::MAX_SOURCE_FILES) ||
-        (kind == AssetCatalog::Kind::Hyphenation && sources > MAX_SOURCES)) {
-      LOG_ERR("ASSET", "SD check failed: source count limit dir=%s count=%u", directoryPath,
-              unsigned(kind == AssetCatalog::Kind::Translation ? work.discoverableSources : sources));
+    if (sources > MAX_SOURCES) {
+      LOG_ERR("ASSET", "SD check failed: source count limit dir=%s count=%u", directoryPath, unsigned(sources));
       file.close();
       result = Result::Invalid;
       break;
@@ -236,38 +223,6 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
     if (file.isDirectory()) {
       if (canonical) {
         LOG_ERR("ASSET", "SD check failed: destination is a directory path=%s", work.candidate);
-        result = Result::Collision;
-      }
-    } else if (kind == AssetCatalog::Kind::Translation) {
-      language_cache::InspectionDiagnostic diagnostic;
-      const auto bytes = file.fileSize64();
-      const auto inspected = bytes <= MAX_PAYLOAD
-                                 ? work.inspector->inspect({&file, readInput}, work.metadata, &diagnostic)
-                                 : language_cache::Result::TooLarge;
-      if (inspected != language_cache::Result::Ok) {
-        LOG_ERR("ASSET", "SD metadata rejected: path=%s%s", work.candidate, backup ? ".old" : "");
-        LOG_ERR("ASSET", "SD metadata details: selected=%s bytes=%llu canonical=%u result=%s", entry.code,
-                static_cast<unsigned long long>(bytes), unsigned(canonical), language_cache::resultName(inspected));
-        LOG_ERR("ASSET", "SD metadata reason=%s line=%u offset=%u",
-                bytes > MAX_PAYLOAD ? "source exceeds byte limit"
-                : diagnostic.reason ? diagnostic.reason
-                                    : "unknown",
-                unsigned(diagnostic.line), unsigned(diagnostic.offset));
-      } else
-        LOG_DBG("ASSET", "SD metadata accepted: path=%s%s code=%s selected=%s", work.candidate, backup ? ".old" : "",
-                work.metadata.code, entry.code);
-      // Unknown identity cannot safely coexist with a new same-code source.
-      if (inspected == language_cache::Result::Io)
-        result = Result::Io;
-      else if (inspected == language_cache::Result::Memory)
-        result = Result::Memory;
-      else if (inspected != language_cache::Result::Ok && !canonical)
-        result = Result::Invalid;
-      sameCode = inspected == language_cache::Result::Ok && equalFold(work.metadata.code, entry.code);
-      if ((sameCode && std::strcmp(work.metadata.code, entry.code)) ||
-          (canonical && inspected == language_cache::Result::Ok && !sameCode)) {
-        LOG_ERR("ASSET", "SD check failed: language identity collision path=%s file_code=%s selected=%s",
-                work.candidate, work.metadata.code, entry.code);
         result = Result::Collision;
       }
     } else {
@@ -284,8 +239,7 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
     }
     if (result != Result::Ok) break;
     if (!canonical && !sameCode) continue;
-    if ((canonical && std::strcmp(work.candidate, work.canonical)) ||
-        (kind == AssetCatalog::Kind::Hyphenation && !canonical) || ++found > 1) {
+    if ((canonical && std::strcmp(work.candidate, work.canonical)) || !canonical || ++found > 1) {
       LOG_ERR("ASSET", "SD check failed: source collision path=%s target=%s matches=%u", work.candidate, work.canonical,
               unsigned(found));
       result = Result::Collision;
@@ -333,44 +287,6 @@ Result scan(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& s
                                                                                    : Status::Different;
   return Result::Ok;
 }
-Result sourceCountCapacity(const Workspace& work) {
-  if (work.catalog->kind != AssetCatalog::Kind::Translation) return Result::Ok;
-  const char* filename = std::strrchr(work.source.path, '/');
-  if (!filename) return failure(Result::Invalid);
-  ++filename;
-  const size_t length = std::strlen(filename);
-  // Do not publish into a manual filename that the installer cannot discover.
-  if (length < 6 || length >= 127 || std::strcmp(filename + length - 5, ".yaml")) return failure(Result::Invalid);
-  const size_t projected = work.discoverableSources + (Storage.exists(work.source.path) ? 0 : 1);
-  return projected <= I18n::Catalog::MAX_SOURCE_FILES ? Result::Ok : failure(Result::Invalid);
-}
-Result translationCapacity(const std::string& partial, Workspace& work) {
-  if (work.catalog->kind != AssetCatalog::Kind::Translation) return Result::Ok;
-  FsFile file;
-  if (!Storage.openFileForRead("ASSET", partial.c_str(), file)) return failure(Result::Io);
-  // Full validation already succeeded; read the actual payload's display name,
-  // not the catalog label, for the installer's text-arena projection.
-  if (!work.inspector) work.inspector.emplace();
-  const auto inspected = work.inspector->inspect({&file, readInput}, work.metadata);
-  const bool closed = file.close();
-  if (!closed || inspected == language_cache::Result::Io) return failure(Result::Io);
-  if (inspected != language_cache::Result::Ok)
-    return failure(inspected == language_cache::Result::Memory ? Result::Memory : Result::Invalid);
-  // Reuse the installer's exact built-in/cached/duplicate accounting. This
-  // temporary <3KiB catalog cannot live on the task stack. Release our metadata
-  // parser first so discovery's Inspector replaces, rather than doubles, it.
-  work.inspector.reset();
-  auto projected = makeUniqueNoThrow<I18n::Catalog>();
-  if (!projected) return failure(Result::Memory);
-  const I18n::SourceProjection projection{work.source.path, &work.metadata};
-  const auto result = I18N.discover(*projected, &work, continueWork, &projection);
-  if (cancelled(work.callbacks)) return failure(Result::Cancelled);
-  if (result == language_cache::Result::Ok) return Result::Ok;
-  return failure(result == language_cache::Result::Memory      ? Result::Memory
-                 : result == language_cache::Result::Io        ? Result::Io
-                 : result == language_cache::Result::Cancelled ? Result::Cancelled
-                                                               : Result::Invalid);
-}
 bool validate(const std::string& path, void* context) {
   auto& work = *static_cast<Workspace*>(context);
   if (work.callbacks.verifying) work.callbacks.verifying(work.callbacks.context);
@@ -381,28 +297,21 @@ bool validate(const std::string& path, void* context) {
     return false;
   }
   // hashFile closes before either full-format reader reopens this same file.
-  const bool valid = work.catalog->kind == AssetCatalog::Kind::Translation
-                         ? I18N.validateSource(path.c_str(), work.entry->code, work.catalog->source,
-                                               work.catalog->keyset, &work, continueWork) == language_cache::Result::Ok
-                         : HyphenationPackStore::validateSource(path.c_str(), work.entry->code, &work, continueWork) ==
-                               hyphenation_pack::Result::Ok;
+  const bool valid = HyphenationPackStore::validateSource(path.c_str(), work.entry->code, &work, continueWork) ==
+                     hyphenation_pack::Result::Ok;
   work.validationResult = valid ? Result::Ok : cancelled(work.callbacks) ? Result::Cancelled : Result::Invalid;
   if (!valid) {
     failure(work.validationResult);
     return false;
   }
-  work.validationResult = translationCapacity(path, work);
-  if (work.validationResult != Result::Ok) return false;
   // Recheck identity and bytes immediately before publication. A concurrent SD
   // writer must not silently turn an approved replacement into data loss.
-  work.validationResult = scan(work.catalog->kind, *work.entry, work.source, work);
+  work.validationResult = scan(*work.entry, work.source, work);
   if (work.validationResult != Result::Ok) return false;
   if (std::strcmp(work.source.path, work.original.path) || std::strcmp(work.source.sha256, work.original.sha256)) {
     work.validationResult = failure(Result::Collision);
     return false;
   }
-  work.validationResult = sourceCountCapacity(work);
-  if (work.validationResult != Result::Ok) return false;
   return true;
 }
 bool cleanHttps(std::string_view value) {
@@ -439,11 +348,11 @@ bool buildUrl(const Endpoints& endpoints, const char* relative, char* out, size_
   const int n = std::snprintf(out, capacity, "%s%s", endpoints.base, relative);
   return n > 0 && size_t(n) < capacity && allowUrl(out, const_cast<Endpoints*>(&endpoints));
 }
-Result discover(AssetCatalog::Kind kind, const AssetCatalog::Entry& entry, Source& source, const Callbacks& callbacks) {
+Result discover(const AssetCatalog::Entry& entry, Source& source, const Callbacks& callbacks) {
   auto work = makeUniqueNoThrow<Workspace>();
   if (!work) return failure(Result::Memory);
   work->callbacks = callbacks;
-  return scan(kind, entry, source, *work);
+  return scan(entry, source, *work);
 }
 Result download(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry& entry, const Endpoints& endpoints,
                 bool overwriteApproved, const Callbacks& callbacks) {
@@ -458,17 +367,13 @@ Result download(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry
       !AssetCatalog::immutableAssetPath(catalog, entry, work->relative, sizeof(work->relative)) ||
       !buildUrl(endpoints, work->relative, work->url, sizeof(work->url)))
     return failure(Result::Unavailable);
-  auto result = scan(catalog.kind, entry, work->source, *work);
+  auto result = scan(entry, work->source, *work);
   if (result != Result::Ok) return result;
   if (!FilePublication::recover()) return failure(Result::Io);
-  result = scan(catalog.kind, entry, work->source, *work);
-  if (result != Result::Ok) return result;
-  result = sourceCountCapacity(*work);
+  result = scan(entry, work->source, *work);
   if (result != Result::Ok) return result;
   if (work->source.status == Status::Different && !overwriteApproved) return Result::OverwriteRequired;
-  const char* directory =
-      catalog.kind == AssetCatalog::Kind::Translation ? language_cache::DIRECTORY : HyphenationPackStore::DIRECTORY;
-  if (!Storage.ensureDirectoryExists(directory)) return failure(Result::Io);
+  if (!Storage.ensureDirectoryExists(HyphenationPackStore::DIRECTORY)) return failure(Result::Io);
   // Only this bounded identity snapshot (<256 bytes) must survive licenses.
   // Release the ~3 KiB payload scratch and its parser before companion TLS.
   const Source original = work->source;

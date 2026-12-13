@@ -846,105 +846,59 @@ void SettingsActivity::openFilenameFontPicker() {
 void SettingsActivity::openLanguagePicker() {
   RenderLock lock(*this);
   optionPopup.clear();
-  languageCatalog.reset();
-  // Fixed <3 KiB catalog, cold-path only. A failed allocation still offers
-  // English and the active cache without constructing any owning label list.
-  languageCatalog.init(MemoryPool::None);
-  const auto status = languageCatalog ? I18N.discover(*languageCatalog.get()) : language_cache::Result::Memory;
-  const bool cached = std::strcmp(I18N.getCode(), "EN") != 0;
-  int currentIndex = cached ? 1 : 0;
-  OptionLabels labels;
-  bool duplicates = false;
-  if (status == language_cache::Result::Ok) {
-    for (size_t i = 0; i < languageCatalog->count; ++i) {
-      if (std::strcmp(languageCatalog->code(i), I18N.getCode()) == 0) currentIndex = static_cast<int>(i);
-      duplicates = duplicates || languageCatalog->disabled(i);
-    }
-    labels = OptionLabels(
-        languageCatalog.get(), languageCatalog->count,
-        [](const void* owner, size_t i) { return static_cast<const I18n::Catalog*>(owner)->name(i); },
-        [](const void* owner, size_t i) { return static_cast<const I18n::Catalog*>(owner)->disabled(i); });
-  } else {
-    LOG_ERR("LANG", "Language picker: %s", language_cache::resultName(status));
-    languageCatalog.reset();
-    labels =
-        OptionLabels(nullptr, cached ? 2 : 1, [](const void*, size_t i) { return i ? I18N.getName() : "English"; });
-  }
-  const char* note = status == language_cache::Result::Ok
-                         ? (duplicates ? tr(STR_LANGUAGE_DUPLICATE) : tr(STR_LANGUAGE_APPLY_HINT))
-                     : status == language_cache::Result::Memory   ? tr(STR_MEMORY_ERROR)
-                     : status == language_cache::Result::TooLarge ? tr(STR_LANGUAGE_CATALOG_LIMIT)
-                                                                  : tr(STR_LANGUAGE_IO_ERROR);
-  optionPopup.showBorrowed(
-      StrId::STR_LANGUAGE, labels, currentIndex,
+  // The languages built into the firmware, in table order (English first).
+  int currentIndex = 0;
+  const auto languages = builtinLanguages();
+  for (size_t i = 0; i < languages.count; ++i)
+    if (languages.items[i] == I18N.getLanguage()) currentIndex = static_cast<int>(i);
+  std::vector<std::string> names;
+  names.reserve(languages.count);
+  for (size_t i = 0; i < languages.count; ++i) names.emplace_back(I18N.getLanguageName(languages.items[i]));
+  optionPopup.show(
+      StrId::STR_LANGUAGE, names, currentIndex,
       [this](int index) {
-        if (index < 0) return;
-        if (languageCatalog) {
-          if (static_cast<size_t>(index) >= languageCatalog->count || languageCatalog->disabled(index)) return;
-          languageCatalog->select(index, pendingLanguage);
-        } else {
-          std::strcpy(pendingLanguage.code, index ? I18N.getCode() : "EN");
-          pendingLanguage.path[0] = '\0';
-          pendingLanguage.generation = index ? I18N.getGeneration() : 0;
-        }
-        // Installation starts on the next loop, after this callback returns.
+        const auto languages = builtinLanguages();
+        if (index < 0 || static_cast<size_t>(index) >= languages.count) return;
+        pendingLanguage = languages.items[index];
+        // The change is saved on the next loop, after this callback returns.
       },
-      OptionPopup::Note(tr(STR_LANGUAGE), note));
+      OptionPopup::Note(tr(STR_LANGUAGE), tr(STR_LANGUAGE_APPLY_HINT)));
   requestUpdate();
 }
 
-void SettingsActivity::applyLanguage(const I18n::Option& selected) {
-  if (languageRestartRequired) {
-    languageError = StrId::STR_HYPHENATION_APPLY_HINT;
-    return;
+SettingsActivity::BuiltinLanguages SettingsActivity::builtinLanguages() {
+  BuiltinLanguages languages;
+  for (uint8_t i = 0; i < getLanguageCount() && languages.count < BuiltinLanguages::CAPACITY; ++i) {
+    const auto language = static_cast<Language>(i);
+    if (isLanguageBuiltIn(language)) languages.items[languages.count++] = language;
   }
-  // Rendering also reads popup labels; retire them under its existing lock.
+  return languages;
+}
+
+void SettingsActivity::applyLanguage(const Language selected) {
   {
     RenderLock lock(*this);
     optionPopup.clear();
-    languageCatalog.reset();
   }
-  language_cache::Installed installed;
-  std::strcpy(installed.metadata.code, selected.code);
-  installed.generation = selected.generation;
+  if (selected == I18N.getLanguage()) {
+    requestUpdate();
+    return;
+  }
   {
     RenderLock lock(*this);
     GUI.drawPopup(renderer, tr(STR_LOADING));
-    if (selected.path[0]) {
-      const auto status = I18N.prepare(selected.path, installed);
-      if (status == language_cache::Result::Unchanged) {
-        requestUpdate();
-        return;
-      }
-      if (status != language_cache::Result::Ok) {
-        if (status == language_cache::Result::RestartRequired) {
-          languageRestartRequired = true;
-          languageError = StrId::STR_HYPHENATION_APPLY_HINT;
-          return;
-        }
-        languageError = status == language_cache::Result::StorageUnavailable ? StrId::STR_LANGUAGE_STORAGE_UNAVAILABLE
-                        : status == language_cache::Result::Memory           ? StrId::STR_MEMORY_ERROR
-                        : status == language_cache::Result::Io               ? StrId::STR_LANGUAGE_IO_ERROR
-                                                                             : StrId::STR_LANGUAGE_FILE_INVALID;
-        return;
-      }
-      languageRestartRequired = true;
-    }
-    // The active mapping and every existing string pointer remain untouched.
-    // Only a successful settings save selects this generation on the next boot.
+    // The interface language is read once at boot: save it, then restart.
     char previousCode[sizeof(SETTINGS.languageCode)];
     std::strcpy(previousCode, SETTINGS.languageCode);
-    const uint64_t previousGeneration = SETTINGS.languageCacheGeneration;
     APP_STATE.pendingOverlayResume.clear();
     if (!APP_STATE.saveToFile()) {
       languageError = StrId::STR_LANGUAGE_SAVE_FAILED;
       return;
     }
-    std::strcpy(SETTINGS.languageCode, installed.metadata.code);
-    SETTINGS.languageCacheGeneration = installed.generation;
+    std::snprintf(SETTINGS.languageCode, sizeof(SETTINGS.languageCode), "%s",
+                  LANGUAGE_CODES[static_cast<uint8_t>(selected)]);
     if (!SETTINGS.saveToFile()) {
       std::strcpy(SETTINGS.languageCode, previousCode);
-      SETTINGS.languageCacheGeneration = previousGeneration;
       languageError = StrId::STR_LANGUAGE_SAVE_FAILED;
       return;
     }
@@ -1145,9 +1099,9 @@ void SettingsActivity::loop() {
     requestUpdate();
     return;
   }
-  if (pendingLanguage.code[0]) {
+  if (pendingLanguage != Language::_COUNT) {
     const auto selected = pendingLanguage;
-    pendingLanguage.code[0] = '\0';
+    pendingLanguage = Language::_COUNT;
     applyLanguage(selected);
     return;
   }
@@ -1156,18 +1110,9 @@ void SettingsActivity::loop() {
     const StrId error = languageError;
     languageError = StrId::_COUNT;
     RenderLock lock(*this);
-    const StrId options[] = {languageRestartRequired ? StrId::STR_CANCEL : StrId::STR_OK, StrId::STR_OK};
     optionPopup.show(
-        languageRestartRequired ? error : StrId::STR_LANGUAGE, options, languageRestartRequired ? 2 : 1, 0,
-        [this](int choice) {
-          if (languageRestartRequired && choice == 1) {
-            RenderLock restartLock(*this);
-            silentRestart();
-          } else
-            requestUpdate();
-        },
-        languageRestartRequired ? OptionPopup::Note(tr(STR_ASSET_USE), tr(STR_HYPHENATION_APPLY_HINT))
-                                : OptionPopup::Note(tr(STR_LANGUAGE_INSTALL_FAILED), I18N.get(error)));
+        StrId::STR_LANGUAGE, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
+        OptionPopup::Note(tr(STR_LANGUAGE), I18N.get(error)));
     requestUpdate();
     return;
   }
