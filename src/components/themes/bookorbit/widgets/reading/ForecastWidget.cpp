@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "components/UiAppHelpers.h"
@@ -37,7 +38,7 @@ bool formatFinishDate(const BookOrbitHomeReadingData& reading, char* out, const 
 
 void formatPace(const BookOrbitHomeReadingData& reading, char* out, const size_t outSize) {
   char duration[16];
-  formatCompactReadingDuration(reading.estimatedSecondsLeft, duration, sizeof(duration));
+  OrbitInkFormat::durationSeconds(reading.estimatedSecondsLeft, duration, sizeof(duration));
   snprintf(out, outSize, tr(STR_HOME_PACE_FORMAT), duration, static_cast<unsigned>(reading.dailyPaceMinutes));
 }
 

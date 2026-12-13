@@ -63,11 +63,11 @@ bool contains(const Rect& rect, const int x, const int y) {
 
 void formatCompactSeconds(const int seconds, char* buf, const size_t len) {
   if (seconds < 60) {
-    snprintf(buf, len, "%ds", seconds);
+    snprintf(buf, len, "%d s", seconds);
   } else if (seconds % 60 == 0) {
-    snprintf(buf, len, "%dm", seconds / 60);
+    snprintf(buf, len, "%d min", seconds / 60);
   } else {
-    snprintf(buf, len, "%dm %ds", seconds / 60, seconds % 60);
+    snprintf(buf, len, "%d min %02d s", seconds / 60, seconds % 60);
   }
 }
 }  // namespace

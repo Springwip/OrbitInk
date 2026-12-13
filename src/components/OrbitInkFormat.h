@@ -27,4 +27,14 @@ inline void duration(const uint32_t minutes, char* out, const size_t size) {
              static_cast<unsigned long>(minutes % 60));
   }
 }
+
+// The same rules from seconds, rounded to the minute; under a minute of reading is
+// "< 1 min", not "0 h".
+inline void durationSeconds(const uint32_t seconds, char* out, const size_t size) {
+  if (seconds > 0 && seconds < 60) {
+    snprintf(out, size, "< 1 min");
+    return;
+  }
+  duration((seconds + 30u) / 60u, out, size);
+}
 }  // namespace OrbitInkFormat

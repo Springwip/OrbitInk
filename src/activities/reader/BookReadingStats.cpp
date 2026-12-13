@@ -1,4 +1,5 @@
 #include "BookReadingStats.h"
+#include "../../components/OrbitInkFormat.h"
 
 #include <HalStorage.h>
 #include <I18n.h>
@@ -417,13 +418,8 @@ void BookReadingStats::formatDuration(uint32_t seconds, char* buf, size_t len) {
     snprintf(buf, len, "%s", tr(STR_STATS_LESS_THAN_MIN));
     return;
   }
-  const uint32_t hours = seconds / 3600;
-  const uint32_t minutes = (seconds % 3600) / 60;
-  if (hours == 0) {
-    snprintf(buf, len, "%lu min", static_cast<unsigned long>(minutes));
-  } else {
-    snprintf(buf, len, "%luh %lu min", static_cast<unsigned long>(hours), static_cast<unsigned long>(minutes));
-  }
+  // Same R3 format as the rest of the firmware ("45 min", "3 h", "5 h 08").
+  OrbitInkFormat::durationSeconds(seconds, buf, len);
 }
 
 bool BookReadingStats::save(const std::string& cachePath) const {

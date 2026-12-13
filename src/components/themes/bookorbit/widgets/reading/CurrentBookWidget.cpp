@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/BookReadingStats.h"
 #include "components/OrbitInkTokens.h"
@@ -60,7 +61,7 @@ bool formatTimeLeft(const BookOrbitHomeModel& model, char* out, const size_t out
   if (r3) {
     OrbitInkUi::formatDuration(std::max<uint32_t>(1, (seconds + 30) / 60), duration, sizeof(duration));
   } else {
-    formatCompactReadingDuration(seconds, duration, sizeof(duration));
+    OrbitInkFormat::durationSeconds(seconds, duration, sizeof(duration));
   }
   snprintf(out, outSize, tr(STR_HOME_LEFT_FORMAT), duration);
   return true;

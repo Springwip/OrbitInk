@@ -34,7 +34,7 @@ void copyToken(const char* list, int index, char* out, const size_t outSize) {
 }
 
 void formatHours(const uint32_t hours, char* out, const size_t outSize) {
-  snprintf(out, outSize, "%luh", static_cast<unsigned long>(hours));
+  snprintf(out, outSize, "%lu h", static_cast<unsigned long>(hours));
 }
 
 void formatCount(const uint32_t value, char* out, const size_t outSize) {

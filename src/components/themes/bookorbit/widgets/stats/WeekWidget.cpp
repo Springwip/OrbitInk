@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "components/OrbitInkTokens.h"
@@ -59,7 +60,7 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeReadingData& reading = context.model.reading;
   char total[16] = "0";
-  if (reading.weekTotal > 0) formatCompactReadingDuration(reading.weekTotal * 60u, total, sizeof(total));
+  if (reading.weekTotal > 0) OrbitInkFormat::durationSeconds(reading.weekTotal * 60u, total, sizeof(total));
   const Size size = at.size();
   if (at.editorial && size != Size::S1x1) return drawWeekCard(context, tile);
   if (size == Size::S1x1) {
@@ -85,8 +86,8 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   BookOrbitHomeText::copyLastSevenInitials(context.model.dayOfWeek(), initials, sizeof(initials));
   char average[48];
   char perDay[16];
-  formatCompactReadingDuration(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
-  snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), reading.weekTotal > 0 ? perDay : "0m");
+  OrbitInkFormat::durationSeconds(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
+  snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), reading.weekTotal > 0 ? perDay : "0 h");
   const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};
   switch (size) {

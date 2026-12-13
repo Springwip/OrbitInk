@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 
+#include "components/OrbitInkFormat.h"
 #include "AppCapabilities.h"
 #include "activities/reader/ReadingStatsUtils.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
@@ -48,7 +49,7 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
   if (size == Size::S1x1) {
     char minutes[16] = "-";
     if (averages[static_cast<size_t>(highest)] > 0) {
-      formatCompactReadingDuration(averages[static_cast<size_t>(highest)] * 60u, minutes, sizeof(minutes));
+      OrbitInkFormat::durationSeconds(averages[static_cast<size_t>(highest)] * 60u, minutes, sizeof(minutes));
     }
     tiles.drawCell(tile, nullptr, minutes, nullptr, I18n::getInstance().get(kDayNames[highest]));
     tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24}, averages.data(),
@@ -78,7 +79,7 @@ void WeekdaysWidget::draw(const BookOrbitHomePageContext& context, const BookOrb
                             count, highest, initials, 40, true);
       char perDay[16] = "-";
       if (reading.yearCellCount > 0 && reading.yearMinutes > 0) {
-        formatCompactReadingDuration(reading.yearMinutes * 60u / reading.yearCellCount, perDay, sizeof(perDay));
+        OrbitInkFormat::durationSeconds(reading.yearMinutes * 60u / reading.yearCellCount, perDay, sizeof(perDay));
       }
       char average[48];
       snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), perDay);

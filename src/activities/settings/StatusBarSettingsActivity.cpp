@@ -583,8 +583,8 @@ void StatusBarSettingsActivity::render(RenderLock&&) {
     content.stablePageCount = 540;
     content.bookTitle = tr(STR_EXAMPLE_BOOK);
     content.chapterTitle = tr(STR_EXAMPLE_CHAPTER);
-    content.timeLeftBook = "3h 40m";
-    content.timeLeftChapter = "1h 20m";
+    content.timeLeftBook = "3 h 40";
+    content.timeLeftChapter = "1 h 20";
     content.previewClock = "12:34";
     content.previewOriginY = previewOriginY;
     const auto displayConfig = SETTINGS.displayStatusBar.asReaderConfig();
