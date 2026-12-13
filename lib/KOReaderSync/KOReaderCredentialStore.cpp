@@ -4,18 +4,21 @@
 #include <MD5Builder.h>
 #include <ObfuscationUtils.h>
 
+#include "SyncServerUrl.h"
+
 namespace {
-// Default sync server URL. crosspoint-sync speaks the full KOSync protocol, so
-// pointing at any other kosync server (e.g. https://sync.koreader.rocks:443)
-// still works via the custom server URL setting.
-constexpr char DEFAULT_SERVER_URL[] = "https://sync.crosspointreader.com";
+// The CrossPoint sync service. OrbitInk has no default server: nothing is sent
+// until a server URL is entered. This URL is still recognised (it always has the
+// stats and clippings extensions), and configs that relied on it as the former
+// default are pinned to it on upgrade (config v4).
+constexpr char CROSSPOINT_SERVER_URL[] = "https://sync.crosspointreader.com";
 
 // Default before config version 2. Configs saved without a version stamp and an
 // empty serverUrl were implicitly syncing here — they get pinned on upgrade.
 constexpr char LEGACY_DEFAULT_SERVER_URL[] = "https://sync.koreader.rocks:443";
 
 // Bumped when a change to defaults would alter behavior for existing configs.
-constexpr uint8_t CONFIG_VERSION = 3;
+constexpr uint8_t CONFIG_VERSION = 4;
 }  // namespace
 
 void KOReaderCredentialStore::toJson(JsonDocument& doc) const {
@@ -69,16 +72,29 @@ bool KOReaderCredentialStore::fromJson(JsonVariantConst doc) {
   // out from under the user. Fresh setups get the new default.
   const uint8_t cfgVersion = doc["cfgVersion"] | (uint8_t)1;
   if (cfgVersion < 2) {
-    if (getServerUrl().empty() && hasCredentials()) {
+    if (getServerUrl().empty() && hasUserAndPassword()) {
       LOG_DBG("KRS", "Pre-v2 config used the old default server; pinning %s", LEGACY_DEFAULT_SERVER_URL);
       setServerUrl(LEGACY_DEFAULT_SERVER_URL);
     }
     needsResave = true;  // stamp cfgVersion so this migration runs once
   }
 
+  // Config v4 dropped the default server. A config with an account and no URL was
+  // syncing with the CrossPoint service: pin it, so the upgrade changes nothing for
+  // that account and the server now shows in the settings. Fresh setups get none.
+  if (cfgVersion >= 2 && cfgVersion < 4) {
+    if (getServerUrl().empty() && hasUserAndPassword()) {
+      LOG_DBG("KRS", "Config relied on the former default server; pinning %s", CROSSPOINT_SERVER_URL);
+      setServerUrl(CROSSPOINT_SERVER_URL);
+    }
+    needsResave = true;
+  }
+
   const auto type = doc["serverType"];
   if (cfgVersion < 3 || type.isNull()) {
-    serverType = usesCrossPointSyncServer() ? KOReaderServerType::CROSSPOINT : KOReaderServerType::KOSYNC;
+    // Before v3 an empty URL meant the CrossPoint service (the former default).
+    serverType = usesCrossPointSyncServer() || getServerUrl().empty() ? KOReaderServerType::CROSSPOINT
+                                                                      : KOReaderServerType::KOSYNC;
     needsResave = true;
   } else if (type.is<unsigned>() && type.as<unsigned>() <= 2) {
     serverType = static_cast<KOReaderServerType>(type.as<unsigned>());
@@ -150,9 +166,16 @@ std::string KOReaderCredentialStore::getMd5Password() const {
   return md5.toString().c_str();
 }
 
+bool KOReaderCredentialStore::hasUserAndPassword() const { return !username.empty() && !password.empty(); }
+
+// An account is usable only with a server: there is no default to fall back on.
 bool KOReaderCredentialStore::hasCredentials() const {
   ensureLoaded();
-  return !username.empty() && !password.empty();
+  return hasUserAndPassword() && !getBaseUrl().empty() && !sharesReservedServer();
+}
+
+bool KOReaderCredentialStore::sharesReservedServer() const {
+  return reservedServer != nullptr && syncserver::same(getBaseUrl(), reservedServer());
 }
 
 void KOReaderCredentialStore::setServerUrl(const std::string& url) {
@@ -164,7 +187,7 @@ std::string KOReaderCredentialStore::getBaseUrl() const {
   ensureLoaded();
   std::string url;
   if (serverUrl.empty()) {
-    url = DEFAULT_SERVER_URL;
+    return url;  // no server configured
   } else if (serverUrl.find("://") == std::string::npos) {
     // Normalize URL: add http:// if no protocol specified (local servers typically don't have SSL)
     url = "http://" + serverUrl;
@@ -180,12 +203,12 @@ std::string KOReaderCredentialStore::getBaseUrl() const {
   return url;
 }
 
-bool KOReaderCredentialStore::usesCrossPointSyncServer() const { return getBaseUrl() == DEFAULT_SERVER_URL; }
+bool KOReaderCredentialStore::usesCrossPointSyncServer() const { return getBaseUrl() == CROSSPOINT_SERVER_URL; }
 
 SyncServerSupport KOReaderCredentialStore::getServerSupport() const {
   ensureLoaded();
   const std::string base = getBaseUrl();
-  if (base == DEFAULT_SERVER_URL) return SyncServerSupport::SUPPORTED;
+  if (base == CROSSPOINT_SERVER_URL) return SyncServerSupport::SUPPORTED;
   // A changed URL (from the device or the web portal) invalidates what was learned.
   return base == serverSupportUrl ? serverSupport : SyncServerSupport::UNKNOWN;
 }
@@ -193,7 +216,7 @@ SyncServerSupport KOReaderCredentialStore::getServerSupport() const {
 void KOReaderCredentialStore::setServerSupport(const SyncServerSupport support) {
   ensureLoaded();
   std::string base = getBaseUrl();
-  if (base == DEFAULT_SERVER_URL) return;  // Always supported; nothing to learn or persist.
+  if (base == CROSSPOINT_SERVER_URL) return;  // Always supported; nothing to learn or persist.
   if (support == serverSupport && base == serverSupportUrl) return;
   serverSupport = support;
   serverSupportUrl = std::move(base);

@@ -1962,6 +1962,8 @@ void setup() {
   // Normal boot store deferral adapted from Sichroteph/YACP commit
   // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT). Accessors load these
   // stores when Home, reader bookkeeping, or sync actually need them.
+  // KOReader Sync never targets the server BookOrbit Sync already sends positions to.
+  KOREADER_STORE.setReservedServer([] { return BOOKORBIT_STORE.getBaseUrl(); });
   if (!isNetworkResume) {
     Dictionary::isValidDictionary();
   } else {

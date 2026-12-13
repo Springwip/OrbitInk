@@ -37,11 +37,13 @@ enum class KOReaderServerType : uint8_t { CROSSPOINT = 0, KOSYNC = 1, OTHER = 2 
 
 class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore> {
  private:
+  std::string (*reservedServer)() = nullptr;  // see setReservedServer()
+  bool hasUserAndPassword() const;            // the account fields alone, without the server
   KOReaderServerType serverType = KOReaderServerType::CROSSPOINT;
   std::array<HttpHeader, 2> customHeaders;
   std::string username;
   std::string password;
-  std::string serverUrl;                                            // Custom sync server URL (empty = default)
+  std::string serverUrl;                                            // Sync server URL (empty = none)
   DocumentMatchMethod matchMethod = DocumentMatchMethod::FILENAME;  // Default to filename for compatibility
   // Off by default: syncing stats and clippings is always an explicit opt-in.
   bool syncStats = false;
@@ -77,7 +79,13 @@ class KOReaderCredentialStore : public PersistableStore<KOReaderCredentialStore>
   std::string getMd5Password() const;
 
   // Check if credentials are set
+  // True only with a username, a password and a server that is not BookOrbit's own.
   bool hasCredentials() const;
+  // The app names the server BookOrbit Sync already uses (no dependency on that store
+  // here). KOReader Sync to that same server would send every position twice.
+  using ReservedServerFn = std::string (*)();
+  void setReservedServer(ReservedServerFn fn) { reservedServer = fn; }
+  bool sharesReservedServer() const;
 
   // Server URL management
   void setServerUrl(const std::string& url);

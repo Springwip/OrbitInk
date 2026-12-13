@@ -2,6 +2,7 @@
 #include "ReadingUploadSmokeTest.h"
 
 #include <ArduinoJson.h>
+#include <BookOrbitCredentialStore.h>
 #include <Epub.h>
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
@@ -72,6 +73,23 @@ bool prepareReadingUploadSmokeTest() {
   require(KOREADER_STORE.getServerSupport() == SyncServerSupport::UNSUPPORTED, "support persists for its URL");
   KOREADER_STORE.setSyncStats(true);
   require(!KOREADER_STORE.getSyncStats(), "unsupported server overrides an explicit choice");
+
+  // No default server (config v4): an account syncs nowhere until a URL is entered. A v2/v3
+  // account without a URL was syncing with the former default and keeps it.
+  load(R"({"cfgVersion":3,"username":"a","password":"b"})");
+  require(KOREADER_STORE.getServerUrl() == "https://sync.crosspointreader.com", "v3 account pins former default");
+  load(R"({"cfgVersion":4,"username":"a","password":"b"})");
+  require(KOREADER_STORE.getBaseUrl().empty() && !KOREADER_STORE.hasCredentials(), "no default server");
+  // KOReader Sync never targets BookOrbit's own server: positions would go there twice.
+  {
+    const std::string bookOrbitUrl = BOOKORBIT_STORE.getServerUrl();
+    BOOKORBIT_STORE.setServerUrl("https://Books.Example.invalid/");
+    load(R"({"cfgVersion":4,"username":"a","password":"b","serverUrl":"http://books.example.invalid:80"})");
+    require(KOREADER_STORE.sharesReservedServer() && !KOREADER_STORE.hasCredentials(), "BookOrbit server refused");
+    load(R"({"cfgVersion":4,"username":"a","password":"b","serverUrl":"https://sync.example.invalid"})");
+    require(!KOREADER_STORE.sharesReservedServer() && KOREADER_STORE.hasCredentials(), "another server accepted");
+    BOOKORBIT_STORE.setServerUrl(bookOrbitUrl);
+  }
 
   load(R"({"cfgVersion":2})");
   KOREADER_STORE.setCredentials("smoke", "smoke-password");
