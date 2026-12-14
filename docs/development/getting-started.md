@@ -95,7 +95,7 @@ downloads.
 
 HTTP remains supported for public font hosting. HTTPS font downloads use the
 streaming wolfSSL transport already used by other network features, avoiding
-the esp_http_client path that has stalled on ESP32-C3 devices. Downloaded font
+the esp_http_client path, which has stalled on constrained devices. Downloaded font
 files are validated by CRC before installation.
 
 ### Language and hyphenation download hosting
@@ -123,15 +123,17 @@ firmware would not trust.
 ## Flash
 
 ```sh
-pio run -e default --target upload
+pio run -e eego_a4 --target upload            # EEGO A4
+pio run -e metalio_eink4plus --target upload  # Metalio 4 Plus
 ```
 
 ## Validation
 
 ```sh
 ./bin/clang-format-fix
-pio check -e default --fail-on-defect low --fail-on-defect medium --fail-on-defect high
-pio run -e default -j1
+pio check -e eego_a4 --fail-on-defect low --fail-on-defect medium --fail-on-defect high
+pio run -e eego_a4 -j1
+pio run -e metalio_eink4plus -j1
 ```
 
 ## What to read next
