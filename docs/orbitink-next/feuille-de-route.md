@@ -328,6 +328,11 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
    - les packs de césure hébergés et signés par OrbitInk, qui ne dépendront plus du site ni de
      la clé de CrossInk BookOrbit (décision du coordinateur du 13/12, 22:11Z ; en bêta.2, cette
      dépendance figure dans les limites connues) ;
+   - le chrome OrbitInk (bande d'état, en-têtes, barre de navigation) qui suit le calibrage
+     vertical de l'écran : aujourd'hui seules les marges gauche/droite et les coins sont suivis,
+     et une marge haute ou basse au-delà d'environ 12 px n'éloigne pas ces bandes du bord
+     (décision du coordinateur du 14/12, 03:40Z ; limite connue en bêta.2). Le smoke
+     `--screen-calibration` en est le test d'acceptation et entrera alors en CI ;
    - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
