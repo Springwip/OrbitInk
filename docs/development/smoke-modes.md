@@ -23,8 +23,10 @@ main smoke and these modes:
   `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
   never opened) and `--context-menu-sync-return file-browser` and `library`.
 - `clipping-selection`, `dictionary-dictzip`, `status-bar-feature`,
-  `touch-availability` and `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
-  ring, saved and secured status in words) on both.
+  `touch-availability`, `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
+  ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers
+  and Settings Backups opened by touch: no ring, the first button only shows it, a
+  suppressed Confirm picks nothing) on both.
 
 ## Not run by the CI
 

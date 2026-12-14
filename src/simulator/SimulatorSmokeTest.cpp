@@ -117,6 +117,7 @@
 #include "activities/settings/ReleaseNotesActivity.h"
 #include "activities/settings/ScreenCalibrationActivity.h"
 #include "activities/settings/SettingsActivity.h"
+#include "activities/settings/SettingsBackupActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/FrontlightPanelActivity.h"
@@ -1136,6 +1137,15 @@ struct ReaderDrawerLayoutSmokeTest {
 
 // Detached activities exercise real popup callbacks and fixed/flowing readers
 // while the smoke runner holds the render mutex.
+// Reads the focus state the list screens keep private (ListFocus-t smoke mode).
+struct ListFocusSmokeTest {
+  static bool shown(const OptionSelectionActivity& list) { return list.focus_.isShown(); }
+  static int selected(const OptionSelectionActivity& list) { return list.selectedIndex_; }
+  static bool marksCurrent(const OptionSelectionActivity& list) { return list.currentIndex_ >= 0; }
+  static bool shown(const OpdsServerListActivity& list) { return list.focus.isShown(); }
+  static bool popupOpen(const OpdsServerListActivity& list) { return list.optionPopup.isActive(); }
+};
+
 struct StatusBarFeatureSmokeTest {
   using Capture = std::function<void(const std::string&)>;
   // Taps or confirms the selected row; false only when a touch row could not be found.
@@ -7607,6 +7617,138 @@ class SimulatorSmokeTest {
     }
   }
 
+  // ListFocus-t: the list screens that share util/ListFocus.h, opened with a finger. The option
+  // picker (no current choice, as Settings Backups opens it): no ring, no "Selected" mark; a
+  // Confirm release that closed a picker above it (release suppressed) only shows the ring and
+  // picks nothing; Down then moves it and Confirm picks that row. OPDS servers: the first Confirm
+  // only shows the ring, a touch hides it. Settings Backups: its picker opens with no ring and
+  // no current choice.
+  unsigned listFocusPhase = 0;
+  unsigned listFocusWaitTicks = 0;
+  int listFocusResult = -1;
+  void tickListFocus() {
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
+    }
+    inputScript.clear();
+    scriptIndex = 0;
+    auto* current = activityManager.simulatorCurrentActivity();
+    auto* picker = dynamic_cast<OptionSelectionActivity*>(current);
+    auto* opds = dynamic_cast<OpdsServerListActivity*>(current);
+    const auto waitFor = [this](const char* name) {
+      if (activityManager.isCurrentActivityNamed(name)) return true;
+      if (++listFocusWaitTicks > 600) fail("%s did not open", name);
+      return false;
+    };
+    const auto touchEmpty = [this] {
+      const int x = renderer.getScreenWidth() / 2;
+      const int y = renderer.getScreenHeight() * 4 / 5;  // below the rows, above the button hints
+      inputScript.push_back(touchDown(x, y));
+      inputScript.push_back(touchRelease(x, y));
+    };
+    switch (listFocusPhase) {
+      case 0:
+        if (!mappedInputManager.hasTouchHardware()) fail("List focus smoke needs a touch profile");
+        if (!activityManager.isCurrentActivityNamed("Home")) return;
+        InputFocus::buttonsInUse() = false;  // the lists are opened with a finger
+        listFocusResult = -1;
+        current->startActivityForResult(
+            std::make_unique<OptionSelectionActivity>(
+                renderer, mappedInputManager, "SmokeListFocusPicker", StrId::STR_SETTINGS_TITLE,
+                std::vector<std::string>{"First", "Second", "Third"}, OptionSelectionActivity::NO_CURRENT, false, true),
+            [this](const ActivityResult& result) {
+              if (!result.isCancelled && std::holds_alternative<OptionSelectionResult>(result.data))
+                listFocusResult = std::get<OptionSelectionResult>(result.data).index;
+            });
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 1:
+        if (!waitFor("SmokeListFocusPicker")) return;
+        if (!picker) fail("Option picker missing");
+        if (ListFocusSmokeTest::shown(*picker)) fail("Option picker opened by touch shows a focus ring");
+        if (ListFocusSmokeTest::marksCurrent(*picker)) fail("Option picker with no current choice marks one Selected");
+        // The Confirm that closes a picker above this list: the picker acts on the press and
+        // suppresses the release, which then reaches this list. Hold Confirm first, since a
+        // suppression expires once the button is up.
+        inputScript.push_back(press(MappedInputManager::Button::Confirm));
+        ++listFocusPhase;
+        return;
+      case 2:
+        if (!picker || !mappedInputManager.isPressed(MappedInputManager::Button::Confirm))
+          fail("Confirm is not held on the option picker");
+        mappedInputManager.suppressNextConfirmRelease();
+        inputScript.push_back(release(MappedInputManager::Button::Confirm));
+        inputScript.push_back(render("Option picker suppressed Confirm", 4));
+        ++listFocusPhase;
+        return;
+      case 3:
+        if (!picker || listFocusResult >= 0) fail("A suppressed Confirm picked a row of the option picker");
+        if (!ListFocusSmokeTest::shown(*picker) || ListFocusSmokeTest::selected(*picker) != 0)
+          fail("First Confirm did not show the ring on the first option (%d)", ListFocusSmokeTest::selected(*picker));
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Option picker Down", 4));
+        ++listFocusPhase;
+        return;
+      case 4:
+        if (!picker || ListFocusSmokeTest::selected(*picker) != 1)
+          fail("Down after the reveal did not move the option ring (%d)",
+               picker ? ListFocusSmokeTest::selected(*picker) : -1);
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Option picker Confirm", 4));
+        ++listFocusPhase;
+        return;
+      case 5:
+        if (listFocusResult != 1) fail("Option picker returned %d instead of the second option", listFocusResult);
+        if (!activityManager.isCurrentActivityNamed("Home")) return;
+        InputFocus::buttonsInUse() = false;
+        current->startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInputManager),
+                                        [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 6:
+        if (!waitFor("OpdsServerList")) return;
+        if (!opds) fail("OPDS server list missing");
+        if (ListFocusSmokeTest::shown(*opds)) fail("OPDS server list opened by touch shows a focus ring");
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("OPDS list first Confirm", 4));
+        ++listFocusPhase;
+        return;
+      case 7:
+        if (!opds || ListFocusSmokeTest::popupOpen(*opds)) fail("First Confirm with no ring acted on the OPDS list");
+        if (!ListFocusSmokeTest::shown(*opds)) fail("First Confirm did not show the OPDS focus ring");
+        touchEmpty();
+        inputScript.push_back(render("OPDS list touch", 4));
+        ++listFocusPhase;
+        return;
+      case 8:
+        if (!opds || ListFocusSmokeTest::shown(*opds)) fail("A touch did not hide the OPDS focus ring");
+        addTap(MappedInputManager::Button::Back);
+        inputScript.push_back(render("OPDS list exit", 4));
+        ++listFocusPhase;
+        return;
+      case 9:
+        if (!activityManager.isCurrentActivityNamed("Home")) return;
+        InputFocus::buttonsInUse() = false;
+        current->startActivityForResult(std::make_unique<SettingsBackupActivity>(renderer, mappedInputManager),
+                                        [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 10:
+        if (!waitFor("SettingsBackupPick")) return;
+        if (!picker) fail("Settings Backups picker missing");
+        if (ListFocusSmokeTest::shown(*picker)) fail("Settings Backups opened by touch shows a focus ring");
+        if (ListFocusSmokeTest::marksCurrent(*picker)) fail("Settings Backups marks \"Back up now\" Selected");
+        LOG_INF("SMOKE", "Simulator smoke test passed: list focus on the option picker, OPDS servers and backups");
+        std::_Exit(0);
+      default:
+        fail("Unexpected list focus phase");
+    }
+  }
+
   // The Wi-Fi networks screen opened with a finger (OrbitInk charter, util/ListFocus.h): no
   // focus ring, each row says in words whether the network is saved or secured (no legend),
   // the first button press only shows the ring and selects nothing, the next one moves it,
@@ -9541,6 +9683,10 @@ class SimulatorSmokeTest {
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_LIST_FOCUS")) {
+      tickListFocus();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
