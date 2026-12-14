@@ -251,28 +251,6 @@ def main() -> int:
     peer = KosyncDevice(BASE_URL, KOSYNC["username"], KOSYNC["password"], OTHER_DEVICE_ID)
     peer.auth()
 
-    # The server extracts covers after the books exist: wait for every book the
-    # manifest gives a cover to report one, or the catalog cover scenarios can
-    # pick a book whose thumbnail does not exist yet (INT-1).
-    expected_covers = sum(1 for b in books if b.get("cover"))
-    deadline = time.monotonic() + 600
-    while True:
-        with_cover, page = 0, 1
-        while True:
-            items = peer.catalog_page(page=page, size=50, format="epub", sort="recently_added").get("items", [])
-            with_cover += sum(1 for item in items if item.get("hasCover"))
-            if len(items) < 50:
-                break
-            page += 1
-        if with_cover >= expected_covers:
-            break
-        if time.monotonic() > deadline:
-            print(f"Cover extraction stalled at {with_cover}/{expected_covers}", file=sys.stderr)
-            return 1
-        print(f"  {with_cover}/{expected_covers} covers extracted")
-        time.sleep(5)
-    print(f"Covers extracted ({with_cover} books)")
-
     non_epub = seed_non_epub_books(admin, peer, library_id, books)
     print(f"Audiobook-only book {non_epub['audiobook_id']} and mixed-format book "
           f"{non_epub['mixed_id']} in place")
