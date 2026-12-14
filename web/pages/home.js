@@ -16,14 +16,6 @@ function renderStatus(data) {
       console.error('Error fetching status:', error);
     });
 
-    function batteryUse(b) {
-      const rate = (tenths, unit) => (tenths / 10).toFixed(1) + ' %/' + unit;
-      const parts = [];
-      if (b.awakeTenthsPerHour >= 0) parts.push('awake ' + rate(b.awakeTenthsPerHour, 'h'));
-      if (b.sleepTenthsPerDay >= 0) parts.push('asleep ' + rate(b.sleepTenthsPerDay, 'day'));
-      return parts.length ? parts.join(', ') : 'Not enough data yet (needs the SD journal)';
-    }
-
     function diagnosticsRow(label, value) {
       const row = document.createElement('div');
       row.className = 'info-row';
@@ -35,21 +27,6 @@ function renderStatus(data) {
       text.textContent = value;
       row.append(name, text);
       return row;
-    }
-
-    function serverCompatibility(server) {
-      if (!server) return 'N/A';
-      const version = server.version || '?';
-      switch (server.compatibility) {
-        case 'compatible': return version + ', compatible';
-        case 'partial': return version + ', older than 3.5 (partial)';
-        case 'no_version_route': return 'No version info (server too old?)';
-        default: return 'Not checked yet (next sync)';
-      }
-    }
-
-    function kib(bytes) {
-      return Number.isFinite(bytes) ? Math.round(bytes / 1024).toLocaleString() + ' KiB' : 'N/A';
     }
 
     // Sync log words (lib/SyncLog) as the device's Sync History screen shows them.
@@ -125,7 +102,10 @@ function renderStatus(data) {
         books >= 0 ? 'As of the last Library scan' : 'Open the Library on the device once');
       const recent = (d.sync && d.sync.recent) || [];
       const last = recent.find(e => e.utc) || recent[0];
-      const lastNote = last ? 'Last sync ' + syncTime(last.utc) : 'Never synced';
+      // The server check runs with each sync: a reader whose sync log is gone (an older
+      // firmware logged no BookOrbit request) still shows when it last reached the server.
+      const checked = d.sync.server && d.sync.server.checkedUtc >= 1577836800 ? d.sync.server.checkedUtc : 0;
+      const lastNote = last ? 'Last sync ' + syncTime(last.utc) : checked ? 'Last sync ' + syncTime(checked) : 'Never synced';
       if (!d.sync.configured) {
         setSummary('bookorbit', 'No account', 'Sign in under Settings, BookOrbit');
       } else if (d.sync.booksWaiting || d.sync.parked) {
@@ -169,72 +149,18 @@ function renderStatus(data) {
       }));
     }
 
-    async function fetchDiagnostics() {
-      const rows = document.getElementById('diagnostics-rows');
+    // The overview's figures; the full list is on the Diagnostics page.
+    async function fetchOverview() {
       try {
         const response = await fetch('/api/diagnostics');
         if (!response.ok) throw new Error('HTTP ' + response.status);
         const d = await response.json();
         renderSummary(d);
         renderActivity((d.sync && d.sync.recent) || []);
-        rows.replaceChildren(
-          diagnosticsRow('SD journal', d.journal.enabled
-            ? 'On, ' + kib(d.journal.writtenBytes) + ' written' + (d.journal.droppedLines ? ', ' + d.journal.droppedLines + ' lines dropped' : '')
-            : 'Off'),
-          diagnosticsRow('Internal RAM free / largest', kib(d.memory.internalFree) + ' / ' + kib(d.memory.internalLargest)),
-          diagnosticsRow('PSRAM free / largest', d.memory.psramTotal ? kib(d.memory.psramFree) + ' / ' + kib(d.memory.psramLargest) : 'None'),
-          diagnosticsRow('Firmware image / slot', d.firmware.imageBytes ? kib(d.firmware.imageBytes) + ' / ' + kib(d.firmware.slotBytes) + ' (' + d.firmware.slot + ')' : 'N/A'),
-          diagnosticsRow('VCOM', d.vcom),
-          diagnosticsRow('Battery', d.battery.known ? d.battery.percent + '%' + (d.battery.millivolts ? ', ' + d.battery.millivolts + ' mV' : '') : 'N/A'),
-          diagnosticsRow('Battery use', batteryUse(d.battery)),
-          diagnosticsRow('BookOrbit sync', d.sync.configured
-            ? d.sync.booksWaiting + ' book(s) waiting, ' + d.sync.parked + ' position(s) parked'
-            : 'No account'),
-          diagnosticsRow('BookOrbit server', serverCompatibility(d.sync.server)),
-          diagnosticsRow('Last start', d.start.reset + (d.start.wake ? ', wake ' + d.start.wake : '')),
-          diagnosticsRow('Last benchmark', d.lastBenchmark || 'None')
-        );
-        document.getElementById('diag-journal-link').hidden = !d.files.journal;
-        document.getElementById('diag-report-link').hidden = !d.files.report;
       } catch (error) {
-        rows.replaceChildren(diagnosticsRow('Diagnostics', 'Unavailable'));
         document.getElementById('activity-rows').replaceChildren(diagnosticsRow('Recent activity', 'Unavailable'));
         console.error('Error fetching diagnostics:', error);
       }
     }
 
-    async function generateDiagnosticsReport() {
-      const button = document.getElementById('diag-report-btn');
-      button.disabled = true;
-      try {
-        const response = await fetch('/api/diagnostics/report', { method: 'POST' });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        await fetchDiagnostics();
-        window.location.href = document.getElementById('diag-report-link').href;
-      } catch (error) {
-        console.error('Error generating the report:', error);
-        showWebAlert('The report could not be generated. Check the SD card.');
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    // One anonymized file: a new report, the journals, the power and benchmark logs.
-    async function downloadAllDiagnostics() {
-      const button = document.getElementById('diag-bundle-btn');
-      button.disabled = true;
-      try {
-        const response = await fetch('/api/diagnostics/bundle', { method: 'POST' });
-        if (!response.ok) throw new Error('HTTP ' + response.status);
-        const result = await response.json();
-        await fetchDiagnostics();
-        window.location.href = result.file;
-      } catch (error) {
-        console.error('Error preparing the diagnostics:', error);
-        showWebAlert('The diagnostics could not be prepared. Check the SD card.');
-      } finally {
-        button.disabled = false;
-      }
-    }
-
-    fetchDiagnostics();
+    fetchOverview();

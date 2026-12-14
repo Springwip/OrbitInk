@@ -132,6 +132,19 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- The web portal's Diagnostics entry opens its own page (device health, system report,
+  downloads) instead of the Overview, which keeps the battery, library, BookOrbit,
+  activity and device cards.
+- The portal's BookOrbit card no longer says "Never synced" after BookOrbit syncs: those
+  syncs now write the sync log, as KOReader and statistics syncs already did, so they also
+  appear in Recent activity and the device's Sync History. A reader whose log holds no sync
+  yet shows its last server check.
+- The clock no longer runs up to half an hour ahead after a sleep or a restart on a reader
+  with a clock chip (seen on the EEGO A4): the chip now corrects the processor's own clock,
+  which drifts while the reader sleeps, instead of the later of the two being kept. The
+  boot log also says whether the chip answered.
+- In the portal's Library / files, names are at full contrast (they were grey in the dark
+  theme); the items shown only because of Show Hidden Files are greyed.
 - Home no longer loads a book again, with the "Loading" popup, at every start when the
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
   first failure is remembered in the book's cache; clearing that cache tries the cover

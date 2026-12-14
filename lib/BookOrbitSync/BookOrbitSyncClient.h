@@ -272,4 +272,10 @@ class BookOrbitSyncClient {
    * exchange reports the book as unmatched, which records nothing as sent; this says why.
    */
   static bool lastPositionIncompatible;
+
+ private:
+  // The requests themselves; the public calls add one line to the sync log (lib/SyncLog),
+  // which the portal's Overview and the device's Sync History read.
+  static Error getProgressUnlogged(const std::string& documentHash, KOReaderProgress& outProgress);
+  static Error updateProgressUnlogged(const KOReaderProgress& progress);
 };

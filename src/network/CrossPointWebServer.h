@@ -18,6 +18,7 @@ struct FileInfo {
   size_t size;
   bool isEpub;
   bool isDirectory;
+  bool isHidden = false;  // listed only because Show Hidden Files is on
 };
 
 class CrossPointWebServer {
@@ -157,6 +158,7 @@ class CrossPointWebServer {
   // Font management handlers
   void handleHomePagesPage() const;
   void handleFontsPage() const;
+  void handleDiagnosticsPage() const;
   void handleFontList() const;
   void handleFontUpload();
   void handleFontUploadData();

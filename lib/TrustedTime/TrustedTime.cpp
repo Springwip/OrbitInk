@@ -42,6 +42,11 @@ constexpr int64_t MAX_VALID_EPOCH = 4102444800LL;
 // days either side cover a long power-off: past this the clock stays on the
 // floor until SNTP answers.
 constexpr int64_t MAX_RTC_LEAD_SECS = 31536000LL;
+// How far a crystal RTC chip may pull the system clock (and the floor it already wrote)
+// back. Through deep sleep and across a software reset the ESP32 keeps time on its RC
+// oscillator, which drifts by percents: the EEGO A4 woke ~35 min ahead of its chip.
+// A gap past a day is no longer drift but a chip that stopped, so the later clock wins.
+constexpr int64_t MAX_CHIP_CORRECTION_SECS = 86400LL;
 // NVS wear guard: only rewrite the floor when it moved by at least this much.
 constexpr int64_t MIN_ADVANCE_SECS = 60;
 
@@ -146,7 +151,9 @@ void note() {
   if (now - readFloor() >= MIN_ADVANCE_SECS) writeFloor(now);
 }
 
-void adopt(const int64_t epoch) {
+void adopt(const int64_t epoch) { adopt(epoch, false); }
+
+void adopt(const int64_t epoch, const bool fromChip) {
   std::lock_guard<std::mutex> lock(persistedFloorLock);
   // Out of range: leave the clock and the floor exactly as they are.
   if (epoch < MIN_VALID_EPOCH || epoch > MAX_VALID_EPOCH) return;
@@ -160,14 +167,21 @@ void adopt(const int64_t epoch) {
   // wins, and only inside the supported window.
   const int64_t now = static_cast<int64_t>(time(nullptr));
   const bool nowPlausible = now >= MIN_VALID_EPOCH && now <= MAX_VALID_EPOCH;
-  const int64_t candidate = nowPlausible && now > epoch ? now : epoch;
+  // A crystal chip is the better clock: when the system clock only drifted ahead of it,
+  // the chip wins, and so it does over a floor that the drifting clock already wrote.
+  const bool chipCorrects = fromChip && nowPlausible && now > epoch && now - epoch <= MAX_CHIP_CORRECTION_SECS;
+  const int64_t candidate = nowPlausible && now > epoch && !chipCorrects ? now : epoch;
+  const bool lowerStored = chipCorrects && stored > candidate && stored - candidate <= MAX_CHIP_CORRECTION_SECS;
   if (candidate < raiseFloor(0)) return;  // never rewind below a time we already trust
   raiseFloor(candidate);
   timeval tv = {static_cast<time_t>(candidate), 0};
 #ifndef SIMULATOR
   settimeofday(&tv, nullptr);
 #endif
-  if (candidate - readFloor() >= MIN_ADVANCE_SECS) writeFloor(candidate);
+  if (chipCorrects) {
+    LOG_INF("TIME", "System clock %lld s ahead of the RTC chip; chip time kept", static_cast<long long>(now - epoch));
+  }
+  if (lowerStored || candidate - readFloor() >= MIN_ADVANCE_SECS) writeFloor(candidate);
 }
 
 void startSync() {

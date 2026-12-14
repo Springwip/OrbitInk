@@ -235,7 +235,7 @@ dialog.modal-overlay {
 .folder-link,
     .file-link {
       word-break: break-word;
-      color: var(--accent-color);
+      color: var(--title-color);
       text-decoration: none;
       cursor: pointer;
     }
@@ -243,6 +243,10 @@ dialog.modal-overlay {
     .file-link:hover {
       color: var(--accent-hover-color);
       text-decoration: underline;
+    }
+/* Items shown only because Show Hidden Files is on: greyed, the others at full contrast. */
+.hidden-item td:nth-child(2) {
+      opacity: 0.5;
     }
 .upload-form {
       margin-bottom: 10px;

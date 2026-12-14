@@ -1,0 +1,11 @@
+<button type="button" class="export-card" id="diag-report-btn" onclick="generateDiagnosticsReport()"><span class="ic ic-export"></span>Export system report</button>
+<section class="card" id="diagnostics" aria-labelledby="diagnostics-title">
+      <h2 id="diagnostics-title">Device health</h2>
+      <div id="diagnostics-rows"><div class="info-row"><span class="label">Loading…</span></div></div>
+      <div class="diagnostics-actions">
+        <a class="btn-small" id="diag-report-link" href="/api/diagnostics/file?name=report" hidden>Download last report</a>
+        <a class="btn-small" id="diag-journal-link" href="/api/diagnostics/file?name=journal" hidden>Download journal</a>
+        <button type="button" class="btn-small" id="diag-bundle-btn" onclick="downloadAllDiagnostics()">Download all diagnostics</button>
+      </div>
+      <p class="diagnostics-note">The SD journal is set under Settings, System. Reports and the full download are anonymized.</p>
+    </section>

@@ -315,3 +315,18 @@ test('image picker escapes EPUB filenames in every preview style', () => {
     assert.match(html, /cover&quot;&gt;&lt;img/);
   }
 });
+
+test('items listed only through Show Hidden Files are greyed, the others are not', () => {
+  const { element, run } = portal();
+  run(`listedFiles = [
+    {name:'Books', size:0, isDirectory:true, isEpub:false},
+    {name:'.crosspoint', size:0, isDirectory:true, isEpub:false, hidden:true},
+    {name:'book.epub', size:10, isDirectory:false, isEpub:true},
+    {name:'.DS_Store', size:10, isDirectory:false, isEpub:false, hidden:true}];
+    renderFileTable();`);
+  const rows = element('file-table').innerHTML.split('<tr').slice(2);
+  const greyed = rows.map(row => /^ class="[^"]*\bhidden-item\b/.test(row));
+  const names = rows.map(row => row.match(/translate="no">([^<]+)</)[1]);
+  assert.deepEqual(Object.fromEntries(names.map((name, i) => [name, greyed[i]])),
+    { 'Books': false, '.crosspoint': true, 'book.epub': false, '.DS_Store': true });
+});

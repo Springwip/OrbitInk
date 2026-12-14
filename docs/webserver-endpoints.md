@@ -20,6 +20,7 @@ the IP address shown on the device screen.
 | `GET` | `/settings` | Web settings page |
 | `GET` | `/fonts` | SD-card font manager page |
 | `GET` | `/home-pages` | BookOrbit Home pages and layouts editor |
+| `GET` | `/diagnostics` | Diagnostics page (device health, system report, downloads) |
 | `GET` | `/js/jszip.min.js` | JavaScript asset used by the file manager |
 
 ## Device Status
@@ -105,8 +106,9 @@ Response:
 ]
 ```
 
-Hidden dotfiles are omitted unless the device setting `showHiddenFiles` is
-enabled. `System Volume Information` and `XTCache` are always hidden/protected.
+Hidden items (dotfiles, `System Volume Information` and `XTCache`) are omitted unless
+the device setting `showHiddenFiles` is enabled; then they are listed with
+`"hidden":true`, which the portal greys.
 
 ### `GET /download`
 
