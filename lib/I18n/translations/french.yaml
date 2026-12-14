@@ -683,7 +683,6 @@ STR_EPUB_OPEN_MEMORY_BODY: "OrbitInk n'a pas pu ouvrir ce livre car l'appareil m
 STR_FINDING_SAVED_WIFI: "Recherche du Wi-Fi enregistré..."
 STR_CONNECTING_SAVED_WIFI: "Connexion au Wi-Fi enregistré..."
 STR_SHOW_NETWORKS: "Afficher"
-STR_NEARBY_BOOK_TRANSFER: "Transfert de fichiers à proximité"
 STR_SEND_NEARBY_BOOK: "Envoyer à un appareil proche"
 STR_NEARBY_RECEIVE_FOLDER: "Dossier des fichiers entrants"
 STR_SELECT_RECEIVE_FOLDER: "Choisissez le dossier des fichiers entrants"

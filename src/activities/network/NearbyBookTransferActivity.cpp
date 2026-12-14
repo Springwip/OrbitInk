@@ -817,9 +817,9 @@ void NearbyBookTransferActivity::render(RenderLock&&) {
   const int centerY = safe.y + safe.height / 2;
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_NEARBY_BOOK_TRANSFER), false);
+    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_RECEIVE_NEARBY_BOOK), false);
   } else {
-    GUI.drawHeader(renderer, header, tr(STR_NEARBY_BOOK_TRANSFER));
+    GUI.drawHeader(renderer, header, tr(STR_RECEIVE_NEARBY_BOOK));
   }
 
   const Rect textArea{safe.x + metrics.contentSidePadding, safe.y, width - metrics.contentSidePadding * 2, height};

@@ -143,6 +143,13 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Hotspot mode: on the Metalio, the two web addresses beside the QR code overlapped. They are
+  now centered on the code from their fonts' line heights.
+- The nearby receive screen is titled "Receive File", like the row that opens it; its old
+  title was cut on the Metalio.
+- Statistics: the "Per session" average is rounded to the nearest minute, like Home's figure,
+  so the two screens no longer show 23 min and 24 min for the same reading.
+
 - Home no longer loads a book again, with the "Loading" popup, at every start when the
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
   first failure is remembered in the book's cache; deleting that cache tries the cover
