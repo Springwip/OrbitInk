@@ -34,5 +34,11 @@ for name in wanted:
         continue  # already applied
     result = git()
     if result.returncode != 0:
-        raise RuntimeError(f"Cannot apply {patch.name} to freeink-sdk: {result.stderr.decode().strip()}")
+        # Usually an older version of this patch (or a local edit) is already in the tree:
+        # neither the new version nor its reverse applies on top of it.
+        raise RuntimeError(
+            f"Cannot apply {patch.name} to freeink-sdk: {result.stderr.decode().strip()}\n"
+            "If the SDK holds an older version of an OrbitInk patch (it changed since this checkout "
+            "last built), reset it and build again: git -C freeink-sdk checkout . && git -C freeink-sdk clean -fd"
+        )
     print(f"Applied {patch.name} to freeink-sdk")
