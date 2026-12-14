@@ -649,7 +649,9 @@ void FileBrowserActivity::showBatchResult(const StrId format, const filebatch::O
     if (!detail.empty()) detail += ' ';
     detail += line;
   };
-  explain(outcome.skipped, tr(STR_FILES_LEFT_IN_PLACE_FORMAT));
+  // Only hidden and system items are refused by a delete; a move has more reasons.
+  explain(outcome.skipped, format == StrId::STR_FILES_DELETED_FORMAT ? tr(STR_FILES_DELETE_LEFT_FORMAT)
+                                                                     : tr(STR_FILES_LEFT_IN_PLACE_FORMAT));
   explain(outcome.partial, tr(STR_FILES_PARTIAL_FORMAT));
   explain(outcome.failed, tr(STR_FILES_FAILED_FORMAT));
   {
@@ -740,23 +742,26 @@ void FileBrowserActivity::deleteSelection() {
     heading = tr(STR_DELETE_ITEM_CONFIRM);
     body = selectedEntries.front();
     if (body.back() == '/') body.pop_back();
-    if (withFolder) {
-      if (books == 1 && !capped) {
+    // 0 books: the name alone; 1, N, or a folder too large to count.
+    if (withFolder && (books > 0 || capped)) {
+      if (capped) {
+        snprintf(text, sizeof(text), "%s", tr(STR_FILES_LARGE_FOLDER));
+      } else if (books == 1) {
         snprintf(text, sizeof(text), "%s", tr(STR_FILES_ONE_BOOK));
       } else {
         snprintf(text, sizeof(text), tr(STR_FILES_BOOKS_COUNT_FORMAT), static_cast<int>(books));
       }
-      body += capped ? std::string(" (") + text + "+)" : std::string(" (") + text + ")";
+      body += std::string(" (") + text + ")";
     }
   } else {
     snprintf(text, sizeof(text), tr(STR_FILES_DELETE_COUNT_CONFIRM_FORMAT), static_cast<int>(selectedEntries.size()));
     heading = text;
-    if (withFolder && books == 1 && !capped) {
+    if (withFolder && capped) {
+      body = tr(STR_FILES_DELETE_LARGE_FOLDER_BODY);
+    } else if (withFolder && books == 1) {
       body = tr(STR_FILES_DELETE_ONE_BOOK_BODY);
-    } else if (withFolder) {
-      snprintf(text, sizeof(text),
-               capped ? tr(STR_FILES_DELETE_MANY_BOOKS_BODY_FORMAT) : tr(STR_FILES_DELETE_BOOKS_BODY_FORMAT),
-               static_cast<int>(books));
+    } else if (withFolder && books > 1) {
+      snprintf(text, sizeof(text), tr(STR_FILES_DELETE_BOOKS_BODY_FORMAT), static_cast<int>(books));
       body = text;
     } else {
       body = tr(STR_FILES_DELETE_COUNT_BODY);
