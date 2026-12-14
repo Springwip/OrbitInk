@@ -10,7 +10,26 @@ std::string duration(const uint32_t minutes) {
   OrbitInkFormat::duration(minutes, text, sizeof(text));
   return text;
 }
+
+std::string durationSeconds(const uint32_t seconds) {
+  char text[16];
+  OrbitInkFormat::durationSeconds(seconds, text, sizeof(text));
+  return text;
+}
 }  // namespace
+
+// Home's "per session" figure and the Statistics "Per session" card both format the
+// all-time average with durationSeconds: these are the values both screens show.
+TEST(OrbitInkFormatTest, AverageSessionSecondsRoundToTheNearestMinute) {
+  EXPECT_EQ(durationSeconds(0), "0 h");
+  EXPECT_EQ(durationSeconds(20), "< 1 min");
+  EXPECT_EQ(durationSeconds(30), "< 1 min");
+  EXPECT_EQ(durationSeconds(59), "< 1 min");
+  EXPECT_EQ(durationSeconds(89), "1 min");
+  EXPECT_EQ(durationSeconds(90), "2 min");
+  EXPECT_EQ(durationSeconds(1410), "24 min");
+  EXPECT_EQ(durationSeconds(1409), "23 min");
+}
 
 TEST(OrbitInkFormatTest, BatterySegmentsFollowTheR3Thresholds) {
   EXPECT_EQ(OrbitInkFormat::batterySegments(0), 0);
