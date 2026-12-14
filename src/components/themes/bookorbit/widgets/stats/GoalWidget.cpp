@@ -138,7 +138,8 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
     formatCount(model.data.stats ? model.data.stats->completedBooks : 0, value, sizeof(value));
     if (size == Size::S1x1) return tiles.drawCell(tile, &HOME_ICON(trophy), value, nullptr, tr(STR_HOME_FINISHED));
     tiles.drawTileHeader(tile, tr(STR_HOME_FINISHED), &HOME_ICON(trophy));
-    tiles.drawBigValue(tile, value, tr(STR_HOME_BOOKS));
+    // No unit: the heading says "Finished", as on the Statistics card, so 1 never reads "1 books".
+    tiles.drawBigValue(tile, value, nullptr);
     tiles.drawTileFooter(tile, tr(STR_HOME_ON_THIS_DEVICE));
     return;
   }
