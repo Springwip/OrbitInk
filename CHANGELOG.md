@@ -104,6 +104,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Metalio: the Medium and Large status bar text sizes get a lane tall enough for the
+  Metalio's larger fonts (the lane was sized for the EEGO A4's).
 - Highlights of a book marked finished and moved to `/Read` stay in Saved items: they
   disappeared from the list until the book was opened again.
 - Reading time no longer loses up to 10 seconds when a session crosses the hour: 2 minutes

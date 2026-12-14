@@ -15,3 +15,20 @@ if(NOT APPLE)
   find_package(OpenSSL REQUIRED)
   target_link_libraries(ClippingStoreTest PRIVATE OpenSSL::Crypto)
 endif()
+
+# The content-keyed store across a book move (Saved items after "move finished to /Read").
+add_executable(ClippingContentMoveTest ClippingContentMoveTest.cpp
+  ${REPO_ROOT}/src/ClippingStore.cpp
+  ${REPO_ROOT}/src/sync/SyncFiles.cpp
+  ${REPO_ROOT}/src/clippings/ClippingIdentity.cpp
+  ${REPO_ROOT}/lib/Utf8/Utf8.cpp
+  ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
+  ContentIdWhenPresent.cpp)
+target_include_directories(ClippingContentMoveTest PRIVATE stubs ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/lib/Utf8 ${REPO_ROOT}/lib/uzlib/src)
+target_compile_options(ClippingContentMoveTest PRIVATE -UNDEBUG -fno-exceptions)
+target_compile_definitions(ClippingContentMoveTest PRIVATE SIMULATOR)
+if(NOT APPLE)
+  target_link_libraries(ClippingContentMoveTest PRIVATE OpenSSL::Crypto)
+endif()
+add_test(NAME ClippingContentStoreFollowsMovedBook COMMAND ClippingContentMoveTest)

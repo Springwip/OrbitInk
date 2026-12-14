@@ -1,5 +1,6 @@
 #include "UITheme.h"
 
+#include <AppCapabilities.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -36,11 +37,12 @@ int displayStatusBarHeightIncrease(const uint8_t textSize) {
   // Built-in Inter advances are 20/25/30px. Enlarged lanes add the same 4px
   // padding as reader lanes, compared with the existing 19px Small lane.
   // Keep metric consumers independent of renderer initialization and reader size.
+  // The high-density UI (Metalio) scales the fonts and the Small lane alike.
   switch (textSize) {
     case 1:
-      return 25 + 4 - 19;
+      return ORBITINK_UI_PX(25 + 4) - ORBITINK_UI_PX(19);
     case 2:
-      return 30 + 4 - 19;
+      return ORBITINK_UI_PX(30 + 4) - ORBITINK_UI_PX(19);
     default:
       return 0;
   }

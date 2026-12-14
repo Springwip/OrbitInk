@@ -3393,6 +3393,32 @@ class SimulatorSmokeTest {
       if (SETTINGS.frontButtonLeftLong != C::LIBRARY || SETTINGS.frontButtonRightLong != right)
         fail("Front assignments did not survive round trip");
     }
+    {
+      // A file from this fork before bookOrbitShortcutIds (v1.6.0+bookorbit.2): no version and
+      // no side-button keys, so 33, 31 and 24 were BookOrbit Sync and are carried over.
+      JsonDocument unversioned;
+      unversioned["shortPwrBtn"] = 33;
+      unversioned["frontButtonLeftLong"] = 33;
+      unversioned["powerChordAction"] = 31;
+      unversioned["longPressMenuAction"] = 24;
+      smokeFromJson(unversioned.as<JsonVariantConst>());
+      if (SETTINGS.shortPwrBtn != C::BOOKORBIT_SYNC || SETTINGS.frontButtonLeftLong != C::BOOKORBIT_SYNC ||
+          SETTINGS.powerChordAction != C::CHORD_BOOKORBIT_SYNC ||
+          SETTINGS.longPressMenuAction != C::LONG_MENU_BOOKORBIT_SYNC)
+        fail("Unversioned fork shortcuts were not carried over to BookOrbit Sync");
+      // A beta.1 file is already on the current numbers (bookOrbitShortcutIds 3): Library
+      // and BookOrbit Sync both stay as saved.
+      JsonDocument beta1;
+      beta1["bookOrbitShortcutIds"] = 3;
+      beta1["shortPwrBtn"] = C::BOOKORBIT_SYNC;
+      beta1["frontButtonLeftLong"] = C::LIBRARY;
+      beta1["powerChordAction"] = C::CHORD_LIBRARY;
+      beta1["longPressMenuAction"] = C::LONG_MENU_BOOKORBIT_SYNC;
+      smokeFromJson(beta1.as<JsonVariantConst>());
+      if (SETTINGS.shortPwrBtn != C::BOOKORBIT_SYNC || SETTINGS.frontButtonLeftLong != C::LIBRARY ||
+          SETTINGS.powerChordAction != C::CHORD_LIBRARY || SETTINGS.longPressMenuAction != C::LONG_MENU_BOOKORBIT_SYNC)
+        fail("beta.1 shortcuts changed on load");
+    }
     for (const auto catalog :
          {ShortcutOptionCatalog::PowerButton, ShortcutOptionCatalog::ButtonChord, ShortcutOptionCatalog::LongPress,
           ShortcutOptionCatalog::HomeButton, ShortcutOptionCatalog::SideButton}) {
@@ -5729,7 +5755,10 @@ class SimulatorSmokeTest {
             SETTINGS.displayStatusBarTextSize = size;
             const auto& metrics = UITheme::getInstance().getMetrics();
             const auto name = stem + "-global-" + std::to_string(size);
-            if (UITheme::getDisplayStatusBarTextHeight(renderer) > 19 + UITheme::getDisplayStatusBarHeightIncrease())
+            // The base lane is the theme's status bar margin: 19 px on the A4, scaled with the
+            // other metrics on the Metalio's denser screen.
+            if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+                metrics.statusBarVerticalMargin + UITheme::getDisplayStatusBarHeightIncrease())
               fail("Global metric enlargement is smaller than the measured font lane");
             const int readerHeight = UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Bottom, renderer);
             renderer.clearScreen();
@@ -5814,7 +5843,9 @@ class SimulatorSmokeTest {
         renderer.setOrientation(orientation);
         for (const uint8_t size : {0, 2}) {
           SETTINGS.displayStatusBarTextSize = size;
-          if (UITheme::getDisplayStatusBarTextHeight(renderer) > 19 + UITheme::getDisplayStatusBarHeightIncrease())
+          if (UITheme::getDisplayStatusBarTextHeight(renderer) >
+              UITheme::getInstance().getMetrics().statusBarVerticalMargin +
+                  UITheme::getDisplayStatusBarHeightIncrease())
             fail("Localized status text exceeds the global font lane");
           renderer.clearScreen();
           if (mappedInputManager.hasTouchHardware())
@@ -11937,15 +11968,20 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchDown(moreTabX, tabY));
       inputScript.push_back(touchRelease(moreTabX, tabY));
       inputScript.push_back(render("Touch Reader Menu More tab", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep + rootRowCenterOffset));
+      // With a dictionary, Look Up and Lookup history lead the More tab, before Select
+      // Chapter and Go to %.
+      const int moreRowShift = Dictionary::exists() ? 2 : 0;
+      const int goToPercentY = drawerTop + (moreRowShift + 1) * rootRowStep + rootRowCenterOffset;
+      inputScript.push_back(touchDown(width / 2, goToPercentY));
+      inputScript.push_back(touchRelease(width / 2, goToPercentY));
       inputScript.push_back(render("Touch Reader Go to Percent pane", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
       inputScript.push_back(touchDown(20, drawerTop + 26));
       inputScript.push_back(touchRelease(20, drawerTop + 26));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      inputScript.push_back(touchDown(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
-      inputScript.push_back(touchRelease(width / 2, drawerTop + rootRowStep * 2 + rootRowCenterOffset));
+      const int autoPageTurnY = drawerTop + rootRowStep * (moreRowShift + 2) + rootRowCenterOffset;
+      inputScript.push_back(touchDown(width / 2, autoPageTurnY));
+      inputScript.push_back(touchRelease(width / 2, autoPageTurnY));
       inputScript.push_back(render("Touch Reader Auto Page Turn pane", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
       inputScript.push_back(touchDown(20, drawerTop + 26));
