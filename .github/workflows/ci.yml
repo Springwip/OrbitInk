@@ -145,8 +145,9 @@ jobs:
             ~/.platformio/platforms
           key: ${{ runner.os }}-platformio-py3.14-core6.1.19-simulator-${{ hashFiles('platformio.ini', 'platformio.local.example.ini') }}
 
-      - name: Install PlatformIO Core
-        run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip
+      - name: Install PlatformIO Core and Pillow
+        # Pillow draws the fixtures of run_upstream_feature_smoke_test.py.
+        run: uv pip install --system -U https://github.com/pioarduino/platformio-core/archive/refs/tags/v6.1.19.zip pillow
 
       - name: Install SDL2, OpenSSL and wolfSSL
         # Since CrossInk v2.0.0 the simulator links wolfSSL and OpenSSL through
@@ -257,6 +258,11 @@ jobs:
             python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-browser-sync-return \
               --context-menu-sync-return $route
           done
+
+      - name: Run the cover and overlay smoke test
+        # GIF covers and thumbnails, cover overlays, and the Even cover converted before the
+        # panel reported its gray levels removed once the tagged copy exists.
+        run: python3 scripts/run_upstream_feature_smoke_test.py --env eego-a4-simulator
 
       - name: Test the USB companion handler
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.

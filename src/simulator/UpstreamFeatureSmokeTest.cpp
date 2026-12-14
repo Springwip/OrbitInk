@@ -2,10 +2,12 @@
 #include "UpstreamFeatureSmokeTest.h"
 
 #include <Bitmap.h>
+#include <BitmapHelpers.h>
 #include <Epub.h>
 #include <Epub/converters/ImageDecoderFactory.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <Txt.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -88,6 +90,35 @@ struct UpstreamFeatureSmokeTest {
     Epub book("/port.epub", "/.crosspoint");
     require(book.load(), "GIF EPUB load");
     require(book.generateCoverBmp(false, &renderer, 0), "GIF cover conversion");
+    {
+      // A cover converted before the panel reported its gray levels (EEGO A4: 0/87/168/255)
+      // is replaced by the tagged copy and removed, not left on the card.
+      const uint8_t even[4] = {0, 85, 170, 255};
+      const uint8_t a4[4] = {0, 87, 168, 255};
+      setPanelGrayLevels(even);
+      const std::string untagged = book.getCoverBmpPath(false, ImageToneProfile::Even);
+      require(book.generateCoverBmp(false, &renderer, 0, ImageToneProfile::Even), "Even cover before panel levels");
+      require(Storage.exists(untagged.c_str()), "untagged Even cover written");
+      setPanelGrayLevels(a4);
+      const std::string tagged = book.getCoverBmpPath(false, ImageToneProfile::Even);
+      require(tagged != untagged && tagged.find("_lv0057a8ff") != std::string::npos, "panel levels tag the cover name");
+      require(book.generateCoverBmp(false, &renderer, 0, ImageToneProfile::Even), "Even cover for panel levels");
+      require(Storage.exists(tagged.c_str()), "tagged Even cover written");
+      require(!Storage.exists(untagged.c_str()), "superseded Even cover left on the card");
+      // Same for a TXT book's cover (port.bmp beside port.txt, copied into its cache).
+      setPanelGrayLevels(even);
+      Txt text("/port.txt", "/.crosspoint");
+      const std::string txtUntagged = text.getCoverBmpPath(ImageToneProfile::Even);
+      require(text.generateCoverBmp(ImageToneProfile::Even) && Storage.exists(txtUntagged.c_str()),
+              "TXT Even cover before panel levels");
+      setPanelGrayLevels(a4);
+      const std::string txtTagged = text.getCoverBmpPath(ImageToneProfile::Even);
+      require(txtTagged != txtUntagged && text.generateCoverBmp(ImageToneProfile::Even) &&
+                  Storage.exists(txtTagged.c_str()),
+              "TXT Even cover for panel levels");
+      require(!Storage.exists(txtUntagged.c_str()), "superseded TXT cover left on the card");
+      setPanelGrayLevels(even);
+    }
     FsFile invalidThumbnail;
     require(Storage.openFileForWrite("PORTTEST", book.getThumbBmpPath(120, 160), invalidThumbnail),
             "invalid thumbnail fixture");

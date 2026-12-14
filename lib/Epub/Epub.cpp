@@ -1311,6 +1311,15 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
   if (Storage.exists(getCoverBmpPath(cropped, toneProfile).c_str())) {
     return true;
   }
+  // The copy converted before the panel reported its gray levels (name without the levels
+  // tag) is never read again: drop it instead of leaving one full-screen BMP per book.
+  if (toneProfile == ImageToneProfile::Even && panelGrayLevelsTag(toneProfile)[0] != '\0') {
+    const std::string superseded =
+        cachePath + "/cover" + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile) + "_v2.bmp";
+    if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
+      LOG_ERR("EBP", "Could not remove superseded cover %s", superseded.c_str());
+    }
+  }
 
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) {
     LOG_ERR("EBP", "Cannot generate cover BMP, cache not loaded");
