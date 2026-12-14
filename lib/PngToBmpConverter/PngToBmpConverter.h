@@ -12,6 +12,8 @@ class PngToBmpConverter {
                                          ImageToneProfile toneProfile = ImageToneProfile::Legacy);
 
  public:
+  // True when the last conversion failed for lack of memory rather than because of the image.
+  static bool lastFailureWasOutOfMemory();
   static bool pngFileToBmpStream(FsFile& pngFile, Print& bmpOut, bool crop = true,
                                  ImageToneProfile toneProfile = ImageToneProfile::Legacy);
   static bool pngFileTo1BitBmpStreamWithSize(FsFile& pngFile, Print& bmpOut, int targetMaxWidth, int targetMaxHeight,

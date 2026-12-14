@@ -152,6 +152,10 @@ jobs:
         # Same check as ci.yml on the Metalio screen.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env metalio-4plus-simulator
 
+      - name: Run the Home cover failure test
+        # A book whose cover cannot be converted is not loaded again at every start.
+        run: python3 scripts/run_home_cover_failure_test.py --env metalio-4plus-simulator
+
       - name: Run the hyphenation pack smoke tests
         # Same checks as ci.yml on the Metalio screen.
         run: |

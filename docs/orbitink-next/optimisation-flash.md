@@ -499,8 +499,9 @@ Réserve OTA : **1 050 480 o sur l'A4** (objectif d'1 Mio, 1 048 576 o, atteint)
 1 019 682 o sur la Metalio (il manque 28 894 o, que le lot TLS P7 du cycle suivant
 devrait apporter).
 
-La map de l'A4 confirme que `TRANSLATION_KEYS`, `language_cache::install` et
-`language_cache::validate` ne sont plus liés.
+La map de l'A4 confirme que `language_cache::install` et `language_cache::validate` ne
+sont plus liés. `TRANSLATION_KEYS` l'était encore : `scripts/gen_i18n.py` ne le génère plus
+depuis 057488c (A4 −32 472 o, Metalio −34 862 o).
 
 ### Tests
 

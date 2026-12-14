@@ -188,6 +188,10 @@ class Epub {
   // Returns a Minimal-style adaptive thumbnail path. Normal cover ratios fill
   // the requested box; unusual ratios are contained inside the box.
   std::string getAdaptiveThumbBmpPath(int width, int height) const;
+  // Beside a thumbnail the cover could not be converted into (corrupt or unsupported image):
+  // while it exists, generation fails at once instead of decoding the cover again, so Home
+  // does not retry at every start. Clearing the book's cache removes it.
+  static std::string thumbFailurePath(const std::string& thumbPath) { return thumbPath + ".failed"; }
   // Deprecated compatibility wrapper; forwards to generateThumbBmp(0, height).
   [[deprecated("use generateThumbBmp(int width, int height)")]]
   bool generateThumbBmp(int height, const GfxRenderer* renderer = nullptr, int readerFontId = 0) const;

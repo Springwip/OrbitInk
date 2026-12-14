@@ -15,6 +15,9 @@
 #include "BitmapHelpers.h"
 #include "Memory.h"
 
+// Set when the last conversion stopped for want of memory (see lastFailureWasOutOfMemory).
+static bool gPngToBmpConverterOutOfMemory = false;
+
 // ============================================================================
 // IMAGE PROCESSING OPTIONS - Same as JpegToBmpConverter for consistency
 // ============================================================================
@@ -491,6 +494,7 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool oneBit, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
+  gPngToBmpConverterOutOfMemory = false;
   // Verify PNG signature
   uint8_t sig[8];
   if (pngFile.read(sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
@@ -604,6 +608,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   auto scanlineRows = makeUniqueNoThrow<uint8_t[]>(scanlineRowBytes * 2);
   if (!scanlineRows) {
     LOG_ERR("PNG", "OOM: scanline buffers (%u bytes each)", rawRowBytes);
+    gPngToBmpConverterOutOfMemory = true;
     return false;
   }
   ctx.currentRow = scanlineRows.get();
@@ -684,6 +689,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   auto rowScratch = makeUniqueNoThrow<uint8_t[]>(rowScratchBytes);
   if (!rowScratch) {
     LOG_ERR("PNG", "OOM: row scratch buffer (%u bytes)", static_cast<unsigned>(rowScratchBytes));
+    gPngToBmpConverterOutOfMemory = true;
     return false;
   }
   uint8_t* rowBuffer = rowScratch.get();
@@ -698,6 +704,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     atkinson1BitDitherer = makeUniqueNoThrow<Atkinson1BitDitherer>(outWidth);
     if (!atkinson1BitDitherer || !atkinson1BitDitherer->isValid()) {
       LOG_ERR("PNG", "OOM: Atkinson1BitDitherer or row buffers");
+      gPngToBmpConverterOutOfMemory = true;
       return false;
     }
   } else if (!USE_8BIT_OUTPUT) {
@@ -705,12 +712,14 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       atkinsonDitherer = makeUniqueNoThrow<AtkinsonDitherer>(outWidth, toneProfile);
       if (!atkinsonDitherer || !atkinsonDitherer->isValid()) {
         LOG_ERR("PNG", "OOM: AtkinsonDitherer or row buffers");
+        gPngToBmpConverterOutOfMemory = true;
         return false;
       }
     } else if (USE_FLOYD_STEINBERG) {
       fsDitherer = makeUniqueNoThrow<FloydSteinbergDitherer>(outWidth, toneProfile);
       if (!fsDitherer || !fsDitherer->isValid()) {
         LOG_ERR("PNG", "OOM: FloydSteinbergDitherer or row buffers");
+        gPngToBmpConverterOutOfMemory = true;
         return false;
       }
     }
@@ -727,6 +736,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     rowCount = makeUniqueNoThrow<uint32_t[]>(outWidth);
     if (!rowAccum || !rowCount) {
       LOG_ERR("PNG", "OOM: scaling accumulators");
+      gPngToBmpConverterOutOfMemory = true;
       return false;
     }
     nextOutY_srcStart = geometry.srcYOffset_fp + geometry.scaleY_fp;
@@ -900,3 +910,5 @@ bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(FsFile& pngFile, Print& b
                                                        int targetMaxHeight, bool adaptiveContain) {
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
+
+bool PngToBmpConverter::lastFailureWasOutOfMemory() { return gPngToBmpConverterOutOfMemory; }

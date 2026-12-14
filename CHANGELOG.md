@@ -132,6 +132,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Home no longer loads a book again, with the "Loading" popup, at every start when the
+  book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
+  first failure is remembered in the book's cache; clearing that cache tries the cover
+  again. A failure for lack of memory is not remembered, so the next visit retries.
 - The Library's empty Series tab says there is no series and shows the Books tab, instead of
   "No books found" with a button to the catalog.
 - The Library and Updates options sit under the sliders the Files screen uses, instead of a

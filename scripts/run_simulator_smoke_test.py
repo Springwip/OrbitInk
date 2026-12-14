@@ -344,11 +344,11 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_LIST_FOCUS"] = "1"
         if args.wifi_list_focus:
             env["CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS"] = "1"
-            env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open"
+            env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open;smoke-saved-open:-75:open"
             crosspoint = temp_root / "fs_" / ".crosspoint"
             crosspoint.mkdir(parents=True, exist_ok=True)
             (crosspoint / "wifi.json").write_text(
-                json.dumps({"credentials": [{"ssid": "smoke-saved", "password": "smoke-password"}]})
+                json.dumps({"credentials": [{"ssid": "smoke-saved", "password": "smoke-password"}, {"ssid": "smoke-saved-open"}]})
             )
         if args.screen_calibration or args.theme_calibration:
             env["CROSSINK_SIMULATOR_SMOKE_CALIBRATION"] = "1"

@@ -400,7 +400,7 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
       const std::string coverPath = useExactHomeThumb ? exactHomeCoverPath(book, homeCover)
                                                       : UITheme::getCoverThumbPath(book.coverBmpPath, coverHeight);
       if (coverPath.empty() || !Storage.exists(coverPath.c_str())) {
-        if (FsHelpers::hasEpubExtension(book.path)) {
+        if (FsHelpers::hasEpubExtension(book.path) && !Storage.exists(Epub::thumbFailurePath(coverPath).c_str())) {
           Epub epub(book.path, "/.crosspoint");
           showLoadingProgress(10 + progress * progressIncrement);
           if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
@@ -1477,6 +1477,9 @@ void HomeActivity::loadBookOrbitThumbnails() {
       const std::string path = BookOrbitHomeUi::coverPath(book, size.width, size.height);
       // A cover the paint just drew from this file needs no probe of the card.
       if (path.empty() || bookOrbitUi->coverPainted(path.c_str()) || Storage.exists(path.c_str())) continue;
+      // A cover that failed to convert at this size stays failed: loading the book again on
+      // every Home visit and start would only show the popup and redo the same failure.
+      if (Storage.exists(Epub::thumbFailurePath(path).c_str())) continue;
       showLoadingProgress(100 * done / total);
       coversWritten = true;
       if (FsHelpers::hasEpubExtension(book.path)) {

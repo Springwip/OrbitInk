@@ -1550,6 +1550,21 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
   if (cachedBmpMatchesDimensions(thumbPath, width, height, adaptiveContain)) {
     return true;
   }
+  const std::string failurePath = thumbFailurePath(thumbPath);
+  if (Storage.exists(failurePath.c_str())) {
+    LOG_DBG("EBP", "Cover already failed to convert at this size: %s", thumbPath.c_str());
+    return false;
+  }
+  // The cover itself cannot be turned into this thumbnail: remember it, so the next Home
+  // visit or start does not load the book and decode the cover again for nothing.
+  const auto rememberFailure = [&failurePath] {
+    FsFile marker;
+    if (Storage.openFileForWrite("EBP", failurePath, marker)) {
+      marker.close();
+    } else {
+      LOG_ERR("EBP", "Cannot record the cover failure: %s", failurePath.c_str());
+    }
+  };
 
   if (!coverHrefOverride && (!bookMetadataCache || !bookMetadataCache->isLoaded())) {
     LOG_ERR("EBP", "Cannot generate thumb BMP, cache not loaded");
@@ -1587,6 +1602,10 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from JPG cover image");
       Storage.remove(thumbPath.c_str());
+      // Lack of memory is temporary: only a cover that cannot be decoded is remembered.
+      if (!JpegToBmpConverter::lastFailureWasOutOfMemory()) {
+        rememberFailure();
+      }
     }
     return success;
   } else if (FsHelpers::hasPngExtension(coverImageHref)) {
@@ -1617,6 +1636,9 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from PNG cover image");
       Storage.remove(thumbPath.c_str());
+      if (!PngToBmpConverter::lastFailureWasOutOfMemory()) {
+        rememberFailure();
+      }
     }
     return success;
   } else if (FsHelpers::hasGifExtension(coverImageHref)) {
@@ -1626,6 +1648,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     });
   } else {
     LOG_ERR("EBP", "Cover image is not a supported format, skipping thumbnail");
+    rememberFailure();
   }
 
   return false;

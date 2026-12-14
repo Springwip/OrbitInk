@@ -264,6 +264,10 @@ jobs:
         # panel reported its gray levels removed once the tagged copy exists.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env eego-a4-simulator
 
+      - name: Run the Home cover failure test
+        # A book whose cover cannot be converted is not loaded again at every start.
+        run: python3 scripts/run_home_cover_failure_test.py --env eego-a4-simulator
+
       - name: Test the USB companion handler
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src

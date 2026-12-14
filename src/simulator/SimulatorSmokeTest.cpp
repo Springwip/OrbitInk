@@ -7752,8 +7752,8 @@ class SimulatorSmokeTest {
   // The Wi-Fi networks screen opened with a finger (OrbitInk charter, util/ListFocus.h): no
   // focus ring, each row says in words whether the network is saved or secured (no legend),
   // the first button press only shows the ring and selects nothing, the next one moves it,
-  // and a touch hides it again. The script sets CROSSPOINT_SIM_WIFI_NETWORKS and a saved
-  // credential for "smoke-saved".
+  // and a touch hides it again. The script sets CROSSPOINT_SIM_WIFI_NETWORKS and saved
+  // credentials for "smoke-saved" (secured) and "smoke-saved-open" (open, no password).
   unsigned wifiFocusPhase = 0;
   unsigned wifiFocusWaitTicks = 0;
   void tickWifiListFocus() {
@@ -7784,7 +7784,8 @@ class SimulatorSmokeTest {
           StrId expected;
         } rows[] = {{"smoke-saved", StrId::STR_WIFI_SAVED_SECURED},
                     {"smoke-secured", StrId::STR_WIFI_SECURED},
-                    {"smoke-open", StrId::STR_WIFI_OPEN}};
+                    {"smoke-open", StrId::STR_WIFI_OPEN},
+                    {"smoke-saved-open", StrId::STR_WIFI_SAVED_OPEN}};
         for (const auto& row : rows) {
           const char* subtitle = wifi->simulatorRowSubtitle(row.ssid);
           if (!subtitle || std::strcmp(subtitle, I18N.get(row.expected)) != 0)
