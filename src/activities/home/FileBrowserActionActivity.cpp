@@ -42,6 +42,8 @@ void FileBrowserActionActivity::onEnter() {
     setResult(FileBrowserActionResult{static_cast<int>(items[index].action)});
     finish();
   });
+  // A book's actions have no current choice: opened by a long press, no row is highlighted.
+  optionPopup.hideFocusWhenTouchOpened();
   requestUpdate();
 }
 

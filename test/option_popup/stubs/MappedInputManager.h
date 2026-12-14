@@ -5,7 +5,7 @@ class HalGPIO;
 
 class MappedInputManager {
  public:
-  enum class Button { Back, Confirm, Left, Right, Up, Down, Power };
+  enum class Button { Back, Confirm, Left, Right, Up, Down, Power, PageBack, PageForward };
   enum class SwipeDir { None, Left, Right, Up, Down };
   struct Labels {
     const char* btn1;
@@ -74,6 +74,11 @@ class MappedInputManager {
     return true;
   }
   bool isPressed(const Button button) const { return button == Button::Power && powerPressed; }
+  // util/ListFocus.h: a button device always shows its focus, so these edges are never read.
+  bool hasTouchHardware() const { return false; }
+  bool isPhysicalPressed(Button) const { return false; }
+  bool hasInjectedRelease(Button) const { return false; }
+  bool wasPhysicallyReleased(Button) const { return false; }
   Label withBackArrow(const char* text) const { return Label(text); }
   Label withPreviousPageArrow(const char* text) const { return Label(text); }
   Label withNextPageArrow(const char* text) const { return Label(text); }

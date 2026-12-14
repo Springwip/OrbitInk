@@ -132,6 +132,14 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- A book's actions menu (a long press in Files or the Library, a cover on the BookOrbit
+  page) and Quick Actions no longer open with their first row highlighted when opened with
+  a finger: no row is marked until a button is pressed, and that first press only shows the
+  focus on the first row. The French labels that ran out of the menu are shorter
+  ("Suivi des statistiques", "Effacer les statistiques du livre", "Envoyer à un appareil
+  proche").
+- French text keeps a no-break space before ":", ";", "!" and "?", so the sign never starts
+  a line on its own.
 - The Library's empty Series tab says there is no series and shows the Books tab, instead of
   "No books found" with a button to the catalog.
 - The Library and Updates options sit under the sliders the Files screen uses, instead of a

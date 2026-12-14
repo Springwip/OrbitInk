@@ -79,6 +79,10 @@ class CheckTranslationsTest(unittest.TestCase):
         self.assertIn("FR lists unknown key STR_NO_SUCH_KEY", errors)
         self.assertIn("visible CrossInk name", errors)
 
+    def test_french_space_before_colon_must_not_break(self):
+        self.edit("french.yaml", 'STR_NOTE: "Remarque\u00a0:"', 'STR_NOTE: "Remarque :"')
+        self.assertIn("STR_NOTE: plain space before : ; ! or ? (use U+00A0)", self.errors())
+
     def test_pack_size_limit(self):
         self.edit("french.yaml", 'STR_BROWSE_FILES: "Parcourir les fichiers"', 'STR_BROWSE_FILES: "' + "é" * 40000 + '"')
         errors = self.errors()

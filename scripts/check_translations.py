@@ -48,6 +48,7 @@ UI_CALL = re.compile(
 # Literals that are not words to translate: units, abbreviations, symbols.
 UI_LITERAL_ALLOWED = {"UTC"}
 UI_SKIP_DIRS = ("src/simulator/",)
+FR_PLAIN_SPACE = re.compile(r" [:;!?]")
 
 
 class Report:
@@ -138,6 +139,12 @@ def check_sources(report, sizes):
                 report.error(f"{name} {key}", f"visible CrossInk name: {value!r}")
         if code == "EN":
             continue
+        if code == "FR":
+            # French typography: a no-break space (U+00A0) before : ; ! ? so the sign
+            # never starts a line on its own.
+            for key, value in data.items():
+                if FR_PLAIN_SPACE.search(value):
+                    report.error(f"{name} {key}", f"plain space before : ; ! or ? (use U+00A0): {value!r}")
         for key in data:
             if key.startswith("STR_") and key not in english:
                 report.error(name, f"obsolete key {key} (absent from English)")

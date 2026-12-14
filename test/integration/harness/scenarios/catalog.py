@@ -168,6 +168,32 @@ def scenario_catalog_local_lists_say_why_empty() -> None:
             assert shown and shown[-1].startswith(expected), f"the empty list said {shown}, not {expected!r}"
 
 
+def scenario_catalog_filter_empties_list() -> None:
+    """A filter that leaves no book says so and keeps the list's controls: the reader is
+    told to change the filter, not that the server has nothing, and setting it back to
+    All brings the books back from the same screen."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    assert server.catalog_page(size=1, format="epub", readStatus="finished")["total"] == 0, \
+        "the fixture has finished books: the Finished filter would not empty All books"
+    with sd_card(manifest) as fs:
+        script = ";".join([
+            *TO_ALL_BOOKS,
+            f"16500:{LIST_FILTER}",                                  # filter picker, on All
+            "17000:DOWN", "17400:DOWN", "17800:DOWN", "18200:CONFIRM",  # -> Finished
+            f"22500:{LIST_FILTER}",                                  # still on the list: picker again
+            "23000:UP", "23400:UP", "23800:UP", "24200:CONFIRM",     # -> All
+            "29000:QUIT",
+        ])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        shown = re.findall(r"Empty list: (.+)", output)
+        assert shown and shown[-1].startswith("No book matches this filter"), \
+            f"the emptied list said {shown}, not that the filter matches nothing"
+        after = output[output.rfind("Empty list:"):]
+        assert LISTING_PAGE_LOG.search(after), \
+            f"setting the filter back to All did not list the books again:\n{after[-1500:]}"
+
+
 def scenario_catalog_grid_cover_added_later() -> None:
     """A book the server lists without a cover costs no request, and once the server has
     its cover the next visit fetches it: the listing is read again, not kept."""
