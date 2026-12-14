@@ -231,6 +231,7 @@ void WifiSelectionActivity::onEnter() {
 
   // Reset state
   selectedNetworkIndex = 0;
+  listFocus.enter(mappedInput);
   networkRowItems.clear();
   networkStatuses.clear();
   networks.clear();
@@ -498,8 +499,7 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
   for (size_t i = 0; i < networks.size(); i++) {
     const auto& network = networks[i];
     if (!network.isHiddenPlaceholder) {
-      networkStatuses[i] = std::string(network.hasSavedPassword ? "+ " : "") + (network.isEncrypted ? "* " : "") +
-                           getSignalStrengthIndicator(network.rssi);
+      networkStatuses[i] = getSignalStrengthIndicator(network.rssi);
     }
   }
 
@@ -508,6 +508,8 @@ void WifiSelectionActivity::rebuildNetworkRowItems() {
     fui::ListItem item;
     item.label = network.isHiddenPlaceholder ? tr(STR_ADD_HIDDEN_NETWORK) : network.ssid.c_str();
     if (!networkStatuses[i].empty()) item.value = networkStatuses[i].c_str();
+    // Say in words what the old "+" and "*" marks meant, so no legend is needed.
+    if (!network.isHiddenPlaceholder) item.subtitle = networkSecuritySummary(network);
     item.actionValue = static_cast<int16_t>(i);
     networkRowItems.push_back(item);
   }
@@ -1161,6 +1163,20 @@ void WifiSelectionActivity::loop() {
       return;
     }
 
+    if (mappedInput.wasPressed(MappedInputManager::Button::Right)) {
+      startWifiScan();
+      return;
+    }
+
+    // Opened with a finger, the list shows no focus ring: the first button press only shows
+    // it, so Confirm or Forget never act on a row the reader cannot see.
+    if (!networks.empty()) {
+      bool repaint = false;
+      const bool stop = listFocus.update(mappedInput, repaint);
+      if (repaint) requestUpdate();
+      if (stop) return;
+    }
+
     // Check for Confirm button to select network or rescan
     if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
       if (!networks.empty()) {
@@ -1168,11 +1184,6 @@ void WifiSelectionActivity::loop() {
       } else {
         startWifiScan();
       }
-      return;
-    }
-
-    if (mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-      startWifiScan();
       return;
     }
 
@@ -1226,6 +1237,13 @@ void WifiSelectionActivity::loop() {
       moveSelection(ButtonNavigator::previousIndex(selectedNetworkIndex, networks.size()));
     });
   }
+}
+
+const char* WifiSelectionActivity::networkSecuritySummary(const WifiNetworkInfo& network) {
+  if (network.hasSavedPassword) {
+    return network.isEncrypted ? tr(STR_WIFI_SAVED_SECURED) : tr(STR_WIFI_SAVED_OPEN);
+  }
+  return network.isEncrypted ? tr(STR_WIFI_SECURED) : tr(STR_WIFI_OPEN);
 }
 
 std::string WifiSelectionActivity::getSignalStrengthIndicator(const int32_t rssi) const {
@@ -1314,7 +1332,7 @@ void WifiSelectionActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-  // Content below the header + MAC sub-band, above the legend line.
+  // Content below the header + MAC sub-band, above the button hints.
   setUiContentMargin(screen, renderer,
                      fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput, safe.y) +
                                                       metrics.tabBarHeight + metrics.verticalSpacing),
@@ -1334,7 +1352,7 @@ void WifiSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = networkRowItems.data();
   props.count = static_cast<uint16_t>(networkRowItems.size());
-  props.selectedIndex = static_cast<int16_t>(selectedNetworkIndex);
+  props.selectedIndex = listFocus.index(static_cast<int>(selectedNetworkIndex));
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch | fui::InputLongPress;
   props.valueInset = 8;  // air between the signal bars and the row edge
@@ -1355,10 +1373,6 @@ void WifiSelectionActivity::renderNetworkList(const Rect* screen, const ThemeMet
     const auto top = screen->y + (screen->height - height) / 2;
     UITheme::drawCenteredText(renderer, *screen, SMALL_FONT_ID, top + height + 10, tr(STR_PRESS_OK_SCAN));
   }
-
-  GUI.drawHelpText(renderer,
-                   Rect{screen->x, screen->y + screen->height - metrics->contentSidePadding - 15, screen->width, 20},
-                   tr(STR_NETWORK_LEGEND));
 
   const bool hasSavedPassword = !networks.empty() && networks[selectedNetworkIndex].hasSavedPassword;
   const char* forgetLabel = hasSavedPassword ? tr(STR_FORGET_BUTTON) : "";

@@ -22,8 +22,9 @@ main smoke and these modes:
   `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
   `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
   never opened) and `--context-menu-sync-return file-browser` and `library`.
-- `clipping-selection`, `dictionary-dictzip`, `status-bar-feature` and
-  `touch-availability` on both.
+- `clipping-selection`, `dictionary-dictzip`, `status-bar-feature`,
+  `touch-availability` and `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
+  ring, saved and secured status in words) on both.
 
 ## Not run by the CI
 

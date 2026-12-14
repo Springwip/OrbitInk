@@ -79,6 +79,7 @@
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/network/UsbDriveActivity.h"
+#include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/BookLoadingFeedback.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/BookStatsActivity.h"
@@ -7606,6 +7607,80 @@ class SimulatorSmokeTest {
     }
   }
 
+  // The Wi-Fi networks screen opened with a finger (OrbitInk charter, util/ListFocus.h): no
+  // focus ring, each row says in words whether the network is saved or secured (no legend),
+  // the first button press only shows the ring and selects nothing, the next one moves it,
+  // and a touch hides it again. The script sets CROSSPOINT_SIM_WIFI_NETWORKS and a saved
+  // credential for "smoke-saved".
+  unsigned wifiFocusPhase = 0;
+  unsigned wifiFocusWaitTicks = 0;
+  void tickWifiListFocus() {
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
+    }
+    inputScript.clear();
+    scriptIndex = 0;
+    auto* wifi = dynamic_cast<WifiSelectionActivity*>(activityManager.simulatorCurrentActivity());
+    switch (wifiFocusPhase) {
+      case 0:
+        if (!mappedInputManager.hasTouchHardware()) fail("Wi-Fi list focus smoke needs a touch profile");
+        if (!activityManager.isCurrentActivityNamed("Home")) return;
+        InputFocus::buttonsInUse() = false;  // the screen is opened with a finger
+        activityManager.simulatorCurrentActivity()->startActivityForResult(
+            std::make_unique<WifiSelectionActivity>(renderer, mappedInputManager, false), [](const ActivityResult&) {});
+        ++wifiFocusPhase;
+        return;
+      case 1: {
+        if (!wifi || !wifi->simulatorShowsNetworkList()) {
+          if (++wifiFocusWaitTicks > 600) fail("Wi-Fi network list did not appear");
+          return;
+        }
+        if (wifi->simulatorFocusShown()) fail("Wi-Fi list opened by touch shows a focus ring");
+        const struct {
+          const char* ssid;
+          StrId expected;
+        } rows[] = {{"smoke-saved", StrId::STR_WIFI_SAVED_SECURED},
+                    {"smoke-secured", StrId::STR_WIFI_SECURED},
+                    {"smoke-open", StrId::STR_WIFI_OPEN}};
+        for (const auto& row : rows) {
+          const char* subtitle = wifi->simulatorRowSubtitle(row.ssid);
+          if (!subtitle || std::strcmp(subtitle, I18N.get(row.expected)) != 0)
+            fail("Wi-Fi row %s says \"%s\" instead of \"%s\"", row.ssid, subtitle ? subtitle : "(none)",
+                 I18N.get(row.expected));
+        }
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Wi-Fi list first Confirm", 4));
+        ++wifiFocusPhase;
+        return;
+      }
+      case 2:
+        if (!wifi || !wifi->simulatorShowsNetworkList()) fail("First Confirm with no focus ring acted on a network");
+        if (!wifi->simulatorFocusShown() || wifi->simulatorSelectedIndex() != 0)
+          fail("First Confirm did not show the ring on the first network (%d)", wifi->simulatorSelectedIndex());
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Wi-Fi list Down", 4));
+        ++wifiFocusPhase;
+        return;
+      case 3: {
+        if (!wifi || !wifi->simulatorFocusShown() || wifi->simulatorSelectedIndex() != 1)
+          fail("Down after the reveal did not move the ring (%d)", wifi ? wifi->simulatorSelectedIndex() : -1);
+        const int x = renderer.getScreenWidth() / 2;
+        const int y = renderer.getScreenHeight() * 4 / 5;  // below the rows, above the button hints
+        inputScript.push_back(touchDown(x, y));
+        inputScript.push_back(touchRelease(x, y));
+        inputScript.push_back(render("Wi-Fi list touch", 4));
+        ++wifiFocusPhase;
+        return;
+      }
+      default:
+        if (!wifi || !wifi->simulatorShowsNetworkList()) fail("Touch below the rows left the network list");
+        if (wifi->simulatorFocusShown()) fail("A touch did not hide the Wi-Fi focus ring");
+        LOG_INF("SMOKE", "Simulator smoke test passed: Wi-Fi list focus ring and row status");
+        std::_Exit(0);
+    }
+  }
+
   // The frontlight time picker as users see it: OrbitInk chrome, the device's default
   // calibration, 24-hour clock (the default) then 12-hour clock. Each pass types an hour
   // on the keypad and returns minutes since midnight through OK.
@@ -9466,6 +9541,10 @@ class SimulatorSmokeTest {
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
+      tickWifiListFocus();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_PICKER")) {
