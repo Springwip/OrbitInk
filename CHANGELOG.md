@@ -152,8 +152,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   yet shows its last server check.
 - The clock no longer runs up to half an hour ahead after a sleep or a restart on a reader
   with a clock chip (seen on the EEGO A4): the chip now corrects the processor's own clock,
-  which drifts while the reader sleeps, instead of the later of the two being kept. The
-  boot log also says whether the chip answered.
+  which drifts while the reader sleeps, instead of the later of the two being kept. Every
+  network time sync now also sets the chip and logs how far off it was; the boot log also
+  says whether the chip answered.
 - In the portal's Library / files, names are at full contrast (they were grey in the dark
   theme); the items shown only because of Show Hidden Files are greyed.
 - Hotspot mode: on the Metalio, the two web addresses beside the QR code overlapped. They are
@@ -162,7 +163,6 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   title was cut on the Metalio.
 - Statistics: the "Per session" average uses Home's formatting (nearest minute, "< 1 min" under
   a minute), so the two screens no longer show 23 min and 24 min for the same reading.
-
 - Home no longer loads a book again, with the "Loading" popup, at every start when the
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
   first failure is remembered in the book's cache; deleting that cache tries the cover

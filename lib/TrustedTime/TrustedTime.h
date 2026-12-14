@@ -51,6 +51,10 @@ void startSync();
 // right now (e.g. progress-sync timestamps). Returns true when synced.
 bool syncNow(uint32_t timeoutMs);
 
+// True once after each successful SNTP sync (background or syncNow), then false until
+// the next one: lets the main loop write the RTC chip, which the lwIP task must not.
+bool takeSynced();
+
 // Epoch seconds when the clock is trustworthy (a plausible present-day
 // value, restored or synced), else 0. Never earlier than a time already seen
 // this boot or restored from the floor, so a backward clock step cannot undo
