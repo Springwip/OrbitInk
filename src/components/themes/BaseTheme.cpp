@@ -1351,14 +1351,15 @@ void BaseTheme::drawOptionPopup(const GfxRenderer& renderer, const char* title, 
     const int primaryOffset = primaryOptionIndex - visibleStart;
     const int secondaryOffset = primaryOffset == 0 ? 1 : 0;
     const char* labels[] = {options[visibleStart + primaryOffset], options[visibleStart + secondaryOffset]};
-    const int selectedVisualIndex = safeSelectedIndex == primaryOptionIndex ? 0 : 1;
+    const int selectedVisualIndex = selectedIndex < 0 ? -1 : safeSelectedIndex == primaryOptionIndex ? 0 : 1;
     TouchActionButtons::draw(renderer, actionLayout, labels, 0, saveFocused ? -1 : selectedVisualIndex, optionFontId);
   } else {
     for (int visibleIndex = 0; visibleIndex < visibleCount; visibleIndex++) {
       const int optionIndex = visibleStart + visibleIndex;
       const int itemY = y + visibleIndex * (rowHeight + itemSpacing);
       const bool disabled = options.isDisabled(optionIndex);
-      const bool selected = !disabled && !saveFocused && optionIndex == safeSelectedIndex;
+      // A negative selection draws no highlighted row (an action menu opened by touch).
+      const bool selected = !disabled && !saveFocused && selectedIndex >= 0 && optionIndex == safeSelectedIndex;
       const char* labelText = options[optionIndex];
 
       if (metrics.optionPopupDrawAllRows || selected) {

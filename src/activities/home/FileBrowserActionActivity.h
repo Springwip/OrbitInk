@@ -47,6 +47,8 @@ enum class FileBrowserAction : int {
 };
 
 class FileBrowserActionActivity final : public Activity {
+  friend struct ListFocusSmokeTest;
+
  public:
   struct MenuItem {
     FileBrowserAction action;

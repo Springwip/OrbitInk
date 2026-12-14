@@ -16,11 +16,13 @@
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class OptionPopup {
  public:
 #ifdef SIMULATOR
   int simulatorSelectedIndex() const { return selectedIndex; }
+  bool simulatorFocusShown() const { return !focusManaged || focusShown; }
   Rect simulatorOptionRect(const int index) const {
     const int visibleIndex = index - layout.firstOptionIndex;
     if (visibleIndex < 0 || visibleIndex >= static_cast<int>(layout.options.size())) return Rect{};
@@ -177,6 +179,16 @@ class OptionPopup {
     layoutValid = false;
   }
 
+  // Action menus (a book's actions, Quick Actions) have no current choice: opened with a
+  // finger they show no highlighted row, and the first button press only shows it on the
+  // first row (OrbitInk charter, ListFocus). Value pickers keep their current value marked.
+  // Call after show(); the next show() forgets it.
+  void hideFocusWhenTouchOpened() {
+    if (!active || confirmationMode) return;
+    focusManaged = true;
+    focusShown = InputFocus::focusVisible(gpio.hasTouch());
+  }
+
   bool handleInput(MappedInputManager& input, const std::function<void()>& requestUpdate) {
     if (!active) return false;
 
@@ -273,6 +285,13 @@ class OptionPopup {
       return true;
     }
 
+    if (focusManaged) {
+      bool repaint = false;
+      const bool stop = ListFocus::step(input, focusShown, repaint);
+      if (repaint) requestUpdate();
+      if (stop) return true;
+    }
+
     const auto& buttonLayout = getLayout(input.getRenderer());
     const int visibleCount = static_cast<int>(buttonLayout.options.size());
     const auto movePrevious = [&](const bool page) {
@@ -343,7 +362,8 @@ class OptionPopup {
     if (!active) return;
     const auto& renderLayout = getLayout(renderer);
     const auto& note = selectedNote();
-    GUI.drawOptionPopup(renderer, title.c_str(), labels(), selectedIndex, confirmationMode, tr(STR_CANCEL),
+    const int drawnSelection = focusManaged && !focusShown ? -1 : selectedIndex;
+    GUI.drawOptionPopup(renderer, title.c_str(), labels(), drawnSelection, confirmationMode, tr(STR_CANCEL),
                         tr(STR_SAVE), footerFocused, primaryOptionIndex, note.boldLabel, note.body,
                         renderLayout.firstOptionIndex, note.secondBoldLabel, note.secondBody);
     const int visibleIndex = dividerAfterOption - renderLayout.firstOptionIndex;
@@ -519,6 +539,8 @@ class OptionPopup {
   }
   std::vector<bool> disabledOptions;
   int selectedIndex = 0;
+  bool focusManaged = false;
+  bool focusShown = true;
   mutable int firstOptionIndex = -1;
   int touchDownOptionIndex = -1;
   TouchTarget touchDownTarget = TouchTarget::None;
@@ -551,6 +573,8 @@ class OptionPopup {
     if (!borrowedLabels.read) disabledOptions.assign(ownedStrings.size(), false);
     footerFocused = false;
     skipPostSelectionUpdate_ = false;
+    focusManaged = false;
+    focusShown = true;
     if (labels().empty()) {
       active = false;
       onSelectCallback = nullptr;

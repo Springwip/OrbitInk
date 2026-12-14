@@ -140,6 +140,41 @@ def wait_for_covers(device: KosyncDevice, books: list[dict], timeout_s: float = 
         time.sleep(5)
 
 
+def dock_and_finalize(admin: AdminClient, batch: list[dict], expected: int, library_id: int,
+                      folder_id: int) -> bool:
+    """Feed one batch to the dock and file it, until the server holds `expected` books."""
+    dock = INTEGRATION / "library-dock"
+    dock.mkdir(exist_ok=True)
+    for entry in batch:
+        source = INTEGRATION / "library" / entry["file"]
+        target = dock / entry["file"]
+        if source.exists() and not target.exists():
+            shutil.copy2(source, target)
+    print(f"Waiting for the book dock to register {len(batch)} files...")
+    deadline = time.monotonic() + 600
+    while True:
+        pending = admin.dock_pending_count()
+        if pending + admin.book_count() >= expected:
+            break
+        if time.monotonic() > deadline:
+            print(f"Dock registration stalled at {pending}", file=sys.stderr)
+            return False
+        print(f"  {pending}/{len(batch)} in dock")
+        time.sleep(5)
+
+    print("Finalizing dock files into the library...")
+    deadline = time.monotonic() + 600
+    while admin.book_count() < expected:
+        if admin.dock_pending_count() > 0:
+            admin.dock_finalize_all(library_id, folder_id)
+        if time.monotonic() > deadline:
+            print(f"Finalize stalled at {admin.book_count()}/{expected} books", file=sys.stderr)
+            return False
+        print(f"  {admin.book_count()}/{expected} books")
+        time.sleep(5)
+    return True
+
+
 def main() -> int:
     library_path = INTEGRATION / "library.json"
     if not library_path.exists():
@@ -174,35 +209,14 @@ def main() -> int:
         # The dock consumes its files on finalize, so it is fed from the local
         # reference copy each time; already-ingested duplicates are just re-filed
         # nowhere because the server already holds those hashes.
-        dock = INTEGRATION / "library-dock"
-        dock.mkdir(exist_ok=True)
-        for entry in books:
-            source = INTEGRATION / "library" / entry["file"]
-            target = dock / entry["file"]
-            if source.exists() and not target.exists():
-                shutil.copy2(source, target)
-        print("Waiting for the book dock to register the library files...")
-        deadline = time.monotonic() + 600
-        while True:
-            pending = admin.dock_pending_count()
-            if pending + admin.book_count() >= len(books):
-                break
-            if time.monotonic() > deadline:
-                print(f"Dock registration stalled at {pending}", file=sys.stderr)
+        #
+        # A finalize files its batch in no fixed order, and Recently added sorts by
+        # that order: scenarios read the newest book's cover on the catalog shelf, so
+        # the last book with a cover goes in a batch of its own, after the others.
+        last = max(i for i, entry in enumerate(books) if entry.get("cover"))
+        for batch in ([e for i, e in enumerate(books) if i != last], [books[last]]):
+            if not dock_and_finalize(admin, batch, admin.book_count() + len(batch), library_id, folder_id):
                 return 1
-            print(f"  {pending}/{len(books)} in dock")
-            time.sleep(5)
-
-        print("Finalizing dock files into the library...")
-        deadline = time.monotonic() + 600
-        while admin.book_count() < len(books):
-            if admin.dock_pending_count() > 0:
-                admin.dock_finalize_all(library_id, folder_id)
-            if time.monotonic() > deadline:
-                print(f"Finalize stalled at {admin.book_count()}/{len(books)} books", file=sys.stderr)
-                return 1
-            print(f"  {admin.book_count()}/{len(books)} books")
-            time.sleep(5)
     print(f"Library ingested ({admin.book_count()} books)")
 
     # Ingested is not scanned: the server has no cover for a book until its metadata

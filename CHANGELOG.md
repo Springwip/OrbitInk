@@ -136,6 +136,15 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
   first failure is remembered in the book's cache; clearing that cache tries the cover
   again. A failure for lack of memory is not remembered, so the next visit retries.
+- A book's actions menu (a long press in Files or the Library, a cover on the BookOrbit
+  page) and Quick Actions no longer open with their first row highlighted when opened with
+  a finger: no row is marked until a button is pressed, and that first press only shows the
+  focus on the first row. The French labels that ran out of the menu are shorter
+  ("Suivi des statistiques", "Effacer les statistiques du livre", "Envoyer à un appareil
+  proche"), and so is the publisher fonts value that cut its row's name in the Metalio reader
+  menu ("Hors corps du texte").
+- French text keeps a no-break space before ":", ";", "!" and "?", so the sign never starts
+  a line on its own.
 - The Library's empty Series tab says there is no series and shows the Books tab, instead of
   "No books found" with a button to the catalog.
 - The Library and Updates options sit under the sliders the Files screen uses, instead of a

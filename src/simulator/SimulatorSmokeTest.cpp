@@ -1144,6 +1144,9 @@ struct ListFocusSmokeTest {
   static bool marksCurrent(const OptionSelectionActivity& list) { return list.currentIndex_ >= 0; }
   static bool shown(const OpdsServerListActivity& list) { return list.focus.isShown(); }
   static bool popupOpen(const OpdsServerListActivity& list) { return list.optionPopup.isActive(); }
+  static bool shown(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorFocusShown(); }
+  static int selected(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorSelectedIndex(); }
+  static bool chose(const FileBrowserActionActivity& menu) { return menu.selectionMade; }
 };
 
 struct StatusBarFeatureSmokeTest {
@@ -7742,8 +7745,47 @@ class SimulatorSmokeTest {
         if (!picker) fail("Settings Backups picker missing");
         if (ListFocusSmokeTest::shown(*picker)) fail("Settings Backups opened by touch shows a focus ring");
         if (ListFocusSmokeTest::marksCurrent(*picker)) fail("Settings Backups marks \"Back up now\" Selected");
-        LOG_INF("SMOKE", "Simulator smoke test passed: list focus on the option picker, OPDS servers and backups");
+        // A book's actions menu (Files/Library long press, catalog cover) opened by touch.
+        InputFocus::buttonsInUse() = false;
+        current->startActivityForResult(
+            std::make_unique<FileBrowserActionActivity>(
+                renderer, mappedInputManager, "Smoke book",
+                std::vector<FileBrowserActionActivity::MenuItem>{{FileBrowserAction::Rename, StrId::STR_RENAME},
+                                                                 {FileBrowserAction::Delete, StrId::STR_DELETE}},
+                false, false),
+            [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 11: {
+        if (!waitFor("FileBrowserAction")) return;
+        auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        if (!menu) fail("Book actions menu missing");
+        if (ListFocusSmokeTest::shown(*menu)) fail("Book actions menu opened by touch highlights a row");
+        addTap(MappedInputManager::Button::Confirm);
+        inputScript.push_back(render("Book actions first Confirm", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 12: {
+        auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        if (!menu || ListFocusSmokeTest::chose(*menu)) fail("First Confirm with no ring acted on the book actions");
+        if (!ListFocusSmokeTest::shown(*menu) || ListFocusSmokeTest::selected(*menu) != 0)
+          fail("First Confirm did not show the ring on the first action (%d)", ListFocusSmokeTest::selected(*menu));
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Book actions Down", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 13: {
+        auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        if (!menu || ListFocusSmokeTest::selected(*menu) != 1)
+          fail("Down after the reveal did not move the book actions ring (%d)",
+               menu ? ListFocusSmokeTest::selected(*menu) : -1);
+        LOG_INF("SMOKE",
+                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups and book actions");
         std::_Exit(0);
+      }
       default:
         fail("Unexpected list focus phase");
     }
