@@ -611,7 +611,7 @@ def run_smoke(args: argparse.Namespace) -> int:
 
 
 # Touch profiles: the EEGO A4, the device OrbitInk targets.
-TOUCH_ENVS = ("eego-a4-simulator",)
+TOUCH_ENVS = ("eego-a4-simulator", "metalio-4plus-simulator")
 
 
 def parse_args() -> argparse.Namespace:

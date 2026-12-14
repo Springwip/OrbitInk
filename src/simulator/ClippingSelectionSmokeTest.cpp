@@ -40,7 +40,7 @@ void capture(const char* name) {
   const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
   FILE* output = std::fopen(path.c_str(), "wb");
   require(output, "Cannot create screenshot");
-  RenderLock lock;
+  RenderLock lock(RenderLock::heldByCurrentTask() ? RenderLock::Mode::Try : RenderLock::Mode::Blocking);
   const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
   std::fprintf(output, "P5\n%d %d\n255\n", width, height);
   for (int y = 0; y < height; ++y)
@@ -319,9 +319,16 @@ void ClippingSelectionSmokeTest::verifyStableHighlightAnchoring(EpubReaderActivi
     capture(name);
     LOG_INF("SMOKE", "Stable highlight passed: %s", name);
   }
-  SETTINGS.fontFamily = oldFamily;
-  SETTINGS.readerFontPointSize = oldSize;
-  renderer.setOrientation(oldOrientation);
+  {
+    RenderLock lock;
+    SETTINGS.fontFamily = oldFamily;
+    SETTINGS.readerFontPointSize = oldSize;
+    renderer.setOrientation(oldOrientation);
+    // The variants loaded other built-in fonts in the reader's place: load the reader's
+    // own again, as a settings change would before the page is selectable again.
+    sdFontSystem.ensureBuiltInReaderFont(renderer);
+    require(renderer.getFontMap().contains(reader.activeSectionFontId), "Reader font was not restored after reflow");
+  }
   require(CLIPPINGS.removeClippingAt(0), "Could not remove stable highlight test range");
   reader.requestUpdate();
 }
@@ -330,6 +337,9 @@ void ClippingSelectionSmokeTest::verifySavedHighlightSpacing(EpubReaderActivity&
   const auto oldSpacing = SETTINGS.lineHeightPercent;
   const int fontId = SETTINGS.getReaderFontId();
   const int fontHeight = renderer.getLineHeight(fontId);
+  // One lock for the whole check: a reader render between the save and the synthetic page
+  // would match this range against the real page, find other words there and block it.
+  RenderLock lock;
   const size_t clippingIndex = CLIPPINGS.clippingCount();
   require(reader.section && reader.section->pageCount > 0, "Missing highlight test section");
   const auto currentPage = static_cast<uint16_t>(reader.section->currentPage);
@@ -342,7 +352,6 @@ void ClippingSelectionSmokeTest::verifySavedHighlightSpacing(EpubReaderActivity&
     for (const bool explicitHeight : {false, true}) {
       size_t erasedPixels = 0;
       {
-        RenderLock lock;
         SETTINGS.lineHeightPercent = spacing;
         const int lineHeight = std::max(1, (fontHeight * spacing + 50) / 100);
         Page page;
@@ -404,6 +413,7 @@ bool ClippingSelectionSmokeTest::tick() {
   static bool dwellJitterInjected = false;
   static bool dwellEscapeTestDone = false;
   static DictionaryClippingRequest savedCrossPageRequest;
+  static int nextPageEnd = 2;
   static DictionaryWordSelectActivity::ReaderPageLoadFn originalPageLoad = nullptr;
   static int x = 0, y = 0, initialIndex = 0;
   static int holdX = 0, holdY = 0, synonymX = 0, synonymY = 0;
@@ -867,15 +877,22 @@ bool ClippingSelectionSmokeTest::tick() {
       require(selection->touchSelectionLayout().start.empty(), "Off-page start handle was drawn");
       press(selection->touchSelectionLayout().end.hit);
       break;
-    case 45:
-      moveEndpoint(2);
+    case 45: {
+      // The third word of the next page, or its last one: the fixture's next page holds
+      // only two words on the Metalio's taller screen.
+      nextPageEnd = 2;
+      while (nextPageEnd > 0 && !selection->navigator.getWordAt(nextPageEnd)) --nextPageEnd;
+      require(nextPageEnd > 0, "Next page has a single word");
+      moveEndpoint(nextPageEnd);
       break;
+    }
     case 46:
       mappedInputManager.simulatorInjectTouchRelease(x, y);
       break;
     case 47:
       actionsReady();
-      require(selection->navigator.getLookupSelectionWordCount() == 3, "Next-page end handle did not update");
+      require(selection->navigator.getLookupSelectionWordCount() == static_cast<size_t>(nextPageEnd + 1),
+              "Next-page end handle did not update");
       capture("clip-actions-next-page");
       savedCrossPageRequest = selection->pendingClippingRequest_;
       press(selection->touchSelectionLayout().actions[1]);
