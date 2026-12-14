@@ -150,11 +150,18 @@ void record(const ReadingStatsDateTime* localStart, const uint32_t seconds) {
   }
 
   uint32_t remaining = seconds;
+  uint32_t done = 0;
   while (remaining > 0) {
     // One hour at a time: a segment stays on one day and in one time bucket.
     const uint32_t secondsUntilNextHour = 3600u - (cursor.minute * 60u + cursor.second);
     const uint32_t segment = remaining < secondsUntilNextHour ? remaining : secondsUntilNextHour;
-    if (!addToDay(file, lastDay, readingStatsDayIndex(cursor.date), segment)) {
+    // The day slots count 10 s units: a segment gets the units the span has reached by its
+    // end, less those before it, so the seconds an hour boundary splits are not lost twice
+    // (35 s + 85 s used to count 3 + 8 units, 110 s, for 120 s read).
+    const uint32_t slotSeconds =
+        (done + segment) / SECONDS_PER_UNIT * SECONDS_PER_UNIT - done / SECONDS_PER_UNIT * SECONDS_PER_UNIT;
+    done += segment;
+    if (!addToDay(file, lastDay, readingStatsDayIndex(cursor.date), slotSeconds)) {
       LOG_ERR("DMIN", "Cannot update %s", PATH);
       break;
     }

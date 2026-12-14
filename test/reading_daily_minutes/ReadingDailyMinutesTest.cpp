@@ -52,6 +52,15 @@ TEST_F(ReadingDailyMinutesTest, RecordsMinutesOnTheDayTheyWereRead) {
   EXPECT_EQ(Storage.bytes(PATH)->size(), FILE_SIZE);
 }
 
+TEST_F(ReadingDailyMinutesTest, AnHourBoundaryLosesNoSeconds) {
+  // 120 s from 20:59:25: 35 s before 21:00 and 85 s after, which counted 110 s (1 minute)
+  // when each part was cut to 10 s units on its own. CI met it at 04:01:25.
+  auto start = at(2026, 10, 19, 20, 59);
+  start.second = 25;
+  ReadingDailyMinutes::record(&start, 120);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 2);
+}
+
 TEST_F(ReadingDailyMinutesTest, ShortSpansAreNotRoundedAway) {
   const auto start = at(2026, 10, 19, 20);
   for (int i = 0; i < 6; i++) ReadingDailyMinutes::record(&start, 30);

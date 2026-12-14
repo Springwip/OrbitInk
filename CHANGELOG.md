@@ -104,6 +104,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Reading time no longer loses up to 10 seconds when a session crosses the hour: 2 minutes
+  read from 20:59:25 counted 1 minute in the day's total.
 - Counts of books read right for 0, 1 and many: the Catalog, On card, BookOrbit and Goal
   tiles say "1 book" (and "0 livre" in French), the Catalog tile "1 collection", and the
   "download missing" summaries and the Diagnostics sync queue use labels such as
