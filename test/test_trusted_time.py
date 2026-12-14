@@ -135,7 +135,13 @@ int main() {
   // over a floor that the drifting clock already persisted at sleep entry. Runs while
   // the in-RAM floor is still empty, as at boot.
   const int64_t host = static_cast<int64_t>(time(nullptr));
-  if (host >= 1735689600LL + 2 * 86400 && host <= 4102444800LL - 86400) {
+  // These checks need a plausible host date: fail loudly rather than skip them.
+  assert(host >= 1735689600LL + 3 * 86400 && host <= 4102444800LL - 86400);
+  {
+    // A floor more than a day above the chip is not drift: the chip may not lower it.
+    storedFloor = host - 2100 + 86400 + 60;
+    trustedtime::adopt(host - 2100, true);
+    assert(storedFloor == host - 2100 + 86400 + 60);
     storedFloor = host;
     trustedtime::adopt(host - 2100, true);
     assert(storedFloor == host - 2100);
@@ -147,6 +153,11 @@ int main() {
     storedFloor = 0;
     trustedtime::adopt(host - 2 * 86400, true);
     assert(storedFloor >= host);
+    // Once this boot trusts a time (the in-RAM floor), a chip reading never rewinds
+    // below it: only the boot-time adopt, before anything read the clock, corrects.
+    storedFloor = host;
+    trustedtime::adopt(host - 2100, true);
+    assert(storedFloor == host);
     storedFloor = 0;
   }
 
