@@ -915,10 +915,22 @@ bool ClippingSelectionSmokeTest::tick() {
       std::string text;
       require(CLIPPINGS.readClippingText(*clipping, text) && !text.empty(), "Saved cross-page clipping has no text");
       capture("clip-actions-cross-page-saved");
+      if (nextPageEnd < 2) {
+        // The Metalio's taller page leaves only the paragraph's last words on the next
+        // page; the fallback headword and synonym checks need the full first page.
+        reader->pageTurn(false, "smoke");
+        stage = 74;
+        break;
+      }
       reader->openWordSelect(false);
       stage = 17;
       break;
     }
+    case 74:
+      require(reader, "Turning back a page left the reader");
+      reader->openWordSelect(false);
+      stage = 17;
+      break;
     case 50:
       actionsReady();
       press(selection->touchSelectionLayout().start.hit);

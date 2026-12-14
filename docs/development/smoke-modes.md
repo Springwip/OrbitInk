@@ -22,16 +22,14 @@ main smoke and these modes:
   `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
   `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
   never opened) and `--context-menu-sync-return file-browser` and `library`.
-- A4 only: `clipping-selection`, `dictionary-dictzip`.
-- `status-bar-feature` and `touch-availability` on both.
+- `clipping-selection`, `dictionary-dictzip`, `status-bar-feature` and
+  `touch-availability` on both.
 
 ## Not run by the CI
 
 | Mode | Simulator | Why |
 | --- | --- | --- |
 | `screen-calibration` | both | Red on purpose: the OrbitInk status band ignores a vertical calibration over about 12 px (known limit of beta.2, fixed in beta.3). |
-| `clipping-selection` | Metalio | The script is written for the A4 page: on the Metalio's taller page, the words it drags to and the dictionary headwords it expects fall elsewhere. To port with the fixture. |
-| `dictionary-dictzip` | Metalio | Taps the reader menu's More rows at the A4 row pitch; the Metalio's rows are taller. To port with a tap on the row itself. |
 | `settings-back` | A4 | The check describes the tabbed Settings header of the Classic, Lyra and Minimal themes; the OrbitInk theme draws Settings and these screens with its own chrome, and fails it by design. An OrbitInk header check is due with the chrome work. |
 | `settings-back` | Metalio | Same OrbitInk-theme failure as on the A4, and the check's header sizes (81 and 80 px) are the A4's: the Classic, Lyra and Minimal headers are taller on the Metalio. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |

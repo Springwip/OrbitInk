@@ -3144,6 +3144,9 @@ class SimulatorSmokeTest {
   }
 
   enum class ScriptActionType : uint8_t {
+    TouchDrawerRowDown,
+    TouchDrawerRowRelease,
+    AssertReaderMenuPane,
     Press,
     Release,
     HomeTap,
@@ -3209,6 +3212,8 @@ class SimulatorSmokeTest {
   const char* activeStepName = nullptr;
   std::vector<ScriptAction> inputScript;
   size_t scriptIndex = 0;
+  int drawerRowTapX = 0;
+  int drawerRowTapY = 0;
   unsigned libraryRefreshPass = 0;
   uint16_t libraryBaselineBooks = 0;
   SmokeStep inputCompletionStep = SmokeStep::Done;
@@ -11509,6 +11514,22 @@ class SimulatorSmokeTest {
   static ScriptAction touchDown(const int x, const int y) {
     return {ScriptActionType::TouchDown, MappedInputManager::Button::Back, nullptr, 0, x, y};
   }
+  // Taps a reader drawer row where the device actually drew it (row pitch differs per device).
+  static ScriptAction touchDrawerRowDown(const ReaderDrawerCatalogItem row) {
+    return {
+        ScriptActionType::TouchDrawerRowDown, MappedInputManager::Button::Back, nullptr, 0, static_cast<int>(row), 0};
+  }
+  static ScriptAction assertReaderMenuPane(const ReaderDrawerPane pane) {
+    return {ScriptActionType::AssertReaderMenuPane,
+            MappedInputManager::Button::Back,
+            nullptr,
+            0,
+            static_cast<int>(pane),
+            0};
+  }
+  static ScriptAction touchDrawerRowRelease() {
+    return {ScriptActionType::TouchDrawerRowRelease, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
+  }
   static ScriptAction touchDrawerHandle() {
     return {ScriptActionType::TouchDrawerHandle, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
   }
@@ -11963,27 +11984,24 @@ class SimulatorSmokeTest {
 
       const int moreTabX = width / 2;
       const int drawerTop = height / 2;
-      constexpr int rootRowStep = 60;
-      constexpr int rootRowCenterOffset = 31;
       inputScript.push_back(touchDown(moreTabX, tabY));
       inputScript.push_back(touchRelease(moreTabX, tabY));
       inputScript.push_back(render("Touch Reader Menu More tab", 3));
-      // With a dictionary, Look Up and Lookup history lead the More tab, before Select
-      // Chapter and Go to %.
-      const int moreRowShift = Dictionary::exists() ? 2 : 0;
-      const int goToPercentY = drawerTop + (moreRowShift + 1) * rootRowStep + rootRowCenterOffset;
-      inputScript.push_back(touchDown(width / 2, goToPercentY));
-      inputScript.push_back(touchRelease(width / 2, goToPercentY));
+      // Rows are tapped where they were drawn: a dictionary adds Look Up and Lookup
+      // history before Go to %, and the Metalio's rows are taller than the A4's.
+      inputScript.push_back(touchDrawerRowDown(ReaderDrawerCatalogItem::GoToPercent));
+      inputScript.push_back(touchDrawerRowRelease());
       inputScript.push_back(render("Touch Reader Go to Percent pane", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
+      inputScript.push_back(assertReaderMenuPane(ReaderDrawerPane::Percent));
       inputScript.push_back(touchDown(20, drawerTop + 26));
       inputScript.push_back(touchRelease(20, drawerTop + 26));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
-      const int autoPageTurnY = drawerTop + rootRowStep * (moreRowShift + 2) + rootRowCenterOffset;
-      inputScript.push_back(touchDown(width / 2, autoPageTurnY));
-      inputScript.push_back(touchRelease(width / 2, autoPageTurnY));
+      inputScript.push_back(touchDrawerRowDown(ReaderDrawerCatalogItem::AutoPageTurn));
+      inputScript.push_back(touchDrawerRowRelease());
       inputScript.push_back(render("Touch Reader Auto Page Turn pane", 4));
       inputScript.push_back(assertActivity("EpubReaderDrawer"));
+      inputScript.push_back(assertReaderMenuPane(ReaderDrawerPane::AutoPageTurn));
       inputScript.push_back(touchDown(20, drawerTop + 26));
       inputScript.push_back(touchRelease(20, drawerTop + 26));
       inputScript.push_back(render("Touch Reader More tab restored", 3));
@@ -12458,6 +12476,25 @@ class SimulatorSmokeTest {
       case ScriptActionType::TouchDown:
         mappedInputManager.simulatorInjectTouchDown(action.x, action.y);
         break;
+      case ScriptActionType::TouchDrawerRowDown: {
+        auto* drawer = dynamic_cast<EpubReaderDrawerActivity*>(activityManager.simulatorCurrentActivity());
+        if (!drawer) fail("Expected reader menu for a row tap");
+        RenderLock lock;
+        if (!drawer->simulatorRowCenter(static_cast<ReaderDrawerCatalogItem>(action.x), drawerRowTapX, drawerRowTapY))
+          fail("Reader menu row %d is not on screen", action.x);
+        mappedInputManager.simulatorInjectTouchDown(drawerRowTapX, drawerRowTapY);
+        break;
+      }
+      case ScriptActionType::TouchDrawerRowRelease:
+        mappedInputManager.simulatorInjectTouchRelease(drawerRowTapX, drawerRowTapY);
+        break;
+      case ScriptActionType::AssertReaderMenuPane: {
+        auto* drawer = dynamic_cast<EpubReaderDrawerActivity*>(activityManager.simulatorCurrentActivity());
+        if (!drawer) fail("Expected reader menu for a pane assertion");
+        if (static_cast<int>(drawer->simulatorState().pane) != action.x)
+          fail("Reader menu pane %d, expected %d", static_cast<int>(drawer->simulatorState().pane), action.x);
+        break;
+      }
       case ScriptActionType::TouchDrawerHandle:
         if (auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity())) {
           const auto handle = panel->simulatorHandleRect();

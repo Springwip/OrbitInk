@@ -7,6 +7,7 @@
 #include <FreeInkUIGfxRenderer.h>
 #include <I18n.h>
 
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstdint>
@@ -73,6 +74,23 @@ class EpubReaderDrawerActivity final : public Activity {
   bool simulatorFocusedRowVisible() const {
     return buttonFocusActive && state.selectedIndex >= activeTopIndex() &&
            state.selectedIndex < activeTopIndex() + visibleRows;
+  }
+  // Centre of a row's published touch target, so smoke taps follow each device's row pitch.
+  bool simulatorRowCenter(const ReaderDrawerCatalogItem row, int& x, int& y) const {
+    const auto& rows = activeRows();
+    const auto it = std::find(rows.begin(), rows.end(), row);
+    if (it == rows.end()) return false;
+    const auto index = static_cast<int16_t>(std::distance(rows.begin(), it));
+    const int16_t probeX = static_cast<int16_t>(app.device().width / 2);
+    for (int16_t probeY = 0; probeY < app.device().height; ++probeY) {
+      freeink::ui::Interaction hit;
+      if (app.hitPublished(probeX, probeY, ACTION_ROW, hit) && hit.value == index) {
+        x = hit.rect.x + hit.rect.width / 2;
+        y = hit.rect.y + hit.rect.height / 2;
+        return true;
+      }
+    }
+    return false;
   }
 #endif
   void onEnter() override;
