@@ -209,9 +209,13 @@ class BookOrbitCatalogClient {
    */
   static bool fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalFile& yearOut);
 
-  /** Download one book's catalog thumbnail (always a JPEG) to the SD card. */
+  /**
+   * Download one book's catalog thumbnail (always a JPEG) to the SD card. maxAttempts, when
+   * not 0, caps the downloader's reconnects: a screen waiting on the transfer asks for one.
+   */
   static HttpDownloader::DownloadError downloadThumbnail(int64_t bookId, const char* destPath,
-                                                         const HttpDownloader::CancelCallback& shouldStop);
+                                                         const HttpDownloader::CancelCallback& shouldStop,
+                                                         uint8_t maxAttempts = 0);
 
   /**
    * Download a catalog file (by file id, not book id) to the SD card. A non-empty variant

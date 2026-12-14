@@ -218,14 +218,12 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // tried: the loop already asked for it since the shelf was loaded.
   uint8_t recentCoverReady = 0;
   uint8_t recentCoverTried = 0;
-  // A cover that could not be had yet (no heap, a failed transfer) is asked for again
-  // after this time (millis), twice at most per shelf; 0: no wait.
+  // A cover that could not be had yet (no heap, or input stopped its transfer) is asked
+  // for again after this time (millis); 0: no wait. A heap wait counts, twice at most per shelf.
   unsigned long recentCoverRetryAt = 0;
   uint8_t recentCoverRetries = 0;
-  // A press or touch came during a cover transfer, which stopped it; a Back release seen
-  // there is answered by the next loop pass.
+  // Input is waiting: the cover transfer stopped for it.
   bool coverInputSeen = false;
-  bool coverBackPending = false;
   // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
   uint32_t exitLanding = 0;
   // The R3 root or its offline state is on screen.
@@ -241,7 +239,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // Gets one shown shelf book's cover the loop has not asked for yet (fetched while Wi-Fi
   // is up, then decoded). True when it asked for one.
   bool loadNextRecentCover();
-  // The cover transfer's stop check: any press or touch ends it.
+  // The cover transfer's stop check: any press or touch ends it, without taking it from
+  // the next loop pass.
   bool coverFetchInterrupted();
 
   // Session: Wi-Fi, how it starts and how it ends.

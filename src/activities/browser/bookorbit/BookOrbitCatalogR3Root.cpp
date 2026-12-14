@@ -6,6 +6,9 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#ifndef SIMULATOR
+#include <InputWake.h>
+#endif
 #include <Logging.h>
 #include <WiFi.h>
 
@@ -152,13 +155,12 @@ void BookOrbitCatalogBrowserActivity::loadRecentShelf(const bool allowNetwork) {
 
 bool BookOrbitCatalogBrowserActivity::coverFetchInterrupted() {
   if (coverInputSeen) return true;
-  mappedInput.update();
-  int x, y;
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) coverBackPending = true;
-  // Stopped at the press: its release, where the root acts, reaches the next loop pass.
-  coverInputSeen = mappedInput.wasAnyPressed() || mappedInput.wasAnyReleased() || mappedInput.wasHomeGesture() ||
-                   mappedInput.wasScreenTouchDown(x, y) || mappedInput.isScreenTouchHeld(x, y) ||
-                   mappedInput.wasScreenTouchReleased();
+  // Looked at, not taken: the next loop pass reads the press or touch whole, as the
+  // reader's idle work does (EpubReaderActivity idleFontInputWakePending).
+#ifndef SIMULATOR
+  coverInputSeen = InputWake::hasPendingEdge() || InputWake::hasPendingButtons();
+#endif
+  coverInputSeen = coverInputSeen || mappedInput.hasPendingActivity();
   return coverInputSeen;
 }
 
@@ -183,8 +185,8 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
                                                       slot.height, online, [this] { return coverFetchInterrupted(); });
     }
     if (result == BookOrbitHomeStore::CatalogCover::Later && online) {
-      // Input stopped it: asked again once the screen has answered. Otherwise (heap,
-      // transfer): twice more at most, 5 s apart, then the frame stays.
+      // Input stopped it: asked again once the screen has answered. Short of heap: twice
+      // more at most, 5 s apart, then the frame stays.
       const bool interrupted = coverInputSeen;
       if (interrupted || recentCoverRetries < 2) {
         if (!interrupted) recentCoverRetries++;
@@ -195,6 +197,9 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     }
     RenderLock lock(*this);  // the render task reads the bits
     recentCoverTried |= bit;
+    // A failed transfer (no connection, a server error) ends the shelf's covers for this
+    // visit: the next would likely wait as long, up to a connection timeout, for nothing.
+    if (result == BookOrbitHomeStore::CatalogCover::Failed) recentCoverTried = 0xFF;
     const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
     if (ready) recentCoverReady |= bit;
     lock.unlock();

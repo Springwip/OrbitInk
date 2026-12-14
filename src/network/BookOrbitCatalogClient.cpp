@@ -453,7 +453,8 @@ bool BookOrbitCatalogClient::fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalF
 }
 
 HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
-    const int64_t bookId, const char* destPath, const HttpDownloader::CancelCallback& shouldStop) {
+    const int64_t bookId, const char* destPath, const HttpDownloader::CancelCallback& shouldStop,
+    const uint8_t maxAttempts) {
   if (!BOOKORBIT_STORE.hasCredentials()) return HttpDownloader::HTTP_ERROR;
 
   // BookOrbit stores every book thumbnail as a JPEG and streams the file as-is, so the
@@ -465,6 +466,7 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
   options.headers = &headers;
   options.transport = HttpDownloader::Transport::WOLFSSL;
   if (shouldStop) options.shouldCancel = shouldStop;
+  if (maxAttempts != 0) options.maxAttempts = maxAttempts;
   return HttpDownloader::downloadToFile(url, destPath, nullptr, nullptr, "", "", std::move(options));
 }
 

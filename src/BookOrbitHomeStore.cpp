@@ -264,14 +264,16 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
     }
     // SdFat refuses mkdir on a folder that exists.
     if (!Storage.exists(COVER_DIR)) Storage.mkdir(COVER_DIR);
-    const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, shouldStop);
+    // One attempt: the screen waits on it, and a reconnect would wait as long again.
+    const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, shouldStop, 1);
     if (result != HttpDownloader::OK) {
       const int status = HttpDownloader::lastHttpStatus;
       LOG_ERR("BookOrbit", "Catalog cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(bookId),
               static_cast<int>(result), status);
       Storage.remove(jpegPath);
-      // The server answers 404 for a book without a cover; anything else may pass.
-      return result == HttpDownloader::HTTP_ERROR && status == 404 ? CatalogCover::None : CatalogCover::Later;
+      // The server answers 404 for a book without a cover.
+      if (result == HttpDownloader::HTTP_ERROR && status == 404) return CatalogCover::None;
+      return result == HttpDownloader::ABORTED ? CatalogCover::Later : CatalogCover::Failed;
     }
     settledCovers.store(0);  // Home may draw this book too: its covers are worth a look again
   }

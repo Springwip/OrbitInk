@@ -15,7 +15,8 @@ from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from kosync import BASE_URL, AdminClient, request_json
-from server import DROP, load_seed, server_cutting_downloads, sim_device, stall, want_to_read_epubs
+from server import (DROP, load_seed, server_cutting_downloads, server_editing_covers, sim_device, stall,
+                    want_to_read_epubs)
 from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
                  SimFs, presses, run_simulator, sd_card)
 
@@ -874,3 +875,41 @@ def scenario_catalog_shelf_shares_home_covers() -> None:
             f"the catalog fetched thumbnails Home already had: {THUMBNAIL_GET.findall(output)}"
         added = {p.name for p in covers.glob(f"{stem}_*.bmp")} - home_sizes
         assert added, f"the catalog drew no cover of its own size from Home's thumbnail ({sorted(home_sizes)})"
+
+
+def scenario_catalog_shelf_coverless_book() -> None:
+    """A shown Recently added book the server says has no cover keeps the frame without a
+    thumbnail request, and the list cache keeps that it has none."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    with sd_card(manifest) as fs, server_editing_covers({newest["id"]}) as (url, thumbnails):
+        fs.update_bookorbit(serverUrl=url)
+        output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
+        assert "plugin/catalog/root" in output, f"the catalog root never loaded:\n{output[-2000:]}"
+        assert thumbnails == [], f"thumbnails requested for a book without a cover: {thumbnails}"
+        covers = fs.crosspoint / "bookorbit_home"
+        kept = sorted(p.name for p in covers.glob(f"{newest['id']}_*")) if covers.is_dir() else []
+        assert not kept, f"cover files for a book without a cover: {kept}"
+        recent = listings_by_key(fs.list_caches(), 1, 6).get(("1", "recently_added", "", "", ""))
+        assert recent, "Recently added was never cached"
+        item = next(i for i in recent["items"] if i["id"] == newest["id"])
+        assert item.get("cover") is False, f"the cache lost that the book has no cover: {item}"
+
+
+def scenario_catalog_shelf_cover_failure_not_retried() -> None:
+    """A thumbnail transfer that fails on the connection is not tried again during the
+    visit: each try could hold the screen up to a connection timeout. The frame stays."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    with sd_card(manifest) as fs, server_editing_covers(set(), drop_thumbnails=True) as (url, thumbnails):
+        fs.update_bookorbit(serverUrl=url)
+        # 16 s on the root: room for the two 5 s retries a heap wait gets.
+        output = run_simulator(fs, input_script=";".join([TO_CATALOG[0], "21000:QUIT"]), choice="apply",
+                               timeout_s=60)
+        assert thumbnails == [newest["id"]], f"thumbnail requests {thumbnails} != one try of {newest['id']}"
+        assert "Catalog cover of book" in output, "the failed transfer was not logged"
+        covers = fs.crosspoint / "bookorbit_home"
+        kept = sorted(p.name for p in covers.glob(f"{newest['id']}_*")) if covers.is_dir() else []
+        assert not kept, f"a failed transfer left files: {kept}"

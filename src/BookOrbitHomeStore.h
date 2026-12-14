@@ -164,9 +164,10 @@ void coverPath(const BookOrbitHomeBook& book, int width, int height, char* out, 
 // updatedAt), as Home's books carry it, so a book on both is fetched once and a new cover
 // gets a new file. Ready: the BMP coverPath() names is on the card. None: the server has
 // no cover after all (404), or its file does not decode. Later: no JPEG yet and fetch is
-// false (Wi-Fi down), not enough heap for the transfer or the decode, the transfer failed
-// or shouldStop ended it.
-enum class CatalogCover : uint8_t { Ready, None, Later };
+// false (Wi-Fi down), not enough heap for the transfer or the decode, or shouldStop ended
+// the transfer. Failed: the transfer failed otherwise (no connection, a server error),
+// which another try right away would likely repeat, at the cost of a long wait.
+enum class CatalogCover : uint8_t { Ready, None, Later, Failed };
 CatalogCover ensureCatalogCover(int32_t bookId, uint32_t coverVersion, int width, int height, bool fetch,
                                 const std::function<bool()>& shouldStop);
 

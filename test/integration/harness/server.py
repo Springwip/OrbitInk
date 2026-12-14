@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import http.server
 import json
+import re
 import threading
 import time
 import urllib.error
@@ -225,6 +226,73 @@ def server_with_failing_progress():
     thread.start()
     try:
         yield f"http://127.0.0.1:{server.server_address[1]}"
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+@contextlib.contextmanager
+def server_editing_covers(coverless: set[int], drop_thumbnails: bool = False):
+    """A local stand-in for the server, yielding its URL and the book ids whose thumbnail
+    the reader asked for: it forwards every request to the real one, but catalog listings
+    say the books in `coverless` have no cover, and with drop_thumbnails every thumbnail
+    request has its connection closed before any answer, as an unreachable server would."""
+    upstream = BASE_URL.rstrip("/")
+    dropped = {"host", "connection", "accept-encoding", "content-length", "transfer-encoding"}
+    thumbnails: list[int] = []
+    thumbnail_path = re.compile(r"/plugin/catalog/books/(\d+)/thumbnail")
+
+    def edit(books) -> None:
+        for book in books or []:
+            if isinstance(book, dict) and book.get("id") in coverless:
+                book["hasCover"] = False
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def log_message(self, *args) -> None:
+            pass
+
+        def forward(self) -> None:
+            length = int(self.headers.get("Content-Length") or 0)
+            body = self.rfile.read(length) if length else None
+            match = thumbnail_path.search(self.path)
+            if match:
+                thumbnails.append(int(match.group(1)))
+                if drop_thumbnails:
+                    self.close_connection = True
+                    return
+            request = urllib.request.Request(
+                upstream + self.path, data=body, method=self.command,
+                headers={k: v for k, v in self.headers.items() if k.lower() not in dropped})
+            try:
+                with urllib.request.urlopen(request, timeout=30) as response:
+                    status, headers, data = response.status, dict(response.headers), response.read()
+            except urllib.error.HTTPError as error:
+                status, headers, data = error.code, dict(error.headers), error.read()
+            if self.command == "GET" and "/plugin/catalog/books" in self.path and not match and status == 200:
+                try:
+                    doc = json.loads(data)
+                    edit(doc.get("items"))
+                    edit((doc.get("section") or {}).get("books"))
+                    data = json.dumps(doc).encode()
+                except ValueError:
+                    pass
+            self.send_response(status)
+            for key, value in headers.items():
+                if key.lower() not in dropped:
+                    self.send_header(key, value)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        do_GET = do_PUT = do_POST = do_DELETE = do_PATCH = forward
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        yield f"http://127.0.0.1:{server.server_address[1]}", thumbnails
     finally:
         server.shutdown()
         server.server_close()
