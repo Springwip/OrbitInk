@@ -104,8 +104,10 @@ void DictionaryLookupController::startLookupAsSuggestion(const std::string& word
 
 void DictionaryLookupController::setNotFound() {
   state = LookupState::NotFound;
+  // Cleared even when the R3 screen draws the result: the alt-form prompt may still be the
+  // touch app's screen, and its buttons must not answer taps on the R3 screen.
+  altFormUiReady = false;
   if (mappedInput.hasTouch() && !r3NotFoundApplies()) {
-    altFormUiReady = false;
     applySharedUiTheme(altFormUiApp, altFormUiTarget);
     if (allowCreateClipping_) {
       altFormUiApp.setScreen(&DictionaryLookupController::altFormPromptScreen, this);
@@ -223,7 +225,7 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
   if (state == LookupState::NotFound || state == LookupState::ReadError) {
     freeink::ui::ActionId touchAction = freeink::ui::NO_ACTION;
     const bool headerTapped = state == LookupState::NotFound && TouchHeaderBackButton::wasTapped(mappedInput, renderer);
-    if (state == LookupState::NotFound && altFormUiReady && mappedInput.hasTouch()) {
+    if (state == LookupState::NotFound && altFormUiReady && mappedInput.hasTouch() && !r3NotFoundApplies()) {
       const auto event = altFormUiApp.route(touchSnapshotFrom(mappedInput));
       if (altFormUiApp.invalidated()) owner.requestUpdate();
       touchAction = event.action;

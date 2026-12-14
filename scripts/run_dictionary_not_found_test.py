@@ -12,6 +12,10 @@ three touch targets, a fresh run opens the book, looks up the selected word, the
   - Change source: the dictionary picker opens;
   - Create clipping: the clipping selection opens;
   - the back arrow: neither opens and the word selection closes.
+A fourth run gives the dictionary a synonym file, so the lookup first asks whether to search
+alternate forms (Yes, No and Create clipping buttons). Confirm answers Yes, the word is still
+not found, and a tap lands in the gap between the two R3 buttons, where the prompt had its
+Create clipping button: nothing may open (the prompt's touch layout must not stay live).
 A tap where the legacy layout had its buttons would open something else, so the checks
 also prove the R3 layout is the one drawn.
 """
@@ -59,7 +63,7 @@ def make_epub(path: Path) -> None:
         book.writestr('OEBPS/toc.ncx', '<?xml version="1.0"?><ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head/><docTitle><text>t</text></docTitle><navMap><navPoint id="n1" playOrder="1"><navLabel><text>One</text></navLabel><content src="c1.xhtml"/></navPoint></navMap></ncx>')
 
 
-def make_dictionary(folder: Path) -> None:
+def make_dictionary(folder: Path, synonyms: bool) -> None:
     """A StarDict dictionary whose only entry is in no sentence of the book."""
     folder.mkdir(parents=True)
     word, definition = b'zebra', b'n. An animal with black and white stripes.'
@@ -68,19 +72,25 @@ def make_dictionary(folder: Path) -> None:
     (folder / 'test.dict').write_bytes(definition)
     (folder / 'test.ifo').write_text("StarDict's dict ifo file\nversion=2.4.2\nbookname=Test\nwordcount=1\n"
                                      f"idxfilesize={len(index)}\nsametypesequence=m\n")
+    if synonyms:
+        # A .syn file makes the lookup offer alternate forms (Dictionary::hasAltFormsAt).
+        (folder / 'test.syn').write_bytes(b'zebras\0' + struct.pack('>I', 0))
 
 
-def run(work: Path, name: str, tap: tuple[int, int]) -> str:
+def run(work: Path, name: str, tap: tuple[int, int], alt_forms: bool) -> str:
     sd = work / name
     (sd / '.crosspoint').mkdir(parents=True)
     (sd / 'books').mkdir()
     make_epub(sd / 'books' / 'lookup.epub')
-    make_dictionary(sd / 'dictionaries' / 'Test')
+    make_dictionary(sd / 'dictionaries' / 'Test', alt_forms)
     (sd / '.crosspoint' / 'dictionary.bin').write_text('/dictionaries/Test/test')
     (sd / '.crosspoint' / 'crossink-settings.json').write_text(json.dumps({'longPressMenuAction': LOOKUP_WORD}))
     (sd / '.crosspoint' / 'state.json').write_text(json.dumps(
         {'openEpubPath': '/books/lookup.epub', 'lastSleepFromReader': True, 'showBootScreen': False}))
-    script = f'6000:CONFIRM:1200;9500:CONFIRM;13000:TAP:{tap[0]},{tap[1]};16000:QUIT'
+    # Long press selects a word, Confirm looks it up; with alternate forms, Confirm answers Yes.
+    steps = '6000:CONFIRM:1200;9500:CONFIRM;' + ('13000:CONFIRM;' if alt_forms else '')
+    tap_at = 16500 if alt_forms else 13000
+    script = f'{steps}{tap_at}:TAP:{tap[0]},{tap[1]};{tap_at + 3000}:QUIT'
     env = dict(os.environ, SDL_VIDEODRIVER='dummy', SDL_AUDIODRIVER='dummy', CROSSPOINT_SIM_SD=str(sd),
                CROSSPOINT_SIM_INPUT_SCRIPT=script, CROSSPOINT_SIM_INPUT_SCRIPT_AFTER_REBOOT='30000:QUIT')
     result = subprocess.run([str(program)], cwd=sd.parent, env=env, text=True, errors='replace',
@@ -99,17 +109,22 @@ def entered(log: str, activity: str) -> bool:
 
 with tempfile.TemporaryDirectory() as tmp:
     work = Path(tmp)
-    cases = (('change-source', button_center(True), 'DictionarySelect'),
-             ('create-clipping', button_center(False), 'ClipSelection'),
-             ('back', BACK, None))
-    for name, tap, expected in cases:
-        log = run(work, name, tap)
+    # Gap between the two R3 buttons, inside the prompt's full-width bottom button.
+    gap = ((r3(270) + r3(282)) // 2, button_center(False)[1])
+    cases = (('change-source', button_center(True), 'DictionarySelect', False),
+             ('create-clipping', button_center(False), 'ClipSelection', False),
+             ('back', BACK, None, False),
+             ('alt-forms-then-gap', gap, None, True))
+    for name, tap, expected, alt_forms in cases:
+        log = run(work, name, tap, alt_forms)
+        if alt_forms and 'Exiting activity: DictionaryWordSelect' in log:
+            fail(f'{name}: a tap between the buttons closed the word selection', log)
         if not entered(log, 'DictionaryWordSelect'):
             fail(f'{name}: the Confirm long press did not open the word selection', log)
         for activity in ('DictionarySelect', 'ClipSelection'):
             if entered(log, activity) != (activity == expected):
                 fail(f'{name}: tap at {tap} {"did not open" if activity == expected else "opened"} {activity}', log)
-        if expected is None and 'Exiting activity: DictionaryWordSelect' not in log:
+        if expected is None and not alt_forms and 'Exiting activity: DictionaryWordSelect' not in log:
             fail(f'{name}: the back arrow did not close the word selection', log)
         print(f'OK: {name} ({tap[0]},{tap[1]})')
 print('Dictionary not-found screen test passed')
