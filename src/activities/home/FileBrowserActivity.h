@@ -17,6 +17,7 @@
 #include "activities/Activity.h"
 #include "components/SwipeDeleteRow.h"
 #include "util/ButtonNavigator.h"
+#include "util/FileBatchOps.h"
 
 class FileBrowserActivity final : public Activity {
  public:
@@ -89,7 +90,7 @@ class FileBrowserActivity final : public Activity {
   void showSelectionMenu(bool ignoreInitialConfirmRelease = false);
   void moveSelectionTo();
   void deleteSelection();
-  void showBatchResult(StrId format, size_t done, size_t total);
+  void showBatchResult(StrId format, const filebatch::Outcome& outcome, size_t total);
   static void onBatchEvent(const freeink::ui::ActionEvent& event, void* user);
 
   // Files state

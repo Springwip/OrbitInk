@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <strings.h>
 
+#include <algorithm>
 #include <cstring>
 
 #include "network/ProtectedPaths.h"
@@ -40,11 +41,7 @@ int folderDepth(const std::string& folder) {
   return depth;
 }
 
-int slashes(const std::string& relative) {
-  int count = 0;
-  for (const char c : relative) count += c == '/';
-  return count;
-}
+int slashes(const std::string& relative) { return static_cast<int>(std::count(relative.begin(), relative.end(), '/')); }
 
 bool isSystemName(const char* first, const size_t length) {
   for (const char* system : {"System Volume Information", "XTCache"}) {
@@ -115,15 +112,15 @@ bool listTree(const std::string& root, std::vector<TreeEntry>& out) {
 
 // "book.epub.key" (and the older "book.epub.key.old") travel with "book.epub".
 bool travelsWithItsBook(const std::vector<TreeEntry>& tree, const std::string& relative) {
-  for (const char* suffix : {".key", ".key.old"}) {
+  static constexpr const char* SUFFIXES[] = {".key", ".key.old"};
+  return std::any_of(std::begin(SUFFIXES), std::end(SUFFIXES), [&](const char* suffix) {
     const size_t length = strlen(suffix);
-    if (relative.size() <= length || relative.compare(relative.size() - length, length, suffix) != 0) continue;
+    if (relative.size() <= length || relative.compare(relative.size() - length, length, suffix) != 0) return false;
     const std::string book = relative.substr(0, relative.size() - length);
-    for (const auto& entry : tree) {
-      if (!entry.directory && entry.relative == book) return true;
-    }
-  }
-  return false;
+    // Only key files get here, so a folder of books costs one scan per key, not per file.
+    return std::any_of(tree.begin(), tree.end(),
+                       [&book](const TreeEntry& entry) { return !entry.directory && entry.relative == book; });
+  });
 }
 
 enum class ItemResult : uint8_t { Done, Skipped, Partial, Failed };
@@ -141,15 +138,26 @@ ItemResult moveFolder(const std::string& source, const std::string& destinationF
   if (!listTree(source, tree)) return ItemResult::Skipped;
 
   const int targetDepth = folderDepth(target);
-  for (const auto& entry : tree) {
-    if (!entry.directory && targetDepth + slashes(entry.relative) > library::LIBRARY_MAX_DEPTH) {
-      LOG_ERR("FileBatch", "Would put %s deeper than the Library looks, folder left in place", entry.relative.c_str());
-      return ItemResult::Skipped;
-    }
+  const auto tooDeep = std::find_if(tree.begin(), tree.end(), [targetDepth](const TreeEntry& entry) {
+    return !entry.directory && targetDepth + slashes(entry.relative) > library::LIBRARY_MAX_DEPTH;
+  });
+  if (tooDeep != tree.end()) {
+    LOG_ERR("FileBatch", "Would put %s deeper than the Library looks, folder left in place", tooDeep->relative.c_str());
+    return ItemResult::Skipped;
   }
 
-  const bool targetExisted = Storage.exists(target.c_str());
-  if (!Storage.mkdir(target.c_str())) {
+  // SdFat creates a folder exclusively (O_CREAT | O_EXCL): mkdir on an existing folder
+  // fails, so a folder already there (a merge, or the same move run again after a cut)
+  // is used as it is.
+  const bool targetExisted = targetIsDirectory;
+  const auto removeCreatedFolders = [&]() {
+    if (targetExisted) return;
+    for (auto it = tree.rbegin(); it != tree.rend(); ++it) {
+      if (it->directory) Storage.rmdir(join(target, it->relative).c_str());
+    }
+    Storage.rmdir(target.c_str());
+  };
+  if (!targetExisted && !Storage.mkdir(target.c_str())) {
     LOG_ERR("FileBatch", "Cannot create folder: %s", target.c_str());
     return ItemResult::Failed;
   }
@@ -158,6 +166,7 @@ ItemResult moveFolder(const std::string& source, const std::string& destinationF
     const std::string folder = join(target, entry.relative);
     if (!Storage.exists(folder.c_str()) && !Storage.mkdir(folder.c_str())) {
       LOG_ERR("FileBatch", "Cannot create folder: %s", folder.c_str());
+      removeCreatedFolders();
       return ItemResult::Failed;
     }
   }
@@ -196,12 +205,7 @@ ItemResult moveFolder(const std::string& source, const std::string& destinationF
   if (!Storage.exists(source.c_str())) return ItemResult::Done;
   if (moved > 0) return ItemResult::Partial;
   // Nothing moved: do not leave behind the empty folders made for it.
-  if (!targetExisted) {
-    for (auto it = tree.rbegin(); it != tree.rend(); ++it) {
-      if (it->directory) Storage.rmdir(join(target, it->relative).c_str());
-    }
-    Storage.rmdir(target.c_str());
-  }
+  removeCreatedFolders();
   return ItemResult::Skipped;
 }
 
@@ -224,7 +228,7 @@ ItemResult moveOne(const std::string& source, const std::string& destination, Mo
   return moveFile(source, target, moveCtx) ? ItemResult::Done : ItemResult::Failed;
 }
 
-void count(Outcome& outcome, const ItemResult result) {
+void tally(Outcome& outcome, const ItemResult result) {
   switch (result) {
     case ItemResult::Done:
       outcome.done++;
@@ -264,9 +268,9 @@ Destination checkDestination(const std::vector<std::string>& paths, const std::s
                              const std::string& destination) {
   if (destination != "/" && isUntouchable(destination)) return Destination::Untouchable;
   if (destination == sourceFolder) return Destination::SameFolder;
-  for (const auto& path : paths) {
-    if (isUnder(destination, path)) return Destination::InsideSelection;
-  }
+  if (std::any_of(paths.begin(), paths.end(),
+                  [&destination](const std::string& path) { return isUnder(destination, path); }))
+    return Destination::InsideSelection;
   return Destination::Ok;
 }
 
@@ -284,7 +288,7 @@ Outcome moveItems(const std::vector<std::string>& paths, const std::string& dest
     const auto& path = paths[i];
     // Never into itself or into one of its own subfolders, never onto itself.
     const bool loops = isUnder(destination, path) || parentOf(path) == destination;
-    count(outcome, loops ? ItemResult::Skipped : moveOne(path, destination, moveFile, moveCtx));
+    tally(outcome, loops ? ItemResult::Skipped : moveOne(path, destination, moveFile, moveCtx));
     if (progress) progress(i + 1, paths.size(), progressCtx);
   }
   LOG_INF("FileBatch", "Move to %s: %u done, %u skipped, %u partial, %u failed", destination.c_str(),
@@ -314,6 +318,27 @@ Outcome deleteItems(const std::vector<std::string>& paths, DeleteFn deleteItem, 
   LOG_INF("FileBatch", "Delete: %u done, %u skipped, %u failed", static_cast<unsigned>(outcome.done),
           static_cast<unsigned>(outcome.skipped), static_cast<unsigned>(outcome.failed));
   return outcome;
+}
+
+size_t countBooks(const std::vector<std::string>& paths, IsBookFn isBook, bool& capped) {
+  capped = false;
+  size_t books = 0;
+  std::vector<TreeEntry> tree;
+  for (const auto& path : paths) {
+    bool directory = false;
+    if (!isBook || isUntouchable(path) || !isDirectory(path, directory)) continue;
+    if (!directory) {
+      books += isBook(path);
+      continue;
+    }
+    if (!listTree(path, tree)) {
+      capped = true;
+      continue;
+    }
+    books += static_cast<size_t>(std::count_if(
+        tree.begin(), tree.end(), [&](const TreeEntry& entry) { return !entry.directory && isBook(entry.relative); }));
+  }
+  return books;
 }
 
 }  // namespace filebatch

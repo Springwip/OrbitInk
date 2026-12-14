@@ -59,4 +59,9 @@ using DeleteFn = bool (*)(const std::string& path, bool directory, void* ctx);
 Outcome deleteItems(const std::vector<std::string>& paths, DeleteFn deleteItem, void* deleteCtx,
                     ProgressFn progress = nullptr, void* progressCtx = nullptr);
 
+// Books among the items, those inside selected folders included, for the delete
+// confirmation. capped: a folder too large to list was left out of the count.
+using IsBookFn = bool (*)(const std::string& name);
+size_t countBooks(const std::vector<std::string>& paths, IsBookFn isBook, bool& capped);
+
 }  // namespace filebatch

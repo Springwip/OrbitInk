@@ -215,6 +215,10 @@ jobs:
         # The notes show once over Home, open again from Settings, and page by touch.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --release-notes
 
+      - name: Run the main simulator smoke test
+        # The broad app-flow tripwire: Home, reader, menus, Files, Library, settings.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build
+
       - name: Run the file selection smoke test
         # Multi-select in Files: a folder of books moves with its reading data, a hidden
         # file stays out, Delete asks first.
