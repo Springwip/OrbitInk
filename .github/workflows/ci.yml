@@ -371,6 +371,11 @@ jobs:
           pio pkg install --storage-dir "$RUNNER_TEMP/sdfat" --library "greiman/SdFat@2.3.1"
           python3 test/scripts/test_sdfat_patches.py "$RUNNER_TEMP/sdfat/SdFat"
 
+      - name: Test the A4-patched FreeInk SDK display
+        # The SDK's own bus and A4 driver host tests, on a clean SDK export with the
+        # patches [eego_a4_base] applies at build time (0003: bounded BUSY waits).
+        run: python3 test/scripts/test_sdk_patched_display.py
+
   # This job is used as the PR required actions check, allows for changes to other steps in the future without breaking
   # PR requirements.
   test-status:

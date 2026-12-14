@@ -3,7 +3,9 @@ Subject: [PATCH] A4: bound the display BUSY waits (backport of freeink-sdk 6143d
 
 Backport of Free-Ink/freeink-sdk 6143da0 "Handle missing BUSY signal in display
 waits" (Justin Mitchell, 13/12/2026), without its VCOM measurement part, which
-needs 5fd2c45. Some EEGO A4 units have a floating BUSY input that reads HIGH
+needs 5fd2c45. Its host tests come along: the test_bus.cpp
+waitActiveLow cases as upstream, and run_uc8279c_a4.py's fake bus gains
+waitActiveLow (upstream's fake also models the VCOM reads left out here). Some EEGO A4 units have a floating BUSY input that reads HIGH
 and never asserts, so the unbounded waits could hang the display. Drop this
 patch when the SDK pin reaches 6143da0 (planned for 0.1.0-beta.3).
 
@@ -67,7 +69,7 @@ index 4fd9282..ea50c6d 100644
    // wakes exactly on the completion edge instead of polling every 1 ms. For the
    // refresh-completion wait: it confirms the waveform is running (short bounded
 diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
-index 607c408..0423a62 100644
+index 69f9721..535cd52 100644
 --- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
 +++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
 @@ -28,6 +28,12 @@ constexpr uint8_t CMD_GATE_SOURCE_SETTING = 0x65;
@@ -110,7 +112,7 @@ index 607c408..0423a62 100644
    _screenOn = true;
  }
  
-@@ -224,7 +230,7 @@ void Uc8279cA4Driver::refresh(EpdBus& bus, const uint8_t* bwBaseline, const bool
+@@ -220,7 +226,7 @@ void Uc8279cA4Driver::refresh(EpdBus& bus, const uint8_t* bwBaseline, const bool
        refreshDone = !bus.isBusy();
      }
    }
@@ -119,7 +121,7 @@ index 607c408..0423a62 100644
    _lastRefreshMs = millis();
    // The next differential update diffs against this baseline.
    if (bwBaseline) writeFrame(bus, CMD_DTM1, bwBaseline);
-@@ -707,7 +714,7 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
+@@ -653,7 +659,7 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
    loadHalfFullLut(bus);
    fillControllerRam(bus, CMD_DTM2, 0x00);
    bus.cmd(CMD_DISPLAY_REFRESH);
@@ -128,7 +130,7 @@ index 607c408..0423a62 100644
    refresh(bus);
  
    hardwareReset(bus);
-@@ -721,11 +728,11 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
+@@ -667,11 +673,11 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
    loadGrayLut(bus);
    ensurePowerOn(bus);
    bus.cmd(CMD_DISPLAY_REFRESH);
@@ -142,7 +144,7 @@ index 607c408..0423a62 100644
    _screenOn = false;
    _redriveAfterGray = true;
  }
-@@ -749,14 +756,14 @@ void Uc8279cA4Driver::controllerIdle(EpdBus& bus) {
+@@ -695,14 +701,14 @@ void Uc8279cA4Driver::controllerIdle(EpdBus& bus) {
    constexpr unsigned long IDLE_POWER_OFF_MS = 500;
    if (!_screenOn || _basePending || millis() - _lastRefreshMs < IDLE_POWER_OFF_MS) return;
    bus.cmd(CMD_POWER_OFF);
@@ -159,3 +161,42 @@ index 607c408..0423a62 100644
      _screenOn = false;
    }
    const uint8_t check = 0xa5;
+diff --git a/libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py b/libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py
+index b9cb7a1..b828497 100644
+--- a/libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py
++++ b/libs/display/FreeInkDisplay/test/host/run_uc8279c_a4.py
+@@ -83,6 +83,8 @@ public:
+     (c==0x10 ? oldPlane : newPlane).assign(size_t(height)*widthBytes,value);
+   }
+   void waitBusy(const char*) { ++busyWaits; busyPolls=0; }
++  enum class WaitResult { Complete, Missing, Stuck };
++  WaitResult waitActiveLow(const char*, uint16_t, uint16_t) { ++busyWaits; busyPolls=0; return WaitResult::Complete; }
+   // BUSY reads asserted for this many polls after each refresh command.
+   unsigned busyPollsPerRefresh=0, busyWaits=0;
+   mutable unsigned busyPolls=0;
+diff --git a/libs/display/FreeInkDisplay/test/host/test_bus.cpp b/libs/display/FreeInkDisplay/test/host/test_bus.cpp
+index 4060070..bf5d3a6 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_bus.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_bus.cpp
+@@ -64,6 +64,21 @@ int main(int argc, char** argv) {
+   assert(millis() > 30000 && millis() <= 30011);
+   assert(begins == 1 && ends == 1);
+ 
++  // A4 must distinguish a missing pulse from an operation that finished.
++  using Result = EpdBus::WaitResult;
++  schedule(0, 0);
++  assert(bus.waitActiveLow(nullptr, 1200, 3000) == Result::Missing);
++  assert(millis() == 1200 && begins == 0 && ends == 0);
++  schedule(180000, 550000);
++  assert(bus.waitActiveLow(nullptr, 1200, 3000) == Result::Complete);
++  assert(millis() >= 550 && millis() <= 560 && begins == 1 && ends == 1);
++  schedule(0, UINT64_MAX);
++  assert(bus.waitActiveLow(nullptr, 1200, 3000) == Result::Stuck);
++  assert(millis() >= 3000 && millis() <= 3010 && begins == 1 && ends == 1);
++  schedule(0, 10280000);
++  assert(bus.waitActiveLow(nullptr, 11000, 12000) == Result::Complete);
++  assert(millis() >= 10280 && millis() <= 10290 && begins == 1 && ends == 1);
++
+   // Refresh assertion is deliberately later than the command settling guard.
+   // ISR, hooked polling, and semaphore-allocation fallback must all wait for it.
+   schedule(5000, 85000);
