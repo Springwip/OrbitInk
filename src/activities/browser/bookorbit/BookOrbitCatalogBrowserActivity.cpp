@@ -837,6 +837,8 @@ void BookOrbitCatalogBrowserActivity::loop() {
     case BrowserState::ERROR:
       if (r3RootShown()) {
         handleR3RootInput(backRequested);
+        // One shelf cover per pass, after the input: a press still answers between them.
+        if (r3RootShown()) loadNextRecentCover();
         return;
       }
       if (backRequested) handleErrorBack();
@@ -857,6 +859,8 @@ void BookOrbitCatalogBrowserActivity::loop() {
     case BrowserState::BROWSING:
       if (r3RootShown()) {
         handleR3RootInput(backRequested);
+        // One shelf cover per pass, after the input: a press still answers between them.
+        if (r3RootShown()) loadNextRecentCover();
         return;
       }
       handleBrowsingInput(backRequested);

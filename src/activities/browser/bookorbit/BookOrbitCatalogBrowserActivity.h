@@ -214,6 +214,10 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // Bit k: recentShelf[k] is already on the card, so its button opens it (a check, not a download).
   uint8_t recentOnDevice = 0;
   static_assert(R3_RECENT_MAX <= 8, "recentOnDevice holds one bit per shelf book");
+  // Bit k: recentShelf[k]'s cover is on the card and drawn (else the placeholder);
+  // tried: the loop already asked for it since the shelf was loaded.
+  uint8_t recentCoverReady = 0;
+  uint8_t recentCoverTried = 0;
   // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
   uint32_t exitLanding = 0;
   // The R3 root or its offline state is on screen.
@@ -226,6 +230,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void handleR3RootInput(bool backRequested);
   void activateR3(const R3Target& target);
   void loadRecentShelf(bool allowNetwork);
+  // Gets one shown shelf book's cover the loop has not asked for yet (fetched while Wi-Fi
+  // is up, then decoded). True when it asked for one.
+  bool loadNextRecentCover();
 
   // Session: Wi-Fi, how it starts and how it ends.
   void checkAndConnectWifi();

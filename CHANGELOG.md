@@ -33,6 +33,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   its volumes in series order. Books keeps every book with the sort choices. A status
   chip to the right of the sort row filters on any status, not finished or finished.
 - Library covers are drawn for every EPUB, including books never opened on this reader.
+- The BookOrbit page's Recently added rows show each book's cover from the server, fetched
+  once and kept on the card with Home's covers, instead of an empty frame.
 - Library: a one-volume series shows as a single book, the status chip reads "Status"
   until a filter is on, and the grid rows keep a gap under each progress track.
 - The navigation bar labels share one size on every screen.

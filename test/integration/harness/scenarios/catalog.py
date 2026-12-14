@@ -805,3 +805,31 @@ def scenario_catalog_sections_and_shelf() -> None:
         assert listed, f"the Want to Read shelf was never listed: {sorted(listings)}"
         assert [i["id"] for i in listed["items"]] == shelf_ids, \
             f"shelf {[i['id'] for i in listed['items']]} != the server's {shelf_ids}"
+
+
+def scenario_catalog_recent_shelf_covers() -> None:
+    """The catalog root's Recently added rows draw the server's covers: each shown book
+    with a cover gets its thumbnail fetched and decoded at the row's size, into the files
+    BookOrbit Home uses (named as Home's shelves name theirs). A second visit, with the
+    covers on the card, fetches nothing again."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    assert newest.get("hasCover"), f"the newest seeded book has no cover: {newest}"
+    script = ";".join([TO_CATALOG[0], "12000:QUIT"])  # the BookOrbit tab: the R3 root
+
+    with sd_card(manifest) as fs:  # no open book: boots to home
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        covers = fs.crosspoint / "bookorbit_home"
+        stem = f"{newest['id']}_00000000"
+        decoded = sorted(covers.glob(f"{stem}_*x*.bmp")) if covers.is_dir() else []
+        assert decoded, f"the shelf cover of book {newest['id']} was not decoded:\n{output[-2000:]}"
+        assert decoded[0].read_bytes()[:2] == b"BM", f"{decoded[0].name} is not a BMP"
+        assert (covers / f"{stem}.jpg").is_file(), "the fetched thumbnail was not kept for other sizes"
+        assert "Catalog cover of book" not in output, f"a shelf cover failed:\n{output[-2000:]}"
+
+        before = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        after = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
+        changed = [name for name in before if after.get(name) != before[name]]
+        assert not changed, f"the second visit rewrote covers already on the card: {changed}"

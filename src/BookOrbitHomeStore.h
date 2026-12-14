@@ -158,6 +158,14 @@ bool decodePendingCovers(StopCheck shouldStop, const CoverPlan& plan, const Book
 // Where a book's cover is drawn from at this size.
 void coverPath(const BookOrbitHomeBook& book, int width, int height, char* out, size_t outSize);
 
+// A catalog book's cover for a screen outside Home (the catalog's Recently added), at one
+// size: the files Home uses, named as Home's shelves name theirs, so a book on both is
+// fetched once. Ready: the BMP coverPath() names is on the card. None: the server has no
+// cover for it, or its file does not decode. Later: no JPEG yet and fetch is false (Wi-Fi
+// down), or not enough heap for the transfer or the decode, which only waits.
+enum class CatalogCover : uint8_t { Ready, None, Later };
+CatalogCover ensureCatalogCover(int32_t bookId, int width, int height, bool fetch);
+
 // The server's reading minutes per day, read in place. loaded is the snapshot load() just
 // read, which says where its days are: the file is opened once, when the first day is
 // read, and not at all for a null snapshot or one without days.
