@@ -18,8 +18,10 @@ class JpegToBmpConverter {
                                           const JpegThumbnailTarget* second = nullptr);
 
  public:
-  // True when the last conversion failed for lack of memory rather than because of the image.
-  static bool lastFailureWasOutOfMemory();
+  // True when the last conversion failed because of the image itself (not a JPEG, damaged,
+  // too large), so trying it again cannot succeed. False after a success, a lack of memory or a
+  // failed write to the output.
+  static bool lastFailureWasBadImage();
   static bool jpegFileToThumbnailPair(FsFile& jpegFile, const JpegThumbnailTarget& first,
                                       const JpegThumbnailTarget& second);
   static bool jpegFileToBmpStream(FsFile& jpegFile, Print& bmpOut, bool crop = true,

@@ -216,7 +216,7 @@ bool cachedBmpMatchesDimensions(const std::string& path, const int width, const 
                               absHeight <= height && (bmpWidth == width || absHeight == height);
   const bool matches = exactMatch || containedMatch;
   if (!matches) {
-    LOG_DBG("EBP", "Removing stale thumbnail dimensions: %s (%dx%d expected %dx%d)", path.c_str(), bmpWidth, absHeight,
+    LOG_INF("EBP", "Removing stale thumbnail dimensions: %s (%dx%d expected %dx%d)", path.c_str(), bmpWidth, absHeight,
             width, height);
     Storage.remove(path.c_str());
   }
@@ -1014,7 +1014,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   }
 
   // Cache doesn't exist or is invalid, build it
-  LOG_DBG("EBP", "Cache not found, building spine/TOC cache");
+  LOG_INF("EBP", "Book index missing, building it: %s", filepath.c_str());
   setupCacheDir();
 
   const uint32_t indexingStart = millis();
@@ -1171,6 +1171,9 @@ bool Epub::clearCache() const {
     return true;
   }
 
+  // INF: a release journal must show every whole-cache removal, since it makes the next
+  // open re-index the book and rebuild its cover (field report n° 6).
+  LOG_INF("EBP", "Clearing book cache %s for %s", cachePath.c_str(), filepath.c_str());
   if (!Storage.removeDir(cachePath.c_str())) {
     LOG_ERR("EPB", "Failed to clear cache");
     return false;
@@ -1565,6 +1568,9 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       LOG_ERR("EBP", "Cannot record the cover failure: %s", failurePath.c_str());
     }
   };
+  // INF: a release journal must show each cover conversion (field report n° 6: Home
+  // showed "Loading" until the cover was rebuilt after a restart).
+  LOG_INF("EBP", "Building cover thumbnail %s", thumbPath.c_str());
 
   if (!coverHrefOverride && (!bookMetadataCache || !bookMetadataCache->isLoaded())) {
     LOG_ERR("EBP", "Cannot generate thumb BMP, cache not loaded");
@@ -1602,8 +1608,8 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from JPG cover image");
       Storage.remove(thumbPath.c_str());
-      // Lack of memory is temporary: only a cover that cannot be decoded is remembered.
-      if (!JpegToBmpConverter::lastFailureWasOutOfMemory()) {
+      // Only the image's own fault is remembered: a lack of memory or a failed write is not.
+      if (JpegToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }
@@ -1636,16 +1642,24 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from PNG cover image");
       Storage.remove(thumbPath.c_str());
-      if (!PngToBmpConverter::lastFailureWasOutOfMemory()) {
+      if (PngToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }
     return success;
   } else if (FsHelpers::hasGifExtension(coverImageHref)) {
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail GIF decode");
-    return generateGifBmp(*this, coverImageHref, thumbPath, [width, height, adaptiveContain](FsFile& gif, Print& bmp) {
-      return GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
-    });
+    // Read inside the conversion: an extraction that fails first leaves the flag of an older call.
+    bool badImage = false;
+    const bool success = generateGifBmp(
+        *this, coverImageHref, thumbPath, [width, height, adaptiveContain, &badImage](FsFile& gif, Print& bmp) {
+          const bool converted =
+              GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
+          badImage = !converted && GifToBmpConverter::lastFailureWasBadImage();
+          return converted;
+        });
+    if (badImage) rememberFailure();
+    return success;
   } else {
     LOG_ERR("EBP", "Cover image is not a supported format, skipping thumbnail");
     rememberFailure();

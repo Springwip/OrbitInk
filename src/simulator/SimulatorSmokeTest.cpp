@@ -76,6 +76,7 @@
 #include "activities/home/SavedItemsHomeActivity.h"
 #include "activities/library/LibraryActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
+#include "activities/network/NearbyBookTransferActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/network/UsbDriveActivity.h"
@@ -1147,6 +1148,8 @@ struct ListFocusSmokeTest {
   static bool shown(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorFocusShown(); }
   static int selected(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorSelectedIndex(); }
   static bool chose(const FileBrowserActionActivity& menu) { return menu.selectionMade; }
+  static bool shown(const NearbyBookTransferActivity& screen) { return screen.listFocus_.isShown(); }
+  static int selected(const NearbyBookTransferActivity& screen) { return screen.selectedIndex_; }
 };
 
 struct StatusBarFeatureSmokeTest {
@@ -7835,9 +7838,41 @@ class SimulatorSmokeTest {
         if (!menu || ListFocusSmokeTest::selected(*menu) != 1)
           fail("The first Down in book actions opened with a button did not move the focus (%d)",
                menu ? ListFocusSmokeTest::selected(*menu) : -1);
+        // Receiving a file from a nearby reader, opened with a finger (File transfer list).
+        InputFocus::buttonsInUse() = false;
+        current->startActivityForResult(std::make_unique<NearbyBookTransferActivity>(
+                                            renderer, mappedInputManager, NearbyBookTransferActivity::Mode::Receive),
+                                        [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      }
+      case 16: {
+        if (!waitFor("NearbyBookTransfer")) return;
+        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
+        if (!nearby) fail("Nearby receive screen missing");
+        if (ListFocusSmokeTest::shown(*nearby)) fail("Nearby receive opened by touch shows a focus ring");
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Nearby receive first Down", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 17: {
+        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
+        if (!nearby || !ListFocusSmokeTest::shown(*nearby) || ListFocusSmokeTest::selected(*nearby) != 0)
+          fail("The first Down on Nearby receive did not only show the ring on Start receiving");
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Nearby receive second Down", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 18: {
+        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
+        if (!nearby || ListFocusSmokeTest::selected(*nearby) != 1)
+          fail("The second Down on Nearby receive did not move the ring to Change folder");
         LOG_INF("SMOKE",
-                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions "
-                "and Quick Actions");
+                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions, "
+                "Quick Actions and Nearby receive");
         std::_Exit(0);
       }
       default:

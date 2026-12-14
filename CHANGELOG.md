@@ -56,6 +56,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- The diagnostics journal now records each time a book's whole cache is cleared, its index
+  (book.bin) is missing and rebuilt or found unreadable, and its cover thumbnail is built, with
+  the book's path. A failed progress mapping during a BookOrbit sync also says why the book did
+  not load. These rebuilds were only in debug logs, which a release does not write, so a book
+  re-indexed after a restart could not be explained from the journal.
+
 - Wi-Fi Networks says under each network whether it is saved and secured ("Saved, secured",
   "Open network"...) instead of the "* = Encrypted | + = Saved" legend. Opened with a finger, the
   list shows no focus frame; the first button press shows it on the first network without
@@ -129,6 +135,11 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Unavailable rows in OrbitInk lists have a regular-weight label among the bold ones, so
   they no longer look tappable. On the KOReader Sync page and in the Settings and Controls
   lists, the buttons skip them and taps on them are ignored.
+- Calibre wireless transfer has the back arrow of the other transfer screens, its
+  instructions in the body size, in plain French ("Installez le plugin…", « Envoyer vers
+  l'appareil ») and says it is waiting for a book instead of leaving Status empty.
+- Receiving a file from a nearby reader, opened with a finger, no longer frames "Start
+  receiving": the first button press only shows the focus, as in the other lists.
 
 #### Fixed
 
@@ -145,10 +156,17 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   boot log also says whether the chip answered.
 - In the portal's Library / files, names are at full contrast (they were grey in the dark
   theme); the items shown only because of Show Hidden Files are greyed.
+- Hotspot mode: on the Metalio, the two web addresses beside the QR code overlapped. They are
+  now centered on the code from their fonts' line heights.
+- The nearby receive screen is titled "Receive File", like the row that opens it; its old
+  title was cut on the Metalio.
+- Statistics: the "Per session" average is rounded to the nearest minute, like Home's figure,
+  so the two screens no longer show 23 min and 24 min for the same reading.
 - Home no longer loads a book again, with the "Loading" popup, at every start when the
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
-  first failure is remembered in the book's cache; clearing that cache tries the cover
-  again. A failure for lack of memory is not remembered, so the next visit retries.
+  first failure is remembered in the book's cache; deleting that cache tries the cover
+  again. Only a fault of the image itself (damaged, unsupported, too large; JPEG, PNG or GIF)
+  is remembered: a lack of memory or a failed write to the card is retried at the next visit.
 - A book's actions menu (a long press in Files or the Library, a cover on the BookOrbit
   page) and Quick Actions no longer open with their first row highlighted when opened with
   a finger: no row is marked until a button is pressed, and that first press only shows the

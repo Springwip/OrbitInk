@@ -15,8 +15,8 @@
 #include "BitmapHelpers.h"
 #include "Memory.h"
 
-// Set when the last conversion stopped for want of memory (see lastFailureWasOutOfMemory).
-static bool gPngToBmpConverterOutOfMemory = false;
+// Set when the last conversion failed because of the image itself (see lastFailureWasBadImage).
+static bool gPngToBmpConverterBadImage = false;
 
 // ============================================================================
 // IMAGE PROCESSING OPTIONS - Same as JpegToBmpConverter for consistency
@@ -494,29 +494,43 @@ static void convertScanlineToGray(const PngDecodeContext& ctx, uint8_t* grayRow)
 bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool oneBit, bool crop, bool adaptiveContain,
                                                    ImageToneProfile toneProfile) {
-  gPngToBmpConverterOutOfMemory = false;
+  gPngToBmpConverterBadImage = false;
   // Verify PNG signature
   uint8_t sig[8];
   if (pngFile.read(sig, 8) != 8 || memcmp(sig, PNG_SIGNATURE, 8) != 0) {
     LOG_ERR("PNG", "Invalid PNG signature");
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
   // Read IHDR chunk
   uint32_t ihdrLen;
-  if (!readBE32(pngFile, ihdrLen)) return false;
+  if (!readBE32(pngFile, ihdrLen)) {
+    LOG_ERR("PNG", "Truncated PNG header");
+    gPngToBmpConverterBadImage = true;
+    return false;
+  }
 
   uint8_t ihdrType[4];
   if (pngFile.read(ihdrType, 4) != 4 || memcmp(ihdrType, "IHDR", 4) != 0) {
     LOG_ERR("PNG", "Missing IHDR chunk");
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
   uint32_t width, height;
-  if (!readBE32(pngFile, width) || !readBE32(pngFile, height)) return false;
+  if (!readBE32(pngFile, width) || !readBE32(pngFile, height)) {
+    LOG_ERR("PNG", "Truncated PNG header");
+    gPngToBmpConverterBadImage = true;
+    return false;
+  }
 
   uint8_t ihdrRest[5];
-  if (pngFile.read(ihdrRest, 5) != 5) return false;
+  if (pngFile.read(ihdrRest, 5) != 5) {
+    LOG_ERR("PNG", "Truncated PNG header");
+    gPngToBmpConverterBadImage = true;
+    return false;
+  }
 
   uint8_t bitDepth = ihdrRest[0];
   uint8_t colorType = ihdrRest[1];
@@ -529,11 +543,13 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   if (compression != 0 || filter != 0) {
     LOG_ERR("PNG", "Unsupported compression/filter method");
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
   if (interlace != 0) {
     LOG_ERR("PNG", "Interlaced PNGs not supported");
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
@@ -543,6 +559,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   if (width > MAX_IMAGE_WIDTH || height > MAX_IMAGE_HEIGHT || width == 0 || height == 0) {
     LOG_ERR("PNG", "Image too large or zero (%ux%u)", width, height);
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
@@ -582,12 +599,14 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       break;
     default:
       LOG_ERR("PNG", "Unsupported color type: %d", colorType);
+      gPngToBmpConverterBadImage = true;
       return false;
   }
 
   // Validate raw row bytes won't cause memory issues
   if (rawRowBytes > 16384) {
     LOG_ERR("PNG", "Row too large: %u bytes", rawRowBytes);
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
@@ -608,7 +627,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   auto scanlineRows = makeUniqueNoThrow<uint8_t[]>(scanlineRowBytes * 2);
   if (!scanlineRows) {
     LOG_ERR("PNG", "OOM: scanline buffers (%u bytes each)", rawRowBytes);
-    gPngToBmpConverterOutOfMemory = true;
     return false;
   }
   ctx.currentRow = scanlineRows.get();
@@ -646,6 +664,7 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
   if (!foundIdat) {
     LOG_ERR("PNG", "No IDAT chunk found");
+    gPngToBmpConverterBadImage = true;
     return false;
   }
 
@@ -689,7 +708,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
   auto rowScratch = makeUniqueNoThrow<uint8_t[]>(rowScratchBytes);
   if (!rowScratch) {
     LOG_ERR("PNG", "OOM: row scratch buffer (%u bytes)", static_cast<unsigned>(rowScratchBytes));
-    gPngToBmpConverterOutOfMemory = true;
     return false;
   }
   uint8_t* rowBuffer = rowScratch.get();
@@ -704,7 +722,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     atkinson1BitDitherer = makeUniqueNoThrow<Atkinson1BitDitherer>(outWidth);
     if (!atkinson1BitDitherer || !atkinson1BitDitherer->isValid()) {
       LOG_ERR("PNG", "OOM: Atkinson1BitDitherer or row buffers");
-      gPngToBmpConverterOutOfMemory = true;
       return false;
     }
   } else if (!USE_8BIT_OUTPUT) {
@@ -712,14 +729,12 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
       atkinsonDitherer = makeUniqueNoThrow<AtkinsonDitherer>(outWidth, toneProfile);
       if (!atkinsonDitherer || !atkinsonDitherer->isValid()) {
         LOG_ERR("PNG", "OOM: AtkinsonDitherer or row buffers");
-        gPngToBmpConverterOutOfMemory = true;
         return false;
       }
     } else if (USE_FLOYD_STEINBERG) {
       fsDitherer = makeUniqueNoThrow<FloydSteinbergDitherer>(outWidth, toneProfile);
       if (!fsDitherer || !fsDitherer->isValid()) {
         LOG_ERR("PNG", "OOM: FloydSteinbergDitherer or row buffers");
-        gPngToBmpConverterOutOfMemory = true;
         return false;
       }
     }
@@ -736,7 +751,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     rowCount = makeUniqueNoThrow<uint32_t[]>(outWidth);
     if (!rowAccum || !rowCount) {
       LOG_ERR("PNG", "OOM: scaling accumulators");
-      gPngToBmpConverterOutOfMemory = true;
       return false;
     }
     nextOutY_srcStart = geometry.srcYOffset_fp + geometry.scaleY_fp;
@@ -750,6 +764,8 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
     // Decode one scanline
     if (!decodeScanline(ctx)) {
       LOG_ERR("PNG", "Failed to decode scanline %u", y);
+      // Damaged or truncated image data (the output is not checked here).
+      gPngToBmpConverterBadImage = true;
       success = false;
       break;
     }
@@ -911,4 +927,4 @@ bool PngToBmpConverter::pngFileTo1BitBmpStreamWithSize(FsFile& pngFile, Print& b
   return pngFileToBmpStreamInternal(pngFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
 
-bool PngToBmpConverter::lastFailureWasOutOfMemory() { return gPngToBmpConverterOutOfMemory; }
+bool PngToBmpConverter::lastFailureWasBadImage() { return gPngToBmpConverterBadImage; }

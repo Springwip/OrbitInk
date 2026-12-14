@@ -284,7 +284,9 @@ void StatisticsActivity::render(RenderLock&&) {
   // record-card at 805), then the goal with its track.
   char session[16] = "-";
   if (data.sessions > 0)
-    OrbitInkUi::formatDuration(data.readingSeconds / data.sessions / 60u, session, sizeof(session));
+    // Rounded to the nearest minute like Home's "per session" figure (OrbitInkFormat::durationSeconds),
+    // so the two screens never show 23 min and 24 min for the same average.
+    OrbitInkUi::formatDuration((data.readingSeconds / data.sessions + 30u) / 60u, session, sizeof(session));
   char streak[16];
   snprintf(streak, sizeof(streak), tr(STR_STATS_DAYS_SHORT_FORMAT), static_cast<unsigned>(data.bestStreak));
   card(24, kCardsTop + 130, ORBITINK_ICON(clock), tr(STR_STATS_AVG_SESSION), session, nullptr);

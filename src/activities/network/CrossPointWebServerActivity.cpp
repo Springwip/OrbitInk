@@ -591,8 +591,10 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     QrUtils::drawQrCode(renderer, qrBoundsWifi, wifiConfig);
 
     // Show network name
+    // Centered beside the QR code from the font's own line height: a fixed offset made the
+    // two URL lines below overlap with the Metalio's taller fonts.
     renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing,
-                      startY + 80, connectedSSID.c_str());
+                      startY + (QR_CODE_HEIGHT - height10) / 2, connectedSSID.c_str());
 
     startY += QR_CODE_HEIGHT + 2 * metrics.verticalSpacing;
 
@@ -609,10 +611,12 @@ void CrossPointWebServerActivity::renderServerRunning() const {
     QrUtils::drawQrCode(renderer, qrBoundsUrl, hostnameUrl);
 
     // Show IP address as fallback
+    const int heightSmall = renderer.getLineHeight(SMALL_FONT_ID);
+    const int urlTop = startY + (QR_CODE_HEIGHT - height10 - heightSmall) / 2;
     renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing,
-                      startY + 80, hostnameUrl.c_str());
+                      urlTop, hostnameUrl.c_str());
     renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding + QR_CODE_WIDTH + metrics.verticalSpacing,
-                      startY + 100, ipUrl.c_str());
+                      urlTop + height10, ipUrl.c_str());
   } else {
     startY += metrics.verticalSpacing * 2;
 

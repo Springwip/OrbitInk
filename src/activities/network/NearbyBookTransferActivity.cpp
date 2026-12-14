@@ -110,6 +110,7 @@ void NearbyBookTransferActivity::onEnter() {
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   destinationFolder_ = SETTINGS.nearbyReceiveFolder[0] ? SETTINGS.nearbyReceiveFolder : "/";
   uiReady_ = false;
+  listFocus_.enter(mappedInput);
   applySharedUiTheme(app_, uiTarget_);
   app_.on(ACTION_ROW, &NearbyBookTransferActivity::onRowEvent, this);
   app_.setScreen(&NearbyBookTransferActivity::menuScreen, this);
@@ -710,7 +711,7 @@ void NearbyBookTransferActivity::buildMenuScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(count);
-  props.selectedIndex = static_cast<int16_t>(selectedIndex_);
+  props.selectedIndex = listFocus_.index(selectedIndex_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;
@@ -791,6 +792,14 @@ void NearbyBookTransferActivity::loop() {
     }
   }
 
+  // A list opened with a finger shows no ring; the first button press only shows it.
+  if (isMenuState()) {
+    bool repaint = false;
+    const bool stop = listFocus_.update(mappedInput, repaint);
+    if (repaint) requestUpdate();
+    if (stop) return;
+  }
+
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     activateSelected();
     return;
@@ -808,9 +817,9 @@ void NearbyBookTransferActivity::render(RenderLock&&) {
   const int centerY = safe.y + safe.height / 2;
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware()) {
-    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_NEARBY_BOOK_TRANSFER), false);
+    TouchHeaderBackButton::draw(renderer, uiTarget_, header, tr(STR_RECEIVE_NEARBY_BOOK), false);
   } else {
-    GUI.drawHeader(renderer, header, tr(STR_NEARBY_BOOK_TRANSFER));
+    GUI.drawHeader(renderer, header, tr(STR_RECEIVE_NEARBY_BOOK));
   }
 
   const Rect textArea{safe.x + metrics.contentSidePadding, safe.y, width - metrics.contentSidePadding * 2, height};

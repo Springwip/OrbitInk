@@ -12,6 +12,7 @@
 #include <vector>
 
 #define LOG_DBG(...)
+#define LOG_INF(...)
 
 struct HalFile {
   const std::vector<uint8_t>* bytes = nullptr;
