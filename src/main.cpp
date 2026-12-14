@@ -1795,12 +1795,7 @@ void setup() {
   uint16_t rtcYear;
   uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;
   if (halClock.getReadingDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
-    int year = rtcYear - (rtcMonth <= 2);
-    const int era = year / 400;
-    const unsigned yoe = year - era * 400;
-    const unsigned doy = (153 * (rtcMonth + (rtcMonth > 2 ? -3 : 9)) + 2) / 5 + rtcDay - 1;
-    const int64_t days = era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
-    const int64_t rtcEpoch = days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond;
+    const int64_t rtcEpoch = HalClock::utcEpoch(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond);
     // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
     // 0.1.0-alpha.1): this line says which clock ran ahead across the sleep or restart that
     // preceded this boot. A present chip wins over a system clock that drifted ahead of it.
@@ -2244,6 +2239,10 @@ void loop() {
     return;
   }
   Diagnostics::service();
+#ifndef SIMULATOR
+  // A background SNTP sync set the system clock: set the chip too, since boot prefers it.
+  if (trustedtime::takeSynced()) halClock.writeChipFromSystemClock();
+#endif
   // Keep release suppression in the mapped-input layer in sync with every
   // hardware input frame. A shortcut may open an activity that never queries
   // the originating button, so its one-shot release guard must still expire.

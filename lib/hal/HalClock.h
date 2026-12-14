@@ -17,6 +17,7 @@ class HalClock {
   mutable bool _hasCachedTime = false;
   mutable bool _hasCachedDate = false;
   mutable unsigned long _lastPollMs = 0;
+  bool _lastChipWriteOk = false;
 
   static constexpr unsigned long CLOCK_POLL_MS = 10000;  // 10 seconds
 
@@ -99,11 +100,22 @@ class HalClock {
 
   // Sets the system clock from NTP. Works with or without a DS3231: boards without one
   // have nothing else keeping wall-clock time, and their status-bar clock reads the
-  // system clock directly. Requires an active WiFi connection.
+  // system clock directly. Where the chip is present it is set too (see below): boot
+  // takes the chip's time over a system clock that drifted ahead of it, so a chip left
+  // behind would pull every later boot back. Requires an active WiFi connection.
   bool syncSystemTimeFromNTP();
 
   // Sets the system clock from NTP and writes it to the DS3231. Requires the RTC.
   bool syncFromNTP();
+
+  // Writes the system clock, just set by NTP, to the chip, and logs how far off the chip
+  // was: the field measure of the chip's own drift. False without a chip or a set clock.
+  // Called after every successful NTP sync, including the background SNTP one (from the
+  // main loop, through trustedtime::takeSynced(), never from the lwIP task).
+  bool writeChipFromSystemClock();
+
+  // UTC epoch seconds of a proleptic Gregorian civil date and time (no timezone).
+  static int64_t utcEpoch(uint16_t year, uint8_t month, uint8_t day, uint8_t hour, uint8_t minute, uint8_t second);
 
  private:
   bool getDate(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute) const;

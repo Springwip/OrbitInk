@@ -157,8 +157,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   yet shows its last server check.
 - The clock no longer runs up to half an hour ahead after a sleep or a restart on a reader
   with a clock chip (seen on the EEGO A4): the chip now corrects the processor's own clock,
-  which drifts while the reader sleeps, instead of the later of the two being kept. The
-  boot log also says whether the chip answered.
+  which drifts while the reader sleeps, instead of the later of the two being kept. Every
+  network time sync now also sets the chip and logs how far off it was; the boot log also
+  says whether the chip answered.
 - In the portal's Library / files, names are at full contrast (they were grey in the dark
   theme); the items shown only because of Show Hidden Files are greyed.
 - Hotspot mode: on the Metalio, the two web addresses beside the QR code overlapped. They are

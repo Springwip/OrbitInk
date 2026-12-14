@@ -219,7 +219,11 @@ int main() {
   syncCallback = nullptr; // Existing HAL synchronization releases its SNTP service.
   trustedtime::startSync();
   assert(syncCallback != nullptr);
+  // Each SNTP sync is taken once by the main loop, which then sets the RTC chip.
+  assert(!trustedtime::takeSynced());
   syncCallback(nullptr);
+  assert(trustedtime::takeSynced());
+  assert(!trustedtime::takeSynced());
   assert(trustedtime::syncNow(200));
   assert(configurations == 2 && strcmp(getenv("TZ"), zone) == 0);
   assert(!enabled && dnsClears == 2);

@@ -321,6 +321,7 @@ def scenario_sync_progress_logged_for_portal() -> None:
         assert any(" GET /syncs/progress/:document " in line for line in lines), f"no progress read logged: {lines}"
         pushes = [line for line in lines if " PUT /syncs/progress " in line]
         assert pushes and pushes[-1].endswith("result=ok"), f"the progress push was not logged as sent: {lines}"
+        assert " http=200 " in pushes[-1], f"the progress push was logged without the server's status: {pushes[-1]}"
         assert all(book_hash not in line for line in lines), "the log names the book"
 
     remote = peer.get_progress(book_hash)

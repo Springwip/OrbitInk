@@ -21,6 +21,7 @@
 #include <esp_sntp.h>
 #endif
 
+#include <atomic>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -95,8 +96,14 @@ int64_t readFloor() { return 0; }
 void writeFloor(int64_t) {}
 #endif
 
+// Set by every SNTP sync, taken by the main loop (takeSynced) to write the RTC chip.
+std::atomic<bool> syncedFlag{false};
+
 // SNTP sync callback (lwIP task context; Preferences/NVS is mutex-guarded).
-void onTimeSynced(struct timeval*) { note(); }
+void onTimeSynced(struct timeval*) {
+  note();
+  syncedFlag.store(true);
+}
 
 #ifndef SIMULATOR
 esp_err_t clearDnsCache(void*) {
@@ -231,6 +238,8 @@ bool syncNow(const uint32_t timeoutMs) {
   return synced;
 #endif
 }
+
+bool takeSynced() { return syncedFlag.exchange(false); }
 
 int64_t trustedNow() {
   const int64_t now = static_cast<int64_t>(time(nullptr));

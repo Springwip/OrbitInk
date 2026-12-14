@@ -215,15 +215,30 @@ bool HalClock::writeDateTimeToRTC(uint16_t year, uint8_t month, uint8_t day, uin
   return true;
 }
 
-bool HalClock::syncFromNTP() {
+int64_t HalClock::utcEpoch(const uint16_t year, const uint8_t month, const uint8_t day, const uint8_t hour,
+                           const uint8_t minute, const uint8_t second) {
+  const int y = year - (month <= 2);
+  const int era = y / 400;
+  const unsigned yoe = static_cast<unsigned>(y - era * 400);
+  const unsigned doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
+  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  const int64_t days = era * 146097LL + doe - 719468;
+  return days * 86400 + hour * 3600 + minute * 60 + second;
+}
+
+bool HalClock::writeChipFromSystemClock() {
   if (!_available) return false;
+  const time_t now = time(nullptr);
+  if (now < 1577836800) return false;  // 2020-01-01: the system clock is not set
 
-  if (!syncSystemTimeFromNTP()) return false;
+  // The chip's reading just before it is overwritten: its offset from NTP is the drift.
+  uint16_t chipYear;
+  uint8_t chipMonth, chipDay, chipHour, chipMinute, chipSecond;
+  const bool chipRead = getReadingDateTime(chipYear, chipMonth, chipDay, chipHour, chipMinute, chipSecond);
+  const int64_t chipEpoch = chipRead ? utcEpoch(chipYear, chipMonth, chipDay, chipHour, chipMinute, chipSecond) : 0;
 
-  time_t now = time(nullptr);
   struct tm timeinfo;
   gmtime_r(&now, &timeinfo);
-
   const uint16_t year = static_cast<uint16_t>(timeinfo.tm_year + 1900);
   const uint8_t month = static_cast<uint8_t>(timeinfo.tm_mon + 1);
   const uint8_t day = static_cast<uint8_t>(timeinfo.tm_mday);
@@ -232,9 +247,19 @@ bool HalClock::syncFromNTP() {
     return false;
   }
 
-  LOG_INF("CLK", "RTC set to %04d-%02d-%02d %02d:%02d:%02d UTC", year, month, day, timeinfo.tm_hour, timeinfo.tm_min,
-          timeinfo.tm_sec);
+  if (chipRead) {
+    LOG_INF("CLK", "RTC set to %04d-%02d-%02d %02d:%02d:%02d UTC from NTP (chip was %+lld s off)", year, month, day,
+            timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec, static_cast<long long>(chipEpoch - now));
+  } else {
+    LOG_INF("CLK", "RTC set to %04d-%02d-%02d %02d:%02d:%02d UTC from NTP (chip was unreadable)", year, month, day,
+            timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
+  }
   return true;
+}
+
+bool HalClock::syncFromNTP() {
+  if (!_available) return false;
+  return syncSystemTimeFromNTP() && _lastChipWriteOk;
 }
 
 bool HalClock::syncSystemTimeFromNTP() {
@@ -244,7 +269,12 @@ bool HalClock::syncSystemTimeFromNTP() {
   }
 
   LOG_INF("CLK", "Starting NTP sync...");
-  return trustedtime::syncNow(5000);
+  _lastChipWriteOk = false;
+  if (!trustedtime::syncNow(5000)) return false;
+  // This sync is handled here: the main loop must not write the chip a second time for it.
+  trustedtime::takeSynced();
+  if (_available) _lastChipWriteOk = writeChipFromSystemClock();
+  return true;
 }
 
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,
