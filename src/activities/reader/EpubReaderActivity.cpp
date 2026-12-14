@@ -9483,10 +9483,13 @@ void EpubReaderActivity::renderStatusBar() const {
   if (activeFootnotePreview) {
     // The touch header owns the preview title; keep the footer from repeating it.
   } else if (uses(ReaderStatusBarItem::TitleChapter)) {
-    chapterTitle = tr(STR_UNNAMED);
+    // Outside every chapter (cover, contents page) the book's own title stands in; a book
+    // without one leaves the item empty rather than showing "Unnamed".
     const std::string* title = nullptr;
     if (chapterTitleTocIndex(title) != -1) {
       chapterTitle = *title;
+    } else {
+      chapterTitle = epub->getTitle();
     }
   }
 

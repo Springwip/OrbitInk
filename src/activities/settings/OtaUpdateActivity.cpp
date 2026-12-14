@@ -83,6 +83,15 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
   updater.setMinimumReleaseRank(channel == CrossPointSettings::UPDATE_CHANNEL_BETA ? firmware_version::RANK_BETA
                                                                                    : firmware_version::RANK_ALPHA);
   const auto res = updater.checkForUpdate();
+  if (res == OtaUpdater::NO_FINAL_RELEASE) {
+    {
+      RenderLock lock(*this);
+      noFinalRelease = true;
+      state = NO_UPDATE;
+    }
+    requestUpdate(true);
+    return;
+  }
   if (res != OtaUpdater::OK) {
     LOG_DBG("OTA", "Update check failed: %d", res);
     {
@@ -226,7 +235,13 @@ void OtaUpdateActivity::render(RenderLock&&) {
         renderer, safe, UI_10_FONT_ID, y,
         (std::to_string(updater.getProcessedSize()) + " / " + std::to_string(updater.getTotalSize())).c_str());
   } else if (state == NO_UPDATE) {
-    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top, tr(STR_NO_UPDATE), true, EpdFontFamily::BOLD);
+    UITheme::drawCenteredText(renderer, safe, UI_10_FONT_ID, top,
+                              noFinalRelease ? tr(STR_UPDATE_NO_FINAL_RELEASE) : tr(STR_NO_UPDATE), true,
+                              EpdFontFamily::BOLD);
+    if (noFinalRelease) {
+      UITheme::drawCenteredWrappedText(renderer, safe, UI_10_FONT_ID, top + height * 3 / 2,
+                                       tr(STR_UPDATE_NO_FINAL_RELEASE_HINT), 3);
+    }
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
   } else if (state == FAILED) {

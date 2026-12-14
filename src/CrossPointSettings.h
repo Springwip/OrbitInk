@@ -104,6 +104,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     DATE_FORMAT_DAY_MONTH_NUMERIC = 6,
     DATE_FORMAT_MONTH_DAY_LONG = 7,
     DATE_FORMAT_DAY_MONTH_LONG = 8,
+    // "13 déc. 2026" in French, "Dec 13, 2026" in English (DateFormatting.h).
+    DATE_FORMAT_BY_LANGUAGE = 9,
     DATE_FORMAT_COUNT
   };
   enum DATE_SEPARATOR {
@@ -514,7 +516,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Clock display format: 0 = 24-hour, 1 = 12-hour
   uint8_t clockFormat = 0;
   // Date display format. Values match HalClock::DateFormat; 0 preserves the existing "Jan 01, 2026" default.
-  uint8_t dateFormat = DATE_FORMAT_MONTH_DAY_YEAR_LONG;
+  uint8_t dateFormat = DATE_FORMAT_BY_LANGUAGE;
   // Separator for numeric dates. Text-based date formats do not use it.
   uint8_t dateSeparator = DATE_SEPARATOR_SLASH;
   // Keep the battery latch engaged during deep sleep so the RTC timer — and with it
@@ -536,6 +538,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     UPDATE_CHANNEL_MANUAL = 2,
     UPDATE_CHANNEL_BETA = 3
   };
+  // A pre-release firmware (alpha, beta, rc) starts on Beta, a final one on Stable. Only the
+  // default changes: a settings file that already holds the key keeps its channel.
+  static uint8_t defaultUpdateChannel();
+  // loadFromFile() swaps in defaultUpdateChannel() before reading the card (kept out of the
+  // initializer so the header stays usable by native tests that do not link the .cpp).
   uint8_t otaIncludePrereleases = UPDATE_CHANNEL_STABLE;
   // OrbitInk Diagnostics (src/diagnostics, lib/Diagnostics). The SD journal is off by default
   // in every build; ORBITINK_DIAG_LOG_DEFAULT=1 turns it on in debug builds only.
@@ -838,6 +845,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 
   bool shouldTrackReadingStats() const { return trackReadingStats != 0; }
   static const char* getDefaultDeviceName();
+  // Default name before 0.1.0-beta.2, frozen into older settings files (see fromJson).
+  static const char* getLegacyDefaultDeviceName();
   const char* getEffectiveDeviceName() const;
   uint16_t getReadingIdleTimeThresholdSeconds() const;
 
@@ -890,6 +899,8 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #ifdef SIMULATOR
   static bool verifySleepTimeoutMigrationContract();
   static bool verifySleepScreenMigrationContract();
+  // beta.2 defaults: device name frozen for older files, date by language, Beta channel on test builds.
+  static bool verifyBeta2DefaultsMigrationContract();
 #endif
 
  private:

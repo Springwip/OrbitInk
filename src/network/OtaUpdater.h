@@ -31,6 +31,7 @@ class OtaUpdater {
     HASH_MISMATCH_ERROR,
     WRONG_DEVICE_ERROR,
     SD_CARD_FULL_ERROR,
+    NO_FINAL_RELEASE,  // Stable channel, and the repository has no final release yet
   };
 
   size_t getOtaSize() const { return otaSize; }

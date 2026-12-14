@@ -59,8 +59,9 @@ folder to a computer: it holds all personal data.
   to another host.
 - The repository is public: no access token is compiled into OrbitInk builds.
 - Drafts are invisible. Alpha, beta and release-candidate builds are published as
-  pre-releases and are offered only on the **Release candidates** update channel
-  (Settings > System > Update Channel). The **Manual (SD card)** channel never checks online.
+  pre-releases and are offered only on the **Beta** channel (betas and candidates) or the
+  **Alpha** channel (every test build), in Settings > System > Update Channel. A test build
+  starts on Beta when no channel was ever set. The **Manual (SD card)** channel never checks online.
 
 ### Version numbers
 

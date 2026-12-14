@@ -33,7 +33,8 @@ bool formatHeaderDateImpl(char* buf, const size_t len) {
     // No clock chip: this fork reads the system clock, whose date is whole as soon as
     // it is set, so the date-synced flag that guards a half-set RTC does not apply.
     return halClock.formatCurrentDate(buf, len, SETTINGS.clockUtcOffsetQ,
-                                      static_cast<HalClock::DateFormat>(SETTINGS.dateFormat), dateSeparatorChar());
+                                      static_cast<HalClock::DateFormat>(resolveDateFormat(SETTINGS.dateFormat)),
+                                      dateSeparatorChar());
   }
   if (!SETTINGS.clockDateHasBeenSynced) return false;
 #if defined(SIMULATOR) && !defined(CROSSPOINT_SIMULATOR_HAS_DATE_FORMAT)
@@ -42,7 +43,7 @@ bool formatHeaderDateImpl(char* buf, const size_t len) {
 #elif defined(SIMULATOR) && !defined(CROSSPOINT_SIMULATOR_HAS_DATE_SEPARATOR)
   // Older simulator libraries support date formats but always emit slashes.
   if (!halClock.formatDate(buf, len, SETTINGS.clockUtcOffsetQ,
-                           static_cast<HalClock::DateFormat>(SETTINGS.dateFormat))) {
+                           static_cast<HalClock::DateFormat>(resolveDateFormat(SETTINGS.dateFormat)))) {
     return false;
   }
   const char separator = dateSeparatorChar();
@@ -53,7 +54,8 @@ bool formatHeaderDateImpl(char* buf, const size_t len) {
   }
   return true;
 #else
-  return halClock.formatDate(buf, len, SETTINGS.clockUtcOffsetQ, static_cast<HalClock::DateFormat>(SETTINGS.dateFormat),
+  return halClock.formatDate(buf, len, SETTINGS.clockUtcOffsetQ,
+                             static_cast<HalClock::DateFormat>(resolveDateFormat(SETTINGS.dateFormat)),
                              dateSeparatorChar());
 #endif
 }

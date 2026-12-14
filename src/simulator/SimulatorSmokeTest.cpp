@@ -10127,6 +10127,9 @@ class SimulatorSmokeTest {
         if (!CrossPointSettings::verifySleepScreenMigrationContract()) {
           fail("Sleep screen migration contract failed");
         }
+        if (!CrossPointSettings::verifyBeta2DefaultsMigrationContract()) {
+          fail("beta.2 defaults migration contract failed");
+        }
         if (!SimulatorHomeKeyInput::verifyTimingContract()) {
           fail("Simulator Home key timing contract failed");
         }

@@ -1145,7 +1145,12 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
   return sleepSettings;
 }
 
-inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings) {
+// `r3Categories`: the OrbitInk Settings root (portrait, touch) already lists BookOrbit,
+// Diagnostics and About as categories of their own, so System leaves out their rows there.
+// The tabbed layout (landscape, no touch, file browser settings) keeps them: System is
+// its only way to those screens.
+inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings,
+                                                              const bool r3Categories = false) {
   std::vector<SettingInfo> systemSettings;
   // Upstream's twelve, plus BookOrbit Sync, Update Channel and Diagnostics.
   systemSettings.reserve(16);
@@ -1153,12 +1158,20 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
-  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
+  if (!r3Categories) {
+    systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
+  }
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
+  if (!r3Categories) {
+    systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
+  }
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
+  if (r3Categories) {
+    systemSettings.push_back(SettingInfo::Action(StrId::STR_SETTINGS_BACKUPS, SettingAction::SettingsBackups));
+    return systemSettings;
+  }
   systemSettings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   addSettingByName(systemSettings, allSettings, StrId::STR_UPDATE_CHANNEL);
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));

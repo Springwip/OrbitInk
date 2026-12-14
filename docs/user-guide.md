@@ -341,7 +341,8 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 #### 3.6.4 System
 
-- **Device**: Opens a submenu with **Device Name**, **Time to Sleep**, **Custom Boot Screen**, **Language**, **Keyboard layouts**, and, on devices with a scalable-font reader, **UI Fallback Font**. Devices with a real-time clock also show **Clock Format**, **Clock UTC Offset**, **Date Format**, **Date Separator**, and **Sync Date/Time**.
+- **Device**: Opens a submenu with **Device Name**, **Time to Sleep**, **Custom Boot Screen**, **Language**, **Keyboard layouts**, and, on devices with a scalable-font reader, **UI Fallback Font**. Devices with a real-time clock also show **Clock Format**, **Clock UTC Offset**, **Date Format** (**By language** by default: "Dec 13, 2026" in English, "13 déc. 2026" in French), **Date Separator**, and **Sync Date/Time**.
+  - **Device Name**: The name BookOrbit, KOReader sync and nearby transfers see. Left empty, a fresh installation uses "OrbitInk EEGO A4" ("OrbitInk Metalio" on the Metalio); a reader updated from an earlier version keeps its former default name, "Crossink EEGO A4", so BookOrbit still recognizes it.
   - **Time to Sleep**: How long the device stays idle before it goes to sleep on its own, in minutes, or **Never**.
   - **Custom Boot Screen**: On by default. When it is off, OrbitInk shows the standard logo at startup and keeps the current sleep screen visible when you wake it with the Power button, even if a custom image or boot-screen folder is set up. Turning it off does not delete your image or folders; turn it back on to use them again. See [Boot Screen](#38-boot-screen).
   - **UI Fallback Font**: Fill characters missing from the built-in font throughout menus, filenames, and other interface text. Put one static regular `.ttf` or `.otf` font, plus optional bold, in a family folder under `/.crossink/languages/fonts/`. Supported characters and your reading font stay unchanged. See [UI fallback fonts](./languages.md#add-missing-characters-with-ui-fallback-font).
@@ -360,13 +361,14 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
-- **Update Channel**: **Stable releases** by default: Check for Updates offers
-  final releases only. **Release candidates** also offers the test builds published
-  ahead of a release, whenever one is newer than both the installed firmware and the
-  latest release; going back to Stable keeps the installed candidate until a newer
-  release comes out, since the updater never installs an older version. **Manual
-  (SD card)** never looks for firmware online: Check for Updates opens the SD card
-  firmware picker instead. Older firmware reads Manual as Stable.
+- **Update Channel**: **Stable** offers final releases only, **Beta** also offers betas and
+  release candidates, **Alpha** every test release, and **Manual (SD card)** never looks for
+  firmware online: Check for Updates opens the SD card firmware picker instead. A test build
+  (alpha, beta or candidate) starts on **Beta** when no channel was ever set, a final release on
+  **Stable**; a channel you chose is kept across updates. While no final release is published,
+  Stable says "No final release published yet" and suggests Beta. Going back to Stable keeps
+  the installed test build until a newer release comes out, since the updater never installs an
+  older version. Older firmware reads Manual as Stable.
 
 - **Language** (in **Device**): Set the menu language. English is included. Download other interface languages on the reader or install them from SD; see [Languages](./languages.md). Text that has not been translated appears in English.
 

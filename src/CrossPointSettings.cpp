@@ -1,5 +1,6 @@
 #include "CrossPointSettings.h"
 
+#include <AppVersion.h>
 #include <BoardConfig.h>
 #include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
@@ -17,13 +18,16 @@
 #include <cstring>
 #include <iterator>
 #include <limits>
+#include <memory>
 #include <mutex>
+#include <new>
 #include <string>
 
 #include "I18nKeys.h"
 #include "QuickActions.h"
 #include "SettingsList.h"
 #include "fontIds.h"
+#include "network/FirmwareVersion.h"
 #include "util/FrontlightSchedule.h"
 #include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
@@ -347,9 +351,20 @@ uint8_t migrateTiltDirectionValue(const uint8_t direction) {
 
 const char* CrossPointSettings::getDefaultDeviceName() {
 #if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
-  return "Crossink EEGO A4";
+  return "OrbitInk EEGO A4";
+#elif defined(FREEINK_DEVICE_METALIO_EINK4PLUS) && FREEINK_DEVICE_METALIO_EINK4PLUS
+  return "OrbitInk Metalio";
+#else
+  return "OrbitInk";
 #endif
+}
+
+const char* CrossPointSettings::getLegacyDefaultDeviceName() {
+#if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
+  return "Crossink EEGO A4";
+#else
   return "CrossInk";
+#endif
 }
 
 const char* CrossPointSettings::getEffectiveDeviceName() const {
@@ -624,10 +639,18 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["language"] = languageCode;
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
+  doc["dateFormatSchema"] = 1;
+  doc["deviceNameSchema"] = 1;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
   doc["screenInverted"] = screenInverted;
   doc["pluginsEnabled"] = pluginsEnabled;
   doc["pluginHubPromptHidden"] = pluginHubPromptHidden;
+}
+
+uint8_t CrossPointSettings::defaultUpdateChannel() {
+  // No final release is published while OrbitInk is in beta: on Stable a beta would find nothing.
+  return firmware_version::releaseRank(AppVersion::version()) < firmware_version::RANK_FINAL ? UPDATE_CHANNEL_BETA
+                                                                                             : UPDATE_CHANNEL_STABLE;
 }
 
 bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint) {
@@ -966,6 +989,21 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     needsResave = true;
   }
   if (!doc["tiltPageTurnDirection"].isNull() && doc["tiltPageTurnDirectionSchema"].isNull()) needsResave = true;
+  // Files written before the "by language" date format kept the old default, month first
+  // ("déc. 13, 2026" in French): they move to the new default once.
+  if (doc["dateFormatSchema"].isNull() && !doc["dateFormat"].isNull()) {
+    if (dateFormat == DATE_FORMAT_MONTH_DAY_YEAR_LONG) dateFormat = DATE_FORMAT_BY_LANGUAGE;
+    needsResave = true;
+  }
+
+  // The default name became OrbitInk's in 0.1.0-beta.2. BookOrbit knows a reader by the name it
+  // sends (progress device, match check), so a reader that never set one keeps the old default:
+  // only a fresh card (no settings file, so no fromJson) starts with the new name.
+  if (doc["deviceNameSchema"].isNull() && !isValidDeviceName(deviceName)) {
+    strncpy(deviceName, getLegacyDefaultDeviceName(), sizeof(deviceName) - 1);
+    deviceName[sizeof(deviceName) - 1] = '\0';
+    needsResave = true;
+  }
 
   if (doc["hideClock"].isNull() && !doc["statusBarClock"].isNull()) {
     constexpr uint8_t LEGACY_SHOW_CLOCK_NEVER = 0;
@@ -1159,6 +1197,8 @@ bool CrossPointSettings::saveToFile() const {
 }
 
 bool CrossPointSettings::loadFromFile() {
+  // A settings file without the key (fresh card, older file) keeps this per-build default.
+  otaIncludePrereleases = defaultUpdateChannel();
   if (!PersistableStoreBase::recoverAtomicFile(SETTINGS_FILE_JSON)) return false;
   enum class JsonLoadStatus : uint8_t { MissingOrEmpty, Loaded, Failed };
 
@@ -1497,6 +1537,54 @@ bool CrossPointSettings::verifySleepTimeoutMigrationContract() {
 
   settings.sleepTimeoutMinutes = originalMinutes;
   return migratedValueDrivesTimeout && runtimeUsesMinutesOnly;
+}
+
+bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
+  // A private instance: fromJson() on the live settings has side effects that toJson() cannot undo.
+  std::unique_ptr<CrossPointSettings> probe(new (std::nothrow) CrossPointSettings());
+  if (!probe) return false;
+  CrossPointSettings& settings = *probe;
+  bool ok = true;
+  auto expect = [&ok](const bool condition, const char* what) {
+    if (!condition) {
+      LOG_ERR("CPS", "beta.2 defaults contract failed: %s", what);
+      ok = false;
+    }
+  };
+  auto load = [&settings](const char* json) {
+    JsonDocument doc;
+    deserializeJson(doc, json);
+    settings.fromJson(doc.as<JsonVariantConst>());
+  };
+
+  // A beta.1 file: no schema markers, the name never set, the old date default, Stable.
+  settings.otaIncludePrereleases = defaultUpdateChannel();
+  load(R"({"deviceName":"","dateFormat":0,"otaIncludePrereleases":0})");
+  expect(std::strcmp(settings.deviceName, getLegacyDefaultDeviceName()) == 0, "beta.1 file keeps the old name");
+  expect(std::strcmp(settings.getEffectiveDeviceName(), getLegacyDefaultDeviceName()) == 0,
+         "beta.1 file sends the old name");
+  expect(settings.dateFormat == DATE_FORMAT_BY_LANGUAGE, "old date default moves to By language");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_STABLE, "a set channel is kept");
+
+  // A name or a format the reader chose is kept.
+  load(R"({"deviceName":"Salon","dateFormat":2})");
+  expect(std::strcmp(settings.deviceName, "Salon") == 0, "chosen name kept");
+  expect(settings.dateFormat == DATE_FORMAT_MONTH_DAY_YEAR_NUMERIC, "chosen date format kept");
+
+  // A beta.2 file: the empty name stays empty, so the new default is sent.
+  load(R"({"deviceName":"","deviceNameSchema":1,"dateFormat":0,"dateFormatSchema":1})");
+  expect(settings.deviceName[0] == '\0', "beta.2 file keeps the name unset");
+  expect(std::strncmp(settings.getEffectiveDeviceName(), "OrbitInk", 8) == 0, "new default name is OrbitInk");
+  expect(settings.dateFormat == DATE_FORMAT_MONTH_DAY_YEAR_LONG, "beta.2 file keeps month-first");
+
+  // A file without the channel key keeps the per-build default that loadFromFile() set first.
+  settings.otaIncludePrereleases = defaultUpdateChannel();
+  load(R"({"deviceName":"Salon"})");
+  const bool testBuild = firmware_version::releaseRank(AppVersion::version()) < firmware_version::RANK_FINAL;
+  expect(settings.otaIncludePrereleases == (testBuild ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE),
+         "missing channel takes the per-build default");
+
+  return ok;
 }
 
 bool CrossPointSettings::verifySleepScreenMigrationContract() {

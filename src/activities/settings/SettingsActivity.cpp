@@ -371,7 +371,7 @@ void SettingsActivity::rebuildSettingsLists() {
   }
   readerPageLayoutSettings = buildReaderPageLayoutSettingsList(allSettings);
   readerScreenMarginSettings = buildReaderScreenMarginSettingsList(allSettings);
-  systemSettings = buildSystemSettingsParentList(allSettings);
+  systemSettings = buildSystemSettingsParentList(allSettings, r3LayoutApplies());
   systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
   systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
   systemDiagnosticsSettings = buildSystemDiagnosticsSettingsList(allSettings);

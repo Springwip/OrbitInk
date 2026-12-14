@@ -507,13 +507,28 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Enum(StrId::STR_CLOCK_FORMAT, &CrossPointSettings::clockFormat,
                         {StrId::STR_CLOCK_FORMAT_24H, StrId::STR_CLOCK_FORMAT_12H}, "clockFormat",
                         StrId::STR_CAT_SYSTEM));
-  add(SettingInfo::Enum(StrId::STR_DATE_FORMAT, &CrossPointSettings::dateFormat,
-                        {StrId::STR_DATE_FORMAT_MONTH_DAY_YEAR_LONG, StrId::STR_DATE_FORMAT_DAY_MONTH_YEAR_LONG,
-                         StrId::STR_DATE_FORMAT_MONTH_DAY_YEAR_NUMERIC, StrId::STR_DATE_FORMAT_DAY_MONTH_YEAR_NUMERIC,
-                         StrId::STR_DATE_FORMAT_YEAR_MONTH_DAY_NUMERIC, StrId::STR_DATE_FORMAT_MONTH_DAY_NUMERIC,
-                         StrId::STR_DATE_FORMAT_DAY_MONTH_NUMERIC, StrId::STR_DATE_FORMAT_MONTH_DAY_LONG,
-                         StrId::STR_DATE_FORMAT_DAY_MONTH_LONG},
-                        "dateFormat", StrId::STR_CAT_SYSTEM));
+  {
+    // "By language" first; the stored values keep their meaning (DATE_FORMAT_*).
+    auto date =
+        SettingInfo::Enum(StrId::STR_DATE_FORMAT, &CrossPointSettings::dateFormat,
+                          {StrId::STR_DATE_FORMAT_BY_LANGUAGE, StrId::STR_DATE_FORMAT_MONTH_DAY_YEAR_LONG,
+                           StrId::STR_DATE_FORMAT_DAY_MONTH_YEAR_LONG, StrId::STR_DATE_FORMAT_MONTH_DAY_YEAR_NUMERIC,
+                           StrId::STR_DATE_FORMAT_DAY_MONTH_YEAR_NUMERIC, StrId::STR_DATE_FORMAT_YEAR_MONTH_DAY_NUMERIC,
+                           StrId::STR_DATE_FORMAT_MONTH_DAY_NUMERIC, StrId::STR_DATE_FORMAT_DAY_MONTH_NUMERIC,
+                           StrId::STR_DATE_FORMAT_MONTH_DAY_LONG, StrId::STR_DATE_FORMAT_DAY_MONTH_LONG},
+                          "dateFormat", StrId::STR_CAT_SYSTEM);
+    date.enumRawValues = {CrossPointSettings::DATE_FORMAT_BY_LANGUAGE,
+                          CrossPointSettings::DATE_FORMAT_MONTH_DAY_YEAR_LONG,
+                          CrossPointSettings::DATE_FORMAT_DAY_MONTH_YEAR_LONG,
+                          CrossPointSettings::DATE_FORMAT_MONTH_DAY_YEAR_NUMERIC,
+                          CrossPointSettings::DATE_FORMAT_DAY_MONTH_YEAR_NUMERIC,
+                          CrossPointSettings::DATE_FORMAT_YEAR_MONTH_DAY_NUMERIC,
+                          CrossPointSettings::DATE_FORMAT_MONTH_DAY_NUMERIC,
+                          CrossPointSettings::DATE_FORMAT_DAY_MONTH_NUMERIC,
+                          CrossPointSettings::DATE_FORMAT_MONTH_DAY_LONG,
+                          CrossPointSettings::DATE_FORMAT_DAY_MONTH_LONG};
+    add(std::move(date));
+  }
   add(SettingInfo::Enum(
       StrId::STR_DATE_SEPARATOR, &CrossPointSettings::dateSeparator,
       {StrId::STR_DATE_SEPARATOR_PERIOD, StrId::STR_DATE_SEPARATOR_HYPHEN, StrId::STR_DATE_SEPARATOR_SLASH},

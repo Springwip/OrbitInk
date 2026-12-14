@@ -27,6 +27,8 @@ class OtaUpdateActivity : public Activity {
   ScreenTransitionRefresh screenTransitionRefresh;
   unsigned int lastUpdaterPercentage = UNINITIALIZED_PERCENTAGE;
   StrId failureMessage = StrId::STR_UPDATE_FAILED;
+  // NO_UPDATE because Stable found no final release at all (only pre-releases are published).
+  bool noFinalRelease = false;
   OtaUpdater updater;
 
   void onWifiSelectionComplete(bool success);

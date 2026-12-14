@@ -49,6 +49,20 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- A beta firmware installed on a card without settings starts on the **Beta** update channel,
+  and a final release on Stable. A reader whose channel is already set keeps it. On Stable, while
+  no final release exists, the update check says "No final release published yet" and suggests
+  the Beta channel, instead of reporting an error.
+- Dates follow the interface language by default ("13 déc. 2026" in French, "Dec 13, 2026" in
+  English) with the new **By language** date format. A reader still on the old default moves to
+  it once; any other chosen format is kept.
+- Settings > System no longer repeats Diagnostics, BookOrbit Sync and the firmware update rows,
+  which already have their own categories, and its subtitle names what it holds.
+- The reader's status bar shows the book title on the cover and other pages outside a chapter,
+  instead of "Untitled". Images > Placeholder now reads "Reserve space".
+- A fresh installation names the reader "OrbitInk EEGO A4" ("OrbitInk Metalio" on the Metalio)
+  by default. A reader that never set a name keeps "Crossink EEGO A4", the name BookOrbit
+  already knows it by; Settings > Device > Device Name changes it.
 - Interface wording: "Wi-Fi" is now spelled the same way everywhere, in English and French. In French the Home screen addresses the reader formally like the rest of the interface, and the Images setting reads "Afficher" instead of "Affichage".
 - Files uses the OrbitInk icons in its heading, and a touch screen no longer shows a gray
   focused row until a button moves the focus, as in the Library.

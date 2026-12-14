@@ -4,8 +4,15 @@
 
 #include "I18n.h"
 
+uint8_t resolveDateFormat(const uint8_t dateFormat) {
+  constexpr uint8_t kByLanguage = 9, kMonthDayYearLong = 0, kDayMonthYearLong = 1;
+  if (dateFormat != kByLanguage) return dateFormat;
+  return I18N.getLanguage() == Language::FR ? kDayMonthYearLong : kMonthDayYearLong;
+}
+
 bool formatDateParts(char* buf, const size_t bufSize, const uint16_t year, const uint8_t month, const uint8_t day,
-                     const uint8_t dateFormat, const char numericSeparator) {
+                     const uint8_t storedDateFormat, const char numericSeparator) {
+  const uint8_t dateFormat = resolveDateFormat(storedDateFormat);
   if (bufSize == 0 || month < 1 || month > 12 || day < 1 || day > 31) return false;
 
   static constexpr StrId monthNames[] = {
