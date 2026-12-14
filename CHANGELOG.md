@@ -104,6 +104,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Home's Catalog, On card and BookOrbit tiles read "1 book" and "1 collection" instead of
+  "1 books" and "1 collections".
 - BookOrbit Home's Recently added, Want to Read, collection and SmartScope shelves show a cover
   changed on the server: their cover files carry the book's update date, as the other
   covers did.

@@ -52,7 +52,7 @@ void CardWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char server[12];
   snprintf(server, sizeof(server), "%ld", static_cast<long>(model.serverBookCount));
   const char* values[] = {books, server};
-  const char* labels[] = {tr(STR_HOME_BOOKS), tr(STR_BOOKORBIT)};
+  const char* labels[] = {BookOrbitHomeTiles::booksUnit(model.cardBookCount), tr(STR_BOOKORBIT)};
   const bool tall = at.rows >= 2;
   const int valueY = tile.y + (tall ? 44 : 30);
   // Without an account nothing came from the catalog.

@@ -26,6 +26,8 @@ class BookOrbitHomeTiles {
 
   // Empty when the book has no cover file to draw.
   static std::string coverPath(const RecentBook& book, int width, int height);
+  // The word after a count of books: "book" for exactly one, so 1 never reads "1 books".
+  static const char* booksUnit(long count);
 
   // The page's title, then a dot per page with the current one filled.
   void drawTitleRow(const char* title, int pageCount, int currentPage) const;

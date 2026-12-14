@@ -171,7 +171,7 @@ void BookOrbitWidget::draw(const BookOrbitHomePageContext& context, const BookOr
   if (snapshot->continueTotal >= 0)
     formatCount(static_cast<uint32_t>(snapshot->continueTotal), reading, sizeof(reading));
   const char* values[] = {books, reading};
-  const char* labels[] = {tr(STR_HOME_BOOKS), tr(STR_HOME_READING)};
+  const char* labels[] = {BookOrbitHomeTiles::booksUnit(snapshot->totalBooks), tr(STR_HOME_READING)};
   const int valueY = tile.y + ORBITINK_UI_PX(110);
   tiles.drawMetricColumns(tile, valueY, valueY, valueY + 50, values, labels, 2);
 }

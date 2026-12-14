@@ -30,8 +30,12 @@ using BookOrbitHomeLinkTile::drawLinkBody;
 Rect linkPart(const Rect& part) { return Rect{part.x + 4, part.y + 4, part.width - 8, part.height - 8}; }
 
 void formatCollections(const BookOrbitHomeSnapshot& snapshot, char* out, const size_t outSize) {
-  snprintf(out, outSize, tr(STR_HOME_COLLECTIONS_FORMAT),
-           static_cast<unsigned>(std::max<int32_t>(0, snapshot.collections)));
+  const unsigned count = static_cast<unsigned>(std::max<int32_t>(0, snapshot.collections));
+  if (count == 1) {
+    snprintf(out, outSize, "%s", tr(STR_HOME_ONE_COLLECTION));
+    return;
+  }
+  snprintf(out, outSize, tr(STR_HOME_COLLECTIONS_FORMAT), count);
 }
 
 // The catalog's parts side by side in a band, or the catalog over its authors and
@@ -70,12 +74,12 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
   const Size size = at.size();
   if (!catalogHasParts(size)) {
     if (size != Size::S2x2) {
-      return drawLink(context, at, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
-                      collections);
+      return drawLink(context, at, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks,
+                      BookOrbitHomeTiles::booksUnit(snapshot->totalBooks), collections);
     }
     tiles.drawTileFrame(tile);
-    drawLinkBody(context, tile, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
-                 collections);
+    drawLinkBody(context, tile, tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks,
+                 BookOrbitHomeTiles::booksUnit(snapshot->totalBooks), collections);
     // Under the number, what else the catalog is browsed by.
     const struct {
       const freeink::Icon& icon;
@@ -106,8 +110,8 @@ void CatalogWidget::draw(const BookOrbitHomePageContext& context, const BookOrbi
       renderer.drawLine(tile.x + kPad, part.y, tile.x + tile.width - kPad - 1, part.y);
     }
   }
-  drawLinkBody(context, parts[0], tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks, tr(STR_HOME_BOOKS),
-               collections);
+  drawLinkBody(context, parts[0], tr(STR_HOME_CATALOG), HOME_ICON(books), snapshot->totalBooks,
+               BookOrbitHomeTiles::booksUnit(snapshot->totalBooks), collections);
   drawLinkBody(context, parts[1], tr(STR_HOME_AUTHORS), HOME_ICON(authors), snapshot->authors, nullptr, tr(STR_BROWSE));
   drawLinkBody(context, parts[2], tr(STR_HOME_SERIES), HOME_ICON(series), snapshot->series, nullptr, tr(STR_BROWSE));
 }
