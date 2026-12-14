@@ -90,7 +90,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   const BookOrbitHomeReadingData& reading = context.model.reading;
   char value[8];
   snprintf(value, sizeof(value), "%u", static_cast<unsigned>(reading.streak));
-  const char* unit = reading.streak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS);
+  const char* unit = I18N.isSingular(reading.streak) ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS);
   const Size size = at.size();
   if (at.editorial && size != Size::S1x1) {
     // R3 01-home's streak card: the days in a row, then the last seven days as 11 px dots
@@ -121,7 +121,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   char best[48];
   // "Best streak: 5 days" (ST1-c): the count with its unit, after the label.
   snprintf(best, sizeof(best), tr(STR_HOME_BEST_STREAK_FORMAT), static_cast<unsigned>(reading.longestStreak),
-           reading.longestStreak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
+           I18N.isSingular(reading.longestStreak) ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
   switch (size) {
     case Size::S1x1:
     case Size::S2x1:
@@ -152,7 +152,7 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
       snprintf(longest, sizeof(longest), "%u", static_cast<unsigned>(reading.longestStreak));
       const char* values[] = {longest, daysRead};
       const char* labels[] = {tr(STR_HOME_BEST_STREAK),
-                              reading.yearDaysRead == 1 ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ)};
+                              I18N.isSingular(reading.yearDaysRead) ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ)};
       for (int i = 0; i < 2; i++) {
         const int y = tile.y + ORBITINK_UI_PX(90) + i * 60;
         renderer.drawText(UI_12_FONT_ID, tile.x + kPad, y, values[i], true, EpdFontFamily::BOLD);

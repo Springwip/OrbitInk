@@ -108,7 +108,7 @@ int weeksAcross(const int width, const int pitch, const int cellSize) {
 // "182 days read", or "182 days" when that is too wide for width.
 void formatDaysRead(const GfxRenderer& renderer, const BookOrbitHomeReadingData& reading, const int width, char* out,
                     const size_t outSize) {
-  const bool one = reading.yearDaysRead == 1;
+  const bool one = I18N.isSingular(reading.yearDaysRead);
   snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead),
            one ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ));
   if (renderer.getTextWidth(SMALL_FONT_ID, out) <= width) return;
@@ -126,7 +126,9 @@ void drawYearFigures(const BookOrbitHomePageContext& context, const Rect& tile, 
   char daysRead[8];
   snprintf(daysRead, sizeof(daysRead), "%u", static_cast<unsigned>(reading.yearDaysRead));
   const std::array<std::pair<const char*, const char*>, 3> columns{
-      {{daysRead, tr(STR_HOME_DAYS_READ)}, {hours, tr(STR_HOME_OVER_A_YEAR)}, {best, tr(STR_HOME_BEST_MONTH)}}};
+      {{daysRead, I18N.isSingular(reading.yearDaysRead) ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ)},
+       {hours, tr(STR_HOME_OVER_A_YEAR)},
+       {best, tr(STR_HOME_BEST_MONTH)}}};
   const int columnWidth = (tile.width - 2 * kPad) / count;
   for (int i = 0; i < count; i++) {
     const int x = tile.x + kPad + i * columnWidth;
