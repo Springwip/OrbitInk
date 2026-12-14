@@ -782,7 +782,9 @@ bool BookMetadataCache::load() {
 
   const auto rejectCache = [&] {
     // Only the derived metadata cache is removed; preserve progress and other
-    // user files so the reader can rebuild the metadata normally.
+    // user files so the reader can rebuild the metadata normally. INF so a release
+    // journal shows why a book is re-indexed (the reason itself is a DBG line above).
+    LOG_INF("BMC", "Discarding unreadable book index %s", bookBinPath.c_str());
     bookFile.close();
     Storage.remove(bookBinPath.c_str());
     return false;

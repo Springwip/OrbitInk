@@ -56,6 +56,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- The diagnostics journal now records each time a book's whole cache is cleared, its index
+  (book.bin) is missing and rebuilt or found unreadable, and its cover thumbnail is built, with
+  the book's path. A failed progress mapping during a BookOrbit sync also says why the book did
+  not load. These rebuilds were only in debug logs, which a release does not write, so a book
+  re-indexed after a restart could not be explained from the journal.
+
 - Wi-Fi Networks says under each network whether it is saved and secured ("Saved, secured",
   "Open network"...) instead of the "* = Encrypted | + = Saved" legend. Opened with a finger, the
   list shows no focus frame; the first button press shows it on the first network without

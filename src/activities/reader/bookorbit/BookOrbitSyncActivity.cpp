@@ -7,6 +7,7 @@
 #include <cstring>
 #endif
 #include <HalClock.h>
+#include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
@@ -87,7 +88,9 @@ void BookOrbitSyncActivity::ensureEpubLoaded() {
     epub = std::make_shared<Epub>(epubPath, "/.crosspoint");
     epub->setupCacheDir();
     if (!epub->load(false, true)) {
-      LOG_ERR("BookOrbit", "Failed to load epub for progress mapping");
+      LOG_ERR("BookOrbit", "Failed to load epub for progress mapping (failure %d, index %s): %s",
+              static_cast<int>(epub->getLastLoadFailure()),
+              Storage.exists((epub->getCachePath() + "/book.bin").c_str()) ? "present" : "missing", epubPath.c_str());
       epub.reset();
       return;
     }

@@ -216,7 +216,7 @@ bool cachedBmpMatchesDimensions(const std::string& path, const int width, const 
                               absHeight <= height && (bmpWidth == width || absHeight == height);
   const bool matches = exactMatch || containedMatch;
   if (!matches) {
-    LOG_DBG("EBP", "Removing stale thumbnail dimensions: %s (%dx%d expected %dx%d)", path.c_str(), bmpWidth, absHeight,
+    LOG_INF("EBP", "Removing stale thumbnail dimensions: %s (%dx%d expected %dx%d)", path.c_str(), bmpWidth, absHeight,
             width, height);
     Storage.remove(path.c_str());
   }
@@ -1014,7 +1014,7 @@ bool Epub::load(const bool buildIfMissing, const bool skipLoadingCss, const XLoc
   }
 
   // Cache doesn't exist or is invalid, build it
-  LOG_DBG("EBP", "Cache not found, building spine/TOC cache");
+  LOG_INF("EBP", "Book index missing, building it: %s", filepath.c_str());
   setupCacheDir();
 
   const uint32_t indexingStart = millis();
@@ -1171,6 +1171,9 @@ bool Epub::clearCache() const {
     return true;
   }
 
+  // INF: a release journal must show every whole-cache removal, since it makes the next
+  // open re-index the book and rebuild its cover (field report n° 6).
+  LOG_INF("EBP", "Clearing book cache %s for %s", cachePath.c_str(), filepath.c_str());
   if (!Storage.removeDir(cachePath.c_str())) {
     LOG_ERR("EPB", "Failed to clear cache");
     return false;
@@ -1565,6 +1568,9 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
       LOG_ERR("EBP", "Cannot record the cover failure: %s", failurePath.c_str());
     }
   };
+  // INF: a release journal must show each cover conversion (field report n° 6: Home
+  // showed "Loading" until the cover was rebuilt after a restart).
+  LOG_INF("EBP", "Building cover thumbnail %s", thumbPath.c_str());
 
   if (!coverHrefOverride && (!bookMetadataCache || !bookMetadataCache->isLoaded())) {
     LOG_ERR("EBP", "Cannot generate thumb BMP, cache not loaded");
