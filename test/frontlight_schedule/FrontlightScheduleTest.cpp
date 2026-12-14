@@ -74,3 +74,31 @@ TEST(FrontlightSchedule, UnsetTimeStartsAtNoonAndRoundTripsTwelveHourValues) {
   EXPECT_EQ(FrontlightSchedule::minutesFromTimeOfDay(afternoon.hour12, afternoon.minute, afternoon.isPm),
             timeOfDay(16, 43));
 }
+
+TEST(FrontlightSchedule, TimeRowsAreDisabledOnlyWhileScheduleIsOff) {
+  EXPECT_TRUE(FrontlightSchedule::isScheduleTimeRowDisabled(false, true));
+  EXPECT_FALSE(FrontlightSchedule::isScheduleTimeRowDisabled(true, true));
+  EXPECT_FALSE(FrontlightSchedule::isScheduleTimeRowDisabled(false, false));
+  EXPECT_FALSE(FrontlightSchedule::isScheduleTimeRowDisabled(true, false));
+}
+
+TEST(FrontlightSchedule, Hour24FromStoredMinutes) {
+  EXPECT_EQ(FrontlightSchedule::hour24FromMinutes(timeOfDay(0, 3)), 0);
+  EXPECT_EQ(FrontlightSchedule::hour24FromMinutes(timeOfDay(12)), 12);
+  EXPECT_EQ(FrontlightSchedule::hour24FromMinutes(timeOfDay(23, 59)), 23);
+  EXPECT_EQ(FrontlightSchedule::hour24FromMinutes(FrontlightSchedule::kUnsetTimeOfDay), 12);
+}
+
+TEST(FrontlightSchedule, FormatFollowsClockFormat) {
+  char text[16];
+  FrontlightSchedule::formatTimeOfDay(timeOfDay(20), true, "AM", "PM", text, sizeof(text));
+  EXPECT_STREQ(text, "20:00");
+  FrontlightSchedule::formatTimeOfDay(timeOfDay(7, 5), true, "AM", "PM", text, sizeof(text));
+  EXPECT_STREQ(text, "07:05");
+  FrontlightSchedule::formatTimeOfDay(timeOfDay(0, 3), true, "AM", "PM", text, sizeof(text));
+  EXPECT_STREQ(text, "00:03");
+  FrontlightSchedule::formatTimeOfDay(timeOfDay(20), false, "AM", "PM", text, sizeof(text));
+  EXPECT_STREQ(text, "8:00 PM");
+  FrontlightSchedule::formatTimeOfDay(timeOfDay(0, 3), false, "AM", "PM", text, sizeof(text));
+  EXPECT_STREQ(text, "12:03 AM");
+}

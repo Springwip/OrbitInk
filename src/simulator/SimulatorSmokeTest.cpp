@@ -2631,7 +2631,8 @@ struct ScreenCalibrationSmokeTest {
           return false;
     return found;
   }
-  static bool timePickerHourIsTwelve(const FrontlightTimePickerActivity& picker) { return picker.hour12 == 12; }
+  // Midnight: "12 AM" in 12-hour mode, "00" in 24-hour mode.
+  static bool timePickerHourIsTwelve(const FrontlightTimePickerActivity& picker) { return picker.hour == 0; }
   static bool txt(RenderLock& lock) {
     const char* path = "/books/calibration.txt";
     auto file = Storage.open(path, O_WRONLY | O_CREAT | O_TRUNC);

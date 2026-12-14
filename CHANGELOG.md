@@ -110,6 +110,13 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   are totals and do not follow the Week, Month or Year buttons.
 - Settings > Display > Frontlight: Start and End are greyed out and skipped while Schedule
   is off, since they do nothing then.
+- Frontlight Start and End, and their time picker, follow the clock format: "20:00" with
+  the 24-hour clock instead of "8:00 PM".
+- The week tiles no longer highlight Sunday when the date is unknown; their daily average
+  then counts the whole week.
+- Home and Statistics use the same words for finished books and the best streak, and the
+  Metalio Statistics screen no longer cuts "Per session" or "Daily average". The finished
+  books card no longer reads "1 books".
 - After a book's progress was reset in BookOrbit and the reset applied on the device, its
   later positions stayed on the server unseen by your other readers. Applying the reset now
   tells BookOrbit the device is back at the start, so they are shared again.

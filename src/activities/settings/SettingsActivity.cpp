@@ -111,10 +111,10 @@ constexpr size_t controlsPowerMinCount = 2;
 constexpr size_t controlsPowerMaxCount = 3;
 constexpr size_t controlsSideButtonBaseCount = 7;
 
+// The schedule's times follow the clock format, like the status bar clock (E1).
 void formatFrontlightScheduleTime(const uint16_t timeOfDay, char* const buf, const size_t len) {
-  const FrontlightSchedule::TimeOfDay time = FrontlightSchedule::timeOfDayFromMinutes(timeOfDay);
-  snprintf(buf, len, "%u:%02u %s", static_cast<unsigned>(time.hour12), static_cast<unsigned>(time.minute),
-           I18N.get(time.isPm ? StrId::STR_PM : StrId::STR_AM));
+  FrontlightSchedule::formatTimeOfDay(timeOfDay, SETTINGS.clockFormat == 0, I18N.get(StrId::STR_AM),
+                                      I18N.get(StrId::STR_PM), buf, len);
 }
 
 const char* settingsHeaderTitle(const bool fileBrowser) {
