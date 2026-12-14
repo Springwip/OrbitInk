@@ -247,7 +247,8 @@ jobs:
               wifi-transmit-power image-display tilt-settings chapter-percentage centered-status-bar \
               theme-calibration receive-folder dictionary dictionary-paging gesture-shortcuts ruled-lines \
               text-darkness font-recovery reader-top-drawer frontlight-sync frontlight-layout support-export \
-              bookmarks clipping-metadata about interval-layout menu-orientation home-swipe home-themes; do
+              bookmarks clipping-metadata about interval-layout menu-orientation home-swipe home-themes \
+              clipping-selection dictionary-dictzip; do
             python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --$mode
           done
           for route in file-browser library; do
