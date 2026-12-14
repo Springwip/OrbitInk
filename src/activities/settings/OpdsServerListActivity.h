@@ -17,6 +17,8 @@
  * instead of opening the editor (used from the home screen).
  */
 class OpdsServerListActivity final : public Activity {
+  friend struct ListFocusSmokeTest;
+
  public:
   explicit OpdsServerListActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, bool pickerMode = false);
 

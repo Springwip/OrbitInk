@@ -249,7 +249,7 @@ jobs:
               theme-calibration receive-folder dictionary dictionary-paging gesture-shortcuts ruled-lines \
               text-darkness font-recovery reader-top-drawer frontlight-sync frontlight-layout support-export \
               bookmarks clipping-metadata about interval-layout menu-orientation home-swipe home-themes \
-              clipping-selection dictionary-dictzip opds-catalog; do
+              clipping-selection dictionary-dictzip opds-catalog wifi-list-focus list-focus; do
             python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --$mode
           done
           # Drawer route: Sync Book on an EPUB never opened builds its metadata before Wi-Fi.

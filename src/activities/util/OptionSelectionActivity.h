@@ -13,6 +13,8 @@
 #include "util/ListFocus.h"
 
 class OptionSelectionActivity final : public Activity {
+  friend struct ListFocusSmokeTest;
+
  public:
   // selectedIndex for a list of actions, with no current choice to mark "Selected".
   static constexpr uint8_t NO_CURRENT = 0xFF;

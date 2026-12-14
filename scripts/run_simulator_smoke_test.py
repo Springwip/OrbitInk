@@ -340,6 +340,16 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.filename_font_captures).resolve())
         if args.time_picker:
             env["CROSSINK_SIMULATOR_SMOKE_TIME_PICKER"] = "1"
+        if args.list_focus:
+            env["CROSSINK_SIMULATOR_SMOKE_LIST_FOCUS"] = "1"
+        if args.wifi_list_focus:
+            env["CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS"] = "1"
+            env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open"
+            crosspoint = temp_root / "fs_" / ".crosspoint"
+            crosspoint.mkdir(parents=True, exist_ok=True)
+            (crosspoint / "wifi.json").write_text(
+                json.dumps({"credentials": [{"ssid": "smoke-saved", "password": "smoke-password"}]})
+            )
         if args.screen_calibration or args.theme_calibration:
             env["CROSSINK_SIMULATOR_SMOKE_CALIBRATION"] = "1"
             env["CROSSINK_CALIBRATION_PATH"] = str(temp_root / "device-calibration.nvs")
@@ -635,6 +645,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--centered-status-bar", action="store_true", help="Check Center Status Bar and Separator rows, popups and persistence")
     parser.add_argument("--status-bar-feature", action="store_true", help="Check status bar visibility, independent sizes, disk reload and rendered theme/orientation matrix")
     parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
+    parser.add_argument("--list-focus", action="store_true", help="Check the option picker, OPDS servers and Settings Backups lists opened by touch: no focus ring, first button only shows it, a suppressed Confirm picks nothing")
+    parser.add_argument("--wifi-list-focus", action="store_true", help="Check the Wi-Fi networks list opened by touch: no focus ring, saved/secured status in words, first button only shows the ring, a touch hides it")
     parser.add_argument("--time-picker", action="store_true", help="Check the frontlight time picker under OrbitInk: 24-hour and 12-hour keypad entry, AM/PM field, OK result")
     parser.add_argument("--screen-calibration", action="store_true", help="Check screen calibration button/touch editing, save, cancel, reset and rotations")
     parser.add_argument("--receive-folder", action="store_true", help="Check receive folder selection, navigation and cancellation")

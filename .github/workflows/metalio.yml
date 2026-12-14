@@ -170,7 +170,7 @@ jobs:
               frontlight-layout support-export bookmarks clipping-metadata about interval-layout \
               menu-orientation home-swipe home-themes \
               status-bar-feature touch-availability opds-catalog \
-              clipping-selection dictionary-dictzip; do
+              clipping-selection dictionary-dictzip wifi-list-focus list-focus; do
             python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --$mode
           done
           # Drawer route: Sync Book on an EPUB never opened builds its metadata before Wi-Fi.

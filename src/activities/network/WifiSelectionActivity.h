@@ -13,6 +13,7 @@
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 struct Rect;
 struct ThemeMetrics;
@@ -66,6 +67,7 @@ class WifiSelectionActivity final : public Activity {
   // borrow from these activity-owned strings.
   std::vector<std::string> networkStatuses;
   std::vector<freeink::ui::ListItem> networkRowItems;
+  ListFocus listFocus;
   void rebuildNetworkRowItems();
 
   // Selected network for connection
@@ -159,6 +161,7 @@ class WifiSelectionActivity final : public Activity {
   void showNetworkListFromAutoConnect();
   bool hasAttemptedAutoSsid(const std::string& ssid) const;
   std::string getSignalStrengthIndicator(int32_t rssi) const;
+  static const char* networkSecuritySummary(const WifiNetworkInfo& network);
 
   void onComplete(bool connected);
 
@@ -170,4 +173,16 @@ class WifiSelectionActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
+#ifdef SIMULATOR
+  bool simulatorShowsNetworkList() const { return state == WifiSelectionState::NETWORK_LIST && !networks.empty(); }
+  bool simulatorFocusShown() const { return listFocus.isShown(); }
+  int simulatorSelectedIndex() const { return static_cast<int>(selectedNetworkIndex); }
+  // The subtitle drawn under the row for ssid, or nullptr when no such row exists.
+  const char* simulatorRowSubtitle(const char* ssid) const {
+    for (size_t i = 0; i < networks.size() && i < networkRowItems.size(); ++i) {
+      if (networks[i].ssid == ssid) return networkRowItems[i].subtitle;
+    }
+    return nullptr;
+  }
+#endif
 };

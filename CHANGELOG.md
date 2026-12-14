@@ -56,6 +56,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- Wi-Fi Networks says under each network whether it is saved and secured ("Saved, secured",
+  "Open network"...) instead of the "* = Encrypted | + = Saved" legend. Opened with a finger, the
+  list shows no focus frame; the first button press shows it on the first network without
+  connecting, and the next touch hides it again.
 - A beta firmware starts on the **Beta** update channel, and a final release on Stable. A reader
   updated from 0.1.0-beta.1 or earlier that was on Stable moves to Beta once, since Stable cannot
   deliver anything before the first final release; Alpha and Manual are kept, and Stable chosen
@@ -234,6 +238,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Removed
 
+- The translation key table and source hashes that only online interface-language packs
+  used: about 32 KB of flash on the EEGO A4 and 34 KB on the Metalio.
 - Leftovers of the Picco reader that never ran on the EEGO A4 or the Metalio: the app-wide
   touchscreen lock with its recovery override and hint, and the Picco cover tone profile. Two
   simulator checks that nothing could start went with them.
