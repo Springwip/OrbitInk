@@ -244,6 +244,56 @@ void coverPath(const BookOrbitHomeBook& book, const int width, const int height,
            static_cast<unsigned long>(book.coverVersion), width, height);
 }
 
+CatalogCover ensureCatalogCover(const int32_t bookId, const int width, const int height, const bool fetch) {
+  BookOrbitHomeBook book;
+  book.id = bookId;
+  book.hasCover = true;
+  char path[64];
+  coverPath(book, width, height, path, sizeof(path));
+  if (Storage.exists(path)) return CatalogCover::Ready;
+  char jpegPath[64];
+  jpegCoverPath(book, jpegPath, sizeof(jpegPath));
+  if (!Storage.exists(jpegPath)) {
+    if (!fetch) return CatalogCover::Later;
+    if (!hasHeapForFetch()) {
+      LOG_INF("BookOrbit", "Catalog cover waits for more heap (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
+              ESP.getMaxAllocHeap());
+      return CatalogCover::Later;
+    }
+    // SdFat refuses mkdir on a folder that exists.
+    if (!Storage.exists(COVER_DIR)) Storage.mkdir(COVER_DIR);
+    const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, nullptr);
+    if (result != HttpDownloader::OK) {
+      const int status = HttpDownloader::lastHttpStatus;
+      LOG_ERR("BookOrbit", "Catalog cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(bookId),
+              static_cast<int>(result), status);
+      Storage.remove(jpegPath);
+      // The server answers 404 for a book without a cover; anything else may pass.
+      return result == HttpDownloader::HTTP_ERROR && status == 404 ? CatalogCover::None : CatalogCover::Later;
+    }
+    settledCovers.store(0);  // Home may draw this book too: its covers are worth a look again
+  }
+  if (ESP.getMaxAllocHeap() < MIN_MAX_ALLOC_FOR_DECODE) {
+    LOG_INF("BookOrbit", "Catalog cover decode waits for more heap (maxAlloc=%u)", ESP.getMaxAllocHeap());
+    return CatalogCover::Later;
+  }
+  HalFile jpeg = Storage.open(jpegPath);
+  if (!jpeg) return CatalogCover::Later;
+  HalFile bmp;
+  bool decoded = false;
+  if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
+    decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
+    bmp.close();
+  }
+  jpeg.close();
+  if (decoded) return CatalogCover::Ready;
+  // As Home does: with the heap it asked for, a failed decode means a bad file.
+  LOG_ERR("BookOrbit", "Dropping the catalog cover of book %ld", static_cast<long>(bookId));
+  Storage.remove(path);
+  Storage.remove(jpegPath);
+  return CatalogCover::None;
+}
+
 const BookOrbitHomeShelf* findShelf(const BookOrbitHomeSnapshot& snapshot, const BookOrbitHomeShelfSource& source) {
   const int count = std::min<int>(snapshot.shelfCount, BookOrbitHomeSnapshot::SHELVES);
   for (int i = 0; i < count; i++) {

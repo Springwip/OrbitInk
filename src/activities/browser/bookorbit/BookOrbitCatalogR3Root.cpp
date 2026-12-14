@@ -2,7 +2,9 @@
 // theme's touch layout of the root listing. The rows BookOrbitCatalogRows::appendRoot()
 // built stay the model; this draws them as a search field, four category cards, the
 // recently added books and "All categories", which shows the full root list.
+#include <Bitmap.h>
 #include <GfxRenderer.h>
+#include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <WiFi.h>
@@ -15,12 +17,14 @@
 #include "BookOrbitCatalogListCache.h"
 #include "BookOrbitCatalogRows.h"
 #include "BookOrbitCredentialStore.h"
+#include "BookOrbitHomeStore.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
 #include "components/UiAppHelpers.h"
+#include "components/themes/BaseTheme.h"
 #include "fontIds.h"
 #include "util/ButtonNavigator.h"
 
@@ -54,6 +58,7 @@ Rect allCategoriesRect(const GfxRenderer& renderer) {
 int recentTop(const int k) { return r3(452) + k * r3Span(452, 90); }
 Rect recentRowRect(const int k) { return Rect{r3(24), recentTop(k), r3Span(24, 416), r3Span(452, 76)}; }
 Rect recentDownloadRect(const int k) { return Rect{r3(452), recentTop(k), r3Span(452, 76), r3Span(452, 76)}; }
+Rect recentCoverRect(const int k) { return Rect{r3(24), recentTop(k), r3Span(24, 54), r3Span(452, 76)}; }
 
 // How many shelf rows fit above "All categories" (one on the A4, three on the Metalio).
 int recentRowsThatFit(const GfxRenderer& renderer, const int books) {
@@ -76,7 +81,28 @@ void drawFocus(const GfxRenderer& renderer, const Rect& rect) {
                            OrbitInkTokens::kButtonRadius + 3, true);
 }
 
-// The 1 px outlined placeholder R3 draws for a cover the root does not fetch.
+// The book's cover the loop decoded (Home's file for this size), in a 1 px frame; false
+// when the file does not open or read.
+bool drawCover(const GfxRenderer& renderer, const int64_t bookId, const Rect& rect) {
+  BookOrbitHomeBook book;
+  book.id = static_cast<int32_t>(bookId);
+  char path[64];
+  BookOrbitHomeStore::coverPath(book, rect.width, rect.height, path, sizeof(path));
+  HalFile file = Storage.open(path, O_RDONLY);
+  if (!file) return false;
+  Bitmap bitmap(file);
+  bool drawn = false;
+  if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+    const Rect fitted = fittedBitmapRect(bitmap, rect);
+    renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
+    renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, true);
+    drawn = true;
+  }
+  file.close();
+  return drawn;
+}
+
+// The 1 px outlined placeholder R3 draws for a book without a cover on the card.
 void drawCoverPlaceholder(const GfxRenderer& renderer, const Rect& rect) {
   renderer.drawRect(rect.x, rect.y, rect.width, rect.height, true);
   const auto& mark = ORBITINK_ICON(book);
@@ -117,6 +143,28 @@ void BookOrbitCatalogBrowserActivity::loadRecentShelf(const bool allowNetwork) {
   RenderLock lock(*this);  // the render task reads the shelf
   recentShelf = std::move(shelf);
   recentOnDevice = onDevice;
+  recentCoverReady = 0;
+  recentCoverTried = 0;
+}
+
+bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
+  const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
+  for (int k = 0; k < rows; k++) {
+    const uint8_t bit = static_cast<uint8_t>(1u << k);
+    if (recentCoverTried & bit) continue;
+    const Rect slot = recentCoverRect(k);
+    // Fetched only while Wi-Fi is up: offline, a cover already on the card still shows.
+    const auto result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(recentShelf[k].id), slot.width,
+                                                               slot.height, WiFi.status() == WL_CONNECTED);
+    RenderLock lock(*this);  // the render task reads the bits
+    recentCoverTried |= bit;
+    const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
+    if (ready) recentCoverReady |= bit;
+    lock.unlock();
+    if (ready) requestUpdate();
+    return true;
+  }
+  return false;
 }
 
 int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) const {
@@ -214,7 +262,9 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
       const auto& book = recentShelf[k];
       const int top = recentTop(k);
       const int dy = top - r3(452);
-      drawCoverPlaceholder(renderer, Rect{r3(24), top, r3Span(24, 54), r3Span(452, 76)});
+      const Rect cover = recentCoverRect(k);
+      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book.id, cover))
+        drawCoverPlaceholder(renderer, cover);
       const int textWidth = r3Span(91, 343);
       const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
       OrbitInkUi::drawText(renderer, titleFont, Rect{r3(91), top, textWidth, r3(32)}, r3(479) + dy, book.title.c_str(),
