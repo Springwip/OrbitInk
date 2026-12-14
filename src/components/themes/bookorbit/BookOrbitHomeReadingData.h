@@ -23,8 +23,6 @@ struct BookOrbitHomeReadingData {
   uint16_t streak = 0;
   uint16_t longestStreak = 0;
   uint8_t lastSevenDays = 0;  // bit 0 is six days ago, bit 6 is today
-  std::array<uint32_t, 7> weekMinutes{};
-  uint32_t weekTotal = 0;
   bool hasForecast = false;
   uint32_t estimatedSecondsLeft = 0;
   ReadingStatsDate finishDate;
@@ -43,9 +41,10 @@ struct BookOrbitHomeReadingData {
   uint32_t yearMinutes = 0;
   uint32_t yearBestMonthMinutes = 0;
 
-  // The Statistics screen's calendar periods, from the same day minutes (zero before the
-  // window or after today): this week Monday first, this month day by day, this year month
-  // by month. The ...Days fields count the days so far, today included.
+  // The calendar periods, from the same day minutes (zero before the window or after
+  // today): this week Monday first, this month day by day, this year month by month. Home's
+  // week tiles and the Statistics screen both count the week this way, so their numbers
+  // agree. The ...Days fields count the days so far, today included.
   std::array<uint16_t, 7> calendarWeekMinutes{};
   std::array<uint16_t, 31> monthDayMinutes{};
   std::array<uint32_t, 12> yearMonthMinutes{};

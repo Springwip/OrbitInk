@@ -1,8 +1,9 @@
-// The minutes read on each of the last seven days.
+// The minutes read on each day of the calendar week, Monday to Sunday.
 #include <GfxRenderer.h>
 #include <I18n.h>
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 
 #include "AppCapabilities.h"
@@ -59,15 +60,24 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   const Rect& tile = at.rect;
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeReadingData& reading = context.model.reading;
+  // The calendar week, Monday to today, as the Home card and the Statistics screen count it
+  // (A3): its total, its average over the days so far, and its days with today emphasized.
+  std::array<uint32_t, 7> days{};
+  uint32_t weekTotal = 0;
+  for (size_t day = 0; day < days.size(); day++) {
+    days[day] = reading.calendarWeekMinutes[day];
+    weekTotal += days[day];
+  }
+  const int today = context.model.dayOfWeek();
   // "0 h" with no reading, like the daily average beside it and the Home card.
   char total[16];
-  OrbitInkFormat::durationSeconds(reading.weekTotal * 60u, total, sizeof(total));
+  OrbitInkFormat::durationSeconds(weekTotal * 60u, total, sizeof(total));
   const Size size = at.size();
   if (at.editorial && size != Size::S1x1) return drawWeekCard(context, tile);
   if (size == Size::S1x1) {
     tiles.drawCell(tile, nullptr, total, nullptr, tr(STR_HOME_THIS_WEEK));
-    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24},
-                          reading.weekMinutes.data(), 7, 6, nullptr, 8);
+    tiles.drawColumnChart(Rect{tile.x + kPad, tile.y + ORBITINK_UI_PX(8), tile.width - 2 * kPad, 24}, days.data(), 7,
+                          today, nullptr, 8);
     return;
   }
   tiles.drawTileHeader(tile, tr(STR_HOME_THIS_WEEK));
@@ -77,17 +87,19 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
     const int chartX = std::max(valueRight + ORBITINK_UI_PX(16), tile.x + tile.width / 2);
     tiles.drawColumnChart(Rect{chartX, tile.y + ORBITINK_UI_PX(32), tile.x + tile.width - kPad - chartX,
                                tile.height - ORBITINK_UI_PX(32) - 4},
-                          reading.weekMinutes.data(), 7, 6, nullptr, 10);
+                          days.data(), 7, today, nullptr, 10);
     return;
   }
-  if (reading.weekTotal > 0 && size == Size::S4x1)
+  if (weekTotal > 0 && size == Size::S4x1)
     tiles.drawRightAligned(UI_10_FONT_ID, tile.x + tile.width - kPad, tile.y + ORBITINK_UI_PX(7), total, true);
 
+  // Monday first: the initials of the seven days that follow a Sunday.
   char initials[32];
-  BookOrbitHomeText::copyLastSevenInitials(context.model.dayOfWeek(), initials, sizeof(initials));
+  BookOrbitHomeText::copyLastSevenInitials(6, initials, sizeof(initials));
   char average[48];
   char perDay[16];
-  OrbitInkFormat::durationSeconds(reading.weekTotal * 60u / 7u, perDay, sizeof(perDay));
+  const uint32_t daysSoFar = static_cast<uint32_t>(today) + 1u;
+  OrbitInkFormat::durationSeconds((weekTotal + daysSoFar / 2u) / daysSoFar * 60u, perDay, sizeof(perDay));
   snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), perDay);
   const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};
@@ -97,9 +109,9 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
       return;
     case Size::S4x1: {
       const int totalWidth = context.renderer.getTextWidth(UI_10_FONT_ID, total, EpdFontFamily::BOLD);
-      const int averageRight = tile.x + tile.width - kPad - (reading.weekTotal > 0 ? totalWidth + 16 : 0);
+      const int averageRight = tile.x + tile.width - kPad - (weekTotal > 0 ? totalWidth + 16 : 0);
       tiles.drawRightAligned(SMALL_FONT_ID, averageRight, tile.y + ORBITINK_UI_PX(10), average);
-      tiles.drawColumnChart(chart, reading.weekMinutes.data(), 7, 6, initials, 40);
+      tiles.drawColumnChart(chart, days.data(), 7, today, initials, 40);
       return;
     }
     case Size::S2x2:
@@ -112,18 +124,22 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
         tiles.drawRightAligned(SMALL_FONT_ID, tile.x + tile.width - kPad, tile.y + kAverageTop, average);
       }
       const int chartTop = tile.y + kWeekChartTop;
-      tiles.drawColumnChart(Rect{chart.x, chartTop, chart.width, tile.y + tile.height - 4 - chartTop},
-                            reading.weekMinutes.data(), 7, 6, initials, 40, true);
+      tiles.drawColumnChart(Rect{chart.x, chartTop, chart.width, tile.y + tile.height - 4 - chartTop}, days.data(), 7,
+                            today, initials, 40, true);
       return;
     }
   }
 }
 
-// R3 04-statistics is reached from Home's week and streak cards.
+// R3 04-statistics is reached from Home's week and streak cards, and from the week tiles
+// of the other pages, which count the same week.
 void WeekWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,
                           BookOrbitHomeStops& stops) const {
-  if (!at.editorial || at.size() == Size::S1x1) return;
-  stops.add(at.rect, OrbitInkTokens::kCardRadius, 0, BookOrbitHomeStops::Action::OpenStatistics);
+  if (at.size() == Size::S1x1) return;
+  if (at.editorial)
+    return stops.add(at.rect, OrbitInkTokens::kCardRadius, 0, BookOrbitHomeStops::Action::OpenStatistics);
+  stops.add(at.rect, BookOrbitHomeLayout::kTileRadius, BookOrbitHomeLayout::kRingOutset,
+            BookOrbitHomeStops::Action::OpenStatistics);
 }
 
 }  // namespace

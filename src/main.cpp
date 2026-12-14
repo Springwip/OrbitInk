@@ -1149,6 +1149,8 @@ void putTiltSensorToSleepForDeepSleep() {
   LOG_ERR("MAIN", "Tilt sensor did not confirm sleep before deep sleep");
 }
 
+// Home key shortcuts. The "X4Pro" names come from upstream, but the EEGO A4 has the same
+// capacitive Home key (BoardConfig EEGO_A4 touch.hasHomeKey = true): this code is live there.
 bool executeX4ProHomeButtonAction(const uint8_t action,
                                   const QuickLockTrigger quickLockTrigger = QuickLockTrigger::None) {
   switch (action) {

@@ -24,7 +24,8 @@ constexpr int kChartLeft = 70;    // plot area: x 70 to 528, axis at y 470, thre
 constexpr int kChartRight = 528;  // lines 36 apart above it (434, 398, 362)
 constexpr int kAxisY = 470;
 constexpr int kGridStep = 36;
-constexpr int kCardsTop = 520;  // finished / pages cards (24 and 282, 520, 246 x 116)
+constexpr int kAllTimeTop = 520;  // "All time" heading over the cards, which keep totals
+constexpr int kCardsTop = 556;    // finished / pages cards (24 and 282, 556, 246 x 116)
 
 Rect periodHit(const int index) {
   return Rect{r3(24 + 168 * index), r3(kPeriodTop), r3Span(24 + 168 * index, 168), r3Span(kPeriodTop, 76)};
@@ -254,7 +255,10 @@ void StatisticsActivity::render(RenderLock&&) {
     drawChart();
   }
 
-  // All-time cards: the stats keep totals, not totals per period.
+  // All-time cards: the stats keep totals, not totals per period, so their own heading
+  // says the period buttons do not apply to them (C18).
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, r3(kAllTimeTop), screenWidth - 2 * kMargin, r3(30)},
+                       r3(kAllTimeTop + 23), tr(STR_STATS_ALL_TIME_SECTION), Align::Start, EpdFontFamily::BOLD);
   const int cardWidth = r3Span(24, 246);
   const int cardHeight = r3Span(kCardsTop, 116);
   const auto card = [&](const int refX, const int refY, const freeink::Icon& icon, const char* label, const char* value,
@@ -270,8 +274,8 @@ void StatisticsActivity::render(RenderLock&&) {
   formatCount(data.finishedBooks, finished, sizeof(finished));
   char pages[16];
   formatCount(data.pagesRead, pages, sizeof(pages));
-  card(24, kCardsTop, ORBITINK_ICON(finished), tr(STR_STATS_FINISHED), finished, tr(STR_STATS_BOOKS_ALL_TIME));
-  card(282, kCardsTop, ORBITINK_ICON(book), tr(STR_STATS_PAGES_READ), pages, tr(STR_STATS_ALL_TIME_DETAIL));
+  card(24, kCardsTop, ORBITINK_ICON(finished), tr(STR_STATS_FINISHED), finished, tr(STR_HOME_BOOKS));
+  card(282, kCardsTop, ORBITINK_ICON(book), tr(STR_STATS_PAGES_READ), pages, nullptr);
 
 #if ORBITINK_UI_DENSITY_HIGH
   // The Metalio's taller screen: average session and best streak (R3 avg-session-card and
@@ -281,11 +285,11 @@ void StatisticsActivity::render(RenderLock&&) {
     OrbitInkUi::formatDuration(data.readingSeconds / data.sessions / 60u, session, sizeof(session));
   char streak[16];
   snprintf(streak, sizeof(streak), tr(STR_STATS_DAYS_SHORT_FORMAT), static_cast<unsigned>(data.bestStreak));
-  card(24, 650, ORBITINK_ICON(clock), tr(STR_STATS_AVG_SESSION), session, nullptr);
-  card(282, 650, ORBITINK_ICON(streak), tr(STR_STATS_BEST_STREAK), streak, nullptr);
-  constexpr int kGoalRef = 790;
+  card(24, kCardsTop + 130, ORBITINK_ICON(clock), tr(STR_STATS_AVG_SESSION), session, nullptr);
+  card(282, kCardsTop + 130, ORBITINK_ICON(streak), tr(STR_STATS_BEST_STREAK), streak, nullptr);
+  constexpr int kGoalRef = kCardsTop + 270;
 #else
-  constexpr int kGoalRef = 654;
+  constexpr int kGoalRef = kCardsTop + 134;
 #endif
   if (data.goalBooks > 0) {
     char goal[64];
@@ -296,7 +300,7 @@ void StatisticsActivity::render(RenderLock&&) {
                          r3(kGoalRef + 28), goal, Align::Start, EpdFontFamily::BOLD);
 #if ORBITINK_UI_DENSITY_HIGH
     const long done = std::max(0L, static_cast<long>(data.goalCompleted));
-    OrbitInkUi::drawProgress(renderer, Rect{kMargin, r3(846), screenWidth - 2 * kMargin, 9},
+    OrbitInkUi::drawProgress(renderer, Rect{kMargin, r3(kGoalRef + 56), screenWidth - 2 * kMargin, 9},
                              static_cast<int>(std::min(1000L, done * 1000 / data.goalBooks)));
 #endif
   }

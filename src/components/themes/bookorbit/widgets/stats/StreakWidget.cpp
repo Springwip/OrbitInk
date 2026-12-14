@@ -165,11 +165,15 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   }
 }
 
-// R3 04-statistics is reached from Home's week and streak cards.
+// R3 04-statistics is reached from Home's week and streak cards, and from the streak
+// tiles of the other pages.
 void StreakWidget::addStops(const BookOrbitHomePageContext&, const BookOrbitHomeTile& at,
                             BookOrbitHomeStops& stops) const {
-  if (!at.editorial || at.size() == Size::S1x1) return;
-  stops.add(at.rect, OrbitInkTokens::kCardRadius, 0, BookOrbitHomeStops::Action::OpenStatistics);
+  if (at.size() == Size::S1x1) return;
+  if (at.editorial)
+    return stops.add(at.rect, OrbitInkTokens::kCardRadius, 0, BookOrbitHomeStops::Action::OpenStatistics);
+  stops.add(at.rect, BookOrbitHomeLayout::kTileRadius, BookOrbitHomeLayout::kRingOutset,
+            BookOrbitHomeStops::Action::OpenStatistics);
 }
 
 }  // namespace
