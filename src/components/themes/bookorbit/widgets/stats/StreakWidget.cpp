@@ -118,8 +118,10 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
   renderer.drawIcon(StreakIcon, tile.x + tile.width - kPad - kIconSize + kRawIconInset,
                     tile.y + ORBITINK_UI_PX(7) + kRawIconInset, kRawIconSize, kRawIconSize);
 
-  char best[32];
-  snprintf(best, sizeof(best), "%u %s", static_cast<unsigned>(reading.longestStreak), tr(STR_HOME_BEST_STREAK));
+  char best[48];
+  // "Best streak: 5 days" (ST1-c): the count with its unit, after the label.
+  snprintf(best, sizeof(best), tr(STR_HOME_BEST_STREAK_FORMAT), static_cast<unsigned>(reading.longestStreak),
+           reading.longestStreak == 1 ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
   switch (size) {
     case Size::S1x1:
     case Size::S2x1:
@@ -149,7 +151,8 @@ void StreakWidget::draw(const BookOrbitHomePageContext& context, const BookOrbit
       char longest[8];
       snprintf(longest, sizeof(longest), "%u", static_cast<unsigned>(reading.longestStreak));
       const char* values[] = {longest, daysRead};
-      const char* labels[] = {tr(STR_HOME_BEST_STREAK), tr(STR_HOME_DAYS_READ)};
+      const char* labels[] = {tr(STR_HOME_BEST_STREAK),
+                              reading.yearDaysRead == 1 ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ)};
       for (int i = 0; i < 2; i++) {
         const int y = tile.y + ORBITINK_UI_PX(90) + i * 60;
         renderer.drawText(UI_12_FONT_ID, tile.x + kPad, y, values[i], true, EpdFontFamily::BOLD);

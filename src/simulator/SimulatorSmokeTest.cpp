@@ -2610,12 +2610,12 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   static bool timePickerHit(const FrontlightTimePickerActivity& picker, const int16_t value,
-                            freeink::ui::Interaction& hit) {
+                            freeink::ui::Interaction& hit, const int margin = 32) {
     bool found = false;
     for (unsigned i = 0; i < picker.keyboardInteractions.publishedCount(); ++i) {
       const auto& key = picker.keyboardInteractions.publishedData()[i];
-      if (key.rect.x < 32 || key.rect.y < 32 || key.rect.right() > renderer.getScreenWidth() - 32 ||
-          key.rect.bottom() > renderer.getScreenHeight() - 32)
+      if (key.rect.x < margin || key.rect.y < margin || key.rect.right() > renderer.getScreenWidth() - margin ||
+          key.rect.bottom() > renderer.getScreenHeight() - margin)
         return false;
       if (key.value == value) {
         hit = key;
@@ -2626,13 +2626,17 @@ struct ScreenCalibrationSmokeTest {
     // publish active touch targets until a numeric entry is pending.
     for (int y = 0; y < renderer.getScreenHeight(); ++y)
       for (int x = 0; x < renderer.getScreenWidth(); ++x)
-        if (renderer.isPixelBlack(x, y) &&
-            (x < 32 || y < 32 || x > renderer.getScreenWidth() - 32 || y > renderer.getScreenHeight() - 32))
+        if (renderer.isPixelBlack(x, y) && (x < margin || y < margin || x > renderer.getScreenWidth() - margin ||
+                                            y > renderer.getScreenHeight() - margin))
           return false;
     return found;
   }
   // Midnight: "12 AM" in 12-hour mode, "00" in 24-hour mode.
   static bool timePickerHourIsTwelve(const FrontlightTimePickerActivity& picker) { return picker.hour == 0; }
+  static unsigned timePickerHour(const FrontlightTimePickerActivity& picker) { return picker.hour; }
+  static bool timePickerShowsPeriod(const FrontlightTimePickerActivity& picker) {
+    return !picker.use24h || picker.fieldCount() != 2;
+  }
   static bool txt(RenderLock& lock) {
     const char* path = "/books/calibration.txt";
     auto file = Storage.open(path, O_WRONLY | O_CREAT | O_TRUNC);
@@ -7579,6 +7583,115 @@ class SimulatorSmokeTest {
     }
   }
 
+  // The frontlight time picker as users see it: OrbitInk chrome, the device's default
+  // calibration, 24-hour clock (the default) then 12-hour clock. Each pass types an hour
+  // on the keypad and returns minutes since midnight through OK.
+  void tickTimePicker() {
+    struct Pass {
+      uint8_t clockFormat;
+      int16_t first;
+      int16_t second;  // -1 = backspace, -3 = none
+      unsigned hourAfter;
+      int result;
+      const char* capture;
+    };
+    // Starts at 08:03. 24 h: "2" then "0" is 20:03; "2" then "5" keeps 02:03 (25 is no hour).
+    // 12 h: "1", backspace, "0" is 12 AM, i.e. 00:03.
+    static constexpr Pass passes[] = {{0, 2, 0, 20, 20 * 60 + 3, "time-picker-24h"},
+                                      {0, 2, 5, 2, 2 * 60 + 3, "time-picker-24h-invalid"},
+                                      {1, 1, -1, 0, 3, "time-picker-12h"}};
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
+    }
+    inputScript.clear();
+    scriptIndex = 0;
+    const Pass& pass = passes[calibrationPickerPass];
+    const int margin = std::max<int>(1, HalScreenCalibration::defaults().edges[0] - 1);
+    const auto tap = [&](const int16_t value) {
+      auto* picker = dynamic_cast<FrontlightTimePickerActivity*>(activityManager.simulatorCurrentActivity());
+      RenderLock lock;
+      freeink::ui::Interaction hit;
+      if (!picker || !ScreenCalibrationSmokeTest::timePickerHit(*picker, value, hit, margin))
+        fail("Time picker key %d missing or ink outside the calibrated screen", value);
+      inputScript.push_back(touchDown(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2));
+      inputScript.push_back(touchRelease(hit.rect.x + hit.rect.width / 2, hit.rect.y + hit.rect.height / 2));
+      inputScript.push_back(render("Time picker touch", 4));
+    };
+    switch (calibrationPhase++) {
+      case 0: {
+        if (!mappedInputManager.hasTouchHardware()) fail("Time picker smoke needs a touch profile");
+        {
+          RenderLock lock;
+          SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+          SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
+          SETTINGS.clockFormat = pass.clockFormat;
+          UITheme::getInstance().reload();
+          renderer.setOrientation(GfxRenderer::Portrait);
+          renderer.setViewableInsets(HalScreenCalibration::defaults());
+        }
+        calibrationPickerResult = -1;
+        activityManager.simulatorCurrentActivity()->startActivityForResult(
+            std::make_unique<FrontlightTimePickerActivity>(renderer, mappedInputManager, StrId::STR_FRONTLIGHT_SCHEDULE,
+                                                           8 * 60 + 3),
+            [this](const ActivityResult& result) {
+              if (!result.isCancelled && std::holds_alternative<IntervalResult>(result.data))
+                calibrationPickerResult = static_cast<int>(std::get<IntervalResult>(result.data).value);
+            });
+        queueStep("Time picker entry", SmokeStep::Start, 4);
+        break;
+      }
+      case 1: {
+        const auto* picker = dynamic_cast<FrontlightTimePickerActivity*>(activityManager.simulatorCurrentActivity());
+        if (!picker) fail("Time picker did not open");
+        if (ScreenCalibrationSmokeTest::timePickerShowsPeriod(*picker) != (pass.clockFormat == 1))
+          fail("Time picker AM/PM field does not follow the clock format (%u)", pass.clockFormat);
+        if (ScreenCalibrationSmokeTest::timePickerHour(*picker) != 8) fail("Time picker did not open at 08:03");
+        {
+          RenderLock lock;
+          captureStatusBarScreen(pass.capture);
+        }
+        tap(pass.first);
+        break;
+      }
+      case 2:
+        if (pass.second != -3)
+          tap(pass.second);
+        else
+          queueStep("Time picker idle", SmokeStep::Start, 1);
+        break;
+      case 3: {
+        const auto* picker = dynamic_cast<FrontlightTimePickerActivity*>(activityManager.simulatorCurrentActivity());
+        if (pass.second == -1) {
+          // Backspace cleared the pending "1": "0" now selects midnight.
+          tap(0);
+          break;
+        }
+        queueStep("Time picker typed", SmokeStep::Start, 1);
+        (void)picker;
+        break;
+      }
+      case 4: {
+        const auto* picker = dynamic_cast<FrontlightTimePickerActivity*>(activityManager.simulatorCurrentActivity());
+        if (!picker || ScreenCalibrationSmokeTest::timePickerHour(*picker) != pass.hourAfter)
+          fail("Time picker hour %u after typing, expected %u",
+               picker ? ScreenCalibrationSmokeTest::timePickerHour(*picker) : 99u, pass.hourAfter);
+        tap(-2);
+        break;
+      }
+      case 5:
+        if (calibrationPickerResult != pass.result)
+          fail("Time picker OK returned %d, expected %d", calibrationPickerResult, pass.result);
+        if (++calibrationPickerPass < std::size(passes)) {
+          calibrationPhase = 0;
+          queueStep("Time picker next pass", SmokeStep::Start, 1);
+          break;
+        }
+        LOG_INF("SMOKE", "Simulator smoke test passed: frontlight time picker 24-hour and 12-hour entry");
+        std::_Exit(0);
+    }
+  }
+
   void tickCalibration() {
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME_CALIBRATION")) {
       RenderLock lock;
@@ -7690,7 +7803,7 @@ class SimulatorSmokeTest {
       case 3: {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
         if (!editor || editor->simulatorDraft() != calibrationExpected ||
-            renderer.getViewableInsets() != ScreenInsets{})
+            renderer.getViewableInsets() != HalScreenCalibration::defaults())
           fail("Calibration draft changed live geometry");
         renderCapture("calibration-edited-buttons");
         // Tune both corner rows with buttons, independently of edge calibration.
@@ -7702,7 +7815,9 @@ class SimulatorSmokeTest {
         addTap(MappedInputManager::Button::Confirm);
         for (int i = 0; i < 12; ++i) addTap(MappedInputManager::Button::Down);
         addTap(MappedInputManager::Button::Confirm);
-        calibrationExpected.cornerInsets = {{40, 12}};
+        // Relative to the device defaults (the EEGO A4 starts at 35 px, other profiles at 0).
+        calibrationExpected.adjustCorner(0, 40);
+        calibrationExpected.adjustCorner(1, 12);
         for (int i = 0; i < 2; ++i) addTap(MappedInputManager::Button::Down);
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Calibration saved back to Settings", 4));
@@ -7740,7 +7855,7 @@ class SimulatorSmokeTest {
       }
       case 6: {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
-        if (!editor || editor->simulatorDraft() != ScreenInsets{} ||
+        if (!editor || editor->simulatorDraft() != HalScreenCalibration::defaults() ||
             renderer.getViewableInsets() != calibrationExpected || HalScreenCalibration::load() != calibrationExpected)
           fail("Calibration Reset was not transactional");
         renderCapture("calibration-reset-draft");
@@ -7938,7 +8053,7 @@ class SimulatorSmokeTest {
         if (!browser || browser->simulatorSafeRect().x != 32) fail("Browser initial calibration bounds failed");
         {
           RenderLock lock;
-          renderer.setViewableInsets(ScreenInsets{});
+          renderer.setViewableInsets(HalScreenCalibration::defaults());
         }
         browser->onFrontlightPanelClosed();
         queueStep("Calibration browser defaults restored", SmokeStep::Start, 4);
@@ -7946,8 +8061,8 @@ class SimulatorSmokeTest {
       }
       case 19: {
         auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-        if (!browser || browser->simulatorSafeRect().x != ScreenInsets{}.edges[3] ||
-            browser->simulatorSafeRect().y != ScreenInsets{}.edges[0])
+        if (!browser || browser->simulatorSafeRect().x != HalScreenCalibration::defaults().edges[3] ||
+            browser->simulatorSafeRect().y != HalScreenCalibration::defaults().edges[0])
           fail("Browser retained old SDK bounds after calibration reset");
         renderCapture("calibration-browser-resume-reset");
         if (mappedInputManager.hasTouchHardware()) {
@@ -9338,6 +9453,10 @@ class SimulatorSmokeTest {
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_PICKER")) {
+      tickTimePicker();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CALIBRATION")) {
