@@ -7589,17 +7589,23 @@ class SimulatorSmokeTest {
   void tickTimePicker() {
     struct Pass {
       uint8_t clockFormat;
-      int16_t first;
+      uint16_t start;
+      int16_t first;   // keypad value, or -5 = switch AM/PM with the buttons (Left, then Down)
       int16_t second;  // -1 = backspace, -3 = none
       unsigned hourAfter;
       int result;
       const char* capture;
     };
-    // Starts at 08:03. 24 h: "2" then "0" is 20:03; "2" then "5" keeps 02:03 (25 is no hour).
-    // 12 h: "1", backspace, "0" is 12 AM, i.e. 00:03.
-    static constexpr Pass passes[] = {{0, 2, 0, 20, 20 * 60 + 3, "time-picker-24h"},
-                                      {0, 2, 5, 2, 2 * 60 + 3, "time-picker-24h-invalid"},
-                                      {1, 1, -1, 0, 3, "time-picker-12h"}};
+    // 24 h from 08:03: "2" then "0" is 20:03; "2" then "5" keeps 02:03 (25 is no hour).
+    // 12 h from 08:03: "1", backspace, "0" is 12 AM, i.e. 00:03. From 20:03 (8 PM): "9" keeps
+    // the afternoon, 21:03; switching AM/PM gives 08:03.
+    static constexpr uint16_t kMorning = 8 * 60 + 3;
+    static constexpr uint16_t kEvening = 20 * 60 + 3;
+    static constexpr Pass passes[] = {{0, kMorning, 2, 0, 20, 20 * 60 + 3, "time-picker-24h"},
+                                      {0, kMorning, 2, 5, 2, 2 * 60 + 3, "time-picker-24h-invalid"},
+                                      {1, kMorning, 1, -1, 0, 3, "time-picker-12h"},
+                                      {1, kEvening, 9, -3, 21, 21 * 60 + 3, "time-picker-12h-pm"},
+                                      {1, kEvening, -5, -3, 8, 8 * 60 + 3, "time-picker-12h-switch"}};
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
       return;
@@ -7633,7 +7639,7 @@ class SimulatorSmokeTest {
         calibrationPickerResult = -1;
         activityManager.simulatorCurrentActivity()->startActivityForResult(
             std::make_unique<FrontlightTimePickerActivity>(renderer, mappedInputManager, StrId::STR_FRONTLIGHT_SCHEDULE,
-                                                           8 * 60 + 3),
+                                                           pass.start),
             [this](const ActivityResult& result) {
               if (!result.isCancelled && std::holds_alternative<IntervalResult>(result.data))
                 calibrationPickerResult = static_cast<int>(std::get<IntervalResult>(result.data).value);
@@ -7646,12 +7652,19 @@ class SimulatorSmokeTest {
         if (!picker) fail("Time picker did not open");
         if (ScreenCalibrationSmokeTest::timePickerShowsPeriod(*picker) != (pass.clockFormat == 1))
           fail("Time picker AM/PM field does not follow the clock format (%u)", pass.clockFormat);
-        if (ScreenCalibrationSmokeTest::timePickerHour(*picker) != 8) fail("Time picker did not open at 08:03");
+        if (ScreenCalibrationSmokeTest::timePickerHour(*picker) != pass.start / 60u)
+          fail("Time picker did not open at its stored time (%u)", pass.start);
         {
           RenderLock lock;
           captureStatusBarScreen(pass.capture);
         }
-        tap(pass.first);
+        if (pass.first == -5) {
+          addTap(MappedInputManager::Button::Left);  // Hour -> AM/PM (the fields wrap)
+          addTap(MappedInputManager::Button::Down);  // switch it
+          inputScript.push_back(render("Time picker AM/PM switched", 4));
+        } else {
+          tap(pass.first);
+        }
         break;
       }
       case 2:
@@ -7687,7 +7700,7 @@ class SimulatorSmokeTest {
           queueStep("Time picker next pass", SmokeStep::Start, 1);
           break;
         }
-        LOG_INF("SMOKE", "Simulator smoke test passed: frontlight time picker 24-hour and 12-hour entry");
+        LOG_INF("SMOKE", "Simulator smoke test passed: frontlight time picker 24-hour and 12-hour entry, AM/PM switch");
         std::_Exit(0);
     }
   }
