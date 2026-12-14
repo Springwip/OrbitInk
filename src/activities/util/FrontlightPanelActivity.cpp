@@ -87,10 +87,6 @@ void FrontlightPanelActivity::onEnter() {
   initialInversion = SETTINGS.screenInverted;
   initialTouchscreenDisabled = SETTINGS.disableReaderTouchscreen;
   mappedInput.setReaderTouchscreenOverride(true);
-  // Picco also locks touch outside readers. Keep this recovery panel usable,
-  // preserving an outer recovery session when the drawer is nested.
-  previousTouchscreenRecoveryOverride = mappedInput.isTouchscreenRecoveryOverrideEnabled();
-  mappedInput.setTouchscreenRecoveryOverride(true);
 
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
@@ -124,7 +120,6 @@ void FrontlightPanelActivity::onExit() {
     activityManager.persistGlobalSettings();
   }
   mappedInput.setReaderTouchscreenOverride(false);
-  mappedInput.setTouchscreenRecoveryOverride(previousTouchscreenRecoveryOverride);
   Activity::onExit();
 }
 
@@ -202,8 +197,7 @@ void FrontlightPanelActivity::toggleLight() {
 
 void FrontlightPanelActivity::toggleReaderTouchscreen() {
   SETTINGS.disableReaderTouchscreen = SETTINGS.disableReaderTouchscreen ? 0 : 1;
-  BookActions::showTouchscreenToast(renderer, activityManager.isReaderActivity(),
-                                    BookActions::TouchscreenToggleSource::FrontlightDrawer);
+  BookActions::showTouchscreenToast(renderer);
   requestUpdate();
 }
 

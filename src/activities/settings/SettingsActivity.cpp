@@ -948,7 +948,6 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
 
 void SettingsActivity::onEnter() {
   Activity::onEnter();
-  if (touchscreenRecovery) mappedInput.setTouchscreenRecoveryOverride(true);
 
   // Reapply the orientation captured before the activity being replaced (for
   // example, a landscape reader) performs its normal portrait reset.
@@ -1019,7 +1018,6 @@ void SettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
 }
 
 void SettingsActivity::onExit() {
-  if (touchscreenRecovery) mappedInput.setTouchscreenRecoveryOverride(false);
   if (!isFileBrowserView()) {
     // A few hundred bytes of names and paths; the C3 gives them back.
     if (!psramHeapAvailable()) dictionaryRegistry.clear();
