@@ -43,6 +43,12 @@ struct BookOrbitCatalogBook {
   // unknown) under the date-added sort.
   std::string series;
   uint32_t addedAt = 0;
+  // The server's cover, as BookOrbit Home names its cover files: whether there is one,
+  // and a hash of the book's updatedAt, so a new cover gets a new file. coverKnown is
+  // false when the listing did not say (a listing cached by an older release).
+  uint32_t coverVersion = 0;
+  bool hasCover = false;
+  bool coverKnown = false;
 };
 
 /** Where a letter starts in a listing sorted by title or author, as the server ranks it. */
@@ -204,7 +210,8 @@ class BookOrbitCatalogClient {
   static bool fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalFile& yearOut);
 
   /** Download one book's catalog thumbnail (always a JPEG) to the SD card. */
-  static HttpDownloader::DownloadError downloadThumbnail(int64_t bookId, const char* destPath, bool (*shouldStop)());
+  static HttpDownloader::DownloadError downloadThumbnail(int64_t bookId, const char* destPath,
+                                                         const HttpDownloader::CancelCallback& shouldStop);
 
   /**
    * Download a catalog file (by file id, not book id) to the SD card. A non-empty variant

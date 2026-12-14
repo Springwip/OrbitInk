@@ -255,11 +255,18 @@ uint32_t parseUtcTimestamp(const char* text) {
   return static_cast<uint32_t>(days) * 86400u + static_cast<uint32_t>(hour * 3600 + minute * 60 + second);
 }
 
+uint32_t hashText(const char* text);  // below, with the dashboard's readers
+
 // The book fields every listing row carries; the ones a sort needs come from the caller.
 BookOrbitCatalogBook bookFromItem(JsonObjectConst item) {
   BookOrbitCatalogBook book;
   book.id = item["id"] | 0;
   book.title = std::string(item["title"] | "");
+  if (item["hasCover"].is<bool>()) {
+    book.coverKnown = true;
+    book.hasCover = item["hasCover"].as<bool>();
+    book.coverVersion = hashText(item["updatedAt"] | "");
+  }
   JsonArrayConst authors = item["authors"].as<JsonArrayConst>();
   if (!authors.isNull() && authors.size() > 0) {
     book.author = std::string(authors[0].as<const char*>() ? authors[0].as<const char*>() : "");
@@ -445,8 +452,8 @@ bool BookOrbitCatalogClient::fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalF
   return true;
 }
 
-HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(const int64_t bookId, const char* destPath,
-                                                                        bool (*shouldStop)()) {
+HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
+    const int64_t bookId, const char* destPath, const HttpDownloader::CancelCallback& shouldStop) {
   if (!BOOKORBIT_STORE.hasCredentials()) return HttpDownloader::HTTP_ERROR;
 
   // BookOrbit stores every book thumbnail as a JPEG and streams the file as-is, so the
@@ -457,7 +464,7 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(const in
   const auto headers = authHeaders();
   options.headers = &headers;
   options.transport = HttpDownloader::Transport::WOLFSSL;
-  if (shouldStop != nullptr) options.shouldCancel = shouldStop;
+  if (shouldStop) options.shouldCancel = shouldStop;
   return HttpDownloader::downloadToFile(url, destPath, nullptr, nullptr, "", "", std::move(options));
 }
 
@@ -468,7 +475,9 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
   if (!query.shelf.empty()) {
     // A shelf is one short list in the server's order, and it is not narrowed to EPUBs.
     JsonDocument filter;
-    bookOrbitSetFilter(filter, R"({"section":{"books":[{"id":true,"title":true,"authors":true,"formats":true}]}})");
+    bookOrbitSetFilter(
+        filter,
+        R"({"section":{"books":[{"id":true,"title":true,"authors":true,"formats":true,"hasCover":true,"updatedAt":true}]}})");
     JsonDocument doc;
     if (!fetchJson(booksUrl(query, page, PAGE_SIZE), filter, doc)) return false;
     JsonArrayConst books = doc["section"]["books"].as<JsonArrayConst>();
@@ -488,8 +497,9 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
   const std::string url = booksUrl(query, page, PAGE_SIZE, withLetters);
 
   JsonDocument filter;
-  bookOrbitSetFilter(filter,
-                     R"({"page":true,"total":true,"size":true,"items":[{"id":true,"title":true,"authors":true}]})");
+  bookOrbitSetFilter(
+      filter,
+      R"({"page":true,"total":true,"size":true,"items":[{"id":true,"title":true,"authors":true,"hasCover":true,"updatedAt":true}]})");
   // Only what the sort's list sections need: a series name per row costs heap.
   if (bySeries) filter["items"][0]["seriesName"] = true;
   if (byDateAdded) filter["items"][0]["addedAt"] = true;

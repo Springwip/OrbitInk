@@ -83,9 +83,10 @@ void drawFocus(const GfxRenderer& renderer, const Rect& rect) {
 
 // The book's cover the loop decoded (Home's file for this size), in a 1 px frame; false
 // when the file does not open or read.
-bool drawCover(const GfxRenderer& renderer, const int64_t bookId, const Rect& rect) {
+bool drawCover(const GfxRenderer& renderer, const BookOrbitCatalogBook& shelfBook, const Rect& rect) {
   BookOrbitHomeBook book;
-  book.id = static_cast<int32_t>(bookId);
+  book.id = static_cast<int32_t>(shelfBook.id);
+  book.coverVersion = shelfBook.coverVersion;
   char path[64];
   BookOrbitHomeStore::coverPath(book, rect.width, rect.height, path, sizeof(path));
   HalFile file = Storage.open(path, O_RDONLY);
@@ -145,17 +146,53 @@ void BookOrbitCatalogBrowserActivity::loadRecentShelf(const bool allowNetwork) {
   recentOnDevice = onDevice;
   recentCoverReady = 0;
   recentCoverTried = 0;
+  recentCoverRetryAt = 0;
+  recentCoverRetries = 0;
+}
+
+bool BookOrbitCatalogBrowserActivity::coverFetchInterrupted() {
+  if (coverInputSeen) return true;
+  mappedInput.update();
+  int x, y;
+  if (mappedInput.wasReleased(MappedInputManager::Button::Back)) coverBackPending = true;
+  // Stopped at the press: its release, where the root acts, reaches the next loop pass.
+  coverInputSeen = mappedInput.wasAnyPressed() || mappedInput.wasAnyReleased() || mappedInput.wasHomeGesture() ||
+                   mappedInput.wasScreenTouchDown(x, y) || mappedInput.isScreenTouchHeld(x, y) ||
+                   mappedInput.wasScreenTouchReleased();
+  return coverInputSeen;
 }
 
 bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
+  if (recentCoverRetryAt != 0) {
+    if (static_cast<long>(millis() - recentCoverRetryAt) < 0) return false;
+    recentCoverRetryAt = 0;
+  }
   const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
   for (int k = 0; k < rows; k++) {
     const uint8_t bit = static_cast<uint8_t>(1u << k);
     if (recentCoverTried & bit) continue;
-    const Rect slot = recentCoverRect(k);
-    // Fetched only while Wi-Fi is up: offline, a cover already on the card still shows.
-    const auto result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(recentShelf[k].id), slot.width,
-                                                               slot.height, WiFi.status() == WL_CONNECTED);
+    const BookOrbitCatalogBook& book = recentShelf[k];
+    auto result = BookOrbitHomeStore::CatalogCover::None;
+    // A book the server says has no cover costs no request. A listing that did not say
+    // (cached by an older release) keeps the frame until the next catalog session.
+    const bool online = WiFi.status() == WL_CONNECTED;
+    if (book.coverKnown && book.hasCover) {
+      const Rect slot = recentCoverRect(k);
+      coverInputSeen = false;
+      result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(book.id), book.coverVersion, slot.width,
+                                                      slot.height, online, [this] { return coverFetchInterrupted(); });
+    }
+    if (result == BookOrbitHomeStore::CatalogCover::Later && online) {
+      // Input stopped it: asked again once the screen has answered. Otherwise (heap,
+      // transfer): twice more at most, 5 s apart, then the frame stays.
+      const bool interrupted = coverInputSeen;
+      if (interrupted || recentCoverRetries < 2) {
+        if (!interrupted) recentCoverRetries++;
+        recentCoverRetryAt = millis() + (interrupted ? 2000 : 5000);
+        if (recentCoverRetryAt == 0) recentCoverRetryAt = 1;
+        return true;
+      }
+    }
     RenderLock lock(*this);  // the render task reads the bits
     recentCoverTried |= bit;
     const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
@@ -263,8 +300,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
       const int top = recentTop(k);
       const int dy = top - r3(452);
       const Rect cover = recentCoverRect(k);
-      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book.id, cover))
-        drawCoverPlaceholder(renderer, cover);
+      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book, cover)) drawCoverPlaceholder(renderer, cover);
       const int textWidth = r3Span(91, 343);
       const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
       OrbitInkUi::drawText(renderer, titleFont, Rect{r3(91), top, textWidth, r3(32)}, r3(479) + dy, book.title.c_str(),

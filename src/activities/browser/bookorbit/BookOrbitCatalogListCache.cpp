@@ -237,6 +237,14 @@ bool loadBooksPage(const BookOrbitBookQuery& query, const int page, BookOrbitBoo
     book.author = std::string(item["author"] | "");
     book.series = std::string(item["series"] | "");
     book.addedAt = item["addedAt"] | 0u;
+    // "cover": the cover version, or false for a book without one; absent when unknown.
+    if (item["cover"].is<bool>()) {
+      book.coverKnown = true;
+    } else if (item["cover"].is<uint32_t>()) {
+      book.coverKnown = true;
+      book.hasCover = true;
+      book.coverVersion = item["cover"].as<uint32_t>();
+    }
     outPage.books.push_back(std::move(book));
   }
   for (JsonArrayConst letter : doc["letters"].as<JsonArrayConst>()) {
@@ -267,6 +275,10 @@ void saveBooksPage(const BookOrbitBookQuery& query, const int page, const BookOr
       appendJsonEscaped(json, pageData.books[i].series);
     }
     if (pageData.books[i].addedAt != 0) json += ",\"addedAt\":" + std::to_string(pageData.books[i].addedAt);
+    if (pageData.books[i].coverKnown) {
+      json += ",\"cover\":";
+      json += pageData.books[i].hasCover ? std::to_string(pageData.books[i].coverVersion) : std::string("false");
+    }
     json += "}";
   }
   json += "]";

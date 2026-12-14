@@ -16,8 +16,8 @@ from pathlib import Path
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from kosync import BASE_URL, AdminClient, request_json
 from server import DROP, load_seed, server_cutting_downloads, sim_device, stall, want_to_read_epubs
-from sim import (CATALOG_ROOT, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG, SimFs,
-                 presses, run_simulator, sd_card)
+from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
+                 SimFs, presses, run_simulator, sd_card)
 
 
 # The catalog root's rows, from the top: Search, then Books (Continue reading, Recently
@@ -807,29 +807,70 @@ def scenario_catalog_sections_and_shelf() -> None:
             f"shelf {[i['id'] for i in listed['items']]} != the server's {shelf_ids}"
 
 
+def cover_version(updated_at: str) -> str:
+    """The cover version in BookOrbit Home's and the catalog's cover file names: FNV-1a of
+    the book's updatedAt (BookOrbitCatalogClient hashText), as 8 hex digits."""
+    value = 2166136261
+    for byte in updated_at.encode():
+        value = ((value ^ byte) * 16777619) & 0xFFFFFFFF
+    return f"{value:08x}"
+
+
+THUMBNAIL_GET = re.compile(r"GET: \S+/plugin/catalog/books/(\d+)/thumbnail")
+# The BookOrbit tab from Home, then the R3 root, where the shelf covers load.
+TO_CATALOG_ROOT = ";".join([TO_CATALOG[0], "12000:QUIT"])
+
+
 def scenario_catalog_recent_shelf_covers() -> None:
-    """The catalog root's Recently added rows draw the server's covers: each shown book
-    with a cover gets its thumbnail fetched and decoded at the row's size, into the files
-    BookOrbit Home uses (named as Home's shelves name theirs). A second visit, with the
-    covers on the card, fetches nothing again."""
+    """The catalog root's Recently added rows draw the server's covers: a shown book with
+    a cover gets its thumbnail fetched and decoded at the row's size, under the cover
+    version BookOrbit Home names it by (a hash of the book's updatedAt). A second visit,
+    with the covers on the card, fetches nothing again."""
     manifest, _ = load_seed()
     server = sim_device(manifest)
     newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
     assert newest.get("hasCover"), f"the newest seeded book has no cover: {newest}"
-    script = ";".join([TO_CATALOG[0], "12000:QUIT"])  # the BookOrbit tab: the R3 root
+    stem = f"{newest['id']}_{cover_version(newest['updatedAt'])}"
 
     with sd_card(manifest) as fs:  # no open book: boots to home
-        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
         covers = fs.crosspoint / "bookorbit_home"
-        stem = f"{newest['id']}_00000000"
         decoded = sorted(covers.glob(f"{stem}_*x*.bmp")) if covers.is_dir() else []
-        assert decoded, f"the shelf cover of book {newest['id']} was not decoded:\n{output[-2000:]}"
+        assert decoded, f"the shelf cover {stem} was not decoded:\n{output[-2000:]}"
         assert decoded[0].read_bytes()[:2] == b"BM", f"{decoded[0].name} is not a BMP"
+        assert not list(covers.glob("*.part")), "a decode left its temporary file"
         assert (covers / f"{stem}.jpg").is_file(), "the fetched thumbnail was not kept for other sizes"
+        assert THUMBNAIL_GET.findall(output) == [str(newest["id"])], \
+            f"thumbnail requests {THUMBNAIL_GET.findall(output)} != the one shown book"
         assert "Catalog cover of book" not in output, f"a shelf cover failed:\n{output[-2000:]}"
 
         before = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
-        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
+        assert not THUMBNAIL_GET.findall(output), f"the second visit fetched {THUMBNAIL_GET.findall(output)}"
         after = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
         changed = [name for name in before if after.get(name) != before[name]]
         assert not changed, f"the second visit rewrote covers already on the card: {changed}"
+
+
+def scenario_catalog_shelf_shares_home_covers() -> None:
+    """A book on both BookOrbit Home's Recently added shelf and the catalog's: Home's sync
+    fetches its thumbnail under the cover version the catalog uses, so the catalog only
+    decodes it at its own row size, with no thumbnail request of its own."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    stem = f"{newest['id']}_{cover_version(newest['updatedAt'])}"
+
+    with sd_card(manifest) as fs:
+        fs.write_settings()
+        run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
+        covers = fs.crosspoint / "bookorbit_home"
+        assert (covers / f"{stem}.jpg").is_file(), \
+            f"Home's sync did not keep {stem}.jpg: {sorted(p.name for p in covers.iterdir())}"
+        home_sizes = {p.name for p in covers.glob(f"{stem}_*.bmp")}
+
+        output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
+        assert not THUMBNAIL_GET.findall(output), \
+            f"the catalog fetched thumbnails Home already had: {THUMBNAIL_GET.findall(output)}"
+        added = {p.name for p in covers.glob(f"{stem}_*.bmp")} - home_sizes
+        assert added, f"the catalog drew no cover of its own size from Home's thumbnail ({sorted(home_sizes)})"
