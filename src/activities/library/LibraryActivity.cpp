@@ -2170,6 +2170,7 @@ void LibraryActivity::buildR3EmptyState(UiApp::ScreenType& screen) {
                        : seriesOnly ? EMPTY_ACTION_BOOKS_TAB
                        : recentOnly ? EMPTY_ACTION_ALL_BOOKS
                                     : EMPTY_ACTION_CATALOG;
+  LOG_INF("LIB", "Empty state: %s", heading);
   const Rect button = OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(gridTop() + 8),
                                                  ORBITINK_LARGE_ICON(library), heading, explanation, action);
   if (button.width > 0) screen.frame().hit(toUi(button), ACTION_EMPTY, static_cast<int16_t>(actionId), fui::InputTouch);

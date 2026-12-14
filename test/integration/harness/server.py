@@ -233,11 +233,13 @@ def server_with_failing_progress():
 
 
 @contextlib.contextmanager
-def server_editing_covers(coverless: set[int], drop_thumbnails: bool = False):
+def server_editing_covers(coverless: set[int], drop_thumbnails: "bool | threading.Event" = False):
     """A local stand-in for the server, yielding its URL and the book ids whose thumbnail
     the reader asked for: it forwards every request to the real one, but catalog listings
     say the books in `coverless` have no cover, and with drop_thumbnails every thumbnail
-    request has its connection closed before any answer, as an unreachable server would."""
+    request has its connection closed before any answer, as an unreachable server would.
+    A threading.Event as drop_thumbnails drops them only while it is set, so one stand-in
+    (one server URL, one device cache) can serve covers to one run and fail the next."""
     upstream = BASE_URL.rstrip("/")
     dropped = {"host", "connection", "accept-encoding", "content-length", "transfer-encoding"}
     thumbnails: list[int] = []
@@ -260,7 +262,7 @@ def server_editing_covers(coverless: set[int], drop_thumbnails: bool = False):
             match = thumbnail_path.search(self.path)
             if match:
                 thumbnails.append(int(match.group(1)))
-                if drop_thumbnails:
+                if drop_thumbnails.is_set() if isinstance(drop_thumbnails, threading.Event) else drop_thumbnails:
                     self.close_connection = True
                     return
             request = urllib.request.Request(

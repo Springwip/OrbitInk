@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
@@ -25,8 +26,10 @@ from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, 
 # added, All books, Want to Read), Browse (Authors, Series, Collections, SmartScopes,
 # Libraries) and On this device (On device, In progress). The root opens on Continue
 # reading, the row under Search.
-TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 6, step_ms=300) + ["12700:CONFIRM"]
-TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 2) + ["13450:CONFIRM"]
+# The root is opened with a finger, so it shows no focus: the first Down only shows it on
+# Continue reading, each next one moves it.
+TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 7, step_ms=250) + ["12900:CONFIRM"]
+TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 3) + ["13450:CONFIRM"]
 
 LISTING_PAGE_LOG = re.compile(r"Listing page (\d+) from (cache|server): (\d+) rows in memory from row (\d+)")
 
@@ -131,6 +134,40 @@ def scenario_catalog_grid_cover_failure_ends_visit() -> None:
         assert len(thumbnails) == 1, f"thumbnail requests after a failure: {thumbnails}"
 
 
+def scenario_catalog_grid_cover_failure_after_cached_shelf() -> None:
+    """The grid's own failure ends the visit's covers too, not only the shelf's: with the
+    root shelf's covers already on the card, the shelf asks for none, so the one failed
+    request is the grid's, and the next grid page asks for no more."""
+    manifest, _ = load_seed()
+    failing = threading.Event()
+    with sd_card(manifest) as fs, server_editing_covers(set(), drop_thumbnails=failing) as (url, thumbnails):
+        fs.update_bookorbit(serverUrl=url)
+        run_simulator(fs, input_script=";".join([*TO_CATALOG, "16000:QUIT"]), choice="apply", timeout_s=60)
+        assert thumbnails, "the root shelf fetched no cover to keep on the card"
+        thumbnails.clear()
+        failing.set()
+        script = ";".join([*TO_RECENT_GRID, "19000:SWIPE:276,600,276,200,300", "26000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        grid = output.find("Listing page")  # the root logs none: this is Recently added
+        assert grid >= 0, f"Recently added was never listed: {output[-1500:]}"
+        assert not THUMBNAIL_GET.search(output[:grid]), "the shelf asked again for covers already on the card"
+        assert len(thumbnails) == 1, f"thumbnail requests after the grid's failure: {thumbnails}"
+
+
+def scenario_catalog_local_lists_say_why_empty() -> None:
+    """An empty On device or In progress list says what it lacks, not that the server has
+    nothing: both are read from the card, and a new card has neither."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs:
+        for downs, expected in ((10, "No BookOrbit book on this device yet."),
+                                (11, "No book in progress on this device.")):
+            script = ";".join([*TO_CATALOG, *presses(11000, "DOWN", downs, step_ms=250), "15000:CONFIRM",
+                               "19000:QUIT"])
+            output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+            shown = re.findall(r"Empty list: (.+)", output)
+            assert shown and shown[-1].startswith(expected), f"the empty list said {shown}, not {expected!r}"
+
+
 def scenario_catalog_grid_cover_added_later() -> None:
     """A book the server lists without a cover costs no request, and once the server has
     its cover the next visit fetches it: the listing is read again, not kept."""
@@ -189,7 +226,7 @@ def scenario_catalog_libraries_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 8), "13800:CONFIRM",  # root -> Libraries (last of Browse)
+            *presses(11000, "DOWN", 9, step_ms=300), "13800:CONFIRM",  # root -> Libraries (last of Browse)
             "16500:CONFIRM",                              # the seeded library -> its books
             "19500:QUIT",
         ])
@@ -226,7 +263,7 @@ def scenario_catalog_smart_scopes_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 7), "13450:CONFIRM",  # root -> SmartScopes (4th of Browse)
+            *presses(11000, "DOWN", 8, step_ms=300), "13450:CONFIRM",  # root -> SmartScopes (4th of Browse)
             "14500:CONFIRM",                              # the seeded scope -> its books
             "17500:QUIT",
         ])
@@ -272,6 +309,7 @@ def scenario_catalog_hides_non_epub() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
+            "10600:DOWN",                              # shows the focus, on Continue reading
             "11000:CONFIRM",                           # root -> Continue reading (selected on entry)
             "14000:BACK",                              # back to the root
             "16000:DOWN", "16350:CONFIRM",             # Recently added (next row)

@@ -44,6 +44,7 @@
 #include "components/icons/listIcons.h"
 #include "fontIds.h"
 #include "sync/KeptPosition.h"
+#include "util/ListFocus.h"
 
 namespace fui = freeink::ui;
 
@@ -412,6 +413,7 @@ void BookOrbitCatalogBrowserActivity::loadLocalBooks(const std::string kind) {
   navLevel = NavLevel::Books;
   bookList.fromFacet = false;
   bookList.local = true;
+  bookList.onDeviceFiles = false;
   listFreedForDownload = false;
   bookList.page = 1;
   bookList.total = rows;
@@ -744,8 +746,29 @@ size_t BookOrbitCatalogBrowserActivity::joinPage(const PageLoad load, const size
 }
 
 void BookOrbitCatalogBrowserActivity::settleListingState() {
-  state = window.empty() ? BrowserState::ERROR : BrowserState::BROWSING;
+  // A server book list that a read-status filter emptied stays a list: its header keeps the
+  // sort and filter controls, the only way to undo the filter.
+  const bool filteredEmpty = navLevel == NavLevel::Books && !bookList.local && bookList.query.shelf.empty() &&
+                             bookList.query.readStatus != bookList.defaultReadStatus;
+  state = window.empty() && !filteredEmpty ? BrowserState::ERROR : BrowserState::BROWSING;
   if (window.empty()) errorMessage = tr(STR_NO_ENTRIES);
+}
+
+// What an empty list says, by why it is empty: nothing downloaded or in progress on the
+// card, a search or a filter that matched nothing, or a server list with nothing in it.
+const char* BookOrbitCatalogBrowserActivity::emptyListExplanation() const {
+  const char* explanation = emptyListCause();
+  LOG_INF("BookOrbit", "Empty list: %s", explanation);
+  return explanation;
+}
+
+const char* BookOrbitCatalogBrowserActivity::emptyListCause() const {
+  if (navLevel != NavLevel::Books) return tr(STR_BOOKORBIT_LIST_EMPTY_SERVER);
+  if (bookList.local)
+    return bookList.onDeviceFiles ? tr(STR_BOOKORBIT_ON_DEVICE_EMPTY) : tr(STR_BOOKORBIT_IN_PROGRESS_EMPTY);
+  if (!bookList.query.query.empty()) return tr(STR_BOOKORBIT_SEARCH_EMPTY);
+  if (bookList.query.readStatus != bookList.defaultReadStatus) return tr(STR_BOOKORBIT_LIST_EMPTY_HINT);
+  return tr(STR_BOOKORBIT_LIST_EMPTY_SERVER);
 }
 
 bool BookOrbitCatalogBrowserActivity::hasMorePages() const {
@@ -923,6 +946,14 @@ void BookOrbitCatalogBrowserActivity::handleBrowsingInput(const bool backRequest
   if (longPressFired) {
     if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) longPressFired = false;
     return;
+  }
+  // On the OrbitInk theme a list opened by touch shows no focus: the first button press only
+  // shows it on the current row (as the catalog root and Settings do) and a touch hides it.
+  if (r3Layout && !backRequested) {
+    bool repaint = false;
+    const bool stop = ListFocus::step(mappedInput, r3FocusVisible, repaint);
+    if (repaint) requestUpdate();
+    if (stop) return;
   }
   // Holding Confirm on a catalog book opens its action menu instead of acting.
   const Entry* selected = window.at(selectorIndex);
@@ -1748,10 +1779,12 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   if (state == BrowserState::ERROR && r3Layout) {
     // R3 empty and error states under the header, whose back arrow leaves them.
     const bool empty = errorMessage == tr(STR_NO_ENTRIES);
+    const char* heading = !empty                        ? tr(STR_BOOKORBIT_CATALOG_UNAVAILABLE)
+                          : navLevel == NavLevel::Books ? tr(STR_LIBRARY_NO_BOOKS)
+                                                        : tr(STR_NO_ENTRIES);
     OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(200),
-                               empty ? ORBITINK_LARGE_ICON(catalog) : ORBITINK_LARGE_ICON(error),
-                               empty ? tr(STR_NO_ENTRIES) : tr(STR_BOOKORBIT_CATALOG_UNAVAILABLE),
-                               empty ? tr(STR_BOOKORBIT_LIST_EMPTY_SERVER) : errorMessage.c_str(), nullptr);
+                               empty ? ORBITINK_LARGE_ICON(catalog) : ORBITINK_LARGE_ICON(error), heading,
+                               empty ? emptyListExplanation() : errorMessage.c_str(), nullptr);
     renderer.displayBuffer();
     return;
   }
@@ -1788,8 +1821,8 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   if (window.empty() && r3Layout) {
     // R3 empty state: a filter that matches nothing says how to undo it, with the header's
     // sort and filter controls still above.
-    OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(200), ORBITINK_LARGE_ICON(catalog), tr(STR_NO_ENTRIES),
-                               listOptionsShown ? tr(STR_BOOKORBIT_LIST_EMPTY_HINT) : "", nullptr);
+    OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(200), ORBITINK_LARGE_ICON(catalog),
+                               tr(STR_LIBRARY_NO_BOOKS), emptyListExplanation(), nullptr);
   } else if (window.empty()) {
     renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_ENTRIES));
   }

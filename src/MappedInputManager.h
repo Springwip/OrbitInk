@@ -101,6 +101,9 @@ class MappedInputManager {
   // when a destination activity must consume the release of the button that
   // opened it.
   bool isPhysicalPressed(Button button) const;
+  // A release edge seen without consuming a release suppression: wasReleased(Confirm)
+  // spends one, so a caller that only looks (util/ListFocus.h) must not use it.
+  bool wasPhysicallyReleased(Button button) const;
   const GfxRenderer& getRenderer() const { return renderer; }
   enum class RowTouch : uint8_t { None, Down, Tap };
   bool hasTouch() const;
@@ -269,7 +272,6 @@ class MappedInputManager {
 #endif
 
   bool mapButton(Button button, bool (HalGPIO::*fn)(uint8_t) const) const;
-  bool wasPhysicallyReleased(Button button) const;
   void expireReleaseSuppressions() const;
   uint8_t mappedSideButtonFor(Button button) const;
   uint8_t mappedFrontButtonFor(Button button) const;
