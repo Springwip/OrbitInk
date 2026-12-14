@@ -3250,6 +3250,7 @@ class SimulatorSmokeTest {
   Activity* calibrationResumedHome = nullptr;
   std::string calibrationStoragePath;
   uint64_t homeThemeScreenHash = 0;
+  std::vector<uint8_t> homeThemeScreen;  // the returned Home, to locate a mismatch
   std::string homeThemeBookPath;
 
   uint8_t homeReaderReaderKind = 0;
@@ -11435,6 +11436,7 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           homeThemeScreenHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
+          homeThemeScreen.assign(renderer.getFrameBuffer(), renderer.getFrameBuffer() + renderer.getBufferSize());
           captureStatusBarScreen(("home-theme-size-pass-" + std::to_string(homeThemePass)).c_str());
         }
         activityManager.replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInputManager, HomeMenuItem::NONE,
@@ -11446,8 +11448,24 @@ class SimulatorSmokeTest {
       case SmokeStep::ThemeFresh: {
         {
           RenderLock lock;
-          if (hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()) != homeThemeScreenHash)
+          if (hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()) != homeThemeScreenHash) {
+            // Say where the two frames differ (panel bytes, before rotation), and keep the fresh one.
+            const uint8_t* frame = renderer.getFrameBuffer();
+            const int rowBytes = renderer.getDisplayWidthBytes();
+            int minRow = INT32_MAX, maxRow = -1, minCol = INT32_MAX, maxCol = -1;
+            for (size_t i = 0; i < homeThemeScreen.size() && i < renderer.getBufferSize(); i++) {
+              if (frame[i] == homeThemeScreen[i]) continue;
+              const int row = static_cast<int>(i) / rowBytes;
+              const int col = static_cast<int>(i) % rowBytes;
+              minRow = std::min(minRow, row);
+              maxRow = std::max(maxRow, row);
+              minCol = std::min(minCol, col * 8);
+              maxCol = std::max(maxCol, col * 8 + 7);
+            }
+            LOG_ERR("SMOKE", "Home frames differ in panel rows %d-%d, columns %d-%d", minRow, maxRow, minCol, maxCol);
+            captureStatusBarScreen(("home-theme-fresh-pass-" + std::to_string(homeThemePass)).c_str());
             fail("Home after drawer theme change differs from fresh Home (pass %u)", homeThemePass);
+          }
         }
         SimulatorWallClock::thaw();
         LOG_INF("SMOKE", "Home theme/scale/status-size return matches fresh render (pass %u)", homeThemePass);
