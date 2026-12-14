@@ -36,6 +36,8 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | FreeInk SDK | 8e9bf29 | VCOM de l'A4 mesuré à la demande, plus d'attente de ~9 s au réveil | A4 | Épinglé sur toutes les branches |
 | FreeInk SDK | 96590be, 86852d5, ebbd3f5 (montée à 9582f66) | Forme d'onde des gris de l'A4 (gris foncé distinct du noir), API `imageGrayLevels()`, passe noire après nettoyage | A4 | Intégré sur develop pour 0.1.0-beta.2 (validé en simulateur et par les tests du pilote ; pas encore sur l'A4) |
 | CrossPoint | 326ab3e | Tramage des images calé sur les gris réels de la dalle | les deux | Adapté sur develop pour 0.1.0-beta.2 (profil Even d'OrbitInk : seuils aux milieux des gris mesurés, étiquette `_lv…` dans les noms de cache) |
+| CrossInk BookOrbit | 3cfc62c (branche release/2.0.0-bookorbit.3) | Fenêtre de 52 semaines de l'accueil BookOrbit gardée dans ses données quand l'horloge revient en 2000 (#146 amont) | les deux | Porté sur develop pour 0.1.0-beta.2 ; develop n'écrivait plus hors limites depuis 6ef90be, la bêta.1 plantait (vérifié sous ASan) ; test BookOrbitHomeReadingDataTest |
+| CrossInk BookOrbit | 07747d1 | Minutes quotidiennes vidées quand l'horloge revient en 2000 | les deux | Porté sur develop pour 0.1.0-beta.2 ; test AClockResetTo2000StartsOver |
 | CrossInk dev | acf0cc092 | Mise en page EPUB conservée après une recherche au dictionnaire | les deux | À porter |
 | CrossInk dev | bd824ecfe | Envois du transfert de fichiers plus fiables | les deux | À porter |
 | CrossInk dev | ff0c6d84b | Requêtes réseau des plugins bornées avant la veille | les deux | À porter (préféré à CrossPoint f97dfce70) |

@@ -104,6 +104,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- A clock that went back to 2000 (a clock chip that lost its time) no longer adds the
+  reading time of that day to the minutes kept for a later year, and the BookOrbit Home's
+  year window stays inside its data on such a date (from CrossInk BookOrbit, by Alexis
+  Gosez). 0.1.0-beta.1 could crash when opening Home with its clock in 2000.
 - Metalio: the Medium and Large status bar text sizes get a lane tall enough for the
   Metalio's larger fonts (the lane was sized for the EEGO A4's).
 - Highlights of a book marked finished and moved to `/Read` stay in Saved items: they
