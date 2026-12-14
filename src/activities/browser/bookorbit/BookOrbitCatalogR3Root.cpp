@@ -300,8 +300,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
       const int top = recentTop(k);
       const int dy = top - r3(452);
       const Rect cover = recentCoverRect(k);
-      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book, cover))
-        drawCoverPlaceholder(renderer, cover);
+      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book, cover)) drawCoverPlaceholder(renderer, cover);
       const int textWidth = r3Span(91, 343);
       const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
       OrbitInkUi::drawText(renderer, titleFont, Rect{r3(91), top, textWidth, r3(32)}, r3(479) + dy, book.title.c_str(),

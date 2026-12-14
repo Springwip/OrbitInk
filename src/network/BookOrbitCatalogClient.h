@@ -211,7 +211,7 @@ class BookOrbitCatalogClient {
 
   /** Download one book's catalog thumbnail (always a JPEG) to the SD card. */
   static HttpDownloader::DownloadError downloadThumbnail(int64_t bookId, const char* destPath,
-                                                        const HttpDownloader::CancelCallback& shouldStop);
+                                                         const HttpDownloader::CancelCallback& shouldStop);
 
   /**
    * Download a catalog file (by file id, not book id) to the SD card. A non-empty variant

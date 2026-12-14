@@ -452,8 +452,8 @@ bool BookOrbitCatalogClient::fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalF
   return true;
 }
 
-HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(const int64_t bookId, const char* destPath,
-                                                                        const HttpDownloader::CancelCallback& shouldStop) {
+HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
+    const int64_t bookId, const char* destPath, const HttpDownloader::CancelCallback& shouldStop) {
   if (!BOOKORBIT_STORE.hasCredentials()) return HttpDownloader::HTTP_ERROR;
 
   // BookOrbit stores every book thumbnail as a JPEG and streams the file as-is, so the
@@ -475,7 +475,9 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
   if (!query.shelf.empty()) {
     // A shelf is one short list in the server's order, and it is not narrowed to EPUBs.
     JsonDocument filter;
-    bookOrbitSetFilter(filter, R"({"section":{"books":[{"id":true,"title":true,"authors":true,"formats":true,"hasCover":true,"updatedAt":true}]}})");
+    bookOrbitSetFilter(
+        filter,
+        R"({"section":{"books":[{"id":true,"title":true,"authors":true,"formats":true,"hasCover":true,"updatedAt":true}]}})");
     JsonDocument doc;
     if (!fetchJson(booksUrl(query, page, PAGE_SIZE), filter, doc)) return false;
     JsonArrayConst books = doc["section"]["books"].as<JsonArrayConst>();
@@ -495,8 +497,9 @@ bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const i
   const std::string url = booksUrl(query, page, PAGE_SIZE, withLetters);
 
   JsonDocument filter;
-  bookOrbitSetFilter(filter,
-                     R"({"page":true,"total":true,"size":true,"items":[{"id":true,"title":true,"authors":true,"hasCover":true,"updatedAt":true}]})");
+  bookOrbitSetFilter(
+      filter,
+      R"({"page":true,"total":true,"size":true,"items":[{"id":true,"title":true,"authors":true,"hasCover":true,"updatedAt":true}]})");
   // Only what the sort's list sections need: a series name per row costs heap.
   if (bySeries) filter["items"][0]["seriesName"] = true;
   if (byDateAdded) filter["items"][0]["addedAt"] = true;

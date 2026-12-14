@@ -829,8 +829,9 @@ void BookOrbitCatalogBrowserActivity::loop() {
 
   // The compact header carries a back button on touch devices. It sits above the
   // app's content margin, so no list row can claim the same tap.
-  bool backRequested = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
-                       TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::compactHeaderRect(renderer));
+  bool backRequested =
+      mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+      TouchHeaderBackButton::wasTapped(mappedInput, TouchHeaderBackButton::compactHeaderRect(renderer));
   // A Back released while a shelf cover was being fetched, which that transfer saw first.
   if (coverBackPending) {
     coverBackPending = false;
