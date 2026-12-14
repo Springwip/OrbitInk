@@ -39,6 +39,10 @@ struct BookOrbitDownloadResume;
  */
 class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbitCatalogDownload::Reporter {
  public:
+  // The app's actions: a row (or a grid cover), a header control, a grid book's button.
+  static constexpr uint16_t ACTION_ID_ROW = 1;
+  static constexpr uint16_t ACTION_ID_CONTROL = 2;
+  static constexpr uint16_t ACTION_ID_GRID_BUTTON = 3;
   // networkBoot: launched by a minimal network boot (BOOKORBIT_CATALOG or
   // BOOKORBIT_DOWNLOAD), which leaving the catalog must restart out of.
   // resumeDownload: the BOOKORBIT_DOWNLOAD boot, to run the download saved before the
@@ -226,6 +230,20 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   bool coverInputSeen = false;
   // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
   uint32_t exitLanding = 0;
+  // --- R3 cover grid: a server book listing on the BookOrbit theme ---------------------
+  // Each book is its cover, title and author, with a download (or open) button; touching
+  // the cover opens the book's actions. Pages of whole screens: topIndex is a multiple of
+  // visibleRows while the grid shows.
+  int16_t gridCoverWidth = 0;  // set by the render task, read by the loop under RenderLock
+  int16_t gridCoverHeight = 0;
+  unsigned long gridCoverRetryAt = 0;
+  uint8_t gridCoverRetries = 0;
+  bool gridShown() const;
+  void buildGridScreen(UiApp::ScreenType& screen);
+  // Gets one cover of the grid page the loop has not asked for yet. True when it asked.
+  bool loadNextGridCover();
+  static void onGridButtonEvent(const freeink::ui::ActionEvent& event, void* user);
+
   // The R3 root or its offline state is on screen.
   bool r3RootShown() const;
   // The R3 root's targets in focus order (search, cards, shelf, All categories, then the

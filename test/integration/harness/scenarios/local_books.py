@@ -260,3 +260,32 @@ def scenario_web_move_keeps_book_state() -> None:
                 f"{name}'s recent entry did not follow it: {recent_paths}"
         assert fs.path("/books/Backup.epub.bak").exists() and not fs.path("/books/Backup.epub").exists(), \
             "the WebDAV rename to a non-book name did not happen"
+
+
+# The navigation bar's Library cell, then the Library's Series tab (A4).
+TO_LIBRARY = ["5000:TAP:213,728"]
+LIBRARY_SERIES_TAB = (444, 166)
+EMPTY_STATE_BUTTON = (275, 531)
+
+
+def scenario_library_empty_series_tab() -> None:
+    """With no series on the card the Series tab says so and its button shows the Books
+    tab, rather than the "no books" state whose button opens the catalog. The tab the
+    Library keeps is the setting it saves: Series, then Books."""
+    manifest, _ = load_seed()
+
+    with sd_card(manifest) as fs:
+        fs.write_settings()
+        settings = fs.crosspoint / "crossink-settings.json"
+
+        run_simulator(fs, input_script=";".join([
+            *TO_LIBRARY, f"9000:TAP:{LIBRARY_SERIES_TAB[0]},{LIBRARY_SERIES_TAB[1]}", "12000:QUIT"]),
+            choice="none", timeout_s=25)
+        assert json.loads(settings.read_text()).get("libraryView") == 2, "the Series tab was not shown"
+
+        output = run_simulator(fs, input_script=";".join([
+            *TO_LIBRARY, f"9000:TAP:{EMPTY_STATE_BUTTON[0]},{EMPTY_STATE_BUTTON[1]}", "13000:QUIT"]),
+            choice="none", timeout_s=25)
+        assert json.loads(settings.read_text()).get("libraryView") == 1, \
+            "the empty Series tab's button did not show the Books tab"
+        assert "Entering activity: BookOrbitCatalogBrowser" not in output, "the button opened the catalog"

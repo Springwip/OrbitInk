@@ -57,6 +57,7 @@ constexpr fui::ActionId ACTION_EMPTY = 6;
 constexpr int EMPTY_ACTION_CATALOG = 0;
 constexpr int EMPTY_ACTION_RESET_FILTER = 1;
 constexpr int EMPTY_ACTION_ALL_BOOKS = 2;
+constexpr int EMPTY_ACTION_BOOKS_TAB = 3;
 constexpr int STATUS_TAB_BASE = 10;
 constexpr unsigned long LONG_PRESS_MS = 1000;
 constexpr unsigned long ACTION_FEEDBACK_MS = 1000;
@@ -1207,6 +1208,10 @@ void LibraryActivity::onEmptyEvent(const fui::ActionEvent& event, void* user) {
     self->requestUpdate();
     return;
   }
+  if (event.value == EMPTY_ACTION_BOOKS_TAB) {
+    self->setView(View::Books);
+    return;
+  }
   if (event.value == EMPTY_ACTION_ALL_BOOKS) {
     self->sort = Sort::Title;
     self->descending = false;
@@ -1993,11 +1998,12 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     } else {
       OrbitInkUi::drawHeading(renderer, tr(STR_LIBRARY), subtitle);
     }
-    // R3 has one header action, Search. More (search, Library settings, rescan) sits left of
-    // it so no existing feature loses its entry.
+    // R3 has one header action, Search. The options (search, Library settings, rescan) sit
+    // left of it so no existing feature loses its entry, under the sliders the Files screen uses: three dots said
+    // nothing.
     const Rect search = OrbitInkUi::headingActionRect(renderer);
     const Rect more{search.x - kAction, search.y, kAction, kAction};
-    drawHeaderAction(renderer, more, ORBITINK_ICON(more), focus && selection == 0);
+    drawHeaderAction(renderer, more, ORBITINK_ICON(controls), focus && selection == 0);
     drawHeaderAction(renderer, search, ORBITINK_ICON(search), focus && selection == 1);
     screen.frame().hit(toUi(more), ACTION_CONTROL, 0, fui::InputTouch);
     screen.frame().hit(toUi(search), ACTION_CONTROL, 1, fui::InputTouch);
@@ -2146,16 +2152,22 @@ void LibraryActivity::buildR3EmptyState(UiApp::ScreenType& screen) {
   // R3 02-library-empty: the illustration at y 260 under the filters, then the heading,
   // the explanation and one primary action. A search or status filter offers its reset.
   const bool narrowed = !query.empty() || SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_ALL;
+  // No series: say what the tab holds, and show the Books tab, where any book is.
+  const bool seriesOnly = view == View::Series && !narrowed;
   // With no recent book, the way out is the whole card (sorted by title), not the catalog.
-  const bool recentOnly = sort == Sort::RecentlyRead && !narrowed;
-  const char* heading = recentOnly ? tr(STR_NO_RECENT_BOOKS) : tr(STR_LIBRARY_NO_BOOKS);
+  const bool recentOnly = sort == Sort::RecentlyRead && !narrowed && !seriesOnly;
+  const char* heading = seriesOnly   ? tr(STR_LIBRARY_NO_SERIES)
+                        : recentOnly ? tr(STR_NO_RECENT_BOOKS)
+                                     : tr(STR_LIBRARY_NO_BOOKS);
   const char* explanation = narrowed     ? tr(STR_LIBRARY_FILTER_EMPTY_HINT)
+                            : seriesOnly ? tr(STR_LIBRARY_SERIES_EMPTY_HINT)
                             : recentOnly ? tr(STR_LIBRARY_RECENT_EMPTY_HINT)
                                          : tr(STR_LIBRARY_EMPTY_HINT);
-  const char* action = narrowed     ? tr(STR_LIBRARY_RESET_FILTER)
-                       : recentOnly ? tr(STR_LIBRARY_SHOW_ALL_BOOKS)
-                                    : tr(STR_LIBRARY_BROWSE_CATALOG);
+  const char* action = narrowed                   ? tr(STR_LIBRARY_RESET_FILTER)
+                       : seriesOnly || recentOnly ? tr(STR_LIBRARY_SHOW_ALL_BOOKS)
+                                                  : tr(STR_LIBRARY_BROWSE_CATALOG);
   const int actionId = narrowed     ? EMPTY_ACTION_RESET_FILTER
+                       : seriesOnly ? EMPTY_ACTION_BOOKS_TAB
                        : recentOnly ? EMPTY_ACTION_ALL_BOOKS
                                     : EMPTY_ACTION_CATALOG;
   const Rect button = OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(gridTop() + 8),

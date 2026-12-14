@@ -198,6 +198,10 @@ void setFacet(Entry& entry, BookOrbitFacetEntry&& facet) {
 void setBook(Entry& entry, BookOrbitCatalogBook&& book, std::string&& devicePath) {
   entry.type = Entry::Type::BOOK;
   entry.bookId = book.id;
+  entry.coverVersion = book.coverVersion;
+  entry.hasCover = book.hasCover;
+  entry.coverKnown = book.coverKnown;
+  entry.coverState = Entry::CoverUnknown;
   entry.onDevice = !devicePath.empty();
   if (entry.onDevice) {
     entry.path = std::move(devicePath);

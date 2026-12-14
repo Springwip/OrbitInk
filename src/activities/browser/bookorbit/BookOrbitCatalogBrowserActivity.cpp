@@ -49,8 +49,8 @@ namespace {
 using Entry = BookOrbitCatalogEntry;
 using EntryType = BookOrbitCatalogEntry::Type;
 
-constexpr fui::ActionId ACTION_ROW = 1;
-constexpr fui::ActionId ACTION_CONTROL = 2;
+constexpr fui::ActionId ACTION_ROW = BookOrbitCatalogBrowserActivity::ACTION_ID_ROW;
+constexpr fui::ActionId ACTION_CONTROL = BookOrbitCatalogBrowserActivity::ACTION_ID_CONTROL;
 constexpr int16_t HEADER_CONTROL_SORT = 0;
 constexpr int16_t HEADER_CONTROL_FILTER = 1;
 // Hold threshold for the book action menu (firmware convention, as in Recent Books).
@@ -114,7 +114,10 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &BookOrbitCatalogBrowserActivity::onRowEvent, this);
-  if (mappedInput.hasTouchHardware()) app.on(ACTION_CONTROL, &BookOrbitCatalogBrowserActivity::onControlEvent, this);
+  if (mappedInput.hasTouchHardware()) {
+    app.on(ACTION_CONTROL, &BookOrbitCatalogBrowserActivity::onControlEvent, this);
+    app.on(ACTION_ID_GRID_BUTTON, &BookOrbitCatalogBrowserActivity::onGridButtonEvent, this);
+  }
   app.setScreen(&BookOrbitCatalogBrowserActivity::listScreen, this);
 
   selectorIndex = 0;
@@ -883,6 +886,8 @@ void BookOrbitCatalogBrowserActivity::loop() {
         return;
       }
       handleBrowsingInput(backRequested);
+      // One grid cover per pass, after the input, as the root's shelf does.
+      if (state == BrowserState::BROWSING && gridShown()) loadNextGridCover();
       return;
     case BrowserState::DOWNLOADING:
     case BrowserState::WIFI_SELECTION:
@@ -991,6 +996,7 @@ void BookOrbitCatalogBrowserActivity::moveThroughRows(const bool listButtons) {
 }
 
 void BookOrbitCatalogBrowserActivity::selectNext(const int pageItems) {
+  r3FocusVisible = true;  // the buttons moved it: the grid shows where it is
   if (selectorIndex + 1 >= window.end() && hasMorePages() && !appendNextPageForCurrentList()) {
     requestUpdate();  // could not load past the end (e.g. network); hold position, no wrap
     return;
@@ -1006,6 +1012,7 @@ void BookOrbitCatalogBrowserActivity::selectNext(const int pageItems) {
 // listing, walk it (no requests) and wrap to the real end. A cache miss keeps
 // the clamp -- a Previous press should not start a network crawl.
 void BookOrbitCatalogBrowserActivity::selectPrevious() {
+  r3FocusVisible = true;
   const int from = selectorIndex;
   if (from == 0 && hasMorePages() && !wrapToEndFromCache()) return holdPosition();
   selectorIndex = ButtonNavigator::previousIndex(from, window.end());
@@ -1015,6 +1022,7 @@ void BookOrbitCatalogBrowserActivity::selectPrevious() {
 }
 
 void BookOrbitCatalogBrowserActivity::pageForward(const int pageItems) {
+  r3FocusVisible = true;  // the buttons moved it: the grid shows where it is
   if (selectorIndex / pageItems == (window.end() - 1) / pageItems && hasMorePages() &&
       !appendNextPageForCurrentList()) {
     requestUpdate();
@@ -1028,6 +1036,7 @@ void BookOrbitCatalogBrowserActivity::pageForward(const int pageItems) {
 }
 
 void BookOrbitCatalogBrowserActivity::pageBackward(const int pageItems) {
+  r3FocusVisible = true;  // the buttons moved it: the grid shows where it is
   const int from = selectorIndex;
   if (from / pageItems == 0 && hasMorePages()) {
     if (from > 0) {
@@ -1047,6 +1056,26 @@ void BookOrbitCatalogBrowserActivity::pageBackward(const int pageItems) {
 // what is loaded pulls the next page in, so a finger can walk a long listing the way
 // the buttons already do.
 void BookOrbitCatalogBrowserActivity::swipeRows(const bool forward) {
+  if (gridShown()) {
+    // Whole grid pages: the next one starts where this one ends, when it has a book.
+    const int page = std::max(1, visibleRows);
+    const int top = topIndex / page * page;
+    int next = top;
+    if (forward) {
+      while (window.end() <= top + page && hasMorePages()) {
+        if (!appendNextPageForCurrentList()) break;
+      }
+      if (top + page < window.end()) next = top + page;
+    } else {
+      next = std::max(0, top - page);
+    }
+    if (!revealRow(next)) next = top;
+    if (next != topIndex) {
+      topIndex = next;
+      requestUpdate();
+    }
+    return;
+  }
   if (forward) {
     const int wantedCount = topIndex + 2 * visibleRows;
     while (window.end() < wantedCount && hasMorePages()) {
@@ -1073,7 +1102,9 @@ bool BookOrbitCatalogBrowserActivity::reachSelection() {
 }
 
 void BookOrbitCatalogBrowserActivity::followSelection() {
-  topIndex = followListSelection(selectorIndex, topIndex, visibleRows, window.end());
+  // The grid turns whole pages: the selection's page.
+  topIndex = gridShown() ? selectorIndex / std::max(1, visibleRows) * std::max(1, visibleRows)
+                         : followListSelection(selectorIndex, topIndex, visibleRows, window.end());
   if (!revealRow(topIndex)) topIndex = window.start();
 }
 
@@ -1103,6 +1134,7 @@ bool BookOrbitCatalogBrowserActivity::listOptionsAvailable() const {
 bool BookOrbitCatalogBrowserActivity::sectionsShown() const {
   // The root is always grouped (Books, Browse, On this device).
   if (navLevel == NavLevel::Root) return true;
+  if (gridShown()) return false;
   return SETTINGS.libraryListExpanded != 0 && navLevel == NavLevel::Books && !bookList.local;
 }
 
@@ -1576,7 +1608,8 @@ void BookOrbitCatalogBrowserActivity::onRowEvent(const fui::ActionEvent& event, 
   // Activation loads a new listing or starts a download; a lingering flash
   // would gray an unrelated row of whatever comes next.
   self->app.clearTapFlash();
-  if (event.longPress && entry->type == EntryType::BOOK) {
+  // A grid cover opens the book's actions; its button downloads or opens it.
+  if (entry->type == EntryType::BOOK && (event.longPress || self->gridShown())) {
     self->showBookActionMenu(/*ignoreInitialConfirmRelease=*/false);
     return;
   }
@@ -1600,6 +1633,10 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   // A filter that matches nothing leaves the header controls to undo it; render() says
   // the listing is empty.
   if (window.empty()) return;
+  if (gridShown()) {
+    buildGridScreen(screen);
+    return;
+  }
 
   const auto& rows = window.rows();
   const bool sections = sectionsShown();
