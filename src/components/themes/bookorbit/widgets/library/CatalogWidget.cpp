@@ -31,6 +31,10 @@ Rect linkPart(const Rect& part) { return Rect{part.x + 4, part.y + 4, part.width
 
 void formatCollections(const BookOrbitHomeSnapshot& snapshot, char* out, const size_t outSize) {
   const unsigned count = static_cast<unsigned>(std::max<int32_t>(0, snapshot.collections));
+  if (count == 0) {
+    snprintf(out, outSize, "%s", tr(STR_HOME_NO_COLLECTION));  // "0 collection" in French
+    return;
+  }
   if (count == 1) {
     snprintf(out, outSize, "%s", tr(STR_HOME_ONE_COLLECTION));
     return;

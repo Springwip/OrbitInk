@@ -47,8 +47,8 @@ const char* I18n::get(StrId id) const {
 bool I18n::isSingular(const long count) const {
   // The language tr() answers in on this task: a ScopedLanguage's, else the device's.
   const Language active = taskLanguageId >= 0 ? static_cast<Language>(taskLanguageId) : language_;
-  if (active == Language::FR) return count >= -1 && count <= 1;
-  return count == 1 || count == -1;
+  if (active == Language::FR) return count == 0 || count == 1;
+  return count == 1;
 }
 
 bool I18n::hasTranslation(StrId id) const {

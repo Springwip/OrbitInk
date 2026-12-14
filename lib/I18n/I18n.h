@@ -33,7 +33,7 @@ class I18n {
   // True when the active language has its own text for id (English always does).
   bool hasTranslation(StrId id) const;
   // Whether a count takes the singular noun: French puts 0 and 1 in the singular, English
-  // only 1 ("0 livre", "0 books").
+  // only 1 ("0 livre", "0 books"). A negative count (unknown, shown as "-") is plural.
   bool isSingular(long count) const;
   // Called once before activities/rendering start.
   void begin(const char* preferredCode);

@@ -64,13 +64,17 @@ void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
   } else {
     formatHours(static_cast<uint32_t>(totalSeconds / 3600u), total, 16);
   }
-  char* pages = figures.add(tr(STR_HOME_PAGES));
+  // Singular labels as the language wants them for 0 and 1 (I18n::isSingular).
+  const bool onePage = stats.totalPagesTurned < 1000u && I18N.isSingular(stats.totalPagesTurned);
+  char* pages = figures.add(onePage ? tr(STR_HOME_PAGE) : tr(STR_HOME_PAGES));
   if (stats.totalPagesTurned >= 1000u) {
     snprintf(pages, 16, "%lu k", static_cast<unsigned long>(stats.totalPagesTurned / 1000u));
   } else {
     snprintf(pages, 16, "%lu", static_cast<unsigned long>(stats.totalPagesTurned));
   }
-  snprintf(figures.add(tr(STR_HOME_BOOKS_FINISHED)), 16, "%lu", static_cast<unsigned long>(stats.completedBooks));
+  snprintf(
+      figures.add(I18N.isSingular(stats.completedBooks) ? tr(STR_HOME_BOOK_FINISHED) : tr(STR_HOME_BOOKS_FINISHED)), 16,
+      "%lu", static_cast<unsigned long>(stats.completedBooks));
   const uint16_t localBest =
       std::max(stats.longestReadingStreak,
                computeReadingHistoryLongestStreak(stats.readingHistoryAnchorDay, stats.readingHistoryBits));
@@ -79,7 +83,8 @@ void addRecords(const BookOrbitHomeModel& model, Figures& figures) {
 
 void addActivity(const BookOrbitHomeModel& model, Figures& figures) {
   const GlobalReadingStats& stats = *model.data.stats;
-  snprintf(figures.add(tr(STR_HOME_SESSIONS)), 16, "%lu", static_cast<unsigned long>(stats.totalSessions));
+  snprintf(figures.add(I18N.isSingular(stats.totalSessions) ? tr(STR_HOME_SESSION) : tr(STR_HOME_SESSIONS)), 16, "%lu",
+           static_cast<unsigned long>(stats.totalSessions));
   char* perSession = figures.add(tr(STR_HOME_PER_SESSION));
   OrbitInkFormat::durationSeconds(stats.totalSessions > 0 ? stats.totalReadingSeconds / stats.totalSessions : 0,
                                   perSession, 16);
