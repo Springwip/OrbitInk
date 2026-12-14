@@ -193,9 +193,12 @@ jobs:
           python3 test/integration/seed/seed.py
 
       - name: Run the scenarios
+        id: scenarios
         run: python3 test/integration/harness/run_scenarios.py
 
       - name: Run the sync smoke tests
+        # A red scenario must not hide the smoke results that follow it.
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # The four sync contracts, on the simulator built above: KOReader progress, stats and
         # clippings uploads (local fixture servers), KOReader Sync settings, plugin delivery.
         run: |
@@ -213,24 +216,29 @@ jobs:
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
 
       - name: Run the What's New smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # The notes show once over Home, open again from Settings, and page by touch.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --release-notes
 
       - name: Run the main simulator smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # The broad app-flow tripwire: Home, reader, menus, Files, Library, settings.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build
 
       - name: Run the file selection smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Multi-select in Files: a folder of books moves with its reading data, a hidden
         # file stays out, Delete asks first.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-selection
 
       - name: Run the frontlight time picker smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Keypad entry in 24-hour mode (the default: 2 then 0 is 20, 25 is refused, no AM/PM
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-picker
 
       - name: Run the hyphenation pack smoke tests
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Install/remove reboots, then the signed online catalog against a local mock
         # (built-in English and French rows stay inert), and an empty catalog.
         run: |
@@ -239,6 +247,7 @@ jobs:
           python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads --asset-empty-catalog
 
       - name: Run the feature smoke modes
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Each mode that runs alone with the built-in fixtures. Modes that need
         # font fixtures, and the ones still red, are listed in docs/development/smoke-modes.md.
         run: |
@@ -260,15 +269,18 @@ jobs:
           done
 
       - name: Run the cover and overlay smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # GIF covers and thumbnails, cover overlays, and the Even cover converted before the
         # panel reported its gray levels removed once the tagged copy exists.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env eego-a4-simulator
 
       - name: Test the USB companion handler
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
 
       - name: Install Playwright for the web portal tests
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # test_web_epub_repair.cjs and test_web_feedback.cjs drive the portal pages in
         # headless Chromium. A pinned Playwright, outside the repository, found by NODE_PATH.
         run: |
@@ -277,6 +289,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
 
       - name: Run the script regression tests
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Production functions compiled against small fakes (USB transfer, relay, restart
         # and drive storage, clipping matcher, per-book settings, reader statistics across
         # restarts, framebuffer loans, WebDAV GET, TLS fragment and wolfSSL patches), then checks
