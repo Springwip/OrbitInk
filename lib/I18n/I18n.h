@@ -26,11 +26,15 @@ class I18n {
 
    private:
     const LangStrings* previous_;
+    int previousLanguage_;
     LangStrings strings_;
   };
   const char* operator[](StrId id) const { return get(id); }
   // True when the active language has its own text for id (English always does).
   bool hasTranslation(StrId id) const;
+  // Whether a count takes the singular noun: French puts 0 and 1 in the singular, English
+  // only 1 ("0 livre", "0 books").
+  bool isSingular(long count) const;
   // Called once before activities/rendering start.
   void begin(const char* preferredCode);
   Language getLanguage() const { return language_; }

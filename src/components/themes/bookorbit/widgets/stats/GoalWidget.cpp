@@ -101,8 +101,13 @@ void drawGoalCard(const BookOrbitHomePageContext& context, const Rect& card) {
   char count[40];
   char percent[8] = "";
   if (hasGoal) {
-    snprintf(count, sizeof(count), tr(STR_HOME_GOAL_COUNT_FORMAT), static_cast<long>(model.reading.goalCompleted),
-             snapshot->goalBooks);
+    if (I18N.isSingular(snapshot->goalBooks)) {
+      snprintf(count, sizeof(count), tr(STR_HOME_GOAL_COUNT_ONE_FORMAT),
+               static_cast<long>(model.reading.goalCompleted));
+    } else {
+      snprintf(count, sizeof(count), tr(STR_HOME_GOAL_COUNT_FORMAT), static_cast<long>(model.reading.goalCompleted),
+               snapshot->goalBooks);
+    }
     const long done = std::max(0L, static_cast<long>(model.reading.goalCompleted));
     snprintf(percent, sizeof(percent), "%ld%%", std::min(999L, done * 100 / snapshot->goalBooks));
   } else {
@@ -157,7 +162,11 @@ void GoalWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   char value[12];
   snprintf(value, sizeof(value), "%ld", static_cast<long>(completed));
   char unit[32];
-  snprintf(unit, sizeof(unit), tr(STR_HOME_OF_BOOKS_FORMAT), static_cast<unsigned>(goal));
+  if (I18N.isSingular(goal)) {
+    snprintf(unit, sizeof(unit), "%s", tr(STR_HOME_OF_ONE_BOOK));
+  } else {
+    snprintf(unit, sizeof(unit), tr(STR_HOME_OF_BOOKS_FORMAT), static_cast<unsigned>(goal));
+  }
   tiles.drawBigValue(tile, value, unit);
   float yearFraction = 0.0f;
   uint32_t paceBooks = 0;

@@ -240,7 +240,7 @@ void BookOrbitHomeTiles::drawMetricColumns(const Rect& tile, const int valueY, c
 }
 
 const char* BookOrbitHomeTiles::booksUnit(const long count) {
-  return count == 1 ? tr(STR_HOME_BOOK) : tr(STR_HOME_BOOKS);
+  return I18N.isSingular(count) ? tr(STR_HOME_BOOK) : tr(STR_HOME_BOOKS);
 }
 
 void BookOrbitHomeTiles::drawCover(const RecentBook& book, const Rect& slot, const bool onBlack) const {

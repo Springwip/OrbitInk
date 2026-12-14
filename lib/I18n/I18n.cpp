@@ -10,6 +10,7 @@ constexpr size_t KEY_COUNT = static_cast<size_t>(StrId::_COUNT);
 const char* english(uint16_t id) { return i18n_strings::STRINGS_EN_DATA + i18n_strings::OFFSETS_EN[id]; }
 // Per task, so a web handler's language never leaks into the render task's text.
 thread_local const LangStrings* taskLanguage = nullptr;
+thread_local int taskLanguageId = -1;  // the pinned Language, -1 without a ScopedLanguage
 const char* lookup(const LangStrings& strings, size_t index) {
   const uint16_t offset = strings.offsets[index];
   // Reserve one offset for English fallback; localized blobs may use the other 16 bits.
@@ -19,10 +20,16 @@ const char* lookup(const LangStrings& strings, size_t index) {
 
 I18n::I18n() { selectBuiltin(Language::EN); }
 I18n::ScopedLanguage::ScopedLanguage(Language language)
-    : previous_(taskLanguage), strings_(getLanguageStrings(isLanguageBuiltIn(language) ? language : Language::EN)) {
+    : previous_(taskLanguage),
+      previousLanguage_(taskLanguageId),
+      strings_(getLanguageStrings(isLanguageBuiltIn(language) ? language : Language::EN)) {
   taskLanguage = &strings_;
+  taskLanguageId = static_cast<int>(isLanguageBuiltIn(language) ? language : Language::EN);
 }
-I18n::ScopedLanguage::~ScopedLanguage() { taskLanguage = previous_; }
+I18n::ScopedLanguage::~ScopedLanguage() {
+  taskLanguage = previous_;
+  taskLanguageId = previousLanguage_;
+}
 void I18n::selectBuiltin(Language language) {
   if (!isLanguageBuiltIn(language)) language = Language::EN;
   language_ = language;
@@ -37,6 +44,13 @@ const char* I18n::get(StrId id) const {
   if (index >= KEY_COUNT) return "???";
   return lookup(taskLanguage ? *taskLanguage : builtin_, index);
 }
+bool I18n::isSingular(const long count) const {
+  // The language tr() answers in on this task: a ScopedLanguage's, else the device's.
+  const Language active = taskLanguageId >= 0 ? static_cast<Language>(taskLanguageId) : language_;
+  if (active == Language::FR) return count >= -1 && count <= 1;
+  return count == 1 || count == -1;
+}
+
 bool I18n::hasTranslation(StrId id) const {
   const size_t index = static_cast<size_t>(id);
   if (index >= KEY_COUNT) return false;

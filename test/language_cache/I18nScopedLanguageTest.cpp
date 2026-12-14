@@ -31,5 +31,17 @@ int main() {
     assert(std::strcmp(I18N.getCode(), "EN") == 0);  // device language untouched
   }
   assert(english == tr(STR_SETTINGS_TITLE));
+
+  // Singular nouns follow the language tr() answers in: French puts 0 and 1 in the
+  // singular ("0 livre"), English only 1 ("0 books").
+  assert(I18N.isSingular(1) && !I18N.isSingular(0) && !I18N.isSingular(2));
+  {
+    I18n::ScopedLanguage french(Language::FR);
+    assert(I18N.isSingular(1) && I18N.isSingular(0) && !I18N.isSingular(2));
+    bool otherTask = true;
+    std::thread([&otherTask] { otherTask = I18N.isSingular(0); }).join();
+    assert(!otherTask);  // other tasks keep the device language
+  }
+  assert(!I18N.isSingular(0));
   return 0;
 }

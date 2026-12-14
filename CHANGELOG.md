@@ -104,8 +104,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
-- Home's Catalog, On card and BookOrbit tiles read "1 book" and "1 collection" instead of
-  "1 books" and "1 collections".
+- Counts of books read right for 0, 1 and many: the Catalog, On card, BookOrbit and Goal
+  tiles say "1 book" (and "0 livre" in French), the Catalog tile "1 collection", and the
+  "download missing" summaries and the Diagnostics sync queue use labels such as
+  "Downloaded: 1 of 1".
 - BookOrbit Home's Recently added, Want to Read, collection and SmartScope shelves show a cover
   changed on the server: their cover files carry the book's update date, as the other
   covers did.
