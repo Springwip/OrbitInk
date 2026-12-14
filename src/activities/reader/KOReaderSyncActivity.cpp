@@ -85,7 +85,7 @@ void wifiOff() {
 }
 }  // namespace
 
-void KOReaderSyncActivity::ensureEpubLoaded() {
+void KOReaderSyncActivity::ensureEpubLoaded(const bool allowBuild) {
   if (!epub) {
     epub = makeUniqueNoThrow<Epub>(epubPath, "/.crosspoint");
     if (!epub) {
@@ -93,8 +93,10 @@ void KOReaderSyncActivity::ensureEpubLoaded() {
       return;
     }
     epub->setupCacheDir();
-    // Bulk fallback runs offline and may rebuild metadata missing after a book move.
-    if (!epub->load(folderSync, true, Epub::XLocationLoadMode::Immediate, true)) {
+    // Bulk fallback runs offline and may rebuild metadata missing after a book move. A single
+    // book builds it only before Wi-Fi (allowBuild): a book never opened, synced from the file
+    // browser, has no cache yet, and parsing must not compete with the radio for heap.
+    if (!epub->load(folderSync || allowBuild, true, Epub::XLocationLoadMode::Immediate, true)) {
       LOG_ERR("KOSync", "Failed to load epub for progress mapping");
       epub.reset();
       return;
@@ -104,10 +106,10 @@ void KOReaderSyncActivity::ensureEpubLoaded() {
   }
 }
 
-bool KOReaderSyncActivity::ensureLocalProgressLoaded() {
+bool KOReaderSyncActivity::ensureLocalProgressLoaded(const bool allowBuild) {
   if (!localProgressDeferred) return localProgress.valid;
 
-  ensureEpubLoaded();
+  ensureEpubLoaded(allowBuild);
   if (!epub) return false;
 
   EpubReaderUtils::Progress progress;
@@ -921,7 +923,7 @@ void KOReaderSyncActivity::onEnter() {
       return;
     }
     LOG_INF("KOSync", "local mapping before WiFi free=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    const bool loaded = ensureLocalProgressLoaded();
+    const bool loaded = ensureLocalProgressLoaded(true);
     epub.reset();
     if (!loaded && !localPositionUnavailable) {
       LOG_ERR("KOSync", "Cannot resolve saved position before WiFi");

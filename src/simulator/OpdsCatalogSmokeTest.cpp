@@ -174,6 +174,10 @@ struct OpdsCatalogSmokeTest {
           require(found, "filename toggle touch target missing");
           const int x = hit.rect.x + hit.rect.width / 2;
           const int y = hit.rect.y + hit.rect.height / 2;
+          // onEnter() queued its own repaint: the editor ignores touch while one is drawing
+          // (uiReady), so a loaded run could press during it and lose the tap. Wait for it.
+          for (int wait = 0; wait < 400 && !editor->uiReady.load(); ++wait) delay(5);
+          require(editor->uiReady.load(), "settings editor never finished drawing");
           mappedInputManager.simulatorInjectTouchDown(x, y);
           editor->loop();
           mappedInputManager.simulatorClearInputFrame();
@@ -199,6 +203,11 @@ struct OpdsCatalogSmokeTest {
             for (int i = 0; i < 6; ++i) {
               mappedInputManager.simulatorInjectPress(MappedInputManager::Button::Down);
               editor->loop();
+              mappedInputManager.simulatorClearInputFrame();
+              // Let go of the button. A press never released stays held, and a later
+              // screen (the catalog browser) read it as a long press of Next once the
+              // run was slow enough: "browsing position lost" under load.
+              mappedInputManager.simulatorInjectRelease(MappedInputManager::Button::Down);
               mappedInputManager.simulatorClearInputFrame();
               render();
             }

@@ -19,8 +19,9 @@ main smoke and these modes:
   `dictionary-paging`, `gesture-shortcuts`, `ruled-lines`, `text-darkness`,
   `font-recovery`, `reader-top-drawer`, `frontlight-sync`, `frontlight-layout`,
   `support-export`, `bookmarks`, `clipping-metadata`, `about`, `interval-layout`,
-  `menu-orientation`, `home-swipe`, `home-themes`, and `file-browser-sync-return` with
-  `--context-menu-sync-return file-browser` and `library`.
+  `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
+  `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
+  never opened) and `--context-menu-sync-return file-browser` and `library`.
 - A4 only: `touch-availability`, `status-bar-feature`.
 
 ## Not run by the CI
@@ -30,10 +31,8 @@ main smoke and these modes:
 | `screen-calibration` | both | Red on purpose: the OrbitInk status band ignores a vertical calibration over about 12 px (known limit of beta.2, fixed in beta.3). |
 | `clipping-selection` | both | Red: the saved highlight is not counted once at the end of the selection flow. Under investigation. |
 | `dictionary-dictzip` | both | Red: after the lookup history, the Go to Percent step finds the lookup history screen instead of the reader drawer. Under investigation. |
-| `file-browser-sync-return` (drawer route, no option) | both | Red: Sync Book on an EPUB never opened ends on "Sync failed" before Wi-Fi (the KOReader sync cannot load the book without its cache). Under investigation. |
 | `settings-back` | A4 | Red: the back zone check fails for one theme and orientation. Under investigation. |
 | `touch-availability`, `settings-back` | Metalio | The script only accepts these modes on the A4 profile. |
 | `status-bar-feature` | Metalio | Red: the global metric enlargement is smaller than the measured font lane. Under investigation. |
-| `opds-catalog` | both | Unstable on the A4 ("toggle did not switch off" in 3 runs out of 6) and red on the Metalio (browsing position lost). Under investigation. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |
 | `asset-snapshot`, `filename-font-*`, `*-captures` | both | Capture and fixture options, not checks of their own. |

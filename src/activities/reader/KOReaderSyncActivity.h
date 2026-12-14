@@ -174,8 +174,8 @@ class KOReaderSyncActivity final : public Activity {
   bool smartSyncEnabled() const;
   void markAutoReturn();
   void completeAlreadySynced();
-  void ensureEpubLoaded();
-  bool ensureLocalProgressLoaded();
+  void ensureEpubLoaded(bool allowBuild = false);
+  bool ensureLocalProgressLoaded(bool allowBuild = false);
   void saveProgressAndReturn(const CrossPointPosition& position);
   void returnToSource();
   // Bulk sync only: Skip book keeps the batch going, Exit stops all of it.
