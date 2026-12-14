@@ -3363,6 +3363,9 @@ class SimulatorSmokeTest {
       old["longPressButtonBehavior"] = legacyMode;
       old["pageTurnGesture"] = C::SWIPE_ONLY;
       old["previousPageGesture"] = C::INVERTED_TAP;
+      // An upstream CrossInk file: the side-button keys tell it from this fork's unversioned
+      // files, whose 33 (LIBRARY here) was BookOrbit Sync and is carried over.
+      old["sideButtonUpShort"] = original["sideButtonUpShort"];
       smokeFromJson(old.as<JsonVariantConst>());
       const uint8_t left = legacyMode == C::CHAPTER_SKIP         ? C::SIDE_PREVIOUS_CHAPTER
                            : legacyMode == C::FONT_SIZE_CHANGE   ? C::SIDE_DECREASE_FONT
@@ -6912,6 +6915,8 @@ class SimulatorSmokeTest {
       APP_STATE.openEpubPath = bookPath;
       if (!APP_STATE.saveToFile()) fail("Cannot save browser sync book path");
       KOREADER_STORE.setCredentials("smoke", "smoke");
+      // This fork has no default KOReader server: without one, Sync Book opens its settings.
+      KOREADER_STORE.setServerUrl("http://kosync.invalid");
       if (!KOREADER_STORE.saveToFile()) fail("Cannot save browser sync credentials");
       if (fromLibrary) {
         RECENT_BOOKS.addOrUpdateBook(bookPath, "Sync EPUB", "", "");
@@ -6991,8 +6996,10 @@ class SimulatorSmokeTest {
                      touchRelease(width / 2, height / 4),
                      render("Browser sync drawer opened", 4),
                      {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0},
-                     render("Browser sync choices opened", 4),
-                     press(MappedInputManager::Button::Confirm)};
+                     render("Browser sync choices opened", 4)};
+      // BookOrbit Sync leads the list; the KOReader credentials above serve Sync Book, next.
+      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+      inputScript.push_back(press(MappedInputManager::Button::Confirm));
       scriptIndex = 0;
       return;
     }
@@ -7003,7 +7010,12 @@ class SimulatorSmokeTest {
       return;
     }
     if (std::string_view(phase) == "network") {
-      if (!activityManager.isCurrentActivityNamed("WifiSelection")) fail("Expected Wi-Fi selection after reboot");
+      if (!activityManager.isCurrentActivityNamed("WifiSelection")) {
+        // KOReader sync enters first and opens Wi-Fi selection on its next step.
+        static int syncTicks = 0;
+        if (activityManager.isCurrentActivityNamed("KOReaderSync") && ++syncTicks < 100) return;
+        fail("Expected Wi-Fi selection after reboot");
+      }
       const auto expectedOrigin = fromLibrary ? PendingOverlayOrigin::Library : PendingOverlayOrigin::FileBrowser;
       if (APP_STATE.pendingOverlayResume.origin != expectedOrigin ||
           (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
