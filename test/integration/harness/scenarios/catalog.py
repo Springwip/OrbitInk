@@ -55,6 +55,24 @@ def scenario_catalog_collections_browse() -> None:
         assert listed == expected, f"collection books mismatch: {listed} != {expected}"
 
 
+def scenario_catalog_without_account_opens_setup() -> None:
+    """Without a BookOrbit account the catalog says so and its button opens the BookOrbit
+    settings, instead of an offline screen whose Retry could never succeed. Nothing is
+    fetched: no Wi-Fi, no listing."""
+    manifest, _ = load_seed()
+
+    with sd_card(manifest) as fs:
+        fs.update_bookorbit(username="", password_obf="", serverUrl="")
+        # drawEmptyState()'s button: 76 px tall, 456 px down on the A4.
+        script = ";".join([*TO_CATALOG, "11000:TAP:275,494", "14000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+
+        assert "No account: opening the BookOrbit settings" in output, \
+            "the catalog's button did not open the BookOrbit settings"
+        assert "Listing page" not in output and not fs.list_caches(), \
+            "the catalog fetched without an account"
+
+
 def scenario_catalog_empty_listing_back() -> None:
     """An empty listing (a collection with no books) shows the no-entries error,
     and Back must climb out of it — the regression had the error screen's Back

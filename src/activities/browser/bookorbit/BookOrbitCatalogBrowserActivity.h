@@ -246,6 +246,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // Session: Wi-Fi, how it starts and how it ends.
   void checkAndConnectWifi();
   void launchWifiSelection();
+  void openAccountSetup();
   void onWifiSelectionComplete(bool connected);
   void restoreFromResume(BookOrbitDownloadResume& resume);
   void leaveCatalog();

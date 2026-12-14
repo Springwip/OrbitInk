@@ -29,6 +29,7 @@
 #include "activities/home/BookActions.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
+#include "activities/settings/BookOrbitSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CompactHeader.h"
@@ -204,6 +205,24 @@ void BookOrbitCatalogBrowserActivity::checkAndConnectWifi() {
     return;
   }
   launchWifiSelection();
+}
+
+void BookOrbitCatalogBrowserActivity::openAccountSetup() {
+  // Back from the BookOrbit settings with an account starts the catalog as a fresh entry does.
+  LOG_INF("BookOrbit", "No account: opening the BookOrbit settings");
+  startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput),
+                         [this](const ActivityResult&) {
+                           SETTINGS.saveToFile();
+                           if (!BOOKORBIT_STORE.hasCredentials()) {
+                             requestUpdate();
+                             return;
+                           }
+                           LOG_INF("BookOrbit", "Account set up: loading the catalog");
+                           errorMessage.clear();
+                           state = BrowserState::CHECK_WIFI;
+                           requestUpdate();
+                           checkAndConnectWifi();
+                         });
 }
 
 void BookOrbitCatalogBrowserActivity::launchWifiSelection() {

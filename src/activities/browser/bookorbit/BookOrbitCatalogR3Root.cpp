@@ -266,7 +266,11 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(72), search.y, r3Span(72, 446), search.height}, r3(186),
                        tr(STR_BOOKORBIT_SEARCH_HINT), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
 
-  if (state == BrowserState::ERROR) {
+  if (state == BrowserState::ERROR && !BOOKORBIT_STORE.hasCredentials()) {
+    // No account yet: say so and open the BookOrbit settings, rather than an offline retry.
+    OrbitInkUi::drawEmptyState(renderer, r3(266), ORBITINK_LARGE_ICON(catalog), tr(STR_BOOKORBIT_NOT_SET_UP),
+                               tr(STR_BOOKORBIT_SETUP_EXPLAIN), tr(STR_BOOKORBIT_SET_UP_ACCOUNT));
+  } else if (state == BrowserState::ERROR) {
     // R3 03-catalog-offline: the failure under the search field, with a retry. A bad reply
     // keeps its own explanation, which says what to check.
     const char* explanation =
@@ -423,6 +427,10 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
       requestUpdate();
       return;
     case R3Action::Retry:
+      if (!BOOKORBIT_STORE.hasCredentials()) {
+        openAccountSetup();
+        return;
+      }
       showLoadingBeforeFetch();
       loadRoot(/*allowNetwork=*/true);
       return;
