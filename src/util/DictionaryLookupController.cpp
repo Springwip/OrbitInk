@@ -17,6 +17,8 @@
 #include "MappedInputManager.h"
 #include "Memory.h"
 #include "MemoryBudget.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -102,7 +104,7 @@ void DictionaryLookupController::startLookupAsSuggestion(const std::string& word
 
 void DictionaryLookupController::setNotFound() {
   state = LookupState::NotFound;
-  if (mappedInput.hasTouch()) {
+  if (mappedInput.hasTouch() && !r3NotFoundApplies()) {
     altFormUiReady = false;
     applySharedUiTheme(altFormUiApp, altFormUiTarget);
     if (allowCreateClipping_) {
@@ -211,6 +213,13 @@ DictionaryLookupController::LookupEvent DictionaryLookupController::handleInput(
     return LookupEvent::None;
   }
 
+  if (state == LookupState::NotFound && r3NotFoundApplies()) {
+    const LookupEvent tapped = handleR3NotFoundTap();
+    if (tapped != LookupEvent::None) {
+      state = LookupState::Idle;
+      return tapped;
+    }
+  }
   if (state == LookupState::NotFound || state == LookupState::ReadError) {
     freeink::ui::ActionId touchAction = freeink::ui::NO_ACTION;
     const bool headerTapped = state == LookupState::NotFound && TouchHeaderBackButton::wasTapped(mappedInput, renderer);
@@ -361,6 +370,11 @@ bool DictionaryLookupController::render() {
       GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
     renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+    return true;
+  }
+
+  if (state == LookupState::NotFound && r3NotFoundApplies()) {
+    renderR3NotFound();
     return true;
   }
 
@@ -620,4 +634,70 @@ bool DictionaryLookupController::shouldShowPopup() {
     csptEntryCountCached = Dictionary::readCsptEntryCount(cachePath.c_str());
   }
   return csptEntryCountCached == 0 || csptEntryCountCached > AUTO_POPUP_CSPT_ENTRY_THRESHOLD;
+}
+
+// R3 06-dictionary geometry (A4 reference pixels, see DictionaryDefinitionR3.cpp): header,
+// headword baseline 231, rule 262, text from 326, buttons 246 x 76 at 100 px above the
+// bottom edge. Change source stays on the right, where the definition screen has it.
+namespace {
+using namespace OrbitInkTokens;
+constexpr int kR3HeadwordBaseline = 231;
+constexpr int kR3RuleTop = 262;
+constexpr int kR3BodyTop = 326;
+constexpr int kR3ButtonsTop = 668;
+
+Rect r3NotFoundBackRect() { return Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}; }
+
+Rect r3NotFoundButton(const GfxRenderer& renderer, const bool right) {
+  const int top = renderer.getScreenHeight() - (r3(768) - r3(kR3ButtonsTop));
+  return right ? Rect{r3(282), top, r3Span(282, 246), r3Span(kR3ButtonsTop, 76)}
+               : Rect{r3(24), top, r3Span(24, 246), r3Span(kR3ButtonsTop, 76)};
+}
+
+bool r3Inside(const Rect& r, const int x, const int y) {
+  return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+}  // namespace
+
+bool DictionaryLookupController::r3NotFoundApplies() const {
+  return mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome() &&
+         renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
+}
+
+void DictionaryLookupController::renderR3NotFound() {
+  renderer.clearScreen();
+  const int screenWidth = renderer.getScreenWidth();
+  OrbitInkUi::drawStatusBand(renderer);
+  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID,
+                       Rect{r3(104), kTitleTop, screenWidth - kMargin - r3(104), kTitleHeight}, r3(91),
+                       tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+
+  // The looked-up word as the headword, in the display font when it fits.
+  const int width = screenWidth - 2 * kMargin;
+  const int wordFont = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, lookupWord.c_str(), width);
+  const std::string word = renderer.truncatedText(wordFont, lookupWord.c_str(), width, EpdFontFamily::BOLD);
+  renderer.drawText(wordFont, kMargin, r3(kR3HeadwordBaseline) - renderer.getFontAscenderSize(wordFont), word.c_str(),
+                    true, EpdFontFamily::BOLD);
+  OrbitInkUi::drawRule(renderer, kMargin, r3(kR3RuleTop), width);
+  const Rect left = r3NotFoundButton(renderer, false);
+  const int lineStep = renderer.getLineHeight(UI_12_FONT_ID);
+  const int bodyHeight = std::max(lineStep, left.y - r3(kR3BodyTop) - r3(16));
+  OrbitInkUi::drawWrapped(renderer, UI_12_FONT_ID, Rect{kMargin, r3(kR3BodyTop), width, bodyHeight},
+                          r3(kR3BodyTop) + renderer.getFontAscenderSize(UI_12_FONT_ID), lineStep, tr(STR_DICT_NO_ENTRY),
+                          std::max(1, bodyHeight / lineStep));
+
+  if (allowCreateClipping_) OrbitInkUi::drawButton(renderer, left, tr(STR_SAVE_CLIPPING), false);
+  OrbitInkUi::drawButton(renderer, r3NotFoundButton(renderer, true), tr(STR_DICT_R3_CHANGE_SOURCE), false);
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+DictionaryLookupController::LookupEvent DictionaryLookupController::handleR3NotFoundTap() {
+  int x = 0;
+  int y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return LookupEvent::None;
+  if (r3Inside(r3NotFoundBackRect(), x, y)) return LookupEvent::NotFoundDismissedBack;
+  if (r3Inside(r3NotFoundButton(renderer, true), x, y)) return LookupEvent::SwitchDictionary;
+  if (allowCreateClipping_ && r3Inside(r3NotFoundButton(renderer, false), x, y)) return LookupEvent::CreateClipping;
+  return LookupEvent::None;
 }

@@ -138,6 +138,12 @@ class DictionaryLookupController {
   static constexpr freeink::ui::ActionId ACTION_SWITCH_DICTIONARY = 4;
 
   static void altFormPromptScreen(AltFormUiApp::ScreenType& screen, void* user);
+  // R3 06-dictionary look for "not found" on the BookOrbit theme's touch portrait screen:
+  // the definition screen's header, headword and two bottom buttons (Change source,
+  // Create clipping) instead of the legacy title and outlined buttons.
+  bool r3NotFoundApplies() const;
+  void renderR3NotFound();
+  LookupEvent handleR3NotFoundTap();
   void buildAltFormPromptScreen(AltFormUiApp::ScreenType& screen);
 
   GfxRenderer& renderer;

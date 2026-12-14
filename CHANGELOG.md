@@ -56,6 +56,11 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- On the OrbitInk theme with touch, a word the dictionary does not have opens the same full
+  screen as a definition: the word, "This word is not in the dictionary.", **Create clipping**
+  and **Change source**, the back arrow to return to the page. Before, it kept the old
+  pop-up style.
+
 - The diagnostics journal now records each time a book's whole cache is cleared, its index
   (book.bin) is missing and rebuilt or found unreadable, and its cover thumbnail is built, with
   the book's path. A failed progress mapping during a BookOrbit sync also says why the book did
