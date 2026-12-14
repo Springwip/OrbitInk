@@ -14,6 +14,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class NearbyBookTransferActivity final : public Activity {
  public:
@@ -29,6 +30,8 @@ class NearbyBookTransferActivity final : public Activity {
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return true; }
   bool skipLoopDelay() override;
+
+  friend struct ListFocusSmokeTest;
 
  private:
   enum class State : uint8_t {
@@ -73,6 +76,7 @@ class NearbyBookTransferActivity final : public Activity {
   std::array<Peer, MAX_PEERS> peers_{};
   uint8_t peerCount_ = 0;
   int selectedIndex_ = 0;
+  ListFocus listFocus_;
   std::array<uint8_t, freeink::nearby::MAC_BYTES> peerMac_{};
 
   HalFile sourceFile_;

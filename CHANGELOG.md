@@ -129,6 +129,11 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Unavailable rows in OrbitInk lists have a regular-weight label among the bold ones, so
   they no longer look tappable. On the KOReader Sync page and in the Settings and Controls
   lists, the buttons skip them and taps on them are ignored.
+- Calibre wireless transfer has the back arrow of the other transfer screens, its
+  instructions in the body size, in plain French ("Installez le plugin…", « Envoyer vers
+  l'appareil ») and says it is waiting for a book instead of leaving Status empty.
+- Receiving a file from a nearby reader, opened with a finger, no longer frames "Start
+  receiving": the first button press only shows the focus, as in the other lists.
 
 #### Fixed
 

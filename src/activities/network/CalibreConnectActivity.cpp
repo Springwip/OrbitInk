@@ -12,6 +12,7 @@
 #include "SilentRestart.h"
 #include "WifiSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 
@@ -112,7 +113,8 @@ void CalibreConnectActivity::stopWebServer() {
 }
 
 void CalibreConnectActivity::loop() {
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
+  if (mappedInput.wasPressed(MappedInputManager::Button::Back) || mappedInput.wasHomeGesture() ||
+      (mappedInput.hasTouchHardware() && TouchHeaderBackButton::wasTapped(mappedInput, renderer))) {
     exitRequested = true;
   }
 
@@ -175,7 +177,12 @@ void CalibreConnectActivity::render(RenderLock&&) {
 
   renderer.clearScreen();
 
-  CompactHeader::drawTitle(renderer, tr(STR_CALIBRE_WIRELESS));
+  // The back arrow of every other transfer screen (CrossPointWebServerActivity::renderHeader).
+  if (mappedInput.hasTouchHardware()) {
+    TouchHeaderBackButton::drawCompact(renderer, tr(STR_CALIBRE_WIRELESS));
+  } else {
+    CompactHeader::drawTitle(renderer, tr(STR_CALIBRE_WIRELESS));
+  }
   const auto height = renderer.getLineHeight(UI_10_FONT_ID);
   const auto top = safe.y + (pageHeight - height) / 2;
 
@@ -191,7 +198,7 @@ void CalibreConnectActivity::render(RenderLock&&) {
     // screens. Sharing one subheader row forces one of them to be truncated.
     const std::string ipLabel = std::string(tr(STR_IP_ADDRESS_PREFIX)) + connectedIP;
     const int ipTop = subHeaderTop + metrics.tabBarHeight + metrics.verticalSpacing;
-    renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, ipTop, ipLabel.c_str());
+    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, ipTop, ipLabel.c_str());
 
     int y = ipTop + height + metrics.verticalSpacing * 3;
     const auto heightText12 = renderer.getTextHeight(UI_12_FONT_ID);
@@ -199,11 +206,11 @@ void CalibreConnectActivity::render(RenderLock&&) {
                       EpdFontFamily::BOLD);
     y += heightText12 + metrics.verticalSpacing * 2;
 
-    renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y, tr(STR_CALIBRE_INSTRUCTION_1));
-    renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y + height, tr(STR_CALIBRE_INSTRUCTION_2));
-    renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y + height * 2,
+    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y, tr(STR_CALIBRE_INSTRUCTION_1));
+    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y + height, tr(STR_CALIBRE_INSTRUCTION_2));
+    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y + height * 2,
                       tr(STR_CALIBRE_INSTRUCTION_3));
-    renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y + height * 3,
+    renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y + height * 3,
                       tr(STR_CALIBRE_INSTRUCTION_4));
 
     y += height * 3 + metrics.verticalSpacing * 4;
@@ -216,10 +223,10 @@ void CalibreConnectActivity::render(RenderLock&&) {
       std::string label = tr(STR_CALIBRE_RECEIVING);
       if (!progress.filename.empty()) {
         label += std::string(tr(STR_LABEL_COLON)) + " " + progress.filename;
-        label = renderer.truncatedText(SMALL_FONT_ID, label.c_str(), pageWidth - metrics.contentSidePadding * 2,
+        label = renderer.truncatedText(UI_10_FONT_ID, label.c_str(), pageWidth - metrics.contentSidePadding * 2,
                                        EpdFontFamily::REGULAR);
       }
-      renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y, label.c_str());
+      renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y, label.c_str());
       GUI.drawProgressBar(renderer,
                           Rect{safe.x + metrics.contentSidePadding, y + height + metrics.verticalSpacing,
                                pageWidth - metrics.contentSidePadding * 2, metrics.progressBarHeight},
@@ -229,9 +236,12 @@ void CalibreConnectActivity::render(RenderLock&&) {
 
     if (!showUploadProgress && lastCompleteAt > 0 && (millis() - lastCompleteAt) < 6000) {
       std::string msg = std::string(tr(STR_CALIBRE_RECEIVED)) + lastCompleteName;
-      msg = renderer.truncatedText(SMALL_FONT_ID, msg.c_str(), pageWidth - metrics.contentSidePadding * 2,
+      msg = renderer.truncatedText(UI_10_FONT_ID, msg.c_str(), pageWidth - metrics.contentSidePadding * 2,
                                    EpdFontFamily::REGULAR);
-      renderer.drawText(SMALL_FONT_ID, safe.x + metrics.contentSidePadding, y, msg.c_str());
+      renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y, msg.c_str());
+    } else if (!showUploadProgress) {
+      // Nothing received yet: say so instead of leaving the Status heading empty.
+      renderer.drawText(UI_10_FONT_ID, safe.x + metrics.contentSidePadding, y, tr(STR_CALIBRE_WAITING));
     }
 
     const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_EXIT)), "", "", "");
