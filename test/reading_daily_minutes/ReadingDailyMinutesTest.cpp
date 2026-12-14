@@ -27,6 +27,16 @@ uint16_t minutesOn(const uint32_t dayIndex) {
   return reader.minutes(dayIndex);
 }
 
+// The day total in seconds, read from the file's 10 s units: minutes() floors each day on
+// its own, so only the units show that a span split at midnight lost nothing.
+uint32_t secondsOn(const uint32_t dayIndex) {
+  constexpr size_t HEADER_SIZE = 28;
+  const std::vector<uint8_t>* bytes = Storage.bytes(PATH);
+  if (bytes == nullptr || bytes->size() != FILE_SIZE) return 0;
+  const size_t offset = HEADER_SIZE + (dayIndex % ReadingDailyMinutes::DAYS) * 2;
+  return ((*bytes)[offset] | ((*bytes)[offset + 1] << 8)) * 10u;
+}
+
 uint16_t pendingOn(const uint32_t dayIndex) {
   ReadingDailyMinutes::Reader reader;
   return reader.pendingMinutes(dayIndex);
@@ -38,6 +48,17 @@ class ReadingDailyMinutesTest : public testing::Test {
   void SetUp() override {
     Storage.reset();
     halClock.systemClockSet = true;
+    halClock.chipSet = false;
+  }
+
+  static void setChip(const uint16_t year, const uint8_t month, const uint8_t day, const uint8_t hour,
+                      const uint8_t minute) {
+    halClock.chipSet = true;
+    halClock.chipYear = year;
+    halClock.chipMonth = month;
+    halClock.chipDay = day;
+    halClock.chipHour = hour;
+    halClock.chipMinute = minute;
   }
 };
 
@@ -124,14 +145,41 @@ TEST_F(ReadingDailyMinutesTest, AClockCorrectedBackPastTheWindowStartsOver) {
 }
 
 TEST_F(ReadingDailyMinutesTest, WithoutAStartTheSpanEndsNow) {
+  // Clock chip at 00:01: the 120 s just read started at 23:59 the day before.
+  setChip(2026, 10, 20, 0, 1);
+  ReadingDailyMinutes::record(nullptr, 120);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 19)), 1);
+  EXPECT_EQ(minutesOn(dayOf(2026, 10, 20)), 1);
+}
+
+TEST_F(ReadingDailyMinutesTest, WithoutAStartOrAChipTheSystemClockEndsTheSpan) {
+  // Reads the host's real clock, so the split between days depends on when the test runs;
+  // the seconds summed over the days around now do not.
   ReadingStatsDateTime now;
   ASSERT_TRUE(getCurrentLocalReadingStatsDateTimeAnyClock(now));
   ReadingDailyMinutes::record(nullptr, 120);
-  ReadingStatsDate yesterday = now.date;
-  addDaysToReadingStatsDate(yesterday, -1);
-  const int today = minutesOn(readingStatsDayIndex(now.date));
-  const int previous = minutesOn(readingStatsDayIndex(yesterday));
-  EXPECT_EQ(today + previous, 2);
+  const uint32_t today = readingStatsDayIndex(now.date);
+  EXPECT_EQ(secondsOn(today - 1) + secondsOn(today) + secondsOn(today + 1), 120u);
+}
+
+TEST_F(ReadingDailyMinutesTest, EveryStartSecondOfAnHourKeepsTheWholeSpan) {
+  // Every start second of an hour, and of the hour before midnight: the units the span
+  // reaches are kept whatever the hour or day boundaries cut (120 s = 12 units, 61 s = 6).
+  for (const uint8_t hour : {uint8_t{20}, uint8_t{23}}) {
+    for (const uint32_t seconds : {120u, 61u}) {
+      for (uint32_t startSecond = 0; startSecond < 3600; startSecond++) {
+        Storage.reset();
+        auto start = at(2026, 10, 19, hour, static_cast<uint8_t>(startSecond / 60));
+        start.second = static_cast<uint8_t>(startSecond % 60);
+        ReadingDailyMinutes::record(&start, seconds);
+        const uint32_t kept = secondsOn(dayOf(2026, 10, 19)) + secondsOn(dayOf(2026, 10, 20));
+        ASSERT_EQ(kept, seconds / 10 * 10) << "hour " << int(hour) << " start " << startSecond << " span " << seconds;
+        if (hour == 20) {
+          ASSERT_EQ(minutesOn(dayOf(2026, 10, 19)), seconds / 60) << "start " << startSecond << " span " << seconds;
+        }
+      }
+    }
+  }
 }
 
 TEST_F(ReadingDailyMinutesTest, WithoutAnyClockNothingIsRecorded) {
