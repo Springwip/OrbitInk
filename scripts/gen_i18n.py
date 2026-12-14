@@ -194,13 +194,6 @@ def known_languages():
     return json.loads((root / "lib/I18n/languages.json").read_text(encoding="utf-8"))
 
 
-def stable_hash(text):
-    value = 14695981039346656037
-    for byte in text.encode("utf-8"):
-        value = ((value ^ byte) * 1099511628211) & 0xffffffffffffffff
-    return value
-
-
 # Existing printf keys without the preferred _FORMAT suffix.
 FORMAT_KEYS = {
     "STR_NETWORKS_FOUND", "STR_NEARBY_TRANSFER_SIZE", "STR_MOVE_TO_READ_FAILED_BODY",
@@ -510,19 +503,6 @@ def generate_keys_header(
     lines.append("extern const char* const CHARACTER_SETS[];")
     lines.append("")
 
-    lines.extend([
-        "// Stable key metadata used only while installing or opening a language cache.",
-        "struct TranslationKey {",
-        "  uint64_t keyHash;",
-        "  uint64_t englishHash;",
-        "  const char* name;",
-        "  uint16_t id;",
-        "  bool formatted;",
-        "};",
-        "extern const TranslationKey TRANSLATION_KEYS[];",
-        "",
-    ])
-
     # StrId enum
     lines.append("// String IDs")
     lines.append("enum class StrId : uint16_t {")
@@ -609,9 +589,6 @@ def generate_strings_header(
         "",
     ]
 
-    lines.append("extern const char SOURCE_SHA256[];")
-    lines.append("extern const char KEYSET_SHA256[];")
-
     for code in (c for c in languages if builtin is None or c in builtin):
         lines.append(f"extern const char STRINGS_{code}_DATA[];")
         lines.append(f"extern const uint16_t OFFSETS_{code}[];")
@@ -629,8 +606,6 @@ def generate_strings_cpp(
     output_path: str,
     verbose: bool = False,
     builtin: Optional[Set[str]] = None,
-    source_sha256: str = "",
-    keyset_sha256: str = "",
 ) -> None:
     """Generate I18nStrings.cpp."""
     compiled = [c for c in languages if builtin is None or c in builtin]
@@ -670,25 +645,12 @@ def generate_strings_cpp(
     lines.append("};")
     lines.append("")
 
-    keyed = sorted((stable_hash(key), key, i) for i, key in enumerate(string_keys))
-    if len({h for h, _, _ in keyed}) != len(keyed):
-        raise ValueError("Translation key hash collision")
-    lines.append("const TranslationKey TRANSLATION_KEYS[] = {")
-    for key_hash, key, i in keyed:
-        source_hash = stable_hash(translations[key][0])
-        formatted = "true" if key.endswith("_FORMAT") or key in FORMAT_KEYS else "false"
-        lines.append(f'  {{0x{key_hash:016x}ULL, 0x{source_hash:016x}ULL, "{key}", {i}, {formatted}}},')
-    lines.extend(["};", ""])
-
     # Per-language flat string blobs and offset tables.
     # Non-English languages skip strings identical to English; their offset
     # tables use the reserved offset 0xFFFF to select the same key in English.
     # This leaves the other 16-bit offsets available for localized UTF-8 data.
     lines.append("namespace i18n_strings {")
     lines.append("")
-
-    lines.append(f'const char SOURCE_SHA256[] = "{source_sha256}";')
-    lines.append(f'const char KEYSET_SHA256[] = "{keyset_sha256}";')
 
     en_strings = [translations[key][0] for key in string_keys]
     for lang_idx, code in enumerate(languages):
@@ -981,12 +943,6 @@ def main(
                 print(f"    - {key}")
             print()
 
-        source_bytes = (Path(translations_dir) / "english.yaml").read_bytes()
-        source_sha256 = hashlib.sha256(source_bytes).hexdigest()
-        source_keys = [key for key in parse_yaml_file(str(Path(translations_dir) / "english.yaml"))
-                       if key.startswith("STR_")]
-        keyset_sha256 = hashlib.sha256(("\n".join(source_keys) + "\n").encode("utf-8")).hexdigest()
-
         if unused_set and strip_unused:
             string_keys = [k for k in string_keys if k not in unused_set]
             translations = {
@@ -1016,8 +972,6 @@ def main(
             str(out / "I18nStrings.cpp"),
             verbose,
             builtin,
-            source_sha256,
-            keyset_sha256,
         )
 
         print()

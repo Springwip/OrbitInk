@@ -235,6 +235,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Removed
 
+- The translation key table and source hashes that only online interface-language packs
+  used: about 32 KB of flash on the EEGO A4 and 34 KB on the Metalio.
 - Leftovers of the Picco reader that never ran on the EEGO A4 or the Metalio: the app-wide
   touchscreen lock with its recovery override and hint, and the Picco cover tone profile. Two
   simulator checks that nothing could start went with them.
