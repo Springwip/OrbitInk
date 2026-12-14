@@ -1,0 +1,161 @@
+From: Justin Mitchell <justin@jmitch.com>
+Subject: [PATCH] A4: bound the display BUSY waits (backport of freeink-sdk 6143da0)
+
+Backport of Free-Ink/freeink-sdk 6143da0 "Handle missing BUSY signal in display
+waits" (Justin Mitchell, 13/12/2026), without its VCOM measurement part, which
+needs 5fd2c45. Some EEGO A4 units have a floating BUSY input that reads HIGH
+and never asserts, so the unbounded waits could hang the display. Drop this
+patch when the SDK pin reaches 6143da0 (planned for 0.1.0-beta.3).
+
+diff --git a/libs/display/FreeInkDisplay/src/bus/EpdBus.cpp b/libs/display/FreeInkDisplay/src/bus/EpdBus.cpp
+index b99496b..7c2cca1 100644
+--- a/libs/display/FreeInkDisplay/src/bus/EpdBus.cpp
++++ b/libs/display/FreeInkDisplay/src/bus/EpdBus.cpp
+@@ -329,6 +329,39 @@ void EpdBus::createPmLocks() {
+ #endif
+ }
+ 
++EpdBus::WaitResult EpdBus::waitActiveLow(const char* tag, uint16_t missingMs, uint16_t timeoutMs) {
++  const unsigned long start = millis();
++  // An idle HIGH by itself cannot confirm completion. Keep sampling throughout
++  // the fallback interval so even a late assertion must finish before returning.
++  bool asserted = isBusy();
++  while (!asserted && millis() - start < missingMs) {
++    delay(millis() - start < 100 ? 1 : 10);
++    asserted = isBusy();
++  }
++  auto result = asserted ? WaitResult::Complete : WaitResult::Missing;
++  if (asserted) {
++    bool longWait = false;
++    do {
++      busyIdle(longWait, LOW, 10);
++      if (!longWait && millis() - start > BUSY_WAIT_HOOK_THRESHOLD_MS) {
++        longWait = true;
++        if (_busyWaitBeginHook) _busyWaitBeginHook();
++      }
++      if (millis() - start >= timeoutMs && isBusy()) {
++        result = WaitResult::Stuck;
++        break;
++      }
++    } while (isBusy());
++    if (longWait && _busyWaitBeginHook && _busyWaitEndHook) _busyWaitEndHook();
++  }
++  if (tag && Serial) {
++    const char* status = result == WaitResult::Complete ? "complete" :
++                         result == WaitResult::Missing ? "timed (no BUSY)" : "timeout (BUSY low)";
++    Serial.printf("[%lu]   Wait %s: %s (%lu ms)\n", millis(), status, tag, millis() - start);
++  }
++  return result;
++}
++
+ void EpdBus::waitBusy(const char* tag) { waitBusy(_busy, tag); }
+ 
+ void EpdBus::waitBusy(BusyPolarity p, const char* tag) {
+diff --git a/libs/display/FreeInkDisplay/src/bus/EpdBus.h b/libs/display/FreeInkDisplay/src/bus/EpdBus.h
+index 4fd9282..ea50c6d 100644
+--- a/libs/display/FreeInkDisplay/src/bus/EpdBus.h
++++ b/libs/display/FreeInkDisplay/src/bus/EpdBus.h
+@@ -161,6 +161,10 @@ class EpdBus {
+   void waitBusy(const char* tag = nullptr);
+   void waitBusy(BusyPolarity p, const char* tag = nullptr);
+ 
++  // Active-low commands with a known runtime when the BUSY line never asserts.
++  enum class WaitResult : uint8_t { Complete, Missing, Stuck };
++  WaitResult waitActiveLow(const char* tag, uint16_t missingMs, uint16_t timeoutMs);
++
+   // Like waitBusy(), but sleeps the calling task on a BUSY-edge interrupt and
+   // wakes exactly on the completion edge instead of polling every 1 ms. For the
+   // refresh-completion wait: it confirms the waveform is running (short bounded
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+index 607c408..0423a62 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+@@ -28,6 +28,12 @@ constexpr uint8_t CMD_GATE_SOURCE_SETTING = 0x65;
+ constexpr uint8_t CMD_VCOM_DC = 0x82;
+ constexpr uint8_t CMD_TCON = 0xe1;
+ 
++// A floating BUSY input reads HIGH. Allow the whole operation on those units.
++// Bench timings: power 40–60 ms, full waveform 800–880 ms.
++constexpr uint16_t POWER_GUARD_MS = 150;
++constexpr uint16_t REFRESH_GUARD_MS = 1200;
++constexpr uint16_t POWER_TIMEOUT_MS = 1000;
++constexpr uint16_t REFRESH_TIMEOUT_MS = 3000;
+ constexpr uint16_t CONTROLLER_HEIGHT = 600;
+ constexpr uint16_t PADDING_ROWS = 48;
+ static_assert(CONTROLLER_HEIGHT - PADDING_ROWS == 552, "EEGO A4 framebuffer/padding mismatch");
+@@ -50,7 +56,7 @@ void Uc8279cA4Driver::hardwareReset(EpdBus& bus) {
+   // Refreshes leave the rails up: discharge them before reset.
+   if (_screenOn) {
+     bus.cmd(CMD_POWER_OFF);
+-    bus.waitBusy(" A4 power-off");
++    bus.waitActiveLow(" A4 power-off", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+     _screenOn = false;
+   }
+   // EpdBus's generic 2-ms low pulse is too short for this panel.
+@@ -90,7 +96,7 @@ void Uc8279cA4Driver::initController(EpdBus& bus, const Session session) {
+   // Stock seeds the old plane white, then enables panel power.
+   fillControllerRam(bus, CMD_DTM1, 0xff);
+   bus.cmd(CMD_POWER_ON);
+-  bus.waitBusy(" A4 power-on");
++  bus.waitActiveLow(" A4 power-on", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+   _screenOn = true;
+   _grayControllerMode = session != Session::Bw;
+ }
+@@ -98,7 +104,7 @@ void Uc8279cA4Driver::initController(EpdBus& bus, const Session session) {
+ void Uc8279cA4Driver::ensurePowerOn(EpdBus& bus) {
+   if (_screenOn) return;
+   bus.cmd(CMD_POWER_ON);
+-  bus.waitBusy(" A4 power-on");
++  bus.waitActiveLow(" A4 power-on", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+   _screenOn = true;
+ }
+ 
+@@ -224,7 +230,7 @@ void Uc8279cA4Driver::refresh(EpdBus& bus, const uint8_t* bwBaseline, const bool
+       refreshDone = !bus.isBusy();
+     }
+   }
+-  if (!refreshDone) bus.waitBusy(" A4 refresh");
++  if (!refreshDone) bus.waitActiveLow(" A4 refresh", REFRESH_GUARD_MS, REFRESH_TIMEOUT_MS);
+   _lastRefreshMs = millis();
+   // The next differential update diffs against this baseline.
+   if (bwBaseline) writeFrame(bus, CMD_DTM1, bwBaseline);
+@@ -707,7 +714,7 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
+   loadHalfFullLut(bus);
+   fillControllerRam(bus, CMD_DTM2, 0x00);
+   bus.cmd(CMD_DISPLAY_REFRESH);
+-  bus.waitBusy(" A4 refresh");
++  bus.waitActiveLow(" A4 refresh", REFRESH_GUARD_MS, REFRESH_TIMEOUT_MS);
+   refresh(bus);
+ 
+   hardwareReset(bus);
+@@ -721,11 +728,11 @@ void Uc8279cA4Driver::displayGray(EpdBus& bus, const uint8_t* fb, const bool tur
+   loadGrayLut(bus);
+   ensurePowerOn(bus);
+   bus.cmd(CMD_DISPLAY_REFRESH);
+-  bus.waitBusy(" A4 refresh");
++  bus.waitActiveLow(" A4 refresh", REFRESH_GUARD_MS, REFRESH_TIMEOUT_MS);
+   // Stock re-seeds the old plane white before powering off.
+   fillControllerRam(bus, CMD_DTM1, 0xff);
+   bus.cmd(CMD_POWER_OFF);
+-  bus.waitBusy(" A4 power-off");
++  bus.waitActiveLow(" A4 power-off", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+   _screenOn = false;
+   _redriveAfterGray = true;
+ }
+@@ -749,14 +756,14 @@ void Uc8279cA4Driver::controllerIdle(EpdBus& bus) {
+   constexpr unsigned long IDLE_POWER_OFF_MS = 500;
+   if (!_screenOn || _basePending || millis() - _lastRefreshMs < IDLE_POWER_OFF_MS) return;
+   bus.cmd(CMD_POWER_OFF);
+-  bus.waitBusy(" A4 power-off");
++  bus.waitActiveLow(" A4 power-off", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+   _screenOn = false;
+ }
+ 
+ void Uc8279cA4Driver::deepSleep(EpdBus& bus) {
+   if (_screenOn) {
+     bus.cmd(CMD_POWER_OFF);
+-    bus.waitBusy(" A4 power-off");
++    bus.waitActiveLow(" A4 power-off", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+     _screenOn = false;
+   }
+   const uint8_t check = 0xa5;

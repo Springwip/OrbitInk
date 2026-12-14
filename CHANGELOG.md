@@ -104,6 +104,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- EEGO A4: the display no longer waits forever on units whose BUSY line never signals; power
+  and refresh waits are now bounded (backport of FreeInk SDK 6143da0, by Justin Mitchell).
 - A clock that went back to 2000 (a clock chip that lost its time) no longer adds the
   reading time of that day to the minutes kept for a later year, and the BookOrbit Home's
   year window stays inside its data on such a date (from CrossInk BookOrbit, by Alexis

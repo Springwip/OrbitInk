@@ -333,6 +333,11 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
      et une marge haute ou basse au-delà d'environ 12 px n'éloigne pas ces bandes du bord
      (décision du coordinateur du 14/12, 03:40Z ; limite connue en bêta.2). Le smoke
      `--screen-calibration` en est le test d'acceptation et entrera alors en CI ;
+   - la montée du SDK FreeInk jusqu'à 6143da0 au moins, avec test sur l'A4 : calibration du
+     VCOM par médiane de 3 mesures (5fd2c45), noirs maintenus en rafraîchissement rapide
+     (cdc110f), rafraîchissement par fenêtre (25c6c6c). Elle retire le patch local
+     `patches/freeink-sdk/0003-a4-bounded-busy-wait.patch`, le rétroportage de l'attente BUSY
+     bornée de 6143da0 livré en bêta.2 (décision du coordinateur du 14/12, 07:10Z) ;
    - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
