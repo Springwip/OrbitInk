@@ -148,6 +148,10 @@ jobs:
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --time-picker
 
+      - name: Run the cover and overlay smoke test
+        # Same check as ci.yml on the Metalio screen.
+        run: python3 scripts/run_upstream_feature_smoke_test.py --env metalio-4plus-simulator
+
       - name: Run the hyphenation pack smoke tests
         # Same checks as ci.yml on the Metalio screen.
         run: |

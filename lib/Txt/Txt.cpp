@@ -111,6 +111,13 @@ bool Txt::generateCoverBmp(ImageToneProfile toneProfile) const {
   if (Storage.exists(destination.c_str())) {
     return true;
   }
+  // The copy converted before the panel reported its gray levels is never read again.
+  if (toneProfile == ImageToneProfile::Even && panelGrayLevelsTag(toneProfile)[0] != '\0') {
+    const std::string superseded = cachePath + "/cover" + coverToneSuffix(toneProfile) + ".bmp";
+    if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
+      LOG_ERR("TXT", "Could not remove superseded cover %s", superseded.c_str());
+    }
+  }
 
   std::string coverImagePath = findCoverImage();
   if (coverImagePath.empty()) {
