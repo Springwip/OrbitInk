@@ -237,6 +237,24 @@ jobs:
           python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads
           python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads --asset-empty-catalog
 
+      - name: Run the feature smoke modes
+        # Each mode that runs alone with the built-in fixtures. Modes that need
+        # font fixtures, and the ones still red, are listed in docs/development/smoke-modes.md.
+        run: |
+          set -e
+          for mode in touch-availability status-bar-feature sleep-screen-colors \
+              custom-sleep-images dictionary-hints unicode-spaces factory-flash status-bar-lifecycle \
+              wifi-transmit-power image-display tilt-settings chapter-percentage centered-status-bar \
+              theme-calibration receive-folder dictionary dictionary-paging gesture-shortcuts ruled-lines \
+              text-darkness font-recovery reader-top-drawer frontlight-sync frontlight-layout support-export \
+              bookmarks clipping-metadata about interval-layout menu-orientation home-swipe home-themes; do
+            python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --$mode
+          done
+          for route in file-browser library; do
+            python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-browser-sync-return \
+              --context-menu-sync-return $route
+          done
+
       - name: Test the USB companion handler
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
