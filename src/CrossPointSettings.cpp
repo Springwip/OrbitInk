@@ -641,6 +641,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
   doc["dateFormatSchema"] = 1;
   doc["deviceNameSchema"] = 1;
+  doc["updateChannelSchema"] = 1;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
   doc["screenInverted"] = screenInverted;
   doc["pluginsEnabled"] = pluginsEnabled;
@@ -993,6 +994,15 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   // ("déc. 13, 2026" in French): they move to the new default once.
   if (doc["dateFormatSchema"].isNull() && !doc["dateFormat"].isNull()) {
     if (dateFormat == DATE_FORMAT_MONTH_DAY_YEAR_LONG) dateFormat = DATE_FORMAT_BY_LANGUAGE;
+    needsResave = true;
+  }
+
+  // Files written before 0.1.0-beta.2 hold "otaIncludePrereleases":0 even when nobody chose it.
+  // On a test build Stable can never deliver anything (no final release exists yet), so such a
+  // file moves to Beta once; the marker keeps a Stable chosen later.
+  if (doc["updateChannelSchema"].isNull() && otaIncludePrereleases == UPDATE_CHANNEL_STABLE &&
+      defaultUpdateChannel() == UPDATE_CHANNEL_BETA) {
+    otaIncludePrereleases = UPDATE_CHANNEL_BETA;
     needsResave = true;
   }
 
@@ -1540,11 +1550,14 @@ bool CrossPointSettings::verifySleepTimeoutMigrationContract() {
 }
 
 bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
-  // A private instance: fromJson() on the live settings has side effects that toJson() cannot undo.
+  // A private instance: fromJson() always loads the OrbitInk theme, while the smoke runs some
+  // steps with the legacy themes set in RAM (uiTheme is not saved), so a round trip on SETTINGS
+  // would switch those steps to OrbitInk.
   std::unique_ptr<CrossPointSettings> probe(new (std::nothrow) CrossPointSettings());
   if (!probe) return false;
   CrossPointSettings& settings = *probe;
   bool ok = true;
+  const bool testBuild = firmware_version::releaseRank(AppVersion::version()) < firmware_version::RANK_FINAL;
   auto expect = [&ok](const bool condition, const char* what) {
     if (!condition) {
       LOG_ERR("CPS", "beta.2 defaults contract failed: %s", what);
@@ -1564,7 +1577,14 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   expect(std::strcmp(settings.getEffectiveDeviceName(), getLegacyDefaultDeviceName()) == 0,
          "beta.1 file sends the old name");
   expect(settings.dateFormat == DATE_FORMAT_BY_LANGUAGE, "old date default moves to By language");
-  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_STABLE, "a set channel is kept");
+  expect(settings.otaIncludePrereleases == (testBuild ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE),
+         "beta.1 Stable moves to Beta on a test build");
+  load(R"({"deviceName":"","otaIncludePrereleases":2})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_MANUAL, "beta.1 Manual is kept");
+  load(R"({"deviceName":"","otaIncludePrereleases":1})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_ALPHA, "beta.1 Alpha is kept");
+  load(R"({"deviceName":"","otaIncludePrereleases":0,"updateChannelSchema":1})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_STABLE, "beta.2 Stable stays Stable");
 
   // A name or a format the reader chose is kept.
   load(R"({"deviceName":"Salon","dateFormat":2})");
@@ -1580,7 +1600,6 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   // A file without the channel key keeps the per-build default that loadFromFile() set first.
   settings.otaIncludePrereleases = defaultUpdateChannel();
   load(R"({"deviceName":"Salon"})");
-  const bool testBuild = firmware_version::releaseRank(AppVersion::version()) < firmware_version::RANK_FINAL;
   expect(settings.otaIncludePrereleases == (testBuild ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE),
          "missing channel takes the per-build default");
 

@@ -2737,6 +2737,9 @@ struct ReaderMenuOrientationSmokeTest {
 };
 
 namespace {
+// What SETTINGS.loadFromFile() left at boot, before any smoke step changes it.
+uint8_t bootUpdateChannel = 0;
+bool bootHadSettingsFile = true;
 // What's New has one action, OK: English and French are built in, so there is nothing to download.
 constexpr int kReleaseNotesDismissAction = 0;
 
@@ -10130,6 +10133,17 @@ class SimulatorSmokeTest {
         if (!CrossPointSettings::verifyBeta2DefaultsMigrationContract()) {
           fail("beta.2 defaults migration contract failed");
         }
+        // The main smoke starts on a card without settings: loadFromFile() must have set the
+        // per-build channel (Beta on this alpha/beta build), not the header's Stable.
+        // Runs given a settings fixture (font modes) skip it; the plain main smoke never does.
+        if (bootHadSettingsFile) {
+          LOG_INF("SMOKE", "Fresh-card update channel check skipped: the card had settings");
+        } else if (bootUpdateChannel != CrossPointSettings::defaultUpdateChannel() ||
+                   bootUpdateChannel != CrossPointSettings::UPDATE_CHANNEL_BETA) {
+          fail("Fresh card did not start on the Beta update channel");
+        } else {
+          LOG_INF("SMOKE", "Fresh card started on the Beta update channel");
+        }
         if (!SimulatorHomeKeyInput::verifyTimingContract()) {
           fail("Simulator Home key timing contract failed");
         }
@@ -12650,6 +12664,9 @@ bool simulatorInterceptNetworkRestart(const uint32_t target, const uint32_t payl
 
 // Every scenario except the release notes one starts with What's New already dismissed so it cannot cover Home.
 void prepareSimulatorSmokeState() {
+  bootUpdateChannel = SETTINGS.otaIncludePrereleases;
+  bootHadSettingsFile =
+      Storage.exists("/.crosspoint/crossink-settings.json") || Storage.exists("/.crosspoint/settings.json");
   // Smoke tests and scripted-input harnesses (scripts/test_*.py) expect to drive Home directly.
   const bool harness = std::getenv("CROSSINK_SIMULATOR_SMOKE_TEST") || std::getenv("CROSSPOINT_SIM_INPUT_SCRIPT");
   if (harness && !std::getenv("CROSSINK_SIMULATOR_SMOKE_RELEASE_NOTES"))

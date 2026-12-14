@@ -357,6 +357,8 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 - **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries) below.
 
+The rows below are in **Settings > About**, the category that gathers the firmware entries.
+
 - **Check for Updates** and **SD Card Firmware Update**: Check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card.
 
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
@@ -365,7 +367,7 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
   release candidates, **Alpha** every test release, and **Manual (SD card)** never looks for
   firmware online: Check for Updates opens the SD card firmware picker instead. A test build
   (alpha, beta or candidate) starts on **Beta** when no channel was ever set, a final release on
-  **Stable**; a channel you chose is kept across updates. While no final release is published,
+  **Stable**. A reader updated from 0.1.0-beta.1 or earlier on Stable moves to Beta once; any channel chosen afterwards is kept across updates. While no final release is published,
   Stable says "No final release published yet" and suggests Beta. Going back to Stable keeps
   the installed test build until a newer release comes out, since the updater never installs an
   older version. Older firmware reads Manual as Stable.
@@ -785,7 +787,7 @@ OrbitInk is in active development. These are the current limits:
 
 For network, upload, and settings problems, see [Troubleshooting](./troubleshooting.md).
 
-**Reporting a bug or crash:** If something goes wrong, note what you were doing. After a crash, OrbitInk shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and keep it with your notes. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > System > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
+**Reporting a bug or crash:** If something goes wrong, note what you were doing. After a crash, OrbitInk shows a **System Crash** screen and saves a report to the SD card. Look for `crash_report.txt` in the top (root) folder of the SD card and keep it with your notes. Press **Back** (or tap the screen) to leave the crash screen. You can also open **Settings > About > About** and choose **Export** to save a settings summary you can share; nothing is uploaded. See [Export Support Information](./troubleshooting.md#export-support-information).
 
 **If the device keeps restarting (a "bootloop"):**
 

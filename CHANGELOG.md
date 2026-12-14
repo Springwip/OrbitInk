@@ -49,10 +49,11 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
-- A beta firmware installed on a card without settings starts on the **Beta** update channel,
-  and a final release on Stable. A reader whose channel is already set keeps it. On Stable, while
-  no final release exists, the update check says "No final release published yet" and suggests
-  the Beta channel, instead of reporting an error.
+- A beta firmware starts on the **Beta** update channel, and a final release on Stable. A reader
+  updated from 0.1.0-beta.1 or earlier that was on Stable moves to Beta once, since Stable cannot
+  deliver anything before the first final release; Alpha and Manual are kept, and Stable chosen
+  afterwards stays. On Stable, while no final release exists, the update check says "No final
+  release published yet" and suggests the Beta channel, instead of reporting an error.
 - Dates follow the interface language by default ("13 déc. 2026" in French, "Dec 13, 2026" in
   English) with the new **By language** date format. A reader still on the old default moves to
   it once; any other chosen format is kept.

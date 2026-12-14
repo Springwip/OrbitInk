@@ -2840,7 +2840,7 @@ Clipping uploads use `/.crosspoint/clipping-sync/upload.tmp` as a disposable JSO
 ## OrbitInk Diagnostics files
 
 Everything lives in `/.crosspoint/diagnostics/`. Nothing is written there unless the
-user turns on Settings > System > Diagnostics > SD Card Journal (off by default; on by
+user turns on Settings > Diagnostics > SD Card Journal (off by default; on by
 default only in the `eego_a4-debug` build), except the files the user asks for from the
 Diagnostics Center (benchmark row, report).
 

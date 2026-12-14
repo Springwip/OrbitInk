@@ -1183,7 +1183,8 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
 }
 
 // R3 "About" category (07-settings): the firmware rows of System, gathered under one entry.
-// System keeps them too, so no path to an existing screen changes.
+// The R3 System list leaves them out (buildSystemSettingsParentList with r3Categories); the
+// legacy themes' System list keeps them.
 inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   settings.reserve(6);

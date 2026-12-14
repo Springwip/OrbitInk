@@ -30,7 +30,7 @@ it looks for updates in its own repository, and its version compares as newer th
 `0.1.0-alpha.1`. Install OrbitInk once from the SD card:
 
 1. Copy `orbitink-eego_a4-v<version>.bin` anywhere on the SD card.
-2. Go to `Settings > System > SD Card Firmware Update`, select the file and confirm.
+2. Go to `Settings > About > SD Card Firmware Update`, select the file and confirm.
 3. The reader validates the image (header, checksum, SHA-256, board tag), writes it to
    the inactive firmware slot, switches to it and restarts.
 
@@ -49,7 +49,7 @@ folder to a computer: it holds all personal data.
 
 ## Over-the-air updates
 
-`Settings > System > Check for Updates` reads the releases published on
+`Settings > About > Check for Updates` reads the releases published on
 `Springwip/OrbitInk` and offers the newest one for the device:
 
 - Only release assets named `orbitink-<device>*.bin` are considered, where `<device>` is
@@ -60,8 +60,8 @@ folder to a computer: it holds all personal data.
 - The repository is public: no access token is compiled into OrbitInk builds.
 - Drafts are invisible. Alpha, beta and release-candidate builds are published as
   pre-releases and are offered only on the **Beta** channel (betas and candidates) or the
-  **Alpha** channel (every test build), in Settings > System > Update Channel. A test build
-  starts on Beta when no channel was ever set. The **Manual (SD card)** channel never checks online.
+  **Alpha** channel (every test build), in Settings > About > Update Channel. A test build
+  starts on Beta, and a reader updated from 0.1.0-beta.1 on Stable moves to Beta once. The **Manual (SD card)** channel never checks online.
 
 ### Version numbers
 
@@ -80,7 +80,7 @@ removed.
 ## SD Card Firmware Update
 
 1. Copy the firmware file for your device anywhere on the SD card.
-2. Go to `Settings > System > SD Card Firmware Update`, navigate to the `.bin` file and
+2. Go to `Settings > About > SD Card Firmware Update`, navigate to the `.bin` file and
    update.
 
 If an update leaves the reader unable to start normally, put a working firmware file on
