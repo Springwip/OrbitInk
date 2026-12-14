@@ -1602,8 +1602,8 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from JPG cover image");
       Storage.remove(thumbPath.c_str());
-      // Lack of memory is temporary: only a cover that cannot be decoded is remembered.
-      if (!JpegToBmpConverter::lastFailureWasOutOfMemory()) {
+      // Only the image's own fault is remembered: a lack of memory or a failed write is not.
+      if (JpegToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }
@@ -1636,16 +1636,24 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from PNG cover image");
       Storage.remove(thumbPath.c_str());
-      if (!PngToBmpConverter::lastFailureWasOutOfMemory()) {
+      if (PngToBmpConverter::lastFailureWasBadImage()) {
         rememberFailure();
       }
     }
     return success;
   } else if (FsHelpers::hasGifExtension(coverImageHref)) {
     releaseReaderSdFontCachesBeforeCoverDecode(renderer, readerFontId, "thumbnail GIF decode");
-    return generateGifBmp(*this, coverImageHref, thumbPath, [width, height, adaptiveContain](FsFile& gif, Print& bmp) {
-      return GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
-    });
+    // Read inside the conversion: an extraction that fails first leaves the flag of an older call.
+    bool badImage = false;
+    const bool success = generateGifBmp(
+        *this, coverImageHref, thumbPath, [width, height, adaptiveContain, &badImage](FsFile& gif, Print& bmp) {
+          const bool converted =
+              GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(gif, bmp, width, height, adaptiveContain);
+          badImage = !converted && GifToBmpConverter::lastFailureWasBadImage();
+          return converted;
+        });
+    if (badImage) rememberFailure();
+    return success;
   } else {
     LOG_ERR("EBP", "Cover image is not a supported format, skipping thumbnail");
     rememberFailure();

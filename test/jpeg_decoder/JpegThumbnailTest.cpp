@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include <JpegToBmpConverter.h>
 #include <gtest/gtest.h>
 
@@ -50,6 +51,50 @@ TEST(JpegThumbnailWrites, ReportsFailureWhenSecondOutputRunsOutOfSpace) {
   center.close();
   side.close();
   jpeg.close();
+}
+
+// Only a failure caused by the image is reported as such: the Home thumbnail keeps a
+// failure marker for those alone (Epub::thumbFailurePath).
+TEST(JpegThumbnailFailures, ReportsBadImageOnlyForTheImagesOwnFailures) {
+  std::ifstream input(std::string(JPEG_FIXTURE_DIR) + "/baseline-422.jpg", std::ios::binary);
+  ASSERT_TRUE(input.is_open());
+  Storage.reset();
+  Storage.put("cover", {std::istreambuf_iterator<char>(input), {}});
+  std::vector<uint8_t> garbage{0xFF, 0xD8, 0xFF, 0xE0};
+  for (int i = 0; i < 100; ++i) garbage.insert(garbage.end(), {'g', 'a', 'r', 'b', 'a', 'g', 'e'});
+  Storage.put("garbage", garbage);
+  FsFile jpeg, out;
+
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "garbage", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_TRUE(JpegToBmpConverter::lastFailureWasBadImage());
+  jpeg.close();
+  out.close();
+
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "out", out));
+  Storage.failWritesAt("out", 100);
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage()) << "a short write is not the image's fault";
+  jpeg.close();
+  out.close();
+
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "low-memory", out));
+  ESP.freeHeap = 1024;
+  EXPECT_FALSE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  ESP.freeHeap = UINT32_MAX;
+  EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage()) << "a lack of memory is not the image's fault";
+  jpeg.close();
+  out.close();
+
+  ASSERT_TRUE(Storage.openFileForRead("TEST", "cover", jpeg));
+  ASSERT_TRUE(Storage.openFileForWrite("TEST", "good", out));
+  EXPECT_TRUE(JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, out, 120, 182));
+  EXPECT_FALSE(JpegToBmpConverter::lastFailureWasBadImage());
+  jpeg.close();
+  out.close();
 }
 
 INSTANTIATE_TEST_SUITE_P(Covers, JpegThumbnailTest,

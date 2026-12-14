@@ -82,6 +82,7 @@ struct GifBmpContext {
   std::unique_ptr<AtkinsonDitherer> atkinsonDitherer;
   std::unique_ptr<Atkinson1BitDitherer> atkinson1BitDitherer;
   bool success{true};
+  bool writeFailed{false};  // success went false on a short write, not on the image
   uint32_t lastYieldMs{0};
 };
 
@@ -152,6 +153,7 @@ void emitOutputRow(const uint8_t* row, GifBmpContext& ctx) {
     LOG_ERR("GIF", "Short BMP row write (%u of %u bytes)", static_cast<unsigned>(written),
             static_cast<unsigned>(bytesPerRow));
     ctx.success = false;
+    ctx.writeFailed = true;
   }
 }
 
@@ -249,12 +251,16 @@ void gifBmpDrawCallback(GIFDRAW* pDraw) {
 constexpr size_t GIF_DECODER_APPROX_SIZE = sizeof(AnimatedGIF);
 constexpr size_t MIN_FREE_HEAP = GIF_DECODER_APPROX_SIZE + 32 * 1024;
 
+// Set when the last conversion failed because of the image itself (see lastFailureWasBadImage).
+bool gGifToBmpConverterBadImage = false;
+
 }  // namespace
 
 bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                    bool oneBit, bool crop, ImageToneProfile toneProfile,
                                                    bool adaptiveContain) {
   LOG_DBG("GIF", "Converting GIF to %s BMP (target: %dx%d)", oneBit ? "1-bit" : "2-bit", targetWidth, targetHeight);
+  gGifToBmpConverterBadImage = false;
 
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
     LOG_ERR("GIF", "Not enough heap for GIF decoder (%u free, need %u)", ESP.getFreeHeap(), MIN_FREE_HEAP);
@@ -264,15 +270,18 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   GifBasicInfo info;
   if (!GifCommon::readBasicInfo(gifFile, info)) {
     LOG_ERR("GIF", "Invalid GIF header");
+    gGifToBmpConverterBadImage = true;
     return false;
   }
   if (info.interlaced) {
     LOG_ERR("GIF", "Interlaced GIFs are not supported for BMP conversion");
+    gGifToBmpConverterBadImage = true;
     return false;
   }
   if (info.canvasWidth == 0 || info.canvasHeight == 0 || info.canvasWidth > MAX_WIDTH ||
       info.canvasHeight > MAX_CANVAS_HEIGHT) {
     LOG_ERR("GIF", "Image too large or zero (%ux%u)", info.canvasWidth, info.canvasHeight);
+    gGifToBmpConverterBadImage = true;
     return false;
   }
 
@@ -366,6 +375,7 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   const ScopedCleanup gifCleanup{[&gif]() { gif->close(); }};
   if (rcOpen != 1) {
     LOG_ERR("GIF", "Failed to open GIF (err=%d)", gif->getLastError());
+    gGifToBmpConverterBadImage = true;
     return false;
   }
 
@@ -374,6 +384,7 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   const int frameState = gif->playFrame(false, &delayMs, &ctx);
   if (!ctx.success || (gif->getLastError() != GIF_SUCCESS && gif->getLastError() != GIF_EMPTY_FRAME)) {
     LOG_ERR("GIF", "GIF decode failed (state=%d, err=%d)", frameState, gif->getLastError());
+    gGifToBmpConverterBadImage = !ctx.writeFailed;
     return false;
   }
 
@@ -390,6 +401,8 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   LOG_DBG("GIF", "Successfully converted GIF to BMP");
   return true;
 }
+
+bool GifToBmpConverter::lastFailureWasBadImage() { return gGifToBmpConverterBadImage; }
 
 bool GifToBmpConverter::gifFileToBmpStream(FsFile& gifFile, Print& bmpOut, bool crop, ImageToneProfile toneProfile) {
   const int targetWidth = display.getDisplayHeight();

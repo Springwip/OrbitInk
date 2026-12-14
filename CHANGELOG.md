@@ -134,8 +134,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 - Home no longer loads a book again, with the "Loading" popup, at every start when the
   book's cover cannot be turned into a thumbnail (a damaged or unsupported image). The
-  first failure is remembered in the book's cache; clearing that cache tries the cover
-  again. A failure for lack of memory is not remembered, so the next visit retries.
+  first failure is remembered in the book's cache; deleting that cache tries the cover
+  again. Only a fault of the image itself (damaged, unsupported, too large; JPEG, PNG or GIF)
+  is remembered: a lack of memory or a failed write to the card is retried at the next visit.
 - A book's actions menu (a long press in Files or the Library, a cover on the BookOrbit
   page) and Quick Actions no longer open with their first row highlighted when opened with
   a finger: no row is marked until a button is pressed, and that first press only shows the

@@ -1,3 +1,4 @@
+#include <Arduino.h>
 #include <GifToBmpConverter.h>
 #include <Print.h>
 #include <gtest/gtest.h>
@@ -101,6 +102,7 @@ TEST_F(GifBmpTest, RejectsEveryShortHeaderWriteAndShortRows) {
       EXPECT_FALSE(oneBit ? GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(file, out, 8, 4)
                           : GifToBmpConverter::gifFileToBmpStream(file, out));
       EXPECT_EQ(out.bytes.size(), limit);
+      EXPECT_FALSE(GifToBmpConverter::lastFailureWasBadImage()) << "a short write is not the image's fault";
       EXPECT_TRUE(file.isOpen());
     }
   }
@@ -117,6 +119,27 @@ TEST_F(GifBmpTest, RejectsInterlacingAndInvalidCodeSize) {
     Output out;
     EXPECT_FALSE(GifToBmpConverter::gifFileToBmpStream(file, out));
     EXPECT_TRUE(out.bytes.empty());
+    EXPECT_TRUE(GifToBmpConverter::lastFailureWasBadImage());
   }
+}
+
+// Only a failure caused by the image is reported as such: the Home thumbnail keeps a
+// failure marker for those alone (Epub::thumbFailurePath).
+TEST_F(GifBmpTest, ReportsBadImageOnlyForTheImagesOwnFailures) {
+  Output out;
+  open({'G', 'I', 'F', '8', 'g', 'a', 'r', 'b', 'a', 'g', 'e', 0, 0, 0, 0, 0});
+  EXPECT_FALSE(GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(file, out, 8, 4));
+  EXPECT_TRUE(GifToBmpConverter::lastFailureWasBadImage());
+
+  open(image());
+  ESP.freeHeap = 1024;
+  Output lowMemory;
+  EXPECT_FALSE(GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(file, lowMemory, 8, 4));
+  ESP.freeHeap = UINT32_MAX;
+  EXPECT_FALSE(GifToBmpConverter::lastFailureWasBadImage());
+
+  Output good;
+  EXPECT_TRUE(GifToBmpConverter::gifFileTo1BitBmpStreamWithSize(file, good, 8, 4));
+  EXPECT_FALSE(GifToBmpConverter::lastFailureWasBadImage());
 }
 }  // namespace

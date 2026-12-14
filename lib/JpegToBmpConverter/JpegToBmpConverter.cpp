@@ -15,8 +15,8 @@
 
 #include "BitmapHelpers.h"
 
-// Set when the last conversion stopped for want of memory (see lastFailureWasOutOfMemory).
-static bool gJpegToBmpConverterOutOfMemory = false;
+// Set when the last conversion failed because of the image itself (see lastFailureWasBadImage).
+static bool gJpegToBmpConverterBadImage = false;
 
 // ============================================================================
 // IMAGE PROCESSING OPTIONS - Toggle these to test different configurations
@@ -661,7 +661,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
 
   if (!scratchArena.init(scratchBytes)) {
     LOG_ERR("JPG", "OOM: JPEG BMP scratch arena (%u bytes)", static_cast<unsigned>(scratchBytes));
-    gJpegToBmpConverterOutOfMemory = true;
     return false;
   }
 
@@ -670,7 +669,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
     ctx.mcuBuf = arenaNewArray<uint8_t>(scratchArena, mcuBufBytes);
     if (!ctx.mcuBuf) {
       LOG_ERR("JPG", "OOM: MCU buffer (%u bytes)", static_cast<unsigned>(mcuBufBytes));
-      gJpegToBmpConverterOutOfMemory = true;
       return false;
     }
     memset(ctx.mcuBuf, 0, mcuBufBytes);
@@ -679,7 +677,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
   ctx.bmpRow = arenaNewArray<uint8_t>(scratchArena, bytesPerRow);
   if (!ctx.bmpRow) {
     LOG_ERR("JPG", "OOM: BMP row buffer");
-    gJpegToBmpConverterOutOfMemory = true;
     return false;
   }
 
@@ -688,7 +685,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
     ctx.smoothRows = arenaNewArray<uint8_t>(scratchArena, smoothRowsBytes);
     if (!ctx.smoothRows) {
       LOG_ERR("JPG", "OOM: progressive smoothing buffers");
-      gJpegToBmpConverterOutOfMemory = true;
       return false;
     }
     ctx.smoothPrevRow = ctx.smoothRows;
@@ -701,7 +697,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
     ctx.rowCount = arenaNewArray<uint32_t>(scratchArena, outWidth);
     if (!ctx.rowAccum || !ctx.rowCount) {
       LOG_ERR("JPG", "OOM: scaling buffers");
-      gJpegToBmpConverterOutOfMemory = true;
       return false;
     }
     ctx.nextOutY_srcStart = geometry.srcYOffset_fp + geometry.scaleY_fp;
@@ -711,7 +706,6 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
     ctx.atkinson1BitDitherer = makeUniqueNoThrow<Atkinson1BitDitherer>(outWidth);
     if (!ctx.atkinson1BitDitherer || !ctx.atkinson1BitDitherer->isValid()) {
       LOG_ERR("JPG", "OOM: Atkinson1BitDitherer");
-      gJpegToBmpConverterOutOfMemory = true;
       return false;
     }
   } else if (!USE_8BIT_OUTPUT) {
@@ -719,14 +713,12 @@ bool initializeOutput(BmpConvertCtx& ctx, Arena& scratchArena, Print& bmpOut, in
       ctx.atkinsonDitherer = makeUniqueNoThrow<AtkinsonDitherer>(outWidth, toneProfile);
       if (!ctx.atkinsonDitherer || !ctx.atkinsonDitherer->isValid()) {
         LOG_ERR("JPG", "OOM: AtkinsonDitherer");
-        gJpegToBmpConverterOutOfMemory = true;
         return false;
       }
     } else if (USE_FLOYD_STEINBERG) {
       ctx.fsDitherer = makeUniqueNoThrow<FloydSteinbergDitherer>(outWidth, toneProfile);
       if (!ctx.fsDitherer || !ctx.fsDitherer->isValid()) {
         LOG_ERR("JPG", "OOM: FloydSteinbergDitherer");
-        gJpegToBmpConverterOutOfMemory = true;
         return false;
       }
     }
@@ -749,10 +741,9 @@ bool finishOutput(BmpConvertCtx& ctx) {
 bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bmpOut, int targetWidth, int targetHeight,
                                                      bool oneBit, bool crop, bool adaptiveContain,
                                                      ImageToneProfile toneProfile, const JpegThumbnailTarget* second) {
-  gJpegToBmpConverterOutOfMemory = false;
+  gJpegToBmpConverterBadImage = false;
   if (ESP.getFreeHeap() < MIN_FREE_HEAP) {
     LOG_ERR("JPG", "Not enough heap for JPEG decoder (%u free, need %u)", ESP.getFreeHeap(), MIN_FREE_HEAP);
-    gJpegToBmpConverterOutOfMemory = true;
     return false;
   }
 
@@ -765,13 +756,13 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   const auto jpeg = makeUniqueNoThrow<JPEGDEC>();
   if (!jpeg) {
     LOG_ERR("JPG", "OOM: JPEG decoder");
-    gJpegToBmpConverterOutOfMemory = true;
     return false;
   }
 
   int rc = jpeg->open("", bmpJpegOpen, bmpJpegClose, bmpJpegRead, bmpJpegSeek, bmpDrawCallback);
   if (rc != 1) {
     LOG_ERR("JPG", "JPEG open failed (err=%d)", jpeg->getLastError());
+    gJpegToBmpConverterBadImage = true;
     return false;
   }
 
@@ -786,6 +777,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   if (srcWidth <= 0 || srcHeight <= 0 || srcWidth > MAX_IMAGE_WIDTH || srcHeight > MAX_IMAGE_HEIGHT) {
     LOG_DBG("JPG", "Image too large or invalid (%dx%d), max supported: %dx%d", srcWidth, srcHeight, MAX_IMAGE_WIDTH,
             MAX_IMAGE_HEIGHT);
+    gJpegToBmpConverterBadImage = true;
     return false;
   }
 
@@ -809,7 +801,6 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     other = makeUniqueNoThrow<SecondOutput>();
     if (!other) {
       LOG_ERR("JPG", "OOM: second thumbnail output");
-      gJpegToBmpConverterOutOfMemory = true;
       return false;
     }
     if (!initializeOutput(other->ctx, other->scratch, second->output, second->width, second->height, effectiveSrcW,
@@ -830,6 +821,9 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
     // dimensions flag oversized/odd-subsampling sources.
     LOG_ERR("JPG", "JPEG decode failed (rc=%d, err=%d, %dx%d, %s)", rc, jpeg->getLastError(), srcWidth, srcHeight,
             progressive ? "progressive" : "baseline");
+    // Never blame the image for a failed write. (With the pinned JPEGDEC a draw callback that
+    // stops the decode still returns success, and finishOutput reports the write instead.)
+    gJpegToBmpConverterBadImage = !ctx.error && !(other && other->ctx.error);
     return false;
   }
 
@@ -838,7 +832,7 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
 
 bool JpegToBmpConverter::jpegFileToThumbnailPair(FsFile& jpegFile, const JpegThumbnailTarget& first,
                                                  const JpegThumbnailTarget& second) {
-  gJpegToBmpConverterOutOfMemory = false;
+  gJpegToBmpConverterBadImage = false;
   return jpegFileToBmpStreamInternal(jpegFile, first.output, first.width, first.height, true, true, false,
                                      ImageToneProfile::Legacy, &second);
 }
@@ -857,4 +851,4 @@ bool JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(FsFile& jpegFile, Print
   return jpegFileToBmpStreamInternal(jpegFile, bmpOut, targetMaxWidth, targetMaxHeight, true, true, adaptiveContain);
 }
 
-bool JpegToBmpConverter::lastFailureWasOutOfMemory() { return gJpegToBmpConverterOutOfMemory; }
+bool JpegToBmpConverter::lastFailureWasBadImage() { return gJpegToBmpConverterBadImage; }
