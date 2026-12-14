@@ -132,6 +132,8 @@ class KOReaderSyncActivity final : public Activity {
   bool syncSucceeded = false;
   bool progressSucceeded = false;
   bool progressFailed = false;
+  // A book never opened here and unknown to the server: nothing to settle, not a failure.
+  bool nothingToSync = false;
   bool background = false;  // the progress step failed (as opposed to stats or clippings)
   std::string bookTitle;    // from the EPUB once loaded; failure screens fall back to the file name
   bool extrasAttempted = false;

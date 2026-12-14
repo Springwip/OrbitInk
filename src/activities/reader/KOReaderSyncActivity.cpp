@@ -555,6 +555,18 @@ void KOReaderSyncActivity::finishComparison(const KOReaderSyncClient::Error resu
     requestUpdate(true);
     return;
   }
+  if (!folderSync && localPositionUnavailable && result == KOReaderSyncClient::NOT_FOUND) {
+    // Never opened here and unknown to the server: there is no position to send or apply.
+    LOG_INF("KOSync", "Nothing to sync: no position on this reader or the server");
+    {
+      RenderLock lock(*this);
+      nothingToSync = true;
+      state = SYNC_COMPLETE;
+    }
+    markAutoReturn();
+    requestUpdate(true);
+    return;
+  }
   if (!localProgress.valid || (result == KOReaderSyncClient::OK && !remotePosition.valid) ||
       (result != KOReaderSyncClient::OK && result != KOReaderSyncClient::NOT_FOUND)) {
     {
@@ -1082,8 +1094,10 @@ void KOReaderSyncActivity::render(RenderLock&&) {
               ? TouchHeaderBackButton::contentTop(renderer, mappedInput, screen.y) + metrics.verticalSpacing
               : screen.y + screen.height / 3;
     top += UITheme::drawCenteredWrappedText(renderer, textArea, UI_10_FONT_ID, top,
-                                            state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS) : tr(STR_ALREADY_SYNCED),
-                                            2, true, EpdFontFamily::BOLD, 4) +
+                                            state == UPLOAD_COMPLETE ? tr(STR_UPLOAD_SUCCESS)
+                                            : nothingToSync          ? tr(STR_KOSYNC_NOTHING_TO_SYNC)
+                                                                     : tr(STR_ALREADY_SYNCED),
+                                            nothingToSync ? 3 : 2, true, EpdFontFamily::BOLD, 4) +
            24;
     // Same per-data lines as the failure and bulk result screens.
     drawExtrasResults(textArea, top);

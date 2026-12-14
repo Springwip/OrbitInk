@@ -291,7 +291,7 @@ def main():
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     try:
-        modes = ['clippings-download', 'folder-download', 'ok', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'counter-unsupported-twice', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
+        modes = ['clippings-download', 'folder-download', 'ok', 'all-books', 'stats-entry', 'stats-twice', 'clippings-only', 'clippings-twice', 'disabled', 'cancel', 'auth', 'unsupported', 'counter-unsupported', 'counter-unsupported-twice', 'folder-mixed', 'folder-equal', 'folder-local-ahead', 'folder-ask', 'folder-ask-cancel', 'folder-ask-skip', 'folder-ask-skip-landscape', 'folder-ask-exit-held', 'folder-exit-held', 'folder-missing-cache', 'folder-skip-progress', 'folder-skip-stats', 'folder-skip-clippings', 'folder-skip-invalid', 'folder-skip-all', 'current-upload', 'current-upload-crosspoint', 'current-equal', 'current-ask-upload', 'current-ask-equal', 'current-download', 'current-menu', 'current-menu-cold', 'current-menu-cold-cancel', 'current-menu-cold-percent', 'current-menu-cold-none', 'folder-no-progress', 'folder-legacy-progress', 'folder-zero-count', 'folder-past-end', 'folder-empty', 'folder-global-failure', 'folder-no-stats', 'folder-tracking-disabled', 'feed-twice', 'feed-parked', 'feed-404', 'feed-batch-404', 'feed-batch-500', 'current-menu-kept', 'open-kept-accept', 'open-kept-decline', 'open-kept-behind', 'open-kept-unprepared', 'matching-confirm', 'matching-cancel', 'matching-web']
         if args.touch:
             modes += ['folder-done-touch']
         modes += ['folder-done-confirm']
@@ -399,6 +399,9 @@ def main():
                     env['CROSSINK_READING_TEST_RECOVERY_CANCEL'] = '1'
                 if mode == 'current-menu-cold-percent':
                     env['CROSSINK_READING_TEST_PERCENT_ONLY'] = '1'
+                if mode == 'current-menu-cold-none':
+                    # The server holds nothing for the never-opened book: nothing to settle.
+                    env['CROSSINK_READING_TEST_NO_REMOTE'] = '1'
                 if mode == 'current-menu-kept':
                     env['CROSSINK_READING_TEST_MENU_KEPT'] = '1'
                 if mode.startswith('matching-'):
@@ -484,6 +487,8 @@ def main():
                 elif mode.startswith('current-menu-cold'):
                     assert not progress and not stats and not clippings, requests
                     confirmed = mode == 'current-menu-cold'
+                    if mode == 'current-menu-cold-none':
+                        assert 'Nothing to sync: no position on this reader or the server' in log, log[-3000:]
                     assert len(globals_sent) == int(confirmed), requests
                     if confirmed:
                         saved = read_progress_snapshot(fs, 'unread-progress.json')

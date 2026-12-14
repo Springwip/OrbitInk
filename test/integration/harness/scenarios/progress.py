@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 
 from formats import read_progress_bin, write_progress_bin
-from server import device, load_seed, open_in_web_reader, peer_device, web_session
+from server import FRESH_BOOK, device, load_seed, open_in_web_reader, peer_device, web_session
 from sim import LIBRARY, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
 
 
@@ -28,6 +28,43 @@ def scenario_sync_progress_pull() -> None:
                                 read_progress_bin(fs.book_state_dir(LIBRARY / seeded["file"]) / "progress.bin"))):
             assert progress is not None, f"{home} progress.bin missing after sync"
             assert progress["spine"] > 0, f"{home} progress did not advance: {progress}"
+
+
+def scenario_sync_unopened_book_pulls_remote() -> None:
+    """A book started on another reader and copied to the card, never opened here (no
+    cache, no progress): its sync builds the book first and lands on the other reader's
+    position instead of failing or sending the start of the book."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][7]
+    before = device(manifest, manifest["peer_device_id"]).get_progress(seeded["hash"])
+
+    with sd_card(manifest) as fs:
+        sim_path = fs.open_book(seeded, progress=None)
+        assert not fs.epub_cache_dir(sim_path).exists(), "the fixture must start without a cache"
+        output = sync(fs, "apply")
+        assert "Updating progress" not in output, "applying the remote position sent one back"
+        progress = read_progress_bin(fs.progress_file(sim_path))
+        assert progress is not None, f"no progress.bin after the sync:\n{output[-2000:]}"
+        assert progress["spine"] > 0, f"the remote position was not applied: {progress}"
+
+    after = device(manifest, manifest["peer_device_id"]).get_progress(seeded["hash"])
+    assert float(after.get("percentage", 0)) == float(before.get("percentage", 0)), \
+        f"the never-opened book pushed its start over the remote position: {before} -> {after}"
+
+
+def scenario_sync_unopened_book_without_remote() -> None:
+    """A book never opened here and unknown to the server: nothing to settle. The sync
+    ends cleanly and sends no start-of-book position for a book nobody has read."""
+    manifest, library = load_seed()
+    book = library[FRESH_BOOK["sync_unopened_no_remote"]]
+
+    with sd_card(manifest) as fs:
+        sim_path = fs.open_book(book, progress=None)
+        output = sync(fs, "none")
+    # BookOrbit serves an unknown book as 0 % with no position: equal to the never-opened
+    # copy, so the sync settles as already synced (SYNC_COMPLETE = 9), not as a failure.
+    assert "sync scenario finished (state=9)" in output, output[-2000:]
+    assert "Updating progress" not in output, "a never-opened book sent a position"
 
 
 def scenario_sync_progress_push() -> None:

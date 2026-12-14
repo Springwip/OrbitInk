@@ -135,7 +135,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   books card and Home tile no longer read "1 books".
 - Sync Book from the file browser on a book never opened ended on "Sync failed" before
   Wi-Fi. The book's details are now read first, and the sync fetches the position saved by
-  your other readers.
+  your other readers. When no reader has a position for the book yet, KOReader Sync now says
+  "Nothing to sync yet" instead of "Sync failed".
 - The Streak tile's footer reads "Best streak: 5 days" (it read "5 best streak"), and the
   Year and Streak tiles say "1 day read" for a single day.
 - After a book's progress was reset in BookOrbit and the reset applied on the device, its

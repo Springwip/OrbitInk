@@ -857,6 +857,7 @@ STR_PIN_PNG_WARNING: "L'épinglage d'un PNG n'est compatible qu'avec le mode Sup
 STR_SET_AS_SLEEP_FOLDER: "Définir comme dossier de veille"
 STR_USE_DEFAULT_SLEEP_FOLDERS: "Utiliser les dossiers de veille par défaut"
 STR_ALREADY_SYNCED: "Déjà synchronisé"
+STR_KOSYNC_NOTHING_TO_SYNC: "Rien à synchroniser : aucune position de lecture sur cette liseuse ni sur le serveur"
 STR_SYNC_REOPTIMIZE_REQUIRED: "Réoptimisez ce EPUB avant la synchronisation du nom de fichier"
 STR_KOREADER_SYNC_AUTH_REJECTED: "Le nom d'utilisateur ou le mot de passe a été rejeté par le serveur de synchronisation"
 STR_KOREADER_SYNC_NETWORK_ERROR: "Impossible d'atteindre le serveur de synchronisation. Vérifiez WiFi et l'URL du serveur."
