@@ -108,9 +108,12 @@ int weeksAcross(const int width, const int pitch, const int cellSize) {
 // "182 days read", or "182 days" when that is too wide for width.
 void formatDaysRead(const GfxRenderer& renderer, const BookOrbitHomeReadingData& reading, const int width, char* out,
                     const size_t outSize) {
-  snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead), tr(STR_HOME_DAYS_READ));
+  const bool one = reading.yearDaysRead == 1;
+  snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead),
+           one ? tr(STR_HOME_DAY_READ) : tr(STR_HOME_DAYS_READ));
   if (renderer.getTextWidth(SMALL_FONT_ID, out) <= width) return;
-  snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead), tr(STR_HOME_DAYS));
+  snprintf(out, outSize, "%u %s", static_cast<unsigned>(reading.yearDaysRead),
+           one ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
 }
 
 // Days read, hours over the year and the best month, in count columns.

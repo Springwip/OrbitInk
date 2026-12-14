@@ -338,6 +338,8 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR"] = args.filename_font_error_family
         if args.filename_font_captures:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.filename_font_captures).resolve())
+        if args.time_picker:
+            env["CROSSINK_SIMULATOR_SMOKE_TIME_PICKER"] = "1"
         if args.screen_calibration or args.theme_calibration:
             env["CROSSINK_SIMULATOR_SMOKE_CALIBRATION"] = "1"
             env["CROSSINK_CALIBRATION_PATH"] = str(temp_root / "device-calibration.nvs")
@@ -632,6 +634,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--centered-status-bar", action="store_true", help="Check Center Status Bar and Separator rows, popups and persistence")
     parser.add_argument("--status-bar-feature", action="store_true", help="Check status bar visibility, independent sizes, disk reload and rendered theme/orientation matrix")
     parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
+    parser.add_argument("--time-picker", action="store_true", help="Check the frontlight time picker under OrbitInk: 24-hour and 12-hour keypad entry, AM/PM field, OK result")
     parser.add_argument("--screen-calibration", action="store_true", help="Check screen calibration button/touch editing, save, cancel, reset and rotations")
     parser.add_argument("--receive-folder", action="store_true", help="Check receive folder selection, navigation and cancellation")
     parser.add_argument("--file-selection", action="store_true", help="Check file browser multi-select: move a folder of books with their reading data, delete after confirmation")

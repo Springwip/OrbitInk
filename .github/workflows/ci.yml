@@ -224,6 +224,11 @@ jobs:
         # file stays out, Delete asks first.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-selection
 
+      - name: Run the frontlight time picker smoke test
+        # Keypad entry in 24-hour mode (the default: 2 then 0 is 20, 25 is refused, no AM/PM
+        # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-picker
+
       - name: Run the hyphenation pack smoke tests
         # Install/remove reboots, then the signed online catalog against a local mock
         # (built-in English and French rows stay inert), and an empty catalog.

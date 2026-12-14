@@ -119,6 +119,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - Home and Statistics use the same words for finished books and the best streak, and the
   Metalio Statistics screen no longer cuts "Per session" or "Daily average". The finished
   books card and Home tile no longer read "1 books".
+- The Streak tile's footer reads "Best streak: 5 days" (it read "5 best streak"), and the
+  Year and Streak tiles say "1 day read" for a single day.
 - After a book's progress was reset in BookOrbit and the reset applied on the device, its
   later positions stayed on the server unseen by your other readers. Applying the reset now
   tells BookOrbit the device is back at the start, so they are shared again.
