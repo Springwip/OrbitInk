@@ -34,6 +34,8 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/CompactHeader.h"
 #include "components/OptionPopup.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -1667,7 +1669,8 @@ void BookOrbitCatalogBrowserActivity::buildListScreen(UiApp::ScreenType& screen)
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
   const int selected = window.at(selectorIndex) ? selectorIndex - window.start() : -1;
-  props.selectedIndex = static_cast<int16_t>(selected);
+  // R3 on a touch reader: the focus shows once the buttons moved it, as on the root.
+  props.selectedIndex = static_cast<int16_t>(r3Layout && !r3FocusVisible ? -1 : selected);
   props.action = ACTION_ROW;
   props.inputMask = static_cast<uint16_t>(fui::InputTouch | fui::InputLongPress);  // physical buttons stay in loop()
   props.valueInset = 8;  // air between the on-device dot and the row edge
@@ -1742,6 +1745,16 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
     renderer.displayBuffer();
     return;
   }
+  if (state == BrowserState::ERROR && r3Layout) {
+    // R3 empty and error states under the header, whose back arrow leaves them.
+    const bool empty = errorMessage == tr(STR_NO_ENTRIES);
+    OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(200),
+                               empty ? ORBITINK_LARGE_ICON(catalog) : ORBITINK_LARGE_ICON(error),
+                               empty ? tr(STR_NO_ENTRIES) : tr(STR_BOOKORBIT_CATALOG_UNAVAILABLE),
+                               empty ? tr(STR_BOOKORBIT_LIST_EMPTY_SERVER) : errorMessage.c_str(), nullptr);
+    renderer.displayBuffer();
+    return;
+  }
   if (state == BrowserState::ERROR) {
     BookOrbitCatalogScreens::drawError(renderer, mappedInput, errorMessage.c_str());
     renderer.displayBuffer();
@@ -1772,7 +1785,14 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
     }
     uiReady = true;
   }
-  if (window.empty()) renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_ENTRIES));
+  if (window.empty() && r3Layout) {
+    // R3 empty state: a filter that matches nothing says how to undo it, with the header's
+    // sort and filter controls still above.
+    OrbitInkUi::drawEmptyState(renderer, OrbitInkTokens::r3(200), ORBITINK_LARGE_ICON(catalog), tr(STR_NO_ENTRIES),
+                               listOptionsShown ? tr(STR_BOOKORBIT_LIST_EMPTY_HINT) : "", nullptr);
+  } else if (window.empty()) {
+    renderer.drawCenteredText(UI_10_FONT_ID, renderer.getScreenHeight() / 2, tr(STR_NO_ENTRIES));
+  }
   // The picker draws its own button hints over the listing, then pushes the frame.
   if (listOptions && listOptions->processRender(renderer, mappedInput)) return;
 

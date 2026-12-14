@@ -134,6 +134,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   pale "···" that did not say what it was.
 - The BookOrbit page without an account says so and its button opens the BookOrbit
   settings. Before, it showed "BookOrbit offline" with a Retry that could never work.
+- An empty BookOrbit list or a list the server could not send now shows the OrbitInk empty
+  screen (picture, title and a short explanation) instead of a lone line of text, and a
+  touched list no longer keeps a focus frame on its first row.
 - EEGO A4: the display no longer waits forever on units whose BUSY line never signals; power
   and refresh waits are now bounded (backport of FreeInk SDK 6143da0, by Justin Mitchell).
 - A clock that went back to 2000 (a clock chip that lost its time) no longer adds the
