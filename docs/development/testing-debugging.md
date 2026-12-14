@@ -27,7 +27,7 @@ pio run -e eego_a4
 Flash firmware:
 
 ```sh
-pio run -e default --target upload
+pio run -e eego_a4 --target upload   # or -e metalio_eink4plus
 ```
 
 Open serial monitor:
