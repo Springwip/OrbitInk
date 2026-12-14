@@ -258,3 +258,40 @@ TEST(SessionCheckpoint, FailedGlobalWritesDoNotPassWithMatchingOldTotals) {
   EXPECT_EQ(savedGlobal.totalPagesTurned, 7u);
   EXPECT_EQ(savedGlobal.totalReadingSeconds, 60u);
 }
+
+// Clock n° 20: the clock chip pulls back, at boot, a system clock that drifted ahead
+// through a sleep. A session dated by the drifted clock is then followed by one dated
+// earlier than its end. Both count in full, once each, on the days they are dated.
+TEST(SessionDates, ClockPulledBackBetweenSessionsCountsBothOnce) {
+  BookReadingStats book;
+  GlobalReadingStats global;
+  ReadingSessionDates first;
+  interval(first, at(2026, 10, 22, 10, 35), 1800);  // dated 35 min ahead
+  commitReadingSession(book, global, 1800, &first);
+  ReadingSessionDates second;
+  interval(second, at(2026, 10, 22, 11, 0), 1200);  // starts before the first one's end
+  commitReadingSession(book, global, 1200, &second);
+  EXPECT_EQ(global.totalReadingSeconds, 3000u);
+  EXPECT_EQ(book.totalReadingSeconds, 3000u);
+  EXPECT_EQ(global.totalSessions, 2u);
+  EXPECT_EQ(global.dayOfWeekSeconds[3], 3000u);  // Thursday
+  EXPECT_EQ(global.timeOfDaySeconds[0], 3000u);  // Morning
+  EXPECT_EQ(streak(global, {2026, 10, 22}), 1u);
+}
+
+TEST(SessionDates, ClockPulledBackAcrossMidnightKeepsEachSessionOnItsDatedDay) {
+  BookReadingStats book;
+  GlobalReadingStats global;
+  ReadingSessionDates first;
+  interval(first, at(2026, 10, 23, 0, 5), 900);  // drifted past midnight
+  commitReadingSession(book, global, 900, &first);
+  ReadingSessionDates second;
+  interval(second, at(2026, 10, 22, 23, 50), 600);  // chip time, back on the day before
+  commitReadingSession(book, global, 600, &second);
+  EXPECT_EQ(global.totalReadingSeconds, 1500u);
+  EXPECT_EQ(global.totalSessions, 2u);
+  EXPECT_EQ(global.dayOfWeekSeconds[3], 600u);  // Thursday
+  EXPECT_EQ(global.dayOfWeekSeconds[4], 900u);  // Friday
+  EXPECT_EQ(streak(global, {2026, 10, 23}), 2u);
+  EXPECT_EQ(global.longestReadingStreak, 2u);
+}

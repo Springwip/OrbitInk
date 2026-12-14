@@ -325,3 +325,24 @@ def scenario_sync_progress_logged_for_portal() -> None:
 
     remote = peer.get_progress(book_hash)
     assert remote.get("device_id") == SIM_DEVICE_ID, f"the push did not reach the server: {remote}"
+
+
+def scenario_progress_put_ignores_client_clock() -> None:
+    """Clock n° 20: at boot the clock chip pulls back a system clock that drifted up to a
+    day ahead, so a device can upload a position dated 35 min ahead, then a further one
+    dated earlier. The server must not arbitrate a device's own uploads by the timestamp
+    it sends: the last upload is the position served, whatever its date, and the date
+    served is the server's own."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][7]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    now = int(time.time())
+    try:
+        peer.put_progress(book_hash, "/body/DocFragment[3]/body/p[1]/text().0", 0.30, timestamp=now + 2100)
+        peer.put_progress(book_hash, "/body/DocFragment[5]/body/p[1]/text().0", 0.50, timestamp=now + 300)
+        served = peer.get_progress(book_hash)
+        assert float(served.get("percentage", 0)) == 0.50, f"the further page dated earlier lost: {served}"
+        assert int(served.get("timestamp", 0)) < now + 300, f"the server served the device's date: {served}"
+    finally:
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
