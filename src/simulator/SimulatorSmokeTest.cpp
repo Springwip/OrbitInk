@@ -6984,10 +6984,13 @@ class SimulatorSmokeTest {
         const std::string scroll = std::to_string(library->simulatorTopIndex());
         setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
         setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
+        // A long press opens the menu: no row is highlighted until a button shows it.
+        InputFocus::buttonsInUse() = false;
         library->simulatorOpenContextMenu();
       }
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
       inputScript = {render("Library context menu opened", 4), assertActivity("FileBrowserAction")};
+      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));  // shows the focus on row 0
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       inputScript.push_back(press(MappedInputManager::Button::Confirm));
@@ -7006,10 +7009,13 @@ class SimulatorSmokeTest {
       if (contextMenu) {
         {
           RenderLock lock;
+          // A long press opens the menu: no row is highlighted until a button shows it.
+          InputFocus::buttonsInUse() = false;
           browser->simulatorOpenContextMenu();
         }
         inputScript = {render("Browser context menu opened", 4), assertActivity("FileBrowserAction")};
-        for (int row = 0; row < 3; ++row) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        // The first Down only shows the focus on row 0; three more reach Sync.
+        for (int row = 0; row < 4; ++row) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         inputScript.push_back(press(MappedInputManager::Button::Confirm));
         scriptIndex = 0;
         return;
@@ -7629,6 +7635,7 @@ class SimulatorSmokeTest {
   unsigned listFocusPhase = 0;
   unsigned listFocusWaitTicks = 0;
   int listFocusResult = -1;
+  const Activity* listFocusTouchMenu = nullptr;
   void tickListFocus() {
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
@@ -7779,11 +7786,58 @@ class SimulatorSmokeTest {
       }
       case 13: {
         auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        listFocusTouchMenu = menu;
         if (!menu || ListFocusSmokeTest::selected(*menu) != 1)
           fail("Down after the reveal did not move the book actions ring (%d)",
                menu ? ListFocusSmokeTest::selected(*menu) : -1);
+        {
+          // Quick Actions, opened with a finger (a gesture or the status bar), mark no row either.
+          SETTINGS.quickActionSlots[0] = CrossPointSettings::FORCE_REFRESH;
+          SETTINGS.quickActionSlots[1] = CrossPointSettings::LIBRARY;
+          InputFocus::buttonsInUse() = false;
+          OptionPopup quick;
+          QuickActions::showConfiguredPopup(quick, [] {});
+          if (!quick.isActive()) fail("Quick Actions did not open");
+          if (quick.simulatorFocusShown()) fail("Quick Actions opened by touch highlight a row");
+          InputFocus::buttonsInUse() = true;
+          QuickActions::showConfiguredPopup(quick, [] {});
+          if (!quick.simulatorFocusShown()) fail("Quick Actions opened with a button hide their focus");
+        }
+        // Opened with a button (a held Confirm, the Menu key): the focus shows at once and the
+        // first Down moves it.
+        InputFocus::buttonsInUse() = true;
+        current->startActivityForResult(
+            std::make_unique<FileBrowserActionActivity>(
+                renderer, mappedInputManager, "Smoke book by button",
+                std::vector<FileBrowserActionActivity::MenuItem>{{FileBrowserAction::Rename, StrId::STR_RENAME},
+                                                                 {FileBrowserAction::Delete, StrId::STR_DELETE}},
+                false, false),
+            [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      }
+      case 14: {
+        auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        if (!menu || menu == listFocusTouchMenu) {
+          if (++listFocusWaitTicks > 600) fail("Book actions opened by button did not open");
+          return;
+        }
+        if (!ListFocusSmokeTest::shown(*menu) || ListFocusSmokeTest::selected(*menu) != 0)
+          fail("Book actions opened with a button do not show the focus on the first action");
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+        inputScript.push_back(render("Book actions by button Down", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 15: {
+        auto* menu = dynamic_cast<FileBrowserActionActivity*>(current);
+        if (!menu || ListFocusSmokeTest::selected(*menu) != 1)
+          fail("The first Down in book actions opened with a button did not move the focus (%d)",
+               menu ? ListFocusSmokeTest::selected(*menu) : -1);
         LOG_INF("SMOKE",
-                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups and book actions");
+                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions "
+                "and Quick Actions");
         std::_Exit(0);
       }
       default:
