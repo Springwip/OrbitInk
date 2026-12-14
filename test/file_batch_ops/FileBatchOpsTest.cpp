@@ -232,3 +232,43 @@ TEST_F(FileBatchOpsTest, DeletionCountsWhatIsReallyGone) {
   EXPECT_EQ(refused.failed, 1);
   EXPECT_TRUE(Storage.exists("/in/b.epub"));
 }
+
+TEST_F(FileBatchOpsTest, AFolderMergesIntoOneOfTheSameNameAlreadyThere) {
+  // The card refuses mkdir on an existing folder (SdFat O_EXCL); the move must use it.
+  fake::add("/out/Series/v0.epub");
+  fake::add("/in/Series/v1.epub");
+  ASSERT_FALSE(Storage.mkdir("/out/Series"));
+  Mover mover;
+
+  const auto outcome = filebatch::moveItems({"/in/Series"}, "/out", Mover::move, &mover);
+
+  EXPECT_EQ(outcome.done, 1);
+  EXPECT_TRUE(Storage.exists("/out/Series/v0.epub"));
+  EXPECT_TRUE(Storage.exists("/out/Series/v1.epub"));
+  EXPECT_FALSE(Storage.exists("/in/Series"));
+}
+
+TEST_F(FileBatchOpsTest, NothingMovedLeavesAnExistingFolderAlone) {
+  fake::add("/out/Series/v1.epub", "theirs");
+  fake::add("/in/Series/v1.epub", "mine");
+  Mover mover;
+
+  const auto outcome = filebatch::moveItems({"/in/Series"}, "/out", Mover::move, &mover);
+
+  EXPECT_EQ(outcome.skipped, 1);
+  EXPECT_TRUE(Storage.exists("/out/Series/v1.epub"));
+  EXPECT_TRUE(Storage.exists("/in/Series/v1.epub"));
+}
+
+TEST_F(FileBatchOpsTest, TheDeleteConfirmationCountsBooksInsideFolders) {
+  fake::add("/in/a.epub");
+  fake::add("/in/notes.png");
+  fake::add("/in/Series/v1.epub");
+  fake::add("/in/Series/sub/v2.txt");
+  fake::add("/in/Series/cover.jpg");
+  const auto isBook = [](const std::string& name) { return name.ends_with(".epub") || name.ends_with(".txt"); };
+  bool capped = true;
+
+  EXPECT_EQ(filebatch::countBooks({"/in/a.epub", "/in/notes.png", "/in/Series", "/.hidden"}, isBook, capped), 3u);
+  EXPECT_FALSE(capped);
+}

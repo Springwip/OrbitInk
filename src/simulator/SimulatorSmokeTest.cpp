@@ -8148,8 +8148,12 @@ class SimulatorSmokeTest {
         const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
         if (!book || !Storage.exists(book)) fail("File selection: smoke book missing");
         Storage.mkdir("/select-src/Series");
-        Storage.mkdir("/select-dst");
+        // A Series folder already at the destination: the move merges into it, as when the
+        // same move runs again after a cut. (The card's mkdir refuses an existing folder; the
+        // simulator's accepts it, so FileBatchOpsTest's SdFat-like fake guards that part.)
+        Storage.mkdir("/select-dst/Series");
         if (!copySmokeFile(book, OLD_BOOK) || !writeSmokeFile("/select-src/notes.txt", "notes") ||
+            !writeSmokeFile("/select-dst/Series/v0.txt", "volume 0") ||
             !writeSmokeFile("/select-src/.hidden.txt", "hidden"))
           fail("File selection: fixture not written");
         // Stand-in for a reading position: a file in the book's path-keyed cache.
@@ -8206,8 +8210,9 @@ class SimulatorSmokeTest {
       case 6: {
         auto* browser = fileSelectionBrowser("after move");
         if (browser->simulatorSelecting()) fail("File selection: still selecting after the move");
-        if (!Storage.exists(NEW_BOOK) || Storage.exists("/select-src/Series") ||
-            !Storage.exists("/select-dst/notes.txt") || Storage.exists("/select-src/notes.txt"))
+        if (!Storage.exists(NEW_BOOK) || !Storage.exists("/select-dst/Series/v0.txt") ||
+            Storage.exists("/select-src/Series") || !Storage.exists("/select-dst/notes.txt") ||
+            Storage.exists("/select-src/notes.txt"))
           fail("File selection: items not moved");
         if (!Storage.exists("/select-src/.hidden.txt") || Storage.exists("/select-dst/.hidden.txt"))
           fail("File selection: the hidden file was touched");

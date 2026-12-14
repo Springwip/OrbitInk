@@ -636,9 +636,24 @@ void FileBrowserActivity::showSelectionMenu(const bool ignoreInitialConfirmRelea
       });
 }
 
-void FileBrowserActivity::showBatchResult(const StrId format, const size_t done, const size_t total) {
+void FileBrowserActivity::showBatchResult(const StrId format, const filebatch::Outcome& outcome, const size_t total) {
   char message[64];
-  snprintf(message, sizeof(message), I18n::getInstance().get(format), static_cast<int>(done), static_cast<int>(total));
+  snprintf(message, sizeof(message), I18n::getInstance().get(format), static_cast<int>(outcome.done),
+           static_cast<int>(total));
+  // Whatever did not go says why, one line per reason.
+  std::string detail;
+  const auto explain = [&detail](const uint16_t count, const char* reasonFormat) {
+    if (count == 0) return;
+    char line[160];
+    snprintf(line, sizeof(line), reasonFormat, static_cast<int>(count));
+    if (!detail.empty()) detail += ' ';
+    detail += line;
+  };
+  // Only hidden and system items are refused by a delete; a move has more reasons.
+  explain(outcome.skipped, format == StrId::STR_FILES_DELETED_FORMAT ? tr(STR_FILES_DELETE_LEFT_FORMAT)
+                                                                     : tr(STR_FILES_LEFT_IN_PLACE_FORMAT));
+  explain(outcome.partial, tr(STR_FILES_PARTIAL_FORMAT));
+  explain(outcome.failed, tr(STR_FILES_FAILED_FORMAT));
   {
     RenderLock lock(*this);
     selecting = false;
@@ -646,9 +661,9 @@ void FileBrowserActivity::showBatchResult(const StrId format, const size_t done,
     selectedEntries.shrink_to_fit();
     loadFilesLocked();
     selectorIndex = entryCount() == 0 ? 0 : std::min(selectorIndex, entryCount() - 1);
-    BookActions::drawToast(renderer, message);
+    BookActions::drawToast(renderer, message, detail.empty() ? nullptr : detail.c_str());
   }
-  delay(1200);
+  delay(detail.empty() ? 1200 : 3500);
   requestUpdate(true);
 }
 
@@ -705,7 +720,7 @@ void FileBrowserActivity::moveSelectionTo() {
       const std::string moved = (destination == "/" ? "" : destination) + path.substr(path.find_last_of('/'));
       if (Storage.exists(moved.c_str())) setPreferredSleepFolder(moved);
     }
-    showBatchResult(StrId::STR_FILES_MOVED_FORMAT, outcome.done, paths.size());
+    showBatchResult(StrId::STR_FILES_MOVED_FORMAT, outcome, paths.size());
   });
 }
 
@@ -713,15 +728,44 @@ void FileBrowserActivity::deleteSelection() {
   if (selectedEntries.empty()) return;
   std::string heading;
   std::string body;
+  // A selected folder hides what it holds: the confirmation says how many books go with it.
+  const bool withFolder = std::any_of(selectedEntries.begin(), selectedEntries.end(),
+                                      [](const std::string& entry) { return entry.back() == '/'; });
+  bool capped = false;
+  const auto isBook = [](const std::string& name) {
+    return FsHelpers::hasEpubExtension(name) || FsHelpers::hasTxtExtension(name) ||
+           FsHelpers::hasMarkdownExtension(name);
+  };
+  const size_t books = withFolder ? filebatch::countBooks(selectedPaths(), isBook, capped) : 0;
+  char text[192];
   if (selectedEntries.size() == 1) {
     heading = tr(STR_DELETE_ITEM_CONFIRM);
     body = selectedEntries.front();
     if (body.back() == '/') body.pop_back();
+    // 0 books: the name alone; 1, N, or a folder too large to count.
+    if (withFolder && (books > 0 || capped)) {
+      if (capped) {
+        snprintf(text, sizeof(text), "%s", tr(STR_FILES_LARGE_FOLDER));
+      } else if (books == 1) {
+        snprintf(text, sizeof(text), "%s", tr(STR_FILES_ONE_BOOK));
+      } else {
+        snprintf(text, sizeof(text), tr(STR_FILES_BOOKS_COUNT_FORMAT), static_cast<int>(books));
+      }
+      body += std::string(" (") + text + ")";
+    }
   } else {
-    char text[64];
     snprintf(text, sizeof(text), tr(STR_FILES_DELETE_COUNT_CONFIRM_FORMAT), static_cast<int>(selectedEntries.size()));
     heading = text;
-    body = tr(STR_FILES_DELETE_COUNT_BODY);
+    if (withFolder && capped) {
+      body = tr(STR_FILES_DELETE_LARGE_FOLDER_BODY);
+    } else if (withFolder && books == 1) {
+      body = tr(STR_FILES_DELETE_ONE_BOOK_BODY);
+    } else if (withFolder && books > 1) {
+      snprintf(text, sizeof(text), tr(STR_FILES_DELETE_BOOKS_BODY_FORMAT), static_cast<int>(books));
+      body = text;
+    } else {
+      body = tr(STR_FILES_DELETE_COUNT_BODY);
+    }
   }
   startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, body),
                          [this](const ActivityResult& res) {
@@ -739,7 +783,7 @@ void FileBrowserActivity::deleteSelection() {
                              return directory ? self->deleteDirectoryNow(path) : self->deleteFileNow(path);
                            };
                            const auto outcome = filebatch::deleteItems(paths, deleteOne, this);
-                           showBatchResult(StrId::STR_FILES_DELETED_FORMAT, outcome.done, paths.size());
+                           showBatchResult(StrId::STR_FILES_DELETED_FORMAT, outcome, paths.size());
                          });
 }
 

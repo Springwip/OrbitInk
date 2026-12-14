@@ -219,8 +219,11 @@ class HalStorage {
   }
 
   bool exists(const char* path) const { return fake::files.count(path) != 0; }
+  // Like SdFat (FatFile::mkdir opens the last component with O_CREAT | O_EXCL): parents
+  // are created, an existing last component fails.
   bool mkdir(const char* path) {
-    if (!exists(path)) fake::add(path, "");
+    if (exists(path)) return false;
+    fake::add(path, "");
     fake::files[path]->directory = true;
     return true;
   }
