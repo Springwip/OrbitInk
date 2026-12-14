@@ -49,6 +49,7 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Changed
 
+- Interface wording: "Wi-Fi" is now spelled the same way everywhere, in English and French. In French the Home screen addresses the reader formally like the rest of the interface, and the Images setting reads "Afficher" instead of "Affichage".
 - Files uses the OrbitInk icons in its heading, and a touch screen no longer shows a gray
   focused row until a button moves the focus, as in the Library.
 - EEGO A4: dark gray now looks like dark gray instead of black. Images and covers are
