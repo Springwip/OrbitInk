@@ -93,10 +93,22 @@ inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
                                               setting.valuePtr == &CrossPointSettings::previousPageGesture);
 }
 
-// Rows the buttons step over: section headers, and settings drawn disabled (their row has
-// item.enabled = false). A disabled row that takes focus is a dead end (R3-D).
+// The frontlight schedule's Start and End do nothing while the schedule is off (R14).
+inline bool isFrontlightScheduleTimeDisabled(const SettingInfo& setting) {
+  return SETTINGS.frontlightScheduleEnabled == 0 &&
+         (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
+          setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd);
+}
+
+// Settings drawn disabled (item.enabled = false): a tap or Confirm does nothing.
+inline bool isSettingDisabled(const SettingInfo& setting) {
+  return isPageGestureSettingDisabled(setting) || isFrontlightScheduleTimeDisabled(setting);
+}
+
+// Rows the buttons step over: section headers, and settings drawn disabled. A disabled
+// row that takes focus is a dead end (R3-D).
 inline bool settingRowSkipsFocus(const SettingInfo& setting) {
-  return setting.type == SettingType::SECTION_HEADER || isPageGestureSettingDisabled(setting);
+  return setting.type == SettingType::SECTION_HEADER || isSettingDisabled(setting);
 }
 
 inline bool isSideButtonActionSetting(const SettingInfo& setting) {

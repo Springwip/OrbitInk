@@ -102,6 +102,14 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- Statistics agree everywhere: the week tiles of every Home page count the calendar week,
+  Monday to today, with its daily average over the days so far, as the Home card and the
+  Statistics screen do (they used to show the last seven days under "This week"). Those
+  tiles, and the streak tiles, now open the Statistics screen too.
+- The Statistics screen puts its finished books and pages under an "All time" heading: they
+  are totals and do not follow the Week, Month or Year buttons.
+- Settings > Display > Frontlight: Start and End are greyed out and skipped while Schedule
+  is off, since they do nothing then.
 - After a book's progress was reset in BookOrbit and the reset applied on the device, its
   later positions stayed on the server unseen by your other readers. Applying the reset now
   tells BookOrbit the device is back at the start, so they are shared again.

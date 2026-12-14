@@ -19,8 +19,6 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
                                        const bool showStats, const bool hasToday, const ReadingStatsDateTime& today) {
   streak = 0;
   lastSevenDays = 0;
-  weekMinutes.fill(0);
-  weekTotal = 0;
   yearLevels.fill(0);
   yearCellCount = 0;
   yearDaysRead = 0;
@@ -130,8 +128,6 @@ void BookOrbitHomeReadingData::compute(const BookOrbitHomeSource& data, const Bo
 
     if (day + 7u > todayIndex) {
       const size_t slot = day + 6u - todayIndex;
-      weekMinutes[slot] = minutes;
-      weekTotal += minutes;
       if (read) lastSevenDays |= static_cast<uint8_t>(1u << slot);
     }
     if (day + kForecastPaceDays > todayIndex) recentMinutes += minutes;
