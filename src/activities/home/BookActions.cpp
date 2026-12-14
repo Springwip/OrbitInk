@@ -373,19 +373,13 @@ void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail)
   renderer.displayBuffer();
 }
 
-void showTouchscreenToast(const GfxRenderer& renderer, const bool readerContext, const TouchscreenToggleSource source) {
-  const bool globalLock = deviceUsesGlobalTouchscreenLock();
-  const bool disabled = SETTINGS.disableReaderTouchscreen;
-  const bool showRecoveryHint =
-      source == TouchscreenToggleSource::FrontlightDrawer && globalLock && disabled && !readerContext;
+void showTouchscreenToast(const GfxRenderer& renderer) {
   {
     RenderLock lock;
-    const auto message =
-        globalLock ? (disabled ? StrId::STR_TOUCHSCREEN_DISABLED_GLOBAL : StrId::STR_TOUCHSCREEN_ENABLED_GLOBAL)
-                   : (disabled ? StrId::STR_TOUCHSCREEN_DISABLED : StrId::STR_TOUCHSCREEN_ENABLED);
-    drawToast(renderer, I18N.get(message), showRecoveryHint ? tr(STR_TOUCHSCREEN_REENABLE_HINT) : nullptr);
+    drawToast(renderer, I18N.get(SETTINGS.disableReaderTouchscreen ? StrId::STR_TOUCHSCREEN_DISABLED
+                                                                   : StrId::STR_TOUCHSCREEN_ENABLED));
   }
-  delay(showRecoveryHint ? 2500 : 1000);
+  delay(1000);
 }
 
 }  // namespace BookActions

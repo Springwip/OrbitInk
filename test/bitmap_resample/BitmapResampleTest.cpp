@@ -48,7 +48,8 @@ std::vector<uint8_t> create24BitBmp(const int width, const int height, const boo
 
 }  // namespace
 
-TEST(BitmapResample, PiccoConvertsNativeSourceGraysOnceAtOutputSize) {
+// A native 2-bit cover is drawn as is: no resampling, no second dithering pass.
+TEST(BitmapResample, NativeTwoBitEvenBitmapIsNotDitheredAgain) {
   constexpr int width = 128, height = 128, header = 70;
   std::vector<uint8_t> bytes(header + width / 4 * height, 0xaa);  // Native light gray.
   std::fill_n(bytes.begin(), header, 0);
@@ -62,12 +63,11 @@ TEST(BitmapResample, PiccoConvertsNativeSourceGraysOnceAtOutputSize) {
   writeLe16(bytes, 26, 1);
   writeLe16(bytes, 28, 2);
   for (int level = 0; level < 4; ++level) std::fill_n(bytes.begin() + 54 + level * 4, 3, level * 85);
-  for (auto profile : {ImageToneProfile::Even, ImageToneProfile::PiccoCover}) {
+  {
     HalFile file(bytes);
-    Bitmap bitmap(file, true, profile);
+    Bitmap bitmap(file, true, ImageToneProfile::Even);
     ASSERT_EQ(bitmap.parseHeaders(), BmpReaderError::Ok);
-    const bool source = profile == ImageToneProfile::PiccoCover;
-    EXPECT_EQ(bitmap.setDitheredOutputSize(64, 64), source);
+    EXPECT_FALSE(bitmap.setDitheredOutputSize(64, 64));
     std::vector<uint8_t> scratch(bitmap.getRowBytes()), row(bitmap.getWidth() / 4);
     int whites = 0;
     for (int y = 0; y < bitmap.getHeight(); ++y) {

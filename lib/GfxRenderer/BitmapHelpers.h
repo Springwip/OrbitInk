@@ -159,8 +159,6 @@ inline const ImageTonePalette& paletteFor(ImageToneProfile profile) {
       return legacyTonePalette;
     case ImageToneProfile::Even:
       return g_panelTonePalette;
-    case ImageToneProfile::PiccoCover:
-      return evenTonePalette;
   }
   return legacyTonePalette;
 }

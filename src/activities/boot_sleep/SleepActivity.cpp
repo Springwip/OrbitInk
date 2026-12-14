@@ -909,9 +909,7 @@ SleepActivity::BitmapPlacement SleepActivity::prepareSleepBitmap(Bitmap& bitmap)
   // Average source pixels before dithering on the screen-sized grid: skipping
   // pixels can erase thin details, while resizing dithered pixels creates seams.
   const bool fit = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::FIT;
-  if ((fit && (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight)) ||
-      (!fit && bitmap.getToneProfile() == ImageToneProfile::PiccoCover && bitmap.getWidth() > pageWidth &&
-       bitmap.getHeight() > pageHeight)) {
+  if (fit && (bitmap.getWidth() > pageWidth || bitmap.getHeight() > pageHeight)) {
     const float scaleX = static_cast<float>(pageWidth) / bitmap.getWidth();
     const float scaleY = static_cast<float>(pageHeight) / bitmap.getHeight();
     const float scale = fit ? std::min(scaleX, scaleY) : std::max(scaleX, scaleY);
@@ -1030,10 +1028,9 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   const auto toneProfile = bookCoverToneProfile(renderer);
   bool cropped = SETTINGS.sleepScreenCoverMode == CrossPointSettings::SLEEP_SCREEN_COVER_MODE::CROP;
-  bool sourceBitmap = false;
-  std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
+  std::string coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
   if (coverBmpPath.empty() && SleepCoverAssets::prepareFullCoverForPath(path, cropped, &renderer, toneProfile)) {
-    coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile, &sourceBitmap);
+    coverBmpPath = SleepCoverAssets::cachedCoverPathFor(path, cropped, toneProfile);
   }
   if (coverBmpPath.empty()) {
     return renderNoCoverSleepScreen();
@@ -1041,9 +1038,9 @@ void SleepActivity::renderCoverSleepScreen() const {
 
   FsFile file;
   if (Storage.openFileForRead("SLP", coverBmpPath, file)) {
-    // Converted caches already contain panel levels; copied BMPs contain source levels.
+    // Converted caches already contain panel levels.
     const bool useImageLevels = toneProfile != ImageToneProfile::Legacy;
-    Bitmap bitmap(file, useImageLevels, sourceBitmap ? toneProfile : imageToneProfile(useImageLevels));
+    Bitmap bitmap(file, useImageLevels, imageToneProfile(useImageLevels));
     if (bitmap.parseHeaders() == BmpReaderError::Ok) {
       LOG_DBG("SLP", "Rendering sleep cover: %s", coverBmpPath.c_str());
       if (SETTINGS.sleepScreen == CrossPointSettings::COVER_OVERLAY) {

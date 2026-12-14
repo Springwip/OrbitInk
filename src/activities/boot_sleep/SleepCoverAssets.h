@@ -17,7 +17,7 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
 
 std::string reusableCoverPathFor(const std::string& bookPath);
 std::string cachedCoverPathFor(const std::string& bookPath, bool cropped,
-                               ImageToneProfile toneProfile = ImageToneProfile::Legacy, bool* sourceBitmap = nullptr);
+                               ImageToneProfile toneProfile = ImageToneProfile::Legacy);
 std::string cachedMinimalCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer,
                                       bool statsSleep = false);
 std::string cachedDashboardCoverPathFor(const std::string& bookPath, const GfxRenderer& renderer);

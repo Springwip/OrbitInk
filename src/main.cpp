@@ -991,8 +991,7 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
       SETTINGS.disableReaderTouchscreen = SETTINGS.disableReaderTouchscreen ? 0 : 1;
       activityManager.persistGlobalSettings();
       LOG_INF("TOUCH", "Touchscreen %s by shortcut", SETTINGS.disableReaderTouchscreen ? "disabled" : "enabled");
-      BookActions::showTouchscreenToast(renderer, activityManager.isReaderActivity(),
-                                        BookActions::TouchscreenToggleSource::Button);
+      BookActions::showTouchscreenToast(renderer);
       activityManager.requestUpdate();
       return true;
     default:
@@ -1121,9 +1120,7 @@ bool dispatchButtonShortcut(const ButtonShortcutController::Result& result) {
     case ButtonShortcutController::Event::ConfiguredAction:
       return dispatchShortcutAction(chordPowerAction(result.action));
     case ButtonShortcutController::Event::TouchscreenEscapeHatch:
-      if (activityManager.openReaderSettingsForTouchscreenEscapeHatch()) return true;
-      return deviceUsesGlobalTouchscreenLock() && SETTINGS.disableReaderTouchscreen &&
-             dispatchShortcutAction(CrossPointSettings::SHORT_PWRBTN::TOGGLE_TOUCHSCREEN);
+      return activityManager.openReaderSettingsForTouchscreenEscapeHatch();
   }
 
   activityManager.loop();
@@ -2334,8 +2331,7 @@ void loop() {
 
 #if !FREEINK_DEVICE_EEGO_A4
   const bool touchscreenEscapeHatch = !modalOwnsInput && !buttonShortcutController.isQuickLocked() && gpio.hasTouch() &&
-                                      SETTINGS.disableReaderTouchscreen &&
-                                      (activityManager.isReaderActivity() || deviceUsesGlobalTouchscreenLock());
+                                      SETTINGS.disableReaderTouchscreen && activityManager.isReaderActivity();
   const auto sideButtonShortcutResult = buttonShortcutController.updateUpDown(
       mappedInputManager.buttonSampleTime(), gpio.isPressed(HalGPIO::BTN_UP), gpio.isPressed(HalGPIO::BTN_DOWN),
       configuredSideButtonChordAction(), touchscreenEscapeHatch, modalOwnsInput);
@@ -2360,11 +2356,6 @@ void loop() {
   }
 
   if (buttonShortcutController.isQuickLocked()) {
-#ifdef SIMULATOR
-    // Let this regression inject the slide-switch touch lock while Quick Lock
-    // is active; ordinary smoke scenarios still wait for unlocked input.
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_QUICK_LOCK_TOUCH_RECOVERY")) runSimulatorSmokeTestTick();
-#endif
     const bool longPowerPressed =
         powerPressed && gpio.getPowerButtonHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
     if (buttonShortcutController.tryUnlockLongPower(mappedInputManager.buttonSampleTime(), longPowerPressed)) {

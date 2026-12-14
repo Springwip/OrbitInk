@@ -82,8 +82,6 @@ class MappedInputManager {
   bool isMenuMode() const { return navigationContext.load(std::memory_order_relaxed) & MENU_MODE; }
   void setPowerAsConfirmInReaderMode(bool enabled) { powerAsConfirmInReaderMode = enabled; }
   void setReaderTouchscreenOverride(bool enabled) { readerTouchscreenOverride = enabled; }
-  void setTouchscreenRecoveryOverride(bool enabled) { touchscreenRecoveryOverride = enabled; }
-  bool isTouchscreenRecoveryOverrideEnabled() const { return touchscreenRecoveryOverride; }
 
   void update() const;
   void suppressNextBackRelease() { releaseSuppression.suppressBack(); }
@@ -229,7 +227,6 @@ class MappedInputManager {
   bool powerAsConfirmInReaderMode = false;
   bool usesFrontlightSwipeLayout() const;
   bool readerTouchscreenOverride = false;
-  bool touchscreenRecoveryOverride = false;
   EdgeSlide edgeSlideSide = EdgeSlide::None;
   int edgeSlideStartX = 0;
   int edgeSlideStartY = 0;

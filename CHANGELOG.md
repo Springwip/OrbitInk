@@ -219,6 +219,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Removed
 
+- Leftovers of the Picco reader that never ran on the EEGO A4 or the Metalio: the app-wide
+  touchscreen lock with its recovery override and hint, and the Picco cover tone profile. Two
+  simulator checks that nothing could start went with them.
 - The Journal Level and Journal Size settings. The SD journal keeps every line the
   firmware writes (errors and information) in 4 MB over three files, about 42 hours of
   use; a level or size saved by an older version is ignored.

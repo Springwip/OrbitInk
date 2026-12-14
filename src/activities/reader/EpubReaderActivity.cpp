@@ -9009,9 +9009,8 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     return true;
   };
 #ifndef SIMULATOR
-  const bool absoluteImageGrayscale =
-      needsImageGrayscale && renderer.supportsAbsoluteGrayscale() &&
-      (BoardConfig::isPicco() || BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279);
+  const bool absoluteImageGrayscale = needsImageGrayscale && renderer.supportsAbsoluteGrayscale() &&
+                                      BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279;
 #else
   constexpr bool absoluteImageGrayscale = false;
 #endif
