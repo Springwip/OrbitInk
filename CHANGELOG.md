@@ -137,7 +137,8 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   a finger: no row is marked until a button is pressed, and that first press only shows the
   focus on the first row. The French labels that ran out of the menu are shorter
   ("Suivi des statistiques", "Effacer les statistiques du livre", "Envoyer à un appareil
-  proche").
+  proche"), and so is the publisher fonts value that cut its row's name in the Metalio reader
+  menu ("Hors corps du texte").
 - French text keeps a no-break space before ":", ";", "!" and "?", so the sign never starts
   a line on its own.
 - The Library's empty Series tab says there is no series and shows the Books tab, instead of
