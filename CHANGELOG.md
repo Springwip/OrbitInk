@@ -140,6 +140,12 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - More settings lists opened with a finger (Status bars, OPDS servers, Settings backups and the
   option pickers) no longer frame their first row; the first button press shows the frame
   without acting, so Confirm never opens a row you cannot see.
+- In the BookOrbit catalog's lists and cover grid, the first button press after a touch
+  shows the focus on the current row instead of moving it (Continue reading was skipped),
+  as on the catalog's first page and in Settings.
+- An empty BookOrbit list says why: nothing downloaded or in progress on the device, a
+  search or a filter that matched nothing, or nothing on the server. A list a filter emptied
+  keeps its sort and filter controls, so the filter can be undone.
 - Settings backups no longer mark "Back up now" as "Selected", the note under Updates uses the
   page's full width, and the French "Sync behavior" row reads "Mode de synchro" instead of a
   cut-off label on the Metalio.

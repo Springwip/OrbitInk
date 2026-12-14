@@ -30,7 +30,11 @@ class ListFocus {
   // Returns true when the frame stops here: a navigation or Confirm button held or released
   // while the ring was hidden only shows it. Sets repaint when the ring appeared or a touch
   // hid it.
-  bool update(const MappedInputManager& input, bool& repaint) {
+  bool update(const MappedInputManager& input, bool& repaint) { return step(input, shown, repaint); }
+
+  // The same rule for a screen that keeps its own flag (the BookOrbit catalog shares one
+  // between its root and its lists).
+  static bool step(const MappedInputManager& input, bool& shown, bool& repaint) {
     if (!input.hasTouchHardware()) return false;
     if (shown) {
       if (InputFocus::buttonsInUse()) return false;
@@ -40,9 +44,11 @@ class ListFocus {
     }
     bool held = false;
     bool released = false;
+    // Physical edges: wasReleased(Confirm) would spend a release suppression that the
+    // screen's own Confirm check must still see.
     for (const auto button : kRevealButtons) {
-      held = held || input.isPressed(button);
-      released = released || input.wasReleased(button);
+      held = held || input.isPhysicalPressed(button);
+      released = released || input.hasInjectedRelease(button) || input.wasPhysicallyReleased(button);
     }
     if (released) {
       shown = true;

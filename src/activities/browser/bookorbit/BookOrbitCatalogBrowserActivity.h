@@ -352,6 +352,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   int screenRows() const;
 
   // Sort and filter (see BookOrbitCatalogListOptions).
+  const char* emptyListExplanation() const;
+  const char* emptyListCause() const;
   bool listOptionsAvailable() const;
   // The Library's list view setting: Expanded heads the list's sections, as it does there.
   bool sectionsShown() const;

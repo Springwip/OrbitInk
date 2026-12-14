@@ -101,7 +101,7 @@ def scenario_catalog_large_local_list() -> None:
 
         script = ";".join([
             *TO_CATALOG,
-            *presses(11500, "UP", 3, step_ms=400), "12700:CONFIRM",  # root, from its first row -> On device
+            *presses(11500, "UP", 4, step_ms=300), "12700:CONFIRM",  # root, from its first row -> On device
             "15500:UP",                                              # wrap to the last row
             "16000:DOWN",                                            # wrap back to the first
             "16500:UP", "17000:CONFIRM",                             # last row -> open it
@@ -278,10 +278,11 @@ def scenario_library_empty_series_tab() -> None:
         fs.write_settings()
         settings = fs.crosspoint / "crossink-settings.json"
 
-        run_simulator(fs, input_script=";".join([
+        output = run_simulator(fs, input_script=";".join([
             *TO_LIBRARY, f"9000:TAP:{LIBRARY_SERIES_TAB[0]},{LIBRARY_SERIES_TAB[1]}", "12000:QUIT"]),
             choice="none", timeout_s=25)
         assert json.loads(settings.read_text()).get("libraryView") == 2, "the Series tab was not shown"
+        assert "Empty state: No series" in output, "the empty Series tab did not say it holds no series"
 
         output = run_simulator(fs, input_script=";".join([
             *TO_LIBRARY, f"9000:TAP:{EMPTY_STATE_BUTTON[0]},{EMPTY_STATE_BUTTON[1]}", "13000:QUIT"]),
