@@ -297,3 +297,31 @@ def scenario_sleep_sync_cancel() -> None:
         cancelled_at = output.index("Sleep sync cancelled")
         assert "Wake route: PowerButton" in output[cancelled_at:], "the cancel did not boot as a power-button wake"
         assert "Sleep sync over" not in output, "a sleep sync ran to its end despite the press"
+
+
+def scenario_sync_progress_logged_for_portal() -> None:
+    """A BookOrbit sync leaves its requests in the sync log, which the portal's Overview
+    (BookOrbit tile, Recent activity) and the device's Sync History read. Before, only the
+    KOReader client and the statistics wrote it, and the portal said "Never synced" after
+    BookOrbit syncs."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][3]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    # The peer's 40% back, and this device synced after it: the smart rules push.
+    peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+    with sd_card(manifest) as fs:
+        fs.open_book(seeded, progress=(4, 0, 1))
+        fs.write_sync_marker(book_hash, int(time.time()) + 3600)
+        sync(fs, "upload")
+        log = fs.path("/.crossink/sync.log")
+        assert log.is_file(), "the BookOrbit sync wrote no sync log"
+        lines = log.read_text().splitlines()
+        assert any(" GET /syncs/progress/:document " in line for line in lines), f"no progress read logged: {lines}"
+        pushes = [line for line in lines if " PUT /syncs/progress " in line]
+        assert pushes and pushes[-1].endswith("result=ok"), f"the progress push was not logged as sent: {lines}"
+        assert all(book_hash not in line for line in lines), "the log names the book"
+
+    remote = peer.get_progress(book_hash)
+    assert remote.get("device_id") == SIM_DEVICE_ID, f"the push did not reach the server: {remote}"

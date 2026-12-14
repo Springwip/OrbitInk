@@ -49,7 +49,7 @@ struct Preferences {
   void end() {}
 };
 ''',
-    "Logging.h": '#pragma once\n#define LOG_DBG(...) ((void)0)\n#define LOG_ERR(...) ((void)0)\n',
+    "Logging.h": '#pragma once\n#define LOG_DBG(...) ((void)0)\n#define LOG_ERR(...) ((void)0)\n#define LOG_INF(...) ((void)0)\n',
     "esp_netif.h": r'''
 #pragma once
 #include <Arduino.h>
@@ -129,6 +129,26 @@ int main() {
   trustedtime::adopt(0);
   trustedtime::adopt(946684800);
   assert(storedFloor == 0);
+
+  // A crystal chip corrects a system clock that drifted ahead of it on the RC
+  // oscillator through deep sleep or a software reset (EEGO A4: ~35 min ahead), even
+  // over a floor that the drifting clock already persisted at sleep entry. Runs while
+  // the in-RAM floor is still empty, as at boot.
+  const int64_t host = static_cast<int64_t>(time(nullptr));
+  if (host >= 1735689600LL + 2 * 86400 && host <= 4102444800LL - 86400) {
+    storedFloor = host;
+    trustedtime::adopt(host - 2100, true);
+    assert(storedFloor == host - 2100);
+    // The plain adopt() keeps the later clock: only a chip reading may pull it back.
+    storedFloor = 0;
+    trustedtime::adopt(host - 2100);
+    assert(storedFloor >= host);
+    // Past a day the chip is presumed stopped, and the later clock still wins.
+    storedFloor = 0;
+    trustedtime::adopt(host - 2 * 86400, true);
+    assert(storedFloor >= host);
+    storedFloor = 0;
+  }
 
   // Deep-sleep wake: the system clock is live while the floor is still empty,
   // so a stale RTC must not rewind it. The host clock stands in for the one

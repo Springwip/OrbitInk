@@ -9,6 +9,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <SyncLog.h>
 #include <esp_mac.h>
 #ifdef SIMULATOR
 // With the SDK HTTP stack (CROSSPOINT_SIM_USE_SDK_HTTP), WiFi.h no longer brings
@@ -565,8 +566,51 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::authenticate() {
 #endif
 }
 
+namespace {
+// The sync log's words for a request's outcome, as the KOReader client writes them.
+const char* syncLogOutcome(const BookOrbitSyncClient::Error result) {
+  switch (result) {
+    case BookOrbitSyncClient::OK:
+      return "ok";
+    case BookOrbitSyncClient::NETWORK_ERROR:
+      return "connection-failed";
+    case BookOrbitSyncClient::AUTH_FAILED:
+      return "authentication-failed";
+    case BookOrbitSyncClient::LOW_MEMORY:
+      return "low-memory";
+    case BookOrbitSyncClient::NOT_FOUND:
+      return "no-remote-progress";
+    case BookOrbitSyncClient::SERVER_ERROR:
+      return "server-error";
+    case BookOrbitSyncClient::NO_CREDENTIALS:
+      return "no-credentials";
+    default:
+      return "invalid-response";
+  }
+}
+}  // namespace
+
 BookOrbitSyncClient::Error BookOrbitSyncClient::getProgress(const std::string& documentHash,
                                                             KOReaderProgress& outProgress) {
+  int httpCode = 0;
+  SyncLog::Request request("GET", "/syncs/progress/:document", httpCode);
+  const Error result = getProgressUnlogged(documentHash, outProgress);
+  httpCode = lastHttpCode;
+  request.finish(syncLogOutcome(result));
+  return result;
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::updateProgress(const KOReaderProgress& progress) {
+  int httpCode = 0;
+  SyncLog::Request request("PUT", "/syncs/progress", httpCode);
+  const Error result = updateProgressUnlogged(progress);
+  httpCode = lastHttpCode;
+  request.finish(syncLogOutcome(result));
+  return result;
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::string& documentHash,
+                                                                    KOReaderProgress& outProgress) {
   lastHttpCode = 0;
   lastTransportError = 0;
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -666,7 +710,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgress(const std::string& d
 #endif
 }
 
-BookOrbitSyncClient::Error BookOrbitSyncClient::updateProgress(const KOReaderProgress& progress) {
+BookOrbitSyncClient::Error BookOrbitSyncClient::updateProgressUnlogged(const KOReaderProgress& progress) {
   lastHttpCode = 0;
   lastTransportError = 0;
   if (!BOOKORBIT_STORE.hasCredentials()) {

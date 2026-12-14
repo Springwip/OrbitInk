@@ -61,6 +61,7 @@
 #include "WifiCredentialStore.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "components/HeaderDate.h"
+#include "html/DiagnosticsPageHtml.generated.h"
 #include "html/FilesPageHtml.generated.h"
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
@@ -509,6 +510,7 @@ void CrossPointWebServer::begin() {
 
   // Font management endpoints
   server->on("/fonts", HTTP_GET, [this] { handleFontsPage(); });
+  server->on("/diagnostics", HTTP_GET, [this] { handleDiagnosticsPage(); });
   server->on("/api/fonts", HTTP_GET, [this] { handleFontList(); });
   server->on(
       "/api/fonts/upload", HTTP_POST,
@@ -1046,25 +1048,21 @@ bool CrossPointWebServer::scanFiles(const char* path, const FileVisitor visitor,
       file.getName(name, sizeof(name));
       auto fileName = String(name);
 
-      // Skip hidden items (starting with ".")
-      bool shouldHide = (!SETTINGS.showHiddenFiles && fileName.startsWith(".")) ||
-                        protectedpaths::isSensitivePath((String(path) + "/" + fileName).c_str());
-
-      // Treat OS/device metadata like other hidden items: keep it out of the
-      // default view, but let users manage it when Show Hidden Files is enabled.
-      if (!shouldHide && !SETTINGS.showHiddenFiles) {
-        for (const auto* item : HIDDEN_ITEMS) {
-          if (fileName.equals(item)) {
-            shouldHide = true;
-            break;
-          }
-        }
+      // Dot-prefixed items and OS/device metadata stay out of the default view, but
+      // users can manage them when Show Hidden Files is enabled; the portal then greys them.
+      bool hiddenItem = fileName.startsWith(".");
+      for (const auto* item : HIDDEN_ITEMS) {
+        if (hiddenItem) break;
+        hiddenItem = fileName.equals(item);
       }
+      const bool shouldHide = (!SETTINGS.showHiddenFiles && hiddenItem) ||
+                              protectedpaths::isSensitivePath((String(path) + "/" + fileName).c_str());
 
       if (!shouldHide) {
         FileInfo info;
         info.name = fileName;
         info.isDirectory = file.isDirectory();
+        info.isHidden = hiddenItem;
 
         if (info.isDirectory) {
           info.size = 0;
@@ -1152,6 +1150,7 @@ void CrossPointWebServer::handleFileListData() const {
         (*context.doc)["size"] = info.size;
         (*context.doc)["isDirectory"] = info.isDirectory;
         (*context.doc)["isEpub"] = info.isEpub;
+        if (info.isHidden) (*context.doc)["hidden"] = true;
 
         const size_t written = serializeJson(*context.doc, context.output, outputSize);
         if (written >= outputSize) {
@@ -2760,6 +2759,10 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
 
 void CrossPointWebServer::handleHomePagesPage() const {
   sendStaticContent(server.get(), HomePagesPageHtml, sizeof(HomePagesPageHtml), HomePagesPageHtmlETag);
+}
+
+void CrossPointWebServer::handleDiagnosticsPage() const {
+  sendStaticContent(server.get(), DiagnosticsPageHtml, sizeof(DiagnosticsPageHtml), DiagnosticsPageHtmlETag);
 }
 
 void CrossPointWebServer::handleFontsPage() const {

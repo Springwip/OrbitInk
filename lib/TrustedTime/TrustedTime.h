@@ -32,6 +32,13 @@ void init();
 // predates the trusted floor.
 void adopt(int64_t epoch);
 
+// Same, for a reading from a battery-backed crystal RTC chip. The ESP32 keeps time
+// through deep sleep and software resets on an RC oscillator that drifts by percents,
+// so a system clock up to a day ahead of the chip is pulled back to it, together with
+// a floor that the drifting clock already persisted. Past a day the chip is presumed
+// stopped and the later clock wins, as above.
+void adopt(int64_t epoch, bool fromChip);
+
 // Persist the floor when the clock advanced past it. Cheap (one NVS read,
 // a write only when it moved). Call at sleep entry and after a time sync.
 void note();

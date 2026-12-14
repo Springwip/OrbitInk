@@ -1802,12 +1802,21 @@ void setup() {
     const int64_t days = era * 146097LL + yoe * 365 + yoe / 4 - yoe / 100 + doy - 719468;
     const int64_t rtcEpoch = days * 86400 + rtcHour * 3600 + rtcMinute * 60 + rtcSecond;
     // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
-    // 0.1.0-alpha.1): adopt() keeps the later of the two, so this line says which one ran
-    // ahead across the sleep or restart that preceded this boot.
+    // 0.1.0-alpha.1): this line says which clock ran ahead across the sleep or restart that
+    // preceded this boot. A present chip wins over a system clock that drifted ahead of it.
     const int64_t systemEpoch = static_cast<int64_t>(time(nullptr));
-    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s), reset %s", (long long)systemEpoch,
-            (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch), resetReasonName(rawResetReason));
-    trustedtime::adopt(rtcEpoch);
+    // Without an RTC chip, getReadingDateTime() returns the system clock itself: "chip absent"
+    // then means the time after a deep sleep came from the ESP32's RC-clocked RTC timer.
+    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s, chip %s), reset %s",
+            (long long)systemEpoch, (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch),
+            halClock.isAvailable() ? "present" : "absent", resetReasonName(rawResetReason));
+    trustedtime::adopt(rtcEpoch, halClock.isAvailable());
+  } else {
+    // The chip did not answer (or no chip and no set clock): the time after a deep sleep then
+    // comes from the ESP32's own RTC timer, whose RC oscillator can drift by percents.
+    LOG_ERR("CLK", "Boot clocks: system %lld, RTC chip unreadable (chip %s), reset %s",
+            static_cast<long long>(time(nullptr)), halClock.isAvailable() ? "present" : "absent",
+            resetReasonName(rawResetReason));
   }
 #endif
   trustedtime::init();

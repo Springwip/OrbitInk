@@ -266,7 +266,7 @@ function renderFileTable() {
         folderPath += file.name;
 
         // Checkbox cell + folder row
-        fileTableContent += `<tr class="folder-row">`;
+        fileTableContent += `<tr class="folder-row${file.hidden ? " hidden-item" : ""}">`;
         fileTableContent += `<td><input type="checkbox" class="select-item" data-path="${encodeURIComponent(folderPath)}" data-name="${escapeHtml(file.name)}" data-type="folder"></td>`;
         fileTableContent += `<td><span class="file-icon">📁</span><a href="/files?path=${encodeURIComponent(folderPath)}" class="folder-link" translate="no">${escapeHtml(file.name)}</a></td>`;
         fileTableContent += '<td><span class="folder-badge">FOLDER</span></td>';
@@ -279,7 +279,7 @@ function renderFileTable() {
         filePath += file.name;
 
         // Checkbox cell + file row
-        fileTableContent += `<tr class="${file.isEpub ? "epub-file" : ""}">`;
+        fileTableContent += `<tr class="${file.isEpub ? "epub-file" : ""}${file.hidden ? " hidden-item" : ""}">`;
         fileTableContent += `<td><input type="checkbox" class="select-item" data-path="${encodeURIComponent(filePath)}" data-name="${escapeHtml(file.name)}" data-type="file"></td>`;
         const fileIsImage = isImageFile(file.name);
         fileTableContent += `<td><span class="file-icon">${file.isEpub ? "📗" : fileIsImage ? "🖼️" : "📄"}</span>`;

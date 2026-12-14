@@ -87,8 +87,7 @@ OPDS server.
 
 Every page has a dark sidebar on the left (from 900 px wide; below that, a header
 with a menu button that opens the same list): **Overview**, **Library / files**,
-**Home screen**, **Fonts**, **Diagnostics** (the Diagnostics card of the Overview)
-and **Settings**. The bottom of the sidebar names the connected reader and whether
+**Home screen**, **Fonts**, **Diagnostics** and **Settings**, each its own page. The bottom of the sidebar names the connected reader and whether
 it is on your network or its own hotspot. The portal opens in the reader's language
 (English or French); the **EN / FR** buttons above the reader's name switch the portal
 only, and your browser remembers the choice. Settings names and other texts sent by
@@ -100,13 +99,22 @@ names: Home is the Overview and File Manager is Library / files.
 The Overview shows battery, library and BookOrbit cards, the recent sync activity
 (newest first, failures with their cause), the device status (model, firmware
 version, serial number, Wi-Fi status, IP address, free memory, a link to the Home
-screen preview), an **Export system report** button and the Diagnostics card.
+screen preview). The BookOrbit card and the recent activity read the sync log, which
+BookOrbit, KOReader and statistics syncs all write; a reader whose log holds no sync yet
+shows the time of its last server check instead.
+
+### Diagnostics
+
+The Diagnostics page has the **Export system report** button and the device health list
+(SD journal, memory, firmware, VCOM, battery, BookOrbit sync and server, last start, last
+benchmark), with the journal and full diagnostics downloads.
 
 ### File Manager
 
 The File Manager tab can:
 
-- Browse SD-card folders
+- Browse SD-card folders (with **Show Hidden Files** on, the items it reveals are greyed;
+  the others keep full contrast)
 - Upload files by dragging them onto the page or choosing them, with a
   **Retry All Failed Uploads** button if some fail
 - Optimize EPUB files before upload

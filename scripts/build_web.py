@@ -32,7 +32,8 @@ JS_OUT = os.path.join(OUT, "js")
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
 # Page heading under the shared "My device" eyebrow.
 HEADINGS = {"runner": "Plugin runner", "home": "Overview", "files": "Library / files", "settings": "Settings",
-            "fonts": "Fonts", "home-pages": "Home screen"}
+            "fonts": "Fonts", "home-pages": "Home screen",
+            "diagnostics": "Diagnostics"}
 PAGES = {
     "runner": ("RunnerPageHtml", "Plugins - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
     "home":     ("HomePageHtml",     "OrbitInk",                   "home",     ""),
@@ -40,6 +41,7 @@ PAGES = {
     "settings": ("SettingsPageHtml", "Settings - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
     "fonts":    ("FontsPageHtml",    "Fonts - OrbitInk",           "fonts",    ""),
     "home-pages": ("HomePagesPageHtml", "Home Screen - OrbitInk",    "homescreen", ""),
+    "diagnostics": ("DiagnosticsPageHtml", "Diagnostics - OrbitInk", "diagnostics", ""),
 }
 
 PRESERVE_TAGS = "pre|code|textarea|script|style"
@@ -163,6 +165,7 @@ for slug, (ident, title, active, head_extra) in PAGES.items():
         "title": title, "v": v, "head_extra": head_extra,
         "styles": page_css, "body": page_html, "script": script, "heading": HEADINGS[slug],
         "cls_home": "", "cls_files": "", "cls_settings": "", "cls_fonts": "", "cls_homescreen": "",
+        "cls_diagnostics": "",
     }
     values[f"cls_{active}"] = ' aria-current="page"'
     html = minify_html(render(base, values))
