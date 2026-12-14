@@ -338,6 +338,14 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
      (cdc110f), rafraîchissement par fenêtre (25c6c6c). Elle retire le patch local
      `patches/freeink-sdk/0003-a4-bounded-busy-wait.patch`, le rétroportage de l'attente BUSY
      bornée de 6143da0 livré en bêta.2 (décision du coordinateur du 14/12, 07:10Z) ;
+   - un toucher pendant un redessin mis en file d'attente au lieu d'être ignoré (OPDS-1 / UI-1 du
+     contrôle) : les écrans qui attendent la fin de leur dessin (`uiReady`) avant d'accepter le
+     toucher (catalogue OPDS, panneau d'éclairage, listes d'options, choix d'intervalle) perdent
+     aujourd'hui un tap donné pendant un rafraîchissement. Limite connue en bêta.2, à mesurer
+     d'abord sur l'A4 au protocole physique ;
+   - un contrôle automatique de la zone Retour de l'en-tête OrbitInk (SC2-d-t) : le smoke
+     `settings-back` ne décrit que l'en-tête à onglets des thèmes hérités ; le contrat OrbitInk
+     arrive avec le travail sur le chrome (meta-rapport-32 de L2) ;
    - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
