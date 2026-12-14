@@ -1,0 +1,26 @@
+#include "SimulatorWallClock.h"
+
+#include <atomic>
+
+extern "C" time_t __real_time(time_t* out);
+
+namespace {
+std::atomic<bool> pinned{false};
+std::atomic<time_t> pinnedAt{0};
+}  // namespace
+
+// Linked in place of time() by -Wl,--wrap=time ([simulator-base] in platformio.ini).
+extern "C" time_t __wrap_time(time_t* out) {
+  const time_t now = pinned.load() ? pinnedAt.load() : __real_time(nullptr);
+  if (out) *out = now;
+  return now;
+}
+
+namespace SimulatorWallClock {
+void freeze() {
+  pinnedAt.store(__real_time(nullptr));
+  pinned.store(true);
+}
+void thaw() { pinned.store(false); }
+bool frozen() { return pinned.load(); }
+}  // namespace SimulatorWallClock

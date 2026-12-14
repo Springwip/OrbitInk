@@ -56,6 +56,7 @@
 #include "SdCardFontSystem.h"
 #include "SettingsList.h"
 #include "SilentRestart.h"
+#include "SimulatorWallClock.h"
 #include "StatsUploadSmokeTest.h"
 #include "SupportInfoExport.h"
 #include "TtfRenderProfileStore.h"
@@ -6627,17 +6628,21 @@ class SimulatorSmokeTest {
     SETTINGS.publisherFonts = 1;
     for (unsigned i = 0; i < 32; ++i)
       Storage.remove((book.getCachePath() + "/publisher-font-" + std::to_string(i)).c_str());
-    if (!EpubReaderActivity::drawCurrentPageToBuffer(book.getPath(), renderer))
-      fail("Publisher sleep-page reconstruction failed");
-    bool extracted = false;
-    for (unsigned i = 1; i < 32; ++i)
-      extracted |= Storage.exists((book.getCachePath() + "/publisher-font-" + std::to_string(i)).c_str());
-    if (!extracted || bookFontSystem.signature() || bookFontSystem.requestedFaces())
-      fail("Sleep reconstruction did not load and release publisher fonts");
-    const auto sleepPageHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
-    if (!EpubReaderActivity::drawCurrentPageToBuffer(book.getPath(), renderer) ||
-        sleepPageHash != hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()))
-      fail("Publisher sleep page changed when reopening its cache");
+    {
+      // The two reconstructions draw the reader status bar, clock included.
+      const SimulatorWallClock::Freeze sameMinute;
+      if (!EpubReaderActivity::drawCurrentPageToBuffer(book.getPath(), renderer))
+        fail("Publisher sleep-page reconstruction failed");
+      bool extracted = false;
+      for (unsigned i = 1; i < 32; ++i)
+        extracted |= Storage.exists((book.getCachePath() + "/publisher-font-" + std::to_string(i)).c_str());
+      if (!extracted || bookFontSystem.signature() || bookFontSystem.requestedFaces())
+        fail("Sleep reconstruction did not load and release publisher fonts");
+      const auto sleepPageHash = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
+      if (!EpubReaderActivity::drawCurrentPageToBuffer(book.getPath(), renderer) ||
+          sleepPageHash != hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()))
+        fail("Publisher sleep page changed when reopening its cache");
+    }
     const auto globalRows = buildReaderSettingsParentList(getSettingsList());
     if (std::any_of(globalRows.begin(), globalRows.end(),
                     [](const auto& row) { return row.valuePtr == &CrossPointSettings::publisherFonts; }))
@@ -9357,6 +9362,8 @@ class SimulatorSmokeTest {
     for (const bool readerPage : {false, true}) {
       APP_STATE.lastSleepFromReader = readerPage;
       for (int mode = 0; mode < CrossPointSettings::SLEEP_SCREEN_MODE_COUNT; ++mode) {
+        // Frames compared across goToSleep may show the clock.
+        const SimulatorWallClock::Freeze sameMinute;
         SETTINGS.sleepScreen = mode;
         uint64_t frameAtPreparation = 0;
         uint64_t frameAtExit = 0;
@@ -11375,6 +11382,8 @@ class SimulatorSmokeTest {
             CrossPointSettings::LYRA,    CrossPointSettings::BOOKORBIT};
         // Change the global values while the real Settings child is open, then
         // return through its real drawer callback. Compare with a fresh Home.
+        // Both Home renders show the clock: pin it until ThemeFresh has compared them.
+        SimulatorWallClock::freeze();
         {
           RenderLock lock;
           SETTINGS.uiTheme = themes[homeThemePass];
@@ -11409,6 +11418,7 @@ class SimulatorSmokeTest {
           if (hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize()) != homeThemeScreenHash)
             fail("Home after drawer theme change differs from fresh Home (pass %u)", homeThemePass);
         }
+        SimulatorWallClock::thaw();
         LOG_INF("SMOKE", "Home theme/scale/status-size return matches fresh render (pass %u)", homeThemePass);
         if (++homeThemePass == 11) {
           LOG_INF("SMOKE", "Simulator smoke test passed");

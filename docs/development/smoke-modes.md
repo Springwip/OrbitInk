@@ -34,3 +34,13 @@ main smoke and these modes:
 | `settings-back` | Metalio | Same OrbitInk-theme failure as on the A4, and the check's header sizes (81 and 80 px) are the A4's: the Classic, Lyra and Minimal headers are taller on the Metalio. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |
 | `asset-snapshot`, `filename-font-*`, `*-captures` | both | Capture and fixture options, not checks of their own. |
+
+## Screens compared twice
+
+A smoke that compares two renders of a screen showing the clock (Home after a theme
+change against a fresh Home, sleep screens across `goToSleep`, the publisher sleep page)
+freezes the wall clock between them with `SimulatorWallClock::Freeze` or `freeze()` /
+`thaw()` (`src/simulator/SimulatorWallClock.h`). The simulators link with
+`-Wl,--wrap=time`, so every `time()` call reads the frozen value meanwhile; otherwise a
+minute turning over between the renders fails the comparison. A new comparison of that
+kind must freeze before its first render.
