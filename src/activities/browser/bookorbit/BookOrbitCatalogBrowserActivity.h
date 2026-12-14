@@ -228,6 +228,9 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   uint8_t recentCoverRetries = 0;
   // Input is waiting: the cover transfer stopped for it.
   bool coverInputSeen = false;
+  // A cover transfer failed (no connection, a server error): no other is tried this visit,
+  // on the shelf or in any grid page, since each could wait up to a connection timeout.
+  bool coverTransfersFailed = false;
   // Where the restart that leaves the catalog lands (SilentLanding): set by the R3 navigation.
   uint32_t exitLanding = 0;
   // --- R3 cover grid: a server book listing on the BookOrbit theme ---------------------

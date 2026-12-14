@@ -123,6 +123,7 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   selectorIndex = 0;
   navLevel = NavLevel::Root;
   r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
+  coverTransfersFailed = false;
   rootAllCategories = false;
   r3Focus = 0;
   r3FocusVisible = false;

@@ -119,6 +119,38 @@ def scenario_catalog_grid_covers_and_download() -> None:
             "the downloaded book is not in the download index"
 
 
+def scenario_catalog_grid_cover_failure_ends_visit() -> None:
+    """A cover transfer that fails ends the visit's covers: each try could hold the screen
+    up to a connection timeout, so the next grid page asks for none either."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs, server_editing_covers(set(), drop_thumbnails=True) as (url, thumbnails):
+        fs.update_bookorbit(serverUrl=url)
+        script = ";".join([*TO_RECENT_GRID, "19000:SWIPE:276,600,276,200,300", "26000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        assert "Listing page" in output, "Recently added was never listed"
+        assert len(thumbnails) == 1, f"thumbnail requests after a failure: {thumbnails}"
+
+
+def scenario_catalog_grid_cover_added_later() -> None:
+    """A book the server lists without a cover costs no request, and once the server has
+    its cover the next visit fetches it: the listing is read again, not kept."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    assert newest.get("hasCover"), f"the newest book {newest['id']} has no cover on the server"
+    with sd_card(manifest) as fs:
+        script = ";".join([*TO_RECENT_GRID, "20000:QUIT"])
+        with server_editing_covers({newest["id"]}) as (url, thumbnails):
+            fs.update_bookorbit(serverUrl=url)
+            run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+            assert thumbnails, "the grid asked for no cover at all"
+            assert newest["id"] not in thumbnails, "a book listed without a cover was asked for one"
+        with server_editing_covers(set()) as (url, thumbnails):
+            fs.update_bookorbit(serverUrl=url)
+            run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+            assert newest["id"] in thumbnails, "the cover the server added was not fetched on the next visit"
+
+
 def scenario_catalog_empty_listing_back() -> None:
     """An empty listing (a collection with no books) shows the no-entries error,
     and Back must climb out of it — the regression had the error screen's Back

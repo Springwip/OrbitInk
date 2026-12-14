@@ -20,7 +20,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   grid of covers on the OrbitInk theme: three a line, the covers fetched from the server
   page by page. Touching a cover opens the book's actions; its corner button downloads the
   book, or opens it once it is on the card (a check). Before, touching a row downloaded the
-  book at once and a small dot marked the books already on the card.
+  book at once and a small dot marked the books already on the card. A cover transfer that
+  fails ends the covers for the rest of the visit, so a silent server costs one wait, not one
+  per page.
 - Files can select several files and folders at once (the check mark in the heading, or
   **Select** in an item's menu), then move them to a chosen folder or delete them after a
   confirmation. Books keep their reading position, statistics, bookmarks, BookOrbit link and

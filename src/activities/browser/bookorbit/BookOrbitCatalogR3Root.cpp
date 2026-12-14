@@ -178,7 +178,7 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     // A book the server says has no cover costs no request. A listing that did not say
     // (cached by an older release) keeps the frame until the next catalog session.
     const bool online = WiFi.status() == WL_CONNECTED;
-    if (book.coverKnown && book.hasCover) {
+    if (book.coverKnown && book.hasCover && !coverTransfersFailed) {
       const Rect slot = recentCoverRect(k);
       coverInputSeen = false;
       result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(book.id), book.coverVersion, slot.width,
@@ -199,7 +199,10 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     recentCoverTried |= bit;
     // A failed transfer (no connection, a server error) ends the shelf's covers for this
     // visit: the next would likely wait as long, up to a connection timeout, for nothing.
-    if (result == BookOrbitHomeStore::CatalogCover::Failed) recentCoverTried = 0xFF;
+    if (result == BookOrbitHomeStore::CatalogCover::Failed) {
+      recentCoverTried = 0xFF;
+      coverTransfersFailed = true;
+    }
     const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
     if (ready) recentCoverReady |= bit;
     lock.unlock();
@@ -629,8 +632,9 @@ bool BookOrbitCatalogBrowserActivity::loadNextGridCover() {
     if (!entry) return false;
     if (entry->type != EntryType::BOOK || entry->coverState != Entry::CoverUnknown) continue;
     auto result = BookOrbitHomeStore::CatalogCover::None;
-    // A book the server says has no cover costs no request.
-    if (entry->coverKnown && entry->hasCover) {
+    // A book the server says has no cover costs no request, nor does any once a transfer
+    // failed this visit.
+    if (entry->coverKnown && entry->hasCover && !coverTransfersFailed) {
       coverInputSeen = false;
       result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(entry->bookId), entry->coverVersion, width,
                                                       height, online, [this] { return coverFetchInterrupted(); });
@@ -651,9 +655,10 @@ bool BookOrbitCatalogBrowserActivity::loadNextGridCover() {
     if (!mutableEntry) return true;
     const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
     mutableEntry->coverState = ready ? Entry::CoverReady : Entry::CoverNone;
-    // A failed transfer (no connection, a server error) ends this page's covers: the next
+    // A failed transfer (no connection, a server error) ends the visit's covers: the next
     // would likely wait as long, up to a connection timeout, for nothing.
     if (result == BookOrbitHomeStore::CatalogCover::Failed) {
+      coverTransfersFailed = true;
       for (int other = row + 1; other < top + page; other++) {
         Entry* next = window.at(other);
         if (next && next->coverState == Entry::CoverUnknown) next->coverState = Entry::CoverNone;
