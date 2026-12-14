@@ -346,6 +346,13 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
    - un contrôle automatique de la zone Retour de l'en-tête OrbitInk (SC2-d-t) : le smoke
      `settings-back` ne décrit que l'en-tête à onglets des thèmes hérités ; le contrat OrbitInk
      arrive avec le travail sur le chrome (meta-rapport-32 de L2) ;
+   - les illustrations des livres tramées sur les gris réels de l'A4 (GR-1, meta-rapport-37 de L2) :
+     en bêta.2, seules les couvertures, les images de veille et les images ouvertes depuis Fichiers
+     suivent les niveaux mesurés du panneau ; les illustrations des EPUB gardent un tramage Bayer à
+     4 niveaux réguliers. Alignement sur CrossPoint 326ab3e après mesure d'une page illustrée au
+     protocole PP3 ;
+   - un balayage commun des caches orphelins (couvertures, images de veille `sleep_<hash>.bmp`,
+     caches EPUB de livres disparus) : le cache des images de veille n'est jamais purgé ;
    - les retouches issues des essais physiques de la bêta.2 ;
 3. si les bêtas se passent bien : optimisation du code, puis version finale 1.0 ;
 4. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
