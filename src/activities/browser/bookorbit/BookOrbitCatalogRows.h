@@ -28,6 +28,14 @@ struct BookOrbitCatalogEntry {
   // Length of `title` before its " (count)" badge, 0 when it has none. A listing opened
   // from the row is titled without it: its header counts what the listing holds.
   uint16_t badgeAt = 0;
+  // BOOK entries: the server's cover (see BookOrbitCatalogBook), and whether the cover grid
+  // already has it on the card (CoverReady), knows there is none to have (CoverNone), or has
+  // not asked yet (CoverUnknown).
+  enum CoverState : uint8_t { CoverUnknown, CoverReady, CoverNone };
+  uint32_t coverVersion = 0;
+  bool hasCover = false;
+  bool coverKnown = false;
+  uint8_t coverState = CoverUnknown;
 };
 
 /**

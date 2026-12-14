@@ -106,6 +106,40 @@ def seed_non_epub_books(admin: AdminClient, peer: KosyncDevice, library_id: int,
             "mixed_id": mixed_id, "mixed_title": mixed["title"]}
 
 
+def wait_for_covers(device: KosyncDevice, books: list[dict], timeout_s: float = 600) -> bool:
+    """True once the catalog lists every book, with a cover where the reference library
+    has one; False (with a message) when the server stalls. A book whose metadata scan
+    is still pending is listed under its file name, so either name counts."""
+    deadline = time.monotonic() + timeout_s
+    while True:
+        listed: dict[str, bool] = {}
+        page = 1
+        while True:
+            answer = device.catalog_page(sort="title", page=page, size=100)
+            for item in answer.get("items", []):
+                listed[item.get("title", "")] = bool(item.get("hasCover"))
+            if page * 100 >= int(answer.get("total", 0)):
+                break
+            page += 1
+        missing: list[str] = []
+        coverless: list[str] = []
+        for book in books:
+            names = [n for n in (book["title"], Path(book["file"]).stem) if n in listed]
+            if not names:
+                missing.append(book["title"])
+            elif book.get("cover") and not any(listed[n] for n in names):
+                coverless.append(book["title"])
+        if not missing and not coverless:
+            print("Every book listed, every cover in place")
+            return True
+        if time.monotonic() > deadline:
+            print(f"Covers stalled: {len(missing)} books unlisted, without their cover: {coverless[:5]}",
+                  file=sys.stderr)
+            return False
+        print(f"  {len(missing)} books unlisted, {len(coverless)} without their cover")
+        time.sleep(5)
+
+
 def main() -> int:
     library_path = INTEGRATION / "library.json"
     if not library_path.exists():
@@ -170,6 +204,14 @@ def main() -> int:
             print(f"  {admin.book_count()}/{len(books)} books")
             time.sleep(5)
     print(f"Library ingested ({admin.book_count()} books)")
+
+    # Ingested is not scanned: the server has no cover for a book until its metadata
+    # scan reaches it. Scenarios that check covers take the newest books, so wait
+    # (bounded) until every book with a cover in the reference library has one on the
+    # server. Titles are not waited for: some books stay titled by file name.
+    if not wait_for_covers(KosyncDevice(BASE_URL, KOSYNC["username"], KOSYNC["password"], OTHER_DEVICE_ID),
+                                  books):
+        return 1
 
     # A collection for the catalog browser's Collections section. Books whose
     # metadata scan is still pending are titled by filename stem server-side, so

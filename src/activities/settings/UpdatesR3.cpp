@@ -117,8 +117,9 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
                        tr(STR_UPDATES_R3_TITLE), Align::Start, EpdFontFamily::BOLD);
   if (withMore) {
     const Rect action = OrbitInkUi::headingActionRect(renderer);
-    drawLucideIcon(renderer, ORBITINK_ICON(more), action.x + (action.width - ORBITINK_ICON(more).w) / 2,
-                   action.y + (action.height - ORBITINK_ICON(more).h) / 2);
+    // Every firmware setting, as a list: the sliders the Files screen uses for its options.
+    const auto& icon = ORBITINK_ICON(controls);
+    drawLucideIcon(renderer, icon, action.x + (action.width - icon.w) / 2, action.y + (action.height - icon.h) / 2);
   }
 
   char installed[48];

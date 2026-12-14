@@ -178,7 +178,7 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     // A book the server says has no cover costs no request. A listing that did not say
     // (cached by an older release) keeps the frame until the next catalog session.
     const bool online = WiFi.status() == WL_CONNECTED;
-    if (book.coverKnown && book.hasCover) {
+    if (book.coverKnown && book.hasCover && !coverTransfersFailed) {
       const Rect slot = recentCoverRect(k);
       coverInputSeen = false;
       result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(book.id), book.coverVersion, slot.width,
@@ -199,7 +199,10 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     recentCoverTried |= bit;
     // A failed transfer (no connection, a server error) ends the shelf's covers for this
     // visit: the next would likely wait as long, up to a connection timeout, for nothing.
-    if (result == BookOrbitHomeStore::CatalogCover::Failed) recentCoverTried = 0xFF;
+    if (result == BookOrbitHomeStore::CatalogCover::Failed) {
+      recentCoverTried = 0xFF;
+      coverTransfersFailed = true;
+    }
     const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
     if (ready) recentCoverReady |= bit;
     lock.unlock();
@@ -454,4 +457,216 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
   } else {
     activityManager.goToSettings();
   }
+}
+
+// --- R3 cover grid ------------------------------------------------------------------
+
+namespace {
+constexpr int kGridColumns = 3;
+constexpr int kGridMaxLines = 3;
+
+// One grid book's places on screen.
+struct GridCell {
+  Rect cover;
+  Rect text;    // title over author, under the cover
+  Rect button;  // download or open, on the cover's bottom right corner
+};
+
+struct GridLayout {
+  int lines = 1;
+  int coverWidth = 1;
+  int coverHeight = 1;
+  int columnWidth = 1;
+  int cellHeight = 1;
+  int left = 0;
+  int top = 0;
+  int gap = 1;
+  int textHeight = 1;
+  int lineHeight = 1;
+
+  int perPage() const { return kGridColumns * lines; }
+  GridCell cell(const int slot) const {
+    const int col = slot % kGridColumns;
+    const int line = slot / kGridColumns;
+    const int x = left + col * (columnWidth + gap);
+    const int y = top + line * (cellHeight + gap);
+    GridCell c;
+    c.cover = Rect{x + (columnWidth - coverWidth) / 2, y, coverWidth, coverHeight};
+    const int buttonSize = std::min(r3(48), coverWidth / 2);
+    c.button =
+        Rect{c.cover.x + coverWidth - buttonSize - r3(6), y + coverHeight - buttonSize - r3(6), buttonSize, buttonSize};
+    c.text = Rect{x, y + coverHeight + r3(6), columnWidth, textHeight};
+    return c;
+  }
+};
+
+// As many lines of three as fit with covers at least three quarters of their full 2:3
+// height (two on the A4), the covers then as tall as the lines allow.
+GridLayout gridLayout(const GfxRenderer& renderer, const freeink::ui::Rect& body) {
+  GridLayout g;
+  g.gap = r3(12);
+  g.left = body.x + r3(24);
+  g.top = body.y + r3(8);
+  const int width = std::max(1, body.width - 2 * r3(24));
+  const int height = std::max(1, body.height - r3(8));
+  g.columnWidth = std::max(1, (width - (kGridColumns - 1) * g.gap) / kGridColumns);
+  g.lineHeight = renderer.getLineHeight(UI_10_FONT_ID);
+  g.textHeight = 3 * g.lineHeight + r3(4);  // the title on up to two lines, the author
+  const int fullCover = g.columnWidth * 3 / 2;
+  const int minCell = fullCover * 3 / 4 + r3(6) + g.textHeight;
+  g.lines = std::clamp((height + g.gap) / (minCell + g.gap), 1, kGridMaxLines);
+  g.cellHeight = (height + g.gap) / g.lines - g.gap;
+  g.coverHeight = std::max(1, std::min(fullCover, g.cellHeight - r3(6) - g.textHeight));
+  g.coverWidth = std::max(1, std::min(g.columnWidth, g.coverHeight * 2 / 3));
+  return g;
+}
+
+BookOrbitCatalogBook coverBook(const BookOrbitCatalogEntry& entry) {
+  BookOrbitCatalogBook book;
+  book.id = entry.bookId;
+  book.coverVersion = entry.coverVersion;
+  return book;
+}
+}  // namespace
+
+bool BookOrbitCatalogBrowserActivity::gridShown() const {
+  // Server book listings only: the on-device ones have no server covers. The grid has no
+  // headings: sectionsShown() is false while it shows.
+  return r3Layout && state == BrowserState::BROWSING && navLevel == NavLevel::Books && !bookList.local;
+}
+
+void BookOrbitCatalogBrowserActivity::buildGridScreen(UiApp::ScreenType& screen) {
+  namespace fui = freeink::ui;
+  const GridLayout grid = gridLayout(renderer, screen.body());
+  visibleRows = grid.perPage();
+  gridCoverWidth = static_cast<int16_t>(grid.coverWidth);
+  gridCoverHeight = static_cast<int16_t>(grid.coverHeight);
+  // The page holding topIndex; a listing switched from the list view can bring any row.
+  const int page = grid.perPage();
+  int top = std::max(0, topIndex) / page * page;
+  if (top < window.start()) top = window.start();
+  const bool showFocus = !mappedInput.hasTouchHardware() || r3FocusVisible;
+  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
+
+  for (int slot = 0; slot < page; slot++) {
+    const int row = top + slot;
+    const Entry* entry = window.at(row);
+    if (!entry) break;
+    const GridCell cell = grid.cell(slot);
+    if (entry->coverState != Entry::CoverReady || !drawCover(renderer, coverBook(*entry), cell.cover))
+      drawCoverPlaceholder(renderer, cell.cover);
+    const int titleLines = OrbitInkUi::drawWrapped(
+        renderer, titleFont, Rect{cell.text.x, cell.text.y, cell.text.width, 2 * grid.lineHeight},
+        cell.text.y + grid.lineHeight * 3 / 4, grid.lineHeight, entry->title.c_str(), 2, OrbitInkUi::Align::Start,
+        EpdFontFamily::BOLD);
+    if (!entry->subtitle.empty()) {
+      const int authorTop = cell.text.y + std::max(1, titleLines) * grid.lineHeight;
+      OrbitInkUi::drawText(renderer, titleFont, Rect{cell.text.x, authorTop, cell.text.width, grid.lineHeight},
+                           authorTop + grid.lineHeight * 3 / 4, entry->subtitle.c_str());
+    }
+    // A book already on the card shows a check: its button opens it instead.
+    renderer.fillRoundedRect(cell.button.x, cell.button.y, cell.button.width, cell.button.height,
+                             OrbitInkTokens::kButtonRadius, Color::White);
+    renderer.drawRoundedRect(cell.button.x, cell.button.y, cell.button.width, cell.button.height,
+                             OrbitInkTokens::kFrame, OrbitInkTokens::kButtonRadius, true);
+    const auto& icon = entry->onDevice ? ORBITINK_ICON(check) : ORBITINK_ICON(download);
+    drawLucideIcon(renderer, icon, cell.button.x + (cell.button.width - icon.w) / 2,
+                   cell.button.y + (cell.button.height - icon.h) / 2);
+    if (row == selectorIndex && showFocus) {
+      const Rect focus{cell.cover.x, cell.cover.y, cell.cover.width, cell.text.y + cell.text.height - cell.cover.y};
+      drawFocus(renderer, focus);
+    }
+    const int16_t value = static_cast<int16_t>(row - window.start());
+    // The button acts at once; the rest of the cover and the text open the book's actions.
+    // The button's corner is cut out of the cover's areas, so no touch falls in two of
+    // them: above the button, left of it, the corner, then the text.
+    const auto hitRect = [&screen, value](const int x, const int y, const int w, const int h, const uint16_t action,
+                                          const uint16_t input) {
+      if (w <= 0 || h <= 0) return;
+      screen.frame().hit(
+          fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(w), static_cast<int16_t>(h)},
+          action, value, input);
+    };
+    const uint16_t actions = fui::InputTouch | fui::InputLongPress;
+    const int cutTop = cell.button.y - r3(6);
+    const int cutLeft = cell.button.x - r3(6);
+    const int coverBottom = cell.cover.y + cell.cover.height;
+    hitRect(cell.cover.x, cell.cover.y, cell.cover.width, cutTop - cell.cover.y, ACTION_ID_ROW, actions);
+    hitRect(cell.cover.x, cutTop, cutLeft - cell.cover.x, coverBottom - cutTop, ACTION_ID_ROW, actions);
+    hitRect(cutLeft, cutTop, cell.cover.x + cell.cover.width - cutLeft, coverBottom - cutTop, ACTION_ID_GRID_BUTTON,
+            fui::InputTouch);
+    hitRect(cell.text.x, cell.text.y, cell.text.width, cell.text.height, ACTION_ID_ROW, actions);
+  }
+}
+
+void BookOrbitCatalogBrowserActivity::onGridButtonEvent(const freeink::ui::ActionEvent& event, void* user) {
+  auto* self = static_cast<BookOrbitCatalogBrowserActivity*>(user);
+  const int row = self->window.start() + event.value;
+  const Entry* entry = self->window.at(row);
+  if (!entry || entry->type != EntryType::BOOK) return;
+  self->selectorIndex = row;
+  self->app.clearTapFlash();
+  LOG_DBG("BookOrbit", "Grid button on book %lld", static_cast<long long>(entry->bookId));
+  self->activateSelected();
+}
+
+bool BookOrbitCatalogBrowserActivity::loadNextGridCover() {
+  if (gridCoverRetryAt != 0) {
+    if (static_cast<long>(millis() - gridCoverRetryAt) < 0) return false;
+    gridCoverRetryAt = 0;
+  }
+  int width = 0;
+  int height = 0;
+  int page = 0;
+  {
+    RenderLock lock(*this);
+    width = gridCoverWidth;
+    height = gridCoverHeight;
+    page = std::max(1, visibleRows);
+  }
+  if (width <= 0 || height <= 0) return false;  // no grid frame drawn yet
+  const int top = std::max(window.start(), topIndex / page * page);
+  const bool online = WiFi.status() == WL_CONNECTED;
+  for (int row = top; row < top + page; row++) {
+    const Entry* entry = window.at(row);
+    if (!entry) return false;
+    if (entry->type != EntryType::BOOK || entry->coverState != Entry::CoverUnknown) continue;
+    auto result = BookOrbitHomeStore::CatalogCover::None;
+    // A book the server says has no cover costs no request, nor does any once a transfer
+    // failed this visit.
+    if (entry->coverKnown && entry->hasCover && !coverTransfersFailed) {
+      coverInputSeen = false;
+      result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(entry->bookId), entry->coverVersion, width,
+                                                      height, online, [this] { return coverFetchInterrupted(); });
+    }
+    if (result == BookOrbitHomeStore::CatalogCover::Later && online) {
+      // Input stopped it: asked again once the screen has answered. Short of heap: twice
+      // more at most, 5 s apart, then the frame stays.
+      const bool interrupted = coverInputSeen;
+      if (interrupted || gridCoverRetries < 2) {
+        if (!interrupted) gridCoverRetries++;
+        gridCoverRetryAt = millis() + (interrupted ? 2000 : 5000);
+        if (gridCoverRetryAt == 0) gridCoverRetryAt = 1;
+        return true;
+      }
+    }
+    RenderLock lock(*this);  // the render task reads the states
+    Entry* mutableEntry = window.at(row);
+    if (!mutableEntry) return true;
+    const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
+    mutableEntry->coverState = ready ? Entry::CoverReady : Entry::CoverNone;
+    // A failed transfer (no connection, a server error) ends the visit's covers: the next
+    // would likely wait as long, up to a connection timeout, for nothing.
+    if (result == BookOrbitHomeStore::CatalogCover::Failed) {
+      coverTransfersFailed = true;
+      for (int other = row + 1; other < top + page; other++) {
+        Entry* next = window.at(other);
+        if (next && next->coverState == Entry::CoverUnknown) next->coverState = Entry::CoverNone;
+      }
+    }
+    lock.unlock();
+    if (ready) requestUpdate();
+    return true;
+  }
+  return false;
 }

@@ -16,6 +16,13 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Added
 
+- The BookOrbit page's book lists (Recently added, All books, an author, a series...) are a
+  grid of covers on the OrbitInk theme: three a line, the covers fetched from the server
+  page by page. Touching a cover opens the book's actions; its corner button downloads the
+  book, or opens it once it is on the card (a check). Before, touching a row downloaded the
+  book at once and a small dot marked the books already on the card. A cover transfer that
+  fails ends the covers for the rest of the visit, so a silent server costs one wait, not one
+  per page.
 - Files can select several files and folders at once (the check mark in the heading, or
   **Select** in an item's menu), then move them to a chosen folder or delete them after a
   confirmation. Books keep their reading position, statistics, bookmarks, BookOrbit link and
@@ -121,6 +128,10 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- The Library's empty Series tab says there is no series and shows the Books tab, instead of
+  "No books found" with a button to the catalog.
+- The Library and Updates options sit under the sliders the Files screen uses, instead of a
+  pale "···" that did not say what it was.
 - The BookOrbit page without an account says so and its button opens the BookOrbit
   settings. Before, it showed "BookOrbit offline" with a Retry that could never work.
 - EEGO A4: the display no longer waits forever on units whose BUSY line never signals; power

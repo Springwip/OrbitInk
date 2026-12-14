@@ -73,6 +73,84 @@ def scenario_catalog_without_account_opens_setup() -> None:
             "the catalog fetched without an account"
 
 
+THUMBNAIL_GET = re.compile(r"GET: \S+/catalog/books/(\d+)/thumbnail")
+DOWNLOAD_GET = re.compile(r"GET: \S+/catalog/files/(\d+)/download")
+# The root list's Recently added row, then the grid's first cover and its download
+# button (A4: three covers a line, the button in the cover's bottom right corner).
+TO_RECENT_GRID = [*TO_CATALOG, "11000:TAP:147,323"]
+GRID_FIRST_COVER = (110, 230)
+GRID_FIRST_BUTTON = (160, 330)
+
+
+def scenario_catalog_grid_covers_and_download() -> None:
+    """On the OrbitInk theme a server book listing is a grid of covers. The page's covers
+    come from the server; touching a cover opens the book's actions without downloading
+    it, and the cover's button downloads it at once."""
+    manifest, _ = load_seed()
+
+    with sd_card(manifest) as fs:
+        script = ";".join([
+            *TO_RECENT_GRID,
+            f"19000:TAP:{GRID_FIRST_COVER[0]},{GRID_FIRST_COVER[1]}",   # the actions, no download
+            "21000:BACK",
+            f"23000:TAP:{GRID_FIRST_BUTTON[0]},{GRID_FIRST_BUTTON[1]}",  # downloads it
+            "33000:QUIT",
+        ])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
+                               after_reboot_script="12000:QUIT")
+
+        recent = listings_by_key(fs.list_caches(), 2, 4).get(("recently_added", ""))
+        assert recent and recent["items"], "Recently added was never listed"
+        page = [item["id"] for item in recent["items"][:6]]
+        covers = {int(i) for i in THUMBNAIL_GET.findall(output)}
+        assert len(covers) >= 3, f"the grid asked for {len(covers)} covers"
+        assert covers <= {int(i) for i in page}, f"covers {covers} outside the first page {page}"
+
+        menu = output.find("Entering activity: FileBrowserAction")
+        button = output.find("Grid button on book")
+        assert menu >= 0, "touching a cover did not open the book's actions"
+        assert button > menu, "the cover's button was never reached"
+        assert not DOWNLOAD_GET.search(output[:button]), "touching the cover downloaded the book"
+        first = int(page[0])
+        assert f"Grid button on book {first}" in output, f"the button was not the first book's ({first})"
+        downloads = [int(i) for i in DOWNLOAD_GET.findall(output[button:])]
+        assert downloads == [first], f"the button downloaded {downloads}, not book {first}"
+        assert any(entry[0] == first for entry in fs.read_download_index()), \
+            "the downloaded book is not in the download index"
+
+
+def scenario_catalog_grid_cover_failure_ends_visit() -> None:
+    """A cover transfer that fails ends the visit's covers: each try could hold the screen
+    up to a connection timeout, so the next grid page asks for none either."""
+    manifest, _ = load_seed()
+    with sd_card(manifest) as fs, server_editing_covers(set(), drop_thumbnails=True) as (url, thumbnails):
+        fs.update_bookorbit(serverUrl=url)
+        script = ";".join([*TO_RECENT_GRID, "19000:SWIPE:276,600,276,200,300", "26000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+        assert "Listing page" in output, "Recently added was never listed"
+        assert len(thumbnails) == 1, f"thumbnail requests after a failure: {thumbnails}"
+
+
+def scenario_catalog_grid_cover_added_later() -> None:
+    """A book the server lists without a cover costs no request, and once the server has
+    its cover the next visit fetches it: the listing is read again, not kept."""
+    manifest, _ = load_seed()
+    server = sim_device(manifest)
+    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
+    assert newest.get("hasCover"), f"the newest book {newest['id']} has no cover on the server"
+    with sd_card(manifest) as fs:
+        script = ";".join([*TO_RECENT_GRID, "20000:QUIT"])
+        with server_editing_covers({newest["id"]}) as (url, thumbnails):
+            fs.update_bookorbit(serverUrl=url)
+            run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+            assert thumbnails, "the grid asked for no cover at all"
+            assert newest["id"] not in thumbnails, "a book listed without a cover was asked for one"
+        with server_editing_covers(set()) as (url, thumbnails):
+            fs.update_bookorbit(serverUrl=url)
+            run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
+            assert newest["id"] in thumbnails, "the cover the server added was not fetched on the next visit"
+
+
 def scenario_catalog_empty_listing_back() -> None:
     """An empty listing (a collection with no books) shows the no-entries error,
     and Back must climb out of it — the regression had the error screen's Back
