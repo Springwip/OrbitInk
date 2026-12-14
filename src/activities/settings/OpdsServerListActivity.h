@@ -8,6 +8,7 @@
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 /**
  * Activity showing the list of configured OPDS servers.
@@ -30,6 +31,7 @@ class OpdsServerListActivity final : public Activity {
   using UiApp = freeink::ui::FreeInkApp<20, 4>;
 
   ButtonNavigator buttonNavigator;
+  ListFocus focus;
   int selectedIndex = 0;
   bool pickerMode = false;
   bool showFolderError = false;

@@ -139,8 +139,9 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
   drawIconButton(renderer, buttonRect(renderer, kCheckTop), ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHECK), true);
   drawIconButton(renderer, buttonRect(renderer, kRollbackTop), ORBITINK_ICON(rollback), tr(STR_UPDATES_R3_PREVIOUS),
                  false);
-  OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID, Rect{kMargin, r3(kNoteTop), r3Span(24, 330), r3Span(kNoteTop, 84)},
-                          r3(653), r3(26), tr(STR_UPDATES_R3_NOTE), 3);
+  OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID,
+                          Rect{kMargin, r3(kNoteTop), width - 2 * kMargin, r3Span(kNoteTop, 84)}, r3(653), r3(26),
+                          tr(STR_UPDATES_R3_NOTE), 3);
 }
 
 Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool error, const bool withMore) {

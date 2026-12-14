@@ -10,9 +10,12 @@
 
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 
 class OptionSelectionActivity final : public Activity {
  public:
+  // selectedIndex for a list of actions, with no current choice to mark "Selected".
+  static constexpr uint8_t NO_CURRENT = 0xFF;
   OptionSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string activityName,
                           StrId titleId, std::vector<std::string> options, uint8_t selectedIndex,
                           bool readerMode = false, bool showTouchHeaderBackButton = false);
@@ -27,6 +30,7 @@ class OptionSelectionActivity final : public Activity {
   void select();
 
   ButtonNavigator buttonNavigator_;
+  ListFocus focus_;
   StrId titleId_;
   std::vector<std::string> options_;
   int currentIndex_ = 0;

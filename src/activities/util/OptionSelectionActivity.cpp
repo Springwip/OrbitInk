@@ -37,8 +37,8 @@ OptionSelectionActivity::OptionSelectionActivity(GfxRenderer& renderer, MappedIn
     : Activity(std::move(activityName), renderer, mappedInput),
       titleId_(titleId),
       options_(std::move(options)),
-      currentIndex_(selectedIndex),
-      selectedIndex_(selectedIndex),
+      currentIndex_(selectedIndex == NO_CURRENT ? -1 : selectedIndex),
+      selectedIndex_(selectedIndex == NO_CURRENT ? 0 : selectedIndex),
       readerMode_(readerMode),
       showTouchHeaderBackButton_(showTouchHeaderBackButton),
       uiTarget_(makeUiTarget(renderer)),
@@ -50,12 +50,13 @@ void OptionSelectionActivity::onEnter() {
     cancel();
     return;
   }
-  if (currentIndex_ < 0 || currentIndex_ >= static_cast<int>(options_.size())) currentIndex_ = 0;
+  if (currentIndex_ >= static_cast<int>(options_.size())) currentIndex_ = 0;
   if (selectedIndex_ < 0 || selectedIndex_ >= static_cast<int>(options_.size())) selectedIndex_ = 0;
   topIndex_ = 0;
   visibleRows_ = 1;
   initialViewportPending_ = true;
   uiReady_ = false;
+  focus_.enter(mappedInput);
   applySharedUiTheme(app_, uiTarget_);
   app_.on(ACTION_ROW, &OptionSelectionActivity::onRowEvent, this);
   app_.setScreen(&OptionSelectionActivity::optionsScreen, this);
@@ -77,6 +78,10 @@ void OptionSelectionActivity::loop() {
       if (event) return;
     }
   }
+  bool repaint = false;
+  const bool stop = focus_.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (stop) return;
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     select();
     return;
@@ -152,7 +157,7 @@ void OptionSelectionActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex_);
+  props.selectedIndex = focus_.index(selectedIndex_);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;
   props.valueInset = 8;

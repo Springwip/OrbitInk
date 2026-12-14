@@ -48,6 +48,7 @@
 #include "FontInstaller.h"
 #include "GlobalActions.h"
 #include "HyphenationPackStore.h"
+#include "InputFocus.h"
 #include "MappedInputManager.h"
 #include "OpdsCatalogSmokeTest.h"
 #include "PluginSmokeTest.h"
@@ -1315,7 +1316,39 @@ struct StatusBarFeatureSmokeTest {
     SETTINGS.saveToFile();
     return saved.centered && saved.separator == ReaderStatusBarSeparator::MiddleDot;
   }
+  // Opened with a finger, the list shows no focus ring: the first Down only shows it on the first
+  // row and a Confirm with no ring opens nothing (OrbitInk charter, util/ListFocus.h).
+  static bool touchOpenedFocus(RenderLock& lock) {
+    if (!mappedInputManager.hasTouchHardware()) return true;
+    InputFocus::buttonsInUse() = false;
+    StatusBarSettingsActivity editor(renderer, mappedInputManager, false, false, true);
+    editor.onEnter();
+    editor.render(std::move(lock));
+    const auto release = [&editor, &lock](const MappedInputManager::Button button) {
+      mappedInputManager.simulatorInjectRelease(button);
+      editor.loop();
+      mappedInputManager.simulatorClearInputFrame();
+      editor.render(std::move(lock));
+    };
+    bool ok = !editor.focus.isShown();
+    release(MappedInputManager::Button::Confirm);
+    ok = ok && editor.focus.isShown() && editor.selectedIndex == 0 && !editor.optionPopup.isActive();
+    if (!ok) LOG_ERR("SMOKE", "Touch-opened status bar list: hidden ring not revealed by the first Confirm");
+    release(mappedInputManager.menuButton(MappedInputManager::Button::Down));
+    if (ok && editor.selectedIndex != 1) {
+      LOG_ERR("SMOKE", "Touch-opened status bar list: Down after the reveal did not move (%d)", editor.selectedIndex);
+      ok = false;
+    }
+    editor.onExit();
+    return ok;
+  }
   static bool settings(RenderLock& lock, const Capture& capture) {
+    // The checks below set the focus mode; leave it as the next smoke step found it.
+    struct FocusModeRestore {
+      bool saved = InputFocus::buttonsInUse();
+      ~FocusModeRestore() { InputFocus::buttonsInUse() = saved; }
+    } restoreFocusMode;
+    if (!touchOpenedFocus(lock)) return false;
     SETTINGS.legacyXtcTopUsesBottom = 1;
     const auto top = SETTINGS.topReaderStatusBar.slots;
     const auto bottom = SETTINGS.bottomReaderStatusBar.slots;
@@ -1324,6 +1357,8 @@ struct StatusBarFeatureSmokeTest {
                                    GfxRenderer::PortraitInverted, GfxRenderer::LandscapeCounterClockwise}) {
       renderer.setOrientation(orientation);
       for (int bar = 0; bar < 2; ++bar) {
+        // A buttons user: the focus ring shows at once, so each Down moves it.
+        InputFocus::buttonsInUse() = true;
         StatusBarSettingsActivity editor(renderer, mappedInputManager, true);
         editor.onEnter();
         editor.selectedIndex = bar;
@@ -1358,6 +1393,7 @@ struct StatusBarFeatureSmokeTest {
     for (uint8_t size = 0; size < 3; ++size) {
       SETTINGS.displayStatusBarTextSize = 0;
       const auto readerSize = SETTINGS.statusBarTextSize;
+      InputFocus::buttonsInUse() = true;
       StatusBarSettingsActivity editor(renderer, mappedInputManager, false, false, true);
       editor.onEnter();
       editor.render(std::move(lock));

@@ -63,8 +63,9 @@ void SettingsBackupActivity::showPicker() {
   options.reserve(static_cast<size_t>(count) + 1);
   options.emplace_back(tr(STR_SETTINGS_BACKUP_NOW));
   for (int i = 0; i < count; ++i) options.push_back(describe(entries[i]));
-  auto picker = makeUniqueNoThrow<OptionSelectionActivity>(
-      renderer, mappedInput, "SettingsBackupPick", StrId::STR_SETTINGS_BACKUPS, std::move(options), 0, false, true);
+  auto picker = makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "SettingsBackupPick",
+                                                           StrId::STR_SETTINGS_BACKUPS, std::move(options),
+                                                           OptionSelectionActivity::NO_CURRENT, false, true);
   if (!picker) {
     LOG_ERR("SETBAK", "OOM: backup picker");
     finish();

@@ -12,6 +12,7 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
+#include "util/ListFocus.h"
 #include "util/ReaderStatusBarConfig.h"
 
 // Reader status bar configuration activity
@@ -40,6 +41,7 @@ class StatusBarSettingsActivity final : public Activity {
  private:
   enum class View : uint8_t { Root, Top, Bottom };
   ButtonNavigator buttonNavigator;
+  ListFocus focus;
   OptionPopup optionPopup;
 
   int selectedIndex = 0;

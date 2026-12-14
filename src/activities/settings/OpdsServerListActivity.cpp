@@ -58,6 +58,7 @@ void OpdsServerListActivity::onEnter() {
   // Reload from disk in case servers were added/removed by a subactivity or the web UI
   OPDS_STORE.loadFromFile();
   selectedIndex = 0;
+  focus.enter(mappedInput);
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -83,6 +84,11 @@ void OpdsServerListActivity::loop() {
     }
     return;
   }
+
+  bool repaint = false;
+  const bool stop = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (stop) return;
 
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     activateSelected();
@@ -242,7 +248,7 @@ void OpdsServerListActivity::buildListScreen(UiApp::ScreenType& screen) {
   fui::ListProps props;
   props.items = items.data();
   props.count = static_cast<uint16_t>(items.size());
-  props.selectedIndex = static_cast<int16_t>(selectedIndex);
+  props.selectedIndex = focus.index(selectedIndex);
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in loop()
   const auto rows = configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);

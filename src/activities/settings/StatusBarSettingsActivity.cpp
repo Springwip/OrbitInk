@@ -130,6 +130,7 @@ void StatusBarSettingsActivity::onEnter() {
   topIndex = 0;
   visibleRows = 1;
   listNav.reset();
+  focus.enter(mappedInput);
   uiReady = false;
   refreshItemCount();
   applySharedUiTheme(app, uiTarget);
@@ -222,6 +223,10 @@ void StatusBarSettingsActivity::loop() {
     goBack();
     return;
   }
+  bool repaint = false;
+  const bool stop = focus.update(mappedInput, repaint);
+  if (repaint) requestUpdate();
+  if (stop) return;
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     handleSelection();
     requestUpdate();
@@ -525,6 +530,8 @@ void StatusBarSettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   if (listNav.selected.load() != selectedIndex) listNav.requestSelection(selectedIndex);
   listNav.top = topIndex;
   screen.syncListViewport(listNav, props, visibleItemCount);
+  // syncListViewport() copies the navigation's selection; a list opened by touch shows none.
+  props.selectedIndex = focus.index(props.selectedIndex);
   screen.list(props);
 #ifdef SIMULATOR
   simulatorSelectedRowVisible = selectedIndex >= listNav.top && selectedIndex < listNav.top + listNav.drawnRows;
