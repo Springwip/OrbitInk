@@ -32,8 +32,10 @@ def scenario_sync_progress_pull() -> None:
 
 def scenario_sync_unopened_book_pulls_remote() -> None:
     """A book started on another reader and copied to the card, never opened here (no
-    cache, no progress): its sync builds the book first and lands on the other reader's
-    position instead of failing or sending the start of the book."""
+    cache, no progress): BookOrbit Sync (the Power key) lands on the other reader's
+    position instead of failing or sending the start of the book. The KOReader
+    "Sync Book" route, which must build the book before Wi-Fi, is covered by the
+    upload smoke mode current-menu-cold-uncached."""
     manifest, _ = load_seed()
     seeded = manifest["progress"][7]
     before = device(manifest, manifest["peer_device_id"]).get_progress(seeded["hash"])

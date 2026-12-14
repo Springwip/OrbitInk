@@ -46,6 +46,7 @@
 #include "DeviceCapabilities.h"
 #include "FilenameFontSystem.h"
 #include "FontInstaller.h"
+#include "GlobalActions.h"
 #include "HyphenationPackStore.h"
 #include "MappedInputManager.h"
 #include "OpdsCatalogSmokeTest.h"
@@ -9755,6 +9756,19 @@ class SimulatorSmokeTest {
             resume.pane = true;
             if (std::getenv("CROSSINK_READING_TEST_MENU_KEPT") && !parkRemoteFixture("/read/first.epub"))
               fail("Cannot keep a remote position");
+            if (std::getenv("CROSSINK_READING_TEST_UNCACHED")) {
+              // The Home drawer's Sync Book route (startGlobalSyncProgress) on a book with no
+              // cache (never opened, or after Clear cache): unlike the file browser's Sync
+              // Book, nothing builds it before the network reboot, so the sync must build it
+              // before Wi-Fi to place the remote position.
+              Epub unread("/read/unread.epub", "/.crosspoint");
+              if (!unread.clearCache() || Storage.exists(unread.getCachePath().c_str()))
+                fail("Cannot remove the never-opened book's cache");
+              APP_STATE.openEpubPath = "/read/unread.epub";
+              APP_STATE.setPendingOverlayResume(std::move(resume));
+              if (!APP_STATE.saveToFile() || !startGlobalSyncProgress()) fail("Cannot start the drawer sync");
+              break;
+            }
             BookActions::syncProgress(
                 renderer, mappedInputManager,
                 std::getenv("CROSSINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub",
