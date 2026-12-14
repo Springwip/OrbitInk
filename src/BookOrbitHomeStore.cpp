@@ -244,9 +244,11 @@ void coverPath(const BookOrbitHomeBook& book, const int width, const int height,
            static_cast<unsigned long>(book.coverVersion), width, height);
 }
 
-CatalogCover ensureCatalogCover(const int32_t bookId, const int width, const int height, const bool fetch) {
+CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersion, const int width, const int height,
+                                const bool fetch, const std::function<bool()>& shouldStop) {
   BookOrbitHomeBook book;
   book.id = bookId;
+  book.coverVersion = coverVersion;
   book.hasCover = true;
   char path[64];
   coverPath(book, width, height, path, sizeof(path));
@@ -262,7 +264,7 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const int width, const int
     }
     // SdFat refuses mkdir on a folder that exists.
     if (!Storage.exists(COVER_DIR)) Storage.mkdir(COVER_DIR);
-    const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, nullptr);
+    const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, shouldStop);
     if (result != HttpDownloader::OK) {
       const int status = HttpDownloader::lastHttpStatus;
       LOG_ERR("BookOrbit", "Catalog cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(bookId),
@@ -279,17 +281,25 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const int width, const int
   }
   HalFile jpeg = Storage.open(jpegPath);
   if (!jpeg) return CatalogCover::Later;
+  // Decoded beside its name, then renamed: a reset mid-write leaves no half BMP that
+  // would pass for the cover.
+  char partPath[68];
+  snprintf(partPath, sizeof(partPath), "%s.part", path);
   HalFile bmp;
   bool decoded = false;
-  if (Storage.openFileForWrite("BookOrbit", path, bmp)) {
+  if (Storage.openFileForWrite("BookOrbit", partPath, bmp)) {
     decoded = JpegToBmpConverter::jpegFileTo1BitBmpStreamWithSize(jpeg, bmp, width, height, true);
     bmp.close();
   }
   jpeg.close();
-  if (decoded) return CatalogCover::Ready;
+  if (decoded && Storage.rename(partPath, path)) return CatalogCover::Ready;
+  Storage.remove(partPath);
+  if (decoded) {
+    LOG_ERR("BookOrbit", "Catalog cover of book %ld not put in place", static_cast<long>(bookId));
+    return CatalogCover::Later;
+  }
   // As Home does: with the heap it asked for, a failed decode means a bad file.
   LOG_ERR("BookOrbit", "Dropping the catalog cover of book %ld", static_cast<long>(bookId));
-  Storage.remove(path);
   Storage.remove(jpegPath);
   return CatalogCover::None;
 }
@@ -379,7 +389,10 @@ bool fetchShelf(BookOrbitHomeShelf& shelf) {
     if (shelf.count >= BookOrbitHomeShelf::BOOK_COUNT) break;
     BookOrbitHomeBook& out = shelf.books[shelf.count++];
     out.id = static_cast<int32_t>(book.id);
-    out.hasCover = true;
+    // The listing's cover version, as the dashboard's books carry theirs: a new cover gets
+    // a new file, and the catalog finds the same one. A listing that did not say is fetched.
+    out.hasCover = !book.coverKnown || book.hasCover;
+    out.coverVersion = book.coverVersion;
     copyText(out.title, book.title.c_str());
   }
   return true;

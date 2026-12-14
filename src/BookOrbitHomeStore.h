@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -159,12 +160,15 @@ bool decodePendingCovers(StopCheck shouldStop, const CoverPlan& plan, const Book
 void coverPath(const BookOrbitHomeBook& book, int width, int height, char* out, size_t outSize);
 
 // A catalog book's cover for a screen outside Home (the catalog's Recently added), at one
-// size: the files Home uses, named as Home's shelves name theirs, so a book on both is
-// fetched once. Ready: the BMP coverPath() names is on the card. None: the server has no
-// cover for it, or its file does not decode. Later: no JPEG yet and fetch is false (Wi-Fi
-// down), or not enough heap for the transfer or the decode, which only waits.
+// size, in the files Home uses: coverVersion is the listing's (a hash of the book's
+// updatedAt), as Home's books carry it, so a book on both is fetched once and a new cover
+// gets a new file. Ready: the BMP coverPath() names is on the card. None: the server has
+// no cover after all (404), or its file does not decode. Later: no JPEG yet and fetch is
+// false (Wi-Fi down), not enough heap for the transfer or the decode, the transfer failed
+// or shouldStop ended it.
 enum class CatalogCover : uint8_t { Ready, None, Later };
-CatalogCover ensureCatalogCover(int32_t bookId, int width, int height, bool fetch);
+CatalogCover ensureCatalogCover(int32_t bookId, uint32_t coverVersion, int width, int height, bool fetch,
+                                const std::function<bool()>& shouldStop);
 
 // The server's reading minutes per day, read in place. loaded is the snapshot load() just
 // read, which says where its days are: the file is opened once, when the first day is

@@ -104,6 +104,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 
 #### Fixed
 
+- BookOrbit Home's Recently added, Want to Read, collection and SmartScope shelves show a cover
+  changed on the server: their cover files carry the book's update date, as the other
+  covers did.
 - Statistics agree everywhere: the week tiles of every Home page count the calendar week,
   Monday to today, with its daily average over the days so far, as the Home card and the
   Statistics screen do (they used to show the last seven days under "This week"). Those
