@@ -16,6 +16,7 @@
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "util/StatsPeriod.h"
 
 namespace {
 using Size = BookOrbitHomeSize;
@@ -68,7 +69,8 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
     days[day] = reading.calendarWeekMinutes[day];
     weekTotal += days[day];
   }
-  const int today = context.model.dayOfWeek();
+  // Without a known date no day is today (E3): nothing is emphasized.
+  const int today = StatsPeriod::highlightedDay(context.model.hasToday, context.model.dayOfWeek());
   // "0 h" with no reading, like the daily average beside it and the Home card.
   char total[16];
   OrbitInkFormat::durationSeconds(weekTotal * 60u, total, sizeof(total));
@@ -98,8 +100,8 @@ void WeekWidget::draw(const BookOrbitHomePageContext& context, const BookOrbitHo
   BookOrbitHomeText::copyLastSevenInitials(6, initials, sizeof(initials));
   char average[48];
   char perDay[16];
-  const uint32_t daysSoFar = static_cast<uint32_t>(today) + 1u;
-  OrbitInkFormat::durationSeconds((weekTotal + daysSoFar / 2u) / daysSoFar * 60u, perDay, sizeof(perDay));
+  const uint32_t daysSoFar = StatsPeriod::weekDaysSoFar(today);
+  OrbitInkFormat::durationSeconds(StatsPeriod::averagePerDay(weekTotal, daysSoFar) * 60u, perDay, sizeof(perDay));
   snprintf(average, sizeof(average), tr(STR_STATS_DAILY_AVG_FORMAT), perDay);
   const Rect chart{tile.x + kPad, tile.y + ORBITINK_UI_PX(36), tile.width - 2 * kPad,
                    tile.height - ORBITINK_UI_PX(36) - 4};

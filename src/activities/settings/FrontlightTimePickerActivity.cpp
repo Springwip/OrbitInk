@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -66,11 +67,13 @@ fui::Rect keyboardRect(const GfxRenderer& renderer) {
           static_cast<int16_t>(visibleHeight)};
 }
 
-PickerLayout getPickerLayout(const GfxRenderer& renderer, const MappedInputManager& mappedInput) {
+PickerLayout getPickerLayout(const GfxRenderer& renderer, const MappedInputManager& mappedInput, const bool use24h) {
   const int colonWidth = renderer.getTextWidth(UI_12_FONT_ID, ":", EpdFontFamily::BOLD);
   const int backspaceWidth = mappedInput.hasTouch() ? kFieldGap + kFieldHeight : 0;
-  const int fieldsWidth = kHourWidth + kFieldGap + kColonGap + colonWidth + kColonGap + kMinuteWidth + kFieldGap +
-                          kPeriodWidth + backspaceWidth;
+  // 24-hour mode has no AM/PM field.
+  const int periodWidth = use24h ? 0 : kPeriodWidth + kFieldGap;
+  const int fieldsWidth = kHourWidth + kFieldGap + kColonGap + colonWidth + kColonGap + kMinuteWidth + periodWidth +
+                          backspaceWidth - kFieldGap;
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   int startX = safe.x + (safe.width - fieldsWidth) / 2;
   fui::Rect keyboard = keyboardRect(renderer);
@@ -102,8 +105,8 @@ PickerLayout getPickerLayout(const GfxRenderer& renderer, const MappedInputManag
   x += kColonGap + colonWidth + kColonGap;
   const Rect minuteRect{x, fieldY, kMinuteWidth, kFieldHeight};
   x += kMinuteWidth + kFieldGap;
-  const Rect periodRect{x, fieldY, kPeriodWidth, kFieldHeight};
-  x += kPeriodWidth + kFieldGap;
+  const Rect periodRect{x, fieldY, use24h ? 0 : kPeriodWidth, kFieldHeight};
+  x += periodWidth;
   const Rect backspaceRect{x, fieldY, kFieldHeight, kFieldHeight};
   return {hourRect,
           minuteRect,
@@ -121,10 +124,10 @@ FrontlightTimePickerActivity::FrontlightTimePickerActivity(GfxRenderer& renderer
 
 void FrontlightTimePickerActivity::onEnter() {
   Activity::onEnter();
-  const FrontlightSchedule::TimeOfDay time = FrontlightSchedule::timeOfDayFromMinutes(initialTimeOfDay);
-  hour12 = time.hour12;
-  minute = time.minute;
-  isPm = time.isPm;
+  // Same clock format as the status bar and the Settings row (E1).
+  use24h = SETTINGS.clockFormat == 0;
+  hour = FrontlightSchedule::hour24FromMinutes(initialTimeOfDay);
+  minute = FrontlightSchedule::timeOfDayFromMinutes(initialTimeOfDay).minute;
   activeField = Field::Hour;
   clearNumericEntry();
   keyboardTouchRouter.overrideValue = kKeyboardBackspace;
@@ -137,13 +140,17 @@ void FrontlightTimePickerActivity::adjustActiveField(const int delta) {
   clearNumericEntry();
   switch (activeField) {
     case Field::Hour:
-      hour12 = static_cast<uint8_t>((static_cast<int>(hour12) - 1 + delta + 12) % 12 + 1);
+      if (use24h) {
+        hour = static_cast<uint8_t>((static_cast<int>(hour) + delta + 24) % 24);
+      } else {
+        setHour12(static_cast<uint8_t>((static_cast<int>(hour12()) - 1 + delta + 12) % 12 + 1));
+      }
       break;
     case Field::Minute:
       minute = static_cast<uint8_t>((static_cast<int>(minute) + delta + 60) % 60);
       break;
     case Field::Period:
-      isPm = !isPm;
+      hour = static_cast<uint8_t>((hour + 12) % 24);
       break;
     case Field::Count:
       break;
@@ -151,25 +158,25 @@ void FrontlightTimePickerActivity::adjustActiveField(const int delta) {
 }
 
 void FrontlightTimePickerActivity::selectNextField(const int delta) {
-  constexpr int fieldCount = static_cast<int>(Field::Count);
-  activeField = static_cast<Field>((static_cast<int>(activeField) + delta + fieldCount) % fieldCount);
+  const int count = fieldCount();
+  activeField = static_cast<Field>((static_cast<int>(activeField) + delta + count) % count);
   clearNumericEntry();
 }
 
 void FrontlightTimePickerActivity::complete() {
-  setResult(IntervalResult{FrontlightSchedule::minutesFromTimeOfDay(hour12, minute, isPm)});
+  setResult(IntervalResult{static_cast<uint32_t>(hour * 60 + minute)});
   finish();
 }
 
 bool FrontlightTimePickerActivity::selectFieldAt(const int x, const int y, const bool togglePeriod) {
-  const PickerLayout layout = getPickerLayout(renderer, mappedInput);
+  const PickerLayout layout = getPickerLayout(renderer, mappedInput, use24h);
   if (contains(layout.hourRect, x, y)) {
     activeField = Field::Hour;
   } else if (contains(layout.minuteRect, x, y)) {
     activeField = Field::Minute;
-  } else if (contains(layout.periodRect, x, y)) {
+  } else if (!use24h && contains(layout.periodRect, x, y)) {
     activeField = Field::Period;
-    if (togglePeriod) isPm = !isPm;
+    if (togglePeriod) hour = static_cast<uint8_t>((hour + 12) % 24);
   } else {
     return false;
   }
@@ -186,19 +193,30 @@ void FrontlightTimePickerActivity::clearNumericEntry() {
 void FrontlightTimePickerActivity::enterDigit(const uint8_t digit) {
   if (activeField == Field::Period) return;
 
-  if (activeField == Field::Hour) {
+  if (activeField == Field::Hour && use24h) {
+    // 0, 1 and 2 can start a two-digit hour; 3 to 9 are complete.
+    if (numericEntryDigits == 0) {
+      hour = digit;
+      numericEntry = digit;
+      numericEntryDigits = digit <= 2 ? 1 : 0;
+    } else {
+      const uint8_t candidate = static_cast<uint8_t>(numericEntry * 10 + digit);
+      if (candidate < 24) hour = candidate;
+      clearNumericEntry();
+    }
+  } else if (activeField == Field::Hour) {
     if (numericEntryDigits == 0) {
       if (digit == 0) {
-        hour12 = 12;
+        setHour12(12);
       } else {
-        hour12 = digit;
+        setHour12(digit);
         numericEntry = digit;
         numericEntryDigits = digit == 1 ? 1 : 0;
       }
     } else {
       const uint8_t candidate = static_cast<uint8_t>(numericEntry * 10 + digit);
       if (candidate >= 10 && candidate <= 12) {
-        hour12 = candidate;
+        setHour12(candidate);
       }
       clearNumericEntry();
     }
@@ -312,16 +330,20 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
     GUI.drawHeader(renderer, header, I18N.get(titleId));
   }
 
-  const PickerLayout layout = getPickerLayout(renderer, mappedInput);
+  const PickerLayout layout = getPickerLayout(renderer, mappedInput, use24h);
   char hourText[4];
   char minuteText[4];
-  snprintf(hourText, sizeof(hourText), "%u", static_cast<unsigned>(hour12));
+  if (use24h) {
+    snprintf(hourText, sizeof(hourText), "%02u", static_cast<unsigned>(hour));
+  } else {
+    snprintf(hourText, sizeof(hourText), "%u", static_cast<unsigned>(hour12()));
+  }
   if (activeField == Field::Minute && numericEntryDigits == 1) {
     snprintf(minuteText, sizeof(minuteText), "%u_", static_cast<unsigned>(numericEntry));
   } else {
     snprintf(minuteText, sizeof(minuteText), "%02u", static_cast<unsigned>(minute));
   }
-  const char* periodText = I18N.get(isPm ? StrId::STR_PM : StrId::STR_AM);
+  const char* periodText = I18N.get(isPm() ? StrId::STR_PM : StrId::STR_AM);
 
   auto drawField = [&](const char* text, const Rect& rect, const Field field) {
     const bool selected = field == activeField;
@@ -336,7 +358,7 @@ void FrontlightTimePickerActivity::render(RenderLock&&) {
   drawField(hourText, layout.hourRect, Field::Hour);
   renderer.drawText(UI_12_FONT_ID, layout.colonX, layout.textY, ":", true, EpdFontFamily::BOLD);
   drawField(minuteText, layout.minuteRect, Field::Minute);
-  drawField(periodText, layout.periodRect, Field::Period);
+  if (!use24h) drawField(periodText, layout.periodRect, Field::Period);
 
   if (mappedInput.hasTouch()) {
     fui::GfxRendererTarget target(renderer);

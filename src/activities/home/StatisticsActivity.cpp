@@ -12,6 +12,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "fontIds.h"
+#include "util/StatsPeriod.h"
 
 namespace {
 using namespace OrbitInkTokens;
@@ -247,10 +248,11 @@ void StatisticsActivity::render(RenderLock&&) {
                          text, Align::Start, EpdFontFamily::BOLD);
     OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, r3(307), r3Span(24, 340), r3Span(307, 34)}, r3(331),
                          tr(STR_STATS_READING_TIME));
-    OrbitInkUi::formatDuration((total + days / 2) / days, text, sizeof(text));
+    OrbitInkUi::formatDuration(StatsPeriod::averagePerDay(total, days), text, sizeof(text));
     OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{r3(372), r3(237), r3Span(372, 156), r3Span(237, 48)}, r3(271),
                          text, Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(350), r3(291), r3Span(350, 178), r3Span(291, 30)}, r3(312),
+    // Wide enough for "Moyenne par jour" on the Metalio too (E2).
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(300), r3(291), r3Span(300, 228), r3Span(291, 30)}, r3(312),
                          tr(STR_STATS_DAILY_AVERAGE), Align::End);
     drawChart();
   }
@@ -274,7 +276,7 @@ void StatisticsActivity::render(RenderLock&&) {
   formatCount(data.finishedBooks, finished, sizeof(finished));
   char pages[16];
   formatCount(data.pagesRead, pages, sizeof(pages));
-  card(24, kCardsTop, ORBITINK_ICON(finished), tr(STR_STATS_FINISHED), finished, tr(STR_HOME_BOOKS));
+  card(24, kCardsTop, ORBITINK_ICON(finished), tr(STR_STATS_FINISHED), finished, nullptr);
   card(282, kCardsTop, ORBITINK_ICON(book), tr(STR_STATS_PAGES_READ), pages, nullptr);
 
 #if ORBITINK_UI_DENSITY_HIGH

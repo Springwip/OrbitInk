@@ -95,9 +95,9 @@ inline bool isPageGestureSettingDisabled(const SettingInfo& setting) {
 
 // The frontlight schedule's Start and End do nothing while the schedule is off (R14).
 inline bool isFrontlightScheduleTimeDisabled(const SettingInfo& setting) {
-  return SETTINGS.frontlightScheduleEnabled == 0 &&
-         (setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
-          setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd);
+  return FrontlightSchedule::isScheduleTimeRowDisabled(
+      SETTINGS.frontlightScheduleEnabled != 0, setting.value16Ptr == &CrossPointSettings::frontlightScheduleStart ||
+                                                   setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd);
 }
 
 // Settings drawn disabled (item.enabled = false): a tap or Confirm does nothing.
