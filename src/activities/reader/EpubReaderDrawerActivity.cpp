@@ -337,9 +337,9 @@ void drawButtonSliderStepHints(fui::Screen<MaxInteractions>& screen, const int f
   const fui::TextStyle hint = ReaderSliderHints::style(screen.theme());
   const int16_t lineHeight = screen.target().lineHeight(hint.font);
   char line[64];
-  std::snprintf(line, sizeof(line), "%s: %d%s", tr(STR_FRONT_BUTTONS), fineStep, unit);
+  std::snprintf(line, sizeof(line), "%s%s %d%s", tr(STR_FRONT_BUTTONS), tr(STR_LABEL_COLON), fineStep, unit);
   screen.target().text(screen.takeTop(lineHeight, screen.theme().spaceSm), line, hint);
-  std::snprintf(line, sizeof(line), "%s: %d%s", tr(STR_SIDE_BUTTONS), coarseStep, unit);
+  std::snprintf(line, sizeof(line), "%s%s %d%s", tr(STR_SIDE_BUTTONS), tr(STR_LABEL_COLON), coarseStep, unit);
   screen.target().text(screen.takeTop(lineHeight), line, hint);
 }
 
@@ -354,8 +354,8 @@ void drawDualReaderSliderRows(fui::Screen<MaxInteractions>& screen, const Reader
   const int16_t hintColumnWidth = std::max<int16_t>(0, static_cast<int16_t>((screen.body().width - hintGap) / 2));
   bool inlineHints = false;
   if (showButtonHints) {
-    std::snprintf(frontHint, sizeof(frontHint), "%s: +/- 1", tr(STR_FRONT_BUTTONS));
-    std::snprintf(sideHint, sizeof(sideHint), "%s: +/- 5", tr(STR_SIDE_BUTTONS));
+    std::snprintf(frontHint, sizeof(frontHint), "%s%s +/- 1", tr(STR_FRONT_BUTTONS), tr(STR_LABEL_COLON));
+    std::snprintf(sideHint, sizeof(sideHint), "%s%s +/- 5", tr(STR_SIDE_BUTTONS), tr(STR_LABEL_COLON));
     inlineHints = screen.target().measureText(hint.font, frontHint, hint).width <= hintColumnWidth &&
                   screen.target().measureText(hint.font, sideHint, hint).width <= hintColumnWidth;
   }

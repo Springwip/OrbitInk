@@ -42,7 +42,7 @@ constexpr int kDictionarySwitchTouchHeight = 56;
 constexpr size_t kDictionaryNotFoundTitleCapacity = 96;
 
 void dictionaryNotFoundTitle(char (&title)[kDictionaryNotFoundTitleCapacity]) {
-  snprintf(title, sizeof(title), "%s: %s", tr(STR_DICTIONARY), tr(STR_NOT_FOUND));
+  snprintf(title, sizeof(title), "%s%s %s", tr(STR_DICTIONARY), tr(STR_LABEL_COLON), tr(STR_NOT_FOUND));
 }
 
 Rect dictionarySwitchTouchRect(const GfxRenderer& renderer) {

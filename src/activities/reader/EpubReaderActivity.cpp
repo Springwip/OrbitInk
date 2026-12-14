@@ -227,7 +227,7 @@ uint32_t pagesCentipages(const float pages) {
 }
 
 std::string confirmationHeading(const StrId actionLabelId) {
-  return std::string(tr(STR_CONFIRM)) + ": " + std::string(I18N.get(actionLabelId));
+  return std::string(tr(STR_CONFIRM)) + tr(STR_LABEL_COLON) + " " + std::string(I18N.get(actionLabelId));
 }
 
 EpubRenderMode normalizeRenderMode(const uint8_t rawMode) {
@@ -9475,7 +9475,7 @@ void EpubReaderActivity::renderStatusBar() const {
     // allocating a std::to_string temporary and a concatenation result each time.
     // Sized for the translated label, separator, and interval digits so no locale
     // is cut short or sliced mid-codepoint.
-    snprintf(autoTurnLabel, sizeof(autoTurnLabel), "%s: %lu", tr(STR_AUTO_TURN_INTERVAL_SECONDS),
+    snprintf(autoTurnLabel, sizeof(autoTurnLabel), "%s%s %lu", tr(STR_AUTO_TURN_INTERVAL_SECONDS), tr(STR_LABEL_COLON),
              pageTurnDuration / 1000);
   }
 

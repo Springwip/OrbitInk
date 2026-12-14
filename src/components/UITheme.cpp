@@ -7,6 +7,7 @@
 #include <HalGPIO.h>
 #include <HalScreenCalibration.h>
 #include <HalStorage.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -412,7 +413,8 @@ void UITheme::drawCenteredText(const GfxRenderer& renderer, Rect screen, int fon
 int UITheme::drawCenteredStatusRow(const GfxRenderer& renderer, const Rect screen, const int fontId, const int y,
                                    const char* label, const char* value) {
   const int labelWidth = renderer.getTextWidth(fontId, label, EpdFontFamily::BOLD);
-  const int separatorWidth = renderer.getTextWidth(fontId, ":", EpdFontFamily::BOLD) + renderer.getSpaceWidth(fontId);
+  const int separatorWidth =
+      renderer.getTextWidth(fontId, tr(STR_LABEL_COLON), EpdFontFamily::BOLD) + renderer.getSpaceWidth(fontId);
   const int width = labelWidth + separatorWidth + renderer.getTextWidth(fontId, value);
   if (width > screen.width) {
     // Long translations still keep this result separate from the next status.
@@ -424,7 +426,7 @@ int UITheme::drawCenteredStatusRow(const GfxRenderer& renderer, const Rect scree
   }
   const int x = screen.x + (screen.width - width) / 2;
   renderer.drawText(fontId, x, y, label, true, EpdFontFamily::BOLD);
-  renderer.drawText(fontId, x + labelWidth, y, ":", true, EpdFontFamily::BOLD);
+  renderer.drawText(fontId, x + labelWidth, y, tr(STR_LABEL_COLON), true, EpdFontFamily::BOLD);
   renderer.drawText(fontId, x + labelWidth + separatorWidth, y, value);
   return renderer.getLineHeight(fontId);
 }

@@ -629,7 +629,7 @@ void NearbyStatsSyncActivity::render(RenderLock&&) {
       break;
     case State::READY:
       primary = tr(STR_NEARBY_STATS_READY);
-      detailPrimary = std::string(tr(STR_DEVICE_NAME)) + ": " + SETTINGS.getEffectiveDeviceName();
+      detailPrimary = std::string(tr(STR_DEVICE_NAME)) + tr(STR_LABEL_COLON) + " " + SETTINGS.getEffectiveDeviceName();
       break;
     case State::DISCOVERING:
       primary = tr(STR_NEARBY_STATS_SCANNING);
@@ -637,17 +637,19 @@ void NearbyStatsSyncActivity::render(RenderLock&&) {
     case State::SYNCING:
       primary = tr(STR_NEARBY_STATS_SYNCING);
       detailPrimary = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) +
-                      ": " + (peerName_.empty() ? peerId_ : peerName_);
+                      tr(STR_LABEL_COLON) + std::string(" ") + (peerName_.empty() ? peerId_ : peerName_);
       if (!isZeroMac(peerDeviceMac_)) {
-        detailSecondary = std::string(tr(STR_FILENAME)) + ": " + statsFileNameForDeviceMac(peerDeviceMac_);
+        detailSecondary =
+            std::string(tr(STR_FILENAME)) + tr(STR_LABEL_COLON) + " " + statsFileNameForDeviceMac(peerDeviceMac_);
       }
       break;
     case State::SYNCED:
       primary = tr(STR_NEARBY_STATS_SYNCED);
       detailPrimary = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) +
-                      ": " + (peerName_.empty() ? peerId_ : peerName_);
+                      tr(STR_LABEL_COLON) + std::string(" ") + (peerName_.empty() ? peerId_ : peerName_);
       if (!isZeroMac(peerDeviceMac_)) {
-        detailSecondary = std::string(tr(STR_FILENAME)) + ": " + statsFileNameForDeviceMac(peerDeviceMac_);
+        detailSecondary =
+            std::string(tr(STR_FILENAME)) + tr(STR_LABEL_COLON) + " " + statsFileNameForDeviceMac(peerDeviceMac_);
       }
       break;
     case State::ERROR:

@@ -146,7 +146,8 @@ void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
     return;
   }
   const SyncLogEntry& entry = self.entries[index];
-  snprintf(self.labelBuffer, sizeof(self.labelBuffer), "%s: %s", I18N.get(routeLabel(entry)), resultLabel(entry));
+  snprintf(self.labelBuffer, sizeof(self.labelBuffer), "%s%s %s", I18N.get(routeLabel(entry)), tr(STR_LABEL_COLON),
+           resultLabel(entry));
   item.label = self.labelBuffer;
   char when[32];
   if (entry.clockKnown()) {

@@ -225,7 +225,7 @@ uint8_t epubRenderModeForDisplayIndex(const uint8_t displayIndex) {
 }
 
 std::string confirmationHeading(const StrId actionLabelId) {
-  return std::string(tr(STR_CONFIRM)) + ": " + std::string(I18N.get(actionLabelId));
+  return std::string(tr(STR_CONFIRM)) + tr(STR_LABEL_COLON) + " " + std::string(I18N.get(actionLabelId));
 }
 
 bool isBookCompleted(const std::string& fullPath) {

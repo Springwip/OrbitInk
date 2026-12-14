@@ -1755,7 +1755,7 @@ void StatsUploadActivity::render(RenderLock&&) {
         std::string detail = ReadingSyncUpload::failureHeading(failure.parts & SyncPending::PROGRESS_BIT,
                                                                failure.parts & SyncPending::STATS_BIT,
                                                                failure.parts & SyncPending::CLIPPINGS_BIT);
-        if (!failure.reason.empty()) detail += ": " + failure.reason;
+        if (!failure.reason.empty()) detail += std::string(tr(STR_LABEL_COLON)) + " " + failure.reason;
         rowY += UITheme::drawCenteredWrappedText(renderer, listArea, UI_10_FONT_ID, rowY, detail.c_str(), detailLines,
                                                  true, EpdFontFamily::REGULAR, 4) +
                 8;

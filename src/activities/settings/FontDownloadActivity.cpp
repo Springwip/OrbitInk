@@ -939,7 +939,8 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
 
     if (result != HttpDownloader::OK) {
       LOG_ERR("FONT", "Download failed: %s (%d)", file.name, result);
-      failDownload(std::string(tr(STR_FONT_DOWNLOAD_INTERRUPTED)) + ": " + file.name, tr(STR_FONT_DOWNLOAD_RETRY_HINT));
+      failDownload(std::string(tr(STR_FONT_DOWNLOAD_INTERRUPTED)) + tr(STR_LABEL_COLON) + " " + file.name,
+                   tr(STR_FONT_DOWNLOAD_RETRY_HINT));
       return;
     }
 
@@ -967,7 +968,8 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
     sdFontSystem.markRegistryDirty();
     if (!FilePublication::publish(tempPath, destPath)) {
       LOG_ERR("FONT", "Failed to install downloaded font file: %s", destPath);
-      failDownload(std::string(tr(STR_FONT_DOWNLOAD_INTERRUPTED)) + ": " + file.name, tr(STR_FONT_DOWNLOAD_RETRY_HINT));
+      failDownload(std::string(tr(STR_FONT_DOWNLOAD_INTERRUPTED)) + tr(STR_LABEL_COLON) + " " + file.name,
+                   tr(STR_FONT_DOWNLOAD_RETRY_HINT));
       return;
     }
     fontsChanged_ = true;

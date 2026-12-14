@@ -31,7 +31,7 @@ void FileBrowserActionActivity::onEnter() {
   std::transform(items.begin(), items.end(), optionLabels.begin(), [](const MenuItem& item) {
     std::string label = I18N.get(item.labelId);
     if (item.valueId) {
-      label += ": ";
+      label += std::string(tr(STR_LABEL_COLON)) + " ";
       label += I18N.get(*item.valueId);
     }
     return label;

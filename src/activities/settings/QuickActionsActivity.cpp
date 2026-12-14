@@ -94,7 +94,8 @@ void QuickActionsActivity::showOverview() {
   if (std::find(triggers.begin(), triggers.end(), draftTrigger) == triggers.end()) {
     draftTrigger = QuickActions::Trigger::None;
   }
-  rows.emplace_back(std::string(I18N.get(StrId::STR_SHORTCUT)) + ": " + triggerLabel(draftTrigger));
+  rows.emplace_back(std::string(I18N.get(StrId::STR_SHORTCUT)) + tr(STR_LABEL_COLON) + " " +
+                    triggerLabel(draftTrigger));
   for (uint8_t i = 0; i < 5; ++i) {
     const uint8_t action = draftSlots[i];
     const char* label =

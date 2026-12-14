@@ -1754,7 +1754,7 @@ void PluginCatalogActivity::buildAuthScreen(UiScreen& screen) {
 std::string PluginCatalogActivity::browsingHeaderLabel() const {
   std::string label = catalogTitle;
   if (searchActive) {
-    label = std::string(tr(STR_SEARCH)) + ": " + searchQuery;
+    label = std::string(tr(STR_SEARCH)) + tr(STR_LABEL_COLON) + " " + searchQuery;
   } else if (state == State::BROWSING && currentList >= 0 &&
              currentList < static_cast<int>(manifest.browseLists.size())) {
     label = manifest.browseLists[currentList].title;

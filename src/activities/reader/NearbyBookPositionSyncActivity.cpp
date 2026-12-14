@@ -85,7 +85,7 @@ float qToPercentage(const uint32_t percentageQ) {
 
 std::string documentMatchingDetail(const DocumentMatchMethod matchMethod) {
   const StrId methodLabel = matchMethod == DocumentMatchMethod::FILENAME ? StrId::STR_FILENAME : StrId::STR_BINARY;
-  return std::string(tr(STR_DOCUMENT_MATCHING)) + ": " + I18N.get(methodLabel);
+  return std::string(tr(STR_DOCUMENT_MATCHING)) + tr(STR_LABEL_COLON) + " " + I18N.get(methodLabel);
 }
 
 }  // namespace
@@ -203,7 +203,7 @@ void NearbyBookPositionSyncActivity::render(RenderLock&&) {
       break;
     case State::READY:
       primary = tr(STR_NEARBY_POSITION_READY);
-      detail = std::string(tr(STR_DEVICE_NAME)) + ": " + SETTINGS.getEffectiveDeviceName();
+      detail = std::string(tr(STR_DEVICE_NAME)) + tr(STR_LABEL_COLON) + " " + SETTINGS.getEffectiveDeviceName();
       detailSecondary = documentMatchingDetail(matchMethod_);
       break;
     case State::DISCOVERING:
@@ -211,7 +211,7 @@ void NearbyBookPositionSyncActivity::render(RenderLock&&) {
       break;
     case State::SYNCING:
       primary = tr(STR_NEARBY_POSITION_WAITING);
-      detail = std::string(tr(STR_DEVICE_NAME)) + ": " + peerName_;
+      detail = std::string(tr(STR_DEVICE_NAME)) + tr(STR_LABEL_COLON) + " " + peerName_;
       break;
     case State::SHOWING_RESULT:
       break;
@@ -220,7 +220,7 @@ void NearbyBookPositionSyncActivity::render(RenderLock&&) {
       break;
     case State::SYNCED:
       primary = tr(STR_NEARBY_POSITION_SYNCED);
-      detail = std::string(tr(STR_DEVICE_NAME)) + ": " + peerName_;
+      detail = std::string(tr(STR_DEVICE_NAME)) + tr(STR_LABEL_COLON) + " " + peerName_;
       break;
     case State::ERROR:
       primary = tr(STR_ERROR_MSG);
@@ -498,7 +498,7 @@ float qToPercentage(const uint32_t percentageQ) {
 
 std::string documentMatchingDetail(const DocumentMatchMethod matchMethod) {
   const StrId methodLabel = matchMethod == DocumentMatchMethod::FILENAME ? StrId::STR_FILENAME : StrId::STR_BINARY;
-  return std::string(tr(STR_DOCUMENT_MATCHING)) + ": " + I18N.get(methodLabel);
+  return std::string(tr(STR_DOCUMENT_MATCHING)) + tr(STR_LABEL_COLON) + " " + I18N.get(methodLabel);
 }
 
 size_t boundedLength(const char* text, const size_t maxBytes) {
@@ -1250,7 +1250,7 @@ void NearbyBookPositionSyncActivity::render(RenderLock&&) {
       break;
     case State::READY:
       primary = tr(STR_NEARBY_POSITION_READY);
-      detail = std::string(tr(STR_DEVICE_NAME)) + ": " + SETTINGS.getEffectiveDeviceName();
+      detail = std::string(tr(STR_DEVICE_NAME)) + tr(STR_LABEL_COLON) + " " + SETTINGS.getEffectiveDeviceName();
       detailSecondary = documentMatchingDetail(matchMethod_);
       break;
     case State::DISCOVERING:
@@ -1258,16 +1258,16 @@ void NearbyBookPositionSyncActivity::render(RenderLock&&) {
       break;
     case State::SYNCING:
       primary = I18N.get(sourceMode_ ? StrId::STR_NEARBY_POSITION_SHARING : StrId::STR_NEARBY_POSITION_WAITING);
-      detail = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) + ": " +
-               (peerName_.empty() ? peerId_ : peerName_);
+      detail = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) +
+               tr(STR_LABEL_COLON) + " " + (peerName_.empty() ? peerId_ : peerName_);
       break;
     case State::APPLYING:
       primary = tr(STR_NEARBY_POSITION_APPLYING);
       break;
     case State::SYNCED:
       primary = I18N.get(sourceMode_ ? StrId::STR_NEARBY_POSITION_SHARED : StrId::STR_NEARBY_POSITION_SYNCED);
-      detail = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) + ": " +
-               (peerName_.empty() ? peerId_ : peerName_);
+      detail = std::string(I18N.get(peerName_.empty() ? StrId::STR_SYSTEM_DEVICE : StrId::STR_DEVICE_NAME)) +
+               tr(STR_LABEL_COLON) + " " + (peerName_.empty() ? peerId_ : peerName_);
       break;
     case State::ERROR:
       primary = tr(STR_ERROR_MSG);

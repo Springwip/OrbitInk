@@ -146,6 +146,9 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
 - An empty BookOrbit list says why: nothing downloaded or in progress on the device, a
   search or a filter that matched nothing, or nothing on the server. A list a filter emptied
   keeps its sort and filter controls, so the filter can be undone.
+- French screens put a space before ":" and "?" everywhere ("Chapitre : 1/1 pages",
+  "Vouliez-vous dire ?"), including labels built from two texts, and "30 pages" no longer
+  reads "30pages".
 - Settings backups no longer mark "Back up now" as "Selected", the note under Updates uses the
   page's full width, and the French "Sync behavior" row reads "Mode de synchro" instead of a
   cut-off label on the Metalio.

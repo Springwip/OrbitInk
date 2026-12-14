@@ -417,11 +417,11 @@ void EpubReaderPercentSelectionActivity::buildPercentScreen(UiApp::ScreenType& s
   // buttons = coarse step), so the layout doesn't depend on a separator hidden in translated text.
   fui::TextStyle hint = ReaderSliderHints::style(theme);
   const int16_t hintLh = screen.target().lineHeight(hint.font);
-  snprintf(line, sizeof(line), mode == Mode::StablePage ? "%s: %d" : "%s: %d%%", I18N.get(StrId::STR_FRONT_BUTTONS),
-           kSmallStep);
+  snprintf(line, sizeof(line), mode == Mode::StablePage ? "%s%s %d" : "%s%s %d%%", I18N.get(StrId::STR_FRONT_BUTTONS),
+           tr(STR_LABEL_COLON), kSmallStep);
   screen.target().text(screen.takeTop(hintLh, theme.spaceSm), line, hint);
-  snprintf(line, sizeof(line), mode == Mode::StablePage ? "%s: %d" : "%s: %d%%", I18N.get(StrId::STR_SIDE_BUTTONS),
-           kLargeStep);
+  snprintf(line, sizeof(line), mode == Mode::StablePage ? "%s%s %d" : "%s%s %d%%", I18N.get(StrId::STR_SIDE_BUTTONS),
+           tr(STR_LABEL_COLON), kLargeStep);
   screen.target().text(screen.takeTop(hintLh, theme.spaceSm), line, hint);
 
   // Discoverability for the keypad escape hatch: names the actual on-screen label for

@@ -329,7 +329,7 @@ void IntervalSelectionActivity::drawStepHintLine(const int y, const StrId labelI
     snprintf(stepText, sizeof(stepText), "%d", step);
   }
   char line[64];
-  snprintf(line, sizeof(line), "%s: %s", I18N.get(labelId), stepText);
+  snprintf(line, sizeof(line), "%s%s %s", I18N.get(labelId), tr(STR_LABEL_COLON), stepText);
   renderer.drawCenteredText(SMALL_FONT_ID, y, line, true);
 }
 

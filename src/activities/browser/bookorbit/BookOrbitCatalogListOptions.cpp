@@ -77,7 +77,7 @@ void show(OptionPopup& popup, const Picker picker, const BookOrbitBookQuery& que
   if (picker == Picker::Sort) {
     // The Library's button layout: the direction first, then the methods. The list view
     // rides along, so the sections can be turned off without leaving the catalog.
-    const std::string listView = std::string(tr(STR_LIBRARY_LIST_VIEW)) + ": " +
+    const std::string listView = std::string(tr(STR_LIBRARY_LIST_VIEW)) + tr(STR_LABEL_COLON) + " " +
                                  (SETTINGS.libraryListExpanded ? tr(STR_LIBRARY_EXPANDED) : tr(STR_COMPACT));
     const char* labels[SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT];
     labels[SORT_ROW_DIRECTION] = sortsDescending(query) ? "Z-A" : "A-Z";

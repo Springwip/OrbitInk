@@ -215,7 +215,7 @@ void CalibreConnectActivity::render(RenderLock&&) {
     if (showUploadProgress) {
       std::string label = tr(STR_CALIBRE_RECEIVING);
       if (!progress.filename.empty()) {
-        label += ": " + progress.filename;
+        label += std::string(tr(STR_LABEL_COLON)) + " " + progress.filename;
         label = renderer.truncatedText(SMALL_FONT_ID, label.c_str(), pageWidth - metrics.contentSidePadding * 2,
                                        EpdFontFamily::REGULAR);
       }

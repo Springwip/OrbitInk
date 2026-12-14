@@ -1664,13 +1664,15 @@ void LibraryActivity::provideRow(void* user, const uint16_t row, fui::ListItem& 
       if (!self->subtitleScratch.empty()) self->subtitleScratch.append(" · ");
       if (SETTINGS.libraryShowSeries && !self->seriesScratch.empty()) {
         self->subtitleScratch.append(tr(STR_LIBRARY_SERIES));
-        self->subtitleScratch.append(": ");
+        self->subtitleScratch.append(tr(STR_LABEL_COLON));
+        self->subtitleScratch.push_back(' ');
         self->subtitleScratch.append(self->seriesScratch);
       }
       if (SETTINGS.libraryShowGenre && !self->genreScratch.empty()) {
         if (SETTINGS.libraryShowSeries && !self->seriesScratch.empty()) self->subtitleScratch.append(" · ");
         self->subtitleScratch.append(tr(STR_LIBRARY_GENRE));
-        self->subtitleScratch.append(": ");
+        self->subtitleScratch.append(tr(STR_LABEL_COLON));
+        self->subtitleScratch.push_back(' ');
         self->subtitleScratch.append(self->genreScratch);
       }
       item.subtitle = self->subtitleScratch.c_str();

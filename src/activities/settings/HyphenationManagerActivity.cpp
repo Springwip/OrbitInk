@@ -55,9 +55,10 @@ void HyphenationManagerActivity::showLanguages() {
     const auto language = I18n::languageFromCode(uiCode);
     // Unknown UI language codes fall back to English; use the pack code instead.
     if (language == Language::EN && std::strcmp(code, "en") != 0) {
-      std::snprintf(row.label, sizeof(row.label), "%s: %s", code, status);
+      std::snprintf(row.label, sizeof(row.label), "%s%s %s", code, tr(STR_LABEL_COLON), status);
     } else {
-      std::snprintf(row.label, sizeof(row.label), "%s (%s): %s", I18N.getLanguageName(language), code, status);
+      std::snprintf(row.label, sizeof(row.label), "%s (%s)%s %s", I18N.getLanguageName(language), code,
+                    tr(STR_LABEL_COLON), status);
     }
     if (!std::strcmp(wanted_, code)) selected_ = static_cast<int>(i);
   };
