@@ -476,6 +476,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_BOOKMARKS"] = "1"
         if args.clipping_metadata:
             env["CROSSINK_SIMULATOR_SMOKE_CLIPPING_METADATA"] = "1"
+            env["CROSSINK_SIMULATOR_SMOKE_SECOND_BOOK"] = str(ROOT / "test" / "epubs" / "test_block_font_sizes.epub")
         if args.about:
             env["CROSSINK_SIMULATOR_SMOKE_ABOUT"] = "1"
         if args.release_notes:

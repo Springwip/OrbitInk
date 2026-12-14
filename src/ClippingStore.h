@@ -251,6 +251,9 @@ class ClippingStore {
   static std::string storePathForHash(const std::string& contentHash);
 
  private:
+  static bool refreshContentStoreHeader(const std::string& oldFilePath, const std::string& newFilePath,
+                                        const std::string& title, const std::string& author,
+                                        const std::string& bookType);
   static ClippingStore instance;
   static uint32_t revision_;
 

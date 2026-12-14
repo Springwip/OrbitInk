@@ -186,6 +186,8 @@ struct BookmarkListSmokeTest {
     static std::string title;
     static std::string author;
     static std::string movedPath;
+    static std::string legacyTitle;
+    static std::string legacyAuthor;
     constexpr char legacyPath[] = "/books/legacy.epub";
     constexpr char unreadablePath[] = "/books/unreadable.epub";
     switch (phase++) {
@@ -225,7 +227,17 @@ struct BookmarkListSmokeTest {
 
         // Recreate a file written by the old completion path, plus an EPUB
         // whose metadata cannot be read, to exercise both recovery and fallback.
-        std::filesystem::copy_file("fs_" + movedPath, std::string("fs_") + legacyPath);
+        // Byte-identical copies share their clippings by content identity, so the
+        // legacy book is another EPUB, not a copy of the moved one.
+        const char* secondBook = std::getenv("CROSSINK_SIMULATOR_SMOKE_SECOND_BOOK");
+        require(secondBook != nullptr, "missing second metadata fixture");
+        std::filesystem::copy_file(secondBook, std::string("fs_") + legacyPath);
+        {
+          Epub epub(legacyPath, "/.crosspoint");
+          require(epub.loadMetadata(legacyTitle, legacyAuthor) && !legacyTitle.empty() && !legacyAuthor.empty() &&
+                      legacyTitle != title,
+                  "second metadata fixture load");
+        }
         auto unreadable = Storage.open(unreadablePath, O_WRONLY | O_CREAT | O_TRUNC);
         require(bool(unreadable), "unreadable EPUB fixture creation");
         unreadable.close();
@@ -250,8 +262,10 @@ struct BookmarkListSmokeTest {
         for (const auto& entry : saved.books) {
           if (entry.bookPath == unreadablePath) {
             require(entry.bookTitle == "unreadable.epub", "missing filename fallback");
+          } else if (entry.bookPath == legacyPath) {
+            require(entry.bookTitle == legacyTitle && entry.bookAuthor == legacyAuthor, "blank metadata not recovered");
           } else {
-            require(entry.bookTitle == title && entry.bookAuthor == author, "blank metadata not recovered");
+            require(entry.bookTitle == title && entry.bookAuthor == author, "moved book metadata changed");
           }
           require(entry.clippingCount == 1, "clipping count changed during recovery");
           require(CLIPPINGS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, "epub"),

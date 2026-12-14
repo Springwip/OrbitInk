@@ -1243,6 +1243,41 @@ void ClippingStore::deleteForFilePath(const std::string& filePath, const std::st
   }
 }
 
+// The content-keyed store keeps its name when the book moves, but its header still names
+// the old path, and getAllClippedBooks() skips a header whose book is gone: the clippings
+// would vanish from Saved items until the book is opened again. Point it at the new path.
+bool ClippingStore::refreshContentStoreHeader(const std::string& oldFilePath, const std::string& newFilePath,
+                                              const std::string& title, const std::string& author,
+                                              const std::string& bookType) {
+  const std::string contentStorePath = storeFilePathForBook(newFilePath, bookType);
+  if (contentStorePath.empty() || !Storage.exists(contentStorePath.c_str())) return true;
+  ClippingFileHeader header;
+  if (!readClippingFileHeader(contentStorePath, nullptr, header)) {
+    LOG_ERR("CLIP", "Cannot read clipping store header: %s", contentStorePath.c_str());
+    return false;
+  }
+  if (header.path != oldFilePath) return true;
+
+  ClippingStore reader;
+  ClippingRecords records;
+  if (!reader.readFromFile(contentStorePath, records)) {
+    LOG_ERR("CLIP", "Cannot read clipping store to move it: %s", contentStorePath.c_str());
+    return false;
+  }
+  ClippingStore writer;
+  writer.bookFilePath = newFilePath;
+  writer.bookTitle = title.empty() ? header.title : title;
+  writer.bookAuthor = author.empty() ? header.author : author;
+  writer.storeFilePath = contentStorePath;
+  writer.clippings = std::move(records);
+  writer.deletedIds = std::move(reader.deletedIds);
+  if (!writer.writeToFile({})) {
+    LOG_ERR("CLIP", "Cannot point clipping store at moved book: %s", newFilePath.c_str());
+    return false;
+  }
+  return true;
+}
+
 bool ClippingStore::migrateForFilePath(const std::string& oldFilePath, const std::string& newFilePath,
                                        const std::string& title, const std::string& author,
                                        const std::string& bookType) {
@@ -1251,7 +1286,7 @@ bool ClippingStore::migrateForFilePath(const std::string& oldFilePath, const std
   // a legacy path-keyed store into the new book location's store, refreshing its header.
   const std::string oldStorePath = legacyStoreFilePathForBook(oldFilePath, bookType);
   if (!Storage.exists(oldStorePath.c_str())) {
-    return true;
+    return refreshContentStoreHeader(oldFilePath, newFilePath, title, author, bookType);
   }
 
   ClippingStore reader;
