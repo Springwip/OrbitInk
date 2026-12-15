@@ -18,6 +18,7 @@
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
 #include "WifiCredentialStore.h"
+#include "WifiNotFoundPolicy.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
@@ -46,11 +47,8 @@ TouchActionButtons::Layout promptActionLayout(const Rect& screen, const ThemeMet
 
 #ifndef SIMULATOR
 uint8_t sLastStaDisconnectReason = 0;
-// "AP not found" events of the current attempt: the driver keeps retrying until the
-// timeout, but two in a row mean the network is not here (EEGO A4 log 15/12: 7 s lost on
-// a phone hotspot that was switched off).
+// "AP not found" events of the current attempt (see WifiNotFoundPolicy.h).
 uint8_t sNoApFoundCount = 0;
-constexpr uint8_t NO_AP_FOUND_GIVE_UP = 2;
 bool sConnectionAttemptLoggingActive = false;
 bool sWifiEventLoggingRegistered = false;
 #endif
@@ -879,7 +877,9 @@ void WifiSelectionActivity::checkConnectionStatus() {
   }
 
 #ifndef SIMULATOR
-  if (sNoApFoundCount >= NO_AP_FOUND_GIVE_UP) {
+  // Only the quick attempt before any scan stops early: the scan that follows (see
+  // handleAutoConnectFailure) confirms whether the network is really gone.
+  if (WifiNotFoundPolicy::giveUpEarly(sNoApFoundCount, now - connectionStartTime, autoConnecting && networks.empty())) {
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
     LOG_INF("WIFI", "Connection given up: ssid=%s not found %u times, elapsed=%lums", selectedSSID.c_str(),

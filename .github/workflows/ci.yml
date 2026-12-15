@@ -617,6 +617,10 @@ jobs:
       - name: Test the RTC chip low-voltage refusal
         run: python3 test/scripts/test_rtc_low_voltage.py
 
+      # Wi-Fi connection setup and the early give-up on a missing network (beta.3 WIFI-1).
+      - name: Test the Wi-Fi connection start and missing-network give-up
+        run: python3 test/scripts/test_wifi_startup.py
+
       # The Metalio 4 Plus frontlight ceiling, on the SDK with the Metalio patches (n° 27).
       - name: Test the Metalio 4 Plus frontlight ceiling
         run: python3 test/scripts/test_frontlight_ceiling.py

@@ -109,9 +109,12 @@ Work in progress on `develop`.
   longer logged as errors; they filled more than half of the journal. Each progress sync
   now logs the decision taken (already synced, server applied, position sent, or asked)
   with both positions, so a reported conflict can be analysed.
-- **Wi-Fi.** A saved network that is not around (a phone hotspot switched off) is given up
-  after two "not found" answers instead of waiting 7 seconds, and an empty scan right after
-  a failed connection is run once more before the network list shows.
+- **Wi-Fi.** When the last network used is not around (a phone hotspot switched off), the
+  quick first attempt stops after two "not found" answers and 3 seconds instead of waiting
+  7 seconds; the scan that follows then shows whether the network is really gone, and tries
+  it once more if it is there. A network the scan saw, typed by hand or hidden keeps the
+  full wait. An empty scan right after a failed connection is run once more before the
+  network list shows.
 
 ### 0.1.0-beta.2 (2026-12-15)
 

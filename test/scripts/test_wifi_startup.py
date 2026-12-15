@@ -155,4 +155,35 @@ with tempfile.TemporaryDirectory(prefix="crossink-wifi-startup-") as tmp:
     ], check=True)
     subprocess.run([str(executable)], check=True)
 
-print("PASS: upstream reset ordering, stopped-radio hostname, raw credentials, open/manual/auto and failure paths")
+# WIFI-1: two "AP not found" events stop only the quick attempt made before any scan (a
+# scan then confirms whether the network is gone); a network the scan saw, a typed or
+# hidden one, and a slow access point (fewer than 3 s) keep the full timeout.
+policy_cases = r'''
+#include <cassert>
+#include "WifiNotFoundPolicy.h"
+using WifiNotFoundPolicy::giveUpEarly;
+static_assert(!giveUpEarly(2, 3000, false));  // the scan saw it, or typed / hidden: full timeout
+static_assert(!giveUpEarly(1, 6900, true));   // a single "not found" is no proof
+static_assert(!giveUpEarly(2, 2999, true));   // slow access point: wait at least 3 s
+static_assert(!giveUpEarly(255, 100, true));
+static_assert(giveUpEarly(2, 3000, true));
+static_assert(giveUpEarly(5, 6000, true));
+int main() {}
+'''
+give_up = source.index("WifiNotFoundPolicy::giveUpEarly(")
+condition = source[give_up:source.index("{", give_up)]
+assert "sNoApFoundCount" in condition and "now - connectionStartTime" in condition, condition
+assert "autoConnecting && networks.empty()" in condition, condition
+failure = source[source.index("void WifiSelectionActivity::handleAutoConnectFailure()"):]
+failure = failure[:failure.index("\n}") + 2]
+assert failure.index("if (!networks.empty())") < failure.index("startWifiScan(true);"), "no confirmation scan"
+with tempfile.TemporaryDirectory(prefix="crossink-wifi-policy-") as tmp:
+    test_source = Path(tmp) / "policy.cpp"
+    test_source.write_text(policy_cases)
+    subprocess.run([
+        "c++", "-std=c++20", "-Wall", "-Wextra", "-Werror",
+        "-I", str(ROOT / "src/activities/network"), str(test_source), "-o", str(Path(tmp) / "policy"),
+    ], check=True)
+    subprocess.run([str(Path(tmp) / "policy")], check=True)
+
+print("PASS: upstream reset ordering, stopped-radio hostname, raw credentials, open/manual/auto and failure paths, early give-up only before the confirmation scan")
