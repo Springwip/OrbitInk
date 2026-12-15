@@ -42,8 +42,9 @@ with tempfile.TemporaryDirectory(prefix="crossink-language-generator-") as tempo
     with zipfile.ZipFile(base / "first.zip") as archive:
         names = archive.namelist()
         # Interface languages are built in: the release ZIP carries hyphenation packs only.
-        assert not any(n.startswith((".crosspoint/", ".crossink/languages/")) for n in names)
+        # Under the data folder, only hyphenation packs (no settings, no language fonts).
+        assert all(n.startswith(".orbitink/hyphenation/") for n in names if n.startswith(".orbitink/"))
         assert not any(n.endswith(".yaml") for n in names)
-        assert any(n.startswith(".crossink/hyphenation/") for n in names)
+        assert any(n.startswith(".orbitink/hyphenation/") for n in names)
         assert json.loads(archive.read("manifest.json"))["firmware"] == "test"
 print("Generator and packaging passed: English-only dependency, legacy identities, and reproducible hyphenation archive")

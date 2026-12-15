@@ -135,6 +135,9 @@ void SdFirmwareUpdateActivity::setError(firmware_flash::Result result) {
     case firmware_flash::Result::OTADATA_FAIL:
       errorMessage = tr(STR_FIRMWARE_WRITE_FAILED);
       break;
+    case firmware_flash::Result::DATA_LAYOUT_FAIL:
+      errorMessage = tr(STR_FIRMWARE_DATA_LAYOUT_FAILED);
+      break;
     default:
       errorMessage = tr(STR_INVALID_FIRMWARE);
       break;

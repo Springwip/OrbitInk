@@ -77,7 +77,7 @@ def shots(env: str) -> list[Shot]:
 
 
 def prepare_sd(sd: Path, shot: Shot) -> None:
-    crosspoint = sd / ".crosspoint"
+    crosspoint = sd / ".orbitink"
     crosspoint.mkdir(parents=True)
     books = sd / "books"
     books.mkdir()

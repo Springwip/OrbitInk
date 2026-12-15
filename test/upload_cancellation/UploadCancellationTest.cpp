@@ -54,9 +54,9 @@ struct StorageMock {
 } Storage;
 std::vector<std::string> published;
 namespace FilePublication {
-constexpr char DIRECTORY[] = "/.crosspoint/xfer";
-constexpr char HTTP_STAGE[] = "/.crosspoint/xfer/http";
-constexpr char WS_STAGE[] = "/.crosspoint/xfer/ws";
+constexpr char DIRECTORY[] = "/.orbitink/xfer";
+constexpr char HTTP_STAGE[] = "/.orbitink/xfer/http";
+constexpr char WS_STAGE[] = "/.orbitink/xfer/ws";
 bool prepare() { return true; }
 bool publish(const char*, const char* destination, bool = true, bool = true) {
   published.emplace_back(destination);
@@ -125,7 +125,7 @@ class CrossPointWebServer {
   struct FontUploadState {
     HalFile file;
     std::string filePath = "/fonts/Test/Regular.cpfont";
-    std::string stagePath = "/.crosspoint/xfer/font.cpfont";
+    std::string stagePath = "/.orbitink/xfer/font.cpfont";
     bool valid = true;
     int errorStatus = 0;
     size_t bytesWritten = 0;

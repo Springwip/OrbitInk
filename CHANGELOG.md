@@ -13,6 +13,20 @@ The development line that preceded OrbitInk is archived in
 
 Work in progress on `develop`.
 
+#### Changed
+
+- **One data folder, `/.orbitink`.** At its first start the reader renames `/.crosspoint`
+  to `/.orbitink` (nothing is copied, it takes milliseconds) and moves the sync journal,
+  BookOrbit server note, hyphenation packs and language fonts from `/.crossink`, and the
+  statistics backups from `/.crossink-stats-backup` (now `/.orbitink/stats-backup`), into
+  it. Settings, BookOrbit account, progress, statistics, caches and the sync queue are the
+  same files; no book is indexed again. A power cut during the move is finished at the next
+  start. Before an older firmware is installed (Updates screen, SD card update, rescue
+  mode), the reader puts the old folders back by itself; before a USB flash of an older
+  firmware, use **Prepare an older firmware (USB flash)** in Diagnostics. New SD hyphenation
+  and language packs install into `/.orbitink`. If the card is full or write-protected, the
+  reader says so and changes nothing.
+
 #### Added
 
 - **Time Zone** (Settings > System > Device): the clock changes to and from summer time
@@ -28,7 +42,7 @@ Work in progress on `develop`.
   While it is on, the reader notes each touch and button, each screen and popup opened or
   closed, and for each display how long it took after the touch or button, with where the
   time went: the screen's opening, drawing, the e-ink refresh, the SD card, cover conversion
-  and the network. It goes to `/.crosspoint/diagnostics/trace.log` (two 512 KB files that
+  and the network. It goes to `/.orbitink/diagnostics/trace.log` (two 512 KB files that
   take turns) and to the USB serial port, and is part of the portal's **Download all
   diagnostics**. It never notes book text, titles, file names, typed text or passwords: while the keyboard
   is on screen it notes no touch or button at all. It

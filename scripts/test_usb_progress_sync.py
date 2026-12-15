@@ -198,7 +198,7 @@ int main() {
  cardOk=false; run(R"({"op":"books","cursor":0})"); assert(reply["error"]=="book_scan_failed"); cardOk=true;
  run(R"({"op":"books","cursor":-1})"); assert(reply["error"]=="invalid_cursor");
  run(R"({"op":"books","cursor":4})"); assert(reply["error"]=="invalid_cursor");
- for(auto path : {"/.crosspoint/book.epub","/../book.epub","//Book.epub","/Books//Book.epub","relative.epub","/Book.txt"}) {
+ for(auto path : {"/.orbitink/book.epub","/../book.epub","//Book.epub","/Books//Book.epub","relative.epub","/Book.txt"}) {
    req.clear();reply.clear();req["op"]="export";req["path"]=path;
    UsbProgressSync::handle(req.as<JsonVariantConst>(),reply,renderer);assert(reply["error"]=="invalid_book");
  }
@@ -281,7 +281,7 @@ int main() {
  assert(reply["stats"]["result"]=="ok" && reply["device_id"]=="reader-1" && statsCalls==1);
  run(R"({"op":"extras","kind":"book","path":"/Unread.epub","server":"https://sync.example.com","username":"usb-user","stats":true,"clippings":true})");
  assert(reply["stats"]["result"]=="ok" && reply["clippings"]["result"]=="ok" && clippingCalls==1);
- run(R"({"op":"extras","kind":"book","path":"/.crosspoint/book.epub","server":"https://sync.example.com","username":"usb-user","stats":true,"clippings":true})");
+ run(R"({"op":"extras","kind":"book","path":"/.orbitink/book.epub","server":"https://sync.example.com","username":"usb-user","stats":true,"clippings":true})");
  assert(reply["error"]=="invalid_book" && clippingCalls==1);
  run(R"({"op":"extras","kind":"global","device_id":"other-reader","server":"https://sync.example.com","username":"usb-user","stats":true,"clippings":true})");
  assert(reply["error"]=="reader_changed");

@@ -36,6 +36,7 @@ enum class Result {
   ERASE_FAIL,
   WRITE_FAIL,
   OTADATA_FAIL,
+  DATA_LAYOUT_FAIL,  // an older image needs the old data layout, which could not be restored
 };
 
 // Progress callback: called after every chunk write. `written`/`total` are bytes.
@@ -79,6 +80,7 @@ const esp_partition_t* otherAppPartition();
 struct PartitionVersion {
   char name[41] = {0};  // OrbitInk version from the image's tag; "" for an image without one
   bool sameAsRunning = false;
+  bool knowsDataFolder = false;  // the image uses the single data folder (beta.3 on)
 };
 
 // validateImageFile() for the image already in an app slot, read from flash. Fills

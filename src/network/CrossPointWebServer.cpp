@@ -413,6 +413,9 @@ void CrossPointWebServer::begin() {
   server->on("/lang/fr.json", HTTP_GET, [this] { handlePortalFrench(); });
   server->on("/i18n.js", HTTP_GET, [this] { handlePortalI18nJs(); });
   server->on("/logo.png", HTTP_GET, [this] { handleLogo(); });
+  // Browsers ask for /favicon.ico on their own (and keep the answer): the OrbitInk mark,
+  // the same PNG as the pages' <link rel="icon">, so no other firmware's icon lingers.
+  server->on("/favicon.ico", HTTP_GET, [this] { handleLogo(); });
 
   server->on("/plugin-host.js", HTTP_GET, [this] {
     server->sendHeader("Content-Encoding", "gzip");

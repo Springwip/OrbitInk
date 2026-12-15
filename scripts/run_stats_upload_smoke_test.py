@@ -49,9 +49,9 @@ def run(program, server, credentials, error=None, empty_library=False, step=None
             lines = [line for line in (result.stdout + result.stderr).splitlines() if "StatsSync" in line or "SMOKE" in line]
             raise RuntimeError(f"Simulator upload failed (exit {result.returncode}):\n" + "\n".join(lines) + result.stderr[-1000:])
 
-        log_path = Path(directory) / "fs_/.crossink/sync.log"
+        log_path = Path(directory) / "fs_/.orbitink/sync.log"
         if not log_path.is_file():
-            raise RuntimeError("Sync diagnostic log was not exported to /.crossink/sync.log")
+            raise RuntimeError("Sync diagnostic log was not exported to /.orbitink/sync.log")
         log = log_path.read_text()
         if not all(field in log for field in ("utc=", "uptime_ms=", "http=", "result=")):
             raise RuntimeError("Sync log lacks request diagnostics")

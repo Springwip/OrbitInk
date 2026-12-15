@@ -419,6 +419,11 @@ jobs:
         # The OrbitInk "not found" screen: Change source, Create clipping and back by touch.
         run: python3 scripts/run_dictionary_not_found_test.py --env eego-a4-simulator
 
+      - name: Run the data folder migration boot test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        # Older firmwares' card layouts become one /.orbitink at boot (beta.3 n° 1, lot C).
+        run: python3 scripts/run_storage_migration_smoke_test.py --env eego-a4-simulator
+
       - name: Test the USB companion handler
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.

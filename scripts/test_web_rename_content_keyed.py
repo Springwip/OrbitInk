@@ -48,7 +48,7 @@ def run(program: Path) -> None:
         book = sd / OLD.lstrip("/")
         book.parent.mkdir(parents=True)
         book.write_bytes(BOOK)
-        store = sd / ".crosspoint/clippings" / f"epub_{content_hash(BOOK)}.bin"
+        store = sd / ".orbitink/clippings" / f"epub_{content_hash(BOOK)}.bin"
         store.parent.mkdir(parents=True)
         store.write_bytes(store_fixture(OLD, clipping=True))
         store_before = store.read_bytes()

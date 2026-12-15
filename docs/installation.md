@@ -34,18 +34,35 @@ it looks for updates in its own repository, and its version compares as newer th
 3. The reader validates the image (header, checksum, SHA-256, board tag), writes it to
    the inactive firmware slot, switches to it and restarts.
 
-Nothing on the SD card is moved or converted. Settings (`/.crosspoint/crossink-settings.json`),
+At its first start, OrbitInk moves its data into one folder, `/.orbitink`: the
+`/.crosspoint` folder is renamed (no file is copied, it takes milliseconds), and the items
+of `/.crossink` (sync journal, BookOrbit server note, hyphenation packs, language fonts)
+and `/.crossink-stats-backup` move inside it. Settings (`/.orbitink/crossink-settings.json`),
 BookOrbit credentials, books, reading progress, highlights, bookmarks, statistics and
-reading sessions waiting to be synchronized are read from the same files, and the reader
+reading sessions waiting to be synchronized stay in the same files, and the reader
 keeps the same BookOrbit device name and identifier, so BookOrbit sees the same device.
+A power cut during the move is finished at the next start; a file that already exists at
+its new place is left where it was and named in the diagnostics journal. If the card is
+full or write-protected, the reader says so and changes nothing.
 
-### Going back to CrossPoint BookOrbit
+Restart the reader once after the update before you check the card on a computer: the
+move then has finished, and a computer check finds at most a few clusters a power cut left
+unused (no file is lost).
 
-Use the same SD Card Firmware Update with the last CrossPoint BookOrbit image
-(`firmware-eego_a4-*.bin`). Because OrbitInk 0.1.0-alpha.1 kept
-every data folder and identifier, the previous firmware finds its data unchanged.
-Before any firmware change, copy the `.crosspoint`
-folder to a computer: it holds all personal data.
+### Going back to an older firmware
+
+Older firmwares (before 0.1.0-beta.3, CrossPoint BookOrbit included) only know the old
+folders. OrbitInk puts them back by itself before it installs an older image through the
+Updates screen (other slot), an SD Card Firmware Update or the rescue mode; if that is not
+possible, the older image is not installed.
+
+Before a USB flash of an older firmware, use `Settings > Diagnostics > Actions > Prepare an
+older firmware (USB flash)`, then flash it. Restarting OrbitInk instead moves everything
+back into `/.orbitink`. Without the reader, rename `.orbitink` to `.crosspoint` on a
+computer before the flash.
+
+Before any firmware change, copy the `.orbitink` folder to a computer: it holds all
+personal data.
 
 ## Over-the-air updates
 

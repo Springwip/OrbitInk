@@ -124,7 +124,7 @@ Do not assume newer upstream theme or wallpaper capabilities exist here.
 For automatic Hub discovery:
 
 1. Use a public GitHub repository with one direct-child payload folder named
-   `hello-reader.crosspoint-plugin/`. Its stem must match the manifest `name`.
+   `hello-reader.orbitink-plugin/`. Its stem must match the manifest `name`.
 2. Include `manifest.json` and `plugin.js`, `device.json`, or both. List runtime
    assets in `files`; keep tests and build tools outside the payload.
 3. Add the `crosspoint-plugin` topic and publish a stable GitHub Release matching
@@ -145,7 +145,7 @@ The optional **Plugin Hub** entry offers Download, Hide, and Cancel. Download in
 
 Copy a plugin folder onto the SD card under one of these roots, in priority order:
 
-1. `/.crosspoint/plugins/<name>`
+1. `/.orbitink/plugins/<name>`
 2. `/plugins/<name>`
 3. `/.plugins/<name>`
 

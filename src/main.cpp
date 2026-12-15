@@ -36,6 +36,7 @@
 
 #include "AppCapabilities.h"
 #include "sync/ProgressBookIterator.h"
+#include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
 #include "util/PluginEvents.h"
 
@@ -1873,6 +1874,13 @@ void setup() {
     LOG_ERR("MAIN", "SD card initialization failed: %s", I18n::getInstance().get(description));
     setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
     activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
+    return;
+  }
+  // Before anything reads or writes the data folder (MIG-2): the folders of an older
+  // layout become /.orbitink here, or a cut migration is finished.
+  if (data_folders::migrateAtBoot().outcome == storage_migration::Outcome::Failed) {
+    setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
+    activityManager.goToFullScreenMessage(StrId::STR_DATA_FOLDER_ERROR, StrId::STR_DATA_FOLDER_ERROR_HINT);
     return;
   }
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");

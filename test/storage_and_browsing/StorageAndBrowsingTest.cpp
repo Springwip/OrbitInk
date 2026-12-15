@@ -9,7 +9,7 @@
 #define LOG_ERR(...) ((void)0)
 #define LOG_DBG(...) ((void)0)
 using String = std::string;
-constexpr char BACKUP_DIR[] = "/.crossink-stats-backup";
+constexpr char BACKUP_DIR[] = "/.orbitink/stats-backup";
 struct BackupName {
   char value[64] = {};
 };

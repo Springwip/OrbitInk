@@ -65,7 +65,7 @@ def build_hyphenation(channel):
         data = hfiles[name]
         return {'path': hbase + '/' + name, 'bytes': len(data), 'sha256': sha(data)}
     for code in CODES:
-        name = f'.crossink/hyphenation/hyph-{code}.cphyph'
+        name = f'.orbitink/hyphenation/hyph-{code}.cphyph'
         data = hfiles[name]
         magic, fmt, lang, left, right, flags, reserved, offset, size, crc = PACK_HEADER.unpack_from(data)
         payload = data[PACK_HEADER.size:]
@@ -110,7 +110,7 @@ def build_finnish_hyphenation(channel):
     files.update({source + name: packed['hyphenation-sources/' + name]
                   for name in ('LICENSE-MIT', 'LICENSE-APACHE')})
     files[source + 'README.md'] = packed[prefix + 'README.md']
-    payload = packed['.crossink/hyphenation/hyph-fi.cphyph']
+    payload = packed['.orbitink/hyphenation/hyph-fi.cphyph']
     digest = sha(payload)
     files['hyphenation/' + digest + '.cphyph'] = payload
     revision = sha(b'crossink-hyphenation-fi-v1\n' + encode({k: sha(v) for k, v in sorted(files.items())}))[:40]

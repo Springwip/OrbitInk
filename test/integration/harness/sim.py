@@ -69,13 +69,13 @@ class SimFs:
     def __init__(self, temp_root: Path, kosync_creds: dict, download_folder: str = ""):
         self.root = temp_root
         self.fs = temp_root / "fs_"
-        self.crosspoint = self.fs / ".crosspoint"
-        self.crosspoint.mkdir(parents=True)
+        self.orbitink = self.fs / ".orbitink"
+        self.orbitink.mkdir(parents=True)
         (self.fs / "books").mkdir()
         self.download_folder = download_folder
-        self.download_index = self.crosspoint / "bookorbit_downloads.bin"
+        self.download_index = self.orbitink / "bookorbit_downloads.bin"
 
-        (self.crosspoint / "bookorbit.json").write_text(json.dumps({
+        (self.orbitink / "bookorbit.json").write_text(json.dumps({
             "username": kosync_creds["username"],
             "password_obf": obfuscate(kosync_creds["password"], SIM_MAC),
             "serverUrl": BASE_URL,
@@ -87,7 +87,7 @@ class SimFs:
         # sim WiFi stub accepts anything); without one the sync parks on the
         # Wi-Fi selection screen forever. Plain "password" is the accepted
         # legacy field, sparing the harness the obfuscated variant.
-        (self.crosspoint / "wifi.json").write_text(json.dumps({
+        (self.orbitink / "wifi.json").write_text(json.dumps({
             "lastConnectedSsid": "SimNet",
             "credentials": [{"ssid": "SimNet", "password": "simnet"}],
         }))
@@ -99,7 +99,7 @@ class SimFs:
     # --- settings ------------------------------------------------------------------
 
     def _update_json(self, name: str, values: dict) -> None:
-        path = self.crosspoint / name
+        path = self.orbitink / name
         data = json.loads(path.read_text())
         data.update(values)
         path.write_text(json.dumps(data))
@@ -107,7 +107,7 @@ class SimFs:
     def write_settings(self, **values) -> None:
         """Replaces the device settings: what is not given takes its default. The theme is
         always OrbitInk (Classic, Lyra and Minimal left the settings)."""
-        (self.crosspoint / "crossink-settings.json").write_text(
+        (self.orbitink / "crossink-settings.json").write_text(
             json.dumps({"bookOrbitShortcutIds": BOOKORBIT_SHORTCUT_IDS, **values}))
 
     def update_settings(self, **values) -> None:
@@ -164,12 +164,12 @@ class SimFs:
         return sim_path
 
     def set_open_book(self, sim_path: str) -> None:
-        (self.crosspoint / "state.json").write_text(json.dumps({"openEpubPath": sim_path}))
+        (self.orbitink / "state.json").write_text(json.dumps({"openEpubPath": sim_path}))
 
     def set_asleep_in_book(self, sim_path: str) -> None:
         """As if the device went to sleep while reading: a run started with
         wake_into_reader resumes straight into the book, at its progress.bin."""
-        (self.crosspoint / "state.json").write_text(json.dumps({
+        (self.orbitink / "state.json").write_text(json.dumps({
             "openEpubPath": sim_path, "lastSleepFromReader": True, "showBootScreen": False}))
 
     def write_local_highlights(self, book: dict, sim_path: str, highlights: list[tuple[dict, dict]],
@@ -188,24 +188,24 @@ class SimFs:
         h = 14695981039346656037
         for b in sim_path.encode():
             h = ((h ^ b) * 1099511628211) & 0xFFFFFFFFFFFFFFFF
-        return self.crosspoint / f"epub_{h}"
+        return self.orbitink / f"epub_{h}"
 
     def progress_file(self, sim_path: str) -> Path:
         return self.epub_cache_dir(sim_path) / "progress.bin"
 
     def book_state_dir(self, host_path: Path) -> Path:
-        return self.crosspoint / f"book_{partial_md5(host_path)}"
+        return self.orbitink / f"book_{partial_md5(host_path)}"
 
     # The clipping/bookmark stores and the BookOrbit sync-state dir are all keyed by the
     # book's content hash — the "hash" field library.json already carries.
     def state_dir(self, book_hash: str) -> Path:
-        return self.crosspoint / f"book_{book_hash}"
+        return self.orbitink / f"book_{book_hash}"
 
     def clippings_store(self, book_hash: str) -> Path:
-        return self.crosspoint / "clippings" / f"epub_{book_hash}.bin"
+        return self.orbitink / "clippings" / f"epub_{book_hash}.bin"
 
     def bookmarks_store(self, book_hash: str) -> Path:
-        return self.crosspoint / "bookmarks" / f"epub_{book_hash}.bin"
+        return self.orbitink / "bookmarks" / f"epub_{book_hash}.bin"
 
     def annotation_store(self, book_hash: str) -> Path:
         return self.state_dir(book_hash) / ANNOTATION_STORE
@@ -216,7 +216,7 @@ class SimFs:
     # --- catalog -------------------------------------------------------------------
 
     def list_caches(self) -> list[dict]:
-        return read_list_caches(self.crosspoint / "bookorbit_lists")
+        return read_list_caches(self.orbitink / "bookorbit_lists")
 
     def read_download_index(self) -> list[tuple[int, str, int]]:
         return read_download_index(self.download_index, BASE_URL)

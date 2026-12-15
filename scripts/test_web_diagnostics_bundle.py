@@ -29,7 +29,7 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 TOTAL_BYTES = 4 * 1024 * 1024  # lib/Diagnostics/DiagnosticsLog.h TOTAL_BYTES
 PER_FILE = TOTAL_BYTES // 3
-DIAG = ".crosspoint/diagnostics"
+DIAG = ".orbitink/diagnostics"
 PRIVATE = ("192.168.1.20", "reader@example.org", "lecteur", "HomeNetwork")
 PRIVATE_LINE = ("SYNC [1000] [INF] [BOSync] Sent to http://192.168.1.20:3000/api by user=lecteur "
                 "(reader@example.org) over ssid=HomeNetwork\n")
@@ -54,7 +54,7 @@ def run_card(program: Path, journal_size: int, check) -> None:
         sd = root / "fs_"
         diag = sd / DIAG
         diag.mkdir(parents=True)
-        (sd / ".crosspoint/crossink-settings.json").write_text(json.dumps(
+        (sd / ".orbitink/crossink-settings.json").write_text(json.dumps(
             {"diagLogEnabled": 1, "diagAnonymize": 0, "diagLogLevel": 0, "diagLogSize": 0}))
         (diag / "system.2.log").write_text("JOURNAL-2\n" + PRIVATE_LINE)
         (diag / "system.1.log").write_text("JOURNAL-1\n" + PRIVATE_LINE)

@@ -275,7 +275,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSPOINT_SIM_SILENT_REBOOT_MAGIC"] = str(0xC1EAB007)
             env["CROSSPOINT_SIM_SILENT_REBOOT_TARGET"] = "7"  # Manage Fonts minimal boot
             env["CROSSPOINT_SIM_SILENT_REBOOT_PAYLOAD"] = "0"
-            settings = temp_root / "fs_" / ".crosspoint" / "crossink-settings.json"
+            settings = temp_root / "fs_" / ".orbitink" / "crossink-settings.json"
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(json.dumps({"sdFontFamilyName": args.font_family, "fontSize": 12}))
         if args.dictionary_hints:
@@ -321,7 +321,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             if not languages:
                 raise ValueError("Hyphenation smoke fixture needs dc:language metadata")
             updated.replace(target)
-            packs = temp_root / "fs_" / ".crossink" / "hyphenation"
+            packs = temp_root / "fs_" / ".orbitink" / "hyphenation"
             packs.mkdir(parents=True, exist_ok=True)
             data = pack_bytes("de")
             (packs / "hyph-de.cphyph").write_bytes(data)
@@ -331,7 +331,7 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.hyphenation_captures:
             env["CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.hyphenation_captures).resolve())
         if args.filename_font_dir:
-            shutil.copytree(Path(args.filename_font_dir), temp_root / "fs_" / ".crossink" / "languages" / "fonts", dirs_exist_ok=True)
+            shutil.copytree(Path(args.filename_font_dir), temp_root / "fs_" / ".orbitink" / "languages" / "fonts", dirs_exist_ok=True)
         if args.filename_font_family:
             env["CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT"] = args.filename_font_family
         if args.filename_font_error_family:
@@ -345,7 +345,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             # The zone guess depends on the date: boot on 15 December 2026, 09:00 UTC (winter).
             env["CROSSINK_SIM_FROZEN_UTC"] = "1797325200"
             # Settings saved by beta.2: a fixed UTC+1 offset and no time zone yet.
-            settings = temp_root / "fs_" / ".crosspoint" / "crossink-settings.json"
+            settings = temp_root / "fs_" / ".orbitink" / "crossink-settings.json"
             settings.parent.mkdir(parents=True, exist_ok=True)
             settings.write_text(json.dumps({"clockUtcOffsetQ": 52}))
         if args.time_picker:
@@ -355,7 +355,7 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.wifi_list_focus:
             env["CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS"] = "1"
             env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open;smoke-saved-open:-75:open"
-            crosspoint = temp_root / "fs_" / ".crosspoint"
+            crosspoint = temp_root / "fs_" / ".orbitink"
             crosspoint.mkdir(parents=True, exist_ok=True)
             (crosspoint / "wifi.json").write_text(
                 json.dumps({"credentials": [{"ssid": "smoke-saved", "password": "smoke-password"}, {"ssid": "smoke-saved-open"}]})
@@ -682,7 +682,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--font-size-book", action="store_true", help="Also render every page of --book with C3 fonts, checking its opening drop cap")
     parser.add_argument("--font-size-initial", default="R", help="Expected drop-cap text in --font-size-book (default: R)")
     parser.add_argument("--font-dir", help="Font fixtures copied into isolated /fonts")
-    parser.add_argument("--filename-font-dir", help="TTF family fixtures copied into /.crossink/languages/fonts")
+    parser.add_argument("--filename-font-dir", help="TTF family fixtures copied into /.orbitink/languages/fonts")
     parser.add_argument("--filename-font-family", help="Check filename font picker, mixed glyphs and storage lifecycle (S3)")
     parser.add_argument("--filename-font-error-family", help="Family that must remain visible with a load error and preserve the previous choice")
     parser.add_argument("--filename-font-captures", help="Directory for filename font framebuffer captures (PGM)")

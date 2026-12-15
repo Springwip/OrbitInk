@@ -9,8 +9,17 @@ namespace version_tag {
 
 void Scanner::feed(const uint8_t* data, const size_t len) {
   constexpr size_t PREFIX_LEN = sizeof(PREFIX) - 1;
-  for (size_t i = 0; i < len && !complete; ++i) {
+  constexpr size_t MARKER_LEN = sizeof(DATA_LAYOUT_MARKER) - 1;
+  for (size_t i = 0; i < len && !(complete && layoutFound); ++i) {
     const char c = static_cast<char>(data[i]);
+    if (!layoutFound) {
+      if (c == DATA_LAYOUT_MARKER[layoutMatched]) {
+        layoutFound = ++layoutMatched == MARKER_LEN;
+      } else {
+        layoutMatched = c == DATA_LAYOUT_MARKER[0] ? 1 : 0;
+      }
+    }
+    if (complete) continue;
     if (capturing) {
       if (c == ';') {
         captured[length] = '\0';

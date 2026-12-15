@@ -270,7 +270,7 @@ refresh shows the server's own numbers.
 Covers drawn at a new size are prepared when you save a page, without the network. A
 cover the reader has not fetched yet comes with the next sync.
 
-The pages and layouts are saved in `/.crosspoint/bookorbit_home_pages.bin` on the SD card.
+The pages and layouts are saved in `/.orbitink/bookorbit_home_pages.bin` on the SD card.
 Deleting that file has the same effect as **Restore the default pages**. See
 [File Formats](./file-formats.md) for its layout.
 

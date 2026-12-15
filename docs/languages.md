@@ -12,7 +12,7 @@ languages are not maintained, and OrbitInk offers no online language download (s
 [localization policy](development/localization-policy.md)).
 
 Interface translations are not read from the SD card: a YAML file in
-`/.crossink/languages` is ignored. A reader that installed another language with an
+`/.orbitink/languages` is ignored. A reader that installed another language with an
 earlier firmware starts in English after the update; choose English or French in
 **Language**. The installed copy is left in place, so an earlier firmware still finds it
 after a rollback.
@@ -57,8 +57,8 @@ the download only works while that site carries them. Installing from SD does no
 1. Download `orbitink-hyphenation-<version>.zip` from the
    [OrbitInk release](https://github.com/Springwip/OrbitInk/releases) that matches your
    firmware. Unzip it and copy just the `hyph-xx.cphyph` files you want from
-   its `.crossink/hyphenation` folder into the same folder on your SD card.
-   Create it if it is missing. Show hidden files if you cannot see `.crossink`.
+   its `.orbitink/hyphenation` folder into the same folder on your SD card.
+   Create it if it is missing. Show hidden files if you cannot see `.orbitink`.
 2. Open **Settings > Reader > Page Layout > Hyphenation Packs**.
 3. Select the pack marked **Install**. The reader installs it and restarts to
    Home; reopen your book afterward.
@@ -77,7 +77,7 @@ The Kurmanji pack matches `ku` and the Norwegian pack matches `no`, not
 pattern hyphenation.
 
 You can copy a compatible community or self-made pack to
-`/.crossink/hyphenation/hyph-xx.cphyph`. Replace `xx` with the lowercase
+`/.orbitink/hyphenation/hyph-xx.cphyph`. Replace `xx` with the lowercase
 two-letter language code, which must match the code inside the file. The EPUB
 should use that code (for example, `da` or `da-DK`). Use a
 CPHY v1 pack of at most 256 KiB, with a minimum of 2 letters before and after
@@ -164,7 +164,7 @@ other interface text. It keeps characters the built-in font already supports
 and does not change your reading font.
 
 1. Copy a static `.ttf` or `.otf` font into a family folder, for example
-   `/.crossink/languages/fonts/Noto Sans SC/`.
+   `/.orbitink/languages/fonts/Noto Sans SC/`.
 2. Include one regular face and, optionally, one bold face. Each file can be up
    to **32 MiB**. Italic faces, variable fonts, font collections, and bitmap
    `.cpfont` files are not supported here.
@@ -191,7 +191,7 @@ font returns when you leave those screens.
 ## SD cards and recovery
 
 The EEGO A4 keeps
-installed hyphenation packs in `/.crosspoint/asset-cache.bin` on
+installed hyphenation packs in `/.orbitink/asset-cache.bin` on
 SD. Keep this file on the card. You do not need to erase the reader to use hyphenation packs.
 
 The hyphenation source files can be removed after installation,
@@ -199,7 +199,7 @@ but a replacement SD card needs its own installed packs. If installed packs stop
 loading, OrbitInk falls back to built-in English and French hyphenation.
 
 To recover a damaged installed-pack cache, remove only
-`/.crosspoint/asset-cache.bin`, then reinstall your hyphenation packs.
+`/.orbitink/asset-cache.bin`, then reinstall your hyphenation packs.
 This resets installed packs without removing your books.
 
 Normal firmware updates preserve installed packs. A full device erase, switching

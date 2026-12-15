@@ -6,7 +6,7 @@ nav_order: 5
 # Dictionary
 
 > [!TIP]
-> For the best experience, prepare your dictionary on a computer using the CrossInk web companion tool [Inky](https://inky.crossink.dev/#dictionary-tools). It prepares the files for faster lookups. A dictionary you have not prepared also works if its `.idx` file is uncompressed: the first lookup may take longer while the reader prepares it.
+> For the best experience, prepare your dictionary on a computer using the CrossInk web companion tool [Inky](https://inky.orbitink.dev/#dictionary-tools). It prepares the files for faster lookups. A dictionary you have not prepared also works if its `.idx` file is uncompressed: the first lookup may take longer while the reader prepares it.
 
 ## Supported Format
 
@@ -40,7 +40,7 @@ SD file, then reuses it for paging. The file is removed when changing definition
 or leaving the viewer. If both `.dict` and `.dict.dz` exist, `.dict` is preferred.
 
 Decompress `.idx.gz` on a computer first. Use
-[Inky](https://inky.crossink.dev/#dictionary-tools) to prepare `.syn.dz` files.
+[Inky](https://inky.orbitink.dev/#dictionary-tools) to prepare `.syn.dz` files.
 Preparation is also recommended
 for large dictionaries to make lookups faster. If compressed lookup fails because
 memory is tight, prepare the dictionary with Inky or decompress `.dict.dz` on a computer.
@@ -199,7 +199,7 @@ The dictionary font is used while a definition is open. Closing it returns to yo
 
 Built-in fonts can show some pronunciation symbols only approximately. If you see a filled diamond, choose an SD-card font that includes that character.
 
-You can download the CrossInk SD card catalog of fonts with pronunciation symbols included from [Inky](https://inky.crossink.dev/#downloads).
+You can download the CrossInk SD card catalog of fonts with pronunciation symbols included from [Inky](https://inky.orbitink.dev/#downloads).
 
 ---
 
@@ -207,7 +207,7 @@ You can download the CrossInk SD card catalog of fonts with pronunciation symbol
 
 ### Inky
 
-The CrossInk companion app, [Inky](https://inky.crossink.dev/#dictionary-tools), prepares one StarDict dictionary at a time and prepares its files for fast lookups. It accepts either:
+The CrossInk companion app, [Inky](https://inky.orbitink.dev/#dictionary-tools), prepares one StarDict dictionary at a time and prepares its files for fast lookups. It accepts either:
 
 - an uncompressed dictionary folder; or
 - a `.zip`, `.tar.zst`, or `.rar` archive containing that folder or its dictionary files.

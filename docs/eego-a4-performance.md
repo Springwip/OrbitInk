@@ -21,7 +21,7 @@ fluidity between the two firmwares comes from the application layer.
 | Glyph cache | 512 slots / 512 KB shared by all faces, flushed whole when full | 4096 slots / 2 MB in PSRAM (fallback to old size), oldest-eighth ring eviction, kerning keyed by codepoints | `lib/ScalableFont/HalScalableFont.cpp` |
 | Gray planes | LSB and MSB planes rendered in two page passes | One pass for text-only pages; any other write falls back to two passes (bit-identical output, native tests) | `GfxRenderer`, `GrayscalePlanes.h` |
 | BookOrbit Home year | ~740 two-byte SD reads before first paint | Two bulk reads | `ReadingDailyMinutes`, `BookOrbitHomeStore` |
-| Home entry | 10-14 `/.crosspoint` probes per book, saved-item scans before first paint | Cache path resolved once; scans deferred | `HomeActivity.cpp`, BookOrbit theme |
+| Home entry | 10-14 `/.orbitink` probes per book, saved-item scans before first paint | Cache path resolved once; scans deferred | `HomeActivity.cpp`, BookOrbit theme |
 | Covers | Re-decoded from SD on every grid move / Home page turn | Masked PSRAM region cache | `src/components/CoverRegionCache.*` |
 | PSRAM thresholds | C3 limits everywhere | Catalog window 8 pages, file browser 2000 entries, dictionaries scanned once | catalog, file browser, settings |
 

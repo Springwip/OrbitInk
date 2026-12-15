@@ -76,12 +76,12 @@ class Card:
     def __init__(self, work: Path, name: str, corrupt: bool, kind: str):
         self.work = work
         self.sd = work / name
-        (self.sd / '.crosspoint').mkdir(parents=True)
+        (self.sd / '.orbitink').mkdir(parents=True)
         (self.sd / 'books').mkdir()
         make_epub(self.sd / 'books/cover.epub', corrupt, kind)
-        (self.sd / '.crosspoint/crossink-settings.json').write_text(
+        (self.sd / '.orbitink/crossink-settings.json').write_text(
             json.dumps({'bookOrbitShortcutIds': 3, 'deviceNameSchema': 1}))
-        self.state = self.sd / '.crosspoint/state.json'
+        self.state = self.sd / '.orbitink/state.json'
         self.state.write_text(
             json.dumps({'openEpubPath': '/books/cover.epub', 'lastSleepFromReader': True, 'showBootScreen': False}))
 
@@ -101,10 +101,10 @@ class Card:
         return log
 
     def markers(self) -> list[Path]:
-        return list((self.sd / '.crosspoint').glob('epub_*/thumb_*.bmp.failed'))
+        return list((self.sd / '.orbitink').glob('epub_*/thumb_*.bmp.failed'))
 
     def thumbs(self) -> list[Path]:
-        return list((self.sd / '.crosspoint').glob('epub_*/thumb_*_fit_v2.bmp'))
+        return list((self.sd / '.orbitink').glob('epub_*/thumb_*_fit_v2.bmp'))
 
 
 def check_corrupt(work: Path, kind: str) -> None:

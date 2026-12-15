@@ -25,7 +25,8 @@
 //     duplicate entry, always entry first. Data that cannot be placed stays where it is and
 //     is reported.
 //
-// Not wired yet: lot C calls migrate() right after the card is mounted, before any writer.
+// Wired by src/util/DataFolderMigration: migrate() right after the card is mounted, before
+// any writer; revert() before an older firmware image is made the boot image.
 
 namespace storage_migration {
 

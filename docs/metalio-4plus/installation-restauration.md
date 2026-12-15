@@ -64,7 +64,7 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    La valeur doit être comprise entre 1000 et 3000 mV. Au démarrage, le journal `VCOM ... mV` indique la valeur
    appliquée. Un VCOM faux ne fait pas de dégât connu, mais il donne un contraste médiocre et plus de fantômes.
 4. Préparez la carte microSD comme pour l'EEGO A4 (dossier `/books`). Les données OrbitInk vivent dans
-   `.crosspoint/` sur la carte.
+   `.orbitink/` sur la carte.
 
 ## 3. Restauration du firmware d'origine
 

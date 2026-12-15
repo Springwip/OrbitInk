@@ -70,7 +70,7 @@ Returns the Diagnostics Center snapshot as JSON: `journal` (`enabled`, `writtenB
 
 ### `POST /api/diagnostics/report`
 
-Writes `/.crosspoint/diagnostics/report.txt` (anonymized). Answers
+Writes `/.orbitink/diagnostics/report.txt` (anonymized). Answers
 `{"file":"/api/diagnostics/file?name=report"}`, 503 when memory is short and 500 when
 the SD card is unavailable or the write fails.
 
@@ -78,7 +78,7 @@ the SD card is unavailable or the write fails.
 
 Downloads one diagnostics file as an attachment. `name` is one of `report`, `journal`,
 `journal1`, `journal2`, `power` and `bench`; any other value answers 400 and a missing
-file 404. This route exists because `/download` refuses the hidden `/.crosspoint`
+file 404. This route exists because `/download` refuses the hidden `/.orbitink`
 folder unless Show Hidden Files is on. The journal is flushed first.
 
 ## File Management
@@ -345,7 +345,7 @@ Successful response:
 ## BookOrbit Home API
 
 The pages of the BookOrbit theme's Home screen and the layouts drawn on the device,
-as `/.crosspoint/bookorbit_home_pages.bin` holds them (see
+as `/.orbitink/bookorbit_home_pages.bin` holds them (see
 [file formats](./file-formats.md)). Every name comes from the firmware, in the
 reader's language.
 

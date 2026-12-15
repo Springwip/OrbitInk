@@ -397,7 +397,7 @@ def scenario_catalog_download_naming() -> None:
         started = DOWNLOAD_STARTED.search(output)
         assert started, "the download did not start"
         assert "Downloading file" in output[started.end():], "the download did not run the transfer"
-        assert not (fs.crosspoint / "bookorbit_download.json").exists(), "the download was left to resume"
+        assert not (fs.orbitink / "bookorbit_download.json").exists(), "the download was left to resume"
 
         # The book that was downloaded is the first row of the listing the browser
         # cached, so the expectation follows the device's own view of the catalog
@@ -444,7 +444,7 @@ def scenario_catalog_download_naming() -> None:
         assert f"is already at {book_path}, opening it" in output, "Confirm did not find the copy in place"
         assert fs.read_download_index() == others + [
             (first["id"], book_path, expected.stat().st_size)], "the index did not record the copy after the others"
-        state = json.loads((fs.crosspoint / "state.json").read_text())
+        state = json.loads((fs.orbitink / "state.json").read_text())
         assert state.get("openEpubPath") == book_path, "Confirm did not open the copy in place"
 
 
@@ -641,7 +641,7 @@ def scenario_catalog_download_resumes() -> None:
     manifest, _ = load_seed()
     sim = sim_device(manifest)
     script = ";".join([*TO_ALL_BOOKS, "16000:CONFIRM", "24000:QUIT"])
-    staging = Path(".crosspoint") / "xfer" / "http-download"
+    staging = Path(".orbitink") / "xfer" / "http-download"
 
     def staged(fs: SimFs) -> dict[str, int]:
         root = fs.fs / staging
@@ -672,11 +672,11 @@ def scenario_catalog_download_resumes() -> None:
         assert "Download attempt 4 failed" in output and "Download attempt 5 failed" not in output, \
             "the download did not keep going while it progressed"
         assert [p.read_bytes() for p in books(fs)] == [whole["body"]], "the resumed book differs from the server's file"
-        assert not staged(fs) and not (fs.crosspoint / "bookorbit_partial.json").exists(), \
+        assert not staged(fs) and not (fs.orbitink / "bookorbit_partial.json").exists(), \
             "a completed download left its staged bytes or their record"
 
     with sd_card(manifest) as fs:
-        record = fs.crosspoint / "bookorbit_partial.json"
+        record = fs.orbitink / "bookorbit_partial.json"
         other = fs.fs / staging / "Other" / "Book.epub"
         other.parent.mkdir(parents=True)
         other.write_bytes(b"x" * 100)
@@ -781,7 +781,7 @@ def scenario_catalog_book_actions() -> None:
         script = ";".join(TO_ALL_BOOKS + ["16000:CONFIRM"])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=30)
         assert "Downloading file" not in output, "Confirm downloaded an on-device book again"
-        state = json.loads((fs.crosspoint / "state.json").read_text())
+        state = json.loads((fs.orbitink / "state.json").read_text())
         assert state.get("openEpubPath") == sim_path, \
             f"Confirm did not open {sim_path!r}: state={state}"
         assert book.read_bytes() == original, "opening the book changed the file"
@@ -790,7 +790,7 @@ def scenario_catalog_book_actions() -> None:
         # again first: the reader left the book open and on the recent list, which
         # would reshape the home screen the navigation counts on.
         for name in ("state.json", "state.bin", "recent.json", "recent.bin"):
-            (fs.crosspoint / name).unlink(missing_ok=True)
+            (fs.orbitink / name).unlink(missing_ok=True)
         script = ";".join(TO_ALL_BOOKS + [
             hold_first_book, "18500:DOWN", "18850:DOWN", "19200:CONFIRM",
             "21000:DOWN", "21400:CONFIRM",
@@ -983,7 +983,7 @@ def scenario_catalog_recent_shelf_covers() -> None:
 
     with sd_card(manifest) as fs:  # no open book: boots to home
         output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
-        covers = fs.crosspoint / "bookorbit_home"
+        covers = fs.orbitink / "bookorbit_home"
         decoded = sorted(covers.glob(f"{stem}_*x*.bmp")) if covers.is_dir() else []
         assert decoded, f"the shelf cover {stem} was not decoded:\n{output[-2000:]}"
         assert decoded[0].read_bytes()[:2] == b"BM", f"{decoded[0].name} is not a BMP"
@@ -1013,7 +1013,7 @@ def scenario_catalog_shelf_shares_home_covers() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings()
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
-        covers = fs.crosspoint / "bookorbit_home"
+        covers = fs.orbitink / "bookorbit_home"
         assert (covers / f"{stem}.jpg").is_file(), \
             f"Home's sync did not keep {stem}.jpg: {sorted(p.name for p in covers.iterdir())}"
         home_sizes = {p.name for p in covers.glob(f"{stem}_*.bmp")}
@@ -1036,7 +1036,7 @@ def scenario_catalog_shelf_coverless_book() -> None:
         output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
         assert "plugin/catalog/root" in output, f"the catalog root never loaded:\n{output[-2000:]}"
         assert thumbnails == [], f"thumbnails requested for a book without a cover: {thumbnails}"
-        covers = fs.crosspoint / "bookorbit_home"
+        covers = fs.orbitink / "bookorbit_home"
         kept = sorted(p.name for p in covers.glob(f"{newest['id']}_*")) if covers.is_dir() else []
         assert not kept, f"cover files for a book without a cover: {kept}"
         recent = listings_by_key(fs.list_caches(), 1, 6).get(("1", "recently_added", "", "", ""))
@@ -1058,6 +1058,6 @@ def scenario_catalog_shelf_cover_failure_not_retried() -> None:
                                timeout_s=60)
         assert thumbnails == [newest["id"]], f"thumbnail requests {thumbnails} != one try of {newest['id']}"
         assert "Catalog cover of book" in output, "the failed transfer was not logged"
-        covers = fs.crosspoint / "bookorbit_home"
+        covers = fs.orbitink / "bookorbit_home"
         kept = sorted(p.name for p in covers.glob(f"{newest['id']}_*")) if covers.is_dir() else []
         assert not kept, f"a failed transfer left files: {kept}"

@@ -14,7 +14,7 @@ using pages::Template;
 using pages::Widget;
 
 namespace {
-constexpr char kPath[] = "/.crosspoint/bookorbit_home_pages.bin";
+constexpr char kPath[] = "/.orbitink/bookorbit_home_pages.bin";
 constexpr size_t kHeader = 8;
 constexpr size_t kPageRecord = 3 + 2 * pages::kMaxSlots + pages::kNameSize;
 constexpr size_t kPagesStart = kHeader + 1;

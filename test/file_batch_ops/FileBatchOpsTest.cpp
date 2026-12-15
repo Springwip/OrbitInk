@@ -151,8 +151,8 @@ TEST_F(FileBatchOpsTest, AFolderNeverMovesIntoItself) {
 }
 
 TEST_F(FileBatchOpsTest, HiddenAndSystemEntriesAreNeverTouched) {
-  EXPECT_TRUE(filebatch::isUntouchable("/.crosspoint"));
-  EXPECT_TRUE(filebatch::isUntouchable("/.crosspoint/library.bin"));
+  EXPECT_TRUE(filebatch::isUntouchable("/.orbitink"));
+  EXPECT_TRUE(filebatch::isUntouchable("/.orbitink/library.bin"));
   EXPECT_TRUE(filebatch::isUntouchable("/books/.hidden/a.epub"));
   EXPECT_TRUE(filebatch::isUntouchable("/System Volume Information"));
   EXPECT_TRUE(filebatch::isUntouchable("/xtcache"));

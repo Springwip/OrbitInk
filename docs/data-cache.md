@@ -7,11 +7,11 @@ nav_order: 16
 
 A cache is a saved copy of work the reader has already done, so it does not have to repeat it. When you open a book for the first time, OrbitInk works out where every page break goes and saves the result on the SD card. The next time, the book opens much faster.
 
-Everything is kept in a hidden folder called `.crosspoint` on the SD card. It holds the caches and also your personal data: settings, reading progress, bookmarks, clippings, reading stats, and saved Wi-Fi networks. OrbitInk does not change the contents of your book files.
+Everything is kept in a hidden folder called `.orbitink` on the SD card. It holds the caches and also your personal data: settings, reading progress, bookmarks, clippings, reading stats, and saved Wi-Fi networks. OrbitInk does not change the contents of your book files.
 
 ## Clearing Cache Data
 
-Deleting the whole `.crosspoint` folder resets everything in it: caches, settings, saved Wi-Fi and server details, bookmarks, recently opened books, reading progress, and reading stats. Only do this if you want a completely fresh start.
+Deleting the whole `.orbitink` folder resets everything in it: caches, settings, saved Wi-Fi and server details, bookmarks, recently opened books, reading progress, and reading stats. Only do this if you want a completely fresh start.
 
 If a book looks wrong after an update, or you want to free up space, you can clear just the book caches without touching your settings or all-time stats:
 
@@ -23,20 +23,20 @@ Books are laid out again the next time you open them, so the first open is slowe
 
 Each book's cache is tied to the book's location on the SD card. If you move or rename a book on a computer, OrbitInk sees it as a new book and it may start with fresh reading progress. Moving a book inside OrbitInk (for example, to the Read folder or with the File Browser move actions), or from the file transfer page or over WebDAV, keeps its cache and bookmarks.
 
-OrbitInk also keeps your reading position, bookmarks, clippings and BookOrbit sync state under the book's contents rather than its location (in `.crosspoint/book_<hash>/`, `bookmarks/` and `clippings/`). They follow the book through any move or rename, including one made from a computer or over USB, and through a BookOrbit download of a newer copy of the book, so a moved book picks up where you left it even though its page layout is rebuilt. The position is also saved in the location-based cache, so stock OrbitInk still finds it after a firmware swap; when the two differ, the further one wins.
+OrbitInk also keeps your reading position, bookmarks, clippings and BookOrbit sync state under the book's contents rather than its location (in `.orbitink/book_<hash>/`, `bookmarks/` and `clippings/`). They follow the book through any move or rename, including one made from a computer or over USB, and through a BookOrbit download of a newer copy of the book, so a moved book picks up where you left it even though its page layout is rebuilt. The position is also saved in the location-based cache, so stock OrbitInk still finds it after a firmware swap; when the two differ, the further one wins.
 
 Because this state follows the contents, two byte-identical copies of a book (the same file in two folders) are one book to OrbitInk: they share the reading position, bookmarks and clippings, and opening either resumes where the other was left. Copies that differ by even one byte (another edition, a re-download that changed the file) keep separate state.
 
 Reader settings such as font, layout, and reading aids normally come from the global Reader settings. If you change a setting while reading a book, only that setting is saved for that book. Every other setting still follows your global choices. A book's render mode is also saved per book, so a troublesome book can be switched to Balanced or Light rendering from the File Browser or Library long-press menu before you open it.
 
-Clippings (highlights) are saved separately from the book cache, in `/.crosspoint/clippings/`, so clearing the reading cache does not remove them. OrbitInk also adds each clipping to a readable text file, `/My Clippings.txt`, in the top folder of the SD card. That file only ever grows. If you delete a clipping on the reader, it is removed from the reader but stays in `/My Clippings.txt` until you edit that file yourself.
+Clippings (highlights) are saved separately from the book cache, in `/.orbitink/clippings/`, so clearing the reading cache does not remove them. OrbitInk also adds each clipping to a readable text file, `/My Clippings.txt`, in the top folder of the SD card. That file only ever grows. If you delete a clipping on the reader, it is removed from the reader but stays in `/My Clippings.txt` until you edit that file yourself.
 
 Deleting a book inside OrbitInk also removes its cache. If you delete books from a computer, their old cache folders stay behind until you run **Clear Reading Cache**.
 
-Backups of your all-time reading stats are kept outside `.crosspoint`, in:
+Backups of your all-time reading stats are kept outside `.orbitink`, in:
 
 ```text
-/.crossink-stats-backup/
+/.orbitink/stats-backup/
 ```
 
 With an updated CrossPoint Sync server, replacing a card or resetting local
@@ -57,7 +57,7 @@ that counter set's cloud totals stay at the previously reached values.
 
 The Library screen lists the books on your SD card. See the [User Guide](./user-guide.md#34-library-screen) for how to search, sort, and use it. This section covers what it saves.
 
-To make the Library fast, OrbitInk keeps an index of your books (titles, authors, file locations, and sort order) in `.crosspoint`. It checks the index against the SD card on the first visit after the reader starts, after you change files in the File Browser, and after a download or file transfer. Other visits reuse the saved index. If you changed files from a computer while the reader stayed on or asleep, choose **Refresh Library** to scan the card again.
+To make the Library fast, OrbitInk keeps an index of your books (titles, authors, file locations, and sort order) in `.orbitink`. It checks the index against the SD card on the first visit after the reader starts, after you change files in the File Browser, and after a download or file transfer. Other visits reuse the saved index. If you changed files from a computer while the reader stayed on or asleep, choose **Refresh Library** to scan the card again.
 
 - If a Library refresh is interrupted, run **Refresh Library** again to finish updating the list.
 - **Library Settings > Use Book Metadata** chooses between the title and author inside each EPUB and the filename. TXT and Markdown files always use the filename. XTC files left from older firmware are not books any more and are not listed.

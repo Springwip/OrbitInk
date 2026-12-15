@@ -28,7 +28,7 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
 - **No SD-card translations.** Since 12 December 2026 (flash study P10) the firmware
   does not read interface translations from the SD card, and since 13 December 2026
   the SD-language engine (`lib/LanguageCache`, the installer and its tests) is gone
-  from the repository. A YAML file in `/.crossink/languages/` is ignored, and
+  from the repository. A YAML file in `/.orbitink/languages/` is ignored, and
   **Language** lists English and French only. To try a wording, change the YAML
   source and rebuild. Releases no longer carry a language ZIP or an editor template:
   the release ZIP `orbitink-hyphenation-<version>.zip` holds the hyphenation packs
@@ -75,7 +75,7 @@ partition table for languages without a technical justification and the maintain
    there when a new concept appears.
 7. Translations must fit e-ink screens: prefer short wording, and check new or longer
    strings on the EEGO A4 and Metalio simulator profiles.
-8. Do not translate technical identifiers: SD paths such as `/.crossink/...`, file
+8. Do not translate technical identifiers: SD paths such as `/.orbitink/...`, file
    names, the BookOrbit/KOReader device identifiers, and product names (OrbitInk,
    BookOrbit, KOReader, Calibre, CrossPoint Sync).
 9. Keep licences and attributions. The French text comes from the

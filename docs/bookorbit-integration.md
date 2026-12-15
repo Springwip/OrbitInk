@@ -56,7 +56,7 @@ That URL is what the device asks for below. The preconfigured plugin offered on 
 2. Fill in **Username** and **Password** — the KOReader sync credentials created above — and **Server URL**, the Sync server URL shown on the same page. The URL accepts a bare hostname (`books.example.com`); `https://` is assumed, and a pasted `/api/v1` or `/api/v1/koreader` suffix is stripped for you.
 3. Choose **Authenticate**. The device connects to WiFi and validates the credentials against your server. You should see _Successfully authenticated!_
 
-Credentials live on the SD card in `/.crosspoint/bookorbit.json`, obfuscated with the device's hardware MAC — the same scheme OrbitInk uses for KOReader credentials.
+Credentials live on the SD card in `/.orbitink/bookorbit.json`, obfuscated with the device's hardware MAC — the same scheme OrbitInk uses for KOReader credentials.
 
 ### Behind Cloudflare Access
 

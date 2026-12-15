@@ -14,8 +14,8 @@ byte-for-byte the same for a given --variant, so a second run finds it there alr
 Once a device has synced a variant, the server remembers what that device took: take
 the next variant for a fresh start. Every run adds --server highlights to the book.
 
-The kit folder mirrors the SD card root: copy books/ and .crosspoint/ onto the card,
-merging .crosspoint with what is already there.
+The kit folder mirrors the SD card root: copy books/ and .orbitink/ onto the card,
+merging .orbitink with what is already there.
 
   python3 test/integration/device_kit.py --out ~/kit --start-caddy
 """
@@ -272,7 +272,7 @@ def main() -> None:
     local, remote = slices[:args.local], slices[args.local:args.local + args.server]
     now = int(time.time())
 
-    crosspoint = out / ".crosspoint"
+    crosspoint = out / ".orbitink"
     state_dir = crosspoint / f"book_{book_hash}"
     if state_dir.exists():
         shutil.rmtree(state_dir)

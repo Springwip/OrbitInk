@@ -290,7 +290,7 @@ def local_highlight(text: str, timestamp: int, epoch: int, spine: int = 1, parag
     return clipping, record
 
 
-# --- download index (/.crosspoint/bookorbit_downloads.bin, docs/file-formats.md) --------
+# --- download index (/.orbitink/bookorbit_downloads.bin, docs/file-formats.md) --------
 # Its header carries the CRC32 of the configured server URL, which the firmware keeps verbatim.
 
 
@@ -333,7 +333,7 @@ def read_download_index(path: Path, server_url: str) -> list[tuple[int, str, int
     return entries
 
 
-# --- catalog list cache (/.crosspoint/bookorbit_lists/*.json, BookOrbitCatalogListCache) --
+# --- catalog list cache (/.orbitink/bookorbit_lists/*.json, BookOrbitCatalogListCache) --
 
 
 def read_list_caches(folder: Path) -> list[dict]:

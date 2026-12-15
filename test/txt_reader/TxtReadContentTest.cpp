@@ -18,7 +18,7 @@ class TxtReadContentTest : public ::testing::Test {
     Storage.files[kPath] = "First page text. Second page text.";
     ASSERT_TRUE(txt.load());
   }
-  Txt txt{kPath, "/.crosspoint"};
+  Txt txt{kPath, "/.orbitink"};
 };
 
 TEST_F(TxtReadContentTest, ReadsTheRequestedBytes) {

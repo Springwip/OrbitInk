@@ -10,9 +10,9 @@
 #include <vector>
 
 namespace {
-constexpr char INDEX_PATH[] = "/.crosspoint/bookorbit_downloads.bin";
-constexpr char TMP_PATH[] = "/.crosspoint/bookorbit_downloads.tmp";
-constexpr char BACKUP_PATH[] = "/.crosspoint/bookorbit_downloads.bak";
+constexpr char INDEX_PATH[] = "/.orbitink/bookorbit_downloads.bin";
+constexpr char TMP_PATH[] = "/.orbitink/bookorbit_downloads.tmp";
+constexpr char BACKUP_PATH[] = "/.orbitink/bookorbit_downloads.bak";
 constexpr size_t MAX_ENTRIES = 2048;
 
 // A book file whose size identifies it (the index's replacement check compares sizes).

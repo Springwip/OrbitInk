@@ -79,13 +79,13 @@ def make_dictionary(folder: Path, synonyms: bool) -> None:
 
 def run(work: Path, name: str, tap: tuple[int, int], alt_forms: bool) -> str:
     sd = work / name
-    (sd / '.crosspoint').mkdir(parents=True)
+    (sd / '.orbitink').mkdir(parents=True)
     (sd / 'books').mkdir()
     make_epub(sd / 'books' / 'lookup.epub')
     make_dictionary(sd / 'dictionaries' / 'Test', alt_forms)
-    (sd / '.crosspoint' / 'dictionary.bin').write_text('/dictionaries/Test/test')
-    (sd / '.crosspoint' / 'crossink-settings.json').write_text(json.dumps({'longPressMenuAction': LOOKUP_WORD}))
-    (sd / '.crosspoint' / 'state.json').write_text(json.dumps(
+    (sd / '.orbitink' / 'dictionary.bin').write_text('/dictionaries/Test/test')
+    (sd / '.orbitink' / 'crossink-settings.json').write_text(json.dumps({'longPressMenuAction': LOOKUP_WORD}))
+    (sd / '.orbitink' / 'state.json').write_text(json.dumps(
         {'openEpubPath': '/books/lookup.epub', 'lastSleepFromReader': True, 'showBootScreen': False}))
     # Long press selects a word, Confirm looks it up; with alternate forms, Confirm answers Yes.
     steps = '6000:CONFIRM:1200;9500:CONFIRM;' + ('13000:CONFIRM;' if alt_forms else '')

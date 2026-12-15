@@ -15,7 +15,7 @@ from server import (load_seed, mark_want_to_read, server_with_failing_progress, 
 from sim import (BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, PANEL, SimFs,
                  file_transfer_portal, run_simulator, sd_card, sleep_sync)
 
-# /.crosspoint/bookorbit_home.bin, BookOrbitHomeSnapshot.
+# /.orbitink/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46].
 HOME_BOOK = struct.Struct("<iIBB46s")
 # BookOrbitHomeShelf: its BookOrbitHomeShelfSource (kind, char id[20], char name[46]), the
@@ -24,7 +24,7 @@ HOME_SHELF_SOURCE = struct.Struct("<B20s46s")
 HOME_SHELF_HEAD = struct.Struct("<B20s46sB")
 HOME_SHELF_SIZE = HOME_SHELF_HEAD.size + 4 * HOME_BOOK.size
 HOME_SHELF_KIND = {"discover": 0, "recently_added": 1, "want_to_read": 2, "collection": 3, "smart_scope": 4}
-# /.crosspoint/bookorbit_home_pages.bin (BookOrbitHomePagesStore.h): the page count, then
+# /.orbitink/bookorbit_home_pages.bin (BookOrbitHomePagesStore.h): the page count, then
 # five pages of template, flags, layout, a widget then a shelf per slot and a name; the
 # customised pages' six shelves; five custom layouts of a tile count, sixteen tiles and a
 # name.
@@ -54,7 +54,7 @@ HOME_DEFAULT_BOTTOM_SHELF = HOME_PAGE_SHELVES + 1
 
 
 def read_home_pages_file(fs: SimFs) -> bytes:
-    raw = (fs.crosspoint / "bookorbit_home_pages.bin").read_bytes()
+    raw = (fs.orbitink / "bookorbit_home_pages.bin").read_bytes()
     magic, version, size = struct.unpack_from("<IHH", raw)
     assert (magic, version, size) == (HOME_PAGES_MAGIC, HOME_PAGES_VERSION, HOME_PAGES_PAYLOAD), \
         (magic, version, size)
@@ -130,7 +130,7 @@ def write_home_pages(fs: SimFs, pages: dict[int, tuple[int, list[int | tuple[int
         payload += bytes(HOME_PAGE_NAME)
     payload += bytes(HOME_PAGE_SHELVES * HOME_SHELF_SOURCE.size + HOME_CUSTOM_LAYOUTS * HOME_LAYOUT_RECORD)
     header = struct.pack("<IHH", HOME_PAGES_MAGIC, HOME_PAGES_VERSION, len(payload))
-    (fs.crosspoint / "bookorbit_home_pages.bin").write_bytes(header + payload)
+    (fs.orbitink / "bookorbit_home_pages.bin").write_bytes(header + payload)
 
 
 def write_home_page_list(fs: SimFs, pages: list[tuple[str, str]],
@@ -148,12 +148,12 @@ def write_home_page_list(fs: SimFs, pages: list[tuple[str, str]],
         record = bytes([len(tiles)]) + b"".join(bytes(tile) for tile in tiles)
         payload += record.ljust(1 + 4 * HOME_PAGE_SLOTS, b"\0") + name.encode().ljust(HOME_PAGE_NAME, b"\0")
     header = struct.pack("<IHH", HOME_PAGES_MAGIC, HOME_PAGES_VERSION, len(payload))
-    (fs.crosspoint / "bookorbit_home_pages.bin").write_bytes(header + payload)
+    (fs.orbitink / "bookorbit_home_pages.bin").write_bytes(header + payload)
 
 
 def home_snapshot_header(fs: SimFs) -> tuple[int, int] | None:
     """The Home snapshot's (version, stored struct size), or None without a snapshot."""
-    path = fs.crosspoint / "bookorbit_home.bin"
+    path = fs.orbitink / "bookorbit_home.bin"
     if not path.exists():
         return None
     magic, version, size = struct.unpack_from("<IHH", path.read_bytes())
@@ -163,7 +163,7 @@ def home_snapshot_header(fs: SimFs) -> tuple[int, int] | None:
 
 def home_snapshot_continue_total(fs: SimFs) -> int:
     """The snapshot's continueTotal: the eighth 4-byte field of BookOrbitHomeSnapshot."""
-    return struct.unpack_from("<i", (fs.crosspoint / "bookorbit_home.bin").read_bytes(), 8 + 7 * 4)[0]
+    return struct.unpack_from("<i", (fs.orbitink / "bookorbit_home.bin").read_bytes(), 8 + 7 * 4)[0]
 
 
 # BookOrbitHomeSnapshot's shelfCount, after its counts, dates and lastSevenDays.
@@ -174,7 +174,7 @@ HOME_SNAPSHOT_SHELVES = 6
 def home_snapshot_shelves(fs: SimFs) -> list[dict]:
     """The shelves the snapshot lists, in use from the first: the last fields of
     BookOrbitHomeSnapshot."""
-    raw = (fs.crosspoint / "bookorbit_home.bin").read_bytes()
+    raw = (fs.orbitink / "bookorbit_home.bin").read_bytes()
     _, version, size = struct.unpack_from("<IHH", raw)
     assert version == 4, f"unexpected Home snapshot version {version}"
     count = raw[8 + HOME_SNAPSHOT_SHELF_COUNT_OFFSET]
@@ -200,7 +200,7 @@ def scenario_home_theme_refresh() -> None:
         assert home_snapshot_header(fs) is None
         run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
         assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
-        covers = fs.crosspoint / "bookorbit_home"
+        covers = fs.orbitink / "bookorbit_home"
         decoded = {path.name for path in covers.glob("*.bmp")}
         assert decoded, "the refresh decoded no cover"
         kept = [path.stem for path in covers.glob("*.jpg")]
@@ -485,7 +485,7 @@ def scenario_home_portal_pages() -> None:
         expected = {(HOME_SHELF_KIND["collection"], str(manifest["collection"]["id"])),
                     (HOME_SHELF_KIND["smart_scope"], str(manifest["smart_scope"]["id"]))}
         assert expected <= options, (expected, options)
-        assert (fs.crosspoint / "bookorbit_home_shelves.bin").exists(), "the refreshed lists were not saved"
+        assert (fs.orbitink / "bookorbit_home_shelves.bin").exists(), "the refreshed lists were not saved"
 
 
 def scenario_home_download_returns_home() -> None:
@@ -503,7 +503,7 @@ def scenario_home_download_returns_home() -> None:
         after = output[downloaded:]
         assert "Card space read" in after, "Home did not open after the download"
         assert "Listing page" not in after, "the download went back to a catalog listing"
-        assert not (fs.crosspoint / "bookorbit_download.json").exists(), "the download was left to resume"
+        assert not (fs.orbitink / "bookorbit_download.json").exists(), "the download was left to resume"
 
 
 def scenario_home_also_reading_link() -> None:
@@ -540,7 +540,7 @@ def scenario_removed_theme_boots_orbitink() -> None:
             output = run_simulator(fs, input_script="6000:QUIT", choice="none", timeout_s=20)
             assert f"Theme {theme} replaced by the OrbitInk theme" in output, f"theme {theme} was not replaced"
             assert "Entering activity: Home" in output, f"theme {theme}: Home did not open"
-            saved = json.loads((fs.crosspoint / "crossink-settings.json").read_text())
+            saved = json.loads((fs.orbitink / "crossink-settings.json").read_text())
             assert "uiTheme" not in saved, f"theme {theme} stayed in the settings file"
             assert saved.get("screenInverted") == 1, f"theme {theme}: the other settings were not kept"
 
@@ -552,13 +552,13 @@ def scenario_removed_theme_boots_orbitink() -> None:
             fields = bytearray(21)
             fields[12] = refresh_frequency
             fields[20] = theme
-            (fs.crosspoint / "crossink-settings.json").unlink()  # the card predates JSON settings
-            (fs.crosspoint / "settings.bin").write_bytes(bytes([2, len(fields)]) + bytes(fields))
+            (fs.orbitink / "crossink-settings.json").unlink()  # the card predates JSON settings
+            (fs.orbitink / "settings.bin").write_bytes(bytes([2, len(fields)]) + bytes(fields))
             output = run_simulator(fs, input_script="6000:QUIT", choice="none", timeout_s=20)
             assert f"Theme {theme} replaced by the OrbitInk theme" in output, f"binary theme {theme} was not replaced"
             assert "Entering activity: Home" in output, f"binary theme {theme}: Home did not open"
-            assert (fs.crosspoint / "settings.bin.bak").exists(), f"binary theme {theme}: settings.bin not migrated"
-            saved = json.loads((fs.crosspoint / "crossink-settings.json").read_text())
+            assert (fs.orbitink / "settings.bin.bak").exists(), f"binary theme {theme}: settings.bin not migrated"
+            saved = json.loads((fs.orbitink / "crossink-settings.json").read_text())
             assert "uiTheme" not in saved, f"binary theme {theme} reached the settings file"
             assert saved.get("refreshFrequency") == refresh_frequency, \
                 f"binary theme {theme}: the other settings were not kept ({saved.get('refreshFrequency')})"

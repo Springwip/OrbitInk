@@ -4,7 +4,7 @@
 #include <gtest/gtest.h>
 
 namespace {
-constexpr char PATH[] = "/.crosspoint/daily_minutes.bin";
+constexpr char PATH[] = "/.orbitink/daily_minutes.bin";
 constexpr size_t FILE_SIZE = 28 + ReadingDailyMinutes::DAYS * 4;  // day totals, then pending times
 
 ReadingStatsDateTime at(const uint16_t year, const uint8_t month, const uint8_t day, const uint8_t hour,

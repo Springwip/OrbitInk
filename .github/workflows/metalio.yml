@@ -102,6 +102,10 @@ jobs:
         # The OrbitInk "not found" screen: Change source, Create clipping and back by touch.
         run: python3 scripts/run_dictionary_not_found_test.py --env metalio-4plus-simulator
 
+      - name: Run the data folder migration boot test
+        # Same checks as ci.yml on the Metalio simulator.
+        run: python3 scripts/run_storage_migration_smoke_test.py --env metalio-4plus-simulator
+
       - name: Run the hyphenation pack smoke tests
         # Same checks as ci.yml on the Metalio screen.
         run: |

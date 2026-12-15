@@ -7,19 +7,20 @@
 // String-literal macros on purpose: they concatenate with literals at compile time
 // (constexpr arrays, printf formats, initializer lists) at no cost.
 //
-// Today these are still the folders inherited from CrossPoint and CrossInk; the migration
-// (lot C) changes them here only.
+// Since beta.3 everything lives in one folder: lib/StorageMigration moves the folders an
+// older firmware used into it at boot (and back before an older image is installed).
 
-// Settings, state, credentials, statistics, book caches, plugins, diagnostics.
-#define ORBITINK_DATA_DIR "/.crosspoint"
+// Settings, state, credentials, statistics, book caches, plugins, diagnostics, and the
+// items that lived in /.crossink before beta.3.
+#define ORBITINK_DATA_DIR "/.orbitink"
 // The same folder's name without the leading slash, and the first letters of the 8.3 alias
-// SdFat generates for it (".crosspoint" -> CROSSP~1), for checks on path components.
-#define ORBITINK_DATA_DIR_NAME ".crosspoint"
-#define ORBITINK_DATA_DIR_ALIAS_PREFIX "CRO"
+// SdFat generates for it (".orbitink" -> ORBITI~1), for checks on path components.
+#define ORBITINK_DATA_DIR_NAME ".orbitink"
+#define ORBITINK_DATA_DIR_ALIAS_PREFIX "ORB"
 // Sync journal, BookOrbit server note, hyphenation packs, language fonts.
-#define ORBITINK_EXTRA_DIR "/.crossink"
+#define ORBITINK_EXTRA_DIR ORBITINK_DATA_DIR
 // Reading statistics backups made from Settings.
-#define ORBITINK_STATS_BACKUP_DIR "/.crossink-stats-backup"
+#define ORBITINK_STATS_BACKUP_DIR ORBITINK_DATA_DIR "/stats-backup"
 
 // The /.orbitink/ migration (lib/StorageMigration) names both layouts explicitly: the
 // folders an older firmware uses, and the single folder OrbitInk moves them into. Only the

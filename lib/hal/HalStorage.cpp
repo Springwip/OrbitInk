@@ -6,6 +6,7 @@
 #include <HalClock.h>
 #include <Logging.h>
 #include <SDCardManager.h>
+#include <SdFatMigrationFs.h>
 #include <TraceTiming.h>
 #include <esp_heap_caps.h>
 #if FREEINK_CAP_USB_MSC
@@ -638,3 +639,15 @@ HalFile HalFile::openNextFile() {
 }
 bool HalFile::isOpen() const { return impl != nullptr && impl->file.isOpen(); }  // already thread-safe, no need to wrap
 HalFile::operator bool() const { return isOpen(); }
+
+storage_migration::Report HalStorage::migrateDataFolders(const char* version) {
+  StorageLock lock;
+  storage_migration::SdFatMigrationFs<SDCardManager> fs(SDCard);
+  return storage_migration::migrate(fs, version);
+}
+
+storage_migration::Report HalStorage::revertDataFolders(const char* version) {
+  StorageLock lock;
+  storage_migration::SdFatMigrationFs<SDCardManager> fs(SDCard);
+  return storage_migration::revert(fs, version);
+}

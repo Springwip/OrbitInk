@@ -32,12 +32,13 @@ int main(int argc, char** argv) {
   char temp[] = "/tmp/crossink-font-errors-XXXXXX";
   testRoot = mkdtemp(temp);
   const auto put = [&](const char* family, const char* name, const std::filesystem::path& source) {
-    const auto dir = std::filesystem::path(testRoot) / ".crossink/languages/fonts" / family;
+    const auto dir = std::filesystem::path(testRoot) / ".orbitink/languages/fonts" / family;
     std::filesystem::create_directories(dir);
     std::filesystem::copy_file(source, dir / name, std::filesystem::copy_options::overwrite_existing);
   };
   const auto regular = repo / "lib/EpdFont/scalableFonts/bitter_regular.ttf";
   const auto bold = repo / "lib/EpdFont/scalableFonts/bitter_bold.ttf";
+  // A font folder under the pre-beta.3 data folder: not where the firmware looks.
   const auto foreign = std::filesystem::path(testRoot) / ".crosspoint/languages/fonts/CrossPoint";
   std::filesystem::create_directories(foreign);
   std::filesystem::copy_file(regular, foreign / "Regular.ttf");
@@ -47,10 +48,10 @@ int main(int argc, char** argv) {
   put("Duplicate", "Two.ttf", regular);
   put("Sidecars", "._Ghost.ttf", regular);
   put("Good", "._Regular.ttf", regular);
-  const auto corruptDir = std::filesystem::path(testRoot) / ".crossink/languages/fonts/Corrupt";
+  const auto corruptDir = std::filesystem::path(testRoot) / ".orbitink/languages/fonts/Corrupt";
   std::filesystem::create_directories(corruptDir);
   std::ofstream(corruptDir / "Bad.ttf") << "not a font file";
-  const auto largeDir = std::filesystem::path(testRoot) / ".crossink/languages/fonts/Large";
+  const auto largeDir = std::filesystem::path(testRoot) / ".orbitink/languages/fonts/Large";
   std::filesystem::create_directories(largeDir);
   {
     std::ofstream file(largeDir / "Large.otf", std::ios::binary);
@@ -106,22 +107,22 @@ int main(int argc, char** argv) {
   assert(
       !HalScalableFont::inspectFile("/missing.ttf", info, &unavailable, HalScalableFont::MaxFilenameFileBytes, &error));
   assert(error == FontLoadError::Read && unavailable);
-  assert(!HalScalableFont::inspectFile("/.crossink/languages/fonts/Corrupt/Bad.ttf", info, &unavailable,
+  assert(!HalScalableFont::inspectFile("/.orbitink/languages/fonts/Corrupt/Bad.ttf", info, &unavailable,
                                        HalScalableFont::MaxFilenameFileBytes, &error));
   assert(error == FontLoadError::Unsupported && !unavailable);
 
   failOpenWrapperAlloc = true;
   assert(!system.discover(families) && system.lastError() == FontLoadError::Memory);
-  assert(!HalScalableFont::inspectFile("/.crossink/languages/fonts/Good/Regular.ttf", info, &unavailable,
+  assert(!HalScalableFont::inspectFile("/.orbitink/languages/fonts/Good/Regular.ttf", info, &unavailable,
                                        HalScalableFont::MaxFilenameFileBytes, &error));
   assert(error == FontLoadError::Memory && unavailable);
   size_t bytes = 0;
-  assert(!HalScalableFont::fileSize("/.crossink/languages/fonts/Good/Regular.ttf", bytes,
+  assert(!HalScalableFont::fileSize("/.orbitink/languages/fonts/Good/Regular.ttf", bytes,
                                     HalScalableFont::MaxFilenameFileBytes, &error));
   assert(error == FontLoadError::Memory);
   {
     HalScalableFont font;
-    assert(!font.openFile("/.crossink/languages/fonts/Good/Regular.ttf") &&
+    assert(!font.openFile("/.orbitink/languages/fonts/Good/Regular.ttf") &&
            font.lastLoadError() == FontLoadError::Memory);
   }
   failOpenWrapperAlloc = false;
@@ -137,7 +138,7 @@ int main(int argc, char** argv) {
   system.release(renderer);
 
   failFontRead = true;
-  assert(!HalScalableFont::inspectFile("/.crossink/languages/fonts/Good/Regular.ttf", info, &unavailable,
+  assert(!HalScalableFont::inspectFile("/.orbitink/languages/fonts/Good/Regular.ttf", info, &unavailable,
                                        HalScalableFont::MaxFilenameFileBytes, &error));
   assert(error == FontLoadError::Read && unavailable);
   assert(!select("Good") && system.lastError() == FontLoadError::Read);
@@ -154,7 +155,7 @@ int main(int argc, char** argv) {
     assert(errorFor("Good") == FontLoadError::None);
     assert(!select("Noto") && system.lastError() == FontLoadError::Memory);
     // An OOM during one inspection must not taint the next format decision.
-    assert(!HalScalableFont::inspectFile("/.crossink/languages/fonts/Corrupt/Bad.ttf", info, &unavailable,
+    assert(!HalScalableFont::inspectFile("/.orbitink/languages/fonts/Corrupt/Bad.ttf", info, &unavailable,
                                          HalScalableFont::MaxFilenameFileBytes, &error));
     assert(error == FontLoadError::Unsupported && !unavailable);
     assert(select("Good"));

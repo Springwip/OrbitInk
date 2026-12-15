@@ -58,12 +58,12 @@ class CheckTranslationsTest(unittest.TestCase):
 
     def test_printf_paths_and_encoding(self):
         self.edit("french.yaml", "STR_SYNC_PAGE_FORMAT: \"Page %d\"", "STR_SYNC_PAGE_FORMAT: \"Page %s\"")
-        self.edit("french.yaml", "/.crossink/hyphenation", "/hyphenation")
+        self.edit("french.yaml", "/.orbitink/hyphenation", "/hyphenation")
         path = self.directory / "english.yaml"
         path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n", 1))
         errors = self.errors()
         self.assertIn("STR_SYNC_PAGE_FORMAT: printf conversions differ", errors)
-        self.assertIn("must keep the path '/.crossink/hyphenation'", errors)
+        self.assertIn("must keep the path '/.orbitink/hyphenation'", errors)
         self.assertIn("CR or CRLF", errors)
 
     def test_residual_english_and_crossink_name(self):

@@ -16,7 +16,8 @@ spec = importlib.util.spec_from_file_location("packs", root / "scripts/package_h
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 entries = module.artifacts(root)
-assert not any(name.startswith(".crosspoint/") for name in entries)
+# Under the data folder, only hyphenation packs (never settings or other state).
+assert all(name.startswith(".orbitink/hyphenation/") for name in entries if name.startswith(".orbitink/"))
 assert entries == module.artifacts(root)
 manifest = json.loads(entries["hyphenation-manifest.json"])
 for name, digest in manifest["sha256"].items():
@@ -24,7 +25,7 @@ for name, digest in manifest["sha256"].items():
 with tempfile.TemporaryDirectory() as temp:
     paths = []
     for code in module.CODES:
-        name = f".crossink/hyphenation/hyph-{code}.cphyph"
+        name = f".orbitink/hyphenation/hyph-{code}.cphyph"
         data = entries[name]
         magic, version, identity, left, right, flags, reserved, root_offset, size, crc = struct.unpack("<4sB2sBBBHIII", data[:24])
         assert (magic, version, identity, left, right, flags, reserved) == (b"CPHY", 1, code.encode(), 2, 2, 0, 0)
@@ -34,7 +35,7 @@ with tempfile.TemporaryDirectory() as temp:
         path.write_bytes(data)
         paths.append(str(path))
     subprocess.run([sys.argv[2], *paths], check=True)
-assert ".crossink/hyphenation/hyph-en.cphyph" not in entries
+assert ".orbitink/hyphenation/hyph-en.cphyph" not in entries
 assert len([name for name in entries if name.endswith(".tex")]) == 9
 sys.path.insert(0, str(root / "scripts"))
 import package_hyphenation_sd as sd
@@ -60,7 +61,7 @@ with tempfile.TemporaryDirectory() as temp:
     for code in extra:
         filename = f"hyph-{code}.cphyph"
         path = temp / filename
-        path.write_bytes(expanded[f".crossink/hyphenation/{filename}"])
+        path.write_bytes(expanded[f".orbitink/hyphenation/{filename}"])
         paths.append(path)
     subprocess.run([sys.argv[2], "--sd-packs", *paths], check=True)
 
@@ -69,7 +70,7 @@ for code, expected in {
     "da": "8341dacb3bdd700f711da687a5cee9d190f893e393ca89b1d0b671cd5411b57d",
     "fi": "6795e11871bdce7ae46333bbcdb9fd73d2a2eaa9752301f9aa02f5edcb8e9246",
 }.items():
-    assert manifest["sha256"][f".crossink/hyphenation/hyph-{code}.cphyph"] == expected
+    assert manifest["sha256"][f".orbitink/hyphenation/hyph-{code}.cphyph"] == expected
 
 for code, raw in (("en", b"12345"), ("da", b"1234"), ("da", b"\0\0\0\4" + b"x" * sd.MAX_SOURCE_SIZE)):
     try:
@@ -95,5 +96,5 @@ for channel in ('stable', 'rc'):
         publish.validate_companions(catalog, files)
     pack = scoped['entries'][0]
     path = f"snapshots/{scoped['revision']}/hyphenation/{pack['sha256']}.cphyph"
-    assert scoped_files[path] == expanded['.crossink/hyphenation/hyph-fi.cphyph']
+    assert scoped_files[path] == expanded['.orbitink/hyphenation/hyph-fi.cphyph']
     assert len(scoped_files[path]) == pack['bytes']

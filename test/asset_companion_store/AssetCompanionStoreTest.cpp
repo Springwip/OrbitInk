@@ -99,7 +99,7 @@ const std::string rev(40, 'a'), prefix = "snapshots/" + rev + "/", base = "https
 AssetCatalog::Catalog catalog;
 AssetDownloadService::Endpoints endpoints{base.c_str(), ""};
 AssetDownloadService::Callbacks callbacks{nullptr, [](void*) { return cancel; }, nullptr, nullptr};
-std::string root() { return "/.crosspoint/asset-sources/" + std::string(catalog.entries[0].sha256) + "/" + rev; }
+std::string root() { return "/.orbitink/asset-sources/" + std::string(catalog.entries[0].sha256) + "/" + rev; }
 void reset() {
   files.clear();
   directories.clear();
@@ -163,11 +163,11 @@ Result run(bool sign = true) {
 void prior() {
   Storage.ensureDirectoryExists(root().c_str());
   files[root() + "/complete.txt"] = "old generation";
-  files["/.crossink/hyphenation/hyph-de.cphyph"] = "old payload";
+  files["/.orbitink/hyphenation/hyph-de.cphyph"] = "old payload";
 }
 void assertPrior() {
   assert(files.at(root() + "/complete.txt") == "old generation");
-  assert(files.at("/.crossink/hyphenation/hyph-de.cphyph") == "old payload");
+  assert(files.at("/.orbitink/hyphenation/hyph-de.cphyph") == "old payload");
 }
 int main() {
   reset();
@@ -373,7 +373,7 @@ int main() {
   failRemove.insert(root() + ".old/complete.txt");
   assert(run() == Result::Io);
   assert(files.at(root() + "/complete.txt") != "old generation");
-  assert(files.at("/.crossink/hyphenation/hyph-de.cphyph") == "old payload");
+  assert(files.at("/.orbitink/hyphenation/hyph-de.cphyph") == "old payload");
   failRemove.clear();
   assert(run() == Result::Ok);
   assert(!Storage.exists((root() + ".old").c_str()));

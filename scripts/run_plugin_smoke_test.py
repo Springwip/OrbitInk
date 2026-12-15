@@ -174,13 +174,13 @@ def main():
         write('/plugins/xml/device.json', {'title': 'XML directory', 'browse': {'url': origin + '/xml',
               'format': 'xml', 'item': 'file', 'fields': {'title': '@title', 'url': '@url'}}, 'download': {}})
         write('/plugins/bundles/device.json', {'title': 'Plugin catalog', 'browse': {'url': origin + '/bundles',
-              'fields': {'title': 'title', 'id': 'id'}}, 'download': {'dest_dir': '/.crosspoint/plugins',
+              'fields': {'title': 'title', 'id': 'id'}}, 'download': {'dest_dir': '/.orbitink/plugins',
               'bundle': {'base': 'base', 'files': 'files', 'subdir': '{id}'}}})
         write('/plugins/installed/manifest.json', {'title': 'Browser tools'})
         write('/plugins/installed/plugin.js', 'old')
         write('/plugins/installed/.config.json', {'keep': True})
         write('/plugins/installed/.secrets/value', 'preserve')
-        write('/.crosspoint/wifi.json', {'private': True})
+        write('/.orbitink/wifi.json', {'private': True})
         with socket.socket() as port_probe:
             port_probe.bind(('127.0.0.1', 0)); port = port_probe.getsockname()[1]
         env = os.environ | {'SDL_VIDEODRIVER': 'dummy', 'CROSSINK_SIMULATOR_SMOKE_TEST': '1',
@@ -245,8 +245,8 @@ def main():
                 request('/api/book-key', {'path': '/Books/protected256.epub', 'key': base64.b64encode(bytes(range(32))).decode(), 'expires': 0})
                 assert len((sd / 'Books/protected256.epub.key').read_bytes()) == 74
 
-                request('/api/fetch', {'url': origin + '/book', 'dest': '/.crosspoint/wifi.json'}, expected=400)
-                request('/download?path=/.crosspoint/wifi.json', expected=403)
+                request('/api/fetch', {'url': origin + '/book', 'dest': '/.orbitink/wifi.json'}, expected=400)
+                request('/download?path=/.orbitink/wifi.json', expected=403)
                 write('/Books/browser.txt', 'old book')
                 offset = 0
                 for _ in range(20):

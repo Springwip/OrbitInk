@@ -176,7 +176,7 @@ def year_minutes(first_day: dt.date, today: dt.date) -> list[int]:
 
 
 def fill_reading_figures(card: SimFs) -> None:
-    path = card.crosspoint / "bookorbit_home.bin"
+    path = card.orbitink / "bookorbit_home.bin"
     raw = bytearray(path.read_bytes())
     magic, version, size = struct.unpack_from("<IHH", raw)
     assert magic == HOME_MAGIC and version == HOME_VERSION, "unexpected Home snapshot format"
@@ -225,7 +225,7 @@ def write_local_stats(card: SimFs, today_index: int) -> None:
     raw = struct.pack("<BIIII4I7II92sH", 3, 412, sum(time_of_day), 9184, LOCAL_FINISHED, *time_of_day, *day_of_week,
                       today_index, bytes(92), 31)
     assert len(raw) == 159
-    (card.crosspoint / "global_stats.bin").write_bytes(raw)
+    (card.orbitink / "global_stats.bin").write_bytes(raw)
 
 
 def build_card(files: list[Path], card_root: Path) -> SimFs:
@@ -238,11 +238,11 @@ def build_card(files: list[Path], card_root: Path) -> SimFs:
         card.place(path, f"/books/{path.name}")
     data.write_dictionary(card.path(DICTIONARY_DIR))
     # The dictionary chosen in Settings: its files' common path, without extension.
-    (card.crosspoint / "dictionary.bin").write_text(f"{DICTIONARY_DIR}/gallery")
+    (card.orbitink / "dictionary.bin").write_text(f"{DICTIONARY_DIR}/gallery")
     run_simulator(card, input_script=HOME_TILE_SYNC, choice="none", timeout_s=25)
-    assert (card.crosspoint / "bookorbit_home.bin").exists(), "the BookOrbit Home never synced"
+    assert (card.orbitink / "bookorbit_home.bin").exists(), "the BookOrbit Home never synced"
     fill_reading_figures(card)
-    fetch_day = HomeHead.from_buffer_copy((card.crosspoint / "bookorbit_home.bin").read_bytes(), 8).fetchDay
+    fetch_day = HomeHead.from_buffer_copy((card.orbitink / "bookorbit_home.bin").read_bytes(), 8).fetchDay
     write_local_stats(card, fetch_day)
     # The sync filed the books by the account's naming template. Read the Almanac there for
     # a little over two minutes, the least a Finish by forecast takes: taps on the right turn
@@ -302,7 +302,7 @@ def to_png(bmp: Path, png: Path) -> None:
 def card_at(root: Path) -> SimFs:
     """A copied reference card, without SimFs's fresh-card setup."""
     card = SimFs.__new__(SimFs)
-    card.root, card.fs, card.crosspoint = root, root / "fs_", root / "fs_" / ".crosspoint"
+    card.root, card.fs, card.orbitink = root, root / "fs_", root / "fs_" / ".orbitink"
     return card
 
 

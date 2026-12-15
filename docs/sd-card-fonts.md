@@ -14,7 +14,7 @@ writing systems (Chinese/Japanese/Korean, Cyrillic, Greek, and more).
 
 ## Available Pre-Built Fonts
 
-You can view pre-built fonts available for download at [Inky](https://inky.crossink.dev/#downloads).
+You can view pre-built fonts available for download at [Inky](https://inky.orbitink.dev/#downloads).
 
 ## Converting Custom Fonts with CrossPoint's Font Builder
 
@@ -36,7 +36,7 @@ There are three ways to install fonts:
 
 ### Option 1: Manual SD card copy (Fastest)
 
-1.  Download pre-built `.cpfont` files from [Inky](https://inky.crossink.dev/#downloads),
+1.  Download pre-built `.cpfont` files from [Inky](https://inky.orbitink.dev/#downloads),
     or use your own static `.ttf` or `.otf` files.
     - If you downloaded a `.zip`, extract it first.
 2.  Copy font family folders to one of two locations on your SD card:
@@ -107,7 +107,7 @@ reader is low on memory, the dictionary may show in your reader font instead. Th
 is normal. See [Dictionary](./dictionary.md) for more.
 
 Choose a font that includes pronunciation symbols if you use a dictionary.
-Prepared dictionary fonts are available from [Inky](https://inky.crossink.dev/#downloads).
+Prepared dictionary fonts are available from [Inky](https://inky.orbitink.dev/#downloads).
 
 ### Damaged font files
 

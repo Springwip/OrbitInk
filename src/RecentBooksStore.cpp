@@ -20,6 +20,13 @@ void refreshEpubCoverPath(RecentBook& book) {
   if (!book.coverBmpPath.empty() && FsHelpers::hasEpubExtension(book.path)) {
     // Artwork references are disposable; history and the book path stay intact.
     book.coverBmpPath = Epub(book.path, ORBITINK_DATA_DIR).getThumbBmpPath();
+    return;
+  }
+  // Other formats keep the stored path: one saved before the single data folder (beta.3)
+  // points into the old one, whose caches the migration moved here.
+  constexpr size_t LEGACY_LEN = sizeof(ORBITINK_LEGACY_DATA_DIR "/") - 1;
+  if (book.coverBmpPath.compare(0, LEGACY_LEN, ORBITINK_LEGACY_DATA_DIR "/") == 0) {
+    book.coverBmpPath = ORBITINK_DATA_DIR "/" + book.coverBmpPath.substr(LEGACY_LEN);
   }
 }
 }  // namespace

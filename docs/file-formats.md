@@ -1,13 +1,13 @@
 # File Formats
 
-These formats describe the SD-card cache files under `/.crosspoint/epub_<hash>/`.
+These formats describe the SD-card cache files under `/.orbitink/epub_<hash>/`.
 All POD fields are written in the ESP32 little-endian representation used by
 `Serialization.h`; strings are length-prefixed UTF-8 unless a format notes a
 fixed-size char buffer.
 
 ## Server reading streak
 
-`/.crosspoint/server_streak_<source>.bin` caches the combined CrossPoint Sync
+`/.orbitink/server_streak_<source>.bin` caches the combined CrossPoint Sync
 calendar. `<source>` is the MD5 of the server base URL, a newline, and sync
 username; no password is stored. The version 1 payload is 99 bytes: version
 (`uint8_t`), anchor day since 2000-01-01 (`uint32_t`), 92 history bytes (bit N is
@@ -22,7 +22,7 @@ Nearby. Existing stats/cache versions stay unchanged; no cache reset is needed.
 
 ## Bookmark file safety
 
-Bookmark files under `/.crosspoint/bookmarks/` retain their existing binary
+Bookmark files under `/.orbitink/bookmarks/` retain their existing binary
 versions (2–5). No format bump or cache reset is required.
 
 Writes go to `<file>.tmp`, are checked, synced and closed, then replace the
@@ -41,7 +41,7 @@ them with a potentially incomplete legacy subset.
 
 ## Settings: menu navigation
 
-`menuNavigation` in `/.crosspoint/crossink-settings.json` selects Directional
+`menuNavigation` in `/.orbitink/crossink-settings.json` selects Directional
 (`0`, the default) or Classic (`1`) button navigation in global Settings and
 the EPUB reader menu. This is a global preference, shared with the in-reader
 Controls screen. Missing or invalid values retain the current value, which is
@@ -128,7 +128,7 @@ cannot revive history from a previous session. This new sidecar does not change
 EPUB layout cache formats. As with in-memory Back history, changing font or
 layout may shift the destination page.
 
-## `/.crosspoint/home_carousel_cache_<index>.bin`
+## `/.orbitink/home_carousel_cache_<index>.bin`
 
 **Retired.** The Lyra Carousel theme was removed in OrbitInk Next, so these
 snapshots are no longer written or read. When the settings load migrates a
@@ -161,7 +161,7 @@ other positions in advance. The development version 7 combined
 `home_carousel_cache.bin` is removed after the first successful write. Cache
 regeneration is automatic; EPUB layout caches and reading history are unaffected.
 
-## `/.crosspoint/ttf-rendering.json`
+## `/.orbitink/ttf-rendering.json`
 
 This user-owned JSON file stores only custom TTF families whose raster settings
 differ from OrbitInk's defaults. Each entry is keyed by the installed family name
@@ -170,7 +170,7 @@ the stem-darkening toggle. Missing families use automatic hinting, grayscale
 output, the default interpreter, and no outline adjustments. The file currently
 keeps at most 24 modified family profiles to bound RAM use while settings are open.
 
-## `/.crosspoint/sleep_<hash>.bmp`
+## `/.orbitink/sleep_<hash>.bmp`
 
 Custom sleep images are converted to native 1-bit or 2-bit BMPs using the selected
 Fit/Crop mode. The rebuildable cache key includes the source path, a streamed
@@ -180,7 +180,7 @@ even when FAT timestamps and file sizes are unchanged on devices without a clock
 only after a successful close. Removing these files forces conversion on next use.
 No EPUB cache reset is needed.
 
-## `/.crosspoint/sleep-image-index/<directory-hash>-{bmp,all}.idx`
+## `/.orbitink/sleep-image-index/<directory-hash>-{bmp,all}.idx`
 
 ### Version 2
 
@@ -271,9 +271,9 @@ displayed for boundary protection. Each attempt writes a synced temporary
 checkpoint and publishes it through the shared atomic
 file helper, retaining `.bak` until publication succeeds. A remaining backup is
 recovered before reading; a malformed or checksum-invalid checkpoint starts a
-fresh deck. Deleting `/.crosspoint/sleep-image-index/` resets indexes and decks.
+fresh deck. Deleting `/.orbitink/sleep-image-index/` resets indexes and decks.
 
-## `/.crosspoint/library.idx`
+## `/.orbitink/library.idx`
 
 ### Version 9
 
@@ -360,7 +360,7 @@ sorted runs to the card when a library outgrows it, and the previous index is
 matched through a sorted file rather than an in-RAM table. While building, the
 transient files `library.stage`, `library.stage.f`, `library.prior`,
 `library.rename`, `library.order`, `library.authors`, `library.canon`, and
-`library.runs` live in `/.crosspoint`; every build removes them when it ends. If
+`library.runs` live in `/.orbitink`; every build removes them when it ends. If
 the scan finds another book beyond the limit, the rebuild fails and keeps the
 previous index instead of publishing a partial shelf.
 
@@ -433,7 +433,7 @@ the index" lookups), the filename, then five length-prefixed fields —
 display author, title, the pre-spelling-harmonisation source author, series,
 and genre. Version 6 appends the four-byte series position.
 
-## `/.crosspoint/library.meta` and `/.crosspoint/library.metd`
+## `/.orbitink/library.meta` and `/.orbitink/library.metd`
 
 ### Version 2
 
@@ -501,7 +501,7 @@ struct PayloadHeader {           // 32 bytes, then the four strings back to back
 };
 ```
 
-## `/.crosspoint/library_series.bin`
+## `/.orbitink/library_series.bin`
 
 The series and volume BookOrbit records for a downloaded book, which the Library uses before
 the EPUB's own (server metadata first, the EPUB as the fallback, never the file or folder
@@ -722,7 +722,7 @@ CRC-valid `.tmp` exists (power lost between the two renames), that newest copy
 is renamed into place and used; otherwise it falls back to `.bak`. If nothing
 valid remains the file starts fresh (see below). Integers are little-endian.
 
-### `/.crosspoint/sync_pending.bin` (version 1)
+### `/.orbitink/sync_pending.bin` (version 1)
 
 Books whose local state changed since their last successful upload.
 
@@ -740,7 +740,7 @@ empty. The file is never deleted; an empty list is just the version byte. If it
 and its backup are both unreadable after a catch-up has completed, the catch-ups
 in `sync_state.bin` are reset so they run again.
 
-### `/.crosspoint/sync_state.bin` (version 2)
+### `/.orbitink/sync_state.bin` (version 2)
 
 | Field | Type | Notes |
 | --- | --- | --- |
@@ -766,7 +766,7 @@ base URL or username reads as a fresh state (catch-ups and first walks run
 again). Scopes are streamed one at a time, so RAM use does not grow with the
 list.
 
-### `/.crosspoint/sync_ids.bin` (version 1)
+### `/.orbitink/sync_ids.bin` (version 1)
 
 Document id -> book path for books with saved progress, stats or clippings on
 this reader, read by the progress pull. Finished books (and XTC books, from
@@ -792,7 +792,7 @@ between the two renames, a `.tmp` with a valid header is promoted, else the
 `.bak`. Copies of a file in binary mode share an id, so an id can map to several
 paths.
 
-### `/.crosspoint/sync_parked.bin` (slot version 1)
+### `/.orbitink/sync_parked.bin` (slot version 1)
 
 Remote positions from the change feed that the pull could not apply: books not
 on this reader (or not in `sync_ids.bin`), books never opened here, failed
@@ -845,13 +845,13 @@ record and backup, retaining the catch-up and first-walk stamps. Saved data is
 queued for sync again; the next document lookup recalculates the id even when
 the replacement has the same file size. No binary format version changes.
 
-## `/.crosspoint/clippings/<bookType>_<contentHash>.bin`
+## `/.orbitink/clippings/<bookType>_<contentHash>.bin`
 
 ### Versions 1-7
 
 Clipping files store the per-book EPUB clipping list used by the reader. A
 saved clipping is also what OrbitInk renders as an in-reader highlight; there is
-no separate highlight file. The file lives in `/.crosspoint/clippings/` instead
+no separate highlight file. The file lives in `/.orbitink/clippings/` instead
 of the EPUB render-cache directory so clearing/rebuilding layout cache does not
 delete user clippings.
 
@@ -863,11 +863,11 @@ through moves and renames. Files written by earlier releases used
 renames such a file to the content-keyed name the first time the book is
 loaded, and keeps using the path-keyed name only when the book file itself
 cannot be read. The same applies to bookmark files under
-`/.crosspoint/bookmarks/`, which additionally retain their older
+`/.orbitink/bookmarks/`, which additionally retain their older
 `std::hash`-suffixed tier as a merged-in legacy. Example:
 
 ```text
-/.crosspoint/clippings/epub_8f14e45fceea167a5a36dedd4bea2543.bin
+/.orbitink/clippings/epub_8f14e45fceea167a5a36dedd4bea2543.bin
 ```
 
 Binary layout:
@@ -964,7 +964,7 @@ trusting another device's page layout. Missing offsets remain unknown.
 Two-way sync exchanges these per-book records, including tombstones, through
 `/api/v1/clippings/:document?cursor=…&limit=1&format=reader`. The v2 revision
 cursor pages even changes made in the same second. Each applied page checkpoints a cursor in a CRC-protected
-`/.crosspoint/clipping-sync/epub_<crc32(path)>.bin` sidecar (version `uint8_t=2`, 16 ASCII hex bytes of scope
+`/.orbitink/clipping-sync/epub_<crc32(path)>.bin` sidecar (version `uint8_t=2`, 16 ASCII hex bytes of scope
 fingerprint, `uint64_t` revision, trailing CRC32). Its scope hashes the server
 URL, username and document ID; changed accounts/servers/documents or lost sidecars
 restart at zero. Failed writes replay safely by ID; Back is checked between
@@ -1020,7 +1020,7 @@ before switching firmware. This change does not invalidate EPUB layout caches.
 TXT progress formats are unchanged.
 
 This fork keeps a second pair of slots in the book's content-keyed state directory,
-`/.crosspoint/book_<contentHash>/progress.bin` and its `.bak`, in the same format. Every
+`/.orbitink/book_<contentHash>/progress.bin` and its `.bak`, in the same format. Every
 save writes both homes (each skips an unchanged position); on read, the further of the
 two positions wins, so the content-keyed copy follows the book through moves and renames
 while the path-keyed one keeps firmware that only knows path-keyed state working after a firmware swap.
@@ -1046,11 +1046,11 @@ Reading stats now use device-qualified paths. The qualifier is the same hardware
 identity used by stats uploads: `crossink-` followed by the twelve lowercase hex
 MAC digits. Only the current reader's paths are read, updated, reset, or uploaded:
 
-- `/.crosspoint/global_stats_<reader>.bin` (and `.bak`/`.tmp`).
+- `/.orbitink/global_stats_<reader>.bin` (and `.bak`/`.tmp`).
 - Per-book `stats_v7_<reader>.bin`, older versioned variants, and
   `stats_<reader>.bin` inside the book cache directory.
-- `/.crosspoint/daily_reading_<reader>/` for daily counters.
-- `/.crosspoint/reading_sessions_<reader>/` for the session outbox.
+- `/.orbitink/daily_reading_<reader>/` for daily counters.
+- `/.orbitink/reading_sessions_<reader>/` for the session outbox.
 
 Ownership is carried by the path, including when just one device-qualified file is copied.
 Copied files remain stored for their original reader; the receiving reader starts
@@ -1059,7 +1059,7 @@ adding to the original reader's totals on the server. Foreign pending sessions
 are retained rather than uploaded under the receiving reader's identity.
 
 For pre-ownership firmware, `stats_origin.bin` records the legacy owner at the
-`.crosspoint` root, and in a book cache when its legacy stats are encountered.
+`.orbitink` root, and in a book cache when its legacy stats are encountered.
 Its SyncFiles payload is version 1 (`uint8_t`) followed by the zero-padded
 32-byte reader ID and the standard trailing CRC32. The root claim protects legacy
 books not opened yet; the per-book claim also survives a cache-folder-only copy.
@@ -1195,7 +1195,7 @@ Binary layout:
 ### Version 1
 
 `bookorbit_annotations.bin` lives in the book's content-keyed state directory,
-`/.crosspoint/book_<contentHash>/`, together with `bookorbit_bookmarks.bin`,
+`/.orbitink/book_<contentHash>/`, together with `bookorbit_bookmarks.bin`,
 `bookorbit_stats.bin` and `bookorbit_sync.bin`, so all of it follows the book through
 moves and renames. Earlier releases kept these files in the book's path-keyed render
 cache directory; the first sync or position mint after the update moves them over. The
@@ -1287,7 +1287,7 @@ position minted in the reader cannot cancel the recovery. Builds that only know 
 discard a version 2 file as unreadable.
 
 `bookorbit_bookmarks.bin` lives beside `bookorbit_annotations.bin` in the book's
-content-keyed state directory (`/.crosspoint/book_<contentHash>/`) and holds what BookOrbit
+content-keyed state directory (`/.orbitink/book_<contentHash>/`) and holds what BookOrbit
 needs to identify each bookmark: the KOReader xpointer the server keys on
 (`md5(datetime | pos)`), plus the upload watermark. Positions are minted when the
 bookmark is created, from the page's first visible codepoint (the layout-independent
@@ -1322,7 +1322,7 @@ The watermark marks a file that has been through an exchange the same way as in
 ### Version 1
 
 `bookorbit_stats.bin` is a queue of per-page reading events in a book's
-content-keyed state directory (`/.crosspoint/book_<contentHash>/`), waiting to
+content-keyed state directory (`/.orbitink/book_<contentHash>/`), waiting to
 be uploaded to a BookOrbit server's page-stats endpoint
 (the server clusters raw page events into the reading sessions that power its
 time/streak/pace stats). The reader buffers one record per qualifying forward
@@ -1352,7 +1352,7 @@ Binary layout (all little-endian):
 ## `bookorbit_sync.bin`
 
 `bookorbit_sync.bin` is BookOrbit Smart sync's memory of a book, in the book's
-content-keyed state directory (`/.crosspoint/book_<contentHash>/`): what this device saw
+content-keyed state directory (`/.orbitink/book_<contentHash>/`): what this device saw
 at the end of its last successful sync of the book. Every sync that settles the progress
 rewrites it (an upload, an applied server position, or both sides found at the same
 place), whichever Sync Behavior is selected. A sync that leaves the choice to the user,
@@ -1397,7 +1397,7 @@ history at all: Smart sync then asks, and the sleep sync leaves the progress alo
 ### Version 1
 
 `orphaned_clippings.bin` lives in the book's content-keyed state directory
-(`/.crosspoint/book_<contentHash>/`) and lists the highlights a replacement of the book's
+(`/.orbitink/book_<contentHash>/`) and lists the highlights a replacement of the book's
 file orphaned (see `replaced_chapters.bin` below for how they are chosen). Orphaned
 highlights stay in the clipping file and in the highlight list, but are never drawn in the
 book, jumped to, given a position or synced.
@@ -1423,7 +1423,7 @@ A file whose magic or length does not match is ignored: no highlight is orphaned
 
 ### Version 1
 
-Written in the new copy's state directory (`/.crosspoint/book_<contentHash>/`) when a BookOrbit
+Written in the new copy's state directory (`/.orbitink/book_<contentHash>/`) when a BookOrbit
 catalog download replaced a book's file by a different copy, and removed once the reader has
 compared it with the new copy (`src/util/BookUpdateMigration.cpp`). Only a book with highlights
 gets one.
@@ -1454,7 +1454,7 @@ Binary layout (all little-endian):
 
 A file whose magic or length does not match reads as an empty list.
 
-## `/.crosspoint/bookorbit_downloads.bin`
+## `/.orbitink/bookorbit_downloads.bin`
 
 ### Version 2
 
@@ -1512,7 +1512,7 @@ to version 2 the first time the index is loaded.
   - `[12-13]` `pathLength` (`uint16_t`, 1-256)
   - `[14…]` `path` (`pathLength` bytes, absolute SD path, not null-terminated)
 
-## `/.crosspoint/bookorbit_recognition.bin`
+## `/.orbitink/bookorbit_recognition.bin`
 
 ### Version 1
 
@@ -1551,7 +1551,7 @@ Binary layout (all little-endian, packed):
   - `[42]` `titleLength`, `[43]` `authorLength` (`uint8_t`, always 0 here)
   - then `path` (`pathLength` bytes, absolute SD path, not null-terminated)
 
-## `/.crosspoint/bookorbit_scan.bin`
+## `/.orbitink/bookorbit_scan.bin`
 
 ### Version 2
 
@@ -1563,7 +1563,7 @@ with the Library's title and author after the path (`titleLength` and `authorLen
 each cut to 255 bytes on a UTF-8 character boundary). Those label the book in the server's
 "KOReader Books to Review" when it does not recognise it.
 
-## `/.crosspoint/daily_minutes.bin`
+## `/.orbitink/daily_minutes.bin`
 
 ### Version 1
 
@@ -1590,7 +1590,7 @@ clears the pending slots, then puts back what still waits in the books'
 minutes plus the pending ones. Moving `lastDay` forward clears both slots of the days it
 uncovers. All values are little-endian.
 
-## `/.crosspoint/bookorbit_home.bin`
+## `/.orbitink/bookorbit_home.bin`
 
 ### Version 4
 
@@ -1624,14 +1624,14 @@ the next sync.
 | 8 | struct | `BookOrbitHomeSnapshot` (`src/BookOrbitHomeStore.h`), as laid out in memory: both MCU families are 32-bit little-endian with the same alignment |
 | after | 2 each | `yearDayCount` `uint16_t` minutes per day, the first being `yearFirstDay` |
 
-Covers live in `/.crosspoint/bookorbit_home/`: `<id>_<version>.jpg` is the cover a sync
+Covers live in `/.orbitink/bookorbit_home/`: `<id>_<version>.jpg` is the cover a sync
 fetched, and `<id>_<version>_<w>x<h>.bmp` is what Home draws, one file per size its pages
 draw that cover at. The JPEG stays after decoding, so a page that draws the cover at a new
 size decodes it on the next Home visit, without a sync. `<version>` hashes the server's
 `updatedAt`, so a changed cover gets new files. A sync removes files nothing shows once
 the folder holds more than 96.
 
-## `/.crosspoint/bookorbit_home_shelves.bin`
+## `/.orbitink/bookorbit_home_shelves.bin`
 
 ### Version 1
 
@@ -1656,7 +1656,7 @@ SmartScope, and only a collection or SmartScope has an id and a name
 colons. A missing or unreadable value falls back to Discover over Recently Added. The
 settings chose them before each slot had its own source; no screen changes them now.
 
-## `/.crosspoint/bookorbit_home_pages.bin`
+## `/.orbitink/bookorbit_home_pages.bin`
 
 ### Version 4
 
@@ -1717,7 +1717,7 @@ different shelves together, which is what a sync fetches. Pages and layouts are 
 apart: the web portal refuses a name another page or layout shows, and the reader numbers
 a page's name that another page has ("Library 2").
 
-## `/.crosspoint/wallclock.bin`
+## `/.orbitink/wallclock.bin`
 
 ### Version 1
 
@@ -2446,7 +2446,7 @@ acceptance checks, not implied by host workspace accounting.
 
 ### COIX version 1
 
-The local index is `/.crosspoint/epub_<hash>/optimizer-images.idx`. Its header is:
+The local index is `/.orbitink/epub_<hash>/optimizer-images.idx`. Its header is:
 
 | Offset | Bytes | Field                            |
 | ------ | ----- | -------------------------------- |
@@ -2502,7 +2502,7 @@ affected EPUB layouts. Section-cache serialization is unchanged. Existing
 `.cpfont` files remain supported; see [scalable fonts](scalable-fonts.md) for
 limits and lifecycle.
 
-## `/.crosspoint/font-catalog.bin`
+## `/.orbitink/font-catalog.bin`
 
 ### Versions 1–3
 
@@ -2544,7 +2544,7 @@ by earlier firmware, without a manual font refresh. The binary layout is unchang
 
 ### Daily reading counters (v2)
 
-Device-local counters live in `/.crosspoint/daily_reading/YYYY-MM.a.bin` and
+Device-local counters live in `/.orbitink/daily_reading/YYYY-MM.a.bin` and
 `YYYY-MM.b.bin`. Each month uses at most two 264-byte snapshots, regardless of
 how many days were read (dates support 2000–2099). All integers are little-endian:
 
@@ -2644,7 +2644,7 @@ area stays reserved so the hyphenation banks keep their place
 
 ### SD-backed cache on PSRAM devices
 
-On PSRAM devices with a missing or undersized `spiffs` partition, OrbitInk uses `/.crosspoint/asset-cache.bin`. The image is
+On PSRAM devices with a missing or undersized `spiffs` partition, OrbitInk uses `/.orbitink/asset-cache.bin`. The image is
 `0x360000` bytes. Its last 128 KiB are the reserved former language slots. Two
 equal-sized hyphenation banks occupy the preceding bytes.
 
@@ -2668,7 +2668,7 @@ patterns available.
 
 ## SD hyphenation packs and flash banks
 
-SD path: `/.crossink/hyphenation/hyph-<code>.cphyph`. The upstream CPHY v1
+SD path: `/.orbitink/hyphenation/hyph-<code>.cphyph`. The upstream CPHY v1
 header is 24 bytes, with all multibyte integers little-endian:
 
 - 0: magic `CPHY` (4 bytes)
@@ -2719,7 +2719,7 @@ the bank with older firmware drops the extension without deleting its SD sources
 
 ## OPDS server filenames
 
-Each server in `/.crosspoint/opds.json` stores `filenameFormat` (`author_title` or
+Each server in `/.orbitink/opds.json` stores `filenameFormat` (`author_title` or
 `title_author`) and `useServerFilename` (boolean, default `false`). When enabled,
 a safe server filename takes precedence; otherwise the selected format is used.
 Legacy `filenameFormat: "server_filename"` loads as `author_title` with the toggle
@@ -2728,11 +2728,11 @@ binary settings version change is required.
 
 ## OPDS server download folders
 
-`/.crosspoint/opds.json` stores an optional `downloadFolder` string on each entry in `servers`. Missing or empty means inherit the global `opdsDownloadFolder` setting; `/` explicitly selects SD root. Other values are normalized absolute SD folder paths (at most 63 UTF-8 bytes). Existing files need no migration. No EPUB cache or settings binary format change is required.
+`/.orbitink/opds.json` stores an optional `downloadFolder` string on each entry in `servers`. Missing or empty means inherit the global `opdsDownloadFolder` setting; `/` explicitly selects SD root. Other values are normalized absolute SD folder paths (at most 63 UTF-8 bytes). Existing files need no migration. No EPUB cache or settings binary format change is required.
 
 ### KOReader server configuration v3
 
-`/.crosspoint/koreader.json` adds `serverType` (0: CrossPoint, 1: KOSync, 2: Other) and up to two `headers` entries with `name` and device-obfuscated `value_obf`. Version 2 configurations retain their URL and opt-ins; the hosted default maps to CrossPoint and custom URLs to KOSync. The pre-v2 legacy-server migration remains separate. No EPUB cache layout changes.
+`/.orbitink/koreader.json` adds `serverType` (0: CrossPoint, 1: KOSync, 2: Other) and up to two `headers` entries with `name` and device-obfuscated `value_obf`. Version 2 configurations retain their URL and opt-ins; the hosted default maps to CrossPoint and custom URLs to KOSync. The pre-v2 legacy-server migration remains separate. No EPUB cache layout changes.
 
 ### EPUB explicit-dash wrapping
 
@@ -2754,7 +2754,7 @@ Intervals with an unavailable/corrected clock remain in the existing counters
 but do not produce fabricated dated sessions. The outbox is independent of book
 cache cleanup and follows the configured KOReader document identity at capture.
 
-`/.crosspoint/reading_sessions/<32-lowercase-hex-id>.bin` uses SyncFiles atomic
+`/.orbitink/reading_sessions/<32-lowercase-hex-id>.bin` uses SyncFiles atomic
 writes, CRC validation, and `.tmp`/`.bak` recovery. Fields are written separately
 in the firmware's little-endian integer representation, without struct padding:
 
@@ -2833,13 +2833,13 @@ is versioned and validated in retained RAM; it adds no SD/NVS file format.
 
 ### Temporary bulk-sync preparation
 
-`/.crosspoint/sync-prepared/` holds disposable version-1 records for one explicit Sync Books/Folder run. It is cleared before preparation and when the activity finishes. A path-CRC filename is checked against the full stored book path. Each record uses the SyncFiles trailing CRC, starts with a version byte and path string16, then the saved spine/page/page-count (u16), visible offset (u32), offset-present byte, document/XPath strings16, percentage (float), device string16, and optional metadata. Metadata has a presence byte, filename/title/authors/ISBN/ASIN/series strings16, and optional series index (presence byte plus float). Reading validates the saved-position fields against current progress; these files never replace pending flags or acknowledge an upload.
+`/.orbitink/sync-prepared/` holds disposable version-1 records for one explicit Sync Books/Folder run. It is cleared before preparation and when the activity finishes. A path-CRC filename is checked against the full stored book path. Each record uses the SyncFiles trailing CRC, starts with a version byte and path string16, then the saved spine/page/page-count (u16), visible offset (u32), offset-present byte, document/XPath strings16, percentage (float), device string16, and optional metadata. Metadata has a presence byte, filename/title/authors/ISBN/ASIN/series strings16, and optional series index (presence byte plus float). Reading validates the saved-position fields against current progress; these files never replace pending flags or acknowledge an upload.
 
-Clipping uploads use `/.crosspoint/clipping-sync/upload.tmp` as a disposable JSON body. It is fully written and closed before TLS, read in bounded chunks, and removed on every exit. Existing persistent progress and clipping formats are unchanged.
+Clipping uploads use `/.orbitink/clipping-sync/upload.tmp` as a disposable JSON body. It is fully written and closed before TLS, read in bounded chunks, and removed on every exit. Existing persistent progress and clipping formats are unchanged.
 
 ## OrbitInk Diagnostics files
 
-Everything lives in `/.crosspoint/diagnostics/`. Nothing is written there unless the
+Everything lives in `/.orbitink/diagnostics/`. Nothing is written there unless the
 user turns on Settings > Diagnostics > SD Card Journal (off by default; on by
 default only in the `eego_a4-debug` build) or Detailed Trace (off by default), except the files the user asks for from the
 Diagnostics Center (benchmark row, report).
@@ -2849,7 +2849,7 @@ Diagnostics Center (benchmark row, report).
 | `system.log`, `system.1.log`, `system.2.log` | Journal, one log line per row: a 4-letter category (`BOOT SYST DISP VCOM SYNC NETW POWR READ PERF`), then the usual `[uptime ms] [LVL] [ORIGIN] message`. Anonymized by default. | Total 4 MB, split over 3 files; the oldest is dropped on rotation. Every line the build produces is kept (errors and info in a release build); the level and size an older firmware saved are ignored. |
 | `power.csv`, `power.1.csv` | Wake and sleep rows in the battery diagnostic log format (CSV v3 above), written only while the journal is on. | Rotates at 96 KB. |
 | `bench.csv` | One row per benchmark run: `utc,version,git_sha,device,sd_write_kbps,sd_read_kbps,sd_verified,cpu_fnv_4mb_ms,psram_copy_mbps,display_full_ms,display_fast_ms,heap_free,heap_largest`. | Grows by one ~120-byte row per manual run. |
-| `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.crossink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
+| `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.orbitink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
 | `trace.log`, `trace.1.log` | Detailed trace (Settings > System > Diagnostics > Detailed Trace, off by default, switches itself off after 15 min, 30 min (default), 1 h or 2 h of awake time; the time left carries across sleep and restarts). One line per event, `[uptime ms] text`: `input touch x,y` / `input tap x,y` / `input swipe x0,y0 -> x1,y1` / `input long press x,y` / `input <button> press|release`; `screen open|close <Activity name>` (`popup` for a popup); `frame <Activity name>[ N ms after <input>]: enter= draw= refresh= \| sd= cover= net=` in ms (time since the last input until the frame is on the panel, split into onEnter, drawing, panel refresh, SD access, cover conversion and network). While a text entry screen (keyboard) is in front, no input or frame line is written, only `input masked (text entry)` then `input unmasked`, so neither key positions nor key timing reveal what is typed. Only names fixed in the firmware, coordinates and durations: never book text, titles, file names, typed text, addresses or credentials. The same lines go to the USB serial port (`[TRC]`); they stay out of `system.log`. | 512 KB each; `trace.log` moves to `trace.1.log` when full (1 MB at most). Buffered in RAM (8 KB in PSRAM, 4 KB without) and written every 2 KB or 10 s, before sleep and before USB Drive. |
 | `orbitink-diagnostics.txt` | Written on demand by the portal's **Download all diagnostics** (`POST /api/diagnostics/bundle`, then `/api/diagnostics/file?name=bundle`): a new `report.txt`, `system.2.log`, `system.1.log`, `system.log`, `power.1.csv`, `power.csv`, `bench.csv`, `trace.1.log` and `trace.log`, each under a `===== <path> =====` heading, every line anonymized even when the journal's own anonymization is off. Written through `orbitink-diagnostics.txt.tmp`. | About the size of the files it copies (5.3 MB at most). |
 
@@ -2868,9 +2868,9 @@ Files) is always safe.
 
 ## Sync diagnostic logs
 
-`/.crossink/sync.log` on the SD card records foreground sync request outcomes. Each line contains Unix UTC seconds, uptime in milliseconds, the HTTP method, a redacted API route, the HTTP status (0 before a response; negative for transport errors), and a fixed outcome label. UTC may be unset before the reader synchronizes its clock; uptime still orders the events within that boot. Credentials, server addresses, request/response bodies, book names, document IDs, and reading content are excluded.
+`/.orbitink/sync.log` on the SD card records foreground sync request outcomes. Each line contains Unix UTC seconds, uptime in milliseconds, the HTTP method, a redacted API route, the HTTP status (0 before a response; negative for transport errors), and a fixed outcome label. UTC may be unset before the reader synchronizes its clock; uptime still orders the events within that boot. Credentials, server addresses, request/response bodies, book names, document IDs, and reading content are excluded.
 
-The current log rotates before exceeding 64 KiB to `/.crossink/sync.previous.log`, replacing the older backup. Both files can be copied from the card, or downloaded in the File Transfer web portal after enabling Show Hidden Files and opening `.crossink`. There is no cache format change or cache reset requirement. A missing/full/read-only SD card can prevent logging; this does not change the sync result.
+The current log rotates before exceeding 64 KiB to `/.orbitink/sync.previous.log`, replacing the older backup. Both files can be copied from the card, or downloaded in the File Transfer web portal after enabling Show Hidden Files and opening `.orbitink`. There is no cache format change or cache reset requirement. A missing/full/read-only SD card can prevent logging; this does not change the sync result.
 
 ## Device screen calibration (NVS)
 
@@ -2888,7 +2888,7 @@ Older firmware does not understand version 2 and falls back to its defaults.
 
 ## Reading-stat backup recovery
 
-New files in `/.crossink-stats-backup/` use the global-stats payload followed by
+New files in `/.orbitink/stats-backup/` use the global-stats payload followed by
 the existing alternating-slot trailer: little-endian `u32` sequence and IEEE
 CRC-32 of payload plus sequence. The current payload is 175 bytes (version 4),
 so a checked snapshot is 183 bytes. `<name>.bin` and `<name>.bin.bak` retain

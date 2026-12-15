@@ -42,7 +42,7 @@ def scenario_catalog_download_index_migration() -> None:
             "'On device' lost the books listed by the BOD1 index"
         assert fs.read_download_index() == entries, \
             "the migrated index does not hold the BOD1 entries"
-        leftovers = sorted(p.name for p in fs.crosspoint.glob("bookorbit_downloads.*")
+        leftovers = sorted(p.name for p in fs.orbitink.glob("bookorbit_downloads.*")
                            if p.suffix != ".bin")
         assert not leftovers, f"the index rewrite left files behind: {leftovers}"
 
@@ -115,10 +115,10 @@ def scenario_catalog_large_local_list() -> None:
         # Page 10 may come in front of the last page, which holds less than a screen.
         assert [page for page, _ in pages if page != 10] == [1, 11, 1, 11], f"unexpected page loads: {pages}"
         assert max(rows for _, rows in pages) <= 60, f"the row window grew past three pages: {pages}"
-        state = json.loads((fs.crosspoint / "state.json").read_text())
+        state = json.loads((fs.orbitink / "state.json").read_text())
         assert state.get("openEpubPath") == "/Read/Book 210.epub", \
             f"the last row is not Book 210: {state.get('openEpubPath')}"
-        leftovers = sorted(p.name for p in fs.crosspoint.glob("bookorbit_local.*"))
+        leftovers = sorted(p.name for p in fs.orbitink.glob("bookorbit_local.*"))
         assert not leftovers, f"the list's files outlived it: {leftovers}"
 
 
@@ -167,14 +167,14 @@ def scenario_sleep_sync_device_scan() -> None:
         for original, book_id in ((misplaced_a, id_a), (misplaced_c, id_c), (fs.path(open_path), id_open)):
             assert not original.exists(), f"{original.name} was not moved"
             assert fs.path(index[book_id]).exists(), f"book {book_id} is not at {index[book_id]}"
-        state = json.loads((fs.crosspoint / "state.json").read_text())
+        state = json.loads((fs.orbitink / "state.json").read_text())
         assert state["openEpubPath"] == index[id_open], f"the open book's state stayed at {state['openEpubPath']}"
         assert fs.epub_cache_dir(index[id_open]).exists(), "the open book's cache did not follow it"
         assert unknown.exists(), "an EPUB the server does not have was touched"
 
         # 2. With the index and the scan state lost, books in place stay put and a stray copy goes.
         fs.download_index.unlink()
-        (fs.crosspoint / "bookorbit_recognition.bin").unlink()
+        (fs.orbitink / "bookorbit_recognition.bin").unlink()
         stray_c = fs.place(LIBRARY / book_c["file"], "/Inbox/c copy.epub")
         output = sleep_sync(fs, timeout_s=120)
         assert "Device scan: asked=6 matched=5 moved=0 duplicates=1 remembered=1" in output, \
@@ -182,7 +182,7 @@ def scenario_sleep_sync_device_scan() -> None:
         assert not stray_c.exists(), "the stray copy of an in-place book was not deleted"
         rebuilt = {book_id: path for book_id, path, _ in fs.read_download_index()}
         assert rebuilt == index, f"the rebuilt index differs: {rebuilt} vs {index}"
-        leftovers = sorted(p.name for p in fs.crosspoint.glob("bookorbit_scan*"))
+        leftovers = sorted(p.name for p in fs.orbitink.glob("bookorbit_scan*"))
         assert not leftovers, f"the scan left files behind: {leftovers}"
 
         # 3. Nothing new: nothing is hashed, and one bare hash asks whether the library changed.
@@ -234,7 +234,7 @@ def scenario_web_move_keeps_book_state() -> None:
             fs.place(LIBRARY / books[index]["file"], sim_path)
             write_progress_bin(fs.progress_file(sim_path), *position)
             recent.append({"path": sim_path, "title": f"Title of {name}", "author": "Author"})
-        (fs.crosspoint / "recent.json").write_text(json.dumps({"books": recent}))
+        (fs.orbitink / "recent.json").write_text(json.dumps({"books": recent}))
 
         with file_transfer_portal(fs) as url:
             form = urllib.parse.urlencode({"path": "/books/Portal.epub", "dest": "/Moved"}).encode()
@@ -248,7 +248,7 @@ def scenario_web_move_keeps_book_state() -> None:
                                           headers={"Destination": url + "/books/Backup.epub.bak"})
             assert status == 201, f"WebDAV move to a non-book name failed: {status} {body}"
 
-        recent_paths = [b["path"] for b in json.loads((fs.crosspoint / "recent.json").read_text())["books"]]
+        recent_paths = [b["path"] for b in json.loads((fs.orbitink / "recent.json").read_text())["books"]]
         for name in names[:2]:
             old, new = f"/books/{name}", f"/Moved/{name}"
             assert fs.path(new).exists() and not fs.path(old).exists(), f"{name} did not move"
@@ -276,7 +276,7 @@ def scenario_library_empty_series_tab() -> None:
 
     with sd_card(manifest) as fs:
         fs.write_settings()
-        settings = fs.crosspoint / "crossink-settings.json"
+        settings = fs.orbitink / "crossink-settings.json"
 
         output = run_simulator(fs, input_script=";".join([
             *TO_LIBRARY, f"9000:TAP:{LIBRARY_SERIES_TAB[0]},{LIBRARY_SERIES_TAB[1]}", "12000:QUIT"]),

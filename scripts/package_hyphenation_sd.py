@@ -41,7 +41,7 @@ def release_artifacts(root=legacy.ROOT):
         for name in (trie, info["pattern"]):
             if hashlib.sha256(sources[name]).hexdigest() != info["sha256"][name]:
                 raise ValueError(f"Source does not match pinned snapshot: {name}")
-        entries[f".crossink/hyphenation/hyph-{code}.cphyph"] = wrap_trie(code, sources[trie])
+        entries[f".orbitink/hyphenation/hyph-{code}.cphyph"] = wrap_trie(code, sources[trie])
     entries.update({f"hyphenation-sources/extra/{name}": data for name, data in sources.items()})
     entries["hyphenation-sources/extra/package_hyphenation_sd.py"] = Path(__file__).read_bytes()
     entries["hyphenation-sources/extra/package_hyphenation.py"] = (root / "scripts/package_hyphenation.py").read_bytes()

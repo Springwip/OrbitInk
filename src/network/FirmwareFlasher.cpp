@@ -16,6 +16,7 @@
 #include "FirmwareBoardTag.h"
 #include "FirmwareVersionTag.h"
 #include "OtaBootSwitch.h"
+#include "util/DataFolderMigration.h"
 
 namespace firmware_flash {
 
@@ -67,6 +68,8 @@ const char* resultName(Result r) {
       return "WRITE_FAIL";
     case Result::OTADATA_FAIL:
       return "OTADATA_FAIL";
+    case Result::DATA_LAYOUT_FAIL:
+      return "DATA_LAYOUT_FAIL";
   }
   return "?";
 }
@@ -331,22 +334,36 @@ Result validatePartitionImage(const esp_partition_t* partition, PartitionVersion
   if (version) {
     snprintf(version->name, sizeof(version->name), "%s", versions.version());
     version->sameAsRunning = versions.sameAsRunning();
+    version->knowsDataFolder = versions.knowsDataFolder();
   }
   LOG_INF("FLASH", "slot %s image=%u bytes version=%s: %s", partition->label, static_cast<unsigned>(source.fileSize()),
           versions.found() ? versions.version() : "-", resultName(result));
   return result;
 }
 
-Result bootOtherPartition() {
-  const esp_partition_t* other = otherAppPartition();
-  const Result result = validatePartitionImage(other, nullptr);
-  if (result != Result::OK) return result;
-  if (!ota_boot::switchTo(other)) {
-    LOG_ERR("FLASH", "otadata switch to %s failed", other->label);
+// Every image installed (OTA, SD update, rescue, other-slot rollback) becomes the boot
+// image here. An image older than the single data folder gets the old data layout first;
+// if the switch then fails, this firmware keeps running and its layout comes back.
+static Result switchBootImage(const esp_partition_t* dest, const bool knowsDataFolder) {
+  if (!data_folders::prepareForImage(knowsDataFolder)) {
+    LOG_ERR("FLASH", "old data layout not restored: %s left as is", dest->label);
+    return Result::DATA_LAYOUT_FAIL;
+  }
+  if (!ota_boot::switchTo(dest)) {
+    LOG_ERR("FLASH", "otadata switch to %s failed", dest->label);
+    if (!knowsDataFolder) data_folders::restoreAfterCancelledInstall();
     return Result::OTADATA_FAIL;
   }
-  LOG_INF("FLASH", "next boot from %s", other->label);
+  LOG_INF("FLASH", "next boot from %s", dest->label);
   return Result::OK;
+}
+
+Result bootOtherPartition() {
+  const esp_partition_t* other = otherAppPartition();
+  PartitionVersion version;
+  const Result result = validatePartitionImage(other, &version);
+  if (result != Result::OK) return result;
+  return switchBootImage(other, version.knowsDataFolder);
 }
 
 Result validateImageFile(const char* sdPath, size_t partitionSize) {
@@ -385,6 +402,7 @@ Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx) {
   // rather than stalling for several seconds during a single up-front erase.
   size_t streamPos = 0;
   size_t erasedUpto = 0;
+  version_tag::Scanner versions;  // does the image use the single data folder?
   while (streamPos < firmwareSize) {
     if (streamPos >= erasedUpto) {
       size_t eraseLen = std::min<size_t>(BLK, dest->size - streamPos);
@@ -408,15 +426,12 @@ Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx) {
       LOG_ERR("FLASH", "write @%u failed", static_cast<unsigned>(streamPos));
       return Result::WRITE_FAIL;
     }
+    versions.feed(buffer.get(), want);
     streamPos += want;
     if (onProgress) onProgress(streamPos, firmwareSize, ctx);
     delay(1);
   }
-  if (!ota_boot::switchTo(dest)) {
-    LOG_ERR("FLASH", "otadata switch failed");
-    return Result::OTADATA_FAIL;
-  }
-  return Result::OK;
+  return switchBootImage(dest, versions.knowsDataFolder());
 }
 
 Result flashFromSdPath(const char* sdPath, ProgressCb onProgress, void* ctx) {

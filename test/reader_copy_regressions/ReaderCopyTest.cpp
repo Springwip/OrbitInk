@@ -69,7 +69,7 @@ struct StorageMock {
   }
 } Storage;
 namespace FilePublication {
-constexpr char copyStage[] = "/.crosspoint/xfer/dav-copy";
+constexpr char copyStage[] = "/.orbitink/xfer/dav-copy";
 bool recover() { return true; }
 bool stagePath(const char*, const char*, std::string& path) {
   path = copyStage;

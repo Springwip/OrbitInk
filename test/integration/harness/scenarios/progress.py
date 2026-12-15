@@ -315,7 +315,7 @@ def scenario_sync_progress_logged_for_portal() -> None:
         fs.open_book(seeded, progress=(4, 0, 1))
         fs.write_sync_marker(book_hash, int(time.time()) + 3600)
         sync(fs, "upload")
-        log = fs.path("/.crossink/sync.log")
+        log = fs.path("/.orbitink/sync.log")
         assert log.is_file(), "the BookOrbit sync wrote no sync log"
         lines = log.read_text().splitlines()
         assert any(" GET /syncs/progress/:document " in line for line in lines), f"no progress read logged: {lines}"

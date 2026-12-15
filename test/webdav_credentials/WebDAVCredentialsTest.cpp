@@ -183,7 +183,7 @@ struct StorageMock {
   bool readFileToStream(const char* path, NetworkClient&) { return exists(path); }
 } Storage;
 namespace FilePublication {
-constexpr char DAV_STAGE[] = "/.crosspoint/xfer/dav";
+constexpr char DAV_STAGE[] = "/.orbitink/xfer/dav";
 bool recoverSucceeds = true;
 unsigned recoverCalls = 0;
 unsigned publishCalls = 0;
@@ -193,12 +193,12 @@ bool recover() {
 }
 bool prepare() { return true; }
 bool stagePath(const std::string& destination, const char* kind, std::string& staged) {
-  staged = std::string("/.crosspoint/xfer/") + kind + destination;
+  staged = std::string("/.orbitink/xfer/") + kind + destination;
   return true;
 }
 bool publish(const char* staged, const char* destination, bool replace = true, bool requireCleanup = true) {
   ++publishCalls;
-  constexpr char backup[] = "/.crosspoint/xfer/previous";
+  constexpr char backup[] = "/.orbitink/xfer/previous";
   if (!Storage.exists(destination)) return Storage.rename(staged, destination);
   if (!replace) return false;
   if (!Storage.rename(destination, backup)) return false;
@@ -302,19 +302,19 @@ void reset() {
   BookMoveUtils::renames = 0;
   bookkey::sidecarChecks = 0;
   Storage.files = {{"/", {true, ""}},
-                   {"/.crosspoint", {true, ""}},
-                   {"/.crosspoint/wifi.json", {false, "secret"}},
-                   {"/.crosspoint/wifi.json.bak", {false, "old-secret"}},
-                   {"/.crosspoint/recent.json", {false, "cache"}},
+                   {"/.orbitink", {true, ""}},
+                   {"/.orbitink/wifi.json", {false, "secret"}},
+                   {"/.orbitink/wifi.json.bak", {false, "old-secret"}},
+                   {"/.orbitink/recent.json", {false, "cache"}},
                    {"/.hidden", {false, "user-hidden"}},
                    {"/books", {true, ""}},
                    {"/books/book.epub", {false, "book"}},
                    {"/img~1.jpg", {false, "photo"}},
-                   {"/crossp~9", {false, "literal-name"}}};
-  Storage.aliases = {{"/crossp~1", "/.crosspoint"},
-                     {"/cro~a123", "/.crosspoint"},
-                     {"/.crosspoint/wifi~1.jso", "/.crosspoint/wifi.json"},
-                     {"/.crosspoint/wifi~2.bak", "/.crosspoint/wifi.json.bak"}};
+                   {"/orbiti~9", {false, "literal-name"}}};
+  Storage.aliases = {{"/orbiti~1", "/.orbitink"},
+                     {"/cro~a123", "/.orbitink"},
+                     {"/.orbitink/wifi~1.jso", "/.orbitink/wifi.json"},
+                     {"/.orbitink/wifi~2.bak", "/.orbitink/wifi.json.bak"}};
 }
 WebServer request(WebDAVHandler& handler, HTTPMethod method, const char* path, const char* destination = "") {
   WebServer server;
@@ -328,11 +328,11 @@ int main() {
   size_t denied = 0;
   for (bool hidden : {false, true}) {
     SETTINGS.showHiddenFiles = hidden;
-    for (const char* path : {"/.crosspoint/%20..%20", "/CROSSP~1/", "/CROSSP~1", "/CRO~A123", "/.crosspoint/wifi.json",
-                             "/CROSSP~1/WIFI~1.JSO", "/%20.CrossPoint.%20/%20WiFi.JsOn.%20", "/.crosspoint/WIFI~2.BAK",
-                             "/.crosspoint/opds.json", "/.crosspoint/koreader.json.tmp", "/.crosspoint/wifi.bin.bak",
-                             "/.crosspoint/settings.json", "/.crosspoint/settings.bin.bak",
-                             "/.crosspoint/crossink-settings.json.bak", "/.crosspoint/plugin-install.txt.part"}) {
+    for (const char* path : {"/.orbitink/%20..%20", "/ORBITI~1/", "/ORBITI~1", "/ORB~A123", "/.orbitink/wifi.json",
+                             "/ORBITI~1/WIFI~1.JSO", "/%20.OrbitInk.%20/%20WiFi.JsOn.%20", "/.orbitink/WIFI~2.BAK",
+                             "/.orbitink/opds.json", "/.orbitink/koreader.json.tmp", "/.orbitink/wifi.bin.bak",
+                             "/.orbitink/settings.json", "/.orbitink/settings.bin.bak",
+                             "/.orbitink/crossink-settings.json.bak", "/.orbitink/plugin-install.txt.part"}) {
       for (HTTPMethod method :
            {HTTP_GET, HTTP_HEAD, HTTP_PROPFIND, HTTP_PUT, HTTP_DELETE, HTTP_MKCOL, HTTP_MOVE, HTTP_COPY}) {
         reset();
@@ -363,15 +363,15 @@ int main() {
     reset();
     WebDAVHandler handler;
     assert(request(handler, HTTP_GET, "/img~1.jpg").status == 403);
-    assert(request(handler, HTTP_GET, "/crossp~9").status == 403);
+    assert(request(handler, HTTP_GET, "/orbiti~9").status == 403);
     assert(request(handler, HTTP_GET, "/.hidden").status == (hidden ? 200 : 403));
     assert(request(handler, HTTP_GET, "/%20.hidden.%20").status == (hidden ? 200 : 403));
     assert(request(handler, HTTP_GET, "/%20system%20volume%20information.%20/file").status == 403);
     assert(request(handler, HTTP_GET, "/%20xtcache.%20/file").status == 403);
-    assert(request(handler, HTTP_GET, "/.crosspoint/recent.json").status == (hidden ? 200 : 403));
+    assert(request(handler, HTTP_GET, "/.orbitink/recent.json").status == (hidden ? 200 : 403));
     auto listing = request(handler, HTTP_PROPFIND, "/");
     assert(listing.status == 207);
-    assert((listing.body.find(".crosspoint") != std::string::npos) == hidden);
+    assert((listing.body.find(".orbitink") != std::string::npos) == hidden);
     assert(listing.body.find("img~1.jpg") == std::string::npos);
     assert((listing.body.find(".hidden") != std::string::npos) == hidden);
   }
@@ -386,17 +386,17 @@ int main() {
   Storage.aliases["/book~1.txt"] = unicodeName;
   assert(request(handler, HTTP_GET, "/BOOK~1.TXT").status == 403);
   assert(request(handler, HTTP_GET, unicodeName.c_str()).status == 200);
-  Storage.failOpen.insert("/.crosspoint");
-  assert(request(handler, HTTP_GET, "/CROSSP~1/wifi.json").status == 403);
+  Storage.failOpen.insert("/.orbitink");
+  assert(request(handler, HTTP_GET, "/ORBITI~1/wifi.json").status == 403);
   reset();
-  assert(request(handler, HTTP_COPY, "/books/book.epub", "http://reader/%20.crosspoint/wifi.json").status == 403);
+  assert(request(handler, HTTP_COPY, "/books/book.epub", "http://reader/%20.orbitink/wifi.json").status == 403);
   assert(Storage.mutations == 0);
   // Browsing the credential container remains safe; only stores are omitted.
-  auto listing = request(handler, HTTP_PROPFIND, "/.crosspoint");
+  auto listing = request(handler, HTTP_PROPFIND, "/.orbitink");
   assert(listing.status == 207);
   assert(listing.body.find("wifi.json") == std::string::npos);
   assert(listing.body.find("recent.json") != std::string::npos);
-  for (const char* path : {"/.crosspoint", "/.crosspoint/.", "/%20.CrossPoint.%20"}) {
+  for (const char* path : {"/.orbitink", "/.orbitink/.", "/%20.OrbitInk.%20"}) {
     for (HTTPMethod method : {HTTP_DELETE, HTTP_MOVE, HTTP_COPY}) {
       assert(request(handler, method, path, "/books/out").status == 403);
       assert(Storage.mutations == 0);
@@ -459,7 +459,7 @@ int main() {
   incompletePut.raw(interrupted, interrupted.path, incompleteRaw);
   assert(request(incompletePut, HTTP_PUT, interrupted.path.c_str()).status == 500);
   assert(Storage.files.at("/books/kept.txt").data == "original");
-  assert(!Storage.exists("/.crosspoint/xfer/dav") && FilePublication::publishCalls == 0);
+  assert(!Storage.exists("/.orbitink/xfer/dav") && FilePublication::publishCalls == 0);
   // Ordinary tilde names remain valid PUT destinations.
   WebServer put;
   put.verb = HTTP_PUT;

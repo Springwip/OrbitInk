@@ -58,8 +58,8 @@ TEST(DiagnosticsText, RemovesNetworkIdentities) {
 TEST(DiagnosticsText, RemovesBookAndDeviceIdentities) {
   EXPECT_EQ(sanitize("[1] [INF] [EBP] Opening /Books/Le Petit Prince.epub now\n"),
             "[1] [INF] [EBP] Opening <file>.epub now\n");
-  EXPECT_EQ(sanitize("[1] [INF] [EBP] Cache /.crosspoint/epub_12ab/section.bin ok\n"),
-            "[1] [INF] [EBP] Cache /.crosspoint/epub_12ab/section.bin ok\n");
+  EXPECT_EQ(sanitize("[1] [INF] [EBP] Cache /.orbitink/epub_12ab/section.bin ok\n"),
+            "[1] [INF] [EBP] Cache /.orbitink/epub_12ab/section.bin ok\n");
   EXPECT_EQ(sanitize("[1] [INF] [SYNC] doc 0123456789abcdef0123456789ABCDEF matched\n"),
             "[1] [INF] [SYNC] doc <hash> matched\n");
   EXPECT_EQ(sanitize("[1] [INF] [SYNC] device crossink-a1b2c3d4e5f6 ok\n"),

@@ -67,7 +67,7 @@ std::string digest(const std::string& bytes) {
 // A minimal CPHY header (magic, version, language code); the full pack validator is
 // stubbed (sourceValid) and has its own tests.
 const std::string pack = std::string("CPHY\1de") + "pack bytes\n";
-const std::string destination = "/.crossink/hyphenation/hyph-de.cphyph";
+const std::string destination = "/.orbitink/hyphenation/hyph-de.cphyph";
 void reset() {
   assetLogs.clear();
   files.clear();
@@ -138,7 +138,8 @@ void missingSourceTests(const Endpoints& endpoints) {
   for (const bool misplaced : {false, true}) {
     reset();
     auto cat = catalog();
-    const std::string legacy = "/.crosspoint/hyphenation/hyph-de.cphyph";
+    // An old SD pack copied after the migration: not the folder the firmware reads.
+    const std::string legacy = "/.crossink/hyphenation/hyph-de.cphyph";
     if (misplaced) put(legacy, pack);
     const auto original = files;
     Source source;
@@ -214,7 +215,7 @@ void sourceDiagnosticsTests() {
   Source source;
   reset();
   const auto rejectedName = std::string(152, 'v') + ".cphyph";
-  put("/.crossink/hyphenation/" + rejectedName, pack);
+  put("/.orbitink/hyphenation/" + rejectedName, pack);
   assert(discover(cat.entries[0], source) == Result::Invalid);
   assert(logged("SD filename rejected: name=" + rejectedName));
   assert(logged("SD filename reason=filename too long length=159"));
@@ -228,10 +229,10 @@ void macMetadataTests() {
   auto& entry = cat.entries[0];
   Source source;
   reset();
-  put("/.crossink/hyphenation/hyph-es.cphyph", std::string("CPHY\1es"));
-  put("/.crossink/hyphenation/._hyph-es.cphyph", appleDouble);
-  put("/.crossink/hyphenation/._hyph-de.cphyph.old", appleDouble);
-  put("/.crossink/hyphenation/._hyph-de.cphyph", appleDouble);
+  put("/.orbitink/hyphenation/hyph-es.cphyph", std::string("CPHY\1es"));
+  put("/.orbitink/hyphenation/._hyph-es.cphyph", appleDouble);
+  put("/.orbitink/hyphenation/._hyph-de.cphyph.old", appleDouble);
+  put("/.orbitink/hyphenation/._hyph-de.cphyph", appleDouble);
   const auto before = files;
   assert(discover(entry, source) == Result::Ok && source.status == Status::Missing);
   assert(files == before && downloads == 0);
@@ -302,11 +303,11 @@ int main() {
   // name, is a collision: the service never picks one of two copies.
   reset();
   put(destination, pack);
-  put("/.crossink/hyphenation/copy.cphyph", pack);
+  put("/.orbitink/hyphenation/copy.cphyph", pack);
   assert(discover(entry, source) == Result::Collision);
   assert(download(cat, entry, endpoints, true) == Result::Collision && downloads == 0);
   reset();
-  put("/.crossink/hyphenation/HYPH-DE.cphyph", pack);
+  put("/.orbitink/hyphenation/HYPH-DE.cphyph", pack);
   assert(discover(entry, source) == Result::Collision);
   reset();
   // An orphan backup left by a power loss between the two renames is recovered.
@@ -342,7 +343,7 @@ int main() {
   failRead = true;
   assert(discover(entry, source) == Result::Io);
   reset();
-  directories.insert("/.crossink/hyphenation");
+  directories.insert("/.orbitink/hyphenation");
   failIteration = true;
   assert(discover(entry, source) == Result::Io);
   reset();
@@ -354,7 +355,7 @@ int main() {
   assert(download(cat, entry, endpoints, false) == Result::Cancelled);
   reset();
   put(destination, pack + "# old\n");
-  failRename.insert("/.crosspoint/xfer/http-download/.crossink/hyphenation/hyph-de.cphyph");
+  failRename.insert("/.orbitink/xfer/http-download/.orbitink/hyphenation/hyph-de.cphyph");
   assert(download(cat, entry, endpoints, true) == Result::Io && files.at(destination) == pack + "# old\n");
   reset();
   put(destination, pack + "# old\n");

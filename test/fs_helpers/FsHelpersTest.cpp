@@ -28,7 +28,7 @@ TEST(IsSafePathComponent, RejectsEmptyDotAndPathSeparators) {
 }
 
 TEST(NormalisePath, CollapsesParentReferenceWithinPath) {
-  EXPECT_EQ(FsHelpers::normalisePath("/Books/../.crosspoint/x"), ".crosspoint/x");
+  EXPECT_EQ(FsHelpers::normalisePath("/Books/../.orbitink/x"), ".orbitink/x");
 }
 
 TEST(NormalisePath, DropsLeadingParentReferencesPastRoot) { EXPECT_EQ(FsHelpers::normalisePath("/../../etc"), "etc"); }

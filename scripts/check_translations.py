@@ -11,7 +11,7 @@ key for key. The checks, all run by CI:
 - the same printf conversions, line breaks and SD paths as English;
 - valid UTF-8 in NFC form, LF line endings, no BOM and no control characters;
 - no value left identical to English unless lib/I18n/same-as-english.json allows it;
-- no visible CrossInk name (technical paths such as /.crossink stay as they are);
+- no visible CrossInk name (technical paths such as /.orbitink/hyphenation stay as they are);
 - each translation fits the built-in table (64 KiB);
 - no new string literal drawn directly on screen by firmware code;
 - unused English keys are reported as warnings.
@@ -35,7 +35,7 @@ SUPPORTED = {"english.yaml": "EN", "french.yaml": "FR"}
 BLOB_LIMIT = 65535
 # Paths and file names the firmware really uses; translations must keep them verbatim.
 PATH_TOKEN = re.compile(
-    r"/\.crossink/(?:languages(?:/fonts)?|hyphenation)|/\.crossink-stats-backup/|"
+    r"/\.orbitink/(?:languages(?:/fonts)?|hyphenation|stats-backup/)|"
     r"/crossink-support\.json|\.bak|crash_report\.txt|firmware\.bin|/Read\b|\.bin\b"
 )
 VISIBLE_CROSSINK = re.compile(r"cross\s*ink", re.IGNORECASE)

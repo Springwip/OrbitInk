@@ -10,6 +10,7 @@
 
 #include "MappedInputManager.h"
 #include "SyncHistoryActivity.h"
+#include "activities/ActivityManager.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
@@ -18,6 +19,7 @@
 #include "components/UiAppHelpers.h"
 #include "components/themes/bookorbit/BookOrbitHomeTiles.h"
 #include "fontIds.h"
+#include "util/DataFolderMigration.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -46,8 +48,8 @@ static_assert(sizeof(labels) / sizeof(labels[0]) == RowCount);
 
 // Popup choices, in order. Index 0 cancels.
 constexpr StrId ACTIONS[] = {StrId::STR_CANCEL, StrId::STR_DIAG_RUN_BENCH, StrId::STR_DIAG_EXPORT,
-                             StrId::STR_DIAG_CLEAR};
-enum Action { CancelAction, BenchAction, ExportAction, ClearAction };
+                             StrId::STR_DIAG_CLEAR, StrId::STR_DIAG_OLD_LAYOUT};
+enum Action { CancelAction, BenchAction, ExportAction, ClearAction, OldLayoutAction };
 
 unsigned long kib(uint64_t bytes) { return static_cast<unsigned long>(bytes / 1024); }
 
@@ -202,11 +204,21 @@ void DiagnosticsActivity::runAction(const int index) {
       result = Diagnostics::clearAll() ? StrId::STR_DIAG_CLEARED : StrId::STR_DIAG_FAILED;
       benchKnown = false;
       break;
+    case OldLayoutAction:
+      // Before a USB flash of a firmware older than the single data folder: nothing may
+      // write to the card after this, so the app stops on a message until the flash (or a
+      // restart, which moves the data back).
+      if (data_folders::prepareForUsbFlash().outcome != storage_migration::Outcome::Failed) {
+        activityManager.goToFullScreenMessage(StrId::STR_DIAG_OLD_LAYOUT_READY, StrId::STR_DIAG_OLD_LAYOUT_READY_HINT);
+        return;
+      }
+      result = StrId::STR_DIAG_FAILED;
+      break;
     default:
       break;
   }
   status = StrId::STR_DIAG_ACTIONS;
-  hasResult = index == BenchAction || index == ExportAction || index == ClearAction;
+  hasResult = index == BenchAction || index == ExportAction || index == ClearAction || index == OldLayoutAction;
   refreshSnapshot();
   RenderLock lock(*this);
   requestUpdate();

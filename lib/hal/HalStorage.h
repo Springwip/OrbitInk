@@ -1,6 +1,7 @@
 #pragma once
 
 #include <Print.h>
+#include <StorageMigration.h>
 #include <common/FsApiConstants.h>  // for oflag_t
 #include <freertos/semphr.h>
 
@@ -81,6 +82,11 @@ class HalStorage {
   bool openFileForWrite(const char* moduleName, const std::string& path, HalFile& file);
   bool openFileForWrite(const char* moduleName, const String& path, HalFile& file);
   bool removeDir(const char* path);
+
+  // The /.orbitink/ data-folder migration (lib/StorageMigration) on the mounted card, under
+  // the storage lock: forward at boot, back before an older firmware image is installed.
+  storage_migration::Report migrateDataFolders(const char* version);
+  storage_migration::Report revertDataFolders(const char* version);
 
   static HalStorage& getInstance() { return instance; }
 
