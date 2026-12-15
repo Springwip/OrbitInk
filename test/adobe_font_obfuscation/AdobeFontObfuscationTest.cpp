@@ -227,3 +227,95 @@ TEST(AdobeFontObfuscation, SuppliedBookFontsPassPreflightAndRasterize) {
   }
   EXPECT_GT(tested, 0u);
 }
+
+namespace {
+std::string hex(const Sha1::Digest& digest) {
+  static constexpr char Hex[] = "0123456789abcdef";
+  std::string out;
+  for (const uint8_t byte : digest) {
+    out.push_back(Hex[byte >> 4]);
+    out.push_back(Hex[byte & 15]);
+  }
+  return out;
+}
+std::string idpfPackage(const std::string& uniqueAttribute, const std::string& identifiers) {
+  return "<p:package xmlns:p='http://www.idpf.org/2007/opf' xmlns:d='http://purl.org/dc/elements/1.1/'" +
+         uniqueAttribute + "><p:metadata>" + identifiers + "</p:metadata></p:package>";
+}
+}  // namespace
+
+TEST(IdpfFontObfuscation, Sha1MatchesPublishedVectorsAcrossBlockBoundaries) {
+  // FIPS 180 examples, checked against Python's hashlib.
+  Sha1 abc;
+  abc.update(reinterpret_cast<const uint8_t*>("abc"), 3);
+  EXPECT_EQ(hex(abc.finish()), "a9993e364706816aba3e25717850c26c9cd0d89d");
+  EXPECT_EQ(hex(Sha1().finish()), "da39a3ee5e6b4b0d3255bfef95601890afd80709");
+  Sha1 million;
+  const std::string chunk(1000, 'a');
+  for (int i = 0; i < 1000; ++i) million.update(reinterpret_cast<const uint8_t*>(chunk.data()), chunk.size());
+  EXPECT_EQ(hex(million.finish()), "34aa973cd4c4daa4f61eeb2bdbad27316534016f");
+}
+
+TEST(IdpfFontObfuscation, RecognisesTheIdpfMethodForItsFontOnly) {
+  const std::string path = "OEBPS/fonts/font.otf";
+  AdobeFontObfuscation parser(&path);
+  ASSERT_TRUE(parse(
+      parser, manifest(entry("other.otf") + entry("/OEBPS/fonts/font.otf", "http://www.idpf.org/2008/embedding")), 11));
+  EXPECT_TRUE(parser.isIdpfFont());
+  EXPECT_FALSE(parser.isAdobeFont());
+  AdobeFontObfuscation other(&path);
+  ASSERT_TRUE(parse(other, manifest(entry("other.otf", "http://www.idpf.org/2008/embedding"))));
+  EXPECT_FALSE(other.isIdpfFont());
+}
+
+TEST(IdpfFontObfuscation, KeyIsSha1OfTheUniqueIdentifierWithoutWhiteSpace) {
+  // The ISBN comes first; package@unique-identifier names the UUID, written with white
+  // space around and inside it, split across XML chunks.
+  AdobeFontObfuscation parser;
+  ASSERT_TRUE(parse(parser,
+                    idpfPackage(" unique-identifier='bookid'",
+                                "<d:identifier id='isbn'>9781234567890</d:identifier>"
+                                "<d:identifier id='bookid'>\n  urn:uuid:53124cf5-7195-\t45b2-b3a0-7f2974bc2b56 \r\n"
+                                "</d:identifier>"),
+                    5));
+  ASSERT_TRUE(parser.hasIdpfKey());
+  EXPECT_EQ(hex(parser.idpfKey()), "f772d08f316934feea6f91033e0fabd129a5bed3");
+}
+
+TEST(IdpfFontObfuscation, FallsBackToTheFirstIdentifierWhenNoneIsNamed) {
+  for (const auto& attribute : {std::string(), std::string(" unique-identifier='missing'")}) {
+    AdobeFontObfuscation parser;
+    ASSERT_TRUE(
+        parse(parser, idpfPackage(attribute,
+                                  "<d:identifier>9781234567890</d:identifier>"
+                                  "<d:identifier>urn:uuid:53124cf5-7195-45b2-b3a0-7f2974bc2b56</d:identifier>")));
+    ASSERT_TRUE(parser.hasIdpfKey());
+    EXPECT_EQ(hex(parser.idpfKey()), "f275453a9378171b3c0e5c1ab2f23edaa0e3d58b");
+  }
+  AdobeFontObfuscation empty;
+  ASSERT_TRUE(parse(empty, idpfPackage(" unique-identifier='bookid'", "")));
+  EXPECT_FALSE(empty.hasIdpfKey());
+}
+
+TEST(IdpfFontObfuscation, StreamRestoresARealFontFromItsFirst1040Bytes) {
+  const auto clear = read(std::filesystem::path(REPO_ROOT_DIR) / "lib/EpdFont/scalableFonts/bitter_regular.ttf");
+  ASSERT_GT(clear.size(), 1040u);
+  AdobeFontObfuscation parser;
+  ASSERT_TRUE(parse(parser, idpfPackage(" unique-identifier='id'",
+                                        "<d:identifier id='id'>urn:uuid:53124cf5-7195-45b2-b3a0-7f2974bc2b56"
+                                        "</d:identifier>")));
+  const Sha1::Digest key = parser.idpfKey();
+  Bytes obfuscated = clear;
+  for (size_t i = 0; i < 1040; ++i) obfuscated[i] ^= key[i % key.size()];
+  for (size_t chunk : {1, 19, 20, 1039, 1040, 1041, 4096}) {
+    Sink sink;
+    IdpfFontStream stream(sink, key);
+    for (size_t pos = 0; pos < obfuscated.size(); pos += chunk) {
+      const size_t count = std::min(chunk, obfuscated.size() - pos);
+      ASSERT_EQ(stream.write(obfuscated.data() + pos, count), count);
+    }
+    ASSERT_EQ(sink.bytes, clear) << chunk;
+  }
+  freeink::font::FtFont font;
+  EXPECT_TRUE(font.init(clear.data(), clear.size(), 24));
+}

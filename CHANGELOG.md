@@ -46,6 +46,10 @@ Work in progress on `develop`.
 
 #### Added
 
+- **Publisher fonts protected with the EPUB 3 method.** Books whose embedded fonts are
+  obfuscated the IDPF way (the EPUB standard, used by many publishers and by Calibre or
+  Sigil) now show those fonts, like the Adobe ones already did, instead of falling back to
+  the reader's font. Books that use them are laid out again once.
 - **Touch screen not detected (Metalio E-Ink 4 Plus).** When the touch controller does not
   answer at start-up, the reader looks for it a second time, then says "Touch screen not
   detected" and keeps working with the buttons, instead of failing on an unrelated error.

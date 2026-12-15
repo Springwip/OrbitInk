@@ -48,8 +48,9 @@ void BookFontSystem::open(Epub& epub, GfxRenderer& renderer) {
   if (!CssParser::loadFontFaces(epub.getCachePath(), faces)) return;
   renderer_ = &renderer;
   book_ = &epub;
-  // Invalidate layouts that fell back before Adobe font obfuscation support.
-  signature_ = (2166136261U ^ 1U) * 16777619U;
+  // Invalidate layouts that fell back before font obfuscation support: 1 = Adobe,
+  // 2 = IDPF (EPUB 3). Only books with @font-face rules are laid out again, once.
+  signature_ = (2166136261U ^ 2U) * 16777619U;
   // Keep the bounded CSS paths for this session; font bytes are admitted only on demand.
   for (auto& source : faces) {
     const uint8_t style = (source.bold ? 1 : 0) | (source.italic ? 2 : 0);

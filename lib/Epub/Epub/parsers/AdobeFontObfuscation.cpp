@@ -86,16 +86,24 @@ void XMLCALL AdobeFontObfuscation::start(void* context, const XML_Char* name, co
   if (self.depth_ == 1) {
     self.rootValid_ = self.fontPath_ ? element(name, "urn:oasis:names:tc:opendocument:xmlns:container", "encryption")
                                      : element(name, Opf, "package");
+    if (self.rootValid_ && !self.fontPath_) {
+      for (size_t i = 0; atts[i]; i += 2) {
+        if (std::strcmp(atts[i], "unique-identifier") == 0 && std::strlen(atts[i + 1]) < sizeof(self.uniqueId_))
+          std::strcpy(self.uniqueId_, atts[i + 1]);
+      }
+    }
   }
   if (!self.rootValid_) return;
   if (self.fontPath_) {
     if (self.depth_ == 2 && element(name, Enc, "EncryptedData")) {
       self.encryptedData_ = true;
-      self.adobeMethod_ = self.matchingPath_ = false;
+      self.adobeMethod_ = self.idpfMethod_ = self.matchingPath_ = false;
     } else if (self.encryptedData_ && self.depth_ == 3 && element(name, Enc, "EncryptionMethod")) {
       for (size_t i = 0; atts[i]; i += 2)
-        if (std::strcmp(atts[i], "Algorithm") == 0)
+        if (std::strcmp(atts[i], "Algorithm") == 0) {
           self.adobeMethod_ = std::strcmp(atts[i + 1], "http://ns.adobe.com/pdf/enc#RC") == 0;
+          self.idpfMethod_ = std::strcmp(atts[i + 1], "http://www.idpf.org/2008/embedding") == 0;
+        }
     } else if (self.encryptedData_ && self.depth_ == 3 && element(name, Enc, "CipherData")) {
       self.cipherData_ = true;
     } else if (self.cipherData_ && self.depth_ == 4 && element(name, Enc, "CipherReference")) {
@@ -108,12 +116,21 @@ void XMLCALL AdobeFontObfuscation::start(void* context, const XML_Char* name, co
     }
   } else {
     if (self.depth_ == 2 && element(name, Opf, "metadata")) self.metadata_ = true;
-    if (self.metadata_ && self.depth_ == 3 && element(name, Dc, "identifier", false) && !self.hasKey_) {
-      self.identifierActive_ = true;
-      self.identifierLength_ = 0;
-      self.identifierOverflow_ = self.uuidScheme_ = false;
+    if (self.metadata_ && self.depth_ == 3 && element(name, Dc, "identifier", false)) {
+      if (!self.hasKey_) {
+        self.identifierActive_ = true;
+        self.identifierLength_ = 0;
+        self.identifierOverflow_ = self.uuidScheme_ = false;
+        for (size_t i = 0; atts[i]; i += 2)
+          if (element(atts[i], Opf, "scheme") && strcasecmp(atts[i + 1], "uuid") == 0) self.uuidScheme_ = true;
+      }
+      self.hashFirst_ = !self.anyIdentifier_;
+      self.anyIdentifier_ = true;
+      self.hashUnique_ = false;
       for (size_t i = 0; atts[i]; i += 2)
-        if (element(atts[i], Opf, "scheme") && strcasecmp(atts[i + 1], "uuid") == 0) self.uuidScheme_ = true;
+        if (std::strcmp(atts[i], "id") == 0 && self.uniqueId_[0] && !self.uniqueHashed_ &&
+            std::strcmp(atts[i + 1], self.uniqueId_) == 0)
+          self.hashUnique_ = true;
     }
   }
 }
@@ -123,6 +140,7 @@ void XMLCALL AdobeFontObfuscation::end(void* context, const XML_Char* name) {
   if (self.fontPath_) {
     if (self.depth_ == 2 && self.encryptedData_ && element(name, Enc, "EncryptedData")) {
       self.adobeFont_ |= self.adobeMethod_ && self.matchingPath_;
+      self.idpfFont_ |= self.idpfMethod_ && self.matchingPath_;
       self.encryptedData_ = false;
     }
     if (self.depth_ == 3 && element(name, Enc, "CipherData")) self.cipherData_ = false;
@@ -132,6 +150,11 @@ void XMLCALL AdobeFontObfuscation::end(void* context, const XML_Char* name) {
       self.hasKey_ = !self.identifierOverflow_ && uuidKey(self.identifier_, self.uuidScheme_, self.key_);
       self.identifierActive_ = false;
     }
+    if (self.depth_ == 3 && (self.hashUnique_ || self.hashFirst_)) {
+      self.uniqueHashed_ |= self.hashUnique_;
+      self.firstHashed_ |= self.hashFirst_;
+      self.hashUnique_ = self.hashFirst_ = false;
+    }
     if (self.depth_ == 2 && element(name, Opf, "metadata")) self.metadata_ = false;
   }
   --self.depth_;
@@ -139,10 +162,14 @@ void XMLCALL AdobeFontObfuscation::end(void* context, const XML_Char* name) {
 
 void XMLCALL AdobeFontObfuscation::text(void* context, const XML_Char* data, int size) {
   auto& self = *static_cast<AdobeFontObfuscation*>(context);
-  if (!self.identifierActive_ || self.depth_ != 3) return;
+  if (self.depth_ != 3 || !(self.identifierActive_ || self.hashUnique_ || self.hashFirst_)) return;
   for (int i = 0; i < size; ++i) {
     const char c = data[i];
+    // Both methods drop white space (IDPF: U+0020, U+0009, U+000D and U+000A).
     if (c == ' ' || c == '\t' || c == '\n' || c == '\r') continue;
+    if (self.hashUnique_) self.uniqueHash_.update(static_cast<uint8_t>(c));
+    if (self.hashFirst_) self.firstHash_.update(static_cast<uint8_t>(c));
+    if (!self.identifierActive_) continue;
     if (self.identifierLength_ < sizeof(self.identifier_) - 1)
       self.identifier_[self.identifierLength_++] = c;
     else
@@ -150,12 +177,23 @@ void XMLCALL AdobeFontObfuscation::text(void* context, const XML_Char* data, int
   }
 }
 
-size_t AdobeFontStream::write(const uint8_t* data, size_t size) {
+Sha1::Digest AdobeFontObfuscation::idpfKey() const {
+  Sha1 hash = uniqueHashed_ ? uniqueHash_ : firstHash_;
+  return hash.finish();
+}
+
+ObfuscatedFontStream::ObfuscatedFontStream(Print& output, const uint8_t* key, const size_t keyLength,
+                                           const size_t prefix)
+    : output_(output), keyLength_(std::min(keyLength, sizeof(key_))), prefix_(prefix) {
+  std::memcpy(key_, key, keyLength_);
+}
+
+size_t ObfuscatedFontStream::write(const uint8_t* data, size_t size) {
   size_t written = 0;
   uint8_t buffer[128];
-  while (written < size && offset_ < 1024) {
-    const size_t count = std::min({size - written, sizeof(buffer), 1024 - offset_});
-    for (size_t i = 0; i < count; ++i) buffer[i] = data[written + i] ^ key_[(offset_ + i) % key_.size()];
+  while (written < size && offset_ < prefix_) {
+    const size_t count = std::min({size - written, sizeof(buffer), prefix_ - offset_});
+    for (size_t i = 0; i < count; ++i) buffer[i] = data[written + i] ^ key_[(offset_ + i) % keyLength_];
     const size_t accepted = output_.write(buffer, count);
     written += accepted;
     offset_ += accepted;

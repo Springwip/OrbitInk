@@ -11,7 +11,7 @@ target_include_directories(AdobeFontObfuscationTest PRIVATE
   ${REPO_ROOT}/lib/Epub/Epub/parsers ${REPO_ROOT}/lib/XmlParserUtils
   ${REPO_ROOT}/lib/Utf8 ${REPO_ROOT}/lib/ScalableFont
   ${ADOBE_SDK}/include ${ADOBE_SDK}/third_party/freetype/include ${ADOBE_SDK}/third_party/stb)
-target_compile_definitions(AdobeFontObfuscationTest PRIVATE FREEINK_FONT_ENABLE_CFF=1
+target_compile_definitions(AdobeFontObfuscationTest PRIVATE REPO_ROOT_DIR="${REPO_ROOT}" FREEINK_FONT_ENABLE_CFF=1
   FREEINK_FONT_ENABLE_AUTOHINT=1 FREEINK_FONT_ENABLE_NATIVE_HINTING=1 FREEINK_FONT_ENABLE_MONOCHROME=1)
 target_compile_options(AdobeFontObfuscationTest PRIVATE -fsanitize=address,undefined -fno-omit-frame-pointer)
 target_link_options(AdobeFontObfuscationTest PRIVATE -fsanitize=address,undefined)
