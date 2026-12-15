@@ -1,0 +1,51 @@
+Subject: [PATCH 6/8] ExFatFile: remove an entry without freeing, or entry first
+
+OrbitInk (beta.3, /.orbitink/ migration).
+
+removeEntryOnly(): a directory rename in SdFat creates the new entry
+before it marks the old one deleted, so a power cut in between can
+leave two entries that share one first cluster. remove() and rmdir() on
+the stale entry would free the clusters the surviving entry uses. This
+marks only the entry (and its long-name or exFAT secondary entries)
+deleted. The caller must have checked that another entry owns the
+clusters.
+
+removeEntryFirst(): remove() and rmdir() free the clusters before they
+mark the entry deleted (patch 0003 made the FAT reach the card first),
+so a cut between the two writes leaves an entry pointing at free
+clusters. This writes the deleted entry first, then frees: a cut can
+only leak clusters, which a card check reclaims.
+
+---
+--- a/src/ExFatLib/ExFatFile.h
++++ b/src/ExFatLib/ExFatFile.h
+@@ -647,6 +647,29 @@ class ExFatFile {
+    * If an error occurs, read() returns -1.
+    */
+   int read(void* buf, size_t count);
++  /** Erase this directory entry without freeing its clusters (OrbitInk).
++   *
++   * Only for an entry that shares its first cluster with another entry,
++   * as an interrupted directory rename can leave: remove() or rmdir()
++   * would free the clusters the surviving entry still uses. The entry
++   * and its long-name or secondary entries are marked deleted; the data
++   * stays allocated.
++   *
++   * \return true for success or false for failure.
++   */
++  bool removeEntryOnly();
++  /** Remove a file or an empty directory, the entry first (OrbitInk).
++   *
++   * remove() and rmdir() free the clusters before they mark the entry
++   * deleted: a power cut between the two writes leaves an entry that
++   * points at free clusters, which the next allocation hands to another
++   * file. Here the entry is marked deleted and written first, then the
++   * clusters are freed: a cut in between only leaks clusters, which a
++   * card check reclaims. The caller checks that a directory is empty.
++   *
++   * \return true for success or false for failure.
++   */
++  bool removeEntryFirst();
+   /** Remove a file.
+    *
+    * The directory entry and all data for the file are deleted.

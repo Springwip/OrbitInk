@@ -1,0 +1,52 @@
+Subject: [PATCH 9/9] ExFatFile: list an entry set only once its name is there
+
+OrbitInk (beta.3, /.orbitink/ migration; found by the host SdFat cut
+test). openNext() returned a file as soon as it read the stream entry.
+A power cut while SdFat writes or removes an entry set that spans two
+directory sectors can leave the file and stream entries without the
+name entries. That nameless entry was listed, pointing at the clusters
+of a real file or folder: deleting it would free them. A set is now
+listed only after its name entries; lookups by name already required
+them.
+
+---
+--- a/src/ExFatLib/ExFatFile.cpp
++++ b/src/ExFatLib/ExFatFile.cpp
+@@ -284,6 +284,7 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+   uint8_t buf[FS_DIR_SIZE];
+   uint8_t freeCount = 0;
+   uint8_t freeNeed = 3;
++  uint8_t nameEntries = 0;
+   bool inSet = false;
+ 
+   // error if already open, no access mode, or no directory.
+@@ -369,7 +370,15 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+       m_firstCluster = getLe32(dirStream->firstCluster);
+       m_dataLength = getLe64(dirStream->dataLength);
+       if (!fname) {
+-        goto found;
++        // OrbitInk: list a set only once its name entries are there. A power
++        // cut while SdFat writes or removes a set across two sectors can
++        // leave the file and stream entries without the name; listed, that
++        // nameless entry shares the clusters of a real file or folder.
++        nameEntries = (dirStream->nameLength + 14) / 15;
++        if (nameEntries == 0) {
++          inSet = false;
++        }
++        continue;
+       }
+       fname->reset();
+       if (fname->nameLength != dirStream->nameLength ||
+@@ -377,6 +386,12 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+         inSet = false;
+       }
+     } else if (buf[0] == EXFAT_TYPE_NAME) {
++      if (!fname) {
++        if (nameEntries && --nameEntries == 0) {
++          goto found;
++        }
++        continue;
++      }
+       dirName = reinterpret_cast<DirName_t*>(buf);
+       if (!cmpName(dirName, fname)) {
+         inSet = false;

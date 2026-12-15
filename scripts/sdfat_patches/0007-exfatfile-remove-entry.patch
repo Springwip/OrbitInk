@@ -1,0 +1,61 @@
+Subject: [PATCH 7/8] ExFatFile: remove an entry without freeing, or entry first
+
+OrbitInk (beta.3, /.orbitink/ migration).
+
+removeEntryOnly(): a directory rename in SdFat creates the new entry
+before it marks the old one deleted, so a power cut in between can
+leave two entries that share one first cluster. remove() and rmdir() on
+the stale entry would free the clusters the surviving entry uses. This
+marks only the entry (and its long-name or exFAT secondary entries)
+deleted. The caller must have checked that another entry owns the
+clusters.
+
+removeEntryFirst(): remove() and rmdir() free the clusters before they
+mark the entry deleted (patch 0003 made the FAT reach the card first),
+so a cut between the two writes leaves an entry pointing at free
+clusters. This writes the deleted entry first, then frees: a cut can
+only leak clusters, which a card check reclaims.
+
+---
+--- a/src/ExFatLib/ExFatFileWrite.cpp
++++ b/src/ExFatLib/ExFatFileWrite.cpp
+@@ -249,6 +249,39 @@ fail:
+   return false;
+ }
+ //------------------------------------------------------------------------------
++// OrbitInk: see ExFatFile.h.
++bool ExFatFile::removeEntryOnly() {
++  const Cluster_t first = m_firstCluster;
++  const uint8_t flags = m_flags;
++  m_firstCluster = 0;  // remove() frees nothing when there is no first cluster
++  m_flags |= FILE_FLAG_WRITE;
++  if (remove()) {
++    return true;
++  }
++  m_firstCluster = first;
++  m_flags = flags;
++  return false;
++}
++//------------------------------------------------------------------------------
++bool ExFatFile::removeEntryFirst() {
++  const Cluster_t first = m_firstCluster;
++  const bool contiguous = isContiguous();
++  const uint64_t length = m_dataLength;
++  ExFatVolume* vol = m_vol;
++  if (!removeEntryOnly()) {
++    return false;
++  }
++  // The entry set is gone on the card: a cut from here on only leaks clusters.
++  if (!first) {
++    return true;
++  }
++  if (contiguous) {
++    const uint32_t nc = 1 + ((length - 1) >> vol->bytesPerClusterShift());
++    return vol->bitmapModify(first, nc, 0) && vol->cacheSync();
++  }
++  return vol->freeChain(first) && vol->cacheSync();
++}
++//------------------------------------------------------------------------------
+ bool ExFatFile::remove() {
+   uint8_t* cache;
+   if (!isWritable()) {

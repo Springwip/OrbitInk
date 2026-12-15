@@ -1,0 +1,51 @@
+Subject: [PATCH 8/8] FsBaseFile: remove an entry without freeing, or entry first
+
+OrbitInk (beta.3, /.orbitink/ migration).
+
+removeEntryOnly(): a directory rename in SdFat creates the new entry
+before it marks the old one deleted, so a power cut in between can
+leave two entries that share one first cluster. remove() and rmdir() on
+the stale entry would free the clusters the surviving entry uses. This
+marks only the entry (and its long-name or exFAT secondary entries)
+deleted. The caller must have checked that another entry owns the
+clusters.
+
+removeEntryFirst(): remove() and rmdir() free the clusters before they
+mark the entry deleted (patch 0003 made the FAT reach the card first),
+so a cut between the two writes leaves an entry pointing at free
+clusters. This writes the deleted entry first, then frees: a cut can
+only leak clusters, which a card check reclaims.
+
+---
+--- a/src/FsLib/FsFile.h
++++ b/src/FsLib/FsFile.h
+@@ -707,6 +707,29 @@ class FsBaseFile {
+            : m_xFile ? m_xFile->read(buf, count)
+                      : -1;
+   }
++  /** Erase this directory entry without freeing its clusters (OrbitInk).
++   *
++   * See FatFile::removeEntryOnly(): only for an entry that shares its
++   * first cluster with another entry.
++   *
++   * \return true for success or false for failure.
++   */
++  bool removeEntryOnly() {
++    return m_fFile   ? m_fFile->removeEntryOnly()
++           : m_xFile ? m_xFile->removeEntryOnly()
++                     : false;
++  }
++  /** Remove a file or an empty directory, the entry first (OrbitInk).
++   *
++   * See FatFile::removeEntryFirst(): a power cut can only leak clusters.
++   *
++   * \return true for success or false for failure.
++   */
++  bool removeEntryFirst() {
++    return m_fFile   ? m_fFile->removeEntryFirst()
++           : m_xFile ? m_xFile->removeEntryFirst()
++                     : false;
++  }
+   /** Remove a file.
+    *
+    * The directory entry and all data for the file are deleted.

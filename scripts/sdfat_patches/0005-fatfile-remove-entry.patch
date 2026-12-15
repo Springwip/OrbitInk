@@ -1,0 +1,73 @@
+Subject: [PATCH 5/8] FatFile: remove an entry without freeing, or entry first; find a name after an orphaned long-name part
+
+OrbitInk (beta.3, /.orbitink/ migration).
+
+removeEntryOnly() and removeEntryFirst(): see patch 0004.
+
+Lookup: remove() marks the short entry deleted before its long-name
+parts, so a power cut can leave an orphaned long-name part. When the
+same name is created again right after it, open() took the orphan as
+the start of the name, met the new sequence as a mismatch, dropped it
+and never found the file or folder (found on the host SdFat cut test:
+/.orbitink became unreachable after a cut revert). A broken sequence
+now lets the current entry start a new one; valid sequences are read
+exactly as before.
+
+---
+--- a/src/FatLib/FatFileLFN.cpp
++++ b/src/FatLib/FatFileLFN.cpp
+@@ -324,6 +324,11 @@ bool FatFile::open(FatFile* dirFile, FatLfn_t* fname, oflag_t oflag) {
+       lfnOrd = 0;
+     } else if (isFatLongName(dir)) {
+       ldir = reinterpret_cast<DirLfn_t*>(dir);
++      // OrbitInk: a broken sequence (an orphaned long-name part a cut remove()
++      // left) must not hide the next entry: it may start a new sequence.
++      if (lfnOrd && (ldir->order != order - 1 || checksum != ldir->checksum)) {
++        lfnOrd = 0;
++      }
+       if (!lfnOrd) {
+         order = ldir->order & 0X1F;
+         if (order != nameOrd ||
+@@ -332,9 +337,8 @@ bool FatFile::open(FatFile* dirFile, FatLfn_t* fname, oflag_t oflag) {
+         }
+         lfnOrd = nameOrd;
+         checksum = ldir->checksum;
+-      } else if (ldir->order != --order || checksum != ldir->checksum) {
+-        lfnOrd = 0;
+-        continue;
++      } else {
++        --order;
+       }
+       if (order == 1) {
+         if (!dirFile->cmpName(curIndex + 1, fname, lfnOrd)) {
+@@ -505,6 +509,30 @@ fail:
+   return false;
+ }
+ //------------------------------------------------------------------------------
++// OrbitInk: see FatFile.h.
++bool FatFile::removeEntryOnly() {
++  const Cluster_t first = m_firstCluster;
++  const uint8_t flags = m_flags;
++  m_firstCluster = 0;  // remove() frees no chain when there is none
++  m_flags |= FILE_FLAG_WRITE;
++  if (remove()) {
++    return true;
++  }
++  m_firstCluster = first;
++  m_flags = flags;
++  return false;
++}
++//------------------------------------------------------------------------------
++bool FatFile::removeEntryFirst() {
++  const Cluster_t first = m_firstCluster;
++  FatVolume* vol = m_vol;
++  if (!removeEntryOnly()) {
++    return false;
++  }
++  // The entry is gone on the card: a cut from here on only leaks clusters.
++  return !first || (vol->freeChain(first) && vol->cacheSync());
++}
++//------------------------------------------------------------------------------
+ bool FatFile::remove() {
+   bool last;
+   uint8_t checksum;

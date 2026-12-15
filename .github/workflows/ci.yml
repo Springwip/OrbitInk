@@ -460,6 +460,14 @@ jobs:
           pio pkg install --storage-dir "$RUNNER_TEMP/sdfat" --library "greiman/SdFat@2.3.1"
           python3 test/scripts/test_sdfat_patches.py "$RUNNER_TEMP/sdfat/SdFat"
 
+      - name: Cut the /.orbitink/ migration after every sector write (real SdFat, FAT32 and exFAT)
+        # lib/StorageMigration on the patched SdFat built for the host, over images made by
+        # mkfs.fat / mkfs.exfat and checked by fsck after each recovered cut (plan lot B).
+        # Reuses the unpatched SdFat of the previous step.
+        run: |
+          sudo apt-get install -y dosfstools exfatprogs
+          python3 test/scripts/test_storage_migration_sdfat.py "$RUNNER_TEMP/sdfat/SdFat"
+
       - name: Test the A4-patched FreeInk SDK display
         # The SDK's own bus and A4 driver host tests, on a clean SDK export with the
         # patches [eego_a4_base] applies at build time (0003: bounded BUSY waits).

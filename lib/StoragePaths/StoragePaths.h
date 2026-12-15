@@ -20,3 +20,18 @@
 #define ORBITINK_EXTRA_DIR "/.crossink"
 // Reading statistics backups made from Settings.
 #define ORBITINK_STATS_BACKUP_DIR "/.crossink-stats-backup"
+
+// The /.orbitink/ migration (lib/StorageMigration) names both layouts explicitly: the
+// folders an older firmware uses, and the single folder OrbitInk moves them into. Only the
+// migration may use these; everything else goes through the macros above.
+#define ORBITINK_LEGACY_DATA_DIR "/.crosspoint"
+#define ORBITINK_LEGACY_EXTRA_DIR "/.crossink"
+#define ORBITINK_LEGACY_STATS_BACKUP_DIR "/.crossink-stats-backup"
+#define ORBITINK_MIGRATED_DATA_DIR "/.orbitink"
+// Inside ORBITINK_MIGRATED_DATA_DIR: the migration journal, the statistics backups and the
+// archives of an older firmware's independent data folder.
+#define ORBITINK_MIGRATION_JOURNAL "migration.txt"
+#define ORBITINK_MIGRATED_STATS_BACKUP_NAME "stats-backup"
+#define ORBITINK_LEGACY_ARCHIVE_DIR "legacy"
+// Beside it at the root: an incomplete /.orbitink found without a journal is set aside here.
+#define ORBITINK_PARTIAL_DIR_PREFIX "/.orbitink-partial-"
