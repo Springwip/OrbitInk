@@ -318,6 +318,10 @@ class AdminClient:
         result = json.loads(body)["results"][0]
         assert result["status"] == "saved", f"the web reader's save was not stored: {result}"
 
+    def web_progress(self, file_id: int) -> dict:
+        """The position BookOrbit's web reader and iOS app open the book at (percentage 0-100)."""
+        return request_json("GET", self.api(f"/books/files/{file_id}/progress"), self._headers(), ok=(200,))
+
     def reset_progress(self, file_id: int) -> None:
         """Clear the file's reading progress, as BookOrbit's own interface does. Until a
         device has pushed the start position, the server serves devices the start of the

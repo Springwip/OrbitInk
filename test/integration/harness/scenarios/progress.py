@@ -347,3 +347,46 @@ def scenario_progress_put_ignores_client_clock() -> None:
         assert int(served.get("timestamp", 0)) < now + 300, f"the server served the device's date: {served}"
     finally:
         peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
+def scenario_progress_after_reader_rename() -> None:
+    """Beta.3 n° 29 renames readers that still send the old default name ("Crossink EEGO
+    A4" becomes "OrbitInk EEGO A4"); the device id stays. A book synced under the old name
+    must never get that position back once the reader syncs under the new one: not on
+    the reader, not on KOReader, not in BookOrbit's web reader or iOS app (L1 NAME-1).
+    The old position is further on, so serving it by mistake would show."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][5]
+    book_hash = seeded["hash"]
+    stamp = int(time.time())
+    reader = device(manifest, f"crossink-rename-{stamp}", auth=True)
+    koreader = device(manifest, f"koreader-rename-{stamp}", auth=True)
+    koreader.device_model = "KOReader"
+    admin, file_id = web_session(manifest, seeded)
+
+    def served(percentage: float, name: str) -> None:
+        for client in (reader, koreader):
+            got = client.get_progress(book_hash)
+            assert float(got.get("percentage", 0)) == percentage and got.get("device") == name, \
+                f"{client.device_model} was served {got}, expected {percentage} from {name}"
+        web = admin.web_progress(file_id)
+        assert abs(float(web.get("percentage", 0)) - percentage * 100) < 0.01, \
+            f"the web reader and iOS app open at {web.get('percentage')}%, expected {percentage * 100}%"
+
+    try:
+        reader.device_model = "Crossink EEGO A4"
+        reader.put_progress(book_hash, "/body/DocFragment[9]/body/p[1]/text().0", 0.60)
+        served(0.60, "Crossink EEGO A4")
+        time.sleep(1.1)  # the server dates positions to the second
+        reader.device_model = "OrbitInk EEGO A4"
+        reader.put_progress(book_hash, "/body/DocFragment[3]/body/p[1]/text().0", 0.20)
+        served(0.20, "OrbitInk EEGO A4")
+        time.sleep(1.1)
+        koreader.put_progress(book_hash, "/body/DocFragment[4]/body/p[1]/text().0", 0.30)
+        served(0.30, "KOReader")
+        time.sleep(1.1)
+        reader.put_progress(book_hash, "/body/DocFragment[5]/body/p[1]/text().0", 0.35)
+        served(0.35, "OrbitInk EEGO A4")
+    finally:
+        device(manifest, manifest["peer_device_id"], auth=True).put_progress(
+            book_hash, seeded["progress"], seeded["percentage"])

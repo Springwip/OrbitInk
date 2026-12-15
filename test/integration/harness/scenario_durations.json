@@ -57,6 +57,7 @@
  "home_theme_refresh": 20,
  "library_empty_series_tab": 25,
  "outdated_copy_holds_changes": 8,
+ "progress_after_reader_rename": 5,
  "progress_put_ignores_client_clock": 0,
  "removed_theme_boots_orbitink": 55,
  "sleep_sync_after_web_open": 15,
