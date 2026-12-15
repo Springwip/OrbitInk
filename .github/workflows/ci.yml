@@ -94,7 +94,7 @@ jobs:
       - uses: $/.github/actions/setup-platformio
         with:
           cache-scope: ${{ matrix.environment }}
-          # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer (as in metalio.yml).
+          # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer.
           core-version: ${{ matrix.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
 
       - name: Verify EEGO A4 build and release contracts
@@ -105,9 +105,11 @@ jobs:
           python3 scripts/test_ui_handler_capacity.py
 
       - name: Build ${{ matrix.environment }} firmware
+        # Every runner core: a parallel build gives the same firmware as -j1 (same size and ELF
+        # sections, only the build timestamps differ), in less than half the time.
         run: |
           set -euo pipefail
-          pio run -j1 -e ${{ matrix.environment }} | tee pio-${{ matrix.environment }}.log
+          pio run -j"$(nproc)" -e ${{ matrix.environment }} | tee pio-${{ matrix.environment }}.log
 
       - name: Extract firmware stats
         run: |
@@ -116,6 +118,47 @@ jobs:
             echo "## ${{ matrix.environment }} firmware build stats"
             grep -E "RAM:\s|Flash:\s" pio-${{ matrix.environment }}.log | while read -r line; do echo "- ${line}"; done
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Collect the Metalio test firmware
+        # The only Metalio firmware build of a push (metalio.yml keeps the gallery).
+        if: matrix.environment == 'metalio_eink4plus'
+        id: collect
+        run: |
+          set -euo pipefail
+          build=".pio/build/${{ matrix.environment }}"
+          source=$(find "$build" -maxdepth 1 -name 'firmware-*.bin' ! -name '*.factory.bin' | head -n1)
+          if [ -z "$source" ]; then source="$build/firmware.bin"; fi
+          short_sha=$(git rev-parse --short HEAD)
+          name="orbitink-${{ matrix.environment }}-test-${short_sha}"
+          mkdir -p out
+          cp "$source" "out/${name}.bin"
+          # Bootloader, partition table and app in one image, for the first install by cable.
+          cp "$build/firmware.factory.bin" "out/${name}.factory.bin"
+          # The ESP32-S31 boots from 0x2000 (its first two sectors are reserved) and the factory
+          # image is written at 0x0, so its bootloader (magic 0xE9), partition table (0xAA50) and
+          # app must sit at 0x2000, 0x8000 and 0x10000.
+          python3 - "$build/firmware.factory.bin" <<'EOF'
+          import sys
+          image = open(sys.argv[1], "rb").read()
+          checks = {"bootloader": (0x2000, b"\xe9"), "partition table": (0x8000, b"\xaa\x50"), "app": (0x10000, b"\xe9")}
+          for label, (offset, magic) in checks.items():
+              if image[offset:offset + len(magic)] != magic:
+                  sys.exit(f"factory image: no {label} at {offset:#x}")
+          if image[:0x2000].strip(b"\xff"):
+              sys.exit("factory image: the reserved sectors before 0x2000 are not empty")
+          print("factory image layout ok: bootloader 0x2000, partitions 0x8000, app 0x10000")
+          EOF
+          echo "name=${name}" >> "$GITHUB_OUTPUT"
+          echo "Test build. Not validated on hardware unless the test report says so." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the Metalio test firmware
+        if: matrix.environment == 'metalio_eink4plus'
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ steps.collect.outputs.name }}
+          path: out/${{ steps.collect.outputs.name }}*.bin
+          if-no-files-found: error
+          retention-days: 30
 
   integration:
     name: BookOrbit integration

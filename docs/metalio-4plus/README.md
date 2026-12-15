@@ -22,4 +22,4 @@ python3 scripts/simulator_gallery.py
 
 Le premier environnement construit le firmware expérimental (Arduino-ESP32 4.0 / ESP-IDF 6.1), le second le simulateur 1216 × 684. Les captures sont dans `.pio/gallery/`.
 
-Le workflow [Metalio](../../.github/workflows/metalio.yml) construit les binaires et la galerie sur `develop`. Ce sont des builds de test, sans jeton OTA intégré. L'A4 conserve son propre build.
+Le workflow [CI](../../.github/workflows/ci.yml) construit les binaires (artefact du job `build (metalio_eink4plus)`) et le workflow [Metalio](../../.github/workflows/metalio.yml) la galerie sur `develop`. Ce sont des builds de test, sans jeton OTA intégré. L'A4 conserve son propre build.

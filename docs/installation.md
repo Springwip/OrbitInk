@@ -10,7 +10,7 @@ nav_order: 2
 | Device | Firmware file | Status |
 | --- | --- | --- |
 | EEGO Reader A4 | `orbitink-eego_a4-v<version>.bin` | Supported |
-| Metalio E-Ink 4 Plus | Test builds from the **Metalio 4 Plus build and gallery** workflow on `develop`; not in releases yet | In development, not validated on hardware |
+| Metalio E-Ink 4 Plus | Test builds from the **CI (build)** workflow (`build (metalio_eink4plus)` job artifact); not in releases yet | In development, not validated on hardware |
 
 Use only an image built for your exact device. Every OrbitInk image carries a board tag,
 and the reader refuses to install an image tagged for another board.

@@ -1,9 +1,9 @@
-name: Metalio 4 Plus build and gallery
+name: Metalio 4 Plus gallery
 
-# Builds the Metalio E-Ink 4 Plus firmware, checks its factory image layout (ESP32-S31
-# bootloader at 0x2000) and renders the screen gallery from the simulator (the real
-# renderer at 1216x684). Formerly "Beta build" on the beta branch; the EEGO A4 is built
-# by ci.yml. The images are test builds: nothing is released from here.
+# Renders the Metalio E-Ink 4 Plus screen gallery from the simulator (the real renderer at
+# 1216x684) and runs the simulator checks on that screen. The Metalio firmware itself, with
+# the check of its factory image layout (ESP32-S31 bootloader at 0x2000), is built once per
+# push by ci.yml. Nothing is released from here.
 on:
   push:
     branches: [develop]
@@ -17,73 +17,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  firmware:
-    name: Firmware ${{ matrix.environment }}
-    runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        environment: [metalio_eink4plus]
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          submodules: recursive
-
-      - uses: ./.github/actions/setup-platformio
-        with:
-          cache-scope: metalio-${{ matrix.environment }}
-          core-version: ${{ matrix.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
-
-      - name: Build ${{ matrix.environment }}
-        run: |
-          set -euo pipefail
-          pio run -j1 -e "${{ matrix.environment }}" | tee pio.log
-
-      - name: Collect firmware
-        id: collect
-        run: |
-          set -euo pipefail
-          build=".pio/build/${{ matrix.environment }}"
-          source=$(find "$build" -maxdepth 1 -name 'firmware-*.bin' ! -name '*.factory.bin' | head -n1)
-          if [ -z "$source" ]; then source="$build/firmware.bin"; fi
-          short_sha=$(git rev-parse --short HEAD)
-          name="orbitink-${{ matrix.environment }}-test-${short_sha}"
-          mkdir -p out
-          cp "$source" "out/${name}.bin"
-          # Bootloader, partition table and app in one image, for the first install by cable.
-          if [ -f "$build/firmware.factory.bin" ]; then cp "$build/firmware.factory.bin" "out/${name}.factory.bin"; fi
-          # The ESP32-S31 boots from 0x2000 (its first two sectors are reserved) and the factory
-          # image is written at 0x0, so its bootloader (magic 0xE9), partition table (0xAA50) and
-          # app must sit at 0x2000, 0x8000 and 0x10000.
-          if [ "${{ matrix.environment }}" = "metalio_eink4plus" ]; then
-            python3 - "$build/firmware.factory.bin" <<'EOF'
-          import sys
-          image = open(sys.argv[1], "rb").read()
-          checks = {"bootloader": (0x2000, b"\xe9"), "partition table": (0x8000, b"\xaa\x50"), "app": (0x10000, b"\xe9")}
-          for label, (offset, magic) in checks.items():
-              if image[offset:offset + len(magic)] != magic:
-                  sys.exit(f"factory image: no {label} at {offset:#x}")
-          if image[:0x2000].strip(b"\xff"):
-              sys.exit("factory image: the reserved sectors before 0x2000 are not empty")
-          print("factory image layout ok: bootloader 0x2000, partitions 0x8000, app 0x10000")
-          EOF
-          fi
-          echo "name=${name}" >> "$GITHUB_OUTPUT"
-          {
-            echo "## ${{ matrix.environment }} @ ${short_sha}"
-            grep -E "RAM:\s|Flash:\s" pio.log | while read -r line; do echo "- ${line}"; done
-            echo
-            echo "Test build. Not validated on hardware unless the test report says so."
-          } >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload firmware
-        uses: actions/upload-artifact@v7
-        with:
-          name: ${{ steps.collect.outputs.name }}
-          path: out/${{ steps.collect.outputs.name }}*.bin
-          if-no-files-found: error
-          retention-days: 30
-
   gallery:
     name: Metalio 4 Plus screen gallery
     runs-on: ubuntu-latest
