@@ -18,6 +18,12 @@ class HalClock {
   mutable bool _hasCachedDate = false;
   mutable unsigned long _lastPollMs = 0;
   bool _lastChipWriteOk = false;
+  bool _chipSyncedThisBoot = false;
+  struct NtpHooks {
+    bool (*now)(uint32_t& epochSeconds) = nullptr;
+    void (*synced)(uint32_t epochBeforeSync, uint32_t requestMs) = nullptr;
+  } _ntpHooks;
+  unsigned long _lastChipSyncMs = 0;
 
   static constexpr unsigned long CLOCK_POLL_MS = 10000;  // 10 seconds
 
@@ -107,6 +113,21 @@ class HalClock {
 
   // Sets the system clock from NTP and writes it to the DS3231. Requires the RTC.
   bool syncFromNTP();
+
+  // WallClock's era bookkeeping (main.cpp passes WallClock::now and ::markNtpSynced): every
+  // NTP sync then feeds the correction, with the request time taken out. Hooks keep the
+  // HAL free of an app library (a direct include broke the eego_a4 dependency scan).
+  void setNtpHooks(bool (*now)(uint32_t&), void (*synced)(uint32_t, uint32_t)) {
+    _ntpHooks.now = now;
+    _ntpHooks.synced = synced;
+  }
+
+  // True when the RTC chip is present and NTP set it less than maxAgeMs ago in this boot.
+  // Book syncs then keep the chip's time instead of spending 2-3 s of Wi-Fi on NTP again
+  // (EEGO A4 log 15/12: a new NTP 30 s after the previous one). Same boot means the same
+  // power era, so WallClock's correction for queued events is already measured.
+  bool chipSyncedWithin(unsigned long maxAgeMs) const;
+  static constexpr unsigned long NTP_REFRESH_MS = 6UL * 60UL * 60UL * 1000UL;  // 6 hours
 
   // Writes the system clock, just set by NTP, to the chip, and logs how far off the chip
   // was: the field measure of the chip's own drift. False without a chip or a set clock.

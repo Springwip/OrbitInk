@@ -1798,6 +1798,7 @@ void setup() {
   halTiltSensor.begin();
   halClock.begin();
 #ifndef SIMULATOR
+  halClock.setNtpHooks(&WallClock::now, &WallClock::markNtpSynced);
   // Convert the RTC's UTC calendar without depending on the display timezone.
   uint16_t rtcYear;
   uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;

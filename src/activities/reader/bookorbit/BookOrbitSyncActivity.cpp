@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <cassert>
 #include <ctime>
+#include <iterator>
 
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDeviceScan.h"
@@ -59,6 +60,11 @@ namespace {
 // used to carry hand-rolled copies of that discipline.
 void syncTimeWithNTP() {
 #ifndef SIMULATOR
+  // The chip keeps time to the second: a sync shortly after the previous one skips NTP.
+  if (halClock.chipSyncedWithin(HalClock::NTP_REFRESH_MS)) {
+    LOG_INF("CLK", "NTP skipped: the RTC chip was set from NTP less than 6 h ago");
+    return;
+  }
   // Write the RTC chip too: every boot adopts the later of the system clock and the chip
   // (trustedtime::adopt), so a chip left fast pulled the clock ahead again after each sync
   // that set only the system clock (EEGO A4: -545 s, then -481 s, 2026-12-11).
@@ -413,7 +419,9 @@ void BookOrbitSyncActivity::onWifiSelectionComplete(const bool success) {
   uint32_t epochBeforeNtp = 0;
   WallClock::now(epochBeforeNtp);
   syncTimeWithNTP();
-  WallClock::markNtpSynced(epochBeforeNtp);
+#ifdef SIMULATOR
+  WallClock::markNtpSynced(epochBeforeNtp);  // on the device, HalClock marks each sync itself
+#endif
   if (stopIfWoken()) return;
 
   setStatus(tr(STR_CALC_HASH));
@@ -616,7 +624,11 @@ void BookOrbitSyncActivity::resolveRemoteProgress() {
   const BookOrbitSmartSync::Position remote{remotePosition.spineIndex, remotePosition.pageNumber,
                                             remotePosition.totalPages};
 
-  if ((smartSyncEnabled() || sleepSync) && decideAutomatically(local, remote)) return;
+  if (smartSyncEnabled() || sleepSync) {
+    if (decideAutomatically(local, remote)) return;
+  } else {
+    LOG_INF("BookOrbit", "Progress decision: ask (automatic sync off)");
+  }
 
   if (sleepSync) {
     // Nobody is there to answer the choice screen; the next manual sync asks it.
@@ -643,7 +655,18 @@ bool BookOrbitSyncActivity::decideAutomatically(const BookOrbitSmartSync::Positi
           local.spineIndex, local.pageNumber, remote.spineIndex, remote.pageNumber, remote.pageCount,
           (long long)remoteProgress.timestamp, (long long)lastSync.timestamp, (unsigned)lastSync.spineIndex,
           (unsigned)lastSync.pageNumber, (unsigned)lastSync.pageCount);
-  switch (BookOrbitSmartSync::decide(local, remote, remoteProgress.timestamp, lastSync)) {
+  const auto decision = BookOrbitSmartSync::decide(local, remote, remoteProgress.timestamp, lastSync);
+  static constexpr const char* DECISION_NAMES[] = {"already synced", "apply server", "upload local",
+                                                   "ask (no sync history)", "ask (conflict)"};
+  const auto decisionIndex = static_cast<size_t>(decision);
+  // Release builds log INF only: this line is what a reported conflict is analysed from.
+  LOG_INF("BookOrbit",
+          "Progress decision: %s; local spine=%d page=%d/%d (%.1f%%), server spine=%d page=%d/%d (%.1f%%), "
+          "last sync spine=%u page=%u",
+          decisionIndex < std::size(DECISION_NAMES) ? DECISION_NAMES[decisionIndex] : "?", local.spineIndex,
+          local.pageNumber, local.pageCount, localProgress.percentage * 100.0f, remote.spineIndex, remote.pageNumber,
+          remote.pageCount, remoteLocalPercent * 100.0f, (unsigned)lastSync.spineIndex, (unsigned)lastSync.pageNumber);
+  switch (decision) {
     case BookOrbitSmartSync::Decision::AlreadySynced:
       // Both sides agree; refresh the marker so the next visit still knows
       // whether the server moved in the meantime.

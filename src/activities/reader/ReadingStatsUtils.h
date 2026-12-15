@@ -73,6 +73,14 @@ uint16_t computeReadingHistoryCurrentStreak(uint32_t anchorDay, const std::array
 // The reader's shared active-page gate: a stopped timer or an entire idle span contributes nothing.
 bool readingStatsIntervalSeconds(uint32_t nowMs, uint32_t shownAtMs, uint32_t idleSeconds, uint32_t& seconds);
 
+// Seconds of one page view sent to BookOrbit (field log J2, KOReader's statistics rule so the
+// server counts the reader like the KOReader devices): a view under 5 s is skipped, a longer
+// one is rounded to the nearest second and capped at 120 s. Local statistics keep the user's
+// idle threshold (readingStatsIntervalSeconds).
+constexpr uint32_t BOOKORBIT_PAGE_MIN_SECONDS = 5;
+constexpr uint32_t BOOKORBIT_PAGE_MAX_SECONDS = 120;
+bool bookOrbitPageSeconds(uint32_t elapsedMs, uint32_t& seconds);
+
 // Validate a measured page interval against its captured local wall times.
 // Reject unavailable clocks, timezone changes, and clock corrections.
 bool isValidReadingStatsInterval(const ReadingStatsDateTime& start, const ReadingStatsDateTime& end,

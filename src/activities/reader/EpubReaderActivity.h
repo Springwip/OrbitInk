@@ -611,6 +611,8 @@ class EpubReaderActivity final : public Activity {
   void checkpointReadingStatsWhenIdle();
   void recordForwardPagePaceSample(uint32_t seconds, const char* source);
   void capturePageStatEvent(uint32_t dwellSeconds);
+  // The visible page's view as a BookOrbit event (KOReader rule, bookOrbitPageSeconds).
+  void captureCurrentPageStatEvent();
   bool getTimeLeftPaceSeconds(float& avgSeconds, const char*& source, uint16_t& sampleCount) const;
   void refreshBookPageEstimate();
   bool estimateRemainingTimeLeftPages(bool bookEstimate, float& remainingPages) const;

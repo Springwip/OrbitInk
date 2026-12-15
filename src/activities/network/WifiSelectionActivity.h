@@ -105,6 +105,7 @@ class WifiSelectionActivity final : public Activity {
 
   // True when the user stopped auto-connect and asked to see the scan result.
   bool manualNetworkListRequested = false;
+  bool emptyScanRetried = false;  // one automatic rescan per visit after an empty scan
 
   // Saved SSIDs already attempted during the current auto-connect session.
   std::vector<std::string> autoAttemptedSsids;

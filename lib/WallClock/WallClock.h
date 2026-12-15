@@ -35,10 +35,18 @@ class WallClock {
   static void checkpoint();
 
   // Record that NTP just set the system clock. `epochBeforeSync` is time(nullptr)
-  // captured immediately before the NTP sync; the difference to the corrected clock is
-  // the error the clock had accumulated, and the pair (epochBeforeSync, real time)
-  // anchors this era's correction. Also checkpoints.
-  static void markNtpSynced(uint32_t epochBeforeSync);
+  // captured immediately before the NTP sync and `requestMs` the time the request took;
+  // the corrected clock minus both is the error the clock had accumulated, and the pair
+  // (epochBeforeSync, real time) anchors this era's correction. Also checkpoints.
+  // HalClock::syncSystemTimeFromNTP() calls it on the device after every successful sync.
+  static void markNtpSynced(uint32_t epochBeforeSync, uint32_t requestMs = 0);
+
+  // The clock's error at epochBeforeSync (real minus device time, seconds): the clock read
+  // `nowAfterSync` once NTP had set it, `requestMs` after the first reading. Without the
+  // request time, the "drift" logged was the length of the request (field log J6).
+  static int64_t ntpCorrectionSeconds(uint32_t epochBeforeSync, int64_t nowAfterSync, uint32_t requestMs) {
+    return nowAfterSync - static_cast<int64_t>((requestMs + 500u) / 1000u) - static_cast<int64_t>(epochBeforeSync);
+  }
 
   // Cold-boot counter. Wraps into uint16_t storage in queue records; wrap is
   // harmless (eras only need to be distinguishable from their neighbours).

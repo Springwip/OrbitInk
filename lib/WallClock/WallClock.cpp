@@ -180,7 +180,7 @@ void WallClock::checkpoint() {
   saveState();
 }
 
-void WallClock::markNtpSynced(const uint32_t epochBeforeSync) {
+void WallClock::markNtpSynced(const uint32_t epochBeforeSync, const uint32_t requestMs) {
   const time_t now = time(nullptr);
   if (!plausible(static_cast<uint64_t>(now))) {
     LOG_ERR("CLK", "NTP sync reported but clock still implausible");
@@ -188,7 +188,7 @@ void WallClock::markNtpSynced(const uint32_t epochBeforeSync) {
   }
   // The error the clock had accumulated by `epochBeforeSync`, which this sync just wiped
   // out by setting the clock to real time.
-  const int64_t delta = static_cast<int64_t>(now) - static_cast<int64_t>(epochBeforeSync);
+  const int64_t delta = ntpCorrectionSeconds(epochBeforeSync, static_cast<int64_t>(now), requestMs);
 
   // A previous sync in this same era left the clock exact at its own instant, so the
   // error ramped from 0 there to `delta` here and same-era timestamps in between can be

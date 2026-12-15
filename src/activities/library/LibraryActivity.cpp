@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <functional>
 
 #include "CrossPointState.h"
@@ -221,6 +222,7 @@ void LibraryActivity::onExit() {
   index.close();
   filterBits.reset();
   filterRanks.reset();
+  forgetFilterCompletion();
   entryFirst.reset();
   entryLength.reset();
   entryCount = 0;
@@ -266,6 +268,7 @@ bool LibraryActivity::rebuildIndex(const bool showScanning) {
   }
   uiReady = false;
   index.close();
+  forgetFilterCompletion();  // ordinals change with the new index
   if (showScanning) drawScanScreen(tr(STR_LIBRARY_SCANNING));
   library::BuildStats stats;
   library::BuildCallbacks callbacks;
@@ -960,13 +963,46 @@ void LibraryActivity::filterRows() {
             break;
           }
           cachePath = ORBITINK_DATA_DIR "/epub_" + std::to_string(std::hash<std::string>{}(path));
+          // No cache folder at all means the book was never opened: no stats to read.
+          if (!Storage.exists(cachePath.c_str())) cachePath.clear();
         }
       }
-      if (excludedByStatus(!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted)) continue;
+      if (excludedByStatus(!cachePath.empty() && filterCompleted(ordinal, cachePath))) continue;
     }
     filterBits[row / 8] |= static_cast<uint8_t>(1u << (row % 8));
     filteredCount++;
   }
+}
+
+bool LibraryActivity::filterCompleted(const uint16_t ordinal, const std::string& cachePath) {
+  const uint16_t books = index.bookCount();
+  if (ordinal >= books) return BookReadingStats::peekCompleted(cachePath);
+  if (!completionKnown || completionCount != books) {
+    // Two bits per indexed book (2 KiB each at 16,384 books): a status filter
+    // re-run while typing a search or changing sort then reads no stats file
+    // twice in one visit. Without the memory it simply reads the card again.
+    completionKnown = makeUniqueNoThrow<uint8_t[]>((books + 7u) / 8u);
+    completionDone = makeUniqueNoThrow<uint8_t[]>((books + 7u) / 8u);
+    if (!completionKnown || !completionDone) {
+      forgetFilterCompletion();
+      return BookReadingStats::peekCompleted(cachePath);
+    }
+    memset(completionKnown.get(), 0, (books + 7u) / 8u);
+    memset(completionDone.get(), 0, (books + 7u) / 8u);
+    completionCount = books;
+  }
+  const uint8_t mask = static_cast<uint8_t>(1u << (ordinal % 8));
+  if (completionKnown[ordinal / 8] & mask) return (completionDone[ordinal / 8] & mask) != 0;
+  const bool done = BookReadingStats::peekCompleted(cachePath);
+  completionKnown[ordinal / 8] |= mask;
+  if (done) completionDone[ordinal / 8] |= mask;
+  return done;
+}
+
+void LibraryActivity::forgetFilterCompletion() {
+  completionKnown.reset();
+  completionDone.reset();
+  completionCount = 0;
 }
 
 void LibraryActivity::resetViewport() {
@@ -1018,6 +1054,7 @@ void LibraryActivity::openDialog(std::unique_ptr<Activity>&& child, ActivityResu
     uiReady = false;
     handler(result);
     finishedCache.clear();
+    forgetFilterCompletion();
     gridPercentPage = -1;
     requestUpdate();
   });
@@ -1204,6 +1241,7 @@ void LibraryActivity::onEmptyEvent(const fui::ActionEvent& event, void* user) {
       if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library status filter");
     }
     self->finishedCache.clear();
+    self->forgetFilterCompletion();
     self->applyFilter();
     self->resetViewport();
     self->requestUpdate();

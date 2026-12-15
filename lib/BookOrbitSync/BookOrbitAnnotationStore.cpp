@@ -43,7 +43,7 @@ bool readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookO
   out.clear();
 
   FsFile f;
-  if (!Storage.openFileForRead("BOA", path, f)) return false;
+  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("BOA", path, f)) return false;  // none yet: quiet
 
   char magic[sizeof(STORE_MAGIC)] = {};
   if (f.read(magic, sizeof(magic)) != static_cast<int>(sizeof(magic)) ||

@@ -20,21 +20,35 @@ constexpr char QUEUE_MAGIC[4] = {'B', 'O', 'Q', '1'};
 
 std::string queuePath(const std::string& bookCachePath) { return bookCachePath + QUEUE_FILENAME; }
 
-// The DS3231 is synced in UTC (see HalClock); only present on the X3.
+// The RTC chip (DS3231 on the X3, PCF8563 on the EEGO A4) is kept in UTC (see HalClock).
+// Read uncached and to the second: getDateTime() only has minutes and a 10 s cache, which
+// stamped every page of a minute with the same start, up to 69 s early (field log J1).
 bool rtcUtcEpoch(uint32_t& outEpochSeconds) {
+  if (!halClock.isAvailable()) {
+    return false;  // no chip: the caller falls back to the (correctable) system clock
+  }
   uint16_t year = 0;
   uint8_t month = 0;
   uint8_t day = 0;
   uint8_t hour = 0;
   uint8_t minute = 0;
+  uint8_t second = 0;
+#ifdef SIMULATOR
+  // The simulator package's HalClock has no getReadingDateTime().
   if (!halClock.getDateTime(year, month, day, hour, minute)) {
     return false;
   }
-  if (year < 2020 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31) {
+#else
+  if (!halClock.getReadingDateTime(year, month, day, hour, minute, second)) {
+    return false;
+  }
+#endif
+  if (year < 2020 || year > 2100 || month < 1 || month > 12 || day < 1 || day > 31 || hour > 23 || minute > 59 ||
+      second > 59) {
     return false;
   }
   const int32_t days = daysFromCivil(year, month, day);
-  outEpochSeconds = static_cast<uint32_t>(days) * 86400u + hour * 3600u + minute * 60u;
+  outEpochSeconds = static_cast<uint32_t>(days) * 86400u + hour * 3600u + minute * 60u + second;
   return true;
 }
 }  // namespace
@@ -223,7 +237,7 @@ void BookOrbitStatsQueue::clear(const std::string& bookCachePath) {
 
 bool BookOrbitStatsQueue::captureNow(uint32_t& outEpochSeconds, bool& outApproximate) {
   if (rtcUtcEpoch(outEpochSeconds)) {
-    outApproximate = false;  // battery-backed DS3231: genuinely absolute time
+    outApproximate = false;  // battery-backed RTC chip: genuinely absolute time
     return true;
   }
 

@@ -270,11 +270,25 @@ bool HalClock::syncSystemTimeFromNTP() {
 
   LOG_INF("CLK", "Starting NTP sync...");
   _lastChipWriteOk = false;
+  // Every path that syncs (BookOrbit and KOReader syncs, clock settings, Wi-Fi, BookOrbit
+  // Home, statistics upload) feeds WallClock's correction, with the request time taken out.
+  uint32_t epochBefore = 0;
+  if (_ntpHooks.now) _ntpHooks.now(epochBefore);
+  const unsigned long requestStartMs = millis();
   if (!trustedtime::syncNow(5000)) return false;
+  if (_ntpHooks.synced) _ntpHooks.synced(epochBefore, static_cast<uint32_t>(millis() - requestStartMs));
   // This sync is handled here: the main loop must not write the chip a second time for it.
   trustedtime::takeSynced();
   if (_available) _lastChipWriteOk = writeChipFromSystemClock();
+  if (_lastChipWriteOk) {
+    _chipSyncedThisBoot = true;
+    _lastChipSyncMs = millis();
+  }
   return true;
+}
+
+bool HalClock::chipSyncedWithin(const unsigned long maxAgeMs) const {
+  return _available && _chipSyncedThisBoot && millis() - _lastChipSyncMs < maxAgeMs;
 }
 
 bool HalClock::getReadingDateTime(uint16_t& year, uint8_t& month, uint8_t& day, uint8_t& hour, uint8_t& minute,

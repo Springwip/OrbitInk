@@ -104,7 +104,9 @@ bool openRecoverableStatsFile(const std::string& path, FsFile& f, const uint8_t 
   const std::string local = StatsStorage::localPath(path);
   if (local.empty()) return false;
   const std::string selected = two_slot::preferredPath("STATS", local, statsSizeForVersion(version), true);
-  if (Storage.openFileForRead("STATS", selected, f)) return true;
+  // openFileForRead logs every missing file, and a book never read has none: that was
+  // most of the A4 journal (beta.2, J5). The lookup is a directory scan the open repeats.
+  if (Storage.exists(selected.c_str()) && Storage.openFileForRead("STATS", selected, f)) return true;
 
   for (const char* suffix : {".tmp", ".bak"}) {
     const std::string recoveryPath = local + suffix;
@@ -145,8 +147,12 @@ bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
     return true;
   }
 
+  // Older formats only matter where their files exist: one bounded directory walk
+  // replaces a failed lookup per version (it says All when it cannot tell).
+  const StatsStorage::BookFiles files = StatsStorage::bookFiles(cachePath);
   // Keep all supported versioned migration sources, including v4 after the v6 bump.
   for (uint8_t version = STATS_FILE_VERSION - 1; version >= OLDEST_VERSIONED_STATS_FILE_VERSION; --version) {
+    if (!files.slots[version]) continue;
     const std::string previousName = statsFileNameForVersion(version);
     if (openRecoverableStatsFile(cachePath + "/" + previousName, f, version)) {
       LOG_DBG("STATS", "Migrating %s to %s", previousName.c_str(), currentName.c_str());
@@ -154,6 +160,7 @@ bool openStatsFileForRead(const std::string& cachePath, FsFile& f) {
     }
   }
 
+  if (!(files.slots[0] & StatsStorage::BookFiles::Primary)) return false;
   const std::string legacy = StatsStorage::localPath(cachePath + "/" + LEGACY_STATS_FILE_NAME);
   if (!legacy.empty() && Storage.openFileForRead("STATS", legacy, f)) {
     LOG_DBG("STATS", "Migrating legacy %s to %s", LEGACY_STATS_FILE_NAME, currentName.c_str());

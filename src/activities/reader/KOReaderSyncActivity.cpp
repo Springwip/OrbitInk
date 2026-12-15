@@ -68,6 +68,11 @@ const char* matchMethodName(const DocumentMatchMethod method) {
 
 void syncTimeWithNTP() {
 #ifndef SIMULATOR
+  // The chip keeps time to the second: a sync shortly after the previous one skips NTP.
+  if (halClock.chipSyncedWithin(HalClock::NTP_REFRESH_MS)) {
+    LOG_INF("CLK", "NTP skipped: the RTC chip was set from NTP less than 6 h ago");
+    return;
+  }
   // Write the RTC chip too: every boot adopts the later of the system clock and the chip
   // (trustedtime::adopt), so a chip left fast pulled the clock ahead again after each sync
   // that set only the system clock (EEGO A4: -545 s, then -481 s, 2026-12-11).
@@ -326,7 +331,9 @@ void KOReaderSyncActivity::onWifiSelectionComplete(const bool success) {
     uint32_t epochBeforeNtp = 0;
     WallClock::now(epochBeforeNtp);
     syncTimeWithNTP();
-    WallClock::markNtpSynced(epochBeforeNtp);
+#ifdef SIMULATOR
+    WallClock::markNtpSynced(epochBeforeNtp);  // on the device, HalClock marks each sync itself
+#endif
   }
 
   {

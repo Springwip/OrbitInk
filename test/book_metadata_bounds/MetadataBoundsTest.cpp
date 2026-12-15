@@ -41,6 +41,7 @@ struct FakeStorage {
   std::vector<uint8_t> book;
   unsigned removals = 0;
 
+  bool exists(const char* path) const { return std::string(path) == "/cache/book.bin"; }
   bool openFileForRead(const char*, const std::string& path, HalFile& file) {
     assert(path == "/cache/book.bin");
     assert(!file);  // SdFat allows only one reader on the same path.

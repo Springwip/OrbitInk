@@ -28,6 +28,7 @@ enum class WifiSelectionState { CONNECTING, AUTO_CONNECTING, CONNECTION_FAILED }
 constexpr int WIFI_STA = 1, WIFI_ALL_CHANNEL_SCAN = 2, WIFI_CONNECT_AP_BY_SIGNAL = 3;
 constexpr int ESP_MAC_WIFI_STA = 0, ESP_OK = 0, STR_ERROR_GENERAL_FAILURE = 1;
 uint8_t sLastStaDisconnectReason = 2;
+uint8_t sNoApFoundCount = 1;
 bool sConnectionAttemptLoggingActive = true;
 std::vector<std::string> calls;
 bool macReadOk = true;
@@ -62,7 +63,7 @@ struct {
     calls.emplace_back("hostname");
   }
   wl_status_t begin(const char* name, const char* pass = nullptr) {
-    assert(sConnectionAttemptLoggingActive && sLastStaDisconnectReason == 0);
+    assert(sConnectionAttemptLoggingActive && sLastStaDisconnectReason == 0 && sNoApFoundCount == 0);
     ssid = name;
     password = pass ? pass : "";
     calls.emplace_back("begin");

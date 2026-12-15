@@ -77,6 +77,26 @@ Work in progress on `develop`.
   file against the whole folder, so emptying a folder of a thousand files read the card
   more than 300,000 times. A folder is now emptied in one pass (about 7,500 reads for a
   thousand files, fewer than before the safe delete).
+- **Reading times sent to BookOrbit.** Page events now carry the time of the RTC chip to
+  the second instead of the minute. Pages follow KOReader's rule: a page shown less than
+  5 seconds is not sent and a page left open is counted 120 seconds at most. The page on
+  screen when the book is closed or synced is sent too.
+- **"Finished" filter of the Library.** Showing or hiding finished books read every
+  book's statistics again, up to half a minute on a large library. Books never opened are
+  now skipped, the light completion check is used, and each book is read once per visit.
+- **Clock drift in the diagnostics journal.** The drift logged after a time sync counted
+  the length of the network request; it now shows the real correction.
+- **Faster BookOrbit syncs on the EEGO A4.** A sync no longer asks a time server again when
+  the RTC chip was set from one less than 6 hours ago (2 to 3 seconds of Wi-Fi saved per
+  sync, sleep syncs included).
+- **Quieter diagnostics journal.** Files that are simply not there yet (statistics of a
+  book never read, reading percent, book cache, BookOrbit bookmarks and highlights) are no
+  longer logged as errors; they filled more than half of the journal. Each progress sync
+  now logs the decision taken (already synced, server applied, position sent, or asked)
+  with both positions, so a reported conflict can be analysed.
+- **Wi-Fi.** A saved network that is not around (a phone hotspot switched off) is given up
+  after two "not found" answers instead of waiting 7 seconds, and an empty scan right after
+  a failed connection is run once more before the network list shows.
 
 ### 0.1.0-beta.2 (2026-12-15)
 

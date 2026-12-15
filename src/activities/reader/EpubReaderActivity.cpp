@@ -2046,6 +2046,14 @@ bool EpubReaderActivity::currentPageReadingSecondsForStats(uint32_t& seconds, co
   return readingStatsIntervalSeconds(millis(), pageShownAtMs, SETTINGS.getReadingIdleTimeThresholdSeconds(), seconds);
 }
 
+void EpubReaderActivity::captureCurrentPageStatEvent() {
+  if (activeFootnotePreview || pageShownAtMs == 0UL) return;
+  uint32_t seconds = 0;
+  if (bookOrbitPageSeconds(static_cast<uint32_t>(millis() - pageShownAtMs), seconds)) {
+    capturePageStatEvent(seconds);
+  }
+}
+
 void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
   if (dwellSeconds == 0 || !epub || !section || section->pageCount <= 0) {
     return;
@@ -2073,7 +2081,7 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
 
   BookOrbitStatEvent event;
   event.startTime = nowEpoch > dwellSeconds ? nowEpoch - dwellSeconds : nowEpoch;
-  event.durationSeconds = std::min<uint32_t>(dwellSeconds, 86400u);
+  event.durationSeconds = std::min<uint32_t>(dwellSeconds, BOOKORBIT_PAGE_MAX_SECONDS);
   event.page = static_cast<uint16_t>(overall * BookOrbitStatsQueue::PROGRESS_SCALE + 0.5f);
   event.totalPages = BookOrbitStatsQueue::PROGRESS_SCALE;
   event.era = static_cast<uint16_t>(WallClock::era());
@@ -2088,6 +2096,9 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
 
 void EpubReaderActivity::flushBookOrbitReadingEvents() {
   if (!epub) return;
+  // With the statistics off nothing recorded the visible page on the way out.
+  captureCurrentPageStatEvent();
+  pageShownAtMs = 0UL;
   // One batch for the whole session (never once per page turn); drained on the next
   // BookOrbit sync of this book.
   if (!pendingBookOrbitEvents.empty()) {
@@ -2110,6 +2121,9 @@ void EpubReaderActivity::recordCurrentPageReadingTime(const char* source, const 
     pageShownAtMs = 0UL;
     return;
   }
+  // Every end of a page view (turn either way, menu, lock, sleep, exit, restart) gives
+  // BookOrbit its event, not only forward turns: the last page before leaving was never sent.
+  captureCurrentPageStatEvent();
   uint32_t seconds = 0;
   if (currentPageReadingSecondsForStats(seconds, source)) {
     sessionReadingSeconds = sessionReadingSeconds > UINT32_MAX - seconds ? UINT32_MAX : sessionReadingSeconds + seconds;
@@ -7030,13 +7044,10 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     const bool paceWarmup = paceSampleWarmupPending;
     uint32_t forwardReadSeconds = 0;
     const bool shouldRecordForwardRead = forwardPageReadElapsed(forwardReadSeconds, source);
-    recordCurrentPageReadingTime(source, /*deferStorage=*/true);
-    // Capture the BookOrbit page-stat event for the page being finished, using the
+    // Also captures the BookOrbit page-stat event for the page being finished, using the
     // position BEFORE the page/section mutation below (a chapter-exit turn resets
     // `section`, which the capture needs).
-    if (shouldRecordForwardRead) {
-      capturePageStatEvent(forwardReadSeconds);
-    }
+    recordCurrentPageReadingTime(source, /*deferStorage=*/true);
     const bool exitingChapter =
         section && !section->isBuilding() && section->pageCount > 0 && section->currentPage >= section->pageCount - 1;
     // Advance within the section while there are (or may still be) more pages: either a built

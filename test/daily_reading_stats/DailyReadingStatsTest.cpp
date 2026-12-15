@@ -288,6 +288,26 @@ TEST_F(DailyReading, ReaderGateRejectsIdleAndStoppedSleepOrOverlayTimers) {
               false);  // fresh resume starts a new interval
 }
 
+// Field log J2 / beta.3 n° 31: BookOrbit page events follow KOReader's statistics rule.
+TEST_F(DailyReading, BookOrbitPageEventsSkipShortViewsRoundAndCapAt120s) {
+  uint32_t seconds = 99;
+  EXPECT_FALSE(bookOrbitPageSeconds(0, seconds));
+  EXPECT_EQ(seconds, 0u);
+  EXPECT_FALSE(bookOrbitPageSeconds(4999, seconds));  // under 5 s: not a read page
+  EXPECT_TRUE(bookOrbitPageSeconds(5000, seconds));
+  EXPECT_EQ(seconds, 5u);
+  EXPECT_TRUE(bookOrbitPageSeconds(5499, seconds));
+  EXPECT_EQ(seconds, 5u);
+  EXPECT_TRUE(bookOrbitPageSeconds(5500, seconds));  // rounded, not truncated (2.9 s gave 2 s)
+  EXPECT_EQ(seconds, 6u);
+  EXPECT_TRUE(bookOrbitPageSeconds(119600, seconds));
+  EXPECT_EQ(seconds, 120u);
+  EXPECT_TRUE(bookOrbitPageSeconds(40u * 60u * 1000u, seconds));  // a page left open 40 min
+  EXPECT_EQ(seconds, 120u);
+  EXPECT_TRUE(bookOrbitPageSeconds(UINT32_MAX, seconds));
+  EXPECT_EQ(seconds, 120u);
+}
+
 static std::string legacyFile(uint32_t day, const char* suffix = "") {
   char path[64];
   snprintf(path, sizeof(path), "%s/%05u.bin%s", DIRECTORY, day, suffix);

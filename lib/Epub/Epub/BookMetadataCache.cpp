@@ -776,7 +776,9 @@ bool BookMetadataCache::load() {
   if (bookFile) bookFile.close();
 
   const auto bookBinPath = cachePath + bookBinFile;
-  if (!OwnedFileSwap::recover(bookBinPath) || !Storage.openFileForRead("BMC", bookBinPath, bookFile)) {
+  // A first open has no book.bin yet; only a file that exists and fails to open is logged.
+  if (!OwnedFileSwap::recover(bookBinPath) || !Storage.exists(bookBinPath.c_str()) ||
+      !Storage.openFileForRead("BMC", bookBinPath, bookFile)) {
     return false;
   }
 

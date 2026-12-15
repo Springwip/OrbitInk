@@ -46,6 +46,11 @@ TouchActionButtons::Layout promptActionLayout(const Rect& screen, const ThemeMet
 
 #ifndef SIMULATOR
 uint8_t sLastStaDisconnectReason = 0;
+// "AP not found" events of the current attempt: the driver keeps retrying until the
+// timeout, but two in a row mean the network is not here (EEGO A4 log 15/12: 7 s lost on
+// a phone hotspot that was switched off).
+uint8_t sNoApFoundCount = 0;
+constexpr uint8_t NO_AP_FOUND_GIVE_UP = 2;
 bool sConnectionAttemptLoggingActive = false;
 bool sWifiEventLoggingRegistered = false;
 #endif
@@ -88,6 +93,7 @@ void logWifiStationEvent(WiFiEvent_t event, WiFiEventInfo_t info) {
         reason = WIFI_REASON_UNSPECIFIED;
       }
       sLastStaDisconnectReason = reason;
+      if (reason == WIFI_REASON_NO_AP_FOUND && sNoApFoundCount < UINT8_MAX) ++sNoApFoundCount;
       LOG_INF("WIFI", "STA event: disconnected reason=%u(%s)", reason,
               WiFi.disconnectReasonName(static_cast<wifi_err_reason_t>(reason)));
       break;
@@ -230,6 +236,7 @@ void WifiSelectionActivity::onEnter() {
   LOG_INF("WIFI", "event logging registered free=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
 
   // Reset state
+  emptyScanRetried = false;
   selectedNetworkIndex = 0;
   listFocus.enter(mappedInput);
   networkRowItems.clear();
@@ -408,6 +415,15 @@ void WifiSelectionActivity::processWifiScanResults() {
   }
 
   LOG_INF("WIFI", "WiFi scan complete: rawNetworks=%d", scanResult);
+  if (scanResult == 0 && autoConnecting && !emptyScanRetried) {
+    // Right after a failed join the radio can return an empty first scan while the
+    // home network is in range (EEGO A4 log 15/12): look once more before the picker.
+    emptyScanRetried = true;
+    WiFi.scanDelete();
+    LOG_INF("WIFI", "Scan found no network after a failed join; scanning once more");
+    startWifiScan(true);
+    return;
+  }
 
   // Scan complete, process results: deduplicate in-place, keeping strongest signal
   networkRowItems.clear();
@@ -684,6 +700,7 @@ void WifiSelectionActivity::attemptConnection() {
   lastLoggedWifiStatus = -1;
 #ifndef SIMULATOR
   sLastStaDisconnectReason = 0;
+  sNoApFoundCount = 0;
   sConnectionAttemptLoggingActive = false;
 #endif
   requestUpdate();
@@ -860,6 +877,23 @@ void WifiSelectionActivity::checkConnectionStatus() {
     requestUpdate();
     return;
   }
+
+#ifndef SIMULATOR
+  if (sNoApFoundCount >= NO_AP_FOUND_GIVE_UP) {
+    WiFi.disconnect();
+    connectionError = tr(STR_ERROR_NETWORK_NOT_FOUND);
+    LOG_INF("WIFI", "Connection given up: ssid=%s not found %u times, elapsed=%lums", selectedSSID.c_str(),
+            static_cast<unsigned>(sNoApFoundCount), now - connectionStartTime);
+    sConnectionAttemptLoggingActive = false;
+    if (autoConnecting) {
+      handleAutoConnectFailure();
+      return;
+    }
+    state = WifiSelectionState::CONNECTION_FAILED;
+    requestUpdate();
+    return;
+  }
+#endif
 
   // Check for timeout
   const unsigned long timeoutMs = autoConnecting ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;

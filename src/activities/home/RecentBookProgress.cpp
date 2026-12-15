@@ -36,7 +36,9 @@ float loadCachedEpubPercentFromCachePath(const std::string& cachePath) {
   }
 
   FsFile file;
-  if (!Storage.openFileForRead("RBPR", epubPercentCachePath(cachePath), file)) {
+  // A book not opened since its cache was cleared has no percent file: no log line for it.
+  const std::string percentPath = epubPercentCachePath(cachePath);
+  if (!Storage.exists(percentPath.c_str()) || !Storage.openFileForRead("RBPR", percentPath, file)) {
     return -1.0f;
   }
 

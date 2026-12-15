@@ -96,6 +96,8 @@ struct Reader {
   bool currentPageReadingSecondsForStats(uint32_t& seconds,const char*)const {
     seconds=pageShownAtMs && acceptTime ? (nowMs-pageShownAtMs)/1000 : 0;return seconds>0;
   }
+  int pageEvents=0;  // BookOrbit page events captured at the end of a page view
+  void captureCurrentPageStatEvent(){++pageEvents;}
   void recordCurrentPageReadingTime(const char*,bool=false);
   void flushDeferredReadingStats(bool=true);
   void checkpointReadingStatsWhenIdle();
@@ -110,7 +112,7 @@ int main(){
   halClock.second=0;r.startDailyReadingInterval();
   nowMs=11000;halClock.second=10;
   r.recordCurrentPageReadingTime("touch",true);
-  assert(storageCalls==0 && r.sessionReadingSeconds==10);
+  assert(storageCalls==0 && r.sessionReadingSeconds==10 && r.pageEvents==1);
   r.render();
   assert(panelCalls==1 && r.dailyReadingSession.accepted==10 && storageCalls==0);
   assert(r.readingSessionJournal.lastEnd.second==10 && r.dailyReadingSession.begin.second==10);

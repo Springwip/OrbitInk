@@ -158,6 +158,10 @@ class LibraryActivity final : public Activity {
   static constexpr uint16_t FILTER_BLOCK_ROWS = 256;
   std::unique_ptr<uint8_t[]> filterBits;
   std::unique_ptr<uint16_t[]> filterRanks;
+  // Finished state per index ordinal for the status filter, read once per visit.
+  std::unique_ptr<uint8_t[]> completionKnown;
+  std::unique_ptr<uint8_t[]> completionDone;
+  uint16_t completionCount = 0;
   library::SortOrder filterOrder = library::SortOrder::TitleAsc;
   uint16_t filterSourceCount = 0;
   uint16_t filteredCount = 0;
@@ -267,6 +271,8 @@ class LibraryActivity final : public Activity {
   // Filters the index rows (search, file types, status), then regroups a grouped tab.
   void applyFilter();
   void filterRows();
+  bool filterCompleted(uint16_t ordinal, const std::string& cachePath);
+  void forgetFilterCompletion();
   void resetViewport();
   void reloadAfterBookAction();
   void openBook(int row);

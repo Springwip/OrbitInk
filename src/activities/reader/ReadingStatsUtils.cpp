@@ -523,6 +523,14 @@ bool readingStatsIntervalSeconds(uint32_t nowMs, uint32_t shownAtMs, uint32_t id
   return true;
 }
 
+bool bookOrbitPageSeconds(const uint32_t elapsedMs, uint32_t& seconds) {
+  seconds = 0;
+  if (elapsedMs < BOOKORBIT_PAGE_MIN_SECONDS * 1000u) return false;
+  const uint32_t rounded = elapsedMs / 1000u + (elapsedMs % 1000u >= 500u ? 1u : 0u);
+  seconds = rounded > BOOKORBIT_PAGE_MAX_SECONDS ? BOOKORBIT_PAGE_MAX_SECONDS : rounded;
+  return true;
+}
+
 bool isValidReadingStatsInterval(const ReadingStatsDateTime& start, const ReadingStatsDateTime& end,
                                  const uint8_t startOffset, const uint8_t endOffset, const uint32_t seconds) {
   if (!seconds || !start.isValid() || !end.isValid() || startOffset != endOffset || endOffset > 104) return false;

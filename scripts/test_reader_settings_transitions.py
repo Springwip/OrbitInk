@@ -237,6 +237,7 @@ struct EpubReaderActivity : ReaderState {
   void onFrontlightPanelOpened();
   void onFrontlightPanelClosed();
   bool currentPageReadingSecondsForStats(uint32_t&, const char*) const;
+  void captureCurrentPageStatEvent() {}  // BookOrbit page events are covered by reader_stats_latency
   void recordCurrentPageReadingTime(const char*, bool=false);
   void flushDeferredReadingStats(bool = true);
   void startDailyReadingInterval();
