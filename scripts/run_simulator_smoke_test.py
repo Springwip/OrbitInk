@@ -342,6 +342,8 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_DETAILED_TRACE"] = "1"
         if args.time_zone:
             env["CROSSINK_SIMULATOR_SMOKE_TIME_ZONE"] = "1"
+            # The zone guess depends on the date: boot on 15 December 2026, 09:00 UTC (winter).
+            env["CROSSINK_SIM_FROZEN_UTC"] = "1797325200"
             # Settings saved by beta.2: a fixed UTC+1 offset and no time zone yet.
             settings = temp_root / "fs_" / ".crosspoint" / "crossink-settings.json"
             settings.parent.mkdir(parents=True, exist_ok=True)

@@ -18,8 +18,10 @@ Work in progress on `develop`.
 - **Time Zone** (Settings > System > Device): the clock changes to and from summer time
   by itself. Choose a region (Central Europe for Paris, Zurich and Berlin, Western and
   Eastern Europe, North America, Australia, New Zealand and a few others); **Manual** keeps a
-  fixed UTC offset as before. A reader updated from an earlier version with UTC+1 or UTC+2
-  set gets Central Europe. While a zone is chosen, the UTC offset row shows the offset in
+  fixed UTC offset as before. A reader updated from an earlier version gets the zone its
+  offset stands for on the day of the update (UTC+1 in winter or UTC+2 in summer: Central
+  Europe); an offset of 0 (UTC, the factory setting) or one no zone explains stays
+  **Manual**. While a zone is chosen, the UTC offset row shows the offset in
   force and cannot be edited; dates in the sync history and backups use the offset of their
   own day.
 - Diagnostics has a **Detailed Trace** (Settings > System > Diagnostics), off by default.

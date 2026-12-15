@@ -101,6 +101,20 @@ TEST(ClockZone, GuessFromAnOlderFixedOffset) {
   EXPECT_EQ(clockzone::guessFromOffsetQ(200), clockzone::MANUAL);
 }
 
+// With the date known, the offset in force decides: UTC+2 saved in winter is Eastern Europe,
+// in summer Central Europe; UTC+1 in summer is Western Europe, in winter Central Europe.
+TEST(ClockZone, GuessUsesTheOffsetInForceWhenTheDateIsKnown) {
+  const int64_t winter = utc(2026, 12, 15, 9);
+  const int64_t summer = utc(2026, 7, 1, 9);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(56, winter), EASTERN_EUROPE);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(56, summer), CENTRAL_EUROPE);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(52, summer), WESTERN_EUROPE);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(52, winter), CENTRAL_EUROPE);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(48, winter), clockzone::MANUAL);
+  EXPECT_EQ(clockzone::guessFromOffsetQ(48 - 16, winter), 20);      // UTC-4 in winter: Atlantic
+  EXPECT_EQ(clockzone::guessFromOffsetQ(48 + 44, summer), SYDNEY);  // UTC+11 in July: none in force, rule match
+}
+
 // Every zone's offset stays in the setting's range (UTC-12 to UTC+14) all year.
 TEST(ClockZone, EveryZoneStaysInTheSettingRange) {
   for (uint8_t index = 1; index < clockzone::ZONE_COUNT; ++index) {

@@ -44,9 +44,12 @@ int offsetMinutesAt(const Zone& zone, int64_t utcSeconds);
 // Biased quarter hours (48 = UTC) of zone `index` at `utcSeconds`; `manualQ` for MANUAL.
 uint8_t offsetQAt(uint8_t index, uint8_t manualQ, int64_t utcSeconds);
 
-// The zone an older firmware's fixed offset most likely meant (Central Europe first), or
-// MANUAL when none fits or the offset is UTC (also the factory default, so no guess).
+// The zone an older firmware's fixed offset most likely meant, or MANUAL when none fits or
+// the offset is UTC (also the factory default, so no guess). With a known date, a zone whose
+// offset *in force at that date* is the saved one comes first (UTC+2 in winter is Eastern
+// Europe, in summer Central Europe); without one, Central Europe first.
 uint8_t guessFromOffsetQ(uint8_t offsetQ);
+uint8_t guessFromOffsetQ(uint8_t offsetQ, int64_t utcSeconds);
 
 // Days since 1970-01-01 of a proleptic Gregorian date (month 1-12).
 int64_t daysFromCivil(int year, unsigned month, unsigned day);

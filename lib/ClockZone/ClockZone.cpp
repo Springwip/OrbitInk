@@ -118,6 +118,15 @@ uint8_t offsetQAt(const uint8_t index, const uint8_t manualQ, const int64_t utcS
   return static_cast<uint8_t>(48 + offsetMinutesAt(*rule, utcSeconds) / 15);
 }
 
+uint8_t guessFromOffsetQ(const uint8_t offsetQ, const int64_t utcSeconds) {
+  if (offsetQ == 48 || offsetQ > 104) return MANUAL;
+  const int minutes = (static_cast<int>(offsetQ) - 48) * 15;
+  for (const uint8_t index : GUESS_ORDER) {
+    if (offsetMinutesAt(ZONES[index], utcSeconds) == minutes) return index;
+  }
+  return guessFromOffsetQ(offsetQ);
+}
+
 uint8_t guessFromOffsetQ(const uint8_t offsetQ) {
   if (offsetQ == 48 || offsetQ > 104) return MANUAL;
   const int minutes = (static_cast<int>(offsetQ) - 48) * 15;

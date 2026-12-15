@@ -786,7 +786,11 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   // likely meant (+1 or +2 = Central Europe), so summer time follows by itself; an offset no
   // zone explains, and UTC, stay manual.
   if (doc["clockTimeZone"].isNull()) {
-    clockTimeZone = clockzone::guessFromOffsetQ(clockUtcOffsetQ);
+    // The clock is set before the settings load (trustedtime): with a plausible date, the
+    // offset in force today decides between zones (TZ-1).
+    const time_t now = time(nullptr);
+    clockTimeZone = now >= 1704067200 ? clockzone::guessFromOffsetQ(clockUtcOffsetQ, static_cast<int64_t>(now))
+                                      : clockzone::guessFromOffsetQ(clockUtcOffsetQ);
     if (clockTimeZone != clockzone::MANUAL) {
       LOG_INF("CPS", "Time zone %u chosen for the saved UTC offset", static_cast<unsigned>(clockTimeZone));
       needsResave = true;
