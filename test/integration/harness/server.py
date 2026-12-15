@@ -152,6 +152,19 @@ def mark_want_to_read(dev: KosyncDevice, books: list[dict]) -> list[int]:
     return marked
 
 
+def unfinish_seeded_books(manifest: dict) -> None:
+    """Put the seeded peer position back on every seeded progress book the server lists
+    as finished. A sync from a book's last page sends it as finished (beta.3 n° 21c),
+    and BookOrbit marks it read; a position below the end marks it reading again. Every
+    scenario that needs no finished book calls this itself (CI runs them in shards)."""
+    finished = sim_device(manifest).catalog_page(size=100, format="epub", readStatus="finished")["items"]
+    titles = {item["title"] for item in finished}
+    peer = peer_device(manifest)
+    for seeded in manifest["progress"]:
+        if seeded["title"] in titles or Path(seeded["file"]).stem in titles:
+            peer.put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
+
+
 # --- changes made through BookOrbit's own web API ------------------------------------
 
 

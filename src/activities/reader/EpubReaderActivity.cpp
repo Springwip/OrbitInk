@@ -1877,6 +1877,9 @@ float EpubReaderActivity::getCurrentBookProgressPercent() const {
     return 0.0f;
   }
 
+  // The book's last page is its end, as sync sends it (ProgressMapper::toKOReader): with a
+  // one-page last chapter the page-start measure read about 80 % on a finished book.
+  if (currentSpineIndex == epub->getSpineItemsCount() - 1 && section->currentPage + 1 >= totalPages) return 100.0f;
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
   return epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
 }

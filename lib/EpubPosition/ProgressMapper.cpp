@@ -876,23 +876,31 @@ bool streamSpine(const std::shared_ptr<Epub>& epub, int spineIndex, ParagraphStr
 KOReaderPosition ProgressMapper::toKOReader(const std::shared_ptr<Epub>& epub, const CrossPointPosition& pos,
                                             const PositionCoordinateSpace coordinateSpace) {
   KOReaderPosition result;
-  float intra =
-      (pos.totalPages > 1) ? static_cast<float>(pos.pageNumber) / static_cast<float>(pos.totalPages - 1) : 0.0f;
-  result.percentage = epub->calculateProgress(pos.spineIndex, intra);
+  // The last page of the book is its end, also when the last chapter fits on one page: that
+  // page used to go out as the chapter's start, so BookOrbit and KOReader saw a finished book
+  // at about 80 % (Matcha 7632743b/f131e6f9, reproduced by the integration scenario
+  // sync_last_page_sends_book_end). Send 100 % and the end of the last chapter.
+  const bool bookEnd =
+      pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages && pos.spineIndex == epub->getSpineItemsCount() - 1;
+  float intra = bookEnd                ? 1.0f
+                : (pos.totalPages > 1) ? static_cast<float>(pos.pageNumber) / static_cast<float>(pos.totalPages - 1)
+                                       : 0.0f;
+  result.percentage = bookEnd ? 1.0f : epub->calculateProgress(pos.spineIndex, intra);
   uint8_t minimumPathDepth = 0;
   Epub::SourceSpineMapEntry sourceEntry;
   if (coordinateSpace == PositionCoordinateSpace::SourceDocument &&
       epub->getSourceSpineMapEntry(pos.spineIndex, sourceEntry) && sourceEntry.rangeCount > 0) {
     minimumPathDepth = sourceEntry.containerDepth + 1;
   }
-  if (pos.hasVisibleTextOffset) {
+  // At the book's end the page-start anchors below would point at the last page's top.
+  if (pos.hasVisibleTextOffset && !bookEnd) {
     result.xpath = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, pos.spineIndex, pos.visibleTextOffset,
                                                                        minimumPathDepth);
   }
-  if (result.xpath.empty() && pos.hasLiIndex && pos.liIndex > 0) {
+  if (result.xpath.empty() && !bookEnd && pos.hasLiIndex && pos.liIndex > 0) {
     result.xpath = ChapterXPathResolver::findXPathForListItem(epub, pos.spineIndex, pos.liIndex);
   }
-  if (result.xpath.empty() && pos.hasParagraphIndex && pos.paragraphIndex > 0) {
+  if (result.xpath.empty() && !bookEnd && pos.hasParagraphIndex && pos.paragraphIndex > 0) {
     result.xpath = ChapterXPathResolver::findXPathForParagraph(epub, pos.spineIndex, pos.paragraphIndex);
   }
   // Fall back to a structural progress anchor. A guessed /body/p[N] loses

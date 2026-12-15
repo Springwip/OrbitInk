@@ -17,7 +17,7 @@ from pathlib import Path
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from kosync import BASE_URL, AdminClient, request_json
 from server import (DROP, load_seed, mark_want_to_read, server_cutting_downloads, server_editing_covers, sim_device,
-                    stall, want_to_read_epubs)
+                    stall, unfinish_seeded_books, want_to_read_epubs)
 from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
                  SimFs, presses, run_simulator, sd_card)
 
@@ -173,6 +173,7 @@ def scenario_catalog_filter_empties_list() -> None:
     told to change the filter, not that the server has nothing, and setting it back to
     All brings the books back from the same screen."""
     manifest, _ = load_seed()
+    unfinish_seeded_books(manifest)
     server = sim_device(manifest)
     assert server.catalog_page(size=1, format="epub", readStatus="finished")["total"] == 0, \
         "the fixture has finished books: the Finished filter would not empty All books"

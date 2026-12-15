@@ -416,3 +416,33 @@ TEST(KOReaderXPathResolver, PercentageOnlyPositionsDoNotRequireSourceLocators) {
     EXPECT_FALSE(located.valid);
   }
 }
+
+// Beta.3 n° 21c (Matcha 7632743b/f131e6f9): the book's last page is sent as the book's end,
+// also when the last chapter fits on one page; other one-page chapters keep their start.
+TEST(KOReaderBookEnd, LastPageOfTheBookIsSentAsItsEnd) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
+
+  const auto onePageEnd = ProgressMapper::toKOReader(epub, {2, 0, 1});
+  ASSERT_TRUE(onePageEnd.valid);
+  EXPECT_FLOAT_EQ(onePageEnd.percentage, 1.0f);
+  EXPECT_EQ(onePageEnd.xpath.rfind("/body/DocFragment[3]/", 0), 0u) << onePageEnd.xpath;
+  EXPECT_EQ(onePageEnd.xpath, ChapterXPathResolver::findXPathForProgress(epub, 2, 1.0f));
+
+  // The page-start anchors would point at the last page's top: the end wins.
+  CrossPointPosition anchored{2, 3, 4};
+  anchored.hasVisibleTextOffset = true;
+  anchored.visibleTextOffset = 0;
+  anchored.hasParagraphIndex = true;
+  anchored.paragraphIndex = 1;
+  const auto lastOfFour = ProgressMapper::toKOReader(epub, anchored);
+  EXPECT_FLOAT_EQ(lastOfFour.percentage, 1.0f);
+  EXPECT_EQ(lastOfFour.xpath, onePageEnd.xpath);
+
+  // A one-page chapter before the end still goes out as its start.
+  const auto middle = ProgressMapper::toKOReader(epub, {1, 0, 1});
+  EXPECT_NEAR(middle.percentage, 1.0f / 3.0f, 1e-4f);
+  EXPECT_EQ(middle.xpath, ChapterXPathResolver::findXPathForProgress(epub, 1, 0.0f));
+  // So does the last chapter's first page when it has more.
+  EXPECT_LT(ProgressMapper::toKOReader(epub, {2, 0, 4}).percentage, 1.0f);
+}

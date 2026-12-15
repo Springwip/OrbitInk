@@ -31,6 +31,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "fontIds.h"
+#include "util/BookPercentDisplay.h"
 
 // Internal constants
 namespace {
@@ -956,7 +957,10 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
         return scratch;
       case ReaderStatusBarItem::BookProgressPercentage:
         if (!content.showProgress) return nullptr;
-        snprintf(scratch, len, "%.*f%%", static_cast<int>(config.percentageFormat), content.bookProgress);
+        {
+          const int decimals = std::min(static_cast<int>(config.percentageFormat), 2);
+          snprintf(scratch, len, "%.*f%%", decimals, shownBookPercent(content.bookProgress, decimals));
+        }
         return scratch;
       case ReaderStatusBarItem::ChapterProgressPercentage:
         if (!content.showProgress || (content.chapterProgress < 0 && content.chapterPageCount <= 0)) return nullptr;

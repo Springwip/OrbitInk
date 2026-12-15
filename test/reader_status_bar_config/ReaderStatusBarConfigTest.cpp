@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 
+#include <cstdio>
+#include <string>
+
+#include "BookPercentDisplay.h"
 #include "ReaderStatusBarConfig.h"
 #include "ReaderStatusBarJson.h"
 
@@ -620,4 +624,21 @@ TEST(CenteredReaderStatusBar, WebPayloadRoundTripsCenteredPerBar) {
   EXPECT_EQ(loaded.top.separator, ReaderStatusBarSeparator::Dash);
   EXPECT_FALSE(loaded.bottom.centered);
   EXPECT_EQ(loaded.bottom.separator, ReaderStatusBarSeparator::Bullet);
+}
+
+// Beta.3 n° 21c: the status bar prints 100 % only on the book's last page (exactly 100).
+TEST(BookPercentDisplay, OnlyTheBookEndPrintsOneHundred) {
+  char text[16];
+  const auto print = [&](const float percent, const int decimals) {
+    snprintf(text, sizeof(text), "%.*f", decimals, shownBookPercent(percent, decimals));
+    return std::string(text);
+  };
+  EXPECT_EQ(print(99.6f, 0), "99");
+  EXPECT_EQ(print(99.96f, 1), "99.9");
+  EXPECT_EQ(print(99.996f, 2), "99.99");
+  EXPECT_EQ(print(100.0f, 0), "100");
+  EXPECT_EQ(print(100.0f, 2), "100.00");
+  EXPECT_EQ(print(42.4f, 0), "42");
+  EXPECT_EQ(print(42.46f, 1), "42.5");
+  EXPECT_EQ(print(0.0f, 1), "0.0");
 }

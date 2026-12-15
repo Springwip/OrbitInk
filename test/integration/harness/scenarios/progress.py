@@ -86,6 +86,30 @@ def scenario_sync_progress_push() -> None:
     assert remote.get("device_id") == SIM_DEVICE_ID, f"unexpected device id: {remote}"
 
 
+def scenario_sync_last_page_sends_book_end() -> None:
+    """Matcha 7632743b/f131e6f9 (beta.3 n° 21c): on the last page of a book whose last
+    chapter fits on one page, a sync sent that page as the chapter's start, so BookOrbit
+    and KOReader saw the finished book at about 80 %. The last page of the book is its
+    end: 100 % and an XPointer at the end of the last chapter."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][2]
+    peer = peer_device(manifest)
+    # The peer's 40 % back, and this device synced after it: the smart rules push.
+    peer.put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
+    try:
+        with sd_card(manifest) as fs:
+            # The fixture's 5 spine items each fit on one page: spine 4, page 0 of 1 is the end.
+            fs.open_book(seeded, progress=(4, 0, 1))
+            fs.write_sync_marker(seeded["hash"], int(time.time()) + 3600)
+            sync(fs, "upload")
+        remote = peer.get_progress(seeded["hash"])
+        assert remote.get("device_id") == SIM_DEVICE_ID, f"the push did not reach the server: {remote}"
+        assert float(remote.get("percentage", 0)) >= 0.999, f"the book's last page was not sent as its end: {remote}"
+        assert "DocFragment[5]" in remote.get("progress", ""), f"not in the last chapter: {remote}"
+    finally:
+        peer.put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
+
+
 def scenario_sleep_sync_push() -> None:
     """With Sync on Sleep on, putting the device to sleep uploads the local position
     from behind the sleep screen: sleep hands over to the sleep sync's network boot,
