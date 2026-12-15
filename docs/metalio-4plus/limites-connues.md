@@ -33,6 +33,13 @@
 - **Réveil par le bouton d'alimentation** : ce bouton passe par l'expandeur I²C et non par une broche directe. Le
   réveil depuis la veille profonde reste à concevoir.
 - **Lecture audio** : hors périmètre de cette bêta (voir la feuille de route).
+- **Veille légère** : jamais utilisée, et elle ne doit pas l'être sur l'ESP32-S31 sans correctif de l'ESP-IDF.
+  Sur l'ESP-IDF 6.1 de pioarduino, les tampons de la dalle en PSRAM reviennent corrompus après une veille légère
+  (mesure de la branche FreeInk S31, reprise par CrossMux, projet sous licence MIT). OrbitInk ne fait que la veille
+  profonde : aucun appel à la veille légère dans le firmware ni dans le SDK (vérifié le 15/12/2026).
+- **Tactile absent au démarrage** : si le contrôleur ne répond pas sur le bus I²C, le démarrage le cherche une
+  seconde fois, puis affiche « Écran tactile non détecté » ; les boutons restent utilisables jusqu'au redémarrage
+  suivant. La détection réelle du FT6336U (patch SDK 0004) n'a jamais tourné sur l'appareil.
 
 ## Interface
 

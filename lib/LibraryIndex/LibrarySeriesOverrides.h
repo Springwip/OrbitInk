@@ -6,7 +6,7 @@
 // the server's series and volume here, by the book's path; the Library build then takes them
 // over the EPUB's (server metadata first, EPUB as the fallback, never the file or folder name).
 //
-// /.crosspoint/library_series.bin: magic "LSO3", u16 count, then per book u16 path length,
+// /.orbitink/library_series.bin: magic "LSO3", u16 count, then per book u16 path length,
 // the path, u32 file size, u32 modification time, u8 series length, the series, u8 volume length, the volume as the
 // server wrote it ("2.5"). Every change rewrites the file through a temporary one, so a power
 // cut leaves the old or the new list. A book in no series is not listed: its EPUB decides. A

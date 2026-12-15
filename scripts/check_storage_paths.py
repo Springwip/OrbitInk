@@ -14,6 +14,9 @@ path) goes in ALLOWED with the reason.
 Also scans the web portal sources in web/ (SP-2): the portal cannot include the header, so
 any folder name in a page, script or style ('...', "..." or `...`) is reported; a page that
 needs one must get it from the firmware (an API answer built from the macros).
+
+Also scans the PlatformIO build files (PWR-1): a -D flag that spells a folder bypasses the
+macros, as the battery log path once did and recreated the old folder after the migration.
 """
 
 from __future__ import annotations
@@ -90,6 +93,14 @@ def main() -> int:
             if is_comment(line):
                 continue
             if WEB_FOLDER.search(line):
+                problems.append(f"{name}:{number}: {line.strip()}")
+    ini_files = subprocess.check_output(["git", "ls-files", "platformio*.ini"], cwd=ROOT, text=True).split()
+    for name in ini_files:
+        text = (ROOT / name).read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            if line.lstrip().startswith((";", "#")):
+                continue
+            if WEB_FOLDER.search(line.replace('\\"', '"')):
                 problems.append(f"{name}:{number}: {line.strip()}")
     if problems:
         print("SD folder spelled outside lib/StoragePaths/StoragePaths.h; use its macros:")

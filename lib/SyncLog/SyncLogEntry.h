@@ -4,7 +4,7 @@
 #include <cstdio>
 #include <cstring>
 
-// One line of /.crossink/sync.log read back:
+// One line of /.orbitink/sync.log read back:
 // "utc=<s> uptime_ms=<ms> <METHOD> <route> http=<code> result=<outcome>". Pure, so the
 // on-device sync history and its tests share it.
 struct SyncLogEntry {

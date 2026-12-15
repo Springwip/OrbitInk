@@ -11,7 +11,7 @@
  *
  * A page nobody customised follows its template's screen (defaultPage()), which adapts
  * to the reading stats setting and to what the snapshot holds. Saved in
- * /.crosspoint/bookorbit_home_pages.bin (docs/file-formats.md). Cells and slots only:
+ * /.orbitink/bookorbit_home_pages.bin (docs/file-formats.md). Cells and slots only:
  * pixels are BookOrbitHomeLayout's, so the syncs can read this without the UI.
  */
 namespace BookOrbitHomePages {

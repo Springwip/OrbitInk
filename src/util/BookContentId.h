@@ -32,7 +32,7 @@ void forget(const std::string& filePath);
 
 /**
  * Name of the directory holding a book's content-keyed state
- * ("/.crosspoint/book_<hash>"), with no side effects: nothing is created, nothing is
+ * ("/.orbitink/book_<hash>"), with no side effects: nothing is created, nothing is
  * migrated. For read paths — home screens and boot resume consult it for every listed
  * book, and must not litter the card with empty directories.
  *
@@ -40,7 +40,7 @@ void forget(const std::string& filePath);
  */
 std::string bookStateDirName(const std::string& filePath);
 
-/** The same name for a known content hash ("/.crosspoint/book_<hash>"). */
+/** The same name for a known content hash ("/.orbitink/book_<hash>"). */
 std::string stateDirNameForHash(const std::string& hash);
 
 /**

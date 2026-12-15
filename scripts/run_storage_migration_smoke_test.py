@@ -13,6 +13,14 @@ Cases:
             still there -> finished
   conflict  /.crossink/sync.log while /.orbitink/sync.log exists -> both kept, reported
   fresh     an empty card -> /.orbitink with a done journal
+  journal   (PWR-1) the old firmware had the Diagnostics journal on: after the migration and
+            a second boot that writes the journal, no /.crosspoint or /.crossink comes back
+            and the journal is in /.orbitink/diagnostics (the battery rows, power.csv, are
+            firmware-only; their path comes from the same macro and the guard
+            scripts/check_storage_paths.py now reads platformio.ini)
+  crashloop (BOOT-1) two boots that die inside the migration, then the third shows the
+            data-folder error without trying again and changes nothing; the boot after
+            it tries again and migrates
 
 Usage: python3 scripts/run_storage_migration_smoke_test.py [--env eego-a4-simulator]
 """
@@ -29,9 +37,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA, OLD, EXTRA, BACKUPS = ".orbitink", ".crosspoint", ".crossink", ".crossink-stats-backup"
 
 
-def boot(program, card):
+def boot(program, card, extra_env=None, settle=3):
     """Starts the simulator on `card`, waits for the migration's log line, stops it."""
-    env = dict(os.environ, SDL_VIDEODRIVER="dummy")
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", **(extra_env or {}))
     env.pop("CROSSPOINT_SIM_SD", None)  # the card is ./fs_ in the working directory
     env["CROSSINK_SIM_FROZEN_UTC"] = "1797325200"  # 15 December 2026 (winter), as the time-zone smoke
     log_path = card / "boot.log"
@@ -42,7 +50,7 @@ def boot(program, card):
             while time.time() < deadline:
                 text = log_path.read_text(errors="replace")
                 if "[MIGR]" in text:
-                    time.sleep(3)  # let the app load its settings and reach Home
+                    time.sleep(settle)  # let the app load its settings and reach Home
                     break
                 if process.poll() is not None:
                     break
@@ -134,6 +142,43 @@ def check_fresh(program, card):
     assert journal(card / "fs_").startswith("state=done\n")
 
 
+def check_journal(program, card):
+    fs = card / "fs_"
+    (fs / OLD).mkdir(parents=True)
+    (fs / OLD / "crossink-settings.json").write_text(json.dumps({"diagLogEnabled": 1}))
+    (fs / OLD / "diagnostics").mkdir()
+    (fs / OLD / "diagnostics" / "system.log").write_text("old journal line\n")
+    lines = boot(program, card)
+    assert any("Data folder: migrated" in line for line in lines), lines
+    lines = boot(program, card, settle=35)  # the journal writes its buffer every 30 s
+    assert any("Data folder: already done" in line for line in lines), lines
+    for gone in (OLD, EXTRA):
+        assert not (fs / gone).exists(), f"/{gone} came back: {sorted(p.name for p in (fs / gone).rglob('*'))}"
+    assert not (fs / DATA / "legacy").exists(), "an old folder was recreated and archived"
+    system_log = (fs / DATA / "diagnostics" / "system.log").read_text(errors="replace")
+    assert system_log.startswith("old journal line"), system_log[:200]
+    assert len(system_log.splitlines()) > 1, "the journal of the second boot is not in the moved file"
+
+
+def check_crashloop(program, card):
+    fs = card / "fs_"
+    (fs / OLD).mkdir(parents=True)
+    (fs / OLD / "state.json").write_text("{}")
+    attempts = {"CROSSINK_SIM_BOOT_ATTEMPTS_FILE": str(card / "boot-attempts.bin")}
+    for crash in (1, 2):
+        lines = boot(program, card, dict(attempts, CROSSINK_SIM_MIGRATION_CRASH="1"))
+        assert any("Simulated crash inside the migration" in line for line in lines), (crash, lines)
+        assert (fs / OLD / "state.json").exists()
+    lines = boot(program, card, attempts)
+    assert any("not starting it again" in line for line in lines), lines
+    assert not any(f"Data folder: {outcome}" in line for line in lines
+                   for outcome in ("migrated", "already done", "new data folder")), lines
+    assert (fs / OLD / "state.json").exists() and not (fs / DATA).exists(), "the third boot touched the card"
+    lines = boot(program, card, attempts)
+    assert any("Data folder: migrated" in line for line in lines), lines
+    assert (fs / DATA / "state.json").exists() and not (fs / OLD).exists()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--env", default="eego-a4-simulator")
@@ -141,7 +186,7 @@ def main():
     program = ROOT / ".pio/build" / args.env / "program"
     assert program.exists(), f"build the simulator first: pio run -e {args.env}"
     for name, check in (("crossink", check_crossink), ("resumed", check_resumed), ("conflict", check_conflict),
-                        ("fresh", check_fresh)):
+                        ("fresh", check_fresh), ("journal", check_journal), ("crashloop", check_crashloop)):
         with tempfile.TemporaryDirectory(prefix=f"orbitink-migration-{name}-") as tmp:
             card = Path(tmp)
             (card / "fs_").mkdir()

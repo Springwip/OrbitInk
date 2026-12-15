@@ -2,12 +2,14 @@
 
 #include <AppVersion.h>
 #include <Arduino.h>
+#include <BootAttempts.h>
 #include <DiagnosticsLog.h>
 #include <HalStorage.h>
 #include <Logging.h>
 #include <TraceLog.h>
 
 #include <cstdio>
+#include <cstdlib>
 
 namespace data_folders {
 
@@ -106,6 +108,43 @@ void pauseJournals(const bool paused) {
   TraceLog::setStoragePaused(paused);
 }
 
+#ifdef SIMULATOR
+// The simulator restarts as a new process: the count goes to the host file named by
+// CROSSINK_SIM_BOOT_ATTEMPTS_FILE (beside the card, never on it) when a test sets it, and
+// stays in memory otherwise, like a device after a cold start.
+storage_migration::BootAttempts bootAttempts{};
+void loadBootAttempts() {
+  const char* path = getenv("CROSSINK_SIM_BOOT_ATTEMPTS_FILE");
+  FILE* file = path ? fopen(path, "rb") : nullptr;
+  if (!file) return;
+  if (fread(&bootAttempts, sizeof(bootAttempts), 1, file) != 1) bootAttempts = {};
+  fclose(file);
+}
+void saveBootAttempts() {
+  const char* path = getenv("CROSSINK_SIM_BOOT_ATTEMPTS_FILE");
+  FILE* file = path ? fopen(path, "wb") : nullptr;
+  if (!file) return;
+  fwrite(&bootAttempts, sizeof(bootAttempts), 1, file);
+  fclose(file);
+}
+// CROSSINK_SIM_MIGRATION_CRASH=1: the process dies inside the migration (BOOT-1 test).
+void crashIfAsked() {
+  const char* crash = getenv("CROSSINK_SIM_MIGRATION_CRASH");
+  if (crash && crash[0] == '1') {
+    LOG_ERR("MIGR", "Simulated crash inside the migration");
+    DiagnosticsLog::flush();
+    fflush(stdout);
+    abort();
+  }
+}
+#else
+// RTC memory: kept through a panic, a watchdog reset, a software restart and deep sleep.
+RTC_NOINIT_ATTR storage_migration::BootAttempts bootAttempts;
+void loadBootAttempts() {}
+void saveBootAttempts() {}
+void crashIfAsked() {}
+#endif
+
 Report timed(const char* what, Report (*run)(const char*)) {
   const unsigned long start = millis();
   const Report report = run(AppVersion::version());
@@ -133,7 +172,24 @@ const char* outcomeName(const Outcome outcome) {
   return "failed";
 }
 
-Report migrateAtBoot() { return timed("Data folder", runMigrate); }
+Report migrateAtBoot() {
+  loadBootAttempts();
+  if (!bootAttempts.begin()) {
+    saveBootAttempts();
+    LOG_ERR("MIGR", "Data folder: %u boots in a row stopped inside the migration; not starting it again",
+            static_cast<unsigned>(storage_migration::BootAttempts::kMaxUnfinished));
+    Report report;
+    report.outcome = Outcome::Failed;
+    report.failedStep = "unfinished on the previous boots";
+    return report;
+  }
+  saveBootAttempts();
+  crashIfAsked();
+  const Report report = timed("Data folder", runMigrate);
+  bootAttempts.finished();
+  saveBootAttempts();
+  return report;
+}
 
 bool prepareForImage(const bool imageKnowsDataFolder) {
   if (imageKnowsDataFolder) return true;

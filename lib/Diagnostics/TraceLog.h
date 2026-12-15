@@ -8,7 +8,7 @@
 // File side of the Diagnostics detailed trace (src/diagnostics/Trace.h): a small line buffer
 // that any task fills and only the main loop writes to the card, in batches, like the
 // journal (DiagnosticsLog.h) but in its own pair of files, so a trace session never pushes
-// the journal's own history out. Two files of 512 KB rotate under /.crosspoint/diagnostics/
+// the journal's own history out. Two files of 512 KB rotate under /.orbitink/diagnostics/
 // (trace.log, trace.1.log): about 1 MB in all, several hours of continuous tapping.
 namespace TraceLog {
 

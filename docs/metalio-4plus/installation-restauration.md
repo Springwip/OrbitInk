@@ -16,14 +16,30 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    - Si le port n'apparaît pas, passez en mode téléchargement : maintenez BOOT (GPIO61) pendant la mise sous tension.
      Cette combinaison est à confirmer à réception.
    - Si le disque virtuel « Metalio Ink SD » est monté, éjectez-le d'abord.
-3. Lisez toute la flash :
+3. Relevez l'adresse MAC de l'appareil, qui servira à nommer la sauvegarde :
 
    ```sh
-   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX read-flash 0 0x1000000 metalio-origine-16Mo.bin
+   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX read-mac
    ```
 
-4. Rangez ce fichier en deux endroits, par exemple sur le Mac et dans le cloud. Notez sa somme SHA-256
-   (`shasum -a 256 metalio-origine-16Mo.bin`).
+4. Lisez toute la flash **deux fois**, dans deux fichiers distincts, puis comparez-les. Une lecture USB peut être
+   corrompue sans message d'erreur ; deux lectures identiques écartent ce risque. Mettez la MAC (sans les `:`) et la
+   date dans le nom, et ne réutilisez jamais un nom existant : une sauvegarde ne doit jamais en écraser une autre.
+
+   ```sh
+   MAC=a1b2c3d4e5f6   # la valeur relevée à l'étape 3
+   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX read-flash 0 0x1000000 metalio-origine-$MAC-$(date +%F)-lecture1.bin
+   esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX read-flash 0 0x1000000 metalio-origine-$MAC-$(date +%F)-lecture2.bin
+   cmp metalio-origine-$MAC-*-lecture1.bin metalio-origine-$MAC-*-lecture2.bin && echo "Lectures identiques"
+   ```
+
+   Si `cmp` signale une différence, recommencez avec un autre câble ou un autre port USB. Gardez ensuite une seule
+   des deux lectures, renommée `metalio-origine-$MAC-<date>-16Mo.bin`, et passez-la en lecture seule
+   (`chmod a-w`).
+
+   Rangez ce fichier en deux endroits, par exemple sur le Mac et dans le cloud. Notez sa somme SHA-256
+   (`shasum -a 256 metalio-origine-$MAC-<date>-16Mo.bin`).
+
 5. Relevez le **VCOM calibré** de l'écran, toujours sur le firmware d'origine. Chaque dalle est réglée en usine.
    - Le fabricant range ce réglage dans la puce Bluetooth séparée, pas dans la flash de l'ESP32-S31 : la
      sauvegarde de l'étape 3 ne le contient donc pas.
@@ -54,6 +70,9 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 
    Ce workflow vérifie à chaque fois que le chargeur est bien à `0x2000` dans l'image. Pour écrire les fichiers
    séparément, utilisez ces mêmes adresses, jamais `0x0` ou `0x1000` pour le chargeur comme sur d'autres puces ESP32.
+   Écrivez alors la table des partitions **en dernier**, après l'application et le chargeur : une coupure en cours
+   d'écriture laisse ainsi l'ancienne table, cohérente avec la sauvegarde, au lieu d'une table qui pointe vers une
+   application absente (méthode reprise de CrossMux, projet sous licence MIT).
    Les mises à jour suivantes passeront par Réglages > Système > Mise à jour depuis la carte SD.
 3. Si un VCOM calibré a été relevé, compilez avec cette valeur plutôt que d'utiliser l'artefact de la CI :
 
@@ -69,11 +88,15 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
 ## 3. Restauration du firmware d'origine
 
 ```sh
-esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0 metalio-origine-16Mo.bin
+esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX write-flash 0 metalio-origine-<MAC>-<date>-16Mo.bin
+esptool --chip esp32s31 --port /dev/cu.usbmodemXXXX verify-flash 0 metalio-origine-<MAC>-<date>-16Mo.bin
 ```
 
 Cette image commence à `0x0` et couvre toute la flash, chargeur à `0x2000` compris. Elle s'écrit donc telle quelle.
-OrbitInk n'écrit rien dans la puce Bluetooth : le VCOM calibré y est resté et le firmware d'origine le retrouve.
+La seconde commande relit la flash et la compare au fichier : ne débranchez l'appareil qu'après son « Verify OK ».
+Vérifiez que la MAC du nom de fichier est bien celle de l'appareil (`read-mac`) : la sauvegarde d'un autre
+exemplaire n'est pas la bonne. OrbitInk n'écrit rien dans la puce Bluetooth : le VCOM calibré y est resté et le
+firmware d'origine le retrouve.
 
 Après le redémarrage, l'appareil doit retrouver son interface d'origine. En dernier recours, sans sauvegarde : le
 projet du fabricant se compile avec ESP-IDF 6.1 (`idf.py build`, puis `./merge_firmware.sh`), mais la fidélité de

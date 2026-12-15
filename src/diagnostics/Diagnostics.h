@@ -65,7 +65,7 @@ struct Snapshot {
   uint32_t booksWaiting = 0;  // books with unsent progress, highlights or statistics
   uint32_t parkedPositions = 0;
   BookOrbitServerInfo::Info server;  // last /plugin/version answer kept on the card
-  char lastSync[96]{};               // last line of /.crossink/sync.log, anonymized ("" when none)
+  char lastSync[96]{};               // last line of /.orbitink/sync.log, anonymized ("" when none)
   char lastBench[192]{};             // last row of bench.csv ("" when none)
   uint8_t resetReason = 0;
   const char* wakeRoute = nullptr;

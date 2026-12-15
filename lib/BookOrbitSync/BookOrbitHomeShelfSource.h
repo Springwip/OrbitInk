@@ -21,7 +21,7 @@ constexpr bool isNamedHomeShelfKind(const BookOrbitHomeShelfKind kind) {
 }
 
 // Where a shelf's books come from. The shelf settings, each entry of the list they are
-// picked from (/.crosspoint/bookorbit_home_shelves.bin) and the head of a Home snapshot
+// picked from (/.orbitink/bookorbit_home_shelves.bin) and the head of a Home snapshot
 // shelf all hold one, so a choice is a plain copy.
 struct BookOrbitHomeShelfSource {
   BookOrbitHomeShelfKind kind = BookOrbitHomeShelfKind::DISCOVER;

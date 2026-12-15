@@ -33,6 +33,9 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | EchoPoint | hva-org/echopoint | 15/12/2026 | 2.4.0-echo.1, rien depuis le 09/12 (dépôt et SDK hva-org) ; étude phase 6 faite |
 | Matcha Reader | eszter007/matcha-reader | 15/12/2026 | `develop` jusqu'à 3b9891ca (14/12) + branche `fix/last-page-progress` (da00a1cc) ; étude phase 6 faite |
 | Firmware Metalio officiel | CloudZao/Metalio-E-INK4-Plus | 15/12/2026 | v2.0.90 (11/12), rien depuis |
+| CrossMux (MIT ; seul projet ouvert qui livre l'A4 et la 4 Plus, essayé sur matériel réel) | 0x1abin/crossmux, `main` + branches `codex/metalio-*`, et son SDK 0x1abin/freeink-sdk | 15/12/2026 | c2d4ad1f (09/12), SDK c77ef90 (20/11) ; étude : `orbitink-next/amont/rickyos.md` |
+| RickyOS (veille d'idées, code fermé depuis 1.2 : rien n'est repris) | site RickyOS, r/RickyOS, nouvelles branches du dépôt public | 15/12/2026 | `main` ecfc977e (10/10), branche `codex/metalio-eink4-1.2.11` 016b5138 (15/11), site 1.2 ; relecture mensuelle |
+| Doceink (source secondaire : firmware Metalio E-Ink 4 dérivé du firmware officiel, binaires seulement) | Faga250885/Doceink, `main` | 15/12/2026 | 0c2b7f4 (11/12), firmware 0.75.289 ; relecture mensuelle des notes de version ; étude : `orbitink-next/amont/doceink.md` |
 | EPDiy, ESP-IDF, Arduino-ESP32, pioarduino | — | 14/12/2026 | EPDiy 2.1.3 ; ESP-IDF v6.2-beta1 ; Arduino-ESP32 4.0.0 ; pioarduino 61.04.00 ; aucun avis de sécurité |
 
 ## 2. Retenus
@@ -44,6 +47,9 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | 326ab3e | Tramage des images calé sur les gris réels de la dalle | les deux | Adapté sur develop pour 0.1.0-beta.2 (profil Even d'OrbitInk : seuils aux milieux des gris mesurés, étiquette `_lv…` dans les noms de cache) |
 | CrossInk BookOrbit | 3cfc62c (branche release/2.0.0-bookorbit.3) | Fenêtre de 52 semaines de l'accueil BookOrbit gardée dans ses données quand l'horloge revient en 2000 (#146 amont) | les deux | Porté sur develop pour 0.1.0-beta.2 ; develop n'écrivait plus hors limites depuis 6ef90be, la bêta.1 plantait (vérifié sous ASan) ; test BookOrbitHomeReadingDataTest |
 | CrossInk BookOrbit | 07747d1 | Minutes quotidiennes vidées quand l'horloge revient en 2000 | les deux | Porté sur develop pour 0.1.0-beta.2 ; test AClockResetTo2000StartsOver |
+| Doceink | `installer/device_ops.py`, notes 0.75.189 / 0.75.235 / 0.75.255-263 / 0.75.259 | Sauvegarde 4 Plus plus sûre (double lecture comparée, MAC dans le nom, vérification après restauration) ; contrôles à réception (RAM interne pendant le Wi-Fi, module Bluetooth du VCOM, reprise de charge) | 4 Plus | Documentation, develop pour 0.1.0-beta.3 (`docs/metalio-4plus/`) |
+| CrossMux (MIT) | doc `metalio-eink4-plus.md`, champ `wifiMaxTxPower` | 4 Plus : SD en 1 bit à 20 MHz, Wi-Fi b/g/n sans économie modem à 15 dBm max, plafond du rétroéclairage, table des partitions écrite en dernier, pas de veille légère sur S31 | 4 Plus | develop pour 0.1.0-beta.3 (liste n° 27), rien ne change sur l'A4 |
+| RickyOS (idée seulement) | notes 1.2.11 | Nouvel essai de démarrage de la carte si le premier accès I²C échoue (réimplémenté, aucun code repris) | 4 Plus | develop pour 0.1.0-beta.3 (liste n° 27) |
 | CrossInk dev | acf0cc092 | Mise en page EPUB conservée après une recherche au dictionnaire | les deux | À porter |
 | CrossInk dev | bd824ecfe | Envois du transfert de fichiers plus fiables | les deux | À porter |
 | CrossInk dev | ff0c6d84b | Requêtes réseau des plugins bornées avant la veille | les deux | À porter (préféré à CrossPoint f97dfce70) |

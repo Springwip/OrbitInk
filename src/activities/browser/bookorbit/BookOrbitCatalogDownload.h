@@ -106,7 +106,7 @@ bool makeFolders(const std::string& path);
  * stays beside the new one until BookUpdateMigration has moved the state keyed by its content.
  * On OK, that hand-over is done (or the book's render cache cleared), and the download index
  * and the Library know of the book. Giving up keeps the bytes received, with their version,
- * for the next download of this book to resume (/.crosspoint/bookorbit_partial.json); one
+ * for the next download of this book to resume (/.orbitink/bookorbit_partial.json); one
  * book's at most, as starting another drops them. A cancel or a full card removes them.
  */
 HttpDownloader::DownloadError transfer(int64_t bookId, int64_t fileId, const std::string& variant,

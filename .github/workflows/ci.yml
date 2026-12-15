@@ -516,6 +516,10 @@ jobs:
       - name: Test the trusted clock
         run: python3 test/test_trusted_time.py
 
+      # A PCF8563 with its VL flag set (time lost) must not set the clock (beta.3 n° 25).
+      - name: Test the RTC chip low-voltage refusal
+        run: python3 test/scripts/test_rtc_low_voltage.py
+
       - name: Built-in language and generator tests
         run: |
           cmake -S test/language_cache -B build/language-cache -DCMAKE_BUILD_TYPE=Release

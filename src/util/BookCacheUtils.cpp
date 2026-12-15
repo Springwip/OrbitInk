@@ -289,7 +289,7 @@ bool recoverInterruptedPreservation(const std::string& cachePath, const Preserve
     LOG_ERR("BookCache", "Missing stats recovery temp prefix: %s", cachePath.c_str());
     return false;
   }
-  // Normal clears do not enumerate the potentially large /.crosspoint folder.
+  // Normal clears do not enumerate the potentially large /.orbitink folder.
   // A marker is synced before any stats file is moved out of its cache.
   if (!Storage.exists(statsRecoveryMarkerPath(cachePath, statsTmpPrefix).c_str())) return true;
 

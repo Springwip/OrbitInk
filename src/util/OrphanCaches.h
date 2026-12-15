@@ -3,7 +3,7 @@
 #include <cstdint>
 
 // Caches of EPUB books that are no longer on the card: a book deleted or moved outside the
-// reader leaves its /.crosspoint/epub_<hash> folder behind, chapter layouts and cover
+// reader leaves its /.orbitink/epub_<hash> folder behind, chapter layouts and cover
 // thumbnails included. A cache counts as orphan only when its progress-path.bin names a
 // book that is gone; caches without that record (XTC, TXT, books never opened since
 // paths were recorded) are left alone.

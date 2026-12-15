@@ -12,7 +12,7 @@
 // (GET /plugin/version, once per boot, on the first sync that needs it). Kept on the card so
 // Diagnostics can show it offline and after a restart; nothing here talks to the network.
 //
-// One line in /.crossink/server.txt, version last because BookOrbit's own default is
+// One line in /.orbitink/server.txt, version last because BookOrbit's own default is
 // "Local build" (a space):
 //   utc=<seconds> route=<0|1> caps=<count> sidecar=<0|1> version=<text>
 namespace BookOrbitServerInfo {

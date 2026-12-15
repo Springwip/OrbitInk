@@ -197,7 +197,7 @@ bool prepareReadingUploadSmokeTest() {
   }
   if (std::getenv("CROSSINK_READING_TEST_XTC")) {
     // A leftover XTC book with the stats cache older firmware kept for it
-    // (/.crosspoint/xtc_<hash>/). XTC is no longer supported: sync ignores it.
+    // (/.orbitink/xtc_<hash>/). XTC is no longer supported: sync ignores it.
     require(Storage.writeFile("/read/sub/comic.xtc", "XTC fixture"), "XTC fixture");
     const std::string cache =
         ORBITINK_DATA_DIR "/xtc_" + std::to_string(std::hash<std::string>{}("/read/sub/comic.xtc"));

@@ -222,6 +222,8 @@ class ActivityManager {
 
   bool preventAutoSleep() const;
   bool requiresExclusiveStorageLoop() const;
+  // A push, pop or replace is waiting for the next loop(): another push now would drop it.
+  bool hasPendingChange() const { return pendingAction != PendingAction::None; }
   // The active activity has an open modal that owns all global shortcuts and
   // gestures until it is dismissed.
   bool blocksGlobalInput() const;

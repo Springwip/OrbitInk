@@ -115,6 +115,11 @@ jobs:
         # Same checks as ci.yml on the Metalio simulator.
         run: python3 scripts/run_storage_migration_smoke_test.py --env metalio-4plus-simulator
 
+      - name: Run the touch controller presence test
+        # A touch controller that does not answer at boot: second detection, then a clear
+        # "touch screen not detected" notice, never an SD error (beta.3 n° 25).
+        run: python3 scripts/run_touch_presence_smoke_test.py --env metalio-4plus-simulator
+
       - name: Run the hyphenation pack smoke tests
         # Same checks as ci.yml on the Metalio screen.
         run: |

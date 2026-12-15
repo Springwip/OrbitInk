@@ -8,7 +8,7 @@
 #include <initializer_list>
 
 // The on-card shape of a settings backup (see src/util/SettingsBackup): one folder per
-// backup, /.crosspoint/backups/settings-<number>/, holding copies of the settings files and
+// backup, /.orbitink/backups/settings-<number>/, holding copies of the settings files and
 // a `backup.txt` manifest written last, so a folder without a readable manifest is an
 // interrupted backup and is ignored. Pure functions, no card access.
 namespace SettingsBackupFormat {

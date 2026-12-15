@@ -27,13 +27,21 @@ void ConfirmationActivity::onEnter() {
 
   const char* options[] = {customCancelLabel.empty() ? I18N.get(cancelLabel) : customCancelLabel.c_str(),
                            customConfirmLabel.empty() ? I18N.get(confirmLabel) : customConfirmLabel.c_str()};
-  confirmPopup.show(popupTitle.c_str(), options, 2, 0, [this](int idx) {
-    ActivityResult res;
-    res.isCancelled = (idx != 1);
-    setResult(std::move(res));
-    finish();
-  });
-  confirmPopup.setPrimaryOptionIndex(1);
+  if (confirmOnly) {
+    confirmPopup.show(popupTitle.c_str(), &options[1], 1, 0, [this](int) {
+      setResult(ActivityResult{});
+      finish();
+    });
+    confirmPopup.setPrimaryOptionIndex(0);
+  } else {
+    confirmPopup.show(popupTitle.c_str(), options, 2, 0, [this](int idx) {
+      ActivityResult res;
+      res.isCancelled = (idx != 1);
+      setResult(std::move(res));
+      finish();
+    });
+    confirmPopup.setPrimaryOptionIndex(1);
+  }
 
   requestUpdate(true);
 }

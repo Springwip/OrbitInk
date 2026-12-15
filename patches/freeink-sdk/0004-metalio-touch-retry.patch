@@ -1,0 +1,66 @@
+OrbitInk beta.3 n° 25 (b): run the touch detection again when the controller did not
+answer during begin(), and read the FT6336U chip ID for the boot log. Field report on a
+Metalio E-Ink 4: the touch chip stopped answering on the I2C bus, then came back.
+Adds API only; no board changes behaviour unless the app calls retryTouch().
+
+--- a/libs/hardware/InputManager/include/InputManager.h
++++ b/libs/hardware/InputManager/include/InputManager.h
+@@ -117,6 +117,13 @@
+ 
+   // True if this board has a touch controller configured.
+   bool hasTouch() const;
++  // OrbitInk: the configured controller did not answer during begin() (a loose or flaky
++  // digitizer, a bus still busy): run its detection again. True when touch works now; no
++  // effect when it already worked or the board has no touch controller.
++  bool retryTouch();
++  // Identification register read when the controller answered (FT6336U register 0xA3,
++  // 0x64 on an FT6336U), 0 when not read: the boot log names the chip that answered.
++  uint8_t touchChipId() const { return touchChipId_; }
+   // True while a GT911 or GSLX680 controller is present, or when the Picco
+   // TMA525C's GET_SYSINFO confirms multiple contacts. Other touch
+   // controllers retain their existing single-contact contract.
+@@ -478,6 +485,7 @@
+ #endif
+ 
+   bool touchDataEnabled = false;         // I2C up, controller present
++  uint8_t touchChipId_ = 0;              // see touchChipId()
+   bool touchWakeIrqUsable = false;       // INT held in a level mode (touchWakeIrqPin)
+ #if FREEINK_TOUCH_TMA525C
+   uint8_t piccoMaxContacts = 1;  // GET_SYSINFO-confirmed panel capability
+--- a/libs/hardware/InputManager/src/InputManager.cpp
++++ b/libs/hardware/InputManager/src/InputManager.cpp
+@@ -781,6 +781,17 @@
+ #endif
+ }
+ 
++bool InputManager::retryTouch() {
++#if FREEINK_CAP_TOUCH
++  if (BoardConfig::ACTIVE.touch.controller == BoardConfig::TouchController::None) return false;
++  if (hasTouch()) return true;
++  beginTouch();
++  return hasTouch();
++#else
++  return false;
++#endif
++}
++
+ int8_t InputManager::touchWakeIrqPin() const {
+ #if FREEINK_TOUCH_GT911 && FREEINK_GT911_INT_WAKE
+   return touchWakeIrqUsable && !gt911StatusFault ? BoardConfig::ACTIVE.touch.irq : static_cast<int8_t>(-1);
+@@ -3045,6 +3056,16 @@
+     Wire.beginTransmission(t.i2cAddress);
+     touchDataEnabled = (Wire.endTransmission() == 0);
+   }
++  // Chip ID (0xA3), for the boot log only: a failed read leaves 0 and changes nothing.
++  touchChipId_ = 0;
++  if (touchDataEnabled) {
++    Wire.beginTransmission(t.i2cAddress);
++    Wire.write(static_cast<uint8_t>(0xA3));
++    if (Wire.endTransmission(false) == 0 && Wire.requestFrom(t.i2cAddress, static_cast<uint8_t>(1)) == 1) {
++      touchChipId_ = Wire.read();
++    }
++    while (Wire.available()) Wire.read();
++  }
+ #endif
+ }
+ 

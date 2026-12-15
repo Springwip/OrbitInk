@@ -13,7 +13,7 @@
  * catalog's filename heuristic — this is a best-effort convenience cache, never a
  * source of truth.
  *
- * Backed by /.crosspoint/bookorbit_downloads.bin (see docs/file-formats.md). Nothing of it
+ * Backed by /.orbitink/bookorbit_downloads.bin (see docs/file-formats.md). Nothing of it
  * stays in RAM: each call reads the file's fixed-size records in one pass, a few at a time,
  * and reads a path back only for a record that matches. A question about many books (a
  * catalog page, Home's shelves, a batch of the device scan) is therefore asked once for all

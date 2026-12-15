@@ -9,7 +9,7 @@
 
 #include "ReadingStatsUtils.h"
 
-// Reading time per calendar day over the last year, in /.crosspoint/daily_minutes.bin
+// Reading time per calendar day over the last year, in /.orbitink/daily_minutes.bin
 // (layout in docs/file-formats.md). The BookOrbit Home's streak, week, year and moments
 // all read from here. Each day also keeps its pending time: the part of it the BookOrbit
 // Home snapshot does not hold yet, which Home adds to the server's own count.

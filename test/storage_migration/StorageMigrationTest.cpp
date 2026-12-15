@@ -1,3 +1,4 @@
+#include <BootAttempts.h>
 #include <StorageMigration.h>
 #include <gtest/gtest.h>
 
@@ -621,3 +622,17 @@ TEST(StorageMigration, ATornJournalIsNotTrusted) {
 }
 
 }  // namespace
+
+// BOOT-1: two boots that died inside the migration, then the error screen, then one try.
+TEST(StorageMigrationBootAttempts, StopsAfterTwoUnfinishedMigrations) {
+  storage_migration::BootAttempts attempts{0xDEADBEEF, 7};  // uninitialised RTC memory
+  EXPECT_TRUE(attempts.begin());                            // boot 1: crashes inside the migration
+  EXPECT_TRUE(attempts.begin());                            // boot 2: crashes again
+  EXPECT_FALSE(attempts.begin());                           // boot 3: error screen, no third try
+  EXPECT_TRUE(attempts.begin());                            // the reader restarts from the error screen: one more try
+  attempts.finished();
+  for (int boot = 0; boot < 5; ++boot) {  // migrations that return never pile up
+    EXPECT_TRUE(attempts.begin());
+    attempts.finished();
+  }
+}

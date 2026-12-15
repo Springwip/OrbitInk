@@ -7,7 +7,7 @@
 #include <vector>
 
 // Books whose local state changed since their last successful upload:
-// /.crosspoint/sync_pending.bin. Each entry is a dirty mask plus the book's
+// /.orbitink/sync_pending.bin. Each entry is a dirty mask plus the book's
 // absolute path. Its size follows books changed since they were last synced,
 // not the library: data types toggled off under What to Sync are never marked,
 // and nothing is marked before a sync account exists. Every change rewrites the

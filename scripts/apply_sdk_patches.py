@@ -4,7 +4,8 @@ The SDK is maintained upstream; changes OrbitInk needs before upstream ships the
 before OrbitInk moves its SDK pin) live in patches/freeink-sdk/. Each environment names
 the patches it takes in `custom_sdk_patches` (file names, space or newline separated):
 
-- metalio_eink4plus: the ESP32-S31 / ESP-IDF 6 port and the E-Ink 4 Plus board (0001, 0002);
+- metalio_eink4plus: the ESP32-S31 / ESP-IDF 6 port and the E-Ink 4 Plus board (0001, 0002),
+  and a second touch detection when the controller did not answer at boot (0004);
 - eego_a4: the bounded display BUSY waits backported from freeink-sdk 6143da0 (0003).
 
 Each patch is applied once and skipped when it is already there. Patches for another

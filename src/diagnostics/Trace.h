@@ -6,7 +6,7 @@
 // where the time went until the panel showed the result.
 //
 // Off by default (Settings > System > Diagnostics > Detailed trace). While on, one line per
-// event goes to /.crosspoint/diagnostics/trace.log (lib/Diagnostics/TraceLog.h, two 512 KB
+// event goes to /.orbitink/diagnostics/trace.log (lib/Diagnostics/TraceLog.h, two 512 KB
 // files) and to the USB serial port:
 //   input   a touch (screen coordinates, tap, swipe, long press) or a button (its name)
 //   screen  an activity or a popup opened or closed (class names only)

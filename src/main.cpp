@@ -39,6 +39,7 @@
 #include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
 #include "util/PluginEvents.h"
+#include "util/TouchPresence.h"
 
 #ifdef SIMULATOR
 using esp_reset_reason_t = int;
@@ -1766,6 +1767,7 @@ void setup() {
   }
 
   gpio.begin();
+  TouchPresence::checkAtBoot();  // n° 25 (b): Metalio 4 Plus only
   // Sticky shares Confirm and Power on one GPIO. Emit Power first so the
   // configured shortcut wins; MappedInputManager mirrors it back to Confirm
   // only on screens that explicitly allow the fallback.
@@ -1810,9 +1812,11 @@ void setup() {
             halClock.isAvailable() ? "present" : "absent", resetReasonName(rawResetReason));
     trustedtime::adopt(rtcEpoch, halClock.isAvailable());
   } else {
-    // The chip did not answer (or no chip and no set clock): the time after a deep sleep then
-    // comes from the ESP32's own RTC timer, whose RC oscillator can drift by percents.
-    LOG_ERR("CLK", "Boot clocks: system %lld, RTC chip unreadable (chip %s), reset %s",
+    // The chip did not answer, or it answered with its low-voltage flag set (PCF8563 VL: its
+    // time was lost, n° 25), or no chip and no set clock: its time is not adopted, and the
+    // time after a deep sleep comes from the ESP32's own RTC timer, whose RC oscillator can
+    // drift by percents. The next NTP sync writes the chip, which clears the flag.
+    LOG_ERR("CLK", "Boot clocks: system %lld, RTC chip unreadable or its time lost (chip %s), reset %s",
             static_cast<long long>(time(nullptr)), halClock.isAvailable() ? "present" : "absent",
             resetReasonName(rawResetReason));
   }
@@ -1877,8 +1881,12 @@ void setup() {
     return;
   }
   // Before anything reads or writes the data folder (MIG-2): the folders of an older
-  // layout become /.orbitink here, or a cut migration is finished.
-  if (data_folders::migrateAtBoot().outcome == storage_migration::Outcome::Failed) {
+  // layout become /.orbitink here, or a cut migration is finished. The rescue mode (Up +
+  // Power) skips it (BOOT-1): it must stay reachable on a card the migration cannot handle,
+  // and an older firmware it installs gets the old layout back through switchBootImage.
+  if (recoveryFirmwareMode) {
+    LOG_INF("MIGR", "Rescue mode: data folder migration skipped");
+  } else if (data_folders::migrateAtBoot().outcome == storage_migration::Outcome::Failed) {
     setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
     activityManager.goToFullScreenMessage(StrId::STR_DATA_FOLDER_ERROR, StrId::STR_DATA_FOLDER_ERROR_HINT);
     return;
@@ -2251,6 +2259,7 @@ void loop() {
   }
   Diagnostics::service();
   LocalTime::serviceLoop();
+  TouchPresence::serviceLoop();
 #ifndef SIMULATOR
   // A background SNTP sync set the system clock: set the chip too, since boot prefers it.
   if (trustedtime::takeSynced()) halClock.writeChipFromSystemClock();

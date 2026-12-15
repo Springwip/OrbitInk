@@ -24,7 +24,7 @@ struct SyncScope {
 };
 
 // What the bulk sync actions have already finished for the current server
-// account: /.crosspoint/sync_state.bin. Keyed to base URL plus username; a
+// account: /.orbitink/sync_state.bin. Keyed to base URL plus username; a
 // different server or user starts fresh, so its catch-ups and walks run again.
 // Scopes are streamed from the file one at a time, so RAM use does not grow
 // with the scope list.

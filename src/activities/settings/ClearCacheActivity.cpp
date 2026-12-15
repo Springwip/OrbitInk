@@ -106,7 +106,7 @@ void ClearCacheActivity::render(RenderLock&&) {
 }
 
 void ClearCacheActivity::clearCache() {
-  // Open .crosspoint directory
+  // Open .orbitink directory
   auto root = Storage.open(ORBITINK_DATA_DIR);
   if (!root || !root.isDirectory()) {
     LOG_DBG("CLEAR_CACHE", "Failed to open cache directory");

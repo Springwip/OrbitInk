@@ -14,6 +14,7 @@ class ConfirmationActivity : public Activity {
   std::string customCancelLabel, customConfirmLabel;
   bool ignoreConfirmRelease = false;
   bool overrideDisabledReaderTouchscreen = false;
+  bool confirmOnly = false;
   StrId cancelLabel = StrId::STR_CANCEL;
   StrId confirmLabel = StrId::STR_CONFIRM;
 
@@ -32,6 +33,9 @@ class ConfirmationActivity : public Activity {
     customCancelLabel = cancel;
     customConfirmLabel = confirm;
   }
+
+  // A notice: only the confirm option is offered. Call before the activity starts.
+  void showConfirmOnly() { confirmOnly = true; }
 
   void onEnter() override;
   void onExit() override;

@@ -13,7 +13,7 @@
  * The list is sorted on the SD card and read back a page at a time, so its length costs
  * card space rather than RAM: build() writes one fixed-size record per book, and the order
  * a bounded-memory sort (library::ExternalSorter) put them in. Both files stay in
- * /.crosspoint while the listing is open; clear() removes them. Main task only.
+ * /.orbitink while the listing is open; clear() removes them. Main task only.
  */
 namespace BookOrbitLocalBooks {
 

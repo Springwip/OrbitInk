@@ -34,7 +34,7 @@ constexpr uint8_t MAX_ATTEMPTS_WITHOUT_PROGRESS = 3;
 // row so far: a Wi-Fi drop of a few seconds is ridden out rather than failed in a burst.
 constexpr unsigned long STALLED_RETRY_DELAY_MS = 1000;
 // HttpDownloader's FilePublication staging kind: a download waits below
-// /.crosspoint/xfer/<kind>/ until it is complete and checked.
+// /.orbitink/xfer/<kind>/ until it is complete and checked.
 constexpr char STAGED_DOWNLOAD_KIND[] = "http-download";
 
 // Counts the attempts that end without the download getting further than it ever got. The

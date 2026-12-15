@@ -5,6 +5,7 @@
 #include <Arduino.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <atomic>
 #include <cstdio>
@@ -16,11 +17,10 @@
 namespace BatteryDiagnosticLog {
 namespace {
 
-// OrbitInk Diagnostics points this at /.crosspoint/diagnostics/power.csv.
-#ifndef CROSSINK_BATTERY_DIAG_LOG_PATH
-#define CROSSINK_BATTERY_DIAG_LOG_PATH "/battery_log.csv"
-#endif
-constexpr char LOG_PATH[] = CROSSINK_BATTERY_DIAG_LOG_PATH;
+// Beside the other Diagnostics journals, which the screen and the portal export read. Named
+// here from the data-folder macro, never from a build flag (PWR-1: a flag kept the folder of
+// the old layout after the migration and recreated it on every wake/sleep row).
+constexpr char LOG_PATH[] = ORBITINK_DATA_DIR "/diagnostics/power.csv";
 constexpr char LEGACY_LOG_HEADER[] = "timestamp,uptime_ms,soc,mv,charging,event\n";
 constexpr char V2_LOG_HEADER[] =
     "timestamp,uptime_ms,soc,mv,charging,event,version,git_sha,git_dirty,device,wake_route\n";

@@ -350,7 +350,7 @@ void HomeActivity::loadRecentBooks(int maxBooks) {
     }
 
     // Once per entry: every helper below and the BookOrbit Home's tiles reuse it instead of
-    // probing /.crosspoint for the new and legacy cache directories again.
+    // probing /.orbitink for the new and legacy cache directories again.
     book.cachePath = RecentBookData::cachePath(book);
     ensureReusableCoverPath(book);
     recentBooks.push_back(book);

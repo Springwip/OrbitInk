@@ -143,7 +143,7 @@ void CrossPointWebServer::handlePluginList() const {
   sendJson(doc);
 }
 
-// GET /plugin?name=<plugin>&file=<file> -> serve /.crosspoint/plugins/<plugin>/<file>
+// GET /plugin?name=<plugin>&file=<file> -> serve /.orbitink/plugins/<plugin>/<file>
 void CrossPointWebServer::handlePluginFile() const {
   if (rejectIfPluginsDisabled()) return;
   const String name = server->arg("name");
@@ -493,7 +493,7 @@ void CrossPointWebServer::handleFetch() {
   HalFile file;
   if (requestedOffset == 0) {
     // Mirror handlePluginFs(): create missing parents so a plugin's first fetch
-    // into a fresh subfolder (e.g. /.crosspoint/plugins/<name>/) doesn't fail
+    // into a fresh subfolder (e.g. /.orbitink/plugins/<name>/) doesn't fail
     // before anything has a chance to create it.
     const size_t lastSlash = dest.rfind('/');
     if (lastSlash != std::string::npos && lastSlash > 0) {
@@ -715,7 +715,7 @@ void CrossPointWebServer::handlePluginFsUpload() {
         return;
       }
       // ensureDirectoryExists() creates missing parents along the way, so this
-      // covers any depth under /.crosspoint/plugins/<name>/... in one call.
+      // covers any depth under /.orbitink/plugins/<name>/... in one call.
       const size_t lastSlash = st.path.rfind('/');
       if (lastSlash != std::string::npos && lastSlash > 0) {
         Storage.ensureDirectoryExists(st.path.substr(0, lastSlash).c_str());

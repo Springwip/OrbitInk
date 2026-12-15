@@ -909,7 +909,7 @@ void CrossPointWebServer::handleDiagnostics() const {
   server->send(200, "application/json", body);
 }
 
-// The diagnostics files live under the hidden /.crosspoint folder, which /download refuses
+// The diagnostics files live under the hidden /.orbitink folder, which /download refuses
 // unless Show Hidden Files is on. Serve them by name from a fixed list instead.
 void CrossPointWebServer::handleDiagnosticsFile() const {
   struct Entry {
@@ -2882,7 +2882,7 @@ void CrossPointWebServer::handleFontUploadData() {
       filename.replace(' ', '_');
       // Validate filename: rejects path traversal (../, /, \) and enforces
       // a supported font basename with safe path characters. Without
-      // this an attacker could supply "../../.crosspoint/settings.json" as
+      // this an attacker could supply "../../.orbitink/settings.json" as
       // a "filename" and have it written outside the fonts directory.
       if (!FontInstaller::isValidCpfontFilename(filename.c_str())) {
         LOG_ERR("WEB", "Invalid font filename: %s", filename.c_str());

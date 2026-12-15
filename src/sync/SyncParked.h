@@ -6,7 +6,7 @@
 #include <cstdint>
 #include <string>
 
-// Remote positions the pull could not apply yet: /.crosspoint/sync_parked.bin.
+// Remote positions the pull could not apply yet: /.orbitink/sync_parked.bin.
 // A change for a book not on this reader (or not in sync_ids.bin yet), one
 // that could not be applied, and one the user skipped in Ask on conflicts is
 // parked. A bulk sync's push compares the book with it instead of overwriting

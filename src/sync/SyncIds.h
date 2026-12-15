@@ -6,7 +6,7 @@
 #include <string>
 
 // Document id -> book path for books touched on this reader:
-// /.crosspoint/sync_ids.bin. The progress pull uses it to turn a change-feed
+// /.orbitink/sync_ids.bin. The progress pull uses it to turn a change-feed
 // hash back into a local file without walking the card. It only holds books
 // with saved progress, stats or clippings, never XTC books (no position) and
 // never finished books, so it stays close to "books being read".

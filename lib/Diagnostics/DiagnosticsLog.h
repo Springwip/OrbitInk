@@ -13,7 +13,7 @@
 // in a release build) is copied into a 16 KB buffer (PSRAM when available) by the task that logged it; only the
 // main loop writes the buffer to the card, in batches (4 KB or every 30 s, and before
 // sleep), so logging never waits on the SD card and the card sees a few appends per
-// minute. Files rotate under /.crosspoint/diagnostics/ (system.log, system.1.log,
+// minute. Files rotate under /.orbitink/diagnostics/ (system.log, system.1.log,
 // system.2.log), 4 MB in all. Each line is prefixed with its
 // category; anonymization rewrites personal data before it reaches the card.
 namespace DiagnosticsLog {

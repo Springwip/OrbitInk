@@ -25,10 +25,16 @@ Work in progress on `develop`.
   mode), the reader puts the old folders back by itself; before a USB flash of an older
   firmware, use **Prepare an older firmware (USB flash)** in Diagnostics. New SD hyphenation
   and language packs install into `/.orbitink`. If the card is full or write-protected, the
-  reader says so and changes nothing.
+  reader says so and changes nothing. Should the move ever stop the reader twice in a row,
+  the third start shows that message instead of trying again, and the rescue mode (Up held
+  while pressing Power) never runs the move.
 
 #### Added
 
+- **Touch screen not detected (Metalio E-Ink 4 Plus).** When the touch controller does not
+  answer at start-up, the reader looks for it a second time, then says "Touch screen not
+  detected" and keeps working with the buttons, instead of failing on an unrelated error.
+  The boot log names the controller that answered.
 - **Time Zone** (Settings > System > Device): the clock changes to and from summer time
   by itself. Choose a region (Central Europe for Paris, Zurich and Berlin, Western and
   Eastern Europe, North America, Australia, New Zealand and a few others); **Manual** keeps a
