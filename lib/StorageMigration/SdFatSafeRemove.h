@@ -66,11 +66,14 @@ bool sharesFirstCluster(Volume& volume, const char* path, FsFile& entry) {
   return shared;
 }
 
-// Same result as SdFat remove(path) on a file; a cut only leaks clusters.
+// Same result as SdFat remove(path) on a file; a cut only leaks clusters. Like SdFat, which
+// opens the file for writing first, a file with the FAT read-only attribute is refused
+// (the entry primitives below would erase it: they are also used on the migration's own
+// files). Folders are not checked: SdFat rmdir() ignores the attribute too.
 template <class Volume>
 bool removeFile(Volume& volume, const char* path) {
   FsFile file = volume.open(path, O_RDONLY);
-  if (!file || file.isDir()) {
+  if (!file || file.isDir() || file.isReadOnly()) {
     file.close();
     return false;
   }
@@ -155,6 +158,11 @@ bool removeTree(Volume& volume, const char* path) {
     {
       Lock lock;
       if (!entry.openNext(&dir, O_RDONLY)) break;
+      if (!entry.isDir() && entry.isReadOnly()) {  // refused as removeFile() does
+        entry.close();
+        ok = false;
+        break;
+      }
       if (!entry.isDir() && (clusters || !count)) {
         // Removed through the handle the listing opened: no lookup by name (a name lookup
         // scans the folder, so n removals by path cost n^2 folder reads).

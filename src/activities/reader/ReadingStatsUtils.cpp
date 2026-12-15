@@ -523,10 +523,12 @@ bool readingStatsIntervalSeconds(uint32_t nowMs, uint32_t shownAtMs, uint32_t id
   return true;
 }
 
-bool bookOrbitPageSeconds(const uint32_t elapsedMs, uint32_t& seconds) {
+bool bookOrbitPageSeconds(const uint32_t elapsedMs, uint32_t& seconds, uint32_t* shownSeconds) {
   seconds = 0;
+  if (shownSeconds) *shownSeconds = 0;
   if (elapsedMs < BOOKORBIT_PAGE_MIN_SECONDS * 1000u) return false;
   const uint32_t rounded = elapsedMs / 1000u + (elapsedMs % 1000u >= 500u ? 1u : 0u);
+  if (shownSeconds) *shownSeconds = rounded;
   seconds = rounded > BOOKORBIT_PAGE_MAX_SECONDS ? BOOKORBIT_PAGE_MAX_SECONDS : rounded;
   return true;
 }

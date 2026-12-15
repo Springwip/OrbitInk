@@ -2049,12 +2049,13 @@ bool EpubReaderActivity::currentPageReadingSecondsForStats(uint32_t& seconds, co
 void EpubReaderActivity::captureCurrentPageStatEvent() {
   if (activeFootnotePreview || pageShownAtMs == 0UL) return;
   uint32_t seconds = 0;
-  if (bookOrbitPageSeconds(static_cast<uint32_t>(millis() - pageShownAtMs), seconds)) {
-    capturePageStatEvent(seconds);
+  uint32_t shownSeconds = 0;
+  if (bookOrbitPageSeconds(static_cast<uint32_t>(millis() - pageShownAtMs), seconds, &shownSeconds)) {
+    capturePageStatEvent(seconds, shownSeconds);
   }
 }
 
-void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
+void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds, const uint32_t shownSeconds) {
   if (dwellSeconds == 0 || !epub || !section || section->pageCount <= 0) {
     return;
   }
@@ -2080,7 +2081,7 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds) {
   overall = std::min(1.0f, std::max(0.0f, overall));
 
   BookOrbitStatEvent event;
-  event.startTime = nowEpoch > dwellSeconds ? nowEpoch - dwellSeconds : nowEpoch;
+  event.startTime = bookOrbitPageStart(nowEpoch, std::max(shownSeconds, dwellSeconds));
   event.durationSeconds = std::min<uint32_t>(dwellSeconds, BOOKORBIT_PAGE_MAX_SECONDS);
   event.page = static_cast<uint16_t>(overall * BookOrbitStatsQueue::PROGRESS_SCALE + 0.5f);
   event.totalPages = BookOrbitStatsQueue::PROGRESS_SCALE;

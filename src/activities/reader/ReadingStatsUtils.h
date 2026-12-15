@@ -79,7 +79,14 @@ bool readingStatsIntervalSeconds(uint32_t nowMs, uint32_t shownAtMs, uint32_t id
 // idle threshold (readingStatsIntervalSeconds).
 constexpr uint32_t BOOKORBIT_PAGE_MIN_SECONDS = 5;
 constexpr uint32_t BOOKORBIT_PAGE_MAX_SECONDS = 120;
-bool bookOrbitPageSeconds(uint32_t elapsedMs, uint32_t& seconds);
+// seconds: the time counted for the page (KOReader's 5 s floor and 120 s cap); shownSeconds,
+// when given: how long the page really stayed on screen, rounded, which dates the event.
+bool bookOrbitPageSeconds(uint32_t elapsedMs, uint32_t& seconds, uint32_t* shownSeconds = nullptr);
+// Start of a page event: when the page appeared, from its real time on screen (KOReader
+// keeps the real display time; only the counted duration is capped).
+inline uint32_t bookOrbitPageStart(const uint32_t nowEpoch, const uint32_t shownSeconds) {
+  return nowEpoch > shownSeconds ? nowEpoch - shownSeconds : nowEpoch;
+}
 
 // Validate a measured page interval against its captured local wall times.
 // Reject unavailable clocks, timezone changes, and clock corrections.

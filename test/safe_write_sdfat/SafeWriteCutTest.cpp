@@ -416,6 +416,35 @@ int main(int argc, char** argv) {
     if (!removed) fprintf(stderr, "removeTree failed\n");
     return card.save(argv[3]) && removed && filled ? 0 : 1;
   }
+  if (mode == "readonly" && argc == 3) {
+    // L2 RO-1: the entry primitives ignore the FAT read-only attribute, SdFat remove() refuses
+    // such a file (it opens it for writing first). The safe removes keep SdFat's answer.
+    const auto readOnly = [&](const char* path) {
+      if (!writeWhole(path, content(path, 1, 3000))) return false;
+      FsFile file = volume.open(path, O_RDONLY);  // SdFat sets read-only only on a file not open for write
+      const bool set = file && file.attrib(FS_ATTRIB_READ_ONLY);
+      file.close();
+      return set;
+    };
+    if (!volume.mkdir("/ro", false) || !readOnly("/ro/keep.bin") || !writeWhole("/ro/free.bin", content("f", 1, 900)) ||
+        !readOnly("/keep.bin")) {
+      fprintf(stderr, "cannot prepare read-only files\n");
+      return 2;
+    }
+    bool ok = true;
+    const auto expect = [&ok](const bool condition, const char* what) {
+      if (!condition) fprintf(stderr, "read-only: %s\n", what);
+      ok = ok && condition;
+    };
+    expect(!volume.remove("/keep.bin") && volume.exists("/keep.bin"), "SdFat remove() refuses a read-only file");
+    expect(!sdfat_safe::removeFile(volume, "/keep.bin") && volume.exists("/keep.bin"), "removeFile refuses it too");
+    expect(!sdfat_safe::removeTree(volume, "/ro") && volume.exists("/ro/keep.bin"), "removeTree keeps it");
+    FsFile file = volume.open("/keep.bin", O_RDONLY);
+    expect(file && file.attrib(0), "attribute cleared");
+    file.close();
+    expect(sdfat_safe::removeFile(volume, "/keep.bin") && !volume.exists("/keep.bin"), "then removed");
+    return ok && card.save(argv[2]) ? 0 : 1;
+  }
   if (mode == "boot" && argc == 4) {
     const int result = boot();
     return card.save(argv[3]) && result == 0 ? 0 : 1;

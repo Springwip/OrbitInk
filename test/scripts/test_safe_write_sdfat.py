@@ -100,6 +100,13 @@ def main():
         for kind, (clusters, size) in sorted(leaks.items()):
             print(f"{kind}: largest leak after a recovered cut = {clusters} cluster(s) ({size} bytes)", flush=True)
 
+        # RO-1: a file with the FAT read-only attribute is refused, as SdFat remove() does.
+        for kind in ("fat32", "exfat"):
+            image = make_image(work, kind, program)
+            subprocess.run([str(program), "readonly", str(image)], check=True)
+            assert MIGRATION.fsck_problems(kind, image) == [], MIGRATION.fsck_problems(kind, image)
+            print(f"PASS {kind}: read-only files are refused by removeFile and removeTree", flush=True)
+
         # PERF-1: removing a folder costs folder reads in proportion to its size (removeTree:
         # one sweep for shared chains, files removed through the listing's handle), not to its
         # size squared like removing each path (8f3b743, and SdFat remove() before it).

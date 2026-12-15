@@ -82,14 +82,16 @@ Work in progress on `develop`.
   leave an empty copy that a later start took for the previous version, or hide a file so
   that it could no longer be saved; both are fixed. Moving many books of a series into one
   folder at once can no longer fail to find a free short name.
+  A file marked read-only on a computer is still never deleted, as before.
 - **Clearing the cache of a big book is fast again.** The safe delete above checked every
   file against the whole folder, so emptying a folder of a thousand files read the card
   more than 300,000 times. A folder is now emptied in one pass (about 7,500 reads for a
   thousand files, fewer than before the safe delete).
 - **Reading times sent to BookOrbit.** Page events now carry the time of the RTC chip to
   the second instead of the minute. Pages follow KOReader's rule: a page shown less than
-  5 seconds is not sent and a page left open is counted 120 seconds at most. The page on
-  screen when the book is closed or synced is sent too.
+  5 seconds is not sent and a page left open is counted 120 seconds at most (its start
+  stays the moment it really appeared). The page on screen when the book is closed or
+  synced is sent too.
 - **"Finished" filter of the Library.** Showing or hiding finished books read every
   book's statistics again, up to half a minute on a large library. Books never opened are
   now skipped, the light completion check is used, and each book is read once per visit.

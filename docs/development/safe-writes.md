@@ -29,6 +29,8 @@ it from lookups by name.
   freed (`removeEntryFirst`, SdFat patches 0004-0008). When another entry of the same folder
   starts at the same cluster (a cut rename), only the entry is erased (`removeEntryOnly`).
   `remove()` scans the file's folder for that; `removeDir()` scans each folder once.
+- A file with the FAT read-only attribute is refused by `remove()` and stops `removeDir()`,
+  as SdFat `remove()` did before (RO-1). Folders are not checked, like SdFat `rmdir()`.
 - SdFat patch 0010 (FAT) and 0007 (exFAT): `open(O_TRUNC)` and `truncate()` to 0 write the
   emptied entry before freeing the chain.
 - SdFat patch 0009 (exFAT): `rename()` creates the new set already filled; every file entry
@@ -97,6 +99,8 @@ fixes above cover them without per-caller changes:
   report leaked clusters. Mutants (plain `remove()`, FAT32 without patch 0010) must fail. It
   also bounds the sector reads of `removeDir()` (50, 300 and 1,000 files) and runs it on the
   two entries of a cut rename (a mutant without the shared-chain sweep must fail).
+  Mode `readonly`: a read-only file survives `remove()` and `removeDir()` on FAT32 and exFAT,
+  and goes once the attribute is cleared.
 - `test/scripts/test_storage_migration_sdfat.py`: the same sweep for the data-folder move.
 - `test/scripts/test_sdfat_lookup_corpus.py`: folder reading identical before and after the
   patches on a varied corpus (with a 20-volume series), and ALIAS-1 with `millis()` frozen.

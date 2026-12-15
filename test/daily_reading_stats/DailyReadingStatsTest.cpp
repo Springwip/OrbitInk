@@ -308,6 +308,21 @@ TEST_F(DailyReading, BookOrbitPageEventsSkipShortViewsRoundAndCapAt120s) {
   EXPECT_EQ(seconds, 120u);
 }
 
+TEST_F(DailyReading, BookOrbitPageEventStartsWhenThePageReallyAppeared) {
+  // L2 J2-a: a page left 10 min is counted 120 s but stays dated from its real display time.
+  uint32_t counted = 0, shown = 99;
+  EXPECT_FALSE(bookOrbitPageSeconds(4999, counted, &shown));
+  EXPECT_EQ(shown, 0u);
+  ASSERT_TRUE(bookOrbitPageSeconds(10u * 60u * 1000u + 400u, counted, &shown));
+  EXPECT_EQ(counted, 120u);
+  EXPECT_EQ(shown, 600u);
+  EXPECT_EQ(bookOrbitPageStart(1000000u, shown), 1000000u - 600u);
+  ASSERT_TRUE(bookOrbitPageSeconds(5500, counted, &shown));
+  EXPECT_EQ(counted, 6u);
+  EXPECT_EQ(shown, 6u);
+  EXPECT_EQ(bookOrbitPageStart(3u, 600u), 3u);  // no clock before 1970 + 10 min: keep now
+}
+
 static std::string legacyFile(uint32_t day, const char* suffix = "") {
   char path[64];
   snprintf(path, sizeof(path), "%s/%05u.bin%s", DIRECTORY, day, suffix);
