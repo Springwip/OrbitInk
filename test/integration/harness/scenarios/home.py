@@ -10,7 +10,8 @@ import urllib.error
 import urllib.request
 
 from formats import listings_by_key
-from server import load_seed, server_with_failing_progress, sim_device, want_to_read_epubs
+from server import (load_seed, mark_want_to_read, server_with_failing_progress, sim_device,
+                    want_to_read_epubs)
 from sim import (BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, PANEL, SimFs,
                  file_transfer_portal, run_simulator, sd_card, sleep_sync)
 
@@ -604,9 +605,10 @@ def scenario_home_shelf_sources() -> None:
     server's collections and SmartScopes; Customize then makes the top shelf the SmartScope,
     picked from that list, and saving syncs the Home, whose snapshot lists the scope's books
     beside the want-to-read shelf."""
-    manifest, _ = load_seed()
+    manifest, books = load_seed()
     server = sim_device(manifest)
     collection, scope = manifest["collection"], manifest["smart_scope"]
+    mark_want_to_read(server, books)
 
     def listing_ids(**params) -> set[int]:
         return {b["id"] for b in server.catalog_page(size=50, format="epub", **params)["items"]}
