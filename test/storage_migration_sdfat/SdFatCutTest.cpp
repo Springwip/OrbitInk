@@ -238,6 +238,12 @@ bool populate(FsVolume& volume, const std::string& layout) {
     // bring it back).
     ok = ok && put(volume, "/.crossink/server.txt", 30, 'i') && put(volume, "/.crosspoint/server.txt", 0, 'o');
   }
+  if (layout == "foreignjournal") {
+    // A foreign file where the migration writes its journal (another size than the
+    // record): it goes, entry first, before the record is written. Several clusters, so
+    // a cut between the entry and its clusters would show as a freed chain still in use.
+    ok = ok && put(volume, "/.crosspoint/migration.txt", 3000, 'p');
+  }
   return ok;
 }
 

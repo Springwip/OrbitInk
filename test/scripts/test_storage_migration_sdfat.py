@@ -27,7 +27,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
-LAYOUTS = ("crosspoint", "crossink", "conflicts", "emptytarget")
+LAYOUTS = ("crosspoint", "crossink", "conflicts", "emptytarget", "foreignjournal")
 # emptytarget: the zero-length target the migration replaced does not come back on revert.
 REVERT_CHANGES = {"emptytarget": {"/.crosspoint/server.txt 0 811c9dc5"}}
 FSCK = {"fat32": ["fsck.fat", "-n"], "exfat": ["fsck.exfat", "-n"]}
@@ -186,7 +186,10 @@ def sweep(program, work, kind, layout, leaks):
     reverted_image = work / "reverted.img"
     reverted = run(program, migrated_image, reverted_image, "revert")
     journal = [line for line in reverted if "/migration." in line]
-    original = [line for line in original if line not in REVERT_CHANGES.get(layout, set())]
+    # Journals are left out on both sides (foreignjournal: the foreign file was replaced by
+    # the record, by design).
+    original = [line for line in original
+                if line not in REVERT_CHANGES.get(layout, set()) and "/migration." not in line]
     assert [line for line in reverted if line not in journal] == original, \
         "\n".join(sorted(set(reverted) ^ set(original)))
     revert_writes = count(program, migrated_image, "revert")
