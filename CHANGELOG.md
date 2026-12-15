@@ -49,8 +49,9 @@ Work in progress on `develop`.
 - **Calibrate Screen (VCOM)** (EEGO A4, Settings > System > Diagnostics > Actions): takes three
   fresh measurements in about 30 seconds and keeps their median, for a screen that stays
   fuzzy or whose measurements at sleep never completed. The screen flickers meanwhile; if a
-  measurement fails, the previous value stays. Diagnostics now shows the value in force
-  (the median) once three measurements exist.
+  measurement fails, the previous value stays. A calibration that succeeded cannot be
+  undone: running it again replaces it. Diagnostics now shows the value in force (the
+  median) once three measurements exist.
 - **Publisher fonts protected with the EPUB 3 method.** Books whose embedded fonts are
   obfuscated the IDPF way (the EPUB standard, used by many publishers and by Calibre or
   Sigil) now show those fonts, like the Adobe ones already did, instead of falling back to
@@ -83,10 +84,17 @@ Work in progress on `develop`.
 
 - **EEGO A4 display (FreeInk SDK f588436, the version CrossPoint 2.1 uses).** Display waits
   are bounded on units whose busy line never answers (this was a local patch in beta.2);
-  the saved VCOM measurements survive a power cut during their update; the battery gauge is
-  probed again when it does not answer at start; unchanged black pixels are no longer
-  pulsed again in fast refreshes of menus. Needs checking on the A4: wake, fast page turns
-  over dithered images, manual calibration.
+  the saved VCOM measurements survive a power cut during their update. At start, the reader
+  asks the battery gauge up to five times, then the factory setting, before deciding that
+  GPIO6 powers the SD card, so a gauge that answers late no longer cuts the card; the boot
+  log line is now "EEGO A4: GPIO6 = ..." (it no longer says whether the gauge answered).
+  In menus, black pixels that do not change are no longer pulsed again and a fast refresh of
+  an unchanged screen is skipped; reader pages are not affected. Needs checking on the A4:
+  cold start, dithered covers on Home and in the Library after menu changes, wake, manual
+  calibration.
+- **Plugin downloads to the card.** When a download in several parts reached a server that
+  ignores resume requests, it failed with "range unsupported"; the reader now takes the
+  whole file again in that request (CrossPoint 2.1).
 - **Section cache files.** A footnote link wrote up to 127 bytes of leftover memory into the
   book's cache on the card after each link; they are now zeros (CrossPoint 2.1).
 - **Power cut while saving.** Settings, progress, statistics, the sync queue and the
