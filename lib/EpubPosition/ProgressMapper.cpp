@@ -873,6 +873,25 @@ bool streamSpine(const std::shared_ptr<Epub>& epub, int spineIndex, ParagraphStr
 }
 }  // namespace
 
+int ProgressMapper::lastTextSpineIndex(const std::shared_ptr<Epub>& epub) {
+  const int count = epub->getSpineItemsCount();
+  // A trailing item bigger than this has text; smaller ones are parsed to be sure.
+  constexpr size_t SMALL_ITEM_BYTES = 4096;
+  int index = count - 1;
+  for (int checked = 0; index > 0 && checked < MAX_TRAILING_TEXTLESS_ITEMS; ++checked, --index) {
+    const size_t size = epub->getCumulativeSpineItemSize(index) - epub->getCumulativeSpineItemSize(index - 1);
+    if (size > SMALL_ITEM_BYTES) break;
+    if (!ChapterXPathResolver::findXPathForProgress(epub, index, 1.0f).empty()) break;
+    LOG_DBG("PM", "Spine %d has no text: the book ends before it", index);
+  }
+  return index;
+}
+
+bool ProgressMapper::isBookEnd(const CrossPointPosition& pos, const int lastTextSpine) {
+  return pos.totalPagesExact && pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages && lastTextSpine >= 0 &&
+         pos.spineIndex >= lastTextSpine;
+}
+
 KOReaderPosition ProgressMapper::toKOReader(const std::shared_ptr<Epub>& epub, const CrossPointPosition& pos,
                                             const PositionCoordinateSpace coordinateSpace) {
   KOReaderPosition result;
@@ -882,8 +901,14 @@ KOReaderPosition ProgressMapper::toKOReader(const std::shared_ptr<Epub>& epub, c
   // sync_last_page_sends_book_end). Send 100 % and the end of the last chapter. Only when the
   // total is the chapter's real page count: while a long last chapter is still being laid out,
   // the last page built so far is not the end of the book.
-  const bool bookEnd = pos.totalPagesExact && pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages &&
-                       pos.spineIndex == epub->getSpineItemsCount() - 1;
+  // Empty items after the last chapter with text count as its end (n° 34).
+  const bool lastPage = pos.totalPagesExact && pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages;
+  const int lastTextSpine = lastPage && pos.spineIndex >= epub->getSpineItemsCount() - 1 - MAX_TRAILING_TEXTLESS_ITEMS
+                                ? lastTextSpineIndex(epub)
+                                : -1;
+  const bool bookEnd = isBookEnd(pos, lastTextSpine);
+  // The end of the book is written in the last chapter with text.
+  const int spine = bookEnd ? lastTextSpine : pos.spineIndex;
   // With an exact total the chapter's last page reaches its end (intra 1). An estimated total
   // may end on the last page built so far, so its pages go out by their start, as pages of a
   // chapter one page longer: never the chapter's end, never 100 % (L1 FIN-1).
@@ -898,41 +923,41 @@ KOReaderPosition ProgressMapper::toKOReader(const std::shared_ptr<Epub>& epub, c
   result.percentage = bookEnd ? 1.0f : epub->calculateProgress(pos.spineIndex, intra);
   uint8_t minimumPathDepth = 0;
   Epub::SourceSpineMapEntry sourceEntry;
-  if (coordinateSpace == PositionCoordinateSpace::SourceDocument &&
-      epub->getSourceSpineMapEntry(pos.spineIndex, sourceEntry) && sourceEntry.rangeCount > 0) {
+  if (coordinateSpace == PositionCoordinateSpace::SourceDocument && epub->getSourceSpineMapEntry(spine, sourceEntry) &&
+      sourceEntry.rangeCount > 0) {
     minimumPathDepth = sourceEntry.containerDepth + 1;
   }
   // At the book's end the page-start anchors below would point at the last page's top.
   if (pos.hasVisibleTextOffset && !bookEnd) {
-    result.xpath = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, pos.spineIndex, pos.visibleTextOffset,
-                                                                       minimumPathDepth);
+    result.xpath =
+        ChapterXPathResolver::findXPathForVisibleTextOffset(epub, spine, pos.visibleTextOffset, minimumPathDepth);
   }
   if (result.xpath.empty() && !bookEnd && pos.hasLiIndex && pos.liIndex > 0) {
-    result.xpath = ChapterXPathResolver::findXPathForListItem(epub, pos.spineIndex, pos.liIndex);
+    result.xpath = ChapterXPathResolver::findXPathForListItem(epub, spine, pos.liIndex);
   }
   if (result.xpath.empty() && !bookEnd && pos.hasParagraphIndex && pos.paragraphIndex > 0) {
-    result.xpath = ChapterXPathResolver::findXPathForParagraph(epub, pos.spineIndex, pos.paragraphIndex);
+    result.xpath = ChapterXPathResolver::findXPathForParagraph(epub, spine, pos.paragraphIndex);
   }
   // Fall back to a structural progress anchor. A guessed /body/p[N] loses
   // wrappers such as <section> and can send KOReader to the start of the book.
   if (result.xpath.empty()) {
-    result.xpath = ChapterXPathResolver::findXPathForProgress(epub, pos.spineIndex, intra, minimumPathDepth);
+    result.xpath = ChapterXPathResolver::findXPathForProgress(epub, spine, intra, minimumPathDepth);
   }
   if (result.xpath.empty()) {
-    LOG_ERR("PM", "Cannot resolve a structural XPath for spine %d", pos.spineIndex);
+    LOG_ERR("PM", "Cannot resolve a structural XPath for spine %d", spine);
     result.valid = false;
     return result;
   }
   if (coordinateSpace == PositionCoordinateSpace::SourceDocument &&
-      !mapCurrentXPathToSource(epub, pos.spineIndex, result.xpath)) {
-    LOG_ERR("PM", "Source position map unavailable for optimized spine %d; re-optimize the EPUB", pos.spineIndex);
+      !mapCurrentXPathToSource(epub, spine, result.xpath)) {
+    LOG_ERR("PM", "Source position map unavailable for optimized spine %d; re-optimize the EPUB", spine);
     result.xpath.clear();
     result.valid = false;
     result.needsReoptimization = true;
     return result;
   }
-  LOG_DBG("PM", "-> KO: spine=%d page=%d/%d %.2f%% %s", pos.spineIndex, pos.pageNumber, pos.totalPages,
-          result.percentage * 100, result.xpath.c_str());
+  LOG_DBG("PM", "-> KO: spine=%d page=%d/%d %.2f%% %s", spine, pos.pageNumber, pos.totalPages, result.percentage * 100,
+          result.xpath.c_str());
   return result;
 }
 

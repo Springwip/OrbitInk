@@ -496,3 +496,45 @@ TEST(KOReaderBookEnd, TheEndComesBackAsTheLastPage) {
     }
   }
 }
+
+// Beta.3 n° 34 (Matcha 3ef5a3db): items without text after the last chapter (an empty last
+// chapter, a blank end page) are not pages of the book. The last page of the last chapter with
+// text is the end, and a position on an empty item after it is the same end, not an error.
+TEST(KOReaderBookEnd, EmptyItemsAfterTheLastChapterAreItsEnd) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  const std::string empty = "<html><head><title>End</title></head><body><div></div></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, empty, empty});
+  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(epub), 1);
+  const std::string end = ChapterXPathResolver::findXPathForProgress(epub, 1, 1.0f);
+  ASSERT_FALSE(end.empty());
+
+  const auto lastText = ProgressMapper::toKOReader(epub, exactTotal(1, 1, 2));
+  EXPECT_TRUE(lastText.valid);
+  EXPECT_FLOAT_EQ(lastText.percentage, 1.0f);
+  EXPECT_EQ(lastText.xpath, end);
+  for (const int spine : {2, 3}) {
+    const auto onEmpty = ProgressMapper::toKOReader(epub, exactTotal(spine, 0, 1));
+    EXPECT_TRUE(onEmpty.valid) << spine;
+    EXPECT_FLOAT_EQ(onEmpty.percentage, 1.0f) << spine;
+    EXPECT_EQ(onEmpty.xpath, end) << spine;
+  }
+  // Not before the last page, and not from an estimated total.
+  EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(1, 0, 2)).percentage, 1.0f);
+  EXPECT_LT(ProgressMapper::toKOReader(epub, CrossPointPosition{1, 1, 2}).percentage, 1.0f);
+  // The end comes back in the last chapter with text, on its last page.
+  const auto back = ProgressMapper::toCrossPoint(epub, lastText, 1, 2);
+  EXPECT_EQ(back.spineIndex, 1);
+  EXPECT_EQ(back.pageNumber, 1);
+}
+
+TEST(KOReaderBookEnd, ABookEndingWithTextKeepsItsLastChapter) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
+  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(epub), 2);
+  EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(1, 1, 2)).percentage, 1.0f);
+  // A large last item is never parsed: it has text.
+  std::string big = "<html><body>";
+  while (big.size() < 6000) big += "<p>Some more text for a long last chapter.</p>";
+  big += "</body></html>";
+  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(std::make_shared<Epub>(std::vector<std::string>{chapter, big})), 1);
+}

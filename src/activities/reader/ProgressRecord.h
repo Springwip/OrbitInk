@@ -41,12 +41,12 @@ enum class SlotKind : uint8_t { Invalid, Legacy, Versioned };
 
 // The page count saved with a position. Sync reads a saved total as exact at the end of the
 // book: the last page of the last chapter goes out as 100 % (ProgressMapper::toKOReader).
-// While that chapter is still being laid out, its total is an estimate that can end on the
-// current page, so at least one page more is saved: a sync from such a record never marks an
-// unfinished book as read (beta.3 n° 21c, L1 FIN-1). The record format is unchanged, so
-// older firmware still reads it.
-inline int pageCountToSave(const int pageNumber, const int pageCount, const bool lastSpine, const bool totalExact) {
-  if (!lastSpine || totalExact || pageNumber < 0) return pageCount;
+// The end can also be an earlier chapter followed only by empty items, so this covers the
+// last few chapters (nearBookEnd). While such a chapter is still being laid out, its total is an estimate that can end
+// on the current page, so at least one page more is saved: a sync from such a record never marks an unfinished book as
+// read (beta.3 n° 21c, L1 FIN-1). The record format is unchanged, so older firmware still reads it.
+inline int pageCountToSave(const int pageNumber, const int pageCount, const bool nearBookEnd, const bool totalExact) {
+  if (!nearBookEnd || totalExact || pageNumber < 0) return pageCount;
   return std::max(pageCount, pageNumber + 2);
 }
 

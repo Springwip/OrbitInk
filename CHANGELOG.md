@@ -105,7 +105,10 @@ Work in progress on `develop`.
   chapter's start, so the server saw the book at about 80 %. The book's last page is now
   sent as its end: 100 % and the end of the last chapter (Matcha). The status bar shows
   100 % on that page, and no longer a few pages early in a long book (it stops at 99 %,
-  99.9 % or 99.99 % until the last page).
+  99.9 % or 99.99 % until the last page). A book that ends with an empty chapter or a blank
+  page ends on the last page with text, and a sync from that empty page no longer fails.
+  While a long last chapter is still being prepared, its last prepared page is never taken
+  for the end.
 - **Section cache files.** A footnote link wrote up to 127 bytes of leftover memory into the
   book's cache on the card after each link; they are now zeros (CrossPoint 2.1).
 - **Power cut while saving.** Settings, progress, statistics, the sync queue and the

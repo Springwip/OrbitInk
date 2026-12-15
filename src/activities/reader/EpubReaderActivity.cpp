@@ -1880,9 +1880,14 @@ float EpubReaderActivity::getCurrentBookProgressPercent() const {
   // The book's last page is its end, as sync sends it (ProgressMapper::toKOReader): with a
   // one-page last chapter the page-start measure read about 80 % on a finished book. Not while
   // the last chapter is still being laid out: its last built page is not the end.
-  if (sectionTotalIsExact() && currentSpineIndex == epub->getSpineItemsCount() - 1 &&
-      section->currentPage + 1 >= totalPages)
-    return 100.0f;
+  CrossPointPosition here{currentSpineIndex, section->currentPage, totalPages};
+  here.totalPagesExact = sectionTotalIsExact();
+  if (here.totalPagesExact && section->currentPage + 1 >= totalPages &&
+      currentSpineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_TEXTLESS_ITEMS) {
+    // Empty items after the last chapter with text are its end too (n° 34). Parsed once per book.
+    if (cachedLastTextSpine < 0) cachedLastTextSpine = ProgressMapper::lastTextSpineIndex(epub);
+    if (ProgressMapper::isBookEnd(here, cachedLastTextSpine)) return 100.0f;
+  }
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
   return epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
 }
@@ -8403,8 +8408,10 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   }
   // An estimated total of the last chapter is saved one page past the current page, so that
   // sync never reads it as the end of the book (progress_record::pageCountToSave).
-  pageCount = progress_record::pageCountToSave(currentPage, pageCount, spineIndex == epub->getSpineItemsCount() - 1,
-                                               section && spineIndex == currentSpineIndex && sectionTotalIsExact());
+  pageCount = progress_record::pageCountToSave(
+      currentPage, pageCount,
+      spineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_TEXTLESS_ITEMS,
+      section && spineIndex == currentSpineIndex && sectionTotalIsExact());
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {
     lastSavedSpineIndex = spineIndex;
