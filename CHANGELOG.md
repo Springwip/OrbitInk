@@ -9,10 +9,10 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 0.1.0-beta.2 (in development)
+### 0.1.0-beta.2 (2026-12-15)
 
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,
-with the OrbitInk look on every screen. Work in progress on `develop`.
+with the OrbitInk look on every screen.
 
 #### Added
 
@@ -333,7 +333,7 @@ with the OrbitInk look on every screen. Work in progress on `develop`.
   tests in `scripts/`, which no automated check ran and 7 of which no longer passed, are
   repaired and now run in continuous integration.
 
-### 0.1.0-beta.1 (in preparation)
+### 0.1.0-beta.1 (2026-12-13)
 
 First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
 the OrbitInk Next line (below) and the fixes from the first alpha tests on the device.

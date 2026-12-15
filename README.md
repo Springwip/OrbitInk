@@ -12,7 +12,7 @@ The current development version brings a new interface, a bilingual web portal, 
 
 I've also made room for future improvements by removing unused features and reducing the size of the firmware, without changing the partition layout.
 
-- **EEGO Reader A4:** currently testing `0.1.0-beta.1` on the device.
+- **EEGO Reader A4:** currently testing `0.1.0-beta.2` on the device.
 - **Metalio E-Ink 4 Plus:** experimental; physical testing still to come.
 
 The next steps are to refine the interface, improve how books are grouped into series and finish the TLS security work. More details are in the [roadmap](docs/orbitink-next/feuille-de-route.md) and [changelog](CHANGELOG.md).
