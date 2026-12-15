@@ -6,8 +6,14 @@ lib/StoragePaths/StoragePaths.h (ORBITINK_DATA_DIR, ORBITINK_EXTRA_DIR,
 ORBITINK_STATS_BACKUP_DIR, ORBITINK_DATA_DIR_NAME, ORBITINK_DATA_DIR_ALIAS_PREFIX), so
 that the migration changes them in one place and no code keeps writing to the old folder.
 
-Scans src/, lib/ and include/ (C++ sources and headers). Comment lines are ignored. A
-literal that must stay (not an SD path) goes in ALLOWED with the reason.
+Scans src/, lib/ and include/ (C++ sources and headers): any string literal that names one
+of the folders, at its start or after a slash (simulator host paths such as
+"fs_/.crosspoint/x" included). Comments are ignored. A literal that must stay (not an SD
+path) goes in ALLOWED with the reason.
+
+Also scans the web portal sources in web/ (SP-2): the portal cannot include the header, so
+any folder name in a page, script or style ('...', "..." or `...`) is reported; a page that
+needs one must get it from the firmware (an API answer built from the macros).
 """
 
 from __future__ import annotations
@@ -19,9 +25,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 DEFINITIONS = "lib/StoragePaths/StoragePaths.h"
-# Quoted literals that start with an OrbitInk folder (rooted or bare name), and the 8.3
-# alias prefix of the data folder.
-PATTERN = re.compile(r'"/?\.(crosspoint|crossink|orbitink)(?=[/"\-])|"CRO"|"ORB"')
+# A folder anywhere in a string literal ("fs_/.crosspoint/x" on the simulator host too, SP-1),
+# a literal that is a bare folder name, and the 8.3 alias prefix of the data folder.
+FOLDER = re.compile(r'(^|/)\.(crosspoint|crossink|orbitink)(?=$|[/\-])')
+ALIAS = {"CRO", "ORB"}
+LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
+WEB_FOLDER = re.compile(r'(^|[/"\'`])\.(crosspoint|crossink|orbitink)(?=$|[/\-"\'`])')
+WEB_SUFFIXES = (".html", ".js", ".css")
 ALLOWED = {
     # Host file of the simulator next to its SD image, never on the card.
     ("lib/DeviceSecret/DeviceSecret.cpp", ".crossink-device-secret"),
@@ -63,10 +73,23 @@ def main() -> int:
             if is_comment(line):
                 continue
             code = code_part(line)
-            for match in PATTERN.finditer(code):
-                literal = code[match.start() + 1 :].split('"', 1)[0]
+            for match in LITERAL.finditer(code):
+                literal = match.group(1)
+                if not FOLDER.search(literal) and literal not in ALIAS:
+                    continue
                 if any(name == path and literal.startswith(allowed) for path, allowed in ALLOWED):
                     continue
+                problems.append(f"{name}:{number}: {line.strip()}")
+                break
+    web_files = subprocess.check_output(["git", "ls-files", "web"], cwd=ROOT, text=True).split()
+    for name in web_files:
+        if not name.endswith(WEB_SUFFIXES):
+            continue
+        text = (ROOT / name).read_text(encoding="utf-8", errors="replace")
+        for number, line in enumerate(text.splitlines(), 1):
+            if is_comment(line):
+                continue
+            if WEB_FOLDER.search(line):
                 problems.append(f"{name}:{number}: {line.strip()}")
     if problems:
         print("SD folder spelled outside lib/StoragePaths/StoragePaths.h; use its macros:")

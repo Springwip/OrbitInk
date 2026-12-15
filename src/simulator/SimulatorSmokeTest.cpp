@@ -10793,12 +10793,12 @@ class SimulatorSmokeTest {
           if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ISOLATED_FONTS")) {
             // A clean resize must use resident metadata, even with the cache temporarily unavailable.
             namespace fs = std::filesystem;
-            fs::rename("fs_/.crosspoint/font-catalog.bin", "fs_/.crosspoint/font-catalog.saved");
+            fs::rename("fs_" ORBITINK_DATA_DIR "/font-catalog.bin", "fs_" ORBITINK_DATA_DIR "/font-catalog.saved");
             if (!ReaderUtils::changeReaderFontSizeWithFeedback(renderer, true, FontSizeStepMode::Clamp))
               fail("Clean resize failed");
             sdFontSystem.ensureLoaded(renderer);
-            if (fs::exists("fs_/.crosspoint/font-catalog.bin")) fail("Clean resize reread/rebuilt the index");
-            fs::rename("fs_/.crosspoint/font-catalog.saved", "fs_/.crosspoint/font-catalog.bin");
+            if (fs::exists("fs_" ORBITINK_DATA_DIR "/font-catalog.bin")) fail("Clean resize reread/rebuilt the index");
+            fs::rename("fs_" ORBITINK_DATA_DIR "/font-catalog.saved", "fs_" ORBITINK_DATA_DIR "/font-catalog.bin");
             if (!ReaderUtils::changeReaderFontSizeWithFeedback(renderer, false, FontSizeStepMode::Clamp))
               fail("Clean reverse resize failed");
             sdFontSystem.ensureLoaded(renderer);

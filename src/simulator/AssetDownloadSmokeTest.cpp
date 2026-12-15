@@ -75,7 +75,7 @@ struct AssetDownloadSmokeTest {
   }
   static void checkProgress() {
     require(APP_STATE.openEpubPath == std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), "book context changed");
-    std::ifstream input("fs_/.crosspoint/asset-progress-sentinel", std::ios::binary);
+    std::ifstream input("fs_" ORBITINK_DATA_DIR "/asset-progress-sentinel", std::ios::binary);
     std::string value;
     std::getline(input, value);
     require(value == "book progress retained", "progress sentinel changed");
@@ -173,7 +173,7 @@ struct AssetDownloadSmokeTest {
     silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS, AssetDownloadActivity::bootPayload(germanIndex()));
   }
   static std::string localHyphenationSource() {
-    std::ifstream input("fs_/.crossink/hyphenation/hyph-de.cphyph", std::ios::binary);
+    std::ifstream input("fs_" ORBITINK_EXTRA_DIR "/hyphenation/hyph-de.cphyph", std::ios::binary);
     return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
   }
   static void success() {
@@ -192,7 +192,7 @@ struct AssetDownloadSmokeTest {
                                           callbacks);
   }
   static std::filesystem::path companionRoot(const AssetCatalog::Metadata& catalog, const AssetCatalog::Entry& entry) {
-    return std::filesystem::path("fs_/.crosspoint/asset-sources") / entry.sha256 / catalog.revision;
+    return std::filesystem::path("fs_" ORBITINK_DATA_DIR "/asset-sources") / entry.sha256 / catalog.revision;
   }
   static std::filesystem::path mockSnapshot(const AssetCatalog::Metadata& catalog) {
     return std::filesystem::path(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT")) / "snapshots" / catalog.revision;
@@ -471,7 +471,7 @@ struct AssetDownloadSmokeTest {
       WIFI_STORE.setLastConnectedSsid("asset-smoke");
       APP_STATE.openEpubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
       require(APP_STATE.saveToFile(), "cannot save book context");
-      std::ofstream("fs_/.crosspoint/asset-progress-sentinel") << "book progress retained\n";
+      std::ofstream("fs_" ORBITINK_DATA_DIR "/asset-progress-sentinel") << "book progress retained\n";
       const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR);
       require(Storage.ensureDirectoryExists(cache.c_str()), "cannot create EPUB progress fixture");
       FsFile progressFile;
@@ -580,7 +580,7 @@ struct AssetDownloadSmokeTest {
         checkProgress();
         const bool edited = localHyphenationSource().find("# local edit") != std::string::npos;
         if (bootStage == 7) {
-          std::ofstream("fs_/.crossink/hyphenation/hyph-de.cphyph", std::ios::binary | std::ios::app)
+          std::ofstream("fs_" ORBITINK_EXTRA_DIR "/hyphenation/hyph-de.cphyph", std::ios::binary | std::ios::app)
               << "\n# local edit\n";
           startNetwork("10");
         } else if (bootStage == 10) {
