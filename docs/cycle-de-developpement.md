@@ -157,7 +157,7 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
   push sur `develop`.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
 - `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
-  quand la clé de signature existe), `build-firmware.yml` (build de test manuel).
+  quand la clé de signature existe), `build-firmware.yml` (build de test manuel, A4 ou Metalio avec son image factory).
 
 ## 12. Documentation tenue à jour
 
