@@ -13,6 +13,7 @@ ran green, and `pio run -e eego-a4-simulator` built the binary.
 from __future__ import annotations
 
 import argparse
+import json
 import subprocess
 import sys
 import textwrap
@@ -23,6 +24,36 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "seed"))  # kosync
 
 import sim  # noqa: E402
 from scenarios import AREAS, collect  # noqa: E402
+
+
+# Seconds each scenario took in CI, to split the run into shards of even length. A scenario
+# missing here (a new one) counts as DEFAULT_DURATION_S until the file is refreshed from a
+# CI log; that only unbalances the shards, it never drops a scenario.
+DURATIONS = Path(__file__).with_name("scenario_durations.json")
+DEFAULT_DURATION_S = 20
+
+
+def shard_of(names: list[str], count: int) -> dict[str, int]:
+    """Each scenario's shard (1..count): longest first onto the least loaded shard, so the
+    shards take about the same time. Deterministic: same names, same split."""
+    durations = json.loads(DURATIONS.read_text())
+    loads = [0.0] * count
+    shards = {}
+    for name in sorted(names, key=lambda n: (-durations.get(n, DEFAULT_DURATION_S), n)):
+        index = loads.index(min(loads))
+        loads[index] += durations.get(name, DEFAULT_DURATION_S)
+        shards[name] = index + 1
+    return shards
+
+
+def parse_shard(value: str) -> tuple[int, int]:
+    try:
+        index, count = (int(part) for part in value.split("/"))
+    except ValueError:
+        raise argparse.ArgumentTypeError("expected K/N, e.g. 1/3") from None
+    if not 1 <= index <= count:
+        raise argparse.ArgumentTypeError("K must be between 1 and N")
+    return index, count
 
 
 def print_inventory(scenarios: dict) -> None:
@@ -41,12 +72,20 @@ def main() -> int:
     parser.add_argument("--scenario", action="append", choices=sorted(scenarios), metavar="NAME",
                         help="run this scenario (repeatable)")
     parser.add_argument("--area", action="append", choices=AREAS, help="run this area's scenarios (repeatable)")
+    parser.add_argument("--shard", type=parse_shard, metavar="K/N",
+                        help="run only shard K of N (each shard needs its own freshly seeded server)")
+    parser.add_argument("--print-shards", type=int, metavar="N",
+                        help="print each scenario's shard for N shards and exit")
     parser.add_argument("--list", action="store_true", help="list the scenarios by area and exit")
     parser.add_argument("-v", "--verbose", action="store_true", help="print simulator output")
     args = parser.parse_args()
 
     if args.list:
         print_inventory(scenarios)
+        return 0
+    if args.print_shards:
+        for name, shard in sorted(shard_of(list(scenarios), args.print_shards).items()):
+            print(f"{shard} {name}")
         return 0
     sim.VERBOSE = args.verbose
 
@@ -61,6 +100,11 @@ def main() -> int:
     names = sorted(name for name, (area, _) in scenarios.items()
                    if (not args.scenario and not args.area)
                    or name in (args.scenario or ()) or area in (args.area or ()))
+    if args.shard:
+        index, count = args.shard
+        shards = shard_of(names, count)
+        names = [name for name in names if shards[name] == index]
+        print(f"Shard {index}/{count}: {len(names)} scenarios")
     failures = 0
     for name in names:
         start = time.monotonic()
