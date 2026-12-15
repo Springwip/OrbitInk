@@ -1,13 +1,18 @@
 #pragma once
 
 #include <Print.h>
-#include <StorageMigration.h>
 #include <common/FsApiConstants.h>  // for oflag_t
 #include <freertos/semphr.h>
 
 #include <memory>
 #include <string>
 #include <vector>
+
+// Complete in lib/StorageMigration/StorageMigration.h, which callers of the two migration
+// methods include: this header stays free of it for the code and tests that only do I/O.
+namespace storage_migration {
+struct Report;
+}  // namespace storage_migration
 
 class HalFile;
 
