@@ -57,11 +57,20 @@ jobs:
           python3 test/integration/ci/test_patch_simulator_package.py metalio-4plus-simulator
           python3 test/integration/ci/patch_simulator_package.py metalio-4plus-simulator
 
+      - uses: ./.github/actions/setup-ccache
+        with:
+          key: metalio-4plus-simulator
+          save: "true"
+
       - name: Build the Metalio 4 Plus simulator
         # Same Linux link flags as the simulator job in ci.yml.
         env:
           PLATFORMIO_BUILD_FLAGS: -lcrypto -Wl,--allow-multiple-definition
         run: pio run -e metalio-4plus-simulator
+
+      - name: Show the ccache statistics
+        if: ${{ !cancelled() }}
+        run: ccache --show-stats
 
       - name: Run the What's New smoke test
         # Same check as ci.yml, with the Metalio note and its screen.
