@@ -43,6 +43,10 @@ void longPress(int x, int y);
 void swipe(int x0, int y0, int x1, int y1);
 void button(const char* name, bool pressed);
 void screen(const char* name, bool opened);
+// Main task, on every screen change: while a text entry screen is in front, inputs and
+// frames are not written (a key's coordinates or timing would give away what is typed);
+// one "input masked" line marks the start and "input unmasked" the end.
+void setInputMasked(bool masked);
 // After a render: one frame line with the breakdown of the time since the last input.
 void frame(const char* name);
 

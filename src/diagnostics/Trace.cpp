@@ -38,6 +38,8 @@ std::mutex inputMutex;
 unsigned long inputAtMs = 0;
 bool inputPending = false;
 char inputLabel[24] = "";
+// Text entry in front (setInputMasked): no input or frame lines.
+std::atomic<bool> inputMasked{false};
 
 uint8_t durationIndex() {
   return SETTINGS.diagTraceMinutes < DURATION_COUNT ? SETTINGS.diagTraceMinutes : DEFAULT_DURATION_INDEX;
@@ -145,30 +147,30 @@ uint32_t remainingSeconds() {
 }
 
 void tap(const int x, const int y) {
-  if (!trace::enabled()) return;
+  if (!trace::enabled() || inputMasked.load(std::memory_order_relaxed)) return;
   markInput("tap");
   emit("input tap %d,%d", x, y);
 }
 
 void touchDown(const int x, const int y) {
-  if (!trace::enabled()) return;
+  if (!trace::enabled() || inputMasked.load(std::memory_order_relaxed)) return;
   emit("input touch %d,%d", x, y);
 }
 
 void longPress(const int x, const int y) {
-  if (!trace::enabled()) return;
+  if (!trace::enabled() || inputMasked.load(std::memory_order_relaxed)) return;
   markInput("long press");
   emit("input long press %d,%d", x, y);
 }
 
 void swipe(const int x0, const int y0, const int x1, const int y1) {
-  if (!trace::enabled()) return;
+  if (!trace::enabled() || inputMasked.load(std::memory_order_relaxed)) return;
   markInput("swipe");
   emit("input swipe %d,%d -> %d,%d", x0, y0, x1, y1);
 }
 
 void button(const char* name, const bool pressed) {
-  if (!trace::enabled()) return;
+  if (!trace::enabled() || inputMasked.load(std::memory_order_relaxed)) return;
   if (pressed) {
     char label[24];
     snprintf(label, sizeof(label), "%s", name);
@@ -182,10 +184,20 @@ void screen(const char* name, const bool opened) {
   emit("screen %s %s", opened ? "open" : "close", name);
 }
 
+void setInputMasked(const bool masked) {
+  if (inputMasked.exchange(masked) == masked || !trace::enabled()) return;
+  if (masked) {
+    std::lock_guard<std::mutex> lock(inputMutex);
+    inputPending = false;
+  }
+  emit(masked ? "input masked (text entry)" : "input unmasked");
+}
+
 void frame(const char* name) {
   if (!trace::enabled()) return;
   uint32_t ms[trace::PHASE_COUNT];
   trace::takeTotals(ms);
+  if (inputMasked.load(std::memory_order_relaxed)) return;  // one frame per key would count them
   const auto at = [&ms](const trace::Phase phase) {
     return static_cast<unsigned long>(ms[static_cast<size_t>(phase)]);
   };

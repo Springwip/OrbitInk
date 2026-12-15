@@ -21,7 +21,8 @@ Work in progress on `develop`.
   time went: the screen's opening, drawing, the e-ink refresh, the SD card, cover conversion
   and the network. It goes to `/.crosspoint/diagnostics/trace.log` (two 512 KB files that
   take turns) and to the USB serial port, and is part of the portal's **Download all
-  diagnostics**. It never notes book text, titles, file names, typed text or passwords. It
+  diagnostics**. It never notes book text, titles, file names, typed text or passwords: while the keyboard
+  is on screen it notes no touch or button at all. It
   switches itself off after 30 minutes of use by default (15 minutes, 1 hour or 2 hours in
   **Trace Stops After**).
 

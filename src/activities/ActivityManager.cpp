@@ -702,6 +702,7 @@ void ActivityManager::processPendingActivities() {
         currentActivity = std::move(stackActivities.back());
         stackActivities.pop_back();
         Trace::screen(currentActivity->name.c_str(), true);
+        Trace::setInputMasked(currentActivity->masksTraceInputs());
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
 
@@ -997,6 +998,7 @@ void ActivityManager::enterCurrentActivity() {
   perfEnterStartedMs = millis();
 #endif
   Trace::screen(currentActivity->name.c_str(), true);
+  Trace::setInputMasked(currentActivity->masksTraceInputs());
   {
     trace::Span traceEnter(trace::Phase::Enter);
     currentActivity->onEnter();

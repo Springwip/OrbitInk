@@ -6,6 +6,7 @@
 #include <ArduinoJson.h>
 #include <Bitmap.h>
 #include <BookOrbitCredentialStore.h>
+#include <DiagnosticsLog.h>
 #include <Epub.h>
 #include <Epub/WordSpacing.h>
 #include <Epub/hyphenation/Hyphenator.h>
@@ -133,6 +134,7 @@
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
+#include "diagnostics/Diagnostics.h"
 #include "diagnostics/Trace.h"
 #include "simulator/SimulatorHomeKeyInput.h"
 #include "sync/BookSyncFile.h"
@@ -2666,6 +2668,19 @@ struct ScreenCalibrationSmokeTest {
             valid ? "passed" : "failed");
     return valid;
   }
+  // Detailed trace smoke: the centre of a published keyboard key, and the text typed so far.
+  static bool keyboardKeyCenter(const KeyboardEntryActivity& keyboard, const int16_t value, int& x, int& y) {
+    for (unsigned i = 0; i < keyboard.interactions.publishedCount(); ++i) {
+      const auto& hit = keyboard.interactions.publishedData()[i];
+      if (hit.value != value) continue;
+      x = hit.rect.x + hit.rect.width / 2;
+      y = hit.rect.y + hit.rect.height / 2;
+      return true;
+    }
+    return false;
+  }
+  static const std::string& keyboardText(const KeyboardEntryActivity& keyboard) { return keyboard.text; }
+
   static bool timePickerHit(const FrontlightTimePickerActivity& picker, const int16_t value,
                             freeink::ui::Interaction& hit, const int margin = 32) {
     bool found = false;
@@ -7981,6 +7996,7 @@ class SimulatorSmokeTest {
     inputScript.clear();
     scriptIndex = 0;
     static constexpr const char* kSentinel = "PRIVATE_TRACE_SENTINEL";
+    static constexpr const char* kTypedSecret = "pqqp";
     switch (tracePhase) {
       case 0: {
         if (!mappedInputManager.hasTouchHardware()) fail("Detailed trace smoke needs a touch profile");
@@ -7997,8 +8013,9 @@ class SimulatorSmokeTest {
           std::strcpy(SETTINGS.opdsPassword, kSentinel);
           SETTINGS.diagTrace = 1;
           SETTINGS.diagTraceMinutes = 0;  // 15 min
+          SETTINGS.diagLogEnabled = 1;
         }
-        Trace::applySettings();
+        Diagnostics::applySettings();
         if (!Trace::active()) fail("Detailed trace did not start");
         const uint32_t left = Trace::remainingSeconds();
         if (left < 14 * 60 || left > 15 * 60) fail("Detailed trace period is %lu s, not 15 min", (unsigned long)left);
@@ -8021,8 +8038,42 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Trace Back", 6));
         ++tracePhase;
         return;
-      case 3: {
+      case 3:
+        // Text entry: a password typed with the finger must leave no input or frame line.
         if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not return Home");
+        activityManager.simulatorCurrentActivity()->startActivityForResult(
+            std::make_unique<KeyboardEntryActivity>(renderer, mappedInputManager, "Password", "", 64,
+                                                    InputType::Password),
+            [](const ActivityResult&) {});
+        inputScript.push_back(render("Trace keyboard", 6));
+        ++tracePhase;
+        return;
+      case 4: {
+        auto* keyboard = dynamic_cast<KeyboardEntryActivity*>(activityManager.simulatorCurrentActivity());
+        if (!keyboard) fail("Keyboard did not open");
+        for (const char key : std::string(kTypedSecret)) {
+          int x = 0;
+          int y = 0;
+          if (!ScreenCalibrationSmokeTest::keyboardKeyCenter(*keyboard, key, x, y)) fail("No key '%c'", key);
+          inputScript.push_back(touchDown(x, y));
+          inputScript.push_back(touchRelease(x, y));
+          inputScript.push_back(render("Trace key", 2));
+        }
+        ++tracePhase;
+        return;
+      }
+      case 5: {
+        auto* keyboard = dynamic_cast<KeyboardEntryActivity*>(activityManager.simulatorCurrentActivity());
+        if (!keyboard || ScreenCalibrationSmokeTest::keyboardText(*keyboard) != kTypedSecret)
+          fail("Typed password is \"%s\", not the sentinel",
+               keyboard ? ScreenCalibrationSmokeTest::keyboardText(*keyboard).c_str() : "(no keyboard)");
+        addTap(MappedInputManager::Button::Back);
+        inputScript.push_back(render("Trace keyboard Back", 6));
+        ++tracePhase;
+        return;
+      }
+      case 6: {
+        if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not close the keyboard");
         if (!TraceLog::flush()) fail("Trace flush failed");
         const std::string text = readTraceFile(TraceLog::PATH);
         for (const char* expected : {"trace on for 15 min", "input touch ", "input tap ", "screen open About",
@@ -8031,6 +8082,25 @@ class SimulatorSmokeTest {
           if (text.find(expected) == std::string::npos) fail("Trace file lacks \"%s\":\n%s", expected, text.c_str());
         }
         if (text.find(kSentinel) != std::string::npos) fail("Trace file holds private settings text");
+        const size_t keyboardOpen = text.find("screen open KeyboardEntry");
+        const size_t keyboardClose = text.find("screen close KeyboardEntry");
+        if (keyboardOpen == std::string::npos || keyboardClose == std::string::npos || keyboardClose < keyboardOpen)
+          fail("Trace file lacks the keyboard screen lines");
+        const std::string typing = text.substr(keyboardOpen, keyboardClose - keyboardOpen);
+        if (typing.find("input masked (text entry)") == std::string::npos) fail("Keyboard input was not masked");
+        for (const char* leak : {"input touch", "input tap", "input swipe", "input long", " press", " release",
+                                 "frame KeyboardEntry", "ms after"}) {
+          if (typing.find(leak) != std::string::npos)
+            fail("Trace file shows \"%s\" while the password was typed:\n%s", leak, typing.c_str());
+        }
+        if (text.find("input unmasked", keyboardClose) == std::string::npos)
+          fail("Trace did not unmask after the keyboard");
+        // The trace stays out of the journal (system.log), which the journal switch writes.
+        DiagnosticsLog::flush();
+        const std::string journal = readTraceFile("/.crosspoint/diagnostics/system.log");
+        if (journal.empty()) fail("Journal was not written during the trace smoke");
+        if (journal.find("[TRC]") != std::string::npos || journal.find("input masked") != std::string::npos)
+          fail("Trace lines reached system.log");
         const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
         if (book && *book && text.find(book) != std::string::npos) fail("Trace file holds a book path");
         // Rotation: well past one file, the older half moves to trace.1.log and both stay bounded.
