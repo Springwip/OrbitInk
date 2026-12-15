@@ -367,6 +367,53 @@ TEST_F(StatsStorageTest, CompletionUsesLegacyRecoveryWithoutMixingReadersOrWriti
   EXPECT_FALSE(Storage.exists(LEGACY_BOOK));
 }
 
+// The real name decoding behind the completion check (L1 STATS-t): other test
+// targets stub bookFiles() to report every slot.
+TEST_F(StatsStorageTest, BookFilesDecodesEveryStatsNameOfTheBookFolder) {
+  const std::string dir = CACHE;
+  for (const char* name : {"stats.bin", "STATS_V4.BIN.bak", "stats_v5_crossink-0a0b0c0d0e0f.bin",
+                           "stats_v6_crossink-0a0b0c0d0e0f.bin.tmp", "stats_v6.bin.tmp", "stats_v0.bin", "stats_v8.bin",
+                           "stats_vx.bin", "statsx.bin", "stats_v5.bin.old", "progress.bin", "section_3.bin"})
+    writeBytes(dir + "/" + name, {0});
+  auto files = StatsStorage::bookFiles(dir);
+  using F = StatsStorage::BookFiles;
+  EXPECT_EQ(files.slots[0], F::Primary);
+  EXPECT_EQ(files.slots[1], 0);
+  EXPECT_EQ(files.slots[2], 0);
+  EXPECT_EQ(files.slots[3], 0);
+  EXPECT_EQ(files.slots[4], F::Backup);
+  EXPECT_EQ(files.slots[5], F::Primary);
+  EXPECT_EQ(files.slots[6], F::Temp);
+  EXPECT_EQ(files.slots[7], 0);
+
+  // More than 32 entries: the bounded walk cannot tell, so every slot is probed.
+  for (int i = 0; i < 25; ++i) writeBytes(dir + "/image_" + std::to_string(i) + ".bmp", {0});
+  files = StatsStorage::bookFiles(dir);
+  for (const uint8_t slot : files.slots) EXPECT_EQ(slot, F::All);
+
+  // A missing folder is not "no stats" either.
+  files = StatsStorage::bookFiles("/.orbitink/epub_absent");
+  for (const uint8_t slot : files.slots) EXPECT_EQ(slot, F::All);
+}
+
+TEST_F(StatsStorageTest, VersionFourStatsAreFoundByTheWalkAndReadBack) {
+  const std::string v4 = std::string(CACHE) + "/stats_v4.bin";
+  std::vector<uint8_t> bytes(69);
+  bytes[0] = 4;
+  for (size_t i = 0; i < 4; ++i) bytes[3 + i] = uint32_t(5400) >> (i * 8);
+  bytes[11] = 1;
+  writeBytes(v4, bytes);
+  writeBytes(std::string(CACHE) + "/progress.bin", {1});
+  EXPECT_EQ(StatsStorage::bookFiles(CACHE).slots[4], StatsStorage::BookFiles::Primary);
+  faults = {};
+  EXPECT_TRUE(BookReadingStats::peekCompleted(CACHE));
+  EXPECT_EQ(faults.directoryOpens, 1u);
+  EXPECT_EQ(faults.writes, 0u);
+  const BookReadingStats loaded = BookReadingStats::load(CACHE);
+  EXPECT_EQ(loaded.totalReadingSeconds, 5400u);
+  EXPECT_TRUE(loaded.isCompleted);
+}
+
 TEST_F(StatsStorageTest, PendingSessionsAreNotUploadedByTheReceivingReader) {
   const auto record = session();
   ASSERT_TRUE(ReadingSessionJournal::save(record));
