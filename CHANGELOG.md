@@ -61,6 +61,19 @@ Work in progress on `develop`.
   switches itself off after 30 minutes of use by default (15 minutes, 1 hour or 2 hours in
   **Trace Stops After**).
 
+#### Fixed
+
+- **Power cut while saving.** Settings, progress, statistics, the sync queue and the
+  reader's other files are saved through a temporary file. A power cut at the wrong moment
+  of a save could leave a deleted or rewritten file still pointing at card space marked
+  free; the next file written then took that space and two files shared the same data
+  (silent damage). Files are now deleted and emptied entry first and space still used by
+  another entry is never freed, so a cut can only lose a little free space, which a card
+  check on a computer gives back. On exFAT cards, a cut while a file was renamed could also
+  leave an empty copy that a later start took for the previous version, or hide a file so
+  that it could no longer be saved; both are fixed. Moving many books of a series into one
+  folder at once can no longer fail to find a free short name.
+
 ### 0.1.0-beta.2 (2026-12-15)
 
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,

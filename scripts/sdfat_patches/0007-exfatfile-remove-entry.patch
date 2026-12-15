@@ -1,4 +1,4 @@
-Subject: [PATCH 7/8] ExFatFile: remove an entry without freeing, or entry first
+Subject: [PATCH 7/8] ExFatFile: remove an entry without freeing, or entry first; empty a file entry first
 
 OrbitInk (beta.3, /.orbitink/ migration).
 
@@ -16,10 +16,22 @@ so a cut between the two writes leaves an entry pointing at free
 clusters. This writes the deleted entry first, then frees: a cut can
 only leak clusters, which a card check reclaims.
 
+truncate() to 0 (open with O_TRUNC) freed the clusters before it wrote
+the entry set, with the same risk as remove() (beta.3 n° 19, SDF-2): it
+now writes the emptied entry set first, then frees.
+
 ---
 --- a/src/ExFatLib/ExFatFileWrite.cpp
 +++ b/src/ExFatLib/ExFatFileWrite.cpp
-@@ -249,6 +249,39 @@ fail:
+@@ -26,6 +26,7 @@
+ #include "../common/DateLib.h"
+ #include "../common/DebugMacros.h"
+ #include "ExFatLib.h"
++extern const ExFatFile* orbitinkExFatRenameSource;  // OrbitInk, see ExFatFile.cpp
+ //==============================================================================
+ #if EXFAT_READ_ONLY
+ bool ExFatFile::mkdir(ExFatFile* parent, const char* path, bool pFlag) {
+@@ -249,6 +250,39 @@
    return false;
  }
  //------------------------------------------------------------------------------
@@ -59,3 +71,51 @@ only leak clusters, which a card check reclaims.
  bool ExFatFile::remove() {
    uint8_t* cache;
    if (!isWritable()) {
+@@ -298,6 +332,7 @@
+ bool ExFatFile::rename(ExFatFile* dirFile, const char* newPath) {
+   ExFatFile file;
+   ExFatFile oldFile;
++  bool created;
+ 
+   // Must be an open file or subdirectory.
+   if (!(isFile() || isSubDir())) {
+@@ -309,7 +344,11 @@
+     DBG_FAIL_MACRO;
+     goto fail;
+   }
+-  if (!file.open(dirFile, newPath, O_CREAT | O_EXCL | O_WRONLY)) {
++  // OrbitInk: the new set is created already filled (see ExFatFile.cpp).
++  orbitinkExFatRenameSource = this;
++  created = file.open(dirFile, newPath, O_CREAT | O_EXCL | O_WRONLY);
++  orbitinkExFatRenameSource = nullptr;
++  if (!created) {
+     DBG_FAIL_MACRO;
+     goto fail;
+   }
+@@ -547,6 +586,26 @@
+   if (m_firstCluster == 0) {
+     return true;
+   }
++  if (!m_curCluster) {
++    // OrbitInk: emptying the file. Write the entry set without its clusters
++    // first, then free them: a power cut in between only leaks clusters. Freeing
++    // first left an entry that pointed at free clusters, which a later file could
++    // take (two files sharing data).
++    const Cluster_t first = m_firstCluster;
++    const bool contiguous = isContiguous();
++    const uint32_t count = 1 + ((m_dataLength - 1) >> m_vol->bytesPerClusterShift());
++    m_firstCluster = 0;
++    m_flags &= ~FILE_FLAG_CONTIGUOUS;
++    m_validLength = 0;
++    m_dataLength = 0;
++    m_flags |= FILE_FLAG_DIR_DIRTY;
++    if (!sync()) {
++      DBG_FAIL_MACRO;
++      goto fail;
++    }
++    return (contiguous ? m_vol->bitmapModify(first, count, 0) : m_vol->freeChain(first)) &&
++           m_vol->cacheSync();
++  }
+   if (isContiguous()) {
+     uint32_t nc = 1 + ((m_dataLength - 1) >> m_vol->bytesPerClusterShift());
+     if (m_curCluster) {

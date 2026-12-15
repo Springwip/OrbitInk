@@ -4,7 +4,8 @@ PlatformIO post: script: apply CrossPoint's SdFat patches via `git apply`.
 The patches in `scripts/sdfat_patches/` make USE_SEPARATE_FAT_CACHE
 overridable, invalidate the sector cache after a failed read, write the
 FAT cache before the data cache on sync, and add removeEntryOnly() and
-removeEntryFirst() to the FAT, exFAT and Fs file classes (see the file headers). They target
+removeEntryFirst() to the FAT, exFAT and Fs file classes, and empty a file's
+entry before freeing its clusters on truncate (see the file headers). They target
 SdFat 2.3.1 only.
 
 Unlike JPEGDEC, SdFat is a registry dependency of the SDK, so the script
@@ -45,21 +46,28 @@ PATCHES = (
      "ae5d83417cc465f1e0fc8d6e816eae7327a1ab68b5e12d212d7858ef47d916cc"),
     ("0005-fatfile-remove-entry.patch", "src/FatLib/FatFileLFN.cpp",
      "e7a13328625505c5f2c18279087a36d90b308bc7c97513371a6ce14884026be2",
-     "b3841cbae7f62820476115133274f1d7737cb4766ab6aecfcc22c9791973edd2"),
+     "528f467197e441ad4315179990c43b713dd77e4832556b106983249225a4695d"),
     ("0006-exfatfile-remove-entry-declarations.patch", "src/ExFatLib/ExFatFile.h",
      "a0863afa1035a8dd799e8d17899a62369f9b50b3916a197ce99504ba3cb8ab13",
      "f8bd21e10bec558cd7856e38d83bbef523df80bbcf82decdbdc56e084072a995"),
     ("0007-exfatfile-remove-entry.patch", "src/ExFatLib/ExFatFileWrite.cpp",
      "439e1fe566bc04c8e53962eeb8bdd91c89d5358cfff20bcf8be90c742e683ea4",
-     "831b126dc09b8f90d93ac89d23f82c8037d22395e66bb09eb29bb5a2b6b2b3e9"),
+     "7f54cd19a2c9b56699b5c23f0a846084d5db33e187dc4f94d5ebf56524cc52d9"),
     ("0008-fsfile-remove-entry.patch", "src/FsLib/FsFile.h",
      "4c77e48772c707876f56c48ab71dbfb0b66f4de12375ead237c8d929d7755126",
      "f280e596d2202eb31f9e985528792be09549d853a0b229a5b5ab981d423fd3af"),
     # 0009: exFAT lists an entry set only once its name entries are there (a cut set write
-    # left a nameless entry sharing a real folder's clusters).
+    # left a nameless entry sharing a real folder's clusters), and every file entry starts
+    # a new set (the set after a broken one was skipped, so its name could not be found).
     ("0009-exfatfile-list-complete-sets.patch", "src/ExFatLib/ExFatFile.cpp",
      "ebcdb4c15e9200caf15a93095a37428d987e96da0f85733104550373ce6f0aa0",
-     "e20da7811766d7303b5ee8bcf54c9073af8bfd2efbf266238a11c8318c92898a"),
+     "4c17eecaedd15e272eeab72565c5ef5880711df2ba0e3c88eeaa8593601fb537"),
+    # 0010 (beta.3 n° 19, safe writes; 0007 does the same for exFAT): open() with O_TRUNC
+    # and truncate() to 0 write the emptied entry before freeing the chain, so a cut
+    # can only leak clusters. 0005 also varies the ~HHHH alias per try (ALIAS-1).
+    ("0010-fatfile-truncate-entry-first.patch", "src/FatLib/FatFile.cpp",
+     "c1757a57ea134df2aab650d2db109b7d731f66cf309e5a070a9b50667c258948",
+     "d76f06f55a783985155551be748d3efa4700be7c0f2f5713e615d22d45e594af"),
 )
 
 

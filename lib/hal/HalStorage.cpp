@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <SDCardManager.h>
 #include <SdFatMigrationFs.h>
+#include <SdFatSafeRemove.h>
 #include <TraceTiming.h>
 #include <esp_heap_caps.h>
 #if FREEINK_CAP_USB_MSC
@@ -396,12 +397,21 @@ bool HalStorage::mkdir(const char* path, const bool pFlag) { HAL_STORAGE_WRAPPED
 
 bool HalStorage::exists(const char* path) { HAL_STORAGE_WRAPPED_CALL(exists, path); }
 
-bool HalStorage::remove(const char* path) { HAL_STORAGE_WRAPPED_CALL(remove, path); }
+// Entry first, and a chain still used by another entry (a cut rename) is never freed: a
+// power cut can only leak clusters, never leave two files sharing data (SDF-2,
+// lib/StorageMigration/SdFatSafeRemove.h).
+bool HalStorage::remove(const char* path) {
+  StorageLock lock;
+  return sdfat_safe::removeFile(SDCard, path);
+}
 bool HalStorage::rename(const char* oldPath, const char* newPath) {
   HAL_STORAGE_WRAPPED_CALL(rename, oldPath, newPath);
 }
 
-bool HalStorage::rmdir(const char* path) { HAL_STORAGE_WRAPPED_CALL(rmdir, path); }
+bool HalStorage::rmdir(const char* path) {
+  StorageLock lock;
+  return sdfat_safe::removeEmptyDir(SDCard, path);
+}
 
 bool HalStorage::openFileForRead(const char* moduleName, const char* path, HalFile& file) {
   file.close();

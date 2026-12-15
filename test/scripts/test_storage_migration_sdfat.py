@@ -56,12 +56,18 @@ def load_patcher():
     return module
 
 
-def build(work, source):
+def build(work, source, sources=None, includes=(), name="cuttest", flags=(), without=None):
+    """The patched SdFat with the cut test (or `sources`), built for the host. `without`: an
+    SdFat patch taken back out after the others (mutant builds of test_safe_write_sdfat.py)."""
+    work.mkdir(parents=True, exist_ok=True)
     project = work / "project"
     shutil.copytree(ROOT / "scripts/sdfat_patches", project / "scripts/sdfat_patches")
     dependency = project / ".pio/libdeps/test/SdFat"
     shutil.copytree(source, dependency)
     load_patcher().apply_patches(project, dependency)
+    if without:
+        subprocess.run(["git", "apply", "--reverse", str(project / "scripts/sdfat_patches" / without)],
+                       cwd=dependency, check=True)
     stubs = work / "stubs"
     (stubs / "SdCard").mkdir(parents=True)
     (stubs / "SdCard/SdCard.h").write_text(
@@ -73,16 +79,18 @@ def build(work, source):
         "  return static_cast<unsigned long>(std::chrono::duration_cast<std::chrono::milliseconds>(\n"
         "      std::chrono::steady_clock::now().time_since_epoch()).count());\n}\n")
     src = dependency / "src"
-    sources = [ROOT / "test/storage_migration_sdfat/SdFatCutTest.cpp", ROOT / "lib/StorageMigration/StorageMigration.cpp"]
+    sources = list(sources or [ROOT / "test/storage_migration_sdfat/SdFatCutTest.cpp",
+                               ROOT / "lib/StorageMigration/StorageMigration.cpp"])
     for folder in ("common", "FatLib", "ExFatLib", "FsLib"):
         sources += sorted((src / folder).glob("*.cpp"))
-    program = work / "cuttest"
+    program = work / name
     # The device build sets USE_SEPARATE_FAT_CACHE=1 (platformio.ini).
     subprocess.run(["c++", "-std=c++17", "-O1", "-include", str(stubs / "HostPrelude.h"),
                     "-DENABLE_ARDUINO_FEATURES=0", "-DENABLE_ARDUINO_SERIAL=0", "-DENABLE_ARDUINO_STRING=0",
                     "-DUSE_BLOCK_DEVICE_INTERFACE=1", "-DUSE_SEPARATE_FAT_CACHE=1", "-I" + str(stubs),
                     "-I" + str(src), "-I" + str(ROOT / "lib/StorageMigration"),
-                    "-I" + str(ROOT / "lib/StoragePaths"), *map(str, sources), "-o", str(program)], check=True)
+                    "-I" + str(ROOT / "lib/StoragePaths"), *("-I" + str(folder) for folder in includes), *flags,
+                    *map(str, sources), "-o", str(program)], check=True)
     return program
 
 
@@ -213,9 +221,8 @@ def sweep(program, work, kind, layout, leaks):
           f"recovered; tolerated fsck findings after recovery: {tolerated}", flush=True)
 
 
-def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
+def check_tools():
+    """The tools are there and fsck's version is one whose wordings were checked."""
     for tool in ("c++", "mkfs.fat", "fsck.fat", "mkfs.exfat", "fsck.exfat"):
         if not shutil.which(tool):
             sys.exit(f"missing tool: {tool}")
@@ -235,6 +242,12 @@ def main():
             if not found or found.group(1) not in known:
                 sys.exit(f"unchecked {FSCK[kind][0]} version {found.group(1) if found else '?'}: check its "
                          f"wordings against the tolerated findings, then add the version to the known list")
+
+
+def main():
+    if len(sys.argv) != 2:
+        sys.exit(__doc__)
+    check_tools()
     with tempfile.TemporaryDirectory(prefix="orbitink-migration-") as tmp:
         work = Path(tmp)
         program = build(work, Path(sys.argv[1]).resolve())

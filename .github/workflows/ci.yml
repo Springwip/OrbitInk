@@ -598,10 +598,18 @@ jobs:
           sudo apt-get install -y dosfstools exfatprogs
           python3 test/scripts/test_storage_migration_sdfat.py "$RUNNER_TEMP/sdfat/SdFat"
 
+      - name: Cut the safe writes after every sector write (real SdFat, FAT32 and exFAT)
+        # The store save (atomic_file, O_TRUNC temporary, removals through SdFatSafeRemove.h
+        # like HalStorage) cut at every write, then recovered and followed by a large file and
+        # another save: no two files may share data (SDF-2). Two mutants must be caught.
+        run: python3 test/scripts/test_safe_write_sdfat.py "$RUNNER_TEMP/sdfat/SdFat"
+
       - name: Compare SdFat folder reading before and after the patches
-        # A varied corpus (long and 8.3 names, 0xE5 holes, more than 1,000 entries) listed
-        # and opened by the published and the patched SdFat on FAT32 and exFAT, plus damaged
-        # long-name sets: patches 0005 and 0009 may only change the orphaned-part case (SDF-1).
+        # A varied corpus (long and 8.3 names, 0xE5 holes, more than 1,000 entries, a series
+        # of 20 shared-prefix names) listed and opened by the published and the patched SdFat
+        # on FAT32 and exFAT, plus damaged long-name sets: patches 0005 and 0009 may only
+        # change the orphaned-part case (SDF-1). With millis() frozen, 20 volumes of a series
+        # moved into one folder must all succeed on the patched SdFat (ALIAS-1).
         run: python3 test/scripts/test_sdfat_lookup_corpus.py "$RUNNER_TEMP/sdfat/SdFat"
 
       # A PCF8563 with its VL flag set (time lost) must not set the clock (beta.3 n° 25).

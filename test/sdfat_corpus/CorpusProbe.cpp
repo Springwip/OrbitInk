@@ -6,6 +6,9 @@
 //   CorpusProbe populate IMAGE       write the corpus with SdFat (published build)
 //   CorpusProbe probe IMAGE NAMES    list every corpus folder, then open each listed and
 //                                    each candidate name (file NAMES) by path
+//   CorpusProbe series IMAGE         ALIAS-1: move 20 volumes of a series (long names that
+//                                    share their first characters) into one folder; built
+//                                    with millis() frozen, the worst case of a fast batch
 
 #include <FsLib/FsLib.h>
 
@@ -128,6 +131,13 @@ bool populate(FsVolume& volume) {
     snprintf(name, sizeof(name), "/craft/craft file %02d with a name of three fragments.epub", i);
     if (!makeFile(volume, name, 100)) return false;
   }
+  // A series: 20 long names sharing far more than their first 6 characters (ALIAS-1).
+  if (!volume.mkdir("/series", false)) return false;
+  for (int i = 1; i <= 20; i++) {
+    char name[96];
+    snprintf(name, sizeof(name), "/series/Les Rougon-Macquart %02d.epub", i);
+    if (!makeFile(volume, name, 50)) return false;
+  }
   return makeFile(volume, "/Deep Folder With A Long Name/inner long name file.txt", 10) &&
          makeFile(volume, "/.hidden-orbit/x", 1);
 }
@@ -178,7 +188,8 @@ int main(int argc, char** argv) {
   if (mode == "populate") return populate(volume) && card.save(argv[2]) ? 0 : 1;
   if (mode == "probe" && argc == 4) {
     std::vector<std::string> listed;
-    for (const char* dir : {"/", "/mixed", "/big", "/craft", "/Deep Folder With A Long Name", "/.hidden-orbit"}) {
+    for (const char* dir :
+         {"/", "/mixed", "/big", "/craft", "/series", "/Deep Folder With A Long Name", "/.hidden-orbit"}) {
       probeDir(volume, dir, listed);
     }
     for (const auto& path : listed) probePath(volume, path[1] == '/' ? path.substr(1) : path);
@@ -190,6 +201,36 @@ int main(int argc, char** argv) {
     }
     if (names) fclose(names);
     return 0;
+  }
+  if (mode == "series") {
+    // Files with plain 8.3 names (no alias to build), then moved in one batch under long
+    // names that share their first characters: each move builds an alias in /moved.
+    if (!volume.mkdir("/in", false) || !volume.mkdir("/moved", false)) return 2;
+    for (int i = 1; i <= 20; i++) {
+      char name[32];
+      snprintf(name, sizeof(name), "/in/V%02d.EPU", i);
+      if (!makeFile(volume, name, 100 + i)) return 2;
+    }
+    int moved = 0;
+    for (int i = 1; i <= 20; i++) {
+      char from[32];
+      char to[96];
+      snprintf(from, sizeof(from), "/in/V%02d.EPU", i);
+      snprintf(to, sizeof(to), "/moved/Les Rougon-Macquart %02d - La serie complete.epub", i);
+      if (!volume.rename(from, to)) {
+        printf("move %02d failed\n", i);
+        continue;
+      }
+      FsFile file;
+      if (!file.open(&volume, to, O_RDONLY) || file.fileSize() != static_cast<uint64_t>(100 + i)) {
+        printf("move %02d not found under its new name\n", i);
+        continue;
+      }
+      file.close();
+      moved++;
+    }
+    printf("moved %d of 20\n", moved);
+    return moved == 20 ? 0 : 1;
   }
   return 2;
 }

@@ -1,0 +1,55 @@
+Subject: [PATCH 10/10] FatFile: empty a file entry first
+
+OrbitInk (beta.3 n° 19, SDF-2, safe writes).
+
+open() with O_TRUNC (every rewrite: SDCardManager::openFileForWrite)
+and truncate() to 0 freed the chain before they wrote the emptied
+entry. A power cut in between left an entry pointing at free clusters,
+which the next file written could take: two files sharing data. The
+entry is now written first (first cluster 0, size 0), then the chain is
+freed: a cut can only leak clusters, which a card check reclaims.
+Truncating to a non-zero length is unchanged (it writes the end-of-chain
+mark before freeing the rest).
+
+---
+--- a/src/FatLib/FatFile.cpp
++++ b/src/FatLib/FatFile.cpp
+@@ -594,12 +594,15 @@
+                  getLe16(dir->firstClusterLow);
+ 
+   if (oflag & O_TRUNC) {
+-    if (firstCluster && !m_vol->freeChain(firstCluster)) {
++    // need to update directory entry
++    m_flags |= FILE_FLAG_DIR_DIRTY;
++    // OrbitInk: write the emptied entry (no chain, size 0) before freeing the
++    // chain, as truncate() does: a power cut in between only leaks clusters.
++    if (firstCluster &&
++        (!sync() || !m_vol->freeChain(firstCluster) || !m_vol->cacheSync())) {
+       DBG_FAIL_MACRO;
+       goto fail;
+     }
+-    // need to update directory entry
+-    m_flags |= FILE_FLAG_DIR_DIRTY;
+   } else {
+     m_firstCluster = firstCluster;
+     m_fileSize = getLe32(dir->fileSize);
+@@ -1339,8 +1342,19 @@
+       }
+     }
+   } else {
++    // OrbitInk: emptying the file. Write the entry without its chain first, then
++    // free the chain: a power cut in between only leaks clusters. Freeing first
++    // left an entry that pointed at free clusters, which a later file could take
++    // (two files sharing data).
+     toFree = m_firstCluster;
+     m_firstCluster = 0;
++    m_fileSize = 0;
++    m_flags |= FILE_FLAG_DIR_DIRTY;
++    if (!sync()) {
++      DBG_FAIL_MACRO;
++      goto fail;
++    }
++    return m_vol->freeChain(toFree) && m_vol->cacheSync();
+   }
+   if (toFree) {
+     if (!m_vol->freeChain(toFree)) {

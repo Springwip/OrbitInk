@@ -8,9 +8,13 @@ normal folders and show exactly the intended difference on damaged ones:
     lower-case short names, dot names, 1,100 entries with 0xE5 holes in the
     middle) is listed and every entry opened by path, with the published SdFat 2.3.1 and
     with the patched copy, on FAT32 and exFAT: the outputs must be identical;
+  - a series of 20 long names sharing their first characters is part of the corpus;
   - raw-edited FAT32 folders (an orphaned long-name part before the same name, before
     another name, a 0xE5 in the middle of a sequence, a wrong checksum) must differ only
     where 0005 finds a name the published SdFat could not.
+
+ALIAS-1: with millis() frozen, 20 volumes of a series moved into one folder must all succeed
+on the patched SdFat (the published one gives up, which the test also checks).
 
 Usage: python3 test/scripts/test_sdfat_lookup_corpus.py /path/to/unpatched/SdFat-2.3.1
 """
@@ -27,8 +31,8 @@ ROOT = Path(__file__).resolve().parents[2]
 CRAFT = "/craft/craft file {:02d} with a name of three fragments.epub"
 
 
-def build(work, source, patched):
-    tag = "patched" if patched else "published"
+def build(work, source, patched, frozen=False):
+    tag = ("patched" if patched else "published") + ("-frozen" if frozen else "")
     project = work / tag
     dependency = project / ".pio/libdeps/test/SdFat"
     shutil.copytree(source, dependency)
@@ -38,18 +42,20 @@ def build(work, source, patched):
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         module.apply_patches(project, dependency)
-    stubs = work / "stubs"
+    stubs = work / ("stubs-frozen" if frozen else "stubs")
     if not stubs.exists():
         (stubs / "SdCard").mkdir(parents=True)
         (stubs / "SdCard/SdCard.h").write_text(
             "#include <common/SysCall.h>\n#include <common/FsBlockDeviceInterface.h>\n")
         (stubs / "HostPrelude.h").write_text(
             "#pragma once\n#include <algorithm>\n#include <chrono>\n#include <cstring>\n"
-            "class __FlashStringHelper;\n"
-            # SdFat builds the ~HHHH short alias of a long name from millis() and gives up
-            # after 98 tries within one millisecond: a counter keeps the corpus writable at
-            # host speed and makes the images identical from one run to the next.
-            "inline unsigned long millis() {\n  static unsigned long ticks = 0;\n  return ++ticks;\n}\n")
+            "class __FlashStringHelper;\n" + (
+                # ALIAS-1: every alias built within one millisecond (a fast batch at worst).
+                "inline unsigned long millis() { return 1000; }\n" if frozen else
+                # SdFat builds the ~HHHH short alias of a long name from millis() and gives up
+                # after 98 tries within one millisecond: a counter keeps the corpus writable at
+                # host speed and makes the images identical from one run to the next.
+                "inline unsigned long millis() {\n  static unsigned long ticks = 0;\n  return ++ticks;\n}\n"))
     src = dependency / "src"
     sources = [ROOT / "test/sdfat_corpus/CorpusProbe.cpp"]
     for folder in ("common", "FatLib", "ExFatLib", "FsLib"):
@@ -191,6 +197,24 @@ def main():
               "now found and opened as the same entry the listing shows", flush=True)
         for line in sorted(only_before | only_after):
             print("  " + line)
+
+        # ALIAS-1: 20 volumes of a series moved into one folder within one millisecond.
+        # The published SdFat proposes the same ~HHHH on every try and gives up; patch 0005
+        # varies it per try. FAT32 only: exFAT has no short names.
+        frozen = {patched_build: build(work, source, patched=patched_build, frozen=True)
+                  for patched_build in (False, True)}
+        for patched_build, program in frozen.items():
+            image = work / "series.img"
+            subprocess.run(["truncate", "-s", "34M", str(image)], check=True)
+            subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", str(image)], check=True, capture_output=True)
+            result = subprocess.run([str(program), "series", str(image)], capture_output=True, text=True)
+            summary = result.stdout.strip().splitlines()[-1] if result.stdout.strip() else result.stderr
+            if patched_build:
+                assert result.returncode == 0, f"patched SdFat, series moved in one millisecond: {result.stdout}"
+                print(f"PASS ALIAS-1 patched: {summary} with millis() frozen", flush=True)
+            else:
+                assert result.returncode == 1, f"published SdFat was expected to fail the frozen batch: {result.stdout}"
+                print(f"PASS ALIAS-1 published (reference): {summary} with millis() frozen, as expected", flush=True)
 
 
 if __name__ == "__main__":

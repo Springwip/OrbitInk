@@ -1,4 +1,4 @@
-Subject: [PATCH 5/8] FatFile: remove an entry without freeing, or entry first; find a name after an orphaned long-name part
+Subject: [PATCH 5/8] FatFile: remove an entry without freeing, or entry first; find a name after an orphaned long-name part; vary the ~HHHH alias per try
 
 OrbitInk (beta.3, /.orbitink/ migration).
 
@@ -13,10 +13,29 @@ and never found the file or folder (found on the host SdFat cut test:
 now lets the current entry start a new one; valid sequences are read
 exactly as before.
 
+Short alias (beta.3 n° 19, ALIAS-1): makeUniqueSfn() rebuilt the ~HHHH
+candidate from millis() on every try, and hex is back to 0 after each
+one, so the 98 tries of one millisecond all proposed the same alias. A
+batch that creates names sharing their first characters (a series moved
+into one folder) could fail. Each try now adds an odd multiple of its
+number, so the tries differ.
+
 ---
 --- a/src/FatLib/FatFileLFN.cpp
 +++ b/src/FatLib/FatFileLFN.cpp
-@@ -324,6 +324,11 @@ bool FatFile::open(FatFile* dirFile, FatLfn_t* fname, oflag_t oflag) {
+@@ -226,7 +226,10 @@
+ 
+   for (uint8_t seq = FIRST_HASH_SEQ; seq < 100; seq++) {
+     DBG_WARN_IF(seq > FIRST_HASH_SEQ);
+-    hex += millis();
++    // OrbitInk: hex is back to 0 after each try (four 4-bit shifts), so every try
++    // in one millisecond proposed the same ~HHHH and a fast batch of names that
++    // share a prefix could fail. An odd multiple of seq makes the 98 tries differ.
++    hex = static_cast<uint16_t>(millis() + seq * 0X9E3BU);
+     if (pos > 3) {
+       // Make space in name for ~HHHH.
+       pos = 3;
+@@ -324,6 +327,11 @@
        lfnOrd = 0;
      } else if (isFatLongName(dir)) {
        ldir = reinterpret_cast<DirLfn_t*>(dir);
@@ -28,7 +47,7 @@ exactly as before.
        if (!lfnOrd) {
          order = ldir->order & 0X1F;
          if (order != nameOrd ||
-@@ -332,9 +337,8 @@ bool FatFile::open(FatFile* dirFile, FatLfn_t* fname, oflag_t oflag) {
+@@ -332,9 +340,8 @@
          }
          lfnOrd = nameOrd;
          checksum = ldir->checksum;
@@ -40,7 +59,7 @@ exactly as before.
        }
        if (order == 1) {
          if (!dirFile->cmpName(curIndex + 1, fname, lfnOrd)) {
-@@ -505,6 +509,30 @@ fail:
+@@ -505,6 +512,30 @@
    return false;
  }
  //------------------------------------------------------------------------------

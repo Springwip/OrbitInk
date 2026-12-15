@@ -1,4 +1,4 @@
-Subject: [PATCH 9/9] ExFatFile: list an entry set only once its name is there
+Subject: [PATCH 9/9] ExFatFile: list an entry set only once its name is there; start a set at every file entry
 
 OrbitInk (beta.3, /.orbitink/ migration; found by the host SdFat cut
 test). openNext() returned a file as soon as it read the stream entry.
@@ -9,10 +9,27 @@ of a real file or folder: deleting it would free them. A set is now
 listed only after its name entries; lookups by name already required
 them.
 
+Lookup and listing (beta.3 n° 19, SDF-2; found by the host safe-write
+cut test): a file entry met inside a set ended the set without starting
+a new one, so the set right after a broken one (a cut rename or create)
+was skipped. A name created again after that cut could not be found:
+removing it failed, and every later save of that file failed. A file
+entry now always starts a new set; a valid set never holds one, so valid
+directories read as before.
+
 ---
 --- a/src/ExFatLib/ExFatFile.cpp
 +++ b/src/ExFatLib/ExFatFile.cpp
-@@ -284,6 +284,7 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+@@ -26,6 +26,8 @@
+ #include "../common/DebugMacros.h"
+ #include "../common/FsUtf.h"
+ #include "ExFatLib.h"
++// OrbitInk: the file rename() moves, while it creates the new entry set.
++const ExFatFile* orbitinkExFatRenameSource = nullptr;
+ //------------------------------------------------------------------------------
+ /** test for legal character.
+  *
+@@ -284,6 +286,7 @@
    uint8_t buf[FS_DIR_SIZE];
    uint8_t freeCount = 0;
    uint8_t freeNeed = 3;
@@ -20,7 +37,19 @@ them.
    bool inSet = false;
  
    // error if already open, no access mode, or no directory.
-@@ -369,7 +370,15 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+@@ -340,7 +343,10 @@
+         goto fail;
+       }
+       inSet = false;
+-    } else if (!inSet) {
++    } else if (!inSet || buf[0] == EXFAT_TYPE_FILE) {
++      // OrbitInk: a file entry always starts a new set, also inside a broken
++      // one (a set a power cut left without its name entries): skipping it hid
++      // the next real file, the same name created again right after the cut.
+       if (freeCount < freeNeed) {
+         freeCount = 0;
+       }
+@@ -369,7 +375,15 @@
        m_firstCluster = getLe32(dirStream->firstCluster);
        m_dataLength = getLe64(dirStream->dataLength);
        if (!fname) {
@@ -37,7 +66,7 @@ them.
        }
        fname->reset();
        if (fname->nameLength != dirStream->nameLength ||
-@@ -377,6 +386,12 @@ bool ExFatFile::openPrivate(ExFatFile* dir, ExName_t* fname, oflag_t oflag) {
+@@ -377,6 +391,12 @@
          inSet = false;
        }
      } else if (buf[0] == EXFAT_TYPE_NAME) {
@@ -50,3 +79,57 @@ them.
        dirName = reinterpret_cast<DirName_t*>(buf);
        if (!cmpName(dirName, fname)) {
          inSet = false;
+@@ -473,6 +493,11 @@
+       dirFile->type = EXFAT_TYPE_FILE;
+       m_setCount = freeNeed - 1;
+       dirFile->setCount = m_setCount;
++#if !EXFAT_READ_ONLY
++      if (orbitinkExFatRenameSource) {  // OrbitInk: see below
++        setLe16(dirFile->attributes, orbitinkExFatRenameSource->m_attributes & FS_ATTRIB_COPY);
++      }
++#endif  // !EXFAT_READ_ONLY
+ 
+       if (FsDateTime::callback) {
+         uint16_t date, time;
+@@ -498,6 +523,19 @@
+       m_flags = modeFlags | FILE_FLAG_DIR_DIRTY;
+       dirStream->nameLength = fname->nameLength;
+       setLe16(dirStream->nameHash, fname->nameHash);
++#if !EXFAT_READ_ONLY
++      if (orbitinkExFatRenameSource) {
++        // OrbitInk: filled here too, as the cache may write this sector
++        // before the set is complete (a set across two sectors).
++        const ExFatFile* from = orbitinkExFatRenameSource;
++        if (from->m_flags & FILE_FLAG_CONTIGUOUS) {
++          dirStream->flags |= EXFAT_FLAG_CONTIGUOUS;
++        }
++        setLe64(dirStream->validLength, from->m_validLength);
++        setLe32(dirStream->firstCluster, from->m_firstCluster);
++        setLe64(dirStream->dataLength, from->m_dataLength);
++      }
++#endif  // !EXFAT_READ_ONLY
+     } else {
+       dirName = reinterpret_cast<DirName_t*>(cache);
+       dirName->type = EXFAT_TYPE_NAME;
+@@ -510,6 +548,21 @@
+       }
+     }
+   }
++#if !EXFAT_READ_ONLY
++  if (orbitinkExFatRenameSource) {
++    // OrbitInk: rename() created the new set, then filled it with the moved
++    // file's clusters. Written empty first, a power cut left an empty file under
++    // the new name beside the real one (a store then took that empty backup for
++    // its previous version). The set is now filled as it is created (stream and
++    // attributes above, members here for the sync), so it reaches the card filled.
++    const ExFatFile* from = orbitinkExFatRenameSource;
++    m_attributes = from->m_attributes;
++    m_flags = (m_flags & ~FILE_FLAG_CONTIGUOUS) | (from->m_flags & FILE_FLAG_CONTIGUOUS);
++    m_firstCluster = from->m_firstCluster;
++    m_validLength = from->m_validLength;
++    m_dataLength = from->m_dataLength;
++  }
++#endif  // !EXFAT_READ_ONLY
+   return sync();
+ #endif  // EXFAT_READ_ONLY
+ 
