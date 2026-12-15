@@ -684,6 +684,9 @@ class EpubReaderActivity final : public Activity {
   bool isAtBookStart() const;
   void pageTurn(bool isForwardTurn, const char* source = "unknown");
   float getCurrentBookProgressPercent() const;
+  // True when the open section's page count is final: neither still being built nor a partial
+  // cache from an earlier session, whose counts are only the pages laid out so far.
+  bool sectionTotalIsExact() const { return section && !section->isBuilding() && !section->isPartial(); }
   // Caller holds RenderLock. Matches the status bar's chapter-group title.
   std::string currentChapterTitle() const;
   // The TOC entry of the current chapter group's title spine, memoized per spine because

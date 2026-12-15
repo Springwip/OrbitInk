@@ -786,6 +786,8 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   }
 
   CrossPointPosition localPos = {spineIndex, pageNumber, totalPagesInSpine};
+  // A saved total is exact at the end of the book (EpubReaderActivity::saveProgress).
+  localPos.totalPagesExact = progress.hasPageCount;
   if (progress.hasVisibleTextOffset) {
     localPos.visibleTextOffset = progress.visibleTextOffset;
     localPos.hasVisibleTextOffset = true;

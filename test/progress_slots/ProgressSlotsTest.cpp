@@ -78,3 +78,25 @@ TEST_F(ProgressSlotsTest, GlobalSizedPayloadRoundTripsWithoutChangingPayloadByte
             sizeof(bytes));
   EXPECT_EQ(memcmp(bytes, result, sizeof(bytes)), 0);
 }
+
+// Beta.3 n° 21c, L1 FIN-1: sync reads a saved total as exact at the end of the book, so an
+// estimated total of the last chapter is saved one page past the current page.
+TEST(ProgressPageCountToSave, AnEstimatedLastChapterNeverEndsOnTheSavedPage) {
+  // Still being laid out: the last page built so far is not the end of the book.
+  EXPECT_EQ(progress_record::pageCountToSave(4, 5, true, false), 6);
+  EXPECT_EQ(progress_record::pageCountToSave(0, 1, true, false), 2);
+  // An estimate already past the current page is kept as it is.
+  EXPECT_EQ(progress_record::pageCountToSave(4, 30, true, false), 30);
+  // A final total, or any other chapter, is saved unchanged.
+  EXPECT_EQ(progress_record::pageCountToSave(4, 5, true, true), 5);
+  EXPECT_EQ(progress_record::pageCountToSave(0, 1, true, true), 1);
+  EXPECT_EQ(progress_record::pageCountToSave(4, 5, false, false), 5);
+  // Every saved position stays inside its saved total.
+  for (int page = 0; page < 50; ++page) {
+    for (const bool exact : {false, true}) {
+      const int count = progress_record::pageCountToSave(page, page + 1, true, exact);
+      EXPECT_LT(page, count);
+      EXPECT_EQ(page + 1 >= count, exact) << page;
+    }
+  }
+}

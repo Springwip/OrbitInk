@@ -11,9 +11,13 @@
  * CrossPoint position representation.
  */
 struct CrossPointPosition {
-  int spineIndex;                  // Current spine item (chapter) index
-  int pageNumber;                  // Current page within the spine item
-  int totalPages;                  // Total pages in the current spine item
+  int spineIndex;  // Current spine item (chapter) index
+  int pageNumber;  // Current page within the spine item
+  int totalPages;  // Total pages in the current spine item
+  // True when totalPages is the chapter's real page count (a finalized section, or a saved
+  // record: the reader never saves a non-final total that ends on the current page). Only
+  // then can the last page of the last chapter be sent as the end of the book.
+  bool totalPagesExact = false;
   uint16_t paragraphIndex = 0;     // 1-based synthetic paragraph index from XPath p[N]
   bool hasParagraphIndex = false;  // True when paragraphIndex was resolved from XPath
   uint16_t liIndex = 0;            // Running <li> count at the matched XPath element

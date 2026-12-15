@@ -1878,8 +1878,11 @@ float EpubReaderActivity::getCurrentBookProgressPercent() const {
   }
 
   // The book's last page is its end, as sync sends it (ProgressMapper::toKOReader): with a
-  // one-page last chapter the page-start measure read about 80 % on a finished book.
-  if (currentSpineIndex == epub->getSpineItemsCount() - 1 && section->currentPage + 1 >= totalPages) return 100.0f;
+  // one-page last chapter the page-start measure read about 80 % on a finished book. Not while
+  // the last chapter is still being laid out: its last built page is not the end.
+  if (sectionTotalIsExact() && currentSpineIndex == epub->getSpineItemsCount() - 1 &&
+      section->currentPage + 1 >= totalPages)
+    return 100.0f;
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
   return epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
 }
@@ -5087,6 +5090,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
 
         // Pre-compute local KO position and chapter name while Epub is still in RAM.
         CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPages};
+        localPos.totalPagesExact = sectionTotalIsExact();
         if (paragraphIndex.has_value()) {
           localPos.paragraphIndex = *paragraphIndex;
           localPos.hasParagraphIndex = true;
@@ -5143,6 +5147,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
 
       CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPages};
+      localPos.totalPagesExact = sectionTotalIsExact();
       if (section && currentPage >= 0 && currentPage < section->pageCount) {
         if (const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage))) {
           localPos.visibleTextOffset = *offset;
@@ -8396,6 +8401,10 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     // another file open while a still-building EPUB section keeps files open.
     section->releaseBuildFile();
   }
+  // An estimated total of the last chapter is saved one page past the current page, so that
+  // sync never reads it as the end of the book (progress_record::pageCountToSave).
+  pageCount = progress_record::pageCountToSave(currentPage, pageCount, spineIndex == epub->getSpineItemsCount() - 1,
+                                               section && spineIndex == currentSpineIndex && sectionTotalIsExact());
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {
     lastSavedSpineIndex = spineIndex;

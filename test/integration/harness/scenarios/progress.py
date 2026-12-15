@@ -106,6 +106,22 @@ def scenario_sync_last_page_sends_book_end() -> None:
         assert remote.get("device_id") == SIM_DEVICE_ID, f"the push did not reach the server: {remote}"
         assert float(remote.get("percentage", 0)) >= 0.999, f"the book's last page was not sent as its end: {remote}"
         assert "DocFragment[5]" in remote.get("progress", ""), f"not in the last chapter: {remote}"
+
+        # L2 RT-1: that end comes back. Another reader sends it, and this device, at the
+        # start of the book, opens on the last page of the last chapter: not on its start
+        # (the one-page chapter's page 0 is both) and not past its end.
+        peer.put_progress(seeded["hash"], remote["progress"], 1.0)
+        with sd_card(manifest) as fs:
+            sim_path = fs.open_book(seeded, progress=(0, 0, 1))
+            sync(fs, "apply", what="pull of the book's end")
+            for home, progress in (("path-keyed", read_progress_bin(fs.progress_file(sim_path))),
+                                   ("content-keyed",
+                                    read_progress_bin(fs.book_state_dir(LIBRARY / seeded["file"]) / "progress.bin"))):
+                assert progress is not None, f"{home} progress.bin missing after the pull"
+                assert progress["spine"] == 4, f"{home}: the end did not land in the last chapter: {progress}"
+                count = progress.get("pageCount", 0)
+                assert count >= 1 and progress["page"] == count - 1, \
+                    f"{home}: the end did not land on the last page: {progress}"
     finally:
         peer.put_progress(seeded["hash"], seeded["progress"], seeded["percentage"])
 

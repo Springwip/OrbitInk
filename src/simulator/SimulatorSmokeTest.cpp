@@ -100,6 +100,7 @@
 #include "activities/reader/EpubReaderPercentSelectionActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/KOReaderSyncActivity.h"
+#include "activities/reader/ProgressRecord.h"
 #include "activities/reader/QrDisplayActivity.h"
 #include "activities/reader/ReaderButtonShortcuts.h"
 #include "activities/reader/ReaderFontLoading.h"
@@ -262,7 +263,65 @@ struct EpubReaderCompletionSmokeTest {
     LOG_INF("SMOKE", "EPUB reading pace: filters, gradual handover, persisted pace and reset passed");
     return true;
   }
+  // Beta.3 n° 21c, L1 FIN-1: the last chapter of the smoke book, laid out step by step.
+  // While it builds, its last built page is not the end of the book: no 100 % shown, none
+  // sent, and the saved total stays past the page. Once built, its last page is the end.
+  static bool bookEndTotals(EpubReaderActivity& active) {
+    auto reader = std::make_unique<EpubReaderActivity>(renderer, mappedInputManager, nullptr,
+                                                       EpubReaderActivity::BookReaderSettingsData{}, 1);
+    reader->epub = active.epub;
+    const int last = reader->epub->getSpineItemsCount() - 1;
+    if (last < 0) return false;
+    reader->currentSpineIndex = last;
+    reader->section = std::make_unique<Section>(reader->epub, last, renderer, "_end_smoke");
+    reader->section->clearCache();
+    const auto spec = SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::CrossInkDefault);
+    if (!reader->section->startBuild(spec)) return false;
+    if (!reader->section->buildSomeMore(1)) return false;
+    if (reader->section->isBuildComplete() || !reader->section->isBuilding() || reader->section->pageCount < 1) {
+      LOG_ERR("SMOKE", "Book end: the last chapter must take more than one build step");
+      return false;
+    }
+    const int built = reader->section->pageCount;
+    reader->section->currentPage = built - 1;
+    if (reader->sectionTotalIsExact() || reader->getCurrentBookProgressPercent() >= 100.0f) return false;
+    // The worst case FIN-1 named: an estimate that settles on the pages built so far.
+    CrossPointPosition building{last, built - 1, built};
+    building.totalPagesExact = reader->sectionTotalIsExact();
+    const auto sentWhileBuilding = ProgressMapper::toKOReader(reader->epub, building);
+    if (!sentWhileBuilding.valid || sentWhileBuilding.percentage >= 1.0f) return false;
+    if (progress_record::pageCountToSave(built - 1, built, true, reader->sectionTotalIsExact()) <= built - 1 + 1)
+      return false;
+
+    int guard = 0;
+    while (!reader->section->isBuildComplete() && guard++ < 10000) {
+      if (!reader->section->buildSomeMore(8)) return false;
+    }
+    if (!reader->sectionTotalIsExact()) {
+      LOG_ERR("SMOKE", "Book end: the last chapter never finished building");
+      return false;
+    }
+    const int total = reader->section->pageCount;
+    if (total <= built) return false;  // the chapter had more than the first built pages
+    reader->section->currentPage = total - 1;
+    if (reader->getCurrentBookProgressPercent() != 100.0f) return false;
+    reader->section->currentPage = total - 2;
+    if (reader->getCurrentBookProgressPercent() >= 100.0f) return false;
+    CrossPointPosition end{last, total - 1, total};
+    end.totalPagesExact = reader->sectionTotalIsExact();
+    const auto sentAtEnd = ProgressMapper::toKOReader(reader->epub, end);
+    if (!sentAtEnd.valid || sentAtEnd.percentage != 1.0f) return false;
+    if (progress_record::pageCountToSave(total - 1, total, true, true) != total) return false;
+    reader->section->clearCache();
+    LOG_INF("SMOKE", "Book end: %d of %d last-chapter pages built sent %.4f, the finished chapter sent %.4f", built,
+            total, sentWhileBuilding.percentage, sentAtEnd.percentage);
+    return true;
+  }
   static bool run(EpubReaderActivity& active, void (*capture)(const char*)) {
+    if (!bookEndTotals(active)) {
+      LOG_ERR("SMOKE", "Book end totals failed");
+      return false;
+    }
     auto reader = std::make_unique<EpubReaderActivity>(renderer, mappedInputManager, nullptr,
                                                        EpubReaderActivity::BookReaderSettingsData{}, 1);
     if (!readingPace(*reader)) return false;

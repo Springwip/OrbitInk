@@ -133,6 +133,8 @@ bool KOReaderSyncActivity::ensureLocalProgressLoaded(const bool allowBuild) {
   totalPagesInSpine = progress.pageCount;
   if (currentSpineIndex < 0 || currentSpineIndex >= epub->getSpineItemsCount()) currentSpineIndex = 0;
   CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPagesInSpine};
+  // A saved total is exact at the end of the book (EpubReaderActivity::saveProgress).
+  localPos.totalPagesExact = true;
   if (progress.hasVisibleTextOffset) {
     localPos.visibleTextOffset = progress.visibleTextOffset;
     localPos.hasVisibleTextOffset = true;

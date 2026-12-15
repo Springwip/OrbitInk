@@ -419,18 +419,24 @@ TEST(KOReaderXPathResolver, PercentageOnlyPositionsDoNotRequireSourceLocators) {
 
 // Beta.3 n° 21c (Matcha 7632743b/f131e6f9): the book's last page is sent as the book's end,
 // also when the last chapter fits on one page; other one-page chapters keep their start.
+CrossPointPosition exactTotal(const int spine, const int page, const int total) {
+  CrossPointPosition position{spine, page, total};
+  position.totalPagesExact = true;
+  return position;
+}
+
 TEST(KOReaderBookEnd, LastPageOfTheBookIsSentAsItsEnd) {
   const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
   auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
 
-  const auto onePageEnd = ProgressMapper::toKOReader(epub, {2, 0, 1});
+  const auto onePageEnd = ProgressMapper::toKOReader(epub, exactTotal(2, 0, 1));
   ASSERT_TRUE(onePageEnd.valid);
   EXPECT_FLOAT_EQ(onePageEnd.percentage, 1.0f);
   EXPECT_EQ(onePageEnd.xpath.rfind("/body/DocFragment[3]/", 0), 0u) << onePageEnd.xpath;
   EXPECT_EQ(onePageEnd.xpath, ChapterXPathResolver::findXPathForProgress(epub, 2, 1.0f));
 
   // The page-start anchors would point at the last page's top: the end wins.
-  CrossPointPosition anchored{2, 3, 4};
+  CrossPointPosition anchored = exactTotal(2, 3, 4);
   anchored.hasVisibleTextOffset = true;
   anchored.visibleTextOffset = 0;
   anchored.hasParagraphIndex = true;
@@ -440,9 +446,53 @@ TEST(KOReaderBookEnd, LastPageOfTheBookIsSentAsItsEnd) {
   EXPECT_EQ(lastOfFour.xpath, onePageEnd.xpath);
 
   // A one-page chapter before the end still goes out as its start.
-  const auto middle = ProgressMapper::toKOReader(epub, {1, 0, 1});
+  const auto middle = ProgressMapper::toKOReader(epub, exactTotal(1, 0, 1));
   EXPECT_NEAR(middle.percentage, 1.0f / 3.0f, 1e-4f);
   EXPECT_EQ(middle.xpath, ChapterXPathResolver::findXPathForProgress(epub, 1, 0.0f));
   // So does the last chapter's first page when it has more.
-  EXPECT_LT(ProgressMapper::toKOReader(epub, {2, 0, 4}).percentage, 1.0f);
+  EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(2, 0, 4)).percentage, 1.0f);
+}
+
+// L1 FIN-1: while a long last chapter is still being laid out (or only a partial cache from an
+// earlier session is loaded), the total is the pages built so far. Its last page is not the
+// end of the book: no 100 %, and the page goes out as itself.
+TEST(KOReaderBookEnd, AnEstimatedTotalNeverSendsTheEnd) {
+  std::string chapter = "<html><body>";
+  for (int i = 0; i < 80; ++i) chapter += "<p>A paragraph long enough to spread over many pages.</p>";
+  chapter += "</body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
+
+  for (const int total : {1, 4, 40}) {
+    const CrossPointPosition built{2, total - 1, total};  // totalPagesExact stays false
+    const auto mapped = ProgressMapper::toKOReader(epub, built);
+    ASSERT_TRUE(mapped.valid) << total;
+    EXPECT_LT(mapped.percentage, 1.0f) << total;
+    EXPECT_NE(mapped.xpath, ChapterXPathResolver::findXPathForProgress(epub, 2, 1.0f)) << total;
+    EXPECT_FLOAT_EQ(mapped.percentage, ProgressMapper::toKOReader(epub, exactTotal(2, total - 1, total + 1)).percentage)
+        << "an estimate maps like the same page of a longer chapter (" << total << ")";
+  }
+}
+
+// L2 RT-1: the end of the book comes back as the last page of the last chapter, not as its
+// start nor past its end, also when that chapter has a single page.
+TEST(KOReaderBookEnd, TheEndComesBackAsTheLastPage) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
+
+  for (const int total : {1, 2, 4, 40}) {
+    const auto sent = ProgressMapper::toKOReader(epub, exactTotal(2, total - 1, total));
+    ASSERT_FLOAT_EQ(sent.percentage, 1.0f) << total;
+    for (const int current : {2, 0}) {
+      const auto back = ProgressMapper::toCrossPoint(epub, sent, current, current == 2 ? total : 3);
+      ASSERT_TRUE(back.valid) << total;
+      EXPECT_EQ(back.spineIndex, 2) << total;
+      if (current == 2) {
+        EXPECT_EQ(back.pageNumber, total - 1) << total;
+        EXPECT_EQ(back.totalPages, total) << total;
+      } else {
+        EXPECT_GE(back.pageNumber, 0) << total;
+        EXPECT_LT(back.pageNumber, std::max(1, back.totalPages)) << total;
+      }
+    }
+  }
 }

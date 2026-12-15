@@ -879,12 +879,22 @@ KOReaderPosition ProgressMapper::toKOReader(const std::shared_ptr<Epub>& epub, c
   // The last page of the book is its end, also when the last chapter fits on one page: that
   // page used to go out as the chapter's start, so BookOrbit and KOReader saw a finished book
   // at about 80 % (Matcha 7632743b/f131e6f9, reproduced by the integration scenario
-  // sync_last_page_sends_book_end). Send 100 % and the end of the last chapter.
-  const bool bookEnd =
-      pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages && pos.spineIndex == epub->getSpineItemsCount() - 1;
-  float intra = bookEnd                ? 1.0f
-                : (pos.totalPages > 1) ? static_cast<float>(pos.pageNumber) / static_cast<float>(pos.totalPages - 1)
-                                       : 0.0f;
+  // sync_last_page_sends_book_end). Send 100 % and the end of the last chapter. Only when the
+  // total is the chapter's real page count: while a long last chapter is still being laid out,
+  // the last page built so far is not the end of the book.
+  const bool bookEnd = pos.totalPagesExact && pos.totalPages > 0 && pos.pageNumber + 1 >= pos.totalPages &&
+                       pos.spineIndex == epub->getSpineItemsCount() - 1;
+  // With an exact total the chapter's last page reaches its end (intra 1). An estimated total
+  // may end on the last page built so far, so its pages go out by their start, as pages of a
+  // chapter one page longer: never the chapter's end, never 100 % (L1 FIN-1).
+  float intra = 0.0f;
+  if (bookEnd) {
+    intra = 1.0f;
+  } else if (pos.totalPagesExact && pos.totalPages > 1) {
+    intra = static_cast<float>(pos.pageNumber) / static_cast<float>(pos.totalPages - 1);
+  } else if (!pos.totalPagesExact && pos.totalPages > 0) {
+    intra = static_cast<float>(pos.pageNumber) / static_cast<float>(pos.totalPages);
+  }
   result.percentage = bookEnd ? 1.0f : epub->calculateProgress(pos.spineIndex, intra);
   uint8_t minimumPathDepth = 0;
   Epub::SourceSpineMapEntry sourceEntry;

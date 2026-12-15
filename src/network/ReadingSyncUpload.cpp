@@ -43,6 +43,8 @@ bool ReadingSyncUpload::prepareProgress(const std::string& path, KOReaderProgres
     return false;
   }
   CrossPointPosition position{saved.spineIndex, saved.pageNumber, saved.pageCount};
+  // A saved total is exact at the end of the book (EpubReaderActivity::saveProgress).
+  position.totalPagesExact = true;
   position.visibleTextOffset = saved.visibleTextOffset;
   position.hasVisibleTextOffset = saved.hasVisibleTextOffset;
   const auto method = KOREADER_STORE.getMatchMethod();
