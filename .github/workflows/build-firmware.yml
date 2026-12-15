@@ -2,17 +2,19 @@ name: Build firmware (manual)
 
 # Run from the Actions tab: "Build firmware (manual)" > "Run workflow", pick the
 # branch and the device. The firmware .bin is attached to the run as an artifact
-# and can be installed with Settings > System > SD Card Firmware Update.
+# and can be installed with Settings > System > SD Card Firmware Update. The Metalio
+# E-Ink 4 Plus test build also attaches the factory image for the first install by cable.
 on:
   workflow_dispatch:
     inputs:
       environment:
-        description: "EEGO A4 build: eego_a4, or its measurement build eego_a4-debug"
+        description: "eego_a4, its measurement build eego_a4-debug, or the Metalio E-Ink 4 Plus test build metalio_eink4plus"
         type: choice
         default: eego_a4
         options:
           - eego_a4
           - eego_a4-debug
+          - metalio_eink4plus
 
 permissions:
   contents: read
@@ -31,6 +33,8 @@ jobs:
       - uses: ./.github/actions/setup-platformio
         with:
           cache-scope: ${{ inputs.environment }}
+          # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer.
+          core-version: ${{ inputs.environment == 'metalio_eink4plus' && '6.2.0' || '6.1.19' }}
 
       - name: Build ${{ inputs.environment }}
         run: |
@@ -54,6 +58,22 @@ jobs:
           # ("Firmware ELF SHA256"). The ELF of any other build gives wrong addresses.
           cp "$build/firmware.elf" "out/${name}.elf"
           if [ -f "$build/firmware.map" ]; then cp "$build/firmware.map" "out/${name}.map"; fi
+          if [ "${{ inputs.environment }}" = "metalio_eink4plus" ]; then
+            # Bootloader, partition table and app in one image, for the first install by cable.
+            # The ESP32-S31 boots from 0x2000, so they must sit at 0x2000, 0x8000 and 0x10000.
+            cp "$build/firmware.factory.bin" "out/${name}.factory.bin"
+            python3 - "out/${name}.factory.bin" <<'EOF'
+          import sys
+          image = open(sys.argv[1], "rb").read()
+          checks = {"bootloader": (0x2000, b"\xe9"), "partition table": (0x8000, b"\xaa\x50"), "app": (0x10000, b"\xe9")}
+          for label, (offset, magic) in checks.items():
+              if image[offset:offset + len(magic)] != magic:
+                  sys.exit(f"factory image: no {label} at {offset:#x}")
+          if image[:0x2000].strip(b"\xff"):
+              sys.exit("factory image: the reserved sectors before 0x2000 are not empty")
+          print("factory image layout ok: bootloader 0x2000, partitions 0x8000, app 0x10000")
+          EOF
+          fi
           (cd out && sha256sum "${name}.bin" "${name}.elf" > "${name}.sha256")
           elf_sha=$(sha256sum "out/${name}.elf" | cut -c1-9)
           echo "name=${name}" >> "$GITHUB_OUTPUT"
@@ -76,5 +96,6 @@ jobs:
             out/${{ steps.collect.outputs.name }}.elf
             out/${{ steps.collect.outputs.name }}.map
             out/${{ steps.collect.outputs.name }}.sha256
+            out/${{ steps.collect.outputs.name }}.factory.bin
           if-no-files-found: error
           retention-days: 90
