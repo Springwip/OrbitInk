@@ -97,6 +97,15 @@ jobs:
           CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
+      - name: Check the data layout marker in the firmware
+        # Same check as ci.yml: an image without ORBITINK-DATA-LAYOUT-1 would be taken for an
+        # older firmware, and installing it would put the old data folders back first.
+        run: |
+          set -euo pipefail
+          count=$(grep -c -a -o "ORBITINK-DATA-LAYOUT-1" ".pio/build/${{ matrix.environment }}/firmware.bin" || true)
+          echo "Data layout marker found ${count} time(s) in ${{ matrix.environment }} firmware.bin"
+          test "${count:-0}" -ge 1
+
       # The .sha256 file and the debug archive (ELF + link map, to decode a crash report)
       # come from the same build as the .bin.
       - name: Collect release files

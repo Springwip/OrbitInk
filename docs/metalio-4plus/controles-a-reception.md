@@ -62,6 +62,7 @@ les deux premiers en logiciel ; seul l'appareil dit si le matériel est sain.
 | Reprise de la charge | charger à 100 %, laisser branché une heure, débrancher, lire jusqu'à 90 %, rebrancher : la charge doit reprendre. Elle ne doit pas reprendre sans alimentation branchée. |
 | Carte SD en 1 bit à 20 MHz | copie d'un dossier de 50 livres par le portail puis ouverture de chacun : aucun fichier abîmé. Noter le débit de copie. Le mode 4 bits n'est pas utilisé : les écritures en 4 bits ont échoué sur ce modèle chez CrossMux |
 | Wi-Fi (b/g/n, 15 dBm, économie modem coupée) | journal `Metalio 4 Plus station policy: b/g/n ok, power save off ok, 15 dBm ok` ; synchro BookOrbit complète réussie. En cas de connexions lentes ou ratées, refaire l'essai à 5 dBm (build de test) et noter les deux résultats |
+| Consommation sans économie modem | pendant une synchro BookOrbit complète, mesurer le courant (ou la baisse de batterie) : l'économie modem est coupée sur la 4 Plus. Comparer avec la même synchro sur le firmware d'origine si possible |
 | Plafond de l'éclairage (10 %) | la valeur vient de CrossMux ; la relire dans `plus_hal.cc` du fabricant. À 100 % sur le curseur, l'éclairage doit rester lisible et l'appareil ne pas chauffer. Si 10 % est trop faible au regard du firmware d'origine, comparer les deux éclairages au maximum |
 | NVS après le premier démarrage | après le premier démarrage d'OrbitInk et un redémarrage, les réglages (langue, Wi-Fi) sont toujours là : la NVS n'est pas abîmée |
 

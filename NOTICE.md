@@ -16,6 +16,19 @@ OrbitInk was developed under the name CrossPoint BookOrbit until December 2026. 
 changelog of that period is archived in
 [docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
 
+## Settings and findings from other projects
+
+The projects below are not part of OrbitInk's code: no file or line was copied from them.
+OrbitInk reuses settings values, measurements and field findings they published, written
+anew in OrbitInk's own code and documentation, and names them where they are used.
+
+| Project | License | What OrbitInk takes from it |
+| --- | --- | --- |
+| [CrossMux](https://github.com/0x1abin/crossmux) | MIT | Metalio E-Ink 4 Plus values: 1-bit SD card at 20 MHz, Wi-Fi in 802.11 b/g/n at 15 dBm without modem power saving, 10 % frontlight duty ceiling; the backup and install order of `docs/metalio-4plus/` |
+| [Matcha Reader](https://github.com/eszter007/matcha-reader) | MIT (code) | Metalio I²C bus at 100 kHz |
+| RickyOS | Closed source since 1.2 | Idea only, from its public release notes: retry the board start-up after a failed first I²C access |
+| Doceink | Binaries only | Field findings from its release notes, used in the Metalio 4 Plus reception checks |
+
 ## Interface translations
 
 The French interface text started from the CrossPoint Reader and CrossInk community
