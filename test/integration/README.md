@@ -18,7 +18,15 @@ To run the scenarios separately after building and seeding the test server:
 python3 test/integration/harness/run_scenarios.py --list
 python3 test/integration/harness/run_scenarios.py --area catalog
 python3 test/integration/harness/run_scenarios.py --scenario sync_progress_pull -v
+python3 test/integration/harness/run_scenarios.py --shard 2/3
 ```
+
+CI runs the scenarios in three shards (`--shard K/3`), each job against its own freshly
+seeded server. The split balances the durations in
+[harness/scenario_durations.json](harness/scenario_durations.json) (seconds per scenario,
+from a CI log); a scenario missing there counts as 20 s. `--print-shards 3` shows the split,
+and [ci/test_scenario_shards.py](ci/test_scenario_shards.py) checks that the shards together
+run every scenario exactly once.
 
 The default simulator is `eego-a4-simulator`. Set `CROSSINK_SIM_ENV` to use another built profile.
 
