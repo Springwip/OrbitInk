@@ -643,7 +643,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
   doc["dateFormatSchema"] = 1;
-  doc["deviceNameSchema"] = 1;
+  doc["deviceNameSchema"] = 2;
   doc["updateChannelSchema"] = 1;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
   doc["screenInverted"] = screenInverted;
@@ -1024,12 +1024,15 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     needsResave = true;
   }
 
-  // The default name became OrbitInk's in 0.1.0-beta.2. BookOrbit knows a reader by the name it
-  // sends (progress device, match check), so a reader that never set one keeps the old default:
-  // only a fresh card (no settings file, so no fromJson) starts with the new name.
-  if (doc["deviceNameSchema"].isNull() && !isValidDeviceName(deviceName)) {
-    strncpy(deviceName, getLegacyDefaultDeviceName(), sizeof(deviceName) - 1);
-    deviceName[sizeof(deviceName) - 1] = '\0';
+  // The default name became OrbitInk's in 0.1.0-beta.2, and beta.3 moves the readers that still
+  // hold the old default (beta.2 kept it on configured cards) to the new one. BookOrbit knows a
+  // reader by its device_id (crossink-<MAC>, unchanged), not by this name: statistics, sessions,
+  // highlights and bookmarks stay attached. The name is only a second key of the progress row,
+  // so a book synced before keeps an old progress row beside the new one, with nothing lost or
+  // counted twice. A name the reader typed is never touched, nor the old name chosen again after
+  // this migration (schema 2).
+  if ((doc["deviceNameSchema"] | 0) < 2 && std::strcmp(deviceName, getLegacyDefaultDeviceName()) == 0) {
+    deviceName[0] = '\0';  // empty sends getDefaultDeviceName()
     needsResave = true;
   }
 
@@ -1591,9 +1594,8 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   // A beta.1 file: no schema markers, the name never set, the old date default, Stable.
   settings.otaIncludePrereleases = defaultUpdateChannel();
   load(R"({"deviceName":"","dateFormat":0,"otaIncludePrereleases":0})");
-  expect(std::strcmp(settings.deviceName, getLegacyDefaultDeviceName()) == 0, "beta.1 file keeps the old name");
-  expect(std::strcmp(settings.getEffectiveDeviceName(), getLegacyDefaultDeviceName()) == 0,
-         "beta.1 file sends the old name");
+  expect(settings.deviceName[0] == '\0', "beta.1 file keeps the name unset");
+  expect(std::strcmp(settings.getEffectiveDeviceName(), getDefaultDeviceName()) == 0, "beta.1 file sends the new name");
   expect(settings.dateFormat == DATE_FORMAT_BY_LANGUAGE, "old date default moves to By language");
   expect(settings.otaIncludePrereleases == (testBuild ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE),
          "beta.1 Stable moves to Beta on a test build");
@@ -1604,9 +1606,25 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   load(R"({"deviceName":"","otaIncludePrereleases":0,"updateChannelSchema":1})");
   expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_STABLE, "beta.2 Stable stays Stable");
 
+  // A beta.2 card that kept the old default name (schema 1, or none) moves to the new default.
+  char legacyJson[96];
+  snprintf(legacyJson, sizeof(legacyJson), R"({"deviceName":"%s","deviceNameSchema":1})", getLegacyDefaultDeviceName());
+  load(legacyJson);
+  expect(std::strcmp(settings.getEffectiveDeviceName(), getDefaultDeviceName()) == 0, "old default name renamed");
+  snprintf(legacyJson, sizeof(legacyJson), R"({"deviceName":"%s"})", getLegacyDefaultDeviceName());
+  load(legacyJson);
+  expect(std::strcmp(settings.getEffectiveDeviceName(), getDefaultDeviceName()) == 0,
+         "old default name renamed without a schema");
+  // The same name chosen again after the migration is the reader's choice.
+  snprintf(legacyJson, sizeof(legacyJson), R"({"deviceName":"%s","deviceNameSchema":2})", getLegacyDefaultDeviceName());
+  load(legacyJson);
+  expect(std::strcmp(settings.deviceName, getLegacyDefaultDeviceName()) == 0, "name chosen after migration kept");
+
   // A name or a format the reader chose is kept.
   load(R"({"deviceName":"Salon","dateFormat":2})");
   expect(std::strcmp(settings.deviceName, "Salon") == 0, "chosen name kept");
+  load(R"({"deviceName":"Salon","deviceNameSchema":1})");
+  expect(std::strcmp(settings.deviceName, "Salon") == 0, "chosen beta.2 name kept");
   expect(settings.dateFormat == DATE_FORMAT_MONTH_DAY_YEAR_NUMERIC, "chosen date format kept");
 
   // A beta.2 file: the empty name stays empty, so the new default is sent.
