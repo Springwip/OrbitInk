@@ -388,6 +388,46 @@ TEST_F(SectionPersistenceTest, ChangedPatternsInvalidateCompleteAndPartialSectio
   }
 }
 
+// CrossInk 6c92c78 changed justified word spaces: complete and suspended pages that can be
+// justified (book style on, Justify or Book's Style alignment) are laid out again; left-aligned
+// pages without book style keep their cache.
+TEST_F(SectionPersistenceTest, JustificationSpacingRejectsOnlyPotentiallyJustifiedOldPages) {
+  for (const auto version : {kFullVersion, kPartialVersion}) {
+    for (const bool embeddedStyle : {false, true}) {
+      for (const auto alignment : {CssTextAlign::Left, CssTextAlign::Justify, CssTextAlign::None}) {
+        SCOPED_TRACE(testing::Message() << int(version) << " style " << embeddedStyle << " align " << int(alignment));
+        Storage.reset();
+        testTocEntries.clear();
+        testHyphenationIdentity = 41;
+        SectionHarness harness(EpubRenderMode::Light);
+        harness.spec.renderMode = EpubRenderMode::Light;
+        harness.spec.embeddedStyle = embeddedStyle;
+        harness.spec.paragraphAlignment = static_cast<uint8_t>(alignment);
+        harness.begin();
+        harness.appendPages(1);
+        ASSERT_TRUE(harness.commit(version, version == kPartialVersion ? 100 : 0, 200));
+        harness.finishSuccessfulCommit();
+        Section current(harness.epub, 0, harness.renderer, sectionCacheSuffixForRenderMode(EpubRenderMode::Light));
+        ASSERT_TRUE(current.loadSectionFile(harness.spec));
+
+        auto bytes = Storage.bytes(harness.section.filePath);
+        constexpr size_t offset = sizeof(uint32_t) + 2 * sizeof(uint8_t) + sizeof(int) + sizeof(float) +
+                                  3 * sizeof(bool) + 2 * sizeof(uint16_t);
+        uint32_t identity = 0;
+        ASSERT_GE(bytes.size(), offset + sizeof(identity));
+        memcpy(&identity, bytes.data() + offset, sizeof(identity));
+        const bool justifiable = embeddedStyle || alignment != CssTextAlign::Left;
+        // The identity written before the change.
+        const uint32_t oldIdentity = identity ^ (justifiable ? 0x4A535431u : 0u);
+        memcpy(bytes.data() + offset, &oldIdentity, sizeof(oldIdentity));
+        Storage.put(harness.section.filePath, bytes);
+        Section reopened(harness.epub, 0, harness.renderer, sectionCacheSuffixForRenderMode(EpubRenderMode::Light));
+        EXPECT_EQ(reopened.loadSectionFile(harness.spec), !justifiable);
+      }
+    }
+  }
+}
+
 TEST_F(SectionPersistenceTest, PatternChangesDoNotInvalidateDisabledHyphenation) {
   SectionHarness harness;
   harness.spec.hyphenationEnabled = false;

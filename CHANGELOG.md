@@ -95,6 +95,11 @@ Work in progress on `develop`.
 - **Plugin downloads to the card.** When a download in several parts reached a server that
   ignores resume requests, it failed with "range unsupported"; the reader now takes the
   whole file again in that request (CrossPoint 2.1).
+- **Justified text around quotation marks.** A word space before a German opening quote
+  (» or ›) did not stretch with the others, and a nonbreaking space (before a French « : »,
+  for instance) stretched as if it were a word space. Real word spaces now all stretch
+  evenly and nonbreaking spaces keep their width (CrossInk). Justified books, or books
+  shown with their own style, are laid out again once.
 - **Section cache files.** A footnote link wrote up to 127 bytes of leftover memory into the
   book's cache on the card after each link; they are now zeros (CrossPoint 2.1).
 - **Power cut while saving.** Settings, progress, statistics, the sync queue and the

@@ -76,6 +76,11 @@ uint32_t wordLayoutIdentity(const ReaderRenderSpec& spec, const std::string& lan
   uint32_t identity = spec.hyphenationEnabled ? Hyphenator::patternIdentity(language) : 0u;
   // Cached drop caps store their source font size and the width reserved for wrapping.
   if (spec.embeddedStyle && spec.renderMode != EpubRenderMode::Light) identity ^= 0xD40C4401u;
+  // Justified word spaces changed (CrossInk 6c92c78: spaces before German quotes stretch,
+  // nonbreaking spaces do not). Rebuild complete and suspended pages that can be justified.
+  const auto alignment = static_cast<CssTextAlign>(spec.paragraphAlignment);
+  if (spec.embeddedStyle || alignment == CssTextAlign::Justify || alignment == CssTextAlign::None)
+    identity ^= 0x4A535431u;
   return identity;
 }
 
