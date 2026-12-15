@@ -10,6 +10,12 @@ registre n'en garde que les décisions. Les commits amont ne sont jamais repris 
 depuis décembre 2026, ils entrent tous en conflit et sont portés à la main. La présence
 d'un changement se vérifie dans le code, pas au titre du commit.
 
+**Règle permanente (mainteneur, 15/12/2026)** : chaque mise à jour d'un projet suivi est
+comparée à OrbitInk. Ce qui est meilleur que notre code est incorporé, pas seulement
+signalé : chaque pick retenu reçoit une version cible (bêta en cours ou suivante) et est
+transmis à la production de cette version. « À surveiller » ne sert que pour ce qu'on ne
+peut pas encore juger (matériel absent, mesure à faire, gros portage à planifier).
+
 Critères de tri : ne retenir que ce qui sert l'EEGO A4, la Metalio E-Ink 4 Plus, le
 moteur de lecture, la synchro BookOrbit, la sécurité ou la stabilité, selon l'ordre des
 priorités du projet (stabilité, synchro, statistiques, lecture, performance, autonomie,
@@ -19,15 +25,15 @@ ergonomie, capacités de chaque liseuse, maintenance).
 
 | Source | Dépôt, branche | Dernière analyse | Point analysé |
 | --- | --- | --- | --- |
-| CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branche `feat-metalio-eink4plus`) | 12/12/2026 | jusqu'à 326ab3e, 63f1df6, fcb990c (11/12), ac4b53b (12/12) |
-| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 12/12/2026 | jusqu'à 9582f66 ; OrbitInk épingle 9582f66 depuis la bêta.2 |
-| CrossInk | uxjulia/CrossInk, `main` et `development` | 12/12/2026 | `main` à v2.0.0 ; `development` jusqu'aux commits du 11/12 (2a1d32f8, 02d28a22) |
-| CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` | 12/12/2026 | v2.0.0+bookorbit.2 (01/12), entièrement intégré |
-| Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 12/12/2026 | v3.12.0 ; `main` jusqu'à 1cdf39a9 |
-| EchoPoint | hva-org/echopoint | 12/12/2026 | 2.4.0-echo.1 (09/12) ; étude approfondie prévue (phase 6) |
-| Matcha Reader | eszter007/matcha-reader | 12/12/2026 | jusqu'à b83a972f, 3e5e89b9, a2948697, 65ceac9b (12/12) ; étude approfondie prévue (phase 6) |
-| Firmware Metalio officiel | CloudZao/Metalio-E-INK4-Plus | 12/12/2026 | v2.0.90 (11/12) |
-| EPDiy, ESP-IDF, Arduino-ESP32, pioarduino | — | 12/12/2026 | EPDiy inchangé depuis août ; ESP-IDF v6.2-beta1 ; Arduino-ESP32 3.3.13 / 4.0.0 ; pioarduino 55.03.313 |
+| CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branche `feat-metalio-eink4plus`) | 15/12/2026 | **2.1.0 stable** (67cd59b, 15/12), 175 commits depuis 2.0.0 ; analyse : `orbitink-next/amont/crosspoint-2.1.md` (fichiers du projet) |
+| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 15/12/2026 | jusqu'à f588436 (14/12, épinglé par CrossPoint 2.1) ; OrbitInk épingle 9582f66 + patch 0003 (6143da0) |
+| CrossInk | uxjulia/CrossInk, `main` et `development` | 15/12/2026 | `main` à v2.0.0 ; `development` jusqu'à bc78230 (14/12), 2.1.0 RC en préparation |
+| CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` + branches `release/*` | 15/12/2026 | v2.0.0+bookorbit.2 intégré ; `release/2.0.0-bookorbit.3` jusqu'à 120c037 (07/12) |
+| Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 15/12/2026 | v3.12.0 ; `main` jusqu'à 3b29527 (15/12) |
+| EchoPoint | hva-org/echopoint | 15/12/2026 | 2.4.0-echo.1, rien depuis le 09/12 (dépôt et SDK hva-org) ; étude phase 6 faite |
+| Matcha Reader | eszter007/matcha-reader | 15/12/2026 | `develop` jusqu'à 3b9891ca (14/12) + branche `fix/last-page-progress` (da00a1cc) ; étude phase 6 faite |
+| Firmware Metalio officiel | CloudZao/Metalio-E-INK4-Plus | 15/12/2026 | v2.0.90 (11/12), rien depuis |
+| EPDiy, ESP-IDF, Arduino-ESP32, pioarduino | — | 14/12/2026 | EPDiy 2.1.3 ; ESP-IDF v6.2-beta1 ; Arduino-ESP32 4.0.0 ; pioarduino 61.04.00 ; aucun avis de sécurité |
 
 ## 2. Retenus
 
@@ -45,6 +51,18 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | 10b96e6f8 | Dictionnaire : mots accentués, grecs, cyrilliques en majuscule | les deux | À porter |
 | CrossPoint | #4150 (patch SdFat `0003-sync-fat-before-data-cache`, `develop` 342a3a1) | SdFat écrit la FAT avant le répertoire : une coupure pendant une écriture ne peut plus faire partager les mêmes données à deux fichiers | les deux | Porté en 0.1.0-beta.2. Manqué par le relevé du 12/12 (signalé par l'étude EchoPoint/Matcha) |
 | Matcha Reader | 419e92b1 (lecture SD dans l'analyseur EPUB) | Une erreur de lecture SD (-1) n'est plus prise pour une longueur énorme : l'analyseur EPUB (chapitre, aperçu, police du corps) et la lecture TXT la traitent comme une erreur | les deux | Porté en 0.1.0-beta.2, avec trois tests natifs |
+| FreeInk SDK | 6143da0 | Attente BUSY bornée sur l'A4 (BUSY flottant sur certaines unités) | A4 | Rétroporté : patch SDK 0003 (f91a92f7, 14/12) ; à retirer avec la montée à f588436 |
+| CrossInk dev | 6c92c78 | Espaces insécables à largeur fixe dans la justification (guillemets et ponctuation française) | les deux | **0.1.0-beta.3** : même code que le nôtre (`ParsedText.cpp:118`, `:408-466`), identité de mise en page à changer |
+| Matcha | cbea474c | Bus I2C de la Metalio à 100 kHz (la jauge BQ27220 bloquait le bus 2 s) | Metalio | **0.1.0-beta.3** dans le patch SDK 0002 (400 kHz aujourd'hui) ; à valider en premier sur la 4 Plus |
+| Matcha | 3c763deb, 7632743b, 90dac4dc, f131e6f9, 3ef5a3db, da00a1cc | 100 % seulement en fin de livre, livre fini synchronisé comme fini (dernier chapitre d'une page, chapitre final vide) | les deux | **0.1.0-beta.3** : test simulateur d'abord, portage si le défaut se reproduit vers BookOrbit |
+| FreeInk SDK | 5fd2c45, f588436, cdc110f, 25c6c6c, 0e50c8a, 9969055 (montée à f588436) | A4 : VCOM = médiane de 3 mesures sauvegardées, historique NVS sûr en cas de coupure, sonde CW2015 réessayée, noirs inchangés tenus en rapide, rafraîchissement par fenêtre | A4 | **0.1.0-beta.3** : monter le pin, réconcilier `HalDisplay::vcomCalibrationDue/calibrateVcom` avec `calibrateVcom()` amont |
+| CrossPoint 2.1 | 5edeac3 | Calibration manuelle de l'écran de l'A4 (3 mesures, médiane) | A4 | **0.1.0-beta.3**, sous Diagnostics, avec la montée du SDK |
+| CrossPoint 2.1 | 36bd50d (équivalent OrbitInk) | Tampons de lien mis à zéro : plus d'octets de tas non initialisés dans les caches de section | les deux | **0.1.0-beta.3** : `FootnoteEntry` (`href{}`, `number{}`), sans changer la version du cache |
+| CrossPoint 2.1 | b32f907 | Jeton de plugin conservé si l'écriture échoue | les deux | **0.1.0-beta.3**, dans l'inventaire des écritures sûres (n° 19, SDF-2) |
+| CrossPoint 2.1 | a6be7fd (partie Range) | Téléchargement de plugin : corps entier repris si le serveur ignore `Range` | les deux | **0.1.0-beta.3** (petit) |
+| CrossPoint 2.1 | 22ac5b7 | UTF-8 invalide remplacé par U+FFFD en conversion TXT/Markdown | les deux | **0.1.0-beta.3** (version du cache TXT) |
+| CrossPoint 2.1 | 0528c2f, 522b4f0, 4b6fdec, f7e5e65, 92e8714, 1f64131, 5b0c7c6 | Moteur : text-transform, ponctuation après tiret cadratin, pas de césure des titres, TOC sans tirets conditionnels, encadrés grisés, crénage en double | les deux | Bêta suivant la bêta.3, groupé avec un changement de version du cache |
+| CrossPoint 2.1 | aaf50e4, 86bde44, 19a36ed, 7050511, dd86a5e, a317833 (+ 10b96e6) | Dictionnaire : mot resélectionné, liens, boutons latéraux, balayage, interligne, noms longs | les deux | Bêta suivant la bêta.3 |
 
 ## 3. À étudier ou à surveiller
 
@@ -52,7 +70,8 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | --- | --- | --- | --- |
 | Matcha | b83a972f | Sessions mises en attente après une perte d'horloge, recalées au premier NTP | À étudier avec la dérive d'horloge relevée sur l'alpha.1 ; vérifier licence et provenance avant tout portage |
 | Matcha | a2948697, 3e5e89b9, 65ceac9b | Espaces des appels de note, joints invisibles, renommage sans écraser un autre cache | Utiles au moteur ; changement de version de cache à évaluer |
-| CrossInk dev | 02276222, 7f29ad51, 2eeb2b6d | Vitesse de lecture cumulée entre sessions | Temps restant plus juste, gros portage |
+| CrossInk dev | 02276222, 7f29ad51, 2eeb2b6d, 8bc6544, 21aa754, a306e5b, bc78230 | Vitesse de lecture cumulée et affichée | Temps restant plus juste, gros portage ; à reprendre à la sortie de CrossInk 2.1.0 |
+| CrossInk dev | 5ac43a1, 1191207, 4ac16c0 | Ornements et lettrines, chapitres découpés indexés sur PSRAM, progression sans charger l'EPUB | Lecture et performance ; avec les picks CrossPoint 2.1 de même nature |
 | CrossInk dev | 2a1d32f8, 02d28a22, 1b69abbd4 | Ouverture d'EPUB allégée sur PSRAM, réouverture sans réindexation | L'A4 et la 4 Plus ont de la PSRAM |
 | CrossInk dev | 30773b890, e4a4ec0f2, d67a0b8c1, 79dc9078a, 8d46f4617, 8adcb91f3 | Mise en page, crénage, police par défaut, mode sombre programmé | Lecture et ergonomie, conflits moyens |
 | CrossPoint | 7286c8158, c584cb67a, 853b12422, f446f5ee2, 59ac4d9fe | Rendu d'images S3, file de tours de page, passes de gris, couvertures PNG | Performance |
@@ -61,7 +80,12 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | fcb990c, 64de38b0a, ac4b53b | Réveil tactile GT911, appui central tactile coupé, veille 16 gris | Metalio : à revoir quand la 4 Plus sera là |
 | FreeInk SDK | 63b438f | VCOM de la 4 Plus via TPS65185 | Metalio, branche non fusionnée |
 | Firmware Metalio | v2.0.89, v2.0.90 | Bus I2C partagé, audio, BLE | Metalio |
-| CrossPoint | e652cc247 | Clé de cache EPUB chemin + taille + date | Invaliderait tous les caches ; OrbitInk a déjà une clé stable |
+| CrossPoint | e652cc247 + e204e68 (2.1) | Clé de cache EPUB chemin + taille + date, anciens caches renommés | Pas avant la fin de la migration `/.orbitink/` : renommage de dossier par livre sans journal (risque de coupure, plan de migration § 10) ; à rouvrir après la v1 avec `lib/StorageMigration` |
+| CrossPoint 2.1 | 51e0baa | Mémoire libérée après un échec de police TTF | Vérifier d'abord si OrbitInk fuit dans ce cas sur l'A4 |
+| CrossPoint 2.1 | 6e7caa2, b9c2347 | A4 : pleine gamme de gris pour les pages avec images, contrôleur au repos après 500 ms | Partiels chez nous ; à juger sur l'A4 |
+| CrossPoint 2.1 | d227038, fc8f605, 1a9fdc1, fb72db9, 4c36e7c, 3331d18, 31e1329 | Rendu avec PSRAM, progression sans charger l'EPUB, poignées réutilisées, veille plus rapide, rafraîchissement par fenêtre des barres | Performance et autonomie : à mesurer sur l'A4, 31e1329 après la montée du SDK |
+| CrossInk BookOrbit | 120c037 | Livre lu sur un autre appareil marqué terminé | Rejoint le pick « statut fini/abandonné » validé pour la première bêta après la v1 |
+| Serveur BookOrbit | 000ee3a (non publié) | KOSync : horodatage cohérent, « le plus récent gagne » en base | À la prochaine version du serveur, vérifier que les envois d'OrbitInk portent un horodatage frais |
 
 ## 4. Écartés
 
@@ -72,6 +96,10 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | 4880923ba | Horloge du lecteur envoyée avec les sessions | Couvert : sessions horodatées en UTC, sessions futures retenues |
 | CrossInk dev | aa9d43525 | Retour à `/.crosspoint` | OrbitInk n'a jamais migré ; la migration `/.orbitink/` est un lot à part |
 | Serveur BookOrbit | v3.12.0, 3181d193, 1cdf39a9 | Progression tardive d'une app, tri des séries | Côté serveur ; aucun endpoint appelé par OrbitInk n'a changé |
+| CrossPoint 2.1 | 589522e, fd4dbe4 | Synchro au coucher et signets vers un serveur KOSync générique, authentification Basic des extraits | OrbitInk a sa propre synchro BookOrbit |
+| CrossPoint 2.1 | 9d76fc7, 6c18b7a, a6be7fd (TLS) | Identifiants bloqués en WebDAV, fragments TLS de 2 Ko, réservation des enregistrements | Déjà présents (`WebDAVHandler.cpp:965`, `HAVE_MAX_FRAGMENT`, `reserveFullRecord`) |
+| CrossPoint 2.1 | — | Vérification des certificats TLS, patchs SdFat au-delà de 0003 | Absents de la 2.1 (`setInsecure()` partout, patchs 0001 à 0003 identiques aux nôtres) : rien à reprendre pour la bêta.3 n° 2 et n° 19 |
+| Matcha | 66f3267e, 544621fe, 3cff01d5 | Livre récent enregistré avant libération, liste de bibliothèque, file de tours pendant la mise en page | Structures absentes d'OrbitInk (`rememberBookOnceRendered`, `library_cache.json`, file de tours) |
 | Divers | — | Xteink, ESP32-C3, Picco, Sticky, X4 Pro, Waveshare, OPDS, CJK vertical, manga, lettrine | Hors périmètre matériel ou fonctionnel |
 
 ## Mise à jour
