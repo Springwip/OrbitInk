@@ -33,6 +33,14 @@
 - **Réveil par le bouton d'alimentation** : ce bouton passe par l'expandeur I²C et non par une broche directe. Le
   réveil depuis la veille profonde reste à concevoir.
 - **Lecture audio** : hors périmètre de cette bêta (voir la feuille de route).
+- **Carte SD en 1 bit à 20 MHz** : choisi avant le premier essai (patch SDK 0002), car les écritures en 4 bits
+  ont échoué sur ce modèle chez CrossMux (projet sous licence MIT). Le débit sera plus bas qu'en 4 bits ; il sera
+  mesuré à réception.
+- **Wi-Fi limité à 802.11 b/g/n et à 15 dBm** (`src/platform/metalio/WifiPolicy.cpp`), sans économie modem :
+  réglage du firmware d'origine repris par CrossMux, après des connexions instables en 802.11ax notées sur ce
+  modèle. Jamais essayé sur l'appareil.
+- **Éclairage plafonné à 10 % du rapport cyclique** : valeur appliquée par CrossMux, à relire dans le firmware du
+  fabricant (`plus_hal.cc`).
 - **Veille légère** : jamais utilisée, et elle ne doit pas l'être sur l'ESP32-S31 sans correctif de l'ESP-IDF.
   Sur l'ESP-IDF 6.1 de pioarduino, les tampons de la dalle en PSRAM reviennent corrompus après une veille légère
   (mesure de la branche FreeInk S31, reprise par CrossMux, projet sous licence MIT). OrbitInk ne fait que la veille

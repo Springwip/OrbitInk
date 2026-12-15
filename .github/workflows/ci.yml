@@ -114,6 +114,15 @@ jobs:
           set -euo pipefail
           pio run -j"$(nproc)" -e ${{ matrix.environment }} | tee pio-${{ matrix.environment }}.log
 
+      - name: Check the data layout marker in the firmware
+        # An image without ORBITINK-DATA-LAYOUT-1 is taken for an older firmware: installing it
+        # would first put the old data folders back (beta.3 n° 1, lot C). Every build carries it.
+        run: |
+          set -euo pipefail
+          count=$(grep -c -a -o "ORBITINK-DATA-LAYOUT-1" ".pio/build/${{ matrix.environment }}/firmware.bin" || true)
+          echo "Data layout marker found ${count} time(s) in ${{ matrix.environment }} firmware.bin"
+          test "${count:-0}" -ge 1
+
       - name: Extract firmware stats
         run: |
           set -euo pipefail
@@ -599,6 +608,10 @@ jobs:
       # Needs the SDK submodule, so it runs here and not with the trusted-clock test.
       - name: Test the RTC chip low-voltage refusal
         run: python3 test/scripts/test_rtc_low_voltage.py
+
+      # The Metalio 4 Plus frontlight ceiling, on the SDK with the Metalio patches (n° 27).
+      - name: Test the Metalio 4 Plus frontlight ceiling
+        run: python3 test/scripts/test_frontlight_ceiling.py
 
       - name: Test the A4-patched FreeInk SDK display
         # The SDK's own bus and A4 driver host tests, on a clean SDK export with the

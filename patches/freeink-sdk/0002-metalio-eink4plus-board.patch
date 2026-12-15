@@ -1,5 +1,5 @@
 diff --git a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
-index c059229..e03cb32 100644
+index 09092e7..416d6fc 100644
 --- a/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
 +++ b/libs/display/FreeInkDisplay/src/FreeInkDisplay.cpp
 @@ -63,6 +63,13 @@
@@ -26,7 +26,7 @@ index c059229..e03cb32 100644
        break;
    }
 diff --git a/libs/hardware/BoardConfig/include/BoardConfig.h b/libs/hardware/BoardConfig/include/BoardConfig.h
-index b387b76..22d87b0 100644
+index e889bd0..3822e5c 100644
 --- a/libs/hardware/BoardConfig/include/BoardConfig.h
 +++ b/libs/hardware/BoardConfig/include/BoardConfig.h
 @@ -99,15 +99,24 @@
@@ -155,7 +155,27 @@ index b387b76..22d87b0 100644
  };
  
  // Optional capacitive touch controller.
-@@ -1803,6 +1823,37 @@ constexpr BoardProfile METALIO_EINK4 = {
+@@ -586,6 +606,8 @@ struct SdmmcPins {
+   int8_t d2;
+   int8_t d3;
+   uint8_t busWidth;  // 0 = not an SDMMC board (use SdPins/SPI), 1 or 4 = SDMMC
++  // OrbitInk: data clock ceiling in kHz; 0 = 40 MHz (SDMMC_FREQ_HIGHSPEED), as before.
++  uint32_t maxFreqKhz = 0;
+ };
+ 
+ // The I2C fuel-gauge silicon a board carries. Each type has its own register map and
+@@ -722,6 +744,10 @@ struct FrontlightConfig {
+   //                     start level when turning on into the hold band).
+   uint16_t minStartPermille = 0;
+   uint16_t minHoldPermille = 0;
++  // OrbitInk: ceiling of the total duty, in permille of full duty, for boards whose maker
++  // caps the LED current (0 = none). The whole brightness curve is scaled under it, so 100 %
++  // means the ceiling, not full duty.
++  uint16_t maxPermille = 0;
+ };
+ 
+ // I2C frontlight controller (LM3630A on the EEGO A4). The controller is driven
+@@ -1815,6 +1841,42 @@ constexpr BoardProfile METALIO_EINK4 = {
      {41, 42, 400000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h}, 1.25f,
      {}, 0, {}, false, NO_I2C_FRONTLIGHT, {44, true, 20000}};
  
@@ -170,7 +190,7 @@ index b387b76..22d87b0 100644
 +//     portrait 684x1216 plus cover keys near raw Y 1600, mapped onto the landscape panel like the
 +//     Metalio E-Ink 4. Axis directions to confirm on hardware.
 +//   * Frontlight: cool GPIO6, warm GPIO7, LEDC 20 kHz / 10 bit (vendor plus_hal.cc).
-+//   * SD: 4-bit SDMMC, CLK24 CMD25 D0-D3 = GPIO20-23.
++//   * SD: SDMMC, CLK24 CMD25 D0-D3 = GPIO20-23, driven in 1-bit mode at 20 MHz (see below).
 +//   * I2C SDA0/SCL1: TCA9555 0x20, TPS65185, FT6336U 0x38, PCF8563 0x51, SC7A20H 0x19, BQ27220 0x55.
 +constexpr BoardProfile METALIO_EINK4_PLUS = {
 +    Board::MetalioEInk4Plus, "metalio_eink4plus", InputStyle::DigitalButtons,
@@ -182,18 +202,23 @@ index b387b76..22d87b0 100644
 +    // Portrait digitizer -> native landscape: x=rawY, y=683-rawX.
 +    {TouchController::Ft6336u, 0, 1, 5, PIN_UNASSIGNED, 0x38,
 +     0, 1215, 0, 683, false, 0, true, false, PIN_UNASSIGNED, true, false, true, false},
-+    {6, 20000, 10, true, 7},
++    // Frontlight ceiling: 10 % duty, the maker's cap as CrossMux (MIT) applies it; to check
++    // against the vendor plus_hal.cc on the device.
++    {6, 20000, 10, true, 7, false, 0, 0, 100},
 +    NO_AUDIO,
 +    NO_LEDS, NO_FLIP,
-+    {24, 25, 20, 21, 22, 23, 4},
-+    {0, 1, 400000, 0x55, 0},
++    // 1-bit SDMMC at 20 MHz: 4-bit writes failed on this model (CrossMux, MIT; FreeInk S31
++    // branch notes). D1-D3 stay wired but unused.
++    {24, 25, 20, 21, 22, 23, 1, 20000},
++    // The shared bus runs at 100 kHz: the fuel gauge held it at 400 kHz (Matcha cbea474c).
++    {0, 1, 100000, 0x55, 0},
 +    {MicInput::None, PIN_UNASSIGNED, PIN_UNASSIGNED, PIN_UNASSIGNED, true},
-+    {0, 1, 400000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h}, 1.0f};
++    {0, 1, 100000, 0x51, 0, 0x19, 0, RtcType::Pcf8563, ImuType::Sc7a20h}, 1.0f};
 +
  // --- Onyx Picco / BOOX Tiles — ESP32-S3 (16MB flash, 8MB octal PSRAM), SSD1677/2677 ---
  // Ultra-compact 3.97" 800x480 mono e-reader. Everything below was recovered from
  // the retail firmware (build 2621) by reverse-engineering, NOT from vendor sources
-@@ -2223,12 +2274,16 @@ constexpr uint32_t MAX_FRAMEBUFFER_BYTES = cmax(
+@@ -2235,12 +2297,16 @@ constexpr uint32_t MAX_FRAMEBUFFER_BYTES = cmax(
                          cmax(FREEINK_DEVICE_WS397 ? panelBytes(WS_EPAPER_397) : 0u,
                               cmax(FREEINK_DEVICE_METALIO_EINK4 ? panelBytes(METALIO_EINK4) : 0u,
                                    cmax(FREEINK_DEVICE_PICCO ? panelBytes(PICCO) : 0u,
@@ -212,7 +237,7 @@ index b387b76..22d87b0 100644
  constexpr BoardProfile DEFAULT_DEVICE = METALIO_EINK4;
  #elif FREEINK_DEVICE_E1001
  constexpr BoardProfile DEFAULT_DEVICE = SEEED_E1001;
-@@ -2317,6 +2372,7 @@ FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_PAPERS3, M5PAPER_S3);
+@@ -2329,6 +2395,7 @@ FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_PAPERS3, M5PAPER_S3);
  FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_EEGO_A4, EEGO_A4);
  FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_ONEPAGE, ONEPAGE);
  FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_METALIO_EINK4, METALIO_EINK4);
@@ -220,7 +245,7 @@ index b387b76..22d87b0 100644
  FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_WS397, WS_EPAPER_397);
  FREEINK_CHECK_TOUCH_DRIVER(FREEINK_DEVICE_PICCO, PICCO);
  FREEINK_CHECK_TOUCH_DRIVER(1, DEFAULT_DEVICE);  // a device missing above still boots as this
-@@ -2419,6 +2475,11 @@ inline bool selectDevice(Board which) {
+@@ -2431,6 +2498,11 @@ inline bool selectDevice(Board which) {
        ACTIVE = METALIO_EINK4;
        break;
  #endif
@@ -232,7 +257,7 @@ index b387b76..22d87b0 100644
  #if FREEINK_DEVICE_WS397
      case Board::WsEpaper397:
        ACTIVE = WS_EPAPER_397;
-@@ -2457,6 +2518,7 @@ inline bool isX4Classic() { return ACTIVE.board == Board::XteinkX4Classic; }
+@@ -2469,6 +2541,7 @@ inline bool isX4Classic() { return ACTIVE.board == Board::XteinkX4Classic; }
  inline bool isPaperMono() { return ACTIVE.board == Board::PaperMono; }
  inline bool isEegoA4() { return ACTIVE.board == Board::EegoA4; }
  inline bool isMetalioEInk4() { return ACTIVE.board == Board::MetalioEInk4; }
@@ -240,7 +265,7 @@ index b387b76..22d87b0 100644
  inline bool isOnePage() { return ACTIVE.board == Board::OnePage; }
  inline bool isWsEpaper397() { return ACTIVE.board == Board::WsEpaper397; }
  inline bool isPicco() { return ACTIVE.board == Board::Picco; }
-@@ -2524,6 +2586,9 @@ inline void driveReleasingHold(int8_t pin, uint8_t level) {
+@@ -2536,6 +2609,9 @@ inline void driveReleasingHold(int8_t pin, uint8_t level) {
  inline void holdPowerRails() {
  #if FREEINK_DEVICE_METALIO_EINK4
    if (isMetalioEInk4()) freeink::metalio::ensureBooted();
@@ -273,10 +298,10 @@ index 005f794..1ce8b05 100644
    return enabled;
 diff --git a/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h b/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h
 new file mode 100644
-index 0000000..6ae9958
+index 0000000..d0a16ff
 --- /dev/null
 +++ b/libs/hardware/BoardConfig/include/MetalioEInk4PlusBoard.h
-@@ -0,0 +1,141 @@
+@@ -0,0 +1,148 @@
 +#pragma once
 +
 +// Metalio E-Ink 4 Plus (ESP32-S31): TCA9555 at 0x20 on SDA0/SCL1, shared with the display's
@@ -338,9 +363,14 @@ index 0000000..6ae9958
 +}
 +
 +// Opens Wire on the shared pins (the display library then reuses this bus) and sets this
-+// module's expander pins. waitMs bounds the retries; 0 retries at most every 500 ms.
++// module's expander pins. waitMs bounds the retries; 0 retries at most every 500 ms. The
++// whole bring-up is retried, not only the first probe: a failed write after a good probe
++// used to leave the keys unconfigured and the touch controller held in reset (OrbitInk,
++// idea from RickyOS 1.2.11 notes, reimplemented). The bus runs at 100 kHz (Matcha cbea474c:
++// the fuel gauge held it at 400 kHz).
 +inline bool ensureBooted(uint32_t waitMs = 0) {
 +  constexpr unsigned long RETRY_GAP_MS = 500;
++  constexpr uint32_t BUS_HZ = 100000;
 +  static bool ready = false;
 +  static bool tried = false;
 +  static unsigned long lastFailure = 0;
@@ -353,28 +383,30 @@ index 0000000..6ae9958
 +  constexpr uint16_t inputs = (1u << PIN_VOLUME_UP) | (1u << PIN_VOLUME_DOWN) | (1u << PIN_POWER_KEY);
 +  const unsigned long start = millis();
 +  for (;;) {
++    bool done = false;
 +    {
 +      const freeink::I2cBusLock busLock;
-+      uint16_t probe;
-+      if (Wire.begin(I2C_SDA, I2C_SCL, 400000)) {
++      uint16_t latch, config;
++      if (Wire.begin(I2C_SDA, I2C_SCL, BUS_HZ)) {
 +        Wire.setTimeOut(10);
-+        if (readRegister(6, probe)) break;
++        // Safe levels first (motor, amplifier and power pulse off, touch held in reset), then
++        // directions.
++        done = readRegister(2, latch) && readRegister(6, config) &&
++               writeRegister(2, static_cast<uint16_t>(latch & ~outputs)) &&
++               writeRegister(6, static_cast<uint16_t>((config & ~outputs) | inputs));
 +      }
 +    }
++    if (done) {
++      delay(10);
++      done = setOutput(PIN_TOUCH_RESET, true);
++    }
++    if (done) break;
 +    if (millis() - start >= waitMs) {
 +      lastFailure = millis();
 +      return false;
 +    }
 +    delay(50);
 +  }
-+  const freeink::I2cBusLock busLock;
-+  uint16_t latch, config;
-+  if (!readRegister(2, latch) || !readRegister(6, config)) return false;
-+  // Safe levels first (motor, amplifier and power pulse off, touch held in reset), then directions.
-+  latch &= static_cast<uint16_t>(~outputs);
-+  if (!writeRegister(2, latch) || !writeRegister(6, static_cast<uint16_t>((config & ~outputs) | inputs))) return false;
-+  delay(10);
-+  if (!setOutput(PIN_TOUCH_RESET, true)) return false;
 +  delay(120);
 +  ready = true;
 +  return true;
@@ -418,8 +450,25 @@ index 0000000..6ae9958
 +}
 +}  // namespace metalio4plus
 +}  // namespace freeink
+diff --git a/libs/hardware/FrontlightManager/src/FrontlightManager.cpp b/libs/hardware/FrontlightManager/src/FrontlightManager.cpp
+index 98cbf59..662c0d8 100644
+--- a/libs/hardware/FrontlightManager/src/FrontlightManager.cpp
++++ b/libs/hardware/FrontlightManager/src/FrontlightManager.cpp
+@@ -647,6 +647,12 @@ void FrontlightManager::apply() {
+   if (totalDuty > 0 && holdFloor > 0) {
+     totalDuty = holdFloor + static_cast<uint32_t>((static_cast<uint64_t>(totalDuty) * (full - holdFloor)) / full);
+   }
++  // Board ceiling (maxPermille): the curve is scaled under it; a lit level stays lit.
++  if (totalDuty > 0 && fl.maxPermille > 0 && fl.maxPermille < 1000) {
++    const uint32_t ceiling = (full * fl.maxPermille + 500u) / 1000u;
++    const uint32_t scaled = static_cast<uint32_t>((static_cast<uint64_t>(totalDuty) * ceiling) / full);
++    totalDuty = scaled > 0 ? scaled : 1u;
++  }
+   uint32_t warmDuty = 0;
+   uint32_t coolDuty = totalDuty;
+   if (dual) {
 diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
-index e3c7bbd..9fcc10e 100644
+index 94f075e..484cadf 100644
 --- a/libs/hardware/InputManager/src/InputManager.cpp
 +++ b/libs/hardware/InputManager/src/InputManager.cpp
 @@ -127,6 +127,9 @@ void InputManager::begin() {
@@ -458,3 +507,27 @@ index e3c7bbd..9fcc10e 100644
  #endif
    if (t.sda < 0 || t.scl < 0 || !t.i2cAddress) return;
    if (!Wire.begin(t.sda, t.scl, 400000)) return;
+@@ -2975,6 +2990,11 @@ static bool m4NativeBegin(const int sda, const int scl, const uint8_t address) {
+ 
+ void InputManager::beginFt6336u() {
+   const auto& t = BoardConfig::ACTIVE.touch;
++#if FREEINK_DEVICE_METALIO_EINK4PLUS
++  // OrbitInk: the FT6336U leaves reset through the expander (P1.2); a second detection
++  // (retryTouch) must not run before the board is up.
++  if (BoardConfig::isMetalioEInk4Plus() && !freeink::metalio4plus::ensureBooted(1000)) return;
++#endif
+ 
+   if (t.powerEnable >= 0) {
+     gpio_hold_dis(static_cast<gpio_num_t>(t.powerEnable));
+diff --git a/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp b/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
+index 5685036..ff765ff 100644
+--- a/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
++++ b/libs/hardware/SDCardManager/src/SdmmcBlockDevice.cpp
+@@ -52,6 +52,7 @@ bool SdmmcBlockDevice::begin(const BoardConfig::SdmmcPins& pins) {
+   // mount-sequencing problem, not a clock-margin one — see the retry loop below.
+   sdmmc_host_t host = SDMMC_HOST_DEFAULT();
+   host.max_freq_khz = SDMMC_FREQ_HIGHSPEED;  // 40 MHz (SDMMC_FREQ_DEFAULT is 20 MHz)
++  if (pins.maxFreqKhz != 0) host.max_freq_khz = static_cast<int>(pins.maxFreqKhz);  // board ceiling
+ 
+   // Slot pin map. The ESP32-S3 routes SDMMC through the GPIO matrix, so the data
+   // and clock/command lines are assignable (unlike the classic ESP32's fixed slot).

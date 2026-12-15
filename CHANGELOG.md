@@ -29,6 +29,12 @@ Work in progress on `develop`.
   the third start shows that message instead of trying again, and the rescue mode (Up held
   while pressing Power) never runs the move.
 
+- **Metalio E-Ink 4 Plus, before its first start.** The SD card runs in 1-bit mode at
+  20 MHz (4-bit writes failed on this model elsewhere), the shared I²C bus at 100 kHz, the
+  board start-up is retried as a whole, the frontlight stays under the maker's ceiling, and
+  Wi-Fi uses 802.11 b/g/n at 15 dBm at most with modem power saving off. Nothing changes on
+  the EEGO A4.
+
 #### Added
 
 - **Touch screen not detected (Metalio E-Ink 4 Plus).** When the touch controller does not

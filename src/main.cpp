@@ -35,6 +35,7 @@
 #include <new>
 
 #include "AppCapabilities.h"
+#include "platform/metalio/WifiPolicy.h"
 #include "sync/ProgressBookIterator.h"
 #include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
@@ -1767,7 +1768,8 @@ void setup() {
   }
 
   gpio.begin();
-  TouchPresence::checkAtBoot();  // n° 25 (b): Metalio 4 Plus only
+  TouchPresence::checkAtBoot();          // n° 25 (b): Metalio 4 Plus only
+  metalio_wifi::installStationPolicy();  // n° 27 (2): Metalio 4 Plus only
   // Sticky shares Confirm and Power on one GPIO. Emit Power first so the
   // configured shortcut wins; MappedInputManager mirrors it back to Confirm
   // only on screens that explicitly allow the fallback.
