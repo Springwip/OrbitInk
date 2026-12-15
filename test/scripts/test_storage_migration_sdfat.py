@@ -44,7 +44,7 @@ LEAK_ONLY = re.compile(r"^(Free cluster summary wrong|Reclaimed \d+ unused clust
                        r"FATs differ but appear to be intact\.|\s*Using first FAT\.|"
                        r"A new long file name starts within an old one\.|\s*Not auto-correcting this\.|"
                        r"Leaving filesystem unchanged\.|.*: \d+ files, \d+/\d+ clusters|"
-                       r"fsck\.fat .*|Checking we can access the last sector of the filesystem|"
+                       r"fsck\.fat \S+ \(\d{4}-\d\d-\d\d\)|Checking we can access the last sector of the filesystem|"
                        r"\s*\d+ vs\. \d+|\s*Auto-correcting\.|\s*Free cluster summary .*|"
                        r"Reclaimed \d+ unused cluster(s)? \(\d+ bytes\)\.?)$")
 
@@ -103,9 +103,15 @@ def make_image(work, kind, layout, program):
 # across two directory sectors (file and stream entries without their name, so a wrong set
 # checksum and a stray secondary entry). SdFat patch 0009 no longer lists such a fragment;
 # the listing check proves every real file is intact. Only these lines and their summary pass.
+KNOWN_DOSFSTOOLS = ("4.2",)
+# fsck -n exit status when it found problems and left them: anything else fails at once.
+FINDINGS_EXIT = {"fat32": 1, "exfat": 4}
+KNOWN_EXFATPROGS = ("1.2.2", "1.3.2")  # 1.2.2: Ubuntu 24.04 package; 1.3.2: CI runner
 EXFAT_FRAGMENT_ONLY = re.compile(r"^(exfatprogs version : .*|"
-                                 r"ERROR: .*: the checksum of a file is wrong at 0x[0-9a-f]+\. Delete \(y/N\)\? n|"
-                                 r"ERROR: .*: unknown entry type 0xc[01] at [0-9a-f]+ at 0x[0-9a-f]+\. Delete \(y/N\)\? n|"
+                                 # exfatprogs 1.2.2 / 1.3.2 (CI runner) wordings of the same findings
+                                 r"ERROR: .*: the checksum (\d+ )?of a file is wrong(, expected: 0x[0-9a-f]+)? "
+                                 r"at 0x[0-9a-f]+\. Delete \(y/N\)\? n|"
+                                 r"ERROR: .*: unknown entry type 0xc[01] (at [0-9a-f]+ )?at 0x[0-9a-f]+\. Delete \(y/N\)\? n|"
                                  r".*: corrupted\. directories \d+, files \d+|"
                                  r".*: files corrupted \d+, files fixed 0)$")
 
@@ -115,6 +121,8 @@ def fsck_problems(kind, image):
     if result.returncode == 0:
         return []
     lines = [line for line in (result.stdout + result.stderr).splitlines() if line.strip()]
+    if result.returncode != FINDINGS_EXIT[kind]:  # usage, I/O or internal errors: never tolerated
+        return lines + [f"exit {result.returncode}"]
     if kind == "fat32":
         return [line for line in lines if not LEAK_ONLY.match(line)]
     if all(EXFAT_FRAGMENT_ONLY.match(line) for line in lines) and any("ERROR" in line for line in lines):
@@ -124,7 +132,7 @@ def fsck_problems(kind, image):
 
 NOTE_KINDS = (("Reclaimed", "cuts leaking a cluster"), ("Orphaned long file name", "orphaned long-name parts"),
               ("starts within an old one", "orphaned long-name part before a name"),
-              ("FATs differ", "FAT mirror behind"), ("checksum of a file is wrong", "exFAT set fragment"))
+              ("FATs differ", "FAT mirror behind"), ("of a file is wrong", "exFAT set fragment"))
 
 
 LEAK_SIZE = re.compile(r"Reclaimed (\d+) unused clusters? \((\d+) bytes\)")
@@ -208,6 +216,22 @@ def main():
     for tool in ("c++", "mkfs.fat", "fsck.fat", "mkfs.exfat", "fsck.exfat"):
         if not shutil.which(tool):
             sys.exit(f"missing tool: {tool}")
+    # The tolerated findings are matched by fsck's text (only after a non-zero exit, and only
+    # when EVERY line is recognised): only versions whose wordings were checked by hand are
+    # accepted, so a new dosfstools or exfatprogs fails here instead of failing, or passing,
+    # by accident. This is the version pin; CI installs what the runner image provides.
+    with tempfile.TemporaryDirectory(prefix="orbitink-fsck-version-") as tmp:
+        for kind, size, mkfs, pattern, known in (
+                ("fat32", "34M", ["mkfs.fat", "-F", "32", "-s", "1"], r"fsck\.fat (\S+) \(", KNOWN_DOSFSTOOLS),
+                ("exfat", "8M", ["mkfs.exfat"], r"exfatprogs version : (\S+)", KNOWN_EXFATPROGS)):
+            probe = Path(tmp) / f"{kind}.img"
+            subprocess.run(["truncate", "-s", size, str(probe)], check=True)
+            subprocess.run(mkfs + [str(probe)], check=True, capture_output=True)
+            result = subprocess.run(FSCK[kind] + [str(probe)], capture_output=True, text=True)
+            found = re.search(pattern, result.stdout + result.stderr)
+            if not found or found.group(1) not in known:
+                sys.exit(f"unchecked {FSCK[kind][0]} version {found.group(1) if found else '?'}: check its "
+                         f"wordings against the tolerated findings, then add the version to the known list")
     with tempfile.TemporaryDirectory(prefix="orbitink-migration-") as tmp:
         work = Path(tmp)
         program = build(work, Path(sys.argv[1]).resolve())
