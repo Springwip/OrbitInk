@@ -8,6 +8,8 @@
 
 #include <cassert>
 
+#include "CivilTime.h"
+
 HalClock halClock;  // Singleton instance
 
 namespace {
@@ -217,13 +219,7 @@ bool HalClock::writeDateTimeToRTC(uint16_t year, uint8_t month, uint8_t day, uin
 
 int64_t HalClock::utcEpoch(const uint16_t year, const uint8_t month, const uint8_t day, const uint8_t hour,
                            const uint8_t minute, const uint8_t second) {
-  const int y = year - (month <= 2);
-  const int era = y / 400;
-  const unsigned yoe = static_cast<unsigned>(y - era * 400);
-  const unsigned doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1;
-  const unsigned doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-  const int64_t days = era * 146097LL + doe - 719468;
-  return days * 86400 + hour * 3600 + minute * 60 + second;
+  return civilUtcEpoch(year, month, day, hour, minute, second);
 }
 
 bool HalClock::writeChipFromSystemClock() {
