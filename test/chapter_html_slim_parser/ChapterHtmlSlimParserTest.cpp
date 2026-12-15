@@ -8,6 +8,7 @@
 #include <array>
 #include <deque>
 #include <memory>
+#include <new>
 #include <string>
 
 #define class struct
@@ -2732,4 +2733,18 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewBlockSearchStopsOnSdReadError) {
   stubFailReadCall = stubReadCalls;
   parser.locatePreviewBlockStart();
   EXPECT_EQ(parser.previewStartOrdinal, 0u);
+}
+
+// Section caches write both footnote arrays whole: a new entry must not carry old heap
+// bytes past its text, even where it reuses dirty memory (CrossPoint 2.1 36bd50d).
+TEST(FootnoteEntryTest, EveryByteWrittenToTheSectionCacheStartsAtZero) {
+  alignas(FootnoteEntry) unsigned char storage[sizeof(FootnoteEntry)];
+  std::fill(std::begin(storage), std::end(storage), static_cast<unsigned char>(0xA5));
+  const auto* entry = new (storage) FootnoteEntry();
+  EXPECT_TRUE(std::all_of(std::begin(entry->number), std::end(entry->number), [](char c) { return c == 0; }));
+  EXPECT_TRUE(std::all_of(std::begin(entry->href), std::end(entry->href), [](char c) { return c == 0; }));
+  EXPECT_EQ(entry->linkId, 0);
+  std::fill(std::begin(storage), std::end(storage), static_cast<unsigned char>(0xA5));
+  const auto* braced = new (storage) FootnoteEntry{};
+  EXPECT_TRUE(std::all_of(std::begin(braced->href), std::end(braced->href), [](char c) { return c == 0; }));
 }

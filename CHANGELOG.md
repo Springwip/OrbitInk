@@ -76,6 +76,8 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Section cache files.** A footnote link wrote up to 127 bytes of leftover memory into the
+  book's cache on the card after each link; they are now zeros (CrossPoint 2.1).
 - **Power cut while saving.** Settings, progress, statistics, the sync queue and the
   reader's other files are saved through a temporary file. A power cut at the wrong moment
   of a save could leave a deleted or rewritten file still pointing at card space marked
