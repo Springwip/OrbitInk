@@ -146,8 +146,12 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 - `ci.yml` : à chaque push sur `develop` et `main` et sur les pull requests : build des deux
   appareils, suite native, tests de fumée de synchronisation, intégration BookOrbit,
   traductions, format, analyse statique.
-- `metalio.yml` : build Metalio, contrôle de l'image factory de l'ESP32-S31 et galerie du
-  simulateur, à chaque push sur `develop`.
+  Le firmware Metalio n'y est compilé qu'une fois, avec le contrôle de l'image factory de
+  l'ESP32-S31 et l'envoi du binaire de test. Les firmwares sont compilés sur tous les cœurs
+  du runner (`-j$(nproc)`) ; `release.yml` garde `-j1` jusqu'à une version de test compilée
+  en parallèle et validée.
+- `metalio.yml` : galerie du simulateur Metalio et tests de fumée sur son écran, à chaque
+  push sur `develop`.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
 - `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
   quand la clé de signature existe), `build-firmware.yml` (build de test manuel).
