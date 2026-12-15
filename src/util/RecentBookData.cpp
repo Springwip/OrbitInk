@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <functional>
 
@@ -18,10 +19,10 @@ namespace RecentBookData {
 std::string cachePath(const RecentBook& book) {
   if (!book.cachePath.empty()) return book.cachePath;  // resolved once by HomeActivity::loadRecentBooks()
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return Epub::resolveCachePathForFilePath(book.path, "/.crosspoint");
+    return Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR);
   }
   if (FsHelpers::hasTxtExtension(book.path) || FsHelpers::hasMarkdownExtension(book.path)) {
-    return "/.crosspoint/txt_" + std::to_string(std::hash<std::string>{}(book.path));
+    return ORBITINK_DATA_DIR "/txt_" + std::to_string(std::hash<std::string>{}(book.path));
   }
   return "";
 }

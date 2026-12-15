@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <KOReaderDocumentId.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
@@ -40,7 +41,7 @@ size_t fileSizeOf(const std::string& filePath) {
 // content-keyed state directory. A file already present at the destination wins: it is
 // the one current code has been writing to.
 void migrateLegacyStateFiles(const std::string& filePath, const std::string& stateDir) {
-  const std::string cacheDir = Epub::cachePathForFilePath(filePath, "/.crosspoint");
+  const std::string cacheDir = Epub::cachePathForFilePath(filePath, ORBITINK_DATA_DIR);
   if (cacheDir.empty() || !Storage.exists(cacheDir.c_str())) {
     return;
   }
@@ -113,7 +114,7 @@ void BookContentId::forget(const std::string& filePath) {
   xSemaphoreGive(lock);
 }
 
-std::string BookContentId::stateDirNameForHash(const std::string& hash) { return "/.crosspoint/book_" + hash; }
+std::string BookContentId::stateDirNameForHash(const std::string& hash) { return ORBITINK_DATA_DIR "/book_" + hash; }
 
 std::string BookContentId::bookStateDirName(const std::string& filePath) {
   const std::string hash = contentHash(filePath);

@@ -3,6 +3,7 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <Txt.h>
 
 #include <algorithm>
@@ -75,10 +76,10 @@ constexpr char STATS_SUFFIX[] = ".bin";
 
 std::string getBookCachePath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
-    return Epub(path, "/.crosspoint").getCachePath();
+    return Epub(path, ORBITINK_DATA_DIR).getCachePath();
   }
   if (FsHelpers::hasTxtExtension(path)) {
-    return Txt(path, "/.crosspoint").getCachePath();
+    return Txt(path, ORBITINK_DATA_DIR).getCachePath();
   }
   return "";
 }
@@ -369,10 +370,10 @@ bool preserveUserStateFiles(const std::string& cachePath, const std::vector<Reso
 
 bool clearBookCacheForPath(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
-    return Epub(path, "/.crosspoint").clearCache();
+    return Epub(path, ORBITINK_DATA_DIR).clearCache();
   }
   if (FsHelpers::hasTxtExtension(path)) {
-    return Txt(path, "/.crosspoint").clearCache();
+    return Txt(path, ORBITINK_DATA_DIR).clearCache();
   }
   return false;
 }

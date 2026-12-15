@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -11,7 +13,7 @@
 // and nothing is marked before a sync account exists. Every change rewrites the
 // small file through the crash-safe .tmp/.bak pattern (SyncFiles).
 namespace SyncPending {
-constexpr const char* PATH = "/.crosspoint/sync_pending.bin";
+constexpr const char* PATH = ORBITINK_DATA_DIR "/sync_pending.bin";
 
 enum Bit : uint8_t {
   PROGRESS_BIT = 1 << 0,

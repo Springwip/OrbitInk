@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstddef>
 #include <cstdint>
 #include <cstdio>
@@ -15,7 +17,7 @@
 //   utc=<seconds> route=<0|1> caps=<count> sidecar=<0|1> version=<text>
 namespace BookOrbitServerInfo {
 
-inline constexpr const char* PATH = "/.crossink/server.txt";
+inline constexpr const char* PATH = ORBITINK_EXTRA_DIR "/server.txt";
 inline constexpr size_t VERSION_CAPACITY = 32;
 
 enum class Verdict : uint8_t {

@@ -5,13 +5,14 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include "PluginEvents.h"
 #include "network/ProtectedPaths.h"
 
 namespace PluginBundle {
 namespace {
-constexpr char JOURNAL[] = "/.crosspoint/plugin-install.txt";
+constexpr char JOURNAL[] = ORBITINK_DATA_DIR "/plugin-install.txt";
 constexpr size_t COPY_BUFFER = 1024;
 constexpr unsigned MAX_FILES = 128;
 constexpr unsigned MAX_DEPTH = 8;

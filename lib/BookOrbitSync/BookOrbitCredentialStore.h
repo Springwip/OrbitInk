@@ -1,6 +1,7 @@
 #pragma once
 #include <ArduinoJson.h>
 #include <PersistableStore.h>
+#include <StoragePaths.h>
 
 #include <string>
 
@@ -50,7 +51,7 @@ class BookOrbitCredentialStore : public PersistableStore<BookOrbitCredentialStor
   friend class PersistableStore<BookOrbitCredentialStore>;
 
  public:
-  static const char* getFilePath() { return "/.crosspoint/bookorbit.json"; }
+  static const char* getFilePath() { return ORBITINK_DATA_DIR "/bookorbit.json"; }
   void toJson(JsonDocument& doc) const;
   bool fromJson(JsonVariantConst doc);
 

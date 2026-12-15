@@ -5,6 +5,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <uzlib.h>
 
 #include <algorithm>
@@ -12,9 +13,9 @@
 
 namespace {
 
-constexpr char INDEX_PATH[] = "/.crosspoint/bookorbit_downloads.bin";
-constexpr char TMP_PATH[] = "/.crosspoint/bookorbit_downloads.tmp";
-constexpr char BACKUP_PATH[] = "/.crosspoint/bookorbit_downloads.bak";
+constexpr char INDEX_PATH[] = ORBITINK_DATA_DIR "/bookorbit_downloads.bin";
+constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_downloads.tmp";
+constexpr char BACKUP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_downloads.bak";
 // 4-byte magic, u32 CRC32 of the server URL, u32 record count, the fixed-size records,
 // then every record's path back to back (see docs/file-formats.md). A file whose magic
 // or server CRC does not match is discarded: book ids only mean something on the server

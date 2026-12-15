@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -18,9 +19,9 @@
 namespace {
 
 constexpr char READ_FOLDER[] = "/Read";
-constexpr char PATHS_FILE[] = "/.crosspoint/bookorbit_local.paths";
-constexpr char ORDER_FILE[] = "/.crosspoint/bookorbit_local.order";
-constexpr char RUN_FILE[] = "/.crosspoint/bookorbit_local.sort";
+constexpr char PATHS_FILE[] = ORBITINK_DATA_DIR "/bookorbit_local.paths";
+constexpr char ORDER_FILE[] = ORBITINK_DATA_DIR "/bookorbit_local.order";
+constexpr char RUN_FILE[] = ORBITINK_DATA_DIR "/bookorbit_local.sort";
 // Rows are numbered by the sorter's uint16_t ordinals.
 constexpr int MAX_ROWS = INT16_MAX;
 // One path per record, NUL-padded, so row k's path sits at k * PATH_BYTES, two records to a

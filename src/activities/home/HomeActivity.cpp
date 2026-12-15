@@ -10,6 +10,7 @@
 #include <Memory.h>
 #include <MemoryBudget.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <Utf8.h>
 
 #include <algorithm>
@@ -129,7 +130,7 @@ bool hasThumbnailPlaceholder(const std::string& coverBmpPath) {
 
 std::string getReusableCoverPath(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return book.cachePath.empty() ? Epub(book.path, "/.crosspoint").getThumbBmpPath()
+    return book.cachePath.empty() ? Epub(book.path, ORBITINK_DATA_DIR).getThumbBmpPath()
                                   : Epub(book.path, Epub::ResolvedCachePath{book.cachePath}).getThumbBmpPath();
   }
   return book.coverBmpPath;
@@ -302,7 +303,7 @@ std::string exactHomeCoverPath(const RecentBook& book, const Rect& coverRect) {
     return {};
   }
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
+    return Epub(book.path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
   }
   return UITheme::getCoverThumbPath(book.coverBmpPath, coverRect.width, coverRect.height, false);
 }
@@ -401,7 +402,7 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
                                                       : UITheme::getCoverThumbPath(book.coverBmpPath, coverHeight);
       if (coverPath.empty() || !Storage.exists(coverPath.c_str())) {
         if (FsHelpers::hasEpubExtension(book.path) && !Storage.exists(Epub::thumbFailurePath(coverPath).c_str())) {
-          Epub epub(book.path, "/.crosspoint");
+          Epub epub(book.path, ORBITINK_DATA_DIR);
           showLoadingProgress(10 + progress * progressIncrement);
           if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
             LOG_ERR("HOME", "failed to load EPUB cache for thumb generation: %s", book.path.c_str());
@@ -566,7 +567,7 @@ std::unique_ptr<Activity> HomeActivity::createFrontlightReadingStatsActivity() {
       title = slash == std::string::npos ? path : path.substr(slash + 1);
     }
   }
-  const std::string cachePath = validEpub ? Epub::cachePathForFilePath(path, "/.crosspoint") : std::string{};
+  const std::string cachePath = validEpub ? Epub::cachePathForFilePath(path, ORBITINK_DATA_DIR) : std::string{};
   const bool showBookStats = validEpub && BookStatsTracking::isEnabled(cachePath);
   const BookReadingStats bookStats = showBookStats ? BookReadingStats::load(cachePath) : BookReadingStats{};
   if (!SETTINGS.shouldTrackReadingStats()) return {};

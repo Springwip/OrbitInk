@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstring>
 #include <string>
@@ -10,7 +11,7 @@
 #include "sync/ProgressBookIterator.h"
 
 namespace {
-constexpr char CACHE_ROOT[] = "/.crosspoint";
+constexpr char CACHE_ROOT[] = ORBITINK_DATA_DIR;
 
 // Bytes of the files a cache clear removes, subfolders (chapter layouts) included.
 uint64_t derivedBytes(const std::string& dir, const bool topLevel) {

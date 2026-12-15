@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <utility>
@@ -164,7 +165,7 @@ size_t collectInProgress(std::vector<Entry>* sink) {
   size_t count = 0;
   for (const auto& book : RECENT_BOOKS.getBooks()) {
     if (!FsHelpers::hasEpubExtension(book.path) || !Storage.exists(book.path.c_str())) continue;
-    const BookReadingStats stats = BookReadingStats::load(Epub::cachePathForFilePath(book.path, "/.crosspoint"));
+    const BookReadingStats stats = BookReadingStats::load(Epub::cachePathForFilePath(book.path, ORBITINK_DATA_DIR));
     if (stats.isCompleted) continue;
     count++;
     if (!sink) continue;

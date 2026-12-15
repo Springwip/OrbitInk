@@ -335,5 +335,5 @@ with tempfile.TemporaryDirectory(prefix="crossink-usb-progress-") as tmp:
         stub.write_text('#include "Common.h"\n')
     (tmp / "test.cpp").write_text(TEST)
     binary = tmp / "test"
-    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-I"+str(tmp), "-I"+str(args.arduinojson), "-I"+str(ROOT / "src"), str(ROOT / "src/network/UsbProgressSync.cpp"), str(tmp / "FsHelpers.cpp"), str(tmp / "test.cpp"), "-o", str(binary)], check=True)
+    subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror", "-fsanitize=address,undefined", "-I"+str(tmp), "-I"+str(args.arduinojson), "-I"+str(ROOT / "src"), "-I"+str(ROOT / "lib/StoragePaths"), str(ROOT / "src/network/UsbProgressSync.cpp"), str(tmp / "FsHelpers.cpp"), str(tmp / "test.cpp"), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)

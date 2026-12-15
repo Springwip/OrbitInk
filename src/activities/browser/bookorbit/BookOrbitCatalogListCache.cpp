@@ -3,6 +3,7 @@
 #include <ArduinoJson.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstdio>
 #include <cstring>
@@ -11,13 +12,13 @@
 #include "BookOrbitCatalogLink.h"
 
 namespace {
-constexpr char BOOKORBIT_LIST_CACHE_DIR[] = "/.crosspoint/bookorbit_lists";
+constexpr char BOOKORBIT_LIST_CACHE_DIR[] = ORBITINK_DATA_DIR "/bookorbit_lists";
 constexpr char BOOKORBIT_LIST_CACHE_PREFIX[] = "bookorbit_list_";
 constexpr char BOOKORBIT_LIST_CACHE_SUFFIX[] = ".json";
 constexpr size_t BOOKORBIT_CACHE_PATH_CAP = 180;
-constexpr char BOOKORBIT_DOWNLOAD_RESUME_PATH[] = "/.crosspoint/bookorbit_download.json";
-constexpr char BOOKORBIT_ENTRY_LINK_PATH[] = "/.crosspoint/bookorbit_catalog_link.json";
-constexpr char BOOKORBIT_KEPT_DOWNLOAD_PATH[] = "/.crosspoint/bookorbit_partial.json";
+constexpr char BOOKORBIT_DOWNLOAD_RESUME_PATH[] = ORBITINK_DATA_DIR "/bookorbit_download.json";
+constexpr char BOOKORBIT_ENTRY_LINK_PATH[] = ORBITINK_DATA_DIR "/bookorbit_catalog_link.json";
+constexpr char BOOKORBIT_KEPT_DOWNLOAD_PATH[] = ORBITINK_DATA_DIR "/bookorbit_partial.json";
 
 bool writeJsonStringFile(const std::string& path, const std::string& text) {
   FsFile file;
@@ -96,7 +97,7 @@ std::string facetCacheKey(const std::string& sectionId, const int page) {
 namespace BookOrbitCatalogListCache {
 
 void clear() {
-  Storage.mkdir("/.crosspoint");
+  Storage.mkdir(ORBITINK_DATA_DIR);
   Storage.mkdir(BOOKORBIT_LIST_CACHE_DIR);
 
   FsFile dir = Storage.open(BOOKORBIT_LIST_CACHE_DIR);

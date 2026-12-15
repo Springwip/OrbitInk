@@ -39,6 +39,9 @@ target_compile_options(crosspoint_test_common INTERFACE
 enable_testing()
 include(GoogleTest)
 
+# lib/StoragePaths names the SD folders for firmware code compiled by every test.
+include_directories(${REPO_ROOT}/lib/StoragePaths)
+
 add_subdirectory(streaming_json_parser)
 add_subdirectory(release_json_parser)
 add_subdirectory(differential_rounding)

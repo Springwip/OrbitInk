@@ -10,6 +10,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <PowerSummary.h>
+#include <StoragePaths.h>
 #include <SyncLog.h>
 #include <TraceLog.h>
 
@@ -421,7 +422,7 @@ BenchResult runBenchmarks(GfxRenderer& renderer) {
   BenchResult result;
   constexpr size_t CHUNK = 4096;
   constexpr size_t SD_BYTES = 256 * 1024;
-  constexpr char TEMP_PATH[] = "/.crosspoint/diagnostics/bench.tmp";
+  constexpr char TEMP_PATH[] = ORBITINK_DATA_DIR "/diagnostics/bench.tmp";
   // Only during the run: 4 KB for SD and CPU work (internal RAM, the SD transfer buffer).
   auto buffer = makeHeapByteBufferNoThrow(CHUNK);
   if (!buffer || !Storage.ready() || !Storage.ensureDirectoryExists(DiagnosticsLog::DIRECTORY)) {

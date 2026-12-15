@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <array>
@@ -18,7 +19,7 @@
 
 namespace {
 constexpr char LOG_TAG[] = "SBACK";
-constexpr char BACKUP_DIR[] = "/.crossink-stats-backup";
+constexpr char BACKUP_DIR[] = ORBITINK_STATS_BACKUP_DIR;
 constexpr int DEFAULT_BACKUP_KEEP_COUNT = 7;
 
 struct BackupName {

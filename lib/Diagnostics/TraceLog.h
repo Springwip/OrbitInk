@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstddef>
 #include <cstdint>
 
@@ -10,8 +12,8 @@
 // (trace.log, trace.1.log): about 1 MB in all, several hours of continuous tapping.
 namespace TraceLog {
 
-inline constexpr const char* PATH = "/.crosspoint/diagnostics/trace.log";
-inline constexpr const char* PATH_1 = "/.crosspoint/diagnostics/trace.1.log";
+inline constexpr const char* PATH = ORBITINK_DATA_DIR "/diagnostics/trace.log";
+inline constexpr const char* PATH_1 = ORBITINK_DATA_DIR "/diagnostics/trace.1.log";
 inline constexpr uint32_t FILE_BYTES = 512u * 1024u;
 
 // Main task. start() allocates the buffer (PSRAM when available); false when it could not,

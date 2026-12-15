@@ -1,6 +1,7 @@
 #include "BookOrbitSyncActivity.h"
 
 #include <GfxRenderer.h>
+#include <StoragePaths.h>
 
 #ifdef SIMULATOR
 #include <cstdlib>
@@ -85,7 +86,7 @@ void endSimulatorScenarioIfRequested(const int state) {
 void BookOrbitSyncActivity::ensureEpubLoaded() {
   if (!epub) {
     LOG_DBG("BookOrbit", "Loading epub for progress mapping (heap: %u)", (unsigned)ESP.getFreeHeap());
-    epub = std::make_shared<Epub>(epubPath, "/.crosspoint");
+    epub = std::make_shared<Epub>(epubPath, ORBITINK_DATA_DIR);
     epub->setupCacheDir();
     if (!epub->load(false, true)) {
       LOG_ERR("BookOrbit", "Failed to load epub for progress mapping (failure %d, index %s): %s",

@@ -1,6 +1,7 @@
 #include "CardSpace.h"
 
 #include <HalStorage.h>
+#include <StoragePaths.h>
 
 namespace CardSpace {
 
@@ -14,7 +15,7 @@ bool isQuickToCount() {
   // size differently: FAT always stores 0, exFAT the bytes of the clusters it holds, and
   // an exFAT directory holds at least one. The firmware's state directory exists from
   // the first boot.
-  HalFile dir = Storage.open("/.crosspoint");
+  HalFile dir = Storage.open(ORBITINK_DATA_DIR);
   const bool exFat = dir && dir.isDirectory() && dir.fileSize64() > 0;
   if (dir) dir.close();
   return exFat;

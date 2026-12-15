@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 namespace BookOrbitServerInfo {
 
@@ -43,7 +44,7 @@ bool save(const Info& info) {
       strcmp(previous.version, info.version) == 0) {
     return true;
   }
-  if (!Storage.ensureDirectoryExists("/.crossink")) {
+  if (!Storage.ensureDirectoryExists(ORBITINK_EXTRA_DIR)) {
     LOG_ERR("SrvInfo", "Cannot create folder");
     return false;
   }

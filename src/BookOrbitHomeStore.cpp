@@ -4,6 +4,7 @@
 #include <JpegToBmpConverter.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <atomic>
@@ -22,9 +23,9 @@
 
 namespace BookOrbitHomeStore {
 namespace {
-constexpr char PATH[] = "/.crosspoint/bookorbit_home.bin";
-constexpr char TMP_PATH[] = "/.crosspoint/bookorbit_home.tmp";
-constexpr char COVER_DIR[] = "/.crosspoint/bookorbit_home";
+constexpr char PATH[] = ORBITINK_DATA_DIR "/bookorbit_home.bin";
+constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home.tmp";
+constexpr char COVER_DIR[] = ORBITINK_DATA_DIR "/bookorbit_home";
 constexpr uint32_t MAGIC = 0x484F4242;  // "BBOH"
 constexpr uint16_t VERSION = 4;         // 2: continueTotal, 3: shelves chosen, 4: a shelf per source
 constexpr size_t HEADER_SIZE = 8;       // magic, version, sizeof(BookOrbitHomeSnapshot)
@@ -39,11 +40,11 @@ constexpr uint32_t MIN_FREE_HEAP_FOR_FETCH = 42 * 1024;
 constexpr uint32_t MIN_MAX_ALLOC_FOR_FETCH = 20 * 1024;
 constexpr uint32_t MIN_MAX_ALLOC_FOR_DECODE = 54 * 1024;
 constexpr uint32_t MIN_PLAUSIBLE_EPOCH = 1700000000;
-constexpr char BOOK_STATE_ROOT[] = "/.crosspoint";
+constexpr char BOOK_STATE_ROOT[] = ORBITINK_DATA_DIR;
 constexpr char BOOK_STATE_PREFIX[] = "book_";  // BookContentId::bookStateDirName()
 constexpr size_t QUEUE_BATCH = 32;             // 512 bytes of events at a time
-constexpr char OPTIONS_PATH[] = "/.crosspoint/bookorbit_home_shelves.bin";
-constexpr char OPTIONS_TMP_PATH[] = "/.crosspoint/bookorbit_home_shelves.tmp";
+constexpr char OPTIONS_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_shelves.bin";
+constexpr char OPTIONS_TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_shelves.tmp";
 constexpr uint32_t OPTIONS_MAGIC = 0x53424248;  // "HBBS"
 constexpr uint16_t OPTIONS_VERSION = 1;
 struct OptionsHeader {

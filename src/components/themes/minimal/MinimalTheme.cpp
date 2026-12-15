@@ -10,6 +10,7 @@
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cmath>
@@ -186,7 +187,7 @@ std::string coverPathForImageRect(const RecentBook& book, const Rect& imageRect)
   }
 
   if (FsHelpers::hasEpubExtension(book.path)) {
-    return Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(imageRect.width, imageRect.height);
+    return Epub(book.path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(imageRect.width, imageRect.height);
   }
 
   return UITheme::getCoverThumbPath(book.coverBmpPath, imageRect.width, imageRect.height, false);

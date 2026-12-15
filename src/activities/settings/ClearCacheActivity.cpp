@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 
@@ -106,7 +107,7 @@ void ClearCacheActivity::render(RenderLock&&) {
 
 void ClearCacheActivity::clearCache() {
   // Open .crosspoint directory
-  auto root = Storage.open("/.crosspoint");
+  auto root = Storage.open(ORBITINK_DATA_DIR);
   if (!root || !root.isDirectory()) {
     LOG_DBG("CLEAR_CACHE", "Failed to open cache directory");
     if (root) root.close();
@@ -127,7 +128,7 @@ void ClearCacheActivity::clearCache() {
     // Only clean directories matching known book cache names. Top-level files
     // such as global_stats.bin are intentionally skipped.
     if (file.isDirectory() && isBookCacheDirectoryName(itemName.c_str())) {
-      String fullPath = "/.crosspoint/" + itemName;
+      String fullPath = ORBITINK_DATA_DIR "/" + itemName;
 
       file.close();  // Close before attempting to delete
 

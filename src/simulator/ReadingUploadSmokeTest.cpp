@@ -7,6 +7,7 @@
 #include <HalStorage.h>
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstdlib>
 #include <cstring>
@@ -150,7 +151,7 @@ bool prepareReadingUploadSmokeTest() {
   std::string unused;
   require(missing.next(unused) == FolderBookIterator::Result::Error, "missing folder fails");
   for (const auto* path : {"/read/first.epub", "/read/sub/second.EPUB"}) {
-    auto epub = std::make_shared<Epub>(path, "/.crosspoint");
+    auto epub = std::make_shared<Epub>(path, ORBITINK_DATA_DIR);
     epub->setupCacheDir();
     require(epub->load(true, true), "fixture EPUB metadata");
     require(EpubReaderUtils::saveProgress(*epub, 0, 2, 10), "fixture saved progress");
@@ -174,7 +175,7 @@ bool prepareReadingUploadSmokeTest() {
   serializeJson(expected, serialized);
   require(Storage.writeFile("/expected-progress.json", serialized.c_str()), "expected position fixture");
   {
-    Epub epub("/read/first.epub", "/.crosspoint");
+    Epub epub("/read/first.epub", ORBITINK_DATA_DIR);
     require(Storage.writeFile("/first-cache.txt", epub.getCachePath().c_str()), "cache path fixture");
     require(EpubReaderUtils::saveProgress(epub, 0, 7, 10), "remote progress fixture");
     require(ReadingSyncUpload::prepareProgress("/read/first.epub", progress), "remote progress maps");
@@ -187,18 +188,19 @@ bool prepareReadingUploadSmokeTest() {
   }
   require(!ReadingSyncUpload::prepareProgress("/read/unread.epub", progress), "unread book skipped");
   if (std::getenv("CROSSINK_READING_TEST_MISSING_CACHE")) {
-    Epub epub("/read/first.epub", "/.crosspoint");
+    Epub epub("/read/first.epub", ORBITINK_DATA_DIR);
     require(Storage.remove((epub.getCachePath() + "/book.bin").c_str()), "remove cached metadata");
   }
   if (std::getenv("CROSSINK_READING_TEST_INVALID_BOOK")) {
-    Epub epub("/read/first.epub", "/.crosspoint");
+    Epub epub("/read/first.epub", ORBITINK_DATA_DIR);
     require(EpubReaderUtils::saveProgress(epub, 999, 2, 10), "invalid saved chapter fixture");
   }
   if (std::getenv("CROSSINK_READING_TEST_XTC")) {
     // A leftover XTC book with the stats cache older firmware kept for it
     // (/.crosspoint/xtc_<hash>/). XTC is no longer supported: sync ignores it.
     require(Storage.writeFile("/read/sub/comic.xtc", "XTC fixture"), "XTC fixture");
-    const std::string cache = "/.crosspoint/xtc_" + std::to_string(std::hash<std::string>{}("/read/sub/comic.xtc"));
+    const std::string cache =
+        ORBITINK_DATA_DIR "/xtc_" + std::to_string(std::hash<std::string>{}("/read/sub/comic.xtc"));
     require(Storage.mkdir(cache.c_str()), "XTC cache folder");
     BookReadingStats stats;
     stats.sessionCount = 2;
@@ -235,7 +237,7 @@ bool prepareReadingUploadSmokeTest() {
   // Persisted history is independent of whether a saved position can be mapped.
   if (const char* variant = std::getenv("CROSSINK_READING_TEST_PROGRESS_VARIANT")) {
     for (const auto* path : {"/read/first.epub", "/read/sub/second.EPUB"}) {
-      Epub epub(path, "/.crosspoint");
+      Epub epub(path, ORBITINK_DATA_DIR);
       const std::string primary = epub.getCachePath() + "/progress.bin";
       if (std::strcmp(variant, "legacy4") == 0 || std::strcmp(variant, "missing") == 0) {
         // Progress has a second, content-keyed home (book_<hash>/, EpubReaderUtils::loadProgress).
@@ -268,11 +270,11 @@ bool prepareReadingUploadSmokeTest() {
   }
   if (std::getenv("CROSSINK_READING_TEST_NO_STATS")) {
     for (const auto* path : {"/read/first.epub", "/read/sub/second.EPUB"}) {
-      Epub epub(path, "/.crosspoint");
+      Epub epub(path, ORBITINK_DATA_DIR);
       require(BookReadingStats::remove(epub.getCachePath()), "remove stats fixture");
     }
-    Storage.remove(StatsStorage::localPath("/.crosspoint/global_stats.bin").c_str());
-    Storage.remove((StatsStorage::localPath("/.crosspoint/global_stats.bin") + ".bak").c_str());
+    Storage.remove(StatsStorage::localPath(ORBITINK_DATA_DIR "/global_stats.bin").c_str());
+    Storage.remove((StatsStorage::localPath(ORBITINK_DATA_DIR "/global_stats.bin") + ".bak").c_str());
   }
   if (std::getenv("CROSSINK_READING_TEST_TRACKING_DISABLED")) SETTINGS.trackReadingStats = 0;
   if (std::getenv("CROSSINK_READING_TEST_EMPTY_FOLDER")) {

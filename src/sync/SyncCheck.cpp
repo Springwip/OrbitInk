@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstring>
 #include <string>
@@ -15,7 +16,7 @@
 
 namespace SyncCheck {
 namespace {
-constexpr char CACHE_ROOT[] = "/.crosspoint";
+constexpr char CACHE_ROOT[] = ORBITINK_DATA_DIR;
 constexpr char BOOK_RECORD[] = "/sync.bin";
 
 FileState inspectFile(const char* path) {

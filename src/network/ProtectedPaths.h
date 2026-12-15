@@ -1,5 +1,6 @@
 #pragma once
 
+#include <StoragePaths.h>
 #include <string.h>
 #include <strings.h>
 
@@ -12,16 +13,16 @@
 // match, so the stores' temp/backup siblings are covered too.
 namespace protectedpaths {
 
-inline constexpr const char* SENSITIVE_FILES[] = {"/.crosspoint/xfer",
-                                                  "/.crosspoint/usb-upload.tmp",
-                                                  "/.crosspoint/wifi.json",
-                                                  "/.crosspoint/opds.json",
-                                                  "/.crosspoint/koreader.json",
-                                                  "/.crosspoint/wifi.bin",
-                                                  "/.crosspoint/plugin-install.txt",
-                                                  "/.crosspoint/settings.json",
-                                                  "/.crosspoint/settings.bin",
-                                                  "/.crosspoint/crossink-settings.json"};
+inline constexpr const char* SENSITIVE_FILES[] = {ORBITINK_DATA_DIR "/xfer",
+                                                  ORBITINK_DATA_DIR "/usb-upload.tmp",
+                                                  ORBITINK_DATA_DIR "/wifi.json",
+                                                  ORBITINK_DATA_DIR "/opds.json",
+                                                  ORBITINK_DATA_DIR "/koreader.json",
+                                                  ORBITINK_DATA_DIR "/wifi.bin",
+                                                  ORBITINK_DATA_DIR "/plugin-install.txt",
+                                                  ORBITINK_DATA_DIR "/settings.json",
+                                                  ORBITINK_DATA_DIR "/settings.bin",
+                                                  ORBITINK_DATA_DIR "/crossink-settings.json"};
 
 // SdFat also opens a name by its generated 8.3 alias (".crosspoint" is
 // CROSSP~1), which no spelling check can map back to the long name.

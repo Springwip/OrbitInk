@@ -3,6 +3,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <string>
@@ -94,8 +95,9 @@ void BackupStatsActivity::render(RenderLock&&) {
 
 void BackupStatsActivity::runBackup() {
   const bool success =
-      recovering ? GlobalReadingStats::restoreBackup((std::string("/.crossink-stats-backup/") + backupFileName).c_str())
-                 : backupGlobalStats(true, backupFileName, sizeof(backupFileName));
+      recovering
+          ? GlobalReadingStats::restoreBackup((std::string(ORBITINK_STATS_BACKUP_DIR "/") + backupFileName).c_str())
+          : backupGlobalStats(true, backupFileName, sizeof(backupFileName));
   state = success ? SUCCESS : FAILED;
   requestUpdate();
 }

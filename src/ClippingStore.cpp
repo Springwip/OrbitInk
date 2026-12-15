@@ -6,6 +6,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <Utf8.h>
 #include <uzlib.h>
 
@@ -37,7 +38,7 @@ constexpr size_t MAX_HEADER_FIELD_BYTES = 4096;
 // reads the largest free block, which the Wi-Fi and TCP tasks keep allocating from until the
 // array is in place.
 constexpr size_t SYNC_HEAP_MARGIN = 4096;
-constexpr char CLIPPINGS_DIR[] = "/.crosspoint/clippings";
+constexpr char CLIPPINGS_DIR[] = ORBITINK_DATA_DIR "/clippings";
 constexpr size_t TEXT_COPY_BUFFER_SIZE = 128;
 
 uint32_t creationTimeUtc() {
@@ -106,7 +107,7 @@ std::string syncPathForStore(const std::string& storePath) {
   // An unreadable book has no content-keyed store name, so no sync state either.
   const size_t slash = storePath.find_last_of('/');
   if (slash == std::string::npos) return "";
-  return std::string("/.crosspoint/clipping-sync") + storePath.substr(slash);
+  return std::string(ORBITINK_DATA_DIR "/clipping-sync") + storePath.substr(slash);
 }
 
 void copyBounded(char* dst, const size_t dstSize, const char* src) {
@@ -1004,7 +1005,7 @@ bool ClippingStore::writeToFile(const Rewrite& rewrite) {
     LOG_ERR("CLIP", "Invalid clipping store metadata");
     return false;
   }
-  Storage.mkdir("/.crosspoint");
+  Storage.mkdir(ORBITINK_DATA_DIR);
   Storage.mkdir(CLIPPINGS_DIR);
 
   const std::string tmpPath = storeFilePath + ".tmp";

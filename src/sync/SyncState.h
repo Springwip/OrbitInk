@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstdint>
 #include <string>
 
@@ -27,7 +29,7 @@ struct SyncScope {
 // Scopes are streamed from the file one at a time, so RAM use does not grow
 // with the scope list.
 struct SyncState {
-  static constexpr const char* PATH = "/.crosspoint/sync_state.bin";
+  static constexpr const char* PATH = ORBITINK_DATA_DIR "/sync_state.bin";
   static constexpr size_t MAX_SCOPES = 32;
 
   std::string baseUrl;

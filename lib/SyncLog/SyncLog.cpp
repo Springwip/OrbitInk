@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <cstdio>
 #include <cstring>
@@ -41,7 +42,7 @@ bool SyncLog::record(const char* method, const char* endpoint, const int httpCod
     LOG_ERR("SyncLog", "Log entry too long");
     return false;
   }
-  if (!Storage.ensureDirectoryExists("/.crossink")) {
+  if (!Storage.ensureDirectoryExists(ORBITINK_EXTRA_DIR)) {
     LOG_ERR("SyncLog", "Cannot create log folder");
     return false;
   }

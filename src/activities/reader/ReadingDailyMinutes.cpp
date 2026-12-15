@@ -2,13 +2,14 @@
 
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cstring>
 
 namespace ReadingDailyMinutes {
 namespace {
-constexpr char PATH[] = "/.crosspoint/daily_minutes.bin";
+constexpr char PATH[] = ORBITINK_DATA_DIR "/daily_minutes.bin";
 constexpr uint8_t MAGIC[4] = {'B', 'O', 'D', 'M'};
 constexpr uint8_t VERSION = 1;
 constexpr size_t LAST_DAY_OFFSET = 8;

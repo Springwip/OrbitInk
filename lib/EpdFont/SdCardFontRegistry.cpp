@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <MemoryBudget.h>
 #include <ScalableBuiltins.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <atomic>
@@ -538,7 +539,7 @@ bool SdCardFontRegistry::rebuildIndex(uint64_t fingerprint, uint32_t generation)
             [](const SdCardFontFamilyInfo& a, const SdCardFontFamilyInfo& b) { return a.name < b.name; });
   char familyPath[160];
 
-  if (!Storage.mkdir("/.crosspoint", true) && !Storage.exists("/.crosspoint")) return false;
+  if (!Storage.mkdir(ORBITINK_DATA_DIR, true) && !Storage.exists(ORBITINK_DATA_DIR)) return false;
   HalFile file;
   if (!Storage.openFileForWrite("SDREG", TempPath, file)) return false;
   Header header;

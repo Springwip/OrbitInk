@@ -8,6 +8,7 @@
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cmath>
@@ -109,7 +110,7 @@ std::string coverPathForRect(const RecentBook& book, const Rect& coverRect) {
   }
   if (FsHelpers::hasEpubExtension(book.path)) {
     const std::string adaptivePath =
-        Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
+        Epub(book.path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
     if (Storage.exists(adaptivePath.c_str())) {
       return adaptivePath;
     }
@@ -366,7 +367,7 @@ void drawDashboardStats(const GfxRenderer& renderer, const Rect& coverRect, cons
 bool showBookStatsForPath(const std::string& path) {
   if (!SETTINGS.shouldTrackReadingStats()) return false;
   if (FsHelpers::hasEpubExtension(path))
-    return BookStatsTracking::isBookEnabled(Epub::cachePathForFilePath(path, "/.crosspoint"));
+    return BookStatsTracking::isBookEnabled(Epub::cachePathForFilePath(path, ORBITINK_DATA_DIR));
   return false;
 }
 

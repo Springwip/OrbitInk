@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <iterator>
@@ -12,13 +13,13 @@
 
 namespace {
 constexpr uint8_t RECENT_BOOKS_FILE_VERSION = 3;
-constexpr char RECENT_BOOKS_FILE_BIN[] = "/.crosspoint/recent.bin";
-constexpr char RECENT_BOOKS_FILE_BAK[] = "/.crosspoint/recent.bin.bak";
+constexpr char RECENT_BOOKS_FILE_BIN[] = ORBITINK_DATA_DIR "/recent.bin";
+constexpr char RECENT_BOOKS_FILE_BAK[] = ORBITINK_DATA_DIR "/recent.bin.bak";
 
 void refreshEpubCoverPath(RecentBook& book) {
   if (!book.coverBmpPath.empty() && FsHelpers::hasEpubExtension(book.path)) {
     // Artwork references are disposable; history and the book path stay intact.
-    book.coverBmpPath = Epub(book.path, "/.crosspoint").getThumbBmpPath();
+    book.coverBmpPath = Epub(book.path, ORBITINK_DATA_DIR).getThumbBmpPath();
   }
 }
 }  // namespace
@@ -183,7 +184,7 @@ RecentBook RecentBooksStore::getDataFromBook(std::string path) const {
   // Use buildIfMissing=false to avoid heavy epub loading on boot; getTitle()/getAuthor() may be
   // blank until the book is opened, and entries with missing title are omitted from recent list.
   if (FsHelpers::hasEpubExtension(lastBookFileName)) {
-    Epub epub(path, "/.crosspoint");
+    Epub epub(path, ORBITINK_DATA_DIR);
     epub.load(false, true, Epub::XLocationLoadMode::Skip);
     return RecentBook{path, epub.getTitle(), epub.getAuthor(), epub.getThumbBmpPath()};
   } else if (FsHelpers::hasTxtExtension(lastBookFileName) || FsHelpers::hasMarkdownExtension(lastBookFileName)) {

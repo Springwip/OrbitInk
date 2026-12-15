@@ -3,6 +3,7 @@
 
 #include <Epub.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -195,7 +196,7 @@ struct BookmarkListSmokeTest {
         const char* path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
         require(path != nullptr, "missing metadata fixture");
         {
-          Epub epub(path, "/.crosspoint");
+          Epub epub(path, ORBITINK_DATA_DIR);
           require(epub.getTitle().empty() && epub.getAuthor().empty(), "constructor unexpectedly loaded metadata");
           require(epub.loadMetadata(title, author) && !title.empty() && !author.empty(), "metadata fixture load");
         }
@@ -233,7 +234,7 @@ struct BookmarkListSmokeTest {
         require(secondBook != nullptr, "missing second metadata fixture");
         std::filesystem::copy_file(secondBook, std::string("fs_") + legacyPath);
         {
-          Epub epub(legacyPath, "/.crosspoint");
+          Epub epub(legacyPath, ORBITINK_DATA_DIR);
           require(epub.loadMetadata(legacyTitle, legacyAuthor) && !legacyTitle.empty() && !legacyAuthor.empty() &&
                       legacyTitle != title,
                   "second metadata fixture load");

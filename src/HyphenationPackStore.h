@@ -2,9 +2,10 @@
 
 #include <Epub/hyphenation/LanguageRegistry.h>
 #include <HyphenationPack.h>
+#include <StoragePaths.h>
 
 namespace HyphenationPackStore {
-constexpr char DIRECTORY[] = "/.crossink/hyphenation";
+constexpr char DIRECTORY[] = ORBITINK_EXTRA_DIR "/hyphenation";
 bool begin();
 bool lookup(const char* code, ExternalHyphenationPatterns& out);
 bool isInstalled(const char* code);

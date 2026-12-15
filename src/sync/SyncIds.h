@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstdint>
 #include <string>
 
@@ -16,7 +18,7 @@
 // removal, compaction) use the SyncFiles .tmp/.bak swap, and a crash between
 // its renames is recovered from the newest complete copy.
 namespace SyncIds {
-constexpr const char* PATH = "/.crosspoint/sync_ids.bin";
+constexpr const char* PATH = ORBITINK_DATA_DIR "/sync_ids.bin";
 constexpr size_t MAX_PATH_LENGTH = 255;
 
 // Identifies this incarnation of the file; changes when it is created anew

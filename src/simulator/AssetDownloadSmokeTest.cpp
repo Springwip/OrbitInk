@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <WiFi.h>
 
 #include <array>
@@ -79,7 +80,7 @@ struct AssetDownloadSmokeTest {
     std::getline(input, value);
     require(value == "book progress retained", "progress sentinel changed");
     EpubReaderUtils::Progress progress;
-    const auto progressPath = Epub::cachePathForFilePath(APP_STATE.openEpubPath, "/.crosspoint") + "/progress.bin";
+    const auto progressPath = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR) + "/progress.bin";
     require(EpubReaderUtils::readProgressFile("SMOKE", progressPath, progress) && progress.spineIndex == 1 &&
                 progress.pageNumber == 2 && progress.pageCount == 10 && progress.hasVisibleTextOffset &&
                 progress.visibleTextOffset == 1234,
@@ -471,7 +472,7 @@ struct AssetDownloadSmokeTest {
       APP_STATE.openEpubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
       require(APP_STATE.saveToFile(), "cannot save book context");
       std::ofstream("fs_/.crosspoint/asset-progress-sentinel") << "book progress retained\n";
-      const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, "/.crosspoint");
+      const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR);
       require(Storage.ensureDirectoryExists(cache.c_str()), "cannot create EPUB progress fixture");
       FsFile progressFile;
       require(Storage.openFileForWrite("SMOKE", cache + "/progress.bin", progressFile),
@@ -629,7 +630,7 @@ struct AssetDownloadSmokeTest {
       require(!activity->catalogReady_ && !activity->selection_.entry.bytes &&
                   activity->simulatorLastError_ == StrId::STR_ASSET_UNAVAILABLE,
               "empty catalog reported an invalid catalog or network failure");
-      require(!Storage.exists("/.crossink/hyphenation/hyph-de.cphyph"), "empty catalog downloaded a source");
+      require(!Storage.exists(ORBITINK_EXTRA_DIR "/hyphenation/hyph-de.cphyph"), "empty catalog downloaded a source");
       unchanged(false);
       require(phase == 0, "empty catalog exit did not return Home");
       captureMatrix("assets-empty-catalog");

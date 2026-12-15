@@ -1,6 +1,7 @@
 #pragma once
 
 #include <SettingsBackupFormat.h>
+#include <StoragePaths.h>
 
 #include <cstddef>
 
@@ -9,7 +10,7 @@
 // Backups. Main task only; every call is a few small file copies.
 namespace SettingsBackup {
 
-inline constexpr const char* ROOT = "/.crosspoint/backups";
+inline constexpr const char* ROOT = ORBITINK_DATA_DIR "/backups";
 // Backups kept; the oldest is removed when a new one would make more.
 inline constexpr int KEEP = 5;
 

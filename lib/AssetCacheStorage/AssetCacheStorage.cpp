@@ -3,6 +3,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include "AssetCacheReadSession.h"
 
@@ -98,11 +99,11 @@ bool AssetCacheStorage::beginSd(bool create) {
   }
   // Read the original flash layout until an explicit install creates the image.
   if (!create) return true;
-  if (!Storage.ensureDirectoryExists("/.crosspoint")) {
+  if (!Storage.ensureDirectoryExists(ORBITINK_DATA_DIR)) {
     LOG_ERR("ASSET", "Cannot create asset cache directory");
     return false;
   }
-  constexpr char staging[] = "/.crosspoint/asset-cache.bin.tmp";
+  constexpr char staging[] = ORBITINK_DATA_DIR "/asset-cache.bin.tmp";
   auto file = Storage.open(staging, O_RDWR | O_CREAT | O_TRUNC);
   if (!file) {
     LOG_ERR("ASSET", "Cannot create SD asset cache");

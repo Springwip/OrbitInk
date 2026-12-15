@@ -2,6 +2,7 @@
 
 #include <ArduinoJson.h>
 #include <Epub.h>
+#include <StoragePaths.h>
 
 #include <cmath>
 #include <cstdlib>
@@ -179,12 +180,12 @@ bool insufficientHeap() {
 // Keep escaped responses off the heap during TLS, then parse from SD after the
 // transport is destroyed. This file is transient; no persistent format changes.
 constexpr size_t MAX_PROGRESS_RESPONSE_BYTES = 16 * 1024;
-constexpr const char* RESPONSE_PATH = "/.crosspoint/progress-sync.tmp";
+constexpr const char* RESPONSE_PATH = ORBITINK_DATA_DIR "/progress-sync.tmp";
 
 KOReaderSyncClient::Error readProgressResponse(const std::string& url, JsonDocument& doc, const JsonDocument& filter) {
   using Client = KOReaderSyncClient;
   if (filter.overflowed() || insufficientHeap()) return Client::LOW_MEMORY;
-  if (!Storage.exists("/.crosspoint") && !Storage.mkdir("/.crosspoint")) {
+  if (!Storage.exists(ORBITINK_DATA_DIR) && !Storage.mkdir(ORBITINK_DATA_DIR)) {
     LOG_ERR("KOSync", "Cannot create response directory");
     return Client::STORAGE_ERROR;
   }

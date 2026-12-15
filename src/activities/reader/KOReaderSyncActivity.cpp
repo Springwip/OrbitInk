@@ -5,6 +5,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 #include <SyncLog.h>
 #include <WallClock.h>
 #include <WiFi.h>
@@ -87,7 +88,7 @@ void wifiOff() {
 
 void KOReaderSyncActivity::ensureEpubLoaded(const bool allowBuild) {
   if (!epub) {
-    epub = makeUniqueNoThrow<Epub>(epubPath, "/.crosspoint");
+    epub = makeUniqueNoThrow<Epub>(epubPath, ORBITINK_DATA_DIR);
     if (!epub) {
       LOG_ERR("KOSync", "Cannot allocate EPUB for sync");
       return;

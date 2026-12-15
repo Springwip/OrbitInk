@@ -1,6 +1,7 @@
 #pragma once
 
 #include <KOReaderSyncClient.h>
+#include <StoragePaths.h>
 
 #include <cstdint>
 #include <string>
@@ -15,7 +16,7 @@
 // entry is an in-place write and a slot torn by a power cut reads as empty.
 // At most 32 entries; the oldest (by remote timestamp) is evicted when full.
 namespace SyncParked {
-constexpr const char* PATH = "/.crosspoint/sync_parked.bin";
+constexpr const char* PATH = ORBITINK_DATA_DIR "/sync_parked.bin";
 constexpr size_t MAX_ENTRIES = 32;
 constexpr size_t MAX_HASHES = 4;   // document plus up to 3 aliases
 constexpr size_t MAX_DEVICE = 32;  // device name, truncated

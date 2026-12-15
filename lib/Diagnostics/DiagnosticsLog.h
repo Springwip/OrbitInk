@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstddef>
 #include <cstdint>
 
@@ -16,10 +18,10 @@
 // category; anonymization rewrites personal data before it reaches the card.
 namespace DiagnosticsLog {
 
-inline constexpr const char* DIRECTORY = "/.crosspoint/diagnostics";
-inline constexpr const char* LOG_PATH = "/.crosspoint/diagnostics/system.log";
-inline constexpr const char* LOG_PATH_1 = "/.crosspoint/diagnostics/system.1.log";
-inline constexpr const char* LOG_PATH_2 = "/.crosspoint/diagnostics/system.2.log";
+inline constexpr const char* DIRECTORY = ORBITINK_DATA_DIR "/diagnostics";
+inline constexpr const char* LOG_PATH = ORBITINK_DATA_DIR "/diagnostics/system.log";
+inline constexpr const char* LOG_PATH_1 = ORBITINK_DATA_DIR "/diagnostics/system.1.log";
+inline constexpr const char* LOG_PATH_2 = ORBITINK_DATA_DIR "/diagnostics/system.2.log";
 
 // Total size of the three files: about 42 hours awake at the ~97 KB an hour an EEGO A4
 // journal measured (errors and info).

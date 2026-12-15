@@ -7,6 +7,7 @@
 #include <KOReaderDocumentId.h>
 #include <Memory.h>
 #include <ProgressMapper.h>
+#include <StoragePaths.h>
 #include <SyncLog.h>
 
 #include <cmath>
@@ -27,7 +28,7 @@ bool ReadingSyncUpload::prepareProgress(const std::string& path, KOReaderProgres
   if (localUnavailable) *localUnavailable = false;
   if (!FsHelpers::hasEpubExtension(path)) return false;
   // ProgressMapper requires shared ownership. Release the whole EPUB before TLS.
-  std::shared_ptr<Epub> epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
+  std::shared_ptr<Epub> epub = makeUniqueNoThrow<Epub>(path, ORBITINK_DATA_DIR);
   if (!epub) {
     LOG_ERR("ReadingSync", "Cannot allocate EPUB for saved progress");
     return false;
@@ -244,7 +245,7 @@ StatsUploadClient::Result ReadingSyncUpload::globalStats(StatsUploadClient& clie
 
 bool ReadingSyncUpload::loadBookStats(const std::string& path, BookReadingStats& stats) {
   if (!SETTINGS.shouldTrackReadingStats()) return false;
-  const auto cache = Epub::resolveCachePathForFilePath(path, "/.crosspoint");
+  const auto cache = Epub::resolveCachePathForFilePath(path, ORBITINK_DATA_DIR);
   return BookStatsTracking::isEnabled(cache) && BookReadingStats::loadForUpload(cache, stats);
 }
 

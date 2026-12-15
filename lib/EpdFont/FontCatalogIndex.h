@@ -1,12 +1,14 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstddef>
 #include <cstdint>
 
 namespace fontcatalog {
 // Rebuildable cache: separate from user font files and EPUB caches.
-inline constexpr char Path[] = "/.crosspoint/font-catalog.bin";
-inline constexpr char TempPath[] = "/.crosspoint/font-catalog.tmp";
+inline constexpr char Path[] = ORBITINK_DATA_DIR "/font-catalog.bin";
+inline constexpr char TempPath[] = ORBITINK_DATA_DIR "/font-catalog.tmp";
 inline constexpr uint32_t Magic = 0x46434931;
 inline constexpr uint32_t Version = 2;
 inline constexpr uint32_t Mode = 1;

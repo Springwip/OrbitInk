@@ -7,6 +7,7 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -77,7 +78,7 @@ std::string BookOrbitHomeTiles::coverPath(const RecentBook& book, const int widt
   if (FsHelpers::hasEpubExtension(book.path)) {
     // Home resolves every recent book's cache path once on entry (RecentBook::cachePath).
     return book.cachePath.empty()
-               ? Epub(book.path, "/.crosspoint").getAdaptiveThumbBmpPath(width, height)
+               ? Epub(book.path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(width, height)
                : Epub(book.path, Epub::ResolvedCachePath{book.cachePath}).getAdaptiveThumbBmpPath(width, height);
   }
   return UITheme::getCoverThumbPath(book.coverBmpPath, width, height);

@@ -3,6 +3,7 @@
 #include <BookOrbitServerInfo.h>
 #include <DiagnosticsLog.h>
 #include <HalDeviceInfo.h>
+#include <StoragePaths.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -15,15 +16,15 @@ class CrossPointSettings;
 // portal show, runs the benchmarks and writes the report. Main task only.
 namespace Diagnostics {
 
-inline constexpr const char* POWER_PATH = "/.crosspoint/diagnostics/power.csv";
-inline constexpr const char* POWER_PATH_1 = "/.crosspoint/diagnostics/power.1.csv";
-inline constexpr const char* BENCH_PATH = "/.crosspoint/diagnostics/bench.csv";
-inline constexpr const char* REPORT_PATH = "/.crosspoint/diagnostics/report.txt";
-inline constexpr const char* REPORT_TMP_PATH = "/.crosspoint/diagnostics/report.txt.tmp";
+inline constexpr const char* POWER_PATH = ORBITINK_DATA_DIR "/diagnostics/power.csv";
+inline constexpr const char* POWER_PATH_1 = ORBITINK_DATA_DIR "/diagnostics/power.1.csv";
+inline constexpr const char* BENCH_PATH = ORBITINK_DATA_DIR "/diagnostics/bench.csv";
+inline constexpr const char* REPORT_PATH = ORBITINK_DATA_DIR "/diagnostics/report.txt";
+inline constexpr const char* REPORT_TMP_PATH = ORBITINK_DATA_DIR "/diagnostics/report.txt.tmp";
 // Everything in one file for the portal's "Download all diagnostics": a fresh report, the
 // three journals oldest first, the power and benchmark logs. Always anonymized.
-inline constexpr const char* BUNDLE_PATH = "/.crosspoint/diagnostics/orbitink-diagnostics.txt";
-inline constexpr const char* BUNDLE_TMP_PATH = "/.crosspoint/diagnostics/orbitink-diagnostics.txt.tmp";
+inline constexpr const char* BUNDLE_PATH = ORBITINK_DATA_DIR "/diagnostics/orbitink-diagnostics.txt";
+inline constexpr const char* BUNDLE_TMP_PATH = ORBITINK_DATA_DIR "/diagnostics/orbitink-diagnostics.txt.tmp";
 
 // Reads the diagnostics settings and turns the journal on or off accordingly.
 void applySettings();

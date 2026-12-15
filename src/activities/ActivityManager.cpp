@@ -11,6 +11,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 #include <TraceTiming.h>
 
 #include <algorithm>
@@ -131,7 +132,7 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
   if (context.activeReaderBook) {
     if (FsHelpers::hasEpubExtension(currentPath)) {
       context.showReadingStatsAction =
-          BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, "/.crosspoint"));
+          BookStatsTracking::isEnabled(Epub::cachePathForFilePath(currentPath, ORBITINK_DATA_DIR));
     }
     context.bookTitle = activity.getCurrentBookTitle();
     context.bookPath = currentPath;
@@ -164,7 +165,7 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
   float progress = -1.0f;
   if (source == FrontlightBookSource::LastBook) {
     statsTitle = context.bookTitle;
-    cachePath = Epub::cachePathForFilePath(context.bookPath, "/.crosspoint");
+    cachePath = Epub::cachePathForFilePath(context.bookPath, ORBITINK_DATA_DIR);
     if (BookStatsTracking::isBookEnabled(cachePath))
       bookStats = BookReadingStats::load(cachePath);
     else {

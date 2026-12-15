@@ -24,6 +24,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <SPI.h>
+#include <StoragePaths.h>
 #include <TrustedTime.h>
 #include <UiFontPack.generated.h>
 #include <WallClock.h>
@@ -754,7 +755,7 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
   // A catalog update this book has not finished (see ReaderActivity::loadEpub): the sync must
   // see the state under the new copy's hash, and no highlight whose chapter changed.
   if (BookUpdateMigration::pending(epubPath)) BookUpdateMigration::begin(epubPath, /*renderCacheIsOld=*/false);
-  auto epub = std::make_shared<Epub>(epubPath, "/.crosspoint");
+  auto epub = std::make_shared<Epub>(epubPath, ORBITINK_DATA_DIR);
   if (!epub->load(true, SETTINGS.embeddedStyle == 0)) {
     LOG_ERR("MAIN", "Failed to load EPUB for global BookOrbit sync: %s", epubPath.c_str());
     if (sleepSync) return false;
@@ -1312,7 +1313,7 @@ bool handleX4ProHomeKeyShortcuts() {
   return true;
 }
 }  // namespace
-constexpr char SLEEP_FRAME_FILE[] = "/.crosspoint/sleep_frame.bin";
+constexpr char SLEEP_FRAME_FILE[] = ORBITINK_DATA_DIR "/sleep_frame.bin";
 
 static void saveSleepFrameBuffer() {
   HalFile file;

@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <Utf8.h>
 #include <WallClock.h>
 #include <uzlib.h>
@@ -21,7 +22,7 @@ constexpr uint8_t PARAGRAPH_ANCHOR_VERSION = 4;
 constexpr uint8_t VERSION = 5;
 // Stored count is uint16_t in v3+, but we keep an in-memory safety cap for ESP32-C3 RAM.
 constexpr uint16_t MAX_BOOKMARKS = 1024;
-constexpr char BOOKMARKS_DIR[] = "/.crosspoint/bookmarks";
+constexpr char BOOKMARKS_DIR[] = ORBITINK_DATA_DIR "/bookmarks";
 constexpr char READ_FOLDER[] = "/Read";
 // Header scans only need small display metadata and an SD path. Reject
 // oversized fields before std::string can request a file-sized allocation.

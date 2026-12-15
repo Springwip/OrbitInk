@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cstddef>
@@ -11,8 +12,8 @@
 
 namespace BookOrbitHomePages {
 namespace {
-constexpr char PATH[] = "/.crosspoint/bookorbit_home_pages.bin";
-constexpr char TMP_PATH[] = "/.crosspoint/bookorbit_home_pages.tmp";
+constexpr char PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_pages.bin";
+constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_pages.tmp";
 constexpr uint32_t MAGIC = 0x50484242;  // "BBHP"
 constexpr uint16_t VERSION = 4;         // 4: named custom layouts
 constexpr size_t HEADER_SIZE = 8;       // magic, version, payload size

@@ -13,6 +13,7 @@
 #include <PersistableStore.h>
 #include <ScalableBuiltins.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <WifiTransmitPower.h>
 
 #include <algorithm>
@@ -63,10 +64,11 @@ void removeRetiredThemeCaches() {
   retiredThemeCleanupPending = false;
   char path[56];
   for (int i = 0; i < 8; ++i) {  // The carousel kept at most 3.
-    snprintf(path, sizeof(path), "/.crosspoint/home_carousel_cache_%d.bin", i);
+    snprintf(path, sizeof(path), ORBITINK_DATA_DIR "/home_carousel_cache_%d.bin", i);
     if (Storage.exists(path)) Storage.remove(path);
   }
-  for (const char* legacy : {"/.crosspoint/home_carousel_cache.bin", "/.crosspoint/home_carousel_cache.tmp"}) {
+  for (const char* legacy :
+       {ORBITINK_DATA_DIR "/home_carousel_cache.bin", ORBITINK_DATA_DIR "/home_carousel_cache.tmp"}) {
     if (Storage.exists(legacy)) Storage.remove(legacy);
   }
   LOG_INF("CPS", "Removed theme caches deleted");
@@ -78,13 +80,13 @@ constexpr uint8_t SETTINGS_FILE_VERSION = 2;
 // numbering its BookOrbitShortcutNumbers entry, each time the action moves past
 // upstream's new ones.
 constexpr uint8_t BOOKORBIT_SHORTCUT_IDS_CURRENT = 3;
-constexpr char SETTINGS_FILE_BIN[] = "/.crosspoint/settings.bin";
-constexpr char SETTINGS_FILE_JSON[] = "/.crosspoint/crossink-settings.json";
-constexpr char SETTINGS_FILE_JSON_BAK[] = "/.crosspoint/crossink-settings.json.bak";
-constexpr char LEGACY_SETTINGS_FILE_JSON[] = "/.crosspoint/settings.json";
-constexpr char SETTINGS_FILE_BAK[] = "/.crosspoint/settings.bin.bak";
-constexpr char LANG_FILE_BIN[] = "/.crosspoint/language.bin";
-constexpr char LANG_FILE_BAK[] = "/.crosspoint/language.bin.bak";
+constexpr char SETTINGS_FILE_BIN[] = ORBITINK_DATA_DIR "/settings.bin";
+constexpr char SETTINGS_FILE_JSON[] = ORBITINK_DATA_DIR "/crossink-settings.json";
+constexpr char SETTINGS_FILE_JSON_BAK[] = ORBITINK_DATA_DIR "/crossink-settings.json.bak";
+constexpr char LEGACY_SETTINGS_FILE_JSON[] = ORBITINK_DATA_DIR "/settings.json";
+constexpr char SETTINGS_FILE_BAK[] = ORBITINK_DATA_DIR "/settings.bin.bak";
+constexpr char LANG_FILE_BIN[] = ORBITINK_DATA_DIR "/language.bin";
+constexpr char LANG_FILE_BAK[] = ORBITINK_DATA_DIR "/language.bin.bak";
 constexpr uint8_t INVALID_READER_FONT_SIZE = 0xFF;
 constexpr uint8_t TILT_DIRECTION_SCHEMA_CURRENT = 2;
 // X3 hardware predates this migration by less than a year. Reject the RTC's

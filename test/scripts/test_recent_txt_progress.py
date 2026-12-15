@@ -28,7 +28,7 @@ def vector(data):
 
 with tempfile.TemporaryDirectory(prefix="crossink-txt-progress-") as directory:
     directory = Path(directory)
-    (directory / "production.inc").write_text(constants + "\n" + function)
+    (directory / "production.inc").write_text("#include \"" + str(ROOT / "lib/StoragePaths/StoragePaths.h") + "\"\n" + constants + "\n" + function)
     (directory / "test.cpp").write_text(r'''
 #include <algorithm>
 #include <cassert>

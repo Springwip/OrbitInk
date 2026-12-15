@@ -5,6 +5,7 @@
 #include <HalStorage.h>
 #include <KOReaderDocumentId.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstdio>
 #include <cstring>
@@ -33,7 +34,7 @@ bool parseHex(const std::string& hex, uint8_t (&out)[16]) {
 }  // namespace
 
 std::string BookSyncFile::cachePathFor(const std::string& bookPath) {
-  if (FsHelpers::hasEpubExtension(bookPath)) return Epub::resolveCachePathForFilePath(bookPath, "/.crosspoint");
+  if (FsHelpers::hasEpubExtension(bookPath)) return Epub::resolveCachePathForFilePath(bookPath, ORBITINK_DATA_DIR);
   return {};
 }
 

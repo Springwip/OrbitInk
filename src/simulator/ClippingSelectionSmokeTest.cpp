@@ -4,6 +4,7 @@
 #include <Arduino.h>
 #include <I18n.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstdio>
 #include <cstdlib>
@@ -685,7 +686,7 @@ bool ClippingSelectionSmokeTest::tick() {
                                                : CrossPointSettings::WORD_HOLD_USE_GLOBAL;
       require(saved.wordHoldAction == expected && saved.hasRenderModeOverride,
               "Per-book action did not persist alongside existing settings");
-      Epub otherBook("/books/other.epub", "/.crosspoint");
+      Epub otherBook("/books/other.epub", ORBITINK_DATA_DIR);
       require(EpubReaderActivity::readBookReaderSettings(otherBook).wordHoldAction ==
                   CrossPointSettings::WORD_HOLD_USE_GLOBAL,
               "Another book picked up the override");

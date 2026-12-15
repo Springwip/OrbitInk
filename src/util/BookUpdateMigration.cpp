@@ -7,6 +7,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <ZipFile.h>
 
 #include <algorithm>
@@ -23,7 +24,7 @@
 #include "util/BookContentId.h"
 
 namespace {
-constexpr char CACHE_BASE[] = "/.crosspoint";
+constexpr char CACHE_BASE[] = ORBITINK_DATA_DIR;
 // DownloadFileSwap's name for the file a download replaced (DownloadOptions::keepReplaced).
 constexpr char REPLACED_SUFFIX[] = ".old";
 // The old copy's chapters, kept in the new copy's state dir until the reader compares them.

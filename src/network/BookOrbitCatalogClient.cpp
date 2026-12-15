@@ -1,6 +1,7 @@
 #include "BookOrbitCatalogClient.h"
 
 #include <ArduinoJson.h>
+#include <StoragePaths.h>
 #ifdef SIMULATOR
 #include <ArduinoJsonStringCompat.h>
 #endif
@@ -81,7 +82,7 @@ struct FileJsonReader {
 // -fno-exceptions), so stream the body to a temp file on SD instead and parse it from
 // there with a filter that keeps only the handful of fields we actually read.
 bool fetchJson(const std::string& url, const JsonDocument& filter, JsonDocument& outDoc) {
-  constexpr char TMP_PATH[] = "/.crosspoint/bookorbit_catalog.json";
+  constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_catalog.json";
   BookOrbitCatalogClient::lastFetchBadResponse = false;
 
   // Two attempts: TLS on the C3 runs with a few KB of headroom, so a fetch can fail

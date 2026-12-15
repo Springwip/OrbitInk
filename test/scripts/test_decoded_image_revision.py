@@ -35,7 +35,7 @@ parts += [function("src/components/UITheme.cpp", "std::string UITheme::getCoverT
 
 with tempfile.TemporaryDirectory(prefix="crossink-image-revision-") as directory:
     directory = Path(directory)
-    (directory / "production.inc").write_text("\n".join(parts))
+    (directory / "production.inc").write_text("#include \"" + str(ROOT / "lib/StoragePaths/StoragePaths.h") + "\"\n" + "\n".join(parts))
     (directory / "test.cpp").write_text(r'''
 #include <cassert>
 #include <cstdint>

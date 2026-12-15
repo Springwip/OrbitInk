@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <cstring>
 
@@ -78,7 +79,7 @@ void captureBook(ExportState& state) {
   }
   if (!Storage.exists(path.c_str())) return;
   // Pure path hashing; intentionally avoid resolveCachePathForFilePath's migration writes.
-  const std::string cache = Epub::cachePathForFilePath(path, "/.crosspoint");
+  const std::string cache = Epub::cachePathForFilePath(path, ORBITINK_DATA_DIR);
   if (!Storage.exists(cache.c_str())) return;  // No current cache; do not claim missing legacy overrides are inherited.
   EpubReaderActivity::BookSettingsReadStatus status;
   state.bookData = EpubReaderActivity::readBookReaderSettingsForSupport(cache, status);
@@ -151,10 +152,10 @@ SupportInfo::Result save(bool includeLastOpenedEpub) {
   auto& d = state->data;
   capturePreferences(d);
   if (includeLastOpenedEpub) captureBook(*state);
-  d.wifiFile = Storage.exists("/.crosspoint/wifi.json");
-  d.opdsFile = Storage.exists("/.crosspoint/opds.json");
-  d.koreaderFile = Storage.exists("/.crosspoint/koreader.json");
-  d.fontProfilesFile = Storage.exists("/.crosspoint/ttf-rendering.json");
+  d.wifiFile = Storage.exists(ORBITINK_DATA_DIR "/wifi.json");
+  d.opdsFile = Storage.exists(ORBITINK_DATA_DIR "/opds.json");
+  d.koreaderFile = Storage.exists(ORBITINK_DATA_DIR "/koreader.json");
+  d.fontProfilesFile = Storage.exists(ORBITINK_DATA_DIR "/ttf-rendering.json");
   d.version = AppVersion::supportVersion();
   d.sourceSha = AppVersion::gitSha();
   d.sdkSha = AppVersion::sdkSha();

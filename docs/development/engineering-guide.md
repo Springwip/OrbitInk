@@ -91,6 +91,10 @@ SDK.
 - File I/O uses `FsFile`, not Arduino `File`.
 - Always close files explicitly.
 - Use `MappedInputManager::Button::*` enums for button logic.
+- Name SD data folders only through `lib/StoragePaths/StoragePaths.h` (`ORBITINK_DATA_DIR "/settings.json"`,
+  `ORBITINK_EXTRA_DIR`, `ORBITINK_STATS_BACKUP_DIR`, `ORBITINK_DATA_DIR_NAME`). `scripts/check_storage_paths.py`
+  (CI, Translations job) refuses any other spelling of those folders in `src/`, `lib/` or `include/`. Test scripts
+  that compile firmware code on their own need `-I lib/StoragePaths`.
 
 ## C++ / Embedded Gotchas
 

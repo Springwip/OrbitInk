@@ -2,6 +2,7 @@
 
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include <algorithm>
 #include <cstring>
@@ -11,8 +12,8 @@
 namespace library {
 namespace {
 
-constexpr char PATH[] = "/.crosspoint/library_series.bin";
-constexpr char TMP_PATH[] = "/.crosspoint/library_series.tmp";
+constexpr char PATH[] = ORBITINK_DATA_DIR "/library_series.bin";
+constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/library_series.tmp";
 // "LSO1" (no file identity) and "LSO2" (size only) lists were never released: read as damaged.
 constexpr char MAGIC[4] = {'L', 'S', 'O', '3'};
 constexpr size_t HEADER_BYTES = sizeof(MAGIC) + sizeof(uint16_t);

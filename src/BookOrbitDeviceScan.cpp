@@ -11,6 +11,7 @@
 #include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 #include <strings.h>
 #include <uzlib.h>
 
@@ -28,11 +29,11 @@
 namespace {
 
 // prepare() -> run(): the books to ask about (see docs/file-formats.md).
-constexpr char WORK_PATH[] = "/.crosspoint/bookorbit_scan.bin";
+constexpr char WORK_PATH[] = ORBITINK_DATA_DIR "/bookorbit_scan.bin";
 // Between passes: the last Library arrival handled, the server's library token, and the
 // files the server did not recognise.
-constexpr char STATE_PATH[] = "/.crosspoint/bookorbit_recognition.bin";
-constexpr char STATE_TMP_PATH[] = "/.crosspoint/bookorbit_recognition.tmp";
+constexpr char STATE_PATH[] = ORBITINK_DATA_DIR "/bookorbit_recognition.bin";
+constexpr char STATE_TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_recognition.tmp";
 constexpr char WORK_MAGIC[4] = {'B', 'O', 'S', '2'};
 constexpr char STATE_MAGIC[4] = {'B', 'O', 'R', '1'};
 constexpr char READ_FOLDER[] = "/Read";
@@ -412,7 +413,7 @@ bool removeCopy(const std::string& path, const std::string& kept) {
     LOG_ERR("BookOrbit", "Failed to remove duplicate %s", path.c_str());
     return false;
   }
-  const std::string cachePath = Epub::cachePathForFilePath(path, "/.crosspoint");
+  const std::string cachePath = Epub::cachePathForFilePath(path, ORBITINK_DATA_DIR);
   if (Storage.exists(cachePath.c_str())) Storage.removeDir(cachePath.c_str());
   RECENT_BOOKS.removeByPath(path);
   if (APP_STATE.openEpubPath == path) {

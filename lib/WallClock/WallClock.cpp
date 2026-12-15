@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 
 #include <cstring>
 #include <ctime>
@@ -11,7 +12,7 @@
 #endif
 
 namespace {
-constexpr char STATE_PATH[] = "/.crosspoint/wallclock.bin";
+constexpr char STATE_PATH[] = ORBITINK_DATA_DIR "/wallclock.bin";
 // Bump this (and document the layout in docs/file-formats.md) if the record layout
 // changes: a file read under the wrong layout would mis-correct queued stats events,
 // which store a truncated era per record. An unknown magic is discarded, which restarts

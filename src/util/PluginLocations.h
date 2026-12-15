@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -13,7 +15,7 @@
 // /.plugins are friendlier for users copying folders onto the card from a
 // computer.
 namespace PluginLocations {
-inline constexpr const char* ROOTS[] = {"/.crosspoint/plugins", "/plugins", "/.plugins"};
+inline constexpr const char* ROOTS[] = {ORBITINK_DATA_DIR "/plugins", "/plugins", "/.plugins"};
 inline constexpr size_t MAX_PLUGINS = 16;
 inline constexpr size_t MAX_NAME_BYTES = 80;
 inline bool validName(const std::string& name) {

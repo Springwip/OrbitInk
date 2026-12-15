@@ -12,6 +12,7 @@
 #include <I18n.h>
 #include <Memory.h>
 #include <PNGdec.h>
+#include <StoragePaths.h>
 // PNGdec's bundled zlib internals leak this macro into later FreeInkUI headers.
 #undef local
 
@@ -271,7 +272,7 @@ RecentBook recentBookForPath(const std::string& path) {
 
 std::string bookStatsCachePathFor(const std::string& path) {
   if (FsHelpers::hasEpubExtension(path)) {
-    return Epub::cachePathForFilePath(path, "/.crosspoint");
+    return Epub::cachePathForFilePath(path, ORBITINK_DATA_DIR);
   }
   return {};
 }
@@ -297,7 +298,7 @@ std::string loadChapterTitleForPath(const std::string& path) {
     return {};
   }
 
-  Epub epub(path, "/.crosspoint");
+  Epub epub(path, ORBITINK_DATA_DIR);
   if (!epub.load(false, true, Epub::XLocationLoadMode::Skip)) {
     return {};
   }
@@ -559,8 +560,8 @@ bool pickRandomSleepImage(SleepImageMode mode, SleepImageSelection& selection, b
 }
 
 // What SleepScreenPass::RecordForRedraw leaves for the SleepScreenPass::Redraw that follows.
-constexpr char REDRAW_IMAGE_FILE[] = "/.crosspoint/sleep_redraw_image.txt";
-constexpr char REDRAW_OVERLAY_BACKGROUND_FILE[] = "/.crosspoint/sleep_redraw_background.bin";
+constexpr char REDRAW_IMAGE_FILE[] = ORBITINK_DATA_DIR "/sleep_redraw_image.txt";
+constexpr char REDRAW_OVERLAY_BACKGROUND_FILE[] = ORBITINK_DATA_DIR "/sleep_redraw_background.bin";
 // The random image the sleep screen last drew, and the one a redraw must draw instead of
 // picking again. Set by SleepActivity::onEnter() around the render.
 std::string lastRandomSleepImage;
@@ -790,7 +791,7 @@ bool SleepActivity::renderCustomSleepBmp(const std::string& path) const {
   const std::string key = path + '|' + std::to_string(fingerprint) + '|' + std::to_string(renderer.getScreenWidth()) +
                           'x' + std::to_string(renderer.getScreenHeight()) + (crop ? "|c" : "|f") +
                           coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile) + "|v2";
-  const std::string cachePath = "/.crosspoint/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
+  const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
   if (!Storage.exists(cachePath.c_str())) {
     const std::string tmpPath = cachePath + ".tmp";
     FsFile out;

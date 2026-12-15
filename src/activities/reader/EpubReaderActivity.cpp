@@ -16,6 +16,7 @@
 #include <HalScalableFont.h>
 #include <HalStorage.h>
 #include <I18n.h>
+#include <StoragePaths.h>
 #ifndef SIMULATOR
 #include <InputWake.h>
 #endif
@@ -1839,7 +1840,7 @@ EpubReaderActivity::BookReaderSettingsData EpubReaderActivity::readBookReaderSet
 }
 
 uint8_t EpubReaderActivity::loadBookRenderMode(const std::string& filePath) {
-  Epub epub(filePath, "/.crosspoint");
+  Epub epub(filePath, ORBITINK_DATA_DIR);
   epub.setupCacheDir();
   return loadBookRenderMode(epub);
 }
@@ -1851,13 +1852,13 @@ uint8_t EpubReaderActivity::loadBookRenderMode(const Epub& epub) {
 }
 
 bool EpubReaderActivity::saveBookRenderMode(const std::string& filePath, const uint8_t renderMode) {
-  Epub epub(filePath, "/.crosspoint");
+  Epub epub(filePath, ORBITINK_DATA_DIR);
   epub.setupCacheDir();
   return saveBookRenderModeForCache(epub.getCachePath(), renderMode);
 }
 
 bool EpubReaderActivity::resetBookReaderSettings(const std::string& filePath) {
-  Epub epub(filePath, "/.crosspoint");
+  Epub epub(filePath, ORBITINK_DATA_DIR);
   const std::string settingsPath = epub.getCachePath() + READER_SETTINGS_FILE_NAME;
   if (!Storage.exists(settingsPath.c_str())) {
     return true;
@@ -9818,7 +9819,7 @@ bool EpubReaderActivity::restoreSavedPosition(const int deferredDepth) {
   return true;
 }
 bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, GfxRenderer& renderer) {
-  auto epub = makeUniqueNoThrow<Epub>(filePath, "/.crosspoint");
+  auto epub = makeUniqueNoThrow<Epub>(filePath, ORBITINK_DATA_DIR);
   if (!epub) {
     LOG_ERR("SLP", "EPUB: failed to allocate book for sleep-page rendering");
     return false;

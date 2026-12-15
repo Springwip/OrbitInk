@@ -2,6 +2,7 @@
 
 #include <HalScalableFont.h>
 #include <SdCardFontRegistry.h>
+#include <StoragePaths.h>
 
 #include <atomic>
 #include <memory>
@@ -21,7 +22,7 @@ class FilenameFontSystem {
   };
   bool discover(std::vector<Family>& families);
   FontLoadError lastError() const { return lastError_; }
-  static constexpr const char* FONT_DIR = "/.crossink/languages/fonts";
+  static constexpr const char* FONT_DIR = ORBITINK_EXTRA_DIR "/languages/fonts";
   bool ensureLoaded(GfxRenderer& renderer);
   void release(GfxRenderer& renderer);
   // File-transfer screens can replace fonts or hand the SD card to the host.

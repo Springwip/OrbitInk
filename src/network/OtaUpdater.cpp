@@ -11,6 +11,7 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include <Logging.h>
 #include <Memory.h>
 #include <ReleaseJsonParser.h>
+#include <StoragePaths.h>
 #include <strings.h>
 
 #include <algorithm>
@@ -57,8 +58,8 @@ constexpr char firmwareAssetName[] = "orbitink.bin";
 constexpr char binSuffix[] = ".bin";
 constexpr size_t OTA_PROGRESS_UPDATE_BYTES = 64 * 1024;
 constexpr size_t OTA_HASH_CHUNK = 4096;
-constexpr char OTA_STAGE_DIR[] = "/.crosspoint";
-constexpr char OTA_STAGE_PATH[] = "/.crosspoint/ota-update.bin";
+constexpr char OTA_STAGE_DIR[] = ORBITINK_DATA_DIR;
+constexpr char OTA_STAGE_PATH[] = ORBITINK_DATA_DIR "/ota-update.bin";
 
 bool startsWith(const char* value, const char* prefix) {
   if (value == nullptr || prefix == nullptr) return false;

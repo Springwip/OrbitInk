@@ -5,6 +5,7 @@
 #include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <MD5Builder.h>
+#include <StoragePaths.h>
 #include <esp_mac.h>
 
 #include <array>
@@ -58,8 +59,8 @@ static constexpr uint8_t GLOBAL_STATS_VERSION_V2 = 2;
 static constexpr int GLOBAL_STATS_FILE_SIZE_V2 = 17;
 static constexpr int GLOBAL_STATS_FILE_SIZE_V3 = 159;
 static constexpr int GLOBAL_STATS_FILE_SIZE = static_cast<int>(GlobalReadingStats::CURRENT_FILE_SIZE);
-static constexpr char GLOBAL_STATS_PATH[] = "/.crosspoint/global_stats.bin";
-static constexpr char SYNCED_STATS_DIR[] = "/.crosspoint/synced_stats";
+static constexpr char GLOBAL_STATS_PATH[] = ORBITINK_DATA_DIR "/global_stats.bin";
+static constexpr char SYNCED_STATS_DIR[] = ORBITINK_DATA_DIR "/synced_stats";
 static bool s_blockDestructiveSave = false;
 static uint32_t s_localResetRevision = 0;
 
@@ -71,7 +72,7 @@ std::string serverStreakPath() {
   md5.add("\n");
   md5.add(KOREADER_STORE.getUsername().c_str());
   md5.calculate();
-  return std::string("/.crosspoint/server_streak_") + md5.toString().c_str() + ".bin";
+  return std::string(ORBITINK_DATA_DIR "/server_streak_") + md5.toString().c_str() + ".bin";
 }
 
 bool loadServerStreak(GlobalReadingStats& out) {
@@ -375,7 +376,9 @@ bool GlobalReadingStats::readBackup(const char* path, GlobalReadingStats& stats)
 
 bool GlobalReadingStats::restoreBackup(const char* backupPath) {
   GlobalReadingStats restored;
-  if (!backupPath || strncmp(backupPath, "/.crossink-stats-backup/", 24) != 0 || !readBackup(backupPath, restored)) {
+  if (!backupPath ||
+      strncmp(backupPath, ORBITINK_STATS_BACKUP_DIR "/", sizeof(ORBITINK_STATS_BACKUP_DIR "/") - 1) != 0 ||
+      !readBackup(backupPath, restored)) {
     LOG_ERR("GSTATS", "Cannot validate recovery snapshot");
     return false;
   }

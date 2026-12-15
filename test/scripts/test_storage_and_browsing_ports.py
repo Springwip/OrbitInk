@@ -18,7 +18,7 @@ parts += [function('src/activities/home/RecentBookProgress.cpp', signature) for 
     'float loadEpubSizeProgressPercentFromCachePath(', 'float loadEpubProgressPercent(')]
 with tempfile.TemporaryDirectory(prefix='crossink-storage-browsing-') as tmp:
     tmp = Path(tmp)
-    (tmp / 'Production.inc').write_text('\n'.join(parts))
+    (tmp / 'Production.inc').write_text('#include "' + str(ROOT / 'lib/StoragePaths/StoragePaths.h') + '"\n' + '\n'.join(parts))
     executable = tmp / 'test'
     subprocess.run(['c++', '-std=c++20', '-Wall', '-Wextra', '-Werror',
                     '-fsanitize=address,undefined', '-I' + str(tmp),

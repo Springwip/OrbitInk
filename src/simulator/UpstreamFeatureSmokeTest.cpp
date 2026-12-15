@@ -7,6 +7,7 @@
 #include <Epub/converters/ImageDecoderFactory.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <Txt.h>
 
 #include <cstdio>
@@ -87,7 +88,7 @@ struct UpstreamFeatureSmokeTest {
   static void run() {
     RenderLock lock;
     require(CrossPointSettings::verifySleepScreenMigrationContract(), "sleep settings migration");
-    Epub book("/port.epub", "/.crosspoint");
+    Epub book("/port.epub", ORBITINK_DATA_DIR);
     require(book.load(), "GIF EPUB load");
     require(book.generateCoverBmp(false, &renderer, 0), "GIF cover conversion");
     {
@@ -107,7 +108,7 @@ struct UpstreamFeatureSmokeTest {
       require(!Storage.exists(untagged.c_str()), "superseded Even cover left on the card");
       // Same for a TXT book's cover (port.bmp beside port.txt, copied into its cache).
       setPanelGrayLevels(even);
-      Txt text("/port.txt", "/.crosspoint");
+      Txt text("/port.txt", ORBITINK_DATA_DIR);
       const std::string txtUntagged = text.getCoverBmpPath(ImageToneProfile::Even);
       require(text.generateCoverBmp(ImageToneProfile::Even) && Storage.exists(txtUntagged.c_str()),
               "TXT Even cover before panel levels");

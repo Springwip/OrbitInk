@@ -13,6 +13,7 @@
 #include <LibraryRecentOrder.h>
 #include <LibraryText.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 #include <Utf8.h>
 
 #include <algorithm>
@@ -949,7 +950,7 @@ void LibraryActivity::filterRows() {
           filteredCount = 0;
           break;
         }
-        cachePath = "/.crosspoint/epub_" + std::to_string(pathHash);
+        cachePath = ORBITINK_DATA_DIR "/epub_" + std::to_string(pathHash);
         if (!Storage.exists(cachePath.c_str())) {
           // Older EPUB caches used std::hash. Reading their stats here avoids
           // requiring the user to open each finished book to migrate its cache.
@@ -958,7 +959,7 @@ void LibraryActivity::filterRows() {
             filteredCount = 0;
             break;
           }
-          cachePath = "/.crosspoint/epub_" + std::to_string(std::hash<std::string>{}(path));
+          cachePath = ORBITINK_DATA_DIR "/epub_" + std::to_string(std::hash<std::string>{}(path));
         }
       }
       if (excludedByStatus(!cachePath.empty() && BookReadingStats::load(cachePath).isCompleted)) continue;
@@ -2468,7 +2469,7 @@ bool LibraryActivity::drawCoverThumb(const RecentBook& book, const int x, const 
   } else if (!recent && r3Layout && FsHelpers::hasEpubExtension(book.path)) {
     // A book never opened here (0.1.0-beta.2: series stacks show the real first-volume
     // cover): its thumbnail sits in its EPUB cache, written by loadGridCover().
-    path = Epub(book.path, "/.crosspoint").getThumbBmpPath(width, height);
+    path = Epub(book.path, ORBITINK_DATA_DIR).getThumbBmpPath(width, height);
   }
   if (path.empty()) return false;
   const uint32_t key = CoverRegionCache::keyFor(path.c_str(), x, y, width, height);
@@ -2513,7 +2514,7 @@ bool LibraryActivity::loadGridCover(const int row) {
     if (!r3Layout) return false;
     // Not in the reading history: prepare the cover in the book's EPUB cache, as opening
     // it would, so the grid shows real covers for every book.
-    Epub epub(book.path, "/.crosspoint");
+    Epub epub(book.path, ORBITINK_DATA_DIR);
     if (hasValidGridThumb(epub.getThumbBmpPath(gridCoverWidth, gridCoverHeight), gridCoverWidth, gridCoverHeight))
       return false;
     if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
@@ -2526,7 +2527,7 @@ bool LibraryActivity::loadGridCover(const int row) {
   const std::string thumbPath = UITheme::getCoverThumbPath(recent->coverBmpPath, gridCoverWidth, gridCoverHeight);
   if (hasValidGridThumb(thumbPath, gridCoverWidth, gridCoverHeight)) return false;
   if (FsHelpers::hasEpubExtension(book.path)) {
-    Epub epub(book.path, "/.crosspoint");
+    Epub epub(book.path, ORBITINK_DATA_DIR);
     if (!epub.load(true, true, Epub::XLocationLoadMode::Skip)) {
       LOG_ERR("LIB", "Cannot load EPUB cover for %s", book.path.c_str());
       return false;

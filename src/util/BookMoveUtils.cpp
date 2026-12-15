@@ -7,6 +7,7 @@
 #include <LibraryBuilder.h>
 #include <LibrarySeriesOverrides.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <Txt.h>
 #include <Utf8.h>
 
@@ -33,9 +34,9 @@ const char* bookTypeForPath(const std::string& path) {
 
 bool getCachePath(const std::string& bookPath, const char* bookType, std::string& cachePath) {
   if (strcmp(bookType, "epub") == 0) {
-    cachePath = Epub::cachePathForFilePath(bookPath, "/.crosspoint");
+    cachePath = Epub::cachePathForFilePath(bookPath, ORBITINK_DATA_DIR);
   } else if (strcmp(bookType, "txt") == 0) {
-    cachePath = Txt(bookPath, "/.crosspoint").getCachePath();
+    cachePath = Txt(bookPath, ORBITINK_DATA_DIR).getCachePath();
   } else {
     LOG_ERR("BookMove", "Unknown book type for state migration: %s", bookType);
     return false;
@@ -45,7 +46,7 @@ bool getCachePath(const std::string& bookPath, const char* bookType, std::string
 void updateSyncAfterRename(const std::string& oldPath, const std::string& newPath) {
   BookSyncFile::onRenamed(oldPath, newPath);
   if (FsHelpers::hasEpubExtension(newPath)) {
-    ProgressBookIterator::updateMovedPath(newPath, Epub::cachePathForFilePath(newPath, "/.crosspoint"));
+    ProgressBookIterator::updateMovedPath(newPath, Epub::cachePathForFilePath(newPath, ORBITINK_DATA_DIR));
   }
 }
 }  // namespace
@@ -304,7 +305,7 @@ bool migrateMovedEpubState(const std::string& oldPath, const std::string& newPat
   library::invalidateLibraryIndex();
   bool ok = true;
 
-  const std::string newCachePath = Epub::cachePathForFilePath(newPath, "/.crosspoint");
+  const std::string newCachePath = Epub::cachePathForFilePath(newPath, ORBITINK_DATA_DIR);
   if (!oldCachePath.empty() && Storage.exists(oldCachePath.c_str())) {
     if (!Storage.rename(oldCachePath.c_str(), newCachePath.c_str())) {
       LOG_ERR("BookMove", "Failed to rename cache dir %s -> %s (non-fatal)", oldCachePath.c_str(),

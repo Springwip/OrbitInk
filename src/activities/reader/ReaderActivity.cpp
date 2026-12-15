@@ -4,6 +4,7 @@
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -52,7 +53,7 @@ ReaderActivity::EpubOpenResult ReaderActivity::loadEpub(const std::string& path)
     BookUpdateMigration::begin(path, /*renderCacheIsOld=*/false);
   }
 
-  auto epub = makeUniqueNoThrow<Epub>(path, "/.crosspoint");
+  auto epub = makeUniqueNoThrow<Epub>(path, ORBITINK_DATA_DIR);
   if (!epub) {
     LOG_ERR("READER", "Failed to allocate EPUB object");
     result.failure = Epub::OpenFailure::OutOfMemory;
@@ -123,7 +124,7 @@ std::unique_ptr<Txt> ReaderActivity::loadTxt(const std::string& path) {
     return nullptr;
   }
 
-  auto txt = makeUniqueNoThrow<Txt>(path, "/.crosspoint");
+  auto txt = makeUniqueNoThrow<Txt>(path, ORBITINK_DATA_DIR);
   if (!txt) {
     LOG_ERR("READER", "Failed to allocate TXT object");
     return nullptr;

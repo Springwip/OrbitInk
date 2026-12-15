@@ -1,5 +1,7 @@
 #include "LibraryBuilder.h"
 
+#include <StoragePaths.h>
+
 #if defined(ARDUINO_ARCH_ESP32) && !defined(SIMULATOR)
 #include <esp_attr.h>
 #endif
@@ -35,19 +37,19 @@
 namespace library {
 namespace {
 
-constexpr char INDEX_PATH[] = "/.crosspoint/library.idx";
-constexpr char NEW_PATH[] = "/.crosspoint/library.new";
-constexpr char BACKUP_PATH[] = "/.crosspoint/library.bak";
-constexpr char STAGE_PATH[] = "/.crosspoint/library.stage";
+constexpr char INDEX_PATH[] = ORBITINK_DATA_DIR "/library.idx";
+constexpr char NEW_PATH[] = ORBITINK_DATA_DIR "/library.new";
+constexpr char BACKUP_PATH[] = ORBITINK_DATA_DIR "/library.bak";
+constexpr char STAGE_PATH[] = ORBITINK_DATA_DIR "/library.stage";
 // Build-only scratch. Each holds 16 bytes or less per book and is streamed, so
 // nothing proportional to the library stays in RAM between phases.
-constexpr char PRIOR_PATH[] = "/.crosspoint/library.prior";      // previous books by path hash
-constexpr char RENAME_PATH[] = "/.crosspoint/library.rename";    // unmatched previous books by size
-constexpr char ORDER_PATH[] = "/.crosspoint/library.order";      // title position -> stage index
-constexpr char AUTHORS_PATH[] = "/.crosspoint/library.authors";  // author-key order for the spelling vote
-constexpr char CANON_PATH[] = "/.crosspoint/library.canon";      // title position -> canonical author's stage index
-constexpr char RUN_PATH[] = "/.crosspoint/library.runs";         // spilled sort runs
-constexpr char CACHE_DIR[] = "/.crosspoint";
+constexpr char PRIOR_PATH[] = ORBITINK_DATA_DIR "/library.prior";      // previous books by path hash
+constexpr char RENAME_PATH[] = ORBITINK_DATA_DIR "/library.rename";    // unmatched previous books by size
+constexpr char ORDER_PATH[] = ORBITINK_DATA_DIR "/library.order";      // title position -> stage index
+constexpr char AUTHORS_PATH[] = ORBITINK_DATA_DIR "/library.authors";  // author-key order for the spelling vote
+constexpr char CANON_PATH[] = ORBITINK_DATA_DIR "/library.canon";  // title position -> canonical author's stage index
+constexpr char RUN_PATH[] = ORBITINK_DATA_DIR "/library.runs";     // spilled sort runs
+constexpr char CACHE_DIR[] = ORBITINK_DATA_DIR;
 constexpr size_t LIBRARY_IO_BUFFER_SIZE = 4096;
 // Sequential scratch streams need only a sector of buffering each.
 constexpr size_t SCRATCH_IO_BUFFER_SIZE = 512;

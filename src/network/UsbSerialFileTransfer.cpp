@@ -2,6 +2,7 @@
 
 #include <FilePublication.h>
 #include <Memory.h>
+#include <StoragePaths.h>
 #include <SyncJsonAllocator.h>
 #include <TransferWriteCheckpoint.h>
 
@@ -51,7 +52,7 @@ constexpr uint32_t HEADER_TIMEOUT_MS = 2000;
 constexpr uint32_t CHUNK_TIMEOUT_MS = 45000;
 constexpr uint32_t WRITE_TIMEOUT_MS = 1000;
 constexpr const char* TEMP_UPLOAD_PATH = FilePublication::USB_SERIAL_STAGE;
-constexpr const char* INTERNAL_DIR = "/.crosspoint";
+constexpr const char* INTERNAL_DIR = ORBITINK_DATA_DIR;
 constexpr const char* HIDDEN_ITEMS[] = {"System Volume Information", "XTCache"};
 
 #ifndef CROSSINK_FIRMWARE_DEVICE_TYPE

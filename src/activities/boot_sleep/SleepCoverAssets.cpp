@@ -3,6 +3,7 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <StoragePaths.h>
 #include <Txt.h>
 
 #include <cstdint>
@@ -51,14 +52,14 @@ bool prepareFullCoverForPath(const std::string& bookPath, const bool cropped, co
   }
 
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    Epub epub(bookPath, "/.crosspoint");
+    Epub epub(bookPath, ORBITINK_DATA_DIR);
     if (!epub.load(/*buildIfMissing=*/false, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
     }
     return epub.generateCoverBmp(cropped, renderer, readerFontIdForRenderer(renderer), toneProfile);
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    Txt txt(bookPath, "/.crosspoint");
+    Txt txt(bookPath, ORBITINK_DATA_DIR);
     return txt.generateCoverBmp(toneProfile);
   }
   return false;
@@ -71,7 +72,7 @@ bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& 
   }
 
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    Epub epub(bookPath, "/.crosspoint");
+    Epub epub(bookPath, ORBITINK_DATA_DIR);
     if (!epub.load(/*buildIfMissing=*/true, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
     }
@@ -79,7 +80,7 @@ bool prepareMinimalCoverForPath(const std::string& bookPath, const GfxRenderer& 
                                          readerFontIdForRenderer(&renderer));
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    Txt txt(bookPath, "/.crosspoint");
+    Txt txt(bookPath, ORBITINK_DATA_DIR);
     return txt.generateCoverBmp();
   }
   return false;
@@ -92,7 +93,7 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
   }
 
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    Epub epub(bookPath, "/.crosspoint");
+    Epub epub(bookPath, ORBITINK_DATA_DIR);
     if (!epub.load(/*buildIfMissing=*/true, /*skipLoadingCss=*/true, Epub::XLocationLoadMode::Skip)) {
       return false;
     }
@@ -100,7 +101,7 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
                                          readerFontIdForRenderer(&renderer));
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    Txt txt(bookPath, "/.crosspoint");
+    Txt txt(bookPath, ORBITINK_DATA_DIR);
     return txt.generateCoverBmp();
   }
   return false;
@@ -108,10 +109,10 @@ bool prepareDashboardCoverForPath(const std::string& bookPath, const GfxRenderer
 
 std::string reusableCoverPathFor(const std::string& bookPath) {
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    return Epub(bookPath, "/.crosspoint").getThumbBmpPath();
+    return Epub(bookPath, ORBITINK_DATA_DIR).getThumbBmpPath();
   }
   if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    return Txt(bookPath, "/.crosspoint").getCoverBmpPath();
+    return Txt(bookPath, ORBITINK_DATA_DIR).getCoverBmpPath();
   }
   return {};
 }
@@ -119,9 +120,9 @@ std::string reusableCoverPathFor(const std::string& bookPath) {
 std::string cachedCoverPathFor(const std::string& bookPath, const bool cropped, ImageToneProfile toneProfile) {
   std::string coverPath;
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    coverPath = Epub(bookPath, "/.crosspoint").getCoverBmpPath(cropped, toneProfile);
+    coverPath = Epub(bookPath, ORBITINK_DATA_DIR).getCoverBmpPath(cropped, toneProfile);
   } else if (FsHelpers::hasTxtExtension(bookPath) || FsHelpers::hasMarkdownExtension(bookPath)) {
-    coverPath = Txt(bookPath, "/.crosspoint").getCoverBmpPath(toneProfile);
+    coverPath = Txt(bookPath, ORBITINK_DATA_DIR).getCoverBmpPath(toneProfile);
   }
 
   return fileExists(coverPath) ? coverPath : std::string{};
@@ -131,7 +132,7 @@ std::string cachedMinimalCoverPathFor(const std::string& bookPath, const GfxRend
   const auto coverRect = MinimalTheme::getSleepCoverRect(renderer, statsSleep);
   if (coverRect.width <= 0 || coverRect.height <= 0) return {};
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    const Epub epub(bookPath, "/.crosspoint");
+    const Epub epub(bookPath, ORBITINK_DATA_DIR);
     const std::string coverPath = epub.getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
     return fileExists(coverPath) ? epub.getThumbBmpPath() : std::string{};
   }
@@ -145,7 +146,7 @@ std::string cachedDashboardCoverPathFor(const std::string& bookPath, const GfxRe
   const auto coverRect = DashboardTheme::getSleepCoverRect(renderer);
   if (coverRect.width <= 0 || coverRect.height <= 0) return {};
   if (FsHelpers::hasEpubExtension(bookPath)) {
-    const Epub epub(bookPath, "/.crosspoint");
+    const Epub epub(bookPath, ORBITINK_DATA_DIR);
     const std::string coverPath = epub.getAdaptiveThumbBmpPath(coverRect.width, coverRect.height);
     return fileExists(coverPath) ? epub.getThumbBmpPath() : std::string{};
   }

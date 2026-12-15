@@ -2,6 +2,7 @@
 
 #include <HalStorage.h>
 #include <Logging.h>
+#include <StoragePaths.h>
 #include <strings.h>
 
 #include <algorithm>
@@ -14,17 +15,17 @@
 // leaves its destination recorded in a closed, synced journal. Only this
 // firmware-owned directory is used for transaction metadata.
 namespace FilePublication {
-inline constexpr char DIRECTORY[] = "/.crosspoint/xfer";
-inline constexpr char JOURNAL[] = "/.crosspoint/xfer/destination";
-inline constexpr char BACKUP[] = "/.crosspoint/xfer/previous";
-inline constexpr char HTTP_STAGE[] = "/.crosspoint/xfer/http";
-inline constexpr char WS_STAGE[] = "/.crosspoint/xfer/ws";
-inline constexpr char DAV_STAGE[] = "/.crosspoint/xfer/dav";
-inline constexpr char USB_SERIAL_STAGE[] = "/.crosspoint/usb-upload.tmp";
+inline constexpr char DIRECTORY[] = ORBITINK_DATA_DIR "/xfer";
+inline constexpr char JOURNAL[] = ORBITINK_DATA_DIR "/xfer/destination";
+inline constexpr char BACKUP[] = ORBITINK_DATA_DIR "/xfer/previous";
+inline constexpr char HTTP_STAGE[] = ORBITINK_DATA_DIR "/xfer/http";
+inline constexpr char WS_STAGE[] = ORBITINK_DATA_DIR "/xfer/ws";
+inline constexpr char DAV_STAGE[] = ORBITINK_DATA_DIR "/xfer/dav";
+inline constexpr char USB_SERIAL_STAGE[] = ORBITINK_DATA_DIR "/usb-upload.tmp";
 inline std::mutex publicationMutex;
 
 inline bool prepare() {
-  return Storage.ensureDirectoryExists("/.crosspoint") && Storage.ensureDirectoryExists(DIRECTORY);
+  return Storage.ensureDirectoryExists(ORBITINK_DATA_DIR) && Storage.ensureDirectoryExists(DIRECTORY);
 }
 
 inline bool readEntryName(HalFile& entry, char* shortName, const size_t shortCapacity, const char*& name) {
@@ -93,7 +94,8 @@ inline bool isSafeDestination(const char* path) {
     hasSegment = true;
 
     if (depth == 0) {
-      inCrosspoint = equalsIgnoreCase(first, end, ".crosspoint") || isAliasFor(first, end, "CRO");
+      inCrosspoint = equalsIgnoreCase(first, end, ORBITINK_DATA_DIR_NAME) ||
+                     isAliasFor(first, end, ORBITINK_DATA_DIR_ALIAS_PREFIX);
     } else if (depth == 1 && inCrosspoint) {
       if (equalsIgnoreCase(first, end, "xfer")) return false;
     }
@@ -186,9 +188,9 @@ inline bool recoverLocked() {
   } else {
     if (transferDirectory) transferDirectory.close();
     bool xferExists = false;
-    if (!directoryContains("/.crosspoint", "xfer", xferExists)) {
+    if (!directoryContains(ORBITINK_DATA_DIR, "xfer", xferExists)) {
       bool crosspointExists = false;
-      if (!directoryContains("/", ".crosspoint", crosspointExists)) {
+      if (!directoryContains("/", ORBITINK_DATA_DIR_NAME, crosspointExists)) {
         LOG_ERR("XFER", "Could not inspect interrupted transfer state");
         return false;
       }

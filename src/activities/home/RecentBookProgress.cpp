@@ -6,6 +6,7 @@
 #include <Logging.h>
 #include <OwnedFileSwap.h>
 #include <Serialization.h>
+#include <StoragePaths.h>
 #include <Txt.h>
 
 #include <algorithm>
@@ -120,7 +121,7 @@ float loadEpubSizeProgressPercentFromCachePath(const std::string& cachePath) {
 }
 
 float loadEpubProgressPercent(const RecentBook& book) {
-  Epub epub(book.path, "/.crosspoint");
+  Epub epub(book.path, ORBITINK_DATA_DIR);
   if (!epub.load(false, true)) {
     return -1.0f;
   }
@@ -142,7 +143,7 @@ float loadEpubProgressPercent(const RecentBook& book) {
 }
 
 float loadTxtProgressPercent(const RecentBook& book) {
-  Txt txt(book.path, "/.crosspoint");
+  Txt txt(book.path, ORBITINK_DATA_DIR);
   if (!txt.load()) {
     return -1.0f;
   }
@@ -225,7 +226,7 @@ float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
     return -1.0f;
   }
   const std::string cachePath =
-      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, "/.crosspoint") : book.cachePath;
+      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
   const float cachedProgress = loadCachedEpubPercentFromCachePath(cachePath);
   if (cachedProgress >= 0.0f) {
     return cachedProgress;

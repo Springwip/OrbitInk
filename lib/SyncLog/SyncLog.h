@@ -1,5 +1,7 @@
 #pragma once
 
+#include <StoragePaths.h>
+
 #include <cstddef>
 
 struct SyncLogEntry;
@@ -7,8 +9,8 @@ struct SyncLogEntry;
 // Foreground sync diagnostics only. Never pass server URLs, headers, payloads,
 // book names or server-provided messages to this log.
 namespace SyncLog {
-inline constexpr const char* PATH = "/.crossink/sync.log";
-inline constexpr const char* PREVIOUS_PATH = "/.crossink/sync.previous.log";
+inline constexpr const char* PATH = ORBITINK_EXTRA_DIR "/sync.log";
+inline constexpr const char* PREVIOUS_PATH = ORBITINK_EXTRA_DIR "/sync.previous.log";
 inline constexpr size_t MAX_BYTES = 64 * 1024;
 bool record(const char* method, const char* endpoint, int httpCode, const char* outcome);
 // Reads up to `max` entries from the last `tailBytes` of the log, newest first. Returns the
