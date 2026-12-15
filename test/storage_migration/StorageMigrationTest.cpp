@@ -1,6 +1,7 @@
 #include <StorageMigration.h>
 #include <gtest/gtest.h>
 
+#include <cstdio>
 #include <map>
 #include <memory>
 #include <set>
@@ -16,6 +17,25 @@
 // SdFat on FAT32 and exFAT images is exercised separately (test/scripts/test_storage_migration_sdfat.py).
 
 namespace {
+
+uint32_t referenceCrc32(const std::string& data) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (unsigned char byte : data) {
+    crc ^= byte;
+    for (int bit = 0; bit < 8; bit++) crc = (crc & 1u) ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+  }
+  return ~crc;
+}
+
+// A journal record as the firmware writes it: 238 bytes of lines padded with spaces, then
+// the CRC-32 of those 238 bytes and "end" (256 bytes).
+std::string journalRecord(const std::string& lines) {
+  std::string body = lines;
+  body.resize(238, ' ');
+  char tail[19];
+  snprintf(tail, sizeof(tail), "\ncrc=%08lx\nend\n", static_cast<unsigned long>(referenceCrc32(body)));
+  return body + tail;
+}
 
 using storage_migration::Fs;
 using storage_migration::Outcome;
@@ -351,6 +371,7 @@ TEST(StorageMigration, MovesTheCrossInkLayoutIntoOneFolder) {
   char journal[257] = {};
   ASSERT_EQ(card.readFile("/.orbitink/migration.txt", journal, 256), 256);  // fixed-size record
   EXPECT_EQ(std::string(journal).rfind("state=done\nversion=0.1.0-beta.3\nconflicts=\n", 0), 0u) << journal;
+  EXPECT_EQ(std::string(journal, 256), journalRecord("state=done\nversion=0.1.0-beta.3\nconflicts=\n"));
   EXPECT_EQ(std::string(journal).substr(251), "\nend\n");
 
   // Every later boot: nothing to do, nothing written.
@@ -428,7 +449,7 @@ TEST(StorageMigration, EveryCutOnAnEmptyCardRecovers) { expectEveryCutRecovers(e
 TEST(StorageMigration, ErasesOnlyTheStaleEntryOfACutFolderRename) {
   FakeCard card;
   crossPointOnly(card);
-  card.put("/.crosspoint/migration.txt", "state=started\nversion=v\nconflicts=\nend\n");
+  card.put("/.crosspoint/migration.txt", journalRecord("state=started\nversion=v\nconflicts=\n"));
   card.alias("/.crosspoint", "/.orbitink");  // cut state 2
   const Report report = storage_migration::migrate(card, "v");
   EXPECT_EQ(report.outcome, Outcome::Migrated);
@@ -569,6 +590,33 @@ TEST(StorageMigration, ATruncatedJournalIsNotTrusted) {
   EXPECT_TRUE(report.partialSetAside);
   EXPECT_FALSE(report.legacyArchived);
   EXPECT_EQ(card.snapshot().at("/.orbitink/epub_1/book.bin"), "BOOK");
+  EXPECT_EQ(card.damage(), "");
+}
+
+TEST(StorageMigration, JournalChecksumIsTheStandardCrc32) {
+  EXPECT_EQ(referenceCrc32("123456789"), 0xCBF43926u);  // the CRC-32 check value
+}
+
+TEST(StorageMigration, ATornJournalIsNotTrusted) {
+  // Full size and closing lines, but the start of the sector is not the record the CRC was
+  // written for (a sector torn between an old and a new record): same as no journal.
+  FakeCard card;
+  crossPointOnly(card);
+  storage_migration::migrate(card, "v");
+  char journal[257] = {};
+  ASSERT_EQ(card.readFile("/.orbitink/migration.txt", journal, 256), 256);
+  std::string torn(journal, 256);
+  ASSERT_EQ(torn.rfind("state=done\n", 0), 0u);
+  // The first bytes of another record over this one: still a readable "done" record.
+  torn.replace(0, 20, "state=done\nversion=w");
+  ASSERT_EQ(torn.size(), 256u);
+  card.put("/.orbitink/migration.txt", torn);
+  card.put("/.crosspoint/epub_9/book.bin", "OLDER");  // as if an older firmware ran since
+  const Report report = storage_migration::migrate(card, "v");
+  // Not taken for done: /.orbitink is set aside as partial, not adopted over the old folder.
+  EXPECT_TRUE(report.partialSetAside);
+  EXPECT_FALSE(report.legacyArchived);
+  EXPECT_EQ(card.snapshot().at("/.orbitink/epub_9/book.bin"), "OLDER");
   EXPECT_EQ(card.damage(), "");
 }
 

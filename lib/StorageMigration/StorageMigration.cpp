@@ -38,17 +38,37 @@ const char* stateName(State state) {
 
 void join(char* out, const char* dir, const char* name) { snprintf(out, kPathMax, "%s/%s", dir, name); }
 
-// The journal is one fixed-size record of key=value lines ending with "end". It is always
-// rewritten in place at the same size: no truncation or removal frees its cluster (SdFat
-// frees before it updates the entry, so a cut there could leave an entry on free clusters),
-// and the record fits in one sector. A torn or foreign record reads as no journal.
+// The journal is one fixed-size record of key=value lines, then a CRC-32 of everything
+// before it and "end". It is always rewritten in place at the same size: no truncation or
+// removal frees its cluster (SdFat frees before it updates the entry, so a cut there could
+// leave an entry on free clusters), and the record fits in one sector. A torn record (part
+// of a new sector over the old one), a short one or a foreign file reads as no journal.
 constexpr size_t kJournalSize = 256;
+constexpr size_t kJournalTailSize = 18;  // "\ncrc=XXXXXXXX\nend\n"
+constexpr size_t kJournalBodySize = kJournalSize - kJournalTailSize;
 
-State parseJournal(const char* text) {
-  if (!strstr(text, "\nend\n")) return State::None;
-  const char* state = strstr(text, "state=");
-  if (!state || (state != text && state[-1] != '\n')) return State::None;
-  state += 6;
+uint32_t crc32(const char* data, size_t length) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (size_t i = 0; i < length; i++) {
+    crc ^= static_cast<uint8_t>(data[i]);
+    for (int bit = 0; bit < 8; bit++) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+  }
+  return ~crc;
+}
+
+void journalTail(const char* body, char* tail) {
+  char text[kJournalTailSize + 1];
+  snprintf(text, sizeof(text), "\ncrc=%08lx\nend\n", static_cast<unsigned long>(crc32(body, kJournalBodySize)));
+  memcpy(tail, text, kJournalTailSize);
+}
+
+State parseJournal(const char* text, size_t length) {
+  if (length != kJournalSize) return State::None;
+  char tail[kJournalTailSize];
+  journalTail(text, tail);
+  if (memcmp(text + kJournalBodySize, tail, kJournalTailSize) != 0) return State::None;
+  if (strncmp(text, "state=", 6) != 0) return State::None;
+  const char* state = text + 6;
   if (strncmp(state, "started\n", 8) == 0) return State::Started;
   if (strncmp(state, "done\n", 5) == 0) return State::Done;
   if (strncmp(state, "reverted\n", 9) == 0) return State::Reverted;
@@ -62,7 +82,7 @@ State readJournal(Fs& fs, const char* dir) {
   const int length = fs.readFile(path, text, kJournalSize);
   if (length <= 0) return State::None;
   text[length] = '\0';
-  return parseJournal(text);
+  return parseJournal(text, static_cast<size_t>(length));
 }
 
 bool sameEntry(Fs& fs, const char* a, const char* b) {
@@ -76,9 +96,9 @@ bool writeJournal(Fs& fs, const char* dir, State state, const char* version, con
   char record[kJournalSize];
   const int length = snprintf(record, sizeof(record), "state=%s\nversion=%.40s\nconflicts=%s\n", stateName(state),
                               version ? version : "", report.conflictNames);
-  if (length <= 0 || static_cast<size_t>(length) + 5 > sizeof(record)) return false;
-  memset(record + length, ' ', sizeof(record) - length);
-  memcpy(record + sizeof(record) - 5, "\nend\n", 5);
+  if (length <= 0 || static_cast<size_t>(length) > kJournalBodySize) return false;
+  memset(record + length, ' ', kJournalBodySize - length);
+  journalTail(record, record + kJournalBodySize);
   if (fs.exists(path)) {
     const uint64_t size = fs.fileSize(path);
     // Another size can only be a foreign file: it goes, entry first.

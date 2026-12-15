@@ -9,6 +9,8 @@ the number of sector writes of an uninterrupted run:
   - the next boot runs to the end: the listing (paths, sizes, content hashes) must equal
     the uninterrupted run's, and fsck -n must find the volume clean, except for clusters a
     cut leaked (no data lost; a card check on a computer reclaims them, plan § 10 state 3).
+    The largest leak is printed (FSCK-1): restart the reader before checking the card on a
+    computer, so the migration finishes first; the check then has at most that to reclaim.
 The same is done for revert (rollback to an older firmware), recovered either by retrying the
 revert or by booting the current firmware again.
 
@@ -120,15 +122,22 @@ def fsck_problems(kind, image):
     return lines or [f"exit {result.returncode}"]
 
 
-NOTE_KINDS = (("Reclaimed", "leaked clusters"), ("Orphaned long file name", "orphaned long-name parts"),
+NOTE_KINDS = (("Reclaimed", "cuts leaking a cluster"), ("Orphaned long file name", "orphaned long-name parts"),
               ("starts within an old one", "orphaned long-name part before a name"),
               ("FATs differ", "FAT mirror behind"), ("checksum of a file is wrong", "exFAT set fragment"))
 
 
-def fsck_notes(kind, image):
-    """The tolerated findings fsck reported, by kind (Free cluster summary is SdFat's norm)."""
+LEAK_SIZE = re.compile(r"Reclaimed (\d+) unused clusters? \((\d+) bytes\)")
+
+
+def fsck_notes(kind, image, leaks):
+    """The tolerated findings fsck reported, by kind (Free cluster summary is SdFat's norm).
+    The largest leak seen (clusters, bytes) is kept in leaks[kind]: FSCK-1, published in the
+    migration plan."""
     result = subprocess.run(FSCK[kind] + [str(image)], capture_output=True, text=True)
     text = result.stdout + result.stderr
+    for clusters, size in LEAK_SIZE.findall(text):
+        leaks[kind] = max(leaks.get(kind, (0, 0)), (int(clusters), int(size)))
     return {name for marker, name in NOTE_KINDS if marker in text}
 
 
@@ -143,7 +152,7 @@ def count(program, image, op):
     return int(result.stdout)
 
 
-def sweep(program, work, kind, layout):
+def sweep(program, work, kind, layout, leaks):
     original_image = make_image(work, kind, layout, program)
     original = subprocess.run([str(program), "list", str(original_image)], capture_output=True, text=True,
                               check=True).stdout.splitlines()
@@ -161,7 +170,7 @@ def sweep(program, work, kind, layout):
             "\n".join(sorted(set(listing) ^ set(migrated)))
         problems = fsck_problems(kind, after)
         assert problems == [], f"{kind}/{layout}: cut after {n}: fsck: {problems}"
-        for note in fsck_notes(kind, after):
+        for note in fsck_notes(kind, after, leaks):
             notes[note] = notes.get(note, 0) + 1
 
     # Rollback: a retried revert restores the old layout; a reboot of the current firmware
@@ -180,13 +189,13 @@ def sweep(program, work, kind, layout):
         assert kept == original, f"{kind}/{layout}: revert cut after {n}, retried:\n" + \
             "\n".join(sorted(set(kept) ^ set(original)))
         assert fsck_problems(kind, after) == [], f"{kind}/{layout}: revert cut after {n}: {fsck_problems(kind, after)}"
-        for note in fsck_notes(kind, after):
+        for note in fsck_notes(kind, after, leaks):
             notes[note] = notes.get(note, 0) + 1
         listing = run(program, cut, after, "migrate")
         assert listing == migrated, f"{kind}/{layout}: revert cut after {n}, current firmware booted again:\n" + \
             "\n".join(sorted(set(listing) ^ set(migrated)))
         assert fsck_problems(kind, after) == [], f"{kind}/{layout}: revert cut after {n}: {fsck_problems(kind, after)}"
-        for note in fsck_notes(kind, after):
+        for note in fsck_notes(kind, after, leaks):
             notes[note] = notes.get(note, 0) + 1
     tolerated = ", ".join(f"{name} {count}" for name, count in sorted(notes.items())) or "none"
     print(f"PASS {kind}/{layout}: {writes + 1} migration cuts and {revert_writes + 1} revert cuts "
@@ -202,9 +211,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix="orbitink-migration-") as tmp:
         work = Path(tmp)
         program = build(work, Path(sys.argv[1]).resolve())
+        leaks = {}
         for kind in ("fat32", "exfat"):
             for layout in LAYOUTS:
-                sweep(program, work, kind, layout)
+                sweep(program, work, kind, layout, leaks)
+        for kind, (clusters, size) in sorted(leaks.items()):
+            # Clusters are what a cut leaks (one per folder or file being moved at the cut);
+            # bytes follow the cluster size: 512 B on the test image, usually 32 KB on a card.
+            print(f"FSCK-1 {kind}: largest leak after a recovered cut = {clusters} cluster(s) "
+                  f"({size} bytes on the test image)", flush=True)
 
 
 if __name__ == "__main__":

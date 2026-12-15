@@ -10,7 +10,7 @@
 // RENAMING them (a directory entry changes, no data is copied), and back again before an
 // older firmware image is installed. Every step can be cut by a power loss; the next boot
 // replays the same call on whatever the card holds and must reach the same final state:
-//   - a journal (migration.txt, one fixed-size record rewritten in place) in the data folder
+//   - a journal (migration.txt, one fixed-size record with a CRC-32, rewritten in place) in the data folder
 //     says where the work stands;
 //   - SdFat renames a directory by creating the new entry first (a real mkdir), copying the
 //     old entry into it and only then marking the old entry deleted. A cut can leave
