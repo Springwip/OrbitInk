@@ -1,0 +1,52 @@
+name: Set up ccache
+description: >
+  Put ccache in front of the host compilers (gcc, g++, cc, c++) and restore its cache, so
+  the native builds (simulators, native tests) recompile only the files that changed.
+  ccache keys each object on the preprocessed source, the flags and the compiler, so a hit
+  gives the object a full compile would; it never changes what is built or tested.
+inputs:
+  key:
+    description: Cache family, e.g. eego-a4-simulator or native-tests
+    required: true
+  save:
+    description: "'true' for the one job of the family that saves the cache after its build"
+    required: false
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Install ccache
+      shell: bash
+      run: |
+        sudo apt-get install -y ccache
+        # The masquerade links (gcc, g++, cc, c++ -> ccache) go first on PATH, so PlatformIO's
+        # native builds and CMake pick them without any project change.
+        echo "/usr/lib/ccache" >> "$GITHUB_PATH"
+        {
+          echo "CCACHE_DIR=$RUNNER_TEMP/ccache"
+          echo "CCACHE_BASEDIR=$GITHUB_WORKSPACE"
+          echo "CCACHE_COMPILERCHECK=content"
+          echo "CCACHE_MAXSIZE=600M"
+        } >> "$GITHUB_ENV"
+
+    # One job per family saves (a new key per run, the newest restored by prefix); the
+    # others only restore, so parallel jobs do not race to write the same entry.
+    - name: Restore and save the ccache
+      if: inputs.save == 'true'
+      uses: actions/cache@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ runner.os }}-${{ inputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ runner.os }}-${{ inputs.key }}-
+
+    - name: Restore the ccache
+      if: inputs.save != 'true'
+      uses: actions/cache/restore@v5
+      with:
+        path: ${{ runner.temp }}/ccache
+        key: ccache-${{ runner.os }}-${{ inputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+        restore-keys: ccache-${{ runner.os }}-${{ inputs.key }}-
+
+    - name: Reset the ccache statistics
+      shell: bash
+      run: ccache --zero-stats

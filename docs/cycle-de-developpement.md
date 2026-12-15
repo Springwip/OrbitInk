@@ -153,6 +153,9 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
   (`run_scenarios.py --shard K/3`), chacun avec son propre serveur fraîchement rempli ; les
   tests au simulateur qui n'ont pas besoin du serveur forment un job à part (« EEGO A4
   simulator checks »).
+  Les compilations natives (simulateurs, tests natifs) passent par ccache
+  (`.github/actions/setup-ccache`) : seuls les fichiers modifiés sont recompilés, à
+  l'identique d'une compilation complète.
 - `metalio.yml` : galerie du simulateur Metalio et tests de fumée sur son écran, à chaque
   push sur `develop`.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
