@@ -47,6 +47,9 @@ jobs:
 
       - name: Install SDL2, OpenSSL, wolfSSL and Xvfb
         run: |
+          # The runner image's Microsoft package source is not used here, and its
+          # outages (403) fail apt-get update for every job: leave it out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config xvfb
 

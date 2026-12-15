@@ -29,6 +29,9 @@ jobs:
 
       - name: Install clang-format-21
         run: |
+          # The runner image's Microsoft package source is not used here, and its
+          # outages (403) fail apt-get update for every job: leave it out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           wget https://apt.llvm.org/llvm.sh
           chmod +x llvm.sh
           sudo ./llvm.sh 21
@@ -203,6 +206,9 @@ jobs:
         # Since CrossInk v2.0.0 the simulator links wolfSSL and OpenSSL through
         # pkg-config (simulator-base in platformio.ini).
         run: |
+          # The runner image's Microsoft package source is not used here, and its
+          # outages (403) fail apt-get update for every job: leave it out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config
 
@@ -304,6 +310,9 @@ jobs:
         # Since CrossInk v2.0.0 the simulator links wolfSSL and OpenSSL through
         # pkg-config (simulator-base in platformio.ini).
         run: |
+          # The runner image's Microsoft package source is not used here, and its
+          # outages (403) fail apt-get update for every job: leave it out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config
 
@@ -540,6 +549,9 @@ jobs:
         # wolfSSL is required here: without it the asset catalog signature tests would be
         # skipped, so ORBITINK_REQUIRE_WOLFSSL turns its absence into a configure error.
         run: |
+          # The runner image's Microsoft package source is not used here, and its
+          # outages (403) fail apt-get update for every job: leave it out.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
           sudo apt-get install -y libwolfssl-dev libssl-dev zlib1g-dev pkg-config
 
