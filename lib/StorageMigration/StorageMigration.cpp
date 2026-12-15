@@ -216,7 +216,7 @@ Report finish(Fs& fs, const char* version, Report report) {
     join(from, kExtra, kExtraItems[i]);
     join(to, kNew, kExtraItems[i]);
     const Move move = moveEntry(fs, from, to, report);
-    if (move == Move::Error) return failed(report, "move a /.crossink item");
+    if (move == Move::Error) return failed(report, "move an extra-folder item");
     if (move == Move::Conflict) noteConflict(report, kExtraItems[i]);
   }
   char backups[kPathMax];
@@ -224,9 +224,9 @@ Report finish(Fs& fs, const char* version, Report report) {
   const Move move = moveEntry(fs, kOldStatsBackup, backups, report);
   if (move == Move::Error) return failed(report, "move the statistics backups");
   if (move == Move::Conflict) noteConflict(report, ORBITINK_MIGRATED_STATS_BACKUP_NAME);
-  if (isEmptyStub(fs, kExtra) && !fs.removeFile(kExtra)) return failed(report, "remove an empty /.crossink entry");
+  if (isEmptyStub(fs, kExtra) && !fs.removeFile(kExtra)) return failed(report, "remove an empty extra-folder entry");
   if (fs.exists(kExtra) && fs.isDirectory(kExtra) && fs.isEmptyDirectory(kExtra) && !fs.removeEmptyDirectory(kExtra)) {
-    return failed(report, "remove the empty /.crossink");
+    return failed(report, "remove the empty extra folder");
   }
   if (!writeJournal(fs, kNew, State::Done, version, report)) return failed(report, "write the done journal");
   return report;
@@ -323,14 +323,14 @@ Report revert(Fs& fs, const char* version) {
     join(from, kNew, kExtraItems[i]);
     extraNeeded = fs.exists(from);
   }
-  if (extraNeeded && !ensureDirectory(fs, kExtra, report)) return failed(report, "create /.crossink");
+  if (extraNeeded && !ensureDirectory(fs, kExtra, report)) return failed(report, "create the extra folder");
   for (size_t i = 0; i < kExtraItemCount; i++) {
     char from[kPathMax];
     char to[kPathMax];
     join(from, kNew, kExtraItems[i]);
     join(to, kExtra, kExtraItems[i]);
     const Move move = moveEntry(fs, from, to, report);
-    if (move == Move::Error) return failed(report, "move an item back to /.crossink");
+    if (move == Move::Error) return failed(report, "move an item back to the extra folder");
     if (move == Move::Conflict) noteConflict(report, kExtraItems[i]);
   }
   char backups[kPathMax];
