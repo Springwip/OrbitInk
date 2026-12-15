@@ -1,5 +1,7 @@
 #include "SettingsList.h"
 
+#include <ClockZone.h>
+
 #include "sync/DocumentMatching.h"
 #include "util/ImageDisplayMode.h"
 
@@ -510,6 +512,20 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // Range 0..104 = quarter-hour steps from UTC-12:00 to UTC+14:00, biased by 48.
   add(SettingInfo::Value(StrId::STR_CLOCK_UTC_OFFSET, &CrossPointSettings::clockUtcOffsetQ, {0, 104, 1},
                          "clockUtcOffsetQ", StrId::STR_CAT_SYSTEM));
+  // Same order as lib/ClockZone's table: the setting stores the index.
+  add(SettingInfo::Enum(StrId::STR_TIME_ZONE, &CrossPointSettings::clockTimeZone,
+                        {StrId::STR_TIME_ZONE_MANUAL,         StrId::STR_TIME_ZONE_UTC,
+                         StrId::STR_TIME_ZONE_WESTERN_EUROPE, StrId::STR_TIME_ZONE_CENTRAL_EUROPE,
+                         StrId::STR_TIME_ZONE_EASTERN_EUROPE, StrId::STR_TIME_ZONE_MOSCOW,
+                         StrId::STR_TIME_ZONE_DUBAI,          StrId::STR_TIME_ZONE_INDIA,
+                         StrId::STR_TIME_ZONE_CHINA,          StrId::STR_TIME_ZONE_JAPAN,
+                         StrId::STR_TIME_ZONE_SYDNEY,         StrId::STR_TIME_ZONE_BRISBANE,
+                         StrId::STR_TIME_ZONE_AUCKLAND,       StrId::STR_TIME_ZONE_HAWAII,
+                         StrId::STR_TIME_ZONE_ALASKA,         StrId::STR_TIME_ZONE_US_PACIFIC,
+                         StrId::STR_TIME_ZONE_US_MOUNTAIN,    StrId::STR_TIME_ZONE_ARIZONA,
+                         StrId::STR_TIME_ZONE_US_CENTRAL,     StrId::STR_TIME_ZONE_US_EASTERN,
+                         StrId::STR_TIME_ZONE_ATLANTIC,       StrId::STR_TIME_ZONE_SAO_PAULO},
+                        "clockTimeZone", StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Enum(StrId::STR_CLOCK_FORMAT, &CrossPointSettings::clockFormat,
                         {StrId::STR_CLOCK_FORMAT_24H, StrId::STR_CLOCK_FORMAT_12H}, "clockFormat",
                         StrId::STR_CAT_SYSTEM));

@@ -35,6 +35,7 @@
 
 #include "AppCapabilities.h"
 #include "sync/ProgressBookIterator.h"
+#include "util/LocalTime.h"
 #include "util/PluginEvents.h"
 
 #ifdef SIMULATOR
@@ -1884,6 +1885,7 @@ void setup() {
   // Apply brightness and wake policy only after the saved settings are loaded.
   Frontlight.initializeHardware();
   SETTINGS.loadFromFile();
+  LocalTime::refresh();  // a summer-time change during sleep shows at once
   Diagnostics::applySettings();
 #if FREEINK_DEVICE_EEGO_A4
   // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
@@ -2239,6 +2241,7 @@ void loop() {
     return;
   }
   Diagnostics::service();
+  LocalTime::serviceLoop();
 #ifndef SIMULATOR
   // A background SNTP sync set the system clock: set the chip too, since boot prefers it.
   if (trustedtime::takeSynced()) halClock.writeChipFromSystemClock();

@@ -2,6 +2,7 @@
 
 #include <AppVersion.h>
 #include <BoardConfig.h>
+#include <ClockZone.h>
 #include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
@@ -780,6 +781,17 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     }
     this->*(info.valuePtr) = value;
   });
+
+  // Settings written before time zones existed (beta.3): pick the zone the fixed offset most
+  // likely meant (+1 or +2 = Central Europe), so summer time follows by itself; an offset no
+  // zone explains, and UTC, stay manual.
+  if (doc["clockTimeZone"].isNull()) {
+    clockTimeZone = clockzone::guessFromOffsetQ(clockUtcOffsetQ);
+    if (clockTimeZone != clockzone::MANUAL) {
+      LOG_INF("CPS", "Time zone %u chosen for the saved UTC offset", static_cast<unsigned>(clockTimeZone));
+      needsResave = true;
+    }
+  }
 
   // The dynamic Images setting is intentionally absent from the generic field loop.
   imageRendering = clamp(doc["imageRendering"] | imageRendering, IMAGE_RENDERING_COUNT, imageRendering);

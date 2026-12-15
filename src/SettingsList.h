@@ -100,9 +100,15 @@ inline bool isFrontlightScheduleTimeDisabled(const SettingInfo& setting) {
                                                    setting.value16Ptr == &CrossPointSettings::frontlightScheduleEnd);
 }
 
+// With a time zone chosen, the UTC offset follows its rule: the row shows it, read-only.
+inline bool isClockUtcOffsetDisabled(const SettingInfo& setting) {
+  return SETTINGS.clockTimeZone != 0 && setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ;
+}
+
 // Settings drawn disabled (item.enabled = false): a tap or Confirm does nothing.
 inline bool isSettingDisabled(const SettingInfo& setting) {
-  return isPageGestureSettingDisabled(setting) || isFrontlightScheduleTimeDisabled(setting);
+  return isPageGestureSettingDisabled(setting) || isFrontlightScheduleTimeDisabled(setting) ||
+         isClockUtcOffsetDisabled(setting);
 }
 
 // Rows the buttons step over: section headers, and settings drawn disabled. A disabled
@@ -641,10 +647,10 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // The count is this fork's: upstream's 112 common entries less its five two-finger and
 // eight Sync Server account entries and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
 // ones, the clock latch toggle and the release-candidate update toggle, less the Diagnostics journal level
-// and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration. Publisher Fonts is
-// compiled only on scalable-font builds; ten entries (nine two-finger and edge gestures, and Word Hold Action) only for
-// touch devices; the eight Sync Server account entries only with its build switch; Two-tone Text AA only on the EEGO
-// A4. getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
+// and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration, and the time zone.
+// Publisher Fonts is compiled only on scalable-font builds; ten entries (nine two-finger and edge gestures, and Word
+// Hold Action) only for touch devices; the eight Sync Server account entries only with its build switch; Two-tone Text
+// AA only on the EEGO A4. getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
 inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
 inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
 #if FREEINK_DEVICE_EEGO_A4
@@ -653,7 +659,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    110 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
+    111 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -1218,7 +1224,7 @@ inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::ve
 
 inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(11);
+  settings.reserve(12);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
@@ -1230,6 +1236,7 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
   // impossible to configure. Sync Now writes the RTC where there is one and sets the system
   // clock otherwise — useful there precisely because that clock drifts.
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_FORMAT);
+  addSettingByName(settings, allSettings, StrId::STR_TIME_ZONE);
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_UTC_OFFSET);
   addSettingByName(settings, allSettings, StrId::STR_DATE_FORMAT);
   addSettingByName(settings, allSettings, StrId::STR_DATE_SEPARATOR);

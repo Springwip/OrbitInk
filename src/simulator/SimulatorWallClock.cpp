@@ -21,6 +21,10 @@ void freeze() {
   pinnedAt.store(__real_time(nullptr));
   pinned.store(true);
 }
+void freezeAt(const time_t utc) {
+  pinnedAt.store(utc);
+  pinned.store(true);
+}
 void thaw() { pinned.store(false); }
 bool frozen() { return pinned.load(); }
 }  // namespace SimulatorWallClock

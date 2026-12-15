@@ -73,6 +73,7 @@
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
+#include "util/LocalTime.h"
 #include "util/PluginEvents.h"
 
 namespace fui = freeink::ui;
@@ -642,6 +643,7 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
           }
           QuickActions::settingChanged(SETTINGS, selectedSetting.valuePtr);
           Diagnostics::settingChanged(selectedSetting.valuePtr);
+          if (selectedSetting.valuePtr == &CrossPointSettings::clockTimeZone) LocalTime::refresh();
         } else if (selectedSetting.valueSetter) {
           selectedSetting.valueSetter(static_cast<uint8_t>(selectedIndex));
         }
@@ -1658,6 +1660,7 @@ void SettingsActivity::toggleCurrentSetting() {
   }
   QuickActions::settingChanged(SETTINGS, setting.valuePtr);
   Diagnostics::settingChanged(setting.valuePtr);
+  if (setting.valuePtr == &CrossPointSettings::clockTimeZone) LocalTime::refresh();
   SETTINGS.saveToFile();
   // Apply this while `setting` still refers to the current list; rebuilding
   // below clears its backing vector and invalidates the reference.

@@ -286,6 +286,11 @@ jobs:
         # rotation, automatic switch-off, nothing written once off.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --detailed-trace
 
+      - name: Run the time zone smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
+        # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-zone
+
       - name: Run the hyphenation pack smoke tests
         if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Install/remove reboots, then the signed online catalog against a local mock

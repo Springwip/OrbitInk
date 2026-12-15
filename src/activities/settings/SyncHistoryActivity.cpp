@@ -17,6 +17,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "util/LocalTime.h"
 
 namespace fui = freeink::ui;
 namespace {
@@ -152,7 +153,7 @@ void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
   char when[32];
   if (entry.clockKnown()) {
     // The log is in UTC; show it in the reader's time zone, as the clock does.
-    const time_t local = static_cast<time_t>(entry.utc) + (static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+    const time_t local = static_cast<time_t>(entry.utc) + LocalTime::offsetSecondsAt(static_cast<time_t>(entry.utc));
     struct tm parts{};
     gmtime_r(&local, &parts);
     strftime(when, sizeof(when), "%Y-%m-%d %H:%M", &parts);

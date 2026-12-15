@@ -146,6 +146,7 @@
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 #include "util/ImageDisplayMode.h"
+#include "util/LocalTime.h"
 #include "util/WordSelectNavigator.h"
 
 extern ActivityManager activityManager;
@@ -7975,6 +7976,63 @@ class SimulatorSmokeTest {
     }
   }
 
+  // Time zones (beta.3 n° 7): settings saved by beta.2 with UTC+1 become Central Europe, the
+  // offset follows summer time on the right night, the offset row is read-only while a zone is
+  // chosen, dates of the past use the offset of their own day, and Manual keeps the last offset.
+  void tickTimeZone() {
+    if (!activityManager.isCurrentActivityNamed("Home")) {
+      if (++traceWaitTicks > 600) fail("Home did not open");
+      return;
+    }
+    constexpr uint8_t CENTRAL_EUROPE = 3;
+    if (SETTINGS.clockTimeZone != CENTRAL_EUROPE)
+      fail("Saved UTC+1 became zone %u, not Central Europe", static_cast<unsigned>(SETTINGS.clockTimeZone));
+    const std::string saved = readTraceFile("/.crosspoint/crossink-settings.json");
+    if (saved.find("\"clockTimeZone\": 3") == std::string::npos &&
+        saved.find("\"clockTimeZone\":3") == std::string::npos)
+      fail("The chosen time zone was not saved:\n%s", saved.c_str());
+    // 29 March 2026: summer time starts at 01:00 UTC (02:00 -> 03:00 local).
+    const time_t beforeChange = 1774745940;  // 2026-03-29 00:59:00 UTC
+    const time_t afterChange = 1774746000;   // 2026-03-29 01:00:00 UTC
+    const time_t winter = 1797325200;        // 2026-12-15 09:00:00 UTC
+    const time_t summer = 1782896400;        // 2026-07-01 09:00:00 UTC
+    const auto localTime = [&](const time_t when, char* out, const size_t size) {
+      SimulatorWallClock::freezeAt(when);
+      LocalTime::refresh();
+      // The simulator's HalClock prints host local time: apply the offset as lib/hal does.
+      const time_t local = when + (static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+      tm parts{};
+      gmtime_r(&local, &parts);
+      snprintf(out, size, "%02d:%02d", parts.tm_hour, parts.tm_min);
+    };
+    char text[16];
+    localTime(beforeChange, text, sizeof(text));
+    if (SETTINGS.clockUtcOffsetQ != 52 || std::strcmp(text, "01:59") != 0)
+      fail("Before the change: offset %u, clock %s (want 52, 01:59)", static_cast<unsigned>(SETTINGS.clockUtcOffsetQ),
+           text);
+    localTime(afterChange, text, sizeof(text));
+    if (SETTINGS.clockUtcOffsetQ != 56 || std::strcmp(text, "03:00") != 0)
+      fail("After the change: offset %u, clock %s (want 56, 03:00)", static_cast<unsigned>(SETTINGS.clockUtcOffsetQ),
+           text);
+    localTime(winter, text, sizeof(text));
+    if (SETTINGS.clockUtcOffsetQ != 52 || std::strcmp(text, "10:00") != 0)
+      fail("In winter: offset %u, clock %s (want 52, 10:00)", static_cast<unsigned>(SETTINGS.clockUtcOffsetQ), text);
+    if (LocalTime::offsetQAt(summer) != 56) fail("A summer date read in winter is not in summer time");
+    // The offset row is read-only while a zone is chosen, editable again with Manual.
+    const auto& all = getSettingsList();
+    const SettingInfo* offsetRow = nullptr;
+    for (const auto& setting : all)
+      if (setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ) offsetRow = &setting;
+    if (!offsetRow || !isSettingDisabled(*offsetRow)) fail("UTC offset row is editable while a zone is chosen");
+    SETTINGS.clockTimeZone = 0;
+    localTime(summer, text, sizeof(text));
+    if (SETTINGS.clockUtcOffsetQ != 52) fail("Manual did not keep the last offset");
+    if (isSettingDisabled(*offsetRow)) fail("UTC offset row stays read-only with Manual");
+    SimulatorWallClock::thaw();
+    LOG_INF("SMOKE", "Simulator smoke test passed: time zone");
+    std::_Exit(0);
+  }
+
   // Diagnostics detailed trace (beta.3 n° 18): one line per touch, button and screen, a frame
   // line with the time since the input, nothing private, the file rotation, the automatic
   // switch-off after the chosen duration, and nothing written once it is off.
@@ -10015,6 +10073,10 @@ class SimulatorSmokeTest {
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
       tickWifiListFocus();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_ZONE")) {
+      tickTimeZone();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DETAILED_TRACE")) {

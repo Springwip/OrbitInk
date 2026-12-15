@@ -11,6 +11,7 @@
 #include "CrossPointSettings.h"
 #include "components/themes/BaseTheme.h"
 #include "fontIds.h"
+#include "util/LocalTime.h"
 
 namespace {
 constexpr int kHeaderDateRightInset = 12;
@@ -65,8 +66,8 @@ bool formatHeaderDateText(char* buffer, const size_t length) { return formatHead
 
 bool formatLocalDateText(char* buffer, const size_t length, const uint32_t utcEpochSeconds) {
   // The offset is in quarter-hours, biased by 48 (48 = UTC+0), as HalClock reads it.
-  const time_t local = static_cast<time_t>(utcEpochSeconds) +
-                       static_cast<time_t>(static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+  const time_t local =
+      static_cast<time_t>(utcEpochSeconds) + LocalTime::offsetSecondsAt(static_cast<time_t>(utcEpochSeconds));
   struct tm localTm = {};
   gmtime_r(&local, &localTm);
   return formatDateParts(buffer, length, static_cast<uint16_t>(localTm.tm_year + 1900),

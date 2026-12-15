@@ -7,7 +7,8 @@
 // cannot fail the comparison. The simulator links with -Wl,--wrap=time, so every
 // time() call of the firmware and its libraries reads the frozen value while it is set.
 namespace SimulatorWallClock {
-void freeze();  // pins the current time
+void freeze();              // pins the current time
+void freezeAt(time_t utc);  // pins a chosen time (time zone smoke)
 void thaw();
 bool frozen();
 

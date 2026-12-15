@@ -214,7 +214,8 @@ When internal memory is short, the reader restarts briefly before it opens the c
 To show the time, open **Settings → Display → Status Bar** and put `Clock` in the left,
 center or right position; to see it while reading, add it to a reader bar under **Settings →
 Reader → Status Bars**. `Date` works the same way. Then set **Settings → System → Device →
-Clock UTC Offset** and **Clock Format**. The EEGO A4 reads its clock chip, so the time
+Time Zone** (summer time then changes by itself; **Manual** with **Clock UTC Offset** keeps a
+fixed offset) and **Clock Format**. The EEGO A4 reads its clock chip, so the time
 survives sleep without any extra setting. A clock you had turned on with the former **Hide
 Clock** setting is carried over.
 

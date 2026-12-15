@@ -2603,8 +2603,8 @@ Idle intervals over the configured threshold are rejected in full; menus,
 dictionary, input lock, overlays, and reader exit use the existing timer boundaries.
 The existing ten-second session minimum applies. Durations remain whole seconds,
 with the existing timer's per-interval millisecond remainder discarded. Each
-accepted interval captures a fresh wall clock and the configured fixed UTC offset
-at its start/end; midnight splits actual intervals, rather than placing accumulated
+accepted interval captures a fresh wall clock and the UTC offset in force (the fixed
+offset, or the time zone's offset at that moment) at its start/end; midnight splits actual intervals, rather than placing accumulated
 active time at session start. Missing/invalid time, changed offsets, or wall time
 changes exceeding two seconds leave that interval undated. RTC readings are
 uncached and reject oscillator-stop/I2C failures. RTC-less devices use valid system

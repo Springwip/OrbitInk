@@ -18,6 +18,7 @@
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "util/LocalTime.h"
 
 namespace {
 StrId reasonLabel(const SettingsBackupFormat::Reason reason) {
@@ -37,7 +38,7 @@ std::string describe(const SettingsBackup::Entry& entry) {
   if (entry.manifest.utc > 0) {
     // Stored in UTC; shown in the reader's time zone, as the clock does.
     const time_t local =
-        static_cast<time_t>(entry.manifest.utc) + (static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
+        static_cast<time_t>(entry.manifest.utc) + LocalTime::offsetSecondsAt(static_cast<time_t>(entry.manifest.utc));
     tm parts{};
     gmtime_r(&local, &parts);
     strftime(when, sizeof(when), "%Y-%m-%d %H:%M", &parts);

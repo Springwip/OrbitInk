@@ -8,6 +8,7 @@
 
 #include "AppCapabilities.h"
 #include "CrossPointHttpServer.h"
+#include "util/LocalTime.h"
 #include "util/UrlUtils.h"
 #ifndef SIMULATOR
 #include <lwip/sockets.h>
@@ -2255,6 +2256,7 @@ void CrossPointWebServer::handlePostSettings() {
 
   // The portal edits the diagnostics settings too: turn the journal on or off to match.
   Diagnostics::applySettings();
+  LocalTime::refresh();
   LOG_DBG("WEB", "Applied %d setting(s)", applied);
   server->send(200, "text/plain", String("Applied ") + String(applied) + " setting(s)");
   sdFontSystem.releaseRegistry();

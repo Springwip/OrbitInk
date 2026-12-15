@@ -19,6 +19,7 @@
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
 #include "network/WifiUtils.h"
+#include "util/LocalTime.h"
 
 namespace {
 using Action = BookOrbitHomeStops::Action;
@@ -88,9 +89,9 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
   } else {
     // The system clock runs in UTC: shift both instants by the clock's UTC offset setting
     // (quarter-hours biased by 48), as the status bar does, before splitting them.
-    const time_t offset = static_cast<time_t>(static_cast<int>(SETTINGS.clockUtcOffsetQ) - 48) * 15 * 60;
-    const time_t at = static_cast<time_t>(snapshot->generatedAt) + offset;
-    const time_t now = time(nullptr) + offset;
+    const time_t at = static_cast<time_t>(snapshot->generatedAt) +
+                      LocalTime::offsetSecondsAt(static_cast<time_t>(snapshot->generatedAt));
+    const time_t now = time(nullptr) + LocalTime::offsetSecondsAt(time(nullptr));
     struct tm when = {};
     struct tm today = {};
     gmtime_r(&at, &when);
