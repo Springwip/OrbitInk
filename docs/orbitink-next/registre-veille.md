@@ -26,7 +26,7 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | Source | Dépôt, branche | Dernière analyse | Point analysé |
 | --- | --- | --- | --- |
 | CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branche `feat-metalio-eink4plus`) | 15/12/2026 | **2.1.0 stable** (67cd59b, 15/12), 175 commits depuis 2.0.0 ; analyse : `orbitink-next/amont/crosspoint-2.1.md` (fichiers du projet) |
-| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 15/12/2026 | jusqu'à f588436 (14/12, épinglé par CrossPoint 2.1) ; OrbitInk épingle 9582f66 + patch 0003 (6143da0) |
+| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 15/12/2026 | jusqu'à f588436 (14/12, épinglé par CrossPoint 2.1) ; OrbitInk épingle f588436 depuis la bêta.3 (patch 0003 retiré) |
 | CrossInk | uxjulia/CrossInk, `main` et `development` | 15/12/2026 | `main` à v2.0.0 ; `development` jusqu'à bc78230 (14/12), 2.1.0 RC en préparation |
 | CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` + branches `release/*` | 15/12/2026 | v2.0.0+bookorbit.2 intégré ; `release/2.0.0-bookorbit.3` jusqu'à 120c037 (07/12) |
 | Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 15/12/2026 | v3.12.0 ; `main` jusqu'à 3b29527 (15/12) |
@@ -57,7 +57,7 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | 10b96e6f8 | Dictionnaire : mots accentués, grecs, cyrilliques en majuscule | les deux | À porter |
 | CrossPoint | #4150 (patch SdFat `0003-sync-fat-before-data-cache`, `develop` 342a3a1) | SdFat écrit la FAT avant le répertoire : une coupure pendant une écriture ne peut plus faire partager les mêmes données à deux fichiers | les deux | Porté en 0.1.0-beta.2. Manqué par le relevé du 12/12 (signalé par l'étude EchoPoint/Matcha) |
 | Matcha Reader | 419e92b1 (lecture SD dans l'analyseur EPUB) | Une erreur de lecture SD (-1) n'est plus prise pour une longueur énorme : l'analyseur EPUB (chapitre, aperçu, police du corps) et la lecture TXT la traitent comme une erreur | les deux | Porté en 0.1.0-beta.2, avec trois tests natifs |
-| FreeInk SDK | 6143da0 | Attente BUSY bornée sur l'A4 (BUSY flottant sur certaines unités) | A4 | Rétroporté : patch SDK 0003 (f91a92f7, 14/12) ; à retirer avec la montée à f588436 |
+| FreeInk SDK | 6143da0 | Attente BUSY bornée sur l'A4 (BUSY flottant sur certaines unités) | A4 | Rétroporté : patch SDK 0003 (f91a92f7, 14/12), retiré en bêta.3 avec la montée à f588436 |
 | CrossInk dev | 6c92c78 | Espaces insécables à largeur fixe dans la justification (guillemets et ponctuation française) | les deux | **0.1.0-beta.3** : même code que le nôtre (`ParsedText.cpp:118`, `:408-466`), identité de mise en page à changer |
 | Matcha | cbea474c | Bus I2C de la Metalio à 100 kHz (la jauge BQ27220 bloquait le bus 2 s) | Metalio | **0.1.0-beta.3** dans le patch SDK 0002 (400 kHz aujourd'hui) ; à valider en premier sur la 4 Plus |
 | Matcha | 3c763deb, 7632743b, 90dac4dc, f131e6f9, 3ef5a3db, da00a1cc | 100 % seulement en fin de livre, livre fini synchronisé comme fini (dernier chapitre d'une page, chapitre final vide) | les deux | **0.1.0-beta.3** : test simulateur d'abord, portage si le défaut se reproduit vers BookOrbit |

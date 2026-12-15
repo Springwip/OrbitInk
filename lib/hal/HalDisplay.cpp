@@ -8,6 +8,8 @@
 
 #if !defined(SIMULATOR)
 #include <nvs.h>
+
+#include <cstring>
 #endif
 
 namespace {
@@ -181,11 +183,14 @@ void HalDisplay::deepSleep() {
 
 #if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
 namespace {
-// The SDK's VCOM history (UcVcom.cpp, freeink-sdk 8e9bf29): a 4-byte blob, a count then
-// the last three valid readings. The SDK has no API for it, so a layout change reads as
+// The SDK's VCOM history (UcVcom.cpp): a 4-byte blob, a count then the last three valid
+// readings, newest first. Since freeink-sdk f588436 an update first copies the old history
+// to "vcom_prev" and erases it last: while that key exists it is the authoritative history.
+// The SDK has no read API, so this mirrors its loadHistory(); a layout change reads as
 // "incomplete" and the attempt budget below bounds the cost.
 constexpr char SDK_VCOM_NAMESPACE[] = "freeink_epd";
 constexpr char SDK_VCOM_HISTORY_KEY[] = "vcom_hist";
+constexpr char SDK_VCOM_PREVIOUS_KEY[] = "vcom_prev";
 constexpr uint8_t SDK_VCOM_READINGS = 3;
 struct SdkVcomHistory {
   uint8_t count;
@@ -199,15 +204,29 @@ constexpr char VCOM_ATTEMPTS_NAMESPACE[] = "orbitink_vcom";
 constexpr char VCOM_ATTEMPTS_KEY[] = "attempts";
 constexpr uint8_t MAX_VCOM_ATTEMPTS = 2 * SDK_VCOM_READINGS;
 
-uint8_t sdkVcomReadings() {
-  nvs_handle_t handle;
-  if (nvs_open(SDK_VCOM_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return 0;
+SdkVcomHistory sdkVcomHistory() {
   SdkVcomHistory history{};
+  nvs_handle_t handle;
+  if (nvs_open(SDK_VCOM_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return history;
+  uint32_t previous = 0;
   size_t size = sizeof(history);
-  const bool loaded = nvs_get_blob(handle, SDK_VCOM_HISTORY_KEY, &history, &size) == ESP_OK && size == sizeof(history);
+  if (nvs_get_u32(handle, SDK_VCOM_PREVIOUS_KEY, &previous) == ESP_OK) {
+    memcpy(&history, &previous, sizeof(history));
+  } else if (nvs_get_blob(handle, SDK_VCOM_HISTORY_KEY, &history, &size) != ESP_OK || size != sizeof(history)) {
+    history = {};
+  }
   nvs_close(handle);
-  return loaded && history.count <= SDK_VCOM_READINGS ? history.count : 0;
+  if (history.count > SDK_VCOM_READINGS) history = {};
+  return history;
 }
+
+uint8_t sdkVcomReadings() { return sdkVcomHistory().count; }
+
+// Same as the SDK's ucvcom::median3 (driver-private header): the value the panel runs on.
+constexpr uint8_t median3(const uint8_t a, const uint8_t b, const uint8_t c) {
+  return a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
+}
+static_assert(median3(0x3c, 0x3e, 0x3d) == 0x3d && median3(1, 1, 9) == 1 && median3(9, 1, 5) == 5);
 
 uint8_t vcomAttempts() {
   nvs_handle_t handle;
@@ -261,6 +280,34 @@ void HalDisplay::calibrateVcom() {
   }
 #endif
 }
+
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+HalDisplay::VcomRecord HalDisplay::vcomRecord() const {
+  const SdkVcomHistory history = sdkVcomHistory();
+  VcomRecord record;
+  record.readings = history.count;
+  record.newest = history.count ? history.readings[0] : 0;
+  record.inUse =
+      history.count == SDK_VCOM_READINGS ? median3(history.readings[0], history.readings[1], history.readings[2]) : 0;
+  record.attempts = vcomAttempts();
+  return record;
+}
+
+uint8_t HalDisplay::calibrateVcomNow() {
+  const unsigned long start = millis();
+  uint8_t median = 0;
+  {
+    HalSpiBus::Lock spiLock;
+    median = einkDisplay.calibrateVcom();
+  }
+  if (median) {
+    LOG_INF("DISP", "VCOM calibrated in %lu ms: 0x%02X (median of 3)", millis() - start, median);
+  } else {
+    LOG_ERR("DISP", "VCOM calibration failed after %lu ms; the previous value stays", millis() - start);
+  }
+  return median;
+}
+#endif
 
 uint8_t* HalDisplay::getFrameBuffer() const { return einkDisplay.getFrameBuffer(); }
 

@@ -1,4 +1,4 @@
-"""Run the FreeInk SDK display host tests on the SDK as the EEGO A4 build patches it.
+"""Run the FreeInk SDK display host tests on the SDK as the EEGO A4 build uses it.
 
 The A4 build applies patches/freeink-sdk/<custom_sdk_patches> to the submodule before
 compiling (scripts/apply_sdk_patches.py). This test applies the same list to a clean
@@ -20,10 +20,8 @@ HOST_TESTS = ("run_bus.py", "run_uc8279c_a4.py")
 def a4_patches():
     config = configparser.ConfigParser(interpolation=None, strict=False)
     config.read(ROOT / "platformio.ini")
-    patches = config.get("eego_a4_base", "custom_sdk_patches", fallback="").split()
-    if not patches:
-        sys.exit("FAIL: [eego_a4_base] lists no custom_sdk_patches")
-    return patches
+    # None since the f588436 pin: the tests then run on the SDK exactly as pinned.
+    return config.get("eego_a4_base", "custom_sdk_patches", fallback="").split()
 
 
 def main():

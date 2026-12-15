@@ -46,6 +46,11 @@ Work in progress on `develop`.
 
 #### Added
 
+- **Calibrate Screen (VCOM)** (EEGO A4, Settings > System > Diagnostics > Actions): takes three
+  fresh measurements in about 30 seconds and keeps their median, for a screen that stays
+  fuzzy or whose measurements at sleep never completed. The screen flickers meanwhile; if a
+  measurement fails, the previous value stays. Diagnostics now shows the value in force
+  (the median) once three measurements exist.
 - **Publisher fonts protected with the EPUB 3 method.** Books whose embedded fonts are
   obfuscated the IDPF way (the EPUB standard, used by many publishers and by Calibre or
   Sigil) now show those fonts, like the Adobe ones already did, instead of falling back to
@@ -76,6 +81,12 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **EEGO A4 display (FreeInk SDK f588436, the version CrossPoint 2.1 uses).** Display waits
+  are bounded on units whose busy line never answers (this was a local patch in beta.2);
+  the saved VCOM measurements survive a power cut during their update; the battery gauge is
+  probed again when it does not answer at start; unchanged black pixels are no longer
+  pulsed again in fast refreshes of menus. Needs checking on the A4: wake, fast page turns
+  over dithered images, manual calibration.
 - **Section cache files.** A footnote link wrote up to 127 bytes of leftover memory into the
   book's cache on the card after each link; they are now zeros (CrossPoint 2.1).
 - **Power cut while saving.** Settings, progress, statistics, the sync queue and the

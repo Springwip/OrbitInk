@@ -337,7 +337,9 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
      VCOM par médiane de 3 mesures (5fd2c45), noirs maintenus en rafraîchissement rapide
      (cdc110f), rafraîchissement par fenêtre (25c6c6c). Elle retire le patch local
      `patches/freeink-sdk/0003-a4-bounded-busy-wait.patch`, le rétroportage de l'attente BUSY
-     bornée de 6143da0 livré en bêta.2 (décision du coordinateur du 14/12, 07:10Z) ;
+     bornée de 6143da0 livré en bêta.2 (décision du coordinateur du 14/12, 07:10Z). Fait en
+     bêta.3 : SDK épinglé à f588436, patch 0003 retiré, calibration manuelle dans Diagnostics ;
+     reste le test sur l'A4 ;
    - un toucher pendant un redessin mis en file d'attente au lieu d'être ignoré (OPDS-1 / UI-1 du
      contrôle) : les écrans qui attendent la fin de leur dessin (`uiReady`) avant d'accepter le
      toucher (catalogue OPDS, panneau d'éclairage, listes d'options, choix d'intervalle) perdent

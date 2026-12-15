@@ -5,6 +5,7 @@
 #include <BoardConfig.h>
 #include <DiagnosticsText.h>
 #include <GfxRenderer.h>
+#include <HalDisplay.h>
 #include <HalPowerManager.h>
 #include <HalStorage.h>
 #include <Logging.h>
@@ -124,36 +125,27 @@ void recordPower(BatteryDiagnosticLog::Event event, const char* route) {
 }
 
 #if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
-// Read-only views of the SDK's VCOM records (freeink-sdk UcVcom.cpp). The pinned SDK keeps
-// one reading ("vcom_dc", 0 = failed measurement); freeink-sdk 8e9bf29 keeps a history
-// of three ("vcom_hist") and OrbitInk counts its attempts ("orbitink_vcom").
+// Read-only view of the SDK's VCOM records through HalDisplay::vcomRecord(), which follows
+// the SDK's crash-safe history (freeink-sdk f588436). Older SDK pins kept one reading
+// ("vcom_dc", 0 = failed measurement), still shown while no history exists.
 void readEegoVcom(Vcom& out) {
-  out.state = VcomState::NotMeasured;
+  const HalDisplay::VcomRecord record = display.vcomRecord();
+  out.attempts = record.attempts;
+  out.readings = record.readings;
+  out.value = record.readings == 3 ? record.inUse : record.newest;
+  out.state = record.readings == 3  ? VcomState::Calibrated
+              : record.readings > 0 ? VcomState::Partial
+                                    : VcomState::NotMeasured;
+  if (record.readings) return;
   nvs_handle_t handle;
-  if (nvs_open("freeink_epd", NVS_READONLY, &handle) == ESP_OK) {
-    struct {
-      uint8_t count;
-      uint8_t readings[3];
-    } history{};
-    size_t size = sizeof(history);
-    uint8_t single = 0;
-    if (nvs_get_blob(handle, "vcom_hist", &history, &size) == ESP_OK && size == sizeof(history) && history.count <= 3) {
-      out.readings = history.count;
-      if (history.count > 0) out.value = history.readings[history.count - 1];
-      out.state = history.count == 3  ? VcomState::Calibrated
-                  : history.count > 0 ? VcomState::Partial
-                                      : VcomState::NotMeasured;
-    } else if (nvs_get_u8(handle, "vcom_dc", &single) == ESP_OK) {
-      out.readings = single ? 1 : 0;
-      out.value = single;
-      out.state = single ? VcomState::Calibrated : VcomState::Failed;
-    }
-    nvs_close(handle);
+  uint8_t single = 0;
+  if (nvs_open("freeink_epd", NVS_READONLY, &handle) != ESP_OK) return;
+  if (nvs_get_u8(handle, "vcom_dc", &single) == ESP_OK) {
+    out.readings = single ? 1 : 0;
+    out.value = single;
+    out.state = single ? VcomState::Calibrated : VcomState::Failed;
   }
-  if (nvs_open("orbitink_vcom", NVS_READONLY, &handle) == ESP_OK) {
-    nvs_get_u8(handle, "attempts", &out.attempts);
-    nvs_close(handle);
-  }
+  nvs_close(handle);
 }
 #endif
 

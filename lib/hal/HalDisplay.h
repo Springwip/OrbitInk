@@ -96,6 +96,21 @@ class HalDisplay {
   // Measures VCOM_DC once (about 9.3 s) and records it. Disturbs the image on the glass:
   // the caller holds RenderLock and repaints the whole screen afterwards.
   void calibrateVcom();
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  // The SDK's saved VCOM history as the panel uses it: readings (0-3), the newest one, the
+  // value in force (median of three, 0 while fewer exist) and OrbitInk's attempt count.
+  struct VcomRecord {
+    uint8_t readings = 0;
+    uint8_t newest = 0;
+    uint8_t inUse = 0;
+    uint8_t attempts = 0;
+  };
+  VcomRecord vcomRecord() const;
+  // Diagnostics' manual calibration: three fresh readings (about 30 s) saved together.
+  // Returns the median now in force, or 0 when a reading failed (the previous history
+  // stays). Disturbs the glass: the caller holds RenderLock and repaints in full.
+  uint8_t calibrateVcomNow();
+#endif
   // Caller holds RenderLock; parks the controller without changing device sleep or frontlight.
   void controllerIdle();
 

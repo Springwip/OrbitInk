@@ -7,8 +7,10 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
 - metalio_eink4plus: the ESP32-S31 / ESP-IDF 6 port and the E-Ink 4 Plus board (0001, 0002;
   0002 also carries the picks made before its first flash: 1-bit SD at 20 MHz, I2C at
   100 kHz, board bring-up retried, frontlight ceiling), and a second touch detection when
-  the controller did not answer at boot (0004);
-- eego_a4: the bounded display BUSY waits backported from freeink-sdk 6143da0 (0003).
+  the controller did not answer at boot (0004).
+
+The EEGO A4 takes none since the pin reached freeink-sdk f588436 (beta.3), which carries
+the bounded display BUSY waits that patch 0003 backported (do not reuse that number).
 
 Each patch is applied once and skipped when it is already there. That check reverses each
 patch alone, so two patches must never change the same lines: extend the older patch

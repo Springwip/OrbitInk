@@ -47,9 +47,16 @@ constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,   StrId::STR_DIAG_RAM,     
 static_assert(sizeof(labels) / sizeof(labels[0]) == RowCount);
 
 // Popup choices, in order. Index 0 cancels.
-constexpr StrId ACTIONS[] = {StrId::STR_CANCEL, StrId::STR_DIAG_RUN_BENCH, StrId::STR_DIAG_EXPORT,
-                             StrId::STR_DIAG_CLEAR, StrId::STR_DIAG_OLD_LAYOUT};
-enum Action { CancelAction, BenchAction, ExportAction, ClearAction, OldLayoutAction };
+constexpr StrId ACTIONS[] = {StrId::STR_CANCEL,
+                             StrId::STR_DIAG_RUN_BENCH,
+                             StrId::STR_DIAG_EXPORT,
+                             StrId::STR_DIAG_CLEAR,
+                             StrId::STR_DIAG_OLD_LAYOUT,
+#if FREEINK_DEVICE_EEGO_A4
+                             StrId::STR_DIAG_CALIBRATE_SCREEN
+#endif
+};
+enum Action { CancelAction, BenchAction, ExportAction, ClearAction, OldLayoutAction, CalibrateAction };
 
 unsigned long kib(uint64_t bytes) { return static_cast<unsigned long>(bytes / 1024); }
 
@@ -175,7 +182,7 @@ void DiagnosticsActivity::chooseAction() {
   actionsPopup.show(StrId::STR_DIAG_ACTIONS, ACTIONS, sizeof(ACTIONS) / sizeof(ACTIONS[0]), 0, [this](int index) {
     if (index == CancelAction) return;
     // Show the "working" state first; the action runs on the next loop() with the screen up to date.
-    status = StrId::STR_DIAG_WORKING;
+    status = index == CalibrateAction ? StrId::STR_DIAG_CALIBRATING : StrId::STR_DIAG_WORKING;
     hasResult = false;
     pendingAction = index;
     requestUpdate();
@@ -214,11 +221,29 @@ void DiagnosticsActivity::runAction(const int index) {
       }
       result = StrId::STR_DIAG_FAILED;
       break;
+    case CalibrateAction: {
+      // EEGO A4: three fresh VCOM readings saved together (freeink-sdk f588436), for a panel
+      // that stays fuzzy or whose sleep-time readings never completed (floating BUSY line).
+#if defined(SIMULATOR)
+      result = StrId::STR_ABOUT_SIMULATED;
+#elif FREEINK_DEVICE_EEGO_A4
+      uint8_t median = 0;
+      {
+        // The measurement disturbs the glass: no render may interleave with it.
+        RenderLock lock(*this);
+        median = display.calibrateVcomNow();
+      }
+      result = median ? StrId::STR_DIAG_SCREEN_CALIBRATED : StrId::STR_DIAG_FAILED;
+#endif
+      fullRefreshNext = true;
+      break;
+    }
     default:
       break;
   }
   status = StrId::STR_DIAG_ACTIONS;
-  hasResult = index == BenchAction || index == ExportAction || index == ClearAction || index == OldLayoutAction;
+  hasResult = index == BenchAction || index == ExportAction || index == ClearAction || index == OldLayoutAction ||
+              index == CalibrateAction;
   refreshSnapshot();
   RenderLock lock(*this);
   requestUpdate();
