@@ -16,8 +16,8 @@ from pathlib import Path
 
 from formats import book_listings, listings_by_key, read_progress_bin, write_progress_bin
 from kosync import BASE_URL, AdminClient, request_json
-from server import (DROP, load_seed, server_cutting_downloads, server_editing_covers, sim_device, stall,
-                    want_to_read_epubs)
+from server import (DROP, load_seed, mark_want_to_read, server_cutting_downloads, server_editing_covers, sim_device,
+                    stall, want_to_read_epubs)
 from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
                  SimFs, presses, run_simulator, sd_card)
 
@@ -912,9 +912,6 @@ def scenario_catalog_sort_filter() -> None:
         assert re.search(r"Downloading file \d+ -> ", resumed), "the book was never downloaded"
 
 
-WANT_TO_READ_BOOKS = (60, 61)  # library indices outside every seeded range
-
-
 def scenario_catalog_sections_and_shelf() -> None:
     """The data behind the catalog's list sections and its Want to Read shelf. All
     books (sorted by title) keeps, with its first page, where each letter starts, as
@@ -924,16 +921,7 @@ def scenario_catalog_sections_and_shelf() -> None:
     from this data and are checked on screen, not here."""
     manifest, books = load_seed()
     server = sim_device(manifest)
-    # Searching finds nothing by a filename stem, which is all the seeded books are titled.
-    listed = [item for page in (1, 2)
-              for item in server.catalog_page(page=page, size=100, format="epub", sort="recently_added")["items"]]
-    by_title = {item["title"]: item["id"] for item in listed}
-    marked = []
-    for index in WANT_TO_READ_BOOKS:
-        title = Path(books[index]["file"]).stem
-        assert title in by_title, f"seeded book {title!r} not found on the server"
-        server.set_read_status(by_title[title], "want_to_read")
-        marked.append(by_title[title])
+    marked = mark_want_to_read(server, books)
     letters = server.catalog_page(format="epub", sort="title", buckets="true", size=1)["buckets"]
     shelf_ids = want_to_read_epubs(server)
     assert set(marked) <= set(shelf_ids), f"the marked books are not on the shelf: {shelf_ids}"
