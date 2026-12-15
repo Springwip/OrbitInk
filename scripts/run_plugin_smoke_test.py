@@ -23,6 +23,10 @@ import urllib.request
 ROOT = Path(__file__).resolve().parents[1]
 
 
+# Long enough to span several segments; every line differs so a misplaced byte shows.
+NORANGE_BODY = ''.join(f'line {i:03} of the book that ignores Range\n' for i in range(40)).encode()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--env', default='eego-a4-simulator')
@@ -122,13 +126,16 @@ def main():
                 elif self.path in ('/book/Caf%C3%A9%20stories', '/bundle/Caf%C3%A9%20scripts/plugin.js'):
                     encoded_downloads.add(self.path)
                     data = b'fixture book contents\n'
+                elif self.path == '/book-norange':
+                    # RNG-t: a server that ignores Range and always sends the whole body.
+                    data = NORANGE_BODY
                 elif self.path == '/echo':
                     data = json.dumps({'authorization': self.headers.get('Authorization')}).encode()
                 else:
                     data = b'fixture book contents\n'
                 status = 200
                 total = len(data)
-                if self.headers.get('Range'):
+                if self.headers.get('Range') and self.path != '/book-norange':
                     offset = int(self.headers['Range'].split('=')[1].split('-')[0])
                     data = data[offset:]
                     status = 206
@@ -259,9 +266,25 @@ def main():
                     offset = result['bytes']
                 else: raise AssertionError('fetch never completed')
                 assert (sd / 'Books/browser.txt').read_bytes() == b'fixture book contents\n'
+                # A segmented fetch whose server ignores Range from the second segment on: the
+                # device rewrites the .part from that whole response and finishes it in that
+                # request (CrossPoint 2.1 a6be7fd) instead of failing "range unsupported".
+                write('/Books/norange.txt', 'old book')
+                result, _ = request('/api/fetch', {'url': origin + '/book-norange', 'dest': '/Books/norange.txt',
+                                                  'plugin': 'json', 'maxBytes': 5, 'offset': 0})
+                result = json.loads(result)
+                assert not result.get('error') and not result['complete'] and result['bytes'] == 5, result
+                assert (sd / 'Books/norange.txt').read_text() == 'old book'
+                result, _ = request('/api/fetch', {'url': origin + '/book-norange', 'dest': '/Books/norange.txt',
+                                                  'plugin': 'json', 'maxBytes': 5, 'offset': 5})
+                result = json.loads(result)
+                assert not result.get('error'), result
+                assert result['complete'] and result['bytes'] == len(NORANGE_BODY), result
+                installed = (sd / 'Books/norange.txt').read_bytes()
+                assert hashlib.sha256(installed).digest() == hashlib.sha256(NORANGE_BODY).digest(), len(installed)
                 result, _ = request('/api/fetch', {'url': origin + '/book', 'dest': '/Books/unnamed.txt'})
                 assert json.loads(result)['complete']
-                expected_sources = {'/Books/browser.txt': 'json', '/Books/unnamed.txt': ''}
+                expected_sources = {'/Books/browser.txt': 'json', '/Books/norange.txt': 'json', '/Books/unnamed.txt': ''}
                 outbox = sd / 'plugins/events/events.jsonl'
                 try:
                     queued = outbox.read_text().splitlines()
