@@ -31,6 +31,8 @@ foreach(target HttpDownloaderTest HttpDownloaderDevicePathTest)
     ${REPO_ROOT}/lib/OpdsParser/OpdsAuthChallenge.cpp
     ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/src/StreamingJsonParser.cpp)
   target_include_directories(${target} PRIVATE ${REPO_ROOT}/freeink-sdk/libs/network/JsonSax/include)
+  target_sources(${target} PRIVATE ${REPO_ROOT}/lib/TraceTiming/TraceTiming.cpp)
+  target_include_directories(${target} PRIVATE ${REPO_ROOT}/lib/TraceTiming)
 endforeach()
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 add_test(NAME HttpSdkSessionRegression COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_http_sdk_session.py)

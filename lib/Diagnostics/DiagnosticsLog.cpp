@@ -44,7 +44,9 @@ uint32_t errorsByCategory[static_cast<size_t>(diag::Category::Count)]{};
 char* chunkBuffer() { return reinterpret_cast<char*>(storage.get()) + ring.capacity(); }
 char* lineBuffer() { return chunkBuffer() + CHUNK_BYTES; }
 
-void sink(const char*, const char*, const char* line) {
+void sink(const char*, const char* origin, const char* line) {
+  // Detailed trace lines go to their own files (TraceLog.h), not into the journal.
+  if (origin && strcmp(origin, "TRC") == 0) return;
   const size_t length = strnlen(line, 256);
   std::lock_guard<std::mutex> lock(ringMutex);
   if (!active) return;

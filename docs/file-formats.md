@@ -2841,7 +2841,7 @@ Clipping uploads use `/.crosspoint/clipping-sync/upload.tmp` as a disposable JSO
 
 Everything lives in `/.crosspoint/diagnostics/`. Nothing is written there unless the
 user turns on Settings > Diagnostics > SD Card Journal (off by default; on by
-default only in the `eego_a4-debug` build), except the files the user asks for from the
+default only in the `eego_a4-debug` build) or Detailed Trace (off by default), except the files the user asks for from the
 Diagnostics Center (benchmark row, report).
 
 | File | Content | Size bound |
@@ -2850,7 +2850,8 @@ Diagnostics Center (benchmark row, report).
 | `power.csv`, `power.1.csv` | Wake and sleep rows in the battery diagnostic log format (CSV v3 above), written only while the journal is on. | Rotates at 96 KB. |
 | `bench.csv` | One row per benchmark run: `utc,version,git_sha,device,sd_write_kbps,sd_read_kbps,sd_verified,cpu_fnv_4mb_ms,psram_copy_mbps,display_full_ms,display_fast_ms,heap_free,heap_largest`. | Grows by one ~120-byte row per manual run. |
 | `report.txt` | Anonymized text report (firmware, hardware, memory, storage, VCOM, battery, BookOrbit sync state and the tail of `/.crossink/sync.log`, journal state, starts/sleeps, benchmarks, last lines before the previous crash, journal tail). Written through `report.txt.tmp` and a rename. | ~20 KB; replaced on each export. |
-| `orbitink-diagnostics.txt` | Written on demand by the portal's **Download all diagnostics** (`POST /api/diagnostics/bundle`, then `/api/diagnostics/file?name=bundle`): a new `report.txt`, `system.2.log`, `system.1.log`, `system.log`, `power.1.csv`, `power.csv` and `bench.csv`, each under a `===== <path> =====` heading, every line anonymized even when the journal's own anonymization is off. Written through `orbitink-diagnostics.txt.tmp`. | About the size of the files it copies (4.3 MB at most). |
+| `trace.log`, `trace.1.log` | Detailed trace (Settings > System > Diagnostics > Detailed Trace, off by default, switches itself off after 15 min, 30 min (default), 1 h or 2 h of awake time; the time left carries across sleep and restarts). One line per event, `[uptime ms] text`: `input touch x,y` / `input tap x,y` / `input swipe x0,y0 -> x1,y1` / `input long press x,y` / `input <button> press|release`; `screen open|close <Activity name>` (`popup` for a popup); `frame <Activity name>[ N ms after <input>]: enter= draw= refresh= \| sd= cover= net=` in ms (time since the last input until the frame is on the panel, split into onEnter, drawing, panel refresh, SD access, cover conversion and network). Only names fixed in the firmware, coordinates and durations: never book text, titles, file names, typed text, addresses or credentials. The same lines go to the USB serial port (`[TRC]`); they stay out of `system.log`. | 512 KB each; `trace.log` moves to `trace.1.log` when full (1 MB at most). Buffered in RAM (8 KB in PSRAM, 4 KB without) and written every 2 KB or 10 s, before sleep and before USB Drive. |
+| `orbitink-diagnostics.txt` | Written on demand by the portal's **Download all diagnostics** (`POST /api/diagnostics/bundle`, then `/api/diagnostics/file?name=bundle`): a new `report.txt`, `system.2.log`, `system.1.log`, `system.log`, `power.1.csv`, `power.csv`, `bench.csv`, `trace.1.log` and `trace.log`, each under a `===== <path> =====` heading, every line anonymized even when the journal's own anonymization is off. Written through `orbitink-diagnostics.txt.tmp`. | About the size of the files it copies (5.3 MB at most). |
 
 Journal lines are buffered in RAM (16 KB in PSRAM, 4 KB internal RAM when PSRAM is
 missing) and appended when 4 KB are pending, every 30 s, before sleep, before a

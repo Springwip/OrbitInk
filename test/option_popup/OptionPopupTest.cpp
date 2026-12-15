@@ -406,3 +406,19 @@ TEST(OptionPopup, BorrowedDisabledOptionsAndOwnedReuse) {
   EXPECT_TRUE(popup.handleInput(input, [] {}));
   EXPECT_EQ(selected, 10);
 }
+
+// Detailed trace (Diagnostics): one "popup open" when a popup appears, one "popup close" when it
+// goes away; showing new options in a popup already on screen is not a new popup.
+TEST(OptionPopup, DetailedTraceSeesEachOpenAndCloseOnce) {
+  Trace::screenEvents() = {};
+  OptionPopup popup;
+  const char* options[] = {"One", "Two"};
+  popup.show("Popup", options, 2, 0, [](int) {});
+  popup.show("Popup again", options, 2, 1, [](int) {});
+  EXPECT_EQ(Trace::screenEvents().opened, 1);
+  EXPECT_EQ(Trace::screenEvents().closed, 0);
+  popup.clear();
+  popup.clear();
+  EXPECT_EQ(Trace::screenEvents().opened, 1);
+  EXPECT_EQ(Trace::screenEvents().closed, 1);
+}

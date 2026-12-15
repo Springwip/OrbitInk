@@ -10,6 +10,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <SyncLog.h>
+#include <TraceTiming.h>
 #include <esp_mac.h>
 #ifdef SIMULATOR
 // With the SDK HTTP stack (CROSSPOINT_SIM_USE_SDK_HTTP), WiFi.h no longer brings
@@ -391,6 +392,7 @@ void configureClient(freeink::SecureHttpClient& http, const bool reuse) {
 using ReplySink = std::function<bool(const uint8_t* data, size_t len, size_t announced)>;
 
 int sendBookOrbitRequest(const char* method, const std::string& url, const JsonBody* payload, const ReplySink& onBody) {
+  trace::Span traceNetwork(trace::Phase::Network);
   s_lastBodyRefusal = BodyRefusal::None;
   const bool pooled = s_session != nullptr;
   freeink::SecureHttpClient oneShot;
@@ -522,6 +524,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::authenticate() {
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -628,6 +631,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::s
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -746,6 +750,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::updateProgressUnlogged(const KOR
   LOG_DBG("BookOrbit", "Request body: %s", body.c_str());
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -842,6 +847,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -926,6 +932,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::matchCheck(const std::string& de
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1013,6 +1020,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::completeSweep(const std::string&
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1068,6 +1076,7 @@ bool BookOrbitSyncClient::acceptsSidecarState() {
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1454,6 +1463,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeAnnotations(
   const size_t incomingBefore = outIncoming ? outIncoming->size() : 0;
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1567,6 +1577,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::ackAnnotations(const std::string
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1652,6 +1663,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeBookmarks(
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;
@@ -1793,6 +1805,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::ackBookmarks(const std::string& 
   }
 
 #ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
   HTTPClient http;
   std::unique_ptr<WiFiClientSecure> secureClient;
   WiFiClient plainClient;

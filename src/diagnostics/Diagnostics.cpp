@@ -11,6 +11,7 @@
 #include <Memory.h>
 #include <PowerSummary.h>
 #include <SyncLog.h>
+#include <TraceLog.h>
 
 #include <cstdarg>
 #include <cstdio>
@@ -20,6 +21,7 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
+#include "Trace.h"
 #include "sync/SyncCheck.h"
 #include "sync/SyncParked.h"
 #include "sync/SyncPending.h"
@@ -333,10 +335,14 @@ void describeVcom(const Vcom& vcom, char* out, const size_t capacity) {
   }
 }
 
-void applySettings() { DiagnosticsLog::apply(configFromSettings()); }
+void applySettings() {
+  DiagnosticsLog::apply(configFromSettings());
+  Trace::applySettings();
+}
 
 void settingChanged(uint8_t CrossPointSettings::* field) {
-  if (field == &CrossPointSettings::diagLogEnabled || field == &CrossPointSettings::diagAnonymize) {
+  if (field == &CrossPointSettings::diagLogEnabled || field == &CrossPointSettings::diagAnonymize ||
+      field == &CrossPointSettings::diagTrace || field == &CrossPointSettings::diagTraceMinutes) {
     applySettings();
   }
 }
@@ -352,10 +358,14 @@ void recordStart(const char* wakeRoute) {
 void recordSleep() {
   LOG_INF("DIAG", "Sleep after %lu s", static_cast<unsigned long>(millis() / 1000));
   recordPower(BatteryDiagnosticLog::Event::Sleep, nullptr);
+  Trace::beforeSleep();
   DiagnosticsLog::flush();
 }
 
-void service() { DiagnosticsLog::service(); }
+void service() {
+  DiagnosticsLog::service();
+  Trace::service();
+}
 
 const char* resetReasonName(const uint8_t reason) {
   static constexpr const char* NAMES[] = {"UNKNOWN",  "POWERON", "EXT",        "SW",        "PANIC", "INT_WDT",
@@ -734,8 +744,10 @@ ExportResult exportBundle() {
   w.line("OrbitInk diagnostics (anonymized)");
   // Oldest journal first, so the lines read in the order they were written. Every line goes
   // through the anonymizer again, journal anonymization on or off.
-  for (const char* path : {REPORT_PATH, DiagnosticsLog::LOG_PATH_2, DiagnosticsLog::LOG_PATH_1,
-                           DiagnosticsLog::LOG_PATH, POWER_PATH_1, POWER_PATH, BENCH_PATH}) {
+  TraceLog::flush();
+  for (const char* path :
+       {REPORT_PATH, DiagnosticsLog::LOG_PATH_2, DiagnosticsLog::LOG_PATH_1, DiagnosticsLog::LOG_PATH, POWER_PATH_1,
+        POWER_PATH, BENCH_PATH, TraceLog::PATH_1, TraceLog::PATH}) {
     w.line("");
     w.line("===== %s =====", path);
     w.tail(path, SIZE_MAX, tailBuffer, TAIL_BYTES);
@@ -757,6 +769,7 @@ ExportResult exportBundle() {
 
 bool clearAll() {
   bool ok = DiagnosticsLog::clearFiles();
+  if (!TraceLog::clearFiles()) ok = false;
   for (const char* path :
        {POWER_PATH, POWER_PATH_1, BENCH_PATH, REPORT_PATH, REPORT_TMP_PATH, BUNDLE_PATH, BUNDLE_TMP_PATH}) {
     if (Storage.exists(path) && !Storage.remove(path)) ok = false;

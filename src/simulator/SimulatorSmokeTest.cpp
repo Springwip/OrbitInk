@@ -21,6 +21,7 @@
 #include <ScalableBuiltins.h>
 #include <SdCardFont.h>
 #include <SupportInfo.h>
+#include <TraceLog.h>
 #include <Utf8.h>
 #include <WiFi.h>
 #include <builtinFonts/bitter_12_regular.h>
@@ -132,6 +133,7 @@
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
+#include "diagnostics/Trace.h"
 #include "simulator/SimulatorHomeKeyInput.h"
 #include "sync/BookSyncFile.h"
 #include "sync/SyncIds.h"
@@ -3206,6 +3208,9 @@ class SimulatorSmokeTest {
   SmokeStep inputCompletionStep = SmokeStep::Done;
   unsigned frontlightLayoutPass = 0;
   unsigned supportPhase = 0;
+  unsigned tracePhase = 0;
+  unsigned traceWaitTicks = 0;
+  size_t traceSizeAfterOff = 0;
   std::string priorSupportExport;
   unsigned filenameFontPhase = 0;
   unsigned filenameFontErrorPhase = 0;
@@ -7955,6 +7960,123 @@ class SimulatorSmokeTest {
     }
   }
 
+  // Diagnostics detailed trace (beta.3 n° 18): one line per touch, button and screen, a frame
+  // line with the time since the input, nothing private, the file rotation, the automatic
+  // switch-off after the chosen duration, and nothing written once it is off.
+  std::string readTraceFile(const char* path) {
+    auto file = Storage.open(path, O_RDONLY);
+    if (!file) return {};
+    std::string text(static_cast<size_t>(file.size()), '\0');
+    const int read = file.read(reinterpret_cast<uint8_t*>(&text[0]), text.size());
+    file.close();
+    text.resize(read > 0 ? static_cast<size_t>(read) : 0);
+    return text;
+  }
+
+  void tickDetailedTrace() {
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
+    }
+    inputScript.clear();
+    scriptIndex = 0;
+    static constexpr const char* kSentinel = "PRIVATE_TRACE_SENTINEL";
+    switch (tracePhase) {
+      case 0: {
+        if (!mappedInputManager.hasTouchHardware()) fail("Detailed trace smoke needs a touch profile");
+        if (!activityManager.isCurrentActivityNamed("Home")) {
+          if (++traceWaitTicks > 600) fail("Home did not open");
+          return;
+        }
+        if (Trace::active()) fail("Detailed trace is on by default");
+        TraceLog::clearFiles();
+        {
+          RenderLock lock;
+          std::strcpy(SETTINGS.deviceName, kSentinel);
+          std::strcpy(SETTINGS.opdsServerUrl, kSentinel);
+          std::strcpy(SETTINGS.opdsPassword, kSentinel);
+          SETTINGS.diagTrace = 1;
+          SETTINGS.diagTraceMinutes = 0;  // 15 min
+        }
+        Trace::applySettings();
+        if (!Trace::active()) fail("Detailed trace did not start");
+        const uint32_t left = Trace::remainingSeconds();
+        if (left < 14 * 60 || left > 15 * 60) fail("Detailed trace period is %lu s, not 15 min", (unsigned long)left);
+        const int x = renderer.getScreenWidth() / 2;
+        inputScript.push_back(touchDown(x, 8));  // status band: no action
+        inputScript.push_back(touchRelease(x, 8));
+        inputScript.push_back(render("Trace tap", 4));
+        ++tracePhase;
+        return;
+      }
+      case 1:
+        activityManager.simulatorCurrentActivity()->startActivityForResult(
+            std::make_unique<AboutActivity>(renderer, mappedInputManager), [](const ActivityResult&) {});
+        inputScript.push_back(render("Trace About", 6));
+        ++tracePhase;
+        return;
+      case 2:
+        if (!activityManager.isCurrentActivityNamed("About")) fail("About did not open");
+        addTap(MappedInputManager::Button::Back);
+        inputScript.push_back(render("Trace Back", 6));
+        ++tracePhase;
+        return;
+      case 3: {
+        if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not return Home");
+        if (!TraceLog::flush()) fail("Trace flush failed");
+        const std::string text = readTraceFile(TraceLog::PATH);
+        for (const char* expected : {"trace on for 15 min", "input touch ", "input tap ", "screen open About",
+                                     "frame About", "input back press", "input back release", "screen close About",
+                                     "screen open Home", "frame Home", " ms after back"}) {
+          if (text.find(expected) == std::string::npos) fail("Trace file lacks \"%s\":\n%s", expected, text.c_str());
+        }
+        if (text.find(kSentinel) != std::string::npos) fail("Trace file holds private settings text");
+        const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        if (book && *book && text.find(book) != std::string::npos) fail("Trace file holds a book path");
+        // Rotation: well past one file, the older half moves to trace.1.log and both stay bounded.
+        char line[128];
+        for (int i = 0; i < 6000; ++i) {
+          const int length = snprintf(line, sizeof(line), "[0] rotation filler %05d %s\n", i,
+                                      "................................................................");
+          TraceLog::push(line, static_cast<size_t>(length));
+          if (i % 20 == 0) TraceLog::flush();
+        }
+        TraceLog::flush();
+        auto current = Storage.open(TraceLog::PATH, O_RDONLY);
+        auto previous = Storage.open(TraceLog::PATH_1, O_RDONLY);
+        if (!current || !previous) fail("Trace rotation did not keep two files");
+        const uint32_t currentSize = current.size();
+        const uint32_t previousSize = previous.size();
+        current.close();
+        previous.close();
+        if (currentSize > TraceLog::FILE_BYTES || previousSize > TraceLog::FILE_BYTES)
+          fail("Trace files outgrew their limit (%lu, %lu)", (unsigned long)currentSize, (unsigned long)previousSize);
+        const TraceLog::Status status = TraceLog::status();
+        if (status.droppedLines != 0)
+          fail("Trace dropped %lu lines while flushed often", (unsigned long)status.droppedLines);
+        // Automatic switch-off once the period is over: the setting is saved off.
+        Trace::simulatorAdvance(15 * 60);
+        Trace::service();
+        if (Trace::active() || SETTINGS.diagTrace != 0) fail("Detailed trace did not switch itself off");
+        const std::string after = readTraceFile(TraceLog::PATH);
+        if (after.find("trace off (time is up)") == std::string::npos) fail("Trace file lacks the switch-off line");
+        const int x = renderer.getScreenWidth() / 2;
+        inputScript.push_back(touchDown(x, 8));
+        inputScript.push_back(touchRelease(x, 8));
+        inputScript.push_back(render("Trace tap after off", 4));
+        traceSizeAfterOff = after.size();
+        ++tracePhase;
+        return;
+      }
+      default: {
+        TraceLog::flush();
+        if (readTraceFile(TraceLog::PATH).size() != traceSizeAfterOff) fail("Trace still written after switch-off");
+        LOG_INF("SMOKE", "Simulator smoke test passed: detailed trace");
+        std::_Exit(0);
+      }
+    }
+  }
+
   // The frontlight time picker as users see it: OrbitInk chrome, the device's default
   // calibration, 24-hour clock (the default) then 12-hour clock. Each pass types an hour
   // on the keypad and returns minutes since midnight through OK.
@@ -9823,6 +9945,10 @@ class SimulatorSmokeTest {
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
       tickWifiListFocus();
+      return;
+    }
+    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DETAILED_TRACE")) {
+      tickDetailedTrace();
       return;
     }
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_PICKER")) {

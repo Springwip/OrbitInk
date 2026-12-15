@@ -280,6 +280,12 @@ jobs:
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-picker
 
+      - name: Run the detailed trace smoke test
+        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
+        # Diagnostics detailed trace: input, screen and frame lines, no private text, file
+        # rotation, automatic switch-off, nothing written once off.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --detailed-trace
+
       - name: Run the hyphenation pack smoke tests
         if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Install/remove reboots, then the signed online catalog against a local mock

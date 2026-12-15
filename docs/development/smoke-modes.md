@@ -10,7 +10,7 @@ and why the others do not run there. Status from a sweep of every mode on both s
 Both `ci.yml` (`eego-a4-simulator`) and `metalio.yml` (`metalio-4plus-simulator`) run the
 main smoke and these modes:
 
-- `release-notes`, `file-selection`, `time-picker`, `hyphenation`, `asset-downloads`
+- `release-notes`, `file-selection`, `time-picker`, `detailed-trace`, `hyphenation`, `asset-downloads`
   (the A4 also runs `asset-downloads --asset-empty-catalog`).
 - The "feature smoke modes" step: `sleep-screen-colors`, `custom-sleep-images`,
   `dictionary-hints`, `unicode-spaces`, `factory-flash`, `status-bar-lifecycle`,

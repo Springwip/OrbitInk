@@ -15,6 +15,7 @@
 #include "InputFocus.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
+#include "diagnostics/Trace.h"
 #ifdef SIMULATOR
 #include "simulator/SimulatorHomeKeyInput.h"
 #endif
@@ -142,6 +143,62 @@ void MappedInputManager::update() const {
   }
   if (!gpio.isPressed(HalGPIO::BTN_UP) && !gpio.wasReleased(HalGPIO::BTN_UP)) suppressPhysicalUpRelease = false;
   if (!gpio.isPressed(HalGPIO::BTN_DOWN) && !gpio.wasReleased(HalGPIO::BTN_DOWN)) suppressPhysicalDownRelease = false;
+  traceInputs();
+}
+
+void MappedInputManager::traceInputs() const {
+  if (!Trace::active()) return;
+  // Physical buttons, by the name of the key (not its mapped meaning).
+  static constexpr const char* kPhysical[] = {"back", "confirm", "left", "right", "up", "down", "power"};
+  for (uint8_t i = 0; i < sizeof(kPhysical) / sizeof(kPhysical[0]); ++i) {
+    if (gpio.wasPressed(i)) Trace::button(kPhysical[i], true);
+    if (gpio.wasReleased(i)) Trace::button(kPhysical[i], false);
+  }
+  // Only queries without side effects here: the activities still see every edge.
+  float nx = 0.0f;
+  float ny = 0.0f;
+  int x = 0;
+  int y = 0;
+#ifdef SIMULATOR
+  static constexpr const char* kLogical[] = {"back", "confirm", "left",      "right",       "up",
+                                             "down", "power",   "page back", "page forward"};
+  for (size_t i = 0; i < BUTTON_COUNT; ++i) {
+    if (simulatorPressed[i]) Trace::button(kLogical[i], true);
+    if (simulatorReleased[i]) Trace::button(kLogical[i], false);
+  }
+  if (simulatorTouch.pressedThisFrame) Trace::touchDown(simulatorTouch.startX, simulatorTouch.startY);
+  if (simulatorTouch.releasedThisFrame) {
+    constexpr int kTapReleaseSlopPx = 59;  // as wasScreenTapped()
+    if (std::abs(simulatorTouch.currentX - simulatorTouch.startX) > kTapReleaseSlopPx ||
+        std::abs(simulatorTouch.currentY - simulatorTouch.startY) > kTapReleaseSlopPx) {
+      Trace::swipe(simulatorTouch.startX, simulatorTouch.startY, simulatorTouch.currentX, simulatorTouch.currentY);
+    } else {
+      Trace::tap(simulatorTouch.startX, simulatorTouch.startY);
+    }
+  }
+#endif
+  if (!touchInputEnabled()) return;
+  if (gpio.wasTouchDown(nx, ny)) {
+    renderer.tapToLogical(nx, ny, x, y);
+    Trace::touchDown(x, y);
+  }
+  if (gpio.wasTouchTap(nx, ny)) {
+    renderer.tapToLogical(nx, ny, x, y);
+    Trace::tap(x, y);
+  }
+  if (gpio.wasTouchLongPress(nx, ny)) {
+    renderer.tapToLogical(nx, ny, x, y);
+    Trace::longPress(x, y);
+  }
+  float nx1 = 0.0f;
+  float ny1 = 0.0f;
+  if (gpio.wasSwipe(nx, ny, nx1, ny1)) {
+    int x1 = 0;
+    int y1 = 0;
+    renderer.tapToLogical(nx, ny, x, y);
+    renderer.tapToLogical(nx1, ny1, x1, y1);
+    Trace::swipe(x, y, x1, y1);
+  }
 }
 
 void MappedInputManager::suppressNextFrontRelease(const Button button) {

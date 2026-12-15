@@ -6,6 +6,7 @@
 #include <I18n.h>
 #include <LibraryBuilder.h>
 #include <SdCardFontSystem.h>
+#include <TraceLog.h>
 
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
@@ -44,8 +45,11 @@ void UsbDriveActivity::onEnter() {
   // stays off the card until the reboot that follows USB Drive.
   DiagnosticsLog::flush();
   DiagnosticsLog::setStoragePaused(true);
+  TraceLog::flush();
+  TraceLog::setStoragePaused(true);
   if (!Storage.beginUsbDrive()) {
     DiagnosticsLog::setStoragePaused(false);
+    TraceLog::setStoragePaused(false);
     LOG_ERR("USB", "Unable to start USB Drive");
     preparing = false;
     startFailed = true;

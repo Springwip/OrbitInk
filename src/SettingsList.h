@@ -641,11 +641,10 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // The count is this fork's: upstream's 112 common entries less its five two-finger and
 // eight Sync Server account entries and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
 // ones, the clock latch toggle and the release-candidate update toggle, less the Diagnostics journal level
-// and size (the journal keeps every line, 4 MB). Publisher Fonts is compiled only on
-// scalable-font builds; ten entries (nine two-finger and edge gestures, and Word Hold
-// Action) only for touch devices; the eight Sync Server account entries only with its
-// build switch; Two-tone Text AA only on the EEGO A4.
-// getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
+// and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration. Publisher Fonts is
+// compiled only on scalable-font builds; ten entries (nine two-finger and edge gestures, and Word Hold Action) only for
+// touch devices; the eight Sync Server account entries only with its build switch; Two-tone Text AA only on the EEGO
+// A4. getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
 inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
 inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
 #if FREEINK_DEVICE_EEGO_A4
@@ -654,7 +653,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    108 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
+    110 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -1206,12 +1205,14 @@ inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vecto
 
 inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(5);
+  settings.reserve(7);
   settings.push_back(SettingInfo::Action(StrId::STR_DIAG_CENTER, SettingAction::DiagnosticsCenter));
   settings.push_back(SettingInfo::Action(StrId::STR_SYNC_HISTORY, SettingAction::SyncHistory));
   settings.push_back(SettingInfo::Action(StrId::STR_SYNC_CHECK, SettingAction::SyncCheck));
   addSettingByKey(settings, allSettings, "diagLogEnabled");
   addSettingByKey(settings, allSettings, "diagAnonymize");
+  addSettingByKey(settings, allSettings, "diagTrace");
+  addSettingByKey(settings, allSettings, "diagTraceMinutes");
   return settings;
 }
 

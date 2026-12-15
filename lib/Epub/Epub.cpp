@@ -12,6 +12,7 @@
 #include <Memory.h>
 #include <MemoryBudget.h>
 #include <PngToBmpConverter.h>
+#include <TraceTiming.h>
 #include <Utf8.h>
 #include <ZipFile.h>
 #include <freertos/FreeRTOS.h>
@@ -1309,6 +1310,7 @@ bool generateGifBmp(const Epub& epub, const std::string& href, const std::string
 
 bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int readerFontId,
                             ImageToneProfile toneProfile) const {
+  trace::Span traceSpan(trace::Phase::Cover);
   if (!decryptor && !openProtection()) return false;
   // Already generated, return true
   if (Storage.exists(getCoverBmpPath(cropped, toneProfile).c_str())) {
@@ -1542,6 +1544,7 @@ bool Epub::ensureCachedCoverImage(const std::string& coverImageHref, std::string
 
 bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveContain, const GfxRenderer* renderer,
                                     const int readerFontId, const std::string* coverHrefOverride) const {
+  trace::Span traceSpan(trace::Phase::Cover);
   if (height <= 0) {
     LOG_DBG("EBP", "Using default thumb BMP height for requested dimensions: %dx%d", width, height);
   }

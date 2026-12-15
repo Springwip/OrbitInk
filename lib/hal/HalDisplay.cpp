@@ -1,6 +1,7 @@
 #include <HalDisplay.h>
 #include <HalGPIO.h>
 #include <Logging.h>
+#include <TraceTiming.h>
 #include <XteinkDetect.h>
 
 #include "HalSpiBus.h"
@@ -103,6 +104,7 @@ EInkDisplay::RefreshMode convertRefreshMode(HalDisplay::RefreshMode mode) {
 }
 
 void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
 
   einkDisplay.displayBuffer(convertRefreshMode(mode), turnOffScreen);
@@ -126,7 +128,10 @@ void HalDisplay::displayBufferAsync(HalDisplay::RefreshMode mode) {
   einkDisplay.displayBufferAsyncNoShadow(convertRefreshMode(mode));
 }
 
-void HalDisplay::waitRefreshComplete() { einkDisplay.waitRefreshComplete(); }
+void HalDisplay::waitRefreshComplete() {
+  trace::Span traceSpan(trace::Phase::Refresh);
+  einkDisplay.waitRefreshComplete();
+}
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 
@@ -137,11 +142,13 @@ HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMod
 bool HalDisplay::supportsAsyncGrayscaleBase() const { return grayscaleCapabilities().asyncBase; }
 
 bool HalDisplay::displayGrayscaleBase(GrayscaleMode mode, RefreshMode fallback, bool turnOffScreen) {
+  trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
   return einkDisplay.displayGrayscaleBase(mode, convertRefreshMode(fallback), turnOffScreen);
 }
 
 void HalDisplay::refreshDisplay(HalDisplay::RefreshMode mode, bool turnOffScreen) {
+  trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
 
   einkDisplay.refreshDisplay(convertRefreshMode(mode), turnOffScreen);
@@ -160,6 +167,7 @@ void HalDisplay::setOverlayFullTone(bool fullTone) { einkDisplay.setOverlayFullT
 
 bool HalDisplay::displayRetainedGrayscaleOverlay(uint16_t x, uint16_t y, uint16_t width, uint16_t height,
                                                  bool restore) {
+  trace::Span traceSpan(trace::Phase::Refresh);
   HalSpiBus::Lock spiLock;
   return retainedGrayscaleOverlayIfSupported(einkDisplay, x, y, width, height, restore);
 }

@@ -551,6 +551,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #endif
   uint8_t diagLogEnabled = ORBITINK_DIAG_LOG_DEFAULT;
   uint8_t diagAnonymize = 1;
+  // Detailed trace (src/diagnostics/Trace.h): off by default, switches itself off after
+  // Trace::DURATION_MINUTES[diagTraceMinutes] of awake time.
+  uint8_t diagTrace = 0;
+  uint8_t diagTraceMinutes = 1;
   // Set once an NTP sync succeeds. Used to skip re-syncing on every WiFi connect.
   // Resetting to 0 (e.g. via the web UI) forces a re-sync on next WiFi connect.
   uint8_t clockHasBeenSynced = 0;

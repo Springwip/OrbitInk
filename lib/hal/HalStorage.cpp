@@ -6,6 +6,7 @@
 #include <HalClock.h>
 #include <Logging.h>
 #include <SDCardManager.h>
+#include <TraceTiming.h>
 #include <esp_heap_caps.h>
 #if FREEINK_CAP_USB_MSC
 #include <UsbMassStorage.h>
@@ -136,6 +137,9 @@ class HalStorage::StorageLock {
   ~StorageLock() { xSemaphoreGive(HalStorage::getInstance().storageMutex); }
 
  private:
+  // Detailed trace: SD time, waiting for the card included. Declared first so it spans
+  // the whole lock. One relaxed load when the trace is off.
+  trace::Span traceSpan{trace::Phase::Sd};
   HalSpiBus::Lock spiLock;
 };
 

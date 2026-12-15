@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TraceTiming.h>
 #include <WiFi.h>
 #include <base64.h>
 #if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
@@ -769,6 +770,7 @@ HttpDownloader::DownloadError runGetDefault(const std::string& url, const std::s
 HttpDownloader::DownloadError runGet(const std::string& url, const std::string& username, const std::string& password,
                                      const std::string_view authorizationOrigin, Sink& sink, const size_t bufferSize,
                                      const HttpDownloader::Transport transport) {
+  trace::Span traceNetwork(trace::Phase::Network);
   HttpDownloader::lastHttpStatus = 0;
   HttpRedirectPolicy::Url credentialOrigin;
   const std::string_view credentialUrl = authorizationOrigin.empty() ? std::string_view(url) : authorizationOrigin;

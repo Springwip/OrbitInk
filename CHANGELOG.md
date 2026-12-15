@@ -9,6 +9,22 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 0.1.0-beta.3
+
+Work in progress on `develop`.
+
+#### Added
+
+- Diagnostics has a **Detailed Trace** (Settings > System > Diagnostics), off by default.
+  While it is on, the reader notes each touch and button, each screen and popup opened or
+  closed, and for each display how long it took after the touch or button, with where the
+  time went: the screen's opening, drawing, the e-ink refresh, the SD card, cover conversion
+  and the network. It goes to `/.crosspoint/diagnostics/trace.log` (two 512 KB files that
+  take turns) and to the USB serial port, and is part of the portal's **Download all
+  diagnostics**. It never notes book text, titles, file names, typed text or passwords. It
+  switches itself off after 30 minutes of use by default (15 minutes, 1 hour or 2 hours in
+  **Trace Stops After**).
+
 ### 0.1.0-beta.2 (2026-12-15)
 
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,

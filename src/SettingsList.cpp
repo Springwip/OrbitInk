@@ -327,6 +327,12 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                           StrId::STR_CAT_SYSTEM));
   add(SettingInfo::Toggle(StrId::STR_DIAG_ANONYMIZE, &CrossPointSettings::diagAnonymize, "diagAnonymize",
                           StrId::STR_CAT_SYSTEM));
+  // Detailed trace: taps, screens and where the time goes, switched off after the duration.
+  add(SettingInfo::Toggle(StrId::STR_DIAG_TRACE, &CrossPointSettings::diagTrace, "diagTrace", StrId::STR_CAT_SYSTEM));
+  add(SettingInfo::Enum(StrId::STR_DIAG_TRACE_DURATION, &CrossPointSettings::diagTraceMinutes,
+                        {StrId::STR_DIAG_TRACE_15_MIN, StrId::STR_DIAG_TRACE_30_MIN, StrId::STR_DIAG_TRACE_1_HOUR,
+                         StrId::STR_DIAG_TRACE_2_HOURS},
+                        "diagTraceMinutes", StrId::STR_CAT_SYSTEM));
 
   // Frontlight quick-panel state: persisted + web-exposed, category-less so
   // it stays off the Settings screen (edited from the swipe-down panel).

@@ -11,6 +11,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <TraceTiming.h>
 
 #include <algorithm>
 
@@ -37,6 +38,7 @@
 #include "browser/bookorbit/BookOrbitCatalogListCache.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
+#include "diagnostics/Trace.h"
 #include "home/AlertActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
@@ -537,9 +539,17 @@ void ActivityManager::renderTaskLoop() {
       // itself: an activity that can compose its frame in RAM skips the refresh.
       const bool backdropOnly = backdropRenderRequested;
       backdropRenderRequested = false;
-      if (!backdropOnly || !currentActivity->renderBackdropForOverlay(lock)) {
-        currentActivity->render(std::move(lock));
+      // Detailed trace: the render (panel waits included) is timed, then one frame line.
+      // The main loop may replace the activity once render() released the lock: copy its name.
+      char traceName[40] = "";
+      if (Trace::active()) snprintf(traceName, sizeof(traceName), "%s", currentActivity->name.c_str());
+      {
+        trace::Span traceRender(trace::Phase::Render);
+        if (!backdropOnly || !currentActivity->renderBackdropForOverlay(lock)) {
+          currentActivity->render(std::move(lock));
+        }
       }
+      Trace::frame(traceName);
 #if CROSSINK_PERF_TRACE
       // render() includes the panel waits of synchronous refreshes.
       const unsigned long perfNowMs = millis();
@@ -691,6 +701,7 @@ void ActivityManager::processPendingActivities() {
       } else {
         currentActivity = std::move(stackActivities.back());
         stackActivities.pop_back();
+        Trace::screen(currentActivity->name.c_str(), true);
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
 
@@ -971,6 +982,7 @@ void ActivityManager::exitActivity(const RenderLock& lock) {
   // Note: lock must be held by the caller
   if (currentActivity) {
     TouchRegistry::getInstance().clear();
+    Trace::screen(currentActivity->name.c_str(), false);
     currentActivity->onExit();
     currentActivity.reset();
   }
@@ -984,7 +996,11 @@ void ActivityManager::enterCurrentActivity() {
 #if CROSSINK_PERF_TRACE
   perfEnterStartedMs = millis();
 #endif
-  currentActivity->onEnter();
+  Trace::screen(currentActivity->name.c_str(), true);
+  {
+    trace::Span traceEnter(trace::Phase::Enter);
+    currentActivity->onEnter();
+  }
   RenderLock lock;
 #if CROSSINK_PERF_TRACE
   perfEnterMs = millis() - perfEnterStartedMs;

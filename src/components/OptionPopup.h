@@ -14,6 +14,7 @@
 #include "components/TouchActionButtons.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
+#include "diagnostics/Trace.h"
 #include "fontIds.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
@@ -166,7 +167,7 @@ class OptionPopup {
   // Retire a completed popup before starting memory-intensive work. Call only
   // after its selection callback returns, while holding the render lock.
   void clear() {
-    active = false;
+    setActive(false);
     borrowedLabels = {};
     std::vector<std::string>().swap(ownedStrings);
     std::vector<bool>().swap(disabledOptions);
@@ -194,7 +195,7 @@ class OptionPopup {
 
     const int count = static_cast<int>(labels().size());
     if (count <= 0) {
-      active = false;
+      setActive(false);
       return true;
     }
     int tx = 0;
@@ -528,6 +529,13 @@ class OptionPopup {
   }
 
   bool active = false;
+
+  // Detailed trace (Diagnostics): popups are screens of their own for the reader. Only the
+  // fixed word "popup" is written, never the title or the options.
+  void setActive(const bool value) {
+    if (value != active) Trace::screen("popup", value);
+    active = value;
+  }
   bool dismissOnOutsideTouchDown = false;
   bool confirmationMode = false;
   bool footerFocused = false;
@@ -576,7 +584,7 @@ class OptionPopup {
     focusManaged = false;
     focusShown = true;
     if (labels().empty()) {
-      active = false;
+      setActive(false);
       onSelectCallback = nullptr;
       selectedIndex = 0;
       return;
@@ -590,7 +598,7 @@ class OptionPopup {
     } else {
       selectedIndex = currentIndex;
     }
-    active = true;
+    setActive(true);
   }
 
   void prepareStandardShow() {
@@ -607,14 +615,14 @@ class OptionPopup {
   void activateSelection(MappedInputManager& input, const std::function<void()>& requestUpdate,
                          const bool suppressRelease) {
     if (isInert(selectedIndex)) return;
-    active = false;
+    setActive(false);
     suppressSelectionRelease(input, suppressRelease);
     if (onSelectCallback) onSelectCallback(selectedIndex);
     requestUpdate();
   }
 
   void confirm(MappedInputManager& input, const std::function<void()>& requestUpdate, const bool suppressRelease) {
-    active = false;
+    setActive(false);
     suppressSelectionRelease(input, suppressRelease);
     if (onSaveCallback) onSaveCallback();
     requestUpdate();
@@ -622,7 +630,7 @@ class OptionPopup {
 
   void save(MappedInputManager& input, const std::function<void()>& requestUpdate, const bool suppressRelease) {
     if (isDisabled(selectedIndex) || isInert(selectedIndex)) return;
-    active = false;
+    setActive(false);
     suppressSelectionRelease(input, suppressRelease);
     if (onSelectCallback) onSelectCallback(selectedIndex);
     const bool skipUpdate = skipPostSelectionUpdate_;
@@ -651,7 +659,7 @@ class OptionPopup {
   }
 
   void cancel(MappedInputManager& input, const std::function<void()>& requestUpdate, const bool suppressRelease) {
-    active = false;
+    setActive(false);
     if (suppressRelease) input.suppressNextBackRelease();
     if (onCancelCallback) onCancelCallback();
     requestUpdate();

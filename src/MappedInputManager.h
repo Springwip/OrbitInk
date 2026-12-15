@@ -220,6 +220,8 @@ class MappedInputManager {
 #endif
 
  private:
+  // Detailed trace (diagnostics/Trace.h): one line per touch and button edge of this frame.
+  void traceInputs() const;
   HalGPIO& gpio;
   const GfxRenderer& renderer;
   bool readerMode = false;
