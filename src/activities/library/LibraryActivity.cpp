@@ -2395,6 +2395,14 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
     screen.frame().hit(toUi(tile), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
   }
+  // The list view's scroll bar, same component, place and theme values (the list takes them
+  // from the theme too), counted in rows of two covers: it shows where the page sits in the
+  // whole shelf. Drawn only when the shelf overflows one page, like the list's.
+  const auto& theme = screen.theme();
+  const uint32_t totalRows = (static_cast<uint32_t>(rowCount()) + 1u) / 2u;
+  fui::drawListScrollIndicator(screen.frame().target(), screen.body(), totalRows, static_cast<uint32_t>(rows),
+                               static_cast<uint32_t>(gridPageStart / 2), theme.listScrollWidth, theme.listScrollSide,
+                               theme.listScrollInset);
 }
 
 void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {

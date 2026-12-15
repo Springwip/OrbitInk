@@ -35,6 +35,8 @@ Work in progress on `develop`.
   before, BookOrbit keeps the old "Crossink EEGO A4" progress row beside the new one: nothing
   is lost or counted twice, and the most recent position is the one used. Tip: name the
   reader in BookOrbit (Settings > KOReader > devices > Rename) to see one name everywhere.
+- **Scroll bar in the Library cover view.** Like the list view, the cover view now shows
+  a scroll bar on the right when the shelf has more than one page, with the same look.
 
 - **Metalio E-Ink 4 Plus, before its first start.** The SD card runs in 1-bit mode at
   20 MHz (4-bit writes failed on this model elsewhere), the shared I²C bus at 100 kHz, the
