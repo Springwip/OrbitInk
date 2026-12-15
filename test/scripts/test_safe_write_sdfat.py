@@ -18,6 +18,11 @@ test_storage_migration_sdfat.py tolerates).
 Two mutants prove the sweep sees the defects: removals through SdFat remove(), and FAT32
 without patch 0010 (truncate frees first). Each must fail at least one cut.
 
+PERF-1: HalStorage::removeDir (sdfat_safe::removeTree) is measured in sector reads against
+the per-path loops (SdFat remove() before SDF-2, removeFile in 8f3b743) for 50, 300 and 1,000
+files, with a bound; and run on folders holding the two entries of a cut rename (a mutant
+without its shared-chain sweep must fail).
+
 Usage: python3 test/scripts/test_safe_write_sdfat.py /path/to/unpatched/SdFat-2.3.1
 Needs c++, mkfs.fat, fsck.fat (dosfstools) and mkfs.exfat, fsck.exfat (exfatprogs).
 """
@@ -94,6 +99,67 @@ def main():
                   f"tolerated fsck findings: {tolerated}", flush=True)
         for kind, (clusters, size) in sorted(leaks.items()):
             print(f"{kind}: largest leak after a recovered cut = {clusters} cluster(s) ({size} bytes)", flush=True)
+
+        # PERF-1: removing a folder costs folder reads in proportion to its size (removeTree:
+        # one sweep for shared chains, files removed through the listing's handle), not to its
+        # size squared like removing each path (8f3b743, and SdFat remove() before it).
+        for files in (50, 300, 1000):
+            reads = {}
+            for way in ("plain", "perfile", "tree"):
+                image = work / "bench.img"
+                subprocess.run(["truncate", "-s", "0", str(image)], check=True)
+                subprocess.run(["truncate", "-s", "34M", str(image)], check=True)
+                subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", str(image)], check=True, capture_output=True)
+                result = subprocess.run([str(program), "removedir", str(image), str(files), way],
+                                        capture_output=True, text=True, check=True)
+                reads[way] = int(result.stdout.split()[0])
+                if way == "tree":
+                    assert MIGRATION.fsck_problems("fat32", image) == [], MIGRATION.fsck_problems("fat32", image)
+            assert reads["tree"] <= reads["plain"], reads
+            assert reads["tree"] <= 10 * files + 200, f"{files} files: {reads['tree']} sector reads"
+            print(f"PASS removeDir of {files} files (+{files // 10} in a subfolder): sector reads "
+                  f"SdFat remove {reads['plain']}, per-file safe remove {reads['perfile']}, "
+                  f"removeTree {reads['tree']}", flush=True)
+
+        # removeTree on a folder holding the two entries a cut rename leaves on one chain:
+        # the chain is freed once, the removal succeeds, then a large file is written. The
+        # mutant without the shared-chain sweep must fail.
+        mutant_header = work / "mutant-tree"
+        mutant_header.mkdir()
+        header = (ROOT / "lib/StorageMigration/SdFatSafeRemove.h").read_text()
+        sweep_line = "if (clusters[i] == clusters[i - 1]) clusters[shared++] = clusters[i];"
+        assert header.count(sweep_line) == 1, "SdFatSafeRemove.h changed: update the removeTree mutant"
+        (mutant_header / "SdFatSafeRemove.h").write_text(header.replace(sweep_line, "(void)0;"))
+        tree_mutant = MIGRATION.build(work / "mutant-tree-build", source, SOURCES, [mutant_header] + INCLUDES,
+                                      "safewrite")
+        for kind in ("fat32", "exfat"):
+            base, cut, after = work / "rename.img", work / "rename-cut.img", work / "rename-after.img"
+            found = 0
+            for n in range(200):
+                if kind == "fat32":
+                    subprocess.run(["truncate", "-s", "0", str(base)], check=True)
+                    subprocess.run(["truncate", "-s", "34M", str(base)], check=True)
+                    subprocess.run(["mkfs.fat", "-F", "32", "-s", "1", str(base)], check=True, capture_output=True)
+                else:
+                    subprocess.run(["truncate", "-s", "0", str(base)], check=True)
+                    subprocess.run(["truncate", "-s", "8M", str(base)], check=True)
+                    subprocess.run(["mkfs.exfat", str(base)], check=True, capture_output=True)
+                subprocess.run([str(program), "renamecut", str(base), str(cut), str(n)], check=True)
+                if subprocess.run([str(program), "shared", str(cut)]).returncode != 0:
+                    continue
+                found += 1
+                result = subprocess.run([str(program), "removetree", str(cut), str(after)], capture_output=True,
+                                        text=True)
+                assert result.returncode == 0, f"{kind}: removeTree on a cut rename (cut {n}): {result.stderr}"
+                problems = MIGRATION.fsck_problems(kind, after)
+                assert problems == [], f"{kind}: removeTree on a cut rename (cut {n}): fsck {problems}"
+                caught = subprocess.run([str(tree_mutant), "removetree", str(cut), str(after)],
+                                        capture_output=True, text=True).returncode != 0 or \
+                    MIGRATION.fsck_problems(kind, after) != []
+                assert caught, f"{kind}: removeTree without the shared-chain sweep passed (cut {n})"
+            assert found, f"{kind}: no cut left the two entries of a rename"
+            print(f"PASS {kind}: removeTree on {found} cut-rename state(s) frees the shared chain once "
+                  f"(mutant without the sweep caught)", flush=True)
 
         mutants = (("plain remove()", ["-DSAFE_WRITE_PLAIN_REMOVE=1"], None, ("fat32", "exfat")),
                    ("truncate without patch 0010", [], "0010-fatfile-truncate-entry-first.patch", ("fat32",)))

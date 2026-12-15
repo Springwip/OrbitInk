@@ -477,45 +477,9 @@ bool HalStorage::openFileForWrite(const char* moduleName, const String& path, Ha
   return openFileForWrite(moduleName, path.c_str(), file);
 }
 
-bool HalStorage::removeDir(const char* path) {
-  if (!path || path[0] == '\0') {
-    return false;
-  }
-
-  HalFile dir = open(path);
-  if (!dir || !dir.isDirectory()) {
-    dir.close();
-    return false;
-  }
-
-  char name[128];
-  for (HalFile entry = dir.openNextFile(); entry; entry = dir.openNextFile()) {
-    const bool isDirectory = entry.isDirectory();
-    const size_t nameLen = entry.getName(name, sizeof(name));
-
-    // SdFat cannot reopen or delete this path while its directory entry is open.
-    entry.close();
-    if (nameLen == 0) {
-      dir.close();
-      return false;
-    }
-
-    std::string entryPath(path);
-    if (entryPath.back() != '/') {
-      entryPath += '/';
-    }
-    entryPath += name;
-
-    const bool removed = isDirectory ? removeDir(entryPath.c_str()) : remove(entryPath.c_str());
-    if (!removed) {
-      dir.close();
-      return false;
-    }
-  }
-
-  dir.close();
-  return rmdir(path);
-}
+// One sweep of each folder for shared chains instead of one per file (remove() scans the
+// parent each time: n files cost n^2 folder reads, PERF-1); the lock is taken per step.
+bool HalStorage::removeDir(const char* path) { return sdfat_safe::removeTree<StorageLock>(SDCard, path); }
 
 // HalFile implementation
 // Allow doing file operations while ensuring thread safety via HalStorage's mutex.

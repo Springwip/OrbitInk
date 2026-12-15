@@ -23,7 +23,11 @@
 
 #include <FsLib/FsLib.h>
 
+#include <algorithm>
 #include <cstring>
+#include <memory>
+#include <new>
+#include <string>
 
 namespace sdfat_safe {
 
@@ -34,7 +38,10 @@ bool sharesFirstCluster(Volume& volume, const char* path, FsFile& entry) {
   const auto first = entry.firstCluster();
   if (first == 0) return false;
   const char* slash = strrchr(path, '/');
-  char parent[256];  // the card's paths stay well under 256 bytes (SdFat's own limit is 255)
+  // Path buffer on the stack (with the two FsFile handles, about 400 bytes): callers hold
+  // StorageLock on tasks of 4 KB stack or more, and heap churn on every remove is worse.
+  // The card's paths stay under 256 bytes (SdFat's own limit is 255).
+  char parent[256];
   if (!slash || slash == path) {
     strcpy(parent, "/");
   } else {
@@ -85,6 +92,105 @@ bool removeEmptyDir(Volume& volume, const char* path) {
   }
   if (sharesFirstCluster(volume, path, dir)) return dir.removeEntryOnly();
   return dir.removeEntryFirst();
+}
+
+// Same result as removing every file and folder under path, then path itself (an empty
+// folder). One sweep finds the first clusters that several entries of a folder share (a cut
+// rename); those entries lose only their entry until the last one, which frees the chain.
+// Every other file goes entry first, through the handle the listing opened. A folder of n
+// entries costs three reads of the folder (removing n paths costs n name lookups, each a
+// scan of the folder). If the cluster list cannot be allocated, each file falls back to
+// removeFile (slower, same result).
+//
+// Lock: a guard type constructed around every step (HalStorage::StorageLock on the device,
+// as the per-call locking of the HalFile loop this replaces), so other tasks still reach the
+// card between two entries of a long removal.
+struct NoLock {};
+template <class Lock = NoLock, class Volume>
+bool removeTree(Volume& volume, const char* path) {
+  if (!path || path[0] == '\0' || strcmp(path, "/") == 0) return false;
+  FsFile dir;
+  {
+    Lock lock;
+    dir = volume.open(path, O_RDONLY);
+  }
+  if (!dir || !dir.isDir()) {
+    dir.close();
+    return false;
+  }
+  FsFile entry;
+  size_t count = 0;
+  {
+    Lock lock;
+    while (entry.openNext(&dir, O_RDONLY)) {
+      if (!entry.isDir() && entry.firstCluster() != 0) count++;
+      entry.close();
+    }
+  }
+  // Runtime-sized (n x 4 bytes), released on return; nothrow so a full heap only slows the
+  // removal down. Plain new: this header also builds in the C++17 host cut tests.
+  std::unique_ptr<uint32_t[]> clusters(count ? new (std::nothrow) uint32_t[count] : nullptr);
+  size_t shared = 0;  // clusters[0..shared): one copy per extra entry on a shared chain
+  if (clusters) {
+    Lock lock;
+    size_t filled = 0;
+    dir.rewind();
+    while (filled < count && entry.openNext(&dir, O_RDONLY)) {
+      if (!entry.isDir() && entry.firstCluster() != 0) clusters[filled++] = entry.firstCluster();
+      entry.close();
+    }
+    std::sort(clusters.get(), clusters.get() + filled);
+    for (size_t i = 1; i < filled; i++) {
+      if (clusters[i] == clusters[i - 1]) clusters[shared++] = clusters[i];
+    }
+  }
+  {
+    Lock lock;
+    dir.rewind();
+  }
+  std::string child;
+  char name[128];  // as the HalFile loop this replaces; a longer name fails the removal
+  bool ok = true;
+  while (ok) {
+    {
+      Lock lock;
+      if (!entry.openNext(&dir, O_RDONLY)) break;
+      if (!entry.isDir() && (clusters || !count)) {
+        // Removed through the handle the listing opened: no lookup by name (a name lookup
+        // scans the folder, so n removals by path cost n^2 folder reads).
+        const uint32_t first = entry.firstCluster();
+        uint32_t* const end = clusters.get() + shared;
+        uint32_t* const hit = first && shared ? std::find(clusters.get(), end, first) : end;
+        if (hit != end) {
+          // Another entry here still uses this chain: erase this entry only.
+          *hit = *(end - 1);
+          shared--;
+          ok = entry.removeEntryOnly();
+        } else {
+          ok = entry.removeEntryFirst();
+        }
+        continue;
+      }
+      const bool isDir = entry.isDir();
+      const size_t length = entry.getName(name, sizeof(name));
+      entry.close();
+      if (length == 0) {  // SdFat yields "" for a name longer than the buffer
+        ok = false;
+        break;
+      }
+      child.assign(path);
+      if (child.back() != '/') child += '/';
+      child += name;
+      if (!isDir) {
+        ok = removeFile(volume, child.c_str());  // no cluster list: the slow, same-result way
+        continue;
+      }
+    }
+    ok = removeTree<Lock>(volume, child.c_str());  // takes the lock itself
+  }
+  Lock lock;
+  dir.close();
+  return ok && removeEmptyDir(volume, path);
 }
 
 }  // namespace sdfat_safe

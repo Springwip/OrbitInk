@@ -17,6 +17,13 @@
 //                                           version 3; checks that no file changed under
 //                                           another one, prints the listing
 //   SafeWriteCutTest list IMAGE             the listing (path, size, FNV-1a of content)
+//   SafeWriteCutTest removedir IMAGE N WAY  PERF-1: sector reads to remove a folder of N
+//                                           files (and a subfolder of N/10), WAY = plain
+//                                           (SdFat remove, before SDF-2), perfile (removeFile
+//                                           per file, 8f3b743) or tree (removeTree, now)
+//   SafeWriteCutTest renamecut IMAGE OUT N  /c/a.bin renamed to /c/b.bin, cut after N writes
+//   SafeWriteCutTest shared IMAGE           exit 0 when a.bin and b.bin share their chain
+//   SafeWriteCutTest removetree IMAGE OUT   removeTree("/c"), then a large file
 //
 // Mutants, built by the script to prove the test sees the defects SDF-2 removes:
 //   -DSAFE_WRITE_PLAIN_REMOVE=1  removals through SdFat remove() (clusters freed first)
@@ -40,6 +47,7 @@ class RamCard : public FsBlockDeviceInterface {
   std::vector<uint8_t> bytes;
   long budget = -1;  // sector writes left; -1 = no cut
   long writes = 0;
+  long reads = 0;
 
   bool load(const char* path) {
     FILE* file = fopen(path, "rb");
@@ -63,6 +71,7 @@ class RamCard : public FsBlockDeviceInterface {
   Sector_t sectorCount() override { return bytes.size() / 512; }
   bool readSector(Sector_t sector, uint8_t* dst) override {
     if (static_cast<size_t>(sector) >= bytes.size() / 512) return false;
+    reads++;
     memcpy(dst, bytes.data() + static_cast<size_t>(sector) * 512, 512);
     return true;
   }
@@ -289,6 +298,49 @@ int boot() {
   return 0;
 }
 
+// The HalFile loop HalStorage::removeDir ran before (per-entry remove, then rmdir).
+bool removeDirLoop(const std::string& path, bool safe) {
+  FsFile dir = gVolume->open(path.c_str(), O_RDONLY);
+  if (!dir || !dir.isDir()) return false;
+  FsFile entry;
+  char name[128];
+  while (entry.openNext(&dir, O_RDONLY)) {
+    const bool isDir = entry.isDir();
+    entry.getName(name, sizeof(name));
+    entry.close();
+    const std::string child = path + "/" + name;
+    const bool ok = isDir ? removeDirLoop(child, safe)
+                          : (safe ? sdfat_safe::removeFile(*gVolume, child.c_str()) : gVolume->remove(child.c_str()));
+    if (!ok) return false;
+  }
+  dir.close();
+  return safe ? sdfat_safe::removeEmptyDir(*gVolume, path.c_str()) : gVolume->rmdir(path.c_str());
+}
+
+int removeDirBench(RamCard& card, int files, const std::string& way) {
+  if (!gVolume->mkdir("/cache/sections", true)) return 2;
+  for (int i = 0; i < files; i++) {
+    char name[64];
+    snprintf(name, sizeof(name), "/cache/entry_%04d.bin", i);
+    if (!writeWhole(name, std::string(100, 'x'))) return 2;
+    if (i % 10 == 0) {
+      snprintf(name, sizeof(name), "/cache/sections/%04d.bin", i);
+      if (!writeWhole(name, std::string(100, 'y'))) return 2;
+    }
+  }
+  card.reads = 0;
+  card.writes = 0;
+  const bool ok = way == "tree"    ? sdfat_safe::removeTree(*gVolume, "/cache")
+                  : way == "plain" ? removeDirLoop("/cache", false)
+                                   : removeDirLoop("/cache", true);
+  if (!ok || gVolume->exists("/cache")) {
+    fprintf(stderr, "removal failed\n");
+    return 1;
+  }
+  printf("%ld %ld\n", card.reads, card.writes);
+  return 0;
+}
+
 int usage() {
   fprintf(stderr, "usage: see the header of SafeWriteCutTest.cpp\n");
   return 2;
@@ -334,6 +386,35 @@ int main(int argc, char** argv) {
     card.budget = atol(argv[4]);
     saveAll(2);
     return card.save(argv[3]) ? 0 : 1;
+  }
+  if (mode == "removedir" && argc == 5) {
+    const int result = removeDirBench(card, atoi(argv[3]), argv[4]);
+    return card.save(argv[2]) && result == 0 ? 0 : 1;
+  }
+  if (mode == "renamecut" && argc == 5) {
+    bool ok = volume.mkdir("/c", false) && writeWhole("/c/a.bin", content("/c/a.bin", 1, 3000));
+    // Enough entries that the new name lands in another directory sector than the old one
+    // (in one sector, both entries reach the card in a single write: no cut between them).
+    for (int i = 0; ok && i < 40; i++) {
+      char name[32];
+      snprintf(name, sizeof(name), "/c/other%02d.bin", i);
+      ok = writeWhole(name, content(name, 1, 700));
+    }
+    if (!ok) return 2;
+    card.budget = atol(argv[4]);
+    volume.rename("/c/a.bin", "/c/b.bin");
+    return card.save(argv[3]) ? 0 : 1;
+  }
+  if (mode == "shared") {
+    FsFile a = volume.open("/c/a.bin", O_RDONLY);
+    FsFile b = volume.open("/c/b.bin", O_RDONLY);
+    return a && b && a.firstCluster() != 0 && a.firstCluster() == b.firstCluster() ? 0 : 1;
+  }
+  if (mode == "removetree" && argc == 4) {
+    const bool removed = sdfat_safe::removeTree(volume, "/c") && !volume.exists("/c");
+    const bool filled = writeWhole(FILLER, content(FILLER, 1, 40000));
+    if (!removed) fprintf(stderr, "removeTree failed\n");
+    return card.save(argv[3]) && removed && filled ? 0 : 1;
   }
   if (mode == "boot" && argc == 4) {
     const int result = boot();

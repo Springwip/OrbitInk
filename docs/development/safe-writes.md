@@ -24,10 +24,11 @@ it from lookups by name.
 
 ## What the firmware does now
 
-- `HalStorage::remove()` and `rmdir()` (so also `removeDir()`) go through
+- `HalStorage::remove()`, `rmdir()` and `removeDir()` go through
   `lib/StorageMigration/SdFatSafeRemove.h`: the entry is erased first, then the clusters
   freed (`removeEntryFirst`, SdFat patches 0004-0008). When another entry of the same folder
   starts at the same cluster (a cut rename), only the entry is erased (`removeEntryOnly`).
+  `remove()` scans the file's folder for that; `removeDir()` scans each folder once.
 - SdFat patch 0010 (FAT) and 0007 (exFAT): `open(O_TRUNC)` and `truncate()` to 0 write the
   emptied entry before freeing the chain.
 - SdFat patch 0009 (exFAT): `rename()` creates the new set already filled; every file entry
@@ -37,6 +38,19 @@ it from lookups by name.
 
 A cut can now only leak clusters (lost free space), which a card check on a computer gives
 back. Restart the reader before checking the card: its recovery finishes interrupted saves.
+
+How much a cut leaks (FSCK-1-b): at most the chain of the one file being removed or emptied
+when the power went, because its entry is already gone and its clusters not yet marked free.
+Most cuts leak nothing or one cluster; the largest measured leaks are the 5,000-byte stale
+temporary file of the safe-write test (10 clusters of 512 bytes) and the 3,000-byte foreign
+journal of the migration test (6 clusters). On a card with 32 KB clusters, a small settings
+or progress file is one cluster.
+
+`HalStorage::removeDir()` (`sdfat_safe::removeTree`) sweeps each folder once for shared chains
+and removes files through the handle the listing opened, with no lookup by name: removing a
+folder of n files reads the folder a few times instead of n times (1,000 files on the test
+image: 7,517 sector reads, against 116,079 with SdFat `remove()` per path before SDF-2 and
+318,846 with a safe removal per path).
 
 ## Inventory of the write paths
 
@@ -80,7 +94,9 @@ fixes above cover them without per-caller changes:
   temporary, removals through `SdFatSafeRemove.h`) on the real patched SdFat over FAT32 and
   exFAT images, cut after every sector write; the next boot recovers, writes a large file that
   takes the free clusters and saves again: no file may change under another, `fsck` may only
-  report leaked clusters. Mutants (plain `remove()`, FAT32 without patch 0010) must fail.
+  report leaked clusters. Mutants (plain `remove()`, FAT32 without patch 0010) must fail. It
+  also bounds the sector reads of `removeDir()` (50, 300 and 1,000 files) and runs it on the
+  two entries of a cut rename (a mutant without the shared-chain sweep must fail).
 - `test/scripts/test_storage_migration_sdfat.py`: the same sweep for the data-folder move.
 - `test/scripts/test_sdfat_lookup_corpus.py`: folder reading identical before and after the
   patches on a varied corpus (with a 20-volume series), and ALIAS-1 with `millis()` frozen.

@@ -57,8 +57,9 @@ def load_patcher():
 
 
 def build(work, source, sources=None, includes=(), name="cuttest", flags=(), without=None):
-    """The patched SdFat with the cut test (or `sources`), built for the host. `without`: an
-    SdFat patch taken back out after the others (mutant builds of test_safe_write_sdfat.py)."""
+    """The patched SdFat with the cut test (or `sources`), built for the host. `includes` come
+    first (a mutant header can stand in for a real one). `without`: an SdFat patch taken back
+    out after the others (mutant builds of test_safe_write_sdfat.py)."""
     work.mkdir(parents=True, exist_ok=True)
     project = work / "project"
     shutil.copytree(ROOT / "scripts/sdfat_patches", project / "scripts/sdfat_patches")
@@ -88,8 +89,8 @@ def build(work, source, sources=None, includes=(), name="cuttest", flags=(), wit
     subprocess.run(["c++", "-std=c++17", "-O1", "-include", str(stubs / "HostPrelude.h"),
                     "-DENABLE_ARDUINO_FEATURES=0", "-DENABLE_ARDUINO_SERIAL=0", "-DENABLE_ARDUINO_STRING=0",
                     "-DUSE_BLOCK_DEVICE_INTERFACE=1", "-DUSE_SEPARATE_FAT_CACHE=1", "-I" + str(stubs),
-                    "-I" + str(src), "-I" + str(ROOT / "lib/StorageMigration"),
-                    "-I" + str(ROOT / "lib/StoragePaths"), *("-I" + str(folder) for folder in includes), *flags,
+                    "-I" + str(src), *("-I" + str(folder) for folder in includes),
+                    "-I" + str(ROOT / "lib/StorageMigration"), "-I" + str(ROOT / "lib/StoragePaths"), *flags,
                     *map(str, sources), "-o", str(program)], check=True)
     return program
 

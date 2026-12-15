@@ -73,6 +73,10 @@ Work in progress on `develop`.
   leave an empty copy that a later start took for the previous version, or hide a file so
   that it could no longer be saved; both are fixed. Moving many books of a series into one
   folder at once can no longer fail to find a free short name.
+- **Clearing the cache of a big book is fast again.** The safe delete above checked every
+  file against the whole folder, so emptying a folder of a thousand files read the card
+  more than 300,000 times. A folder is now emptied in one pass (about 7,500 reads for a
+  thousand files, fewer than before the safe delete).
 
 ### 0.1.0-beta.2 (2026-12-15)
 
