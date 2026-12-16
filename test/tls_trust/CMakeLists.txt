@@ -119,3 +119,16 @@ target_compile_definitions(SecureClientDeviceTest PRIVATE FREEINK_NET_WOLFSSL=1
                            TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 target_link_libraries(SecureClientDeviceTest PRIVATE device_wolfssl GTest::gtest_main)
 gtest_discover_tests(SecureClientDeviceTest TEST_PREFIX "device.")
+
+# The same SecureClient against the system wolfSSL (5.9 on the CI runner, 5.6 on Ubuntu 24.04):
+# compiles the branches the device's 5.7.2 leaves out, such as check_ip_address for a host
+# given as an IP address on releases after 5.7.2.
+add_executable(SecureClientHostTest SecureClientTest.cpp ${SECURE_NET_TREE}/libs/network/SecureNet/src/SecureClient.cpp
+                                    ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
+target_include_directories(SecureClientHostTest BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/secure_client_stubs
+                           ${SECURE_NET_TREE}/libs/network/SecureNet/include ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(SecureClientHostTest PRIVATE FREEINK_NET_WOLFSSL=1 SECURE_CLIENT_TEST_SYSTEM_WOLFSSL=1
+                           TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+target_compile_options(SecureClientHostTest PRIVATE -include wolfssl/options.h)
+target_link_libraries(SecureClientHostTest PRIVATE PkgConfig::WOLFSSL GTest::gtest_main)
+gtest_discover_tests(SecureClientHostTest TEST_PREFIX "host.")

@@ -516,6 +516,26 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("screenshots from the panel pixels")
 
+    # 13. Extra trusted roots for the simulator's SecureNet client only (beta.3 PLG-1): the
+    #     OpenSSL SecureClient also trusts the PEM file named by ORBITINK_SIM_TRUSTED_ROOTS, as
+    #     the device trusts the roots of /.orbitink/certs/. SSL_CERT_FILE cannot stand in for
+    #     it: curl (the simulator's HTTPClient and verified downloads) reads it too, and tests
+    #     need curl to keep refusing a certificate that only SecureNet was told to trust.
+    if patch(src / "SecureClient.cpp", "ORBITINK_SIM_TRUSTED_ROOTS", lambda t: replace_all(t, (
+            ("#include <csignal>\n", "#include <csignal>\n#include <cstdlib>\n"),
+            ("    } else if (SSL_CTX_set_default_verify_paths(ctx) != 1) {\n      stop();\n      return 0;\n    }\n",
+             "    } else if (SSL_CTX_set_default_verify_paths(ctx) != 1) {\n      stop();\n      return 0;\n"
+             "    } else if (const char *extraRoots = std::getenv(\"ORBITINK_SIM_TRUSTED_ROOTS\")) {\n"
+             "      if (*extraRoots &&\n"
+             "          SSL_CTX_load_verify_locations(ctx, extraRoots, nullptr) != 1) {\n"
+             "        ERR_clear_error();\n"
+             "        stop();\n"
+             "        return 0;\n"
+             "      }\n"
+             "    }\n"),
+    ))):
+        changed.append("SecureNet extra roots (ORBITINK_SIM_TRUSTED_ROOTS)")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:

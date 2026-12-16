@@ -237,6 +237,11 @@ TEST_F(SecureClientTrust, SkipsVerificationOnlyWhenAskedToBeInsecure) {
 }
 
 // --- Memory (beta.3 TLS-6) --------------------------------------------------------------
+#ifndef SECURE_CLIENT_TEST_SYSTEM_WOLFSSL
+// Measured on the device's wolfSSL only: the system library (SecureClientHostTest) frees some
+// blocks, such as the random generator's in wc_FreeRng, with free() instead of its allocator
+// hooks, so counting hooks swapped in for one connect() would free foreign blocks.
+
 // Peak of wolfSSL's heap during one connect(), counted through wolfSSL's allocator hooks.
 // The host is 64-bit: pointers and size fields are twice the device's, so these figures are
 // an upper bound of the device's; they say how the trust scales, not the exact device peak.
@@ -330,5 +335,6 @@ TEST_F(SecureClientTrust, MeasuresTheMemoryOfTheTrustInAConnection) {
   // to a connection on this host, so well under that on the 32-bit device.
   EXPECT_LE(perRoot * tls_trust::kMaxExtraRoots, 48u * 1024u);
 }
+#endif  // SECURE_CLIENT_TEST_SYSTEM_WOLFSSL
 
 }  // namespace

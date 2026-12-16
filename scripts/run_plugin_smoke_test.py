@@ -197,8 +197,10 @@ def main():
             # The reader verifies server certificates (beta.3 n° 2): the simulator's SecureNet
             # client (OpenSSL) trusts the fixture's self-signed certificate, as a root copied to
             # /.orbitink/certs/ would be on the device. The verified downloader (curl, like the
-            # device's esp_http_client with the bundle only) must still refuse it.
-            'SSL_CERT_FILE': str(cert)}
+            # device's esp_http_client with the bundle only) must still refuse it, so the root
+            # goes through a variable only SecureNet reads (patch_simulator_package.py step 13):
+            # SSL_CERT_FILE would reach curl as well on some hosts (PLG-1).
+            'ORBITINK_SIM_TRUSTED_ROOTS': str(cert)}
         log = args.output / 'plugin-smoke.log'
         with log.open('w') as output:
             process = subprocess.Popen([str(ROOT / '.pio/build' / args.env / 'program')], cwd=work, env=env,
