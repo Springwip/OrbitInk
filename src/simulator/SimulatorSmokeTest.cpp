@@ -2714,7 +2714,8 @@ struct ScreenCalibrationSmokeTest {
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
     for (const auto& insets :
-         {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}}}) {
+         {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}},
+          HalScreenCalibration::defaults(), ScreenInsets{{{32, 32, 32, 32}}}}) {
       renderer.setViewableInsets(insets);
       for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
                                  CrossPointSettings::BOOKORBIT}) {
@@ -2764,9 +2765,14 @@ struct ScreenCalibrationSmokeTest {
             GUI.drawHeader(renderer, header, "");
             const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
             const int gutterExpected = header.y + expected - UITheme::getHeaderRect(renderer, 0).y;
-            // Only button devices have a top hint gutter that pushes the header down.
-            const bool gutter = !mappedInputManager.hasTouchHardware() && UITheme::getTopStatusBarInset(renderer) >= 0;
-            if (actual != gutterExpected || (gutter && actual < header.y)) {
+            // Button devices: a top hint gutter pushes the header down and the bar keeps
+            // to the header's own row. Touch devices have no gutter: the bar sits exactly
+            // its inset above the header (measured 16/12: header 16, bar 10 at the A4
+            // default, the same inside the viewport at 32 px).
+            const int inset = UITheme::getTopStatusBarInset(renderer);
+            const bool rowOk = mappedInputManager.hasTouchHardware() ? inset < 0 || actual == header.y - inset
+                                                                     : inset < 0 || actual >= header.y;
+            if (actual != gutterExpected || !rowOk) {
               LOG_ERR("SMOKE", "Status bar origin below hint gutter: %d, expected %d (header %d)", actual,
                       gutterExpected, header.y);
               valid = false;

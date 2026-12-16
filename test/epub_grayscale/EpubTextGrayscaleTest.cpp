@@ -1398,6 +1398,41 @@ TEST(RendererViewportTest, DrawingMatchesDesignLayoutShiftedIntoViewport) {
   }
 }
 
+TEST(RendererViewportTest, PixelsBeyondTheLogicalScreenNeverReachTheHiddenBorder) {
+  HalDisplay panel(800, 480);
+  GfxRenderer renderer(panel);
+  renderer.begin();
+  renderer.setDesignInsets(viewportInsets(9, 3, 3, 3));
+  renderer.setViewableInsets(viewportInsets(32, 32, 32, 32));
+  for (const auto orientation : kViewportOrientations) {
+    SCOPED_TRACE(orientation);
+    renderer.setOrientation(orientation);
+    const int w = renderer.getScreenWidth();
+    const int h = renderer.getScreenHeight();
+    renderer.clearScreen();
+    // Just outside each logical edge: inside the panel, in the hidden border.
+    for (int i = 0; i < std::max(w, h); i += 7) {
+      renderer.drawPixel(-1, i % h);
+      renderer.drawPixel(w, i % h);
+      renderer.drawPixel(i % w, -1);
+      renderer.drawPixel(i % w, h);
+      renderer.drawPixel(-20, i % h);
+      renderer.drawPixel(i % w, h + 20);
+    }
+    EXPECT_EQ(blackBox(panel).x1, -1) << "ink in the hidden border";
+    EXPECT_FALSE(renderer.isPixelBlack(-1, 0));
+    EXPECT_FALSE(renderer.isPixelBlack(w, h - 1));
+    // The panel pixel there is black, yet the logical screen does not own it.
+    renderer.fillRect(0, 0, w, h);
+    renderer.setFullPanel(true);
+    renderer.fillRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+    renderer.setFullPanel(false);
+    EXPECT_FALSE(renderer.isPixelBlack(-1, 0));
+    EXPECT_FALSE(renderer.hasBlackPixels(-10, -10, 10, 10));
+    EXPECT_TRUE(renderer.hasBlackPixels(-10, -10, 11, 11));
+  }
+}
+
 TEST(RendererViewportTest, RegionCopiesAndDirectWritesUseTheViewport) {
   const ScreenInsets design = viewportInsets(9, 3, 3, 3);
   HalDisplay panel(800, 480);
