@@ -1,6 +1,7 @@
 // TlsTrust (beta.3 n° 2): real wolfSSL handshakes in memory between a test server and a
-// client that has no root certificate but tls_trust::verifyCallback and a root bundle in
-// ESP-IDF's layout (fixtures/make_fixtures.py, under test/tls_trust).
+// client that starts with no root certificate, only tls_trust's learned anchors, its verify
+// callback and a root bundle in ESP-IDF's layout (fixtures/make_fixtures.py). The client
+// retries once after learning a bundle root, as SecureClient does on the device.
 #include <gtest/gtest.h>
 #include <wolfssl/ssl.h>
 
@@ -63,14 +64,16 @@ int send(WOLFSSL*, char* buffer, int size, void* context) {
   return size;
 }
 
-struct Result {
+struct Attempt {
   bool connected = false;
   int error = 0;
+  tls_trust::MissingRoot missing;
+  int anchors = 0;
 };
 
 // `chain` is the leaf, then any intermediates, as the server sends them. `extraRoot` is a
 // root loaded into the client's context, as one from the SD card would be.
-Result handshake(const std::vector<std::string>& chain, const std::string& host, const std::string& extraRoot = "") {
+Attempt attempt(const std::vector<std::string>& chain, const std::string& host, const std::string& extraRoot) {
   wolfSSL_Init();
   WOLFSSL_CTX* serverCtx = wolfSSL_CTX_new(wolfTLSv1_3_server_method());
   WOLFSSL_CTX* clientCtx = wolfSSL_CTX_new(wolfTLSv1_3_client_method());
@@ -82,7 +85,9 @@ Result handshake(const std::vector<std::string>& chain, const std::string& host,
             WOLFSSL_SUCCESS);
   EXPECT_EQ(wolfSSL_CTX_use_PrivateKey_buffer(serverCtx, key.data(), key.size(), WOLFSSL_FILETYPE_ASN1),
             WOLFSSL_SUCCESS);
+  Attempt result;
   wolfSSL_CTX_set_verify(clientCtx, WOLFSSL_VERIFY_PEER, tls_trust::verifyCallback);
+  result.anchors = tls_trust::loadLearnedAnchors(clientCtx);
   if (!extraRoot.empty()) {
     const auto root = fixture(extraRoot + ".der");
     EXPECT_EQ(wolfSSL_CTX_load_verify_buffer(clientCtx, root.data(), root.size(), WOLFSSL_FILETYPE_ASN1),
@@ -101,10 +106,10 @@ Result handshake(const std::vector<std::string>& chain, const std::string& host,
   wolfSSL_SetIOWriteCtx(server, &serverEnd);
   wolfSSL_SetIOReadCtx(client, &clientEnd);
   wolfSSL_SetIOWriteCtx(client, &clientEnd);
+  wolfSSL_SetCertCbCtx(client, &result.missing);
   wolfSSL_UseSNI(client, WOLFSSL_SNI_HOST_NAME, host.c_str(), static_cast<unsigned short>(host.size()));
   wolfSSL_check_domain_name(client, host.c_str());
 
-  Result result;
   bool serverDone = false;
   for (int round = 0; round < 20; ++round) {
     const int c = wolfSSL_connect(client);
@@ -129,49 +134,138 @@ Result handshake(const std::vector<std::string>& chain, const std::string& host,
   return result;
 }
 
+struct Result {
+  bool connected = false;
+  int attempts = 0;
+  int error = 0;
+};
+
+// One connection as SecureClient makes it: a second attempt only when the first one taught a
+// new bundle root.
+Result handshake(const std::vector<std::string>& chain, const std::string& host, const std::string& extraRoot = "") {
+  Result result;
+  for (int i = 0; i < 2; ++i) {
+    const Attempt one = attempt(chain, host, extraRoot);
+    ++result.attempts;
+    result.connected = one.connected;
+    result.error = one.error;
+    if (one.connected || !tls_trust::learn(one.missing)) break;
+  }
+  return result;
+}
+
 class TlsTrust : public ::testing::Test {
  protected:
   void SetUp() override {
     bundle = fixture("bundle.bin");
     tls_trust::setBundle({bundle.data(), bundle.size()});
+    tls_trust::forgetLearnedRoots();
   }
-  void TearDown() override { tls_trust::setBundle({}); }
+  void TearDown() override {
+    tls_trust::forgetLearnedRoots();
+    tls_trust::setBundle({});
+  }
   std::vector<uint8_t> bundle;
 };
 
 TEST_F(TlsTrust, FindsARootByItsExactSubjectName) {
   const auto root = fixture("rsa_root.der");
-  const uint8_t* issuer = nullptr;
-  size_t issuerLength = 0;
-  ASSERT_TRUE(tls_trust::certificateIssuer(root.data(), root.size(), &issuer, &issuerLength));
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(root.data(), root.size(), names));
   const uint8_t* key = nullptr;
   size_t keyLength = 0;
-  ASSERT_TRUE(tls_trust::findRoot(tls_trust::bundle(), issuer, issuerLength, &key, &keyLength));
+  ASSERT_TRUE(tls_trust::findRoot(tls_trust::bundle(), names.issuer, names.issuerLength, &key, &keyLength));
   EXPECT_EQ(keyLength, 294u);  // RSA 2048 SubjectPublicKeyInfo
-  std::vector<uint8_t> other(issuer, issuer + issuerLength);
+  std::vector<uint8_t> other(names.issuer, names.issuer + names.issuerLength);
   other.back() ^= 1;
   EXPECT_FALSE(tls_trust::findRoot(tls_trust::bundle(), other.data(), other.size(), &key, &keyLength));
-  EXPECT_FALSE(tls_trust::findRoot(tls_trust::bundle(), issuer, issuerLength - 1, &key, &keyLength));
+  EXPECT_FALSE(tls_trust::findRoot(tls_trust::bundle(), names.issuer, names.issuerLength - 1, &key, &keyLength));
 }
 
 TEST_F(TlsTrust, RejectsAMalformedBundle) {
   const auto root = fixture("rsa_root.der");
-  const uint8_t* issuer = nullptr;
-  size_t issuerLength = 0;
-  ASSERT_TRUE(tls_trust::certificateIssuer(root.data(), root.size(), &issuer, &issuerLength));
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(root.data(), root.size(), names));
   const uint8_t* key = nullptr;
   size_t keyLength = 0;
   for (const size_t cut : {size_t{0}, size_t{3}, size_t{9}, bundle.size() - 1}) {
-    EXPECT_FALSE(tls_trust::findRoot({bundle.data(), cut}, issuer, issuerLength, &key, &keyLength)) << cut;
+    EXPECT_FALSE(tls_trust::findRoot({bundle.data(), cut}, names.issuer, names.issuerLength, &key, &keyLength)) << cut;
   }
 }
 
-TEST_F(TlsTrust, AcceptsAChainUnderARsaBundleRoot) {
-  EXPECT_TRUE(handshake({"leaf_via_intermediate", "intermediate"}, "books.test").connected);
+TEST_F(TlsTrust, ReadsNamesAndTheAuthorityKeyId) {
+  const auto intermediate = fixture("odd_intermediate.der");
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(intermediate.data(), intermediate.size(), names));
+  ASSERT_EQ(names.authorityKeyIdLength, 20u);
+  for (size_t i = 0; i < 20; ++i) EXPECT_EQ(names.authorityKeyId[i], i + 1);
+  EXPECT_NE(names.subjectLength, names.issuerLength);
+  const auto plain = fixture("intermediate.der");
+  ASSERT_TRUE(tls_trust::readCertificateNames(plain.data(), plain.size(), names));
+  EXPECT_EQ(names.authorityKeyIdLength, 0u);
+  std::vector<uint8_t> cut(plain.begin(), plain.end() - 1);
+  EXPECT_FALSE(tls_trust::readCertificateNames(cut.data(), cut.size(), names));
+}
+
+// The anchor of a bundle root is a CA certificate wolfSSL accepts as a root, with the bundle's
+// Name and key.
+TEST_F(TlsTrust, BuildsAnAnchorWolfSslLoads) {
+  const auto root = fixture("rsa_root.der");
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(root.data(), root.size(), names));
+  const uint8_t* key = nullptr;
+  size_t keyLength = 0;
+  ASSERT_TRUE(tls_trust::findRoot(tls_trust::bundle(), names.subject, names.subjectLength, &key, &keyLength));
+  const uint8_t keyId[20] = {7};
+  const size_t size = tls_trust::buildAnchor(names.subject, names.subjectLength, key, keyLength, keyId, 20, nullptr, 0);
+  ASSERT_GT(size, keyLength + 2 * names.subjectLength);
+  std::vector<uint8_t> anchor(size);
+  EXPECT_EQ(
+      tls_trust::buildAnchor(names.subject, names.subjectLength, key, keyLength, keyId, 20, anchor.data(), size - 1),
+      size);  // too small: nothing written
+  EXPECT_EQ(anchor[0], 0);
+  ASSERT_EQ(tls_trust::buildAnchor(names.subject, names.subjectLength, key, keyLength, keyId, 20, anchor.data(), size),
+            size);
+  tls_trust::CertificateNames anchorNames;
+  ASSERT_TRUE(tls_trust::readCertificateNames(anchor.data(), anchor.size(), anchorNames));
+  EXPECT_EQ(std::vector<uint8_t>(anchorNames.subject, anchorNames.subject + anchorNames.subjectLength),
+            std::vector<uint8_t>(names.subject, names.subject + names.subjectLength));
+  WOLFSSL_CTX* ctx = wolfSSL_CTX_new(wolfTLSv1_3_client_method());
+  EXPECT_EQ(wolfSSL_CTX_load_verify_buffer(ctx, anchor.data(), static_cast<long>(size), WOLFSSL_FILETYPE_ASN1),
+            WOLFSSL_SUCCESS);
+  wolfSSL_CTX_free(ctx);
+  // A key that is neither RSA nor ECC.
+  std::vector<uint8_t> otherKey(key, key + keyLength);
+  otherKey[6] ^= 1;
+  EXPECT_EQ(tls_trust::buildAnchor(names.subject, names.subjectLength, otherKey.data(), otherKey.size(), nullptr, 0,
+                                   nullptr, 0),
+            0u);
+}
+
+TEST_F(TlsTrust, AcceptsAChainUnderARsaBundleRootAfterOneRetry) {
+  const Result first = handshake({"leaf_via_intermediate", "intermediate"}, "books.test");
+  EXPECT_TRUE(first.connected);
+  EXPECT_EQ(first.attempts, 2);
+  // The root is now known: no retry for the next connection.
+  const Result second = handshake({"leaf_via_intermediate", "intermediate"}, "books.test");
+  EXPECT_TRUE(second.connected);
+  EXPECT_EQ(second.attempts, 1);
 }
 
 TEST_F(TlsTrust, AcceptsALeafSignedDirectlyByAnEccBundleRoot) {
   EXPECT_TRUE(handshake({"leaf_from_ecc_root"}, "ecc.test").connected);
+}
+
+TEST_F(TlsTrust, KeepsLearnedRootsAcrossARestore) {
+  ASSERT_TRUE(handshake({"leaf_from_ecc_root"}, "ecc.test").connected);
+  tls_trust::LearnedRoot saved[tls_trust::kMaxLearned];
+  const size_t count = tls_trust::learnedRoots(saved, tls_trust::kMaxLearned);
+  ASSERT_EQ(count, 1u);
+  tls_trust::forgetLearnedRoots();
+  tls_trust::restoreLearnedRoots(saved, count);
+  const Result again = handshake({"leaf_from_ecc_root"}, "ecc.test");
+  EXPECT_TRUE(again.connected);
+  EXPECT_EQ(again.attempts, 1);
 }
 
 TEST_F(TlsTrust, RejectsAnotherHostName) {
@@ -185,11 +279,26 @@ TEST_F(TlsTrust, RejectsAnExpiredLeafOrIntermediate) {
 }
 
 TEST_F(TlsTrust, RejectsARootOutsideTheBundleUnlessLoadedFromTheCard) {
-  EXPECT_FALSE(handshake({"leaf_from_stray_root"}, "books.test").connected);
+  const Result outside = handshake({"leaf_from_stray_root"}, "books.test");
+  EXPECT_FALSE(outside.connected);
+  EXPECT_EQ(outside.attempts, 1);  // nothing to learn
   EXPECT_TRUE(handshake({"leaf_from_stray_root"}, "books.test", "stray_root").connected);
 }
 
+TEST_F(TlsTrust, AcceptsAnIntermediateUnderARootFromTheCard) {
+  EXPECT_FALSE(handshake({"leaf_via_stray_intermediate", "stray_intermediate"}, "books.test").connected);
+  EXPECT_TRUE(handshake({"leaf_via_stray_intermediate", "stray_intermediate"}, "books.test", "stray_root").connected);
+}
+
+TEST_F(TlsTrust, RejectsALeafThatOnlyNamesTheRealIntermediate) {
+  EXPECT_TRUE(handshake({"leaf_via_intermediate", "intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"forged_leaf", "intermediate"}, "books.test").connected);
+}
+
 TEST_F(TlsTrust, RejectsAnIntermediateThatOnlyNamesABundleRoot) {
+  const Result forged = handshake({"leaf_via_intermediate", "forged_intermediate"}, "books.test");
+  EXPECT_FALSE(forged.connected);
+  EXPECT_EQ(forged.attempts, 2);  // the root is learned, the signature still fails
   EXPECT_FALSE(handshake({"leaf_via_intermediate", "forged_intermediate"}, "books.test").connected);
 }
 
@@ -203,31 +312,62 @@ TEST_F(TlsTrust, RejectsACertificateIssuedByAServerCertificate) {
   EXPECT_FALSE(handshake({"signed_by_leaf", "leaf_via_intermediate", "intermediate"}, "evil.test").connected);
 }
 
-TEST_F(TlsTrust, ReadsTheCaFlagAndTheValidityPeriod) {
-  tls_trust::CertificateFields fields;
-  const auto intermediate = fixture("intermediate.der");
-  ASSERT_TRUE(tls_trust::readCertificate(intermediate.data(), intermediate.size(), fields));
-  EXPECT_TRUE(fields.isCa);
-  EXPECT_EQ(fields.notBefore, 20250101000000ULL);
-  EXPECT_EQ(fields.notAfter, 21250101000000ULL);
-  const auto leaf = fixture("leaf_via_intermediate.der");
-  ASSERT_TRUE(tls_trust::readCertificate(leaf.data(), leaf.size(), fields));
-  EXPECT_FALSE(fields.isCa);
-  const auto old = fixture("leaf_expired.der");
-  ASSERT_TRUE(tls_trust::readCertificate(old.data(), old.size(), fields));
-  EXPECT_EQ(fields.notAfter, 20010101000000ULL);
-  std::vector<uint8_t> cut(leaf.begin(), leaf.end() - 1);
-  EXPECT_FALSE(tls_trust::readCertificate(cut.data(), cut.size(), fields));
+// TLS-1 (meta-rapport 18): wolfSSL's own checks apply once the anchor is loaded.
+TEST_F(TlsTrust, RejectsAnIntermediateWithoutCertificateSigningUsage) {
+  EXPECT_FALSE(handshake({"leaf_via_no_certsign", "intermediate_no_certsign"}, "books.test").connected);
 }
 
-TEST_F(TlsTrust, ChainNeedsAKnownClock) {
-  const auto leaf = fixture("leaf_via_intermediate.der");
-  const auto intermediate = fixture("intermediate.der");
-  const tls_trust::ChainCertificate chain[] = {{leaf.data(), leaf.size()}, {intermediate.data(), intermediate.size()}};
-  EXPECT_TRUE(tls_trust::chainEndsAtBundleRoot(tls_trust::bundle(), chain, 2, 0, 20261216120000ULL));
-  EXPECT_FALSE(tls_trust::chainEndsAtBundleRoot(tls_trust::bundle(), chain, 2, 0, 0));
-  EXPECT_FALSE(tls_trust::chainEndsAtBundleRoot(tls_trust::bundle(), chain, 2, 0, 21260101000000ULL));
-  EXPECT_FALSE(tls_trust::chainEndsAtBundleRoot(tls_trust::bundle(), chain, 1, 0, 20261216120000ULL));
+TEST_F(TlsTrust, EnforcesTheIntermediatePathLength) {
+  EXPECT_TRUE(handshake({"leaf_via_sub1", "sub_intermediate1", "intermediate_pathlen1"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"leaf_via_sub0", "sub_intermediate0", "intermediate_pathlen0"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, RequiresServerAuthenticationWhenTheLeafNamesAnExtendedKeyUsage) {
+  EXPECT_TRUE(handshake({"leaf_server_auth", "intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"leaf_client_auth", "intermediate"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, RejectsAnIntermediateLimitedToCodeSigning) {
+  EXPECT_FALSE(handshake({"leaf_via_code_signing", "intermediate_code_signing"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, RejectsAnUnknownCriticalExtension) {
+  EXPECT_TRUE(handshake({"leaf_unknown_noncritical", "intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"leaf_unknown_critical", "intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"leaf_via_unknown_critical", "intermediate_unknown_critical"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, RefusesASha1Signature) {
+  EXPECT_FALSE(handshake({"leaf_sha1", "intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"leaf_via_sha1_intermediate", "intermediate_sha1"}, "books.test").connected);
+}
+
+// The trust comes from the bundle, not from the root's own signature.
+TEST_F(TlsTrust, AcceptsABundleRootSentSelfSignedWithSha1) {
+  EXPECT_TRUE(handshake({"leaf_from_ecc_root", "ecc_root_sha1"}, "ecc.test").connected);
+}
+
+TEST_F(TlsTrust, FindsARootByTheKeyIdentifierItsIntermediateNames) {
+  EXPECT_TRUE(handshake({"leaf_via_odd", "odd_intermediate"}, "odd.test").connected);
+  EXPECT_FALSE(handshake({"leaf_via_odd", "odd_intermediate_forged"}, "odd.test").connected);
+}
+
+TEST_F(TlsTrust, AcceptsABundleRootSentCrossSignedByAnUnknownRoot) {
+  EXPECT_TRUE(handshake({"leaf_via_intermediate", "intermediate", "rsa_root_cross_signed"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, RetriesAtMostOncePerRoot) {
+  for (int i = 0; i < 3; ++i) {
+    const Result forged = handshake({"leaf_via_intermediate", "forged_intermediate"}, "books.test");
+    EXPECT_FALSE(forged.connected);
+    EXPECT_EQ(forged.attempts, i == 0 ? 2 : 1) << i;
+  }
+  // A root whose anchor cannot be built keeps missing: one retry, then none.
+  for (int i = 0; i < 3; ++i) {
+    const Result broken = handshake({"leaf_from_broken_root"}, "books.test");
+    EXPECT_FALSE(broken.connected);
+    EXPECT_EQ(broken.attempts, i == 0 ? 2 : 1) << i;
+  }
 }
 
 }  // namespace

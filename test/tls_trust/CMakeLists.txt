@@ -11,8 +11,68 @@ if(NOT WOLFSSL_FOUND)
 endif()
 
 add_executable(TlsTrustTest TlsTrustTest.cpp ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
-target_include_directories(TlsTrustTest PRIVATE ${REPO_ROOT}/lib/TlsTrust)
+target_include_directories(TlsTrustTest PRIVATE ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
 target_compile_definitions(TlsTrustTest PRIVATE TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 target_compile_options(TlsTrustTest PRIVATE -include wolfssl/options.h)
 target_link_libraries(TlsTrustTest PRIVATE PkgConfig::WOLFSSL GTest::gtest_main)
 gtest_discover_tests(TlsTrustTest)
+
+# The same tests against wolfSSL as the firmware builds it: Arduino-wolfSSL 5.7.2 (the version
+# platformio.ini pins), its user_settings.h, the -D flags of platformio.ini's [base] section
+# and the overrides scripts/patch_wolfssl.py appends. Only WOLFSSL_CLIENT_EXAMPLE is left out:
+# it removes the server side, which the in-memory test server needs; client checks are the
+# same. A flag added to platformio.ini reaches this test without editing it.
+FetchContent_Declare(
+  arduino_wolfssl
+  GIT_REPOSITORY https://github.com/wolfSSL/Arduino-wolfSSL.git
+  GIT_TAG 9ecc5e79bdcbcf49402a5d967bc232b4c39c0076  # tag 5.7.2
+  GIT_SHALLOW FALSE
+)
+FetchContent_GetProperties(arduino_wolfssl)
+if(NOT arduino_wolfssl_POPULATED)
+  FetchContent_Populate(arduino_wolfssl)
+endif()
+set(DEVICE_WOLFSSL_SRC ${arduino_wolfssl_SOURCE_DIR}/src)
+
+file(READ ${REPO_ROOT}/platformio.ini PLATFORMIO_INI)
+string(REGEX MATCH "\\[base\\][^[]*" PLATFORMIO_BASE "${PLATFORMIO_INI}")
+string(REGEX MATCHALL "\n[ \t]+-D((WOLFSSL|HAVE|WC|NO)_[A-Za-z0-9_]+)" DEVICE_WOLFSSL_FLAGS "${PLATFORMIO_BASE}")
+set(DEVICE_WOLFSSL_DEFINES)
+foreach(flag ${DEVICE_WOLFSSL_FLAGS})
+  string(REGEX REPLACE "^[\n \t]+-D" "" define "${flag}")
+  if(NOT define STREQUAL "WOLFSSL_CLIENT_EXAMPLE")
+    list(APPEND DEVICE_WOLFSSL_DEFINES ${define})
+  endif()
+endforeach()
+if(NOT "WOLFSSL_USER_SETTINGS" IN_LIST DEVICE_WOLFSSL_DEFINES OR NOT "WOLFSSL_TLS13" IN_LIST DEVICE_WOLFSSL_DEFINES)
+  message(FATAL_ERROR "TlsTrustDeviceTest: could not read the wolfSSL flags of platformio.ini [base]")
+endif()
+
+# user_settings.h as scripts/patch_wolfssl.py leaves it.
+file(READ ${REPO_ROOT}/scripts/patch_wolfssl.py PATCH_WOLFSSL)
+string(FIND "${PATCH_WOLFSSL}" "OVERRIDES = f\"\"\"" OVERRIDES_AT)
+string(SUBSTRING "${PATCH_WOLFSSL}" ${OVERRIDES_AT} -1 DEVICE_WOLFSSL_OVERRIDES)
+string(LENGTH "OVERRIDES = f\"\"\"" OVERRIDES_HEADER)
+string(SUBSTRING "${DEVICE_WOLFSSL_OVERRIDES}" ${OVERRIDES_HEADER} -1 DEVICE_WOLFSSL_OVERRIDES)
+string(FIND "${DEVICE_WOLFSSL_OVERRIDES}" "\"\"\"" OVERRIDES_END)
+string(SUBSTRING "${DEVICE_WOLFSSL_OVERRIDES}" 0 ${OVERRIDES_END} DEVICE_WOLFSSL_OVERRIDES)
+string(REPLACE "{MARKER}" "/* overrides from scripts/patch_wolfssl.py */" DEVICE_WOLFSSL_OVERRIDES
+               "${DEVICE_WOLFSSL_OVERRIDES}")
+if(NOT DEVICE_WOLFSSL_OVERRIDES MATCHES "FP_MAX_BITS")
+  message(FATAL_ERROR "TlsTrustDeviceTest: could not read the overrides of scripts/patch_wolfssl.py")
+endif()
+file(READ ${DEVICE_WOLFSSL_SRC}/user_settings.h DEVICE_USER_SETTINGS)
+set(DEVICE_WOLFSSL_SETTINGS_DIR ${CMAKE_CURRENT_BINARY_DIR}/device_wolfssl)
+file(WRITE ${DEVICE_WOLFSSL_SETTINGS_DIR}/user_settings.h "${DEVICE_USER_SETTINGS}\n${DEVICE_WOLFSSL_OVERRIDES}\n")
+
+file(GLOB DEVICE_WOLFSSL_SOURCES ${DEVICE_WOLFSSL_SRC}/src/*.c ${DEVICE_WOLFSSL_SRC}/wolfcrypt/src/*.c)
+add_library(device_wolfssl STATIC ${DEVICE_WOLFSSL_SOURCES})
+target_include_directories(device_wolfssl BEFORE PUBLIC ${DEVICE_WOLFSSL_SETTINGS_DIR} ${DEVICE_WOLFSSL_SRC})
+target_compile_definitions(device_wolfssl PUBLIC ${DEVICE_WOLFSSL_DEFINES})
+target_compile_options(device_wolfssl PRIVATE -w)
+
+add_executable(TlsTrustDeviceTest TlsTrustTest.cpp ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
+target_include_directories(TlsTrustDeviceTest PRIVATE ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(TlsTrustDeviceTest PRIVATE TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+target_link_libraries(TlsTrustDeviceTest PRIVATE device_wolfssl GTest::gtest_main)
+gtest_discover_tests(TlsTrustDeviceTest TEST_PREFIX "device.")

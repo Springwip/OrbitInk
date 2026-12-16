@@ -1,17 +1,30 @@
 #include "TlsTrust.h"
 
+#include <Memory.h>
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/error-crypt.h>
 
 #include <cstring>
-#include <ctime>
 #include <initializer_list>
+#include <mutex>
+
+// Without them wolfSSL calls verifyCallback() only on errors (or, without the second one, on
+// the server's own certificate but not on intermediates), and the checks it adds are lost.
+#if !defined(WOLFSSL_ALWAYS_VERIFY_CB) || !defined(WOLFSSL_VERIFY_CB_ALL_CERTS)
+#if !defined(OPENSSL_EXTRA)  // OpenSSL-compatible builds call it for every certificate
+#error "TlsTrust needs wolfSSL built with WOLFSSL_ALWAYS_VERIFY_CB and WOLFSSL_VERIFY_CB_ALL_CERTS"
+#endif
+#endif
 
 namespace tls_trust {
 namespace {
 
 RootBundle s_bundle;
+std::mutex s_learnedMutex;
+LearnedRoot s_learned[kMaxLearned];
+size_t s_learnedCount = 0;
+size_t s_nextSlot = 0;
 
 uint32_t readU32(const uint8_t* p) {
   return static_cast<uint32_t>(p[0]) | static_cast<uint32_t>(p[1]) << 8 | static_cast<uint32_t>(p[2]) << 16 |
@@ -19,6 +32,35 @@ uint32_t readU32(const uint8_t* p) {
 }
 
 uint16_t readU16(const uint8_t* p) { return static_cast<uint16_t>(p[0] | p[1] << 8); }
+
+uint32_t nameHash(const uint8_t* name, const size_t length) {
+  uint32_t hash = 2166136261u;  // FNV-1a
+  for (size_t i = 0; i < length; ++i) hash = (hash ^ name[i]) * 16777619u;
+  return hash;
+}
+
+// Calls visit(name, nameLength, key, keyLength) for each root until it returns true. False,
+// without any visit, when one entry of the bundle is out of bounds; false when no visit
+// returned true.
+template <typename Visit>
+bool forEachRoot(const RootBundle& bundle, Visit visit) {
+  if (bundle.data == nullptr || bundle.size < 4) return false;
+  const uint32_t tableSize = readU32(bundle.data);
+  if (tableSize == 0 || tableSize % 4 != 0 || tableSize > bundle.size) return false;
+  for (const bool visiting : {false, true}) {
+    for (uint32_t i = 0; i < tableSize / 4; ++i) {
+      const uint32_t at = readU32(bundle.data + 4 * i);
+      if (at < tableSize || static_cast<size_t>(at) + 4 > bundle.size) return false;
+      const uint16_t nameLength = readU16(bundle.data + at);
+      const uint16_t keyLength = readU16(bundle.data + at + 2);
+      if (static_cast<size_t>(at) + 4 + nameLength + keyLength > bundle.size) return false;
+      const uint8_t* name = bundle.data + at + 4;
+      if (visiting && visit(name, static_cast<size_t>(nameLength), name + nameLength, static_cast<size_t>(keyLength)))
+        return true;
+    }
+  }
+  return false;
+}
 
 // One DER element at `at`: its tag, where its content starts and how long it is.
 struct Element {
@@ -47,68 +89,33 @@ bool readElement(const uint8_t* data, const size_t size, const size_t at, Elemen
 }
 
 constexpr uint8_t SEQUENCE = 0x30;
-constexpr uint8_t BIT_STRING = 0x03;
 constexpr uint8_t OID_TAG = 0x06;
+constexpr uint8_t OCTET_STRING = 0x04;
 constexpr uint8_t RSA_ENCRYPTION[] = {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01};
 constexpr uint8_t EC_PUBLIC_KEY[] = {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x02, 0x01};
+constexpr uint8_t AUTHORITY_KEY_ID[] = {0x55, 0x1D, 0x23};
 
-// The key in the form wc_CheckCertSigPubKey expects: for RSA the RSAPublicKey inside the
-// BIT STRING, for ECC the whole SubjectPublicKeyInfo (as wolfSSL stores a signer's key).
-bool keyForSignatureCheck(const uint8_t* spki, const size_t size, const uint8_t** key, size_t* keyLength, int* keyOid) {
-  Element outer, algorithm, oid, bits;
-  if (!readElement(spki, size, 0, outer) || outer.tag != SEQUENCE || outer.total() != size) return false;
-  const size_t algorithmAt = outer.header;
-  if (!readElement(spki, size, algorithmAt, algorithm) || algorithm.tag != SEQUENCE) return false;
-  const size_t oidAt = algorithmAt + algorithm.header;
-  if (!readElement(spki, size, oidAt, oid) || oid.tag != OID_TAG) return false;
-  const uint8_t* oidBytes = spki + oidAt + oid.header;
-  const size_t bitsAt = algorithmAt + algorithm.total();
-  if (!readElement(spki, size, bitsAt, bits) || bits.tag != BIT_STRING || bits.length < 2) return false;
-  if (oid.length == sizeof(RSA_ENCRYPTION) && memcmp(oidBytes, RSA_ENCRYPTION, sizeof(RSA_ENCRYPTION)) == 0) {
-    // Skip the BIT STRING's unused-bits byte.
-    *key = spki + bitsAt + bits.header + 1;
-    *keyLength = bits.length - 1;
-    *keyOid = RSAk;
-    return true;
-  }
-  if (oid.length == sizeof(EC_PUBLIC_KEY) && memcmp(oidBytes, EC_PUBLIC_KEY, sizeof(EC_PUBLIC_KEY)) == 0) {
-    *key = spki;
-    *keyLength = size;
-    *keyOid = ECDSAk;
-    return true;
+// Whether an ExtendedKeyUsage value (SEQUENCE OF OID) allows TLS server authentication.
+bool usageAllowsServer(const uint8_t* value, const size_t size) {
+  static constexpr uint8_t SERVER_AUTH[] = {0x2B, 0x06, 0x01, 0x05, 0x05, 0x07, 0x03, 0x01};
+  static constexpr uint8_t ANY_USAGE[] = {0x55, 0x1D, 0x25, 0x00};
+  Element list, oid;
+  if (!readElement(value, size, 0, list) || list.tag != SEQUENCE) return false;
+  for (size_t at = list.header; at < list.total(); at += oid.total()) {
+    if (!readElement(value, list.total(), at, oid) || oid.tag != OID_TAG) return false;
+    const uint8_t* bytes = value + at + oid.header;
+    if ((oid.length == sizeof(SERVER_AUTH) && memcmp(bytes, SERVER_AUTH, sizeof(SERVER_AUTH)) == 0) ||
+        (oid.length == sizeof(ANY_USAGE) && memcmp(bytes, ANY_USAGE, sizeof(ANY_USAGE)) == 0))
+      return true;
   }
   return false;
 }
 
-// "YYMMDDHHMMSSZ" (UTCTime) or "YYYYMMDDHHMMSSZ" (GeneralizedTime) as YYYYMMDDHHMMSS.
-bool readTime(const uint8_t* element, const Element& time, uint64_t& out) {
-  const uint8_t* text = element + time.header;
-  size_t digits = 0;
-  if (time.tag == 0x17 && time.length == 13) {
-    digits = 12;
-  } else if (time.tag == 0x18 && time.length == 15) {
-    digits = 14;
-  } else {
-    return false;
-  }
-  if (text[digits] != 'Z') return false;
-  uint64_t value = 0;
-  for (size_t i = 0; i < digits; ++i) {
-    if (text[i] < '0' || text[i] > '9') return false;
-    value = value * 10 + static_cast<uint64_t>(text[i] - '0');
-  }
-  if (digits == 12) {
-    // RFC 5280: a UTCTime year below 50 is 20YY, otherwise 19YY.
-    const uint64_t year = value / 10000000000ULL;
-    value += (year < 50 ? 2000 : 1900) * 10000000000ULL;
-  }
-  out = value;
-  return true;
-}
-
-// The cA flag of a BasicConstraints extension found in the [3] extensions wrapper.
-bool basicConstraintsCa(const uint8_t* data, const size_t size) {
-  static constexpr uint8_t BASIC_CONSTRAINTS[] = {0x55, 0x1D, 0x13};
+// From the content of the [3] extensions wrapper: the authority key identifier ([0]
+// keyIdentifier of AuthorityKeyIdentifier, left empty when there is none) and whether an
+// ExtendedKeyUsage extension restricts the certificate away from TLS servers.
+bool readExtensions(const uint8_t* data, const size_t size, CertificateNames& out) {
+  static constexpr uint8_t EXTENDED_KEY_USAGE[] = {0x55, 0x1D, 0x25};
   Element list, extension, part;
   if (!readElement(data, size, 0, list) || list.tag != SEQUENCE) return false;
   for (size_t at = list.header; at < list.total(); at += extension.total()) {
@@ -116,72 +123,122 @@ bool basicConstraintsCa(const uint8_t* data, const size_t size) {
     const size_t end = at + extension.total();
     size_t inner = at + extension.header;
     if (!readElement(data, end, inner, part) || part.tag != OID_TAG) return false;
-    const bool isBasicConstraints =
-        part.length == sizeof(BASIC_CONSTRAINTS) && memcmp(data + inner + part.header, BASIC_CONSTRAINTS, 3) == 0;
+    const uint8_t* oid = data + inner + part.header;
+    const bool isAuthorityKeyId =
+        part.length == sizeof(AUTHORITY_KEY_ID) && memcmp(oid, AUTHORITY_KEY_ID, sizeof(AUTHORITY_KEY_ID)) == 0;
+    const bool isExtendedKeyUsage =
+        part.length == sizeof(EXTENDED_KEY_USAGE) && memcmp(oid, EXTENDED_KEY_USAGE, sizeof(EXTENDED_KEY_USAGE)) == 0;
     inner += part.total();
     if (!readElement(data, end, inner, part)) return false;
     if (part.tag == 0x01) {  // critical
       inner += part.total();
       if (!readElement(data, end, inner, part)) return false;
     }
-    if (!isBasicConstraints) continue;
-    if (part.tag != 0x04) return false;  // extnValue OCTET STRING
+    if (!isAuthorityKeyId && !isExtendedKeyUsage) continue;
+    if (part.tag != OCTET_STRING) return false;
     const uint8_t* value = data + inner + part.header;
-    Element constraints, flag;
-    if (!readElement(value, part.length, 0, constraints) || constraints.tag != SEQUENCE) return false;
-    if (constraints.length == 0) return false;  // cA defaults to FALSE
-    if (!readElement(value, part.length, constraints.header, flag) || flag.tag != 0x01 || flag.length != 1)
-      return false;
-    return value[constraints.header + flag.header] != 0;
+    if (isExtendedKeyUsage) {
+      out.notForServers = !usageAllowsServer(value, part.length);
+      continue;
+    }
+    Element identifier, keyId;
+    if (!readElement(value, part.length, 0, identifier) || identifier.tag != SEQUENCE) return false;
+    if (identifier.length == 0) continue;
+    if (!readElement(value, part.length, identifier.header, keyId)) return false;
+    if (keyId.tag != 0x80) continue;  // only the issuer name and serial number
+    out.authorityKeyId = value + identifier.header + keyId.header;
+    out.authorityKeyIdLength = keyId.length;
+  }
+  return true;
+}
+
+// Appends DER to a caller's buffer, or only counts when it does not fit.
+struct Writer {
+  uint8_t* out;
+  size_t capacity;
+  size_t at = 0;
+  void bytes(const uint8_t* data, const size_t length) {
+    if (out != nullptr && at + length <= capacity) memcpy(out + at, data, length);
+    at += length;
+  }
+  void header(const uint8_t tag, const size_t length) {
+    uint8_t h[4] = {tag};
+    size_t n = 2;
+    if (length < 0x80) {
+      h[1] = static_cast<uint8_t>(length);
+    } else if (length < 0x100) {
+      h[1] = 0x81;
+      h[2] = static_cast<uint8_t>(length);
+      n = 3;
+    } else {
+      h[1] = 0x82;
+      h[2] = static_cast<uint8_t>(length >> 8);
+      h[3] = static_cast<uint8_t>(length);
+      n = 4;
+    }
+    bytes(h, n);
+  }
+};
+
+size_t headerLength(const size_t length) { return length < 0x80 ? 2 : length < 0x100 ? 3 : 4; }
+
+// Which signature algorithm the anchor names (any value wolfSSL parses for that key type:
+// the anchor's own signature is never checked).
+bool algorithmFor(const uint8_t* spki, const size_t size, const uint8_t** algorithm, size_t* algorithmLength) {
+  static constexpr uint8_t SHA256_WITH_RSA[] = {0x30, 0x0D, 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86,
+                                                0xF7, 0x0D, 0x01, 0x01, 0x0B, 0x05, 0x00};
+  static constexpr uint8_t ECDSA_WITH_SHA256[] = {0x30, 0x0A, 0x06, 0x08, 0x2A, 0x86,
+                                                  0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02};
+  Element outer, algorithmId, oid;
+  if (!readElement(spki, size, 0, outer) || outer.tag != SEQUENCE || outer.total() != size) return false;
+  if (!readElement(spki, size, outer.header, algorithmId) || algorithmId.tag != SEQUENCE) return false;
+  const size_t oidAt = outer.header + algorithmId.header;
+  if (!readElement(spki, size, oidAt, oid) || oid.tag != OID_TAG) return false;
+  const uint8_t* oidBytes = spki + oidAt + oid.header;
+  if (oid.length == sizeof(RSA_ENCRYPTION) && memcmp(oidBytes, RSA_ENCRYPTION, sizeof(RSA_ENCRYPTION)) == 0) {
+    *algorithm = SHA256_WITH_RSA;
+    *algorithmLength = sizeof(SHA256_WITH_RSA);
+    return true;
+  }
+  if (oid.length == sizeof(EC_PUBLIC_KEY) && memcmp(oidBytes, EC_PUBLIC_KEY, sizeof(EC_PUBLIC_KEY)) == 0) {
+    *algorithm = ECDSA_WITH_SHA256;
+    *algorithmLength = sizeof(ECDSA_WITH_SHA256);
+    return true;
   }
   return false;
 }
 
-// Now as YYYYMMDDHHMMSS (UTC), 0 when the clock is not set.
-uint64_t utcNow() {
-  const time_t now = time(nullptr);
-  struct tm civil;
-  if (now <= 0 || gmtime_r(&now, &civil) == nullptr) return 0;
-  return static_cast<uint64_t>(civil.tm_year + 1900) * 10000000000ULL +
-         static_cast<uint64_t>(civil.tm_mon + 1) * 100000000ULL + static_cast<uint64_t>(civil.tm_mday) * 1000000ULL +
-         static_cast<uint64_t>(civil.tm_hour) * 10000ULL + static_cast<uint64_t>(civil.tm_min) * 100ULL +
-         static_cast<uint64_t>(civil.tm_sec);
+bool sameRoot(const LearnedRoot& a, const LearnedRoot& b) {
+  return a.nameHash == b.nameHash && a.keyIdLength == b.keyIdLength && memcmp(a.keyId, b.keyId, a.keyIdLength) == 0;
 }
 
-bool signedByKey(const uint8_t* certificate, const size_t length, const uint8_t* spki, const size_t spkiLength) {
-  const uint8_t* key = nullptr;
-  size_t keyLength = 0;
-  int keyOid = 0;
-  if (!keyForSignatureCheck(spki, spkiLength, &key, &keyLength, &keyOid)) return false;
-  return wc_CheckCertSigPubKey(certificate, static_cast<word32>(length), nullptr, key, static_cast<word32>(keyLength),
-                               keyOid) == 0;
+bool noSignerError(const int error) {
+#ifdef OPENSSL_COMPATIBLE_DEFAULTS
+  // Such builds (the system library of the host tests) report the OpenSSL code.
+  if (error == WOLFSSL_X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY) return true;
+#endif
+  return error == ASN_NO_SIGNER_E;
 }
 
 }  // namespace
 
 bool findRoot(const RootBundle& bundle, const uint8_t* name, const size_t nameLength, const uint8_t** key,
               size_t* keyLength) {
-  if (bundle.data == nullptr || bundle.size < 4 || name == nullptr) return false;
-  const uint32_t tableSize = readU32(bundle.data);
-  if (tableSize == 0 || tableSize % 4 != 0 || tableSize > bundle.size) return false;
-  for (uint32_t i = 0; i < tableSize / 4; ++i) {
-    const uint32_t at = readU32(bundle.data + 4 * i);
-    if (at < tableSize || static_cast<size_t>(at) + 4 > bundle.size) return false;
-    const uint16_t entryNameLength = readU16(bundle.data + at);
-    const uint16_t entryKeyLength = readU16(bundle.data + at + 2);
-    if (static_cast<size_t>(at) + 4 + entryNameLength + entryKeyLength > bundle.size) return false;
-    if (entryNameLength != nameLength || memcmp(bundle.data + at + 4, name, nameLength) != 0) continue;
-    *key = bundle.data + at + 4 + entryNameLength;
+  if (name == nullptr) return false;
+  return forEachRoot(bundle, [&](const uint8_t* entryName, const size_t entryNameLength, const uint8_t* entryKey,
+                                 const size_t entryKeyLength) {
+    if (entryNameLength != nameLength || memcmp(entryName, name, nameLength) != 0) return false;
+    *key = entryKey;
     *keyLength = entryKeyLength;
     return true;
-  }
-  return false;
+  });
 }
 
-bool readCertificate(const uint8_t* certificate, const size_t length, CertificateFields& out) {
+bool readCertificateNames(const uint8_t* certificate, const size_t length, CertificateNames& out) {
   // Certificate ::= SEQUENCE { tbsCertificate SEQUENCE { [0] version OPTIONAL, serialNumber,
   //   signature AlgorithmIdentifier, issuer Name, validity, subject Name, subjectPublicKeyInfo,
   //   [1] [2] OPTIONAL, [3] extensions OPTIONAL } ... }
+  out = CertificateNames{};
   Element outer, tbs, field;
   if (certificate == nullptr || !readElement(certificate, length, 0, outer) || outer.tag != SEQUENCE ||
       outer.total() != length)
@@ -189,6 +246,12 @@ bool readCertificate(const uint8_t* certificate, const size_t length, Certificat
   size_t at = outer.header;
   if (!readElement(certificate, length, at, tbs) || tbs.tag != SEQUENCE) return false;
   const size_t tbsEnd = at + tbs.total();
+  Element algorithm, oid;  // signatureAlgorithm, after tbsCertificate
+  if (!readElement(certificate, length, tbsEnd, algorithm) || algorithm.tag != SEQUENCE ||
+      !readElement(certificate, tbsEnd + algorithm.total(), tbsEnd + algorithm.header, oid) || oid.tag != OID_TAG)
+    return false;
+  out.signatureAlgorithm = certificate + tbsEnd + algorithm.header + oid.header;
+  out.signatureAlgorithmLength = oid.length;
   at += tbs.header;
   if (!readElement(certificate, tbsEnd, at, field)) return false;
   if (field.tag == 0xA0) {  // version
@@ -203,76 +266,95 @@ bool readCertificate(const uint8_t* certificate, const size_t length, Certificat
   out.issuer = certificate + at;
   out.issuerLength = field.total();
   at += field.total();
-  Element validity, time;
-  if (!readElement(certificate, tbsEnd, at, validity) || validity.tag != SEQUENCE) return false;
-  size_t timeAt = at + validity.header;
-  for (uint64_t* bound : {&out.notBefore, &out.notAfter}) {
-    if (!readElement(certificate, tbsEnd, timeAt, time) || !readTime(certificate + timeAt, time, *bound)) return false;
-    timeAt += time.total();
-  }
-  at += validity.total();
+  if (!readElement(certificate, tbsEnd, at, field) || field.tag != SEQUENCE) return false;  // validity
+  at += field.total();
   if (!readElement(certificate, tbsEnd, at, field) || field.tag != SEQUENCE) return false;  // subject
   out.subject = certificate + at;
   out.subjectLength = field.total();
   at += field.total();
   if (!readElement(certificate, tbsEnd, at, field) || field.tag != SEQUENCE) return false;  // subjectPublicKeyInfo
-  out.publicKey = certificate + at;
-  out.publicKeyLength = field.total();
   at += field.total();
-  out.isCa = false;
   while (at < tbsEnd) {
     if (!readElement(certificate, tbsEnd, at, field)) return false;
-    if (field.tag == 0xA3) out.isCa = basicConstraintsCa(certificate + at + field.header, field.length);
+    if (field.tag == 0xA3 && !readExtensions(certificate + at + field.header, field.length, out)) return false;
     at += field.total();
   }
   return true;
 }
 
-bool certificateIssuer(const uint8_t* certificate, const size_t length, const uint8_t** name, size_t* nameLength) {
-  CertificateFields fields;
-  if (!readCertificate(certificate, length, fields)) return false;
-  *name = fields.issuer;
-  *nameLength = fields.issuerLength;
-  return true;
+size_t buildAnchor(const uint8_t* name, const size_t nameLength, const uint8_t* key, const size_t keyLength,
+                   const uint8_t* keyId, const size_t keyIdLength, uint8_t* out, const size_t capacity) {
+  static constexpr uint8_t VERSION_3_SERIAL_1[] = {0xA0, 0x03, 0x02, 0x01, 0x02, 0x02, 0x01, 0x01};
+  // 2000-01-01 to 9999-12-31: bundle roots carry no dates (esp_crt_bundle ignores them too).
+  static constexpr uint8_t VALIDITY[] = {0x30, 0x20, 0x17, 0x0D, '0', '0',  '0',  '1', '0', '1', '0', '0',
+                                         '0',  '0',  '0',  '0',  'Z', 0x18, 0x0F, '9', '9', '9', '9', '1',
+                                         '2',  '3',  '1',  '2',  '3', '5',  '9',  '5', '9', 'Z'};
+  // BasicConstraints critical cA TRUE; KeyUsage critical keyCertSign | cRLSign.
+  static constexpr uint8_t CA_EXTENSIONS[] = {0x30, 0x0F, 0x06, 0x03, 0x55, 0x1D, 0x13, 0x01, 0x01, 0xFF, 0x04,
+                                              0x05, 0x30, 0x03, 0x01, 0x01, 0xFF, 0x30, 0x0E, 0x06, 0x03, 0x55,
+                                              0x1D, 0x0F, 0x01, 0x01, 0xFF, 0x04, 0x04, 0x03, 0x02, 0x01, 0x06};
+  static constexpr uint8_t SUBJECT_KEY_ID_OID[] = {0x06, 0x03, 0x55, 0x1D, 0x0E};
+  static constexpr uint8_t NO_SIGNATURE[] = {0x03, 0x02, 0x00, 0x00};
+  const uint8_t* algorithm = nullptr;
+  size_t algorithmLength = 0;
+  if (name == nullptr || key == nullptr || keyIdLength > kMaxKeyId ||
+      !algorithmFor(key, keyLength, &algorithm, &algorithmLength))
+    return 0;
+
+  const size_t keyIdOctets = 2 + keyIdLength;                             // OCTET STRING keyId
+  const size_t keyIdValue = headerLength(keyIdOctets) + keyIdOctets;      // extnValue
+  const size_t keyIdExtension = sizeof(SUBJECT_KEY_ID_OID) + keyIdValue;  // SEQUENCE content
+  const size_t keyIdTotal = keyIdLength > 0 ? 2 + keyIdExtension : 0;     // (< 0x80)
+  const size_t extensionList = sizeof(CA_EXTENSIONS) + keyIdTotal;        // SEQUENCE content
+  const size_t extensions = headerLength(extensionList) + extensionList;  // [3] content
+  const size_t tbs = sizeof(VERSION_3_SERIAL_1) + algorithmLength + nameLength + sizeof(VALIDITY) + nameLength +
+                     keyLength + headerLength(extensions) + extensions;
+  const size_t certificate = headerLength(tbs) + tbs + algorithmLength + sizeof(NO_SIGNATURE);
+  const size_t total = headerLength(certificate) + certificate;
+  if (out == nullptr || capacity < total) return total;
+
+  Writer w{out, capacity};
+  w.header(SEQUENCE, certificate);
+  w.header(SEQUENCE, tbs);
+  w.bytes(VERSION_3_SERIAL_1, sizeof(VERSION_3_SERIAL_1));
+  w.bytes(algorithm, algorithmLength);
+  w.bytes(name, nameLength);  // issuer: self-issued
+  w.bytes(VALIDITY, sizeof(VALIDITY));
+  w.bytes(name, nameLength);  // subject
+  w.bytes(key, keyLength);
+  w.header(0xA3, extensions);
+  w.header(SEQUENCE, extensionList);
+  w.bytes(CA_EXTENSIONS, sizeof(CA_EXTENSIONS));
+  if (keyIdLength > 0) {
+    w.header(SEQUENCE, keyIdExtension);
+    w.bytes(SUBJECT_KEY_ID_OID, sizeof(SUBJECT_KEY_ID_OID));
+    w.header(OCTET_STRING, keyIdOctets);
+    w.header(OCTET_STRING, keyIdLength);
+    w.bytes(keyId, keyIdLength);
+  }
+  w.bytes(algorithm, algorithmLength);
+  w.bytes(NO_SIGNATURE, sizeof(NO_SIGNATURE));
+  return w.at == total ? total : 0;
 }
 
-bool signedByBundleRoot(const RootBundle& bundle, const uint8_t* certificate, const size_t length) {
-  CertificateFields fields;
-  const uint8_t* spki = nullptr;
-  size_t spkiLength = 0;
-  return readCertificate(certificate, length, fields) &&
-         findRoot(bundle, fields.issuer, fields.issuerLength, &spki, &spkiLength) &&
-         signedByKey(certificate, length, spki, spkiLength);
-}
-
-bool chainEndsAtBundleRoot(const RootBundle& bundle, const ChainCertificate* chain, const size_t count,
-                           const size_t start, const uint64_t now) {
-  if (start >= count) return false;
-  size_t current = start;
-  // A path of at most kMaxIntermediates certificates the server sent, then a bundle root.
-  for (size_t hop = 0; hop <= kMaxIntermediates; ++hop) {
-    CertificateFields fields;
-    if (!readCertificate(chain[current].data, chain[current].length, fields)) return false;
-    // wolfSSL reports a missing signer before a bad date, so every certificate on the path,
-    // the server's own included, has its validity period checked here.
-    if (now == 0 || now < fields.notBefore || now > fields.notAfter) return false;
-    if (signedByBundleRoot(bundle, chain[current].data, chain[current].length)) return true;
-    // Otherwise the issuer must be another certificate of the chain: a CA, in its validity
-    // period, whose key signed this one.
-    bool found = false;
-    for (size_t i = 0; i < count && !found; ++i) {
-      if (i == current) continue;
-      CertificateFields issuer;
-      if (!readCertificate(chain[i].data, chain[i].length, issuer)) continue;
-      if (issuer.subjectLength != fields.issuerLength ||
-          memcmp(issuer.subject, fields.issuer, fields.issuerLength) != 0)
-        continue;
-      if (!issuer.isCa) continue;
-      if (!signedByKey(chain[current].data, chain[current].length, issuer.publicKey, issuer.publicKeyLength)) continue;
-      current = i;
-      found = true;
-    }
-    if (!found) return false;
+bool signatureAlgorithmAccepted(const uint8_t* oid, const size_t length) {
+  struct Oid {
+    uint8_t length;
+    uint8_t bytes[9];
+  };
+  static constexpr Oid ACCEPTED[] = {
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B}},  // sha256WithRSAEncryption
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0C}},  // sha384WithRSAEncryption
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0D}},  // sha512WithRSAEncryption
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0A}},  // RSASSA-PSS (hash checked by wolfSSL)
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02}},        // ecdsa-with-SHA256
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x03}},        // ecdsa-with-SHA384
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x04}},        // ecdsa-with-SHA512
+      {3, {0x2B, 0x65, 0x70}},                                      // Ed25519
+  };
+  if (oid == nullptr) return false;
+  for (const Oid& accepted : ACCEPTED) {
+    if (accepted.length == length && memcmp(accepted.bytes, oid, length) == 0) return true;
   }
   return false;
 }
@@ -281,23 +363,115 @@ void setBundle(const RootBundle& bundle) { s_bundle = bundle; }
 const RootBundle& bundle() { return s_bundle; }
 
 int verifyCallback(const int preverify, WOLFSSL_X509_STORE_CTX* store) {
-  if (preverify) return 1;
-  if (store == nullptr || store->certs == nullptr) return 0;
-#ifdef OPENSSL_COMPATIBLE_DEFAULTS
-  const bool noSigner = store->error == WOLFSSL_X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY;
-#else
-  const bool noSigner = store->error == ASN_NO_SIGNER_E;
-#endif
-  // Any other error (host name, dates, signature, format) stays a refusal.
-  if (!noSigner) return 0;
-  const int depth = store->error_depth;
-  if (depth < 0 || depth >= store->totalCerts || store->totalCerts > static_cast<int>(kMaxChain)) return 0;
-  ChainCertificate chain[kMaxChain];
-  for (int i = 0; i < store->totalCerts; ++i) chain[i] = {store->certs[i].buffer, store->certs[i].length};
-  return chainEndsAtBundleRoot(s_bundle, chain, static_cast<size_t>(store->totalCerts), static_cast<size_t>(depth),
-                               utcNow())
-             ? 1
-             : 0;
+  if (store == nullptr || store->certs == nullptr) return preverify;
+  const int count = store->totalCerts;
+  int current = store->error_depth;
+  if (current < 0 || current >= count) return preverify;
+  if (preverify) {
+    CertificateNames names;
+    if (!readCertificateNames(store->certs[current].buffer, store->certs[current].length, names)) return 0;
+    const bool selfIssued =
+        names.subjectLength == names.issuerLength && memcmp(names.subject, names.issuer, names.issuerLength) == 0;
+    if (selfIssued) return 1;
+    return signatureAlgorithmAccepted(names.signatureAlgorithm, names.signatureAlgorithmLength) && !names.notForServers
+               ? 1
+               : 0;
+  }
+  auto* missing = static_cast<MissingRoot*>(store->userCtx);
+  if (missing == nullptr || !noSignerError(store->error)) return preverify;
+  // From the certificate that has no signer, follow the chain the server sent (issuer Name to
+  // subject Name) up to the first certificate whose issuer is a bundle root.
+  for (int hop = 0; hop < count; ++hop) {
+    CertificateNames names;
+    if (!readCertificateNames(store->certs[current].buffer, store->certs[current].length, names)) break;
+    const uint8_t* key = nullptr;
+    size_t keyLength = 0;
+    if (findRoot(s_bundle, names.issuer, names.issuerLength, &key, &keyLength)) {
+      missing->found = true;
+      missing->root = LearnedRoot{};
+      missing->root.nameHash = nameHash(names.issuer, names.issuerLength);
+      if (names.authorityKeyIdLength <= kMaxKeyId) {
+        missing->root.keyIdLength = static_cast<uint8_t>(names.authorityKeyIdLength);
+        if (names.authorityKeyIdLength > 0)
+          memcpy(missing->root.keyId, names.authorityKeyId, names.authorityKeyIdLength);
+      }
+      break;
+    }
+    int next = -1;
+    for (int i = 0; i < count && next < 0; ++i) {
+      CertificateNames other;
+      if (i != current && readCertificateNames(store->certs[i].buffer, store->certs[i].length, other) &&
+          other.subjectLength == names.issuerLength && memcmp(other.subject, names.issuer, names.issuerLength) == 0)
+        next = i;
+    }
+    if (next < 0) break;
+    current = next;
+  }
+  return preverify;
+}
+
+bool learn(const MissingRoot& missing) {
+  if (!missing.found) return false;
+  std::lock_guard<std::mutex> lock(s_learnedMutex);
+  for (size_t i = 0; i < s_learnedCount; ++i) {
+    if (sameRoot(s_learned[i], missing.root)) return false;
+  }
+  s_learned[s_nextSlot] = missing.root;
+  s_nextSlot = (s_nextSlot + 1) % kMaxLearned;
+  if (s_learnedCount < kMaxLearned) ++s_learnedCount;
+  return true;
+}
+
+int loadLearnedAnchors(WOLFSSL_CTX* ctx) {
+  if (ctx == nullptr) return 0;
+  LearnedRoot learned[kMaxLearned];
+  const size_t count = learnedRoots(learned, kMaxLearned);
+  int loaded = 0;
+  for (size_t i = 0; i < count; ++i) {
+    // Names whose hash matches (a collision only loads one more bundle root, which is trusted
+    // anyway).
+    forEachRoot(
+        s_bundle, [&](const uint8_t* name, const size_t nameLength, const uint8_t* key, const size_t keyLength) {
+          if (nameHash(name, nameLength) != learned[i].nameHash) return false;
+          const size_t size =
+              buildAnchor(name, nameLength, key, keyLength, learned[i].keyId, learned[i].keyIdLength, nullptr, 0);
+          if (size == 0) return false;
+          // At most ~800 bytes (RSA 4096 key and a long Name), freed once wolfSSL has parsed it.
+          auto anchor = makeUniqueNoThrow<uint8_t[]>(size);
+          if (!anchor) return false;
+          if (buildAnchor(name, nameLength, key, keyLength, learned[i].keyId, learned[i].keyIdLength, anchor.get(),
+                          size) == size &&
+              wolfSSL_CTX_load_verify_buffer(ctx, anchor.get(), static_cast<long>(size), WOLFSSL_FILETYPE_ASN1) ==
+                  WOLFSSL_SUCCESS)
+            ++loaded;
+          return false;
+        });
+  }
+  return loaded;
+}
+
+size_t learnedRoots(LearnedRoot* out, const size_t capacity) {
+  std::lock_guard<std::mutex> lock(s_learnedMutex);
+  const size_t count = s_learnedCount < capacity ? s_learnedCount : capacity;
+  for (size_t i = 0; i < count; ++i) out[i] = s_learned[i];
+  return count;
+}
+
+void restoreLearnedRoots(const LearnedRoot* roots, const size_t count) {
+  forgetLearnedRoots();
+  for (size_t i = 0; i < count; ++i) {
+    MissingRoot missing;
+    missing.found = true;
+    missing.root = roots[i];
+    if (missing.root.keyIdLength > kMaxKeyId) continue;
+    learn(missing);
+  }
+}
+
+void forgetLearnedRoots() {
+  std::lock_guard<std::mutex> lock(s_learnedMutex);
+  s_learnedCount = 0;
+  s_nextSlot = 0;
 }
 
 }  // namespace tls_trust
