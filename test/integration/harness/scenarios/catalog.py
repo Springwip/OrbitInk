@@ -31,6 +31,21 @@ from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, 
 TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 7, step_ms=250) + ["12900:CONFIRM"]
 TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 3) + ["13450:CONFIRM"]
 
+def titles_match(listed, books: list[dict]) -> bool:
+    """True when `listed` names each seeded book exactly once (INT-3). The server lists a
+    book under its file name until its metadata scan ends, then under its OPF title: a
+    scan can finish during a scenario, so either name is the book's. The reader only shows
+    what the server sends."""
+    remaining = list(listed)
+    for book in books:
+        names = (book["title"], Path(book["file"]).stem)
+        hit = next((title for title in remaining if title in names), None)
+        if hit is None:
+            return False
+        remaining.remove(hit)
+    return not remaining
+
+
 LISTING_PAGE_LOG = re.compile(r"Listing page (\d+) from (cache|server): (\d+) rows in memory from row (\d+)")
 
 
@@ -53,9 +68,9 @@ def scenario_catalog_collections_browse() -> None:
             f"collection list never loaded: {facets}"
         books = book_listings(caches)
         assert books, "collection books were never listed"
-        listed = {b["title"] for b in books[0]["items"]}
-        expected = {Path(b["file"]).stem for b in collection["books"]}
-        assert listed == expected, f"collection books mismatch: {listed} != {expected}"
+        listed = [b["title"] for b in books[0]["items"]]
+        expected = [(b["title"], Path(b["file"]).stem) for b in collection["books"]]
+        assert titles_match(listed, collection["books"]), f"collection books mismatch: {listed} != {expected}"
 
 
 def scenario_catalog_without_account_opens_setup() -> None:
@@ -268,8 +283,7 @@ def scenario_catalog_empty_listing_back() -> None:
 
         books = book_listings(fs.list_caches())
         assert any(c["total"] == 0 for c in books), "the empty collection was never opened"
-        expected = {Path(b["file"]).stem for b in collection["books"]}
-        assert any({i["title"] for i in c["items"]} == expected for c in books), \
+        assert any(titles_match([i["title"] for i in c["items"]], collection["books"]) for c in books), \
             "navigation after the empty-listing error never reached the collection's books"
 
 
@@ -339,9 +353,9 @@ def scenario_catalog_smart_scopes_browse() -> None:
             f"the SmartScopes listing never loaded: {facets}"
         books = book_listings(caches)
         assert books, "the scope's books were never listed"
-        listed = {b["title"] for b in books[0]["items"]}
-        expected = {Path(b["file"]).stem for b in scope["books"]}
-        assert listed == expected, f"SmartScope books mismatch: {listed} != {expected}"
+        listed = [b["title"] for b in books[0]["items"]]
+        expected = [(b["title"], Path(b["file"]).stem) for b in scope["books"]]
+        assert titles_match(listed, scope["books"]), f"SmartScope books mismatch: {listed} != {expected}"
 
 
 def scenario_catalog_hides_non_epub() -> None:
