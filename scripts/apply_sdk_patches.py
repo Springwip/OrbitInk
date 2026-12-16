@@ -14,6 +14,9 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
   that number).
 
+- both: SecureClient verifies server certificates by default, against the trust the
+  application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp).
+
 Each patch is applied once and skipped when it is already there. That check reverses each
 patch alone, so two patches must never change the same lines: extend the older patch
 instead of adding one over it. Patches for another

@@ -27,9 +27,7 @@ freeink::SecureHttpClient* openClient(freeink::SecureHttpClient* session, freein
   freeink::SecureHttpClient& http = session ? *session : tmp;
   if ((shouldAbort && shouldAbort()) || !pluginhttp::validHeaders(headers)) return nullptr;
   http.setUserAgent("CrossInk");
-  // Same trust posture as every other SecureNet consumer: no CA bundle ships
-  // with the transport, so verification is skipped; traffic stays encrypted.
-  http.setInsecure();
+  // The server's certificate is verified, as for every SecureNet request (default trust).
   http.setTimeout(timeoutMs);
   if (!http.begin(url) || !http.connect(shouldAbort)) {
     LOG_ERR("PHTP", "Plugin connection failed");

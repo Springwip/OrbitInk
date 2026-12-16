@@ -21,6 +21,9 @@
 #define ORBITINK_EXTRA_DIR ORBITINK_DATA_DIR
 // Reading statistics backups made from Settings.
 #define ORBITINK_STATS_BACKUP_DIR ORBITINK_DATA_DIR "/stats-backup"
+// Extra root certificates (PEM, .pem or .crt) for servers with a private certificate
+// authority, read at boot (src/network/ServerTrust.cpp).
+#define ORBITINK_CERTS_DIR ORBITINK_DATA_DIR "/certs"
 
 // The /.orbitink/ migration (lib/StorageMigration) names both layouts explicitly: the
 // folders an older firmware uses, and the single folder OrbitInk moves them into. Only the

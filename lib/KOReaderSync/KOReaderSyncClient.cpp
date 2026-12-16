@@ -13,6 +13,7 @@
 #include <I18n.h>
 #include <JsonFileReader.h>
 #include <Logging.h>
+#include <NetworkErrorHint.h>
 #include <SyncLog.h>
 #ifdef SIMULATOR
 #include <HTTPClient.h>
@@ -73,8 +74,9 @@ std::string networkErrorMessage() {
       return tr(STR_KOREADER_SYNC_NETWORK_ERROR);
   }
 #else
-  // SecureHttpClient reports transport failures as a bare -1 (no granular
-  // error codes), so there is nothing finer to translate on device.
+  // SecureHttpClient reports transport failures as a bare -1 (no granular error codes); a
+  // refused server certificate is the one failure the application can still explain.
+  if (std::string hint = network_error_hint::explain(); !hint.empty()) return hint;
   return tr(STR_KOREADER_SYNC_NETWORK_ERROR);
 #endif
 }
@@ -233,7 +235,6 @@ KOReaderSyncClient::Error readProgressResponse(const std::string& url, JsonDocum
     complete = store(reinterpret_cast<const uint8_t*>(body.c_str()), body.length());
 #else
     freeink::SecureHttpClient http;
-    http.setInsecure();
     if (!http.begin(url)) {
       LOG_ERR("KOSync", "Bad response URL");
       return Client::NETWORK_ERROR;
@@ -360,7 +361,6 @@ KOReaderSyncClient::Error KOReaderSyncClient::authenticate() {
   return request.finish(SERVER_ERROR);
 #else
   freeink::SecureHttpClient http;
-  http.setInsecure();
   if (!http.begin(url)) {
     LOG_ERR("KOSync", "Bad URL: %s", url.c_str());
     return request.finish(NETWORK_ERROR);
@@ -448,7 +448,6 @@ KOReaderSyncClient::Error KOReaderSyncClient::createUser() {
   serializeJson(doc, body);
 
   freeink::SecureHttpClient http;
-  http.setInsecure();
   if (!http.begin(url)) {
     LOG_ERR("KOSync", "Bad URL: %s", url.c_str());
     return request.finish(NETWORK_ERROR);
@@ -592,7 +591,6 @@ int putJson(const std::string& url, const std::string& body) {
   http.end();
 #else
   freeink::SecureHttpClient http;
-  http.setInsecure();
   if (!http.begin(url)) {
     LOG_ERR("KOSync", "Bad URL: %s", url.c_str());
     KOReaderSyncClient::lastHttpCode = -1;

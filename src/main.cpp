@@ -136,6 +136,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 #include "components/icons/tablerFilledIcons.h"
 #include "diagnostics/Diagnostics.h"
 #include "fontIds.h"
+#include "network/ServerTrust.h"
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/UsbSerialJtagHandoff.h"
 #include "util/PluginBundle.h"
@@ -1910,6 +1911,8 @@ void setup() {
     return;
   }
   if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
+  // Server certificate checks: bundle roots, roots learned before this sleep, SD card roots.
+  server_trust::begin();
   logBootHeap("storage ready");
   display.startBegin();
 

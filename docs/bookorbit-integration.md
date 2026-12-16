@@ -68,7 +68,37 @@ If your server is published through a Cloudflare tunnel with an Access policy in
 
 The device then presents the token with every BookOrbit request, as the `CF-Access-Client-Id` and `CF-Access-Client-Secret` headers. It does so only when the server URL is `https://`.
 
-> Give the reader a service token of its own, allowed on BookOrbit only. Its secret is kept on the SD card the way your password is — obfuscated, not encrypted — and the device does not verify the server's certificate. A token that opens nothing else can be revoked without touching the rest of your setup.
+> Give the reader a service token of its own, allowed on BookOrbit only. Its secret is kept on the SD card the way your password is — obfuscated, not encrypted. The device checks the server's certificate before sending it (see [Server certificates](#server-certificates)). A token that opens nothing else can be revoked without touching the rest of your setup.
+
+## Server certificates
+
+Every `https://` connection the reader makes (BookOrbit, KOReader sync, statistics upload,
+OPDS catalogs, downloads and updates) checks the server's certificate: it must chain to a
+known certificate authority, name the address you entered, and be valid today. A refused
+certificate stops the request; it is never retried without the check, and there is no
+setting to turn the check off.
+
+The known authorities are the ones built into the firmware, the same list ESP-IDF ships.
+A server with a public certificate (Let's Encrypt, a Cloudflare tunnel and the like) works
+with nothing to configure.
+
+If your server uses a private or self-signed certificate, the sync screen says that the
+certificate is not from a known authority. To trust it:
+
+1. Export the **root** certificate of your private authority (or the self-signed
+   certificate itself) in PEM format, the text file that starts with
+   `-----BEGIN CERTIFICATE-----`.
+2. Copy it to `/.orbitink/certs/` on the SD card, with a `.pem` or `.crt` extension. Several
+   certificates can share a file or sit in several files (16 KB per file, 32 KB in all).
+3. Restart the reader. The folder is read at start-up only.
+
+Other messages:
+
+- _The server's certificate is for another address_: the server URL does not match a name
+  in the certificate. Use the exact name the certificate was issued for.
+- _The server's certificate has expired or is not valid yet_: renew it on the server.
+- _The clock is not set_: the reader cannot judge a certificate's dates before its clock is
+  set. Connect to Wi-Fi once so it sets the time, or set it by hand, then retry.
 
 ## Syncing reading progress
 

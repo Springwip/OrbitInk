@@ -376,9 +376,8 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
     http.setReuse(retained != nullptr);
     http.setTimeout(HTTP_TIMEOUT_MS);
     http.setReserveFullRecord(sink.options->reserveFullRecord);
-    // SecureNet does not yet expose ESP-IDF's CA bundle. This matches the
-    // existing KOSync transport; cross-origin hops omit Basic credentials.
-    http.setInsecure();
+    // The server's certificate is verified (default trust); cross-origin hops omit Basic
+    // credentials.
     if (!http.begin(currentUrl)) {
       LOG_ERR("HTTP", "wolfSSL rejected URL: %s", UrlUtils::forLog(currentUrl).c_str());
       return HttpDownloader::HTTP_ERROR;

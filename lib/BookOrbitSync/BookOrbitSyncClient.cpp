@@ -9,6 +9,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <NetworkErrorHint.h>
 #include <SyncLog.h>
 #include <TraceTiming.h>
 #include <esp_mac.h>
@@ -88,6 +89,8 @@ std::string networkErrorMessage() {
       return tr(STR_KOREADER_SYNC_NETWORK_ERROR);
   }
 #else
+  // A refused server certificate says more than the transport's bare failure.
+  if (std::string hint = network_error_hint::explain(); !hint.empty()) return hint;
   switch (BookOrbitSyncClient::lastTransportError) {
     case ESP_ERR_HTTP_CONNECT:
     case ESP_ERR_HTTP_CONNECTING:
@@ -380,11 +383,8 @@ void configureClient(freeink::SecureHttpClient& http, const bool reuse) {
   http.setUserAgent(AppVersion::userAgent());
   http.setTimeout(15000);
   http.setReuse(reuse);
-  // Unverified, like every other network path in this firmware: wolfSSL is the only
-  // transport whose handshake fits this chip's heap, and it has no access to ESP-IDF's root
-  // bundle (that bundle verifies through mbedTLS's own primitives). Credentials are still
-  // encrypted in transit, but the server's identity is not authenticated.
-  http.setInsecure();
+  // The server's certificate is verified (SecureClient's default trust, set at boot by
+  // src/network/ServerTrust.cpp): public roots, or a private root from the SD card.
 }
 
 // Receives a reply's body as it arrives, with the length the server announced (0 when it did not).

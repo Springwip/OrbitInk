@@ -481,6 +481,8 @@ If you already run a sync server, enter its full address, choose the matching
 **Server Type**, then enter your account details and select **Authenticate**.
 Ask the server administrator for the address and account setup instructions.
 Use an HTTPS address and a password you do not reuse for other accounts.
+The reader checks the server's HTTPS certificate; for a private or self-signed
+certificate, see [Server certificates](bookorbit-integration.md#server-certificates).
 
 If your service requires **Custom Header 1/2**, copy the complete values from
 its setup instructions. These settings can usually be left empty. Clear a row

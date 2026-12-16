@@ -85,6 +85,16 @@ Work in progress on `develop`.
   switches itself off after 30 minutes of use by default (15 minutes, 1 hour or 2 hours in
   **Trace Stops After**).
 
+#### Security
+
+- **Server certificates are checked.** BookOrbit, KOReader sync, statistics upload, OPDS
+  catalogs, downloads and updates over `https://` used to accept any certificate. The reader
+  now checks that the certificate chains to a known authority (the list built into the
+  firmware), names the server you entered and is in date; MD5 and SHA-1 signatures are
+  refused. A refused certificate stops the request with a message that says why. For a
+  server with a private or self-signed certificate, copy its root certificate (PEM) to
+  `/.orbitink/certs/` on the SD card and restart. There is no switch to turn the check off.
+
 #### Fixed
 
 - **Drop caps in books with trimmed publisher fonts.** A book whose embedded font holds only
