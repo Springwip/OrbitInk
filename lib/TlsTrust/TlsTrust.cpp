@@ -529,8 +529,12 @@ size_t s_extraCount = 0;
 constexpr char kPemBegin[] = "-----BEGIN CERTIFICATE-----";
 constexpr char kPemEnd[] = "-----END CERTIFICATE-----";
 
+// Dates are not checked on a root the user copied (DATE_ERR_OKAY): the card is read at boot,
+// possibly before the clock is set, and a trust anchor's own dates are not part of a path
+// (RFC 5280 6.1); the server's chain keeps every date check.
 bool loadsAsRoot(WOLFSSL_CTX* ctx, const uint8_t* data, const size_t length, const int format) {
-  return wolfSSL_CTX_load_verify_buffer(ctx, data, static_cast<long>(length), format) == WOLFSSL_SUCCESS;
+  return wolfSSL_CTX_load_verify_buffer_ex(ctx, data, static_cast<long>(length), format, 0,
+                                           WOLFSSL_LOAD_FLAG_DATE_ERR_OKAY) == WOLFSSL_SUCCESS;
 }
 }  // namespace
 

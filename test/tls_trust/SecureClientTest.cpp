@@ -198,6 +198,15 @@ TEST_F(SecureClientTrust, RefusesAnotherHostName) {
   EXPECT_EQ(freeink::SecureClient::lastCertificateRefusal(), DOMAIN_NAME_MISMATCH);
 }
 
+TEST_F(SecureClientTrust, MatchesAServerReachedByItsIpAddress) {
+  serve({"leaf_ip", "intermediate"});
+  const Outcome first = connect("192.168.1.20");
+  EXPECT_TRUE(first.connected) << first.error;
+  const Outcome other = connect("192.168.1.21");
+  EXPECT_FALSE(other.connected);
+  EXPECT_TRUE(freeink::SecureClient::isCertificateError(other.error)) << other.error;
+}
+
 TEST_F(SecureClientTrust, RetriesAtMostOnceForARootThatNeverLoads) {
   serve({"leaf_from_broken_root"});
   const Outcome first = connect("books.test");

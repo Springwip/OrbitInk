@@ -92,6 +92,12 @@ Attempt attempt(const std::vector<std::string>& chain, const std::string& host) 
   wolfSSL_SetCertCbCtx(client, &result.missing);
   wolfSSL_UseSNI(client, WOLFSSL_SNI_HOST_NAME, host.c_str(), static_cast<unsigned short>(host.size()));
   wolfSSL_check_domain_name(client, host.c_str());
+#ifdef TLS_TRUST_HOST_HAS_CHECK_IP_ADDRESS
+  // Newer wolfSSL (5.9 on the CI runner) compares iPAddress names only through
+  // check_ip_address; the device's 5.7.2 does it in check_domain_name with
+  // WOLFSSL_IP_ALT_NAME (TlsTrustDeviceTest). A wolfSSL update must add this to SecureClient.
+  if (host.find_first_not_of("0123456789.") == std::string::npos) wolfSSL_check_ip_address(client, host.c_str());
+#endif
 
   bool serverDone = false;
   for (int round = 0; round < 20; ++round) {
@@ -442,6 +448,13 @@ TEST_F(TlsTrust, TrustsASelfSignedServerCertificateFromTheCard) {
   // It vouches for itself only, under its own name.
   EXPECT_FALSE(handshake({"selfsigned_leaf"}, "other.test", "selfsigned_leaf").connected);
   EXPECT_FALSE(handshake({"selfsigned_ca"}, "books.test", "selfsigned_leaf").connected);
+}
+
+TEST_F(TlsTrust, KeepsACardRootWhateverItsDates) {
+  // Read at boot, maybe before the clock is set: an anchor's own dates are not checked.
+  EXPECT_EQ(addRootFile(pem(fixture("old_intermediate.der"))).kept, 1);
+  // The server's chain keeps its date checks.
+  EXPECT_FALSE(handshake({"leaf_expired", "intermediate"}, "books.test", "rsa_root").connected);
 }
 
 TEST_F(TlsTrust, AcceptsADerRootFile) {

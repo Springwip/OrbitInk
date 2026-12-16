@@ -8,7 +8,9 @@ then makes one more handshake. Without a default trust such connections verify a
 root and fail; verification is never skipped silently. A refused certificate is not retried
 as TLS 1.2. lastError() and lastCertificateRefusal() let the application explain a refusal;
 SecureHttpClient clears the latter at the start of every request, so it never explains a
-later failure. Tested by test/tls_trust/SecureClientTest.cpp (SecureClientDeviceTest).
+later failure. A host given as an IP address is also matched with wolfSSL_check_ip_address
+on wolfSSL releases after 5.7.2, which no longer match iPAddress names in check_domain_name.
+Tested by test/tls_trust/SecureClientTest.cpp (SecureClientDeviceTest).
 
 diff --git a/libs/network/SecureNet/include/SecureClient.h b/libs/network/SecureNet/include/SecureClient.h
 index b5b26675..78aa02a7 100644
@@ -119,23 +121,25 @@ index 1b3cdbf8..72a52cdf 100644
      // One transparent retry: a keep-alive server may close the connection
      // between requests at any time, and the race surfaces as a write failure
 diff --git a/libs/network/SecureNet/src/SecureClient.cpp b/libs/network/SecureNet/src/SecureClient.cpp
-index 2027aad7..8b326da0 100644
+index 2027aad7..14ea32cc 100644
 --- a/libs/network/SecureNet/src/SecureClient.cpp
 +++ b/libs/network/SecureNet/src/SecureClient.cpp
-@@ -5,8 +5,12 @@
+@@ -5,8 +5,14 @@
  // wolfSSL is only pulled in when explicitly enabled. This keeps the default SDK
  // build free of the wolfSSL dependency while leaving a single, well-defined
  // integration point for the TLS 1.3 transport.
 +#include <atomic>
++#include <cstring>
 +
  #if defined(FREEINK_NET_WOLFSSL)
  #include <wolfssl/ssl.h>
++#include <wolfssl/version.h>
 +#include <wolfssl/error-ssl.h>
 +#include <wolfssl/wolfcrypt/error-crypt.h>
  #if defined(FREEINK_WOLFSSL_RETAIN_INPUT_BUFFER)
  #include <wolfssl/internal.h>
  #include <atomic>
-@@ -31,6 +35,12 @@ void SecureClient::setCACert(const char* rootCA) {
+@@ -31,6 +37,12 @@ void SecureClient::setCACert(const char* rootCA) {
  }
  void SecureClient::setInsecure() { _insecure = true; }
  
@@ -148,7 +152,7 @@ index 2027aad7..8b326da0 100644
  #if defined(FREEINK_NET_WOLFSSL)
  
  namespace {
-@@ -110,6 +120,9 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -110,6 +122,9 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    } else if (_rootCA) {
      wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(_rootCA),
                                     strlen(_rootCA), WOLFSSL_FILETYPE_PEM);
@@ -158,10 +162,16 @@ index 2027aad7..8b326da0 100644
    }
    wolfSSL_SetIORecv(ctx, wcRecv);
    wolfSSL_SetIOSend(ctx, wcSend);
-@@ -126,6 +139,10 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -126,6 +141,16 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    wolfSSL_UseSNI(ssl, WOLFSSL_SNI_HOST_NAME, host, strlen(host));
    // Chain verification alone accepts any certificate under the pinned root.
    if (!_insecure) wolfSSL_check_domain_name(ssl, host);
++#if defined(LIBWOLFSSL_VERSION_HEX) && LIBWOLFSSL_VERSION_HEX > 0x05007002
++  // wolfSSL 5.7.2 matches an IP host against iPAddress names in check_domain_name (with
++  // WOLFSSL_IP_ALT_NAME); newer releases do it only in check_ip_address. A wolfSSL without it
++  // fails to build here, on purpose, rather than refusing servers reached by IP.
++  if (!_insecure && host[strspn(host, "0123456789.")] == '\0') wolfSSL_check_ip_address(ssl, host);
++#endif
 +  if (!_insecure && !_rootCA) {
 +    memset(_trustNote, 0, sizeof(_trustNote));
 +    wolfSSL_SetCertCbCtx(ssl, _trustNote);
@@ -169,7 +179,7 @@ index 2027aad7..8b326da0 100644
  #if defined(WOLFSSL_TLS13) && defined(HAVE_CURVE25519)
    // MEMFIX-PORT: pin the TLS 1.3 key_share to X25519. wolfSSL's default is a
    // P-256 share, generated with fast-math bignums that WOLFSSL_SMALL_STACK
-@@ -154,6 +171,7 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -154,6 +179,7 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    while ((ret = wolfSSL_connect(ssl)) != WOLFSSL_SUCCESS) {
      const int err = wolfSSL_get_error(ssl, ret);
      if (!isWantIo(err)) {
@@ -177,7 +187,7 @@ index 2027aad7..8b326da0 100644
        if (Serial) Serial.printf("[SecureClient] wolfSSL_connect failed (%s): %d\n", label, err);
        stop();
        return 0;
-@@ -212,8 +230,31 @@ bool SecureClient::abortRequested() {
+@@ -212,8 +238,31 @@ bool SecureClient::abortRequested() {
    return true;
  }
  
@@ -209,7 +219,7 @@ index 2027aad7..8b326da0 100644
    stop();
    if (abortRequested() || !hostResolves(host)) return 0;
    // Negotiate the highest mutually supported version rather than pinning TLS 1.3:
-@@ -223,6 +264,17 @@ int SecureClient::connect(const char* host, uint16_t port) {
+@@ -223,6 +272,17 @@ int SecureClient::connect(const char* host, uint16_t port) {
    if (connectWithMethod(host, port, wolfSSLv23_client_method(), "auto")) return 1;
    // Only a failed handshake can be a TLS version problem; don't retry a dead host.
    if (_aborted || !_tcpConnected) return 0;
@@ -227,7 +237,7 @@ index 2027aad7..8b326da0 100644
  
    // Some TLS 1.2-only servers are intolerant of a TLS 1.3-capable ClientHello
    // and abort with a fatal handshake_failure alert. Retry with an explicit
-@@ -287,6 +339,10 @@ uint8_t SecureClient::connected() { return _connected && _transport.connected();
+@@ -287,6 +347,10 @@ uint8_t SecureClient::connected() { return _connected && _transport.connected();
  
  #else  // !FREEINK_NET_WOLFSSL — inert stub so the SDK builds without wolfSSL.
  

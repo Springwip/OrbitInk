@@ -10,7 +10,17 @@ if(NOT WOLFSSL_FOUND)
   return()
 endif()
 
+include(CheckCXXSourceCompiles)
+set(CMAKE_REQUIRED_LIBRARIES PkgConfig::WOLFSSL)
+check_cxx_source_compiles("#include <wolfssl/options.h>
+#include <wolfssl/ssl.h>
+int main() { return wolfSSL_check_ip_address(nullptr, \"127.0.0.1\"); }" TLS_TRUST_HOST_HAS_CHECK_IP_ADDRESS)
+unset(CMAKE_REQUIRED_LIBRARIES)
+
 add_executable(TlsTrustTest TlsTrustTest.cpp ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
+if(TLS_TRUST_HOST_HAS_CHECK_IP_ADDRESS)
+  target_compile_definitions(TlsTrustTest PRIVATE TLS_TRUST_HOST_HAS_CHECK_IP_ADDRESS=1)
+endif()
 target_include_directories(TlsTrustTest PRIVATE ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
 target_compile_definitions(TlsTrustTest PRIVATE TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 target_compile_options(TlsTrustTest PRIVATE -include wolfssl/options.h)

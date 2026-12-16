@@ -53,4 +53,8 @@ for name in wanted:
             "If the SDK holds an older version of an OrbitInk patch (it changed since this checkout "
             "last built), reset it and build again: git -C freeink-sdk checkout . && git -C freeink-sdk clean -fd"
         )
+    # A positive check: git apply can succeed and change nothing (run inside another
+    # repository, it skips the paths outside its folder). The patch must now be reversible.
+    if git("--reverse", "--check").returncode != 0:
+        raise RuntimeError(f"{patch.name} reported applied, but freeink-sdk does not hold it")
     print(f"Applied {patch.name} to freeink-sdk")
