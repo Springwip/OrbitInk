@@ -134,6 +134,7 @@
 #include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
+#include "components/themes/bookorbit/BookOrbitHomeLayout.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "diagnostics/Diagnostics.h"
@@ -1932,7 +1933,8 @@ struct ScreenCalibrationSmokeTest {
     UITheme::getInstance().reload();
     renderer.setOrientation(GfxRenderer::Portrait);
     bool valid = OrbitInkUi::chromeApplies();
-    const ScreenInsets cases[] = {ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{21, 7, 32, 13}}}};
+    const ScreenInsets cases[] = {ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{21, 7, 32, 13}}},
+                                  ScreenInsets{{{20, 10, 20, 10}}}};  // D6: the A4 field report
     for (unsigned index = 0; index < std::size(cases); ++index) {
       renderer.setViewableInsets(cases[index]);
       const auto edges = cases[index].rotated(GfxRenderer::Portrait).edges;
@@ -1965,14 +1967,43 @@ struct ScreenCalibrationSmokeTest {
       {
         HomeActivity home(renderer, mappedInputManager);
         check("home", home);
+        // D5: with a book open, every Essentials card (the sync line by its text) ends above
+        // the page dots, and no card starts before the previous one ends.
+        using OrbitInkTokens::r3;
+        const auto grid = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, true);
+        const int dotsTop = renderer.getScreenHeight() - BookOrbitHomeLayout::kNavBarHeight - r3(14);
+        int above = 0;
+        for (int slot = 0; slot < 6; ++slot) {
+          const int* r = grid.editorialSlots[slot];
+          if (r[3] <= 0) continue;
+          const int top = r[1] + (slot == 5 ? r3(630) - r3(622) : 0);
+          // The sync line's text: its baseline (655) and a descender's depth.
+          const int bottom = slot == 5 ? r[1] + r3(660) - r3(622) : r[1] + r[3];
+          if (bottom > dotsTop || (slot != 2 && top < above)) {
+            LOG_ERR("SMOKE", "OrbitInk Home card under the page dots case=%u slot=%d top=%d bottom=%d dots=%d", index,
+                    slot, top, bottom, dotsTop);
+            valid = false;
+          }
+          if (slot != 1) above = std::max(above, bottom);
+        }
       }
       {
         LibraryActivity library(renderer, mappedInputManager);
         check("library", library);
+        // D6: the cover grid keeps two rows (slightly shorter tiles) instead of dropping one.
+        if (library.r3Layout && library.gridRows() < 2) {
+          LOG_ERR("SMOKE", "OrbitInk Library grid lost a row case=%u rows=%d", index, library.gridRows());
+          valid = false;
+        }
       }
       {
         SettingsActivity settings(renderer, mappedInputManager);
         check("settings", settings);
+        // D6: all seven category rows, About (firmware and updates) included, stay reachable.
+        if (settings.r3Layout && settings.r3RootRowsShown() != 7) {
+          LOG_ERR("SMOKE", "OrbitInk Settings rows hidden case=%u shown=%d", index, settings.r3RootRowsShown());
+          valid = false;
+        }
       }
       {
         FileBrowserActivity files(renderer, mappedInputManager, "/books");

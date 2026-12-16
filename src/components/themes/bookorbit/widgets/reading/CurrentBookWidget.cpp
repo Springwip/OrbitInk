@@ -258,7 +258,11 @@ void drawBookEditorial(const BookOrbitHomePageContext& context, const Rect& tile
   }
   if (data.currentBookProgress >= 0.0f) {
     const Rect track = inCard(tile, 184, 285, 266, 7);
-    const Rect percentBox = inCard(tile, 454, 273, 60, 32);
+    // The percentage keeps its width at the card's right edge, so a narrower card (a wide
+    // screen calibration) shortens the track rather than the figure (0.1.0-beta.3 A4
+    // report: "···" at 32 px).
+    Rect percentBox = inCard(tile, 454, 273, 60, 32);
+    percentBox.x = tile.x + tile.width - (OrbitInkTokens::r3(528) - OrbitInkTokens::r3(454));
     OrbitInkUi::drawProgress(renderer,
                              Rect{track.x, track.y, percentBox.x - OrbitInkTokens::r3(4) - track.x, track.height},
                              static_cast<int>(data.currentBookProgress * 10.0f + 0.5f), true);

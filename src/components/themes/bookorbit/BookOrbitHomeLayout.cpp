@@ -78,6 +78,35 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     out.editorialSlots[slot][2] = r[2] + (full ? extra : right ? (extra < 0 ? extra - halfShrink : 0) : halfShrink);
     out.editorialSlots[slot][3] = r[3];
   }
+  // A shorter canvas (a screen calibration taller than the default) would push the last
+  // sync line under the navigation bar and onto the page dots (0.1.0-beta.3 A4 report). The
+  // cards keep their drawn contents, so the gaps between them close first, down to r3(6),
+  // and the cards under each gap move up with it; when that is not enough room, the sync
+  // line gives way, as without a book. The default canvas ends exactly at the sync line, so
+  // nothing moves there.
+  if (hasBook) {
+    const int navTop = renderer.getScreenHeight() - kNavBarHeight;
+    int need = std::max(0, kWith[5][1] + kWith[5][3] - navTop);
+    int lift = 0;
+    int above = kWith[0][1] + kWith[0][3];
+    for (int slot = 1; slot < 6 && need > 0; slot++) {
+      if (slot == 2 || kWith[slot][3] == 0) continue;  // the streak moves with the week
+      // The sync line's icon and text start under its slot's top.
+      const int visibleTop = kWith[slot][1] + (slot == 5 ? OrbitInkTokens::r3(630) - OrbitInkTokens::r3(622) : 0);
+      const int take = std::min(need, std::max(0, visibleTop - above - OrbitInkTokens::r3(6)));
+      lift += take;
+      need -= take;
+      for (int moved = slot; moved < 6; moved++) {
+        if (moved == 2 && slot > 1) continue;
+        if (kWith[moved][3] != 0) out.editorialSlots[moved][1] = kWith[moved][1] - lift;
+      }
+      above = kWith[slot][1] + kWith[slot][3];
+    }
+    if (need > 0) {
+      out.editorialSlots[5][1] = 0;
+      out.editorialSlots[5][3] = 0;
+    }
+  }
   out.top = out.editorialSlots[0][1];
   out.height = bottom - out.top;
   return out;
