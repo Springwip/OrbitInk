@@ -121,7 +121,8 @@ jobs:
 
       - name: Run the drop cap subset font test
         # A publisher font without 'H' keeps its drop cap inside its lines (A4 report D2).
-        run: python3 scripts/run_drop_cap_subset_font_test.py --env metalio-4plus-simulator
+        # On failure the page capture goes to the gallery artifact.
+        run: DROP_CAP_FAILED_PAGE=gallery/drop-cap-failed-page.png python3 scripts/run_drop_cap_subset_font_test.py --env metalio-4plus-simulator
 
       - name: Run the data folder migration boot test
         # Same checks as ci.yml on the Metalio simulator.

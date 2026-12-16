@@ -76,14 +76,25 @@ with tempfile.TemporaryDirectory() as tmp:
     cache = cache_dir(orbitink, sim_path)
     cache.mkdir()
     write_progress_bin(cache / 'progress.bin', 0, 0, 1)
+    # The page is captured late: a busy CI runner can still be laying the chapter out after
+    # 9 s (a Metalio run captured no page yet). The screen does not change once it is shown.
     shot = Path(tmp) / 'page.bmp'
-    env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'9000:{shot}',
-           'CROSSPOINT_SIM_INPUT_SCRIPT': '10500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
+    env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'25000:{shot}',
+           'CROSSPOINT_SIM_INPUT_SCRIPT': '26500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
            'SDL_VIDEODRIVER': 'offscreen', 'CROSSINK_SIM_FROZEN_UTC': '1765870000'}
     run = subprocess.run([str(program)], cwd=tmp, env=env, capture_output=True, timeout=120)
-    if not shot.is_file():
+    def fail(message: str) -> None:
         print(run.stdout.decode(errors='replace')[-3000:])
-        sys.exit('FAIL: no page capture')
+        keep = os.environ.get('DROP_CAP_FAILED_PAGE')
+        if keep and shot.is_file():
+            Path(keep).parent.mkdir(parents=True, exist_ok=True)
+            from PIL import Image
+            Image.open(shot).save(keep)
+            print(f'page capture kept in {keep}')
+        sys.exit(message)
+
+    if not shot.is_file():
+        fail('FAIL: no page capture')
     from PIL import Image
     page = Image.open(shot).convert('L')
     if os.environ.get('DROP_CAP_KEEP'):
@@ -97,7 +108,7 @@ with tempfile.TemporaryDirectory() as tmp:
     # The text lines, read in the right half: the first one is the cap's first line.
     text_rows = ink_rows(width // 2, width - width // 20)
     if not text_rows:
-        sys.exit('FAIL: no text on the page')
+        fail('FAIL: no text on the page')
     first_top = text_rows[0]
     first_bottom = first_top
     while first_bottom + 1 in text_rows:
@@ -105,7 +116,7 @@ with tempfile.TemporaryDirectory() as tmp:
     line = max(8, first_bottom - first_top + 1)
     cap_rows = [y for y in ink_rows(width // 20, width // 4) if y < height - 3 * line]
     if not cap_rows:
-        sys.exit('FAIL: no drop cap ink in the left quarter')
+        fail('FAIL: no drop cap ink in the left quarter')
     # The cap may reach the font's ascender, a little above the first line's tallest letter
     # ('l', 'd'), never a line higher.
     top_ok = cap_rows[0] >= first_top - line // 3
@@ -114,13 +125,13 @@ with tempfile.TemporaryDirectory() as tmp:
     # (D2) was a solid shape there.
     longest = 0
     for y in range(first_top + 3 * line, height - 3 * line):
-        run = 0
+        streak = 0
         for x in range(width // 20, width // 4):
-            run = run + 1 if pixels[x, y] < 128 else 0
-            longest = max(longest, run)
+            streak = streak + 1 if pixels[x, y] < 128 else 0
+            longest = max(longest, streak)
     dense_ok = longest < line
     print(f'first text line {first_top}-{first_bottom}, cap ink from {cap_rows[0]}, longest solid run below '
           f'the cap {longest} px (line {line} px)')
     if not (top_ok and dense_ok):
-        sys.exit('FAIL: the drop cap rises above its first line or covers the page (D2)')
+        fail('FAIL: the drop cap rises above its first line or covers the page (D2)')
     print('PASS: a subset publisher font without H keeps its drop cap inside its lines')
