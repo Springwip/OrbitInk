@@ -90,9 +90,13 @@ file(MAKE_DIRECTORY ${SECURE_NET_TREE})
 execute_process(
   COMMAND sh -c "git -C '${REPO_ROOT}/freeink-sdk' archive HEAD libs/network/SecureNet | tar -x -C '${SECURE_NET_TREE}'"
   RESULT_VARIABLE SECURE_NET_EXPORT)
-execute_process(COMMAND git apply ${SECURE_NET_PATCH} WORKING_DIRECTORY ${SECURE_NET_TREE}
-                RESULT_VARIABLE SECURE_NET_APPLY)
-if(NOT SECURE_NET_EXPORT EQUAL 0 OR NOT SECURE_NET_APPLY EQUAL 0)
+# A build folder inside the repository (CI: build/native) would make git apply treat the tree
+# as a subfolder of the OrbitInk checkout and skip every path silently: stop git's search.
+execute_process(COMMAND ${CMAKE_COMMAND} -E env GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}
+                        git apply ${SECURE_NET_PATCH}
+                WORKING_DIRECTORY ${SECURE_NET_TREE} RESULT_VARIABLE SECURE_NET_APPLY)
+file(READ ${SECURE_NET_TREE}/libs/network/SecureNet/include/SecureClient.h SECURE_NET_HEADER)
+if(NOT SECURE_NET_EXPORT EQUAL 0 OR NOT SECURE_NET_APPLY EQUAL 0 OR NOT SECURE_NET_HEADER MATCHES "setDefaultTrust")
   message(FATAL_ERROR "SecureClientDeviceTest: could not export the pinned SDK's SecureNet and apply ${SECURE_NET_PATCH}")
 endif()
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SECURE_NET_PATCH})

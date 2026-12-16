@@ -519,8 +519,7 @@ void forgetLearnedRoots() {
 namespace {
 struct ExtraRoot {
   size_t offset;
-  size_t length;
-  int format;  // WOLFSSL_FILETYPE_PEM or WOLFSSL_FILETYPE_ASN1
+  size_t length;  // DER
 };
 std::mutex s_extraMutex;
 std::string s_extraBytes;  // every kept certificate, one after the other
@@ -553,13 +552,27 @@ ExtraRootFile addExtraRootFile(const uint8_t* data, const size_t length) {
     result.refused = 1;
     return result;
   }
+  // Kept as DER: a quarter smaller than PEM, and no base64 to decode at each connection.
+  auto der = makeUniqueNoThrow<uint8_t[]>(length);
   auto keep = [&](const size_t offset, const size_t size, const int format) {
-    if (s_extraCount == kMaxExtraRoots || !loadsAsRoot(scratch, data + offset, size, format)) {
+    const uint8_t* bytes = data + offset;
+    size_t derSize = size;
+    if (format == WOLFSSL_FILETYPE_PEM) {
+      const int converted =
+          der ? wc_CertPemToDer(bytes, static_cast<int>(size), der.get(), static_cast<int>(length), CERT_TYPE) : -1;
+      if (converted <= 0) {
+        ++result.refused;
+        return;
+      }
+      bytes = der.get();
+      derSize = static_cast<size_t>(converted);
+    }
+    if (s_extraCount == kMaxExtraRoots || !loadsAsRoot(scratch, bytes, derSize, WOLFSSL_FILETYPE_ASN1)) {
       ++result.refused;
       return;
     }
-    s_extraRoots[s_extraCount++] = {s_extraBytes.size(), size, format};
-    s_extraBytes.append(reinterpret_cast<const char*>(data) + offset, size);
+    s_extraRoots[s_extraCount++] = {s_extraBytes.size(), derSize};
+    s_extraBytes.append(reinterpret_cast<const char*>(bytes), derSize);
     ++result.kept;
   };
   const char* text = reinterpret_cast<const char*>(data);
@@ -601,7 +614,7 @@ int loadExtraRoots(WOLFSSL_CTX* ctx) {
   for (size_t i = 0; i < s_extraCount; ++i) {
     const ExtraRoot& root = s_extraRoots[i];
     if (loadsAsRoot(ctx, reinterpret_cast<const uint8_t*>(s_extraBytes.data()) + root.offset, root.length,
-                    root.format)) {
+                    WOLFSSL_FILETYPE_ASN1)) {
       ++loaded;
     }
   }

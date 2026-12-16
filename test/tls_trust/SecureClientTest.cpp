@@ -9,6 +9,8 @@
 #include <wolfssl/ssl.h>
 #include <wolfssl/wolfcrypt/error-crypt.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -223,6 +225,101 @@ TEST_F(SecureClientTrust, SkipsVerificationOnlyWhenAskedToBeInsecure) {
   client.setInsecure();
   EXPECT_EQ(client.connect("books.test", 443), 1);
   client.stop();
+}
+
+// --- Memory (beta.3 TLS-6) --------------------------------------------------------------
+// Peak of wolfSSL's heap during one connect(), counted through wolfSSL's allocator hooks.
+// The host is 64-bit: pointers and size fields are twice the device's, so these figures are
+// an upper bound of the device's; they say how the trust scales, not the exact device peak.
+
+struct HeapCount {
+  size_t current = 0;
+  size_t peak = 0;
+};
+HeapCount g_heap;
+
+void* countingMalloc(size_t size) {
+  auto* block = static_cast<size_t*>(malloc(size + sizeof(size_t) * 2));
+  if (!block) return nullptr;
+  block[0] = size;
+  g_heap.current += size;
+  if (g_heap.current > g_heap.peak) g_heap.peak = g_heap.current;
+  return block + 2;
+}
+void countingFree(void* pointer) {
+  if (!pointer) return;
+  auto* block = static_cast<size_t*>(pointer) - 2;
+  g_heap.current -= block[0];
+  free(block);
+}
+void* countingRealloc(void* pointer, size_t size) {
+  void* fresh = countingMalloc(size);
+  if (fresh && pointer) {
+    const size_t old = (static_cast<size_t*>(pointer) - 2)[0];
+    memcpy(fresh, pointer, old < size ? old : size);
+  }
+  countingFree(pointer);
+  return fresh;
+}
+
+size_t connectPeak(const char* host, bool* connected) {
+  wolfSSL_SetAllocators(countingMalloc, countingFree, countingRealloc);
+  g_heap = {};
+  g_server.connections = 0;
+  {
+    freeink::SecureClient client;
+    *connected = client.connect(host, 443) == 1;
+    client.stop();
+  }
+  // The test server's session is counted too: subtract a server-only run's peak? Simpler:
+  // both runs below share it, so the differences are the client's.
+  wolfSSL_SetAllocators(nullptr, nullptr, nullptr);
+  return g_heap.peak;
+}
+
+TEST_F(SecureClientTrust, MeasuresTheMemoryOfTheTrustInAConnection) {
+  serve({"leaf_from_ecc_root"});
+  bool connected = false;
+  ASSERT_TRUE(connect("ecc.test").connected);  // learns the ECC root
+  const size_t learned = connectPeak("ecc.test", &connected);
+  ASSERT_TRUE(connected);
+
+  // Two more learned roots (RSA and the odd key id), then the same ECC connection again.
+  serve({"leaf_via_intermediate", "intermediate"});
+  ASSERT_TRUE(connect("books.test").connected);
+  serve({"leaf_via_odd", "odd_intermediate"});
+  ASSERT_TRUE(connect("odd.test").connected);
+  serve({"leaf_from_ecc_root"});
+  const size_t threeLearned = connectPeak("ecc.test", &connected);
+  ASSERT_TRUE(connected);
+  const size_t perAnchor = (threeLearned - learned) / 2;
+
+  // The same connection with SD card roots: distinct CA certificates of the fixtures.
+  const char* roots[] = {"rsa_root",     "stray_root",         "odd_root",         "selfsigned_ca",   "selfsigned_leaf",
+                         "intermediate", "stray_intermediate", "odd_intermediate", "old_intermediate"};
+  size_t kept = 0;
+  size_t bytes = 0;
+  for (const char* name : roots) {
+    const std::string file = pem(fixture(std::string(name) + ".der"));
+    kept += tls_trust::addExtraRootFile(reinterpret_cast<const uint8_t*>(file.data()), file.size()).kept;
+    bytes += file.size();
+  }
+  const size_t withCard = connectPeak("ecc.test", &connected);
+  ASSERT_TRUE(connected);
+  ASSERT_GT(kept, 0u);
+  const size_t perRoot = (withCard - threeLearned) / kept;
+  std::printf(
+      "[TLS-6] peak of one connect (client + test server): %zu B with 1 learned anchor, %zu B with 3 "
+      "(%zu B per learned anchor); %zu B with %zu card roots more (%zu B of PEM): %zu B per card root "
+      "(64-bit host)\n",
+      learned, threeLearned, perAnchor, withCard, kept, bytes, perRoot);
+  RecordProperty("peak_learned", static_cast<int>(learned));
+  RecordProperty("per_learned_anchor", static_cast<int>(perAnchor));
+  RecordProperty("per_card_root", static_cast<int>(perRoot));
+  EXPECT_LE(perAnchor * tls_trust::kMaxLearned, 16u * 1024u);
+  // The budget of the plan (TLS-6): a full card folder (kMaxExtraRoots) adds at most 48 KB
+  // to a connection on this host, so well under that on the 32-bit device.
+  EXPECT_LE(perRoot * tls_trust::kMaxExtraRoots, 48u * 1024u);
 }
 
 }  // namespace
