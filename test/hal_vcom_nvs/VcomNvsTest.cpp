@@ -4,7 +4,9 @@
 #include <gtest/gtest.h>
 
 #include <cstring>
+#include <fstream>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -149,5 +151,38 @@ TEST(VcomNvs, AForeignLayoutReadsAsEmpty) {
   EXPECT_EQ(afterRestart().count, 0);
   reset({});
   EXPECT_EQ(afterRestart().count, 0);
+}
+std::string readFile(const char* path) {
+  std::ifstream in(path);
+  std::stringstream text;
+  text << in.rdbuf();
+  return text.str();
+}
+
+// VCOM-g: VcomNvs.h copies a private part of the SDK. Fail on any SDK update that renames
+// the namespace or a key, changes the blob or reorders saveHistory(), instead of letting
+// "Back to Factory VCOM" report success while the SDK reads other keys.
+TEST(VcomNvs, MatchesThePinnedSdk) {
+  const std::string sdk = readFile(ORBITINK_SDK_UCVCOM);
+  ASSERT_FALSE(sdk.empty()) << "freeink-sdk submodule missing: " << ORBITINK_SDK_UCVCOM;
+  for (const std::string expected : {std::string("NVS_NAMESPACE[] = \"") + vcom_nvs::SDK_NAMESPACE + "\";",
+                                     std::string("HISTORY_KEY[] = \"") + vcom_nvs::HISTORY_KEY + "\";",
+                                     std::string("PREVIOUS_KEY[] = \"") + vcom_nvs::PREVIOUS_KEY + "\";",
+                                     std::string("uint8_t count = 0;\n  uint8_t readings[3] = {};"),
+                                     std::string("static_assert(sizeof(VcomHistory) == sizeof(uint32_t));")}) {
+    EXPECT_NE(sdk.find(expected), std::string::npos) << "not in the SDK's UcVcom.cpp: " << expected;
+  }
+  const size_t save = sdk.find("static bool saveHistory(");
+  ASSERT_NE(save, std::string::npos);
+  const size_t backup = sdk.find("nvs_set_u32(nvs, PREVIOUS_KEY", save);
+  const size_t blob = sdk.find("nvs_set_blob(nvs, HISTORY_KEY", save);
+  const size_t erase = sdk.find("nvs_erase_key(nvs, PREVIOUS_KEY", save);
+  ASSERT_NE(backup, std::string::npos);
+  ASSERT_NE(blob, std::string::npos);
+  ASSERT_NE(erase, std::string::npos);
+  EXPECT_LT(backup, blob);
+  EXPECT_LT(blob, erase);
+  // The stock value the panel falls back on, named in the changelog and the A4 protocol.
+  EXPECT_NE(readFile(ORBITINK_SDK_A4_DRIVER_H).find("STOCK_VCOM_DC = 0x32;"), std::string::npos);
 }
 }  // namespace

@@ -3,7 +3,9 @@
 // EEGO A4: the FreeInk SDK's saved VCOM history (freeink-sdk UcVcom.cpp), read and reset
 // from OrbitInk. The SDK has no read or reset API, so this mirrors its layout and its write
 // order; a layout change reads as an empty history (the panel then runs on its stock value).
-// Header-only so the native test drives it with a fake NVS (test/hal_vcom_nvs).
+// Header-only so the native test drives it with a fake NVS (test/hal_vcom_nvs), which also
+// reads the pinned SDK's UcVcom.cpp and fails when its namespace, keys, blob or write order
+// no longer match these (VCOM-g).
 
 #include <nvs.h>
 
@@ -59,7 +61,9 @@ inline bool clear(const nvs_handle_t handle) {
   if (nvs_set_u32(handle, PREVIOUS_KEY, backup) != ESP_OK || nvs_commit(handle) != ESP_OK) return false;
   const History empty{};
   if (nvs_set_blob(handle, HISTORY_KEY, &empty, sizeof(empty)) != ESP_OK || nvs_commit(handle) != ESP_OK) return false;
-  return nvs_erase_key(handle, PREVIOUS_KEY) == ESP_OK && nvs_commit(handle) == ESP_OK;
+  if (nvs_erase_key(handle, PREVIOUS_KEY) != ESP_OK || nvs_commit(handle) != ESP_OK) return false;
+  History after{};
+  return load(handle, after) && after.count == 0;  // read back what the SDK will read
 }
 
 }  // namespace vcom_nvs
