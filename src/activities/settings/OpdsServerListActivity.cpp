@@ -98,8 +98,13 @@ void OpdsServerListActivity::loop() {
 
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent dispatch.
+  static constexpr fui::ActionId kTapActions[] = {ACTION_ROW};
+  const auto tapTarget = [this](const int16_t x, const int16_t y) {
+    return RedrawTouchQueue::targetAt(app, x, y, kTapActions);
+  };
   fui::InputSnapshot snap{};
-  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap) && (snap.touchPressed || snap.touchReleased)) {
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, tapTarget) &&
+      (snap.touchPressed || snap.touchReleased)) {
     const auto event = app.route(snap);
     if (app.invalidated()) requestUpdate();
     if (event) return;  // dispatched to onRowEvent

@@ -339,8 +339,14 @@ void FrontlightPanelActivity::loop() {
     return;
   }
 
+  static constexpr fui::ActionId kTapActions[] = {ACTION_BRIGHTNESS,      ACTION_WARMTH,      ACTION_TOGGLE,
+                                                  ACTION_BRIGHTNESS_STEP, ACTION_WARMTH_STEP, ACTION_QUICK,
+                                                  ACTION_DISMISS};
+  const auto tapTarget = [this](const int16_t x, const int16_t y) {
+    return RedrawTouchQueue::targetAt(app, x, y, kTapActions);
+  };
   fui::InputSnapshot snap{};
-  const bool touched = redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap);
+  const bool touched = redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, tapTarget);
   if (uiReady) {
     if (touched) {
       const auto event = app.route(snap);

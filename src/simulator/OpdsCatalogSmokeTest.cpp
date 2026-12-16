@@ -223,6 +223,28 @@ struct OpdsCatalogSmokeTest {
           require(OPDS_STORE.getServer(editor->serverIndex)->useServerFilename, "replayed toggle not saved");
           editor->handleSelection();  // back off for the checks below
           require(!editor->editServer.useServerFilename, "toggle did not switch off again");
+          // REPLAY-1: two taps on the toggle while e-ink is still redrawing are one
+          // change of mind, not two flips.
+          editor->loop();  // routing open again after the change above
+          {
+            RenderLock lock;
+            editor->uiReady = false;
+            for (int tap = 0; tap < 2; ++tap) {
+              mappedInputManager.simulatorInjectTouchDown(x, y);
+              editor->loop();
+              mappedInputManager.simulatorClearInputFrame();
+              mappedInputManager.simulatorInjectTouchRelease(x, y);
+              editor->loop();
+              mappedInputManager.simulatorClearInputFrame();
+            }
+            require(editor->redrawTouches.pending() == 4, "the two taps made during the redraw were not kept");
+            editor->uiReady = true;
+            for (int pass = 0; pass < 4; ++pass) editor->loop();
+            require(editor->redrawTouches.pending() == 0, "replayed taps left in the queue");
+          }
+          require(editor->editServer.useServerFilename, "a double tap during a redraw did not flip the toggle once");
+          editor->handleSelection();
+          require(!editor->editServer.useServerFilename, "toggle did not switch off a third time");
         }
         const auto originalScale = SETTINGS.uiScale;
         const auto originalOrientation = renderer.getOrientation();

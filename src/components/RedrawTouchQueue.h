@@ -3,6 +3,7 @@
 #include <FreeInkUICore.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 
 // Touches that arrive while a FreeInkUI screen is being redrawn. The render task
@@ -14,54 +15,187 @@
 // previous screen, and replaying that tap here could press something the user
 // never saw. Drags (held-only frames) are not queued: a slider follows the live
 // finger, not a replay. Fixed storage, no allocation; main-loop only.
+//
+// A replay must press what the user saw (REPLAY-1). While a redraw runs
+// (routing closed), the published interaction table is still the one of the
+// screen on the panel: the screen's render publishes the new table only at the
+// end of renderUiApp(), just before routing reopens. So each queued tap records
+// the control under its point then, and is replayed only if the rebuilt screen
+// has the same control (action and value) under the same point; otherwise the
+// whole gesture is dropped. And a control activates at most once per redraw:
+// two taps on a toggle while e-ink is still drawing are one change of mind, not
+// two flips.
 class RedrawTouchQueue {
  public:
   static constexpr uint8_t CAPACITY = 4;  // two whole taps
+
+  // The control under a point in the published interaction table.
+  struct Target {
+    freeink::ui::ActionId action = freeink::ui::NO_ACTION;
+    int16_t value = 0;
+    bool operator==(const Target& other) const { return action == other.action && value == other.value; }
+    bool operator!=(const Target& other) const { return !(*this == other); }
+  };
+
+  // The first of `actions` (the screen's tappable actions, in priority order)
+  // whose published hit rect holds the point; NO_ACTION when none does.
+  template <class App, size_t N>
+  static Target targetAt(const App& app, const int16_t x, const int16_t y, const freeink::ui::ActionId (&actions)[N]) {
+    freeink::ui::Interaction hit{};
+    for (const freeink::ui::ActionId action : actions) {
+      if (app.hitPublished(x, y, action, hit)) return Target{hit.action, hit.value};
+    }
+    return Target{};
+  }
 
   // On activity entry (or whenever the screen is replaced by another one).
   void reset() {
     head = count = 0;
     framed = false;
+    wasReady = false;
+    fingerDown = false;
+    skipUntilRelease = false;
+    redraw = 0;
+    replayedRedraw = 0;
+    replayedTarget = Target{};
   }
 
   // Call once per loop pass with the routing state and this frame's snapshot.
-  // Returns true with the snapshot to route now: a queued one first, in order,
-  // else the current frame. While a redraw runs (ready false), taps after the
-  // first frame are queued and nothing is routed.
-  bool next(const bool ready, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out) {
-    const bool tap = current.touchPressed || current.touchReleased;
+  // `lookup(x, y)` returns the Target under a point in the published table
+  // (usually a lambda around targetAt()). Returns true with the snapshot to
+  // route now: a queued one first, in order, else the current frame. While a
+  // redraw runs (ready false), taps after the first frame are queued and
+  // nothing is routed.
+  template <class Lookup>
+  bool next(const bool ready, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out,
+            Lookup&& lookup) {
+    const bool tap = admitLive(current);
     if (!ready) {
-      if (framed && tap) push(current);
+      if (wasReady && ++redraw == 0) redraw = 1;  // a new redraw: its taps share one activation budget
+      wasReady = false;
+      if (framed && tap) push(current, redraw, lookup);
       return false;
     }
+    wasReady = true;
     framed = true;
     if (count == 0) {
       out = current;
       return tap || current.touchHeld;
     }
-    if (tap) push(current);
-    out = events[head];
-    head = static_cast<uint8_t>((head + 1) % CAPACITY);
-    --count;
-    return true;
+    if (tap) push(current, 0, lookup);  // after the redraw: no stale target to fear
+    while (count > 0) {
+      const Entry entry = pop();
+      if (replayable(entry, lookup, out)) return true;
+    }
+    return false;
   }
 
   uint8_t pending() const { return count; }
 
  private:
-  void push(const freeink::ui::InputSnapshot& snapshot) {
+  struct Entry {
+    freeink::ui::InputSnapshot snapshot{};
+    Target target{};
+    uint16_t redraw = 0;   // 0: queued after the redraw ended (seen screen = current one)
+    bool checked = false;  // release already accepted with its press
+  };
+
+  static bool opensGesture(const freeink::ui::InputSnapshot& s) { return s.touchPressed && !s.touchReleased; }
+
+  // Applies the "drop the rest of this gesture" state to an incoming frame and
+  // keeps track of whether a finger is down. Returns whether it is a tap frame
+  // to route or queue.
+  bool admitLive(const freeink::ui::InputSnapshot& s) {
+    const bool tap = s.touchPressed || s.touchReleased;
+    if (!tap) return false;
+    if (skipUntilRelease) {
+      if (opensGesture(s)) {
+        skipUntilRelease = false;  // a new contact: its release was missed, start afresh
+      } else {
+        if (s.touchReleased) skipUntilRelease = false;
+        fingerDown = false;
+        return false;
+      }
+    }
+    fingerDown = opensGesture(s);
+    return true;
+  }
+
+  template <class Lookup>
+  void push(const freeink::ui::InputSnapshot& snapshot, const uint16_t redrawId, Lookup& lookup) {
     if (count == CAPACITY) {
       // Never replay half a gesture: a release without its press, or the other
-      // way round, could activate the wrong control.
+      // way round, could activate the wrong control. A finger still down drops
+      // its coming release too (PTR-1).
       head = count = 0;
+      skipUntilRelease = fingerDown;
       return;
     }
-    events[(head + count) % CAPACITY] = snapshot;
+    Entry& entry = events[(head + count) % CAPACITY];
+    entry = Entry{snapshot, lookup(snapshot.touchX, snapshot.touchY), redrawId, false};
     ++count;
   }
 
-  std::array<freeink::ui::InputSnapshot, CAPACITY> events{};
+  Entry pop() {
+    const Entry entry = events[head];
+    head = static_cast<uint8_t>((head + 1) % CAPACITY);
+    --count;
+    return entry;
+  }
+
+  // Same control under the point now as when the user tapped, and no earlier
+  // replay of this redraw already activated it.
+  template <class Lookup>
+  bool sameTarget(const Entry& entry, Lookup& lookup) const {
+    return lookup(entry.snapshot.touchX, entry.snapshot.touchY) == entry.target;
+  }
+
+  // Sets `out` and returns true when something must be routed for `entry`.
+  template <class Lookup>
+  bool replayable(const Entry& entry, Lookup& lookup, freeink::ui::InputSnapshot& out) {
+    out = entry.snapshot;
+    if (entry.checked) return true;
+    Entry* release = nullptr;
+    if (opensGesture(entry.snapshot) && count > 0 && events[head].snapshot.touchReleased &&
+        !events[head].snapshot.touchPressed) {
+      release = &events[head];
+    }
+    const bool repeated = entry.redraw != 0 && entry.redraw == replayedRedraw && entry.target == replayedTarget &&
+                          entry.target.action != freeink::ui::NO_ACTION;
+    const bool keep = !repeated && sameTarget(entry, lookup) && (release == nullptr || sameTarget(*release, lookup));
+    if (!keep) {
+      if (release != nullptr) {
+        pop();  // its release goes with it
+      } else if (opensGesture(entry.snapshot)) {
+        skipUntilRelease = true;  // release still to come (queued later or live)
+      } else if (!entry.snapshot.touchPressed) {
+        // The release of a press routed live before the redraw: the router
+        // still holds that contact (pressed highlight, drag grab). End it at a
+        // point outside the screen, so it closes the contact (and commits a
+        // slider drag, which follows the finger, not the point) without
+        // activating whatever the new screen put under the finger.
+        out.touchX = out.touchY = -1;
+        out.longPress = false;
+        return true;
+      }
+      return false;
+    }
+    if (release != nullptr) release->checked = true;
+    if (entry.redraw != 0) {
+      replayedRedraw = entry.redraw;
+      replayedTarget = entry.target;
+    }
+    return true;
+  }
+
+  std::array<Entry, CAPACITY> events{};
   uint8_t head = 0;
   uint8_t count = 0;
   bool framed = false;
+  bool wasReady = false;
+  bool fingerDown = false;        // last tap frame left a contact open
+  bool skipUntilRelease = false;  // rest of a dropped gesture
+  uint16_t redraw = 0;            // counts redraws (routing closed periods)
+  uint16_t replayedRedraw = 0;    // redraw whose taps last activated replayedTarget
+  Target replayedTarget{};
 };

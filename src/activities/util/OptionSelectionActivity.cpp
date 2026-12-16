@@ -71,8 +71,12 @@ void OptionSelectionActivity::loop() {
     cancel();
     return;
   }
+  static constexpr fui::ActionId kTapActions[] = {ACTION_ROW};
+  const auto tapTarget = [this](const int16_t x, const int16_t y) {
+    return RedrawTouchQueue::targetAt(app_, x, y, kTapActions);
+  };
   fui::InputSnapshot snap{};
-  if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap) &&
+  if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap, tapTarget) &&
       (snap.touchPressed || snap.touchReleased)) {
     const auto event = app_.route(snap);
     if (app_.invalidated()) requestUpdate();

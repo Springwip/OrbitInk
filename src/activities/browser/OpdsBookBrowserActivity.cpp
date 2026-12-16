@@ -223,8 +223,12 @@ void OpdsBookBrowserActivity::loop() {
       requestDownload(entries[selectorIndex]);
       return;
     }
+    static constexpr fui::ActionId kTapActions[] = {ACTION_ROW, ACTION_SEARCH, ACTION_CANCEL, ACTION_DESCRIPTION};
+    const auto tapTarget = [this](const int16_t x, const int16_t y) {
+      return RedrawTouchQueue::targetAt(app, x, y, kTapActions);
+    };
     fui::InputSnapshot snap{};
-    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap) &&
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, tapTarget) &&
         (snap.touchPressed || snap.touchReleased) && app.route(snap))
       return;
     const auto swipe = mappedInput.wasSwipe();
@@ -294,8 +298,12 @@ void OpdsBookBrowserActivity::loop() {
     // Touch goes through the FreeInkApp: render() registered every tap target
     // (rows, header search button); route the snapshot and let the registered
     // handlers dispatch.
+    static constexpr fui::ActionId kTapActions[] = {ACTION_ROW, ACTION_SEARCH, ACTION_CANCEL, ACTION_DESCRIPTION};
+    const auto tapTarget = [this](const int16_t x, const int16_t y) {
+      return RedrawTouchQueue::targetAt(app, x, y, kTapActions);
+    };
     fui::InputSnapshot snap{};
-    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap)) {
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, tapTarget)) {
       if (snap.touchPressed || snap.touchReleased) {
         const auto event = app.route(snap);
         // No pressed-state repaint: the render it triggers would drop a slow
