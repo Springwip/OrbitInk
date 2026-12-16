@@ -63,8 +63,8 @@ runs, and forced allocation failures in native tests.
 
 On the device itself, the plan relies on slow-motion video for end-to-end latency, a
 logging USB power meter for relative current, the battery gauge over several days, and
-reference microSD cards. Deep-sleep current cannot be measured without a source-measure
-unit in place of the battery; until then it stays *not measured*.
+reference microSD cards. The A4 will not be opened, so its deep-sleep current stays *not
+measured*; sleep drain is followed with the battery gauge over several days instead.
 
 Baseline measurements, each with at least twelve runs and reported as median, minimum and
 maximum:
