@@ -356,20 +356,22 @@ Séquence fixée par le mainteneur le 13 décembre 2026 (17:41Z) :
    - un balayage commun des caches orphelins (couvertures, images de veille `sleep_<hash>.bmp`,
      caches EPUB de livres disparus) : le cache des images de veille n'est jamais purgé ;
    - les retouches issues des essais physiques de la bêta.2 ;
-3. bêta.4 : derniers ajouts fonctionnels du cycle 0.1.0. Elle sert aussi de référence de
+3. bêta.4 (`0.4.0`) : derniers ajouts fonctionnels avant la 1.0.0. Elle sert aussi de référence de
    mesure pour la bêta.5 ;
-4. bêta.5 : audit intégral, optimisation, fiabilisation et nettoyage du dépôt, avec gel
+4. bêta.5 (`0.5.0`) : audit intégral, optimisation, fiabilisation et nettoyage du dépôt, avec gel
    fonctionnel (plus aucune fonction nouvelle à partir de la bêta.5) ; voir le
    [plan de la bêta.5](beta5-plan.md) ;
-5. RC (`0.1.0-rc.N`) : validation finale et audit indépendant, `develop` gelée ;
-6. version stable `0.1.0` sur `main`, seulement avec la validation explicite du mainteneur ;
+5. RC (`1.0.0-rc.N`) : validation finale et audit indépendant, `develop` gelée ;
+6. version stable `1.0.0` sur `main`, seulement avec la validation explicite du mainteneur ;
 7. ensuite seulement, une nouvelle phase qui reprend ce que les autres projets suivis
    apportent de positif, intégré et optimisé pour OrbitInk.
 
 Les points 3 à 6 ont été fixés par le mainteneur le 16 décembre 2026. Ils remplacent
 l'ancienne étape « optimisation du code, puis version finale 1.0 » : l'optimisation devient
-la bêta.5 et la première version stable s'appelle 0.1.0. Le contenu des bêta.3 et bêta.4
-ne change pas.
+la bêta.5. Numérotation fixée par le mainteneur le 16 décembre 2026 : la première version
+stable s'appelle 1.0.0, chaque bêta est une version mineure (bêta.3 = `0.3.0`, bêta.4 =
+`0.4.0`, bêta.5 = `0.5.0`) et le dernier chiffre sert aux petits correctifs (`0.3.1`). Le
+contenu des bêta.3 et bêta.4 ne change pas.
 
 Demande du mainteneur du 12/12/2026 (version définitive de 17:34Z). Démarrage seulement après la
 livraison de la préversion bêta A4 actuelle **et** la prise en compte de ses retours. Tout

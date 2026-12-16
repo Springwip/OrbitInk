@@ -13,6 +13,8 @@ bool isComparable(const char* version);
 // How far along the release path a version is: 1 alpha, 2 beta, 3 release candidate, 4 a
 // final release (no marker). The update channels offer a release only from their own rank
 // up: Stable 4, Beta 2 (betas, release candidates, finals), Alpha 1 (everything).
+// Before 1.0.0, a version without a marker (0.3.0, 0.3.1) is a beta: OrbitInk numbers each
+// beta as a minor version.
 constexpr int RANK_ALPHA = 1;
 constexpr int RANK_BETA = 2;
 constexpr int RANK_FINAL = 4;

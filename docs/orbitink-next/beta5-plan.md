@@ -7,11 +7,15 @@ working notes (in French) are kept outside the repository; this page is the shor
 
 | Step | What it is for |
 | --- | --- |
-| `0.1.0-beta.3` | Features, fixes and improvements already on the list |
-| `0.1.0-beta.4` | The last functional additions of the 0.1.0 cycle. Also the measurement baseline |
-| `0.1.0-beta.5` | Full audit, optimisation, hardening and repository clean-up. **Features are frozen** |
-| `0.1.0-rc.N` | Final validation and an independent audit. `develop` is frozen; fixes only |
-| `0.1.0` | Stable release on `main`, only after the maintainer's explicit approval |
+| `0.3.0` (beta.3) | Features, fixes and improvements already on the list |
+| `0.4.0` (beta.4) | The last functional additions before 1.0.0. Also the measurement baseline |
+| `0.5.0` (beta.5) | Full audit, optimisation, hardening and repository clean-up. **Features are frozen** |
+| `1.0.0-rc.N` | Final validation and an independent audit. `develop` is frozen; fixes only |
+| `1.0.0` | Stable release on `main`, only after the maintainer's explicit approval |
+
+Numbering set by the maintainer on 16 December 2026: each beta is a minor version, the last
+digit is for small fixes (`0.3.1`), and the final release is 1.0.0. Tags published earlier
+(`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) keep their names.
 
 Everything is built from `develop`, as described in the
 [development cycle](../cycle-de-developpement.md). No new branch.

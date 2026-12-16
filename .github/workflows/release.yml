@@ -2,15 +2,17 @@ name: Compile Release
 
 # Builds a release from the branch picked in "Use workflow from" and leaves it as a
 # draft GitHub release for the maintainer to review and publish (docs/cycle-de-developpement.md):
-# - alpha, beta and rc (0.1.0-alpha.1, 0.1.0-beta.2, 0.1.0-rc.1): from develop, as a pre-release;
-# - final (0.1.0): from main, after the maintainer's approval.
+# - betas (0.3.0, a small fix 0.3.1: one minor version per beta before 1.0.0), release
+#   candidates (1.0.0-rc.1) and the tags of the earlier numbering (0.1.0-beta.2): from
+#   develop, as a pre-release;
+# - final (1.0.0 and later X.Y.Z with X >= 1): from main, after the maintainer's approval.
 # The tag v<version> is created on the exact commit built here when the draft is published,
 # and the binaries, SHA-256 sums and debug files attached to it all come from that commit.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without v: X.Y.Z-alpha.N, X.Y.Z-beta.N or X.Y.Z-rc.N from develop; X.Y.Z from main"
+        description: "Version without v: 0.Y.Z (beta) or X.Y.Z-rc.N from develop; X.Y.Z with X >= 1 from main"
         required: true
         type: string
 
@@ -38,8 +40,9 @@ jobs:
             echo "::error::Version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N"
             exit 1
           fi
+          # Before 1.0.0 every version is a beta (0.3.0 = beta.3), built from develop.
           case "$VERSION" in
-            *-*) expected=develop ;;
+            *-* | 0.*) expected=develop ;;
             *) expected=main ;;
           esac
           if [ "$GITHUB_REF_NAME" != "$expected" ]; then
@@ -255,15 +258,15 @@ jobs:
           tag_name: v${{ env.RELEASE_VERSION }}
           target_commitish: ${{ github.sha }}
           draft: true
-          make_latest: ${{ !(contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc')) }}
+          make_latest: ${{ !(startsWith(env.RELEASE_VERSION, '0.') || contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc')) }}
           body: |
             Built by GitHub Actions from `${{ github.ref_name }}` at commit ${{ github.sha }}.
             Replace this text with the release notes (English) before publishing.
-          # An alpha, beta or rc (version=0.1.0-alpha.1) goes out as a pre-release:
+          # A 0.Y.Z beta, an alpha, beta or rc (0.3.0, 1.0.0-rc.1) goes out as a pre-release:
           # /releases/latest skips it, so only readers with Include Release Candidates on
           # are offered it over the air. contains() ignores case. Releases stay drafts
           # until Springwip publishes them by hand.
-          prerelease: ${{ contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc') }}
+          prerelease: ${{ startsWith(env.RELEASE_VERSION, '0.') || contains(env.RELEASE_VERSION, '-alpha') || contains(env.RELEASE_VERSION, '-beta') || contains(env.RELEASE_VERSION, '-rc') }}
           files: |
             release-firmware/orbitink-hyphenation-${{ env.ASSET_VERSION }}.zip
             release-firmware/orbitink-eego_a4-v${{ env.ASSET_VERSION }}.bin

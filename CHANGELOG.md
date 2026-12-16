@@ -1,15 +1,17 @@
 # Changelog
 
 All notable changes to OrbitInk are documented here. OrbitInk follows
-[Semantic Versioning](https://semver.org): pre-releases are numbered
-`-alpha.N`, `-beta.N` and `-rc.N`, in that order, before each final release.
+[Semantic Versioning](https://semver.org). The final release is 1.0.0. Before it, each beta
+is a minor version (0.3.0 is the third beta) and the last digit is for small fixes (0.3.1);
+release candidates are `1.0.0-rc.N`. The first test builds kept their earlier names
+(0.1.0-alpha.1, 0.1.0-beta.1, 0.1.0-beta.2).
 
 The development line that preceded OrbitInk is archived in
 [docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
 
 ## [Unreleased]
 
-### 0.1.0-beta.3
+### 0.3.0 (beta.3)
 
 Work in progress on `develop`.
 
@@ -85,6 +87,10 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Drop caps in books with trimmed publisher fonts.** A book whose embedded font holds only
+  the letters it uses (as Calibre leaves them) could draw its opening letter many lines tall
+  and off the top of the page. The drop cap is now sized from its own letter and never rises
+  above the lines it spans. Chapters are laid out again once.
 - **Illustrations in books use the EEGO A4's real grays.** Pictures inside books were
   dithered as if the screen's four grays were evenly spaced, which pushed light grays to
   white and dark grays to black. They are now dithered to the grays the A4 panel really

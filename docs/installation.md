@@ -51,7 +51,7 @@ unused (no file is lost).
 
 ### Going back to an older firmware
 
-Older firmwares (before 0.1.0-beta.3, CrossPoint BookOrbit included) only know the old
+Older firmwares (before 0.3.0, the third beta; CrossPoint BookOrbit included) only know the old
 folders. OrbitInk puts them back by itself before it installs an older image through the
 Updates screen (other slot), an SD Card Firmware Update or the rescue mode; if that is not
 possible, the older image is not installed.
@@ -78,14 +78,18 @@ personal data.
 - Drafts are invisible. Alpha, beta and release-candidate builds are published as
   pre-releases and are offered only on the **Beta** channel (betas and candidates) or the
   **Alpha** channel (every test build), in Settings > About > Update Channel. A test build
-  starts on Beta, and a reader updated from 0.1.0-beta.1 on Stable moves to Beta once. The **Manual (SD card)** channel never checks online.
+  (any `0.Y.Z` version included) starts on Beta, and a reader updated from 0.1.0-beta.1 on Stable moves to Beta once. The **Manual (SD card)** channel never checks online.
 
 ### Version numbers
 
-OrbitInk follows [SemVer](https://semver.org). Pre-releases come in this order:
-`0.1.0-alpha.1` < `0.1.0-alpha.2` < `0.1.0-beta.1` < `0.1.0-rc.1` < `0.1.0`. The
-version is set in `platformio.ini` (`[crossink] version`), and the release workflow is
-started with the same value.
+OrbitInk follows [SemVer](https://semver.org). The final release is `1.0.0`. Before it, each
+beta is a minor version (`0.3.0` is the third beta, `0.4.0` the fourth) and the last digit is
+for small fixes (`0.3.1`); release candidates are `1.0.0-rc.N`. The first test builds kept the
+earlier names and come first:
+`0.1.0-alpha.1` < `0.1.0-beta.1` < `0.1.0-beta.2` < `0.3.0` < `0.3.1` < `0.4.0` < `1.0.0-rc.1` < `1.0.0`.
+A `0.Y.Z` version counts as a beta for the update channels. Development builds are named by
+`platformio.ini` (`[crossink] version`); the release workflow is started with the published
+version.
 
 ## USB Drive
 

@@ -157,7 +157,15 @@ bool isComparable(const char* version) { return parseVersion(version).valid; }
 int releaseRank(const char* version) {
   const char* marker = nullptr;
   size_t wordLength = 0;
-  return findPrerelease(version, &marker, &wordLength);
+  const int rank = findPrerelease(version, &marker, &wordLength);
+  // OrbitInk numbers each beta as a minor version before 1.0.0 (beta.3 = 0.3.0, a small fix
+  // 0.3.1): without a marker, a 0.y.z version is a beta, not a final release, so a device on
+  // one stays on the Beta channel and a channel that wants finals does not take it.
+  if (rank == RANK_FINAL) {
+    const ParsedVersion parsed = parseVersion(version);
+    if (parsed.valid && parsed.segments[0] == 0) return RANK_BETA;
+  }
+  return rank;
 }
 
 int compare(const char* latestVersion, const char* currentVersion) {

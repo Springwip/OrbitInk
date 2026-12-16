@@ -10,7 +10,7 @@ seule une nouvelle décision du mainteneur peut le modifier.
 
 | Branche | Rôle | Releases construites depuis la branche |
 | --- | --- | --- |
-| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `vX.Y.Z-alpha.N`, `vX.Y.Z-beta.N`, `vX.Y.Z-rc.N` (préversions) |
+| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `v0.Y.Z` (bêtas), `v1.0.0-rc.N` (candidates) : préversions |
 | `main` | Versions stables entièrement validées, et rien d'autre. Branche par défaut du dépôt. | `vX.Y.Z` |
 
 - Aucun développement direct dans `main` : elle ne reçoit que des fusions de `develop`
@@ -44,7 +44,7 @@ simulateur n'est jamais présenté comme tel.
   simulateurs étiquetées comme telles. La CI de `develop` doit être verte.
 - Une alpha est une préversion, jamais présentée comme stable.
 
-## 4. Bêta — `vX.Y.Z-beta.N` depuis `develop`, pour les essais physiques
+## 4. Bêta — `v0.Y.Z` depuis `develop`, pour les essais physiques
 
 - Après validation technique complète et **bilan complet** (contenu, commits, mesures,
   tests, écarts, limites, points à valider sur appareil), une bêta est construite depuis
@@ -61,7 +61,7 @@ simulateur n'est jamais présenté comme tel.
   chaque bêta liste tout ce qui a changé depuis la précédente.
 - Passage en RC seulement après validation explicite de la phase bêta.
 
-## 5. Release Candidate — `vX.Y.Z-rc.N` depuis `develop`, sous gel
+## 5. Release Candidate — `v1.0.0-rc.N` depuis `develop`, sous gel
 
 - **À partir de `rc.1`, `develop` est gelée** : seules des corrections y entrent, jusqu'à la
   version finale ou l'abandon de la RC. Les fonctions prêtes attendent le cycle suivant.
@@ -95,10 +95,15 @@ branche.
 
 ## 8. Tags, releases et traçabilité
 
-- Versionnement sémantique ; un tag par version, commun aux deux liseuses :
-  `vX.Y.Z-alpha.N` (développement), `vX.Y.Z-beta.N` (essais physiques), `vX.Y.Z-rc.N`
-  (candidate), `vX.Y.Z` (stable). Le firmware ordonne alpha < beta < rc < finale
-  (`src/network/FirmwareVersion.cpp`).
+- Versionnement sémantique ; un tag par version, commun aux deux liseuses. Numérotation
+  fixée par le mainteneur le 16 décembre 2026 : la version finale est `v1.0.0`. Avant elle,
+  chaque bêta est une version mineure (`v0.3.0` = bêta.3, `v0.4.0` = bêta.4, `v0.5.0` =
+  bêta.5), et le dernier chiffre sert aux tout petits correctifs (`v0.3.1`). Les candidates
+  sont `v1.0.0-rc.N`. Les builds de développement portent `0.Y.Z-alpha.N`. Les tags déjà
+  publiés (`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) gardent leur nom et passent
+  avant `v0.3.0`. Le firmware ordonne alpha < bêta < rc < finale et classe toute version
+  `0.Y.Z` comme une bêta pour les canaux de mise à jour (`src/network/FirmwareVersion.cpp`,
+  test natif `test/firmware_version`).
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
   `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions)
@@ -175,17 +180,17 @@ commits) des documents passés restent telles quelles.
 Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
 rédigées en anglais, comme le README et le dépôt.
 
-## 13. Séquence jusqu'à la version stable 0.1.0
+## 13. Séquence jusqu'à la version stable 1.0.0
 
 Fixée par le mainteneur le 13 décembre 2026, puis complétée le 16 décembre 2026 :
 
 | Version | Contenu |
 | --- | --- |
-| bêta.3 | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
-| bêta.4 | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
-| bêta.5 | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
-| RC | Validation finale et audit indépendant ; `develop` gelée (section 5) |
-| `0.1.0` | Version stable sur `main`, après validation explicite du mainteneur |
+| bêta.3 (`0.3.0`) | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
+| bêta.4 (`0.4.0`) | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
+| bêta.5 (`0.5.0`) | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
+| RC (`1.0.0-rc.N`) | Validation finale et audit indépendant ; `develop` gelée (section 5) |
+| `1.0.0` | Version stable sur `main`, après validation explicite du mainteneur |
 
 Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
 positif. Détail dans la

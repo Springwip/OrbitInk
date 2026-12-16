@@ -143,8 +143,38 @@ TEST(FirmwareVersionTest, ReleaseRankOrdersTheReleasePathForTheUpdateChannels) {
   EXPECT_EQ(releaseRank("0.1.0-beta.1"), firmware_version::RANK_BETA);
   EXPECT_EQ(releaseRank("0.1.0-beta.1-eego_a4"), firmware_version::RANK_BETA);
   EXPECT_EQ(releaseRank("0.1.0-rc.1"), 3);
-  EXPECT_EQ(releaseRank("0.1.0"), firmware_version::RANK_FINAL);
-  EXPECT_EQ(releaseRank("0.1.0-eego_a4"), firmware_version::RANK_FINAL);
+  // Before 1.0.0, a version without a marker is a beta (the maintainer's numbering, 16/12:
+  // beta.3 = 0.3.0); the final release is 1.0.0.
+  EXPECT_EQ(releaseRank("0.1.0"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("0.1.0-eego_a4"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("v0.3.0"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("0.3.1-eego_a4"), firmware_version::RANK_BETA);
+  EXPECT_EQ(releaseRank("1.0.0-rc.1"), 3);
+  EXPECT_EQ(releaseRank("v1.0.0"), firmware_version::RANK_FINAL);
+  EXPECT_EQ(releaseRank("1.0.0-eego_a4"), firmware_version::RANK_FINAL);
+  EXPECT_EQ(releaseRank("2.0.0.2-bookorbit.2"), firmware_version::RANK_FINAL);
   EXPECT_LT(releaseRank("0.2.0-alpha.1"), firmware_version::RANK_BETA);
   EXPECT_GE(releaseRank("0.1.0-rc.2"), firmware_version::RANK_BETA);
+}
+
+// From 0.3.0 each beta is a minor version (beta.3 = 0.3.0, a small fix 0.3.1), candidates are
+// 1.0.0-rc.N and the final release is 1.0.0. The tags already published keep their names, so a
+// device on any of them is offered the new numbering, and the order holds across both schemes.
+TEST(FirmwareVersionTest, OrdersTheMinorPerBetaNumberingAfterThePublishedTags) {
+  EXPECT_EQ(compare("v0.3.0", "0.1.0-beta.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.3.0", "0.1.0-alpha.1-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.3.1", "0.3.0-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.4.0", "0.3.1-metalio_eink4plus"), 1);
+  EXPECT_EQ(compare("v1.0.0-rc.1", "0.5.0-eego_a4"), 1);
+  EXPECT_EQ(compare("v1.0.0", "1.0.0-rc.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v0.1.0-beta.2", "0.3.0-eego_a4"), -1);
+  const std::vector<const char*> ascending = {"v0.1.0-alpha.1", "v0.1.0-beta.1", "v0.1.0-beta.2", "v0.3.0",
+                                              "v0.3.1",         "v0.4.0",        "v0.5.0",        "v1.0.0-rc.1",
+                                              "v1.0.0-rc.2",    "v1.0.0"};
+  for (size_t i = 0; i < ascending.size(); ++i) {
+    for (size_t j = 0; j < ascending.size(); ++j) {
+      const int expected = i == j ? 0 : (i > j ? 1 : -1);
+      EXPECT_EQ(compare(ascending[i], ascending[j]), expected) << ascending[i] << " vs " << ascending[j];
+    }
+  }
 }
