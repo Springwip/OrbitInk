@@ -126,4 +126,26 @@ void saveLearnedRoots(LearnedRootsRecord& record);
 // forgets every root instead and returns false.
 bool restoreLearnedRoots(const LearnedRootsRecord& record);
 
+// Roots the user copied to the SD card for a private server: a private authority's root, or
+// a self-signed server certificate, CA or not. Each file is PEM text (one certificate or
+// several) or one DER certificate. addExtraRootFile() tries every certificate on its own in
+// a scratch wolfSSL context and keeps only those wolfSSL accepts, so that a damaged one costs
+// only itself; loadExtraRoots() then loads the kept ones, one by one, into each context as
+// user-trusted roots (WOLFSSL_USER_CA: a self-signed certificate without the CA flag is
+// its own anchor).
+constexpr size_t kMaxExtraRootFileBytes = 16 * 1024;
+constexpr size_t kMaxExtraRootBytes = 32 * 1024;
+constexpr size_t kMaxExtraRoots = 32;
+struct ExtraRootFile {
+  int kept = 0;           // certificates accepted and kept
+  int refused = 0;        // certificates (or a whole unreadable file) refused
+  bool tooLarge = false;  // the file, or the room left, exceeds the limits: nothing kept
+};
+ExtraRootFile addExtraRootFile(const uint8_t* data, size_t length);
+// The certificates kept, as loadExtraRoots() loads them into each context.
+size_t extraRoots();
+void forgetExtraRoots();
+// Loads the kept certificates into `ctx`. Returns how many wolfSSL took.
+int loadExtraRoots(WOLFSSL_CTX* ctx);
+
 }  // namespace tls_trust

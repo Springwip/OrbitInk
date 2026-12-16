@@ -11,16 +11,16 @@ namespace network_error_hint {
 using Explain = std::string (*)();
 
 inline Explain& explainer() {
-  static Explain explain = nullptr;
-  return explain;
+  static Explain installed = nullptr;
+  return installed;
 }
 
-inline void install(Explain explain) { explainer() = explain; }
+inline void install(Explain function) { explainer() = function; }
 
 // Empty when there is nothing finer to say.
 inline std::string explain() {
-  const Explain explain = explainer();
-  return explain ? explain() : std::string();
+  const Explain function = explainer();
+  return function ? function() : std::string();
 }
 
 }  // namespace network_error_hint

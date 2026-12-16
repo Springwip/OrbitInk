@@ -6,13 +6,19 @@ that receives a per-connection note, a hook that loads roots into each new conte
 hook that, after a handshake that found no signer, says whether a root was learned; connect()
 then makes one more handshake. Without a default trust such connections verify against no
 root and fail; verification is never skipped silently. A refused certificate is not retried
-as TLS 1.2. lastError() and lastCertificateRefusal() let the application explain a refusal.
+as TLS 1.2. lastError() and lastCertificateRefusal() let the application explain a refusal;
+SecureHttpClient clears the latter at the start of every request, so it never explains a
+later failure. Tested by test/tls_trust/SecureClientTest.cpp (SecureClientDeviceTest).
 
 diff --git a/libs/network/SecureNet/include/SecureClient.h b/libs/network/SecureNet/include/SecureClient.h
-index b5b26675..aae47703 100644
+index b5b26675..78aa02a7 100644
 --- a/libs/network/SecureNet/include/SecureClient.h
 +++ b/libs/network/SecureNet/include/SecureClient.h
-@@ -25,6 +25,9 @@
+@@ -22,9 +22,13 @@
+ #include <Client.h>
+ #include <WiFiClient.h>
+ 
++#include <atomic>
  #include <functional>
  #include <utility>
  
@@ -22,7 +28,7 @@ index b5b26675..aae47703 100644
  namespace freeink {
  
  // True when `host` (a name or an IP literal) resolves; logs a failure.
-@@ -44,6 +47,32 @@ class SecureClient : public Client {
+@@ -44,6 +48,36 @@ class SecureClient : public Client {
    void setCACert(const char* rootCA);
    void setInsecure();  // skip peer verification (testing only)
  
@@ -50,20 +56,28 @@ index b5b26675..aae47703 100644
 +  // The certificate error (isCertificateError) of the latest connect() of any SecureClient,
 +  // 0 when it connected or failed for another reason: lets an application explain a failed
 +  // request whose own error is a bare -1.
-+  static int lastCertificateRefusal();
++  static int lastCertificateRefusal() { return certificateRefusal().load(); }
++  // Called at the start of every request (SecureHttpClient), so that a refusal never
++  // explains a later failure: a plain http request, or one on a reused connection.
++  // Inline, so that host tests that stub SecureClient need not define it.
++  static void clearCertificateRefusal() { certificateRefusal().store(0); }
 +
    // Polled during connect(): between the TCP connect and the handshake, on
    // every handshake round-trip, and between the two handshake attempts. A
    // caller that drives its own input loop can use this both to cancel and to
-@@ -89,6 +118,7 @@ class SecureClient : public Client {
+@@ -89,6 +123,11 @@ class SecureClient : public Client {
    static bool tls13Available();
  
   private:
++  static std::atomic<int>& certificateRefusal() {
++    static std::atomic<int> refusal{0};
++    return refusal;
++  }
 +  int connectAnyVersion(const char* host, uint16_t port);
    int connectWithMethod(const char* host, uint16_t port, void* method, const char* label);
  
    // Polls _shouldAbort and latches _aborted so callers can tell a cancel from
-@@ -101,6 +131,8 @@ class SecureClient : public Client {
+@@ -101,6 +140,8 @@ class SecureClient : public Client {
    bool _tcpConnected = false;  // the last connectWithMethod() reached the handshake
    const char* _rootCA = nullptr;
    bool _insecure = false;
@@ -73,7 +87,7 @@ index b5b26675..aae47703 100644
    void* _ctx = nullptr;  // WOLFSSL_CTX*
    bool _connected = false;
 diff --git a/libs/network/SecureNet/include/SecureHttpClient.h b/libs/network/SecureNet/include/SecureHttpClient.h
-index 1b3cdbf8..0768ebe8 100644
+index 1b3cdbf8..72a52cdf 100644
 --- a/libs/network/SecureNet/include/SecureHttpClient.h
 +++ b/libs/network/SecureNet/include/SecureHttpClient.h
 @@ -67,8 +67,8 @@ class SecureHttpClient {
@@ -96,8 +110,16 @@ index 1b3cdbf8..0768ebe8 100644
    // Progress reporting for response bodies (download meters). Called after
    // each delivered chunk with the running byte count; never called for
    // drained redirect bodies. Returning false aborts the transfer (reported
+@@ -228,6 +230,7 @@ class SecureHttpClient {
+                       const AbortCallback& shouldAbort = nullptr, BodyReader reader = nullptr,
+                       void* context = nullptr) {
+     resetResponse();
++    SecureClient::clearCertificateRefusal();
+ 
+     // One transparent retry: a keep-alive server may close the connection
+     // between requests at any time, and the race surfaces as a write failure
 diff --git a/libs/network/SecureNet/src/SecureClient.cpp b/libs/network/SecureNet/src/SecureClient.cpp
-index 2027aad7..c2baa760 100644
+index 2027aad7..8b326da0 100644
 --- a/libs/network/SecureNet/src/SecureClient.cpp
 +++ b/libs/network/SecureNet/src/SecureClient.cpp
 @@ -5,8 +5,12 @@
@@ -113,23 +135,20 @@ index 2027aad7..c2baa760 100644
  #if defined(FREEINK_WOLFSSL_RETAIN_INPUT_BUFFER)
  #include <wolfssl/internal.h>
  #include <atomic>
-@@ -31,6 +35,15 @@ void SecureClient::setCACert(const char* rootCA) {
+@@ -31,6 +35,12 @@ void SecureClient::setCACert(const char* rootCA) {
  }
  void SecureClient::setInsecure() { _insecure = true; }
  
 +namespace {
 +SecureClient::DefaultTrust s_defaultTrust;
-+std::atomic<int> s_lastCertificateRefusal{0};
 +}  // namespace
-+
-+int SecureClient::lastCertificateRefusal() { return s_lastCertificateRefusal.load(); }
 +
 +void SecureClient::setDefaultTrust(const DefaultTrust& trust) { s_defaultTrust = trust; }
 +
  #if defined(FREEINK_NET_WOLFSSL)
  
  namespace {
-@@ -110,6 +123,9 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -110,6 +120,9 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    } else if (_rootCA) {
      wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(_rootCA),
                                     strlen(_rootCA), WOLFSSL_FILETYPE_PEM);
@@ -139,7 +158,7 @@ index 2027aad7..c2baa760 100644
    }
    wolfSSL_SetIORecv(ctx, wcRecv);
    wolfSSL_SetIOSend(ctx, wcSend);
-@@ -126,6 +142,10 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -126,6 +139,10 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    wolfSSL_UseSNI(ssl, WOLFSSL_SNI_HOST_NAME, host, strlen(host));
    // Chain verification alone accepts any certificate under the pinned root.
    if (!_insecure) wolfSSL_check_domain_name(ssl, host);
@@ -150,7 +169,7 @@ index 2027aad7..c2baa760 100644
  #if defined(WOLFSSL_TLS13) && defined(HAVE_CURVE25519)
    // MEMFIX-PORT: pin the TLS 1.3 key_share to X25519. wolfSSL's default is a
    // P-256 share, generated with fast-math bignums that WOLFSSL_SMALL_STACK
-@@ -154,6 +174,7 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
+@@ -154,6 +171,7 @@ int SecureClient::connectWithMethod(const char* host, uint16_t port, void* metho
    while ((ret = wolfSSL_connect(ssl)) != WOLFSSL_SUCCESS) {
      const int err = wolfSSL_get_error(ssl, ret);
      if (!isWantIo(err)) {
@@ -158,7 +177,7 @@ index 2027aad7..c2baa760 100644
        if (Serial) Serial.printf("[SecureClient] wolfSSL_connect failed (%s): %d\n", label, err);
        stop();
        return 0;
-@@ -212,8 +233,31 @@ bool SecureClient::abortRequested() {
+@@ -212,8 +230,31 @@ bool SecureClient::abortRequested() {
    return true;
  }
  
@@ -180,7 +199,7 @@ index 2027aad7..c2baa760 100644
 +
  int SecureClient::connect(const char* host, uint16_t port) {
 +  const int connected = connectAnyVersion(host, port);
-+  s_lastCertificateRefusal.store(!connected && isCertificateError(_lastError) ? _lastError : 0);
++  certificateRefusal().store(!connected && isCertificateError(_lastError) ? _lastError : 0);
 +  return connected;
 +}
 +
@@ -190,7 +209,7 @@ index 2027aad7..c2baa760 100644
    stop();
    if (abortRequested() || !hostResolves(host)) return 0;
    // Negotiate the highest mutually supported version rather than pinning TLS 1.3:
-@@ -223,6 +267,17 @@ int SecureClient::connect(const char* host, uint16_t port) {
+@@ -223,6 +264,17 @@ int SecureClient::connect(const char* host, uint16_t port) {
    if (connectWithMethod(host, port, wolfSSLv23_client_method(), "auto")) return 1;
    // Only a failed handshake can be a TLS version problem; don't retry a dead host.
    if (_aborted || !_tcpConnected) return 0;
@@ -208,7 +227,7 @@ index 2027aad7..c2baa760 100644
  
    // Some TLS 1.2-only servers are intolerant of a TLS 1.3-capable ClientHello
    // and abort with a fatal handshake_failure alert. Retry with an explicit
-@@ -287,6 +342,10 @@ uint8_t SecureClient::connected() { return _connected && _transport.connected();
+@@ -287,6 +339,10 @@ uint8_t SecureClient::connected() { return _connected && _transport.connected();
  
  #else  // !FREEINK_NET_WOLFSSL — inert stub so the SDK builds without wolfSSL.
  

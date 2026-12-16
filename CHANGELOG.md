@@ -88,12 +88,14 @@ Work in progress on `develop`.
 #### Security
 
 - **Server certificates are checked.** BookOrbit, KOReader sync, statistics upload, OPDS
-  catalogs, downloads and updates over `https://` used to accept any certificate. The reader
-  now checks that the certificate chains to a known authority (the list built into the
-  firmware), names the server you entered and is in date; MD5 and SHA-1 signatures are
-  refused. A refused certificate stops the request with a message that says why. For a
-  server with a private or self-signed certificate, copy its root certificate (PEM) to
-  `/.orbitink/certs/` on the SD card and restart. There is no switch to turn the check off.
+  catalogs, plugins and downloads over `https://` used to accept any certificate (firmware
+  updates were already checked). The reader now checks that the certificate chains to a
+  known authority (the list built into the firmware), names the server you entered (name or
+  IP address) and is in date; MD5 and SHA-1 signatures are refused. A refused certificate
+  stops the request with a message that says why. For a server with a private or
+  self-signed certificate, copy its root certificate (PEM or DER) to `/.orbitink/certs/` on
+  the SD card and restart. There is no switch to turn the check off. After a lost clock, the
+  reader now sets its time at the next Wi-Fi connection, so certificates can be checked.
 
 #### Fixed
 

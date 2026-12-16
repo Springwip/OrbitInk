@@ -79,3 +79,29 @@ target_include_directories(TlsTrustDeviceTest PRIVATE ${REPO_ROOT}/lib/TlsTrust 
 target_compile_definitions(TlsTrustDeviceTest PRIVATE TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 target_link_libraries(TlsTrustDeviceTest PRIVATE device_wolfssl GTest::gtest_main)
 gtest_discover_tests(TlsTrustDeviceTest TEST_PREFIX "device.")
+
+# SecureClient as the firmware compiles it: the pinned SDK's SecureNet with the certificate
+# trust patch (0006) applied at configure time, the device's wolfSSL, and host stubs for the
+# Arduino surface and the TCP transport (secure_client_stubs/).
+set(SECURE_NET_PATCH ${REPO_ROOT}/patches/freeink-sdk/0006-default-certificate-trust.patch)
+set(SECURE_NET_TREE ${CMAKE_CURRENT_BINARY_DIR}/patched_sdk)
+file(REMOVE_RECURSE ${SECURE_NET_TREE})
+file(MAKE_DIRECTORY ${SECURE_NET_TREE})
+execute_process(
+  COMMAND sh -c "git -C '${REPO_ROOT}/freeink-sdk' archive HEAD libs/network/SecureNet | tar -x -C '${SECURE_NET_TREE}'"
+  RESULT_VARIABLE SECURE_NET_EXPORT)
+execute_process(COMMAND git apply ${SECURE_NET_PATCH} WORKING_DIRECTORY ${SECURE_NET_TREE}
+                RESULT_VARIABLE SECURE_NET_APPLY)
+if(NOT SECURE_NET_EXPORT EQUAL 0 OR NOT SECURE_NET_APPLY EQUAL 0)
+  message(FATAL_ERROR "SecureClientDeviceTest: could not export the pinned SDK's SecureNet and apply ${SECURE_NET_PATCH}")
+endif()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${SECURE_NET_PATCH})
+
+add_executable(SecureClientDeviceTest SecureClientTest.cpp ${SECURE_NET_TREE}/libs/network/SecureNet/src/SecureClient.cpp
+                                      ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
+target_include_directories(SecureClientDeviceTest BEFORE PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/secure_client_stubs
+                           ${SECURE_NET_TREE}/libs/network/SecureNet/include ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
+target_compile_definitions(SecureClientDeviceTest PRIVATE FREEINK_NET_WOLFSSL=1
+                           TLS_TRUST_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+target_link_libraries(SecureClientDeviceTest PRIVATE device_wolfssl GTest::gtest_main)
+gtest_discover_tests(SecureClientDeviceTest TEST_PREFIX "device.")

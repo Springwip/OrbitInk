@@ -8,6 +8,8 @@
 #include <WiFi.h>
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
+
+#include <ctime>
 #ifndef SIMULATOR
 #include <esp_mac.h>
 #endif
@@ -806,9 +808,11 @@ void WifiSelectionActivity::checkConnectionStatus() {
 #endif
 
     // Sync RTC from NTP on the first successful WiFi connection only. Users can force a re-sync from
-    // Settings > System > Device > Sync Date/Time Now.
+    // Settings > System > Device > Sync Date/Time Now. Also when the clock was lost (a clock
+    // before 2025 was never set): https certificates cannot be checked against it (beta.3 TLS-10).
     if (halClock.isAvailable()) {
-      if (!SETTINGS.clockHasBeenSynced || !SETTINGS.clockDateHasBeenSynced) {
+      constexpr time_t kEarliestPlausible = 1735689600;  // 2025-01-01 UTC
+      if (!SETTINGS.clockHasBeenSynced || !SETTINGS.clockDateHasBeenSynced || time(nullptr) < kEarliestPlausible) {
         if (halClock.syncFromNTP()) {
           SETTINGS.clockHasBeenSynced = 1;
           SETTINGS.clockDateHasBeenSynced = 1;

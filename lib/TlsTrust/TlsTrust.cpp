@@ -9,6 +9,8 @@
 #include <cstring>
 #include <initializer_list>
 #include <mutex>
+#include <string>
+#include <string_view>
 
 // Without them wolfSSL calls verifyCallback() only on errors (or, without the second one, on
 // the server's own certificate but not on intermediates), and the checks it adds are lost.
@@ -512,6 +514,98 @@ void forgetLearnedRoots() {
   std::lock_guard<std::mutex> lock(s_learnedMutex);
   s_learnedCount = 0;
   s_nextSlot = 0;
+}
+
+namespace {
+struct ExtraRoot {
+  size_t offset;
+  size_t length;
+  int format;  // WOLFSSL_FILETYPE_PEM or WOLFSSL_FILETYPE_ASN1
+};
+std::mutex s_extraMutex;
+std::string s_extraBytes;  // every kept certificate, one after the other
+ExtraRoot s_extraRoots[kMaxExtraRoots];
+size_t s_extraCount = 0;
+
+constexpr char kPemBegin[] = "-----BEGIN CERTIFICATE-----";
+constexpr char kPemEnd[] = "-----END CERTIFICATE-----";
+
+bool loadsAsRoot(WOLFSSL_CTX* ctx, const uint8_t* data, const size_t length, const int format) {
+  return wolfSSL_CTX_load_verify_buffer(ctx, data, static_cast<long>(length), format) == WOLFSSL_SUCCESS;
+}
+}  // namespace
+
+ExtraRootFile addExtraRootFile(const uint8_t* data, const size_t length) {
+  ExtraRootFile result;
+  if (data == nullptr || length == 0) {
+    result.refused = 1;
+    return result;
+  }
+  std::lock_guard<std::mutex> lock(s_extraMutex);
+  if (length > kMaxExtraRootFileBytes || s_extraBytes.size() + length > kMaxExtraRootBytes) {
+    result.tooLarge = true;
+    return result;
+  }
+  wolfSSL_Init();
+  // A scratch context, so that wolfSSL's verdict on one certificate never depends on another.
+  WOLFSSL_CTX* scratch = wolfSSL_CTX_new(wolfSSLv23_client_method());
+  if (scratch == nullptr) {
+    result.refused = 1;
+    return result;
+  }
+  auto keep = [&](const size_t offset, const size_t size, const int format) {
+    if (s_extraCount == kMaxExtraRoots || !loadsAsRoot(scratch, data + offset, size, format)) {
+      ++result.refused;
+      return;
+    }
+    s_extraRoots[s_extraCount++] = {s_extraBytes.size(), size, format};
+    s_extraBytes.append(reinterpret_cast<const char*>(data) + offset, size);
+    ++result.kept;
+  };
+  const char* text = reinterpret_cast<const char*>(data);
+  const std::string_view whole(text, length);
+  size_t at = whole.find(kPemBegin);
+  if (at == std::string_view::npos) {
+    keep(0, length, WOLFSSL_FILETYPE_ASN1);  // no PEM block: one DER certificate, or nothing usable
+  }
+  while (at != std::string_view::npos) {
+    const size_t next = whole.find(kPemBegin, at + 1);
+    const size_t end = whole.find(kPemEnd, at);
+    if (end == std::string_view::npos || (next != std::string_view::npos && end > next)) {
+      ++result.refused;  // a block cut short: never borrow the next block's end
+    } else {
+      keep(at, end + sizeof(kPemEnd) - 1 - at, WOLFSSL_FILETYPE_PEM);
+    }
+    at = next;
+  }
+  wolfSSL_CTX_free(scratch);
+  return result;
+}
+
+size_t extraRoots() {
+  std::lock_guard<std::mutex> lock(s_extraMutex);
+  return s_extraCount;
+}
+
+void forgetExtraRoots() {
+  std::lock_guard<std::mutex> lock(s_extraMutex);
+  s_extraBytes.clear();
+  s_extraBytes.shrink_to_fit();
+  s_extraCount = 0;
+}
+
+int loadExtraRoots(WOLFSSL_CTX* ctx) {
+  if (ctx == nullptr) return 0;
+  std::lock_guard<std::mutex> lock(s_extraMutex);
+  int loaded = 0;
+  for (size_t i = 0; i < s_extraCount; ++i) {
+    const ExtraRoot& root = s_extraRoots[i];
+    if (loadsAsRoot(ctx, reinterpret_cast<const uint8_t*>(s_extraBytes.data()) + root.offset, root.length,
+                    root.format)) {
+      ++loaded;
+    }
+  }
+  return loaded;
 }
 
 }  // namespace tls_trust

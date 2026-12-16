@@ -9,6 +9,7 @@ uint16 name length, a uint16 key length, the subject Name in DER and the
 SubjectPublicKeyInfo in DER, sorted by name bytes.
 """
 import datetime
+import ipaddress
 import struct
 from pathlib import Path
 
@@ -194,6 +195,21 @@ def main():
                                          extensions=key_ids(inter_key, odd_id)))
     # A bundle root also sent by the server, cross-signed by a root outside the bundle.
     save('rsa_root_cross_signed', cert('Test RSA Root', rsa_root_key, 'Stray Root', stray_root_key, True))
+    # Certificates a user may copy to the SD card for a private server: a self-signed one
+    # marked as a CA, and one that is not (a plain self-signed server certificate).
+    self_key = ec.generate_private_key(ec.SECP256R1())
+    both_usages = (x509.KeyUsage(digital_signature=True, content_commitment=False, key_encipherment=False,
+                                 data_encipherment=False, key_agreement=False, key_cert_sign=True,
+                                 crl_sign=False, encipher_only=False, decipher_only=False), True)
+    save('selfsigned_ca', cert('books.test', self_key, 'books.test', self_key, True, host='books.test',
+                               extensions=[both_usages]), self_key)
+    plain_key = ec.generate_private_key(ec.SECP256R1())
+    save('selfsigned_leaf', cert('books.test', plain_key, 'books.test', plain_key, False, host='books.test'),
+         plain_key)
+    # A server reached by its IP address, named by an iPAddress entry only.
+    ip_name = (x509.SubjectAlternativeName([x509.IPAddress(ipaddress.ip_address('192.168.1.20'))]), False)
+    save('leaf_ip', cert('Books IP server', leaf_key, 'Test Intermediate', inter_key, False,
+                         extensions=[ip_name]), leaf_key)
     # The stray root is NOT in the bundle; it is only used as an SD card root in a test.
     # A bundle root whose key no anchor can carry (Ed25519): its anchor is never loaded, so a
     # chain under it keeps missing its signer, and must not be retried more than once.

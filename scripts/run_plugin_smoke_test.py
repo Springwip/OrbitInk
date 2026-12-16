@@ -151,7 +151,8 @@ def main():
         fixture = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Fixture)
         cert, key = work / 'cert.pem', work / 'key.pem'
         subprocess.run(['openssl', 'req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '1',
-                        '-subj', '/CN=localhost', '-keyout', str(key), '-out', str(cert)],
+                        '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost',
+                        '-keyout', str(key), '-out', str(cert)],
                        check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         context.load_cert_chain(cert, key)
@@ -192,7 +193,12 @@ def main():
             port_probe.bind(('127.0.0.1', 0)); port = port_probe.getsockname()[1]
         env = os.environ | {'SDL_VIDEODRIVER': 'dummy', 'CROSSINK_SIMULATOR_SMOKE_TEST': '1',
             'CROSSINK_SIMULATOR_SMOKE_PLUGINS': '1', 'CROSSINK_PLUGIN_CAPTURES': str(args.output.resolve()),
-            'CROSSPOINT_SIM_HTTP_PORT': str(port)}
+            'CROSSPOINT_SIM_HTTP_PORT': str(port),
+            # The reader verifies server certificates (beta.3 n° 2): the simulator's SecureNet
+            # client (OpenSSL) trusts the fixture's self-signed certificate, as a root copied to
+            # /.orbitink/certs/ would be on the device. The verified downloader (curl, like the
+            # device's esp_http_client with the bundle only) must still refuse it.
+            'SSL_CERT_FILE': str(cert)}
         log = args.output / 'plugin-smoke.log'
         with log.open('w') as output:
             process = subprocess.Popen([str(ROOT / '.pio/build' / args.env / 'program')], cwd=work, env=env,

@@ -4,10 +4,12 @@
 #include <Logging.h>
 #include <NetworkErrorHint.h>
 
+#include <cstdint>
 #include <cstdio>
 #include <ctime>
 
 #ifndef SIMULATOR
+#include <Memory.h>
 #include <SecureClient.h>
 #include <TlsTrust.h>
 #include <esp_attr.h>
@@ -25,16 +27,10 @@ extern const uint8_t x509CrtBundleEnd[] asm("_binary_x509_crt_bundle_end");
 namespace server_trust {
 namespace {
 
-constexpr size_t kMaxRootFileBytes = 16 * 1024;
-constexpr size_t kMaxRootsBytes = 32 * 1024;
-int s_extraRootCount = 0;
-
 #ifndef SIMULATOR
 // The roots learned by past connections survive deep sleep in RTC memory. Raw bytes, so
 // that no constructor clears them at boot; tls_trust checks the magic number and the CRC.
 RTC_NOINIT_ATTR alignas(4) uint8_t s_learnedRecord[sizeof(tls_trust::LearnedRootsRecord)];
-// The PEM text of the SD card roots, read once at boot (a context is made per connection).
-std::string s_extraRoots;
 
 void saveLearned() {
   tls_trust::LearnedRootsRecord record;
@@ -44,11 +40,7 @@ void saveLearned() {
 
 void prepareContext(WOLFSSL_CTX* ctx) {
   tls_trust::loadLearnedAnchors(ctx);
-  if (!s_extraRoots.empty() &&
-      wolfSSL_CTX_load_verify_buffer(ctx, reinterpret_cast<const unsigned char*>(s_extraRoots.data()),
-                                     static_cast<long>(s_extraRoots.size()), WOLFSSL_FILETYPE_PEM) != WOLFSSL_SUCCESS) {
-    LOG_ERR("TLS", "Roots from %s not loaded", ORBITINK_CERTS_DIR);
-  }
+  tls_trust::loadExtraRoots(ctx);
 }
 
 bool learn(const void* note) {
@@ -68,42 +60,65 @@ bool endsWith(const char* name, const char* suffix) {
   return length >= suffixLength && strcasecmp(name + length - suffixLength, suffix) == 0;
 }
 
-// Appends the .pem and .crt files of ORBITINK_CERTS_DIR (PEM text) to s_extraRoots.
+bool isRootFileName(const char* name) {
+  return endsWith(name, ".pem") || endsWith(name, ".crt") || endsWith(name, ".cer") || endsWith(name, ".der");
+}
+
+// Hands every certificate file of ORBITINK_CERTS_DIR to tls_trust, which keeps the
+// certificates wolfSSL accepts; one log line per file says what became of it.
 void readExtraRoots() {
   if (!Storage.exists(ORBITINK_CERTS_DIR)) return;
   HalFile dir = Storage.open(ORBITINK_CERTS_DIR);
   if (!dir || !dir.isDirectory()) {
     if (dir) dir.close();
+    LOG_ERR("TLS", "%s is not a folder", ORBITINK_CERTS_DIR);
+    return;
+  }
+  // One file at a time; the buffer is freed before the next connection needs the heap.
+  auto buffer = makeUniqueNoThrow<uint8_t[]>(tls_trust::kMaxExtraRootFileBytes);
+  if (!buffer) {
+    LOG_ERR("TLS", "No memory to read %s", ORBITINK_CERTS_DIR);
+    dir.close();
     return;
   }
   HalFile entry;
   while ((entry = dir.openNextFile())) {
-    char name[64];
+    char name[128];
     entry.getName(name, sizeof(name));
     const size_t size = entry.fileSize();
-    if (entry.isDirectory() || (!endsWith(name, ".pem") && !endsWith(name, ".crt"))) {
+    const bool directory = entry.isDirectory();
+    if (directory || !isRootFileName(name)) {
       entry.close();
+      if (!directory) LOG_INF("TLS", "Ignored %s/%s (not .pem, .crt, .cer or .der)", ORBITINK_CERTS_DIR, name);
       continue;
     }
-    if (size == 0 || size > kMaxRootFileBytes || s_extraRoots.size() + size > kMaxRootsBytes) {
-      LOG_ERR("TLS", "Skipped %s/%s (%u bytes)", ORBITINK_CERTS_DIR, name, static_cast<unsigned>(size));
+    if (strlen(name) == sizeof(name) - 1) {
       entry.close();
+      LOG_ERR("TLS", "Ignored a file of %s whose name is too long: %s...", ORBITINK_CERTS_DIR, name);
       continue;
     }
-    const size_t at = s_extraRoots.size();
-    s_extraRoots.resize(at + size + 1);
-    const int read = entry.read(&s_extraRoots[at], size);
+    if (size > tls_trust::kMaxExtraRootFileBytes) {
+      entry.close();
+      LOG_ERR("TLS", "Ignored %s/%s: %u bytes, more than %u", ORBITINK_CERTS_DIR, name, static_cast<unsigned>(size),
+              static_cast<unsigned>(tls_trust::kMaxExtraRootFileBytes));
+      continue;
+    }
+    const int read = entry.read(buffer.get(), size);
     entry.close();
     if (read != static_cast<int>(size)) {
       LOG_ERR("TLS", "Cannot read %s/%s", ORBITINK_CERTS_DIR, name);
-      s_extraRoots.resize(at);
       continue;
     }
-    s_extraRoots[at + size] = '\n';
-    for (size_t i = at; i + 27 <= s_extraRoots.size(); ++i) {
-      if (memcmp(&s_extraRoots[i], "-----BEGIN CERTIFICATE-----", 27) == 0) ++s_extraRootCount;
+    const tls_trust::ExtraRootFile file = tls_trust::addExtraRootFile(buffer.get(), size);
+    if (file.tooLarge) {
+      LOG_ERR("TLS", "Ignored %s/%s: the roots of %s exceed %u bytes", ORBITINK_CERTS_DIR, name, ORBITINK_CERTS_DIR,
+              static_cast<unsigned>(tls_trust::kMaxExtraRootBytes));
+    } else if (file.refused > 0) {
+      LOG_ERR("TLS", "Root file %s/%s: %d certificate(s) kept, %d refused (damaged, expired or not a certificate)",
+              ORBITINK_CERTS_DIR, name, file.kept, file.refused);
+    } else {
+      LOG_INF("TLS", "Root file %s/%s: %d certificate(s) kept", ORBITINK_CERTS_DIR, name, file.kept);
     }
-    LOG_INF("TLS", "Root file %s/%s read", ORBITINK_CERTS_DIR, name);
   }
   dir.close();
 }
@@ -113,7 +128,10 @@ void readExtraRoots() {
 
 void begin() {
 #ifndef SIMULATOR
-  tls_trust::setBundle({x509CrtBundleStart, static_cast<size_t>(x509CrtBundleEnd - x509CrtBundleStart)});
+  // Two linker symbols: compare them as addresses, not as pointers into one array.
+  const uintptr_t bundleStart = reinterpret_cast<uintptr_t>(x509CrtBundleStart);
+  const uintptr_t bundleEnd = reinterpret_cast<uintptr_t>(x509CrtBundleEnd);
+  tls_trust::setBundle({x509CrtBundleStart, static_cast<size_t>(bundleEnd - bundleStart)});
   tls_trust::LearnedRootsRecord record;
   memcpy(&record, s_learnedRecord, sizeof(record));
   // A cold start leaves this memory random: the record is then refused, nothing is learned.
@@ -125,12 +143,18 @@ void begin() {
   trust.learn = learn;
   freeink::SecureClient::setDefaultTrust(trust);
   network_error_hint::install([] { return refusalMessage(latestRefusal()); });
-  LOG_INF("TLS", "Server certificates verified: %s roots kept, %d from the SD card",
-          restored ? "learned" : "no learned", s_extraRootCount);
+  LOG_INF("TLS", "Server certificates verified: %s roots kept, %u from the SD card",
+          restored ? "learned" : "no learned", static_cast<unsigned>(tls_trust::extraRoots()));
 #endif
 }
 
-int extraRootCount() { return s_extraRootCount; }
+int extraRootCount() {
+#ifdef SIMULATOR
+  return 0;
+#else
+  return static_cast<int>(tls_trust::extraRoots());
+#endif
+}
 
 Refusal latestRefusal() {
 #ifdef SIMULATOR

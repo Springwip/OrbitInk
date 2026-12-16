@@ -13,30 +13,13 @@
 #include <string>
 #include <vector>
 
+#include "TestCertificates.h"
 #include "TlsTrust.h"
 
 namespace {
 
-std::vector<uint8_t> fixture(const std::string& name) {
-  std::ifstream in(std::string(TLS_TRUST_FIXTURES) + "/" + name, std::ios::binary);
-  return {std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
-}
-
-std::string pem(const std::vector<uint8_t>& der) {
-  static const char* digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-  std::string base64;
-  for (size_t i = 0; i < der.size(); i += 3) {
-    const uint32_t n =
-        der[i] << 16 | (i + 1 < der.size() ? der[i + 1] << 8 : 0) | (i + 2 < der.size() ? der[i + 2] : 0);
-    base64 += digits[n >> 18 & 63];
-    base64 += digits[n >> 12 & 63];
-    base64 += i + 1 < der.size() ? digits[n >> 6 & 63] : '=';
-    base64 += i + 2 < der.size() ? digits[n & 63] : '=';
-  }
-  std::string out = "-----BEGIN CERTIFICATE-----\n";
-  for (size_t i = 0; i < base64.size(); i += 64) out += base64.substr(i, 64) + "\n";
-  return out + "-----END CERTIFICATE-----\n";
-}
+using test_certificates::fixture;
+using test_certificates::pem;
 
 // Two byte queues: what the client sent and what the server sent.
 struct Pipe {
@@ -71,11 +54,12 @@ struct Attempt {
   int error = 0;
   tls_trust::MissingRoot missing;
   int anchors = 0;
+  int extraRootsLoaded = 0;
 };
 
-// `chain` is the leaf, then any intermediates, as the server sends them. `extraRoot` is a
-// root loaded into the client's context, as one from the SD card would be.
-Attempt attempt(const std::vector<std::string>& chain, const std::string& host, const std::string& extraRoot) {
+// `chain` is the leaf, then any intermediates, as the server sends them. The client's
+// context also gets the SD card roots kept by tls_trust::addExtraRootFile.
+Attempt attempt(const std::vector<std::string>& chain, const std::string& host) {
   wolfSSL_Init();
   WOLFSSL_CTX* serverCtx = wolfSSL_CTX_new(wolfTLSv1_3_server_method());
   WOLFSSL_CTX* clientCtx = wolfSSL_CTX_new(wolfTLSv1_3_client_method());
@@ -90,11 +74,8 @@ Attempt attempt(const std::vector<std::string>& chain, const std::string& host, 
   Attempt result;
   wolfSSL_CTX_set_verify(clientCtx, WOLFSSL_VERIFY_PEER, tls_trust::verifyCallback);
   result.anchors = tls_trust::loadLearnedAnchors(clientCtx);
-  if (!extraRoot.empty()) {
-    const auto root = fixture(extraRoot + ".der");
-    EXPECT_EQ(wolfSSL_CTX_load_verify_buffer(clientCtx, root.data(), root.size(), WOLFSSL_FILETYPE_ASN1),
-              WOLFSSL_SUCCESS);
-  }
+  // The SD card roots, loaded as ServerTrust's prepareContext loads them.
+  result.extraRootsLoaded = tls_trust::loadExtraRoots(clientCtx);
   for (WOLFSSL_CTX* ctx : {serverCtx, clientCtx}) {
     wolfSSL_CTX_SetIORecv(ctx, receive);
     wolfSSL_CTX_SetIOSend(ctx, send);
@@ -140,17 +121,25 @@ struct Result {
   bool connected = false;
   int attempts = 0;
   int error = 0;
+  int extraRootsLoaded = 0;
 };
 
 // One connection as SecureClient makes it: a second attempt only when the first one taught a
 // new bundle root.
+// `extraRoot` replaces the SD card roots with that one certificate, as a PEM file.
 Result handshake(const std::vector<std::string>& chain, const std::string& host, const std::string& extraRoot = "") {
+  if (!extraRoot.empty()) {
+    tls_trust::forgetExtraRoots();
+    const std::string file = pem(fixture(extraRoot + ".der"));
+    EXPECT_EQ(tls_trust::addExtraRootFile(reinterpret_cast<const uint8_t*>(file.data()), file.size()).kept, 1);
+  }
   Result result;
   for (int i = 0; i < 2; ++i) {
-    const Attempt one = attempt(chain, host, extraRoot);
+    const Attempt one = attempt(chain, host);
     ++result.attempts;
     result.connected = one.connected;
     result.error = one.error;
+    result.extraRootsLoaded = one.extraRootsLoaded;
     if (one.connected || !tls_trust::learn(one.missing)) break;
   }
   return result;
@@ -162,9 +151,11 @@ class TlsTrust : public ::testing::Test {
     bundle = fixture("bundle.bin");
     tls_trust::setBundle({bundle.data(), bundle.size()});
     tls_trust::forgetLearnedRoots();
+    tls_trust::forgetExtraRoots();
   }
   void TearDown() override {
     tls_trust::forgetLearnedRoots();
+    tls_trust::forgetExtraRoots();
     tls_trust::setBundle({});
   }
   std::vector<uint8_t> bundle;
@@ -422,3 +413,98 @@ TEST_F(TlsTrust, RetriesAtMostOncePerRoot) {
 }
 
 }  // namespace
+
+// --- Roots from the SD card (/.orbitink/certs/) ------------------------------------------
+
+namespace {
+tls_trust::ExtraRootFile addRootFile(const std::string& bytes) {
+  return tls_trust::addExtraRootFile(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size());
+}
+std::string derFile(const std::string& name) {
+  const auto der = fixture(name + ".der");
+  return {der.begin(), der.end()};
+}
+std::string truncated(const std::string& pemText) {
+  // Cut inside the base64 and drop the END line, as a copy interrupted half way would.
+  return pemText.substr(0, pemText.size() / 2) + "\n";
+}
+}  // namespace
+
+TEST_F(TlsTrust, TrustsASelfSignedServerCertificateFromTheCard) {
+  EXPECT_FALSE(handshake({"selfsigned_ca"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"selfsigned_leaf"}, "books.test").connected);
+  // Marked as a CA or not, a self-signed certificate copied to the card is its own anchor.
+  const Result ca = handshake({"selfsigned_ca"}, "books.test", "selfsigned_ca");
+  EXPECT_TRUE(ca.connected) << ca.error;
+  EXPECT_EQ(ca.extraRootsLoaded, 1);
+  const Result leaf = handshake({"selfsigned_leaf"}, "books.test", "selfsigned_leaf");
+  EXPECT_TRUE(leaf.connected) << leaf.error;
+  // It vouches for itself only, under its own name.
+  EXPECT_FALSE(handshake({"selfsigned_leaf"}, "other.test", "selfsigned_leaf").connected);
+  EXPECT_FALSE(handshake({"selfsigned_ca"}, "books.test", "selfsigned_leaf").connected);
+}
+
+TEST_F(TlsTrust, AcceptsADerRootFile) {
+  const tls_trust::ExtraRootFile file = addRootFile(derFile("stray_root"));
+  EXPECT_EQ(file.kept, 1);
+  EXPECT_EQ(file.refused, 0);
+  const Result result = handshake({"leaf_from_stray_root"}, "books.test");
+  EXPECT_TRUE(result.connected) << result.error;
+  EXPECT_EQ(result.extraRootsLoaded, 1);
+}
+
+TEST_F(TlsTrust, KeepsTheGoodRootFilesWhenOthersAreDamaged) {
+  // Files tried before the good one: DER that is not a certificate, a cut PEM, plain text.
+  EXPECT_EQ(addRootFile("\x30\x82\x01\x00garbage").refused, 1);
+  EXPECT_EQ(addRootFile(truncated(pem(fixture("selfsigned_leaf.der")))).refused, 1);
+  EXPECT_EQ(addRootFile("not a certificate at all\n").refused, 1);
+  EXPECT_EQ(addRootFile(pem(fixture("stray_root.der"))).kept, 1);
+  EXPECT_EQ(tls_trust::extraRoots(), 1u);
+  const Result result = handshake({"leaf_from_stray_root"}, "books.test");
+  EXPECT_TRUE(result.connected) << result.error;
+  EXPECT_EQ(result.extraRootsLoaded, 1);
+}
+
+TEST_F(TlsTrust, KeepsEveryGoodRootOfAFileWithADamagedOne) {
+  // A good root, a cut one, then another good root, in one file: wolfSSL alone would load
+  // the first and silently skip the rest.
+  const tls_trust::ExtraRootFile file =
+      addRootFile(pem(fixture("selfsigned_ca.der")) + truncated(pem(fixture("selfsigned_leaf.der"))) +
+                  pem(fixture("stray_root.der")));
+  EXPECT_EQ(file.kept, 2);
+  EXPECT_EQ(file.refused, 1);
+  EXPECT_TRUE(handshake({"selfsigned_ca"}, "books.test").connected);
+  EXPECT_TRUE(handshake({"leaf_via_stray_intermediate", "stray_intermediate"}, "books.test").connected);
+  EXPECT_FALSE(handshake({"selfsigned_leaf"}, "books.test").connected);
+}
+
+TEST_F(TlsTrust, BoundsTheRootFilesKeptFromTheCard) {
+  EXPECT_EQ(tls_trust::addExtraRootFile(nullptr, 0).refused, 1);
+  const std::string big(tls_trust::kMaxExtraRootFileBytes + 1, 'x');
+  EXPECT_TRUE(addRootFile(big).tooLarge);
+  // Two files of RSA roots fill the room (the bytes, before the count of roots)...
+  const std::string root = pem(fixture("rsa_root.der"));
+  std::string file;
+  while (file.size() + root.size() <= tls_trust::kMaxExtraRootFileBytes) file += root;
+  const size_t perFile = file.size() / root.size();
+  ASSERT_LT(2 * perFile, tls_trust::kMaxExtraRoots);
+  EXPECT_EQ(addRootFile(file).kept, static_cast<int>(perFile));
+  EXPECT_EQ(addRootFile(file).kept, static_cast<int>(perFile));
+  // ...so a third does not fit, whatever the room left in the count.
+  const tls_trust::ExtraRootFile third = addRootFile(file);
+  EXPECT_TRUE(third.tooLarge);
+  EXPECT_EQ(third.kept, 0);
+  EXPECT_EQ(tls_trust::extraRoots(), 2 * perFile);
+  // The count is bounded too: small files of one root each stop at kMaxExtraRoots.
+  tls_trust::forgetExtraRoots();
+  const std::string small = pem(fixture("ecc_root.der"));
+  for (size_t i = 0; i < tls_trust::kMaxExtraRoots; ++i) EXPECT_EQ(addRootFile(small).kept, 1);
+  EXPECT_EQ(addRootFile(small).refused, 1);
+  EXPECT_EQ(tls_trust::extraRoots(), tls_trust::kMaxExtraRoots);
+}
+
+TEST_F(TlsTrust, MatchesAServerReachedByItsIpAddress) {
+  EXPECT_TRUE(handshake({"leaf_ip", "intermediate"}, "192.168.1.20").connected);
+  EXPECT_FALSE(handshake({"leaf_ip", "intermediate"}, "192.168.1.21").connected);
+  EXPECT_FALSE(handshake({"leaf_via_intermediate", "intermediate"}, "192.168.1.20").connected);
+}

@@ -86,16 +86,19 @@ If your server uses a private or self-signed certificate, the sync screen says t
 certificate is not from a known authority. To trust it:
 
 1. Export the **root** certificate of your private authority (or the self-signed
-   certificate itself) in PEM format, the text file that starts with
-   `-----BEGIN CERTIFICATE-----`.
-2. Copy it to `/.orbitink/certs/` on the SD card, with a `.pem` or `.crt` extension. Several
-   certificates can share a file or sit in several files (16 KB per file, 32 KB in all).
-3. Restart the reader. The folder is read at start-up only.
+   certificate itself), in PEM (the text file that starts with
+   `-----BEGIN CERTIFICATE-----`) or DER.
+2. Copy it to `/.orbitink/certs/` on the SD card, with a `.pem`, `.crt`, `.cer` or `.der`
+   extension. A PEM file can hold several certificates; use one file per DER certificate
+   (16 KB per file, 32 KB and 32 certificates in all).
+3. Restart the reader. The folder is read at start-up only. The serial log says, for each
+   file, how many certificates were kept; a damaged or expired one is left out without
+   affecting the others.
 
 Other messages:
 
 - _The server's certificate is for another address_: the server URL does not match a name
-  in the certificate. Use the exact name the certificate was issued for.
+  in the certificate. Use the exact name, or IP address, the certificate was issued for.
 - _The server's certificate has expired or is not valid yet_: renew it on the server.
 - _The clock is not set_: the reader cannot judge a certificate's dates before its clock is
   set. Connect to Wi-Fi once so it sets the time, or set it by hand, then retry.
