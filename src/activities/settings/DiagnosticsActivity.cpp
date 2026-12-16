@@ -53,10 +53,19 @@ constexpr StrId ACTIONS[] = {StrId::STR_CANCEL,
                              StrId::STR_DIAG_CLEAR,
                              StrId::STR_DIAG_OLD_LAYOUT,
 #if FREEINK_DEVICE_EEGO_A4
-                             StrId::STR_DIAG_CALIBRATE_SCREEN
+                             StrId::STR_DIAG_CALIBRATE_SCREEN,
+                             StrId::STR_DIAG_FACTORY_VCOM
 #endif
 };
-enum Action { CancelAction, BenchAction, ExportAction, ClearAction, OldLayoutAction, CalibrateAction };
+enum Action {
+  CancelAction,
+  BenchAction,
+  ExportAction,
+  ClearAction,
+  OldLayoutAction,
+  CalibrateAction,
+  FactoryVcomAction
+};
 
 unsigned long kib(uint64_t bytes) { return static_cast<unsigned long>(bytes / 1024); }
 
@@ -238,12 +247,21 @@ void DiagnosticsActivity::runAction(const int index) {
       fullRefreshNext = true;
       break;
     }
+    case FactoryVcomAction:
+      // EEGO A4: undo a calibration that made things worse. Nothing touches the glass now;
+      // the stock value applies from the next start and the sleep-time readings resume.
+#if defined(SIMULATOR)
+      result = StrId::STR_ABOUT_SIMULATED;
+#elif FREEINK_DEVICE_EEGO_A4
+      result = display.resetVcomToFactory() ? StrId::STR_DIAG_FACTORY_VCOM_DONE : StrId::STR_DIAG_FAILED;
+#endif
+      break;
     default:
       break;
   }
   status = StrId::STR_DIAG_ACTIONS;
   hasResult = index == BenchAction || index == ExportAction || index == ClearAction || index == OldLayoutAction ||
-              index == CalibrateAction;
+              index == CalibrateAction || index == FactoryVcomAction;
   refreshSnapshot();
   RenderLock lock(*this);
   requestUpdate();

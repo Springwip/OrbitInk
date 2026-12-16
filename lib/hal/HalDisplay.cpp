@@ -9,7 +9,7 @@
 #if !defined(SIMULATOR)
 #include <nvs.h>
 
-#include <cstring>
+#include "VcomNvs.h"
 #endif
 
 namespace {
@@ -183,20 +183,11 @@ void HalDisplay::deepSleep() {
 
 #if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
 namespace {
-// The SDK's VCOM history (UcVcom.cpp): a 4-byte blob, a count then the last three valid
-// readings, newest first. Since freeink-sdk f588436 an update first copies the old history
-// to "vcom_prev" and erases it last: while that key exists it is the authoritative history.
-// The SDK has no read API, so this mirrors its loadHistory(); a layout change reads as
-// "incomplete" and the attempt budget below bounds the cost.
-constexpr char SDK_VCOM_NAMESPACE[] = "freeink_epd";
-constexpr char SDK_VCOM_HISTORY_KEY[] = "vcom_hist";
-constexpr char SDK_VCOM_PREVIOUS_KEY[] = "vcom_prev";
-constexpr uint8_t SDK_VCOM_READINGS = 3;
-struct SdkVcomHistory {
-  uint8_t count;
-  uint8_t readings[SDK_VCOM_READINGS];
-};
-static_assert(sizeof(SdkVcomHistory) == 4, "must match the SDK's VcomHistory blob");
+// The SDK's VCOM history, read and reset through lib/hal/VcomNvs.h (its layout and write
+// order). A layout change reads as "incomplete" and the attempt budget below bounds the cost.
+constexpr uint8_t SDK_VCOM_READINGS = vcom_nvs::READINGS;
+using SdkVcomHistory = vcom_nvs::History;
+using vcom_nvs::median3;
 
 // OrbitInk's own count of measurements run. A failed run (about 9.3 s with the panel
 // powered) records nothing, so stop after twice the readings needed.
@@ -207,26 +198,13 @@ constexpr uint8_t MAX_VCOM_ATTEMPTS = 2 * SDK_VCOM_READINGS;
 SdkVcomHistory sdkVcomHistory() {
   SdkVcomHistory history{};
   nvs_handle_t handle;
-  if (nvs_open(SDK_VCOM_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return history;
-  uint32_t previous = 0;
-  size_t size = sizeof(history);
-  if (nvs_get_u32(handle, SDK_VCOM_PREVIOUS_KEY, &previous) == ESP_OK) {
-    memcpy(&history, &previous, sizeof(history));
-  } else if (nvs_get_blob(handle, SDK_VCOM_HISTORY_KEY, &history, &size) != ESP_OK || size != sizeof(history)) {
-    history = {};
-  }
+  if (nvs_open(vcom_nvs::SDK_NAMESPACE, NVS_READONLY, &handle) != ESP_OK) return history;
+  if (!vcom_nvs::load(handle, history)) history = {};
   nvs_close(handle);
-  if (history.count > SDK_VCOM_READINGS) history = {};
   return history;
 }
 
 uint8_t sdkVcomReadings() { return sdkVcomHistory().count; }
-
-// Same as the SDK's ucvcom::median3 (driver-private header): the value the panel runs on.
-constexpr uint8_t median3(const uint8_t a, const uint8_t b, const uint8_t c) {
-  return a > b ? (b > c ? b : (a > c ? c : a)) : (a > c ? a : (b > c ? c : b));
-}
-static_assert(median3(0x3c, 0x3e, 0x3d) == 0x3d && median3(1, 1, 9) == 1 && median3(9, 1, 5) == 5);
 
 uint8_t vcomAttempts() {
   nvs_handle_t handle;
@@ -306,6 +284,28 @@ uint8_t HalDisplay::calibrateVcomNow() {
     LOG_ERR("DISP", "VCOM calibration failed after %lu ms; the previous value stays", millis() - start);
   }
   return median;
+}
+
+bool HalDisplay::resetVcomToFactory() {
+  // Attempts first: a cut between the two leaves either the old history (nothing changed
+  // for the panel) or an empty one that the sleep-time measurement fills again.
+  if (!storeVcomAttempts(0)) {
+    LOG_ERR("DISP", "Could not reset the VCOM attempt count; history kept");
+    return false;
+  }
+  nvs_handle_t handle;
+  if (nvs_open(vcom_nvs::SDK_NAMESPACE, NVS_READWRITE, &handle) != ESP_OK) {
+    LOG_ERR("DISP", "Could not open the VCOM history");
+    return false;
+  }
+  const bool cleared = vcom_nvs::clear(handle);
+  nvs_close(handle);
+  if (cleared) {
+    LOG_INF("DISP", "VCOM history cleared: stock value from the next start, measured again at sleep");
+  } else {
+    LOG_ERR("DISP", "Could not clear the VCOM history");
+  }
+  return cleared;
 }
 #endif
 

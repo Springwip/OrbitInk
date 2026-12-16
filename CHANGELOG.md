@@ -49,9 +49,12 @@ Work in progress on `develop`.
 - **Calibrate Screen (VCOM)** (EEGO A4, Settings > System > Diagnostics > Actions): takes three
   fresh measurements in about 30 seconds and keeps their median, for a screen that stays
   fuzzy or whose measurements at sleep never completed. The screen flickers meanwhile; if a
-  measurement fails, the previous value stays. A calibration that succeeded cannot be
-  undone: running it again replaces it. Diagnostics now shows the value in force (the
+  measurement fails, the previous value stays. Diagnostics now shows the value in force (the
   median) once three measurements exist.
+- **Back to Factory VCOM** (EEGO A4, same menu): forgets every saved measurement, so the
+  screen runs on its factory value (0x32) from the next start; the measurements at sleep
+  then start again from zero. A power cut during the reset keeps either the old value or
+  the factory one, never a mix.
 - **Publisher fonts protected with the EPUB 3 method.** Books whose embedded fonts are
   obfuscated the IDPF way (the EPUB standard, used by many publishers and by Calibre or
   Sigil) now show those fonts, like the Adobe ones already did, instead of falling back to

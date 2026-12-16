@@ -110,6 +110,10 @@ class HalDisplay {
   // Returns the median now in force, or 0 when a reading failed (the previous history
   // stays). Disturbs the glass: the caller holds RenderLock and repaints in full.
   uint8_t calibrateVcomNow();
+  // Diagnostics' "back to factory VCOM": forgets every saved reading and the attempt count.
+  // The panel runs on the SDK's stock value (0x32) from its next start, then the sleep-time
+  // measurement takes three readings again. False when NVS refused a write.
+  bool resetVcomToFactory();
 #endif
   // Caller holds RenderLock; parks the controller without changing device sleep or frontlight.
   void controllerIdle();
