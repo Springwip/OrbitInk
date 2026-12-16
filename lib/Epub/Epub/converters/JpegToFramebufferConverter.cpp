@@ -200,7 +200,9 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
     if (finalMonochrome) {
       return quantizeGrayToMono(gray, outX - ctx->config->x, outY - ctx->config->y, useDithering);
     }
-    return useDithering ? applyBayerDither4Level(gray, outX, outY) : gray / 85;
+    if (!useDithering) return gray / 85;
+    return ctx->config->panelLevels ? applyBayerDitherToLevels(gray, outX, outY, *ctx->config->panelLevels)
+                                    : applyBayerDither4Level(gray, outX, outY);
   };
   bool caching = ctx->caching;
   const int32_t fineScaleFPX = ctx->fineScaleFPX;

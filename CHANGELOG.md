@@ -85,6 +85,11 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Illustrations in books use the EEGO A4's real grays.** Pictures inside books were
+  dithered as if the screen's four grays were evenly spaced, which pushed light grays to
+  white and dark grays to black. They are now dithered to the grays the A4 panel really
+  shows, as covers and sleep images already were, so their shading matches the original;
+  near-white page backgrounds stay clean white. Each picture is converted again once.
 - **A tap stops a BookOrbit cover download right away.** While the BookOrbit catalog
   fetches the covers of "Recently added", a button press already interrupted the download,
   but a touch did not on the EEGO A4 and the Metalio 4 Plus: their touch controllers raise

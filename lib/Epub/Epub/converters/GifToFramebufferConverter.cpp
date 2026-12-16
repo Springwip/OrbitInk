@@ -90,13 +90,17 @@ void renderCanvasRow(const uint8_t* grayRow, int srcY, GifContext& ctx) {
     int error = 0;
     const int outXBase = ctx.config->x;
     const bool useDithering = ctx.config->useDithering;
+    const uint8_t (*panelLevels)[4] = ctx.config->panelLevels;
+    const auto dither4 = [panelLevels](const uint8_t gray, const int x, const int y) {
+      return panelLevels ? applyBayerDitherToLevels(gray, x, y, *panelLevels) : applyBayerDither4Level(gray, x, y);
+    };
 
     for (int dstX = 0; dstX < ctx.dstWidth; ++dstX) {
       const int outX = outXBase + dstX;
       if (outX >= 0 && outX < ctx.screenWidth) {
         const uint8_t gray = grayRow[srcX];
         const uint8_t ditheredGray = ctx.config->finalMonochrome ? quantizeGrayToMono(gray, dstX, dstY, useDithering)
-                                     : useDithering              ? applyBayerDither4Level(gray, outX, outY)
+                                     : useDithering              ? dither4(gray, outX, outY)
                                                                  : gray / 85;
         pw.writePixel(outX, ditheredGray);
         if (caching) cw.writePixel(outX, ditheredGray);

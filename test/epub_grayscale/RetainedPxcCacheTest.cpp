@@ -234,6 +234,24 @@ TEST_F(RetainedPxcCacheTest, MonochromePreflightNeverSeedsGrayOptimizerPixels) {
   EXPECT_TRUE(image.needsDecode(false));
 }
 
+TEST_F(RetainedPxcCacheTest, PanelGrayLevelsSkipEvenOptimizerPixels) {
+  // beta.3 n° 12: optimizer sidecars were quantized for even levels; a panel with
+  // measured levels (EEGO A4) decodes the source image instead.
+  SeedContext seed{.bytes = cache(20, 20, 1)};
+  ImageBlock::setExtractor(&seed, nullptr, seedCache);
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  const uint8_t even[4] = {0, 85, 170, 255};
+  setPanelGrayLevels(a4);
+  ImageBlock image("image.png", "source.png", 20, 20);
+  image.prepareCache(true);
+  EXPECT_EQ(seed.calls, 0);
+  EXPECT_TRUE(image.needsDecode(true));
+  setPanelGrayLevels(even);
+  image.prepareCache(true);
+  EXPECT_EQ(seed.calls, 1);
+  EXPECT_FALSE(image.needsDecode(true));
+}
+
 TEST_F(RetainedPxcCacheTest, ChangedDimensionsBypassThePreviousPathEntry) {
   Storage.put("image.pxc", cache(200, 120, 0));
   GfxRenderer renderer(800, 480);
@@ -315,4 +333,52 @@ TEST_F(RetainedPxcCacheTest, MemoryImageFailureFallsBackToSdExtraction) {
   EXPECT_EQ(context.extracted, 1);
   EXPECT_FALSE(decoder.memory);
   EXPECT_EQ(decoder.calls, 1);
+}
+
+// beta.3 n° 12: once the panel reports measured gray levels (EEGO A4), in-book
+// images dither to them and their gray cache carries the levels in its name.
+namespace {
+struct ConfigDecoder : ImageToFramebufferDecoder {
+  const uint8_t (*levels)[4] = nullptr;
+  std::string cachePath;
+  int calls = 0;
+  bool decodeToFramebuffer(const std::string&, GfxRenderer&, const RenderConfig& config) override {
+    ++calls;
+    levels = config.panelLevels;
+    cachePath = config.cachePath;
+    return true;
+  }
+  bool getDimensions(const std::string&, ImageDimensions&) const override { return false; }
+  const char* getFormatName() const override { return "test"; }
+};
+}  // namespace
+TEST_F(RetainedPxcCacheTest, BookImagesDitherToThePanelsMeasuredLevels) {
+  SourceContext context;
+  ConfigDecoder decoder;
+  testDecoder = &decoder;
+  ImageBlock::setExtractor(&context, extractSource, nullptr, loadSource);
+  GfxRenderer renderer;
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  const uint8_t even[4] = {0, 85, 170, 255};
+
+  setPanelGrayLevels(a4);
+  ImageBlock gray("panel.jpg", "chapter/panel.jpg", 20, 20);
+  gray.render(renderer, 0, 0, true);
+  ASSERT_EQ(decoder.calls, 1);
+  ASSERT_NE(decoder.levels, nullptr);
+  EXPECT_EQ((*decoder.levels)[1], 87);
+  EXPECT_EQ((*decoder.levels)[2], 168);
+  EXPECT_EQ(decoder.cachePath, "panel_gray_v4_lv0057a8ff.pxc");
+
+  ImageBlock mono("mono.jpg", "chapter/mono.jpg", 20, 20);
+  mono.render(renderer, 0, 0, true, false);  // black and white: endpoints only
+  EXPECT_EQ(decoder.levels, nullptr);
+  EXPECT_EQ(decoder.cachePath, "mono_mono_v1.pxc");
+
+  setPanelGrayLevels(even);  // evenly spaced (simulator, other panels): unchanged
+  ImageBlock plain("plain.jpg", "chapter/plain.jpg", 20, 20);
+  plain.render(renderer, 0, 0, true);
+  EXPECT_EQ(decoder.levels, nullptr);
+  EXPECT_EQ(decoder.cachePath, "plain_gray_v4.pxc");
+  testDecoder = nullptr;
 }

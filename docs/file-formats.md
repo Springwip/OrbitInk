@@ -1793,6 +1793,13 @@ pixel-cache names are ignored and can be regenerated without invalidating
 chapter layout or reading progress. Optimizer sidecars are only usable for Gray
 and at their exact dimensions; mismatches fall back to the source EPUB image.
 
+When the panel reports measured gray levels that are not evenly spaced (EEGO A4:
+0/87/168/255), Gray pixels are dithered to those levels and the cache name
+carries them (`_gray_v4_lv0057a8ff.pxc`); optimizer sidecars, quantized for even
+levels, are then not used. Grays within 8 of black or white print solid. The
+untagged `_gray_v4.pxc` of earlier releases is ignored and goes with the book's
+cache.
+
 ## `section.bin`
 
 ### Version 118 (current release)

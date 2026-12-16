@@ -34,3 +34,26 @@ inline uint8_t applyBayerDither4Level(uint8_t gray, int x, int y) {
   if (adjusted < 192) return 2;
   return 3;
 }
+
+// Bayer dithering to the four gray levels the panel really shows (black, dark,
+// light, white; 0 = black), as BitmapHelpers' panel palette holds them (EEGO A4:
+// 0/87/168/255). Each pixel picks one of the two levels around its gray, the
+// lighter one for the share of the 4x4 cells its position in that interval
+// asks for, so a region's average on the panel is its source gray. The even
+// quantizer above maps to quarters of the range instead, which pushes light
+// grays to white and dark grays to black.
+// Callers pass levels ordered black..white with gaps above 2 * PAPER_SNAP.
+// Grays within PAPER_SNAP of black or white print solid: JPEG paper backgrounds
+// (often 245-254) would otherwise carry a regular dot pattern on e-ink.
+inline constexpr uint8_t PAPER_SNAP = 8;
+inline uint8_t applyBayerDitherToLevels(uint8_t gray, int x, int y, const uint8_t (&levels)[4]) {
+  if (gray <= levels[0] + PAPER_SNAP) return 0;
+  if (gray + PAPER_SNAP >= levels[3]) return 3;
+  uint8_t lower = 0;
+  while (lower < 2 && gray >= levels[lower + 1]) ++lower;
+  const int span = levels[lower + 1] - levels[lower];
+  if (span <= 0) return static_cast<uint8_t>(lower + 1);
+  // Lighter level when (gray - low) / span > (bayer + 0.5) / 16.
+  const int bayer = bayer4x4[y & 3][x & 3];
+  return (gray - levels[lower]) * 32 > (2 * bayer + 1) * span ? static_cast<uint8_t>(lower + 1) : lower;
+}

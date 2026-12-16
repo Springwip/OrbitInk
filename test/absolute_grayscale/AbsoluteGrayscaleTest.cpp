@@ -119,3 +119,57 @@ TEST(AbsoluteGrayscale, EvenImagesDitherToThePanelsOwnGrayLevels) {
   EXPECT_STREQ(panelGrayLevelsTag(ImageToneProfile::Even), "");
   EXPECT_EQ(paletteFor(ImageToneProfile::Even).thresholds[0], 43);
 }
+
+// beta.3 n° 12: in-book illustrations dither to the panel's measured grays.
+namespace {
+// Average displayed gray of a flat region of `gray` over one 4x4 Bayer tile.
+int displayedAverage(const uint8_t gray, const uint8_t (&levels)[4]) {
+  int sum = 0;
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 4; ++x) sum += levels[applyBayerDitherToLevels(gray, x, y, levels)];
+  return sum / 16;
+}
+}  // namespace
+
+TEST(AbsoluteGrayscale, BookImagesKeepTheirAverageGrayOnThePanelsLevels) {
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  for (int gray = 0; gray <= 255; ++gray) {
+    // One Bayer step is 1/16 of the widest interval (87 gray values): at most 6;
+    // the paper bands near black and white print solid (at most PAPER_SNAP).
+    EXPECT_NEAR(displayedAverage(static_cast<uint8_t>(gray), a4), gray, PAPER_SNAP) << "gray " << gray;
+  }
+  // The measured levels themselves print solid, without dots.
+  for (uint8_t level = 0; level < 4; ++level)
+    for (int y = 0; y < 4; ++y)
+      for (int x = 0; x < 4; ++x) EXPECT_EQ(applyBayerDitherToLevels(a4[level], x, y, a4), level);
+}
+
+TEST(AbsoluteGrayscale, EvenQuarterQuantizerStretchedBookImageContrast) {
+  // Why n° 12: the previous quantizer shows a light 200 gray as white, a dark 45
+  // as black, where the panel levels keep them gray.
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  int even200 = 0, even45 = 0;
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 4; ++x) {
+      even200 += a4[applyBayerDither4Level(200, x, y)];
+      even45 += a4[applyBayerDither4Level(45, x, y)];
+    }
+  EXPECT_GE(even200 / 16, 212);  // 217 on the panel
+  EXPECT_LE(even45 / 16, 25);    // 21 on the panel
+  EXPECT_NEAR(displayedAverage(200, a4), 200, 6);
+  EXPECT_NEAR(displayedAverage(45, a4), 45, 6);
+}
+
+TEST(AbsoluteGrayscale, BookImagePaperBackgroundsPrintSolid) {
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  for (int y = 0; y < 4; ++y)
+    for (int x = 0; x < 4; ++x) {
+      EXPECT_EQ(applyBayerDitherToLevels(250, x, y, a4), 3);  // JPEG off-white page
+      EXPECT_EQ(applyBayerDitherToLevels(6, x, y, a4), 0);
+    }
+}
+
+TEST(AbsoluteGrayscale, BookImageDitherSurvivesDegenerateLevels) {
+  const uint8_t flat[4] = {0, 128, 128, 255};  // two equal levels: no division by zero
+  for (int gray = 0; gray <= 255; ++gray) EXPECT_LE(applyBayerDitherToLevels(gray, 1, 2, flat), 3);
+}

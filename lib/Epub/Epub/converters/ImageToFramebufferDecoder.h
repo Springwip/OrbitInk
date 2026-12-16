@@ -19,6 +19,9 @@ struct RenderConfig {
   bool useDithering = true;
   // For inline EPUB B&W/Night, quantize resized luminance straight to black/white.
   bool finalMonochrome = false;
+  // Four-level dithering follows these displayed grays (black..white) when set:
+  // the panel measured them (beta.3 n° 12). Null: the even quarter quantizer.
+  const uint8_t (*panelLevels)[4] = nullptr;
   bool performanceMode = false;
   bool useExactDimensions = false;      // If true, use maxWidth/maxHeight as exact output size (no recalculation)
   const uint8_t* sourceData = nullptr;  // borrowed only for this decode

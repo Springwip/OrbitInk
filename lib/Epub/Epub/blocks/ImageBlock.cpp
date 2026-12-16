@@ -1,5 +1,6 @@
 #include "ImageBlock.h"
 
+#include <BitmapHelpers.h>
 #include <FontCacheManager.h>
 #include <GfxRenderer.h>
 #include <Logging.h>
@@ -38,12 +39,22 @@ void ImageBlock::setExtractor(void* context, ExtractFn extract, SeedCacheFn seed
 
 namespace {
 
+// The gray levels four-level images dither to: the panel's measured ones once it
+// reported levels other than the even spacing (EEGO A4, beta.3 n° 12), else none
+// (the even quarter quantizer, as before).
+const uint8_t (*panelDitherLevels())[4] {
+  return panelGrayLevelsTag(ImageToneProfile::Even)[0] != '\0' ? &g_panelTonePalette.levels : nullptr;
+}
+
 std::string getCachePath(const std::string& imagePath, const bool grayscale) {
   // Never resize or reinterpret already-quantized pixels. Gray revision 4
   // invalidates old resized optimizer pixels; mono stores only 0/3 endpoints.
+  // Pixels dithered to the panel's measured levels carry them in the name
+  // ("_lv" tag), so a cache made for other levels is never replayed.
   const size_t dotPos = imagePath.rfind('.');
-  const char* suffix = grayscale ? "_gray_v4.pxc" : "_mono_v1.pxc";
-  return (dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath) + suffix;
+  std::string path = dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath;
+  if (!grayscale) return path + "_mono_v1.pxc";
+  return path + "_gray_v4" + panelGrayLevelsTag(ImageToneProfile::Even) + ".pxc";
 }
 
 // Half-open image-local bounds shared by retained and streamed PXC rendering.
@@ -446,8 +457,9 @@ void ImageBlock::prepareCache(const bool grayscale) const {
   // Seed/extract replaces this path's PXC payload. Invalidate before it is
   // regenerated so a retained previous payload cannot outlive that write.
   invalidateRetainedPxcPath(cache);
-  // Bundled optimizer pixels are already four-level output, not luminance.
-  if (grayscale && seedCacheFn) {
+  // Bundled optimizer pixels are already four-level output, not luminance, made
+  // for evenly spaced levels: a panel with measured ones decodes the source.
+  if (grayscale && seedCacheFn && panelDitherLevels() == nullptr) {
     Storage.remove((cache + ".optimizer.tmp").c_str());
     if (seedCacheFn(extractContext, sourcePath.c_str(), width, height, cache.c_str())) return;
   }
@@ -582,6 +594,7 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
   config.maxHeight = height;
   config.useGrayscale = grayscale;
   config.finalMonochrome = !grayscale;
+  config.panelLevels = grayscale ? panelDitherLevels() : nullptr;
   config.useDithering = true;
   config.performanceMode = false;
   config.useExactDimensions = true;  // Use pre-calculated dimensions to avoid rounding mismatches

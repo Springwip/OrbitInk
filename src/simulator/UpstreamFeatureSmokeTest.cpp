@@ -148,6 +148,44 @@ struct UpstreamFeatureSmokeTest {
       for (int x = 0; x < 80; ++x) blackPixels += renderer.isPixelBlack(x, y);
     require(blackPixels > 1600 && blackPixels < 4800, "grayscale-off GIF lost midtones");
     capture("gif-grayscale-off");
+    {
+      // beta.3 n° 12: in-book images dither to the panel's measured grays. A flat
+      // 215 gray lies between the EEGO A4's light gray (168) and white: 9 of 16
+      // Bayer cells white. The even quarter quantizer whitened 12 of 16.
+      const uint8_t a4[4] = {0, 87, 168, 255};
+      const auto whiteCells = [&](const char* image, const char* cache, const uint8_t (*levels)[4]) {
+        auto* imageDecoder = ImageDecoderFactory::getDecoder(image);
+        require(imageDecoder != nullptr, "light image decoder");
+        RenderConfig light{0, 0, 16, 16};
+        light.useExactDimensions = true;
+        light.panelLevels = levels;
+        light.cachePath = cache;
+        Storage.remove(cache);
+        renderer.clearScreen();
+        require(imageDecoder->decodeToFramebuffer(image, renderer, light), "light image decode");
+        FsFile file;
+        require(Storage.openFileForRead("PORTTEST", cache, file), "light image cache written");
+        uint8_t header[4] = {};
+        require(file.read(header, 4) == 4 && (header[0] | header[1] << 8) == 16 && (header[2] | header[3] << 8) == 16,
+                "light image cache header");
+        uint8_t rows[16 * 4] = {};
+        require(file.read(rows, sizeof(rows)) == static_cast<int>(sizeof(rows)), "light image cache pixels");
+        file.close();
+        int white = 0;
+        for (const uint8_t byte : rows)
+          for (int shift = 0; shift < 8; shift += 2) white += ((byte >> shift) & 3) == 3;
+        return white;
+      };
+      for (const char* image : {"/light.gif", "/light.png", "/light.jpg"}) {
+        const int panel = whiteCells(image, "/n12-panel.pxc", &a4);
+        const int even = whiteCells(image, "/n12-even.pxc", nullptr);
+        LOG_INF("PORTTEST", "%s: %d white of 256 on panel levels, %d with the even quantizer", image, panel, even);
+        require(panel >= 128 && panel <= 160, "in-book image not dithered to the panel's gray levels");
+        require(even >= 176, "even quantizer reference changed");
+      }
+      Storage.remove("/n12-panel.pxc");
+      Storage.remove("/n12-even.pxc");
+    }
     const auto originalOrientation = renderer.getOrientation();
     config.x = config.y = -10;
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise,

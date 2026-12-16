@@ -26,6 +26,11 @@ with tempfile.TemporaryDirectory(prefix='crossink-upstream-features-') as direct
     ImageDraw.Draw(cover).rectangle((40, 0, 79, 79), fill='black')
     cover.save(sd / 'cover.gif', interlace=False)
     Image.new('RGB', (80, 80), (128, 128, 128)).save(sd / 'midtone.gif', interlace=False)
+    # beta.3 n° 12: a flat light gray in each in-book image format.
+    light = Image.new('RGB', (16, 16), (215, 215, 215))
+    light.save(sd / 'light.gif', interlace=False)
+    light.save(sd / 'light.png')
+    light.save(sd / 'light.jpg', quality=100, subsampling=0)
     # Overlays at the simulator's portrait screen size, with the mark at (w/4, h/2) where the
     # check reads it (a 480x800 overlay is scaled on other screens and the mark moves).
     width, height = SCREEN_SIZES[args.env]

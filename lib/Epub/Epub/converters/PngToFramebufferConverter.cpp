@@ -284,6 +284,10 @@ int pngDrawCallback(PNGDRAW* pDraw) {
   int outXBase = ctx->config->x;
   int screenWidth = ctx->screenWidth;
   bool useDithering = ctx->config->useDithering;
+  const uint8_t (*panelLevels)[4] = ctx->config->panelLevels;
+  const auto dither4 = [panelLevels](const uint8_t gray, const int x, const int y) {
+    return panelLevels ? applyBayerDitherToLevels(gray, x, y, *panelLevels) : applyBayerDither4Level(gray, x, y);
+  };
 
   // Pre-compute orientation and render-mode state once per callback.
   DirectPixelWriter pw;
@@ -321,7 +325,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         uint8_t gray = ctx->grayLineBuffer[srcX];
 
         const uint8_t ditheredGray = ctx->config->finalMonochrome ? quantizeGrayToMono(gray, dstX, dstY, useDithering)
-                                     : useDithering               ? applyBayerDither4Level(gray, outX, outY)
+                                     : useDithering               ? dither4(gray, outX, outY)
                                                                   : quantizeGrayTo4Level(gray);
         pw.writePixel(outX, ditheredGray);
         if (caching) cw.writePixel(outX, ditheredGray);
