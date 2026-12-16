@@ -9,6 +9,7 @@
 #include "FrontlightPanelModel.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
@@ -29,6 +30,7 @@ class FrontlightPanelActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;  // must precede `app`: the app holds a reference to it
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
 
   uint8_t brightness = 60;
   uint8_t warmth = 50;

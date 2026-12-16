@@ -4,6 +4,7 @@
 #include <FreeInkUIGfxRenderer.h>
 
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class LibrarySettingsActivity final : public Activity {
@@ -22,7 +23,8 @@ class LibrarySettingsActivity final : public Activity {
   int selection = 0;
   int topIndex = 0;
   bool showSelection = true;
-  bool uiReady = false;
+  std::atomic<bool> uiReady{false};  // written by the render task
+  RedrawTouchQueue redrawTouches;    // taps during a redraw (main loop only)
   bool ignoreConfirmRelease = false;
 
   static void screen(UiApp::ScreenType& screen, void* user);

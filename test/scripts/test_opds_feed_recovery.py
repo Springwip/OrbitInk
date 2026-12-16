@@ -100,6 +100,7 @@ struct OpdsBookBrowserActivity {
   std::unique_ptr<OpdsEntry[]> entries;
   size_t entryCount = 0;
   bool uiReady = true, hasPrevPageRow = false, hasNextPageRow = false;
+  struct { int resets = 0; void reset() { ++resets; } } redrawTouches;  // RedrawTouchQueue double
   int selectorIndex = 0, topIndex = 0;
   BrowserState state = BrowserState::ERROR;
   std::string errorMessage, searchTemplate, searchBaseUrl, currentPath;

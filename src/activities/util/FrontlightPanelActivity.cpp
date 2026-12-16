@@ -89,6 +89,7 @@ void FrontlightPanelActivity::onEnter() {
   mappedInput.setReaderTouchscreenOverride(true);
 
   uiReady = false;
+  redrawTouches.reset();
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_BRIGHTNESS, &FrontlightPanelActivity::onBrightnessEvent, this);
   app.on(ACTION_WARMTH, &FrontlightPanelActivity::onWarmthEvent, this);
@@ -339,9 +340,9 @@ void FrontlightPanelActivity::loop() {
   }
 
   fui::InputSnapshot snap{};
+  const bool touched = redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap);
   if (uiReady) {
-    snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchHeld || snap.touchReleased) {
+    if (touched) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();
       if (event) {

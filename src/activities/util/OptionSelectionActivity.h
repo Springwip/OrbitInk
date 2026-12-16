@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
@@ -43,6 +44,7 @@ class OptionSelectionActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget_;
   UiApp app_;
   std::atomic<bool> uiReady_{false};
+  RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
   int visibleRows_ = 1;
   int topIndex_ = 0;
   bool initialViewportPending_ = true;

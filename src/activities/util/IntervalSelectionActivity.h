@@ -13,6 +13,7 @@
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
 #include "activities/reader/TouchReaderPreviewModel.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
@@ -81,6 +82,7 @@ class IntervalSelectionActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   bool sliderTapPending = false;
   bool draggingSlider = false;
 

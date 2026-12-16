@@ -56,6 +56,7 @@ void OptionSelectionActivity::onEnter() {
   visibleRows_ = 1;
   initialViewportPending_ = true;
   uiReady_ = false;
+  redrawTouches_.reset();
   focus_.enter(mappedInput);
   applySharedUiTheme(app_, uiTarget_);
   app_.on(ACTION_ROW, &OptionSelectionActivity::onRowEvent, this);
@@ -70,13 +71,12 @@ void OptionSelectionActivity::loop() {
     cancel();
     return;
   }
-  if (uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app_.route(snap);
-      if (app_.invalidated()) requestUpdate();
-      if (event) return;
-    }
+  fui::InputSnapshot snap{};
+  if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap) &&
+      (snap.touchPressed || snap.touchReleased)) {
+    const auto event = app_.route(snap);
+    if (app_.invalidated()) requestUpdate();
+    if (event) return;
   }
   bool repaint = false;
   const bool stop = focus_.update(mappedInput, repaint);

@@ -423,9 +423,10 @@ void IntervalSelectionActivity::loop() {
     return;
   }
 
+  fui::InputSnapshot snap{};
+  const bool touched = usesReaderSlider() && redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap);
   if (usesReaderSlider() && uiReady) {
-    fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchHeld || snap.touchReleased) {
+    if (touched) {
       sliderTapPending = snap.touchReleased && snap.touchX >= 0;
       const auto event = app.route(snap);
       sliderTapPending = false;

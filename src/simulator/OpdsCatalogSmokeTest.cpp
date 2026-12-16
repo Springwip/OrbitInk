@@ -191,6 +191,39 @@ struct OpdsCatalogSmokeTest {
         require(editor->editServer.filenameFormat == OpdsFilenameFormat::TITLE_AUTHOR,
                 "toggle changed filename format");
         require(!OPDS_STORE.getServer(editor->serverIndex)->useServerFilename, "toggle off not saved");
+        if (mappedInputManager.hasTouchHardware()) {
+          // OPDS-1 / UI-1: a tap made while the screen redraws (routing closed) is kept
+          // and replayed once the redraw ends, instead of being lost.
+          render();
+          freeink::ui::Interaction hit;
+          bool found = false;
+          for (int y = 0; y < renderer.getScreenHeight() && !found; ++y)
+            found = editor->app.hitPublished(renderer.getScreenWidth() / 2, y, 1, hit) && hit.value == 5;
+          require(found, "filename toggle touch target missing after redraw");
+          const int x = hit.rect.x + hit.rect.width / 2;
+          const int y = hit.rect.y + hit.rect.height / 2;
+          editor->loop();  // the screen's frame is up: routing open
+          {
+            RenderLock lock;  // keep the render task out while the redraw is simulated
+            editor->uiReady = false;
+            mappedInputManager.simulatorInjectTouchDown(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            mappedInputManager.simulatorInjectTouchRelease(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            require(!editor->editServer.useServerFilename, "a tap was routed during the redraw");
+            require(editor->redrawTouches.pending() == 2, "the tap made during the redraw was not kept");
+            // The redraw ends: the press, then the release, one per loop pass.
+            editor->uiReady = true;
+            editor->loop();
+            editor->loop();
+          }
+          require(editor->editServer.useServerFilename, "the tap made during the redraw was lost");
+          require(OPDS_STORE.getServer(editor->serverIndex)->useServerFilename, "replayed toggle not saved");
+          editor->handleSelection();  // back off for the checks below
+          require(!editor->editServer.useServerFilename, "toggle did not switch off again");
+        }
         const auto originalScale = SETTINGS.uiScale;
         const auto originalOrientation = renderer.getOrientation();
         for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {

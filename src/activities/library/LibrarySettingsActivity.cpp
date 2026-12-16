@@ -97,13 +97,11 @@ void LibrarySettingsActivity::loop() {
     if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) ignoreConfirmRelease = false;
     return;
   }
-  if (uiReady) {
-    const auto snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;
-    }
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap) && (snap.touchPressed || snap.touchReleased)) {
+    const auto event = app.route(snap);
+    if (app.invalidated()) requestUpdate();
+    if (event) return;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     toggle(selection);

@@ -14,6 +14,7 @@
 #include "OpdsServerStore.h"
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
+#include "components/RedrawTouchQueue.h"
 #include "network/HttpDownloader.h"
 #include "network/OpdsCatalogClient.h"
 #include "util/ButtonNavigator.h"
@@ -90,7 +91,8 @@ class OpdsBookBrowserActivity final : public Activity {
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
-  int visibleRows = 1;  // rows per page at the current scale; set by the screen builder
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  int visibleRows = 1;             // rows per page at the current scale; set by the screen builder
   // Wrapped only when a preview opens or its available width changes.
   std::vector<std::string> descriptionLines;
   int descriptionWidth = 0;

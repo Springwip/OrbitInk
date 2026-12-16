@@ -98,6 +98,7 @@ void OpdsBookBrowserActivity::onEnter() {
   statusMessage = tr(STR_CHECKING_WIFI);
 
   uiReady = false;
+  redrawTouches.reset();  // another screen: drop taps aimed at the old one
   visibleRows = 1;
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &OpdsBookBrowserActivity::onRowEvent, this);
@@ -213,6 +214,7 @@ void OpdsBookBrowserActivity::loop() {
       RenderLock lock;
       state = BrowserState::BROWSING;
       uiReady = false;
+      redrawTouches.reset();  // another screen: drop taps aimed at the old one
       descriptionLines.clear();
       requestUpdate();
       return;
@@ -221,10 +223,10 @@ void OpdsBookBrowserActivity::loop() {
       requestDownload(entries[selectorIndex]);
       return;
     }
-    if (uiReady) {
-      const auto snap = touchSnapshotFrom(mappedInput);
-      if ((snap.touchPressed || snap.touchReleased) && app.route(snap)) return;
-    }
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap) &&
+        (snap.touchPressed || snap.touchReleased) && app.route(snap))
+      return;
     const auto swipe = mappedInput.wasSwipe();
     if (swipe == MappedInputManager::SwipeDir::Up)
       scrollDescription(1);
@@ -292,8 +294,8 @@ void OpdsBookBrowserActivity::loop() {
     // Touch goes through the FreeInkApp: render() registered every tap target
     // (rows, header search button); route the snapshot and let the registered
     // handlers dispatch.
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap)) {
       if (snap.touchPressed || snap.touchReleased) {
         const auto event = app.route(snap);
         // No pressed-state repaint: the render it triggers would drop a slow
@@ -812,6 +814,7 @@ void OpdsBookBrowserActivity::clearEntries() {
   // The app's interaction table still references the old row indices until
   // the next render, so stop routing touches while clearing the backing data.
   uiReady = false;
+  redrawTouches.reset();  // another screen: drop taps aimed at the old one
   // A failed fetch can populate slots before entryCount is published. Clear
   // the full bounded array so partial-feed strings cannot survive a retry.
   for (size_t i = 0; entries && i < OPDS_BROWSER_ENTRY_CAPACITY; ++i) {
@@ -898,6 +901,7 @@ void OpdsBookBrowserActivity::openPublication(OpdsEntry& book) {
       state = BrowserState::LOADING;
       statusMessage = tr(STR_LOADING);
       uiReady = false;
+      redrawTouches.reset();  // another screen: drop taps aimed at the old one
     }
     requestUpdateAndWait();
     RenderLock lock;
@@ -908,6 +912,7 @@ void OpdsBookBrowserActivity::openPublication(OpdsEntry& book) {
   descriptionWidth = descriptionTop = 0;
   state = BrowserState::DESCRIPTION;
   uiReady = false;
+  redrawTouches.reset();  // another screen: drop taps aimed at the old one
   requestUpdate();
 }
 
@@ -925,6 +930,7 @@ void OpdsBookBrowserActivity::requestDownload(const OpdsEntry& selectedBook) {
       state = BrowserState::LOADING;
       statusMessage = tr(STR_LOADING);
       uiReady = false;
+      redrawTouches.reset();  // another screen: drop taps aimed at the old one
     }
     requestUpdateAndWait();
     RenderLock lock;
@@ -1149,6 +1155,7 @@ void OpdsBookBrowserActivity::restoreCatalogAfterDownload() {
   topIndex = scrollListBy(downloadTopIndex, 0, visibleRows, static_cast<int>(entryCount));
   catalogReleasedForDownload = false;
   uiReady = false;
+  redrawTouches.reset();  // another screen: drop taps aimed at the old one
   requestUpdate();
 }
 

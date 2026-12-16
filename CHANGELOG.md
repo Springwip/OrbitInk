@@ -85,6 +85,11 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Taps during a redraw are no longer lost.** On the OPDS catalog and its settings, the
+  light panel, option lists, sliders and the Library settings, a tap made while the screen
+  was still being drawn used to do nothing, so you had to tap again. It is now kept and
+  carried out as soon as the drawing ends. A tap made before a new screen first appears is
+  still ignored, because it was aimed at the previous screen.
 - **Screen calibration wider than the default.** When Screen Calibration hides more than the
   device's default border (for example 20 px at the top and bottom), every screen now moves
   into the visible area as a whole: the OrbitInk status band, headers, tabs, cards, the

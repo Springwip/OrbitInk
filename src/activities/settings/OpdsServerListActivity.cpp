@@ -60,6 +60,7 @@ void OpdsServerListActivity::onEnter() {
   selectedIndex = 0;
   focus.enter(mappedInput);
   uiReady = false;
+  redrawTouches.reset();
   visibleRows = 1;
   topIndex = 0;
   applySharedUiTheme(app, uiTarget);
@@ -97,13 +98,11 @@ void OpdsServerListActivity::loop() {
 
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-    if (snap.touchPressed || snap.touchReleased) {
-      const auto event = app.route(snap);
-      if (app.invalidated()) requestUpdate();
-      if (event) return;  // dispatched to onRowEvent
-    }
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap) && (snap.touchPressed || snap.touchReleased)) {
+    const auto event = app.route(snap);
+    if (app.invalidated()) requestUpdate();
+    if (event) return;  // dispatched to onRowEvent
   }
 
   const int itemCount = getItemCount();
