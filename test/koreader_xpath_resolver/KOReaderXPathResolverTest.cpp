@@ -170,6 +170,28 @@ TEST_F(KOReaderLongChapter, ChapterStartWithZeroOffsetOpensTheFirstPage) {
   }
 }
 
+// MAP-t: the text offset a kept or pulled XPointer resolves to, counted by hand (visible
+// codepoints, no separator between paragraphs): "Alpha bravo" 0-10, "Second " 11-17,
+// "nested" 18-23, " tail" 24-28. The reader places the page from this offset.
+TEST(KOReaderXPathResolver, RemoteXPointerResolvesToItsVisibleTextOffset) {
+  const auto epub = epubWith(kNestedFixture);
+  const struct {
+    const char* xpath;
+    uint32_t offset;
+  } cases[] = {{"/body/DocFragment[1]/body/div[1]/section[1]/p[1]/text()[1].6", 6},
+               {"/body/DocFragment[1]/body/div[1]/section[1]/p[2]/text()[1].3", 14},
+               {"/body/DocFragment[1]/body/div[1]/section[1]/p[2]/text()[2].2", 26},
+               {"/body/DocFragment[1]/body/div[1]/section[1]/p[2]/text()[2].4", 28}};
+  for (const auto& c : cases) {
+    // A misleading percentage: the XPointer alone must place the text.
+    const auto position = ProgressMapper::toCrossPoint(epub, {c.xpath, 0.05f}, 0, 10);
+    EXPECT_TRUE(position.valid) << c.xpath;
+    EXPECT_EQ(position.spineIndex, 0) << c.xpath;
+    ASSERT_TRUE(position.hasVisibleTextOffset) << c.xpath;
+    EXPECT_EQ(position.visibleTextOffset, c.offset) << c.xpath;
+  }
+}
+
 TEST(KOReaderXPathResolver, ResolvesExactOffsetWithFullAncestry) {
   EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epubWith(kNestedFixture), 0, 6),
             "/body/DocFragment[1]/body/div[1]/section[1]/p[1]/text()[1].6");
