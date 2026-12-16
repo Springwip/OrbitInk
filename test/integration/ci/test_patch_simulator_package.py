@@ -93,19 +93,29 @@ def main() -> int:
             upgraded = base / f"upgraded-{commit}"
             src = package_copy(stock, upgraded, env)
             old_source = old_patcher_source(commit)
+            origin = None
             if old_source:
                 # Same depth as in the repository: the module computes ROOT from its path.
                 old_path = base / f"old-{commit}" / "test" / "integration" / "ci" / "patch_simulator_package.py"
                 old_path.parent.mkdir(parents=True)
                 old_path.write_text(old_source)
-                run_patcher(load(old_path, f"patcher_{commit}"), upgraded, env)
-                origin = f"{commit}'s patcher"
-            else:
+                try:
+                    run_patcher(load(old_path, f"patcher_{commit}"), upgraded, env)
+                    origin = f"{commit}'s patcher"
+                except SystemExit as error:
+                    # That patcher was written for an older package pin (df519ac): its other
+                    # steps miss their anchors in this package. A pin change reinstalls the
+                    # package, so that pair never meets in a build; rebuild its step 9 instead.
+                    print(f"note: {commit}'s patcher does not run on this package ({error}); "
+                          "rebuilding its step 9 layout")
+                    shutil.rmtree(upgraded)
+                    src = package_copy(stock, upgraded, env)
+            if origin is None:
                 run_patcher(current, upgraded, env)
                 # Put the package back to stock for step 9, then lay out the old version.
                 (src / "HalStorage.cpp").write_text((stock / "src" / "HalStorage.cpp").read_text())
                 apply_old_layout(src, marker, pairs)
-                origin = f"{commit}'s layout (rebuilt, shallow clone)"
+                origin = f"{commit}'s layout (rebuilt)"
             assert marker in (src / "HalStorage.cpp").read_text(), f"{origin} not applied"
             run_patcher(current, upgraded, env)
             assert snapshot(src) == expected, f"upgrading {origin} differs from a fresh patch"
