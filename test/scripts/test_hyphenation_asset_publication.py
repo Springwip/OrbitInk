@@ -223,9 +223,18 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 ('0.1.0-alpha.2', 'develop', True, ''),
                 ('v0.1.0-beta.2', 'develop', True, ''),
                 ('0.1.0-rc.1', 'develop', True, ''),
-                ('0.1.0', 'main', True, ''),
+                # Numbering decided by the maintainer on 16/12/2026: betas are 0.Y.Z (built
+                # from develop, prereleases), candidates 1.0.0-rc.N (develop), finals from
+                # 1.0.0 on (main).
+                ('0.3.0', 'develop', True, ''),
+                ('v0.3.1', 'develop', True, ''),
+                ('1.0.0-rc.1', 'develop', True, ''),
+                ('1.0.0', 'main', True, ''),
+                ('1.2.3', 'main', True, ''),
                 ('0.1.0-beta.2', 'main', False, 'built from develop'),
-                ('0.1.0', 'develop', False, 'built from main'),
+                ('0.3.0', 'main', False, '0.3.0 is built from develop'),
+                ('1.0.0-rc.1', 'main', False, 'built from develop'),
+                ('1.0.0', 'develop', False, '1.0.0 is built from main'),
                 ('0.1.0-beta.1', 'develop', False, 'already exists'),
                 ('0.1.0-rc1', 'develop', False, 'is not X.Y.Z'),
                 ('0.1.0+bookorbit.1', 'main', False, 'is not X.Y.Z'),
@@ -238,6 +247,18 @@ class ReleaseWorkflowTest(unittest.TestCase):
                                             capture_output=True, text=True)
                     self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
                     self.assertIn(message, result.stdout)
+
+    def test_zero_versions_are_prereleases_never_latest(self):
+        # A 0.Y.Z beta must never become the latest (stable) release: stable OTA reads
+        # /releases/latest.
+        draft = self.jobs()['publish-release']
+        prerelease = re.search(r'^\s+prerelease: \$\{\{ (.*) \}\}$', draft, re.M)
+        latest = re.search(r'^\s+make_latest: \$\{\{ !\((.*)\) \}\}$', draft, re.M)
+        self.assertIsNotNone(prerelease)
+        self.assertIsNotNone(latest)
+        self.assertEqual(prerelease[1], latest[1])
+        for marker in ("startsWith(env.RELEASE_VERSION, '0.')", "'-alpha'", "'-beta'", "'-rc'"):
+            self.assertIn(marker, prerelease[1])
 
 
 if __name__ == '__main__':

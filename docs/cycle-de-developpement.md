@@ -2,7 +2,10 @@
 
 Document de référence, permanent. Défini par le mainteneur le 12 décembre 2026, puis
 réorganisé par lui le 13 décembre 2026 : deux branches permanentes, les phases de maturité
-portées par les tags et les releases. Il s'applique à toutes les sessions de développement,
+portées par les tags et les releases. Numérotation des versions revue par le mainteneur le
+16 décembre 2026 à 14:14 UTC : « La 1.0.0 devrait être la version finale, chaque bêta doit
+avoir un numéro x.y.z […] (donc bêta 2 devrait être 0.2.0) et le z devrait être pour des tout
+petits correctifs » (sections 4, 5 et 8). Il s'applique à toutes les sessions de développement,
 présentes et futures. En cas de conflit avec un autre document du dépôt, celui-ci prévaut ;
 seule une nouvelle décision du mainteneur peut le modifier.
 
