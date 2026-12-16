@@ -222,40 +222,32 @@ struct EpubReaderCompletionSmokeTest {
         page + 1 < reader.section->pageCount ? reader.section->getVisibleTextOffsetForPage(page + 1) : std::nullopt;
     return !statusAnchor || (start && *start <= *statusAnchor && (!next || *next > *statusAnchor));
   }
-  // UPL-M-r (beta.3 n° 35): whether the page shown after accepting a kept position holds
-  // the kept text, whatever the layout. The XPointer resolves to a visible-text offset in
-  // its chapter (layout-free); the shown page must start at or before it and the next page
-  // after it. Logs the page so the script checks the saved record against it.
-  static bool keptPositionShown(EpubReaderActivity& reader, const std::string& xpath, const float percentage) {
-    KOReaderPosition kept{xpath, percentage};
-    int spine = -1;
-    int pages = 0;
-    {
-      RenderLock lock;
-      if (reader.section && !reader.section->isBuilding()) {
-        spine = reader.currentSpineIndex;
-        pages = reader.section->pageCount;
-      }
-    }
-    // The page count only lets the mapper stream the chapter; the offset does not depend on it.
-    const CrossPointPosition target = ProgressMapper::toCrossPoint(reader.epub, kept, spine, pages);
-    if (!target.valid || !target.hasVisibleTextOffset) {
-      LOG_ERR("SMOKE", "Kept XPointer has no text offset: %s", xpath.c_str());
-      return false;
-    }
+  // UPL-M-r (beta.3 n° 35): logs the page shown after accepting a kept position and the
+  // words it holds. The script checks them against its own reading of the kept XPointer in
+  // the fixture EPUB (no firmware mapper involved) and against the saved record.
+  static bool logKeptPageShown(EpubReaderActivity& reader) {
     RenderLock lock;
-    if (!reader.section || reader.section->isBuilding() || reader.currentSpineIndex != target.spineIndex) {
-      LOG_ERR("SMOKE", "Kept position: reader on spine %d, kept spine %d", reader.currentSpineIndex, target.spineIndex);
-      return false;
-    }
-    const auto page = reader.section->currentPage;
-    const auto start = reader.section->getVisibleTextOffsetForPage(page);
-    const auto next =
-        page + 1 < reader.section->pageCount ? reader.section->getVisibleTextOffsetForPage(page + 1) : std::nullopt;
-    LOG_INF("SMOKE", "Kept position text offset %lu shown on spine %d page %d of %d (page starts at %ld)",
-            static_cast<unsigned long>(target.visibleTextOffset), reader.currentSpineIndex, page,
-            reader.section->pageCount, start ? static_cast<long>(*start) : -1L);
-    return start && *start <= target.visibleTextOffset && (!next || *next > target.visibleTextOffset);
+    if (!reader.section || reader.section->isBuilding()) return false;
+    const int page = reader.section->currentPage;
+    const auto shown = reader.section->loadPage(page);
+    if (!shown) return false;
+    std::string words;
+    shown->forEachTextLine(
+        [](const PageTextLine& line, void* raw) {
+          auto& out = *static_cast<std::string*>(raw);
+          for (uint16_t i = 0; i < line.block->wordCount(); ++i) {
+            if (!out.empty()) out += ' ';
+            out += line.block->wordText(i);
+          }
+          return true;
+        },
+        &words);
+    LOG_INF("SMOKE", "Kept position shown on spine %d page %d of %d", reader.currentSpineIndex, page,
+            reader.section->pageCount);
+    // In pieces: a log line is cut past a couple of hundred bytes.
+    for (size_t at = 0; at < words.size(); at += 120)
+      LOG_INF("SMOKE", "Kept page words: %s", words.substr(at, 120).c_str());
+    return !words.empty();
   }
   static bool readingPace(EpubReaderActivity& reader) {
     for (const uint32_t sample : {20U, 40U}) {
@@ -11596,12 +11588,9 @@ class SimulatorSmokeTest {
         if (SyncParked::empty() != prepared) fail("Kept position not settled as expected");
         const char* kept = std::getenv("CROSSINK_READING_TEST_OPEN_KEPT");
         if (std::strcmp(kept, "accept") == 0) {
-          JsonDocument remote;
           auto* reader = dynamic_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity());
-          if (deserializeJson(remote, Storage.readFile("/remote-progress.json").c_str()) || !reader ||
-              !EpubReaderCompletionSmokeTest::keptPositionShown(*reader, remote["progress"].as<std::string>(),
-                                                                remote["percentage"].as<float>()))
-            fail("Accepted kept position is not the page shown");
+          if (!reader || !EpubReaderCompletionSmokeTest::logKeptPageShown(*reader))
+            fail("Cannot read the page shown after accepting the kept position");
         }
         if (std::strcmp(kept, "decline") == 0 || std::strcmp(kept, "behind") == 0) {
           // Staying here, or being further along already, queues this reader's

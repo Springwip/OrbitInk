@@ -15,8 +15,45 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# Logged by the simulator once it checked the page shown after accepting a kept position.
-KEPT_SHOWN = re.compile(r'Kept position text offset \d+ shown on spine (\d+) page (\d+) of')
+# Logged by the simulator after accepting a kept position: the page shown and its words.
+KEPT_SHOWN = re.compile(r'Kept position shown on spine (\d+) page (\d+) of')
+KEPT_WORDS = re.compile(r'Kept page words: (.*)$', re.MULTILINE)  # in pieces of 120 bytes
+KEPT_XPOINTER = re.compile(r'^/body/DocFragment\[(\d+)\]/body/p\[(\d+)\]/text\(\)\[1\]\.(\d+)$')
+
+
+def squeeze(text):
+    """Text without spaces or hyphens, so line breaks and hyphenation do not matter."""
+    return re.sub(r'[\s\u00ad\-]', '', text)
+
+
+def kept_text(book, xpointer):
+    """The text an XPointer of the fixture points at, read from the EPUB by this script
+    (UPL-M-r: an oracle that does not go through the firmware's ProgressMapper)."""
+    import xml.etree.ElementTree as ET
+    import zipfile
+    match = KEPT_XPOINTER.match(xpointer)
+    assert match, f'unexpected kept XPointer shape: {xpointer}'
+    spine, paragraph, offset = (int(v) for v in match.groups())
+    with zipfile.ZipFile(book) as epub:
+        container = ET.fromstring(epub.read('META-INF/container.xml'))
+        opf_path = next(e.get('full-path') for e in container.iter() if e.tag.endswith('rootfile'))
+        opf = ET.fromstring(epub.read(opf_path))
+        items = {e.get('id'): e.get('href') for e in opf.iter() if e.tag.endswith('}item')}
+        refs = [e.get('idref') for e in opf.iter() if e.tag.endswith('}itemref')]
+        chapter = ET.fromstring(epub.read(str(Path(opf_path).parent / items[refs[spine - 1]])))
+    body = next(e for e in chapter if e.tag.endswith('}body'))
+    paragraphs = [e for e in body if e.tag.endswith('}p')]
+    return spine - 1, paragraphs[paragraph - 1].text[offset:]
+
+
+def assert_page_holds(words, text):
+    """The kept text starts on the page: its next 24 letters are on it, or the page ends
+    with at least their first 8 (the rest is on the next page)."""
+    page = squeeze(words)
+    phrase = squeeze(text)[:24]
+    assert len(phrase) == 24, text
+    held = phrase in page or any(page.endswith(phrase[:n]) for n in range(8, 24))
+    assert held, f'kept text {phrase!r} is not on the page shown: {page[:400]!r}'
 
 
 def write_recompressed_copy(source, target, level):
@@ -155,6 +192,7 @@ def main():
     if args.check_walk_log:
         check_walk_log(args.check_walk_log)
         return
+    a4 = 'eego-a4-simulator' in args.program.resolve().as_posix()
     requests = []
     second = []  # requests after the harness starts a second sync
     gets = []
@@ -534,8 +572,16 @@ def main():
                     assert saved is not None, (mode, 'no readable progress slot')
                     if mode == 'open-kept-accept':
                         shown = KEPT_SHOWN.findall(log)
-                        assert len(shown) == 1, log[-3000:]
+                        words = KEPT_WORDS.findall(log)
+                        assert len(shown) == 1 and words, log[-3000:]
+                        remote = json.loads((fs / 'remote-progress.json').read_text())
+                        spine, text = kept_text(fs / 'read/first.epub', remote['progress'])
+                        assert int(shown[0][0]) == spine, (shown, remote['progress'])
+                        assert_page_holds(''.join(words), text)
                         expected_position = (int(shown[0][0]), int(shown[0][1]))
+                        if a4:
+                            # Independent of the log: the A4 layout puts the kept text on page 2.
+                            assert expected_position == (0, 1), (mode, shown)
                     else:
                         expected_position = (1, 0) if mode == 'open-kept-behind' else (0, 2)
                     assert (saved['spine'], saved['page']) == expected_position, (mode, saved)
