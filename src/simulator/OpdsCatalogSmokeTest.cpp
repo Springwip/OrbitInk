@@ -203,6 +203,16 @@ struct OpdsCatalogSmokeTest {
           const int x = hit.rect.x + hit.rect.width / 2;
           const int y = hit.rect.y + hit.rect.height / 2;
           editor->loop();  // the screen's frame is up: routing open
+          // The redraw a routed tap starts, gone by with no touch: a tap on the same
+          // control during it would count as the same change of mind (REPLAY-1 b).
+          const auto idleRedraw = [&] {
+            RenderLock lock;
+            editor->uiReady = false;
+            editor->loop();
+            editor->uiReady = true;
+            editor->loop();
+          };
+          idleRedraw();  // the toggle tapped above
           {
             RenderLock lock;  // keep the render task out while the redraw is simulated
             editor->uiReady = false;
@@ -223,9 +233,9 @@ struct OpdsCatalogSmokeTest {
           require(OPDS_STORE.getServer(editor->serverIndex)->useServerFilename, "replayed toggle not saved");
           editor->handleSelection();  // back off for the checks below
           require(!editor->editServer.useServerFilename, "toggle did not switch off again");
+          idleRedraw();  // the replayed tap's own redraw, with no touch during it
           // REPLAY-1: two taps on the toggle while e-ink is still redrawing are one
           // change of mind, not two flips.
-          editor->loop();  // routing open again after the change above
           {
             RenderLock lock;
             editor->uiReady = false;
@@ -245,6 +255,34 @@ struct OpdsCatalogSmokeTest {
           require(editor->editServer.useServerFilename, "a double tap during a redraw did not flip the toggle once");
           editor->handleSelection();
           require(!editor->editServer.useServerFilename, "toggle did not switch off a third time");
+          // REPLAY-1 (b): a live tap flips the toggle and starts its redraw; tapping
+          // again while that redraw draws does not flip it back.
+          idleRedraw();
+          {
+            RenderLock lock;
+            mappedInputManager.simulatorInjectTouchDown(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            mappedInputManager.simulatorInjectTouchRelease(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            require(editor->editServer.useServerFilename, "the live tap did not flip the toggle");
+            editor->uiReady = false;  // the redraw that tap started
+            mappedInputManager.simulatorInjectTouchDown(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            mappedInputManager.simulatorInjectTouchRelease(x, y);
+            editor->loop();
+            mappedInputManager.simulatorClearInputFrame();
+            require(editor->redrawTouches.pending() == 2, "the tap made during the live tap's redraw was not kept");
+            editor->uiReady = true;
+            editor->loop();
+            editor->loop();
+            require(editor->redrawTouches.pending() == 0, "replayed taps left in the queue");
+          }
+          require(editor->editServer.useServerFilename, "a tap during the live tap's redraw flipped the toggle back");
+          editor->handleSelection();
+          require(!editor->editServer.useServerFilename, "toggle did not switch off a fourth time");
         }
         const auto originalScale = SETTINGS.uiScale;
         const auto originalOrientation = renderer.getOrientation();

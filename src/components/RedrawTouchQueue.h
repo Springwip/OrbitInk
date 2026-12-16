@@ -24,7 +24,9 @@
 // has the same control (action and value) under the same point; otherwise the
 // whole gesture is dropped. And a control activates at most once per redraw:
 // two taps on a toggle while e-ink is still drawing are one change of mind, not
-// two flips.
+// two flips. An activation counts for the redraw it starts too: a toggle tapped
+// live, then tapped again while its own redraw draws, flips once (before this
+// queue that second tap was lost, which gave the same result).
 class RedrawTouchQueue {
  public:
   static constexpr uint8_t CAPACITY = 4;  // two whole taps
@@ -56,8 +58,9 @@ class RedrawTouchQueue {
     fingerDown = false;
     skipUntilRelease = false;
     redraw = 0;
-    replayedRedraw = 0;
-    replayedTarget = Target{};
+    activated = false;
+    activatedAt = 0;
+    activatedTarget = Target{};
   }
 
   // Call once per loop pass with the routing state and this frame's snapshot.
@@ -80,6 +83,7 @@ class RedrawTouchQueue {
     framed = true;
     if (count == 0) {
       out = current;
+      if (current.touchReleased) noteActivation(lookup(current.touchX, current.touchY));
       return tap || current.touchHeld;
     }
     if (tap) push(current, 0, lookup);  // after the redraw: no stale target to fear
@@ -160,8 +164,10 @@ class RedrawTouchQueue {
         !events[head].snapshot.touchPressed) {
       release = &events[head];
     }
-    const bool repeated = entry.redraw != 0 && entry.redraw == replayedRedraw && entry.target == replayedTarget &&
-                          entry.target.action != freeink::ui::NO_ACTION;
+    // Queued during the redraw in which the control was activated (a replay), or
+    // during the next one (the redraw that activation starts).
+    const bool repeated = activated && entry.redraw != 0 && static_cast<uint16_t>(entry.redraw - activatedAt) <= 1 &&
+                          entry.target == activatedTarget && entry.target.action != freeink::ui::NO_ACTION;
     const bool keep = !repeated && sameTarget(entry, lookup) && (release == nullptr || sameTarget(*release, lookup));
     if (!keep) {
       if (release != nullptr) {
@@ -181,11 +187,16 @@ class RedrawTouchQueue {
       return false;
     }
     if (release != nullptr) release->checked = true;
-    if (entry.redraw != 0) {
-      replayedRedraw = entry.redraw;
-      replayedTarget = entry.target;
-    }
+    if (entry.snapshot.touchReleased || release != nullptr) noteActivation(entry.target);
     return true;
+  }
+
+  // A release routed now (live or replayed) activates `target`; routing it lets
+  // the screen redraw, which will be redraw + 1.
+  void noteActivation(const Target& target) {
+    activated = true;
+    activatedAt = redraw;
+    activatedTarget = target;
   }
 
   std::array<Entry, CAPACITY> events{};
@@ -196,6 +207,7 @@ class RedrawTouchQueue {
   bool fingerDown = false;        // last tap frame left a contact open
   bool skipUntilRelease = false;  // rest of a dropped gesture
   uint16_t redraw = 0;            // counts redraws (routing closed periods)
-  uint16_t replayedRedraw = 0;    // redraw whose taps last activated replayedTarget
-  Target replayedTarget{};
+  bool activated = false;         // activatedTarget is set
+  uint16_t activatedAt = 0;       // redraw count when activatedTarget last activated
+  Target activatedTarget{};
 };

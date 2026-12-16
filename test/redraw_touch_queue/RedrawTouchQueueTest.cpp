@@ -34,9 +34,10 @@ using Target = RedrawTouchQueue::Target;
 // `offset` px: shifting it is a redraw that moved the content under the finger.
 struct FakeScreen {
   int offset = 0;
-  bool blank = false;  // nothing tappable
+  bool blank = false;      // nothing tappable
+  int hiddenFrom = 10000;  // controls at x >= hiddenFrom gone
   Target operator()(const int16_t x, const int16_t) const {
-    if (blank || x < offset) return Target{};
+    if (blank || x < offset || x >= hiddenFrom) return Target{};
     return Target{1, static_cast<int16_t>((x - offset) / 100)};
   }
 };
@@ -245,18 +246,50 @@ TEST(RedrawTouchQueueTest, TapsOnTwoControlsDuringOneRedrawBothReplay) {
   EXPECT_EQ(routed, 4);
 }
 
-TEST(RedrawTouchQueueTest, SameControlTappedInTwoRedrawsActivatesTwice) {
+TEST(RedrawTouchQueueTest, ReplayedActivationAlsoCoversTheRedrawItStarts) {
   RedrawTouchQueue queue;
   const FakeScreen screen;
   fui::InputSnapshot out;
   queue.next(true, idle, out, screen);
-  for (int redraw = 0; redraw < 2; ++redraw) {
+  const auto tapDuringRedraw = [&] {
     queue.next(false, press(150, 10), out, screen);
     queue.next(false, release(150, 10), out, screen);
-    ASSERT_TRUE(queue.next(true, idle, out, screen));
-    ASSERT_TRUE(queue.next(true, idle, out, screen));
-    EXPECT_TRUE(out.touchReleased);
-  }
+    int routed = 0;
+    while (queue.next(true, idle, out, screen)) ++routed;
+    return routed;
+  };
+  EXPECT_EQ(tapDuringRedraw(), 2);  // replayed: the toggle flips and redraws
+  EXPECT_EQ(tapDuringRedraw(), 0);  // during that redraw: the same change of mind
+  EXPECT_EQ(tapDuringRedraw(), 2);  // a later redraw: a new decision
+}
+
+TEST(RedrawTouchQueueTest, LiveTapThenTapDuringItsRedrawActivatesOnce) {
+  // L2 REPLAY-1 (b): a tap routed live flips the toggle and starts the redraw;
+  // tapping it again while that redraw draws must not flip it back.
+  RedrawTouchQueue queue;
+  const FakeScreen screen;
+  fui::InputSnapshot out;
+  queue.next(true, idle, out, screen);
+  ASSERT_TRUE(queue.next(true, press(150, 10), out, screen));
+  ASSERT_TRUE(queue.next(true, release(150, 10), out, screen));  // live activation
+  queue.next(false, press(152, 10), out, screen);
+  queue.next(false, release(152, 10), out, screen);
+  EXPECT_EQ(queue.pending(), 2);
+  EXPECT_FALSE(queue.next(true, idle, out, screen));
+  EXPECT_EQ(queue.pending(), 0);
+}
+
+TEST(RedrawTouchQueueTest, LiveTapThenTapOnAnotherControlDuringItsRedrawReplays) {
+  RedrawTouchQueue queue;
+  const FakeScreen screen;
+  fui::InputSnapshot out;
+  queue.next(true, idle, out, screen);
+  queue.next(true, press(150, 10), out, screen);
+  queue.next(true, release(150, 10), out, screen);
+  queue.next(false, press(250, 10), out, screen);
+  queue.next(false, release(250, 10), out, screen);
+  ASSERT_TRUE(queue.next(true, idle, out, screen));
+  EXPECT_EQ(out.touchX, 250);
 }
 
 TEST(RedrawTouchQueueTest, OverflowWithTheFingerDownDropsItsRelease) {
@@ -279,4 +312,17 @@ TEST(RedrawTouchQueueTest, OverflowWithTheFingerDownDropsItsRelease) {
   queue.next(false, press(480, 0), out, screen);
   queue.next(false, press(490, 0), out, screen);  // overflow again
   EXPECT_FALSE(queue.next(true, release(490, 0), out, screen));
+}
+
+TEST(RedrawTouchQueueTest, GestureWhoseReleaseLandsOnChangedContentIsDropped) {
+  // L1 REL-t: the press still finds its control, the release does not.
+  RedrawTouchQueue queue;
+  FakeScreen screen;
+  fui::InputSnapshot out;
+  queue.next(true, idle, out, screen);
+  queue.next(false, press(50, 10), out, screen);
+  queue.next(false, release(250, 10), out, screen);  // finger slid to column 2
+  screen.hiddenFrom = 200;                           // column 2 gone after the redraw
+  EXPECT_FALSE(queue.next(true, idle, out, screen));
+  EXPECT_EQ(queue.pending(), 0);
 }
