@@ -362,8 +362,10 @@ TEST_F(RetainedPxcCacheTest, BookImagesDitherToThePanelsMeasuredLevels) {
   const uint8_t even[4] = {0, 85, 170, 255};
 
   setPanelGrayLevels(a4);
+  Storage.put("panel_gray_v4.pxc", cache(20, 20));  // written by beta.2 (IMG-C)
   ImageBlock gray("panel.jpg", "chapter/panel.jpg", 20, 20);
   gray.render(renderer, 0, 0, true);
+  EXPECT_FALSE(Storage.exists("panel_gray_v4.pxc"));  // superseded copy removed
   ASSERT_EQ(decoder.calls, 1);
   ASSERT_NE(decoder.levels, nullptr);
   EXPECT_EQ((*decoder.levels)[1], 87);
@@ -377,7 +379,9 @@ TEST_F(RetainedPxcCacheTest, BookImagesDitherToThePanelsMeasuredLevels) {
 
   setPanelGrayLevels(even);  // evenly spaced (simulator, other panels): unchanged
   ImageBlock plain("plain.jpg", "chapter/plain.jpg", 20, 20);
+  Storage.put("other_gray_v4.pxc", cache(20, 20));
   plain.render(renderer, 0, 0, true);
+  EXPECT_TRUE(Storage.exists("other_gray_v4.pxc"));
   EXPECT_EQ(decoder.levels, nullptr);
   EXPECT_EQ(decoder.cachePath, "plain_gray_v4.pxc");
   testDecoder = nullptr;

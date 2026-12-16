@@ -46,6 +46,11 @@ const uint8_t (*panelDitherLevels())[4] {
   return panelGrayLevelsTag(ImageToneProfile::Even)[0] != '\0' ? &g_panelTonePalette.levels : nullptr;
 }
 
+std::string untaggedGrayCachePath(const std::string& imagePath) {
+  const size_t dotPos = imagePath.rfind('.');
+  return (dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath) + "_gray_v4.pxc";
+}
+
 std::string getCachePath(const std::string& imagePath, const bool grayscale) {
   // Never resize or reinterpret already-quantized pixels. Gray revision 4
   // invalidates old resized optimizer pixels; mono stores only 0/3 endpoints.
@@ -619,6 +624,13 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     rememberImageFailure(imagePath, grayscale);
     renderPlaceholder(renderer, x, y, foregroundBlack);
     return true;
+  }
+
+  // The panel-level cache now stands for this image: the even-level one an
+  // earlier release wrote beside it would only take card space (IMG-C).
+  if (grayscale && !config.cachePath.empty() && panelDitherLevels() != nullptr) {
+    const std::string superseded = untaggedGrayCachePath(imagePath);
+    if (Storage.exists(superseded.c_str())) Storage.remove(superseded.c_str());
   }
 
   renderer.preserveImagePolarity(x, y, width, height);
