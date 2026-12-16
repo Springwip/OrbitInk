@@ -545,6 +545,7 @@ void ActivityManager::renderTaskLoop() {
       // The main loop may replace the activity once render() released the lock: copy its name.
       char traceName[40] = "";
       if (Trace::active()) snprintf(traceName, sizeof(traceName), "%s", currentActivity->name.c_str());
+      Trace::frameStarting();
       {
         trace::Span traceRender(trace::Phase::Render);
         if (!backdropOnly || !currentActivity->renderBackdropForOverlay(lock)) {

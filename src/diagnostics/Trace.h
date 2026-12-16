@@ -47,7 +47,10 @@ void screen(const char* name, bool opened);
 // frames are not written (a key's coordinates or timing would give away what is typed);
 // one "input masked" line marks the start and "input unmasked" the end.
 void setInputMasked(bool masked);
-// After a render: one frame line with the breakdown of the time since the last input.
+// Render task, around each render: frameStarting() before it, frame() after it. frame()
+// writes one line with the breakdown of the time since the last input; an input that came
+// while the render was running is reported by the next frame, which is the one showing it.
+void frameStarting();
 void frame(const char* name);
 
 #ifdef SIMULATOR

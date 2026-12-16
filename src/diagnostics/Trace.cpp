@@ -38,6 +38,11 @@ std::mutex inputMutex;
 unsigned long inputAtMs = 0;
 bool inputPending = false;
 char inputLabel[24] = "";
+// A render in progress, and when it started. An input that arrives during it is shown by the
+// NEXT frame: this one was drawn before the input (0.3.0 A4 report P1, where a second tap
+// read as a feedback refresh of ~500 ms with no drawing).
+bool rendering = false;
+unsigned long renderStartedAtMs = 0;
 // Text entry in front (setInputMasked): no input or frame lines.
 std::atomic<bool> inputMasked{false};
 
@@ -64,9 +69,12 @@ void emit(const char* format, ...) {
 }
 
 void markInput(const char* label) {
-  uint32_t discard[trace::PHASE_COUNT];
-  trace::takeTotals(discard);  // the breakdown starts at this input
   std::lock_guard<std::mutex> lock(inputMutex);
+  if (!rendering) {
+    // The breakdown starts at this input. During a render it starts with the next frame.
+    uint32_t discard[trace::PHASE_COUNT];
+    trace::takeTotals(discard);
+  }
   inputAtMs = millis();
   inputPending = true;
   snprintf(inputLabel, sizeof(inputLabel), "%s", label);
@@ -193,7 +201,20 @@ void setInputMasked(const bool masked) {
   emit(masked ? "input masked (text entry)" : "input unmasked");
 }
 
+void frameStarting() {
+  if (!trace::enabled()) return;
+  std::lock_guard<std::mutex> lock(inputMutex);
+  rendering = true;
+  renderStartedAtMs = millis();
+}
+
 void frame(const char* name) {
+  bool inputDuringRender = false;
+  {
+    std::lock_guard<std::mutex> lock(inputMutex);
+    inputDuringRender = rendering && static_cast<long>(inputAtMs - renderStartedAtMs) > 0;
+    rendering = false;
+  }
   if (!trace::enabled()) return;
   uint32_t ms[trace::PHASE_COUNT];
   trace::takeTotals(ms);
@@ -208,7 +229,7 @@ void frame(const char* name) {
   char after[48] = "";
   {
     std::lock_guard<std::mutex> lock(inputMutex);
-    if (inputPending) {
+    if (inputPending && !inputDuringRender) {
       snprintf(after, sizeof(after), " %lu ms after %s", static_cast<unsigned long>(millis() - inputAtMs), inputLabel);
       inputPending = false;
     }

@@ -36,6 +36,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <thread>
 #include <vector>
 
 #include "AppCapabilities.h"
@@ -8422,6 +8423,14 @@ class SimulatorSmokeTest {
       }
       case 6: {
         if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not close the keyboard");
+        // A tap that lands while a frame is being drawn is shown by the next frame: the frame
+        // in progress must not claim it (0.3.0 A4 report P1).
+        Trace::frameStarting();
+        std::this_thread::sleep_for(std::chrono::milliseconds(3));
+        Trace::tap(1, 1);
+        Trace::frame("TraceProbeDuring");
+        Trace::frameStarting();
+        Trace::frame("TraceProbeNext");
         if (!TraceLog::flush()) fail("Trace flush failed");
         const std::string text = readTraceFile(TraceLog::PATH);
         for (const char* expected : {"trace on for 15 min", "input touch ", "input tap ", "screen open About",
@@ -8429,6 +8438,13 @@ class SimulatorSmokeTest {
                                      "screen open Home", "frame Home", " ms after back"}) {
           if (text.find(expected) == std::string::npos) fail("Trace file lacks \"%s\":\n%s", expected, text.c_str());
         }
+        if (text.find("frame TraceProbeDuring: ") == std::string::npos)
+          fail("A frame drawn before a tap claimed it:\n%s", text.c_str());
+        const size_t nextAt = text.find("frame TraceProbeNext ");
+        const std::string nextLine =
+            nextAt == std::string::npos ? std::string() : text.substr(nextAt, text.find('\n', nextAt) - nextAt);
+        if (nextLine.find(" ms after tap:") == std::string::npos)
+          fail("The frame after a tap during a render does not report it:\n%s", text.c_str());
         if (text.find(kSentinel) != std::string::npos) fail("Trace file holds private settings text");
         const size_t keyboardOpen = text.find("screen open KeyboardEntry");
         const size_t keyboardClose = text.find("screen close KeyboardEntry");
