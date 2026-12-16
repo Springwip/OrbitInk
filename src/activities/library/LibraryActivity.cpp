@@ -521,7 +521,21 @@ int LibraryActivity::gridRows() const {
   // three on the taller Metalio.
   using OrbitInkTokens::r3Span;
   // The nested Library (Swap Library/Files) keeps the same tiles and spacing as the tab.
-  return std::max(1, (OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop())) / r3Span(gridTop(), 192));
+  // A row that misses by a little (a screen calibration wider than the default shortens the
+  // screen) is kept with slightly shorter tiles, down to 4/5 of their height, rather than
+  // dropped with its whole share of the screen (D6).
+  const int nominal = r3Span(gridTop(), 192);
+  const int room = OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop());
+  const int full = room / nominal;
+  if (room > full * nominal && (full + 1) * (nominal * 4 / 5) <= room) return full + 1;
+  return std::max(1, full);
+}
+
+int LibraryActivity::gridTileHeight() const {
+  using OrbitInkTokens::r3Span;
+  const int nominal = r3Span(gridTop(), 192);
+  const int room = OrbitNavBar::top(renderer) - OrbitInkTokens::r3(gridTop());
+  return std::max(1, std::min(nominal, room / gridRows()));
 }
 
 bool LibraryActivity::nestedScreen() const { return r3Layout && SETTINGS.isLibraryFileBrowserSwapped(); }
@@ -2291,7 +2305,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const int topRef = gridTop();
   const auto dy = [topRef](const int ref) { return r3(topRef + ref) - r3(topRef); };
   const int tileWidth = r3Span(24, 246);
-  const int tileHeight = r3Span(topRef, 192);
+  const int tileHeight = gridTileHeight();  // shorter when a wide calibration keeps a row
   int coverWidth = r3Span(93, 108);
   int coverHeight = r3Span(topRef, 132);
   // The rows share the room left above the navigation, so a progress track (the last

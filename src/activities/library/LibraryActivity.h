@@ -241,7 +241,9 @@ class LibraryActivity final : public Activity {
   bool nestedScreen() const;
   int contentBottom() const;
   Rect nestedBackRect() const;
+  friend struct ScreenCalibrationSmokeTest;  // grid rows in a wide calibration (D6)
   int gridRows() const;
+  int gridTileHeight() const;
   void setGridView(bool grid);
   void loadGridPageCovers();
   bool loadGridCover(int row);

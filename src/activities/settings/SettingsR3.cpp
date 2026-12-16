@@ -46,11 +46,22 @@ const RowSpec& rowSpec(const int row) {
   return rows[row];
 }
 
-int rowTop(const int row) { return r3(kFirstRowTop) + row * r3(kRowStep); }
+// Below this step a row's subtitle would run into its rule: rows then show their title only.
+constexpr int kMinFullRowStep = 70;
+
+// One row every 76 reference px while all seven fit above the navigation bar; a screen
+// calibration wider than the default shortens the screen, and then the rows close up
+// rather than the last ones (About, the way to updates) dropping out (D6).
+int rowStep(const GfxRenderer& renderer) {
+  const int fitted = (OrbitNavBar::top(renderer) - r3(kFirstRowTop) + r3(5)) / kRowCount;
+  return fitted < r3(kRowStep) ? fitted : r3(kRowStep);
+}
+
+int rowTop(const GfxRenderer& renderer, const int row) { return r3(kFirstRowTop) + row * rowStep(renderer); }
 
 // The touch band of a row: from 5 px above its title box down to its rule (144-220 on the A4).
 Rect rowRect(const GfxRenderer& renderer, const int row) {
-  return Rect{kMargin, rowTop(row) - r3(5), renderer.getScreenWidth() - 2 * kMargin, r3(kRowStep)};
+  return Rect{kMargin, rowTop(renderer, row) - r3(5), renderer.getScreenWidth() - 2 * kMargin, rowStep(renderer)};
 }
 
 bool inside(const Rect& r, const int x, const int y) {
@@ -154,26 +165,46 @@ const char* SettingsActivity::headerTitle() const {
   }
 }
 
+int SettingsActivity::r3RootRowsShown() const {
+  int shown = 0;
+  for (int row = 0; row < kRowCount; row++) {
+    const Rect band = rowRect(renderer, row);
+    if (band.y + band.height <= OrbitNavBar::top(renderer)) ++shown;
+  }
+  return shown;
+}
+
 void SettingsActivity::renderR3Root() {
   renderer.clearScreen();
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeading(renderer, tr(STR_SETTINGS_TITLE), tr(STR_SETTINGS_R3_SUBTITLE));
 
-  const int navTop = OrbitNavBar::top(renderer);
+  const int step = rowStep(renderer);
+  const bool withSubtitles = step >= r3(kMinFullRowStep);
   for (int row = 0; row < kRowCount; row++) {
-    const int top = rowTop(row);
-    if (top + r3(kRowStep) > navTop) break;
+    const int top = rowTop(renderer, row);
     const auto at = [top](const int reference) { return top + r3(reference) - r3(kFirstRowTop); };
     const RowSpec& spec = rowSpec(row);
-    drawLucideIcon(renderer, *spec.icon, r3(28), at(169));
     const Rect text{r3(70), 0, r3(480) - r3(70), 0};
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{text.x, at(149), text.width, r3Span(149, 33)}, at(173),
-                         I18N.get(spec.title), Align::Start, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{text.x, at(184), text.width, r3Span(184, 31)}, at(205),
-                         I18N.get(spec.subtitle));
-    drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), at(169));
-    OrbitInkUi::drawRule(renderer, kMargin, at(218), width - 2 * kMargin);
+    // The rule keeps its distance to the next row's top when the rows close up.
+    const int ruleY = at(218) - (r3(kRowStep) - step);
+    if (withSubtitles) {
+      drawLucideIcon(renderer, *spec.icon, r3(28), at(169));
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{text.x, at(149), text.width, r3Span(149, 33)}, at(173),
+                           I18N.get(spec.title), Align::Start, EpdFontFamily::BOLD);
+      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{text.x, at(184), text.width, r3Span(184, 31)}, at(205),
+                           I18N.get(spec.subtitle));
+      drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), at(169));
+    } else {
+      // Title only, centred in the shorter row.
+      const int centre = (top - r3(5) + ruleY) / 2;
+      drawLucideIcon(renderer, *spec.icon, r3(28), centre);
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{text.x, centre - r3(16), text.width, r3(33)}, centre + r3(8),
+                           I18N.get(spec.title), Align::Start, EpdFontFamily::BOLD);
+      drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), centre);
+    }
+    OrbitInkUi::drawRule(renderer, kMargin, ruleY, width - 2 * kMargin);
     if (row == r3RootFocus && r3FocusVisible) {
       const Rect box = rowRect(renderer, row);
       renderer.drawRoundedRect(box.x - r3(4), box.y + r3(2), box.width + 2 * r3(4), box.height - r3(4), 2,

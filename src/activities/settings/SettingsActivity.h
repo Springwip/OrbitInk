@@ -378,6 +378,8 @@ class SettingsActivity final : public Activity {
   int r3OpenRow = 0;
   bool r3LayoutApplies() const;
   void renderR3Root();
+  // Root category rows whose whole touch band sits above the navigation bar (D6 smoke).
+  int r3RootRowsShown() const;
   bool handleR3RootInput();
   void openR3Row(int row);
   void showR3Root();
