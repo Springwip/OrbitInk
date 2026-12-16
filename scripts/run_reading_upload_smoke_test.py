@@ -15,6 +15,9 @@ import threading
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# Logged by the simulator once it checked the page shown after accepting a kept position.
+KEPT_SHOWN = re.compile(r'Kept position text offset \d+ shown on spine (\d+) page (\d+) of')
+
 
 def write_recompressed_copy(source, target, level):
     """Writes source's EPUB entries again at another compression level: the same book
@@ -152,10 +155,6 @@ def main():
     if args.check_walk_log:
         check_walk_log(args.check_walk_log)
         return
-    if 'eego-a4-simulator' not in args.program.resolve().as_posix():
-        # The expected positions (pages of the fixture book) are those of the A4's layout: on
-        # the Metalio the book has 2 pages instead of 10, so open-kept-accept would fail (UPL-M).
-        parser.error(f'{args.program}: the expected positions are written for the EEGO A4 simulator')
     requests = []
     second = []  # requests after the harness starts a second sync
     gets = []
@@ -526,13 +525,19 @@ def main():
                     assert not requests and not gets, (requests, gets)
                 elif mode.startswith('open-kept-'):
                     # Offering a kept position on open never touches the network. Accepting it
-                    # maps the other reader's text position onto this layout; staying keeps the
-                    # saved page 2 of 10 (behind: chapter 2's start).
+                    # maps the other reader's text position onto this layout: the simulator
+                    # checks that the page shown holds the kept text (layout-free text offset,
+                    # UPL-M-r) and logs it; the saved record must be that page. Staying keeps
+                    # the saved page 2 of 10 (behind: chapter 2's start).
                     assert not requests and not gets, (requests, gets)
                     saved = read_progress_snapshot(fs)
                     assert saved is not None, (mode, 'no readable progress slot')
-                    expected_position = ((0, 1) if mode == 'open-kept-accept' else
-                                         (1, 0) if mode == 'open-kept-behind' else (0, 2))
+                    if mode == 'open-kept-accept':
+                        shown = KEPT_SHOWN.findall(log)
+                        assert len(shown) == 1, log[-3000:]
+                        expected_position = (int(shown[0][0]), int(shown[0][1]))
+                    else:
+                        expected_position = (1, 0) if mode == 'open-kept-behind' else (0, 2)
                     assert (saved['spine'], saved['page']) == expected_position, (mode, saved)
                 elif mode in ('folder-ask-cancel', 'folder-ask-exit-held'):
                     # Choices come after the run: both books' extras and second.EPUB's position

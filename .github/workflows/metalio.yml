@@ -102,6 +102,11 @@ jobs:
         # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --time-zone
 
+      - name: Run the reading sync upload smoke test
+        # Every sync mode against a local server; open-kept-accept checks that the page shown
+        # holds the kept text, whatever the layout (beta.3 n° 35, UPL-M-r).
+        run: python3 scripts/run_reading_upload_smoke_test.py --program .pio/build/metalio-4plus-simulator/program
+
       - name: Run the cover and overlay smoke test
         # Same check as ci.yml on the Metalio screen.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env metalio-4plus-simulator
