@@ -69,7 +69,10 @@ file(GLOB DEVICE_WOLFSSL_SOURCES ${DEVICE_WOLFSSL_SRC}/src/*.c ${DEVICE_WOLFSSL_
 add_library(device_wolfssl STATIC ${DEVICE_WOLFSSL_SOURCES})
 target_include_directories(device_wolfssl BEFORE PUBLIC ${DEVICE_WOLFSSL_SETTINGS_DIR} ${DEVICE_WOLFSSL_SRC})
 target_compile_definitions(device_wolfssl PUBLIC ${DEVICE_WOLFSSL_DEFINES})
-target_compile_options(device_wolfssl PRIVATE -w)
+# On the device the ESP-IDF headers declare gettimeofday(); a host C compiler (GCC 14) refuses
+# the implicit declaration in tls13.c.
+target_compile_options(device_wolfssl PRIVATE -w -include sys/time.h)
+set_target_properties(device_wolfssl PROPERTIES C_STANDARD 17 C_EXTENSIONS ON)  # as the firmware builds C
 
 add_executable(TlsTrustDeviceTest TlsTrustTest.cpp ${REPO_ROOT}/lib/TlsTrust/TlsTrust.cpp)
 target_include_directories(TlsTrustDeviceTest PRIVATE ${REPO_ROOT}/lib/TlsTrust ${REPO_ROOT}/lib/Memory)
