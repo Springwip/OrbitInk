@@ -491,6 +491,9 @@ class GfxRenderer {
   int getTextAdvanceX(int fontId, const char* text, EpdFontFamily::Style style, uint32_t followingCp = 0,
                       int8_t characterSpacing = 0) const;
   bool getCodepointMetrics(int fontId, uint32_t cp, EpdFontFamily::Style style, int32_t& advanceFP, int& top) const;
+  // True when the font's own faces (the style or its regular face) draw this codepoint,
+  // not a fallback font or the replacement glyph.
+  bool hasOwnGlyph(int fontId, uint32_t cp, EpdFontFamily::Style style) const;
   int drawScaledCodepoint(int fontId, uint32_t cp, EpdFontFamily::Style style, int x, int baselineY, int scale256,
                           bool pixelState = true) const;
   int getFontAscenderSize(int fontId) const;

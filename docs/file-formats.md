@@ -1802,7 +1802,11 @@ cache replacing it is written.
 
 ## `section.bin`
 
-### Version 118 (current release)
+### Version 119 (current release)
+
+Complete sections use version 119 and partial sections use `0xE8`. The binary layout matches version 118. A drop cap whose font lacks the letter `H` (a subset publisher font) is scaled from its own letter, and no drop cap rises above the first line it spans, so layouts built with an oversized cap rebuild.
+
+### Version 118
 
 Complete sections use version 118 and partial sections use `0xE7`. Block-styled spans can affect pagination. In the optional per-word font-size byte, bits 0–5 store the point size, bit 6 marks a black background on the preceding space, and bit 7 hides the glyphs while retaining their layout width.
 

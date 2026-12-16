@@ -60,6 +60,7 @@ class GfxRenderer {
     top = getFontAscenderSize(id);
     return true;
   }
+  bool hasOwnGlyph(int, uint32_t, EpdFontFamily::Style) const { return true; }
   int getLineHeight(int id) const { return scalableBaseSize ? getFontPointSize(id) * 2 : 16; }
   int getTextWidth(int, const char*, EpdFontFamily::Style = EpdFontFamily::REGULAR) const { return 0; }
   int getTextAdvanceX(int id, const char* text, EpdFontFamily::Style, uint32_t = 0, int8_t = 0) const {

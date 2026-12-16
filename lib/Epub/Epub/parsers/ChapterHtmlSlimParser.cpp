@@ -872,9 +872,28 @@ bool ChapterHtmlSlimParser::layoutText(const bool includeLastLine) {
     renderer.getCodepointMetrics(layoutFont, 'H', EpdFontFamily::REGULAR, advance, bodyTop);
     const auto capStyle = cap.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
     renderer.ensureSdCardFontReady(capFont, cap.text, cap.bold ? 2 : 1);
-    renderer.getCodepointMetrics(capFont, 'H', capStyle, advance, capTop);
-    const int scale = std::clamp(((cap.lines - 1) * lineHeight + std::max(1, bodyTop)) * 256 / std::max(1, capTop),
-                                 minimumScale, 4096);
+    const bool capHasH = renderer.hasOwnGlyph(capFont, 'H', capStyle) &&
+                         renderer.getCodepointMetrics(capFont, 'H', capStyle, advance, capTop) && capTop > 0;
+    // The tallest letter of the cap itself. A subset publisher font (Calibre keeps only the
+    // glyphs the book uses) may lack 'H' and answer with an empty .notdef or a fallback
+    // font's smaller letter, which made the cap far too large (0.1.0-beta.3 A4 report D2: Dark Matter's "J" filled
+    // six lines and ran off the top of the page).
+    int letterTop = 0;
+    {
+      const auto* letters = reinterpret_cast<const unsigned char*>(cap.text);
+      while (const uint32_t cp = utf8NextCodepoint(&letters)) {
+        int top = 0;
+        int32_t letterAdvance = 0;
+        if (renderer.getCodepointMetrics(capFont, cp, capStyle, letterAdvance, top))
+          letterTop = std::max(letterTop, top);
+      }
+    }
+    if (!capHasH && letterTop > 0) capTop = letterTop;
+    int scale = std::clamp(((cap.lines - 1) * lineHeight + std::max(1, bodyTop)) * 256 / std::max(1, capTop),
+                           minimumScale, 4096);
+    // Never above the first line: the cap's tallest letter stays inside the lines it spans.
+    if (letterTop > 0)
+      scale = std::max(1, std::min(scale, ((cap.lines - 1) * lineHeight + ascender) * 256 / letterTop));
     int capWidth = renderer.getSpaceWidth(layoutFont, EpdFontFamily::REGULAR);
     const auto* cursor = reinterpret_cast<const unsigned char*>(cap.text);
     while (const uint32_t cp = utf8NextCodepoint(&cursor)) {

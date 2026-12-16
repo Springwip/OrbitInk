@@ -3208,6 +3208,16 @@ bool GfxRenderer::getCodepointMetrics(const int fontId, const uint32_t cp, const
   return true;
 }
 
+bool GfxRenderer::hasOwnGlyph(const int fontId, const uint32_t cp, const EpdFontFamily::Style style) const {
+  ScalableFontAccess access;
+  const auto fontIt = fontMap.find(bitmapTextSize(fontId).sourceId);
+  if (fontIt == fontMap.end()) return false;
+  const EpdFontFamily& font = fontIt->second;
+  const auto glyphData = font.findGlyphData(cp, style);
+  return glyphData.glyph && glyphData.glyph->height > 0 &&
+         (glyphData.fontData == font.getData(style) || glyphData.fontData == font.getData(EpdFontFamily::REGULAR));
+}
+
 int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFontFamily::Style style, const int x,
                                      const int baselineY, int scale256, const bool pixelState) const {
   const auto size = bitmapTextSize(fontId);
@@ -3227,10 +3237,13 @@ int GfxRenderer::drawScaledCodepoint(int fontId, const uint32_t cp, const EpdFon
   if (syntheticGlyph::isBlankSpace(cp, cp == 0x1680 && font.findGlyphData(cp, style).glyph)) {
     return fp4::toPixel(static_cast<int32_t>(font.getSpaceAdvanceX(cp, style)) * scale256 / 256);
   }
-  const EpdGlyph* glyph = font.getGlyph(cp, style);
-  if (!glyph) return 0;
+  // The glyph's own font data: a letter found in the regular face or a fallback font must
+  // not be decoded with the requested style's bitmap.
+  const auto glyphData = font.getGlyphData(cp, style);
+  const EpdGlyph* glyph = glyphData.glyph;
+  const EpdFontData* fontData = glyphData.fontData;
+  if (!glyph || !fontData) return 0;
   const int advance = fp4::toPixel(static_cast<int32_t>(glyph->advanceX) * scale256 / 256);
-  const EpdFontData* fontData = font.getData(style);
   const uint8_t* bitmap = getGlyphBitmap(fontData, glyph);
   if (!bitmap) return advance;
 

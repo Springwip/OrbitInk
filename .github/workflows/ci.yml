@@ -462,6 +462,11 @@ jobs:
         # The OrbitInk "not found" screen: Change source, Create clipping and back by touch.
         run: python3 scripts/run_dictionary_not_found_test.py --env eego-a4-simulator
 
+      - name: Run the drop cap subset font test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        # A publisher font without 'H' keeps its drop cap inside its lines (A4 report D2).
+        run: python3 scripts/run_drop_cap_subset_font_test.py --env eego-a4-simulator
+
       - name: Run the data folder migration boot test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         # Older firmwares' card layouts become one /.orbitink at boot (beta.3 n° 1, lot C).
