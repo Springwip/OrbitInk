@@ -152,6 +152,10 @@ def main():
     if args.check_walk_log:
         check_walk_log(args.check_walk_log)
         return
+    if 'eego-a4-simulator' not in args.program.resolve().as_posix():
+        # The expected positions (pages of the fixture book) are those of the A4's layout: on
+        # the Metalio the book has 2 pages instead of 10, so open-kept-accept would fail (UPL-M).
+        parser.error(f'{args.program}: the expected positions are written for the EEGO A4 simulator')
     requests = []
     second = []  # requests after the harness starts a second sync
     gets = []
