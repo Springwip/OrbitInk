@@ -3275,6 +3275,10 @@ class SimulatorSmokeTest {
     TouchReaderTopDrawerHome,
     TouchMove,
     TouchRelease,
+    TouchListRowDown,
+    WaitForListRowHold,
+    TouchListRowRelease,
+    AssertListLongPressMenu,
     AssertReaderMenu,
     AssertSettingsNavigation,
     AssertMenuNavigation,
@@ -3305,6 +3309,13 @@ class SimulatorSmokeTest {
   std::vector<ScriptAction> inputScript;
   size_t scriptIndex = 0;
   int drawerRowTapX = 0;
+  // A real long press on a File Browser or Library row (CI-39-r): where it landed, when it
+  // started, the list that took it and the row it must keep selected.
+  int listRowTapX = 0;
+  int listRowTapY = 0;
+  uint32_t listRowPressedAt = 0;
+  Activity* listRowOwner = nullptr;
+  int listRowExpected = -1;
   int drawerRowTapY = 0;
   unsigned libraryRefreshPass = 0;
   uint16_t libraryBaselineBooks = 0;
@@ -7096,12 +7107,15 @@ class SimulatorSmokeTest {
         const std::string scroll = std::to_string(library->simulatorTopIndex());
         setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
         setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
-        // A long press opens the menu: no row is highlighted until a button shows it.
-        InputFocus::buttonsInUse() = false;
-        library->simulatorOpenContextMenu();
+        // As if buttons had been used before: the finger must hide the focus ring.
+        InputFocus::buttonsInUse() = true;
       }
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
-      inputScript = {render("Library context menu opened", 4), assertActivity("FileBrowserAction")};
+      // A real long press on the selected book row opens its menu (no direct menu call).
+      inputScript.clear();
+      addListRowLongPress(library->simulatorSelectedRow());
+      inputScript.push_back(render("Library context menu opened", 4));
+      inputScript.push_back(assertListLongPressMenu());
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));  // shows the focus on row 0
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
@@ -7119,13 +7133,14 @@ class SimulatorSmokeTest {
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
       setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
       if (contextMenu) {
-        {
-          RenderLock lock;
-          // A long press opens the menu: no row is highlighted until a button shows it.
-          InputFocus::buttonsInUse() = false;
-          browser->simulatorOpenContextMenu();
-        }
-        inputScript = {render("Browser context menu opened", 4), assertActivity("FileBrowserAction")};
+        // A Confirm press first shows the focused entry (and scrolls it into view); then a real
+        // long press on that entry opens its menu (no direct menu call) and hides the focus ring.
+        inputScript.clear();
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Confirm));
+        inputScript.push_back(render("Browser focus shown", 4));
+        addListRowLongPress(static_cast<int>(browser->simulatorSelectedIndex()));
+        inputScript.push_back(render("Browser context menu opened", 4));
+        inputScript.push_back(assertListLongPressMenu());
         // The first Down only shows the focus on row 0; three more reach Sync.
         for (int row = 0; row < 4; ++row) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
         inputScript.push_back(press(MappedInputManager::Button::Confirm));
@@ -12247,6 +12262,16 @@ class SimulatorSmokeTest {
   static ScriptAction touchRelease(const int x, const int y) {
     return {ScriptActionType::TouchRelease, MappedInputManager::Button::Back, nullptr, 0, x, y};
   }
+  // A finger held on the current list's row `row` (File Browser entry or Library book row)
+  // past the long-press threshold, then lifted; the row's menu must open without a focus ring.
+  void addListRowLongPress(const int row) {
+    inputScript.push_back({ScriptActionType::TouchListRowDown, MappedInputManager::Button::Back, nullptr, 0, row, 0});
+    inputScript.push_back({ScriptActionType::WaitForListRowHold, MappedInputManager::Button::Back, nullptr, 0, 700, 0});
+    inputScript.push_back({ScriptActionType::TouchListRowRelease, MappedInputManager::Button::Back, nullptr, 0, 0, 0});
+  }
+  static ScriptAction assertListLongPressMenu() {
+    return {ScriptActionType::AssertListLongPressMenu, MappedInputManager::Button::Back, nullptr, 0, 0, 0};
+  }
 
   void addTap(MappedInputManager::Button button) {
     inputScript.push_back(press(button));
@@ -13239,6 +13264,45 @@ class SimulatorSmokeTest {
       case ScriptActionType::TouchRelease:
         mappedInputManager.simulatorInjectTouchRelease(action.x, action.y);
         break;
+      case ScriptActionType::TouchListRowDown: {
+        Activity* current = activityManager.simulatorCurrentActivity();
+        bool onScreen = false;
+        RenderLock lock;
+        if (auto* browser = dynamic_cast<FileBrowserActivity*>(current)) {
+          onScreen = browser->simulatorRowCenter(action.x, listRowTapX, listRowTapY);
+          listRowExpected = static_cast<int>(browser->simulatorSelectedIndex());
+        } else if (auto* library = dynamic_cast<LibraryActivity*>(current)) {
+          onScreen = library->simulatorRowCenter(action.x, listRowTapX, listRowTapY);
+          listRowExpected = library->simulatorSelection();
+        } else {
+          fail("Expected the File Browser or the Library for a row long press");
+        }
+        if (!onScreen) fail("List row %d is not drawn on screen", action.x);
+        listRowOwner = current;
+        listRowPressedAt = millis();
+        mappedInputManager.simulatorInjectTouchDown(listRowTapX, listRowTapY);
+        break;
+      }
+      case ScriptActionType::WaitForListRowHold:
+        if (millis() - listRowPressedAt < static_cast<uint32_t>(action.x)) --scriptIndex;
+        break;
+      case ScriptActionType::TouchListRowRelease:
+        mappedInputManager.simulatorInjectTouchRelease(listRowTapX, listRowTapY);
+        break;
+      case ScriptActionType::AssertListLongPressMenu: {
+        if (!activityManager.isCurrentActivityNamed("FileBrowserAction"))
+          fail("A long press on a list row did not open its menu");
+        // The finger hides the focus ring that the earlier buttons showed.
+        if (InputFocus::buttonsInUse()) fail("A long press left the button focus ring shown");
+        int selected = -1;
+        if (auto* browser = dynamic_cast<FileBrowserActivity*>(listRowOwner))
+          selected = static_cast<int>(browser->simulatorSelectedIndex());
+        else if (auto* library = dynamic_cast<LibraryActivity*>(listRowOwner))
+          selected = library->simulatorSelection();
+        if (selected != listRowExpected)
+          fail("The long press landed on another row: selection %d, expected %d", selected, listRowExpected);
+        break;
+      }
       case ScriptActionType::AssertReaderMenu: {
         if (!activityManager.isCurrentActivityNamed("EpubReaderDrawer"))
           fail("Expected reader menu for navigation assertion");

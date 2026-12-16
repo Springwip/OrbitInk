@@ -1844,6 +1844,9 @@ void LibraryActivity::buildSortHeader(UiApp::ScreenType& screen) {
 }
 
 void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
+#ifdef SIMULATOR
+  simRowRects.clear();
+#endif
   if (r3Layout) {
     buildR3Screen(screen);
     return;
@@ -1951,6 +1954,9 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
     FilenameUiFontScope fonts(uiTarget, renderer);
     screen.list(props);
   }
+#ifdef SIMULATOR
+  simRowRects.addList(screen.body(), listNav.top, listNav.drawnRows, props.rowHeight, std::max<int>(0, props.rowGap));
+#endif
   queueRecentBadges(props);
 }
 
@@ -2156,6 +2162,10 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
         FilenameUiFontScope fonts(uiTarget, renderer);
         screen.list(props);
       }
+#ifdef SIMULATOR
+      simRowRects.addList(screen.body(), listNav.top, listNav.drawnRows, props.rowHeight,
+                          std::max<int>(0, props.rowGap));
+#endif
       queueRecentBadges(props);
     }
   }
@@ -2394,6 +2404,9 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     }
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
     screen.frame().hit(toUi(tile), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
+#ifdef SIMULATOR
+    simRowRects.add(row, toUi(tile));
+#endif
   }
   // The list view's scroll bar, same component, place and theme values (the list takes them
   // from the theme too), counted in rows of two covers: it shows where the page sits in the
@@ -2487,8 +2500,12 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
           x - GRID_SELECTION_OUTER_INSET, y - GRID_SELECTION_OUTER_INSET, coverWidth + 2 * GRID_SELECTION_OUTER_INSET,
           coverHeight + 2 * GRID_SELECTION_OUTER_INSET, 1, GRID_COVER_CORNER_RADIUS + GRID_SELECTION_OUTER_INSET, true);
     }
-    if (available)
+    if (available) {
       screen.frame().hit(cell, ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
+#ifdef SIMULATOR
+      simRowRects.add(row, cell);
+#endif
+    }
   }
 
   if (pageCount > 1) {

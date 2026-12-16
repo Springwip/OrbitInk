@@ -16,6 +16,7 @@
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
 #include "components/SwipeDeleteRow.h"
+#include "simulator/SimulatorRowRects.h"
 #include "util/ButtonNavigator.h"
 #include "util/FileBatchOps.h"
 
@@ -100,6 +101,7 @@ class FileBrowserActivity final : public Activity {
   freeink::ui::Rect directorySelectRect;
   freeink::ui::Rect selectIconRect;
   freeink::ui::Rect batchRects[3];
+  SimulatorRowRects simRowRects;
 #endif
   std::vector<std::string> files;
   std::unique_ptr<char[]> fileNameBuffer;
@@ -168,9 +170,10 @@ class FileBrowserActivity final : public Activity {
   int simulatorTopIndex() const { return topIndex; }
   bool simulatorDeleteRevealed() const { return swipeDelete.index >= 0; }
   bool simulatorTouchActive() const { return app.touchActive(); }
-  void simulatorOpenContextMenu() { showFileActionMenu(entryNameAt(selectorIndex)); }
   freeink::ui::Rect simulatorDirectorySelectRect() const { return directorySelectRect; }
   freeink::ui::Rect simulatorSelectIconRect() const { return selectIconRect; }
+  // Centre of a drawn row, for a real finger press (CI-39-r).
+  bool simulatorRowCenter(int row, int& x, int& y) const { return simRowRects.center(row, x, y); }
   // 0 = All/None, 1 = Move, 2 = Delete.
   freeink::ui::Rect simulatorBatchRect(const int i) const { return batchRects[i]; }
   bool simulatorSelecting() const { return selecting; }

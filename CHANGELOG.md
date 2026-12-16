@@ -85,6 +85,10 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Files: the first button press shows the book's row.** On a touch screen the Files list
+  shows no focus ring until a button is pressed; when the current book was below the visible
+  rows (for example after leaving a book), that first press now scrolls to it, so the next
+  press never opens a book you cannot see.
 - **Unknown battery level.** On an EEGO A4 whose SD card is powered by GPIO6, the battery
   has no voltage reading to fall back on when the gauge stays silent. The level is then
   shown as a dash instead of 0 % (status band, reader status bar and Diagnostics), and it no

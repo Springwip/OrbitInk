@@ -604,7 +604,13 @@ bool MappedInputManager::wasFrontButtonHintTouchedDown(const uint8_t buttonIndex
   return wasRegistryTargetTouchedDown(TouchRegistry::Kind::Button, id) && id == buttonIndex;
 }
 
-bool MappedInputManager::wasScreenTouchReleased() const { return gpio.wasTouchReleased(); }
+bool MappedInputManager::wasScreenTouchReleased() const {
+#ifdef SIMULATOR
+  // A scripted finger lifts like a real one (CI-39-r: a menu opened by a long press waits for it).
+  if (simulatorTouch.releasedThisFrame) return true;
+#endif
+  return gpio.wasTouchReleased();
+}
 
 bool MappedInputManager::wasTapInRect(const int x, const int y, const int width, const int height) const {
   int tx = 0;

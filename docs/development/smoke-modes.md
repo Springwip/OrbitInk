@@ -21,7 +21,10 @@ main smoke and these modes:
   `support-export`, `bookmarks`, `clipping-metadata`, `about`, `interval-layout`,
   `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
   `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
-  never opened) and `--context-menu-sync-return file-browser` and `library`.
+  never opened) and `--context-menu-sync-return file-browser` and `library`. Both menu
+  routes open the book menu with a real finger held on the row (`addListRowLongPress`,
+  row rectangles from `src/simulator/SimulatorRowRects.h`), then check the menu is open,
+  the focus ring hidden and the pressed row still selected.
 - `clipping-selection`, `dictionary-dictzip`, `status-bar-feature`,
   `touch-availability`, `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,

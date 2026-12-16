@@ -17,6 +17,7 @@
 #include "components/CoverRegionCache.h"
 #include "components/OptionPopup.h"
 #include "components/SwipeDeleteRow.h"
+#include "simulator/SimulatorRowRects.h"
 #include "util/ButtonNavigator.h"
 
 class LibraryActivity final : public Activity {
@@ -32,6 +33,7 @@ class LibraryActivity final : public Activity {
 #ifdef SIMULATOR
   size_t simulatorPendingInputs() const { return pendingInput.size(); }
   int simulatorSelection() const { return selection; }
+  int simulatorSelectedRow() const { return selection - CONTROL_COUNT; }
   int simulatorRowCount() const { return rowCount(); }
   int simulatorTopIndex() const { return topIndex; }
   const std::string& simulatorQuery() const { return query; }
@@ -41,7 +43,6 @@ class LibraryActivity final : public Activity {
     selection = CONTROL_COUNT + row;
     reloadAfterBookAction();
   }
-  void simulatorOpenContextMenu() { showBookActionMenu(selection - CONTROL_COUNT); }
   bool simulatorReadBook(int row, RecentBook& book) { return readBook(row, book); }
   void simulatorSetView(uint8_t method, bool reverse, const std::string& search = "") {
     // The smoke checks address books one per row: the Books tab.
@@ -59,6 +60,8 @@ class LibraryActivity final : public Activity {
   bool simulatorSeriesOpen() const { return seriesOpen; }
   int simulatorStackSize(int row) const { return stackSize(row); }
   void simulatorOpenRow(int row) { activateRow(row); }
+  // Centre of a drawn row, for a real finger press (CI-39-r).
+  bool simulatorRowCenter(int row, int& x, int& y) const { return simRowRects.center(row, x, y); }
 #endif
 
  private:
@@ -83,6 +86,9 @@ class LibraryActivity final : public Activity {
   int selection = CONTROL_COUNT;
   bool showSelection = true;
   int topIndex = 0;
+#ifdef SIMULATOR
+  SimulatorRowRects simRowRects;
+#endif
   View view = View::Books;
   // The Books tab's sort, kept while a grouped tab reads the index in series order.
   Sort booksSort = Sort::RecentlyRead;

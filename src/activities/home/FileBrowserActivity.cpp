@@ -1679,13 +1679,34 @@ void FileBrowserActivity::loop() {
     }
   }
 
+  const auto moveSelection = [this, listSize](const int index) {
+    {
+      RenderLock lock(*this);
+      swipeDelete.close();
+      selectorIndex = static_cast<size_t>(index);
+      showFileSelection = true;
+      buttonFocus = true;
+      if (static_cast<size_t>(listSize) > MAX_VIRTUAL_LIST_ENTRIES) {
+        topIndex = followListSelection(index, topIndex, visibleRows, listSize);
+      } else {
+        listNav.selected = index;
+        listNav.top = topIndex;
+        listNav.visibleRows = visibleRows;
+        listNav.follow(listSize);
+        topIndex = listNav.top;
+      }
+    }
+    requestUpdate();
+  };
+
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
     if (longPressConfirmHandled) {
       longPressConfirmHandled = false;
     } else if (mappedInput.hasTouchHardware() && !buttonFocus && entryCount() > 0) {
       // The focused row is hidden on a touch screen: the first press shows it, the next acts.
-      buttonFocus = true;
-      requestUpdate();
+      // It also scrolls the row into view, or the next press would act on a row the reader
+      // cannot see (the list opened by touch keeps its own scroll position).
+      moveSelection(static_cast<int>(selectorIndex));
     } else if (selecting) {
       toggleEntrySelection(selectorIndex);
     } else {
@@ -1736,25 +1757,6 @@ void FileBrowserActivity::loop() {
     return;
   }
 
-  const auto moveSelection = [this, listSize](const int index) {
-    {
-      RenderLock lock(*this);
-      swipeDelete.close();
-      selectorIndex = static_cast<size_t>(index);
-      showFileSelection = true;
-      buttonFocus = true;
-      if (static_cast<size_t>(listSize) > MAX_VIRTUAL_LIST_ENTRIES) {
-        topIndex = followListSelection(index, topIndex, visibleRows, listSize);
-      } else {
-        listNav.selected = index;
-        listNav.top = topIndex;
-        listNav.visibleRows = visibleRows;
-        listNav.follow(listSize);
-        topIndex = listNav.top;
-      }
-    }
-    requestUpdate();
-  };
   const auto moveNext = [this, listSize, &moveSelection] {
     moveSelection(ButtonNavigator::nextIndex(static_cast<int>(selectorIndex), listSize));
   };
@@ -1861,6 +1863,9 @@ void FileBrowserActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 }
 
 void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
+#ifdef SIMULATOR
+  simRowRects.clear();
+#endif
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints or the navigation bar.
   const bool navBar = showsNavBar();
@@ -2101,6 +2106,12 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
     screen.list(props);
   }
   if (usesVirtualList) topIndex = listNav.top;
+#ifdef SIMULATOR
+  // Rows are local to the drawn window (actionWindowFirst) on the large-folder path.
+  simRowRects.addList(listRect, static_cast<int>(actionWindowFirst) + (usesVirtualList ? topIndex : 0),
+                      usesVirtualList ? listNav.drawnRows : static_cast<int>(drawCount), props.rowHeight,
+                      std::max<int>(0, props.rowGap));
+#endif
   // The nav path knows how many rows the layout actually fits; the local
   // window path has only the fixed-height estimate.
   const auto indicatorRows =
