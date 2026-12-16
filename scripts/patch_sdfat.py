@@ -59,9 +59,10 @@ PATCHES = (
     # 0009: exFAT lists an entry set only once its name entries are there (a cut set write
     # left a nameless entry sharing a real folder's clusters), and every file entry starts
     # a new set (the set after a broken one was skipped, so its name could not be found).
+    # A new set across two sectors is put in use only once its names are on the card (n° 38).
     ("0009-exfatfile-list-complete-sets.patch", "src/ExFatLib/ExFatFile.cpp",
      "ebcdb4c15e9200caf15a93095a37428d987e96da0f85733104550373ce6f0aa0",
-     "4c17eecaedd15e272eeab72565c5ef5880711df2ba0e3c88eeaa8593601fb537"),
+     "7a9bb1348f68320d8fe479f03a28b8827e0b1e515a79a81ce213cc5e365ef6fc"),
     # 0010 (beta.3 n° 19, safe writes; 0007 does the same for exFAT): open() with O_TRUNC
     # and truncate() to 0 write the emptied entry before freeing the chain, so a cut
     # can only leak clusters. 0005 also varies the ~HHHH alias per try (ALIAS-1).

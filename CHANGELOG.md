@@ -126,7 +126,8 @@ Work in progress on `develop`.
   another entry is never freed, so a cut can only lose a little free space, which a card
   check on a computer gives back. On exFAT cards, a cut while a file was renamed could also
   leave an empty copy that a later start took for the previous version, or hide a file so
-  that it could no longer be saved; both are fixed. Moving many books of a series into one
+  that it could no longer be saved, or leave a nameless entry holding the renamed file's
+  space (a card check then saw that space used twice); all three are fixed. Moving many books of a series into one
   folder at once can no longer fail to find a free short name.
   A file marked read-only on a computer is still never deleted, as before.
 - **Clearing the cache of a big book is fast again.** The safe delete above checked every

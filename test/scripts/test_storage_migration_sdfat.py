@@ -26,6 +26,9 @@ import subprocess
 import sys
 import tempfile
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import exfat_accounting  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 LAYOUTS = ("crosspoint", "crossink", "conflicts", "emptytarget", "foreignjournal")
 # emptytarget: the zero-length target the migration replaced does not come back on revert.
@@ -147,7 +150,7 @@ NOTE_KINDS = (("Reclaimed", "cuts leaking a cluster"), ("Orphaned long file name
 LEAK_SIZE = re.compile(r"Reclaimed (\d+) unused clusters? \((\d+) bytes\)")
 
 
-def fsck_notes(kind, image, leaks):
+def fsck_notes(kind, image, leaks, exfat_leak_limit=None):
     """The tolerated findings fsck reported, by kind (Free cluster summary is SdFat's norm).
     The largest leak seen (clusters, bytes) is kept in leaks[kind]: FSCK-1, published in the
     migration plan."""
@@ -155,6 +158,19 @@ def fsck_notes(kind, image, leaks):
     text = result.stdout + result.stderr
     for clusters, size in LEAK_SIZE.findall(text):
         leaks[kind] = max(leaks.get(kind, (0, 0)), (int(clusters), int(size)))
+    if kind == "exfat":
+        # fsck.exfat does not count leaks: account the clusters ourselves (FSCK-ex). A cluster
+        # used by a live entry must never be free in the bitmap; a migration cut leaks at most
+        # one (callers pass the bound: a safe-write cut can leak a whole file's clusters).
+        counted = exfat_accounting.account(image)
+        assert counted.used_but_free == 0, f"{image.name}: {counted.used_but_free} used cluster(s) free in the bitmap"
+        if exfat_leak_limit is not None:
+            assert counted.leak <= exfat_leak_limit, f"{image.name}: a cut leaked {counted.leak} clusters"
+        leaks[kind] = max(leaks.get(kind, (0, 0)), (counted.leak, counted.leak * counted.cluster_bytes))
+        # XLINK-ex (n° 38): a set cut before its name entries held the clusters of the file
+        # being renamed (20 clusters counted twice before SdFat patch 0009 put such sets in
+        # use only once their names are on the card).
+        assert counted.crosslinked == 0, f"{image.name}: {counted.crosslinked} cluster(s) used by two entries"
     return {name for marker, name in NOTE_KINDS if marker in text}
 
 
@@ -187,7 +203,7 @@ def sweep(program, work, kind, layout, leaks):
             "\n".join(sorted(set(listing) ^ set(migrated)))
         problems = fsck_problems(kind, after)
         assert problems == [], f"{kind}/{layout}: cut after {n}: fsck: {problems}"
-        for note in fsck_notes(kind, after, leaks):
+        for note in fsck_notes(kind, after, leaks, exfat_leak_limit=1):
             notes[note] = notes.get(note, 0) + 1
 
     # Rollback: a retried revert restores the old layout; a reboot of the current firmware
@@ -209,13 +225,13 @@ def sweep(program, work, kind, layout, leaks):
         assert kept == original, f"{kind}/{layout}: revert cut after {n}, retried:\n" + \
             "\n".join(sorted(set(kept) ^ set(original)))
         assert fsck_problems(kind, after) == [], f"{kind}/{layout}: revert cut after {n}: {fsck_problems(kind, after)}"
-        for note in fsck_notes(kind, after, leaks):
+        for note in fsck_notes(kind, after, leaks, exfat_leak_limit=1):
             notes[note] = notes.get(note, 0) + 1
         listing = run(program, cut, after, "migrate")
         assert listing == migrated, f"{kind}/{layout}: revert cut after {n}, current firmware booted again:\n" + \
             "\n".join(sorted(set(listing) ^ set(migrated)))
         assert fsck_problems(kind, after) == [], f"{kind}/{layout}: revert cut after {n}: {fsck_problems(kind, after)}"
-        for note in fsck_notes(kind, after, leaks):
+        for note in fsck_notes(kind, after, leaks, exfat_leak_limit=1):
             notes[note] = notes.get(note, 0) + 1
     tolerated = ", ".join(f"{name} {count}" for name, count in sorted(notes.items())) or "none"
     print(f"PASS {kind}/{layout}: {writes + 1} migration cuts and {revert_writes + 1} revert cuts "

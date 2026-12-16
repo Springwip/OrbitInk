@@ -34,7 +34,11 @@ it from lookups by name.
 - SdFat patch 0010 (FAT) and 0007 (exFAT): `open(O_TRUNC)` and `truncate()` to 0 write the
   emptied entry before freeing the chain.
 - SdFat patch 0009 (exFAT): `rename()` creates the new set already filled; every file entry
-  starts a new set in lookups and listings.
+  starts a new set in lookups and listings. A new set across two sectors is written with its
+  file and stream entries not in use, then put in use once the name entries are on the card,
+  so a cut never leaves a nameless set holding a live file's clusters (XLINK-ex). The
+  migration cut test checks this with `test/scripts/exfat_accounting.py` (no cluster used by
+  two entries, none used but free).
 - SdFat patch 0005: the `~HHHH` short alias varies with each try (ALIAS-1), so a batch of long
   names sharing a prefix (a series moved into one folder) cannot run out of tries.
 
