@@ -76,6 +76,37 @@ def scenario_catalog_without_account_opens_setup() -> None:
             "the catalog fetched without an account"
 
 
+def scenario_catalog_account_set_up_returns_to_listing() -> None:
+    """RV3-t (beta.3 n° 14): from the catalog without an account, the button opens the
+    BookOrbit settings; typing the account there (scripted TEXT entries in the keyboard)
+    and going back loads the catalog at once, whose Recently added row then lists books."""
+    manifest, _ = load_seed()
+    creds = manifest["kosync"]
+
+    with sd_card(manifest) as fs:
+        fs.update_bookorbit(username="", password_obf="")
+        # A4 BookOrbit settings: Username row at y171, Password at y229, back arrow 55,84.
+        script = ";".join([*TO_CATALOG, "11000:TAP:275,494",
+                           "13000:TAP:270,171", f"15000:TEXT:{creds['username']}",
+                           "17000:TAP:270,229", f"19000:TEXT:{creds['password']}",
+                           "21000:TAP:55,84",
+                           "25000:TAP:147,323",  # the root's Recently added row
+                           "32000:QUIT"])
+        output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90)
+
+        assert "No account: opening the BookOrbit settings" in output, \
+            "the catalog's button did not open the BookOrbit settings"
+        assert output.count("Scripted text entry") == 2, "the account was not typed in"
+        saved = json.loads(fs.path("/.orbitink/bookorbit.json").read_text())
+        assert saved["username"] == creds["username"] and saved["password_obf"], saved.keys()
+        assert "Account set up: loading the catalog" in output, \
+            "going back with an account did not load the catalog"
+        caches = fs.list_caches()
+        assert any("totalBooks" in c for c in caches), "the catalog root was not loaded"
+        recent = listings_by_key(caches, 2, 4).get(("recently_added", ""))
+        assert "Listing page" in output and recent and recent["items"], "Recently added was never listed"
+
+
 THUMBNAIL_GET = re.compile(r"GET: \S+/catalog/books/(\d+)/thumbnail")
 DOWNLOAD_GET = re.compile(r"GET: \S+/catalog/files/(\d+)/download")
 # The root list's Recently added row, then the grid's first cover and its download

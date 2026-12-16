@@ -18,6 +18,9 @@
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
+#ifdef SIMULATOR
+#include "simulator/SimulatorTextInput.h"
+#endif
 
 namespace fui = freeink::ui;
 
@@ -598,6 +601,18 @@ fui::Rect KeyboardEntryActivity::keyboardRect() const {
 }
 
 void KeyboardEntryActivity::loop() {
+#ifdef SIMULATOR
+  // Scripted "ms:TEXT:value": typed and confirmed as a user would (n° 14).
+  if (std::string typed; simulator_text_input::takeDue(typed)) {
+    text = maxLength > 0 ? typed.substr(0, maxLength) : typed;  // 0: no limit
+    cursorPos = text.length();
+    if (text.length() >= minLength) {
+      onComplete(text);
+      return;
+    }
+    requestUpdate();  // too short to confirm, like the OK key: left in the field
+  }
+#endif
   if (r3Layout) {
     using namespace OrbitInkTokens;
     if (mappedInput.wasTapInRect(r3(24), r3(48), r3Span(24, 76), r3Span(48, 76))) {

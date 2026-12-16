@@ -23,7 +23,7 @@ python3 test/integration/ci/patch_simulator_package.py eego-a4-simulator
 pio run -e eego-a4-simulator -t run_simulator
 ```
 
-The physical A4 has only the two page buttons, Power and the touchscreen. The simulator still maps the keyboard's Back, Confirm, Left and Right keys, which the test scripts use for navigation; check touch flows with taps (`TAP:x,y` in an input script, in portrait pixels).
+The physical A4 has only the two page buttons, Power and the touchscreen. The simulator still maps the keyboard's Back, Confirm, Left and Right keys, which the test scripts use for navigation; check touch flows with taps (`TAP:x,y` in an input script, in portrait pixels). A `TEXT:value` item types `value` into the on-screen keyboard open at that time and confirms it (values may contain `:` but not `;`); a value due while no keyboard is open waits for the next one.
 
 ## Platform Support
 

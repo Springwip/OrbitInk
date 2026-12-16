@@ -34,6 +34,7 @@
  "catalog_smart_scopes_browse": 18,
  "catalog_sort_filter": 45,
  "catalog_without_account_opens_setup": 14,
+ "catalog_account_set_up_returns_to_listing": 35,
  "highlight_delete_all_propagates": 18,
  "highlight_delete_guard": 18,
  "highlight_delete_propagates": 18,
