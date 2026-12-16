@@ -1834,7 +1834,9 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   // Draw and lay out against the same header. The tab's top rule shares the
   // header's final underline pixel rather than leaving a second divider above it.
   const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
-  const int tabTop = std::max<int>(safe.y, header.y + header.height - 1);
+  // The landscape rail has no top rule to share: it starts below the underline,
+  // so the list background cannot cut that underline short.
+  const int tabTop = std::max<int>(safe.y, header.y + header.height - (landscapeTouch ? 0 : 1));
   setUiContentMargin(
       screen, renderer,
       fui::Insets{static_cast<int16_t>(tabTop), 0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});

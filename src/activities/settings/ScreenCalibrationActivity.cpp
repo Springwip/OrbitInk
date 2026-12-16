@@ -62,7 +62,7 @@ void drawStepButton(const GfxRenderer& renderer, const int x, const int y, const
 }
 
 int previewReserve(const GfxRenderer& renderer) {
-  auto maximum = renderer.getViewableInsets();
+  auto maximum = renderer.getCalibrationInsets();
   maximum.edges.fill(ScreenInsets::MAX_INSET);
   const int legacyTop = UITheme::getInstance().getMetrics().topPadding + UITheme::getTopStatusBarInset(renderer);
   const int top = HalScreenCalibration::panelLayout().topStatusBarY(maximum, 0, legacyTop) +
@@ -118,7 +118,10 @@ ScreenCalibrationActivity::ScreenCalibrationActivity(GfxRenderer& renderer, Mapp
 void ScreenCalibrationActivity::onEnter() {
   Activity::onEnter();
   RenderLock lock(*this);
-  draft = renderer.getViewableInsets();
+  // The editor draws the candidate border on the whole panel, outside the
+  // logical viewport that a wide calibration gives every other screen.
+  renderer.setFullPanel(true);
+  draft = renderer.getCalibrationInsets();
   previousOrientation = renderer.getOrientation();
   renderer.setOrientation(GfxRenderer::Portrait);
   uiTarget.setFont(fui::GfxRendererTarget::FONT_SMALL, UI_10_FONT_ID);
@@ -136,6 +139,7 @@ void ScreenCalibrationActivity::onEnter() {
 void ScreenCalibrationActivity::onExit() {
   // ActivityManager holds RenderLock while exiting an activity.
   renderer.setOrientation(previousOrientation);
+  renderer.setFullPanel(false);
   Activity::onExit();
 }
 
@@ -146,7 +150,7 @@ void ScreenCalibrationActivity::activate() {
     draft = HalScreenCalibration::defaults();
     saveFailed = false;
   } else if (selected == ROW_SAVE) {
-    if (draft == renderer.getViewableInsets() || HalScreenCalibration::save(draft)) {
+    if (draft == renderer.getCalibrationInsets() || HalScreenCalibration::save(draft)) {
       renderer.setViewableInsets(draft);
       finish();
       return;

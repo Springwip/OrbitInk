@@ -588,7 +588,7 @@ std::unique_ptr<Activity> HomeActivity::createFrontlightReadingStatsActivity() {
 }
 
 void HomeActivity::onFrontlightPanelOpened() {
-  insetsBeforeFrontlightPanel = renderer.getViewableInsets();
+  insetsBeforeFrontlightPanel = renderer.getCalibrationInsets();
   themeBeforeFrontlightPanel = SETTINGS.uiTheme;
   scaleBeforeFrontlightPanel = SETTINGS.uiScale;
   filenameFontBeforeFrontlightPanel = filenameFontSystem.fingerprint();
@@ -601,7 +601,7 @@ void HomeActivity::onFrontlightPanelClosed() {
   if (themeBeforeFrontlightPanel != SETTINGS.uiTheme || scaleBeforeFrontlightPanel != SETTINGS.uiScale ||
       filenameFontBeforeFrontlightPanel != filenameFontSystem.fingerprint() ||
       statusSizeBeforeFrontlightPanel != SETTINGS.displayStatusBarTextSize ||
-      insetsBeforeFrontlightPanel != renderer.getViewableInsets()) {
+      insetsBeforeFrontlightPanel != renderer.getCalibrationInsets()) {
     // Drawer Settings keeps Home alive. Recreate its theme-specific controls,
     // cover snapshots and thumbnail loading state through the normal lifecycle.
     // ActivityManager owns the replacement; its heavy caches allocate onEnter,

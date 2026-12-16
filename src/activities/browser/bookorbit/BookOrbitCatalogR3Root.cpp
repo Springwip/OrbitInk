@@ -44,23 +44,38 @@ constexpr int kAllCategoriesFromNav = 107;
 constexpr int kAllCategoriesFromNav = 94;
 #endif
 
-Rect searchRect() { return Rect{r3(24), r3(142), r3Span(24, 504), r3Span(142, 76)}; }
+// How much narrower than the design the screen is (0, or negative when a screen calibration
+// wider than the default narrows the logical screen). Right-hand items move left by it, and
+// full-width items lose it.
+int narrower(const GfxRenderer& renderer) { return std::min(0, renderer.getScreenWidth() - r3(552)); }
 
-Rect cardRect(const int card) {
+Rect searchRect(const GfxRenderer& renderer) {
+  return Rect{r3(24), r3(142), r3Span(24, 504) + narrower(renderer), r3Span(142, 76)};
+}
+
+Rect cardRect(const GfxRenderer& renderer, const int card) {
   const int x = (card % 2) ? 282 : 24;
   const int y = 230 + 88 * (card / 2);
-  return Rect{r3(x), r3(y), r3Span(x, 246), r3Span(y, 76)};
+  // The two cards of a row share the loss, so they keep their gap.
+  const int half = narrower(renderer) / 2;
+  const int shift = (card % 2) ? half : 0;
+  const int loss = (card % 2) ? narrower(renderer) - half : half;
+  return Rect{r3(x) + shift, r3(y), r3Span(x, 246) + loss, r3Span(y, 76)};
 }
 
 Rect allCategoriesRect(const GfxRenderer& renderer) {
   const int top = OrbitNavBar::top(renderer) - kAllCategoriesFromNav;
-  return Rect{r3(24), top, r3Span(24, 504), r3Span(594, 76)};
+  return Rect{r3(24), top, r3Span(24, 504) + narrower(renderer), r3Span(594, 76)};
 }
 
 // Recent book k: the row at y 452 + 90 k (Metalio 560 + 112 k), its download square at x 452.
 int recentTop(const int k) { return r3(452) + k * r3Span(452, 90); }
-Rect recentRowRect(const int k) { return Rect{r3(24), recentTop(k), r3Span(24, 416), r3Span(452, 76)}; }
-Rect recentDownloadRect(const int k) { return Rect{r3(452), recentTop(k), r3Span(452, 76), r3Span(452, 76)}; }
+Rect recentRowRect(const GfxRenderer& renderer, const int k) {
+  return Rect{r3(24), recentTop(k), r3Span(24, 416) + narrower(renderer), r3Span(452, 76)};
+}
+Rect recentDownloadRect(const GfxRenderer& renderer, const int k) {
+  return Rect{r3(452) + narrower(renderer), recentTop(k), r3Span(452, 76), r3Span(452, 76)};
+}
 Rect recentCoverRect(const int k) { return Rect{r3(24), recentTop(k), r3Span(24, 54), r3Span(452, 76)}; }
 
 // How many shelf rows fit above "All categories" (one on the A4, three on the Metalio).
@@ -217,7 +232,7 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
   const auto add = [&](const Rect& rect, const R3Action action, const int value) {
     if (n < max) out[n++] = R3Target{rect, action, static_cast<int16_t>(value)};
   };
-  add(searchRect(), R3Action::Search, 0);
+  add(searchRect(renderer), R3Action::Search, 0);
   // The heading's action: download every book of the library that is not on the card.
   if (state != BrowserState::ERROR) add(OrbitInkUi::headingActionRect(renderer), R3Action::DownloadMissing, 0);
   if (state == BrowserState::ERROR) {
@@ -229,12 +244,12 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
     for (int row = window.start(); row < window.end() && card < 4; row++) {
       const auto* entry = window.at(row);
       if (!entry || entry->type != EntryType::FACET_SECTION) continue;
-      add(cardRect(card++), R3Action::Category, row);
+      add(cardRect(renderer, card++), R3Action::Category, row);
     }
     const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
     for (int k = 0; k < rows; k++) {
-      add(recentRowRect(k), R3Action::RecentList, k);
-      add(recentDownloadRect(k), R3Action::RecentDownload, k);
+      add(recentRowRect(renderer, k), R3Action::RecentList, k);
+      add(recentDownloadRect(renderer, k), R3Action::RecentDownload, k);
     }
     add(allCategoriesRect(renderer), R3Action::AllCategories, 0);
   }
@@ -263,10 +278,11 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
                           state == BrowserState::ERROR ? nullptr : &ORBITINK_ICON(download));
 
   // Search field (catalog-search-bg): the outline, the icon and the hint in UI 12 bold.
-  const Rect search = searchRect();
+  const Rect search = searchRect(renderer);
   renderer.drawRoundedRect(search.x, search.y, search.width, search.height, kFrame, kButtonRadius, true);
   drawLucideIcon(renderer, ORBITINK_ICON(search), r3(38), r3(167));
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(72), search.y, r3Span(72, 446), search.height}, r3(186),
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
+                       Rect{r3(72), search.y, r3Span(72, 446) + narrower(renderer), search.height}, r3(186),
                        tr(STR_BOOKORBIT_SEARCH_HINT), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
 
   if (state == BrowserState::ERROR && !BOOKORBIT_STORE.hasCredentials()) {
@@ -299,12 +315,14 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
       OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, card.y + r3(40), r3Span(72, 145), r3(29)},
                            card.y + r3(290) - r3(230), countText ? countText : "-");
       const auto& chevron = ORBITINK_SMALL_ICON(chevron_right);
-      drawLucideIcon(renderer, chevron, card.x + r3(212), card.y + r3(43));
+      // From the card's right edge, which a narrowed screen moves (r3(212) at full width).
+      drawLucideIcon(renderer, chevron, card.x + card.width - r3(34), card.y + r3(43));
     }
 
     const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
     if (rows > 0) {
-      OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{r3(24), r3(408), r3Span(24, 504), r3Span(408, 40)}, r3(436),
+      OrbitInkUi::drawText(renderer, TITLE_FONT_ID,
+                           Rect{r3(24), r3(408), r3Span(24, 504) + narrower(renderer), r3Span(408, 40)}, r3(436),
                            tr(STR_HOME_RECENTLY_ADDED));
     }
     for (int k = 0; k < rows; k++) {
@@ -313,14 +331,14 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
       const int dy = top - r3(452);
       const Rect cover = recentCoverRect(k);
       if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book, cover)) drawCoverPlaceholder(renderer, cover);
-      const int textWidth = r3Span(91, 343);
+      const int textWidth = r3Span(91, 343) + narrower(renderer);
       const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
       OrbitInkUi::drawText(renderer, titleFont, Rect{r3(91), top, textWidth, r3(32)}, r3(479) + dy, book.title.c_str(),
                            OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
       if (!book.author.empty())
         OrbitInkUi::drawText(renderer, renderer.filenameFontId(UI_10_FONT_ID),
                              Rect{r3(91), top + r3(38), textWidth, r3(28)}, r3(510) + dy, book.author.c_str());
-      const Rect download = recentDownloadRect(k);
+      const Rect download = recentDownloadRect(renderer, k);
       renderer.drawRoundedRect(download.x, download.y, download.width, download.height, kFrame, kButtonRadius, true);
       // A book already on the card shows a check: its button opens it instead.
       const auto& icon = (recentOnDevice & (1u << k)) ? ORBITINK_ICON(check) : ORBITINK_ICON(download);
@@ -331,7 +349,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
     const Rect all = allCategoriesRect(renderer);
     renderer.drawRoundedRect(all.x, all.y, all.width, all.height, kFrame, kButtonRadius, true);
     drawLucideIcon(renderer, ORBITINK_ICON(list), r3(38), all.y + (all.height - kIcon) / 2);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(72), all.y, r3Span(72, 446), all.height},
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(72), all.y, r3Span(72, 446) + narrower(renderer), all.height},
                          all.y + r3(638) - r3(594), tr(STR_BOOKORBIT_ALL_CATEGORIES), OrbitInkUi::Align::Start,
                          EpdFontFamily::BOLD);
   }

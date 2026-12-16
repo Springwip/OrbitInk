@@ -58,6 +58,10 @@ CachedImageClip cachedImageClip(const GfxRenderer& renderer, int x, int y, int w
                        std::min(height, renderer.getScreenHeight() - y)};
   if (!renderer.isStripTargetActive()) return clip;
 
+  // Image-local bounds below come from viewport coordinates: shift the
+  // image origin into panel-frame logical coordinates first.
+  x += renderer.getViewportX();
+  y += renderer.getViewportY();
   const int s0 = renderer.getWriteOriginY();
   const int s1 = s0 + renderer.getWriteRows();
   const int h = renderer.getDisplayHeight();

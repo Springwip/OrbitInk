@@ -85,6 +85,13 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Screen calibration wider than the default.** When Screen Calibration hides more than the
+  device's default border (for example 20 px at the top and bottom), every screen now moves
+  into the visible area as a whole: the OrbitInk status band, headers, tabs, cards, the
+  navigation bar and touch targets keep the layout they have at the default calibration,
+  just inside the calibrated edges, and nothing is drawn in the hidden border. Touches on the
+  hidden border answer as the nearest visible edge. At the default calibration nothing
+  changes, pixel for pixel. The calibration screen itself still uses the whole panel.
 - **Files: the first button press shows the book's row.** On a touch screen the Files list
   shows no focus ring until a button is pressed; when the current book was below the visible
   rows (for example after leaving a book), that first press now scrolls to it, so the next

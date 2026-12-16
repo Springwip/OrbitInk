@@ -662,7 +662,7 @@ void TxtReaderActivity::initializeReader() {
   cachedParagraphAlignment = SETTINGS.paragraphAlignment;
   cachedTopStatusBarHeight = ReaderUtils::getTopStatusBarReservedHeight(renderer);
   cachedFooterReservedHeight = ReaderUtils::getReaderFooterReservedHeight(renderer, false);
-  cachedViewableInsets = renderer.getViewableInsets();
+  cachedViewableInsets = renderer.getCalibrationInsets();
 
   // Calculate viewport dimensions
   renderer.getOrientedViewableTRBL(&cachedOrientedMarginTop, &cachedOrientedMarginRight, &cachedOrientedMarginBottom,
@@ -797,7 +797,7 @@ void TxtReaderActivity::render(RenderLock&&) {
   if (initialized && currentPage != statusBarRelayoutPage) statusBarRelayoutOffset.reset();
   if (initialized && ((cachedRuledViewport >= 0) != (SETTINGS.ruledLines != 0) ||
                       cachedRowHeight != getReaderLineHeight(renderer, cachedFontId) ||
-                      cachedViewableInsets != renderer.getViewableInsets() ||
+                      cachedViewableInsets != renderer.getCalibrationInsets() ||
                       cachedTopStatusBarHeight != ReaderUtils::getTopStatusBarReservedHeight(renderer) ||
                       cachedFooterReservedHeight != ReaderUtils::getReaderFooterReservedHeight(renderer, false))) {
     if (currentPage >= 0 && currentPage < static_cast<int>(pageOffsets.size())) {

@@ -206,7 +206,7 @@ device model and build.
 
 - **Status Bar**: Choose what the bar at the top of menus and the Library shows. It has a left, center, and right slot. Clock and Date need a device with a real-time clock. **Battery** sets how the battery appears: "Icon + %" (default), "Icon Only", or "% Only", and **Status Bar Text Size** sets the text size. Reading bars are set separately under **Status Bars** in the Reader settings.
 
-- **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. **Reset to Defaults** undoes your changes.
+- **Screen Calibration**: If the edge of the screen looks cut off by the bezel, adjust each edge until the border is fully visible. When you hide more than the default border, every screen moves inside the visible area with its usual layout, and a touch on the hidden border counts as a touch on the nearest visible edge. **Reset to Defaults** undoes your changes.
 
 - **Refresh Frequency**: How often the screen does a full refresh while reading, to reduce ghosting (faint leftovers of the previous page). Choose every 1, 5, 10, 15, or 30 pages.
 

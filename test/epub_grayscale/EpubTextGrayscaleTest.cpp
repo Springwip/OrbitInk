@@ -1215,3 +1215,281 @@ TEST(EpubTextGrayscaleTest, CullingIncludesFallbackSyntheticInkAndDecorations) {
     }
   }
 }
+
+// Screen calibration wider than the design insets: the renderer moves logical
+// (0, 0) into the panel and shrinks the logical screen, so every screen keeps
+// its default-calibration layout inside the calibrated area. Each conversion
+// below is checked against the physical frame and against a renderer at the
+// design insets (same logical content, no viewport).
+namespace {
+ScreenInsets viewportInsets(int top, int right, int bottom, int left) {
+  ScreenInsets insets;
+  insets.edges = {{static_cast<uint8_t>(top), static_cast<uint8_t>(right), static_cast<uint8_t>(bottom),
+                   static_cast<uint8_t>(left)}};
+  return insets;
+}
+
+constexpr GfxRenderer::Orientation kViewportOrientations[] = {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise,
+                                                              GfxRenderer::PortraitInverted,
+                                                              GfxRenderer::LandscapeCounterClockwise};
+
+bool physicalBlack(const HalDisplay& display, int x, int y) {
+  return (display.bw[y * display.stride + x / 8] & (0x80 >> (x % 8))) == 0;
+}
+
+struct PhysicalBox {
+  int x0 = INT32_MAX, y0 = INT32_MAX, x1 = -1, y1 = -1;
+};
+
+PhysicalBox blackBox(const HalDisplay& display) {
+  PhysicalBox box;
+  for (int y = 0; y < display.height; ++y) {
+    for (int x = 0; x < display.width; ++x) {
+      if (!physicalBlack(display, x, y)) continue;
+      box.x0 = std::min(box.x0, x);
+      box.y0 = std::min(box.y0, y);
+      box.x1 = std::max(box.x1, x);
+      box.y1 = std::max(box.y1, y);
+    }
+  }
+  return box;
+}
+
+// Logical content of the viewport renderer must equal the design renderer's
+// over the whole viewport, and nothing may land in the hidden border.
+void expectSameLogicalContent(const GfxRenderer& viewport, const GfxRenderer& design, const HalDisplay& viewportPanel,
+                              const char* what) {
+  const int w = viewport.getScreenWidth();
+  const int h = viewport.getScreenHeight();
+  int mismatches = 0;
+  for (int y = 0; y < h && mismatches < 4; ++y) {
+    for (int x = 0; x < w && mismatches < 4; ++x) {
+      if (viewport.isPixelBlack(x, y) != design.isPixelBlack(x, y)) {
+        ADD_FAILURE() << what << " differs at logical " << x << ',' << y;
+        ++mismatches;
+      }
+    }
+  }
+  // Count physical black pixels: the viewport may only hold what the design
+  // renderer holds inside the same logical rectangle.
+  int viewportInk = 0;
+  for (int y = 0; y < viewportPanel.height; ++y)
+    for (int x = 0; x < viewportPanel.width; ++x) viewportInk += physicalBlack(viewportPanel, x, y);
+  int designInk = 0;
+  for (int y = 0; y < h; ++y)
+    for (int x = 0; x < w; ++x) designInk += design.isPixelBlack(x, y);
+  EXPECT_EQ(viewportInk, designInk) << what << ": ink outside the viewport";
+}
+}  // namespace
+
+TEST(RendererViewportTest, ViewportFollowsCalibrationSurplusInEveryOrientation) {
+  const ScreenInsets design = viewportInsets(9, 3, 3, 3);
+  const ScreenInsets calibration = viewportInsets(20, 7, 32, 1);  // left below design: no surplus there
+  HalDisplay display(800, 480);
+  GfxRenderer renderer(display);
+  renderer.begin();
+  renderer.setDesignInsets(design);
+  renderer.setViewableInsets(calibration);
+  // Surplus = calibration - design, clamped at 0, in the physical portrait frame.
+  const int surplus[4] = {11, 4, 29, 0};
+  EXPECT_EQ(renderer.getCalibrationInsets(), calibration);
+  const ScreenInsets expectedViewable = viewportInsets(9, 3, 3, 1);
+  EXPECT_EQ(renderer.getViewableInsets(), expectedViewable);
+  for (const auto orientation : kViewportOrientations) {
+    SCOPED_TRACE(orientation);
+    renderer.setOrientation(orientation);
+    const bool portrait = orientation == GfxRenderer::Portrait || orientation == GfxRenderer::PortraitInverted;
+    const int fullW = portrait ? 480 : 800;
+    const int fullH = portrait ? 800 : 480;
+    const auto logical = viewportInsets(surplus[0], surplus[1], surplus[2], surplus[3]).rotated(orientation);
+    EXPECT_EQ(renderer.getViewportX(), logical.edges[3]);
+    EXPECT_EQ(renderer.getViewportY(), logical.edges[0]);
+    EXPECT_EQ(renderer.getScreenWidth(), fullW - logical.edges[1] - logical.edges[3]);
+    EXPECT_EQ(renderer.getScreenHeight(), fullH - logical.edges[0] - logical.edges[2]);
+    // Filling the whole logical screen covers exactly the panel minus the
+    // surplus border. Portrait top is physical x = 0, portrait right is
+    // physical y = 0 (the calibration's own frame), whatever the rotation.
+    renderer.clearScreen();
+    renderer.fillRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight());
+    const auto box = blackBox(display);
+    EXPECT_EQ(box.x0, surplus[0]);
+    EXPECT_EQ(box.x1, 800 - 1 - surplus[2]);
+    EXPECT_EQ(box.y0, surplus[1]);
+    EXPECT_EQ(box.y1, 480 - 1 - surplus[3]);
+    // Full panel (calibration screen): no viewport, layout sees the calibration.
+    renderer.setFullPanel(true);
+    EXPECT_EQ(renderer.getViewportX(), 0);
+    EXPECT_EQ(renderer.getViewportY(), 0);
+    EXPECT_EQ(renderer.getScreenWidth(), fullW);
+    EXPECT_EQ(renderer.getScreenHeight(), fullH);
+    EXPECT_EQ(renderer.getViewableInsets(), calibration);
+    renderer.setFullPanel(false);
+    EXPECT_EQ(renderer.getViewableInsets(), expectedViewable);
+  }
+  // Calibration at or inside the design insets: no viewport at all.
+  for (const auto& atDesign : {design, viewportInsets(0, 0, 0, 0), viewportInsets(9, 2, 3, 0)}) {
+    renderer.setViewableInsets(atDesign);
+    for (const auto orientation : kViewportOrientations) {
+      renderer.setOrientation(orientation);
+      EXPECT_EQ(renderer.getViewportX(), 0);
+      EXPECT_EQ(renderer.getViewportY(), 0);
+      EXPECT_EQ(renderer.getViewableInsets(), atDesign);
+    }
+  }
+}
+
+TEST(RendererViewportTest, DrawingMatchesDesignLayoutShiftedIntoViewport) {
+  fakeheap::reset(true);
+  RasterFont fixture(12);
+  const ScreenInsets design = viewportInsets(9, 3, 3, 3);
+  HalDisplay viewportPanel(800, 480);
+  HalDisplay designPanel(800, 480);
+  GfxRenderer viewport(viewportPanel);
+  GfxRenderer reference(designPanel);
+  viewport.begin();
+  reference.begin();
+  for (auto* r : {&viewport, &reference}) {
+    r->insertFont(1, EpdFontFamily(&fixture.font));
+    r->setDesignInsets(design);
+  }
+  reference.setViewableInsets(design);
+  viewport.setViewableInsets(viewportInsets(21, 7, 32, 13));
+  for (const auto orientation : kViewportOrientations) {
+    SCOPED_TRACE(orientation);
+    viewport.setOrientation(orientation);
+    reference.setOrientation(orientation);
+    const int w = viewport.getScreenWidth();
+    const int h = viewport.getScreenHeight();
+    // Each drawing primitive, including ones that clip at the logical edge.
+    const auto draw = [&](GfxRenderer& r) {
+      r.clearScreen();
+      r.drawPixel(0, 0);
+      r.drawPixel(w - 1, h - 1);
+      r.drawPixel(5, h - 1);
+      r.drawLine(-10, 3, w + 10, 3);
+      r.drawLine(2, 2, 60, 90, 3, true);
+      r.drawRect(1, 1, w - 2, h - 2);
+      r.fillRect(w - 40, 10, 80, 30);  // clipped at the right edge
+      r.fillRect(-5, h - 20, 25, 40);  // clipped at the left and bottom edges
+      r.fillRectDither(30, 40, 41, 37, Color::LightGray);
+      r.fillRectDither(w - 33, h - 45, 50, 50, Color::DarkGray);
+      r.fillRoundedRect(80, 120, 90, 50, 12, Color::DarkGray);
+      r.invertRect(20, 30, 70, 60);
+      r.drawText(1, 7, 200, "ABCD", true);
+      r.drawText(1, w - 30, h - 5, "AB", true);  // runs off the edge
+    };
+    draw(viewport);
+    draw(reference);
+    expectSameLogicalContent(viewport, reference, viewportPanel, "primitives");
+
+    // drawPixel lands on the raw bit the design renderer writes at the
+    // viewport offset when it sees the full panel.
+    reference.setFullPanel(true);
+    for (const auto [x, y] : {std::pair{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {w / 2, h / 3}}) {
+      viewport.clearScreen();
+      reference.clearScreen();
+      viewport.drawPixel(x, y);
+      reference.drawPixel(x + viewport.getViewportX(), y + viewport.getViewportY());
+      EXPECT_EQ(viewportPanel.bw, designPanel.bw) << x << ',' << y;
+      EXPECT_TRUE(viewport.hasBlackPixels(x, y, 1, 1));
+      EXPECT_FALSE(viewport.hasBlackPixels(x == 0 ? 1 : 0, y, 1, 1));
+    }
+    reference.setFullPanel(false);
+  }
+}
+
+TEST(RendererViewportTest, RegionCopiesAndDirectWritesUseTheViewport) {
+  const ScreenInsets design = viewportInsets(9, 3, 3, 3);
+  HalDisplay panel(800, 480);
+  GfxRenderer renderer(panel);
+  renderer.begin();
+  renderer.setDesignInsets(design);
+  renderer.setViewableInsets(viewportInsets(32, 32, 32, 32));
+  for (const auto orientation : kViewportOrientations) {
+    SCOPED_TRACE(orientation);
+    renderer.setOrientation(orientation);
+    const int w = renderer.getScreenWidth();
+    const int h = renderer.getScreenHeight();
+    const auto pattern = [&] {
+      renderer.clearScreen();
+      renderer.fillRectDither(0, 0, 64, 48, Color::DarkGray);
+      renderer.drawLine(0, 0, 63, 47);
+      renderer.fillRect(w - 24, h - 16, 24, 16);
+    };
+
+    // copyRegionToBuffer / copyBufferToRegion round trip.
+    pattern();
+    const auto drawn = panel.bw;
+    for (const auto [x, y, rw, rh] : {std::array{0, 0, 64, 48}, std::array{w - 24, h - 16, 24, 16}}) {
+      std::vector<uint8_t> saved(renderer.getRegionByteSize(x, y, rw, rh));
+      ASSERT_FALSE(saved.empty());
+      ASSERT_TRUE(renderer.copyRegionToBuffer(x, y, rw, rh, saved.data(), saved.size()));
+      renderer.fillRect(x, y, rw, rh, false);
+      ASSERT_TRUE(renderer.copyBufferToRegion(x, y, rw, rh, saved.data(), saved.size()));
+    }
+    EXPECT_EQ(panel.bw, drawn) << "region copy";
+
+    // readFramebufferRegion / writeFramebufferRegion round trip (byte aligned).
+    std::vector<uint8_t> bytes(4096);
+    const size_t read = renderer.readFramebufferRegion(0, 0, 64, 48, bytes.data(), bytes.size());
+    ASSERT_GT(read, 0u);
+    renderer.fillRect(0, 0, 64, 48, false);
+    renderer.writeFramebufferRegion(0, 0, 64, 48, bytes.data());
+    renderer.fillRect(w - 24, h - 16, 24, 16);
+    EXPECT_EQ(panel.bw, drawn) << "framebuffer region";
+
+    // DirectPixelWriter (inline images) writes where drawPixel writes.
+    renderer.clearScreen();
+    for (const auto [x, y] : {std::pair{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {17, 29}})
+      renderer.drawPixel(x, y);
+    const auto expected = panel.bw;
+    renderer.clearScreen();
+    DirectPixelWriter writer;
+    writer.init(renderer, false, true);
+    for (const auto [x, y] : {std::pair{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {17, 29}}) {
+      writer.beginRow(y);
+      writer.writePixel(x, 0);
+    }
+    EXPECT_EQ(panel.bw, expected) << "direct pixel writer";
+  }
+}
+
+TEST(RendererViewportTest, TouchMapsBackToTheDrawnPixelAndBorderTapsClamp) {
+  const ScreenInsets design = viewportInsets(9, 3, 3, 3);
+  HalDisplay panel(800, 480);
+  GfxRenderer renderer(panel);
+  renderer.begin();
+  renderer.setDesignInsets(design);
+  for (const auto& calibration : {design, viewportInsets(21, 7, 32, 13), viewportInsets(32, 32, 32, 32)}) {
+    renderer.setViewableInsets(calibration);
+    for (const auto orientation : kViewportOrientations) {
+      SCOPED_TRACE(orientation);
+      renderer.setOrientation(orientation);
+      const int w = renderer.getScreenWidth();
+      const int h = renderer.getScreenHeight();
+      for (const auto [x, y] : {std::pair{0, 0}, {w - 1, 0}, {0, h - 1}, {w - 1, h - 1}, {w / 3, h / 2}}) {
+        renderer.clearScreen();
+        renderer.drawPixel(x, y);
+        const auto box = blackBox(panel);
+        ASSERT_EQ(box.x0, box.x1);
+        ASSERT_EQ(box.y0, box.y1);
+        int tx = -1;
+        int ty = -1;
+        renderer.tapToLogical((box.x0 + 0.5f) / 800.0f, (box.y0 + 0.5f) / 480.0f, tx, ty);
+        EXPECT_EQ(tx, x);
+        EXPECT_EQ(ty, y);
+      }
+      // A touch on the hidden border lands on the nearest visible edge.
+      for (const auto [nx, ny] : {std::pair{0.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}, {1.0f, 0.0f}, {0.0f, 0.5f}}) {
+        int tx = -1;
+        int ty = -1;
+        renderer.tapToLogical(nx, ny, tx, ty);
+        EXPECT_GE(tx, 0);
+        EXPECT_LT(tx, w);
+        EXPECT_GE(ty, 0);
+        EXPECT_LT(ty, h);
+        EXPECT_TRUE(tx == 0 || tx == w - 1 || ty == 0 || ty == h - 1) << nx << ',' << ny;
+      }
+    }
+  }
+}

@@ -62,7 +62,33 @@ class GfxRenderer {
   };
 
  private:
+  // Logical viewport. Screens are laid out for designInsets (the device's
+  // default calibration). When the reader declares a wider hidden border, the
+  // surplus moves the logical origin and shrinks the logical size, so every
+  // screen keeps its default geometry inside what the glass shows.
+  // calibrationInsets is the saved calibration; viewableInsets is what layout
+  // sees (calibration minus the surplus). fullPanel_ turns the viewport off
+  // for the calibration screen, which must reach the whole panel.
+  ScreenInsets calibrationInsets;
+  ScreenInsets designInsets;
   ScreenInsets viewableInsets;
+  bool fullPanel_ = false;
+  int viewportX_ = 0;  // logical origin offset, current orientation
+  int viewportY_ = 0;
+  int viewportShrinkW_ = 0;  // logical width/height lost to the surplus
+  int viewportShrinkH_ = 0;
+  // Logical size while a surplus is active: pixels outside it would land in
+  // the hidden border, which the panel bounds alone no longer catch.
+  bool viewportActive_ = false;
+  int viewportW_ = 0;
+  int viewportH_ = 0;
+  bool outsideViewport(int x, int y) const {
+    return viewportActive_ && (static_cast<unsigned>(x) >= static_cast<unsigned>(viewportW_) ||
+                               static_cast<unsigned>(y) >= static_cast<unsigned>(viewportH_));
+  }
+  void updateViewport();
+  // Logical point to physical panel pixel, through the viewport.
+  inline void toPhysical(int x, int y, int* phyX, int* phyY) const;
   static constexpr size_t BW_BUFFER_CHUNK_SIZE = 8000;  // 8KB chunks to allow for non-contiguous memory
 
   HalDisplay& display;
@@ -239,7 +265,10 @@ class GfxRenderer {
   bool releaseSdCardFontForLowMemory(int fontId, bool preserveAdvanceTable = false) const;
 
   // Orientation control (affects logical width/height and coordinate transforms)
-  void setOrientation(const Orientation o) { orientation = o; }
+  void setOrientation(const Orientation o) {
+    orientation = o;
+    updateViewport();
+  }
   Orientation getOrientation() const { return orientation; }
 
   // Fading fix control
@@ -269,10 +298,30 @@ class GfxRenderer {
   void invertRect(int x, int y, int width, int height) const;
   void clearScreen(uint8_t color = 0xFF) const;
   void getOrientedViewableTRBL(int* outTop, int* outRight, int* outBottom, int* outLeft) const;
+  // Insets that layout must respect, inside the logical viewport.
   const ScreenInsets& getViewableInsets() const { return viewableInsets; }
+  // The saved calibration itself (what the calibration screen edits).
+  const ScreenInsets& getCalibrationInsets() const { return calibrationInsets; }
   void setViewableInsets(const ScreenInsets& insets) {
-    if (insets.valid()) viewableInsets = insets;
+    if (!insets.valid()) return;
+    calibrationInsets = insets;
+    updateViewport();
   }
+  // Insets every screen is designed for (HalScreenCalibration::defaults()).
+  void setDesignInsets(const ScreenInsets& insets) {
+    if (!insets.valid()) return;
+    designInsets = insets;
+    updateViewport();
+  }
+  // Full panel: no viewport, layout sees the calibration itself.
+  void setFullPanel(bool on) {
+    fullPanel_ = on;
+    updateViewport();
+  }
+  bool isFullPanel() const { return fullPanel_; }
+  // Physical-frame offset of logical (0, 0), for code that writes pixels itself.
+  int getViewportX() const { return viewportX_; }
+  int getViewportY() const { return viewportY_; }
 
   void beginStripTarget(uint8_t* scratch, int stripY0, int stripRows) const;
   void endStripTarget() const;

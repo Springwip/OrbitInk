@@ -397,6 +397,13 @@ jobs:
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-picker
 
+      - name: Run the screen calibration smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        # Default, legacy, 32 px and asymmetric calibrations on every theme and rotation: ink,
+        # headers, back targets, keyboard, time picker and reflow stay inside the calibrated
+        # edges, and screens keep their layout inside the renderer's viewport.
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --screen-calibration
+
       - name: Run the detailed trace smoke test
         if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
         # Diagnostics detailed trace: input, screen and frame lines, no private text, file

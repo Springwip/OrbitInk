@@ -65,14 +65,17 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
 #endif
   // A wider canvas than the design's (none today) keeps the cards on the left margin and
   // stretches the full-width ones.
+  // A narrower one (a screen calibration wider than the default) shrinks both halves of a
+  // side-by-side pair, so they keep their gap instead of overlapping.
   const int extra = renderer.getScreenWidth() - OrbitInkTokens::r3(552);
+  const int halfShrink = extra < 0 ? extra / 2 : 0;
   for (int slot = 0; slot < 6; slot++) {
     const int* r = hasBook ? kWith[slot] : kWithout[slot];
     const bool full = r[2] > OrbitInkTokens::r3(300);
     const bool right = !full && r[0] > OrbitInkTokens::r3(200);
-    out.editorialSlots[slot][0] = r[0] + (right ? extra : 0);
+    out.editorialSlots[slot][0] = r[0] + (right ? (extra < 0 ? halfShrink : extra) : 0);
     out.editorialSlots[slot][1] = r[1];
-    out.editorialSlots[slot][2] = r[2] + (full ? extra : 0);
+    out.editorialSlots[slot][2] = r[2] + (full ? extra : right ? (extra < 0 ? extra - halfShrink : 0) : halfShrink);
     out.editorialSlots[slot][3] = r[3];
   }
   out.top = out.editorialSlots[0][1];

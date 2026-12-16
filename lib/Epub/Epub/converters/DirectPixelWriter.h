@@ -102,6 +102,11 @@ struct DirectPixelWriter {
         phyYStepY = 1;
         break;
     }
+    // Logical (0, 0) sits at the renderer's viewport origin.
+    const int vx = renderer.getViewportX();
+    const int vy = renderer.getViewportY();
+    phyXBase += vx * phyXStepX + vy * phyXStepY;
+    phyYBase += vx * phyYStepX + vy * phyYStepY;
   }
 
   // Call once per row before the column loop.

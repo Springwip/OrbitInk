@@ -2059,9 +2059,14 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     // Series). Touch only, like the former status segments.
     static constexpr StrId TABS[] = {StrId::STR_LIBRARY_VIEW_ALL, StrId::STR_LIBRARY_VIEW_BOOKS,
                                      StrId::STR_LIBRARY_VIEW_SERIES};
+    // A screen narrower than the design (calibration wider than the default) takes the
+    // difference from the three tabs alike, so Series keeps the right margin.
+    const int narrower = screenWidth - r3(552);
     for (int i = 0; i < 3; i++) {
       const int ref = 26 + 168 * i;
-      const Rect box{r3(ref), r3(130), r3Span(ref, 164), r3Span(130, 76)};
+      const int from = narrower * i / 3;
+      const int to = narrower * (i + 1) / 3;
+      const Rect box{r3(ref) + from, r3(130), r3Span(ref, 164) + to - from, r3Span(130, 76)};
       const bool active = static_cast<int>(view) == i;
       if (active)
         renderer.fillRoundedRect(box.x, box.y, box.width, box.height, kButtonRadius, Color::Black);
@@ -2070,9 +2075,10 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
       OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{box.x + r3(5), box.y, box.width - 2 * r3(5), box.height},
                            r3(174), I18N.get(TABS[i]), OrbitInkUi::Align::Center, EpdFontFamily::BOLD, !active);
       const int hitRef = 24 + 168 * i;
-      screen.frame().hit(fui::Rect{static_cast<int16_t>(r3(hitRef)), static_cast<int16_t>(r3(130)),
-                                   static_cast<int16_t>(r3Span(hitRef, 168)), static_cast<int16_t>(r3Span(130, 76))},
-                         ACTION_STATUS, static_cast<int16_t>(STATUS_TAB_BASE + i), fui::InputTouch);
+      screen.frame().hit(
+          fui::Rect{static_cast<int16_t>(r3(hitRef) + from), static_cast<int16_t>(r3(130)),
+                    static_cast<int16_t>(r3Span(hitRef, 168) + to - from), static_cast<int16_t>(r3Span(130, 76))},
+          ACTION_STATUS, static_cast<int16_t>(STATUS_TAB_BASE + i), fui::InputTouch);
     }
   }
 
@@ -2094,7 +2100,8 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     const int top = r3(sortRef);
     const int rowHeight = r3Span(sortRef, 76);
     // The switch at x 452 as in R3; the chip sized to its label just left of it.
-    const Rect viewBox{r3(452), top, r3Span(452, 76), rowHeight};
+    // Right-aligned on the screen, also when calibration narrows it.
+    const Rect viewBox{r3(452) + screenWidth - r3(552), top, r3Span(452, 76), rowHeight};
     const int chipPad = r3(14);
     const int chipWidth = renderer.getTextWidth(UI_10_FONT_ID, status, EpdFontFamily::BOLD) + 2 * chipPad;
     const int chipRight = viewBox.x - r3(12);
@@ -2332,7 +2339,12 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const int visible = std::min(gridPageSize(), rowCount() - gridPageStart);
   for (int slot = 0; slot < visible; ++slot) {
     const int row = gridPageStart + slot;
-    const Rect tile{(slot % 2) ? r3(282) : r3(24), r3(topRef) + (slot / 2) * rowPitch, tileWidth, tileHeight};
+    // A screen narrower than the design (calibration wider than the default): the two
+    // columns share the loss and keep their gap.
+    const int narrower = std::min(0, renderer.getScreenWidth() - r3(552));
+    const int loss = (slot % 2) ? narrower - narrower / 2 : narrower / 2;
+    const Rect tile{(slot % 2) ? r3(282) + narrower / 2 : r3(24), r3(topRef) + (slot / 2) * rowPitch, tileWidth + loss,
+                    tileHeight};
     if (!readBook(row, rowScratch)) continue;
     const bool stack = isStack(row);
     // A stack: the cover moves left by one sheet step; two sheets peek out on its right,
@@ -2367,7 +2379,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
                              tile.y + coverHeight - r3(8), upper, OrbitInkUi::Align::Center);
       }
     }
-    const Rect textBox{tile.x + r3(4), tile.y + dy(130), r3Span(28, 238), dy(28)};
+    const Rect textBox{tile.x + r3(4), tile.y + dy(130), r3Span(28, 238) + loss, dy(28)};
     const char* title = rowScratch.title.c_str();
     if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty()) {
       title = seriesScratch.c_str();
@@ -2399,7 +2411,8 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     }
     if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
-      OrbitInkUi::drawProgress(renderer, Rect{tile.x + r3(39) - r3(24), tile.y + trackTop, r3Span(39, 216), kTrack},
+      OrbitInkUi::drawProgress(renderer,
+                               Rect{tile.x + r3(39) - r3(24), tile.y + trackTop, r3Span(39, 216) + loss, kTrack},
                                std::clamp(permille, 0, 1000));
     }
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);

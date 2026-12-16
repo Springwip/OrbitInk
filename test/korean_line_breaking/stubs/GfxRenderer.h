@@ -14,6 +14,8 @@ class GfxRenderer {
  public:
   enum RenderMode { BW };
   RenderMode getRenderMode() const { return BW; }
+  int getViewportX() const { return 0; }
+  int getViewportY() const { return 0; }
   uint64_t textCullGeneration() const { return 0; }
   int getWriteOriginY() const { return 0; }
   int getWriteRows() const { return 480; }

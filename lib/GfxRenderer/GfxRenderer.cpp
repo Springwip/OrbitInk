@@ -266,6 +266,7 @@ void GfxRenderer::begin() {
   panelWidthBytes = display.getDisplayWidthBytes();
   frameBufferSize = display.getBufferSize();
   bwBufferChunks.assign((frameBufferSize + BW_BUFFER_CHUNK_SIZE - 1) / BW_BUFFER_CHUNK_SIZE, nullptr);
+  updateViewport();
 }
 
 void GfxRenderer::freeBitmapScratchBuffers() {
@@ -434,6 +435,32 @@ static inline void rotateCoordinates(const GfxRenderer::Orientation orientation,
       break;
     }
   }
+}
+
+inline void GfxRenderer::toPhysical(const int x, const int y, int* phyX, int* phyY) const {
+  rotateCoordinates(orientation, x + viewportX_, y + viewportY_, phyX, phyY, panelWidth, panelHeight);
+}
+
+void GfxRenderer::updateViewport() {
+  ScreenInsets surplus = calibrationInsets;
+  for (unsigned edge = 0; edge < 4; ++edge) {
+    const int extra = fullPanel_ ? 0 : static_cast<int>(calibrationInsets.edges[edge]) - designInsets.edges[edge];
+    surplus.edges[edge] = static_cast<uint8_t>(extra > 0 ? extra : 0);
+  }
+  viewableInsets = calibrationInsets;
+  for (unsigned edge = 0; edge < 4; ++edge) {
+    viewableInsets.edges[edge] = static_cast<uint8_t>(calibrationInsets.edges[edge] - surplus.edges[edge]);
+  }
+  // Edges are stored in the physical portrait frame; rotate them into the
+  // current logical frame (top, right, bottom, left).
+  const auto logical = surplus.rotated(static_cast<unsigned>(orientation));
+  viewportX_ = logical.edges[3];
+  viewportY_ = logical.edges[0];
+  viewportShrinkW_ = logical.edges[1] + logical.edges[3];
+  viewportShrinkH_ = logical.edges[0] + logical.edges[2];
+  viewportActive_ = viewportShrinkW_ != 0 || viewportShrinkH_ != 0;
+  viewportW_ = getScreenWidth();
+  viewportH_ = getScreenHeight();
 }
 
 struct AlignedMemRect {
@@ -907,6 +934,7 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   if (textClipActive_) {
     glyphBitmap::clipToRect(frame, textClipLeft_, textClipTop_, textClipRight_, textClipBottom_, clip);
   }
+  if (viewportActive_) glyphBitmap::clipToRect(frame, 0, 0, viewportW_, viewportH_, clip);
 
   // Writes go to the framebuffer, or to the strip scratch in tiled grayscale
   // mode; getWriteOriginY()/getWriteRows() bound the rows that exist there.
@@ -917,12 +945,12 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   // rotating its neighbours along each logical axis. Together these encode
   // the text rotation and the panel orientation as one orthogonal transform.
   glyphBitmap::Frame& physical = target.frame;
-  rotateCoordinates(orientation, frame.x, frame.y, &physical.x, &physical.y, panelWidth, panelHeight);
+  toPhysical(frame.x, frame.y, &physical.x, &physical.y);
   int nextX, nextY;
-  rotateCoordinates(orientation, frame.x + frame.dxX, frame.y + frame.dxY, &nextX, &nextY, panelWidth, panelHeight);
+  toPhysical(frame.x + frame.dxX, frame.y + frame.dxY, &nextX, &nextY);
   physical.dxX = nextX - physical.x;
   physical.dxY = nextY - physical.y;
-  rotateCoordinates(orientation, frame.x + frame.dyX, frame.y + frame.dyY, &nextX, &nextY, panelWidth, panelHeight);
+  toPhysical(frame.x + frame.dyX, frame.y + frame.dyY, &nextX, &nextY);
   physical.dyX = nextX - physical.x;
   physical.dyY = nextY - physical.y;
 
@@ -946,9 +974,10 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
 // IMPORTANT: This function is in critical rendering path and is called for every pixel. Please keep it as simple and
 // efficient as possible.
 bool GfxRenderer::isPixelBlack(const int x, const int y) const {
+  if (outsideViewport(x, y)) return false;
   int phyX = 0;
   int phyY = 0;
-  rotateCoordinates(orientation, x, y, &phyX, &phyY, panelWidth, panelHeight);
+  toPhysical(x, y, &phyX, &phyY);
   if (phyX < 0 || phyX >= panelWidth || phyY < 0 || phyY >= panelHeight) {
     return false;
   }
@@ -972,10 +1001,18 @@ bool GfxRenderer::isPixelBlack(const int x, const int y) const {
 // Check a logical rectangle in framebuffer bytes, including only the requested
 // bits in the first and last bytes. Off-screen pixels and absent strip rows are white.
 bool GfxRenderer::hasBlackPixels(int x, int y, int width, int height) const {
+  if (viewportActive_) {  // the hidden border reads as white
+    const int x1 = std::min(viewportW_, x + width);
+    const int y1 = std::min(viewportH_, y + height);
+    x = std::max(0, x);
+    y = std::max(0, y);
+    width = x1 - x;
+    height = y1 - y;
+  }
   if (width <= 0 || height <= 0) return false;
   int x0, y0, x1, y1;
-  rotateCoordinates(orientation, x, y, &x0, &y0, panelWidth, panelHeight);
-  rotateCoordinates(orientation, x + width - 1, y + height - 1, &x1, &y1, panelWidth, panelHeight);
+  toPhysical(x, y, &x0, &y0);
+  toPhysical(x + width - 1, y + height - 1, &x1, &y1);
   const int left = std::max(0, std::min(x0, x1));
   const int right = std::min<int>(panelWidth - 1, std::max(x0, x1));
   const int origin = getWriteOriginY();
@@ -1005,12 +1042,13 @@ void GfxRenderer::drawPixel(const int x, const int y, const bool state) const {
   if (textClipActive_ && (x < textClipLeft_ || x >= textClipRight_ || y < textClipTop_ || y >= textClipBottom_)) {
     return;
   }
+  if (outsideViewport(x, y)) return;
 
   int phyX = 0;
   int phyY = 0;
 
   // Note: this call should be inlined for better performance
-  rotateCoordinates(orientation, x, y, &phyX, &phyY, panelWidth, panelHeight);
+  toPhysical(x, y, &phyX, &phyY);
 
   // Text glyphs and shapes may cross a clipping edge. This is a per-pixel hot
   // path, so logging here can turn one off-screen glyph into thousands of slow
@@ -1736,8 +1774,8 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
   // The bounding rect in physical space is the rect we need to fill — rotation
   // is rigid (no shear/stretch) so the bbox of the two corners IS the rect.
   int paX, paY, pbX, pbY;
-  rotateCoordinates(orientation, lx0, ly0, &paX, &paY, panelWidth, panelHeight);
-  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &pbX, &pbY, panelWidth, panelHeight);
+  toPhysical(lx0, ly0, &paX, &paY);
+  toPhysical(lx1 - 1, ly1 - 1, &pbX, &pbY);
 
   const int phyX0 = std::min(paX, pbX);
   const int phyX1 = std::max(paX, pbX);  // inclusive
@@ -1843,6 +1881,9 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
           lyBase = samplePy;
           break;
       }
+      // The pattern follows viewport coordinates, like the per-pixel paths.
+      lxBase -= viewportX_;
+      lyBase -= viewportY_;
       uint8_t mask = 0;
       for (int b = 0; b < 8; ++b) {
         const int lx = lxBase + b * dlxPerPhyX;
@@ -2037,7 +2078,7 @@ void GfxRenderer::fillRoundedRect(const int x, const int y, const int width, con
 void GfxRenderer::drawImage(const uint8_t bitmap[], const int x, const int y, const int width, const int height) const {
   int rotatedX = 0;
   int rotatedY = 0;
-  rotateCoordinates(orientation, x, y, &rotatedX, &rotatedY, panelWidth, panelHeight);
+  toPhysical(x, y, &rotatedX, &rotatedY);
   // Rotate origin corner
   switch (orientation) {
     case Portrait:
@@ -2061,7 +2102,7 @@ void GfxRenderer::drawImageInverted(const uint8_t bitmap[], const int x, const i
                                     const int height) const {
   int rotatedX = 0;
   int rotatedY = 0;
-  rotateCoordinates(orientation, x, y, &rotatedX, &rotatedY, panelWidth, panelHeight);
+  toPhysical(x, y, &rotatedX, &rotatedY);
   switch (orientation) {
     case Portrait:
       rotatedY = rotatedY - height;
@@ -2519,8 +2560,8 @@ void GfxRenderer::endTextBounds() const {
 void GfxRenderer::recordTextBounds(int x0, int y0, int x1, int y1) const {
   if (!textBounds_) return;
   int ax, ay, bx, by;
-  rotateCoordinates(orientation, x0, y0, &ax, &ay, panelWidth, panelHeight);
-  rotateCoordinates(orientation, x1, y1, &bx, &by, panelWidth, panelHeight);
+  toPhysical(x0, y0, &ax, &ay);
+  toPhysical(x1, y1, &bx, &by);
   // Conservative, inclusive physical rows, before strip or text clipping.
   textBounds_[0] = std::min(textBounds_[0], std::min(ay, by));
   textBounds_[1] = std::max(textBounds_[1], std::max(ay, by));
@@ -2535,8 +2576,8 @@ bool GfxRenderer::glyphIntersectsStrip(int x0, int y0, int x1, int y1) const {
   // orientations the physical bbox stays axis-aligned, so min/max of the two
   // rotated corners' Y bounds the glyph's physical y-extent.
   int ax, ay, bx, by;
-  rotateCoordinates(orientation, x0, y0, &ax, &ay, panelWidth, panelHeight);
-  rotateCoordinates(orientation, x1, y1, &bx, &by, panelWidth, panelHeight);
+  toPhysical(x0, y0, &ax, &ay);
+  toPhysical(x1, y1, &bx, &by);
   const int minY = ay < by ? ay : by;
   const int maxY = ay > by ? ay : by;
   return !(maxY < _stripY0 || minY >= _stripY0 + _stripRows);
@@ -2559,8 +2600,8 @@ void GfxRenderer::invertRect(const int x, const int y, const int width, const in
   if (lx0 >= lx1 || ly0 >= ly1) return;
 
   int paX, paY, pbX, pbY;
-  rotateCoordinates(orientation, lx0, ly0, &paX, &paY, panelWidth, panelHeight);
-  rotateCoordinates(orientation, lx1 - 1, ly1 - 1, &pbX, &pbY, panelWidth, panelHeight);
+  toPhysical(lx0, ly0, &paX, &paY);
+  toPhysical(lx1 - 1, ly1 - 1, &pbX, &pbY);
 
   const int phyX0 = std::min(paX, pbX);
   const int phyX1 = std::max(paX, pbX);
@@ -2601,7 +2642,8 @@ size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, ui
                                           size_t dstCapacity) const {
   if (frameBuffer == nullptr || dst == nullptr || w == 0 || h == 0) return 0;
 
-  const AlignedMemRect mem = screenRectToAlignedMemRect(orientation, x, y, w, h, panelWidth, panelHeight);
+  const AlignedMemRect mem =
+      screenRectToAlignedMemRect(orientation, x + viewportX_, y + viewportY_, w, h, panelWidth, panelHeight);
   if (!mem.valid) return 0;
 
   const size_t rowBytes = mem.w / 8;
@@ -2619,7 +2661,8 @@ size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, ui
 void GfxRenderer::writeFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, const uint8_t* src) {
   if (frameBuffer == nullptr || src == nullptr || w == 0 || h == 0) return;
 
-  const AlignedMemRect mem = screenRectToAlignedMemRect(orientation, x, y, w, h, panelWidth, panelHeight);
+  const AlignedMemRect mem =
+      screenRectToAlignedMemRect(orientation, x + viewportX_, y + viewportY_, w, h, panelWidth, panelHeight);
   if (!mem.valid) return;
 
   const size_t rowBytes = mem.w / 8;
@@ -2752,18 +2795,19 @@ std::vector<std::string> GfxRenderer::wrappedText(const int fontId, const char* 
 }
 
 // Note: Internal driver treats screen in command orientation; this library exposes a logical orientation
+// Both sizes are the logical viewport: the panel minus any calibration surplus.
 int GfxRenderer::getScreenWidth() const {
   switch (orientation) {
     case Portrait:
     case PortraitInverted:
       // 480px wide in portrait logical coordinates
-      return panelHeight;
+      return panelHeight - viewportShrinkW_;
     case LandscapeClockwise:
     case LandscapeCounterClockwise:
       // 800px wide in landscape logical coordinates
-      return panelWidth;
+      return panelWidth - viewportShrinkW_;
   }
-  return panelHeight;
+  return panelHeight - viewportShrinkW_;
 }
 
 int GfxRenderer::getScreenHeight() const {
@@ -2771,13 +2815,13 @@ int GfxRenderer::getScreenHeight() const {
     case Portrait:
     case PortraitInverted:
       // 800px tall in portrait logical coordinates
-      return panelWidth;
+      return panelWidth - viewportShrinkH_;
     case LandscapeClockwise:
     case LandscapeCounterClockwise:
       // 480px tall in landscape logical coordinates
-      return panelHeight;
+      return panelHeight - viewportShrinkH_;
   }
-  return panelWidth;
+  return panelWidth - viewportShrinkH_;
 }
 
 void GfxRenderer::tapToLogical(float nx, float ny, int& outX, int& outY) const {
@@ -2807,6 +2851,10 @@ void GfxRenderer::tapToLogical(float nx, float ny, int& outX, int& outY) const {
       outY = phyY;
       break;
   }
+  // Back into the viewport. A touch on the hidden border lands on the nearest
+  // visible edge, so edge gestures and edge controls still answer.
+  outX = std::clamp(outX - viewportX_, 0, getScreenWidth() - 1);
+  outY = std::clamp(outY - viewportY_, 0, getScreenHeight() - 1);
 }
 
 // Translate a logical rect through rotateCoordinates and take the bounding
@@ -2844,7 +2892,8 @@ static bool logicalRectToPhysicalBounds(GfxRenderer::Orientation orientation, in
 
 size_t GfxRenderer::getRegionByteSize(int lx, int ly, int lw, int lh) const {
   int x0, y0, x1, y1;
-  if (!logicalRectToPhysicalBounds(orientation, lx, ly, lw, lh, panelWidth, panelHeight, &x0, &y0, &x1, &y1)) {
+  if (!logicalRectToPhysicalBounds(orientation, lx + viewportX_, ly + viewportY_, lw, lh, panelWidth, panelHeight, &x0,
+                                   &y0, &x1, &y1)) {
     return 0;
   }
   // x bounds are in pixels; widen to byte boundaries on either side so per-row
@@ -2858,7 +2907,8 @@ size_t GfxRenderer::getRegionByteSize(int lx, int ly, int lw, int lh) const {
 
 bool GfxRenderer::copyRegionToBuffer(int lx, int ly, int lw, int lh, uint8_t* buf, size_t bufSize) const {
   int x0, y0, x1, y1;
-  if (!logicalRectToPhysicalBounds(orientation, lx, ly, lw, lh, panelWidth, panelHeight, &x0, &y0, &x1, &y1)) {
+  if (!logicalRectToPhysicalBounds(orientation, lx + viewportX_, ly + viewportY_, lw, lh, panelWidth, panelHeight, &x0,
+                                   &y0, &x1, &y1)) {
     return false;
   }
   const int byteX0 = x0 / 8;
@@ -2876,7 +2926,8 @@ bool GfxRenderer::copyRegionToBuffer(int lx, int ly, int lw, int lh, uint8_t* bu
 
 bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8_t* buf, size_t bufSize) const {
   int x0, y0, x1, y1;
-  if (!logicalRectToPhysicalBounds(orientation, lx, ly, lw, lh, panelWidth, panelHeight, &x0, &y0, &x1, &y1)) {
+  if (!logicalRectToPhysicalBounds(orientation, lx + viewportX_, ly + viewportY_, lw, lh, panelWidth, panelHeight, &x0,
+                                   &y0, &x1, &y1)) {
     return false;
   }
   const int byteX0 = x0 / 8;
@@ -3415,8 +3466,8 @@ bool GfxRenderer::displayRetainedGrayscaleOverlay(int x, int y, int width, int h
   return false;
 #else
   int ax, ay, bx, by;
-  rotateCoordinates(orientation, x, y, &ax, &ay, panelWidth, panelHeight);
-  rotateCoordinates(orientation, x + width - 1, y + height - 1, &bx, &by, panelWidth, panelHeight);
+  toPhysical(x, y, &ax, &ay);
+  toPhysical(x + width - 1, y + height - 1, &bx, &by);
   return display.displayRetainedGrayscaleOverlay(std::min(ax, bx), std::min(ay, by), std::abs(ax - bx) + 1,
                                                  std::abs(ay - by) + 1, restore);
 #endif
@@ -3434,8 +3485,8 @@ void GfxRenderer::preconditionGrayscale(int x, int y, int w, int h) const {
   // Rotate the logical rect's opposite corners to physical panel coords; the
   // physical bbox stays axis-aligned for all four orientations.
   int ax, ay, bx, by;
-  rotateCoordinates(orientation, x, y, &ax, &ay, panelWidth, panelHeight);
-  rotateCoordinates(orientation, x + w - 1, y + h - 1, &bx, &by, panelWidth, panelHeight);
+  toPhysical(x, y, &ax, &ay);
+  toPhysical(x + w - 1, y + h - 1, &bx, &by);
   int x0 = ax < bx ? ax : bx, x1 = ax > bx ? ax : bx;
   int y0 = ay < by ? ay : by, y1 = ay > by ? ay : by;
   if (x0 < 0) x0 = 0;

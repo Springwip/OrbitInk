@@ -51,6 +51,8 @@ class GfxRenderer {
   int getDisplayWidth() const { return width; }
   int getDisplayHeight() const { return height; }
   int getDisplayWidthBytes() const { return stride; }
+  int getViewportX() const { return 0; }
+  int getViewportY() const { return 0; }
   int getScreenWidth() const { return orientation == Portrait || orientation == PortraitInverted ? height : width; }
   int getScreenHeight() const { return orientation == Portrait || orientation == PortraitInverted ? width : height; }
   Orientation getOrientation() const { return orientation; }

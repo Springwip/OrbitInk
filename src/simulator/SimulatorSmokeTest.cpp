@@ -710,7 +710,7 @@ struct ReaderDrawerLayoutSmokeTest {
   template <typename Capture>
   static bool verifySettingsBackZones(RenderLock& lock, const Capture& capture) {
     const auto savedOrientation = renderer.getOrientation();
-    const auto savedInsets = renderer.getViewableInsets();
+    const auto savedInsets = renderer.getCalibrationInsets();
     const auto savedTheme = SETTINGS.uiTheme;
     const auto savedScale = SETTINGS.uiScale;
     const auto savedStatusSize = SETTINGS.displayStatusBarTextSize;
@@ -1035,7 +1035,7 @@ struct ReaderDrawerLayoutSmokeTest {
 
   template <typename Capture>
   static bool verifyPreview(const Capture& capture) {
-    const auto savedInsets = renderer.getViewableInsets();
+    const auto savedInsets = renderer.getCalibrationInsets();
     const auto savedOrientation = renderer.getOrientation();
     const auto savedMargin = SETTINGS.screenMarginHorizontal;
     const auto savedAlignment = SETTINGS.paragraphAlignment;
@@ -1810,6 +1810,41 @@ struct DictionaryPagingSmokeTest {
 };
 
 struct ScreenCalibrationSmokeTest {
+  // Screens draw in the renderer's logical viewport, which starts (x, y) into the
+  // panel when the calibration exceeds the default. Physical bounds are checked in
+  // panel coordinates: logical + (x, y), against the full panel size.
+  struct PanelFrame {
+    int x, y, width, height;
+  };
+  static PanelFrame panelFrame() {
+    PanelFrame frame{renderer.getViewportX(), renderer.getViewportY(), 0, 0};
+    renderer.setFullPanel(true);
+    frame.width = renderer.getScreenWidth();
+    frame.height = renderer.getScreenHeight();
+    renderer.setFullPanel(false);
+    return frame;
+  }
+  // True when any black panel pixel lies within `margin` of a panel edge.
+  // allowRules: a separator row drawn solid across the whole viewport (Minimal's header
+  // rule) may reach the viewport's side edges, as it does at the default calibration.
+  static bool inkWithinPanelMargin(const int margin, const bool allowRules = false) {
+    const int viewX = renderer.getViewportX(), viewWidth = renderer.getScreenWidth();
+    renderer.setFullPanel(true);
+    const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
+    bool found = false;
+    for (int y = 0; y < height && !found; ++y) {
+      bool rule = allowRules && y >= margin && y <= height - margin;
+      for (int x = viewX; rule && x < viewX + viewWidth; ++x) rule = renderer.isPixelBlack(x, y);
+      if (rule) continue;
+      for (int x = 0; x < width; ++x)
+        if (renderer.isPixelBlack(x, y) && (x < margin || x > width - margin || y < margin || y > height - margin)) {
+          found = true;
+          break;
+        }
+    }
+    renderer.setFullPanel(false);
+    return found;
+  }
   static bool coverFixture(const std::string& path, const int width, const int height,
                            const bool pixelPattern = false) {
     const int stride = ((width + 31) / 32) * 4;
@@ -1885,8 +1920,74 @@ struct ScreenCalibrationSmokeTest {
     }
     return true;
   }
+  // n° 9 (CAL-1): OrbitInk screens place their chrome for the default calibration. A wider
+  // calibration gives them a smaller logical viewport (GfxRenderer::updateViewport()); on the
+  // panel, no ink may then sit in the declared hidden border. Only rules that run solid across
+  // the whole viewport (separators) may cross the side margins, as in safeAreaContract().
+  static bool orbitInkViewport(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
+    const auto originalInsets = renderer.getCalibrationInsets();
+    const auto originalOrientation = renderer.getOrientation();
+    const auto originalTheme = SETTINGS.uiTheme;
+    SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+    UITheme::getInstance().reload();
+    renderer.setOrientation(GfxRenderer::Portrait);
+    bool valid = OrbitInkUi::chromeApplies();
+    const ScreenInsets cases[] = {ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{21, 7, 32, 13}}}};
+    for (unsigned index = 0; index < std::size(cases); ++index) {
+      renderer.setViewableInsets(cases[index]);
+      const auto edges = cases[index].rotated(GfxRenderer::Portrait).edges;
+      const auto check = [&](const char* screen, Activity& activity) {
+        renderer.clearScreen();
+        activity.onEnter();
+        activity.render(std::move(lock));
+        const auto panel = panelFrame();
+        const int viewportWidth = renderer.getScreenWidth();
+        renderer.setFullPanel(true);
+        bool inside = true;
+        for (int y = 0; y < panel.height && inside; ++y) {
+          bool solid = true;
+          for (int x = panel.x; x < panel.x + viewportWidth && solid; ++x) solid = renderer.isPixelBlack(x, y);
+          for (int x = 0; x < panel.width; ++x) {
+            const bool sideMargin = x < edges[3] || x >= panel.width - edges[1];
+            const bool hidden = y < edges[0] || y >= panel.height - edges[2] || sideMargin;
+            if (!hidden || !renderer.isPixelBlack(x, y)) continue;
+            if (solid && sideMargin && y >= edges[0] && y < panel.height - edges[2]) continue;
+            LOG_ERR("SMOKE", "OrbitInk ink in the hidden border screen=%s case=%u pixel=%d,%d", screen, index, x, y);
+            inside = false;
+            break;
+          }
+        }
+        renderer.setFullPanel(false);
+        capture(std::string("calibration-orbitink-") + screen + "-case-" + std::to_string(index));
+        activity.onExit();
+        valid &= inside;
+      };
+      {
+        HomeActivity home(renderer, mappedInputManager);
+        check("home", home);
+      }
+      {
+        LibraryActivity library(renderer, mappedInputManager);
+        check("library", library);
+      }
+      {
+        SettingsActivity settings(renderer, mappedInputManager);
+        check("settings", settings);
+      }
+      {
+        FileBrowserActivity files(renderer, mappedInputManager, "/books");
+        check("files", files);
+      }
+    }
+    renderer.setViewableInsets(originalInsets);
+    renderer.setOrientation(originalOrientation);
+    SETTINGS.uiTheme = originalTheme;
+    UITheme::getInstance().reload();
+    LOG_INF("SMOKE", "OrbitInk screens inside a wide calibration: %s", valid ? "passed" : "failed");
+    return valid;
+  }
   static bool themeArtwork(const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto originalInsets = renderer.getViewableInsets();
+    const auto originalInsets = renderer.getCalibrationInsets();
     const auto originalOrientation = renderer.getOrientation();
     const auto originalTheme = SETTINGS.uiTheme;
     const auto originalTracking = SETTINGS.trackReadingStats;
@@ -2099,7 +2200,7 @@ struct ScreenCalibrationSmokeTest {
 
   static bool dictionaryHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto orientation = renderer.getOrientation();
-    const auto insets = renderer.getViewableInsets();
+    const auto insets = renderer.getCalibrationInsets();
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
     renderer.setViewableInsets(ScreenInsets{});
@@ -2184,7 +2285,7 @@ struct ScreenCalibrationSmokeTest {
   }
   // Check actual ink, not just layout metadata, across the default/custom boundary.
   static bool safeAreaContract(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
     const auto theme = SETTINGS.uiTheme;
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
@@ -2215,11 +2316,20 @@ struct ScreenCalibrationSmokeTest {
         renderer.setViewableInsets(cases[index]);
         for (unsigned rotation = 0; rotation < 4; ++rotation) {
           renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
+          // The case edges are physical: they hold on the whole panel. Screens draw in the
+          // renderer's logical viewport, which starts at (vx, vy) of that panel when the
+          // case exceeds the default calibration, so every bound below is checked in
+          // panel coordinates.
           const auto edges = cases[index].rotated(rotation).edges;
+          const int vx = renderer.getViewportX();
+          const int vy = renderer.getViewportY();
+          renderer.setFullPanel(true);
+          const int panelW = renderer.getScreenWidth();
+          const int panelH = renderer.getScreenHeight();
+          renderer.setFullPanel(false);
           const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-          valid &= safe.x >= edges[3] && safe.y >= edges[0] &&
-                   safe.x + safe.width <= renderer.getScreenWidth() - edges[1] &&
-                   safe.y + safe.height <= renderer.getScreenHeight() - edges[2];
+          valid &= safe.x + vx >= edges[3] && safe.y + vy >= edges[0] &&
+                   safe.x + vx + safe.width <= panelW - edges[1] && safe.y + vy + safe.height <= panelH - edges[2];
           const auto& metrics = UITheme::getInstance().getMetrics();
           const auto headerBand =
               UITheme::getHeaderRect(renderer, std::max(metrics.headerHeight, CompactHeader::height(metrics)));
@@ -2234,26 +2344,31 @@ struct ScreenCalibrationSmokeTest {
             // entire uncovered span must still be solid to qualify as header bleed.
             const int reserve =
                 frontHints && !mappedInputManager.hasTouchHardware() ? UITheme::getButtonHintsReserve(renderer) : 0;
-            const int left = rotation == GfxRenderer::LandscapeClockwise ? reserve : 0;
+            const int left = vx + (rotation == GfxRenderer::LandscapeClockwise ? reserve : 0);
             const int right =
-                renderer.getScreenWidth() - (rotation == GfxRenderer::LandscapeCounterClockwise ? reserve : 0);
-            for (int y = 0; y < renderer.getScreenHeight(); ++y) {
+                vx + renderer.getScreenWidth() - (rotation == GfxRenderer::LandscapeCounterClockwise ? reserve : 0);
+            // Read the whole panel, hidden border included: ink drawn at negative or
+            // oversized logical coordinates lands there.
+            renderer.setFullPanel(true);
+            bool inside = true;
+            for (int y = 0; y < panelH && inside; ++y) {
               // Only solid header separators may cross the horizontal safe
               // margins. Text, controls and the remaining UI stay inset.
-              if (y >= screenHeaderBand.y && y < screenHeaderBand.y + screenHeaderBand.height &&
+              if (y >= screenHeaderBand.y + vy && y < screenHeaderBand.y + vy + screenHeaderBand.height &&
                   solidRow(y, left, right))
                 continue;
-              for (int x = 0; x < renderer.getScreenWidth(); ++x) {
+              for (int x = 0; x < panelW; ++x) {
                 if (renderer.isPixelBlack(x, y) &&
-                    (x < edges[3] || y < edges[0] || x >= renderer.getScreenWidth() - edges[1] ||
-                     y >= renderer.getScreenHeight() - edges[2])) {
+                    (x < edges[3] || y < edges[0] || x >= panelW - edges[1] || y >= panelH - edges[2])) {
                   LOG_ERR("SMOKE", "Unsafe ink screen=%s theme=%d case=%u rotation=%u pixel=%d,%d", screen, variant,
                           index, rotation, x, y);
-                  return false;
+                  inside = false;
+                  break;
                 }
               }
             }
-            return true;
+            renderer.setFullPanel(false);
+            return inside;
           };
           const auto checkInk = [&](const char* screen) { return checkInkInHeader(screen, headerBand, false); };
           renderer.clearScreen();
@@ -2263,7 +2378,9 @@ struct ScreenCalibrationSmokeTest {
           for (int y = titleHeader.y + titleHeader.height - 4; y < titleHeader.y + titleHeader.height; ++y) {
             separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
           }
-          const bool hasSeparator = metrics.headerUnderlineSize > 0 || variant == CrossPointSettings::MINIMAL;
+          // OrbitInk chrome headings have no rule (UIThemeTokens sets headerUnderline to 0).
+          const bool hasSeparator = (metrics.headerUnderlineSize > 0 && !OrbitInkUi::chromeApplies()) ||
+                                    variant == CrossPointSettings::MINIMAL;
           valid &= (!hasSeparator || separatorSpansScreen) && checkInk("Header content");
           if (index == std::size(cases) - 1) {
             capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
@@ -2274,7 +2391,7 @@ struct ScreenCalibrationSmokeTest {
           valid &= checkInkInHeader("Footnotes", TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe),
                                     true);
           const auto deviceSafe = list->app.device().safeRect();
-          valid &= deviceSafe.x == edges[3] && deviceSafe.y == edges[0];
+          valid &= deviceSafe.x + vx == edges[3] && deviceSafe.y + vy == edges[0];
           list->onExit();
           renderer.clearScreen();
           const char* options[] = {"One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight"};
@@ -2335,14 +2452,19 @@ struct ScreenCalibrationSmokeTest {
               valid &=
                   !dictionary->definitionReadFailed_ && !dictionary->layoutLines.empty() && dictionary->totalPages > 1;
               dictionary->render(std::move(lock));
-              valid &= checkInk(modal ? "Dictionary modal" : "Dictionary fullscreen");
+              // The full-screen definition keeps its header below the inverted-portrait
+              // hint gutter: its own header rect is the band its separator may span.
+              const auto checkDictionary = [&](const char* screen) {
+                return modal ? checkInk(screen) : checkInkInHeader(screen, dictionary->definitionHeaderRect(), false);
+              };
+              valid &= checkDictionary(modal ? "Dictionary modal" : "Dictionary fullscreen");
               valid &= dictionary->leftPadding >= safe.x &&
                        renderer.getScreenWidth() - dictionary->rightPadding <= safe.x + safe.width;
               dictionary->currentPage = dictionary->totalPages - 1;
               dictionary->loadPage(dictionary->currentPage);
               dictionary->render(std::move(lock));
               valid &= !dictionary->layoutLines.empty() &&
-                       checkInk(modal ? "Dictionary modal last page" : "Dictionary fullscreen last page");
+                       checkDictionary(modal ? "Dictionary modal last page" : "Dictionary fullscreen last page");
             }
             renderer.clearScreen();
             auto panel = std::make_unique<FrontlightPanelActivity>(renderer, mappedInputManager);
@@ -2369,7 +2491,7 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   static bool geometry(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
     const auto theme = SETTINGS.uiTheme;
     const auto topStatus = SETTINGS.topReaderStatusBar;
@@ -2391,30 +2513,47 @@ struct ScreenCalibrationSmokeTest {
         auto list = std::make_unique<EpubReaderFootnotesActivity>(renderer, mappedInputManager, entries);
         list->onEnter();
         list->render(std::move(lock));
+        // The 32 px edges are physical. Screens draw in the logical viewport, which
+        // starts (vx, vy) into the panel, so a 32 px panel edge sits at 32 - vx/vy there.
+        const int vx = renderer.getViewportX();
+        const int vy = renderer.getViewportY();
+        renderer.setFullPanel(true);
+        const int panelW = renderer.getScreenWidth();
+        renderer.setFullPanel(false);
+        const int edgeTop = 32 - vy;
+        const int edgeBottom = renderer.getViewableInsets().rotated(rotation).edges[2];
         const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
         const auto header = TouchHeaderBackButton::headerRect(renderer, mappedInputManager, safe);
         const auto back = TouchHeaderBackButton::layout(header);
         const int statusY = UITheme::getTopStatusBarY(renderer);
         const auto& metrics = UITheme::getInstance().getMetrics();
-        valid &= header.x >= 32 && header.x + header.width <= renderer.getScreenWidth() - 32 && header.y >= 32;
-        const int displayY = std::max(32, header.y + UITheme::getTopStatusBarInset(renderer));
+        valid &= header.x + vx >= 32 && header.x + vx + header.width <= panelW - 32 && header.y + vy >= 32;
+        const int displayY = std::max(edgeTop, header.y + UITheme::getTopStatusBarInset(renderer));
         const int iconTop = back.iconRect.y + (back.iconRect.height - TouchHeaderBackButton::ICON_SIZE) / 2 +
                             TouchHeaderBackButton::TITLE_VERTICAL_OFFSET;
-        valid &= statusY >= 32 &&
+        valid &= statusY + vy >= 32 &&
                  displayY + UITheme::getDisplayStatusBarTextHeight(renderer) + ReaderStatusBarConfig::TOP_TEXT_INSET <=
                      iconTop;
-        valid &= back.touchRect.x >= 32 && back.touchRect.y >= 32;
-        valid &= ReaderUtils::getTopStatusBarReservedHeight(renderer) ==
-                 std::max(0, statusY + UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Top, renderer) - 32);
+        // The visible back action stays inside the calibrated edge. Its touch target may
+        // run to the edge of the viewport, as it does at the default calibration: a tap
+        // on the hidden border lands on that edge (GfxRenderer::tapToLogical()).
+        valid &= (back.touchRect.x == 0 || back.touchRect.x + vx >= 32) && back.touchRect.y + vy >= 32 &&
+                 back.iconRect.x + vx >= 32 && back.iconRect.y + vy >= 32;
+        valid &=
+            ReaderUtils::getTopStatusBarReservedHeight(renderer) ==
+            std::max(0, statusY + UITheme::getReaderStatusBarHeight(ReaderStatusBarPosition::Top, renderer) - edgeTop);
         const int rowHeight = uiListRowHeight(list->app.theme(), UiListRowType::SingleLine);
         const int expectedHitY = TouchHeaderBackButton::contentTop(renderer, mappedInputManager, safe.y) +
                                  metrics.verticalSpacing - std::max(0, list->app.device().minTouchSize - rowHeight) / 2;
         freeink::ui::Interaction hit;
         bool found = false;
-        for (int y = header.y + header.height; y < renderer.getScreenHeight() - 32; ++y) {
+        for (int y = header.y + header.height; y < renderer.getScreenHeight() - edgeBottom; ++y) {
           if (!list->app.hitPublished(renderer.getScreenWidth() / 2, y, 1, hit) || hit.value != 0) continue;
           found = true;
-          valid &= hit.rect.x == safe.x + list->app.theme().listInset;
+          // FreeInkUI snaps a hit rect within 12 px of the screen edge to that edge
+          // (ensureMinTouchRect, EDGE_SNAP_PX); the row itself starts at the inset.
+          const int rowX = safe.x + list->app.theme().listInset;
+          valid &= hit.rect.x == (rowX < 12 ? 0 : rowX);
           valid &= hit.rect.y == expectedHitY;
           break;
         }
@@ -2447,7 +2586,7 @@ struct ScreenCalibrationSmokeTest {
         progress.showProgress = true;
         GUI.drawReaderStatusBar(renderer, ReaderStatusBarPosition::Top, progress);
         valid &= renderer.isPixelBlack(renderer.getScreenWidth() / 4, statusY);
-        valid &= !renderer.isPixelBlack(renderer.getScreenWidth() / 4, 31);
+        valid &= !renderer.isPixelBlack(renderer.getScreenWidth() / 4, edgeTop - 1);
         capture("calibration-reader-progress-theme-" + std::to_string(static_cast<int>(variant)) + "-rotation-" +
                 std::to_string(rotation));
         if (rotation == 0) {
@@ -2471,7 +2610,7 @@ struct ScreenCalibrationSmokeTest {
   }
   // Every screen must draw the clock/battery bar on the reader's calibrated row, whichever header rect it passes.
   static bool calibrationEditor(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto saved = renderer.getViewableInsets();
+    const auto saved = renderer.getCalibrationInsets();
     auto editor = makeUniqueNoThrow<ScreenCalibrationActivity>(renderer, mappedInputManager);
     if (!editor) return false;
     editor->onEnter();
@@ -2507,7 +2646,7 @@ struct ScreenCalibrationSmokeTest {
         freeink::ui::Interaction hit;
         valid &= !editor->simulatorHit(hits[9 + row].x + 4, hits[9 + row].bottom() + 4, hit);
       }
-      valid &= renderer.getViewableInsets() == saved;
+      valid &= renderer.getCalibrationInsets() == saved;
     }
     auto restored = device;
     restored.safeArea = freeink::ui::Insets{48, 48, 48, 48};
@@ -2517,7 +2656,7 @@ struct ScreenCalibrationSmokeTest {
       editor->editing = true;
       editor->draft.cornerInsets = {{64, 64}};
       editor->render(std::move(lock));
-      valid &= renderer.getViewableInsets() == saved;
+      valid &= renderer.getCalibrationInsets() == saved;
       capture("calibration-redesign-row-" + std::to_string(selected));
     }
     editor->onExit();
@@ -2526,7 +2665,7 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   static bool cornerClearance(const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
     bool valid = true;
     ReaderStatusBarConfig config;
@@ -2570,7 +2709,7 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   static bool statusBarOrigin(RenderLock& lock) {
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
@@ -2584,7 +2723,11 @@ struct ScreenCalibrationSmokeTest {
         for (const auto rotation :
              {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted}) {
           renderer.setOrientation(rotation);
-          const int expected = UITheme::getTopStatusBarY(renderer);
+          // The OrbitInk chrome draws one fixed status band on every screen (inside the
+          // renderer's viewport) instead of the reader's calibrated row: every screen must
+          // report that same band, taken from the first screen checked.
+          const bool chrome = OrbitInkUi::chromeApplies();
+          int expected = chrome ? -1 : UITheme::getTopStatusBarY(renderer);
           const auto check = [&](const char* screen, Activity& activity) {
             renderer.setOrientation(rotation);  // activity exits restore the saved orientation
             BaseTheme::takeLastDisplayStatusBarOriginY();
@@ -2592,6 +2735,7 @@ struct ScreenCalibrationSmokeTest {
             activity.render(std::move(lock));
             const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
             activity.onExit();
+            if (chrome && expected < 0 && actual >= 0) expected = actual;
             LOG_INF("SMOKE", "Status bar origin screen=%s theme=%d rotation=%d top=%d actual=%d expected=%d", screen,
                     static_cast<int>(variant), static_cast<int>(rotation), insets.edges[0], actual, expected);
             if (actual != expected) {
@@ -2610,7 +2754,8 @@ struct ScreenCalibrationSmokeTest {
           OptionSelectionActivity options(renderer, mappedInputManager, "Options", StrId::STR_SCREEN_CALIBRATION,
                                           {"A", "B"}, 0);
           check("OptionSelection", options);
-          if (rotation == GfxRenderer::PortraitInverted) {
+          // The OrbitInk chrome (touch only) has no header status row of its own.
+          if (rotation == GfxRenderer::PortraitInverted && !chrome) {
             // Headers pushed below the top hint gutter keep the bar on their own row.
             renderer.setOrientation(rotation);
             const Rect header = TouchHeaderBackButton::headerRect(
@@ -2619,7 +2764,9 @@ struct ScreenCalibrationSmokeTest {
             GUI.drawHeader(renderer, header, "");
             const int actual = BaseTheme::takeLastDisplayStatusBarOriginY();
             const int gutterExpected = header.y + expected - UITheme::getHeaderRect(renderer, 0).y;
-            if (actual != gutterExpected || (UITheme::getTopStatusBarInset(renderer) >= 0 && actual < header.y)) {
+            // Only button devices have a top hint gutter that pushes the header down.
+            const bool gutter = !mappedInputManager.hasTouchHardware() && UITheme::getTopStatusBarInset(renderer) >= 0;
+            if (actual != gutterExpected || (gutter && actual < header.y)) {
               LOG_ERR("SMOKE", "Status bar origin below hint gutter: %d, expected %d (header %d)", actual,
                       gutterExpected, header.y);
               valid = false;
@@ -2636,7 +2783,7 @@ struct ScreenCalibrationSmokeTest {
     return valid;
   }
   static bool keyboardAndHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
     const auto theme = SETTINGS.uiTheme;
     bool valid = true;
@@ -2657,10 +2804,7 @@ struct ScreenCalibrationSmokeTest {
             const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
             // Outline endpoints use renderer's inclusive rectangle convention.
             // Every glyph and outline must be within these physical boundaries.
-            for (int y = 0; y < height; ++y)
-              for (int x = 0; x < width; ++x)
-                if (renderer.isPixelBlack(x, y) && (x < 32 || x > width - 32 || y < 32 || y > height - 32))
-                  valid = false;
+            if (inkWithinPanelMargin(32)) valid = false;
             const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
             if (!mappedInputManager.hasTouchHardware()) {
               if (rotation == 0) valid &= safe.y + safe.height == height - reserve;
@@ -2710,19 +2854,27 @@ struct ScreenCalibrationSmokeTest {
     keyboard->render(std::move(lock));
     const auto keys = keyboard->keyboardRect();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-    valid &= keys.x >= 32 && keys.right() <= renderer.getScreenWidth() - 32 && keys.bottom() <= safe.y + safe.height;
-    valid &= keyboard->textFieldMargin() >= 32;
+    const auto panel = panelFrame();
+    valid &=
+        keys.x + panel.x >= 32 && keys.right() + panel.x <= panel.width - 32 && keys.bottom() <= safe.y + safe.height;
+    valid &= keyboard->textFieldMargin() + panel.x >= 32;
     const auto& metrics = UITheme::getInstance().getMetrics();
     const int fieldBottom = TouchHeaderBackButton::contentTop(renderer, mappedInputManager) +
                             metrics.verticalSpacing * 5 + metrics.keyboardVerticalOffset + keyboard->inputLineHeight;
-    for (int y = fieldBottom; y < keys.y; ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x)
-        if ((x < 32 || x > renderer.getScreenWidth() - 32) && renderer.isPixelBlack(x, y)) valid = false;
+    renderer.setFullPanel(true);
+    for (int y = fieldBottom + panel.y; y < keys.y + panel.y; ++y)
+      for (int x = 0; x < panel.width; ++x)
+        if ((x < 32 || x > panel.width - 32) && renderer.isPixelBlack(x, y)) valid = false;
+    renderer.setFullPanel(false);
     bool firstLetter = false, lastLetter = false, mode = false, ok = false;
     for (unsigned i = 0; i < keyboard->interactions.publishedCount(); ++i) {
       const auto& hit = keyboard->interactions.publishedData()[i];
-      valid &= hit.rect.x >= 32 && hit.rect.right() <= renderer.getScreenWidth() - 32;
-      valid &= hit.rect.bottom() <= safe.y + safe.height;
+      valid &= hit.rect.x + panel.x >= 32 && hit.rect.right() + panel.x <= panel.width - 32;
+      // A bottom-row target may snap to the screen edge when the safe area ends within
+      // FreeInkUI's 12 px edge snap (ensureMinTouchRect): a tap below lands there.
+      const int safeBottom = safe.y + safe.height;
+      valid &= hit.rect.bottom() <= safeBottom ||
+               (hit.rect.bottom() == renderer.getScreenHeight() && renderer.getScreenHeight() - safeBottom < 12);
       const int16_t value = hit.value;
       firstLetter |= value == 'q';
       lastLetter |= value == 'p';
@@ -2772,10 +2924,11 @@ struct ScreenCalibrationSmokeTest {
   static bool timePickerHit(const FrontlightTimePickerActivity& picker, const int16_t value,
                             freeink::ui::Interaction& hit, const int margin = 32) {
     bool found = false;
+    const auto panel = panelFrame();
     for (unsigned i = 0; i < picker.keyboardInteractions.publishedCount(); ++i) {
       const auto& key = picker.keyboardInteractions.publishedData()[i];
-      if (key.rect.x < margin || key.rect.y < margin || key.rect.right() > renderer.getScreenWidth() - margin ||
-          key.rect.bottom() > renderer.getScreenHeight() - margin)
+      if (key.rect.x + panel.x < margin || key.rect.y + panel.y < margin ||
+          key.rect.right() + panel.x > panel.width - margin || key.rect.bottom() + panel.y > panel.height - margin)
         return false;
       if (key.value == value) {
         hit = key;
@@ -2784,11 +2937,7 @@ struct ScreenCalibrationSmokeTest {
     }
     // Include the fixed time fields and backspace artwork, which do not all
     // publish active touch targets until a numeric entry is pending.
-    for (int y = 0; y < renderer.getScreenHeight(); ++y)
-      for (int x = 0; x < renderer.getScreenWidth(); ++x)
-        if (renderer.isPixelBlack(x, y) && (x < margin || y < margin || x > renderer.getScreenWidth() - margin ||
-                                            y > renderer.getScreenHeight() - margin))
-          return false;
+    if (inkWithinPanelMargin(margin, true)) return false;
     return found;
   }
   // Midnight: "12 AM" in 12-hour mode, "00" in 24-hour mode.
@@ -2813,7 +2962,7 @@ struct ScreenCalibrationSmokeTest {
     if (reader.totalPages < 3) return false;
     reader.currentPage = 2;
     const auto offset = reader.pageOffsets[reader.currentPage];
-    const auto original = renderer.getViewableInsets();
+    const auto original = renderer.getCalibrationInsets();
     auto changed = original;
     changed.adjust(1, 1);
     changed.adjust(3, 1);
@@ -2821,12 +2970,13 @@ struct ScreenCalibrationSmokeTest {
     renderer.setViewableInsets(changed);
     reader.render(std::move(lock));
     if (reader.cachedViewableInsets != changed || reader.viewportWidth != width - 2) return false;
-    const int left = reader.cachedOrientedMarginLeft;
+    // The left margin as placed on the panel: the viewport origin moves with it.
+    const int left = reader.cachedOrientedMarginLeft + renderer.getViewportX();
     changed.adjust(3, 1);
     changed.adjust(1, -1);
     renderer.setViewableInsets(changed);
     reader.render(std::move(lock));
-    if (reader.viewportWidth != width - 2 || reader.cachedOrientedMarginLeft != left + 1 ||
+    if (reader.viewportWidth != width - 2 || reader.cachedOrientedMarginLeft + renderer.getViewportX() != left + 1 ||
         reader.pageOffsets[reader.currentPage] > offset ||
         (reader.currentPage + 1 < reader.totalPages && reader.pageOffsets[reader.currentPage + 1] <= offset))
       return false;
@@ -2844,7 +2994,7 @@ struct ScreenCalibrationSmokeTest {
       reader.section->currentPage = std::min(1, reader.section->pageCount - 1);
       epubOffset = reader.section->getVisibleTextOffsetForPage(reader.section->currentPage);
       epubWidth = reader.buildViewportWidth;
-      auto changed = renderer.getViewableInsets();
+      auto changed = renderer.getCalibrationInsets();
       changed.adjust(1, 1);
       changed.adjust(3, 1);
       renderer.setViewableInsets(changed);
@@ -3853,7 +4003,7 @@ class SimulatorSmokeTest {
   static void verifyIntervalLayout() {
     RenderLock lock;
     applyRequestedTheme();
-    const auto savedInsets = renderer.getViewableInsets();
+    const auto savedInsets = renderer.getCalibrationInsets();
     const auto savedOrientation = renderer.getOrientation();
     const auto savedScale = SETTINGS.uiScale;
     MappedInputManager input(gpio, renderer);
@@ -8439,6 +8589,9 @@ class SimulatorSmokeTest {
       if (!ScreenCalibrationSmokeTest::themeCoverGeneration(
               [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
         fail("Theme thumbnail generation did not match its displayed size");
+      if (!ScreenCalibrationSmokeTest::orbitInkViewport(
+              lock, [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
+        fail("OrbitInk screens drew in the hidden border of a wide calibration");
       LOG_INF("SMOKE", "Simulator smoke test passed: Minimal/Dashboard calibrated home and sleep artwork");
       std::_Exit(0);
     }
@@ -8524,7 +8677,7 @@ class SimulatorSmokeTest {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
         if (!editor || renderer.getOrientation() != GfxRenderer::Portrait) fail("Calibration portrait entry failed");
         renderCapture("calibration-initial");
-        calibrationExpected = renderer.getViewableInsets();
+        calibrationExpected = renderer.getCalibrationInsets();
         addTap(MappedInputManager::Button::Confirm);
         for (int i = 0; i < 12; ++i) addTap(MappedInputManager::Button::Up);
         for (int i = 0; i < 20; ++i) addTap(MappedInputManager::Button::Down);
@@ -8541,7 +8694,7 @@ class SimulatorSmokeTest {
       case 3: {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
         if (!editor || editor->simulatorDraft() != calibrationExpected ||
-            renderer.getViewableInsets() != HalScreenCalibration::defaults())
+            renderer.getCalibrationInsets() != HalScreenCalibration::defaults())
           fail("Calibration draft changed live geometry");
         renderCapture("calibration-edited-buttons");
         // Tune both corner rows with buttons, independently of edge calibration.
@@ -8563,18 +8716,26 @@ class SimulatorSmokeTest {
         break;
       }
       case 4:
-        if (renderer.getViewableInsets() != calibrationExpected ||
+        if (renderer.getCalibrationInsets() != calibrationExpected ||
             HalScreenCalibration::load() != calibrationExpected ||
             renderer.getOrientation() != GfxRenderer::LandscapeClockwise)
           fail("Calibration save or orientation restore failed");
         {
           const auto* settings = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
           if (!settings) fail("Calibration did not return to Settings");
+          // Settings draws in the logical viewport; its safe area, placed on the
+          // whole panel, must be exactly the saved calibration.
           const auto safe = settings->simulatorSafeRect();
           const auto expected = calibrationExpected.rotated(static_cast<unsigned>(renderer.getOrientation()));
-          if (safe.x != expected.edges[3] || safe.y != expected.edges[0] ||
-              safe.width != renderer.getScreenWidth() - expected.edges[1] - expected.edges[3] ||
-              safe.height != renderer.getScreenHeight() - expected.edges[0] - expected.edges[2])
+          const int vx = renderer.getViewportX();
+          const int vy = renderer.getViewportY();
+          renderer.setFullPanel(true);
+          const int panelW = renderer.getScreenWidth();
+          const int panelH = renderer.getScreenHeight();
+          renderer.setFullPanel(false);
+          if (safe.x + vx != expected.edges[3] || safe.y + vy != expected.edges[0] ||
+              safe.width != panelW - expected.edges[1] - expected.edges[3] ||
+              safe.height != panelH - expected.edges[0] - expected.edges[2])
             fail("Settings kept its old calibration safe area");
         }
         renderCapture("calibration-save-return");
@@ -8594,7 +8755,8 @@ class SimulatorSmokeTest {
       case 6: {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
         if (!editor || editor->simulatorDraft() != HalScreenCalibration::defaults() ||
-            renderer.getViewableInsets() != calibrationExpected || HalScreenCalibration::load() != calibrationExpected)
+            renderer.getCalibrationInsets() != calibrationExpected ||
+            HalScreenCalibration::load() != calibrationExpected)
           fail("Calibration Reset was not transactional");
         renderCapture("calibration-reset-draft");
         addTap(MappedInputManager::Button::Down);
@@ -8605,7 +8767,7 @@ class SimulatorSmokeTest {
         break;
       }
       case 7:
-        if (renderer.getViewableInsets() != calibrationExpected ||
+        if (renderer.getCalibrationInsets() != calibrationExpected ||
             HalScreenCalibration::load() != calibrationExpected ||
             renderer.getOrientation() != GfxRenderer::LandscapeClockwise)
           fail("Calibration Cancel changed saved geometry");
@@ -8646,7 +8808,8 @@ class SimulatorSmokeTest {
       }
       case 10: {
         if (!activityManager.isCurrentActivityNamed("Settings") ||
-            renderer.getViewableInsets() != calibrationExpected || HalScreenCalibration::load() != calibrationExpected)
+            renderer.getCalibrationInsets() != calibrationExpected ||
+            HalScreenCalibration::load() != calibrationExpected)
           fail("Calibration touch save failed");
         {
           RenderLock lock;
@@ -8679,7 +8842,7 @@ class SimulatorSmokeTest {
       }
       case 12: {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
-        if (!editor || !editor->simulatorSaveFailed() || renderer.getViewableInsets() != calibrationExpected)
+        if (!editor || !editor->simulatorSaveFailed() || renderer.getCalibrationInsets() != calibrationExpected)
           fail("Calibration save error changed live geometry or dismissed the editor");
         renderCapture("calibration-save-failed");
         setenv("CROSSINK_CALIBRATION_PATH", calibrationStoragePath.c_str(), 1);
@@ -8718,9 +8881,10 @@ class SimulatorSmokeTest {
           renderer.clearScreen();
           const auto safe = UITheme::getInstance().getScreenSafeArea(renderer);
           const auto expected = calibrationExpected.rotated(static_cast<unsigned>(orientation));
-          if (safe.x != expected.edges[3] || safe.y != expected.edges[0] ||
-              safe.width != renderer.getScreenWidth() - expected.edges[1] - expected.edges[3] ||
-              safe.height != renderer.getScreenHeight() - expected.edges[0] - expected.edges[2])
+          const auto panel = ScreenCalibrationSmokeTest::panelFrame();
+          if (safe.x + panel.x != expected.edges[3] || safe.y + panel.y != expected.edges[0] ||
+              safe.width != panel.width - expected.edges[1] - expected.edges[3] ||
+              safe.height != panel.height - expected.edges[0] - expected.edges[2])
             fail("Calibration safe area did not rotate");
           renderer.drawRect(safe.x, safe.y, safe.width, safe.height);
           GUI.drawHeader(renderer, Rect{safe.x, safe.y + 40, safe.width, 100}, tr(STR_SCREEN_CALIBRATION));
@@ -8788,7 +8952,8 @@ class SimulatorSmokeTest {
       }
       case 18: {
         auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-        if (!browser || browser->simulatorSafeRect().x != 32) fail("Browser initial calibration bounds failed");
+        if (!browser || browser->simulatorSafeRect().x + ScreenCalibrationSmokeTest::panelFrame().x != 32)
+          fail("Browser initial calibration bounds failed");
         {
           RenderLock lock;
           renderer.setViewableInsets(HalScreenCalibration::defaults());

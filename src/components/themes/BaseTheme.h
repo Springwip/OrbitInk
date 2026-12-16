@@ -407,6 +407,8 @@ class BaseTheme {
 #ifdef SIMULATOR
   // Smoke-test hook: origin Y of the latest drawDisplayStatusBar call (-1 if none since the last take).
   static int takeLastDisplayStatusBarOriginY();
+  // The OrbitInk status band reports its own text top through this.
+  static void noteDisplayStatusBarOriginY(int y);
 #endif
   virtual void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label) const;
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,

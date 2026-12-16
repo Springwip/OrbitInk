@@ -202,6 +202,9 @@ void drawStatusBand(const GfxRenderer& renderer) {
   const int textFont = SMALL_FONT_ID;
   const int baseline = centre + (renderer.getFontAscenderSize(textFont) * 2) / 5;
   const int textTop = centre - kStatusTextHeight / 2;
+#ifdef SIMULATOR
+  BaseTheme::noteDisplayStatusBarOriginY(textTop);
+#endif
   char text[16];
   if (halClock.canDisplayTime() &&
       halClock.formatCurrentTime(text, sizeof(text), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {

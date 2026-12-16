@@ -25,6 +25,8 @@ class GfxRenderer {
 
   enum RenderMode { BW };
   RenderMode getRenderMode() const { return BW; }
+  int getViewportX() const { return 0; }
+  int getViewportY() const { return 0; }
   bool hasBlackPixels(int, int, int, int) const { return false; }
   bool isPixelBlack(int, int) const { return false; }
   void fillRect(int, int, int, int, bool) const {}

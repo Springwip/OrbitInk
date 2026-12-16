@@ -1669,6 +1669,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   }
 #endif
   renderer.begin();
+  // Screens are laid out for the default calibration; a wider saved border
+  // becomes a logical viewport (GfxRenderer::updateViewport()).
+  renderer.setDesignInsets(HalScreenCalibration::defaults());
   renderer.setViewableInsets(HalScreenCalibration::load());
   display.setInverted(SETTINGS.screenInverted != 0);
   // FreeInkUI headers need more than 4 KB once the render loop and nested
