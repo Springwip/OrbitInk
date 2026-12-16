@@ -24,6 +24,7 @@
 #include <StoragePaths.h>
 #include <SupportInfo.h>
 #include <TraceLog.h>
+#include <TraceTiming.h>
 #include <Utf8.h>
 #include <WiFi.h>
 #include <builtinFonts/bitter_12_regular.h>
@@ -8425,11 +8426,19 @@ class SimulatorSmokeTest {
         if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not close the keyboard");
         // A tap that lands while a frame is being drawn is shown by the next frame: the frame
         // in progress must not claim it (0.3.0 A4 report P1).
+        // Each frame keeps its own drawing time: the tap must not reset it mid-render.
         Trace::frameStarting();
-        std::this_thread::sleep_for(std::chrono::milliseconds(3));
-        Trace::tap(1, 1);
+        {
+          trace::Span drawing(trace::Phase::Render);
+          std::this_thread::sleep_for(std::chrono::milliseconds(40));
+          Trace::tap(1, 1);
+        }
         Trace::frame("TraceProbeDuring");
         Trace::frameStarting();
+        {
+          trace::Span drawing(trace::Phase::Render);
+          std::this_thread::sleep_for(std::chrono::milliseconds(40));
+        }
         Trace::frame("TraceProbeNext");
         if (!TraceLog::flush()) fail("Trace flush failed");
         const std::string text = readTraceFile(TraceLog::PATH);
@@ -8440,6 +8449,14 @@ class SimulatorSmokeTest {
         }
         if (text.find("frame TraceProbeDuring: ") == std::string::npos)
           fail("A frame drawn before a tap claimed it:\n%s", text.c_str());
+        const auto probeDraw = [&text](const char* name) {
+          const size_t at = text.find(name);
+          const size_t draw = at == std::string::npos ? at : text.find("draw=", at);
+          return draw == std::string::npos ? -1L : std::strtol(text.c_str() + draw + 5, nullptr, 10);
+        };
+        if (probeDraw("frame TraceProbeDuring") < 30 || probeDraw("frame TraceProbeNext") < 30)
+          fail("A probe frame lost its drawing time (during %ld ms, next %ld ms):\n%s",
+               probeDraw("frame TraceProbeDuring"), probeDraw("frame TraceProbeNext"), text.c_str());
         const size_t nextAt = text.find("frame TraceProbeNext ");
         const std::string nextLine =
             nextAt == std::string::npos ? std::string() : text.substr(nextAt, text.find('\n', nextAt) - nextAt);
