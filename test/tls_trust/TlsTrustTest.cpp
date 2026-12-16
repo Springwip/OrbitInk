@@ -5,6 +5,8 @@
 #include <gtest/gtest.h>
 #include <wolfssl/ssl.h>
 
+#include <cstddef>
+#include <cstring>
 #include <deque>
 #include <fstream>
 #include <iterator>
@@ -268,6 +270,54 @@ TEST_F(TlsTrust, KeepsLearnedRootsAcrossARestore) {
   EXPECT_EQ(again.attempts, 1);
 }
 
+// The record lives in RTC memory, which holds anything after a power cut.
+TEST_F(TlsTrust, RestoresLearnedRootsOnlyFromAnIntactRecord) {
+  ASSERT_TRUE(handshake({"leaf_from_ecc_root"}, "ecc.test").connected);
+  ASSERT_TRUE(handshake({"leaf_via_odd", "odd_intermediate"}, "odd.test").connected);
+  tls_trust::LearnedRootsRecord record;
+  tls_trust::saveLearnedRoots(record);
+  ASSERT_EQ(record.count, 2u);
+
+  tls_trust::forgetLearnedRoots();
+  EXPECT_TRUE(tls_trust::restoreLearnedRoots(record));
+  tls_trust::LearnedRoot roots[tls_trust::kMaxLearned];
+  EXPECT_EQ(tls_trust::learnedRoots(roots, tls_trust::kMaxLearned), 2u);
+  EXPECT_EQ(handshake({"leaf_via_odd", "odd_intermediate"}, "odd.test").attempts, 1);
+
+  // Any changed byte: nothing is restored, and what was learned is forgotten.
+  for (size_t at = 0; at < offsetof(tls_trust::LearnedRootsRecord, crc) + 4; at += 7) {
+    tls_trust::LearnedRootsRecord damaged = record;
+    reinterpret_cast<uint8_t*>(&damaged)[at] ^= 0x10;
+    EXPECT_FALSE(tls_trust::restoreLearnedRoots(damaged)) << at;
+    EXPECT_EQ(tls_trust::learnedRoots(roots, tls_trust::kMaxLearned), 0u) << at;
+    ASSERT_TRUE(tls_trust::restoreLearnedRoots(record));
+  }
+  // A consistent record (CRC recomputed) that holds impossible values is refused too.
+  for (const bool longKeyId : {false, true}) {
+    tls_trust::LearnedRootsRecord forged = record;
+    if (longKeyId) {
+      forged.roots[1].keyIdLength = tls_trust::kMaxKeyId + 1;
+    } else {
+      forged.count = tls_trust::kMaxLearned + 1;
+    }
+    // Recompute the CRC over the forged bytes as saveLearnedRoots() does.
+    uint32_t crc = 0xFFFFFFFFu;
+    for (size_t i = 0; i < offsetof(tls_trust::LearnedRootsRecord, crc); ++i) {
+      crc ^= reinterpret_cast<const uint8_t*>(&forged)[i];
+      for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+    }
+    forged.crc = ~crc;
+    EXPECT_FALSE(tls_trust::restoreLearnedRoots(forged)) << longKeyId;
+    EXPECT_EQ(tls_trust::learnedRoots(roots, tls_trust::kMaxLearned), 0u);
+  }
+  // Uninitialised memory (all zeros, all ones).
+  for (const uint8_t fill : {uint8_t{0}, uint8_t{0xFF}}) {
+    tls_trust::LearnedRootsRecord junk;
+    memset(&junk, fill, sizeof(junk));
+    EXPECT_FALSE(tls_trust::restoreLearnedRoots(junk));
+  }
+}
+
 TEST_F(TlsTrust, RejectsAnotherHostName) {
   EXPECT_FALSE(handshake({"leaf_via_intermediate", "intermediate"}, "other.test").connected);
   EXPECT_FALSE(handshake({"leaf_from_ecc_root"}, "books.test").connected);
@@ -329,6 +379,7 @@ TEST_F(TlsTrust, RequiresServerAuthenticationWhenTheLeafNamesAnExtendedKeyUsage)
 
 TEST_F(TlsTrust, RejectsAnIntermediateLimitedToCodeSigning) {
   EXPECT_FALSE(handshake({"leaf_via_code_signing", "intermediate_code_signing"}, "books.test").connected);
+  EXPECT_TRUE(handshake({"leaf_via_any_usage", "intermediate_any_usage"}, "books.test").connected);
 }
 
 TEST_F(TlsTrust, RejectsAnUnknownCriticalExtension) {

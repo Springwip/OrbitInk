@@ -5,6 +5,7 @@
 #include <wolfssl/wolfcrypt/asn.h>
 #include <wolfssl/wolfcrypt/error-crypt.h>
 
+#include <cstddef>
 #include <cstring>
 #include <initializer_list>
 #include <mutex>
@@ -466,6 +467,45 @@ void restoreLearnedRoots(const LearnedRoot* roots, const size_t count) {
     if (missing.root.keyIdLength > kMaxKeyId) continue;
     learn(missing);
   }
+}
+
+namespace {
+constexpr uint32_t kRecordMagic = 0x544C5352;  // "TLSR"
+
+uint32_t crc32(const uint8_t* data, const size_t length) {
+  uint32_t crc = 0xFFFFFFFFu;
+  for (size_t i = 0; i < length; ++i) {
+    crc ^= data[i];
+    for (int bit = 0; bit < 8; ++bit) crc = (crc >> 1) ^ (0xEDB88320u & (0u - (crc & 1u)));
+  }
+  return ~crc;
+}
+
+uint32_t recordCrc(const LearnedRootsRecord& record) {
+  // Every byte before the CRC, padding included: saveLearnedRoots() zeroes the whole record.
+  return crc32(reinterpret_cast<const uint8_t*>(&record), offsetof(LearnedRootsRecord, crc));
+}
+}  // namespace
+
+void saveLearnedRoots(LearnedRootsRecord& record) {
+  LearnedRoot roots[kMaxLearned];
+  const size_t count = learnedRoots(roots, kMaxLearned);
+  memset(&record, 0, sizeof(record));
+  record.magic = kRecordMagic;
+  record.count = static_cast<uint32_t>(count);
+  for (size_t i = 0; i < count; ++i) record.roots[i] = roots[i];
+  record.crc = recordCrc(record);
+}
+
+bool restoreLearnedRoots(const LearnedRootsRecord& record) {
+  bool valid = record.magic == kRecordMagic && record.count <= kMaxLearned && record.crc == recordCrc(record);
+  for (size_t i = 0; valid && i < record.count; ++i) valid = record.roots[i].keyIdLength <= kMaxKeyId;
+  if (!valid) {
+    forgetLearnedRoots();
+    return false;
+  }
+  restoreLearnedRoots(record.roots, record.count);
+  return true;
 }
 
 void forgetLearnedRoots() {

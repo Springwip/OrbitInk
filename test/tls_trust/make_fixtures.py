@@ -149,6 +149,11 @@ def main():
                                                [ExtendedKeyUsageOID.CODE_SIGNING]), False)]))
     save('leaf_via_code_signing', cert('books.test', leaf_key, 'Code Signing Intermediate', inter_key, False,
                                        host='books.test'), leaf_key)
+    save('intermediate_any_usage', cert('Any Usage Intermediate', inter_key, 'Test RSA Root', rsa_root_key, True,
+                                        extensions=[(x509.ExtendedKeyUsage(
+                                            [ExtendedKeyUsageOID.ANY_EXTENDED_KEY_USAGE]), False)]))
+    save('leaf_via_any_usage', cert('books.test', leaf_key, 'Any Usage Intermediate', inter_key, False,
+                                    host='books.test'), leaf_key)
     save('intermediate_unknown_critical', cert('Critical Intermediate', inter_key, 'Test RSA Root',
                                                rsa_root_key, True, extensions=[(unknown, True)]))
     save('leaf_via_unknown_critical', cert('books.test', leaf_key, 'Critical Intermediate', inter_key, False,

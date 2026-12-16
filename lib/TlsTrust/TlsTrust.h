@@ -113,4 +113,17 @@ size_t learnedRoots(LearnedRoot* out, size_t capacity);
 void restoreLearnedRoots(const LearnedRoot* roots, size_t count);
 void forgetLearnedRoots();
 
+// The learned roots as kept in memory that survives deep sleep but not a power cut (RTC
+// no-init memory, which holds anything after a cold start): a magic number and a CRC-32.
+struct LearnedRootsRecord {
+  uint32_t magic = 0;
+  uint32_t count = 0;
+  LearnedRoot roots[kMaxLearned];
+  uint32_t crc = 0;
+};
+void saveLearnedRoots(LearnedRootsRecord& record);
+// Restores the record's roots; on any doubt (magic, CRC, count, key identifier length) it
+// forgets every root instead and returns false.
+bool restoreLearnedRoots(const LearnedRootsRecord& record);
+
 }  // namespace tls_trust
