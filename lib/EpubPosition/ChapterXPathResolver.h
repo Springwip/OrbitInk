@@ -4,6 +4,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string>
 
 class ChapterXPathResolver {
@@ -24,6 +25,12 @@ class ChapterXPathResolver {
    * An empty string means parsing failed or the list item index was not found.
    */
   static std::string findXPathForListItem(const std::shared_ptr<Epub>& epub, int spineIndex, uint16_t listItemIndex);
+
+  /**
+   * Whether a spine item shows anything: visible text, or an image (img, SVG image, svg, video,
+   * object). nullopt when it cannot be read or parsed.
+   */
+  static std::optional<bool> spineItemHasContent(const std::shared_ptr<Epub>& epub, int spineIndex);
 
   /**
    * Resolve intra-spine progress to a real XHTML ancestry path plus text offset.

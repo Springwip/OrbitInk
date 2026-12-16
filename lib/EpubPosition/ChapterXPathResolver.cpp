@@ -98,6 +98,8 @@ class ParagraphTextCounter final : public Print {
 
   // Exclude trailing formatting whitespace so 100% ends in real text.
   size_t totalVisibleChars() const { return lastTextEndChars; }
+  // Images and other non-text content in the body (img, SVG image, svg, video, object).
+  size_t mediaElementCount() const { return mediaElements; }
 
  private:
   static void XMLCALL startElement(void* userData, const XML_Char* name, const XML_Char**) {
@@ -128,6 +130,7 @@ class ParagraphTextCounter final : public Print {
     }
 
     if (nonVisibleDepth > 0 || isNonVisibleTextTag(name)) nonVisibleDepth++;
+    if (name == "img" || name == "image" || name == "svg" || name == "video" || name == "object") mediaElements++;
     depth++;
   }
 
@@ -170,6 +173,7 @@ class ParagraphTextCounter final : public Print {
   int nonVisibleDepth = 0;
   size_t visibleChars = 0;
   size_t lastTextEndChars = 0;
+  size_t mediaElements = 0;
 };
 
 class XPathElementResolver final : public Print {
@@ -595,6 +599,18 @@ std::string ChapterXPathResolver::findXPathForParagraph(const std::shared_ptr<Ep
 std::string ChapterXPathResolver::findXPathForListItem(const std::shared_ptr<Epub>& epub, const int spineIndex,
                                                        const uint16_t listItemIndex) {
   return findXPathForElement(epub, spineIndex, listItemIndex, "li");
+}
+
+std::optional<bool> ChapterXPathResolver::spineItemHasContent(const std::shared_ptr<Epub>& epub, const int spineIndex) {
+  if (!epub || spineIndex < 0 || spineIndex >= epub->getSpineItemsCount()) return std::nullopt;
+  const auto href = epub->getSpineItem(spineIndex).href;
+  if (href.empty()) return std::nullopt;
+  ParagraphTextCounter counter;
+  if (!counter.ok() || !epub->readItemContentsToStream(href, counter, 1024) || !counter.finish()) {
+    LOG_ERR("KOX", "Cannot read spine %d to tell whether it shows anything", spineIndex);
+    return std::nullopt;
+  }
+  return counter.totalVisibleChars() > 0 || counter.mediaElementCount() > 0;
 }
 
 std::string ChapterXPathResolver::findXPathForProgress(const std::shared_ptr<Epub>& epub, const int spineIndex,

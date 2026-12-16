@@ -70,18 +70,20 @@ class ProgressMapper {
    */
   static bool parseXPointerLocation(const std::string& xpath, int& outSpineIndex, uint16_t& outParagraphIndex);
   /**
-   * The last spine item with text. Trailing items without any (an empty last chapter, a blank
-   * end page) are not pages of the book: the end of the last chapter with text is its end
+   * The last spine item that shows anything (text or an image, L2 IMG-1). Trailing items that
+   * show nothing (an empty last chapter, a blank end page) are not pages of the book: the end
+   * of the last chapter with content is its end
    * (beta.3 n° 34, Matcha 3ef5a3db). Only up to three small trailing items are parsed.
+   * -1 when one of them cannot be read: unknown, so no position is the end of the book.
    */
-  static constexpr int MAX_TRAILING_TEXTLESS_ITEMS = 3;
-  static int lastTextSpineIndex(const std::shared_ptr<Epub>& epub);
+  static constexpr int MAX_TRAILING_EMPTY_ITEMS = 3;
+  static int lastContentSpineIndex(const std::shared_ptr<Epub>& epub);
 
   /**
    * True when the position is the end of the book: the last page, with an exact total, of the
-   * last chapter with text or of an empty item after it. lastTextSpine is lastTextSpineIndex().
+   * last chapter with content or of an empty item after it. lastContentSpine is lastContentSpineIndex().
    */
-  static bool isBookEnd(const CrossPointPosition& pos, int lastTextSpine);
+  static bool isBookEnd(const CrossPointPosition& pos, int lastContentSpine);
 
   /**
    * Convert CrossPoint position to KOReader format.

@@ -1883,10 +1883,11 @@ float EpubReaderActivity::getCurrentBookProgressPercent() const {
   CrossPointPosition here{currentSpineIndex, section->currentPage, totalPages};
   here.totalPagesExact = sectionTotalIsExact();
   if (here.totalPagesExact && section->currentPage + 1 >= totalPages &&
-      currentSpineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_TEXTLESS_ITEMS) {
-    // Empty items after the last chapter with text are its end too (n° 34). Parsed once per book.
-    if (cachedLastTextSpine < 0) cachedLastTextSpine = ProgressMapper::lastTextSpineIndex(epub);
-    if (ProgressMapper::isBookEnd(here, cachedLastTextSpine)) return 100.0f;
+      currentSpineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_EMPTY_ITEMS) {
+    // Empty items after the last chapter with content are its end too (n° 34). Parsed once per book.
+    // -1 (an item could not be read) is not kept: it is asked again on the next page.
+    if (cachedLastContentSpine < 0) cachedLastContentSpine = ProgressMapper::lastContentSpineIndex(epub);
+    if (ProgressMapper::isBookEnd(here, cachedLastContentSpine)) return 100.0f;
   }
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
   return epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
@@ -8409,8 +8410,7 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
   // An estimated total of the last chapter is saved one page past the current page, so that
   // sync never reads it as the end of the book (progress_record::pageCountToSave).
   pageCount = progress_record::pageCountToSave(
-      currentPage, pageCount,
-      spineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_TEXTLESS_ITEMS,
+      currentPage, pageCount, spineIndex >= epub->getSpineItemsCount() - 1 - ProgressMapper::MAX_TRAILING_EMPTY_ITEMS,
       section && spineIndex == currentSpineIndex && sectionTotalIsExact());
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {

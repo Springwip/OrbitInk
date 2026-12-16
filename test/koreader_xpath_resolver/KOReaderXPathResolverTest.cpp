@@ -504,7 +504,7 @@ TEST(KOReaderBookEnd, EmptyItemsAfterTheLastChapterAreItsEnd) {
   const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
   const std::string empty = "<html><head><title>End</title></head><body><div></div></body></html>";
   auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, empty, empty});
-  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(epub), 1);
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), 1);
   const std::string end = ChapterXPathResolver::findXPathForProgress(epub, 1, 1.0f);
   ASSERT_FALSE(end.empty());
 
@@ -527,14 +527,75 @@ TEST(KOReaderBookEnd, EmptyItemsAfterTheLastChapterAreItsEnd) {
   EXPECT_EQ(back.pageNumber, 1);
 }
 
+// L2 IMG-1: a small last item that only shows an image (a final illustration, a back cover)
+// is a page of the book: the end is that item, not the chapter before it.
+TEST(KOReaderBookEnd, ALastItemWithOnlyAnImageIsAPage) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  const std::string empty = "<html><body><div></div></body></html>";
+  for (const std::string& picture :
+       {std::string("<html><body><div><img src=\"back.jpg\" alt=\"\"/></div></body></html>"),
+        std::string("<html xmlns:xlink=\"http://www.w3.org/1999/xlink\"><body><svg><image xlink:href=\"p.jpg\"/>"
+                    "</svg></body></html>")}) {
+    auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, picture, empty});
+    EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 2), std::optional<bool>(true));
+    EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 3), std::optional<bool>(false));
+    EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), 2);
+    // The last page of the text is not the end yet.
+    EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(1, 1, 2)).percentage, 1.0f);
+    // The picture's page is the end, and it can be sent although it has no text.
+    for (const int spine : {2, 3}) {
+      const auto end = ProgressMapper::toKOReader(epub, exactTotal(spine, 0, 1));
+      EXPECT_TRUE(end.valid) << spine;
+      EXPECT_FLOAT_EQ(end.percentage, 1.0f) << spine;
+      EXPECT_EQ(end.xpath, "/body/DocFragment[3]/body") << spine;
+    }
+  }
+}
+
+// L1 ERR-34: an item that cannot be read is unknown, never empty. Unknown gives no end of the
+// book at all, rather than an early one.
+TEST(KOReaderBookEnd, AnUnreadableItemIsNeverTakenForEmpty) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  const std::string empty = "<html><body><div></div></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, empty});
+  EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 1), std::optional<bool>(true));
+  EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 2), std::optional<bool>(false));
+  epub->failRead = true;
+  EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 2), std::nullopt);
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), -1);
+  CrossPointPosition lastPage = exactTotal(1, 1, 2);
+  EXPECT_FALSE(ProgressMapper::isBookEnd(lastPage, -1));
+  lastPage.spineIndex = 2;
+  lastPage.pageNumber = 0;
+  lastPage.totalPages = 1;
+  EXPECT_FALSE(ProgressMapper::isBookEnd(lastPage, -1));
+  epub->failRead = false;
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), 1);
+}
+
+// L1 SIZE-t: a last item over 4 KB is content without being parsed, even when it shows nothing
+// (the size rule alone decides: an unparsed big item is never taken for empty).
+TEST(KOReaderBookEnd, ABigLastItemIsNeverParsed) {
+  const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
+  std::string bigEmpty = "<html><body><div>";
+  while (bigEmpty.size() < 6000) bigEmpty += "<!-- nothing to show on this page -->\n";
+  bigEmpty += "</div></body></html>";
+  auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, bigEmpty});
+  EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 2), std::optional<bool>(false));
+  epub->failRead = true;  // proves no item is read
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), 2);
+  epub->failRead = false;
+  EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(1, 1, 2)).percentage, 1.0f);
+}
+
 TEST(KOReaderBookEnd, ABookEndingWithTextKeepsItsLastChapter) {
   const std::string chapter = "<html><body><p>First paragraph.</p><p>Second paragraph.</p></body></html>";
   auto epub = std::make_shared<Epub>(std::vector<std::string>{chapter, chapter, chapter});
-  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(epub), 2);
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(epub), 2);
   EXPECT_LT(ProgressMapper::toKOReader(epub, exactTotal(1, 1, 2)).percentage, 1.0f);
   // A large last item is never parsed: it has text.
   std::string big = "<html><body>";
   while (big.size() < 6000) big += "<p>Some more text for a long last chapter.</p>";
   big += "</body></html>";
-  EXPECT_EQ(ProgressMapper::lastTextSpineIndex(std::make_shared<Epub>(std::vector<std::string>{chapter, big})), 1);
+  EXPECT_EQ(ProgressMapper::lastContentSpineIndex(std::make_shared<Epub>(std::vector<std::string>{chapter, big})), 1);
 }
