@@ -17,6 +17,7 @@ from pathlib import Path
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -76,15 +77,21 @@ with tempfile.TemporaryDirectory() as tmp:
     cache = cache_dir(orbitink, sim_path)
     cache.mkdir()
     write_progress_bin(cache / 'progress.bin', 0, 0, 1)
-    # The page is captured late: a busy CI runner can still be laying the chapter out after
-    # 9 s (a Metalio run captured no page yet). The screen does not change once it is shown.
     shot = Path(tmp) / 'page.bmp'
-    env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'25000:{shot}',
-           'CROSSPOINT_SIM_INPUT_SCRIPT': '26500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
-           'SDL_VIDEODRIVER': 'offscreen', 'CROSSINK_SIM_FROZEN_UTC': '1765870000'}
-    run = subprocess.run([str(program)], cwd=tmp, env=env, capture_output=True, timeout=120)
+    env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'9000:{shot}',
+           'CROSSPOINT_SIM_INPUT_SCRIPT': '10500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
+           'CROSSINK_SIM_FROZEN_UTC': '1765870000'}
+    command = [str(program)]
+    # Like scripts/simulator_gallery.py: on a CI runner without a display, SDL's offscreen
+    # driver reads the window back all black, so the capture goes through Xvfb when it exists.
+    if sys.platform.startswith('linux') and not os.environ.get('DISPLAY') and shutil.which('xvfb-run'):
+        command = ['xvfb-run', '-a', '-s', '-screen 0 2000x2000x24', *command]
+    elif not os.environ.get('DISPLAY'):
+        env['SDL_VIDEODRIVER'] = 'offscreen'
+    run = subprocess.run(command, cwd=tmp, env=env, capture_output=True, timeout=120)
     def fail(message: str) -> None:
         print(run.stdout.decode(errors='replace')[-3000:])
+        print(run.stderr.decode(errors='replace')[-3000:])
         keep = os.environ.get('DROP_CAP_FAILED_PAGE')
         if keep and shot.is_file():
             Path(keep).parent.mkdir(parents=True, exist_ok=True)
@@ -101,6 +108,9 @@ with tempfile.TemporaryDirectory() as tmp:
         page.save(os.environ['DROP_CAP_KEEP'])
     width, height = page.size
     pixels = page.load()
+    low, high = page.getextrema()
+    if low == high:
+        fail(f'FAIL: the page capture is one flat shade ({low}): the simulator window was not read back')
 
     def ink_rows(x0: int, x1: int) -> list[int]:
         return [y for y in range(height) if any(pixels[x, y] < 128 for x in range(x0, x1))]
