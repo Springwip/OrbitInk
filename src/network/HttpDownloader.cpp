@@ -1049,9 +1049,15 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
   if (options.resumeValidator) *options.resumeValidator = sink.validator;
   if (insufficientSpace) result = INSUFFICIENT_SPACE;
 
-  if (result != OK) {
+  if (result == ABORTED) {
+    // A cancel the caller asked for (a touch during a cover download, Back during a book
+    // download) is not an error (0.1.0-beta.3 A4 report D7).
+    LOG_INF("HTTP", "Transfer cancelled: downloaded=%zu expected=%zu", sink.downloaded, sink.total);
+  } else if (result != OK) {
     LOG_ERR("HTTP", "Transfer failed: error=%d downloaded=%zu expected=%zu preservePartial=%d resumePartial=%d",
             static_cast<int>(result), sink.downloaded, sink.total, options.preservePartial, options.resumePartial);
+  }
+  if (result != OK) {
 #ifndef SIMULATOR
     // A card that filled up and an I/O error both end as a failed write, which SdFat does
     // not tell apart. The used bytes can be up to 20 seconds old, which is close enough.
@@ -1067,7 +1073,9 @@ HttpDownloader::DownloadError HttpDownloader::downloadToFile(const std::string& 
     }
 #endif
     if (outputPrepared && (result == ABORTED || !options.preservePartial || checkpointFailed)) {
-      if (!Storage.remove(writePath.c_str())) LOG_ERR("HTTP", "Could not remove uncheckpointed partial file");
+      // A cancel before the first byte never created the file: nothing to remove.
+      if (Storage.exists(writePath.c_str()) && !Storage.remove(writePath.c_str()))
+        LOG_ERR("HTTP", "Could not remove uncheckpointed partial file");
     }
     return result;
   }

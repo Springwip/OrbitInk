@@ -148,10 +148,14 @@ void fetchMissingCovers(const BookOrbitHomeSnapshot& snapshot, const StopCheck s
     }
     fetched++;
     const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpeg, shouldStop);
-    if (result != HttpDownloader::OK) {
+    if (result == HttpDownloader::ABORTED) {
+      // A touch stopped the fetch on purpose (D7): not an error.
+      LOG_INF("BookOrbit", "Cover of book %ld not fetched: cancelled", static_cast<long>(book.id));
+      if (Storage.exists(jpeg)) Storage.remove(jpeg);
+    } else if (result != HttpDownloader::OK) {
       LOG_ERR("BookOrbit", "Cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(book.id),
               static_cast<int>(result), HttpDownloader::lastHttpStatus);
-      Storage.remove(jpeg);
+      if (Storage.exists(jpeg)) Storage.remove(jpeg);
     }
   });
 }
@@ -269,9 +273,14 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
     const auto result = BookOrbitCatalogClient::downloadThumbnail(book.id, jpegPath, shouldStop, 1);
     if (result != HttpDownloader::OK) {
       const int status = HttpDownloader::lastHttpStatus;
-      LOG_ERR("BookOrbit", "Catalog cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(bookId),
-              static_cast<int>(result), status);
-      Storage.remove(jpegPath);
+      if (result == HttpDownloader::ABORTED) {
+        // A touch stopped the fetch on purpose (D7): not an error.
+        LOG_INF("BookOrbit", "Catalog cover of book %ld not fetched: cancelled", static_cast<long>(bookId));
+      } else {
+        LOG_ERR("BookOrbit", "Catalog cover of book %ld not fetched (err=%d, http=%d)", static_cast<long>(bookId),
+                static_cast<int>(result), status);
+      }
+      if (Storage.exists(jpegPath)) Storage.remove(jpegPath);
       // The server answers 404 for a book without a cover.
       if (result == HttpDownloader::HTTP_ERROR && status == 404) return CatalogCover::None;
       return result == HttpDownloader::ABORTED ? CatalogCover::Later : CatalogCover::Failed;
