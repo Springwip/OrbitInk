@@ -5,6 +5,7 @@
 
 #include "AppCapabilities.h"
 #include "ButtonInputBuffer.h"
+#include "TouchContactProbe.h"
 
 // Legacy display pin arguments of the SDK EInkDisplay constructor. EEGO A4 and
 // Metalio take their real pins from the SDK board profile (BoardConfig), so
@@ -26,6 +27,7 @@ class HalGPIO {
   bool usbStateChanged = false;
   bool usbStateSampled = false;
   unsigned long lastUsbPollMs = 0;
+  TouchContactProbe::Pacer touchProbePacer;
 
  public:
   // HAL-owned, normalized multi-touch representation. Activities must not
@@ -126,6 +128,10 @@ class HalGPIO {
   unsigned long lastTouchHeldMs() const;
   bool wasSwipe(float& nxStart, float& nyStart, float& nxEnd, float& nyEnd) const;
   bool wasTouchActivity() const;
+  // Asks the touch controller over I2C whether a finger is on the panel now, without
+  // touching the input state (beta.3 n° 11): lets blocking optional work stop for a
+  // touch on boards whose controller has no usable IRQ. At most one read per 20 ms.
+  bool touchContactNow();
   void setSharedConfirmPowerShortPressEmitsPower(bool enabled);
 
   // Verify the physical power button through debounce, then require a long

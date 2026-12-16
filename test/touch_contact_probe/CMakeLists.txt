@@ -1,0 +1,4 @@
+add_executable(TouchContactProbeTest TouchContactProbeTest.cpp)
+target_include_directories(TouchContactProbeTest PRIVATE ${REPO_ROOT}/lib/hal)
+target_link_libraries(TouchContactProbeTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(TouchContactProbeTest)

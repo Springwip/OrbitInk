@@ -1,10 +1,12 @@
 #include <BatteryMonitor.h>
 #include <BoardConfig.h>
 #include <HalGPIO.h>
+#include <I2cBusLock.h>
 #include <Logging.h>
 #include <PowerManager.h>
 #include <Preferences.h>
 #include <SPI.h>
+#include <Wire.h>
 #include <XteinkDetect.h>
 #include <esp_sleep.h>
 
@@ -165,6 +167,54 @@ bool HalGPIO::wasTouchLongPress(float& nx, float& ny) const { return inputMgr.wa
 void HalGPIO::suppressTouchContact() { inputMgr.suppressTouchContact(); }
 
 bool HalGPIO::isTouchHeldAt(float& nx, float& ny) const { return inputMgr.isTouchHeldAt(nx, ny); }
+
+namespace {
+TouchContactProbe::Kind touchProbeKind() {
+  switch (BoardConfig::ACTIVE.touch.controller) {
+    case BoardConfig::TouchController::Gslx680:
+      return TouchContactProbe::Kind::GslData;
+    case BoardConfig::TouchController::Ft5x06:
+    case BoardConfig::TouchController::Ft6336u:
+    case BoardConfig::TouchController::Cst816s:
+      return TouchContactProbe::Kind::FocalStatus;
+    default:
+      return TouchContactProbe::Kind::None;
+  }
+}
+}  // namespace
+
+bool HalGPIO::touchContactNow() {
+  const TouchContactProbe::Kind kind = touchProbeKind();
+  if (kind == TouchContactProbe::Kind::None) return false;
+  const uint32_t now = millis();
+  if (!touchProbePacer.due(now)) return touchProbePacer.last();
+  // Same transfer as InputManager's own polling (register write, repeated start,
+  // read), under the bus lock it shares with the battery gauge. Reading the
+  // contact registers changes nothing in the controller: the next main-loop poll
+  // sees the same contact.
+  uint8_t data[TouchContactProbe::BYTES] = {};
+  bool read = false;
+  {
+    const freeink::I2cBusLock busLock;
+    const uint8_t addr = BoardConfig::ACTIVE.touch.i2cAddress;
+    Wire.beginTransmission(addr);
+    Wire.write(TouchContactProbe::registerFor(kind));
+    if (Wire.endTransmission(false) == 0) {
+      const uint8_t got = Wire.requestFrom(addr, TouchContactProbe::BYTES, static_cast<uint8_t>(true));
+      read = got == TouchContactProbe::BYTES;
+      for (uint8_t i = 0; i < got && Wire.available(); ++i) {
+        const int value = Wire.read();
+        if (i < TouchContactProbe::BYTES) data[i] = static_cast<uint8_t>(value);
+      }
+      while (Wire.available()) Wire.read();
+    }
+  }
+  // A failed read is "no contact": the download goes on, the main loop's own
+  // polling still sees the touch once it runs.
+  const bool contact = read && TouchContactProbe::contactIn(kind, data);
+  touchProbePacer.remember(now, contact);
+  return contact;
+}
 
 unsigned long HalGPIO::lastTouchHeldMs() const { return inputMgr.lastTouchHeldMs(); }
 

@@ -85,6 +85,11 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **A tap stops a BookOrbit cover download right away.** While the BookOrbit catalog
+  fetches the covers of "Recently added", a button press already interrupted the download,
+  but a touch did not on the EEGO A4 and the Metalio 4 Plus: their touch controllers raise
+  no signal the download could see, so the tap waited for the cover to finish. The
+  download now asks the touch controller directly (at most every 20 ms) and gives way.
 - **Taps during a redraw are no longer lost.** On the OPDS catalog and its settings, the
   light panel, option lists, sliders and the Library settings, a tap made while the screen
   was still being drawn used to do nothing, so you had to tap again. It is now kept and

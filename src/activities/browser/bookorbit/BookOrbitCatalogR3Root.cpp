@@ -175,7 +175,10 @@ bool BookOrbitCatalogBrowserActivity::coverFetchInterrupted() {
 #ifndef SIMULATOR
   coverInputSeen = InputWake::hasPendingEdge() || InputWake::hasPendingButtons();
 #endif
-  coverInputSeen = coverInputSeen || mappedInput.hasPendingActivity();
+  // The touch state only moves when the loop runs, and neither the A4's GSLX680 nor
+  // the 4 Plus's FT6336U raises an edge InputWake sees: ask the controller itself
+  // (n° 11), so a tap stops the download instead of waiting for the cover.
+  coverInputSeen = coverInputSeen || mappedInput.hasPendingActivity() || mappedInput.touchContactNow();
   return coverInputSeen;
 }
 

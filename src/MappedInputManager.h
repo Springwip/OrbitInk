@@ -193,6 +193,10 @@ class MappedInputManager {
   Button sliderDecreaseButton() const { return sliderIncreaseButton() == Button::Up ? Button::Down : Button::Up; }
   // Non-consuming: queued edges, held keys/fingers, or input in this frame.
   bool hasPendingActivity() const;
+  // Non-consuming: a finger on the panel right now, asked of the touch controller
+  // itself (device) because the input state only moves when the loop runs. For
+  // blocking optional work that must yield to a touch (beta.3 n° 11).
+  bool touchContactNow();
   bool wasAnyPressed() const;
   bool wasAnyReleased() const;
   unsigned long getHeldTime() const;

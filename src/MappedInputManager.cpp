@@ -1115,6 +1115,15 @@ bool MappedInputManager::isPhysicalPressed(const Button button) const {
   return mapButton(button, &HalGPIO::isPressed);
 }
 
+bool MappedInputManager::touchContactNow() {
+  if (!touchInputEnabled()) return false;
+#ifndef SIMULATOR
+  return gpio.touchContactNow();
+#else
+  return simulatorTouch.pressed;
+#endif
+}
+
 bool MappedInputManager::hasPendingActivity() const {
 #ifndef SIMULATOR
   if (gpio.hasPendingButtonInput()) return true;
