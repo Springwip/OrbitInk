@@ -34,6 +34,8 @@ The default simulator is `eego-a4-simulator`. Set `CROSSINK_SIM_ENV` to use anot
 
 [Docker Compose](docker-compose.yml) starts BookOrbit and its database on localhost. [The seeder](seed/seed.py) imports generated EPUBs and simulates another reader; [the harness](harness/run_scenarios.py) checks both the SD card and the server. Scenario code is in [harness/scenarios](harness/scenarios/).
 
+The `tls` scenarios put a local TLS front, with certificates made by `openssl` at run time, between the simulator and the test server. They check that a certificate for another address or from an unknown authority is refused before any request is sent, and that the same card then syncs through a trusted one. The simulator's HTTP client is curl, so these runs prove the app's handling of a refused certificate; the device's wolfSSL check is covered by the native `TlsTrustDeviceTest`.
+
 [device_kit.py](device_kit.py) prepares a heavier sync test for a real reader. Use a test account and card, not your main library. The simulator and physical firmware do not necessarily use the same TLS implementation.
 
 The [detailed test reference](https://github.com/Springwip/OrbitInk/blob/0ff18b60c19b5d8dc694f5247e804cfeb3e85d1d/test/integration/README.md) has the manual setup commands, CI troubleshooting, local Caddy setup and repeatability notes. Remember that `docker compose down -v` deletes the test database.

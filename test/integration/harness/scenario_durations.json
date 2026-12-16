@@ -6,6 +6,7 @@
  "bookmark_pull_same_chapter": 17,
  "bookmark_push": 9,
  "bookmark_recover_lost": 17,
+ "catalog_account_set_up_returns_to_listing": 35,
  "catalog_book_actions": 107,
  "catalog_collections_browse": 18,
  "catalog_deep_listing": 80,
@@ -34,7 +35,6 @@
  "catalog_smart_scopes_browse": 18,
  "catalog_sort_filter": 45,
  "catalog_without_account_opens_setup": 14,
- "catalog_account_set_up_returns_to_listing": 35,
  "highlight_delete_all_propagates": 18,
  "highlight_delete_guard": 18,
  "highlight_delete_propagates": 18,
@@ -76,5 +76,7 @@
  "sync_progress_reset_converges": 15,
  "sync_unopened_book_pulls_remote": 7,
  "sync_unopened_book_without_remote": 8,
+ "tls_refused_certificate_keeps_progress": 40,
+ "tls_trusted_certificate_without_extra_root_is_refused": 15,
  "web_move_keeps_book_state": 0
 }
