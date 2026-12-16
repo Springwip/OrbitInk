@@ -42,20 +42,27 @@ index 501206aa..26d66b58 100644
    // begin() seeds DTM1 white, but after a reflash/reset the glass holds the
    // previous UI, so a white-assumed diff leaves it ghosting through the first
 diff --git a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
-index 399ca54a..6153d422 100644
+index 399ca54a..e272518b 100644
 --- a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
 +++ b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
-@@ -117,7 +117,8 @@ int main(int argc, char** argv) {
+@@ -117,7 +117,15 @@ int main(int argc, char** argv) {
      assert(bus.commands.size() == commands && "identical UI frames must not reach the panel");
      bw[42] ^= 0x08;
      driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
 -    assert(bus.lut24 == bus.lut21 && bus.lut24[1] == 0x24 && bus.oldAtRefresh != bus.newAtRefresh);
 +    // OrbitInk (D1/D3): a menu change drives unchanged black again; only windows hold it.
 +    assert(bus.lut24 != bus.lut21 && bus.oldAtRefresh != bus.newAtRefresh);
++    // The next progress window holds unchanged black again after a UI paint.
++    bw[100 * 96 + 2] ^= 0x40;
++    driver.displayWindow(bus, bw.data(), nullptr, 16, 100, 8, 1, false);
++    assert(bus.lut24 == bus.lut21 && bus.lut24[1] == 0x24);
++    bw[42] ^= 0x08;
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.lut24 != bus.lut21);
    }
    driver.setBackgroundHint(false);
  
-@@ -472,7 +473,8 @@ int main(int argc, char** argv) {
+@@ -472,7 +480,8 @@ int main(int argc, char** argv) {
    {
      // Idle is POWER_OFF only, not deep sleep: registers and both RAM planes
      // survive, and each subsequent paint is still a differential FAST refresh.
