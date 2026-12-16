@@ -175,15 +175,22 @@ commits) des documents passés restent telles quelles.
 Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
 rédigées en anglais, comme le README et le dépôt.
 
-## 13. Séquence jusqu'à la version 1.0
+## 13. Séquence jusqu'à la version stable 0.1.0
 
-Fixée par le mainteneur le 13 décembre 2026 : finaliser la bêta.2 ; bêta.3 (après la
-publication de la bêta.2) avec la migration des données vers `/.orbitink/`, la sécurité
-TLS, les séries et la continuité de lecture, un thème OrbitInk unique, les tests absents
-de la CI et les retouches des essais physiques de la bêta.2 ; si les bêtas se passent bien, optimisation du
-code puis version finale 1.0 ; ensuite seulement, une phase d'intégration de ce que les
-autres projets suivis apportent de positif. Détail dans la
-[feuille de route](orbitink-next/feuille-de-route.md#12-cycle-suivant-après-la-préversion-bêta-a4-en-cours).
+Fixée par le mainteneur le 13 décembre 2026, puis complétée le 16 décembre 2026 :
+
+| Version | Contenu |
+| --- | --- |
+| bêta.3 | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
+| bêta.4 | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
+| bêta.5 | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
+| RC | Validation finale et audit indépendant ; `develop` gelée (section 5) |
+| `0.1.0` | Version stable sur `main`, après validation explicite du mainteneur |
+
+Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
+positif. Détail dans la
+[feuille de route](orbitink-next/feuille-de-route.md#12-cycle-suivant-après-la-préversion-bêta-a4-en-cours)
+et le [plan de la bêta.5](orbitink-next/beta5-plan.md).
 
 ## 14. Priorités
 

@@ -5,6 +5,11 @@
 > (last commit efdf9de) and moved here on 13 December 2026. It is a planning reference, not a record of
 > delivered work. Branch rules follow [development cycle](../cycle-de-developpement.md).
 
+> [!IMPORTANT]
+> Since 16 December 2026 the end of the 0.1.0 cycle is fixed: beta.4 brings the last features,
+> beta.5 is a feature-frozen audit and optimisation release, then release candidates and the
+> stable 0.1.0. See the [beta.5 plan](../orbitink-next/beta5-plan.md).
+
 Status: proposed direction, 2026-12-11. No feature below is claimed implemented merely because it is planned. This roadmap complements the ongoing OrbitInk Next programme and preserves its completed/in-progress work. Do not restart existing lots or overwrite the design branch.
 
 ## Parallel tracks
