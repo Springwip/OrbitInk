@@ -160,6 +160,70 @@ HALFILE_FAT_ORDER = """\
 """
 
 
+PANEL_SCREENSHOT = """\
+// OrbitInk: a screenshot is built from pixelBuf, cropped and turned as
+// presentIfNeeded() draws it, so it never depends on reading the GPU back.
+GfxRenderer::Orientation screenshotOrientation = GfxRenderer::Portrait;
+
+bool savePanelBmp(const std::string &path) {
+  const GfxRenderer::Orientation orientation = screenshotOrientation;
+  const int vw = SIMULATOR_VISIBLE_PANEL_WIDTH;
+  const int vh = SIMULATOR_VISIBLE_PANEL_HEIGHT;
+  const bool portrait = orientation == GfxRenderer::Portrait ||
+                        orientation == GfxRenderer::PortraitInverted;
+  const int scale = SIMULATOR_WINDOW_SCALE;
+  const int width = (portrait ? vh : vw) * scale;
+  const int height = (portrait ? vw : vh) * scale;
+  std::vector<uint32_t> pixels(static_cast<size_t>(width) * height);
+  for (int y = 0; y < height; y++) {
+    for (int x = 0; x < width; x++) {
+      const int ox = x / scale;
+      const int oy = y / scale;
+      int px = ox;
+      int py = oy;
+      switch (orientation) {
+      case GfxRenderer::Portrait: // drawn turned 90 degrees clockwise
+        px = oy;
+        py = vh - 1 - ox;
+        break;
+      case GfxRenderer::PortraitInverted: // drawn turned 90 degrees counter-clockwise
+        px = vw - 1 - oy;
+        py = ox;
+        break;
+      case GfxRenderer::LandscapeClockwise: // drawn turned 180 degrees
+        px = vw - 1 - ox;
+        py = vh - 1 - oy;
+        break;
+      default:
+        break;
+      }
+      pixels[static_cast<size_t>(y) * width + x] =
+          pixelBuf[(py + SIMULATOR_BEZEL_INSET) * HalDisplay::DISPLAY_WIDTH +
+                   px + SIMULATOR_BEZEL_INSET];
+    }
+  }
+  SDL_Surface *surface = SDL_CreateRGBSurfaceWithFormatFrom(
+      pixels.data(), width, height, 32, width * sizeof(uint32_t),
+      SDL_PIXELFORMAT_ARGB8888);
+  if (!surface) {
+    std::cerr << "[SIM] Cannot create screenshot surface: " << SDL_GetError()
+              << std::endl;
+    return false;
+  }
+  const bool saved = SDL_SaveBMP(surface, path.c_str()) == 0;
+  if (!saved) {
+    std::cerr << "[SIM] Cannot save screenshot " << path << ": "
+              << SDL_GetError() << std::endl;
+  } else {
+    std::cerr << "[SIM] Saved screenshot: " << path << std::endl;
+  }
+  SDL_FreeSurface(surface);
+  return saved;
+}
+
+"""
+
+
 def patch(path: Path, marker: str | tuple[str, ...], transform) -> bool:
     """Apply ``transform`` unless ``marker`` is already present. True = changed.
 
@@ -438,6 +502,19 @@ def patch_env(env: str) -> None:
             "  uint16_t getBatteryPercentage() const;\n",
             "  uint16_t getBatteryPercentage() const;\n  bool batteryPercentageKnown() const { return true; }\n", 1)):
         changed.append("HalPowerManager::batteryPercentageKnown")
+
+    # 12. Screenshots from the panel pixels, not from the SDL renderer (beta.3 DC-CI). On CI
+    #     runners SDL_RenderReadPixels returned an all-black window under both the offscreen
+    #     driver and Xvfb, so every capture (gallery, drop cap test) was black. The panel
+    #     buffer is cropped and turned exactly as presentIfNeeded() draws it.
+    if patch(src / "HalDisplay.cpp", "savePanelBmp", lambda t: replace_all(t, (
+            ("void captureDueScreenshots() {", PANEL_SCREENSHOT + "void captureDueScreenshots() {"),
+            ("    event.handled = true;\n    saveRendererBmp(event.path);",
+             "    event.handled = true;\n    savePanelBmp(event.path);"),
+            ("  if (screenshotDue) {\n    captureDueScreenshots();",
+             "  if (screenshotDue) {\n    screenshotOrientation = orientation;\n    captureDueScreenshots();"),
+    ))):
+        changed.append("screenshots from the panel pixels")
 
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")

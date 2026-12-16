@@ -318,13 +318,12 @@ jobs:
       - name: Install SDL2, OpenSSL and wolfSSL
         # Since CrossInk v2.0.0 the simulator links wolfSSL and OpenSSL through
         # pkg-config (simulator-base in platformio.ini).
-        # xvfb: the drop cap test reads the simulator window back through Xvfb.
         run: |
           # The runner image's Microsoft package source is not used here, and its
           # outages (403) fail apt-get update for every job: leave it out.
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
           sudo apt-get update
-          sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config xvfb
+          sudo apt-get install -y libsdl2-dev libssl-dev libwolfssl-dev pkg-config
 
       - name: Apply the simulator cold-build overrides
         # The fetched simulator package needs an include-path fix (see the

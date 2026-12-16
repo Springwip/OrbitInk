@@ -296,6 +296,8 @@ def to_png(bmp: Path, png: Path) -> None:
 
     image = Image.open(bmp).convert("L")
     assert image.width < image.height, f"{bmp.name} is not a portrait capture: {image.size}"
+    low, high = image.getextrema()
+    assert low != high, f"{bmp.name} is one flat shade ({low}): the window was not read back"
     image.save(png, optimize=True)
 
 

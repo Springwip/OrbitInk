@@ -91,14 +91,21 @@ def prepare_sd(sd: Path, shot: Shot) -> None:
         (crosspoint / "state.json").write_text(json.dumps(shot.state))
 
 
-def to_png(bmp: Path, png: Path) -> None:
+def to_png(bmp: Path, png: Path) -> bool:
+    """False when the capture is one flat shade: the window was not read back."""
     try:
         from PIL import Image
     except ImportError:  # keep the BMP rather than fail the whole gallery
         shutil.move(bmp, png.with_suffix(".bmp"))
-        return
-    Image.open(bmp).convert("L").save(png, optimize=True)
+        return True
+    image = Image.open(bmp).convert("L")
+    image.save(png, optimize=True)
     bmp.unlink()
+    low, high = image.getextrema()
+    if low == high:
+        sys.stderr.write(f"[{png.stem}] the capture is one flat shade ({low})\n")
+        return False
+    return True
 
 
 def run_shot(program: Path, shot: Shot, out: Path, timeout_s: int) -> bool:
@@ -121,8 +128,7 @@ def run_shot(program: Path, shot: Shot, out: Path, timeout_s: int) -> bool:
             sys.stderr.write(f"[{shot.name}] no screenshot (exit {result.returncode})\n")
             sys.stderr.write(result.stdout.decode(errors="replace")[-2000:])
             return False
-        to_png(bmp, out / f"{shot.name}.png")
-        return True
+        return to_png(bmp, out / f"{shot.name}.png")
 
 
 def main() -> int:

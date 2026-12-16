@@ -17,7 +17,6 @@ from pathlib import Path
 import argparse
 import json
 import os
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -81,13 +80,11 @@ with tempfile.TemporaryDirectory() as tmp:
     env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'9000:{shot}',
            'CROSSPOINT_SIM_INPUT_SCRIPT': '10500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
            'CROSSINK_SIM_FROZEN_UTC': '1765870000'}
-    command = [str(program)]
-    # Like scripts/simulator_gallery.py: on a CI runner without a display, SDL's offscreen
-    # driver reads the window back all black, so the capture goes through Xvfb when it exists.
-    if sys.platform.startswith('linux') and not os.environ.get('DISPLAY') and shutil.which('xvfb-run'):
-        command = ['xvfb-run', '-a', '-s', '-screen 0 2000x2000x24', *command]
-    elif not os.environ.get('DISPLAY'):
+    # The simulator builds its screenshots from the panel pixels (patch_simulator_package.py
+    # step 12), so no display is needed.
+    if not os.environ.get('DISPLAY'):
         env['SDL_VIDEODRIVER'] = 'offscreen'
+    command = [str(program)]
     run = subprocess.run(command, cwd=tmp, env=env, capture_output=True, timeout=120)
     def fail(message: str) -> None:
         print(run.stdout.decode(errors='replace')[-3000:])
