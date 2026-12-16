@@ -934,7 +934,7 @@ void TxtReaderActivity::renderStatusBar() const {
   ReaderStatusBarContent content;
   if (SETTINGS.readerStatusBar(ReaderStatusBarPosition::Top).contains(ReaderStatusBarItem::Battery) ||
       SETTINGS.readerStatusBar(ReaderStatusBarPosition::Bottom).contains(ReaderStatusBarItem::Battery)) {
-    content.batteryPercentage = powerManager.getBatteryPercentage();
+    content.batteryPercentage = BaseTheme::readerBatteryPercentage();
   }
   content.bookProgress = progress;
   content.chapterPage = currentPage + 1;

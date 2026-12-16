@@ -345,6 +345,11 @@ class BaseTheme {
                         int fontId = SMALL_FONT_ID) const;  // Right aligned (UI headers)
   virtual void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
                                bool foregroundBlack = true) const;
+  // Battery levels above 100 mean "unknown" (a silent fuel gauge): drawn as "-" and an empty
+  // outline. readerBatteryPercentage() is the live level, or UNKNOWN_BATTERY_PERCENT.
+  static constexpr uint16_t UNKNOWN_BATTERY_PERCENT = 0xFFFF;
+  static void formatBatteryPercent(char* out, size_t size, uint16_t percentage);
+  static uint16_t readerBatteryPercentage();
   // Button hint labels use three states: non-empty labels draw an active hint,
   // an empty string clears an inactive slot, and nullptr preserves the existing
   // background without drawing or registering a target.

@@ -29,6 +29,7 @@ class HalPowerManager {
                                           // path only — I2C/X3 path stores 0-100 directly)
   mutable unsigned long _batteryLastPollMs = 0;  // Timestamp of last battery read in milliseconds
   mutable bool _batteryPollStarted = false;      // Zero percent and millis() == 0 are valid samples.
+  mutable bool _batteryKnown = false;            // A read has succeeded: the cached percent is a real sample.
 
   uint32_t lockCount = 0;                 // Overlapping jobs keep full speed until the last lock ends.
   SemaphoreHandle_t modeMutex = nullptr;  // Protect access to lockCount and CPU mode
@@ -58,8 +59,14 @@ class HalPowerManager {
   void startDeepSleep(HalGPIO& gpio, bool keepPowerLatched = false) const;
   using ChargerStatus = BatteryMonitor::Status;
 
-  // Get battery percentage (range 0-100)
+  // Get battery percentage (range 0-100). 0 until a read succeeds: ask batteryPercentageKnown().
   uint16_t getBatteryPercentage() const;
+  // False while no battery read has succeeded, for example an EEGO A4 whose gauge stays silent
+  // and that has no ADC fallback (SDK-1-b): the percent is then unknown, not 0 %.
+  bool batteryPercentageKnown() const {
+    getBatteryPercentage();
+    return _batteryKnown;
+  }
 
 #if CROSSINK_BATTERY_DIAG_LOG
   // Raw battery telemetry for the diagnostic log, kept behind the flag so

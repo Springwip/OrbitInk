@@ -187,6 +187,7 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
       return _batteryCachedPercent;
     }
     _batteryCachedPercent = percent;
+    _batteryKnown = true;
     return _batteryCachedPercent;
   }
 
@@ -198,6 +199,7 @@ uint16_t HalPowerManager::getBatteryPercentage() const {
     _batteryCachedPercent = (_batteryCachedPercent * 9 + percent * 10) / 10;
   }
   _batteryPollStarted = true;
+  _batteryKnown = true;
   return _batteryCachedPercent / 10;
 }
 

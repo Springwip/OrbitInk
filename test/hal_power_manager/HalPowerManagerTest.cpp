@@ -154,3 +154,31 @@ TEST_F(HalPowerManagerTest, FailedFrequencyChangeCanBeRetried) {
   powerManager.setPowerSaving(true);
   EXPECT_EQ(power_test::frequency, HalPowerManager::LOW_POWER_FREQ);
 }
+
+// SDK-1-b: a gauge that never answers (an EEGO A4 with a silent CW2015 and no ADC fallback)
+// leaves the level unknown, not 0 %, until a read succeeds; a later failure keeps it known.
+TEST_F(HalPowerManagerTest, ASilentGaugeLeavesTheLevelUnknown) {
+  BoardConfig::ACTIVE.batteryGauge.gaugeAddr = 0x62;
+  HalPowerManager manager;
+  power_test::gaugeFails = true;
+  EXPECT_FALSE(manager.batteryPercentageKnown());
+  EXPECT_EQ(manager.getBatteryPercentage(), 0);
+  power_test::now += 30001;
+  EXPECT_FALSE(manager.batteryPercentageKnown());
+  power_test::gaugeFails = false;
+  power_test::now += 30001;
+  EXPECT_TRUE(manager.batteryPercentageKnown());
+  EXPECT_EQ(manager.getBatteryPercentage(), 80);
+  power_test::gaugeFails = true;
+  power_test::now += 30001;
+  EXPECT_TRUE(manager.batteryPercentageKnown());
+  EXPECT_EQ(manager.getBatteryPercentage(), 80);
+}
+
+TEST_F(HalPowerManagerTest, AnAdcReadingIsAlwaysKnown) {
+  BoardConfig::ACTIVE.batteryGauge.gaugeAddr = 0;
+  HalPowerManager manager;
+  power_test::percentage = 0;
+  EXPECT_TRUE(manager.batteryPercentageKnown());
+  EXPECT_EQ(manager.getBatteryPercentage(), 0);
+}

@@ -9534,7 +9534,7 @@ void EpubReaderActivity::renderStatusBar() const {
   char bookTime[24] = {};
   char chapterTime[24] = {};
   ReaderStatusBarContent content;
-  if (uses(ReaderStatusBarItem::Battery)) content.batteryPercentage = powerManager.getBatteryPercentage();
+  if (uses(ReaderStatusBarItem::Battery)) content.batteryPercentage = BaseTheme::readerBatteryPercentage();
   content.bookProgress = bookProgress;
   content.chapterProgress = chapterProgress * 100.0f;
   content.chapterPage = currentPage;

@@ -207,7 +207,8 @@ void drawStatusBand(const GfxRenderer& renderer) {
     drawText(renderer, textFont, Rect{leftX, textTop, r3Span(24, 130), kStatusTextHeight}, baseline, text, Align::Start,
              EpdFontFamily::BOLD);
   }
-  const uint16_t percent = powerManager.getBatteryPercentage();
+  // Unknown (a silent gauge) draws as a dash, never 0 %.
+  const uint16_t percent = powerManager.batteryPercentageKnown() ? powerManager.getBatteryPercentage() : 0xFFFF;
   if (percent <= 100) {
     snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
   } else {

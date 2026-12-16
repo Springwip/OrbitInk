@@ -1699,7 +1699,8 @@ bool ActivityManager::prepareSleepPlugins(bool quickResume, bool fromReaderOrHom
   if (currentActivity) currentActivity->prepareForSleep();
   const std::string book = getCurrentBookPath();
   pluginevents::queueSleep(book.c_str(), getScreenshotInfo().progressPercent);
-  if (powerManager.getBatteryPercentage() < 20) return false;
+  // An unknown level (a silent gauge) reads 0: it does not skip the sleep plugins.
+  if (powerManager.batteryPercentageKnown() && powerManager.getBatteryPercentage() < 20) return false;
 
   // Built-in screens don't need downloaded artwork. Book pages and Home have
   // no active network session that reader exit would disconnect.

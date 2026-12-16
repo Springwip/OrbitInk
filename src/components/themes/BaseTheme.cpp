@@ -68,9 +68,24 @@ void BaseTheme::drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX,
   renderer.drawLine(boltX + 1, boltY + 7, boltX + 2, boltY + 7, foregroundBlack);
 }
 
+// "57%", or "-" for an unknown level (above 100, see readerBatteryPercentage()).
+void BaseTheme::formatBatteryPercent(char* out, const size_t size, const uint16_t percentage) {
+  if (percentage > 100) {
+    snprintf(out, size, "-");
+  } else {
+    snprintf(out, size, "%u%%", static_cast<unsigned>(percentage));
+  }
+}
+
+uint16_t BaseTheme::readerBatteryPercentage() {
+  // A silent fuel gauge (SDK-1-b) is unknown, never 0 %.
+  return powerManager.batteryPercentageKnown() ? powerManager.getBatteryPercentage() : UNKNOWN_BATTERY_PERCENT;
+}
+
 void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
                                 const bool foregroundBlack) const {
   const bool charging = gpio.isUsbConnected();
+  if (percentage > 100) percentage = 0;  // unknown level: outline only
 
   if (charging) {
     // Solid fill when charging so lightning bolt is visible.
@@ -97,9 +112,9 @@ void BaseTheme::drawBatteryLeft(const GfxRenderer& renderer, Rect rect, const ui
   const int y = rect.y + 5 + (renderer.getLineHeight(fontId) - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
 
   if (showPercentage) {
-    const auto percentageText = std::to_string(percentage) + "%";
-    renderer.drawText(fontId, rect.x + batteryPercentSpacing + rect.width, rect.y, percentageText.c_str(),
-                      foregroundBlack);
+    char percentageText[8];
+    formatBatteryPercent(percentageText, sizeof(percentageText), percentage);
+    renderer.drawText(fontId, rect.x + batteryPercentSpacing + rect.width, rect.y, percentageText, foregroundBlack);
   }
 
   const Rect iconRect{rect.x, y, rect.width, rect.height};
@@ -114,10 +129,10 @@ void BaseTheme::drawBatteryRight(const GfxRenderer& renderer, Rect rect, const u
   const int y = rect.y + 5 + (renderer.getLineHeight(fontId) - renderer.getLineHeight(SMALL_FONT_ID)) / 2;
 
   if (showPercentage) {
-    const auto percentageText = std::to_string(percentage) + "%";
-    const int textWidth = renderer.getTextWidth(fontId, percentageText.c_str());
-    renderer.drawText(fontId, rect.x - textWidth - batteryPercentSpacing, rect.y, percentageText.c_str(),
-                      foregroundBlack);
+    char percentageText[8];
+    formatBatteryPercent(percentageText, sizeof(percentageText), percentage);
+    const int textWidth = renderer.getTextWidth(fontId, percentageText);
+    renderer.drawText(fontId, rect.x - textWidth - batteryPercentSpacing, rect.y, percentageText, foregroundBlack);
   }
 
   const Rect iconRect{rect.x, y, rect.width, rect.height};
@@ -927,9 +942,8 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
   const bool batteryPercent = config.batteryStyle != ReaderStatusBarBatteryStyle::IconOnly;
   // Measure and draw the same value even when the battery poll interval expires mid-render.
   const uint16_t batteryPercentage =
-      content.batteryPercentage >= 0
-          ? static_cast<uint16_t>(content.batteryPercentage)
-          : (config.contains(ReaderStatusBarItem::Battery) ? powerManager.getBatteryPercentage() : 0);
+      content.batteryPercentage >= 0 ? static_cast<uint16_t>(content.batteryPercentage)
+                                     : (config.contains(ReaderStatusBarItem::Battery) ? readerBatteryPercentage() : 0);
   const auto itemText = [&](const ReaderStatusBarItem item, char* scratch, const size_t len) -> const char* {
     switch (item) {
       case ReaderStatusBarItem::Date:
@@ -940,7 +954,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
                                                                                                              : nullptr;
       case ReaderStatusBarItem::Battery:
         // Icon styles are drawn separately; percentage-only renders as plain text.
-        snprintf(scratch, len, "%u%%", static_cast<unsigned>(batteryPercentage));
+        formatBatteryPercent(scratch, len, batteryPercentage);
         return scratch;
       case ReaderStatusBarItem::TimeLeftBook:
         return content.timeLeftBook;
@@ -979,7 +993,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
       int width = metrics.batteryWidth;
       if (batteryPercent) {
         char percent[8];
-        snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(batteryPercentage));
+        formatBatteryPercent(percent, sizeof(percent), batteryPercentage);
         width += batteryPercentSpacing + renderer.getTextWidth(fontId, percent);
       }
       return width;
@@ -993,7 +1007,7 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     if (item == ReaderStatusBarItem::Battery && batteryIcon) {
       if (allowedWidth < metrics.batteryWidth) return;
       char percent[8];
-      snprintf(percent, sizeof(percent), "%u%%", static_cast<unsigned>(batteryPercentage));
+      formatBatteryPercent(percent, sizeof(percent), batteryPercentage);
       const bool showPercent = batteryPercent && allowedWidth >= metrics.batteryWidth + batteryPercentSpacing +
                                                                      renderer.getTextWidth(fontId, percent);
       if (top && alignRight) {

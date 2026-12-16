@@ -412,6 +412,36 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("FAT-like directory order")
 
+    # 10. mkdir like SdFat (beta.3 n° 13, SIM-1): the last component is created with
+    #     O_CREAT|O_EXCL, so mkdir on an existing folder FAILS on the card; parents are only
+    #     created with pFlag. ensureDirectoryExists keeps accepting an existing folder, as the
+    #     SDK's SDCardManager does.
+    if patch(src / "HalStorage.cpp", "SdFat-like mkdir", lambda t: replace_all(t, (
+            ("bool HalStorage::mkdir(const char *path, const bool /*pFlag*/) {",
+             "bool HalStorage::mkdir(const char *path, const bool pFlag) { // SdFat-like mkdir"),
+            ("  // Create all intermediate directories (mkdir -p semantics).\n"
+             "  for (size_t i = 1; i < full.size(); ++i) {\n"
+             "    if (full[i] == '/') {\n",
+             "  // Intermediate directories only with pFlag; the last one must be new (O_EXCL).\n"
+             "  for (size_t i = 1; pFlag && i < full.size(); ++i) {\n"
+             "    if (full[i] == '/') {\n"),
+            ("  return ::mkdir(full.c_str(), 0777) == 0 || errno == EEXIST;\n}",
+             "  return ::mkdir(full.c_str(), 0777) == 0;\n}"),
+            ("bool HalStorage::ensureDirectoryExists(const char *path) { return mkdir(path); }",
+             "bool HalStorage::ensureDirectoryExists(const char *path) {\n"
+             "  struct stat st;\n"
+             "  const std::string full = resolveStoragePath(path);\n"
+             "  if (!full.empty() && stat(full.c_str(), &st) == 0) return S_ISDIR(st.st_mode);\n"
+             "  return mkdir(path);\n}"),
+    ))):
+        changed.append("SdFat-like mkdir")
+
+    # 11. HalPowerManager::batteryPercentageKnown (SDK-1-b): the host battery is always read.
+    if patch(src / "HalPowerManager.h", "batteryPercentageKnown", lambda t: t.replace(
+            "  uint16_t getBatteryPercentage() const;\n",
+            "  uint16_t getBatteryPercentage() const;\n  bool batteryPercentageKnown() const { return true; }\n", 1)):
+        changed.append("HalPowerManager::batteryPercentageKnown")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:
