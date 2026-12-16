@@ -32,7 +32,9 @@ services:
       retries: 30
 
   postgres:
-    image: pgvector/pgvector:pg18
+    # Google's Docker Hub mirror: CI runners pull anonymously, and Docker Hub refused that pull
+    # on 16/12 ("authentication required"). Same image; DB_IMAGE overrides it.
+    image: ${DB_IMAGE:-mirror.gcr.io/pgvector/pgvector:pg18}
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
