@@ -87,8 +87,8 @@ Work in progress on `develop`.
 
 - **Unknown battery level.** On an EEGO A4 whose SD card is powered by GPIO6, the battery
   has no voltage reading to fall back on when the gauge stays silent. The level is then
-  shown as a dash instead of 0 % (status band and reader status bar), and it no longer stops
-  the BookOrbit sync before sleep or the sleep plugins.
+  shown as a dash instead of 0 % (status band, reader status bar and Diagnostics), and it no
+  longer stops the BookOrbit sync before sleep or the sleep plugins.
 - **EEGO A4 display (FreeInk SDK f588436, the version CrossPoint 2.1 uses).** Display waits
   are bounded on units whose busy line never answers (this was a local patch in beta.2);
   the saved VCOM measurements survive a power cut during their update. At start, the reader

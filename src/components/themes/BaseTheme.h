@@ -346,8 +346,8 @@ class BaseTheme {
   virtual void fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,
                                bool foregroundBlack = true) const;
   // Battery levels above 100 mean "unknown" (a silent fuel gauge): drawn as "-" and an empty
-  // outline. readerBatteryPercentage() is the live level, or UNKNOWN_BATTERY_PERCENT.
-  static constexpr uint16_t UNKNOWN_BATTERY_PERCENT = 0xFFFF;
+  // outline. readerBatteryPercentage() is the live level, or unknown.
+  // (battery_level::UNKNOWN, src/util/BatteryLevel.h)
   static void formatBatteryPercent(char* out, size_t size, uint16_t percentage);
   static uint16_t readerBatteryPercentage();
   // Button hint labels use three states: non-empty labels draw an active hint,

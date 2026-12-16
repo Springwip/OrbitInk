@@ -62,6 +62,7 @@
 #include "settings/OpdsServerListActivity.h"
 #include "settings/ReleaseNotesActivity.h"
 #include "settings/SettingsActivity.h"
+#include "util/BatteryLevel.h"
 #include "util/FrontlightPanelActivity.h"
 #include "util/FullScreenMessageActivity.h"
 #include "util/PluginEvents.h"
@@ -1700,7 +1701,8 @@ bool ActivityManager::prepareSleepPlugins(bool quickResume, bool fromReaderOrHom
   const std::string book = getCurrentBookPath();
   pluginevents::queueSleep(book.c_str(), getScreenshotInfo().progressPercent);
   // An unknown level (a silent gauge) reads 0: it does not skip the sleep plugins.
-  if (powerManager.batteryPercentageKnown() && powerManager.getBatteryPercentage() < 20) return false;
+  if (!battery_level::sleepPluginsAllowed(powerManager.batteryPercentageKnown(), powerManager.getBatteryPercentage()))
+    return false;
 
   // Built-in screens don't need downloaded artwork. Book pages and Home have
   // no active network session that reader exit would disconnect.

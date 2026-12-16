@@ -393,8 +393,9 @@ void capture(Snapshot& out) {
     out.charging = battery.charging;
   }
 #else
-  out.batteryKnown = true;
-  out.batteryPercent = powerManager.getBatteryPercentage();
+  // A silent gauge (SDK-1-b) is unknown, not 0 % (DIAG-b).
+  out.batteryKnown = powerManager.batteryPercentageKnown();
+  out.batteryPercent = out.batteryKnown ? powerManager.getBatteryPercentage() : 0;
 #endif
   out.bookOrbitConfigured = BOOKORBIT_STORE.hasCredentials();
   if (out.hardware.sdReady) {

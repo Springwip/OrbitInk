@@ -31,6 +31,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "fontIds.h"
+#include "util/BatteryLevel.h"
 #include "util/BookPercentDisplay.h"
 
 // Internal constants
@@ -70,16 +71,13 @@ void BaseTheme::drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX,
 
 // "57%", or "-" for an unknown level (above 100, see readerBatteryPercentage()).
 void BaseTheme::formatBatteryPercent(char* out, const size_t size, const uint16_t percentage) {
-  if (percentage > 100) {
-    snprintf(out, size, "-");
-  } else {
-    snprintf(out, size, "%u%%", static_cast<unsigned>(percentage));
-  }
+  battery_level::format(out, size, percentage);
 }
 
 uint16_t BaseTheme::readerBatteryPercentage() {
   // A silent fuel gauge (SDK-1-b) is unknown, never 0 %.
-  return powerManager.batteryPercentageKnown() ? powerManager.getBatteryPercentage() : UNKNOWN_BATTERY_PERCENT;
+  const bool known = powerManager.batteryPercentageKnown();
+  return battery_level::shown(known, known ? powerManager.getBatteryPercentage() : 0);
 }
 
 void BaseTheme::fillBatteryIcon(const GfxRenderer& renderer, Rect rect, uint16_t percentage,

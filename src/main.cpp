@@ -37,6 +37,7 @@
 #include "AppCapabilities.h"
 #include "platform/metalio/WifiPolicy.h"
 #include "sync/ProgressBookIterator.h"
+#include "util/BatteryLevel.h"
 #include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
 #include "util/PluginEvents.h"
@@ -1517,11 +1518,16 @@ static bool shouldSyncBookOrbitBeforeSleep() {
   const uint16_t battery = powerManager.getBatteryPercentage();
   // An unknown level (a silent gauge, SDK-1-b) does not stop the sync: it reads 0 until a
   // read succeeds, which is not an empty battery.
-  if (!powerManager.batteryPercentageKnown()) {
-    LOG_INF("SLP", "Battery level unknown: BookOrbit sync before this sleep anyway");
-  } else if (battery < SLEEP_SYNC_MIN_BATTERY_PERCENT && !gpio.isUsbConnected()) {
-    LOG_INF("SLP", "Battery at %u%%: no BookOrbit sync before this sleep", static_cast<unsigned>(battery));
-    return false;
+  switch (battery_level::sleepSync(powerManager.batteryPercentageKnown(), battery, gpio.isUsbConnected(),
+                                   SLEEP_SYNC_MIN_BATTERY_PERCENT)) {
+    case battery_level::SleepSync::SyncUnknownLevel:
+      LOG_INF("SLP", "Battery level unknown: BookOrbit sync before this sleep anyway");
+      return true;
+    case battery_level::SleepSync::TooLow:
+      LOG_INF("SLP", "Battery at %u%%: no BookOrbit sync before this sleep", static_cast<unsigned>(battery));
+      return false;
+    case battery_level::SleepSync::Sync:
+      return true;
   }
   return true;
 }

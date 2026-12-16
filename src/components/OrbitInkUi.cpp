@@ -19,6 +19,7 @@
 #include "fontIds.h"
 #include "images/LogoR3.h"
 #include "network/WifiUtils.h"
+#include "util/BatteryLevel.h"
 
 namespace OrbitInkUi {
 using namespace OrbitInkTokens;
@@ -208,7 +209,8 @@ void drawStatusBand(const GfxRenderer& renderer) {
              EpdFontFamily::BOLD);
   }
   // Unknown (a silent gauge) draws as a dash, never 0 %.
-  const uint16_t percent = powerManager.batteryPercentageKnown() ? powerManager.getBatteryPercentage() : 0xFFFF;
+  const bool batteryKnown = powerManager.batteryPercentageKnown();
+  const uint16_t percent = battery_level::shown(batteryKnown, batteryKnown ? powerManager.getBatteryPercentage() : 0);
   if (percent <= 100) {
     snprintf(text, sizeof(text), "%u%%", static_cast<unsigned>(percent));
   } else {
