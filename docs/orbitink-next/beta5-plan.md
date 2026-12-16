@@ -61,10 +61,12 @@ counts, Wi-Fi on-time, lowest free memory and task stack margins, automated slee
 cycles, screenshot and pagination comparison between two commits, sanitizer and fuzzing
 runs, and forced allocation failures in native tests.
 
-On the device itself, the plan relies on slow-motion video for end-to-end latency, a
-logging USB power meter for relative current, the battery gauge over several days, and
-reference microSD cards. The A4 will not be opened, so its deep-sleep current stays *not
-measured*; sleep drain is followed with the battery gauge over several days instead.
+On the device itself, the plan relies on slow-motion video for end-to-end latency and on
+reference microSD cards. There is no external power measurement: the A4 will not be opened
+and no power meter will be used, so current in mA or µA stays *not measured*. Power is
+followed with the battery gauge over several days and with firmware activity counters
+(Wi-Fi time, refreshes, CPU time per frequency, wake-ups, SD accesses). A battery-life gain
+is only claimed when the gauge shows it in identical conditions.
 
 Baseline measurements, each with at least twelve runs and reported as median, minimum and
 maximum:
