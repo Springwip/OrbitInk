@@ -1,0 +1,67 @@
+OrbitInk 0.3.0, A4 physical report D1/D3: menu and screen changes drive unchanged black
+again (as before freeink-sdk cdc110f); only a progress window keeps holding it. With the hold
+on every UI fast refresh, ghosts of earlier screens built up across menus and the boot logo
+stayed printed through Home's dark card. Identical UI frames are still skipped.
+
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+index 0423a620..0034b6b6 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+@@ -320,7 +320,9 @@ void Uc8279cA4Driver::displayWindow(EpdBus& bus, const uint8_t* fb, const uint8_
+                                    uint16_t, bool) {
+   // The retained OLD plane selects transitions across the frame. Unchanged pixels hold.
+   _overlayPass = true;
++  _windowPaint = true;
+   displayBw(bus, fb, RefreshMode::Fast, true);
++  _windowPaint = false;
+   clearIdleHook();
+ }
+ 
+@@ -352,7 +354,7 @@ void Uc8279cA4Driver::displayBw(EpdBus& bus, const uint8_t* fb, const RefreshMod
+   bus.cmdData(CMD_VCOM_DATA_INTERVAL, &interval, 1);
+   if (fast) {
+     // Stock's production fast (DU) waveform.
+-    loadFastLut(bus, pageAfterUi, holdBlack && !_redriveAfterGray && !afterGray3);
++    loadFastLut(bus, pageAfterUi, holdBlack && _windowPaint && !_redriveAfterGray && !afterGray3);
+   } else {
+     // HALF is CrossPoint's periodic ghost-cleanup cadence on this target.
+     // Treat it as a complete refresh.
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+index 501206aa..26d66b58 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+@@ -107,6 +107,10 @@ class Uc8279cA4Driver : public PanelDriver {
+   bool _fullTone = false;       // overlay pages keep both gray levels
+   bool _darkBackground = false;  // the facade renders inverted frames
+   bool _uiShown = false;        // a B/W paint that was not a book page is on the panel
++  // OrbitInk (0.3.0 A4 report D1/D3): only a progress window holds unchanged black. A
++  // menu or screen change drives it again, as before cdc110f, or held black left the
++  // previous screen's ghosts building up across menus with no cleanup refresh.
++  bool _windowPaint = false;
+   bool _redriveAfterGray = false;  // re-drive all target pixels after AA, using the requested waveform
+   // begin() seeds DTM1 white, but after a reflash/reset the glass holds the
+   // previous UI, so a white-assumed diff leaves it ghosting through the first
+diff --git a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+index 399ca54a..6153d422 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+@@ -117,7 +117,8 @@ int main(int argc, char** argv) {
+     assert(bus.commands.size() == commands && "identical UI frames must not reach the panel");
+     bw[42] ^= 0x08;
+     driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
+-    assert(bus.lut24 == bus.lut21 && bus.lut24[1] == 0x24 && bus.oldAtRefresh != bus.newAtRefresh);
++    // OrbitInk (D1/D3): a menu change drives unchanged black again; only windows hold it.
++    assert(bus.lut24 != bus.lut21 && bus.oldAtRefresh != bus.newAtRefresh);
+   }
+   driver.setBackgroundHint(false);
+ 
+@@ -472,7 +473,8 @@ int main(int argc, char** argv) {
+   {
+     // Idle is POWER_OFF only, not deep sleep: registers and both RAM planes
+     // survive, and each subsequent paint is still a differential FAST refresh.
+-    assert(bus.lut24.size() == 49 && bus.lut24 == bus.lut21 && "UI must hold unchanged pixels");
++    // OrbitInk (D1/D3): a UI paint drives unchanged black again (only windows hold it).
++    assert(bus.lut24.size() == 49 && bus.lut24 != bus.lut21 && "UI must drive unchanged black");
+     for (int turn = 0; turn < 3; ++turn) {
+       const auto shown = bus.oldPlane, newPlane = bus.newPlane;
+       const auto offs = bus.powerOffs, ons = bus.powerOns, sleeps = bus.deepSleeps;

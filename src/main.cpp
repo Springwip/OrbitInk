@@ -2215,7 +2215,10 @@ void setup() {
              mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
     // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity
     // crashed (indicated by readerActivityLoadCount > 0)
-    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::FAST_REFRESH);
+    // After the boot logo, Home's first paint is a clean refresh: a fast one left the logo's
+    // grays printed through the dark reading card (0.3.0 A4 report D3).
+    activityManager.goHome(HomeMenuItem::NONE,
+                           resume == BootResume::Splash ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
   } else {
     // Clear app state to avoid getting into a boot loop if the epub doesn't load
     const auto path = APP_STATE.openEpubPath;

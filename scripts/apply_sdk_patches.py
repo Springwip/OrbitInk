@@ -9,8 +9,10 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   100 kHz, board bring-up retried, frontlight ceiling), and a second touch detection when
   the controller did not answer at boot (0004).
 
-The EEGO A4 takes none since the pin reached freeink-sdk f588436 (beta.3), which carries
-the bounded display BUSY waits that patch 0003 backported (do not reuse that number).
+- eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk
+  cdc110f; only progress windows hold it (0005, 0.3.0 physical report D1/D3). The pin
+  f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
+  that number).
 
 Each patch is applied once and skipped when it is already there. That check reverses each
 patch alone, so two patches must never change the same lines: extend the older patch
