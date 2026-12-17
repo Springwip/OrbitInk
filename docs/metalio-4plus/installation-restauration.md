@@ -74,6 +74,10 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    d'écriture laisse ainsi l'ancienne table, cohérente avec la sauvegarde, au lieu d'une table qui pointe vers une
    application absente (méthode reprise de CrossMux, projet sous licence MIT).
    Les mises à jour suivantes passeront par Réglages > Système > Mise à jour depuis la carte SD.
+   **Exception : une nouvelle table de partitions impose toujours une installation complète par câble**, comme
+   ci-dessus. Une mise à jour par la carte SD ou par le Wi-Fi n'écrit que l'application : elle ne change jamais la
+   table, et une application prévue pour une autre table peut ne pas démarrer (constats de CrossPink et CrossMux).
+   Les notes de version disent quand c'est le cas.
 3. Si un VCOM calibré a été relevé, compilez avec cette valeur plutôt que d'utiliser l'artefact de la CI :
 
    ```sh

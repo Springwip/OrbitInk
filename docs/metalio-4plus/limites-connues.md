@@ -48,6 +48,9 @@
 - **Tactile absent au démarrage** : si le contrôleur ne répond pas sur le bus I²C, le démarrage le cherche une
   seconde fois, puis affiche « Écran tactile non détecté » ; les boutons restent utilisables jusqu'au redémarrage
   suivant. La détection réelle du FT6336U (patch SDK 0004) n'a jamais tourné sur l'appareil.
+- **Deux doigts côte à côte = un seul toucher** : le FT6336U confond deux doigts très proches et les rapporte comme
+  un toucher unique (constat de CrossPink et CrossMux, projet sous licence MIT). OrbitInk n'utilise aucun geste à
+  deux doigts ; un pincement ou deux tapes simultanées ne sont donc pas à attendre de la 4 Plus.
 
 ## Interface
 

@@ -64,6 +64,7 @@ les deux premiers en logiciel ; seul l'appareil dit si le matériel est sain.
 | Wi-Fi (b/g/n, 15 dBm, économie modem coupée) | journal `Metalio 4 Plus station policy: b/g/n ok, power save off ok, 15 dBm ok` ; synchro BookOrbit complète réussie. En cas de connexions lentes ou ratées, refaire l'essai à 5 dBm (build de test) et noter les deux résultats |
 | Consommation sans économie modem | pendant une synchro BookOrbit complète, mesurer le courant (ou la baisse de batterie) : l'économie modem est coupée sur la 4 Plus. Comparer avec la même synchro sur le firmware d'origine si possible |
 | Plafond de l'éclairage (10 %) | la valeur vient de CrossMux ; la relire dans `plus_hal.cc` du fabricant. À 100 % sur le curseur, l'éclairage doit rester lisible et l'appareil ne pas chauffer. Si 10 % est trop faible au regard du firmware d'origine, comparer les deux éclairages au maximum |
+| Deux doigts | poser deux doigts côte à côte sur une liste : un seul toucher attendu (limite du FT6336U, voir les limites connues), sans saut ni appui fantôme ailleurs |
 | NVS après le premier démarrage | après le premier démarrage d'OrbitInk et un redémarrage, les réglages (langue, Wi-Fi) sont toujours là : la NVS n'est pas abîmée |
 
 Chaque résultat va dans le [rapport de tests](rapport-de-tests.md), en séparant ce qui a été vu sur l'appareil.
