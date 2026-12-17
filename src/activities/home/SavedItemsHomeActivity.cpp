@@ -109,6 +109,7 @@ void SavedItemsHomeActivity::reloadSavedBooks() {
 
 void SavedItemsHomeActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   {
     RenderLock lock(*this);
     filenameFontSystem.ensureLoaded(renderer);
@@ -160,8 +161,8 @@ void SavedItemsHomeActivity::loop() {
   const int listSize = static_cast<int>(books.size());
   if (listSize == 0) return;
 
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

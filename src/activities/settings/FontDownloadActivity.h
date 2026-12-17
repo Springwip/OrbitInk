@@ -12,6 +12,7 @@
 #include "SdCardFont.h"
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 struct Rect;
@@ -140,8 +141,9 @@ class FontDownloadActivity : public Activity {
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady_{false};
-  int visibleRows_ = 1;  // rows per page at the current scale; set by the screen builder
-  int topIndex_ = 0;     // viewport scroll position, decoupled from the selection
+  RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
+  int visibleRows_ = 1;             // rows per page at the current scale; set by the screen builder
+  int topIndex_ = 0;                // viewport scroll position, decoupled from the selection
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);

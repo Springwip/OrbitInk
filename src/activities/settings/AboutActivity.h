@@ -6,6 +6,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class AboutActivity final : public Activity {
@@ -46,6 +47,7 @@ class AboutActivity final : public Activity {
   OptionPopup scopePopup;  // At most three scope choices; reuse the existing popup lifecycle.
   Rect exportButtonRect{};
   bool uiReady = false;
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   StrId exportStatus = StrId::STR_SUPPORT_EXPORT_SHORT;
   void chooseExportScope();
   void confirmExport(bool includeBook);

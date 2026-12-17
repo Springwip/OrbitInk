@@ -227,6 +227,7 @@ void WifiSelectionActivity::onRowEvent(const fui::ActionEvent& event, void* user
 
 void WifiSelectionActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   LOG_INF("WIFI", "selection enter free=%u maxAlloc=%u stack=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap(),
           static_cast<unsigned>(uxTaskGetStackHighWaterMark(nullptr)));
   // WiFi startup needs several contiguous driver buffers. Release the SD-font
@@ -1239,8 +1240,8 @@ void WifiSelectionActivity::loop() {
 
     // Touch goes through the FreeInkApp: render() registered the row hit
     // rects; route the snapshot and let onRowEvent dispatch.
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
       if (snap.touchPressed || snap.touchReleased) {
         const auto event = app.route(snap);
         if (app.invalidated()) requestUpdate();

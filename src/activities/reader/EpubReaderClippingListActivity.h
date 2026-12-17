@@ -10,6 +10,7 @@
 
 #include "ClippingStore.h"
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderClippingListActivity final : public Activity {
@@ -38,6 +39,7 @@ class EpubReaderClippingListActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
   std::vector<freeink::ui::ListItem> uiItems;

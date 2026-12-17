@@ -167,6 +167,8 @@ add_test(NAME CrashTaskContextRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_task_context.py)
 add_test(NAME NoInsecureTlsRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_no_insecure_tls.py)
+add_test(NAME RedrawTouchQueueWiring
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_redraw_touch_queue_wiring.py)
 add_test(NAME EpubBookMetadataBounds
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_book_metadata_bounds.py)
 add_test(NAME EpubMetadataBuildIo

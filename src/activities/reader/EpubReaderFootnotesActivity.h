@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderFootnotesActivity final : public Activity {
@@ -35,6 +36,7 @@ class EpubReaderFootnotesActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
   bool ignoreInitialBackRelease = false;

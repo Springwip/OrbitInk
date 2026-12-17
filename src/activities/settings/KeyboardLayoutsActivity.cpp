@@ -22,6 +22,7 @@ KeyboardLayoutsActivity::KeyboardLayoutsActivity(GfxRenderer& renderer, MappedIn
 
 void KeyboardLayoutsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   workingMask = keyboard_layouts::enabled();
   selectedIndex = 0;
   topIndex = 0;
@@ -75,8 +76,8 @@ void KeyboardLayoutsActivity::loop() {
     finish();
     return;
   }
-  if (uiReady) {
-    const auto snapshot = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snapshot{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snapshot, RedrawTouchQueue::anyTarget(app))) {
     if (snapshot.touchPressed || snapshot.touchReleased) {
       const auto event = app.route(snapshot);
       if (app.invalidated()) requestUpdate();

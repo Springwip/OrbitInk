@@ -125,6 +125,7 @@ const StrId percentageFormatNames[] = {StrId::STR_PERCENTAGE_FORMAT_WHOLE, StrId
 
 void StatusBarSettingsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   view = displayContext ? View::Top : View::Root;
   selectedIndex = 0;
   topIndex = 0;
@@ -199,8 +200,8 @@ void StatusBarSettingsActivity::loop() {
     goBack();
     return;
   }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

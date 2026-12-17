@@ -7,6 +7,7 @@
 #include <cstdint>
 
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 /**
@@ -50,8 +51,9 @@ class BookOrbitSettingsActivity final : public Activity {
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
-  int visibleRows = 1;  // rows per page at the current scale; set by the screen builder
-  int topIndex = 0;     // viewport scroll position, decoupled from the selection
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  int visibleRows = 1;             // rows per page at the current scale; set by the screen builder
+  int topIndex = 0;                // viewport scroll position, decoupled from the selection
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);

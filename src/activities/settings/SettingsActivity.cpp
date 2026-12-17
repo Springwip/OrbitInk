@@ -950,6 +950,7 @@ void SettingsActivity::openStringEditor(const SettingInfo& setting) {
 
 void SettingsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
 
   // Reapply the orientation captured before the activity being replaced (for
   // example, a landscape reader) performs its normal portrait reset.
@@ -1170,8 +1171,8 @@ void SettingsActivity::loop() {
 
   // Touch goes through the FreeInkApp: render() registered the tab and row
   // hit rects; route the snapshot and let the handlers dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       // No pressed-state repaint here: it would cost a second e-ink refresh

@@ -43,6 +43,7 @@ DictionarySelectActivity::DictionarySelectActivity(GfxRenderer& renderer, Mapped
 
 void DictionarySelectActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
 
   // Suppress Confirm bleed-through only in settings mode: when launched from a list,
   // the Confirm release that opened the picker fires again in the picker's first loop.
@@ -302,8 +303,8 @@ void DictionarySelectActivity::loop() {
     return;
   }
 
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

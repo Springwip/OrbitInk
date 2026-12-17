@@ -5,6 +5,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#ifdef SIMULATOR
+#include <functional>
+#endif
 
 // Touches that arrive while a FreeInkUI screen is being redrawn. The render task
 // rebuilds the screen's interaction table then, so routing has to wait; before
@@ -50,6 +53,23 @@ class RedrawTouchQueue {
     return Target{};
   }
 
+  // Screens' action ids stay below this bound (test/scripts/test_redraw_touch_queue_wiring.py).
+  static constexpr freeink::ui::ActionId PROBE_ACTIONS = 16;
+
+  // The lowest-numbered action under a point, for screens wired without a
+  // per-screen action list (n° 42): queue time and replay time probe the same
+  // published table the same way, so "same control" keeps its meaning.
+  template <class App>
+  static auto anyTarget(const App& app) {
+    return [&app](const int16_t x, const int16_t y) {
+      freeink::ui::Interaction hit{};
+      for (freeink::ui::ActionId action = 1; action <= PROBE_ACTIONS; ++action) {
+        if (app.hitPublished(x, y, action, hit)) return Target{hit.action, hit.value};
+      }
+      return Target{};
+    };
+  }
+
   // On activity entry (or whenever the screen is replaced by another one).
   void reset() {
     head = count = 0;
@@ -70,8 +90,16 @@ class RedrawTouchQueue {
   // redraw runs (ready false), taps after the first frame are queued and
   // nothing is routed.
   template <class Lookup>
-  bool next(const bool ready, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out,
+  bool next(const bool screenReady, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out,
             Lookup&& lookup) {
+#ifdef SIMULATOR
+    SimulatorProbe& probe = simulatorProbe();
+    probe.lookup = lookup;
+    const bool ready = screenReady && !probe.holdRedraw;
+    probe.lastScreenReady = screenReady;
+#else
+    const bool ready = screenReady;
+#endif
     const bool tap = admitLive(current);
     if (!ready) {
       if (wasReady && ++redraw == 0) redraw = 1;  // a new redraw: its taps share one activation budget
@@ -84,17 +112,43 @@ class RedrawTouchQueue {
     if (count == 0) {
       out = current;
       if (current.touchReleased) noteActivation(lookup(current.touchX, current.touchY));
+#ifdef SIMULATOR
+      if (tap) ++probe.routedLive;
+#endif
       return tap || current.touchHeld;
     }
     if (tap) push(current, 0, lookup);  // after the redraw: no stale target to fear
     while (count > 0) {
       const Entry entry = pop();
-      if (replayable(entry, lookup, out)) return true;
+      if (replayable(entry, lookup, out)) {
+#ifdef SIMULATOR
+        ++probe.replayed;
+#endif
+        return true;
+      }
     }
     return false;
   }
 
   uint8_t pending() const { return count; }
+
+#ifdef SIMULATOR
+  // Simulator smoke (--redraw-touches, n° 42): holds every wired screen's routing closed as
+  // if it were redrawing, and counts what the queues did, so one test reaches every screen
+  // that calls next() without knowing its members.
+  struct SimulatorProbe {
+    bool holdRedraw = false;
+    uint32_t queued = 0;
+    uint32_t routedLive = 0;
+    uint32_t replayed = 0;
+    bool lastScreenReady = false;                    // the last caller's own routing state
+    std::function<Target(int16_t, int16_t)> lookup;  // the last caller's, for finding a control
+  };
+  static SimulatorProbe& simulatorProbe() {
+    static SimulatorProbe probe;
+    return probe;
+  }
+#endif
 
  private:
   struct Entry {
@@ -138,6 +192,9 @@ class RedrawTouchQueue {
     Entry& entry = events[(head + count) % CAPACITY];
     entry = Entry{snapshot, lookup(snapshot.touchX, snapshot.touchY), redrawId, false};
     ++count;
+#ifdef SIMULATOR
+    ++simulatorProbe().queued;
+#endif
   }
 
   Entry pop() {

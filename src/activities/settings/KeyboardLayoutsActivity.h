@@ -7,6 +7,7 @@
 
 #include "activities/Activity.h"
 #include "activities/util/KeyboardLayoutSet.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class KeyboardLayoutsActivity final : public Activity {
@@ -29,6 +30,7 @@ class KeyboardLayoutsActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
   freeink::ui::ListItem rowItems[keyboard_layouts::COUNT]{};

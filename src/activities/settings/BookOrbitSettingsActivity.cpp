@@ -86,6 +86,7 @@ void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* 
 
 void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
 
   selectedIndex = networkBoot ? REFRESH_ROW : 0;
   // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
@@ -151,8 +152,8 @@ void BookOrbitSettingsActivity::loop() {
 
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

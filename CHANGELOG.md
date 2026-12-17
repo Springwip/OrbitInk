@@ -113,11 +113,13 @@ Work in progress on `develop`.
   but a touch did not on the EEGO A4 and the Metalio 4 Plus: their touch controllers raise
   no signal the download could see, so the tap waited for the cover to finish. The
   download now asks the touch controller directly (at most every 20 ms) and gives way.
-- **Taps during a redraw are no longer lost.** On the OPDS catalog and its settings, the
-  light panel, option lists, sliders and the Library settings, a tap made while the screen
-  was still being drawn used to do nothing, so you had to tap again. It is now kept and
-  carried out as soon as the drawing ends, but only if the new screen shows the same control
-  under your finger; otherwise it is dropped rather than pressing something you never saw.
+- **Taps during a redraw are no longer lost.** On list and settings screens (Settings
+  pages, Files, the reader menu, chapters, footnotes, dictionary screens, Wi-Fi, File
+  Transfer, Nearby, the BookOrbit catalog, OPDS, the light panel, option lists and sliders;
+  not yet Screen Calibration or the bookmark list), a tap made while the screen was still
+  being drawn used to do nothing, so you had to tap again. It is now kept and carried out
+  as soon as the drawing ends, but only if the new screen shows the same control under your
+  finger; otherwise it is dropped rather than pressing something you never saw.
   Two taps on the same control during one redraw count once, so a toggle tapped twice
   while e-ink is still drawing flips only once. A tap made before a new screen first
   appears is still ignored, because it was aimed at the previous screen.

@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "../Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 #include "util/DictionaryLookupController.h"
 #include "util/LookupHistory.h"
@@ -43,6 +44,7 @@ class LookedUpWordsActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   bool uiReady = false;
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
 

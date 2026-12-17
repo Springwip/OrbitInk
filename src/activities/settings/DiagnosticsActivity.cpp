@@ -114,6 +114,7 @@ void DiagnosticsActivity::refreshSnapshot() {
 
 void DiagnosticsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome() &&
              renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
   r3Details = false;
@@ -134,8 +135,8 @@ void DiagnosticsActivity::loop() {
   RenderLock lock(*this);
   if (actionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
   if (handleR3Input()) return;
-  if (uiReady) {
-    auto input = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot input{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), input, RedrawTouchQueue::anyTarget(app))) {
     if (mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None) {
       input.touchPressed = false;
       input.touchReleased = true;

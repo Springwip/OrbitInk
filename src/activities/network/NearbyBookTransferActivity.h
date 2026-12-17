@@ -11,6 +11,7 @@
 
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
@@ -105,6 +106,7 @@ class NearbyBookTransferActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget_;  // Must precede app_: app_ holds a reference to it.
   UiApp app_;
   std::atomic<bool> uiReady_{false};
+  RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
   std::atomic<bool> receivingScreenDrawn_{false};
   bool acceptPending_ = false;
   bool replaceExisting_ = false;

@@ -71,6 +71,7 @@ bool isTwoFingerSwipeSetting(const uint8_t CrossPointSettings::* const valuePtr)
 
 void ControlsOptionsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
 
   activeSubmenu = SettingAction::None;
   parentSubmenu = SettingAction::None;
@@ -309,8 +310,8 @@ void ControlsOptionsActivity::loop() {
     finish();
     return;
   }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

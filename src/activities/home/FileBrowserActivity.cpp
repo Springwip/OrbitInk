@@ -437,6 +437,7 @@ bool FileBrowserActivity::handleFrontlightPanelResult(const FrontlightPanelResul
 }
 
 void FileBrowserActivity::onEnter() {
+  redrawTouches.reset();
   {
     RenderLock lock(*this);
     filenameFontSystem.ensureLoaded(renderer);
@@ -1660,8 +1661,8 @@ void FileBrowserActivity::loop() {
       if (horizontal) return;
     }
   }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       {
         RenderLock lock(*this);

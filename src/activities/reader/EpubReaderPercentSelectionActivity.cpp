@@ -60,6 +60,7 @@ EpubReaderPercentSelectionActivity::EpubReaderPercentSelectionActivity(GfxRender
 
 void EpubReaderPercentSelectionActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   mappedInput.setReaderTouchscreenOverride(true);
   ReaderSliderHints::bindFont(uiTarget);
   uiReady = false;
@@ -268,8 +269,7 @@ void EpubReaderPercentSelectionActivity::loop() {
   // backspace icon. Runs before the Back handler for the same reason as elsewhere in
   // this codebase: a release routed to a UI control must not also read as a gesture.
   fui::InputSnapshot snap{};
-  if (uiReady) {
-    snap = touchSnapshotFrom(mappedInput);
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchHeld || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

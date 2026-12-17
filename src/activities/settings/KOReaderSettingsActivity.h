@@ -8,6 +8,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 /**
@@ -41,7 +42,8 @@ class KOReaderSettingsActivity final : public Activity {
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
-  int topIndex = 0;  // viewport scroll position, decoupled from the selection
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
+  int topIndex = 0;                // viewport scroll position, decoupled from the selection
   bool ignoreInitialConfirmRelease = false;
   bool focusShown = true;  // false until a button press on a page opened by touch
 

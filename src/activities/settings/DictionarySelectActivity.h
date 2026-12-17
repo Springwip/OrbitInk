@@ -9,6 +9,7 @@
 
 #include "../Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 #include "util/Dictionary.h"
 
@@ -59,6 +60,7 @@ class DictionarySelectActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
   bool initialViewportPending = true;

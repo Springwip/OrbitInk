@@ -11,6 +11,7 @@
 #include "TtfRenderProfileStore.h"
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
 
@@ -44,6 +45,7 @@ class TtfRenderOptionsActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget_;
   UiApp app_;
   std::atomic<bool> uiReady_{false};
+  RedrawTouchQueue redrawTouches_;  // taps during a redraw (main loop only)
 
   void rebuildRows();
   void activateSelected();

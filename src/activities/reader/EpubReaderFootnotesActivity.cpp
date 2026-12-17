@@ -24,6 +24,7 @@ EpubReaderFootnotesActivity::EpubReaderFootnotesActivity(GfxRenderer& renderer, 
 
 void EpubReaderFootnotesActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   ignoreInitialBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
   ignoreInitialConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
   ignoreInitialPowerRelease = mappedInput.isPressed(MappedInputManager::Button::Power);
@@ -74,8 +75,8 @@ void EpubReaderFootnotesActivity::loop() {
     finish();
     return;
   }
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

@@ -9,6 +9,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "util/ButtonNavigator.h"
@@ -55,6 +56,7 @@ class StatusBarSettingsActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;  // Must precede app: the app holds a reference to it.
   UiApp app;
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   freeink::ui::ListNav listNav;
   int visibleRows = 1;
   int topIndex = 0;

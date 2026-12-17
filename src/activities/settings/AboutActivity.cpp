@@ -96,6 +96,7 @@ AboutActivity::AboutActivity(GfxRenderer& renderer, MappedInputManager& mappedIn
 
 void AboutActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   snapshot = HalDeviceInfo::capture();
 #if FREEINK_DEVICE_EEGO_A4
   HalDeviceInfo::readEegoUid(uid);
@@ -111,8 +112,8 @@ void AboutActivity::onEnter() {
 void AboutActivity::loop() {
   RenderLock lock(*this);  // Protect viewport state shared with the render task.
   if (scopePopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-  if (uiReady) {
-    auto input = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot input{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), input, RedrawTouchQueue::anyTarget(app))) {
     // A completed swipe cancels its button press even if a touch backend also
     // reports a tap at the contact's starting point (the simulator does this).
     if (mappedInput.wasSwipe() != MappedInputManager::SwipeDir::None) {

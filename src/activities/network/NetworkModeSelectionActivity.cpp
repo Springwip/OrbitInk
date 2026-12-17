@@ -151,7 +151,7 @@ void NetworkModeSelectionActivity::loop() {
 
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent dispatch.
-  if (ui.routingReady()) {
+  {
     fui::ActionEvent event{};
     if (ui.routeTouch(mappedInput, event)) {
       if (ui.app.invalidated()) requestUpdate();

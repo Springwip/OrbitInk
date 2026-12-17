@@ -21,6 +21,7 @@ DictionarySuggestionsActivity::DictionarySuggestionsActivity(GfxRenderer& render
 
 void DictionarySuggestionsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   selectedIndex = 0;
   topIndex = 0;
   visibleRows = 1;
@@ -82,8 +83,8 @@ void DictionarySuggestionsActivity::loop() {
     return;
   }
 
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

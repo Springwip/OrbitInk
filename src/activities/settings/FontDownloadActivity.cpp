@@ -182,6 +182,7 @@ bool FontDownloadActivity::pollCancelInput(const bool includeDownloadScreenButto
 
 void FontDownloadActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches_.reset();
   // Free the whole SD font registry, not just the active glyph font, before the
   // network + manifest work. With many families installed the registry, the
   // parsed manifest, and the catalog tables would otherwise all be resident at
@@ -1107,8 +1108,8 @@ void FontDownloadActivity::loop() {
 
     // Touch goes through the FreeInkApp: render() registered the row hit
     // rects; route the snapshot and let onRowEvent dispatch.
-    if (uiReady_) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+    fui::InputSnapshot snap{};
+    if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app_))) {
       if (snap.touchPressed || snap.touchReleased) {
         const auto event = app_.route(snap);
         if (app_.invalidated()) requestUpdate();

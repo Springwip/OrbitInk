@@ -59,6 +59,7 @@
 #include "PluginSmokeTest.h"
 #include "ReadingUploadSmokeTest.h"
 #include "RecentBooksStore.h"
+#include "RedrawTouchSmokeTest.h"
 #include "ReleaseNotes.h"
 #include "SdCardFontSystem.h"
 #include "SettingsList.h"
@@ -10399,6 +10400,7 @@ class SimulatorSmokeTest {
     if (tickUpstreamFeatureSmokeTest()) return;
     if (tickAssetDownloadSmokeTest()) return;
     if (tickOpdsCatalogSmokeTest()) return;
+    if (tickRedrawTouchSmokeTest()) return;
     if (tickBookmarkListSmokeTest()) return;
 
     if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {

@@ -107,6 +107,7 @@ std::string NearbyBookTransferActivity::keepBothPath(const std::string& path) {
 
 void NearbyBookTransferActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches_.reset();
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
   destinationFolder_ = SETTINGS.nearbyReceiveFolder[0] ? SETTINGS.nearbyReceiveFolder : "/";
   uiReady_ = false;
@@ -783,8 +784,11 @@ void NearbyBookTransferActivity::loop() {
     }
   }
 
-  if (isMenuState() && uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  // The queue only serves the menu states; another state starts it afresh.
+  if (!isMenuState()) redrawTouches_.reset();
+  fui::InputSnapshot snap{};
+  if (isMenuState() &&
+      redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app_))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app_.route(snap);
       if (app_.invalidated()) requestUpdate();

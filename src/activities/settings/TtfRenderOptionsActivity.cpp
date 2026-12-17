@@ -147,6 +147,7 @@ const char* TtfRenderOptionsActivity::rowValue(const Row row, const TtfRenderPro
 
 void TtfRenderOptionsActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches_.reset();
   profile_ = TTF_RENDER_PROFILES.profileFor(family_.c_str());
   initialProfile_ = profile_;
   rebuildRows();
@@ -228,8 +229,8 @@ void TtfRenderOptionsActivity::loop() {
     finishWithResult();
     return;
   }
-  if (uiReady_) {
-    const fui::InputSnapshot snapshot = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snapshot{};
+  if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snapshot, RedrawTouchQueue::anyTarget(app_))) {
     if (snapshot.touchPressed || snapshot.touchReleased) {
       const auto event = app_.route(snapshot);
       if (app_.invalidated()) requestUpdate();

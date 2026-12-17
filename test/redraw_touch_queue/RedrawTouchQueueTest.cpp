@@ -326,3 +326,46 @@ TEST(RedrawTouchQueueTest, GestureWhoseReleaseLandsOnChangedContentIsDropped) {
   EXPECT_FALSE(queue.next(true, idle, out, screen));
   EXPECT_EQ(queue.pending(), 0);
 }
+
+namespace {
+// An app whose published table holds a row (action 1) under a button (action 3), a control
+// past the probe bound (action PROBE_ACTIONS + 1) and a disabled one, as FreeInkApp reports them.
+struct FakeApp {
+  bool hitPublished(const int16_t x, const int16_t y, const fui::ActionId action, fui::Interaction& out) const {
+    if (y < 0 || y >= 100) return false;
+    if (action == 3 && x >= 40 && x < 60) return set(out, 3, 7);
+    if (action == 1 && x >= 0 && x < 100) return set(out, 1, 2);
+    if (action == RedrawTouchQueue::PROBE_ACTIONS + 1 && x >= 100 && x < 200) return set(out, action, 0);
+    return false;
+  }
+  static bool set(fui::Interaction& out, const fui::ActionId action, const int16_t value) {
+    out = fui::Interaction{};
+    out.action = action;
+    out.value = value;
+    return true;
+  }
+};
+}  // namespace
+
+TEST(RedrawTouchQueueTest, AnyTargetNamesTheLowestActionUnderThePoint) {
+  const FakeApp app;
+  const auto lookup = RedrawTouchQueue::anyTarget(app);
+  EXPECT_EQ(lookup(10, 10), (Target{1, 2}));
+  EXPECT_EQ(lookup(50, 10), (Target{1, 2})) << "same probe order at queue and replay time";
+  EXPECT_EQ(lookup(150, 10), Target{}) << "actions above PROBE_ACTIONS are not probed";
+  EXPECT_EQ(lookup(10, 200), Target{});
+}
+
+TEST(RedrawTouchQueueTest, AnyTargetReplaysATapOnAnUnchangedScreen) {
+  const FakeApp app;
+  RedrawTouchQueue queue;
+  fui::InputSnapshot out;
+  queue.next(true, idle, out, RedrawTouchQueue::anyTarget(app));  // first frame drawn
+  EXPECT_FALSE(queue.next(false, press(10, 10), out, RedrawTouchQueue::anyTarget(app)));
+  EXPECT_FALSE(queue.next(false, release(10, 10), out, RedrawTouchQueue::anyTarget(app)));
+  EXPECT_EQ(queue.pending(), 2);
+  EXPECT_TRUE(queue.next(true, idle, out, RedrawTouchQueue::anyTarget(app)));
+  EXPECT_TRUE(out.touchPressed);
+  EXPECT_TRUE(queue.next(true, idle, out, RedrawTouchQueue::anyTarget(app)));
+  EXPECT_TRUE(out.touchReleased);
+}

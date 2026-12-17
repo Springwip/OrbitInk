@@ -5,6 +5,7 @@
 
 #include "activities/Activity.h"
 #include "components/OptionPopup.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/UITheme.h"
 #include "diagnostics/Diagnostics.h"
 #include "util/ButtonNavigator.h"
@@ -19,6 +20,13 @@ class DiagnosticsActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool allowGlobalHomeSwipeGesture() const override { return !actionsPopup.isActive(); }
+#ifdef SIMULATOR
+  // --redraw-touches: the full list (the R3 summary card's step), where touches are routed.
+  void simulatorShowDetails() {
+    r3Details = true;
+    requestUpdate();
+  }
+#endif
 
  private:
   using UiApp = freeink::ui::FreeInkApp<1, 1>;
@@ -31,6 +39,7 @@ class DiagnosticsActivity final : public Activity {
   char valueBuffer[112]{};
   OptionPopup actionsPopup;
   bool uiReady = false;
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   bool fullRefreshNext = false;
   int pendingAction = 0;                   // run on the next loop(), after the "working" popup is on screen
   StrId status = StrId::STR_DIAG_ACTIONS;  // hint label: "Actions", or "Working" while one runs

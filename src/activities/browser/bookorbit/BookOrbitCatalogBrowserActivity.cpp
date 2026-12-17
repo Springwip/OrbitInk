@@ -109,6 +109,7 @@ BookOrbitCatalogBrowserActivity::~BookOrbitCatalogBrowserActivity() = default;
 
 void BookOrbitCatalogBrowserActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
 
   sdFontSystem.releaseLoadedFont(renderer);
 
@@ -974,8 +975,8 @@ void BookOrbitCatalogBrowserActivity::handleBrowsingInput(const bool backRequest
 
   // Touch goes through the FreeInkApp: render() registered the row hit rects;
   // route the snapshot and let onRowEvent dispatch.
-  if (uiReady) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();

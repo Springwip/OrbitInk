@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../Activity.h"
+#include "components/RedrawTouchQueue.h"
 
 class DictionarySuggestionsActivity final : public Activity {
  public:
@@ -30,6 +31,7 @@ class DictionarySuggestionsActivity final : public Activity {
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   bool uiReady = false;
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;
   int topIndex = 0;
 };

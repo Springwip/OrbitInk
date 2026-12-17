@@ -7,6 +7,7 @@
 
 #include "MappedInputManager.h"
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
 
 class EpubReaderPercentSelectionActivity final : public Activity {
@@ -55,6 +56,7 @@ class EpubReaderPercentSelectionActivity final : public Activity {
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
 
   // Change the current value by a delta (page count, or centipercent) and wrap within bounds.
   void adjustValue(int delta);

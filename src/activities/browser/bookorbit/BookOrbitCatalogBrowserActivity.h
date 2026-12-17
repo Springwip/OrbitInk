@@ -12,6 +12,7 @@
 #include "BookOrbitCatalogViewport.h"
 #include "BookOrbitCatalogWindow.h"
 #include "activities/Activity.h"
+#include "components/RedrawTouchQueue.h"
 #include "components/themes/BaseTheme.h"
 #include "network/BookOrbitCatalogClient.h"
 #include "util/ButtonNavigator.h"
@@ -184,6 +185,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // render() rebuilds the app's interaction table; loop() only routes touch
   // snapshots against it while this is true (the two run on different tasks).
   std::atomic<bool> uiReady{false};
+  RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   BookOrbitCatalogViewport viewport;
 
   // --- R3 root (02 BookOrbit mockup): the BookOrbit theme on a touch reader ----------

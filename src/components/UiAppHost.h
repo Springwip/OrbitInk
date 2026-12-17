@@ -5,6 +5,7 @@
 
 #include <atomic>
 
+#include "RedrawTouchQueue.h"
 #include "UiAppHelpers.h"
 
 class GfxRenderer;
@@ -24,6 +25,7 @@ class UiAppHost {
 
   void reset() {
     ready.store(false, std::memory_order_release);
+    touches.reset();
     applySharedUiTheme(app, target);
   }
 
@@ -33,9 +35,14 @@ class UiAppHost {
     ready.store(true, std::memory_order_release);
   }
 
+  // Call once per loop pass, ready or not: taps made while the screen redraws are
+  // queued and replayed once it is drawn (RedrawTouchQueue, n° 42).
   bool routeTouch(const MappedInputManager& input, freeink::ui::ActionEvent& event) {
-    if (!ready.load(std::memory_order_acquire)) return false;
-    const auto snapshot = touchSnapshotFrom(input);
+    freeink::ui::InputSnapshot snapshot{};
+    if (!touches.next(ready.load(std::memory_order_acquire), touchSnapshotFrom(input), snapshot,
+                      RedrawTouchQueue::anyTarget(app))) {
+      return false;
+    }
     if (!snapshot.touchPressed && !snapshot.touchReleased && !snapshot.touchHeld) return false;
     event = app.route(snapshot);
     return true;
@@ -51,4 +58,5 @@ class UiAppHost {
 
  private:
   std::atomic<bool> ready{false};
+  RedrawTouchQueue touches;  // main loop only
 };

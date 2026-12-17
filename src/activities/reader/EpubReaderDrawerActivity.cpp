@@ -514,6 +514,7 @@ EpubReaderDrawerActivity::EpubReaderDrawerActivity(
 
 void EpubReaderDrawerActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches.reset();
   // Only the full-screen button drawer displays the book/chapter summary.
   if (!mappedInput.hasTouchHardware()) {
     RenderLock lock(*this);
@@ -2763,8 +2764,8 @@ void EpubReaderDrawerActivity::loop() {
     return;
   }
   if (r3PanelShown) {
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
       if (snap.touchReleased) {
         app.route(snap);
         return;
@@ -2779,8 +2780,7 @@ void EpubReaderDrawerActivity::loop() {
     return;
   }
   fui::InputSnapshot snap{};
-  if (uiReady) {
-    snap = touchSnapshotFrom(mappedInput);
+  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     // List rows (and the Percent/StablePage keypad, which is buttons only, not a
     // slider) activate on release. Do not route their touch-down edge, otherwise a
     // swipe briefly paints the row where the finger landed as pressed even though it

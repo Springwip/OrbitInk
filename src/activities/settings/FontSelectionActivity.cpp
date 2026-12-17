@@ -88,6 +88,7 @@ FontSelectionActivity::FontSelectionActivity(GfxRenderer& renderer, MappedInputM
 
 void FontSelectionActivity::onEnter() {
   Activity::onEnter();
+  redrawTouches_.reset();
   if (registry_ == &sdFontSystem.registry()) {
     RenderLock lock;
     GUI.drawPopup(renderer, tr(STR_LOADING), true);
@@ -207,8 +208,8 @@ void FontSelectionActivity::loop() {
   }
 
   const int listSize = static_cast<int>(fonts_.size());
-  if (uiReady_) {
-    const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
+  fui::InputSnapshot snap{};
+  if (redrawTouches_.next(uiReady_, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app_))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app_.route(snap);
       if (app_.invalidated()) requestUpdate();
