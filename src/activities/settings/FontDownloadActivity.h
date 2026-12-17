@@ -14,6 +14,7 @@
 #include "activities/ScreenTransitionRefresh.h"
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
+#include "util/ProgressFramePacer.h"
 
 struct Rect;
 
@@ -122,6 +123,7 @@ class FontDownloadActivity : public Activity {
   size_t currentFileIndex_ = 0;
   size_t currentFileTotal_ = 0;
   size_t fileProgress_ = 0;
+  ProgressFramePacer progressPacer_;  // download callbacks thread only
   size_t fileTotal_ = 0;
   int downloadAttempt_ = 0;
   int downloadAttemptTotal_ = 0;

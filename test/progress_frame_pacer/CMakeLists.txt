@@ -1,0 +1,4 @@
+add_executable(ProgressFramePacerTest ProgressFramePacerTest.cpp)
+target_include_directories(ProgressFramePacerTest PRIVATE ${REPO_ROOT}/src/util)
+target_link_libraries(ProgressFramePacerTest PRIVATE GTest::gtest_main)
+gtest_discover_tests(ProgressFramePacerTest)

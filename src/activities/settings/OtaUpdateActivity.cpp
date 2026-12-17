@@ -279,12 +279,16 @@ void OtaUpdateActivity::runUpdateInstall() {
   if (!SettingsBackup::create(SettingsBackupFormat::Reason::Update)) {
     LOG_ERR("OTA", "Settings backup before update failed; updating anyway");
   }
+  progressPacer.reset();
   const auto res = updater.installUpdate(
       [](void* ctx) {
         // immediate=true notifies the render task directly. The default deferred path only
         // sets a flag consumed at the end of ActivityManager::loop(), which never runs while
-        // installUpdate() blocks this task.
-        static_cast<OtaUpdateActivity*>(ctx)->requestUpdate(true);
+        // installUpdate() blocks this task. One frame per 2 s at most (ProgressFramePacer).
+        auto* self = static_cast<OtaUpdateActivity*>(ctx);
+        if (self->progressPacer.due(self->updater.getProcessedSize(), self->updater.getTotalSize(), millis())) {
+          self->requestUpdate(true);
+        }
       },
       this);
 

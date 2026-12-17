@@ -19,6 +19,7 @@
 #include "network/AssetCatalogSignature.h"
 #include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
+#include "util/ProgressFramePacer.h"
 #include "util/StringUtils.h"
 
 // Hyphenation packs still come from CrossInk BookOrbit's GitHub Pages site, listed in a
@@ -147,7 +148,7 @@ void AssetDownloadActivity::progress(size_t received, size_t total) {
     cancelled_ = wasCancelled;
   }
   const uint32_t now = millis();
-  if (lastProgressAt_ && now - lastProgressAt_ < 750 && received != total) return;
+  if (lastProgressAt_ && now - lastProgressAt_ < ProgressFramePacer::DEFAULT_INTERVAL_MS && received != total) return;
   lastProgressAt_ = now;
   {
     RenderLock lock(*this);

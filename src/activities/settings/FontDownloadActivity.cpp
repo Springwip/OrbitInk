@@ -904,12 +904,13 @@ void FontDownloadActivity::downloadFamily(ManifestFamily& family) {
       requestUpdateAndWait();
       if (attempt > 1) delay(FONT_DOWNLOAD_RETRY_DELAY_MS);
 
+      progressPacer_.reset();
       result = HttpDownloader::downloadToFile(
           url, tempPath,
           [this](size_t downloaded, size_t total) {
             fileProgress_ = downloaded;
             fileTotal_ = total;
-            requestUpdate(true);
+            if (progressPacer_.due(downloaded, total, millis())) requestUpdate(true);
           },
           &cancelRequested_, "", "", downloadOptions);
       if (result == HttpDownloader::ABORTED) {

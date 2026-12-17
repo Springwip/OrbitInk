@@ -4,6 +4,7 @@
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
 #include "network/OtaUpdater.h"
+#include "util/ProgressFramePacer.h"
 
 class OtaUpdateActivity : public Activity {
 #ifdef SIMULATOR
@@ -30,6 +31,7 @@ class OtaUpdateActivity : public Activity {
   // NO_UPDATE because Stable found no final release at all (only pre-releases are published).
   bool noFinalRelease = false;
   OtaUpdater updater;
+  ProgressFramePacer progressPacer;  // install task only
 
   void onWifiSelectionComplete(bool success);
   void runUpdateInstall();
