@@ -66,7 +66,9 @@ def run(env, kind, case, mode='select', program=None, logs=None):
         for key in list(e):
             if key.startswith(('CROSSPOINT_SIM_','CROSSINK_SIMULATOR_SMOKE')): del e[key]
         e.update(SDL_VIDEODRIVER='dummy',CROSSPOINT_SIM_WAKE_REASON='power',CROSSPOINT_SIM_INPUT_SCRIPT=';'.join(script))
-        p=subprocess.run([str(program or ROOT/'.pio'/'build'/env/'program')],cwd=work,env=e,text=True,capture_output=True,timeout=20)
+        # A frozen host moves the rest of the script later (simulator package step 14, capped at
+        # 10 s), so the run may last that much longer than the script.
+        p=subprocess.run([str(program or ROOT/'.pio'/'build'/env/'program')],cwd=work,env=e,text=True,capture_output=True,timeout=35)
         out=p.stdout+p.stderr
         if logs:
             logs.mkdir(parents=True, exist_ok=True)
@@ -77,19 +79,23 @@ def run(env, kind, case, mode='select', program=None, logs=None):
         chapter=reader+'ChapterSelection'
         entries=[(int(t),a) for t,a in re.findall(r'\[(\d+)\].*Entering activity: (\w+)',out)]
         opened=[t for t,a in entries if a==chapter]
+        # FLK-2: script times become log times plus the host freezes logged up to that event
+        # (each "[SIMINPUT] script delayed D ms at event E ms" moves the events from E on).
+        delays=[(int(at),int(d)) for d,at in re.findall(r'\[SIMINPUT\] script delayed (\d+) ms at event (\d+) ms',out)]
+        def at(ms): return ms+sum(d for event,d in delays if event<=ms)
         if kind == 'epub':
-            assert len(opened)==2,(name,entries)
-            assert opened[0]<3900 and 4700<=opened[1]<6400,(name,entries)
+            assert len(opened)==2,(name,entries,delays)
+            assert opened[0]<at(3900) and at(4700)<=opened[1]<at(6400),(name,entries,delays)
             progress=list(state.glob('epub_*/progress.bin'))
             assert len(progress)==1,(name,progress)
             data=progress[0].read_bytes()
             actual=struct.unpack_from('<HH',data)
             expected=(1,0) if mode=='select' else (0,0)
             assert actual==expected,(name,actual,expected)
-            assert any(a=='Home' and t>=7800 for t,a in entries),(name,entries)
+            assert any(a=='Home' and t>=at(7800) for t,a in entries),(name,entries,delays)
         else:
             assert not opened,(name,entries)
-            assert not any(a=='Home' and t<7800 for t,a in entries),(name,entries)
+            assert not any(a=='Home' and t<at(7800) for t,a in entries),(name,entries,delays)
         print('PASS',name,flush=True)
 
 if __name__ == '__main__':

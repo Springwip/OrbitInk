@@ -83,3 +83,26 @@ keeps the guarantee it replaced:
   may reach the viewport's side edges, as at the default calibration. Every other pixel stays
   32 px inside the panel.
 
+
+## Scripted input timing (beta.3 FLK)
+
+`CROSSPOINT_SIM_INPUT_SCRIPT` items are read by the simulator package, patched by
+`test/integration/ci/patch_simulator_package.py` step 14:
+
+- **One event per frame.** A press and its release, or two items written at the same
+  millisecond, reach the firmware in successive frames, as on a device. The simulator logs
+  `[SIMINPUT] same-ms events at N ms go to successive frames` for each such pair. An item
+  that must share the frame of the event before it starts with `=`: `2500:POWER;=2500:UP`.
+- **Frozen host.** A watchdog thread beats every 50 ms. When the whole process was frozen
+  (a stopped or starved runner) while an event was due, the rest of the script moves later
+  by the frozen time, so gaps and long presses keep their length:
+  `[SIMINPUT] script delayed D ms at event E ms (total T ms)`. Scripted `TEXT` items move
+  with it. Tests that check times read these lines (`scripts/test_chapter_shortcuts.py`).
+  On CI each delay is also written to the job summary.
+- **Failures** (exit code 86, `[SIMINPUT] FAIL: ...`): the firmware loop read no input for
+  more than 1 s while an event was due (and the watchdog kept beating, so the host was not
+  frozen); one frame used more than 1 s of main-thread CPU; more than 10 s of freezes in
+  all. Product durations are measured from product marks (activity logs, `Page render
+  ms`), never from the script clock.
+- `ORBITINK_SIM_TEST_LOOP_STALL=busy:<ms>@<at>` or `sleep:<ms>@<at>` stalls the loop once,
+  for `test/scripts/test_sim_input_timing.py` (CI, A4 simulator checks) only.

@@ -224,6 +224,201 @@ bool savePanelBmp(const std::string &path) {
 """
 
 
+# Step 14 (beta.3 FLK-1/FLK-2): scripted input that survives a frozen host. See
+# docs/development/smoke-modes.md "Scripted input timing (beta.3 FLK)".
+SCRIPT_TIMING = r"""
+// Scripted input timing (OrbitInk patch_simulator_package.py step 14, FLK).
+// One scripted event per frame, unless the item starts with '=' ("same frame":
+// it is delivered with the event before it at the same millisecond). A
+// watchdog thread beats every 50 ms: when the whole process was frozen (a
+// stopped or starved host), the rest of the script moves later by the frozen
+// time, so gaps and long presses keep their length. A firmware that keeps its
+// loop away from input while an event is due, a frame that burns too much CPU,
+// or more than the capped total delay fails the run.
+constexpr unsigned long kWatchdogBeatMs = 50;
+constexpr unsigned long kFirmwareBlockLimitMs = 1000;
+constexpr double kFrameCpuLimitMs = 1000.0;
+constexpr unsigned long kScriptDelayCapMs = 10000;
+constexpr int kScriptTimingFailure = 86;
+
+unsigned long scriptShiftMs = 0;
+unsigned long scriptShiftAccountedUntil = 0;
+unsigned long previousScriptFrameMs = 0;
+bool scriptFrameSeen = false;
+double previousFrameCpuMs = 0.0;
+std::atomic<unsigned long> watchdogBeatMs{0};
+std::mutex frozenSpansMutex;
+std::vector<std::pair<unsigned long, unsigned long>> frozenSpans;
+
+double threadCpuMs() {
+  timespec ts{};
+  clock_gettime(CLOCK_THREAD_CPUTIME_ID, &ts);
+  return static_cast<double>(ts.tv_sec) * 1000.0 +
+         static_cast<double>(ts.tv_nsec) / 1e6;
+}
+
+void appendScriptSummary(const char *line) {
+  const char *summary = std::getenv("GITHUB_STEP_SUMMARY");
+  if (!summary || !*summary)
+    return;
+  FILE *file = std::fopen(summary, "a");
+  if (!file)
+    return;
+  const char *label = std::getenv("ORBITINK_SIM_RUN_LABEL");
+  const char *script = std::getenv("CROSSPOINT_SIM_INPUT_SCRIPT");
+  if (label && *label)
+    std::fprintf(file, "- simulator input script (%s): %s\n", label, line);
+  else
+    std::fprintf(file, "- simulator input script (%.40s...): %s\n",
+                 script ? script : "", line);
+  std::fclose(file);
+}
+
+[[noreturn]] void failScriptTiming(const char *reason) {
+  std::printf("[SIMINPUT] FAIL: %s\n", reason);
+  std::fflush(stdout);
+  appendScriptSummary(reason);
+  std::_Exit(kScriptTimingFailure);
+}
+
+void startInputWatchdog() {
+  static bool started = false;
+  if (started)
+    return;
+  started = true;
+  watchdogBeatMs.store(millis());
+  std::thread([] {
+    unsigned long last = millis();
+    for (;;) {
+      std::this_thread::sleep_for(std::chrono::milliseconds(kWatchdogBeatMs));
+      const unsigned long now = millis();
+      if (now - last > kWatchdogBeatMs * 3) {
+        std::lock_guard<std::mutex> lock(frozenSpansMutex);
+        if (frozenSpans.size() >= 512)
+          frozenSpans.erase(frozenSpans.begin());
+        frozenSpans.emplace_back(last + kWatchdogBeatMs, now);
+      }
+      last = now;
+      watchdogBeatMs.store(now);
+    }
+  }).detach();
+}
+
+unsigned long frozenWithin(unsigned long from, unsigned long to) {
+  std::lock_guard<std::mutex> lock(frozenSpansMutex);
+  unsigned long total = 0;
+  for (const auto &span : frozenSpans) {
+    const unsigned long start = std::max(from, span.first);
+    const unsigned long end = std::min(to, span.second);
+    if (end > start)
+      total += end - start;
+  }
+  return total;
+}
+
+// Start of a frame: returns now, after the watchdog has recorded a freeze that
+// may just have ended, and checks the CPU the previous frame used.
+unsigned long scriptFrameStart(bool scriptActive) {
+  if (!scriptActive)
+    return millis();
+  startInputWatchdog();
+  for (int i = 0;
+       i < 20 && millis() - watchdogBeatMs.load() > kWatchdogBeatMs * 2; ++i)
+    std::this_thread::sleep_for(std::chrono::milliseconds(10));
+  const unsigned long now = millis();
+  const double cpu = threadCpuMs();
+  if (scriptFrameSeen && cpu - previousFrameCpuMs > kFrameCpuLimitMs) {
+    char reason[160];
+    std::snprintf(reason, sizeof(reason),
+                  "one frame used %.0f ms of CPU before %lu ms (limit %.0f ms)",
+                  cpu - previousFrameCpuMs, now, kFrameCpuLimitMs);
+    failScriptTiming(reason);
+  }
+  previousFrameCpuMs = cpu;
+  return now;
+}
+
+// The first event of a frame: judge its lateness, and move the rest of the
+// script by the time the host was frozen while it was due.
+void accountScriptEvent(unsigned long atMs, unsigned long now) {
+  const unsigned long due = atMs + scriptShiftMs;
+  if (now <= due)
+    return;
+  const unsigned long blockFrom =
+      scriptFrameSeen ? std::max(due, previousScriptFrameMs) : now;
+  const unsigned long blocked =
+      (now - blockFrom) - frozenWithin(blockFrom, now);
+  if (blocked > kFirmwareBlockLimitMs) {
+    char reason[200];
+    std::snprintf(reason, sizeof(reason),
+                  "the firmware loop read no input for %lu ms while the event "
+                  "of %lu ms was due (limit %lu ms)",
+                  blocked, atMs, kFirmwareBlockLimitMs);
+    failScriptTiming(reason);
+  }
+  const unsigned long from = std::max(due, scriptShiftAccountedUntil);
+  const unsigned long frozen = from < now ? frozenWithin(from, now) : 0;
+  if (frozen == 0)
+    return;
+  scriptShiftMs += frozen;
+  scriptShiftAccountedUntil = now;
+  char line[160];
+  std::snprintf(line, sizeof(line),
+                "script delayed %lu ms at event %lu ms (total %lu ms)", frozen,
+                atMs, scriptShiftMs);
+  std::printf("[SIMINPUT] %s\n", line);
+  std::fflush(stdout);
+  appendScriptSummary(line);
+  if (scriptShiftMs > kScriptDelayCapMs) {
+    char reason[160];
+    std::snprintf(reason, sizeof(reason),
+                  "script delay cap exceeded: %lu ms of host freezes (cap %lu "
+                  "ms)",
+                  scriptShiftMs, kScriptDelayCapMs);
+    failScriptTiming(reason);
+  }
+}
+
+// End of a frame. ORBITINK_SIM_TEST_LOOP_STALL=busy:<ms>@<at> or
+// sleep:<ms>@<at> (tests of this step only) stalls the loop once, like a
+// firmware that spins or blocks.
+void scriptFrameEnd(bool scriptActive, unsigned long now) {
+  if (!scriptActive)
+    return;
+  previousScriptFrameMs = now;
+  scriptFrameSeen = true;
+  static bool parsed = false;
+  static bool pending = false;
+  static bool busy = false;
+  static unsigned long stallMs = 0;
+  static unsigned long stallAt = 0;
+  if (!parsed) {
+    parsed = true;
+    const char *spec = std::getenv("ORBITINK_SIM_TEST_LOOP_STALL");
+    char kind[8] = {};
+    if (spec && std::sscanf(spec, "%7[a-z]:%lu@%lu", kind, &stallMs,
+                            &stallAt) == 3) {
+      busy = std::strcmp(kind, "busy") == 0;
+      pending = busy || std::strcmp(kind, "sleep") == 0;
+    }
+  }
+  if (!pending || now < stallAt)
+    return;
+  pending = false;
+  std::printf("[SIMINPUT] test stall: %s %lu ms\n", busy ? "busy" : "sleep",
+              stallMs);
+  std::fflush(stdout);
+  if (busy) {
+    const double start = threadCpuMs();
+    while (threadCpuMs() - start < static_cast<double>(stallMs)) {
+    }
+  } else {
+    std::this_thread::sleep_for(std::chrono::milliseconds(stallMs));
+  }
+}
+
+"""
+
 def patch(path: Path, marker: str | tuple[str, ...], transform) -> bool:
     """Apply ``transform`` unless ``marker`` is already present. True = changed.
 
@@ -535,6 +730,95 @@ def patch_env(env: str) -> None:
              "    }\n"),
     ))):
         changed.append("SecureNet extra roots (ORBITINK_SIM_TRUSTED_ROOTS)")
+
+    # 14. Scripted input that survives a frozen host (beta.3 FLK-1/FLK-2, plan
+    #     orbitink-next/beta3/flk-entrees-simulateur.md, L1 and L2 conditions). The package
+    #     delivered every due event in one frame, so a host stall dropped four presses into
+    #     one frame (a device never sees that). Now: one event per frame ('=' keeps an item
+    #     with the event before it), the rest of the script moves by the time the whole
+    #     process was frozen, and a firmware that stalls its own loop fails the run.
+    if patch(src / "HalGPIO.cpp", "Scripted input timing", lambda t: replace_all(t, (
+            ("#include <algorithm>\n#include <atomic>\n",
+             "#include <algorithm>\n#include <atomic>\n#include <chrono>\n#include <cstring>\n"
+             "#include <ctime>\n#include <mutex>\n#include <thread>\n#include <utility>\n"),
+            ("  bool handled = false;\n};\n",
+             "  bool handled = false;\n  bool sameFrame = false;\n};\n"),
+            ("    const std::string item = spec.substr(\n"
+             "        start, end == std::string::npos ? std::string::npos : end - start);\n",
+             "    std::string item = spec.substr(\n"
+             "        start, end == std::string::npos ? std::string::npos : end - start);\n"
+             "    const bool sameFrame = !item.empty() && item[0] == '=';\n"
+             "    if (sameFrame)\n      item.erase(0, 1);\n"
+             "    const size_t firstEvent = syntheticEvents.size();\n"),
+            ("\n    if (end == std::string::npos)\n      break;\n    start = end + 1;\n  }\n\n"
+             "  std::sort(syntheticEvents.begin(), syntheticEvents.end(),\n"
+             "            [](const SyntheticEvent &a, const SyntheticEvent &b) {\n"
+             "              return a.atMs < b.atMs;\n            });\n}\n",
+             "\n    for (size_t i = firstEvent; i < syntheticEvents.size(); ++i)\n"
+             "      syntheticEvents[i].sameFrame = sameFrame;\n"
+             "    if (end == std::string::npos)\n      break;\n    start = end + 1;\n  }\n\n"
+             "  std::stable_sort(syntheticEvents.begin(), syntheticEvents.end(),\n"
+             "                   [](const SyntheticEvent &a, const SyntheticEvent &b) {\n"
+             "                     return a.atMs < b.atMs;\n                   });\n"
+             "  for (size_t i = 1; i < syntheticEvents.size(); ++i) {\n"
+             "    if (syntheticEvents[i].atMs == syntheticEvents[i - 1].atMs &&\n"
+             "        !syntheticEvents[i].sameFrame)\n"
+             "    {\n"
+             "      char line[96];\n"
+             "      std::snprintf(line, sizeof(line), \"same-ms events at %lu ms go to successive frames\",\n"
+             "                    syntheticEvents[i].atMs);\n"
+             "      std::printf(\"[SIMINPUT] %s\\n\", line);\n"
+             "      appendScriptSummary(line);\n"
+             "    }\n"
+             "  }\n  std::fflush(stdout);\n}\n"),
+            ("void initializeSyntheticEvents() {", SCRIPT_TIMING + "void initializeSyntheticEvents() {"),
+            ("  initializeSyntheticEvents();\n  const unsigned long now = millis();\n"
+             "  for (auto &event : syntheticEvents) {\n"
+             "    if (event.handled || event.atMs > now)\n      continue;\n"
+             "    event.handled = true;\n",
+             "  initializeSyntheticEvents();\n"
+             "  const bool scriptActive =\n"
+             "      std::any_of(syntheticEvents.begin(), syntheticEvents.end(),\n"
+             "                  [](const SyntheticEvent &e) { return !e.handled; });\n"
+             "  const unsigned long now = scriptFrameStart(scriptActive);\n"
+             "  bool delivered = false;\n  unsigned long deliveredAt = 0;\n"
+             "  for (auto &event : syntheticEvents) {\n"
+             "    if (event.handled)\n      continue;\n"
+             "    if (event.atMs + scriptShiftMs > now)\n      break;\n"
+             "    if (delivered && !(event.sameFrame && event.atMs == deliveredAt))\n      break;\n"
+             "    if (!delivered)\n      accountScriptEvent(event.atMs, now);\n"
+             "    delivered = true;\n    deliveredAt = event.atMs;\n"
+             "    event.handled = true;\n"),
+            ("      quitRequested.store(true);\n      break;\n    }\n  }\n}\n\n} // namespace\n",
+             "      quitRequested.store(true);\n      break;\n    }\n  }\n"
+             "  scriptFrameEnd(scriptActive, now);\n}\n\n} // namespace\n\n"
+             "unsigned long simulatorInputScriptShiftMs() { return scriptShiftMs; }\n"),
+    ))):
+        patch(src / "HalGPIO.h", "simulatorInputScriptShiftMs", lambda t: t.replace(
+            "extern HalGPIO gpio; // Singleton\n",
+            "extern HalGPIO gpio; // Singleton\n\n"
+            "// How much later than written the input script now runs: the time the host was\n"
+            "// frozen while scripted events were due (patch_simulator_package.py step 14).\n"
+            "unsigned long simulatorInputScriptShiftMs();\n", 1))
+        changed.append("scripted input timing (one event per frame, frozen-host shift)")
+
+    # 15. Scripted taps inside the renderer viewport (beta.3 n° 41). With a screen calibration
+    #     wider than the design insets (n° 9), the firmware draws and reads touches in a
+    #     smaller logical viewport offset from the panel corner (GfxRenderer::tapToLogical
+    #     subtracts getViewportX/Y). Script coordinates are in those viewport pixels, so the
+    #     offset is added back before the panel mapping, and the pixel is rounded, not cut
+    #     (200 / 727 * 727 came back as 199).
+    if patch(src / "HalGPIO.cpp", "renderer.getViewportX() +", lambda t: replace_all(t, (
+            ("  const int lx = static_cast<int>(clamp01(logicalNx) *",
+             "  const int lx = renderer.getViewportX() + static_cast<int>(std::lround(clamp01(logicalNx) *"),
+            ("                                  static_cast<float>(logicalWidth - 1));",
+             "                                  static_cast<float>(logicalWidth - 1)));"),
+            ("  const int ly = static_cast<int>(clamp01(logicalNy) *",
+             "  const int ly = renderer.getViewportY() + static_cast<int>(std::lround(clamp01(logicalNy) *"),
+            ("                                  static_cast<float>(logicalHeight - 1));",
+             "                                  static_cast<float>(logicalHeight - 1)));"),
+    ))):
+        changed.append("scripted taps in the renderer viewport")
 
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")

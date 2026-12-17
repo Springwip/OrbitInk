@@ -278,6 +278,11 @@ def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
     for pattern in CRASH_PATTERNS:
         if pattern in output:
             raise AssertionError(f"crash pattern in simulator output: {pattern}")
+    # Simulator package step 14: a stalled firmware loop or too long a host freeze ends the
+    # run with exit code 86, possibly after the sync the assertions look at had finished.
+    for line in output.splitlines():
+        if "[SIMINPUT] FAIL" in line:
+            raise AssertionError(f"scripted input timing: {line.strip()[:200]}")
     return output
 
 

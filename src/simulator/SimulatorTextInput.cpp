@@ -3,6 +3,7 @@
 #include "SimulatorTextInput.h"
 
 #include <Arduino.h>
+#include <HalGPIO.h>
 #include <Logging.h>
 
 #include <algorithm>
@@ -42,7 +43,8 @@ std::vector<Entry>& entries() {
 
 bool takeDue(std::string& out) {
   auto& list = entries();
-  if (list.empty() || list.front().atMs > millis()) return false;
+  // Text items move with the rest of the script when the host froze (simulator package step 14).
+  if (list.empty() || list.front().atMs + simulatorInputScriptShiftMs() > millis()) return false;
   out = std::move(list.front().value);
   list.erase(list.begin());
   // The value is test data (an account name or a server address), never a real secret.
