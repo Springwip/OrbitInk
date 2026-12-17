@@ -13,16 +13,17 @@
 using AssetCatalogSignature::Envelope;
 
 namespace {
-// Signed by scripts/export_pages_language_assets.py (OpenSSL) with the release key, whose
-// public half is the firmware's built-in ASSET_CATALOG_PUBLIC_KEY.
+// Signed with OpenSSL (openssl dgst -sha256 -sign, as scripts/export_pages_language_assets.py
+// signs) by OrbitInk's release key, whose public half is the firmware's built-in
+// ASSET_CATALOG_PUBLIC_KEY. The private key never leaves the maintainer's keychain.
 const std::string RELEASE_ENVELOPE =
     "CrossInk signed asset catalog 1\n"
     "kind=hyphenation\n"
     "catalog=b028b1de2d88f6a1af0a32f69e1a5506227c3d6454cf36b53f33416970fcbeed\n"
     "notices=31605e4cf4944705e228beffae25b01f0dd49d3e25138ccf5c945ab67af95354\n"
     "sources=d7e8ae0ac7ddd7dc9b17ed8acac6d5c8e6e1c7e802c3520edc28cff590eacd7d\n"
-    "signature=30440220288a72a8bbf1a6f9f6c569680bc218af6ccc9dc8fedad6fda57ce8359c01443202202adfaaa678ce7dac995671"
-    "f4ec956aa701886b41ffd4ad308143a100f7a9dae2\n";
+    "signature=3046022100fef196c882b63d22eb5bfbfb4c97c08890d6a1fae464d1fdf801de9ede7cae42022100f9dba702023f14bcb2"
+    "a5624d89ebc03aa5cd359f7cace18f8fd3cc80f96d35bf\n";
 
 std::string hex(const uint8_t* bytes, size_t length) {
   std::string out;

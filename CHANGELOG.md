@@ -20,6 +20,9 @@ Work in progress on `develop`.
 - Font, update and hyphenation-pack downloads redraw their progress screen at most every
   2 seconds (first and last frames at once) instead of every 0.75 seconds or every
   chunk, so the e-ink panel flashes far less during a download.
+- Downloaded hyphenation packs now come from OrbitInk's own site, in a catalog signed with
+  OrbitInk's key, instead of CrossInk BookOrbit's site. Packs already installed stay as they
+  are.
 - **One data folder, `/.orbitink`.** At its first start the reader renames `/.crosspoint`
   to `/.orbitink` (nothing is copied, it takes milliseconds) and moves the sync journal,
   BookOrbit server note, hyphenation packs and language fonts from `/.crossink`, and the

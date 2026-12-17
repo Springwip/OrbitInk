@@ -22,13 +22,13 @@
 #include "util/ProgressFramePacer.h"
 #include "util/StringUtils.h"
 
-// Hyphenation packs still come from CrossInk BookOrbit's GitHub Pages site, listed in a
-// catalog verified with that project's signing key: OrbitInk does not host or sign its own
-// yet (0.1.0-beta.3; known limitation of 0.1.0-beta.2, docs/languages.md).
+// Hyphenation packs come from OrbitInk's own GitHub Pages site (gh-pages, published by
+// release.yml), listed in a catalog verified with OrbitInk's signing key
+// (AssetCatalogSignature.cpp). Until 0.2.0 they came from CrossInk BookOrbit's site.
 // CROSSINK_ASSET_BASE_URL overrides the host at build time. Catalog data cannot select a
 // host or redirect.
 #ifndef ASSET_DOWNLOAD_BASE_URL
-#define ASSET_DOWNLOAD_BASE_URL "https://agosez.github.io/CrossInk-Bookorbit/assets/"
+#define ASSET_DOWNLOAD_BASE_URL "https://springwip.github.io/OrbitInk/assets/"
 #endif
 #ifndef ASSET_CATALOG_BASE_URL
 #define ASSET_CATALOG_BASE_URL ASSET_DOWNLOAD_BASE_URL

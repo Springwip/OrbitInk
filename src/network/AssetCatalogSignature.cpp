@@ -11,9 +11,9 @@
 // ASSET_CATALOG_SIGNING_KEY). A build for another asset host passes its own through
 // CROSSINK_ASSET_CATALOG_KEY (scripts/git_branch.py).
 #ifndef ASSET_CATALOG_PUBLIC_KEY
-#define ASSET_CATALOG_PUBLIC_KEY                                                                      \
-  "047b2c9c2d31ae126f6232266f2f0886b46475932a33bc87034124d676214f2cc4277c83c7a07a2a1ff8780b261c630c5" \
-  "5a6ba31a96a43149d81d144d18c49daa1"
+#define ASSET_CATALOG_PUBLIC_KEY                                                                     \
+  "0414ad59ee78bad3ce82d11fa0b5b4b10abd6d1079a4913f61b0d716a2b914f2bdb4a992cdacbb86d399dbb469be833e" \
+  "28f7431a5a5146bf554402a6be78ac7722"
 #endif
 
 namespace AssetCatalogSignature {

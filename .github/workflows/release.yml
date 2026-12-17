@@ -150,10 +150,9 @@ jobs:
       cancel-in-progress: false
     env:
       RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
-      # This repository has no signing key and no GitHub Pages yet: its readers keep the
-      # hyphenation catalog host compiled into the firmware (CrossInk BookOrbit's), so the
-      # publication below is skipped and the release goes on. Set the
-      # ASSET_CATALOG_SIGNING_KEY secret to publish this repository's own packs.
+      # Since 0.3.0 the firmware downloads hyphenation packs from this repository's Pages
+      # site, signed with this key. A missing secret stops the release (step below) instead of
+      # shipping firmware whose downloads would find nothing.
       PUBLISH_LANGUAGE_ASSETS: ${{ secrets.ASSET_CATALOG_SIGNING_KEY != '' }}
     steps:
       - uses: actions/checkout@v6
@@ -162,9 +161,11 @@ jobs:
         with:
           python-version: "3.14"
 
-      - name: Skip the hyphenation pack publication
+      - name: Require the signing key
         if: env.PUBLISH_LANGUAGE_ASSETS != 'true'
-        run: echo '::notice::No ASSET_CATALOG_SIGNING_KEY secret, hyphenation packs are not published'
+        run: |
+          echo '::error::No ASSET_CATALOG_SIGNING_KEY secret: the firmware would download hyphenation packs that were never published'
+          exit 1
 
       - name: Check out the gh-pages branch
         if: env.PUBLISH_LANGUAGE_ASSETS == 'true'

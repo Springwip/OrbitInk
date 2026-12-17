@@ -47,10 +47,11 @@ Installed packs offer **Update**, **Delete**, and **Cancel**. **Update** downloa
 and reinstalls the pack. If you edited its SD file, you are asked before it is
 replaced. English is always available and cannot be removed.
 
-Downloaded packs come from CrossInk BookOrbit's asset site
-(`agosez.github.io/CrossInk-Bookorbit/assets/`), listed in a catalog verified with that
-project's signing key. OrbitInk does not host or sign its own packs yet (planned for 0.3.0, the third beta), so
-the download only works while that site carries them. Installing from SD does not depend on it.
+Downloaded packs come from OrbitInk's own asset site
+(`springwip.github.io/OrbitInk/assets/`), listed in a catalog signed with OrbitInk's key; the
+reader refuses a catalog with any other signature. Each release publishes its packs there
+before its firmware. Versions up to 0.1.0-beta.2 download from CrossInk BookOrbit's site
+instead. Installing from SD does not depend on either.
 
 ### Install from SD
 
