@@ -48,4 +48,28 @@ TEST(OtaStagingGuard, ValidatesBoardTaggedImageBeforeFlashCanStart) {
   EXPECT_LT(sharedValidation, sharedFlash);
 }
 
+// beta.3 REV-w: every installed image goes through switchBootImage, whose steps are the
+// data-folder functions in BootImageSwitch.h's order (test/boot_image_switch drives that
+// order): a cancelled install of an older image must bring the data folder back.
+TEST(OtaStagingGuard, BootImageSwitchUsesTheDataFolderSteps) {
+  const std::string flasher = sourceFile(FIRMWARE_FLASHER_SOURCE_PATH);
+  ASSERT_FALSE(flasher.empty());
+  const size_t steps = flasher.find("static constexpr BootSwitchSteps kSteps = {");
+  ASSERT_NE(steps, std::string::npos);
+  const size_t prepare = flasher.find("data_folders::prepareForImage,", steps);
+  const size_t switchTo = flasher.find("ota_boot::switchTo(", steps);
+  const size_t restore = flasher.find("data_folders::restoreAfterCancelledInstall,", steps);
+  const size_t end = flasher.find("};", steps);
+  ASSERT_NE(prepare, std::string::npos);
+  ASSERT_NE(switchTo, std::string::npos);
+  ASSERT_NE(restore, std::string::npos);
+  EXPECT_LT(prepare, switchTo);
+  EXPECT_LT(switchTo, restore);
+  EXPECT_LT(restore, end);
+  EXPECT_NE(flasher.find("runBootSwitch(dest, knowsDataFolder, kSteps)"), std::string::npos);
+  // No other way to the otadata switch in this file.
+  EXPECT_EQ(flasher.find("ota_boot::switchTo(", switchTo + 1), std::string::npos);
+  EXPECT_EQ(flasher.find("esp_ota_set_boot_partition("), std::string::npos);
+}
+
 }  // namespace

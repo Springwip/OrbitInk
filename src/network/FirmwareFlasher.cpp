@@ -13,6 +13,7 @@
 #include <cstring>
 #include <memory>
 
+#include "BootImageSwitch.h"
 #include "FirmwareBoardTag.h"
 #include "FirmwareVersionTag.h"
 #include "OtaBootSwitch.h"
@@ -342,17 +343,22 @@ Result validatePartitionImage(const esp_partition_t* partition, PartitionVersion
 }
 
 // Every image installed (OTA, SD update, rescue, other-slot rollback) becomes the boot
-// image here. An image older than the single data folder gets the old data layout first;
-// if the switch then fails, this firmware keeps running and its layout comes back.
+// image here, in the order of BootImageSwitch.h.
 static Result switchBootImage(const esp_partition_t* dest, const bool knowsDataFolder) {
-  if (!data_folders::prepareForImage(knowsDataFolder)) {
-    LOG_ERR("FLASH", "old data layout not restored: %s left as is", dest->label);
-    return Result::DATA_LAYOUT_FAIL;
-  }
-  if (!ota_boot::switchTo(dest)) {
-    LOG_ERR("FLASH", "otadata switch to %s failed", dest->label);
-    if (!knowsDataFolder) data_folders::restoreAfterCancelledInstall();
-    return Result::OTADATA_FAIL;
+  static constexpr BootSwitchSteps kSteps = {
+      data_folders::prepareForImage,
+      [](const void* image) { return ota_boot::switchTo(static_cast<const esp_partition_t*>(image)); },
+      data_folders::restoreAfterCancelledInstall,
+  };
+  switch (runBootSwitch(dest, knowsDataFolder, kSteps)) {
+    case BootSwitchOutcome::DataLayoutFailed:
+      LOG_ERR("FLASH", "old data layout not restored: %s left as is", dest->label);
+      return Result::DATA_LAYOUT_FAIL;
+    case BootSwitchOutcome::SwitchFailed:
+      LOG_ERR("FLASH", "otadata switch to %s failed", dest->label);
+      return Result::OTADATA_FAIL;
+    case BootSwitchOutcome::Switched:
+      break;
   }
   LOG_INF("FLASH", "next boot from %s", dest->label);
   return Result::OK;
