@@ -299,6 +299,11 @@ class AdminClient:
         (409) is fine."""
         upload_file(self.api(f"/books/{book_id}/files"), self._headers(), path)
 
+    def book_formats(self, book_id: int) -> list[str]:
+        """The formats of a book's files, lower case and sorted."""
+        detail = request_json("GET", self.api(f"/books/{book_id}"), self._headers(), ok=(200,))
+        return sorted(f["format"].lower() for f in detail["files"])
+
     def epub_file_id(self, book_id: int) -> int:
         """The id of a book's EPUB file, which the web reader's own endpoints are keyed on."""
         detail = request_json("GET", self.api(f"/books/{book_id}"), self._headers(), ok=(200,))

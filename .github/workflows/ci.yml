@@ -644,6 +644,11 @@ jobs:
       - name: Test the Wi-Fi connection start and missing-network give-up
         run: python3 test/scripts/test_wifi_startup.py
 
+      # The BookOrbit seed's dock finalize retry (SEED-f) and audiobook twin check (SEED-2),
+      # driven by a fake server: a healthy CI server never drops the finalize.
+      - name: Test the BookOrbit seed's finalize retry and audiobook check
+        run: python3 test/integration/ci/test_seed_finalize.py
+
       # The Metalio 4 Plus frontlight ceiling, on the SDK with the Metalio patches (n° 27).
       - name: Test the Metalio 4 Plus frontlight ceiling
         run: python3 test/scripts/test_frontlight_ceiling.py

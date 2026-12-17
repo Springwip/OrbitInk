@@ -139,16 +139,18 @@ def mark_want_to_read(dev: KosyncDevice, books: list[dict]) -> list[int]:
     """Put the WANT_TO_READ_BOOKS on the account's Want to Read shelf and return their ids.
     Marking twice changes nothing, so every scenario that reads the shelf calls this itself
     instead of relying on another scenario having run first (CI runs them in shards)."""
-    # Searching finds nothing by a filename stem, which is all the seeded books are titled.
+    # Searching finds nothing by a filename stem, which a seeded book is titled by until the
+    # server has read its metadata; the seed now waits for that (SEED-f), so either name counts.
     listed = [item for page in (1, 2)
               for item in dev.catalog_page(page=page, size=100, format="epub", sort="recently_added")["items"]]
     by_title = {item["title"]: item["id"] for item in listed}
     marked = []
     for index in WANT_TO_READ_BOOKS:
-        title = Path(books[index]["file"]).stem
-        assert title in by_title, f"seeded book {title!r} not found on the server"
-        dev.set_read_status(by_title[title], "want_to_read")
-        marked.append(by_title[title])
+        names = (books[index]["title"], Path(books[index]["file"]).stem)
+        book_id = next((by_title[name] for name in names if name in by_title), None)
+        assert book_id is not None, f"seeded book {names[1]!r} ({names[0]!r}) not found on the server"
+        dev.set_read_status(book_id, "want_to_read")
+        marked.append(book_id)
     return marked
 
 

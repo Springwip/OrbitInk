@@ -50,10 +50,16 @@ NAMING_PATTERN = "Catalog/{authors:first}/{authors:first} - {title}"
 # the collection above, so both sections list the same books by different means.
 SMART_SCOPE_NAME = "Integration Scope"
 # Non-EPUB records, outside every other seeded range: the audiobook-only book
-# copies this EPUB's title and author, the way a library holds a novel and its
-# audiobook as separate records; the mixed-format book gets an audio file too.
+# copies this EPUB's author and, with AUDIOBOOK_SUFFIX, its title, the way a library
+# holds a novel and its audiobook as separate records; the mixed-format book gets an
+# audio file too.
 AUDIOBOOK_TWIN = 60
 MIXED_FORMAT = 70
+# BookOrbit files an upload where its naming pattern puts the tagged title and author.
+# Once the EPUB twin is filed under its looked-up metadata (the seed waits for that,
+# SEED-f), an audio file tagged with the very same title lands in the EPUB's folder and
+# becomes a second format of that book (SEED-2). The suffix keeps the record separate.
+AUDIOBOOK_SUFFIX = " (Audiobook)"
 
 
 def silent_mp3(path: Path, title: str, artist: str, seconds: int = 1) -> None:
@@ -86,10 +92,14 @@ def seed_non_epub_books(admin: AdminClient, peer: KosyncDevice, library_id: int,
             audiobook_id = int(audio_only[0]["id"])
         else:
             audio = Path(tmp) / f"{Path(twin['file']).stem}-audiobook.mp3"
-            silent_mp3(audio, twin["title"], twin["author"])
+            silent_mp3(audio, twin["title"] + AUDIOBOOK_SUFFIX, twin["author"])
             audiobook_id = admin.upload_book(library_id, audio)
             if audiobook_id is None:
                 raise RuntimeError("the audiobook file exists server-side but no audio-only book lists it")
+        formats = admin.book_formats(audiobook_id)
+        if formats != ["mp3"]:
+            raise RuntimeError(f"the audiobook-only book {audiobook_id} holds {formats}, not the audio file "
+                               "alone: the server filed it into another book (SEED-2)")
 
         names = [mixed["title"], Path(mixed["file"]).stem]
         ids = admin.find_book_ids(names)
@@ -102,7 +112,7 @@ def seed_non_epub_books(admin: AdminClient, peer: KosyncDevice, library_id: int,
 
     for book_id in (audiobook_id, mixed_id):
         peer.set_read_status(book_id, "reading")
-    return {"audiobook_id": audiobook_id, "audiobook_title": twin["title"],
+    return {"audiobook_id": audiobook_id, "audiobook_title": twin["title"] + AUDIOBOOK_SUFFIX,
             "mixed_id": mixed_id, "mixed_title": mixed["title"]}
 
 
