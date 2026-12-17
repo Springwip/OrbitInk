@@ -2117,6 +2117,34 @@ TEST_F(LibraryBuilderTest, NextInSeriesWithoutAnAuthorMatchesByName) {
   EXPECT_EQ(next[0].path, "/c.epub");
 }
 
+// SRCH-p (L1): the Library search reads each book's series from the display row it has
+// already read for the title and author, so matching the series costs no card read.
+TEST_F(LibraryBuilderTest, SeriesSearchReadsNothingMoreFromTheCard) {
+  for (int i = 0; i < 200; ++i) {
+    char path[32];
+    snprintf(path, sizeof(path), "/b%03d.epub", i);
+    addVolume(path, i % 2 ? "Earthsea" : "", "1");
+    bookMetadata[path].title = std::string("Title ") + path;
+  }
+  initial();
+  const auto readsFor = [](const bool withSeries) {
+    LibraryIndexFile index(true);  // as LibraryActivity opens it
+    EXPECT_TRUE(index.open(libraryIndexPath()));
+    std::string title, author, series;
+    fake::reads = 0;
+    for (uint16_t k = 0; k < index.bookCount(); ++k) {
+      ClixRecord record{};
+      EXPECT_TRUE(index.readRecord(k, record));
+      EXPECT_TRUE(index.readDisplayText(record, title, author));
+      if (withSeries) index.readSeries(record, series);
+    }
+    return fake::reads;
+  };
+  const unsigned titleAndAuthor = readsFor(false);
+  EXPECT_GT(titleAndAuthor, 0u);
+  EXPECT_EQ(readsFor(true), titleAndAuthor);
+}
+
 TEST(NextBookFinderSeries, MissingVolumeRule) {
   int missing = 0;
   EXPECT_FALSE(NextBookFinder::missingVolumeBetween(2.0f, 3.0f, missing));
