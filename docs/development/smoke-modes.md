@@ -51,9 +51,11 @@ main smoke and these modes:
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,
   Settings Backups, book actions, Quick Actions and Nearby receive opened by touch: no ring,
   the first button only shows it, a suppressed Confirm picks nothing) on both.
-- `series-search` (beta.3 n° 3) on both: two generated volumes whose title and author do
+- `series-search` (beta.3 n° 3) on both: generated volumes whose title and author do
   not name their series; a Library search and a Recently opened search find them by the
-  series name, case folded, and a near name finds nothing.
+  series name, case folded, and a near name finds nothing. Volume 3 is missing and volume 4
+  has two editions (one beside volume 2, one in another folder): the end of volume 2 offers
+  both editions, each naming the missing volume 3, and no book twice (EOB-t).
 
 ## Not run by the CI
 

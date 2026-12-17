@@ -80,11 +80,15 @@ def prepare_fs(temp_root: Path, book: Path) -> str:
     return f"/books/{book.name}"
 
 
-# Two volumes of one series, for --series-search (beta.3 n° 3): neither title nor author
-# names the series, so only a search that reads the series finds them.
+# Volumes of one series, for --series-search (beta.3 n° 3): neither title nor author names
+# the series, so only a search that reads the series finds them. Volume 3 is missing and
+# volume 4 has two editions, one beside volume 2 and one in another folder, for the
+# end-of-book proposal (EOB-t): both editions, the missing volume named, no duplicate.
 SERIES_SEARCH_BOOKS = (
     ("series-search-a.epub", "Harbour Lights", "Ada Smoke", "Northern Tides", "1"),
     ("series-search-b.epub", "Quiet Water", "Ada Smoke", "Northern Tides", "2"),
+    ("series-search-c.epub", "Under Ice", "Ada Smoke", "Northern Tides", "4"),
+    ("annex/series-search-d.epub", "Under Ice Large Print", "Ada Smoke", "Northern Tides", "4"),
 )
 
 
@@ -393,7 +397,9 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.series_search:
             env["CROSSINK_SIMULATOR_SMOKE_SERIES_SEARCH"] = "1"
             for name, title, author, series, index in SERIES_SEARCH_BOOKS:
-                write_series_epub(temp_root / "fs_" / "books" / name, title, author, series, index)
+                target = temp_root / "fs_" / "books" / name
+                target.parent.mkdir(parents=True, exist_ok=True)
+                write_series_epub(target, title, author, series, index)
         if args.wifi_list_focus:
             env["CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS"] = "1"
             env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open;smoke-saved-open:-75:open"

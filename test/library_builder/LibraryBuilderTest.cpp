@@ -2068,6 +2068,55 @@ TEST_F(LibraryBuilderTest, NextInSeriesNeedsASeriesAndAPosition) {
   EXPECT_EQ(nextInSeries("/a.epub", next), 0u);  // no position: no guess from the file name
 }
 
+// NIS-t (L1): a later volume of another series never stands in for the next one.
+TEST_F(LibraryBuilderTest, NextInSeriesIgnoresAnotherSeries) {
+  addVolume("/a.epub", "Earthsea", "1");
+  addVolume("/b.epub", "Gormenghast", "2");
+  addVolume("/c.epub", "Earthsea", "3");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");
+  ASSERT_TRUE(next[0].hasMissingVolume);
+  EXPECT_EQ(next[0].missingVolume, 2);
+}
+
+// NIS-t: the index lists volume 4 before volume 2; volume 2 replaces it, alone.
+TEST_F(LibraryBuilderTest, NextInSeriesPrefersALowerVolumeReadLater) {
+  addVolume("/a.epub", "Earthsea", "1");
+  addVolume("/b.epub", "Earthsea", "4");
+  addVolume("/c.epub", "Earthsea", "2");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");
+  EXPECT_FALSE(next[0].hasMissingVolume);
+}
+
+// NIS-t: a next volume moved off the card since the last scan is not offered.
+TEST_F(LibraryBuilderTest, NextInSeriesSkipsAVolumeNoLongerOnTheCard) {
+  addVolume("/a.epub", "Earthsea", "1");
+  addVolume("/b.epub", "Earthsea", "2");
+  initial();
+  fake::files.erase("/b.epub");
+  NextBookFinder::SeriesNext next[3];
+  EXPECT_EQ(nextInSeries("/a.epub", next), 0u);
+}
+
+// NIS-t: a book read without an author still finds its series, whatever the author of
+// the next volume.
+TEST_F(LibraryBuilderTest, NextInSeriesWithoutAnAuthorMatchesByName) {
+  addVolume("/a.epub", "Earthsea", "1", "");
+  addVolume("/b.epub", "Earthsea", "2", "Ursula K. Le Guin");
+  addVolume("/c.epub", "Earthsea", "3", "");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/b.epub");
+  ASSERT_EQ(nextInSeries("/b.epub", next), 1u);  // and a next volume without an author
+  EXPECT_EQ(next[0].path, "/c.epub");
+}
+
 TEST(NextBookFinderSeries, MissingVolumeRule) {
   int missing = 0;
   EXPECT_FALSE(NextBookFinder::missingVolumeBetween(2.0f, 3.0f, missing));

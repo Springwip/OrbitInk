@@ -11589,12 +11589,34 @@ class SimulatorSmokeTest {
           // beta.3 n° 3: neither title nor author of these two volumes names their series.
           constexpr char VOLUME_1[] = "/books/series-search-a.epub";
           constexpr char VOLUME_2[] = "/books/series-search-b.epub";
+          constexpr char VOLUME_4[] = "/books/series-search-c.epub";
+          constexpr char VOLUME_4_ANNEX[] = "/books/annex/series-search-d.epub";
           activity->simulatorSetView(1, false, "northern TIDES");
           RecentBook first;
           RecentBook second;
-          if (activity->simulatorRowCount() != 2 || !activity->simulatorReadBook(0, first) ||
+          if (activity->simulatorRowCount() != 4 || !activity->simulatorReadBook(0, first) ||
               !activity->simulatorReadBook(1, second) || first.path != VOLUME_1 || second.path != VOLUME_2)
             fail("Library search did not find the books of a series by its name");
+          {
+            // EOB-t: the end of volume 2 offers both editions of volume 4, names the missing
+            // volume 3, and lists the edition beside volume 2 once, not again as a folder book.
+            EndOfBookOptions end(renderer);
+            end.loadOnce(VOLUME_2);
+            size_t editions = 0;
+            for (size_t i = 0; i < end.simulatorSuggestionCount(); ++i) {
+              const std::string& path = end.simulatorSuggestionPath(i);
+              const std::string& label = end.simulatorSuggestionLabel(i);
+              for (size_t j = 0; j < i; ++j) {
+                if (end.simulatorSuggestionPath(j) == path) fail("End of book offered %s twice", path.c_str());
+              }
+              if (path != VOLUME_4 && path != VOLUME_4_ANNEX) continue;
+              ++editions;
+              if (i >= 2 || label.find("Under Ice") == std::string::npos ||
+                  label.find("volume 3 is not on the card") == std::string::npos)
+                fail("End of book series row %zu is \"%s\"", i, label.c_str());
+            }
+            if (editions != 2) fail("End of book offered %zu editions of the next volume, not 2", editions);
+          }
           activity->simulatorSetView(1, false, "Northern Tidal");
           if (activity->simulatorRowCount() != 0) fail("Library series search matched a different name");
           RECENT_BOOKS.addOrUpdateBook(VOLUME_2, "Quiet Water", "Ada Smoke", "");

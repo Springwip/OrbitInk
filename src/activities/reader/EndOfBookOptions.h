@@ -45,6 +45,13 @@ class EndOfBookOptions {
   // Draws the full end screen (plain title, or the suggestion menu) onto a cleared buffer.
   void render(GfxRenderer& renderer, const MappedInputManager& input);
 
+#ifdef SIMULATOR
+  // Smoke access to the loaded suggestions (the Home row excluded).
+  size_t simulatorSuggestionCount() const { return names.size(); }
+  const std::string& simulatorSuggestionPath(size_t index) const { return names[index]; }
+  const std::string& simulatorSuggestionLabel(size_t index) const { return rowLabels[index]; }
+#endif
+
  private:
   // FreeInkApp hosts the suggestion list (themed rows, touch routing); the title and
   // button hints stay on the legacy UITheme calls. 4 rows (3 suggestions + Home) is
