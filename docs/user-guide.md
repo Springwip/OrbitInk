@@ -513,7 +513,6 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Minimal**        | A compact sleep screen based on the Minimal home layout.                                                                                               |
 | **Minimal Stats**  | A compact sleep screen with recent reading stats, on supported devices; falls back to **Minimal** while tracking is off for the device or recent book. |
 | **Dashboard**      | A dashboard-style sleep screen (the former Dashboard theme's sleep screen).                                                                                           |
-| **Agenda**         | A light page: today's date in large type, then the current book's cover, title, progress and time left, and how to wake the reader. Without a book, the date alone. |
 | **Quick Resume**   | Keeps whatever was on the screen (a page or a menu) visible while the device sleeps.                                                                   |
 
 The same screen also has **Quick Resume on Timeout**. When it is on, the device uses **Quick Resume** whenever it falls asleep from inactivity (see **Time to Sleep** in [Settings > System > Device](#364-system)), whatever mode you chose above. Pressing Power to sleep still uses your chosen mode.
