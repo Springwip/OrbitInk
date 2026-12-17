@@ -228,6 +228,13 @@ class AdminClient:
                 return int(result[key])
         raise RuntimeError(f"cannot read a dock count out of: {json.dumps(result)[:300]}")
 
+    def dock_settled_state(self, limit: int) -> tuple[bool, str]:
+        """(every dock file is "ready", latest updatedAt) over the first `limit` files."""
+        result = request_json("GET", self.api(f"/book-dock/files?limit={limit}"), self._headers(), ok=(200,))
+        items = result.get("items", []) if isinstance(result, dict) else []
+        ready = bool(items) and all(item.get("status") == "ready" for item in items)
+        return ready, max((str(item.get("updatedAt", "")) for item in items), default="")
+
     def dock_finalize_all(self, library_id: int, folder_id: int) -> Any:
         return request_json("POST", self.api("/book-dock/finalize"), self._headers(),
                             {"selectAll": True, "defaultLibraryId": library_id,

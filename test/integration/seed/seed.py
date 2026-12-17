@@ -140,6 +140,30 @@ def wait_for_covers(device: KosyncDevice, books: list[dict], timeout_s: float = 
         time.sleep(5)
 
 
+def finalize_once(admin: AdminClient, library_id: int, folder_id: int) -> bool:
+    """File every dock file, retrying a dropped connection at most twice (SEED-f).
+
+    Each retry first waits for the server to answer again and re-reads the dock, so a
+    request the server did carry out is never replayed. A server that stays down (it
+    crashed: see its log in the job) fails the seed with that cause.
+    """
+    for attempt in range(3):
+        try:
+            admin.dock_finalize_all(library_id, folder_id)
+            return True
+        except (ConnectionError, OSError) as error:  # RemoteDisconnected, URLError, resets
+            print(f"Dock finalize attempt {attempt + 1} lost its connection: {error!r}", file=sys.stderr)
+            try:
+                admin.wait_healthy(60)
+            except RuntimeError:
+                print("The server stopped answering during the dock finalize", file=sys.stderr)
+                return False
+            if admin.dock_pending_count() == 0:
+                return True
+    print("Dock finalize failed three times", file=sys.stderr)
+    return False
+
+
 def dock_and_finalize(admin: AdminClient, batch: list[dict], expected: int, library_id: int,
                       folder_id: int) -> bool:
     """Feed one batch to the dock and file it, until the server holds `expected` books."""
@@ -162,11 +186,28 @@ def dock_and_finalize(admin: AdminClient, batch: list[dict], expected: int, libr
         print(f"  {pending}/{len(batch)} in dock")
         time.sleep(5)
 
+    # The dock keeps reading its files (hashes, covers, metadata lookups) after it lists them.
+    # Filing a file it still reads crashes the server (an unhandled ENOENT read stream,
+    # SEED-f), so wait until every file is "ready" and nothing changed for 15 s.
+    print("Waiting for the dock to finish reading its files...")
+    deadline = time.monotonic() + 600
+    last, quiet_since = None, time.monotonic()
+    while True:
+        ready, latest = admin.dock_settled_state(max(len(batch), 1))
+        if latest != last:
+            last, quiet_since = latest, time.monotonic()
+        if ready and time.monotonic() - quiet_since >= 15:
+            break
+        if time.monotonic() > deadline:
+            print(f"Dock never settled (all ready: {ready}, last change {latest})", file=sys.stderr)
+            return False
+        time.sleep(3)
+
     print("Finalizing dock files into the library...")
     deadline = time.monotonic() + 600
     while admin.book_count() < expected:
-        if admin.dock_pending_count() > 0:
-            admin.dock_finalize_all(library_id, folder_id)
+        if admin.dock_pending_count() > 0 and not finalize_once(admin, library_id, folder_id):
+            return False
         if time.monotonic() > deadline:
             print(f"Finalize stalled at {admin.book_count()}/{expected} books", file=sys.stderr)
             return False
