@@ -133,6 +133,13 @@ class LibraryActivity final : public Activity {
   static constexpr int GRID_PAGE_MAX = 9;
   float gridPercents[GRID_PAGE_MAX]{};
   int gridPercentPage = -1;
+  // The list view's progress on the rows in view (Monoleaf-style "42 %" at the row's end),
+  // read once per page like the grid's: one small progress record per book, never the book.
+  static constexpr int LIST_PAGE_MAX = 16;
+  float listPercents[LIST_PAGE_MAX]{};
+  char listPercentText[LIST_PAGE_MAX][8]{};
+  int listPercentTop = -1;
+  void loadListPercents(int top, int rows);
   bool initialScanPending = false;
   bool confirmLongPressCaptured = false;
   bool ignoreConfirmRelease = false;

@@ -11,6 +11,21 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.4
+
+Work in progress on `develop`.
+
+#### Added
+
+- **Agenda sleep screen** (Settings > Display > Sleep Screen > Wallpaper): a light page with
+  today's date in large type, the book you are reading with its cover, title, progress and
+  time left, and how to wake the reader. Its cover is converted once per book, then reused.
+
+#### Changed
+
+- The Library's list view shows how far you are in each book you have started ("42 %"),
+  read once per page from the small progress record, never from the book.
+
 ### 2.1.0-beta.3
 
 Work in progress on `develop`.

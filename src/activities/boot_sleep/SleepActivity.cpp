@@ -38,6 +38,8 @@
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/SessionSummary.h"
+#include "components/OrbitInkFormat.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
@@ -681,7 +683,8 @@ void SleepActivity::renderSleepScreen() {
   const bool sleepScreenUsesRecentBooks = sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::READING_STATS_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP ||
-                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP ||
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::AGENDA_SLEEP;
   const std::string& recentBookPath = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (sleepScreenUsesRecentBooks && !recentBookPath.empty()) {
     RECENT_BOOKS.ensureLoaded();
@@ -717,6 +720,8 @@ void SleepActivity::renderSleepScreen() {
       return renderMinimalStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
       return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::AGENDA_SLEEP):
+      return renderAgendaSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -1157,6 +1162,124 @@ void SleepActivity::renderDashboardSleepScreen() const {
   DashboardTheme theme;
   theme.drawSleepScreen(renderer, book, &bookStats, &globalStats, progressPercent, chapterTitle.c_str(),
                         sleepCoverFilterInvertsGeneratedScreen());
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  monochromeFrame = true;
+}
+
+// Monoleaf-inspired (ideas only): a light page with today's date in large type, then the
+// book being read (its cover converted once at this size, then reused), its title and
+// author, its progress and the time left, and how to wake the reader. Without a trusted clock the date gives way;
+// without a book, the date and the brand line alone.
+void SleepActivity::renderAgendaSleepScreen() const {
+  using OrbitInkTokens::r3;
+  using OrbitInkUi::Align;
+  display.setInverted(false);
+  renderer.clearScreen();
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  const int margin = OrbitInkTokens::kMargin;
+  const Rect line{margin, 0, width - 2 * margin, 1};
+  int y = r3(64);
+
+  ReadingStatsDateTime now;
+  if (getCurrentLocalReadingStatsDateTimeAnyClock(now) && now.date.isValid()) {
+    static constexpr StrId kWeekdays[] = {StrId::STR_WEEKDAY_MONDAY,    StrId::STR_WEEKDAY_TUESDAY,
+                                          StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
+                                          StrId::STR_WEEKDAY_FRIDAY,    StrId::STR_WEEKDAY_SATURDAY,
+                                          StrId::STR_WEEKDAY_SUNDAY};
+    static constexpr StrId kMonths[] = {StrId::STR_MONTH_JAN, StrId::STR_MONTH_FEB, StrId::STR_MONTH_MAR,
+                                        StrId::STR_MONTH_APR, StrId::STR_MONTH_MAY, StrId::STR_MONTH_JUN,
+                                        StrId::STR_MONTH_JUL, StrId::STR_MONTH_AUG, StrId::STR_MONTH_SEP,
+                                        StrId::STR_MONTH_OCT, StrId::STR_MONTH_NOV, StrId::STR_MONTH_DEC};
+    const uint8_t weekday = readingStatsDayOfWeekIndex(now.date);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{line.x, y, line.width, r3(32)}, y + r3(26),
+                         I18N.get(kWeekdays[weekday % 7]), Align::Start, EpdFontFamily::BOLD);
+    y += r3(34);
+    char date[40];
+    const uint8_t month = now.date.month >= 1 && now.date.month <= 12 ? now.date.month : 1;
+    snprintf(date, sizeof(date), "%u %s", static_cast<unsigned>(now.date.day), I18N.get(kMonths[month - 1]));
+    const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, date, line.width);
+    OrbitInkUi::drawText(renderer, font, Rect{line.x, y, line.width, r3(55)}, y + r3(42), date);
+    y += r3(66);
+  }
+  OrbitInkUi::drawRule(renderer, line.x, y, line.width);
+  y += r3(24);
+
+  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
+  if (!path.empty()) {
+    RecentBook book = recentBookForPath(path);
+    // 180 x 270 reference px (the same physical size on both panels), shorter only when the
+    // page has no room for it.
+    Rect cover{0, 0, r3(180), r3(270)};
+    const int room = height - y - r3(230);
+    if (cover.height > room && room > r3(120)) {
+      cover.height = room;
+      cover.width = room * 2 / 3;
+    }
+    cover.x = (width - cover.width) / 2;
+    cover.y = y;
+    std::string thumb;
+    if (FsHelpers::hasEpubExtension(path)) {
+      thumb = Epub(path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(cover.width, cover.height);
+      if (!Storage.exists(thumb.c_str())) {
+        Epub epub(path, ORBITINK_DATA_DIR);
+        if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) ||
+            !epub.generateAdaptiveThumbBmp(cover.width, cover.height, &renderer, SETTINGS.getReaderFontId())) {
+          LOG_ERR("SLP", "Agenda: no cover thumbnail for %s", path.c_str());
+          thumb.clear();
+        }
+      }
+    }
+    bool drawn = false;
+    if (!thumb.empty()) {
+      HalFile file = Storage.open(thumb.c_str(), O_RDONLY);
+      if (file) {
+        Bitmap bitmap(file);
+        if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+          renderer.drawBitmap(bitmap, cover.x, cover.y, cover.width, cover.height);
+          renderer.drawRect(cover.x, cover.y, cover.width, cover.height, true);
+          drawn = true;
+        }
+        file.close();
+      }
+    }
+    if (!drawn) renderer.drawRect(cover.x, cover.y, cover.width, cover.height, true);
+    y = cover.y + cover.height + r3(16);
+    if (!book.author.empty()) {
+      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{line.x, y, line.width, r3(26)}, y + r3(20),
+                           book.author.c_str(), Align::Center);
+      y += r3(26);
+    }
+    const char* title = book.title.empty() ? path.c_str() : book.title.c_str();
+    const int lines = OrbitInkUi::drawWrapped(renderer, TITLE_FONT_ID, Rect{line.x, y, line.width, r3(68)}, y + r3(28),
+                                              r3(34), title, 2, Align::Center, EpdFontFamily::BOLD);
+    y += r3(28) + (std::max(1, lines) - 1) * r3(34) + r3(20);
+    const float progress = RecentBookProgress::loadPercent(book);
+    if (RecentBookProgress::hasPercent(progress)) {
+      const int track = std::min(line.width, r3(300));
+      OrbitInkUi::drawProgress(renderer, Rect{(width - track) / 2, y, track, r3(5)},
+                               static_cast<int>(progress * 10.0f + 0.5f));
+      y += r3(5);
+      std::string meta = RecentBookProgress::formatPercent(progress);
+      const BookReadingStats stats = loadBookStatsForPath(path);
+      if (stats.estimatedTimeLeftSeconds > 0) {
+        char duration[16];
+        char left[32];
+        OrbitInkFormat::duration(std::max<uint32_t>(1, (stats.estimatedTimeLeftSeconds + 30) / 60), duration,
+                                 sizeof(duration));
+        snprintf(left, sizeof(left), tr(STR_HOME_LEFT_FORMAT), duration);
+        meta += " \xC2\xB7 ";
+        meta += left;
+      }
+      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{line.x, y, line.width, r3(26)}, y + r3(26), meta.c_str(),
+                           Align::Center, EpdFontFamily::BOLD);
+    }
+  } else {
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{line.x, y, line.width, r3(30)}, y + r3(24),
+                         tr(STR_ORBITINK_TAGLINE), Align::Center);
+  }
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{line.x, height - r3(52), line.width, r3(28)}, height - r3(30),
+                       tr(STR_SLEEP_WAKE_HINT), Align::Center);
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
 }
