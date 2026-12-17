@@ -334,6 +334,8 @@ constexpr ThemeMetrics values = densityScaledMetrics(ThemeMetrics{.batteryWidth 
 class BaseTheme {
  public:
   virtual ~BaseTheme() = default;
+  // OrbitInk draws every screen with MinimalTheme (beta.3 n° 4). The pure methods below are
+  // the ones MinimalTheme or LyraTheme draw; BaseTheme keeps only what they share.
 
   // Component drawing methods
   void drawProgressBar(const GfxRenderer& renderer, Rect rect, size_t current, size_t total) const;
@@ -354,11 +356,11 @@ class BaseTheme {
   // an empty string clears an inactive slot, and nullptr preserves the existing
   // background without drawing or registering a target.
   virtual void drawButtonHints(GfxRenderer& renderer, const char* btn1, const char* btn2, const char* btn3,
-                               const char* btn4, bool allowInvertedText = false) const;
-  virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const;
+                               const char* btn4, bool allowInvertedText = false) const = 0;
+  virtual void drawSideButtonHints(const GfxRenderer& renderer, const char* topBtn, const char* bottomBtn) const = 0;
   virtual int getMenuRowHeight(const GfxRenderer& renderer) const;
-  virtual int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const;
-  virtual int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const;
+  virtual int getListRowStep(bool hasSubtitle, int rowHeightScale = 1) const = 0;
+  virtual int getListPageItems(int contentHeight, bool hasSubtitle, int rowHeightScale = 1) const = 0;
   // totalItemCount sizes the scroll indicator when the list is a loaded prefix of
   // a longer server-side listing (itemCount rows exist, totalItemCount are known
   // to exist). Rows are still drawn from the first itemCount entries only; -1
@@ -370,24 +372,24 @@ class BaseTheme {
                         const std::function<std::string(int index)>& rowValue = nullptr, bool highlightValue = false,
                         const std::function<bool(int index)>& rowDimmed = nullptr,
                         const std::function<bool(int index)>& isHeader = nullptr, int rowHeightScale = 1,
-                        bool showSelection = true, int totalItemCount = -1) const;
+                        bool showSelection = true, int totalItemCount = -1) const = 0;
   virtual void drawHeader(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle = nullptr,
-                          bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const;
+                          bool readerContext = false, bool showStatus = true, bool filenameTitle = false) const = 0;
   virtual void drawSubHeader(const GfxRenderer& renderer, Rect rect, const char* label,
-                             const char* rightLabel = nullptr) const;
+                             const char* rightLabel = nullptr) const = 0;
   virtual void drawTabBar(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs,
-                          bool selected) const;
+                          bool selected) const = 0;
   virtual bool tabIndexFromPoint(const GfxRenderer& renderer, Rect rect, const std::vector<TabInfo>& tabs, int x, int y,
-                                 int& index) const;
+                                 int& index) const = 0;
   virtual void drawRecentBookCover(GfxRenderer& renderer, Rect rect, const std::vector<RecentBook>& recentBooks,
                                    int selectorIndex, bool& coverRendered, bool& coverBufferStored,
                                    bool& bufferRestored, const std::function<bool()>& storeCoverBuffer,
                                    const BookReadingStats* stats = nullptr, float progressPercent = -1.0f,
                                    const GlobalReadingStats* globalStats = nullptr,
-                                   const char* currentChapterTitle = nullptr) const;
+                                   const char* currentChapterTitle = nullptr) const = 0;
   virtual void drawButtonMenu(GfxRenderer& renderer, Rect rect, int buttonCount, int selectedIndex,
                               const std::function<const char*(int index)>& buttonLabel,
-                              const std::function<UIIcon(int index)>& rowIcon) const;
+                              const std::function<UIIcon(int index)>& rowIcon) const = 0;
   // With preserveBackdrop, leave the popup on the display but restore the backing
   // pixels for the next redraw. An empty rect means preservation failed and the
   // popup was skipped. Caller must own RenderLock.
@@ -413,13 +415,12 @@ class BaseTheme {
   virtual void drawHelpText(const GfxRenderer& renderer, Rect rect, const char* label) const;
   virtual void drawTextField(const GfxRenderer& renderer, Rect rect, const int textWidth, bool cursorMode = false,
                              int contentStartX = 0, int contentWidth = 0) const;
-  virtual bool showsFileIcons() const { return false; }
-  virtual bool usesCompactFileBrowserRows() const { return false; }
-  virtual int compactFileBrowserRowHeight(const GfxRenderer&) const { return BaseMetrics::values.listRowHeight; }
+  virtual bool showsFileIcons() const = 0;
+  virtual bool usesCompactFileBrowserRows() const = 0;
+  virtual int compactFileBrowserRowHeight(const GfxRenderer&) const = 0;
 
   // Shared constants and helpers for battery drawing (used by all themes)
   static constexpr int batteryPercentSpacing = 4;
-  static Rect buttonMenuTouchTarget(Rect rowRect, Rect menuRect, bool isLastItem, int rowSpacing);
   static void drawBatteryOutline(const GfxRenderer& renderer, int x, int y, int battWidth, int rectHeight,
                                  bool foregroundBlack = true);
   static void drawBatteryLightningBolt(const GfxRenderer& renderer, int boltX, int boltY, bool foregroundBlack = false);
