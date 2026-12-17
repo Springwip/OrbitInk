@@ -26,6 +26,8 @@ class DiagnosticsActivity final : public Activity {
     r3Details = true;
     requestUpdate();
   }
+  // --storage-migration (REV-t): the "prepare an older version" action, as its row runs it.
+  void simulatorPrepareOldLayout();
 #endif
 
  private:

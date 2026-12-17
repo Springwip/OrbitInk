@@ -48,6 +48,7 @@
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
+#include "DataLayoutSmokeTest.h"
 #include "DeviceCapabilities.h"
 #include "FilenameFontSystem.h"
 #include "FontInstaller.h"
@@ -10374,6 +10375,7 @@ class SimulatorSmokeTest {
       runPluginSmokeTestTick();
       return;
     }
+    if (tickDataLayoutSmokeTest()) return;
 
     if (settleFrames > 0) {
       --settleFrames;

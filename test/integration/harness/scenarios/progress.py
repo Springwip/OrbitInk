@@ -430,3 +430,40 @@ def scenario_progress_after_reader_rename() -> None:
     finally:
         device(manifest, manifest["peer_device_id"], auth=True).put_progress(
             book_hash, seeded["progress"], seeded["percentage"])
+
+
+def scenario_sync_after_data_folder_migration() -> None:
+    """Beta.3 n° 1, lot D: a card left by beta.2 (data in /.crosspoint, sync journal and
+    server note in /.crossink) boots into the single /.orbitink folder, and the first
+    BookOrbit sync after it still knows the account, the open book's position and the
+    journal of earlier syncs: the position reaches the server, the old journal lines stay
+    ahead of the new ones and the server note is rewritten in the data folder."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][8]
+
+    with sd_card(manifest) as fs:
+        # Last chapter (5 spine items, as in scenario_sync_progress_push): clearly ahead of
+        # the seeded 40 %.
+        sim_path = fs.open_book(seeded, progress=(4, 0, 1))
+        old_data = fs.fs / ".crosspoint"
+        fs.orbitink.rename(old_data)
+        old_extra = fs.fs / ".crossink"
+        old_extra.mkdir()
+        (old_extra / "sync.log").write_text("beta.2 sync line\n")
+        (old_extra / "server.txt").write_text("beta.2 server note\n")
+
+        output = sync(fs, "upload")
+        assert "Data folder: migrated" in output, "the boot did not migrate the beta.2 layout"
+        for gone in (old_data, old_extra):
+            assert not gone.exists(), f"{gone.name} is still on the card after the migration"
+        progress = read_progress_bin(fs.progress_file(sim_path))
+        assert progress is not None and progress["spine"] == 4, f"the moved position was not kept: {progress}"
+        log = fs.path("/.orbitink/sync.log").read_text(errors="replace")
+        assert log.startswith("beta.2 sync line\n"), "the moved sync journal lost its earlier lines"
+        assert len(log.splitlines()) > 1, "this sync wrote nothing after the moved lines"
+        # The sync rewrites the server note in place, where the moved one now lives.
+        assert fs.path("/.orbitink/server.txt").is_file(), "no server note in the data folder"
+
+    remote = device(manifest, manifest["peer_device_id"]).get_progress(seeded["hash"])
+    assert float(remote.get("percentage", 0)) > 0.5, f"server progress not advanced after the migration: {remote}"
+    assert remote.get("device_id") == SIM_DEVICE_ID, f"unexpected device id: {remote}"

@@ -21,6 +21,16 @@ Cases:
   crashloop (BOOT-1) two boots that die inside the migration, then the third shows the
             data-folder error without trying again and changes nothing; the boot after
             it tries again and migrates
+  crosspoint (lot D) a CrossPoint card, /.crosspoint alone: migrated, and no /.crossink
+            or stats-backup folder is made up
+  readonly  (lot D) a card that refuses every write: the data-folder error, nothing changed
+            (needs a non-root user: root writes through the permission bits)
+  usb-flash (REV-t, lot D) a migrated CrossInk card, then Diagnostics' "prepare an older
+            version" in the running app: every item is back where the older firmware reads
+            it, nothing writes a new data folder in the next 35 s (the journal was on), and
+            the next boot of this firmware migrates it all again
+  cancelled-install (REV-t) an older image about to become the boot image gets the old
+            layout, and the data folder comes back when the switch fails
 
 Usage: python3 scripts/run_storage_migration_smoke_test.py [--env eego-a4-simulator]
 """
@@ -37,8 +47,9 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA, OLD, EXTRA, BACKUPS = ".orbitink", ".crosspoint", ".crossink", ".crossink-stats-backup"
 
 
-def boot(program, card, extra_env=None, settle=3):
-    """Starts the simulator on `card`, waits for the migration's log line, stops it."""
+def boot(program, card, extra_env=None, settle=3, until="[MIGR]"):
+    """Starts the simulator on `card`, waits for `until` in its log (the migration's line by
+    default), lets it run `settle` more seconds, stops it."""
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", **(extra_env or {}))
     env.pop("CROSSPOINT_SIM_SD", None)  # the card is ./fs_ in the working directory
     env["CROSSINK_SIM_FROZEN_UTC"] = "1797325200"  # 15 December 2026 (winter), as the time-zone smoke
@@ -49,7 +60,7 @@ def boot(program, card, extra_env=None, settle=3):
         try:
             while time.time() < deadline:
                 text = log_path.read_text(errors="replace")
-                if "[MIGR]" in text:
+                if until in text:
                     time.sleep(settle)  # let the app load its settings and reach Home
                     break
                 if process.poll() is not None:
@@ -62,7 +73,8 @@ def boot(program, card, extra_env=None, settle=3):
             except subprocess.TimeoutExpired:
                 process.kill()
     text = log_path.read_text(errors="replace")
-    lines = [line for line in text.splitlines() if "[MIGR]" in line]
+    assert until in text, f"no {until!r} in the boot log:\n" + text[-4000:]
+    lines = [line for line in text.splitlines() if "[MIGR]" in line or "SMOKE" in line]
     assert lines, "no migration line in the boot log:\n" + text[-4000:]
     return lines
 
@@ -73,11 +85,13 @@ def journal(fs):
     return record.decode()
 
 
-def check_crossink(program, card):
-    fs = card / "fs_"
+def crossink_card(fs, journal_on=False):
+    """The card an older CrossInk firmware leaves: its data folder, its extra folder and the
+    statistics backups beside them."""
     (fs / OLD / "epub_1").mkdir(parents=True)
     (fs / OLD / "epub_1" / "book.bin").write_bytes(b"cache")
-    (fs / OLD / "crossink-settings.json").write_text(json.dumps({"clockUtcOffsetQ": 52}))
+    settings = {"clockUtcOffsetQ": 52, **({"diagLogEnabled": 1} if journal_on else {})}
+    (fs / OLD / "crossink-settings.json").write_text(json.dumps(settings))
     (fs / OLD / "wifi.json").write_text(json.dumps({"credentials": [{"ssid": "home", "password": "secret"}]}))
     (fs / EXTRA / "hyphenation").mkdir(parents=True)
     (fs / EXTRA / "hyphenation" / "hyph-de.cphyph").write_bytes(b"pack")
@@ -85,16 +99,26 @@ def check_crossink(program, card):
     (fs / EXTRA / "server.txt").write_text("server note\n")
     (fs / BACKUPS).mkdir()
     (fs / BACKUPS / "stats-1.bin").write_bytes(b"backup")
+
+
+def check_crossink_items(root, extra, backups):
+    """The CrossInk card's items, wherever the layout under test keeps them."""
+    assert (root / "epub_1" / "book.bin").read_bytes() == b"cache"
+    assert (extra / "hyphenation" / "hyph-de.cphyph").read_bytes() == b"pack"
+    assert (extra / "sync.log").read_text().startswith("old sync line")
+    assert (extra / "server.txt").read_text() == "server note\n"
+    assert (backups / "stats-1.bin").read_bytes() == b"backup"
+    assert json.loads((root / "wifi.json").read_text())["credentials"][0]["ssid"] == "home"
+
+
+def check_crossink(program, card):
+    fs = card / "fs_"
+    crossink_card(fs)
     lines = boot(program, card)
     assert any("Data folder: migrated" in line for line in lines), lines
     for gone in (OLD, EXTRA, BACKUPS):
         assert not (fs / gone).exists(), f"/{gone} is still there"
-    assert (fs / DATA / "epub_1" / "book.bin").read_bytes() == b"cache"
-    assert (fs / DATA / "hyphenation" / "hyph-de.cphyph").read_bytes() == b"pack"
-    assert (fs / DATA / "sync.log").read_text().startswith("old sync line")
-    assert (fs / DATA / "server.txt").read_text() == "server note\n"
-    assert (fs / DATA / "stats-backup" / "stats-1.bin").read_bytes() == b"backup"
-    assert json.loads((fs / DATA / "wifi.json").read_text())["credentials"][0]["ssid"] == "home"
+    check_crossink_items(fs / DATA, fs / DATA, fs / DATA / "stats-backup")
     # The old firmware's settings are the ones the app loaded: their UTC+1 offset without a
     # time zone (beta.2) became Central Europe, saved back into the moved file.
     settings = json.loads((fs / DATA / "crossink-settings.json").read_text())
@@ -179,19 +203,91 @@ def check_crashloop(program, card):
     assert (fs / DATA / "state.json").exists() and not (fs / OLD).exists()
 
 
+def check_crosspoint(program, card):
+    fs = card / "fs_"
+    (fs / OLD).mkdir(parents=True)
+    (fs / OLD / "crossink-settings.json").write_text(json.dumps({"clockUtcOffsetQ": 52}))
+    (fs / OLD / "state.json").write_text("{}")
+    lines = boot(program, card)
+    assert any("Data folder: migrated" in line for line in lines), lines
+    assert not (fs / OLD).exists()
+    for never in (EXTRA, BACKUPS, DATA + "/stats-backup", DATA + "/legacy"):
+        assert not (fs / never).exists(), f"/{never} was made up for a CrossPoint card"
+    assert (fs / DATA / "state.json").exists()
+    assert json.loads((fs / DATA / "crossink-settings.json").read_text()).get("clockTimeZone") == 3
+    assert journal(fs).startswith("state=done\n"), journal(fs)
+
+
+def check_readonly(program, card):
+    fs = card / "fs_"
+    (fs / OLD).mkdir(parents=True)
+    (fs / OLD / "state.json").write_text("{}")
+    if os.geteuid() == 0:
+        print("SKIP readonly: root ignores the card's permission bits (CI runs it as a user)", flush=True)
+        return "skipped"
+    before = sorted(str(p.relative_to(fs)) for p in fs.rglob("*"))
+    for path in [fs, fs / OLD]:
+        path.chmod(0o555)
+    try:
+        lines = boot(program, card)
+    finally:
+        for path in [fs, fs / OLD]:
+            path.chmod(0o755)
+    assert any("Data folder failed" in line for line in lines), lines
+    assert sorted(str(p.relative_to(fs)) for p in fs.rglob("*")) == before, "a read-only card was changed"
+
+
+def check_usb_flash(program, card):
+    fs = card / "fs_"
+    crossink_card(fs, journal_on=True)
+    lines = boot(program, card)
+    assert any("Data folder: migrated" in line for line in lines), lines
+    smoke = {"CROSSINK_SIMULATOR_SMOKE_TEST": "1", "CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT": "usb-flash"}
+    # The journal writes its buffer every 30 s: 35 s after the action, any write would show.
+    lines = boot(program, card, smoke, settle=35, until="old layout ready for a USB flash")
+    assert any("Old layout for a USB flash: old layout restored" in line for line in lines), lines
+    assert not (fs / DATA).exists(), f"a data folder came back: {sorted(p.name for p in (fs / DATA).rglob('*'))}"
+    assert not list(fs.glob(".orbitink*")), sorted(p.name for p in fs.iterdir())
+    check_crossink_items(fs / OLD, fs / EXTRA, fs / BACKUPS)
+    # The next boot of this firmware (no flash after all) moves everything again.
+    lines = boot(program, card)
+    assert any("Data folder: migrated" in line for line in lines), lines
+    for gone in (OLD, EXTRA, BACKUPS):
+        assert not (fs / gone).exists(), f"/{gone} is still there"
+    check_crossink_items(fs / DATA, fs / DATA, fs / DATA / "stats-backup")
+    assert journal(fs).startswith("state=done\n"), journal(fs)
+
+
+def check_cancelled_install(program, card):
+    fs = card / "fs_"
+    crossink_card(fs)
+    smoke = {"CROSSINK_SIMULATOR_SMOKE_TEST": "1", "CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT": "cancelled-install"}
+    lines = boot(program, card, smoke, until="after a cancelled install")
+    assert any("Old layout for an older image: old layout restored" in line for line in lines), lines
+    assert any("Data folder after a cancelled install: migrated" in line for line in lines), lines
+    for gone in (OLD, EXTRA, BACKUPS):
+        assert not (fs / gone).exists(), f"/{gone} is still there"
+    check_crossink_items(fs / DATA, fs / DATA, fs / DATA / "stats-backup")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--env", default="eego-a4-simulator")
+    parser.add_argument("--only", help="run this case alone (for example readonly)")
     args = parser.parse_args()
     program = ROOT / ".pio/build" / args.env / "program"
     assert program.exists(), f"build the simulator first: pio run -e {args.env}"
     for name, check in (("crossink", check_crossink), ("resumed", check_resumed), ("conflict", check_conflict),
-                        ("fresh", check_fresh), ("journal", check_journal), ("crashloop", check_crashloop)):
+                        ("fresh", check_fresh), ("journal", check_journal), ("crashloop", check_crashloop),
+                        ("crosspoint", check_crosspoint), ("readonly", check_readonly),
+                        ("usb-flash", check_usb_flash), ("cancelled-install", check_cancelled_install)):
+        if args.only and name != args.only:
+            continue
         with tempfile.TemporaryDirectory(prefix=f"orbitink-migration-{name}-") as tmp:
             card = Path(tmp)
             (card / "fs_").mkdir()
-            check(program, card)
-            print(f"PASS {args.env} {name}", flush=True)
+            if check(program, card) != "skipped":
+                print(f"PASS {args.env} {name}", flush=True)
 
 
 if __name__ == "__main__":

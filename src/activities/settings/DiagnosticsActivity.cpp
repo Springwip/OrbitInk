@@ -200,6 +200,10 @@ void DiagnosticsActivity::chooseAction() {
   requestUpdate();
 }
 
+#ifdef SIMULATOR
+void DiagnosticsActivity::simulatorPrepareOldLayout() { runAction(OldLayoutAction); }
+#endif
+
 void DiagnosticsActivity::runAction(const int index) {
   switch (index) {
     case BenchAction: {

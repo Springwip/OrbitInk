@@ -69,6 +69,7 @@
  "sleep_sync_keeps_progress_reset": 7,
  "sleep_sync_push": 7,
  "sleep_sync_refreshes_home": 7,
+ "sync_after_data_folder_migration": 10,
  "sync_last_page_sends_book_end": 15,
  "sync_progress_logged_for_portal": 8,
  "sync_progress_pull": 6,
