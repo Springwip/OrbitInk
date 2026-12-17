@@ -223,6 +223,10 @@ def check_readonly(program, card):
     (fs / OLD).mkdir(parents=True)
     (fs / OLD / "state.json").write_text("{}")
     if os.geteuid() == 0:
+        # Root ignores the card's permission bits, so the case cannot run. A skip is
+        # only accepted outside CI: on a runner it must fail rather than go green.
+        if os.environ.get("CI"):
+            raise AssertionError("readonly cannot run as root on CI: run the smoke as an unprivileged user")
         print("SKIP readonly: root ignores the card's permission bits (CI runs it as a user)", flush=True)
         return "skipped"
     before = sorted(str(p.relative_to(fs)) for p in fs.rglob("*"))
