@@ -39,19 +39,31 @@ void EndOfBookOptions::loadOnce(const std::string& currentBookPath) {
   folder = FsHelpers::extractFolderPath(currentBookPath);
   // The next volume of the series comes first, wherever it is filed; then the books
   // after this one in its folder.
-  std::string seriesPath;
-  std::string seriesTitle;
-  const bool hasSeriesNext = NextBookFinder::findNextInSeries(currentBookPath, seriesPath, seriesTitle);
-  if (hasSeriesNext) {
-    names.push_back(seriesPath);
-    char label[160];
-    snprintf(label, sizeof(label), tr(STR_NEXT_IN_SERIES_FORMAT), seriesTitle.c_str());
+  // Several editions of the next volume are all offered; a volume missing from the card
+  // before the proposal is named, never skipped in silence (beta.3 n° 3).
+  NextBookFinder::SeriesNext series[MAX_SUGGESTIONS];
+  const size_t seriesCount = NextBookFinder::findNextInSeries(currentBookPath, series, MAX_SUGGESTIONS);
+  for (size_t i = 0; i < seriesCount; ++i) {
+    names.push_back(series[i].path);
+    char label[192];
+    if (series[i].hasMissingVolume) {
+      snprintf(label, sizeof(label), tr(STR_NEXT_IN_SERIES_MISSING_FORMAT), series[i].title.c_str(),
+               series[i].missingVolume);
+    } else {
+      snprintf(label, sizeof(label), tr(STR_NEXT_IN_SERIES_FORMAT), series[i].title.c_str());
+    }
     rowLabels.emplace_back(label);
   }
+  const auto offeredBySeries = [&](const std::string& path) {
+    for (size_t i = 0; i < seriesCount; ++i) {
+      if (series[i].path == path) return true;
+    }
+    return false;
+  };
   for (std::string& name : NextBookFinder::findNextBooks(currentBookPath, MAX_SUGGESTIONS)) {
     if (names.size() >= MAX_SUGGESTIONS) break;
     std::string path = folder == "/" ? "/" + name : folder + "/" + name;
-    if (hasSeriesNext && path == seriesPath) continue;
+    if (offeredBySeries(path)) continue;
     rowLabels.push_back(displayName(name));
     names.push_back(std::move(path));
   }

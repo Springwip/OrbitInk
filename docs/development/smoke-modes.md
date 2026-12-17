@@ -21,6 +21,16 @@ main smoke and these modes:
   Left and Right are ignored from the keyboard and the script. It goes Library, a book (page
   turned by a tap and by volume Down), the reader menu and top drawer, BookOrbit, a Settings
   page and Home by touch only, and checks the refused keys change nothing.
+- SIMP-a inventory (17/12, every Metalio smoke of the CI batch run once more with
+  `ORBITINK_SIM_DEVICE_KEYS=metalio-4plus`): 55 of 57 pass unchanged, because they drive
+  the activities from C++ rather than through the keys. The two others stay on the
+  package's default keys, marked "A4 buttons":
+  - `menu-orientation` checks that each of the four front buttons follows its remapping
+    and the menu rotation. The 4 Plus has no front Back, Left or Right key, so the check has
+    no 4 Plus meaning; its remaining keys are covered by `run_touch_only_smoke_test.py`.
+  - `run_home_cover_failure_test.py` leaves the reader with Back to reach Home. Its subject
+    (an unreadable cover on Home) does not depend on the keys, and leaving the reader for
+    Home by touch is covered by `run_touch_only_smoke_test.py`.
 - The "feature smoke modes" step: `sleep-screen-colors`, `custom-sleep-images`,
   `dictionary-hints`, `unicode-spaces`, `factory-flash`, `status-bar-lifecycle`,
   `wifi-transmit-power`, `image-display`, `tilt-settings`, `chapter-percentage`,
@@ -39,6 +49,9 @@ main smoke and these modes:
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,
   Settings Backups, book actions, Quick Actions and Nearby receive opened by touch: no ring,
   the first button only shows it, a suppressed Confirm picks nothing) on both.
+- `series-search` (beta.3 n° 3) on both: two generated volumes whose title and author do
+  not name their series; a Library search and a Recently opened search find them by the
+  series name, case folded, and a near name finds nothing.
 
 ## Not run by the CI
 

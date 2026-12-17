@@ -105,6 +105,12 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- **Series at the end of a book and in the Library search.** The end-of-book screen now
+  offers the next volume of the series even when it sits in another folder. It skips other
+  editions of the volume just read, tells a series apart from another one of the same name
+  by its author, follows decimal volumes (2.5 after 2), and when a volume is missing from
+  the card it still offers the next one and says which volume is missing. Searching the
+  Library, Recently opened included, now also finds a book by its series name.
 - **Drop caps in books with trimmed publisher fonts.** A book whose embedded font holds only
   the letters it uses (as Calibre leaves them) could draw its opening letter many lines tall
   and off the top of the page. The drop cap is now sized from its own letter and never rises

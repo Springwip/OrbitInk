@@ -378,6 +378,30 @@ void LibraryActivity::resolveRecents() {
   const uint8_t visibleTypes = visibleLibraryFileTypes();
   std::string combined;
   std::string folded;
+  // A search also finds a book by its series (beta.3 n° 3). The history keeps no series:
+  // read it from the index, one batched lookup per MAX_IDENTITY_LOOKUPS books. Recently
+  // opened never builds the index and keeps it closed, so a search opens the one on the
+  // card for its own reads and closes it again; without a readable index it matches on
+  // title and author only.
+  uint16_t indexRows[RecentBooksStore::MAX_RECENT_BOOKS];
+  std::fill(std::begin(indexRows), std::end(indexRows), UINT16_MAX);
+  const size_t historyCount = std::min(books.size(), static_cast<size_t>(RecentBooksStore::MAX_RECENT_BOOKS));
+  const bool openedForSearch = !needle.empty() && !index.isOpen() && index.open(library::libraryIndexPath());
+  if (!needle.empty() && index.isOpen()) {
+    library::BookIdentity identities[library::LibraryIndexFile::MAX_IDENTITY_LOOKUPS];
+    for (size_t first = 0; first < historyCount; first += library::LibraryIndexFile::MAX_IDENTITY_LOOKUPS) {
+      const size_t batch = std::min(historyCount - first, library::LibraryIndexFile::MAX_IDENTITY_LOOKUPS);
+      for (size_t i = 0; i < batch; ++i) {
+        const auto& path = books[first + i].path;
+        identities[i] = {library::clixPathHash(path.data(), path.size()), 0};
+      }
+      if (!index.recentRowsFor(identities, batch, indexRows + first)) {
+        LOG_ERR("LIB", "Cannot read the series of recent books for search");
+        std::fill(indexRows + first, indexRows + first + batch, UINT16_MAX);
+      }
+    }
+  }
+  std::string series;
   for (size_t row = 0; row < books.size() && recentCount < RecentBooksStore::MAX_RECENT_BOOKS; ++row) {
     const auto& book = books[row];
     if ((library::fileTypeFor(book.path) & visibleTypes) == 0) continue;
@@ -386,12 +410,22 @@ void LibraryActivity::resolveRecents() {
       combined.assign(rowScratch.title);
       combined.push_back(' ');
       combined.append(rowScratch.author);
+      library::ClixRecord record{};
+      const uint16_t ordinal = row < historyCount && indexRows[row] != UINT16_MAX
+                                   ? index.ordinalForRow(library::SortOrder::RecentAsc, indexRows[row])
+                                   : UINT16_MAX;
+      if (ordinal != UINT16_MAX && index.readRecord(ordinal, record) && index.readSeries(record, series) &&
+          !series.empty()) {
+        combined.push_back(' ');
+        combined.append(series);
+      }
       library::foldInto(combined, folded);
       if (!library::matchesQuery(folded, needle)) continue;
     }
     if (SETTINGS.libraryHideFinishedBooks && excludedByStatus(BookActions::isBookCompletedForList(book.path))) continue;
     recentRows[recentCount++] = static_cast<uint16_t>(row);
   }
+  if (openedForSearch) index.close();
 }
 
 library::SortOrder LibraryActivity::indexOrder() const {
@@ -907,6 +941,7 @@ void LibraryActivity::filterRows() {
   std::string cachePath;
   std::string combined;
   std::string folded;
+  std::string series;
   // Blob fields are byte-length-prefixed. Reserve once for the entire scan,
   // avoiding concat/fold allocations for every book in the index.
   title.reserve(UINT8_MAX);
@@ -914,8 +949,9 @@ void LibraryActivity::filterRows() {
   name.reserve(UINT8_MAX);
   path.reserve(256);
   cachePath.reserve(64);
-  combined.reserve(2 * UINT8_MAX + 1);
-  folded.reserve(2 * UINT8_MAX + 1);
+  series.reserve(UINT8_MAX);
+  combined.reserve(3 * UINT8_MAX + 2);
+  folded.reserve(3 * UINT8_MAX + 2);
   const auto readIndexedPath = [&](const library::ClixRecord& record) {
     if (!folderOffsets) {
       folderOffsets = makeUniqueNoThrow<uint32_t[]>(library::LibraryIndexFile::FOLDER_CHECKPOINT_COUNT);
@@ -952,6 +988,11 @@ void LibraryActivity::filterRows() {
       combined.assign(title);
       combined.push_back(' ');
       combined.append(author);
+      // A search also finds a book by its series (beta.3 n° 3).
+      if (index.readSeries(record, series) && !series.empty()) {
+        combined.push_back(' ');
+        combined.append(series);
+      }
       library::foldInto(combined, folded);
     }
     // Only matching books need their completion state read from the SD card.

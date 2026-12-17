@@ -80,6 +80,44 @@ def prepare_fs(temp_root: Path, book: Path) -> str:
     return f"/books/{book.name}"
 
 
+# Two volumes of one series, for --series-search (beta.3 n° 3): neither title nor author
+# names the series, so only a search that reads the series finds them.
+SERIES_SEARCH_BOOKS = (
+    ("series-search-a.epub", "Harbour Lights", "Ada Smoke", "Northern Tides", "1"),
+    ("series-search-b.epub", "Quiet Water", "Ada Smoke", "Northern Tides", "2"),
+)
+
+
+def write_series_epub(path: Path, title: str, author: str, series: str, index: str) -> None:
+    """A minimal valid EPUB 2 whose OPF carries the calibre series and volume."""
+    opf = f"""<?xml version="1.0" encoding="utf-8"?>
+<package xmlns="http://www.idpf.org/2007/opf" version="2.0" unique-identifier="uid">
+<metadata xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:opf="http://www.idpf.org/2007/opf">
+<dc:identifier id="uid">{path.stem}</dc:identifier><dc:title>{title}</dc:title>
+<dc:creator opf:role="aut">{author}</dc:creator><dc:language>en</dc:language>
+<meta name="calibre:series" content="{series}"/><meta name="calibre:series_index" content="{index}"/>
+</metadata>
+<manifest><item id="c1" href="c1.xhtml" media-type="application/xhtml+xml"/>
+<item id="ncx" href="toc.ncx" media-type="application/x-dtbncx+xml"/></manifest>
+<spine toc="ncx"><itemref idref="c1"/></spine>
+</package>"""
+    ncx = f"""<?xml version="1.0" encoding="utf-8"?>
+<ncx xmlns="http://www.daisy.org/z3986/2005/ncx/" version="2005-1"><head><meta name="dtb:uid" content="{path.stem}"/></head>
+<docTitle><text>{title}</text></docTitle><navMap><navPoint id="p1" playOrder="1"><navLabel><text>One</text></navLabel>
+<content src="c1.xhtml"/></navPoint></navMap></ncx>"""
+    chapter = f"""<?xml version="1.0" encoding="utf-8"?>
+<html xmlns="http://www.w3.org/1999/xhtml"><head><title>{title}</title></head>
+<body><h1>{title}</h1><p>A short volume of a smoke-test series.</p></body></html>"""
+    container = """<?xml version="1.0"?>
+<container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
+<rootfiles><rootfile full-path="content.opf" media-type="application/oebps-package+xml"/></rootfiles></container>"""
+    with zipfile.ZipFile(path, "w") as epub:
+        epub.writestr("mimetype", "application/epub+zip", compress_type=zipfile.ZIP_STORED)
+        for name, body in (("META-INF/container.xml", container), ("content.opf", opf), ("toc.ncx", ncx),
+                           ("c1.xhtml", chapter)):
+            epub.writestr(name, body, compress_type=zipfile.ZIP_DEFLATED)
+
+
 def prepare_asset_mock(temp_root: Path, snapshot: str | None) -> Path:
     """Copy immutable producer bytes into a disposable mock, or make local fixtures.
 
@@ -352,6 +390,10 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["CROSSINK_SIMULATOR_SMOKE_TIME_PICKER"] = "1"
         if args.list_focus:
             env["CROSSINK_SIMULATOR_SMOKE_LIST_FOCUS"] = "1"
+        if args.series_search:
+            env["CROSSINK_SIMULATOR_SMOKE_SERIES_SEARCH"] = "1"
+            for name, title, author, series, index in SERIES_SEARCH_BOOKS:
+                write_series_epub(temp_root / "fs_" / "books" / name, title, author, series, index)
         if args.wifi_list_focus:
             env["CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS"] = "1"
             env["CROSSPOINT_SIM_WIFI_NETWORKS"] = "smoke-secured:-45;smoke-saved:-60;smoke-open:-70:open;smoke-saved-open:-75:open"
@@ -657,6 +699,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--centered-status-bar", action="store_true", help="Check Center Status Bar and Separator rows, popups and persistence")
     parser.add_argument("--status-bar-feature", action="store_true", help="Check status bar visibility, independent sizes, disk reload and rendered theme/orientation matrix")
     parser.add_argument("--theme-calibration", action="store_true", help="Check Minimal/Dashboard home and sleep artwork against calibrated bounds")
+    parser.add_argument("--series-search", action="store_true", help="Check that a Library search (all books and Recently opened) finds books by their series name")
     parser.add_argument("--list-focus", action="store_true", help="Check the option picker, OPDS servers and Settings Backups lists opened by touch: no focus ring, first button only shows it, a suppressed Confirm picks nothing")
     parser.add_argument("--wifi-list-focus", action="store_true", help="Check the Wi-Fi networks list opened by touch: no focus ring, saved/secured status in words, first button only shows the ring, a touch hides it")
     parser.add_argument("--time-zone", action="store_true", help="Check time zones: beta.2 offset migrated to Central Europe, summer-time changes, read-only offset row, past instants")

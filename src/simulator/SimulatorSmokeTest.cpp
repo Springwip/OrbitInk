@@ -11585,6 +11585,26 @@ class SimulatorSmokeTest {
         activity->simulatorSetView(1, false);
         if (library::libraryIndexNeedsRefresh() || activity->simulatorRowCount() == 0)
           fail("Full Library did not build its deferred index");
+        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SERIES_SEARCH")) {
+          // beta.3 n° 3: neither title nor author of these two volumes names their series.
+          constexpr char VOLUME_1[] = "/books/series-search-a.epub";
+          constexpr char VOLUME_2[] = "/books/series-search-b.epub";
+          activity->simulatorSetView(1, false, "northern TIDES");
+          RecentBook first;
+          RecentBook second;
+          if (activity->simulatorRowCount() != 2 || !activity->simulatorReadBook(0, first) ||
+              !activity->simulatorReadBook(1, second) || first.path != VOLUME_1 || second.path != VOLUME_2)
+            fail("Library search did not find the books of a series by its name");
+          activity->simulatorSetView(1, false, "Northern Tidal");
+          if (activity->simulatorRowCount() != 0) fail("Library series search matched a different name");
+          RECENT_BOOKS.addOrUpdateBook(VOLUME_2, "Quiet Water", "Ada Smoke", "");
+          activity->simulatorSetView(4, true, "Northern");
+          if (activity->simulatorRowCount() != 1 || !activity->simulatorReadBook(0, first) || first.path != VOLUME_2)
+            fail("Recently opened search did not find a book by its series");
+          RECENT_BOOKS.removeByPath(VOLUME_2);
+          activity->simulatorSetView(1, false);
+          LOG_INF("SMOKE", "Library search by series name passed (all books and Recently opened)");
+        }
         SETTINGS.librarySortMethod = 1;
         SETTINGS.librarySortDescending = 0;
         LOG_INF("SMOKE",

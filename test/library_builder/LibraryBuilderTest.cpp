@@ -18,6 +18,7 @@
 #include "LibrarySort.h"
 #include "LibraryText.h"
 #include "Memory.h"
+#include "util/NextBookFinder.h"
 
 using namespace library;
 
@@ -1964,4 +1965,117 @@ TEST_F(LibraryBuilderTest, ServerSeriesTakenAwayFallsBackToTheEpubOnce) {
   ASSERT_TRUE(buildLibraryIndex("/", stats, true));
   EXPECT_FALSE(stats.indexReplaced) << "nothing changed since";
   EXPECT_EQ(seriesAtPath("/a.epub"), "Epub series");
+}
+
+// beta.3 n° 3: the end-of-book "next in series" proposal, read from a built index.
+namespace {
+
+size_t nextInSeries(const char* path, NextBookFinder::SeriesNext* out, size_t max = 3) {
+  return NextBookFinder::findNextInSeries(path, out, max);
+}
+
+void addVolume(const char* path, const char* series, const char* index, const char* author = "Ursula K. Le Guin") {
+  if (!Storage.exists(path)) fake::add(path);
+  bookMetadata[path].series = series;
+  bookMetadata[path].seriesIndex = index;
+  bookMetadata[path].author = author;
+}
+
+}  // namespace
+
+TEST_F(LibraryBuilderTest, NextInSeriesIsTheFollowingVolumeWithoutAGap) {
+  addVolume("/a.epub", "Earthsea", "1");
+  addVolume("/b.epub", "Earthsea", "2");
+  addVolume("/c.epub", "Earthsea", "3");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/b.epub");
+  EXPECT_FALSE(next[0].hasMissingVolume);
+  ASSERT_EQ(nextInSeries("/b.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");
+  EXPECT_EQ(nextInSeries("/c.epub", next), 0u);  // the series ends: nothing to propose
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesNamesAVolumeMissingFromTheCard) {
+  addVolume("/a.epub", "Earthsea", "2");
+  addVolume("/b.epub", "Earthsea", "4");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/b.epub");
+  ASSERT_TRUE(next[0].hasMissingVolume);
+  EXPECT_EQ(next[0].missingVolume, 3);
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesDecimalVolumesFillNoGap) {
+  addVolume("/a.epub", "Earthsea", "2");
+  addVolume("/b.epub", "Earthsea", "2.5");
+  fake::add("/c.epub");
+  addVolume("/c.epub", "Earthsea", "3");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/b.epub");
+  EXPECT_FALSE(next[0].hasMissingVolume);
+  ASSERT_EQ(nextInSeries("/b.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");
+  EXPECT_FALSE(next[0].hasMissingVolume);
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesKeepsHomonymSeriesApartByAuthor) {
+  addVolume("/a.epub", "Foundation", "1", "Isaac Asimov");
+  addVolume("/b.epub", "Foundation", "2", "Someone Else");
+  addVolume("/c.epub", "Foundation", "3", "Isaac Asimov");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");  // never the other author's volume 2
+  ASSERT_TRUE(next[0].hasMissingVolume);
+  EXPECT_EQ(next[0].missingVolume, 2);
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesOffersEveryEditionOfTheNextVolume) {
+  addVolume("/a.epub", "Earthsea", "1");
+  addVolume("/b.epub", "Earthsea", "2");
+  addVolume("/c.epub", "Earthsea", "2");
+  addVolume("/d.epub", "Earthsea", "3");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 2u);
+  EXPECT_NE(next[0].path, next[1].path);
+  for (size_t i = 0; i < 2; ++i) {
+    EXPECT_TRUE(next[i].path == "/b.epub" || next[i].path == "/c.epub") << next[i].path;
+    EXPECT_FALSE(next[i].hasMissingVolume);
+  }
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesNeverOffersAnotherEditionOfTheSameVolume) {
+  addVolume("/a.epub", "Earthsea", "2");
+  addVolume("/b.epub", "Earthsea", "2");
+  addVolume("/c.epub", "Earthsea", "3");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  ASSERT_EQ(nextInSeries("/a.epub", next), 1u);
+  EXPECT_EQ(next[0].path, "/c.epub");
+}
+
+TEST_F(LibraryBuilderTest, NextInSeriesNeedsASeriesAndAPosition) {
+  addVolume("/a.epub", "Earthsea", "");
+  addVolume("/b.epub", "Earthsea", "2");
+  initial();
+  NextBookFinder::SeriesNext next[3];
+  EXPECT_EQ(nextInSeries("/a.epub", next), 0u);  // no position: no guess from the file name
+}
+
+TEST(NextBookFinderSeries, MissingVolumeRule) {
+  int missing = 0;
+  EXPECT_FALSE(NextBookFinder::missingVolumeBetween(2.0f, 3.0f, missing));
+  EXPECT_FALSE(NextBookFinder::missingVolumeBetween(2.0f, 2.5f, missing));
+  EXPECT_FALSE(NextBookFinder::missingVolumeBetween(2.5f, 3.0f, missing));
+  EXPECT_FALSE(NextBookFinder::missingVolumeBetween(0.0f, 1.0f, missing));
+  ASSERT_TRUE(NextBookFinder::missingVolumeBetween(2.0f, 4.0f, missing));
+  EXPECT_EQ(missing, 3);
+  ASSERT_TRUE(NextBookFinder::missingVolumeBetween(2.5f, 3.5f, missing));
+  EXPECT_EQ(missing, 3);
 }
