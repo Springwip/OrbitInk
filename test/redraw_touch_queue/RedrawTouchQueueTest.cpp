@@ -328,14 +328,15 @@ TEST(RedrawTouchQueueTest, GestureWhoseReleaseLandsOnChangedContentIsDropped) {
 }
 
 namespace {
-// An app whose published table holds a row (action 1) under a button (action 3), a control
-// past the probe bound (action PROBE_ACTIONS + 1) and a disabled one, as FreeInkApp reports them.
+// An app whose published table holds a row (action 1) under a button (action 3), a control at
+// the probe bound (action PROBE_ACTIONS) and one just past it, as FreeInkApp reports them.
 struct FakeApp {
   bool hitPublished(const int16_t x, const int16_t y, const fui::ActionId action, fui::Interaction& out) const {
     if (y < 0 || y >= 100) return false;
     if (action == 3 && x >= 40 && x < 60) return set(out, 3, 7);
     if (action == 1 && x >= 0 && x < 100) return set(out, 1, 2);
     if (action == RedrawTouchQueue::PROBE_ACTIONS + 1 && x >= 100 && x < 200) return set(out, action, 0);
+    if (action == RedrawTouchQueue::PROBE_ACTIONS && x >= 200 && x < 300) return set(out, action, 5);
     return false;
   }
   static bool set(fui::Interaction& out, const fui::ActionId action, const int16_t value) {
@@ -353,6 +354,7 @@ TEST(RedrawTouchQueueTest, AnyTargetNamesTheLowestActionUnderThePoint) {
   EXPECT_EQ(lookup(10, 10), (Target{1, 2}));
   EXPECT_EQ(lookup(50, 10), (Target{1, 2})) << "same probe order at queue and replay time";
   EXPECT_EQ(lookup(150, 10), Target{}) << "actions above PROBE_ACTIONS are not probed";
+  EXPECT_EQ(lookup(250, 10), (Target{RedrawTouchQueue::PROBE_ACTIONS, 5})) << "the bound itself is probed";
   EXPECT_EQ(lookup(10, 200), Target{});
 }
 

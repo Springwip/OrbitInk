@@ -1589,6 +1589,7 @@ void FileBrowserActivity::loop() {
       fui::InputSnapshot cancel{};
       cancel.touchReleased = true;
       cancel.touchX = cancel.touchY = -1;
+      // not queued: a synthetic release that ends the touched row's contact, not a tap.
       app.route(cancel);
       app.clearTapFlash();
     }

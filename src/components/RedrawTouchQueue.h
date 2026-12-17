@@ -5,9 +5,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#ifdef SIMULATOR
-#include <functional>
-#endif
+#include <type_traits>
 
 // Touches that arrive while a FreeInkUI screen is being redrawn. The render task
 // rebuilds the screen's interaction table then, so routing has to wait; before
@@ -53,21 +51,32 @@ class RedrawTouchQueue {
     return Target{};
   }
 
-  // Screens' action ids stay below this bound (test/scripts/test_redraw_touch_queue_wiring.py).
+  // Screens' action ids stay below this bound (test/scripts/test_redraw_touch_queue_wiring.py;
+  // in the simulator anyTarget() also fails on a published action above it).
   static constexpr freeink::ui::ActionId PROBE_ACTIONS = 16;
+
+  // How the queue finds the control under a point: a plain function and its context, so
+  // the queue's code is compiled once rather than once per screen (FLASH-42: the template
+  // version cost 11.5 KB on the A4 for 12 instantiations).
+  struct Lookup {
+    Target (*find)(const void* context, int16_t x, int16_t y) = nullptr;
+    const void* context = nullptr;
+    bool lasting = false;  // context outlives the call (a screen's app), not a local lambda
+    Target operator()(const int16_t x, const int16_t y) const { return find ? find(context, x, y) : Target{}; }
+  };
+
+  // Wraps any callable `Target(int16_t, int16_t)`; it must outlive the next() call.
+  template <class F>
+  static Lookup lookupFrom(const F& function) {
+    return Lookup{&callFunction<F>, &function, false};
+  }
 
   // The lowest-numbered action under a point, for screens wired without a
   // per-screen action list (n° 42): queue time and replay time probe the same
   // published table the same way, so "same control" keeps its meaning.
   template <class App>
-  static auto anyTarget(const App& app) {
-    return [&app](const int16_t x, const int16_t y) {
-      freeink::ui::Interaction hit{};
-      for (freeink::ui::ActionId action = 1; action <= PROBE_ACTIONS; ++action) {
-        if (app.hitPublished(x, y, action, hit)) return Target{hit.action, hit.value};
-      }
-      return Target{};
-    };
+  static Lookup anyTarget(const App& app) {
+    return Lookup{&probeApp<App>, &app, true};
   }
 
   // On activity entry (or whenever the screen is replaced by another one).
@@ -89,12 +98,22 @@ class RedrawTouchQueue {
   // route now: a queued one first, in order, else the current frame. While a
   // redraw runs (ready false), taps after the first frame are queued and
   // nothing is routed.
-  template <class Lookup>
+  template <class F>
   bool next(const bool screenReady, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out,
-            Lookup&& lookup) {
+            const F& lookup) {
+    if constexpr (std::is_same<F, Lookup>::value) {
+      return step(screenReady, current, out, lookup);
+    } else {
+      return step(screenReady, current, out, lookupFrom(lookup));
+    }
+  }
+
+  // The queue itself (not a template: one copy in flash).
+  bool step(const bool screenReady, const freeink::ui::InputSnapshot& current, freeink::ui::InputSnapshot& out,
+            const Lookup& lookup) {
 #ifdef SIMULATOR
     SimulatorProbe& probe = simulatorProbe();
-    probe.lookup = lookup;
+    if (lookup.lasting) probe.lookup = lookup;
     const bool ready = screenReady && !probe.holdRedraw;
     probe.lastScreenReady = screenReady;
 #else
@@ -141,8 +160,9 @@ class RedrawTouchQueue {
     uint32_t queued = 0;
     uint32_t routedLive = 0;
     uint32_t replayed = 0;
-    bool lastScreenReady = false;                    // the last caller's own routing state
-    std::function<Target(int16_t, int16_t)> lookup;  // the last caller's, for finding a control
+    bool lastScreenReady = false;                               // the last caller's own routing state
+    Lookup lookup;                                              // the last anyTarget() caller's, for finding a control
+    freeink::ui::ActionId outOfRange = freeink::ui::NO_ACTION;  // a published action above PROBE_ACTIONS
   };
   static SimulatorProbe& simulatorProbe() {
     static SimulatorProbe probe;
@@ -179,8 +199,28 @@ class RedrawTouchQueue {
     return true;
   }
 
-  template <class Lookup>
-  void push(const freeink::ui::InputSnapshot& snapshot, const uint16_t redrawId, Lookup& lookup) {
+  template <class F>
+  static Target callFunction(const void* context, const int16_t x, const int16_t y) {
+    return (*static_cast<const F*>(context))(x, y);
+  }
+
+  template <class App>
+  static Target probeApp(const void* context, const int16_t x, const int16_t y) {
+    const App& app = *static_cast<const App*>(context);
+    freeink::ui::Interaction hit{};
+    for (freeink::ui::ActionId action = 1; action <= PROBE_ACTIONS; ++action) {
+      if (app.hitPublished(x, y, action, hit)) return Target{hit.action, hit.value};
+    }
+#ifdef SIMULATOR
+    // GRD-42a: an action id the probe skips could be replayed onto another control.
+    for (freeink::ui::ActionId action = PROBE_ACTIONS + 1; action <= 64; ++action) {
+      if (app.hitPublished(x, y, action, hit)) simulatorProbe().outOfRange = action;
+    }
+#endif
+    return Target{};
+  }
+
+  void push(const freeink::ui::InputSnapshot& snapshot, const uint16_t redrawId, const Lookup& lookup) {
     if (count == CAPACITY) {
       // Never replay half a gesture: a release without its press, or the other
       // way round, could activate the wrong control. A finger still down drops
@@ -206,14 +246,12 @@ class RedrawTouchQueue {
 
   // Same control under the point now as when the user tapped, and no earlier
   // replay of this redraw already activated it.
-  template <class Lookup>
-  bool sameTarget(const Entry& entry, Lookup& lookup) const {
+  bool sameTarget(const Entry& entry, const Lookup& lookup) const {
     return lookup(entry.snapshot.touchX, entry.snapshot.touchY) == entry.target;
   }
 
   // Sets `out` and returns true when something must be routed for `entry`.
-  template <class Lookup>
-  bool replayable(const Entry& entry, Lookup& lookup, freeink::ui::InputSnapshot& out) {
+  bool replayable(const Entry& entry, const Lookup& lookup, freeink::ui::InputSnapshot& out) {
     out = entry.snapshot;
     if (entry.checked) return true;
     Entry* release = nullptr;

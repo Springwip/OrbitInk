@@ -270,10 +270,11 @@ void OpdsBookBrowserActivity::loop() {
 
   if (state == BrowserState::DOWNLOADING) {
 #ifdef SIMULATOR
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) app.route(snap);
-    }
+    // A Cancel tapped while a progress frame redraws is kept and replayed (TQ-o).
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app)) &&
+        (snap.touchPressed || snap.touchReleased))
+      app.route(snap);
     if (cancelDownload || mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       cancelDownload = false;
       finishDownload({}, HttpDownloader::ABORTED, "");
@@ -1074,10 +1075,12 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
         mappedInput.wasReleased(MappedInputManager::Button::Back)) {
       cancelRequested = true;
     }
-    if (uiReady) {
-      const fui::InputSnapshot snap = touchSnapshotFrom(mappedInput);
-      if (snap.touchPressed || snap.touchReleased) app.route(snap);
-    }
+    // A Cancel tapped while a progress frame redraws is kept and replayed (TQ-o): this
+    // screen redraws more than any other.
+    fui::InputSnapshot snap{};
+    if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app)) &&
+        (snap.touchPressed || snap.touchReleased))
+      app.route(snap);
     // app.route() can set cancelDownload through onCancelEvent() during this poll.
     // cppcheck-suppress knownConditionTrueFalse
     return cancelRequested || cancelDownload;

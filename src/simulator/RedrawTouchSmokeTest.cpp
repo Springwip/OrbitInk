@@ -152,7 +152,7 @@ void tap(Activity& activity, const int x, const int y) {
 // most screens), searched from the middle of the screen down, then from the top.
 bool findControl(int& x, int& y) {
   auto& probe = RedrawTouchQueue::simulatorProbe();
-  if (!probe.lookup) return false;
+  if (!probe.lookup.find) return false;
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight();
   for (int pass = 0; pass < 2; ++pass) {
@@ -181,18 +181,20 @@ const char* check(const Screen& screen) {
   if (screen.prepare) screen.prepare(*activity);
   render(screen.name);
   auto& probe = RedrawTouchQueue::simulatorProbe();
-  probe.lookup = nullptr;
+  probe.lookup = RedrawTouchQueue::Lookup{};
+  probe.outOfRange = freeink::ui::NO_ACTION;
   // Drawn: the screen's queue must see its routing open once (its first frame) before taps
   // count as aimed at it. A screen may chain a second render after its first.
   for (int pass = 0; pass < 1000; ++pass) {
     activity->loop();
-    if (probe.lookup && probe.lastScreenReady) break;
+    if (probe.lookup.find && probe.lastScreenReady) break;
     delay(5);
   }
   if (!probe.lastScreenReady) return "routing never opened after the screen was drawn";
   int x = 0;
   int y = 0;
   if (!findControl(x, y)) return "no touch control found, or the screen does not call next()";
+  if (probe.outOfRange != freeink::ui::NO_ACTION) return "publishes an action id above RedrawTouchQueue::PROBE_ACTIONS";
   const auto target = probe.lookup(static_cast<int16_t>(x), static_cast<int16_t>(y));
   {
     RenderLock lock;  // keep the render task out while the redraw is simulated
