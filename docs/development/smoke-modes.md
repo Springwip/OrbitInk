@@ -24,7 +24,9 @@ main smoke and these modes:
 - SIMP-a inventory (17/12, every Metalio smoke of the CI batch run once more with
   `ORBITINK_SIM_DEVICE_KEYS=metalio-4plus`): 55 of 57 pass unchanged, because they drive
   the activities from C++ rather than through the keys. The two others stay on the
-  package's default keys, marked "A4 buttons":
+  package's default keys, marked "A4 buttons". Passing this inventory does not show the
+  screens can be used with the 4 Plus keys: only `run_touch_only_smoke_test.py` drives the
+  screens through the 4 Plus keys and touch, as a user would.
   - `menu-orientation` checks that each of the four front buttons follows its remapping
     and the menu rotation. The 4 Plus has no front Back, Left or Right key, so the check has
     no 4 Plus meaning; its remaining keys are covered by `run_touch_only_smoke_test.py`.
