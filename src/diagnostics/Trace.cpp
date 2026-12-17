@@ -39,7 +39,7 @@ unsigned long inputAtMs = 0;
 bool inputPending = false;
 char inputLabel[24] = "";
 // A render in progress, and when it started. An input that arrives during it is shown by the
-// NEXT frame: this one was drawn before the input (0.3.0 A4 report P1, where a second tap
+// NEXT frame: this one was drawn before the input (beta.3 A4 report P1, where a second tap
 // read as a feedback refresh of ~500 ms with no drawing).
 bool rendering = false;
 unsigned long renderStartedAtMs = 0;

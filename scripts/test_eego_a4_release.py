@@ -5,6 +5,7 @@ Run with the Python interpreter that has PlatformIO installed.
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import runpy
 import subprocess
@@ -59,7 +60,13 @@ class EegoA4ReleaseTest(unittest.TestCase):
     def test_release_and_rc_versions(self):
         env = ArtifactEnv(self.config, 'eego_a4')
         with patch.dict(os.environ, {}, clear=True):
-            self.assertTrue(VERSION['get_hardware_version'](str(ROOT), env['PIOENV']).endswith('-eego_a4'))
+            development = VERSION['get_hardware_version'](str(ROOT), env['PIOENV'])
+            # CrossPoint's development scheme: <version>-dev-<branch>-<commit>, then the device.
+            self.assertRegex(development, r'^' + re.escape(VERSION['get_crossink_version'](str(ROOT)))
+                             + r'-dev-[A-Za-z0-9._-]+-[0-9a-f]{4,}-eego_a4$')
+            self.assertNotIn('+', development)
+            metalio = VERSION['get_hardware_version'](str(ROOT), 'metalio_eink4plus')
+            self.assertTrue(metalio.endswith('-metalio_eink4plus'), metalio)
         with patch.dict(os.environ, {'CROSSINK_RELEASE_VERSION': '2.0.0'}, clear=True):
             self.assertEqual(VERSION['get_hardware_version'](str(ROOT), env['PIOENV']), '2.0.0-eego_a4')
         with patch.dict(os.environ, {'CROSSINK_RELEASE_VERSION': '1', 'CROSSINK_RC_HASH': 'abc1234'}, clear=True):

@@ -366,7 +366,7 @@ The rows below are in **Settings > About**, the category that gathers the firmwa
 - **Update Channel**: **Stable** offers final releases only, **Beta** also offers betas and
   release candidates, **Alpha** every test release, and **Manual (SD card)** never looks for
   firmware online: Check for Updates opens the SD card firmware picker instead. A test build
-  (alpha, beta or candidate, and any `0.Y.Z` version before 1.0.0) starts on **Beta** when no channel was ever set, a final release on
+  (alpha, beta or candidate, and any `0.Y.Z` version of the first numbering) starts on **Beta** when no channel was ever set, a final release on
   **Stable**. A reader updated from 0.1.0-beta.1 or earlier on Stable moves to Beta once; any channel chosen afterwards is kept across updates. While no final release is published,
   Stable says "No final release published yet" and suggests Beta. Going back to Stable keeps
   the installed test build until a newer release comes out, since the updater never installs an

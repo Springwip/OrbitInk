@@ -20,7 +20,7 @@ HOST_TESTS = ("run_bus.py", "run_uc8279c_a4.py")
 def a4_patches():
     config = configparser.ConfigParser(interpolation=None, strict=False)
     config.read(ROOT / "platformio.ini")
-    # 0005 since 0.3.0 (D1/D3); with none, the tests run on the SDK exactly as pinned.
+    # 0005 since beta.3 (D1/D3); with none, the tests run on the SDK exactly as pinned.
     return config.get("eego_a4_base", "custom_sdk_patches", fallback="").split()
 
 

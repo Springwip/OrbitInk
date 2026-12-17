@@ -1,12 +1,13 @@
 """
 PlatformIO pre-build script: inject git info into version defines.
 
+Device builds (eego_a4, metalio_eink4plus) follow CrossPoint's scheme:
+  development:   2.1.0-beta.3-dev-<branch>-<short sha>-<device>
+  release:       2.1.0-beta.3-<device>  (when $CROSSINK_RELEASE_VERSION is set)
+  legacy RC:     2.1.0-<hash>-RC         (when $CROSSINK_RC_HASH is set; OrbitInk
+                                          candidates are released as X.Y.Z-rc.N)
   default:       1.1.0-dev+<branch>  (local development builds)
-  production:    1.1.0               (when $CROSSINK_RELEASE_VERSION is set)
-  RC:            1.1.0-<hash>-RC      (when $CROSSINK_RC_HASH is set)
-  test & debug:          1.2.6-<branch>+<5-char-hash>
-  gh_release_rc: 1.1.0-<hash>-RC       (hash from $CROSSINK_RC_HASH in CI,
-                                        or from git locally)
+  test & debug:  1.2.6-<branch>+<5-char-hash>
 
 Simulator environments set CROSSINK_VERSION directly in platformio.ini.
 """
@@ -140,6 +141,9 @@ def get_production_version(project_dir):
     return get_crossink_version(project_dir)
 
 
+DEVICE_SUFFIXES = {'eego_a4': '-eego_a4', 'metalio_eink4plus': '-metalio_eink4plus'}
+
+
 def get_hardware_version(project_dir, pioenv):
     if os.environ.get('CROSSINK_RC_HASH'):
         return get_release_candidate_version(project_dir)
@@ -151,13 +155,15 @@ def get_hardware_version(project_dir, pioenv):
         branch = get_git_branch(project_dir)
         return f'{base_version}-dev+{branch}'
 
-    base_version = (
-        get_production_version(project_dir)
-        if os.environ.get('CROSSINK_RELEASE_VERSION')
-        else get_crossink_version(project_dir)
-    )
-    device_suffix = {'eego_a4': '-eego_a4'}[pioenv]
-    return f'{base_version}{device_suffix}'
+    device_suffix = DEVICE_SUFFIXES[pioenv]
+    if os.environ.get('CROSSINK_RELEASE_VERSION'):
+        return f'{get_production_version(project_dir)}{device_suffix}'
+    # Like CrossPoint's development builds: the branch and short commit say what was built.
+    # '-' separators only: FirmwareVersion reads digits after a '+' as a build counter.
+    base_version = get_crossink_version(project_dir)
+    branch = get_git_branch(project_dir)
+    short_sha = sanitize_version_component(get_git_short_sha(project_dir))
+    return f'{base_version}-dev-{branch}-{short_sha}{device_suffix}'
 
 
 def inject_download_endpoints(env):
@@ -206,7 +212,7 @@ def inject_version(env):
         ('CROSSINK_GIT_DIRTY', f'\\"{get_git_dirty(project_dir)}\\"'),
     ]
 
-    if pioenv in {'default', 'eego_a4'}:
+    if pioenv == 'default' or pioenv in DEVICE_SUFFIXES:
         version_string = get_hardware_version(project_dir, pioenv)
         if os.environ.get('CROSSINK_RC_HASH'):
             print(f'CrossInk RC build version: {version_string}')

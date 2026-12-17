@@ -14,8 +14,8 @@ constexpr size_t VERSION_SEGMENT_COUNT = 4;
 struct ParsedVersion {
   int segments[VERSION_SEGMENT_COUNT] = {0, 0, 0, 0};
   bool valid = false;
-  // Which pre-release this is: OrbitInk numbers its development builds 0.1.0-alpha.1,
-  // 0.1.0-beta.1, 0.1.0-rc.1, then 0.1.0. A final release (FINAL) comes after all of them.
+  // Which pre-release this is: OrbitInk numbers them 2.1.0-beta.3, 2.1.0-rc.1, then 2.1.0
+  // (earlier: 0.1.0-alpha.1, 0.1.0-beta.1). A final release (FINAL) comes after all of them.
   int prereleaseRank = 0;
   // The number after the pre-release marker: 2 for `-rc2`, `-rc-2` or `-alpha.2`, 0 for a
   // bare `-rc` or the RC workflow's `-<hash>-RC`. Orders the pre-releases of one kind.
@@ -158,9 +158,10 @@ int releaseRank(const char* version) {
   const char* marker = nullptr;
   size_t wordLength = 0;
   const int rank = findPrerelease(version, &marker, &wordLength);
-  // OrbitInk numbers each beta as a minor version before 1.0.0 (beta.3 = 0.3.0, a small fix
-  // 0.3.1): without a marker, a 0.y.z version is a beta, not a final release, so a device on
-  // one stays on the Beta channel and a channel that wants finals does not take it.
+  // OrbitInk's first numbering (16/12, replaced by CrossPoint's 2.x on 17/12) made each beta a
+  // minor version before 1.0.0 (0.3.0, a small fix 0.3.1): without a marker, a 0.y.z version
+  // is a beta, not a final release, so a device on one stays on the Beta channel and a channel
+  // that wants finals does not take it. From 2.1.0-beta.3 every beta and candidate has a marker.
   if (rank == RANK_FINAL) {
     const ParsedVersion parsed = parseVersion(version);
     if (parsed.valid && parsed.segments[0] == 0) return RANK_BETA;

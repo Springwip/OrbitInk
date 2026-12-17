@@ -225,7 +225,13 @@ class ReleaseWorkflowTest(unittest.TestCase):
                 ('0.1.0-rc.1', 'develop', True, ''),
                 # Numbering decided by the maintainer on 16/12/2026: betas are 0.Y.Z (built
                 # from develop, prereleases), candidates 1.0.0-rc.N (develop), finals from
-                # 1.0.0 on (main).
+                # 1.0.0 on (main). Replaced on 17/12 by CrossPoint's numbers: betas
+                # 2.1.0-beta.N and candidates 2.1.0-rc.N (develop), the stable 2.1.0 (main).
+                ('2.1.0-beta.3', 'develop', True, ''),
+                ('2.1.0-rc.1', 'develop', True, ''),
+                ('2.1.0', 'main', True, ''),
+                ('2.1.0-beta.3', 'main', False, 'built from develop'),
+                ('2.1.0', 'develop', False, '2.1.0 is built from main'),
                 ('0.3.0', 'develop', True, ''),
                 ('v0.3.1', 'develop', True, ''),
                 ('1.0.0-rc.1', 'develop', True, ''),

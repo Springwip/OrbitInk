@@ -5,7 +5,9 @@ réorganisé par lui le 13 décembre 2026 : deux branches permanentes, les phase
 portées par les tags et les releases. Numérotation des versions revue par le mainteneur le
 16 décembre 2026 à 14:14 UTC : « La 1.0.0 devrait être la version finale, chaque bêta doit
 avoir un numéro x.y.z […] (donc bêta 2 devrait être 0.2.0) et le z devrait être pour des tout
-petits correctifs » (sections 4, 5 et 8). Il s'applique à toutes les sessions de développement,
+petits correctifs » (sections 4, 5 et 8), puis remplacée par lui le 17 décembre 2026 à
+01:38 UTC : « Vu que OrbitInk se base sur crosspoint, il est logique de reprendre la
+numérotation des builds » ; le cycle en cours est aligné sur CrossPoint 2.1.0. Il s'applique à toutes les sessions de développement,
 présentes et futures. En cas de conflit avec un autre document du dépôt, celui-ci prévaut ;
 seule une nouvelle décision du mainteneur peut le modifier.
 
@@ -47,7 +49,7 @@ simulateur n'est jamais présenté comme tel.
   simulateurs étiquetées comme telles. La CI de `develop` doit être verte.
 - Une alpha est une préversion, jamais présentée comme stable.
 
-## 4. Bêta — `v0.Y.Z` depuis `develop`, pour les essais physiques
+## 4. Bêta — `vX.Y.Z-beta.N` depuis `develop`, pour les essais physiques
 
 - Après validation technique complète et **bilan complet** (contenu, commits, mesures,
   tests, écarts, limites, points à valider sur appareil), une bêta est construite depuis
@@ -64,7 +66,7 @@ simulateur n'est jamais présenté comme tel.
   chaque bêta liste tout ce qui a changé depuis la précédente.
 - Passage en RC seulement après validation explicite de la phase bêta.
 
-## 5. Release Candidate — `v1.0.0-rc.N` depuis `develop`, sous gel
+## 5. Release Candidate — `vX.Y.Z-rc.N` depuis `develop`, sous gel
 
 - **À partir de `rc.1`, `develop` est gelée** : seules des corrections y entrent, jusqu'à la
   version finale ou l'abandon de la RC. Les fonctions prêtes attendent le cycle suivant.
@@ -99,13 +101,16 @@ branche.
 ## 8. Tags, releases et traçabilité
 
 - Versionnement sémantique ; un tag par version, commun aux deux liseuses. Numérotation
-  fixée par le mainteneur le 16 décembre 2026 : la version finale est `v1.0.0`. Avant elle,
-  chaque bêta est une version mineure (`v0.3.0` = bêta.3, `v0.4.0` = bêta.4, `v0.5.0` =
-  bêta.5), et le dernier chiffre sert aux tout petits correctifs (`v0.3.1`). Les candidates
-  sont `v1.0.0-rc.N`. Les builds de développement portent `0.Y.Z-alpha.N`. Les tags déjà
-  publiés (`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) gardent leur nom et passent
-  avant `v0.3.0`. Le firmware ordonne alpha < bêta < rc < finale et classe toute version
-  `0.Y.Z` comme une bêta pour les canaux de mise à jour (`src/network/FirmwareVersion.cpp`,
+  fixée par le mainteneur le 17 décembre 2026 : OrbitInk reprend les numéros de CrossPoint,
+  sur lequel il se base. Le cycle en cours est aligné sur CrossPoint 2.1.0 : bêtas
+  `v2.1.0-beta.N` (la bêta.3 est la première sous ce schéma), candidates `v2.1.0-rc.N`,
+  version stable `v2.1.0`, petits correctifs ensuite `v2.1.1`. Comme chez CrossPoint, les
+  builds de développement ajoutent la branche et le commit court
+  (`2.1.0-beta.3-dev-develop-4be8c60-eego_a4`, `scripts/git_branch.py`) ; jamais de `+` dans
+  un numéro, que le firmware lirait comme un compteur. Les tags déjà publiés
+  (`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) gardent leur nom et passent avant
+  toute version 2.x. Le firmware ordonne alpha < bêta < rc < finale et classe toute version
+  `0.Y.Z` (première numérotation, du 16/12) comme une bêta pour les canaux de mise à jour (`src/network/FirmwareVersion.cpp`,
   test natif `test/firmware_version`).
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
@@ -183,17 +188,17 @@ commits) des documents passés restent telles quelles.
 Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
 rédigées en anglais, comme le README et le dépôt.
 
-## 13. Séquence jusqu'à la version stable 1.0.0
+## 13. Séquence jusqu'à la version stable 2.1.0
 
-Fixée par le mainteneur le 13 décembre 2026, puis complétée le 16 décembre 2026 :
+Fixée par le mainteneur le 13 décembre 2026, complétée le 16 décembre 2026, numéros repris de CrossPoint le 17 décembre 2026 :
 
 | Version | Contenu |
 | --- | --- |
-| bêta.3 (`0.3.0`) | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
-| bêta.4 (`0.4.0`) | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
-| bêta.5 (`0.5.0`) | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
-| RC (`1.0.0-rc.N`) | Validation finale et audit indépendant ; `develop` gelée (section 5) |
-| `1.0.0` | Version stable sur `main`, après validation explicite du mainteneur |
+| bêta.3 (`2.1.0-beta.3`) | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
+| bêta.4 (`2.1.0-beta.4`) | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
+| bêta.5 (`2.1.0-beta.5`) | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
+| RC (`2.1.0-rc.N`) | Validation finale et audit indépendant ; `develop` gelée (section 5) |
+| `2.1.0` | Version stable sur `main`, après validation explicite du mainteneur |
 
 Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
 positif. Détail dans la

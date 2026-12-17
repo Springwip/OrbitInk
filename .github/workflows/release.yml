@@ -2,17 +2,16 @@ name: Compile Release
 
 # Builds a release from the branch picked in "Use workflow from" and leaves it as a
 # draft GitHub release for the maintainer to review and publish (docs/cycle-de-developpement.md):
-# - betas (0.3.0, a small fix 0.3.1: one minor version per beta before 1.0.0), release
-#   candidates (1.0.0-rc.1) and the tags of the earlier numbering (0.1.0-beta.2): from
-#   develop, as a pre-release;
-# - final (1.0.0 and later X.Y.Z with X >= 1): from main, after the maintainer's approval.
+# - betas and release candidates in CrossPoint's numbering (2.1.0-beta.3, 2.1.0-rc.1) and
+#   the tags of the earlier numbering (0.1.0-beta.2): from develop, as a pre-release;
+# - final (2.1.0 and later X.Y.Z with X >= 1): from main, after the maintainer's approval.
 # The tag v<version> is created on the exact commit built here when the draft is published,
 # and the binaries, SHA-256 sums and debug files attached to it all come from that commit.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without v: 0.Y.Z (beta) or X.Y.Z-rc.N from develop; X.Y.Z with X >= 1 from main"
+        description: "Version without v: X.Y.Z-beta.N or X.Y.Z-rc.N from develop; X.Y.Z with X >= 1 from main"
         required: true
         type: string
 
@@ -40,7 +39,7 @@ jobs:
             echo "::error::Version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N"
             exit 1
           fi
-          # Before 1.0.0 every version is a beta (0.3.0 = beta.3), built from develop.
+          # Pre-releases and every 0.Y.Z version (earlier numbering) are built from develop.
           case "$VERSION" in
             *-* | 0.*) expected=develop ;;
             *) expected=main ;;
@@ -150,7 +149,7 @@ jobs:
       cancel-in-progress: false
     env:
       RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
-      # Since 0.3.0 the firmware downloads hyphenation packs from this repository's Pages
+      # Since 2.1.0-beta.3 the firmware downloads hyphenation packs from this repository's Pages
       # site, signed with this key. A missing secret stops the release (step below) instead of
       # shipping firmware whose downloads would find nothing.
       PUBLISH_LANGUAGE_ASSETS: ${{ secrets.ASSET_CATALOG_SIGNING_KEY != '' }}
@@ -263,7 +262,7 @@ jobs:
           body: |
             Built by GitHub Actions from `${{ github.ref_name }}` at commit ${{ github.sha }}.
             Replace this text with the release notes (English) before publishing.
-          # A 0.Y.Z beta, an alpha, beta or rc (0.3.0, 1.0.0-rc.1) goes out as a pre-release:
+          # A 0.Y.Z version, an alpha, beta or rc (2.1.0-beta.3, 2.1.0-rc.1) goes out as a pre-release:
           # /releases/latest skips it, so only readers with Include Release Candidates on
           # are offered it over the air. contains() ignores case. Releases stay drafts
           # until Springwip publishes them by hand.

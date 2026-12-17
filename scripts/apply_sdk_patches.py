@@ -10,7 +10,7 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   the controller did not answer at boot (0004).
 
 - eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk
-  cdc110f; only progress windows hold it (0005, 0.3.0 physical report D1/D3). The pin
+  cdc110f; only progress windows hold it (0005, beta.3 physical report D1/D3). The pin
   f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
   that number).
 

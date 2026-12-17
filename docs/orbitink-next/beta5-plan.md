@@ -7,14 +7,15 @@ working notes (in French) are kept outside the repository; this page is the shor
 
 | Step | What it is for |
 | --- | --- |
-| `0.3.0` (beta.3) | Features, fixes and improvements already on the list |
-| `0.4.0` (beta.4) | The last functional additions before 1.0.0. Also the measurement baseline |
-| `0.5.0` (beta.5) | Full audit, optimisation, hardening and repository clean-up. **Features are frozen** |
-| `1.0.0-rc.N` | Final validation and an independent audit. `develop` is frozen; fixes only |
-| `1.0.0` | Stable release on `main`, only after the maintainer's explicit approval |
+| `2.1.0-beta.3` (beta.3) | Features, fixes and improvements already on the list |
+| `2.1.0-beta.4` (beta.4) | The last functional additions before 2.1.0. Also the measurement baseline |
+| `2.1.0-beta.5` (beta.5) | Full audit, optimisation, hardening and repository clean-up. **Features are frozen** |
+| `2.1.0-rc.N` | Final validation and an independent audit. `develop` is frozen; fixes only |
+| `2.1.0` | Stable release on `main`, only after the maintainer's explicit approval |
 
-Numbering set by the maintainer on 16 December 2026: each beta is a minor version, the last
-digit is for small fixes (`0.3.1`), and the final release is 1.0.0. Tags published earlier
+Numbering set by the maintainer on 17 December 2026: OrbitInk takes the numbers of CrossPoint,
+which it is based on, and this cycle is aligned on CrossPoint 2.1.0 (it replaces the 0.Y.Z /
+1.0.0 numbering of 16 December). Tags published earlier
 (`v0.1.0-alpha.1`, `v0.1.0-beta.1`, `v0.1.0-beta.2`) keep their names.
 
 Everything is built from `develop`, as described in the

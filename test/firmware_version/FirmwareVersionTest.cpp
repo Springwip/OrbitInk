@@ -157,9 +157,35 @@ TEST(FirmwareVersionTest, ReleaseRankOrdersTheReleasePathForTheUpdateChannels) {
   EXPECT_GE(releaseRank("0.1.0-rc.2"), firmware_version::RANK_BETA);
 }
 
-// From 0.3.0 each beta is a minor version (beta.3 = 0.3.0, a small fix 0.3.1), candidates are
-// 1.0.0-rc.N and the final release is 1.0.0. The tags already published keep their names, so a
-// device on any of them is offered the new numbering, and the order holds across both schemes.
+// From beta.3 OrbitInk takes CrossPoint's numbers (maintainer, 17/12): 2.1.0-beta.N, then
+// 2.1.0-rc.N, then the stable 2.1.0. Every device already in the field (the published 0.1.0
+// tags, the 0.3.0-alpha.1 development builds) is offered it, and a development build, which
+// adds "-dev-<branch>-<commit>" like CrossPoint's, ranks as the version it is built for.
+TEST(FirmwareVersionTest, OrdersTheCrossPointNumberingAfterEverythingBefore) {
+  EXPECT_EQ(compare("v2.1.0-beta.3", "0.1.0-beta.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.1.0-beta.3", "0.3.0-alpha.1-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.1.0-beta.3", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), 0);
+  EXPECT_EQ(compare("v2.1.0-beta.4", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.1.0-beta.3", "2.1.0-beta.4-dev-develop-0123456-metalio_eink4plus"), -1);
+  EXPECT_EQ(firmware_version::releaseRank("2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), firmware_version::RANK_BETA);
+  EXPECT_EQ(firmware_version::releaseRank("v2.1.0-beta.3"), firmware_version::RANK_BETA);
+  EXPECT_EQ(firmware_version::releaseRank("2.1.0-rc.1-eego_a4"), 3);
+  EXPECT_EQ(firmware_version::releaseRank("v2.1.0"), firmware_version::RANK_FINAL);
+  EXPECT_EQ(firmware_version::releaseRank("2.1.0-eego_a4"), firmware_version::RANK_FINAL);
+  const std::vector<const char*> ascending = {"v0.1.0-alpha.1", "v0.1.0-beta.2", "v2.1.0-beta.3", "v2.1.0-beta.4",
+                                              "v2.1.0-beta.5",  "v2.1.0-rc.1",   "v2.1.0-rc.2",   "v2.1.0",
+                                              "v2.1.1",         "v2.2.0-beta.1", "v2.2.0"};
+  for (size_t i = 0; i < ascending.size(); ++i) {
+    for (size_t j = 0; j < ascending.size(); ++j) {
+      const int expected = i == j ? 0 : (i > j ? 1 : -1);
+      EXPECT_EQ(compare(ascending[i], ascending[j]), expected) << ascending[i] << " vs " << ascending[j];
+    }
+  }
+}
+
+// The numbering decided on 16/12 and replaced on 17/12 before any release used it (beta.3 =
+// 0.3.0, candidates 1.0.0-rc.N): still ordered, since development builds carried it. The tags already published keep
+// their names, so a device on any of them is offered the new numbering, and the order holds across both schemes.
 TEST(FirmwareVersionTest, OrdersTheMinorPerBetaNumberingAfterThePublishedTags) {
   EXPECT_EQ(compare("v0.3.0", "0.1.0-beta.2-eego_a4"), 1);
   EXPECT_EQ(compare("v0.3.0", "0.1.0-alpha.1-eego_a4"), 1);

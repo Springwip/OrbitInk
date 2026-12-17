@@ -8426,7 +8426,7 @@ class SimulatorSmokeTest {
       case 6: {
         if (!activityManager.isCurrentActivityNamed("Home")) fail("Back did not close the keyboard");
         // A tap that lands while a frame is being drawn is shown by the next frame: the frame
-        // in progress must not claim it (0.3.0 A4 report P1).
+        // in progress must not claim it (beta.3 A4 report P1).
         // Each frame keeps its own drawing time: the tap must not reset it mid-render.
         Trace::frameStarting();
         {

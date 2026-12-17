@@ -1,17 +1,17 @@
 # Changelog
 
 All notable changes to OrbitInk are documented here. OrbitInk follows
-[Semantic Versioning](https://semver.org). The final release is 1.0.0. Before it, each beta
-is a minor version (0.3.0 is the third beta) and the last digit is for small fixes (0.3.1);
-release candidates are `1.0.0-rc.N`. The first test builds kept their earlier names
-(0.1.0-alpha.1, 0.1.0-beta.1, 0.1.0-beta.2).
+[Semantic Versioning](https://semver.org) and, since the third beta, takes the version numbers
+of CrossPoint, which it is based on: this cycle is aligned on CrossPoint 2.1.0 (betas
+2.1.0-beta.N, release candidates 2.1.0-rc.N, then the stable 2.1.0). The first test builds
+kept their earlier names (0.1.0-alpha.1, 0.1.0-beta.1, 0.1.0-beta.2).
 
 The development line that preceded OrbitInk is archived in
 [docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
 
 ## [Unreleased]
 
-### 0.3.0 (beta.3)
+### 2.1.0-beta.3
 
 Work in progress on `develop`.
 
@@ -214,7 +214,7 @@ Work in progress on `develop`.
   full wait. An empty scan right after a failed connection is run once more before the
   network list shows.
 
-### 0.1.0-beta.2 (2026-12-15)
+### 2.1.0-beta.2 (2026-12-15, published as 0.1.0-beta.2)
 
 Second beta for the EEGO Reader A4: the fixes and requests from the 0.1.0-beta.1 tests,
 with the OrbitInk look on every screen.
@@ -538,7 +538,7 @@ with the OrbitInk look on every screen.
   tests in `scripts/`, which no automated check ran and 7 of which no longer passed, are
   repaired and now run in continuous integration.
 
-### 0.1.0-beta.1 (2026-12-13)
+### 2.1.0-beta.1 (2026-12-13, published as 0.1.0-beta.1)
 
 First beta for the EEGO Reader A4, installed over the air from 0.1.0-alpha.1. It brings
 the OrbitInk Next line (below) and the fixes from the first alpha tests on the device.
@@ -573,7 +573,7 @@ the OrbitInk Next line (below) and the fixes from the first alpha tests on the d
 - The power journal recorded the firmware's own restarts as unknown wakes and missed
   the sleep before a sleep sync.
 
-### 0.1.0-alpha.1 (in preparation)
+### 2.1.0-alpha.1 (built as 0.1.0-alpha.1, never published)
 
 First OrbitInk build for the EEGO Reader A4. Reading, BookOrbit synchronization,
 statistics and EEGO A4 optimizations are unchanged from the last CrossPoint BookOrbit

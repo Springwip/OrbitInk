@@ -51,7 +51,7 @@ unused (no file is lost).
 
 ### Going back to an older firmware
 
-Older firmwares (before 0.3.0, the third beta; CrossPoint BookOrbit included) only know the old
+Older firmwares (before 2.1.0-beta.3, the third beta; CrossPoint BookOrbit included) only know the old
 folders. OrbitInk puts them back by itself before it installs an older image through the
 Updates screen (other slot), an SD Card Firmware Update or the rescue mode; if that is not
 possible, the older image is not installed.
@@ -82,14 +82,14 @@ personal data.
 
 ### Version numbers
 
-OrbitInk follows [SemVer](https://semver.org). The final release is `1.0.0`. Before it, each
-beta is a minor version (`0.3.0` is the third beta, `0.4.0` the fourth) and the last digit is
-for small fixes (`0.3.1`); release candidates are `1.0.0-rc.N`. The first test builds kept the
-earlier names and come first:
-`0.1.0-alpha.1` < `0.1.0-beta.1` < `0.1.0-beta.2` < `0.3.0` < `0.3.1` < `0.4.0` < `1.0.0-rc.1` < `1.0.0`.
-A `0.Y.Z` version counts as a beta for the update channels. Development builds are named by
-`platformio.ini` (`[crossink] version`); the release workflow is started with the published
-version.
+OrbitInk follows [SemVer](https://semver.org) and takes the version numbers of CrossPoint,
+which it is based on. This cycle is aligned on CrossPoint 2.1.0: betas are `2.1.0-beta.N`
+(`2.1.0-beta.3` is the third), release candidates `2.1.0-rc.N`, then the stable `2.1.0`. The
+first test builds kept their earlier names and come first:
+`0.1.0-alpha.1` < `0.1.0-beta.1` < `0.1.0-beta.2` < `2.1.0-beta.3` < `2.1.0-beta.4` < `2.1.0-rc.1` < `2.1.0`.
+Development builds are named by `platformio.ini` (`[crossink] version`) and, like CrossPoint's,
+add the branch and short commit (`2.1.0-beta.3-dev-develop-4be8c60-eego_a4`); the release
+workflow is started with the published version.
 
 ## USB Drive
 
