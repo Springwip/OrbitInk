@@ -127,7 +127,7 @@ struct PluginCatalogSmokeTest {
     if (phase == -8) {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+        UITheme::simulatorButtonScreens = false;
         UITheme::getInstance().reload();
       }
       activityManager.goHome();
@@ -342,7 +342,7 @@ struct PluginCatalogSmokeTest {
       }
       {
         RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+        UITheme::simulatorButtonScreens = false;
         UITheme::getInstance().reload();
         if (!OPDS_STORE.hasServers())
           require(OPDS_STORE.addServer({"Fixture OPDS", "https://example.invalid"}), "OPDS fixture");

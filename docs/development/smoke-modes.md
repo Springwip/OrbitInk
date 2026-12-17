@@ -10,8 +10,11 @@ and why the others do not run there. Status from a sweep of every mode on both s
 Both `ci.yml` (`eego-a4-simulator`) and `metalio.yml` (`metalio-4plus-simulator`) run the
 main smoke and these modes:
 
-- `release-notes`, `file-selection`, `time-picker`, `detailed-trace`, `time-zone`, `hyphenation`, `asset-downloads`
-  (the A4 also runs `asset-downloads --asset-empty-catalog` and `screen-calibration`).
+- `release-notes`, `file-selection`, `time-picker`, `detailed-trace`, `time-zone`, `hyphenation`, `asset-downloads`,
+  `screen-calibration` (the A4 also runs `asset-downloads --asset-empty-catalog`). The
+  calibration geometry check covers the OrbitInk screens only: since the single theme
+  (beta.3 n° 4) no firmware shows the button screens on a touch panel, and the 2 px
+  status text/back icon overlap the Metalio had there (list item n° 40) went with them.
 - The "feature smoke modes" step: `sleep-screen-colors`, `custom-sleep-images`,
   `dictionary-hints`, `unicode-spaces`, `factory-flash`, `status-bar-lifecycle`,
   `wifi-transmit-power`, `image-display`, `tilt-settings`, `chapter-percentage`,
@@ -35,7 +38,6 @@ main smoke and these modes:
 
 | Mode | Simulator | Why |
 | --- | --- | --- |
-| `screen-calibration` | Metalio | The A4 runs it in `ci.yml` since beta.3. On the Metalio the Classic, Lyra and Minimal headers are taller and their status text touches the back icon by 2 px at every calibration (list item n° 40, with the single-theme work). |
 | `settings-back` | A4 | The check describes the tabbed Settings header of the Classic, Lyra and Minimal themes; the OrbitInk theme draws Settings and these screens with its own chrome, and fails it by design. An OrbitInk header check is due with the chrome work. |
 | `settings-back` | Metalio | Same OrbitInk-theme failure as on the A4, and the check's header sizes (81 and 80 px) are the A4's: the Classic, Lyra and Minimal headers are taller on the Metalio. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |

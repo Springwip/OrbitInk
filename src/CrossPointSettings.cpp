@@ -982,14 +982,13 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     if (isRetiredUiTheme(storedTheme)) retiredThemeCleanupPending = true;
     needsResave = true;
   }
-  uiTheme = BOOKORBIT;
 
   if (doc["fileBrowserDisplay"].isNull()) {
     if (!doc["fileBrowserPreview"].isNull()) {
       fileBrowserDisplay = clamp(doc["fileBrowserPreview"] | static_cast<uint8_t>(FILE_BROWSER_DISPLAY_1_LINE),
                                  FILE_BROWSER_DISPLAY_COUNT, FILE_BROWSER_DISPLAY_1_LINE);
       needsResave = true;
-    } else if (storedTheme == MINIMAL) {
+    } else if (storedTheme == STORED_MINIMAL_THEME) {
       fileBrowserDisplay = FILE_BROWSER_DISPLAY_2_LINES;
       needsResave = true;
     }
@@ -1415,7 +1414,6 @@ bool CrossPointSettings::loadFromBinaryFile() {
         LOG_INF("CPS", "Theme %u replaced by the OrbitInk theme", static_cast<unsigned>(rawTheme));
       }
       if (isRetiredUiTheme(rawTheme)) retiredThemeCleanupPending = true;
-      uiTheme = BOOKORBIT;
     }
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);
@@ -1571,9 +1569,7 @@ bool CrossPointSettings::verifySleepTimeoutMigrationContract() {
 }
 
 bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
-  // A private instance: fromJson() always loads the OrbitInk theme, while the smoke runs some
-  // steps with the legacy themes set in RAM (uiTheme is not saved), so a round trip on SETTINGS
-  // would switch those steps to OrbitInk.
+  // A private instance, so the check leaves the running settings as they are.
   std::unique_ptr<CrossPointSettings> probe(new (std::nothrow) CrossPointSettings());
   if (!probe) return false;
   CrossPointSettings& settings = *probe;

@@ -75,53 +75,24 @@ std::string addBmpSuffix(const std::string& path, const char* suffix) {
 
 UITheme UITheme::instance;
 
-UITheme::UITheme() : currentMetrics(&LyraMetrics::values), currentTheme(std::make_unique<LyraTheme>()) {
+UITheme::UITheme() : currentMetrics(&MinimalMetrics::values), currentTheme(std::make_unique<MinimalTheme>()) {
   // Static construction must not log or depend on cross-TU serial initialization;
-  // main.cpp reloads the saved theme after setup.
+  // main.cpp reloads the theme after setup.
   rebuildMetricVariants();
 }
 
+// OrbitInk has one theme (beta.3 n° 4): its own Home (BookOrbitHomeUi) and, on every other
+// screen and as Home's fallback, the screens MinimalTheme draws. Dialog and screen action
+// buttons take R3's shape.
 void UITheme::reload() {
-  auto themeType = static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme);
-  setTheme(themeType);
-}
-
-bool UITheme::hasBookOrbitHome() { return SETTINGS.uiTheme == CrossPointSettings::UI_THEME::BOOKORBIT; }
-
-void UITheme::setTheme(CrossPointSettings::UI_THEME type) {
-  orbitInkTheme = type == CrossPointSettings::UI_THEME::BOOKORBIT;
-  // Dialog and screen action buttons take R3's shape with the OrbitInk theme.
   TouchActionButtons::Style buttons;
-  if (orbitInkTheme) {
-    buttons.radius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
-    buttons.frame = OrbitInkTokens::kFrame;
-    buttons.boldLabels = true;
-  }
+  buttons.radius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
+  buttons.frame = OrbitInkTokens::kFrame;
+  buttons.boldLabels = true;
   TouchActionButtons::setStyle(buttons);
-  switch (type) {
-    case CrossPointSettings::UI_THEME::CLASSIC:
-      LOG_DBG("UI", "Using Classic theme");
-      currentTheme = std::make_unique<BaseTheme>();
-      currentMetrics = &BaseMetrics::values;
-      break;
-    case CrossPointSettings::UI_THEME::LYRA:
-      LOG_DBG("UI", "Using Lyra theme");
-      currentTheme = std::make_unique<LyraTheme>();
-      currentMetrics = &LyraMetrics::values;
-      break;
-    // The BookOrbit theme only replaces Home (BookOrbitHomeUi); every other screen is
-    // Minimal's, which is also what Home falls back to if BookOrbit Home cannot start.
-    // Removed theme values are migrated when settings load; any left over land here too.
-    case CrossPointSettings::UI_THEME::BOOKORBIT:
-    case CrossPointSettings::UI_THEME::MINIMAL:
-    default:
-      if (type != CrossPointSettings::UI_THEME::BOOKORBIT && type != CrossPointSettings::UI_THEME::MINIMAL)
-        LOG_ERR("UI", "Unknown theme %d, using the OrbitInk theme's screens", static_cast<int>(type));
-      LOG_DBG("UI", "Using Minimal theme");
-      currentTheme = std::make_unique<MinimalTheme>();
-      currentMetrics = &MinimalMetrics::values;
-      break;
-  }
+  LOG_DBG("UI", "Using the OrbitInk theme");
+  currentTheme = std::make_unique<MinimalTheme>();
+  currentMetrics = &MinimalMetrics::values;
   rebuildMetricVariants();
 }
 
@@ -137,7 +108,7 @@ void UITheme::rebuildMetricVariants() {
     // Touch variants of the OrbitInk theme: dialogs, choice lists and the loading popup
     // use R3's shapes (components.md: cards 8 px radius and 2 px outline, buttons 5 px
     // radius, solid selected and bold labels), like every OrbitInk screen around them.
-    if (orbitInkTheme && index >= 3) {
+    if (index >= 3) {
       metrics.popupFrameThickness = OrbitInkTokens::kFrame;
       metrics.popupCornerRadius = OrbitInkTokens::r3(OrbitInkTokens::kCardRadius);
       metrics.optionPopupSelectionRadius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);

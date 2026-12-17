@@ -102,6 +102,11 @@ jobs:
         # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --time-zone
 
+      - name: Run the screen calibration smoke test
+        # Wide calibration on the OrbitInk screens: headers, back targets, lists and the
+        # reader status bar stay inside a 32 px edge in every rotation (beta.3 n° 9, n° 40).
+        run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --screen-calibration
+
       - name: Run the reading sync upload smoke test
         # Every sync mode against a local server; open-kept-accept checks that the page shown
         # holds the kept text, whatever the layout (beta.3 n° 35, UPL-M-r).

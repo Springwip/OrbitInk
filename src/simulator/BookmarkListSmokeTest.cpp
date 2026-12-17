@@ -78,7 +78,7 @@ struct BookmarkListSmokeTest {
               "fixture add failed");
         }
         BOOKMARKS.unload();
-        SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+        UITheme::simulatorButtonScreens = false;
         UITheme::getInstance().reload();
         activityManager.goHome();
         break;

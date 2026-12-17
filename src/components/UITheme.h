@@ -36,8 +36,15 @@ class UITheme {
                                              const char* text, int maxLines, bool black = true,
                                              EpdFontFamily::Style style = EpdFontFamily::REGULAR, int lineSpacing = 0);
   void reload();
-  void setTheme(CrossPointSettings::UI_THEME type);
-  static bool hasBookOrbitHome();
+  // OrbitInk's own screens (R3) wherever the device has touch. The simulator's smokes can
+  // turn them off to run their button flows on the screens a reader without working touch
+  // shows (the former Minimal theme's); on a device this is always true.
+#ifdef SIMULATOR
+  static inline bool simulatorButtonScreens = false;
+  static bool hasBookOrbitHome() { return !simulatorButtonScreens; }
+#else
+  static constexpr bool hasBookOrbitHome() { return true; }
+#endif
   static int getNumberOfItemsPerPage(const GfxRenderer& renderer, bool hasHeader, bool hasTabBar, bool hasButtonHints,
                                      bool hasSubtitle, int extraReservedHeight = 0);
   // Returns the cache path for a generated thumbnail using the default 3:5
@@ -81,8 +88,6 @@ class UITheme {
   std::array<ThemeMetrics, 6> metricVariants{};
   void rebuildMetricVariants();
   const ThemeMetrics* currentMetrics;
-  // The OrbitInk theme: on touch screens its dialogs take R3's card and button shapes.
-  bool orbitInkTheme = false;
   std::unique_ptr<BaseTheme> currentTheme;
 };
 

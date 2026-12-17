@@ -187,7 +187,7 @@ HomeMenuEntries buildHomeMenuItems(bool hasPlugins, bool hasReadingStats, bool h
 
 HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
   HomeMenuEntries items;
-  // The BookOrbit theme has no Browse or Settings hint to reach the rest, so its menu holds them too.
+  // OrbitInk has no Browse or Settings hint to reach the rest, so its menu holds them too.
   const bool fullMenu = UITheme::hasBookOrbitHome();
   // Under the OrbitInk chrome the navigation bar already holds Library, BookOrbit and
   // Settings: the Menu lists only what the bar does not reach (0.1.0-beta.1 report).
@@ -282,12 +282,6 @@ int findMenuActionIndex(const HomeMenuEntries& items, HomeMenuAction action) {
 // That menu never holds Continue Reading, which stands for "none yet".
 HomeMenuAction lastMinimalMenuAction = HomeMenuAction::ContinueReading;
 
-// The BookOrbit theme draws its own Home; should that UI fail to allocate, it is Minimal.
-bool isMinimalTheme() {
-  return static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::MINIMAL ||
-         UITheme::hasBookOrbitHome();
-}
-
 bool showMinimalHomeButtonHints(const MappedInputManager& mappedInput) { return !mappedInput.hasTouch(); }
 
 bool isAnyFrontButtonPressed(const MappedInputManager& mappedInput) {
@@ -378,8 +372,7 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
     GUI.fillPopupProgress(renderer, popupRect, std::clamp(value, 0, 100));  // refreshes the panel itself
   };
 
-  const bool isMinimal = isMinimalTheme();
-  const Rect homeCover = isMinimal ? MinimalTheme::getHomeCoverRect(renderer) : Rect{};
+  const Rect homeCover = MinimalTheme::getHomeCoverRect(renderer);
   const size_t recentBookCount = recentBooks.size();
   const int progressIncrement = 90 / static_cast<int>(std::max<size_t>(1, recentBookCount));
 
@@ -394,7 +387,7 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
     if (!book.coverBmpPath.empty()) {
       // Generate the active theme's thumbnail size.
       const bool supportsExactHomeThumb = FsHelpers::hasEpubExtension(book.path);
-      const bool useExactHomeThumb = isMinimal && supportsExactHomeThumb;
+      const bool useExactHomeThumb = supportsExactHomeThumb;
       // Never pass fully clipped bounds to converters: zero dimensions select
       // their default thumbnail size instead of the layout's image size.
       if (useExactHomeThumb && (homeCover.width <= 0 || homeCover.height <= 0)) continue;
@@ -449,7 +442,7 @@ void HomeActivity::onEnter() {
   selectorIndex = 0;
   lastHighlightedBookIndex = 0;
   minimalMenuOpen = false;
-  minimalSuppressInitialFrontRelease = isMinimalTheme();
+  minimalSuppressInitialFrontRelease = true;
   backPressSeen = false;
   minimalMenuIndex = 0;
   minimalHomeNavIndex = -1;
@@ -502,7 +495,7 @@ void HomeActivity::onEnter() {
     }
   }
 
-  if (isMinimalTheme() && initialMenuItem == HomeMenuItem::PLUGINS && hasPlugins) {
+  if (initialMenuItem == HomeMenuItem::PLUGINS && hasPlugins) {
     ensureSavedItemsFlags();
     minimalMenuOpen = true;
     const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
@@ -589,7 +582,7 @@ std::unique_ptr<Activity> HomeActivity::createFrontlightReadingStatsActivity() {
 
 void HomeActivity::onFrontlightPanelOpened() {
   insetsBeforeFrontlightPanel = renderer.getCalibrationInsets();
-  themeBeforeFrontlightPanel = SETTINGS.uiTheme;
+  screensBeforeFrontlightPanel = UITheme::hasBookOrbitHome();
   scaleBeforeFrontlightPanel = SETTINGS.uiScale;
   filenameFontBeforeFrontlightPanel = filenameFontSystem.fingerprint();
   statusSizeBeforeFrontlightPanel = SETTINGS.displayStatusBarTextSize;
@@ -598,7 +591,7 @@ void HomeActivity::onFrontlightPanelOpened() {
 }
 
 void HomeActivity::onFrontlightPanelClosed() {
-  if (themeBeforeFrontlightPanel != SETTINGS.uiTheme || scaleBeforeFrontlightPanel != SETTINGS.uiScale ||
+  if (screensBeforeFrontlightPanel != UITheme::hasBookOrbitHome() || scaleBeforeFrontlightPanel != SETTINGS.uiScale ||
       filenameFontBeforeFrontlightPanel != filenameFontSystem.fingerprint() ||
       statusSizeBeforeFrontlightPanel != SETTINGS.displayStatusBarTextSize ||
       insetsBeforeFrontlightPanel != renderer.getCalibrationInsets()) {
@@ -1599,440 +1592,256 @@ void HomeActivity::loop() {
     return;
   }
 
-  if (isMinimalTheme()) {
-    const int pressedFrontButton = mappedInput.getPressedFrontButton();
-    const int releasedFrontButton = mappedInput.getReleasedFrontButton();
+  const int pressedFrontButton = mappedInput.getPressedFrontButton();
+  const int releasedFrontButton = mappedInput.getReleasedFrontButton();
 
-    if (waitingForInitialFrontRelease()) return;
-
-    if (homeBookSwapLongPressHandled) {
-      if (releasedFrontButton == HalGPIO::BTN_BACK || !mappedInput.isFrontButtonPressed(HalGPIO::BTN_BACK)) {
-        homeBookSwapLongPressHandled = false;
-      }
-      return;
-    }
-
-    if (minimalMenuOpen) {
-      const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
-      const int menuCount = static_cast<int>(menuItems.size());
-      if (menuCount <= 0) {
-        minimalMenuOpen = false;
-        minimalHomeNavIndex = -1;
-        requestUpdate();
-        return;
-      }
-
-      if (minimalMenuIndex >= menuCount) {
-        minimalMenuIndex = menuCount - 1;
-      }
-
-      auto activateMinimalMenuAction = [this, &menuItems]() {
-        lastMinimalMenuAction = menuItems[minimalMenuIndex].action;
-        switch (menuItems[minimalMenuIndex].action) {
-          case HomeMenuAction::BrowseFiles:
-            onFileBrowserOpen();
-            break;
-          case HomeMenuAction::Library:
-            onLibraryOpen();
-            break;
-          case HomeMenuAction::Plugins:
-            onPluginsOpen();
-            break;
-          case HomeMenuAction::BookOrbitCatalog:
-            activityManager.goToBookOrbitCatalog();
-            break;
-          case HomeMenuAction::ReadingStats:
-            onReadingStatsOpen();
-            break;
-          case HomeMenuAction::Bookmarks:
-            onSavedItemsOpen();
-            break;
-          case HomeMenuAction::FileTransfer:
-            onFileTransferOpen();
-            break;
-          case HomeMenuAction::Settings:
-            onSettingsOpen();
-            break;
-          case HomeMenuAction::CustomizeHome:
-            openBookOrbitCustomize();
-            break;
-          case HomeMenuAction::ContinueReading:
-            break;
-        }
-      };
-
-      int touchedMenuIndex = -1;
-      if (mappedInput.wasItemTouchedDown(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
-        if (minimalMenuIndex != touchedMenuIndex) {
-          minimalMenuIndex = touchedMenuIndex;
-          requestUpdate();
-        }
-        return;
-      }
-      if (mappedInput.wasItemTapped(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
-        minimalMenuIndex = touchedMenuIndex;
-        activateMinimalMenuAction();
-        return;
-      }
-
-      int touchX = 0;
-      int touchY = 0;
-      // OrbitInk Menu: its navigation bar works as on every top-level screen; Home closes
-      // the Menu (0.1.0-beta.1 report).
-      if (OrbitInkUi::chromeApplies() && mappedInput.wasScreenTapped(touchX, touchY) &&
-          touchY >= OrbitNavBar::top(renderer)) {
-        for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
-          if (!containsPoint(OrbitNavBar::cell(renderer, i), touchX, touchY)) continue;
-          switch (static_cast<OrbitNavBar::Destination>(i)) {
-            case OrbitNavBar::Destination::Library:
-              activityManager.goToLibraryTab();
-              return;
-            case OrbitNavBar::Destination::Catalog:
-              activityManager.goToBookOrbitCatalog();
-              return;
-            case OrbitNavBar::Destination::Settings:
-              onSettingsOpen();
-              return;
-            default:
-              break;
-          }
-        }
-        minimalMenuOpen = false;
-        minimalHomeNavIndex = -1;
-        requestUpdate();
-        return;
-      }
-      if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
-          !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
-        minimalMenuOpen = false;
-        minimalHomeNavIndex = -1;
-        requestUpdate();
-        return;
-      }
-
-      buttonNavigator.onPreviousPress([this, menuCount] {
-        minimalMenuIndex = ButtonNavigator::previousIndex(minimalMenuIndex, menuCount);
-        requestUpdate();
-      });
-      buttonNavigator.onNextPress([this, menuCount] {
-        minimalMenuIndex = ButtonNavigator::nextIndex(minimalMenuIndex, menuCount);
-        requestUpdate();
-      });
-      if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
-        minimalMenuOpen = false;
-        minimalHomeNavIndex = -1;
-        requestUpdate();
-        return;
-      }
-      if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-        activateMinimalMenuAction();
-      }
-      return;
-    }
-
-    switch (mappedInput.wasSwipe()) {
-      case MappedInputManager::SwipeDir::Down:
-        minimalHomeNavIndex = 2;
-        onSettingsOpen();
-        return;
-      case MappedInputManager::SwipeDir::Right:
-        minimalHomeNavIndex = 1;
-        onMinimalBrowseOpen();
-        return;
-      case MappedInputManager::SwipeDir::Up:
-        minimalHomeNavIndex = 0;
-        openMinimalMenu();
-        return;
-      case MappedInputManager::SwipeDir::Left:
-        if (mappedInput.hasTouch() && canSwapHomeBook()) {
-          showNextRecentBookOnHome();
-          return;
-        }
-        break;
-      case MappedInputManager::SwipeDir::None:
-        break;
-    }
-
-    if (canSwapHomeBook() && mappedInput.isFrontButtonPressed(HalGPIO::BTN_BACK) &&
-        mappedInput.getHeldTime() >= HOME_BOOK_SWAP_LONG_PRESS_MS) {
-      homeBookSwapLongPressHandled = true;
-      showNextRecentBookOnHome();
-      return;
-    }
-
-    const int homeNavCount = minimalHomeNavCount(!recentBooks.empty());
-    if (minimalHomeNavIndex >= homeNavCount) {
-      minimalHomeNavIndex = homeNavCount - 1;
-    }
-
-    // Touch readers do not show the front-button hints, so retain their
-    // existing side-button handling without moving the non-touch hint focus.
-    if (mappedInput.hasTouch()) {
-      if (mappedInput.wasPressed(MappedInputManager::Button::Up)) {
-        minimalHomeNavIndex = minimalHomeNavIndex < 0
-                                  ? homeNavCount - 1
-                                  : ButtonNavigator::previousIndex(minimalHomeNavIndex, homeNavCount);
-        requestUpdate();
-        return;
-      }
-      if (mappedInput.wasPressed(MappedInputManager::Button::Down)) {
-        minimalHomeNavIndex =
-            minimalHomeNavIndex < 0 ? 0 : ButtonNavigator::nextIndex(minimalHomeNavIndex, homeNavCount);
-        requestUpdate();
-        return;
-      }
-    }
-
-    auto activateMinimalHomeNav = [this](int index) {
-      switch (index) {
-        case 0:
-          openMinimalMenu();
-          break;
-        case 1:
-          onMinimalBrowseOpen();
-          break;
-        case 2:
-          onSettingsOpen();
-          break;
-        case 3:
-          onContinueReading();
-          break;
-      }
-    };
-
-    int touchedHomeNav = -1;
-    if (mappedInput.wasItemTouchedDown(touchedHomeNav) && touchedHomeNav >= 0 && touchedHomeNav < homeNavCount) {
-      if (minimalHomeNavIndex != touchedHomeNav) {
-        minimalHomeNavIndex = touchedHomeNav;
-        requestUpdate();
-      }
-      return;
-    }
-    int touchedBookIndex = -1;
-    if (mappedInput.wasCoverTouchedDown(touchedBookIndex) && touchedBookIndex >= 0 && !recentBooks.empty()) {
-      if (minimalHomeNavIndex != 3) {
-        minimalHomeNavIndex = 3;
-        requestUpdate();
-      }
-      return;
-    }
-    if (mappedInput.wasItemTapped(touchedHomeNav) && touchedHomeNav >= 0 && touchedHomeNav < homeNavCount) {
-      minimalHomeNavIndex = touchedHomeNav;
-      activateMinimalHomeNav(minimalHomeNavIndex);
-      return;
-    }
-    if (mappedInput.wasCoverTapped(touchedBookIndex) && touchedBookIndex >= 0 && !recentBooks.empty()) {
-      minimalHomeNavIndex = 3;
-      onContinueReading();
-      return;
-    }
-
-    if (releasedFrontButton == HalGPIO::BTN_BACK) {
-      minimalHomeNavIndex = 0;
-      activateMinimalHomeNav(minimalHomeNavIndex);
-      return;
-    }
-    if (releasedFrontButton == HalGPIO::BTN_CONFIRM) {
-      minimalHomeNavIndex = 1;
-      activateMinimalHomeNav(minimalHomeNavIndex);
-      return;
-    }
-    if (releasedFrontButton == HalGPIO::BTN_LEFT) {
-      minimalHomeNavIndex = 2;
-      activateMinimalHomeNav(minimalHomeNavIndex);
-      return;
-    }
-    if (releasedFrontButton == HalGPIO::BTN_RIGHT) {
-      if (!recentBooks.empty()) {
-        minimalHomeNavIndex = 3;
-        activateMinimalHomeNav(minimalHomeNavIndex);
-      }
-      return;
-    }
-    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-      onContinueReading();
-      return;
-    }
-    return;
-  }
-
-  const int previousHighlightedBookIdx = getHighlightedBookIndex();
-  const int visibleBookCount = getVisibleRecentBookCount();
-
-  if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
-    backPressSeen = true;
-  }
-
-  // Minimal already returned through their dedicated home
-  // interaction path above. On other themes, Back opens the most recent book.
-  // Requiring a press observed on Home ignores the stale release that can
-  // arrive after Back closed the previous activity.
-  if (mappedInput.wasReleased(MappedInputManager::Button::Back) && backPressSeen && !recentBooks.empty()) {
-    onContinueReading();
-    return;
-  }
-
-  auto activateHomeMenuAction = [this](const HomeMenuAction action) {
-    switch (action) {
-      case HomeMenuAction::BrowseFiles:
-        onFileBrowserOpen();
-        break;
-      case HomeMenuAction::ContinueReading:
-        onContinueReading();
-        break;
-      case HomeMenuAction::Library:
-        onLibraryOpen();
-        break;
-      case HomeMenuAction::Plugins:
-        onPluginsOpen();
-        break;
-      case HomeMenuAction::BookOrbitCatalog:
-        activityManager.goToBookOrbitCatalog();
-        break;
-      case HomeMenuAction::ReadingStats:
-        onReadingStatsOpen();
-        break;
-      case HomeMenuAction::Bookmarks:
-        onSavedItemsOpen();
-        break;
-      case HomeMenuAction::FileTransfer:
-        onFileTransferOpen();
-        break;
-      case HomeMenuAction::Settings:
-        onSettingsOpen();
-        break;
-      case HomeMenuAction::CustomizeHome:  // only in the BookOrbit theme's menu
-        break;
-    }
-  };
-
-  auto activateSelectedHomeItem = [this, visibleBookCount, &activateHomeMenuAction]() {
-    const auto& metrics = UITheme::getInstance().getMetrics();
-    if (!metrics.homeContinueReadingInMenu && selectorIndex < visibleBookCount) {
-      onSelectBook(recentBooks[selectorIndex].path);
-      return;
-    }
-
-    auto menuItems = buildSelectableHomeMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings,
-                                                  metrics.homeContinueReadingInMenu && !recentBooks.empty());
-    const int menuSelectedIndex = selectorIndex - getHomeMenuSelectionOffset(recentBooks);
-    if (menuSelectedIndex < 0 || menuSelectedIndex >= static_cast<int>(menuItems.size())) {
-      return;
-    }
-
-    activateHomeMenuAction(menuItems[menuSelectedIndex].action);
-  };
+  if (waitingForInitialFrontRelease()) return;
 
   if (homeBookSwapLongPressHandled) {
-    if (!mappedInput.isPressed(MappedInputManager::Button::Confirm)) {
+    if (releasedFrontButton == HalGPIO::BTN_BACK || !mappedInput.isFrontButtonPressed(HalGPIO::BTN_BACK)) {
       homeBookSwapLongPressHandled = false;
     }
     return;
   }
 
-  if (canSwapHomeBook() && mappedInput.isPressed(MappedInputManager::Button::Confirm) &&
+  if (minimalMenuOpen) {
+    const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+    const int menuCount = static_cast<int>(menuItems.size());
+    if (menuCount <= 0) {
+      minimalMenuOpen = false;
+      minimalHomeNavIndex = -1;
+      requestUpdate();
+      return;
+    }
+
+    if (minimalMenuIndex >= menuCount) {
+      minimalMenuIndex = menuCount - 1;
+    }
+
+    auto activateMinimalMenuAction = [this, &menuItems]() {
+      lastMinimalMenuAction = menuItems[minimalMenuIndex].action;
+      switch (menuItems[minimalMenuIndex].action) {
+        case HomeMenuAction::BrowseFiles:
+          onFileBrowserOpen();
+          break;
+        case HomeMenuAction::Library:
+          onLibraryOpen();
+          break;
+        case HomeMenuAction::Plugins:
+          onPluginsOpen();
+          break;
+        case HomeMenuAction::BookOrbitCatalog:
+          activityManager.goToBookOrbitCatalog();
+          break;
+        case HomeMenuAction::ReadingStats:
+          onReadingStatsOpen();
+          break;
+        case HomeMenuAction::Bookmarks:
+          onSavedItemsOpen();
+          break;
+        case HomeMenuAction::FileTransfer:
+          onFileTransferOpen();
+          break;
+        case HomeMenuAction::Settings:
+          onSettingsOpen();
+          break;
+        case HomeMenuAction::CustomizeHome:
+          openBookOrbitCustomize();
+          break;
+        case HomeMenuAction::ContinueReading:
+          break;
+      }
+    };
+
+    int touchedMenuIndex = -1;
+    if (mappedInput.wasItemTouchedDown(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
+      if (minimalMenuIndex != touchedMenuIndex) {
+        minimalMenuIndex = touchedMenuIndex;
+        requestUpdate();
+      }
+      return;
+    }
+    if (mappedInput.wasItemTapped(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
+      minimalMenuIndex = touchedMenuIndex;
+      activateMinimalMenuAction();
+      return;
+    }
+
+    int touchX = 0;
+    int touchY = 0;
+    // OrbitInk Menu: its navigation bar works as on every top-level screen; Home closes
+    // the Menu (0.1.0-beta.1 report).
+    if (OrbitInkUi::chromeApplies() && mappedInput.wasScreenTapped(touchX, touchY) &&
+        touchY >= OrbitNavBar::top(renderer)) {
+      for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+        if (!containsPoint(OrbitNavBar::cell(renderer, i), touchX, touchY)) continue;
+        switch (static_cast<OrbitNavBar::Destination>(i)) {
+          case OrbitNavBar::Destination::Library:
+            activityManager.goToLibraryTab();
+            return;
+          case OrbitNavBar::Destination::Catalog:
+            activityManager.goToBookOrbitCatalog();
+            return;
+          case OrbitNavBar::Destination::Settings:
+            onSettingsOpen();
+            return;
+          default:
+            break;
+        }
+      }
+      minimalMenuOpen = false;
+      minimalHomeNavIndex = -1;
+      requestUpdate();
+      return;
+    }
+    if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
+        !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
+      minimalMenuOpen = false;
+      minimalHomeNavIndex = -1;
+      requestUpdate();
+      return;
+    }
+
+    buttonNavigator.onPreviousPress([this, menuCount] {
+      minimalMenuIndex = ButtonNavigator::previousIndex(minimalMenuIndex, menuCount);
+      requestUpdate();
+    });
+    buttonNavigator.onNextPress([this, menuCount] {
+      minimalMenuIndex = ButtonNavigator::nextIndex(minimalMenuIndex, menuCount);
+      requestUpdate();
+    });
+    if (mappedInput.wasReleased(MappedInputManager::Button::Back)) {
+      minimalMenuOpen = false;
+      minimalHomeNavIndex = -1;
+      requestUpdate();
+      return;
+    }
+    if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
+      activateMinimalMenuAction();
+    }
+    return;
+  }
+
+  switch (mappedInput.wasSwipe()) {
+    case MappedInputManager::SwipeDir::Down:
+      minimalHomeNavIndex = 2;
+      onSettingsOpen();
+      return;
+    case MappedInputManager::SwipeDir::Right:
+      minimalHomeNavIndex = 1;
+      onMinimalBrowseOpen();
+      return;
+    case MappedInputManager::SwipeDir::Up:
+      minimalHomeNavIndex = 0;
+      openMinimalMenu();
+      return;
+    case MappedInputManager::SwipeDir::Left:
+      if (mappedInput.hasTouch() && canSwapHomeBook()) {
+        showNextRecentBookOnHome();
+        return;
+      }
+      break;
+    case MappedInputManager::SwipeDir::None:
+      break;
+  }
+
+  if (canSwapHomeBook() && mappedInput.isFrontButtonPressed(HalGPIO::BTN_BACK) &&
       mappedInput.getHeldTime() >= HOME_BOOK_SWAP_LONG_PRESS_MS) {
     homeBookSwapLongPressHandled = true;
     showNextRecentBookOnHome();
     return;
   }
 
-  if (static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::LYRA &&
-      mappedInput.hasTouch() && canSwapHomeBook() && mappedInput.wasSwipe() == MappedInputManager::SwipeDir::Left) {
-    showNextRecentBookOnHome();
-    return;
+  const int homeNavCount = minimalHomeNavCount(!recentBooks.empty());
+  if (minimalHomeNavIndex >= homeNavCount) {
+    minimalHomeNavIndex = homeNavCount - 1;
   }
 
-  const auto& metrics = UITheme::getInstance().getMetrics();
-  const auto menuItems = buildSelectableHomeMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings,
-                                                      metrics.homeContinueReadingInMenu && !recentBooks.empty());
-  auto handleTouch = [&](const bool activate) {
-    int touchedBookIndex = -1;
-    if (activate ? mappedInput.wasCoverTapped(touchedBookIndex) : mappedInput.wasCoverTouchedDown(touchedBookIndex)) {
-      if (touchedBookIndex < 0 || touchedBookIndex >= visibleBookCount) return false;
-      const int previousSelectorIndex = selectorIndex;
-      selectorIndex = metrics.homeContinueReadingInMenu ? 0 : touchedBookIndex;
-      if (activate) {
-        activateSelectedHomeItem();
-      } else if (selectorIndex != previousSelectorIndex) {
-        requestUpdate();
-      }
-      return true;
+  // Touch readers do not show the front-button hints, so retain their
+  // existing side-button handling without moving the non-touch hint focus.
+  if (mappedInput.hasTouch()) {
+    if (mappedInput.wasPressed(MappedInputManager::Button::Up)) {
+      minimalHomeNavIndex = minimalHomeNavIndex < 0 ? homeNavCount - 1
+                                                    : ButtonNavigator::previousIndex(minimalHomeNavIndex, homeNavCount);
+      requestUpdate();
+      return;
     }
-
-    int touchedMenuIndex = -1;
-    if (activate ? mappedInput.wasItemTapped(touchedMenuIndex) : mappedInput.wasItemTouchedDown(touchedMenuIndex)) {
-      if (touchedMenuIndex < 0 || touchedMenuIndex >= static_cast<int>(menuItems.size())) return false;
-      const int previousSelectorIndex = selectorIndex;
-      selectorIndex = getHomeMenuSelectionOffset(recentBooks) + touchedMenuIndex;
-      if (activate) {
-        activateSelectedHomeItem();
-      } else if (selectorIndex != previousSelectorIndex) {
-        requestUpdate();
-      }
-      return true;
-    }
-    return false;
-  };
-
-  if (handleTouch(/*activate=*/false)) {
-    return;
-  }
-  if (handleTouch(/*activate=*/true)) {
-    return;
-  }
-
-  // Lyra shows seven menu rows per page and turn pages by moving the
-  // selection past the last row -- a button motion. On touch boards a vertical swipe that
-  // starts in the menu turns the page instead, so the entries beyond the first page
-  // (Settings, last of nine) stay within reach. The swipe is clamped, not wrapped: reaching
-  // the end of a list should feel like the end, not a jump back to the top.
-  const bool pagedLyraMenu =
-      static_cast<CrossPointSettings::UI_THEME>(SETTINGS.uiTheme) == CrossPointSettings::UI_THEME::LYRA;
-  if (pagedLyraMenu && mappedInput.hasTouch()) {
-    MappedInputManager::SwipeDir swipe = MappedInputManager::SwipeDir::None;
-    int startX = 0;
-    int startY = 0;
-    int endX = 0;
-    int endY = 0;
-    const int menuTop = metrics.homeTopPadding + metrics.homeCoverTileHeight + metrics.homeMenuTopOffset;
-    if (mappedInput.wasSwipeWithPoints(swipe, startX, startY, endX, endY) && startY >= menuTop &&
-        (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down)) {
-      const int itemCount = static_cast<int>(menuItems.size());
-      // The page size the last render drew, which a short screen makes smaller than seven.
-      const int drawnPageItems = lyraMenuPageItems.load(std::memory_order_relaxed);
-      const int pageItems = drawnPageItems > 0 ? drawnPageItems : LyraTheme::kMenuPageItems;
-      if (itemCount > pageItems) {
-        const int menuOffset = getHomeMenuSelectionOffset(recentBooks);
-        const int page = std::max(0, selectorIndex - menuOffset) / pageItems;
-        const int lastPage = (itemCount - 1) / pageItems;
-        const int nextPage =
-            swipe == MappedInputManager::SwipeDir::Up ? std::min(page + 1, lastPage) : std::max(page - 1, 0);
-        if (nextPage != page) {
-          selectorIndex = menuOffset + nextPage * pageItems;
-          requestUpdate();
-        }
-      }
+    if (mappedInput.wasPressed(MappedInputManager::Button::Down)) {
+      minimalHomeNavIndex = minimalHomeNavIndex < 0 ? 0 : ButtonNavigator::nextIndex(minimalHomeNavIndex, homeNavCount);
+      requestUpdate();
       return;
     }
   }
 
-  const int menuCount = getMenuItemCount();
-  buttonNavigator.onNext([this, menuCount] {
-    selectorIndex = ButtonNavigator::nextIndex(selectorIndex, menuCount);
-    requestUpdate();
-  });
-  buttonNavigator.onPrevious([this, menuCount] {
-    selectorIndex = ButtonNavigator::previousIndex(selectorIndex, menuCount);
-    requestUpdate();
-  });
+  auto activateMinimalHomeNav = [this](int index) {
+    switch (index) {
+      case 0:
+        openMinimalMenu();
+        break;
+      case 1:
+        onMinimalBrowseOpen();
+        break;
+      case 2:
+        onSettingsOpen();
+        break;
+      case 3:
+        onContinueReading();
+        break;
+    }
+  };
 
-  if (getHighlightedBookIndex() != previousHighlightedBookIdx) {
-    updateHighlightedBookContext();
+  int touchedHomeNav = -1;
+  if (mappedInput.wasItemTouchedDown(touchedHomeNav) && touchedHomeNav >= 0 && touchedHomeNav < homeNavCount) {
+    if (minimalHomeNavIndex != touchedHomeNav) {
+      minimalHomeNavIndex = touchedHomeNav;
+      requestUpdate();
+    }
+    return;
+  }
+  int touchedBookIndex = -1;
+  if (mappedInput.wasCoverTouchedDown(touchedBookIndex) && touchedBookIndex >= 0 && !recentBooks.empty()) {
+    if (minimalHomeNavIndex != 3) {
+      minimalHomeNavIndex = 3;
+      requestUpdate();
+    }
+    return;
+  }
+  if (mappedInput.wasItemTapped(touchedHomeNav) && touchedHomeNav >= 0 && touchedHomeNav < homeNavCount) {
+    minimalHomeNavIndex = touchedHomeNav;
+    activateMinimalHomeNav(minimalHomeNavIndex);
+    return;
+  }
+  if (mappedInput.wasCoverTapped(touchedBookIndex) && touchedBookIndex >= 0 && !recentBooks.empty()) {
+    minimalHomeNavIndex = 3;
+    onContinueReading();
+    return;
   }
 
+  if (releasedFrontButton == HalGPIO::BTN_BACK) {
+    minimalHomeNavIndex = 0;
+    activateMinimalHomeNav(minimalHomeNavIndex);
+    return;
+  }
+  if (releasedFrontButton == HalGPIO::BTN_CONFIRM) {
+    minimalHomeNavIndex = 1;
+    activateMinimalHomeNav(minimalHomeNavIndex);
+    return;
+  }
+  if (releasedFrontButton == HalGPIO::BTN_LEFT) {
+    minimalHomeNavIndex = 2;
+    activateMinimalHomeNav(minimalHomeNavIndex);
+    return;
+  }
+  if (releasedFrontButton == HalGPIO::BTN_RIGHT) {
+    if (!recentBooks.empty()) {
+      minimalHomeNavIndex = 3;
+      activateMinimalHomeNav(minimalHomeNavIndex);
+    }
+    return;
+  }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    activateSelectedHomeItem();
+    onContinueReading();
+    return;
   }
 }
 
@@ -2093,114 +1902,52 @@ void HomeActivity::render(RenderLock&&) {
     return;
   }
 
-  if (isMinimalTheme()) {
-    renderer.clearScreen();
+  renderer.clearScreen();
 
-    if (minimalMenuOpen) {
-      GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding), nullptr);
-      const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
-      GUI.drawButtonMenu(
-          renderer, Rect{safe.x, homeTop, safe.width, std::max(0, safe.y + safe.height - homeTop)},
-          static_cast<int>(menuItems.size()), minimalMenuIndex,
-          [&menuItems](int index) { return menuItems[index].label; },
-          [&menuItems](int index) { return menuItems[index].icon; });
-      if (showMinimalHomeButtonHints(mappedInput)) {
-        const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT),
-                                                  tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-        GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-      }
-      displayHomeBuffer();
-      return;
-    }
-
-    bool bufferRestored = coverBufferStored && restoreCoverBuffer();
+  if (minimalMenuOpen) {
     GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding), nullptr);
-
-    coverRectX = safe.x;
-    coverRectY = homeTop;
-    coverRectW = safe.width;
-    coverRectH = metrics.homeCoverTileHeight;
-
-    GUI.drawRecentBookCover(renderer, Rect{safe.x, homeTop, safe.width, metrics.homeCoverTileHeight}, recentBooks,
-                            selectorIndex, coverRendered, coverBufferStored, bufferRestored,
-                            std::bind(&HomeActivity::storeCoverBuffer, this),
-                            hasAnyBookStats(currentBookStats) ? &currentBookStats : nullptr, currentBookProgressPercent,
-                            &globalStats, currentBookChapterTitle.c_str());
-
-    const int homeNavCount = minimalHomeNavCount(!recentBooks.empty());
-    if (minimalHomeNavIndex >= homeNavCount) {
-      minimalHomeNavIndex = homeNavCount - 1;
-    }
+    const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+    GUI.drawButtonMenu(
+        renderer, Rect{safe.x, homeTop, safe.width, std::max(0, safe.y + safe.height - homeTop)},
+        static_cast<int>(menuItems.size()), minimalMenuIndex,
+        [&menuItems](int index) { return menuItems[index].label; },
+        [&menuItems](int index) { return menuItems[index].icon; });
     if (showMinimalHomeButtonHints(mappedInput)) {
-      MinimalTheme::setHomeButtonHintSelection(minimalHomeNavIndex);
-      GUI.drawButtonHints(renderer, tr(STR_MENU),
-                          SETTINGS.isLibraryFileBrowserSwapped() ? tr(STR_LIBRARY) : tr(STR_BROWSE),
-                          tr(STR_SETTINGS_SHORT), recentBooks.empty() ? "" : tr(STR_READ));
+      const auto labels = mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP),
+                                                tr(STR_DIR_DOWN));
+      GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     }
-
     displayHomeBuffer();
-
-    if (!recentsLoaded && !recentsLoading) {
-      recentsLoading = true;
-      loadRecentCovers(metrics.homeCoverHeight);
-    }
     return;
   }
 
-  renderer.clearScreen();
   bool bufferRestored = coverBufferStored && restoreCoverBuffer();
+  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding), nullptr);
 
-  auto menuItems = buildSelectableHomeMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings,
-                                                metrics.homeContinueReadingInMenu && !recentBooks.empty());
-  int homeCoverTileHeight = metrics.homeCoverTileHeight;
-  if (SETTINGS.uiTheme == CrossPointSettings::UI_THEME::CLASSIC) {
-    // Keep the four always-present actions clear of the button-hint strip on
-    // shorter displays; any optional actions paginate below them.
-    const int menuRows = std::min(4, static_cast<int>(menuItems.size()));
-    const int requiredMenuHeight =
-        metrics.verticalSpacing + menuRows * metrics.menuRowHeight + std::max(0, menuRows - 1) * metrics.menuSpacing;
-    const int maxCoverHeight = safe.y + safe.height - homeTop - metrics.homeMenuTopOffset - requiredMenuHeight;
-    homeCoverTileHeight = std::clamp(maxCoverHeight, 0, metrics.homeCoverTileHeight);
-  }
-
-  GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding),
-                 metrics.homeContinueReadingInMenu && !recentBooks.empty() ? recentBooks[0].title.c_str() : nullptr,
-                 nullptr, false, true, true);
-
-  // Record the tile rect so storeCoverBuffer (called from the theme) knows
-  // which sub-region of the framebuffer to snapshot. ~16 KB in Portrait
-  // instead of the 48 KB full framebuffer the previous bind captured.
   coverRectX = safe.x;
   coverRectY = homeTop;
   coverRectW = safe.width;
-  coverRectH = homeCoverTileHeight;
+  coverRectH = metrics.homeCoverTileHeight;
 
-  GUI.drawRecentBookCover(renderer, Rect{safe.x, homeTop, safe.width, homeCoverTileHeight}, recentBooks, selectorIndex,
-                          coverRendered, coverBufferStored, bufferRestored,
+  GUI.drawRecentBookCover(renderer, Rect{safe.x, homeTop, safe.width, metrics.homeCoverTileHeight}, recentBooks,
+                          selectorIndex, coverRendered, coverBufferStored, bufferRestored,
                           std::bind(&HomeActivity::storeCoverBuffer, this),
-                          hasAnyBookStats(currentBookStats) ? &currentBookStats : nullptr, currentBookProgressPercent);
+                          hasAnyBookStats(currentBookStats) ? &currentBookStats : nullptr, currentBookProgressPercent,
+                          &globalStats, currentBookChapterTitle.c_str());
 
-  const int menuStartY = homeTop + homeCoverTileHeight + metrics.homeMenuTopOffset;
-  const int menuEndY = safe.y + safe.height;
-  const int menuHeight = std::max(0, menuEndY - menuStartY);
-
-  const int menuSelectedIndex = selectorIndex - getHomeMenuSelectionOffset(recentBooks);
-  lyraMenuPageItems.store(LyraTheme::menuPageItems(Rect{safe.x, menuStartY, safe.width, menuHeight}),
-                          std::memory_order_relaxed);
-  GUI.drawButtonMenu(
-      renderer, Rect{safe.x, menuStartY, safe.width, menuHeight}, static_cast<int>(menuItems.size()), menuSelectedIndex,
-      [&menuItems](int index) { return menuItems[index].label; },
-      [&menuItems](int index) { return menuItems[index].icon; });
-
-  const char* readLabel = recentBooks.empty() ? "" : tr(STR_READ);
-  const auto labels = mappedInput.mapLabels(readLabel, tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-  GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  const int homeNavCount = minimalHomeNavCount(!recentBooks.empty());
+  if (minimalHomeNavIndex >= homeNavCount) {
+    minimalHomeNavIndex = homeNavCount - 1;
+  }
+  if (showMinimalHomeButtonHints(mappedInput)) {
+    MinimalTheme::setHomeButtonHintSelection(minimalHomeNavIndex);
+    GUI.drawButtonHints(renderer, tr(STR_MENU),
+                        SETTINGS.isLibraryFileBrowserSwapped() ? tr(STR_LIBRARY) : tr(STR_BROWSE),
+                        tr(STR_SETTINGS_SHORT), recentBooks.empty() ? "" : tr(STR_READ));
+  }
 
   displayHomeBuffer();
 
-  // The panel already shows Home, so missing-thumbnail work can start now.
-  // loadRecentCovers() requests its own repaint only when artwork changes;
-  // repainting the identical first frame cost a full panel refresh.
   if (!recentsLoaded && !recentsLoading) {
     recentsLoading = true;
     loadRecentCovers(metrics.homeCoverHeight);

@@ -380,11 +380,11 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LONG_PRESS_BUTTON_BEHAVIOR_COUNT
   };
 
-  // UI Theme. Raw values are persisted in settings; keep existing values stable.
-  // Stored values. 2 (Lyra 3 Covers), 3 (RoundedRaff), 4 (Lyra Carousel), 6 (Dashboard)
-  // and 7 (Cover Grid) belonged to removed themes: they load as BOOKORBIT and must not
-  // be reused, since an older firmware would read them as those themes.
-  enum UI_THEME { CLASSIC = 0, LYRA = 1, MINIMAL = 5, BOOKORBIT = 8, UI_THEME_COUNT = 9 };
+  // Theme values older firmwares stored ("uiTheme"). OrbitInk has one theme and stores none
+  // (beta.3 n° 4); a stored value is only read at load: Minimal (5) chose two-line file
+  // rows, and 2 (Lyra 3 Covers), 3 (RoundedRaff), 4 (Lyra Carousel), 6 (Dashboard) and
+  // 7 (Cover Grid) left caches to clean up. 0 was Classic, 1 Lyra, 8 OrbitInk (BookOrbit).
+  enum UI_THEME { STORED_MINIMAL_THEME = 5, BOOKORBIT = 8, UI_THEME_COUNT = 9 };
   static constexpr bool isRetiredUiTheme(const uint8_t value) {
     return value == 2 || value == 3 || value == 4 || value == 6 || value == 7;
   }
@@ -687,10 +687,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t longPressButtonBehavior = OFF;  // Legacy binary migration only.
   uint8_t frontButtonLeftLong = IGNORE;
   uint8_t frontButtonRightLong = IGNORE;
-  // UI Theme. Always OrbitInk (BookOrbit): Classic, Lyra and Minimal left the settings in
-  // 0.1.0-beta.2 and every stored value loads as OrbitInk. Not persisted any more; the
-  // other theme classes stay until they are merged into OrbitInk.
-  uint8_t uiTheme = BOOKORBIT;
   // Swap Library/Files: the navigation bar's Library tab opens the file browser and the
   // Menu offers the Library. Saved as "swapLibraryFiles": the former Minimal-only
   // "swapLibraryFileBrowser" had the opposite default meaning and is not carried over.

@@ -37,10 +37,6 @@ class HomeActivity final : public Activity {
   std::unique_ptr<BookOrbitHomeUi> bookOrbitUi;
   int selectorIndex = 0;
   int lastHighlightedBookIndex = 0;  // book kept highlighted while the selection is in the menu
-  // Rows per page of the Lyra home menu, as the render task last drew it; the loop's swipe
-  // paging reads it from the other task.
-  // 0 until the first render.
-  std::atomic<int> lyraMenuPageItems{0};
   bool recentsLoading = false;
   bool recentsLoaded = false;
   // Set by the BookOrbit theme's first paint; upstream no longer tracks it for its themes.
@@ -114,7 +110,8 @@ class HomeActivity final : public Activity {
   bool showAllDevicesStats = false;
 
   ScreenInsets insetsBeforeFrontlightPanel;
-  uint8_t themeBeforeFrontlightPanel = 0;
+  // OrbitInk or button screens (only the simulator's smokes switch them).
+  bool screensBeforeFrontlightPanel = true;
   uint8_t scaleBeforeFrontlightPanel = 0;
   uint32_t filenameFontBeforeFrontlightPanel = 0;
   uint8_t statusSizeBeforeFrontlightPanel = 0;

@@ -162,21 +162,22 @@ extern MappedInputManager mappedInputManager;
 extern bool dispatchButtonShortcut(const ButtonShortcutController::Result& result);
 extern CrossPointSettings::SHORT_PWRBTN getPowerButtonAction();
 
-// Settings files no longer carry a theme: every load comes back on OrbitInk. Most of this
-// flow still renders through the theme it set in memory (Lyra), so its settings round
-// trips keep that theme; verifyThemeDefaultsAndUseLyra() checks the real load behaviour.
+// beta.3 n° 4: OrbitInk is the only theme and settings no longer hold one. The smoke's
+// former theme passes map onto the two kinds of screens a device shows: OrbitInk's
+// (BOOKORBIT) and the button screens of a reader without working touch, the former Minimal
+// theme's (MINIMAL; Classic and Lyra passes run there too).
+namespace smoke_theme {
+enum : uint8_t { CLASSIC = 0, LYRA = 1, MINIMAL = 5, BOOKORBIT = 8, COUNT = 9 };
+}
+static uint8_t smokeThemeValue = smoke_theme::BOOKORBIT;
+static void setSmokeTheme(const uint8_t theme) {
+  smokeThemeValue = theme;
+  UITheme::simulatorButtonScreens = theme != smoke_theme::BOOKORBIT;
+}
 static bool smokeFromJson(JsonVariantConst doc, const bool importingCrossPoint = false) {
-  const uint8_t theme = SETTINGS.uiTheme;
-  const bool loaded = SETTINGS.fromJson(doc, importingCrossPoint);
-  SETTINGS.uiTheme = theme;
-  return loaded;
+  return SETTINGS.fromJson(doc, importingCrossPoint);
 }
-static bool smokeLoadSettings() {
-  const uint8_t theme = SETTINGS.uiTheme;
-  const bool loaded = SETTINGS.loadFromFile();
-  SETTINGS.uiTheme = theme;
-  return loaded;
-}
+static bool smokeLoadSettings() { return SETTINGS.loadFromFile(); }
 
 // Use a detached reader so these boundary checks cannot race its render task.
 struct EpubReaderCompletionSmokeTest {
@@ -716,14 +717,14 @@ struct ReaderDrawerLayoutSmokeTest {
   static bool verifySettingsBackZones(RenderLock& lock, const Capture& capture) {
     const auto savedOrientation = renderer.getOrientation();
     const auto savedInsets = renderer.getCalibrationInsets();
-    const auto savedTheme = SETTINGS.uiTheme;
+    const auto savedTheme = smokeThemeValue;
     const auto savedScale = SETTINGS.uiScale;
     const auto savedStatusSize = SETTINGS.displayStatusBarTextSize;
     bool valid = true;
     unsigned cases = 0;
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
+    for (uint8_t theme = 0; theme < smoke_theme::COUNT; ++theme) {
       if (CrossPointSettings::isRetiredUiTheme(theme)) continue;
-      SETTINGS.uiTheme = theme;
+      setSmokeTheme(theme);
       UITheme::getInstance().reload();
       for (unsigned orientation = 0; orientation < 4; ++orientation) {
         for (uint8_t scale = 0; scale < CrossPointSettings::UI_SCALE_COUNT; ++scale) {
@@ -825,7 +826,7 @@ struct ReaderDrawerLayoutSmokeTest {
                         orientation, scale, statusSize);
                 valid = false;
               }
-              if (scale == 0 && statusSize == 0 && theme == CrossPointSettings::BOOKORBIT) {
+              if (scale == 0 && statusSize == 0 && theme == smoke_theme::BOOKORBIT) {
                 capture(std::string("back-header-") + name + "-orientation-" + std::to_string(orientation));
               }
               screen.onExit();
@@ -870,7 +871,7 @@ struct ReaderDrawerLayoutSmokeTest {
         }
       }
     }
-    SETTINGS.uiTheme = savedTheme;
+    setSmokeTheme(savedTheme);
     SETTINGS.uiScale = savedScale;
     SETTINGS.displayStatusBarTextSize = savedStatusSize;
     UITheme::getInstance().reload();
@@ -1932,8 +1933,8 @@ struct ScreenCalibrationSmokeTest {
   static bool orbitInkViewport(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto originalInsets = renderer.getCalibrationInsets();
     const auto originalOrientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
-    SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+    const auto originalTheme = smokeThemeValue;
+    setSmokeTheme(smoke_theme::BOOKORBIT);
     UITheme::getInstance().reload();
     renderer.setOrientation(GfxRenderer::Portrait);
     bool valid = OrbitInkUi::chromeApplies();
@@ -2016,7 +2017,7 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(originalInsets);
     renderer.setOrientation(originalOrientation);
-    SETTINGS.uiTheme = originalTheme;
+    setSmokeTheme(originalTheme);
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "OrbitInk screens inside a wide calibration: %s", valid ? "passed" : "failed");
     return valid;
@@ -2024,7 +2025,7 @@ struct ScreenCalibrationSmokeTest {
   static bool themeArtwork(const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto originalInsets = renderer.getCalibrationInsets();
     const auto originalOrientation = renderer.getOrientation();
-    const auto originalTheme = SETTINGS.uiTheme;
+    const auto originalTheme = smokeThemeValue;
     const auto originalTracking = SETTINGS.trackReadingStats;
     bool valid = legacyIconPixels();
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{32, 32, 32, 32}}}, ScreenInsets{{{32, 0, 32, 32}}},
@@ -2049,8 +2050,8 @@ struct ScreenCalibrationSmokeTest {
     DashboardTheme dashboard;
     // Home is checked with the Minimal theme (the Dashboard theme was removed);
     // the Dashboard sleep screen is still a sleep option and is checked with it.
-    for (const auto theme : {CrossPointSettings::MINIMAL}) {
-      SETTINGS.uiTheme = theme;
+    for (const auto theme : {smoke_theme::MINIMAL}) {
+      setSmokeTheme(theme);
       UITheme::getInstance().reload();
       for (unsigned index = 0; index < 4; ++index) {
         renderer.setViewableInsets(cases[index]);
@@ -2168,7 +2169,7 @@ struct ScreenCalibrationSmokeTest {
         valid = false;
       }
     }
-    SETTINGS.uiTheme = originalTheme;
+    setSmokeTheme(originalTheme);
     SETTINGS.trackReadingStats = originalTracking;
     UITheme::getInstance().reload();
     renderer.setViewableInsets(originalInsets);
@@ -2197,7 +2198,7 @@ struct ScreenCalibrationSmokeTest {
     home.recentBooks = {book};
     // Home with the Minimal theme; both sleep layouts that reuse its covers.
     {
-      SETTINGS.uiTheme = CrossPointSettings::MINIMAL;
+      setSmokeTheme(smoke_theme::MINIMAL);
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
         renderer.setOrientation(orientation);
@@ -2236,17 +2237,16 @@ struct ScreenCalibrationSmokeTest {
   static bool dictionaryHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto orientation = renderer.getOrientation();
     const auto insets = renderer.getCalibrationInsets();
-    const auto theme = SETTINGS.uiTheme;
+    const auto theme = smokeThemeValue;
     bool valid = true;
     renderer.setViewableInsets(ScreenInsets{});
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
-                               CrossPointSettings::BOOKORBIT}) {
-      SETTINGS.uiTheme = variant;
+    for (const auto variant : {smoke_theme::CLASSIC, smoke_theme::LYRA, smoke_theme::MINIMAL, smoke_theme::BOOKORBIT}) {
+      setSmokeTheme(variant);
       UITheme::getInstance().reload();
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
         renderer.setOrientation(GfxRenderer::Portrait);
-        const int x = variant == CrossPointSettings::CLASSIC ? (renderer.getScreenWidth() >= 528 ? 43 : 30)
-                                                             : (renderer.getScreenWidth() >= 528 ? 70 : 63);
+        const int x = variant == smoke_theme::CLASSIC ? (renderer.getScreenWidth() >= 528 ? 43 : 30)
+                                                      : (renderer.getScreenWidth() >= 528 ? 70 : 63);
         const int y = renderer.getScreenHeight() - UITheme::getButtonHintsBottomInset(renderer) - 30;
         renderer.clearScreen();
         renderer.fillRect(x, y, 2, 2);
@@ -2312,7 +2312,7 @@ struct ScreenCalibrationSmokeTest {
       capture("dictionary-inactive-hints-theme-" + std::to_string(variant));
       definition->onExit();
     }
-    SETTINGS.uiTheme = theme;
+    setSmokeTheme(theme);
     UITheme::getInstance().reload();
     renderer.setViewableInsets(insets);
     renderer.setOrientation(orientation);
@@ -2322,7 +2322,7 @@ struct ScreenCalibrationSmokeTest {
   static bool safeAreaContract(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
+    const auto theme = smokeThemeValue;
     const ScreenInsets cases[] = {ScreenInsets{}, ScreenInsets{{{9, 3, 3, 3}}}, ScreenInsets{{{32, 32, 32, 32}}},
                                   ScreenInsets{{{21, 7, 32, 13}}}, ScreenInsets{{{16, 8, 16, 8}}}};
     std::string definition;
@@ -2343,9 +2343,9 @@ struct ScreenCalibrationSmokeTest {
     std::vector<FootnoteEntry> entries(40);
     for (auto& entry : entries) std::strcpy(entry.number, "Calibration boundary row");
     bool valid = true;
-    for (int variant = 0; variant < CrossPointSettings::UI_THEME_COUNT; ++variant) {
+    for (int variant = 0; variant < smoke_theme::COUNT; ++variant) {
       if (CrossPointSettings::isRetiredUiTheme(variant)) continue;
-      SETTINGS.uiTheme = variant;
+      setSmokeTheme(variant);
       UITheme::getInstance().reload();
       for (unsigned index = 0; index < std::size(cases); ++index) {
         renderer.setViewableInsets(cases[index]);
@@ -2414,8 +2414,8 @@ struct ScreenCalibrationSmokeTest {
             separatorSpansScreen |= solidRow(y, 0, renderer.getScreenWidth());
           }
           // OrbitInk chrome headings have no rule (UIThemeTokens sets headerUnderline to 0).
-          const bool hasSeparator = (metrics.headerUnderlineSize > 0 && !OrbitInkUi::chromeApplies()) ||
-                                    variant == CrossPointSettings::MINIMAL;
+          const bool hasSeparator =
+              (metrics.headerUnderlineSize > 0 && !OrbitInkUi::chromeApplies()) || variant == smoke_theme::MINIMAL;
           valid &= (!hasSeparator || separatorSpansScreen) && checkInk("Header content");
           if (index == std::size(cases) - 1) {
             capture("header-a4-theme-" + std::to_string(variant) + "-rotation-" + std::to_string(rotation));
@@ -2453,7 +2453,7 @@ struct ScreenCalibrationSmokeTest {
               nullptr);
           valid &= labelsValid;
           // Exercise direct activity renderers that bypass the SDK's normal list layout.
-          if ((variant == CrossPointSettings::CLASSIC || variant == CrossPointSettings::MINIMAL) && index >= 2) {
+          if ((variant == smoke_theme::CLASSIC || variant == smoke_theme::MINIMAL) && index >= 2) {
             auto ota = std::make_unique<OtaUpdateActivity>(renderer, mappedInputManager);
             ota->state = OtaUpdateActivity::WAITING_CONFIRMATION;
             ota->render(std::move(lock));
@@ -2520,7 +2520,7 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
+    setSmokeTheme(theme);
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration default/legacy/maximum/asymmetric/A4 UI matrix: %s", valid ? "passed" : "failed");
     return valid;
@@ -2528,7 +2528,7 @@ struct ScreenCalibrationSmokeTest {
   static bool geometry(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
+    const auto theme = smokeThemeValue;
     const auto topStatus = SETTINGS.topReaderStatusBar;
     SETTINGS.topReaderStatusBar = ReaderStatusBarConfig{};
     SETTINGS.topReaderStatusBar.progressBar = CrossPointSettings::BOOK_PROGRESS;
@@ -2539,9 +2539,12 @@ struct ScreenCalibrationSmokeTest {
     std::strcpy(entries[0].number, "1. Calibration first footnote");
     std::strcpy(entries[1].number, "2. Calibration second footnote");
     bool valid = true;
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
-                               CrossPointSettings::BOOKORBIT}) {
-      SETTINGS.uiTheme = variant;
+    // Only the OrbitInk screens: since the single theme (beta.3 n° 4) no firmware can show
+    // the button screens on a touch panel (UITheme::hasBookOrbitHome() is constexpr true
+    // on device; simulatorButtonScreens exists only in the simulator). Their 2 px
+    // status/back-icon overlap on the Metalio (list n° 40) was in that configuration only.
+    for (const auto variant : {smoke_theme::BOOKORBIT}) {
+      setSmokeTheme(variant);
       UITheme::getInstance().reload();
       for (unsigned rotation = 0; rotation < 4; ++rotation) {
         renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
@@ -2637,7 +2640,7 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
+    setSmokeTheme(theme);
     SETTINGS.topReaderStatusBar = topStatus;
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration max32 headers/back targets/list geometry: %s", valid ? "passed" : "failed");
@@ -2746,15 +2749,15 @@ struct ScreenCalibrationSmokeTest {
   static bool statusBarOrigin(RenderLock& lock) {
     const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
+    const auto theme = smokeThemeValue;
     bool valid = true;
     for (const auto& insets :
          {ScreenInsets{}, ScreenInsets{{{0, 0, 0, 0}}}, ScreenInsets{{{15, 6, 3, 3}}}, ScreenInsets{{{4, 3, 3, 3}}},
           HalScreenCalibration::defaults(), ScreenInsets{{{32, 32, 32, 32}}}}) {
       renderer.setViewableInsets(insets);
-      for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
-                                 CrossPointSettings::BOOKORBIT}) {
-        SETTINGS.uiTheme = variant;
+      for (const auto variant :
+           {smoke_theme::CLASSIC, smoke_theme::LYRA, smoke_theme::MINIMAL, smoke_theme::BOOKORBIT}) {
+        setSmokeTheme(variant);
         UITheme::getInstance().reload();
         for (const auto rotation :
              {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise, GfxRenderer::PortraitInverted}) {
@@ -2818,7 +2821,7 @@ struct ScreenCalibrationSmokeTest {
     }
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
-    SETTINGS.uiTheme = theme;
+    setSmokeTheme(theme);
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Calibration status bar origin consistency: %s", valid ? "passed" : "failed");
     return valid;
@@ -2826,11 +2829,10 @@ struct ScreenCalibrationSmokeTest {
   static bool keyboardAndHints(RenderLock& lock, const StatusBarFeatureSmokeTest::Capture& capture) {
     const auto original = renderer.getCalibrationInsets();
     const auto orientation = renderer.getOrientation();
-    const auto theme = SETTINGS.uiTheme;
+    const auto theme = smokeThemeValue;
     bool valid = true;
-    for (const auto variant : {CrossPointSettings::CLASSIC, CrossPointSettings::LYRA, CrossPointSettings::MINIMAL,
-                               CrossPointSettings::BOOKORBIT}) {
-      SETTINGS.uiTheme = variant;
+    for (const auto variant : {smoke_theme::CLASSIC, smoke_theme::LYRA, smoke_theme::MINIMAL, smoke_theme::BOOKORBIT}) {
+      setSmokeTheme(variant);
       UITheme::getInstance().reload();
       for (const bool custom : {false, true}) {
         renderer.setViewableInsets(custom ? ScreenInsets{{{32, 32, 32, 32}}} : ScreenInsets{});
@@ -2859,7 +2861,7 @@ struct ScreenCalibrationSmokeTest {
         }
       }
     }
-    SETTINGS.uiTheme = theme;
+    setSmokeTheme(theme);
     UITheme::getInstance().reload();
     renderer.setOrientation(GfxRenderer::Portrait);
     renderer.setViewableInsets(ScreenInsets{{{32, 32, 32, 32}}});
@@ -3316,7 +3318,7 @@ class SimulatorSmokeTest {
     if (phase == 0) {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = CrossPointSettings::UI_THEME::MINIMAL;
+        setSmokeTheme(smoke_theme::MINIMAL);
         UITheme::getInstance().reload();
         BoardConfig::selectDevice(BoardConfig::Board::XteinkX4);
       }
@@ -3641,11 +3643,11 @@ class SimulatorSmokeTest {
     }
 
     const int theme = std::atoi(raw);
-    if (theme < 0 || theme >= CrossPointSettings::UI_THEME_COUNT) {
+    if (theme < 0 || theme >= smoke_theme::COUNT) {
       fail("Invalid smoke test theme index: %d", theme);
     }
 
-    SETTINGS.uiTheme = static_cast<uint8_t>(theme);
+    setSmokeTheme(static_cast<uint8_t>(theme));
     UITheme::getInstance().reload();
     LOG_INF("SMOKE", "Using theme index %d", theme);
   }
@@ -6043,9 +6045,9 @@ class SimulatorSmokeTest {
       GUI.drawReaderStatusBar(renderer, ReaderStatusBarPosition::Bottom, content, &centeredBar);
       capture("centered-long-title-bookmarked");
     }
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
+    for (uint8_t theme = 0; theme < smoke_theme::COUNT; ++theme) {
       if (CrossPointSettings::isRetiredUiTheme(theme)) continue;
-      SETTINGS.uiTheme = theme;
+      setSmokeTheme(theme);
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
@@ -6137,9 +6139,9 @@ class SimulatorSmokeTest {
     // Cached languages stay pinned until reboot. Run the same render matrix
     // for each language through the runner's --language-file boot fixture.
     const auto language = I18N.getLanguage();
-    for (uint8_t theme = 0; theme < CrossPointSettings::UI_THEME_COUNT; ++theme) {
+    for (uint8_t theme = 0; theme < smoke_theme::COUNT; ++theme) {
       if (CrossPointSettings::isRetiredUiTheme(theme)) continue;
-      SETTINGS.uiTheme = theme;
+      setSmokeTheme(theme);
       UITheme::getInstance().reload();
       for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
                                      GfxRenderer::LandscapeClockwise, GfxRenderer::LandscapeCounterClockwise}) {
@@ -6161,7 +6163,7 @@ class SimulatorSmokeTest {
       }
     }
 
-    SETTINGS.uiTheme = CrossPointSettings::LYRA;
+    setSmokeTheme(smoke_theme::LYRA);
     UITheme::getInstance().reload();
     SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::PortraitInverted,
@@ -6624,36 +6626,36 @@ class SimulatorSmokeTest {
 
   // Bitter ships as an SD pack (/fonts/Bitter/). The runner installs it; this
   // check removes, damages and restores it to prove the Lexend Deca fallback.
-  // OrbitInk is the only theme a device can be on: fresh installs start on it, and every
-  // stored theme (Classic, Lyra, Minimal, or one removed earlier) loads as it. The rest of
-  // this flow still renders through Lyra, set in memory only, until the remaining theme
-  // classes are merged into OrbitInk.
-  void verifyThemeDefaultsAndUseLyra() {
-    constexpr char marker[] = ORBITINK_DATA_DIR "/smoke-theme-default.done";
+  // OrbitInk is the only theme (beta.3 n° 4): settings carry no theme, and a theme stored by
+  // an older firmware (Classic, Lyra, Minimal, or one removed earlier) loads, is dropped from
+  // the file, and only steers its migrations: Minimal's two-line file rows and the caches of
+  // removed themes. The rest of this flow then runs on the button screens (smoke_theme).
+  void verifyThemeDefaultsAndUseButtonScreens() {
     constexpr char settingsPath[] = ORBITINK_DATA_DIR "/crossink-settings.json";
-    if (!Storage.exists(marker)) {
-      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
-        fail("Fresh settings did not default to the OrbitInk theme (%u)", static_cast<unsigned>(SETTINGS.uiTheme));
-      if (!Storage.writeFile(marker, "1")) fail("Cannot write the theme default marker");
-    }
     JsonDocument saved;
     SETTINGS.toJson(saved);
     if (!saved["uiTheme"].isNull()) fail("Settings still save a theme choice");
-    for (uint8_t value = 0; value < CrossPointSettings::UI_THEME_COUNT + 2; ++value) {
+    for (uint8_t value = 0; value < smoke_theme::COUNT + 2; ++value) {
       JsonDocument doc;
       doc.set(saved);
       doc["uiTheme"] = value;
-      SETTINGS.uiTheme = CrossPointSettings::LYRA;
+      if (!SETTINGS.fromJson(doc.as<JsonVariantConst>()))
+        fail("Settings with stored theme %u did not load", static_cast<unsigned>(value));
+    }
+    {
+      JsonDocument doc;
+      doc.set(saved);
+      doc["uiTheme"] = static_cast<uint8_t>(CrossPointSettings::STORED_MINIMAL_THEME);
+      doc.remove("fileBrowserDisplay");
+      doc.remove("fileBrowserPreview");
       SETTINGS.fromJson(doc.as<JsonVariantConst>());
-      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
-        fail("Stored theme %u loaded as %u, expected OrbitInk", static_cast<unsigned>(value),
-             static_cast<unsigned>(SETTINGS.uiTheme));
+      if (SETTINGS.fileBrowserDisplay != CrossPointSettings::FILE_BROWSER_DISPLAY_2_LINES)
+        fail("A Minimal settings file lost its two-line file rows");
     }
     SETTINGS.fromJson(saved.as<JsonVariantConst>());
-    // Full load path: a settings file left by a build with Lyra Carousel moves to OrbitInk,
-    // is saved again without the theme, and the carousel snapshots are deleted; one left
-    // on Lyra moves to OrbitInk too.
-    for (const uint8_t storedTheme : {static_cast<uint8_t>(4), static_cast<uint8_t>(CrossPointSettings::LYRA)}) {
+    // Full load path: a settings file left by a build with Lyra Carousel (4) is saved again
+    // without the theme and the carousel snapshots are deleted; one left on Lyra (1) too.
+    for (const uint8_t storedTheme : {static_cast<uint8_t>(4), static_cast<uint8_t>(smoke_theme::LYRA)}) {
       RenderLock lock;
       const char* caches[] = {ORBITINK_DATA_DIR "/home_carousel_cache_0.bin",
                               ORBITINK_DATA_DIR "/home_carousel_cache_2.bin",
@@ -6669,10 +6671,7 @@ class SimulatorSmokeTest {
       std::string json;
       serializeJson(doc, json);
       if (!Storage.writeFile(settingsPath, json.c_str())) fail("Cannot write settings with theme %u", storedTheme);
-      SETTINGS.uiTheme = CrossPointSettings::LYRA;
       if (!SETTINGS.loadFromFile()) fail("Settings with theme %u did not load", storedTheme);
-      if (SETTINGS.uiTheme != CrossPointSettings::BOOKORBIT)
-        fail("Theme %u file loaded as %u, expected OrbitInk", storedTheme, static_cast<unsigned>(SETTINGS.uiTheme));
       if (carousel) {
         for (const char* path : caches)
           if (Storage.exists(path)) fail("Carousel cache %s survived the theme migration", path);
@@ -6683,7 +6682,7 @@ class SimulatorSmokeTest {
     }
     {
       RenderLock lock;
-      SETTINGS.uiTheme = CrossPointSettings::LYRA;
+      setSmokeTheme(smoke_theme::LYRA);
       UITheme::getInstance().reload();
       if (!SETTINGS.saveToFile()) fail("Cannot save the smoke test theme");
     }
@@ -7422,7 +7421,7 @@ class SimulatorSmokeTest {
         RenderLock lock;
         SETTINGS.filenameFallbackFont[0] = '\0';
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
+        setSmokeTheme(smoke_theme::LYRA);
         UITheme::getInstance().reload();
         filenameFontSystem.invalidate();
         if (!filenameFontSystem.ensureLoaded(renderer)) fail("None filename font failed");
@@ -7570,7 +7569,7 @@ class SimulatorSmokeTest {
         RenderLock lock;
         captureStatusBarScreen("filename-browser-large");
         RECENT_BOOKS.addOrUpdateBook("/books/日本語/Latin 一丁.txt", "Latin 一丁 日本語", "Author 日本語", "");
-        SETTINGS.uiTheme = CrossPointSettings::LYRA;
+        setSmokeTheme(smoke_theme::LYRA);
         UITheme::getInstance().reload();
         activityManager.replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInputManager));
         queueStep("Filename mixed Home", SmokeStep::Start, 20);
@@ -8576,7 +8575,7 @@ class SimulatorSmokeTest {
         if (!mappedInputManager.hasTouchHardware()) fail("Time picker smoke needs a touch profile");
         {
           RenderLock lock;
-          SETTINGS.uiTheme = CrossPointSettings::BOOKORBIT;
+          setSmokeTheme(smoke_theme::BOOKORBIT);
           SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
           SETTINGS.clockFormat = pass.clockFormat;
           UITheme::getInstance().reload();
@@ -8695,7 +8694,7 @@ class SimulatorSmokeTest {
     const auto openTimePicker = [&] {
       {
         RenderLock lock;
-        SETTINGS.uiTheme = calibrationPickerPass == 0 ? CrossPointSettings::CLASSIC : CrossPointSettings::MINIMAL;
+        setSmokeTheme(calibrationPickerPass == 0 ? smoke_theme::CLASSIC : smoke_theme::MINIMAL);
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
         UITheme::getInstance().reload();
         renderer.setOrientation(GfxRenderer::Portrait);
@@ -9102,7 +9101,7 @@ class SimulatorSmokeTest {
         Storage.mkdir("/receive/empty");
         {
           RenderLock lock;
-          SETTINGS.uiTheme = receiveFolderPass < 8 ? CrossPointSettings::CLASSIC : CrossPointSettings::LYRA;
+          setSmokeTheme(receiveFolderPass < 8 ? smoke_theme::CLASSIC : smoke_theme::LYRA);
           SETTINGS.uiScale =
               receiveFolderPass % 2 ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
           renderer.setOrientation(static_cast<GfxRenderer::Orientation>((receiveFolderPass / 2) % 4));
@@ -9707,7 +9706,7 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           SETTINGS.uiScale = aboutPass % 2 ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
-          SETTINGS.uiTheme = aboutPass < 2 ? CrossPointSettings::LYRA : CrossPointSettings::CLASSIC;
+          setSmokeTheme(aboutPass < 2 ? smoke_theme::LYRA : smoke_theme::CLASSIC);
           static constexpr GfxRenderer::Orientation orientations[] = {
               GfxRenderer::Orientation::Portrait, GfxRenderer::Orientation::LandscapeClockwise,
               GfxRenderer::Orientation::PortraitInverted, GfxRenderer::Orientation::LandscapeCounterClockwise};
@@ -9826,7 +9825,10 @@ class SimulatorSmokeTest {
         {
           RenderLock lock;
           const auto hit = about->simulatorExportButtonRect();
-          if (!renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About export press did not invert the action");
+          // Probe inside the straight left edge, past the outline: the OrbitInk button's
+          // rounded corner (r3 radius, 2 px frame) covers (3, 3) at the Metalio's scale.
+          if (!renderer.isPixelBlack(hit.x + OrbitInkTokens::kFrame + 2, hit.y + hit.height / 2))
+            fail("About export press did not invert the action");
           captureStatusBarScreen(("about-pressed-" + std::to_string(aboutPass)).c_str());
         }
         const auto hit = about->simulatorExportButtonRect();
@@ -9864,7 +9866,8 @@ class SimulatorSmokeTest {
         const auto hit = about->simulatorExportButtonRect();
         {
           RenderLock lock;
-          if (renderer.isPixelBlack(hit.x + 3, hit.y + 3)) fail("About drag-off did not repaint cleared feedback");
+          if (renderer.isPixelBlack(hit.x + OrbitInkTokens::kFrame + 2, hit.y + hit.height / 2))
+            fail("About drag-off did not repaint cleared feedback");
         }
         inputScript = {touchDown(hit.x + hit.width / 2, hit.y + hit.height + 2),
                        touchRelease(hit.x + hit.width / 2, hit.y + hit.height + 2),
@@ -10457,7 +10460,7 @@ class SimulatorSmokeTest {
     switch (step) {
       case SmokeStep::Start:
         LOG_INF("SMOKE", "Starting simulator smoke test");
-        verifyThemeDefaultsAndUseLyra();
+        verifyThemeDefaultsAndUseButtonScreens();
         if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DICTIONARY_HINTS")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };
@@ -10966,7 +10969,7 @@ class SimulatorSmokeTest {
             if (!Storage.writeFile(path, "Home theme fixture")) fail("Cannot create Home theme fixture");
             RECENT_BOOKS.addOrUpdateBook(path, path, {}, {}, RecentBook::CoverState::Missing);
           }
-          SETTINGS.uiTheme = CrossPointSettings::LYRA;
+          setSmokeTheme(smoke_theme::LYRA);
           SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
           UITheme::getInstance().reload();
           homeThemeBookPath = "/books/theme-first.txt";
@@ -11897,9 +11900,9 @@ class SimulatorSmokeTest {
       case SmokeStep::StatusBarPicker: {
         RenderLock lock;
         captureStatusBarScreen("display-picker");
-        for (const uint8_t theme : {CrossPointSettings::CLASSIC, CrossPointSettings::MINIMAL, CrossPointSettings::LYRA,
-                                    CrossPointSettings::BOOKORBIT}) {
-          SETTINGS.uiTheme = theme;
+        for (const uint8_t theme :
+             {smoke_theme::CLASSIC, smoke_theme::MINIMAL, smoke_theme::LYRA, smoke_theme::BOOKORBIT}) {
+          setSmokeTheme(theme);
           UITheme::getInstance().reload();
           const auto& metrics = UITheme::getInstance().getMetrics();
           for (unsigned format = 0; format < CrossPointSettings::DATE_FORMAT_COUNT; ++format) {
@@ -12219,7 +12222,7 @@ class SimulatorSmokeTest {
           RenderLock lock;
           SETTINGS.uiScale =
               (layoutCase / 64) ? CrossPointSettings::UI_SCALE_LARGE : CrossPointSettings::UI_SCALE_SMALL;
-          SETTINGS.uiTheme = (layoutCase / 8) % 8;
+          setSmokeTheme((layoutCase / 8) % 8);
           renderer.setOrientation(static_cast<GfxRenderer::Orientation>((layoutCase / 2) % 4));
           UITheme::getInstance().reload();
         }
@@ -12305,18 +12308,17 @@ class SimulatorSmokeTest {
       case SmokeStep::ThemeSettings: {
         // Removed themes' passes now use the remaining ones; passes 8 and 9 still
         // change the UI scale and the status size.
-        static constexpr uint8_t themes[] = {
-            CrossPointSettings::MINIMAL, CrossPointSettings::BOOKORBIT, CrossPointSettings::MINIMAL,
-            CrossPointSettings::LYRA,    CrossPointSettings::CLASSIC,   CrossPointSettings::LYRA,
-            CrossPointSettings::MINIMAL, CrossPointSettings::LYRA,      CrossPointSettings::LYRA,
-            CrossPointSettings::LYRA,    CrossPointSettings::BOOKORBIT};
+        static constexpr uint8_t themes[] = {smoke_theme::MINIMAL, smoke_theme::BOOKORBIT, smoke_theme::MINIMAL,
+                                             smoke_theme::LYRA,    smoke_theme::CLASSIC,   smoke_theme::LYRA,
+                                             smoke_theme::MINIMAL, smoke_theme::LYRA,      smoke_theme::LYRA,
+                                             smoke_theme::LYRA,    smoke_theme::BOOKORBIT};
         // Change the global values while the real Settings child is open, then
         // return through its real drawer callback. Compare with a fresh Home.
         // Both Home renders show the clock: pin it until ThemeFresh has compared them.
         SimulatorWallClock::freeze();
         {
           RenderLock lock;
-          SETTINGS.uiTheme = themes[homeThemePass];
+          setSmokeTheme(themes[homeThemePass]);
           if (homeThemePass == 8) SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
           if (homeThemePass == 9) SETTINGS.displayStatusBarTextSize = 2;
           UITheme::getInstance().reload();
