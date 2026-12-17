@@ -107,6 +107,11 @@ jobs:
         # reader status bar stay inside a 32 px edge in every rotation (beta.3 n° 9, n° 40).
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --screen-calibration
 
+      - name: Run the touch-only smoke test
+        # The 4 Plus keys only (BOOT, volume, Power, Home): Library, reader, its menus,
+        # BookOrbit and Settings by touch; Back, Left and Right refused (beta.3 n° 39).
+        run: python3 scripts/run_touch_only_smoke_test.py --env metalio-4plus-simulator
+
       - name: Run the reading sync upload smoke test
         # Every sync mode against a local server; open-kept-accept checks that the page shown
         # holds the kept text, whatever the layout (beta.3 n° 35, UPL-M-r).

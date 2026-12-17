@@ -820,6 +820,27 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("scripted taps in the renderer viewport")
 
+    # 16. The Metalio E-Ink 4 Plus keys (beta.3 n° 39, SIM-P). OrbitInk's 4 Plus simulator
+    #     keeps the A4 profile (step 7), whose Back, Left and Right keys the 4 Plus lacks.
+    #     ORBITINK_SIM_DEVICE_KEYS=metalio-4plus applies the package's own 4 Plus key rule
+    #     (d32dbe7: BOOT as Confirm, volume Up/Down, Power; the Home key stays): every other
+    #     key is ignored, from the keyboard and from the input script alike.
+    if patch(src / "HalGPIO.cpp", "ORBITINK_SIM_DEVICE_KEYS", lambda t: replace_all(t, (
+            ("bool buttonAvailable(int button) {\n",
+             "static bool orbitinkMetalio4PlusKeys() {\n"
+             "  static const bool on = [] {\n"
+             "    const char *keys = std::getenv(\"ORBITINK_SIM_DEVICE_KEYS\");\n"
+             "    return keys && std::strcmp(keys, \"metalio-4plus\") == 0;\n"
+             "  }();\n"
+             "  return on;\n"
+             "}\n\n"
+             "bool buttonAvailable(int button) {\n"),
+            ("  return !BoardConfig::isMetalioEInk4Plus() || button == HalGPIO::BTN_CONFIRM ||",
+             "  return !(BoardConfig::isMetalioEInk4Plus() || orbitinkMetalio4PlusKeys()) ||\n"
+             "         button == HalGPIO::BTN_CONFIRM ||"),
+    ))):
+        changed.append("Metalio 4 Plus keys (ORBITINK_SIM_DEVICE_KEYS)")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:

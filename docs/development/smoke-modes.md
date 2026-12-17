@@ -15,6 +15,12 @@ main smoke and these modes:
   calibration geometry check covers the OrbitInk screens only: since the single theme
   (beta.3 n° 4) no firmware shows the button screens on a touch panel, and the 2 px
   status text/back icon overlap the Metalio had there (list item n° 40) went with them.
+- `metalio.yml` also runs `scripts/run_touch_only_smoke_test.py` (beta.3 n° 39): the 4 Plus
+  simulator with `ORBITINK_SIM_DEVICE_KEYS=metalio-4plus` (simulator package step 16), the
+  package's own 4 Plus key rule (BOOT, volume Up/Down, Power; the Home key stays), so Back,
+  Left and Right are ignored from the keyboard and the script. It goes Library, a book (page
+  turned by a tap and by volume Down), the reader menu and top drawer, BookOrbit, a Settings
+  page and Home by touch only, and checks the refused keys change nothing.
 - The "feature smoke modes" step: `sleep-screen-colors`, `custom-sleep-images`,
   `dictionary-hints`, `unicode-spaces`, `factory-flash`, `status-bar-lifecycle`,
   `wifi-transmit-power`, `image-display`, `tilt-settings`, `chapter-percentage`,
