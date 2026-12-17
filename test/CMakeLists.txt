@@ -176,6 +176,7 @@ add_test(NAME EpubBookMetadataBounds
 add_test(NAME EpubMetadataBuildIo
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_epub_metadata_build_io.py)
 add_subdirectory(frontlight_settings_boot)
+add_subdirectory(settings_theme_migration)
 add_subdirectory(eego_frontlight)
 add_subdirectory(eego_uid)
 add_test(NAME TransferReliabilityRegression
