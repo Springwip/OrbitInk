@@ -20,6 +20,9 @@ struct ParsedVersion {
   // The number after the pre-release marker: 2 for `-rc2`, `-rc-2` or `-alpha.2`, 0 for a
   // bare `-rc` or the RC workflow's `-<hash>-RC`. Orders the pre-releases of one kind.
   int prereleaseNumber = 0;
+  // A development build ("2.1.0-beta.3-dev-<branch>-<commit>-eego_a4", scripts/git_branch.py)
+  // comes just before the release it is built for, so the published build is offered over it.
+  bool developmentBuild = false;
   // This fork releases as <upstream version>+bookorbit.<n>, so what distinguishes two of
   // its releases lives in semver build metadata — which is defined to carry no precedence
   // and which the numeric parse below therefore stops at. Read it out separately, or every
@@ -147,6 +150,7 @@ ParsedVersion parseVersion(const char* version) {
   parsed.prereleaseRank = findPrerelease(version, &marker, &wordLength);
   if (marker != nullptr) parsed.prereleaseNumber = parsePrereleaseNumber(marker, wordLength);
   parsed.forkBuild = parseForkBuild(version);
+  parsed.developmentBuild = strstr(version, "-dev-") != nullptr;
   return parsed;
 }
 
@@ -192,6 +196,7 @@ int compare(const char* latestVersion, const char* currentVersion) {
   if (latest.prereleaseRank != RANK_FINAL && latest.prereleaseNumber != current.prereleaseNumber) {
     return latest.prereleaseNumber > current.prereleaseNumber ? 1 : -1;
   }
+  if (latest.developmentBuild != current.developmentBuild) return current.developmentBuild ? 1 : -1;
   return 0;
 }
 

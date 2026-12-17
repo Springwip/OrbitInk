@@ -160,11 +160,15 @@ TEST(FirmwareVersionTest, ReleaseRankOrdersTheReleasePathForTheUpdateChannels) {
 // From beta.3 OrbitInk takes CrossPoint's numbers (maintainer, 17/12): 2.1.0-beta.N, then
 // 2.1.0-rc.N, then the stable 2.1.0. Every device already in the field (the published 0.1.0
 // tags, the 0.3.0-alpha.1 development builds) is offered it, and a development build, which
-// adds "-dev-<branch>-<commit>" like CrossPoint's, ranks as the version it is built for.
+// adds "-dev-<branch>-<commit>" like CrossPoint's, ranks just below the version it is built for.
 TEST(FirmwareVersionTest, OrdersTheCrossPointNumberingAfterEverythingBefore) {
   EXPECT_EQ(compare("v2.1.0-beta.3", "0.1.0-beta.2-eego_a4"), 1);
   EXPECT_EQ(compare("v2.1.0-beta.3", "0.3.0-alpha.1-eego_a4"), 1);
-  EXPECT_EQ(compare("v2.1.0-beta.3", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), 0);
+  // VER-dev: the published build is offered over a development build of the same version.
+  EXPECT_EQ(compare("v2.1.0-beta.3", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), 1);
+  EXPECT_EQ(compare("2.1.0-beta.3-dev-develop-4be8c60-eego_a4", "v2.1.0-beta.3"), -1);
+  EXPECT_EQ(compare("2.1.0-beta.3-dev-develop-4be8c60-eego_a4", "2.1.0-beta.3-dev-develop-7535ee1-eego_a4"), 0);
+  EXPECT_EQ(compare("v2.1.0-beta.2", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), -1);
   EXPECT_EQ(compare("v2.1.0-beta.4", "2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), 1);
   EXPECT_EQ(compare("v2.1.0-beta.3", "2.1.0-beta.4-dev-develop-0123456-metalio_eink4plus"), -1);
   EXPECT_EQ(firmware_version::releaseRank("2.1.0-beta.3-dev-develop-4be8c60-eego_a4"), firmware_version::RANK_BETA);
