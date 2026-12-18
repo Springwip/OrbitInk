@@ -50,9 +50,14 @@ void StatsUploadActivity::onEnter() {
   Activity::onEnter();
   sdFontSystem.releaseForNetwork(renderer);
   initialConfirm = mappedInput.isPressed(MappedInputManager::Button::Confirm);
-  if (!KOREADER_STORE.hasCredentials())
-    fail(KOREADER_STORE.sharesReservedServer() ? tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT)
-                                               : tr(STR_SYNC_SERVER_SETUP_FIRST));
+  if (!KOREADER_STORE.hasCredentials()) {
+    // Not a failed sync (A4 test.3 logs T3-2): no run starts, so nothing goes to sync.log.
+    LOG_INF("StatsSync", "No sync server account: nothing to upload");
+    RenderLock lock(*this);
+    message =
+        KOREADER_STORE.sharesReservedServer() ? tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT) : tr(STR_SYNC_SERVER_SETUP_FIRST);
+    state = State::Failed;
+  }
   requestUpdate();
 }
 

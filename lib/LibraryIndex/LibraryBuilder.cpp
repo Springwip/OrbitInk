@@ -1825,7 +1825,12 @@ static bool rebuildLibraryIndex(const char* rootPath, BuildStats& stats, const b
   LOG_DBG("LIBIDX", "phase walk/metadata/stage: %ums", static_cast<unsigned>(millis() - walkStartMs));
 
   if (st.failed || !stageFlushed || !stageClosed || !foldersClosed) {
-    LOG_ERR("LIBIDX", "staging failed; keeping the previous index");
+    // A cancelled walk is the user's choice, not a failure (A4 test.3 logs T3-6).
+    if (buildCancelled()) {
+      LOG_INF("LIBIDX", "build cancelled; keeping the previous index");
+    } else {
+      LOG_ERR("LIBIDX", "staging failed; keeping the previous index");
+    }
     return false;
   }
 

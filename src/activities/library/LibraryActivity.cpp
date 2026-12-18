@@ -289,7 +289,11 @@ bool LibraryActivity::rebuildIndex(const bool showScanning) {
     scanCancelledThisVisit = true;
     ignoreBackRelease = mappedInput.isPressed(MappedInputManager::Button::Back);
   }
-  if (scanFailed) LOG_ERR("LIB", "Library scan failed; retaining the previous index");
+  if (scanFailed && scanCancelledThisVisit) {
+    LOG_INF("LIB", "Library scan cancelled; retaining the previous index");
+  } else if (scanFailed) {
+    LOG_ERR("LIB", "Library scan failed; retaining the previous index");
+  }
   if (!index.open(library::libraryIndexPath())) {
     // A failed one-time upgrade leaves the previous index on the card. Keep
     // its books readable while the next visit retries the rebuild.

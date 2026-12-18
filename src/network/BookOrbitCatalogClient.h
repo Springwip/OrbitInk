@@ -165,8 +165,10 @@ class BookOrbitCatalogClient {
 
   // Frees the current scope's connection, if any: for work that needs the heap it holds.
   static void releaseConnection();
-  // Frees it once no request used it for IDLE_CONNECTION_MS.
-  static constexpr uint32_t IDLE_CONNECTION_MS = 3000;
+  // Frees it once no request used it for IDLE_CONNECTION_MS: long enough to cover the time
+  // a reader takes to pick the next catalog action (A4 test.3 logs T3-1: at 3 s nearly
+  // every action paid a new 2 s handshake), still inside the 30 s connection lifetime.
+  static constexpr uint32_t IDLE_CONNECTION_MS = 20000;
   static void releaseIdleConnection();
 
   static constexpr int PAGE_SIZE = 20;
