@@ -10,6 +10,15 @@ change is not finished, and a development batch is not complete, until the
 documentation that describes it is up to date. This policy applies to every
 branch and every development session.
 
+## Project references
+
+The [project handbook](../engineering/README.md) points to the product design,
+technical architecture dossier, implementation plan, RFC and ADR registers.
+The project scope and development cycle remain authoritative. Use the applicable
+accepted RFC to resolve a bounded change to an older reference; record a lasting
+decision in an ADR rather than silently rewriting it. Update evidence and status
+separately from the product contract. Avoid duplicating a subsystem guide or report.
+
 ## READMEs
 
 The repository has two permanent branches, `develop` and `main`
@@ -21,7 +30,7 @@ candidate is merged, so at that point it must describe exactly what the release 
 | --- | --- |
 | `README.md` | The role of the two branches and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
 | `tools/metalio-probe/README.md` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
-| `docs/interface-concept/` | The R3 design reference: design only, no implementation claim. |
+| `docs/interface-concept/` | The R3 design reference and its approved later deltas: design only, no implementation claim. |
 | A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
 
 ## When to update
