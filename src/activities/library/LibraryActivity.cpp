@@ -2414,7 +2414,7 @@ void LibraryActivity::volumeLabel(const int row, std::string& out) {
 void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   using namespace OrbitInkTokens;
   // beta.4 reference (library): 246 x 208 tiles in two columns (x 24 and 282) from y 254
-  // (296 on an open series). In a tile: the cover centred at the top, the title (bodyBold,
+  // (296 on an open series). In a tile: the cover centred at the top, the title (bodyBold, centred,
   // baseline +154), the author (+181), the progress track (+193, 174 x 6) and its
   // percentage right-aligned (x +182, 64 wide). A stack shows its series name and its
   // volumes and read count; two outlines peek 4 px right and up behind its first cover.
@@ -2505,18 +2505,19 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty()) {
       title = seriesScratch.c_str();
     }
-    OrbitInkUi::drawText(renderer, titleFont, titleBox, tile.y + titleBaseline, title, OrbitInkUi::Align::Start,
-                         EpdFontFamily::BOLD);
+    // Title and second line centred under the cover (maintainer's review of the grid).
+    constexpr auto kCentre = OrbitInkUi::Align::Center;
+    OrbitInkUi::drawText(renderer, titleFont, titleBox, tile.y + titleBaseline, title, kCentre, EpdFontFamily::BOLD);
     if (stack) {
       char counts[64];
       formatStackCounts(stackSize(row), std::max<int>(0, gridFinished[slot]), counts, sizeof(counts));
-      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, counts);
+      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, counts, kCentre);
     } else if (seriesOpen) {
       // A volume: its title, then "Volume 2" where a book shows its author.
       volumeLabel(row, subtitleScratch);
-      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, subtitleScratch.c_str());
+      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, subtitleScratch.c_str(), kCentre);
     } else if (!rowScratch.author.empty()) {
-      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, rowScratch.author.c_str());
+      OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, rowScratch.author.c_str(), kCentre);
     }
     if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
