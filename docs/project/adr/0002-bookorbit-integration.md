@@ -12,7 +12,7 @@ Introduce another primary sync service, copy only percentages, rely on a permane
 
 ## Decision
 
-Treat BookOrbit as the primary connected ecosystem. Preserve verified API semantics, identity and KOReader compatibility. Distinguish positions, completed status, sessions, annotations and statistics; do not infer one from another or add a parallel statistics authority. Use existing adapters and durable queues; label local vs cached/remote data. Only use a server contract that has been verified for the relevant feature.
+Treat BookOrbit as the primary connected ecosystem. Preserve verified API semantics, identity and KOReader compatibility. Distinguish positions, completed status, sessions, annotations and statistics; do not infer one from another or add a parallel statistics authority. Use existing adapters and durable queues; label local vs cached/remote data. Only use a server contract that has been verified for the relevant feature. The 18 December reading-first refinement of [RFC-0001](../rfc/0001-beta4-interface.md) applies this decision to a shared detail presentation, synopsis cache, unified in-progress view and explicit download/read actions; it does not introduce a second synchronization authority.
 
 ## Consequences
 

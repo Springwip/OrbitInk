@@ -12,7 +12,7 @@ Copy a reference firmware interface; implement isolated visual mockups verbatim;
 
 ## Decision
 
-Keep a reading-first original design, official branding, strong editorial title hierarchy, restrained layout and shared components. Four primary destinations: Home, Books, BookOrbit, Settings. Specific controls, routes, data semantics, settings groups and exceptions are defined in [RFC-0001](../rfc/0001-beta4-interface.md), which takes precedence for its approved changes. No functional removal to fit a picture. EN/FR UI with preserved book metadata coverage. Designs are target-specific, content-aware and qualify tactile/physical input, focus and return paths.
+Keep a reading-first original design, official branding, strong editorial title hierarchy, restrained layout and shared components. Four primary destinations: Home, Books, BookOrbit, Settings. The accepted 18 December reading-first refinement retains this decision: one shared book detail, direct resume and switching, catalogue-first BookOrbit, one stable settings hierarchy. Specific controls, routes, data semantics, settings groups and exceptions are defined in [RFC-0001](../rfc/0001-beta4-interface.md), which takes precedence for its approved changes. No functional removal to fit a picture. EN/FR UI with preserved book metadata coverage. The [design system](../../interface-concept/design-system.md) and [native geometry](../../interface-concept/technical-layouts/beta4.json) define roles, coordinates, strokes, assets and states. Technical feasibility may be challenged with evidence; visual changes require explicit resolution rather than ad-hoc choices. Designs are target-specific, content-aware and qualify tactile/physical input, focus and return paths.
 
 ## Consequences
 

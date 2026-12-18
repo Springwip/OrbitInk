@@ -28,7 +28,7 @@ The owner sets product priorities, accepts changes to product contracts and appr
 
 ## Baseline
 
-This handbook was introduced on 18 December 2026 against `develop` commit [fa719ec8a132](https://github.com/Springwip/OrbitInk/tree/fa719ec8a132184548f5fadd819b06b560422607). The beta.4 interface work also has local patches and a first A4 test; those changes are not assumed to be present in this commit. Their accepted requirements and remaining qualification are tracked in [RFC-0001](rfc/0001-beta4-interface.md). No firmware is changed by this documentation.
+This handbook was introduced on 18 December 2026 against `develop` commit [fa719ec8a132](https://github.com/Springwip/OrbitInk/tree/fa719ec8a132184548f5fadd819b06b560422607). The 18 December reading-first revision of RFC-0001 is the current approved target; the beta.4 interface work also has local patches and a first A4 test; those changes are not assumed to be present in this commit. Their accepted requirements and remaining qualification are tracked in [RFC-0001](rfc/0001-beta4-interface.md). No firmware is changed by this documentation.
 
 ## Design and engineering references
 

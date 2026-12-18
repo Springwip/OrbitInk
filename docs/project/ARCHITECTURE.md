@@ -88,6 +88,17 @@ The current SD path is `/.orbitink/` as documented in the [data inventory](../da
 
 BookOrbit is the connected ecosystem, and KOReader-compatible interoperability remains required. Use verified APIs, stable book identity and existing progress/annotation/statistics contracts. A successful upload must be distinguished from a queued item or stale cached value. Local figures must be identified as such; remote figures must not be presented as local. Verify conflict and retry handling with deterministic fixtures, including duplicate requests and interrupted sessions.
 
+## Reading-first presentation extension (beta.4 target)
+
+Accepted target architecture, not delivered code. The audited source base is [b0c97c1889ff](https://github.com/Springwip/OrbitInk/tree/b0c97c1889ff243c59a87cab52d0afec53bdc5c4); earlier architecture inventory above retains its own baseline. See RFC-0001 and the existing implementation plan.
+
+- Activities render a common book-detail view fed by adapters to LibraryIndex/EPUB metadata, BookOrbitCatalogClient and BookOrbitDownloadIndex. The view is read-only except explicit existing service actions; no new general-purpose library or progress store. Keep distinct identity, availability, reading state, and sync state.
+- Request description in remote detail at demand, validate the deployed API and sanitize any HTML into UTF-8 plain text. Extract local dc:description using the EPUB parser on demand. Bound text before allocation (initial test cap 4–8 KiB per entry, global LRU budget to measure), retain character boundaries and ensure server/account/file identity. Use a separately versioned regenerable detail cache, not durable reading data or a gratuitous full-index rewrite. Explicitly qualify old/new cache compatibility, corruption, eviction and rollback.
+- Project In progress from local state and cached BookOrbitHomeStore using confirmed existing matching and download identity; ambiguous editions remain separate. Never infer completion or conflict resolution from percentage. Series identity/volume order comes from verified source; absence is not a guessed volume number.
+- Switch through existing reader lifecycle: commit old position and durable queue, close session once, release resources, open next. Save error must not silently discard state. Reuse existing safe staged download; validated local file survives later network failure. Do not retain two EPUB engines.
+- Preserve ActivityManager's TLS heap strategy. Capture a bounded route descriptor (root, query/filter/sort, selected identity, scroll/focus) before stack disposal and reconstruct only the origin after network/restart. No retained heavy activities, network in render, or dual navigation stack.
+- Shared UI components own typography/icon and geometry tokens. Device adapters retain calibration and waveform boundaries; application code cannot choose arbitrary sizes/styles. Actual font and icon generators remain reproducible. The visual contract supplies layout, not a new runtime SVG parser or buffer.
+
 ## Security, reliability and resource requirements
 
 - Preserve existing TLS verification and credential storage behaviour. Changes to networking, certificate handling, local access, updates or storage require a focused security review; never relax validation simply to pass a test.

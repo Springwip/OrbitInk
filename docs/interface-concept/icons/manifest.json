@@ -1001,6 +1001,97 @@
         "32/battery_unknown.svg",
         "48/battery_unknown.svg"
       ]
+    },
+    "cloud_sync": {
+      "en": "BookOrbit",
+      "fr": "BookOrbit",
+      "path": "M6 18H5A4 4 0 0 1 4 10A7 7 0 0 1 17 8A5 5 0 0 1 19 18H18M8 12H16L13 9M16 15H8L11 18",
+      "stroke": 1.7,
+      "files": [
+        "16/cloud_sync.svg",
+        "20/cloud_sync.svg",
+        "26/cloud_sync.svg",
+        "32/cloud_sync.svg",
+        "48/cloud_sync.svg"
+      ]
+    },
+    "language": {
+      "en": "Language and time",
+      "fr": "Langue et heure",
+      "path": "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM3 12H21M12 3C7 8 7 16 12 21M12 3C17 8 17 16 12 21",
+      "stroke": 1.7,
+      "files": [
+        "16/language.svg",
+        "20/language.svg",
+        "26/language.svg",
+        "32/language.svg",
+        "48/language.svg"
+      ]
+    },
+    "device": {
+      "en": "Device",
+      "fr": "Appareil",
+      "path": "M5 2H19V22H5ZM8 5H16V17H8ZM11 19H13",
+      "stroke": 1.7,
+      "files": [
+        "16/device.svg",
+        "20/device.svg",
+        "26/device.svg",
+        "32/device.svg",
+        "48/device.svg"
+      ]
+    },
+    "services": {
+      "en": "Services and extensions",
+      "fr": "Services et extensions",
+      "path": "M3 7L12 2L21 7L12 12ZM3 12L12 17L21 12M3 17L12 22L21 17",
+      "stroke": 1.7,
+      "files": [
+        "16/services.svg",
+        "20/services.svg",
+        "26/services.svg",
+        "32/services.svg",
+        "48/services.svg"
+      ]
+    },
+    "transfer": {
+      "en": "Transfers",
+      "fr": "Transferts",
+      "path": "M3 8H21L17 4M21 16H3L7 20",
+      "stroke": 1.7,
+      "files": [
+        "16/transfer.svg",
+        "20/transfer.svg",
+        "26/transfer.svg",
+        "32/transfer.svg",
+        "48/transfer.svg"
+      ]
+    },
+    "switch_book": {
+      "en": "Switch book",
+      "fr": "Changer de livre",
+      "path": "M3 4H10V20H3ZM14 4H21V20H14M11 8H17L15 6M13 16H7L9 18",
+      "stroke": 1.7,
+      "files": [
+        "16/switch_book.svg",
+        "20/switch_book.svg",
+        "26/switch_book.svg",
+        "32/switch_book.svg",
+        "48/switch_book.svg"
+      ]
+    },
+    "go_to": {
+      "en": "Go to",
+      "fr": "Aller à",
+      "path": "M4 4H18V20H4ZM8 8H14M8 12H12M12 16H21L18 13",
+      "stroke": 1.7,
+      "files": [
+        "16/go_to.svg",
+        "20/go_to.svg",
+        "26/go_to.svg",
+        "32/go_to.svg",
+        "48/go_to.svg"
+      ]
     }
   }
 }

@@ -1,5 +1,56 @@
-# OrbitInk R3 — Design system
+# OrbitInk — Design system, beta.4
 
-**Editorial · Minimal · Connected · Book-first.** R3 is the approved visual direction translated into individual native SVG studies and exact geometry contracts. Preserve the original official book-and-orbit logo in assets/branding (same source bytes); never use the illustrative moodboard planet mark. Brand palette Ink Black #202020, Paper White #F3F2ED, Graphite #626262, Silver #CCCCCC; screen reference #FAFAF7; map to actual E-Ink monochrome with clear contrast. Rich composition, not sparse wireframes: dark book card, subtle outlined cards, clear type hierarchy, fine rules, coherent icons. Use Inter/Inter Bold, no extra type family; reader typography remains independent. R3 navigation follows approved board (Home / Library / BookOrbit / Settings), statistics directly accessible from Home metrics. Preserve existing widgets, other themes, settings, reading and sync. Two UI languages EN/FR only. Dimensions are native reference targets; actual font rendering and hardware acceptance pending. Do not sacrifice fidelity merely to reduce code; use shared lightweight primitives and evidence-based deviations.
+**Reading first · editorial · monochrome.** This is the normative visual direction for both targets, accepted as part of the reading-first revision of [RFC-0001](../project/rfc/0001-beta4-interface.md). It supersedes conflicting R3 values. The [native layout contract](technical-layouts/beta4.json) is the source of truth for affected screens; earlier SVG/JSON remain historical evidence or reference for unaffected content. The four new SVG sheets illustrate real layout states but use example data and substitute preview serif fonts; they are not firmware captures.
 
-[Screen index](README.md) · [Components](components.md) · [Geometry](responsive-layouts.md) · [Interactions](interactions.md) · [Acceptance](visual-acceptance.md) · [Icon family](icons/README.md).
+## Fixed appearance
+
+| Token | A4 552×768 | Metalio 684×1216 |
+| --- | ---: | ---: |
+| Background / ink | #FFFFFF / #000000 | #FFFFFF / #000000 |
+| Margin | 24 px | 30 px |
+| Main gap | 12 px | 15 px |
+| Header status separator y | 44 | 55 |
+| Header title box y, h | 52, 56 | 64, 70 |
+| Bottom bar top / height | 688 / 80 | 1117 / 99 |
+| Row / normal action target | 76 px | 94 px |
+| Settings compact row | 72 px | 89 px |
+| Icon visual size | 26 px | 32 px |
+| Small icon visual size | 20 px | 25 px |
+| Every horizontal separator | 1 native px, solid black | 1 native px, solid black |
+| Outline/button/cover frame | 1 native px, solid black | 1 native px, solid black |
+| Active tab marker only | 40×3 px | 50×4 px (edge rounded) |
+| Focus outline | 2 px, inset 2 px | 2 px, inset 2 px |
+| Button corner radius | 5 px | 6 px |
+| Progress track | 7 px, white inside, 1 px black outline | 9 px, same |
+
+All rule and outline positions are integer edges; fill exact pixel rectangles, no anti-aliased strokes, grays, gradients, shadows or variable opacity. Settings section rules and row separators must have **identical darkness and stroke width**. Hierarchy comes from whitespace, size and weight, never lighter rules or a thicker divider. Only selection/focus marker and actual progress filled segment have a special width. A white-on-black primary button is always solid, not dithered. Cover dithering remains the responsibility of the existing image pipeline. Do not use gray or dithering for text. Do not add decorative border boxes around groups.
+
+## Typography — one semantic font mapping
+
+Use existing font source directory [builtinFonts/source](../../lib/EpdFont/builtinFonts/source/) and generated EpdFont families, never browser fonts, faux bold, mixed inherited theme defaults or font choice per activity. Role sizes are generator **point sizes at 150 ppi**, not physical panel ppi. Native em values are approximately point×150/72; generated glyph metrics govern actual ink.
+
+| Semantic role | A4 | Metalio | Typeface / weight |
+| --- | --- | --- | --- |
+| Main screen heading | 19 pt (40 px em) | 24 pt (50 px em) | ChareInk7 Bold, dedicated UI heading |
+| Book/series title in main detail | 14 pt (29 px) | 18 pt (38 px) | ChareInk7 Bold, dedicated UI book title |
+| Section heading, list title | 12 pt (25 px) | 16 pt (33 px) | Inter Bold 700 |
+| Body, synopsis, setting label | 12 pt (25 px) | 16 pt (33 px) | Inter Regular 400 |
+| Button, link, group header | 10 pt (21 px) | 14 pt (29 px) | Inter Bold 700 |
+| Metadata, status, small labels | 8 pt (17 px) | 11 pt (23 px) | Inter Medium 500 A4 trial / Regular 400 Metalio |
+| Bottom destination | 10 pt (21 px) | 14 pt (29 px) | Inter Regular 400, active Inter Bold 700 |
+| Key statistics | 19 pt (40 px) | 24 pt (50 px) | Inter Bold 700, tabular figures |
+
+Current committed UI role IDs are SMALL_FONT_ID, UI_10_FONT_ID, UI_12_FONT_ID, DISPLAY_FONT_ID, TITLE_FONT_ID. In the audited baseline DISPLAY and TITLE are both Inter Bold. Introduce explicit serif heading/book-title roles without replacing the numeric Inter role or changing the EPUB font families. Use the bundled ChareInk7-Bold.ttf; keep glyph fallback and book metadata coverage. The Medium source is not present in the audited Inter source folder: recover the exact licensed audit source/weight and hash before generation, or propose a measured equivalent; never synthesize weight. The generator trial is vertical FreeType autohint, 40% mono coverage threshold, small A4 optical Medium, other sizes regular/bold as specified. Apply only to UI assets and verify on both targets per [ADR-0005](../project/adr/0005-interface-rendering.md); no global forced AA or reader font changes. Qualify white-on-black separately. The trial is not already shipped or a guarantee of actual panel quality.
+
+Baseline for single-line text is y + round(0.69×box height) as recorded in the layout, never custom offsets per page. Multiline uses recorded first baseline and line step. Long labels use measured glyph widths, word/grapheme wrap and reflow; clip only at scroll viewport or explicit one-line ellipsis, not at a glyph edge. Preserve full title on detail and accessible focus text. Use translated string content EN/FR; don't locally shorten one language to disguise overflow. The JSON includes both strings, roles, rectangles, baselines, alignment and actions. Larger user UI settings reflow and scroll using the same roles rather than shrinking.
+
+## Components, interaction and assets
+
+- [Components](components.md), [Geometry](responsive-layouts.md), [Interactions](interactions.md), [Icons](icons/README.md), [Acceptance](visual-acceptance.md).
+- Shared chrome and native widgets must be reused across activities. Screen-level custom painting cannot redefine typography, rules, icons or global coordinates. Full-screen reading, keyboards and modal surfaces are explicit exceptions, not alternate themes.
+- Each icon has a semantic key and source path; see [manifest](icons/manifest.json). Build a single native monochrome variant for each needed size. Raster on native grid at 50% coverage, snap horizontal/vertical strokes and ends to pixel boundaries; aim for 2 px stems for main icon at both native sizes, no gray. Existing SVG geometry and added keys are the authoritative shape. Validate generated bitmaps at 1× and 4× nearest-neighbor; hand-correct merged calendar tabs and the info dot only if measured necessary, in the source/generator, not invisible runtime edits.
+- New icons are provided for cloud synchronization, language/time, device, services, transfer, switch book and go-to. Inverse = white mask on black. No external icon family, emoji, or new generic icon invented by a screen.
+- State grammar: outline normal, fill selected primary/segment, 2 px inset focus, disabled outline plus explicit unavailable reason, error icon plus genuine recovery, offline cache timestamp. Distinguish active destination from focus and from pressed; no fake spinner or status.
+- Preserve official branding assets and existing licenses. Do not use R3 moodboard logo. No runtime SVG renderer or additional full-screen frame buffer.
+
+Any observed deviation from the contract is a finding with evidence. If geometry or font measurements prove it impossible, document the conflict, proposed smallest correction and affected targets, and obtain a design decision; do not freestyle a new layout. Implementation autonomy concerns feasibility, performance and correctness, not aesthetics.

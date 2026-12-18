@@ -1,22 +1,22 @@
-# Shared components — R3
+# Shared components — beta.4
 
-Visual vectors and paired JSON are authoritative for exact per-element rectangles, text baseline targets, color, stroke, icon key, semantic action and focus order. No runtime SVG parser. Reuse OrbitInkTokens, existing primitives and caches. 
+Read [design tokens](design-system.md) and [native geometry](technical-layouts/beta4.json) together. JSON is authoritative for page rectangles, native baselines, semantic icon keys, state and action. Reuse OrbitInkTokens/OrbitInkUi, existing activities, assets and caches. No per-screen theme, arbitrary font or new SVG renderer.
 
-| Component | Visual rules | Reference geometry |
-|---|---|---|
-| Status | time, Wi-Fi, actual percentage, three-segment battery; charging separate | y0–46; see responsive-layouts; icons noninteractive |
-| Header | Inter Bold title, optional subtitle, explicit Back/action | title 40px em; 76×76 actions |
-| Navigation | Home / Library / BookOrbit / Settings; active 4px rule | bottom 80; 4×126 cells; 26px icons and 19px labels |
-| Resume | dark ink card, book art, white title, progress, visual resume pill | x24 y142 w504 h220; entire card is one hit target; no nested duplicate actions |
-| Metric | outlined card, icon, label, strong value, optional chart/dots | 246×116–120; 8px radius; 2px border; no shadow |
-| Goal | icon, actual count, percent, 7px track | x24 y506 w504 h108; action conditional |
-| Cover grid | two columns, original cover aspect fit; title/author/progress | cell 246×192; 108×132 cover box; paginate, never force cropped cover |
-| Categories | icon, label, count, chevron | 246×76; 7px radius; row-major focus |
-| Segments | solid selected and outline others, text contrast | height76; equal width; preserve selection |
-| Buttons | filled primary, outline secondary; clear focus and disabled | normal min76; 5px radius, 23px label; independent 26px icon |
-| Reader | panel not animated, action grid | bottom448 reference; 2 columns×4 rows, 246×76; close76 |
-| List | icon, title, optional secondary, chevron/value | 76–96 row height; 2px divider; no overlap with footer |
-| Keyboard | existing EN/FR layout; explicit space/delete/confirm | 76px row, ~50px ten-key pitch exception; validate physically |
-| Empty/error | semantic icon + heading + explanation + actionable remedy | no decorative clutter, no fake loading percentage |
+| Component | Visual and interaction rules |
+| --- | --- |
+| Status | Clock, optional actual charging/Wi-Fi, exact battery percent and dynamic three-segment symbol. Noninteractive. Rule 1px. Use actual time and state. |
+| Header | Serif main title, optional back at left and search/more at right. Action boxes are separate from icon drawing. One heading; no redundant subtitle. |
+| Bottom navigation | Home / Books / BookOrbit / Settings; icon keys home/library/cloud_sync/settings. Solid 1px top line; only active 3/4px marker and bold label. Four equal hit cells; never behind scroll content. |
+| Main book card | White paper; cover left, author/title/progress right; filled resume and separate outlined detail. Keep ratio, no crop; placeholder book icon and actual title for missing art. |
+| Book rows | Cover 47×66 reference; separate row detail hit and quick play/download/info hit; title one-line measured ellipsis, source and progress; 80 reference px pitch. |
+| Library grid | Two columns, 246×208 reference cells, 138×132 contain cover; title, author, actual progress. Scroll/paginate complete rows, no overlap. Keep book and series view/filter controls independently. |
+| Segments | Contiguous equal cells, solid black selected, white others and 1px border. Internal boundaries drawn once, never doubled. |
+| Primary and secondary buttons | Solid black/white label vs white/black outline. Text links unframed. 5/6px radius, 1px frame. Center measured icon+label group; icon-only action still labelled in focus/accessibility. Use exact hit rectangles, compact exceptions as specified. |
+| Settings section and list row | Section title all caps Inter Bold, rule on same row; all line weights identical. Icon, label, optional right value then chevron. Entire row action; append next category after defined gap. Scroll naturally; full rows remain selectable. |
+| Progress | 1px black frame, white remainder, black fill computed from known percentage. No gray track. Omit unknown progress, do not show invented 0. |
+| Reader sheet | Bottom anchored, white opaque rectangle, top rule, title and chapter, supported quick actions, 2×3 action grid, Switch book fixed primary, Exit below. No main nav. |
+| Dialog / state | Existing capability-aware controls. Empty/offline/error template gives real recovery, no fake data. Full-screen keyboard uses existing layout, not decorative UI. |
 
-Icon geometry and individual exports: [library](icons/README.md), [manifest](icons/manifest.json), [battery](icons/battery.md). Inverse state white on ink. Monochrome text black/white in production, gray only where supported and readable; use dither for surfaces only, never fine text. Use actual Inter/Inter Bold existing licensed resources; new glyph sizes only if measured and justified. No IBM Plex Mono. Exact element rectangles are layout proposals, text clipPaths protect reference SVG canvas but do not authorize clipping at runtime. Apply font-aware wrapping/paging and report deviations.
+Settings subpages use the canonical row/picker template in JSON: right-aligned value, 44×24 reference toggle with 1px black frame and filled thumb, selected radio/check state (check asset). Use 96 reference px if a value needs two lines. Action and back semantics remain the RFC; preserve every setting and storage key. Other technical screens use their detailed existing R3 geometry, with these shared tokens overriding historic visual values. If a retained rectangle conflicts after font mapping, reflow its row, not the font.
+
+Focus order follows logical reading order. Modal focus trapped until completion or cancellation. All actions and absent/disabled states refer to the existing activity or explicitly accepted RFC route. No disappearing function or duplicated state store.

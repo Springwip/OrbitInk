@@ -4,7 +4,7 @@ An RFC describes a significant change before it is implemented. It is not a task
 
 | RFC | Status | Scope |
 | --- | --- | --- |
-| [0001 — Beta.4 interface completion](0001-beta4-interface.md) | Direction accepted; implementation and physical qualification open | Accepted UX changes and first A4 corrections |
+| [0001 — Beta.4 reading-first interface](0001-beta4-interface.md) | Revised direction accepted; implementation and physical qualification open | Shared detail, synopsis, multi-book continuity, catalogue, menu and visual completion |
 | [0002 — Beta.5 quality cycle](0002-beta5-quality.md) | Scope accepted; execution not yet qualified | Feature freeze, audited optimisation, robustness, final release gates |
 
 A proposal starts as Draft, moves to Review and is ultimately Accepted, Rejected, Deferred or Superseded. Its delivery state is tracked separately in the [engineering plan](../IMPLEMENTATION.md). An accepted proposal does not establish implementation status.

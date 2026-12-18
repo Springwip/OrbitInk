@@ -1,25 +1,24 @@
 # OrbitInk interface
 
-I wanted a calmer, book-first interface with clear typography, simple navigation and icons that read well on E-Ink. This is the R3 design reference for both readers.
+The beta.4 reading-first visual contract is the current target, not delivered firmware. For affected screens it supersedes R3. Use the [project RFC](../project/rfc/0001-beta4-interface.md) for behaviour, this directory for appearance. Do not invent alternative visual rules.
 
-[Preview gallery](overview.md) · [Design system](design-system.md) · [Icons](icons/README.md)
+- [Design system](design-system.md) — all font roles, exact black/white, native stroke widths, spacing and states.
+- [Native geometry (A4 and Metalio, EN/FR)](technical-layouts/beta4.json) — 14 templates per target with integer rectangles, baselines, icon keys, hit actions and scroll rules.
+- Visual sheets: [A4 FR](visual-mockups/a4/beta4-fr.svg) · [A4 EN](visual-mockups/a4/beta4-en.svg) · [Metalio FR](visual-mockups/metalio/beta4-fr.svg) · [Metalio EN](visual-mockups/metalio/beta4-en.svg). Illustrations with fixture data and preview serif substitute, not simulator/hardware evidence.
+- [Components](components.md) · [Responsive/layout](responsive-layouts.md) · [Interactions](interactions.md) · [Icons](icons/README.md) · [Visual acceptance](visual-acceptance.md).
 
-> R3 records the existing design baseline. The accepted beta.4 direction and
-> first device feedback are tracked in [RFC-0001](../project/rfc/0001-beta4-interface.md).
-> Follow the approved delta for affected screens; retain R3 for unchanged
-> elements and history. Updated screen specifications and real captures are
-> still to be reconciled and qualified.
+## Screen map
 
-## Screen references
+| Screen | Contract |
+| --- | --- |
+| Home, In progress | [01](specifications/01-home.md); JSON home/in-progress |
+| Library, Series, local/remote detail, full synopsis | [02](specifications/02-library.md); JSON library/series/book-local/book-remote/synopsis-full |
+| BookOrbit, remote results | [03](specifications/03-catalog.md); JSON bookorbit/catalog-results |
+| Reading stats | [04](specifications/04-statistics.md); JSON statistics |
+| Reader menu | [05](specifications/05-reader.md); JSON reader-menu |
+| Settings and subpages | [07](specifications/07-settings.md); JSON settings/settings-subpage |
+| Empty / offline / error | JSON empty template and each screen's state rules |
+| Dictionary, Diagnostics, Annotations, Keyboard, Firmware, System, Web portal | Existing [specifications](specifications/) and per-device/language [R3 JSON](technical-layouts/), with central visual tokens and state rules applied; no speculative functionality |
+| Audio | R3 study only, not beta.4 functionality |
 
-The layouts are available in English and French for the [EEGO A4](visual-mockups/a4/) and [Metalio](visual-mockups/metalio/). The [web portal](visual-mockups/web/) has desktop, tablet and mobile versions.
-
-Each SVG has a matching JSON file in [technical-layouts](technical-layouts/) with dimensions, typography and touch targets. The [screen index](screen-index.json) and [specifications](specifications/) cover individual screens, including empty, offline and error states. These are design mockups with example data, not screenshots.
-
-[R3 simulator baseline captures](evidence/r3/) are implementation evidence from the earlier reference, not beta.4 qualification.
-
-## Implementation
-
-Use the [global rules](specifications/00-global-rules.md), [components](components.md), [interactions](interactions.md) and [responsive layouts](responsive-layouts.md) when adapting a screen. Check the [validation guide](validation.md) and [visual acceptance](visual-acceptance.md) against the actual renderer.
-
-The [original R1 concept](https://github.com/Springwip/OrbitInk/blob/592c741a77fb8aa7218e678c5c8a9267b09cb8d7/docs/interface-concept/history/r1/README.md) is kept for reference. R3 remains the baseline for unaffected screens; the [original screen-by-screen index](https://github.com/Springwip/OrbitInk/blob/0ff18b60c19b5d8dc694f5247e804cfeb3e85d1d/docs/interface-concept/README.md) is also available in Git history.
+Prior R3 [visuals](overview.md), [screen index](screen-index.json), and [simulator captures](evidence/r3/) remain baseline/historical evidence. R3 JSON remains geometry reference for unaffected tools only, not authority over current tokens and RFC. Prior interface reference is pinned at [b0c97c1889ff](https://github.com/Springwip/OrbitInk/tree/b0c97c1889ff243c59a87cab52d0afec53bdc5c4/docs/interface-concept); no old mockup is proof of delivered new UI. Update affected native captures only after implementation, with real commit/device provenance. The web portal is unchanged by this firmware visual revision.

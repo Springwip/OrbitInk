@@ -6,6 +6,8 @@ Status: product reference, 18 December 2026. The current delivery cycle is Cross
 
 OrbitInk is a portable reading-first firmware for two E-Ink readers, connected to a self-hosted BookOrbit library. Reading must remain immediate, comfortable and independent of network availability. The interface should feel like one finished product rather than a sequence of tools inherited from different projects.
 
+The primary user journeys are choose a book, consult its synopsis, start or resume it, switch between several current books, discover/download titles on BookOrbit and continue on another reader. The library and reading are the centre; technical settings support them.
+
 The EEGO Reader A4 is the primary, physically available reference device (552 × 768, portrait). The Metalio E-Ink 4 Plus has a separate build and 684 × 1216 portrait reference. Each uses its own hardware capability profile; no simulated Metalio result counts as physical qualification. English and French are the interface languages; book metadata, fonts and dictionaries must keep their applicable character coverage.
 
 Priorities, in the order established in the scope: stability, reliable and exact synchronization, accurate statistics, reading experience, performance, battery life, ergonomics/customization, device capabilities, maintainability. A prettier screen is not a reason to compromise data or stability.
@@ -17,7 +19,7 @@ Priorities, in the order established in the scope: stability, reliable and exact
 | P-01 | Read supported formats offline, retain the current position across exit, sleep and restart, and recover safely from interrupted operations. | Native regressions, offline simulator scenario, resume on each relevant device |
 | P-02 | Synchronize progress, sessions, statistics and supported annotations through BookOrbit without duplicate accounting, lost writes, or invented positions; keep KOReader interoperability. | BookOrbit integration scenarios including retries, conflicts and offline recovery |
 | P-03 | Display honest statistics, with an explicit period and source (device vs server) and consistent completion semantics. | Fixed data fixture, midnight/period-boundary cases, physical inspection |
-| P-04 | Maintain a local, searchable library, existing sorting and status filters, list/grid modes, grouped series and volume order; preserve reading continuity. | Library scenarios (large collection, missing metadata/covers, no results, series and back navigation) |
+| P-04 | Maintain a searchable local library, grouped series, shared book detail with synopsis, connected catalog/download actions and reliable multi-book reading continuity. | Library scenarios (large collection, missing metadata/covers, no results, series and back navigation) |
 | P-05 | Provide reading tools, configurable typography, dictionary, bookmarks/annotations and existing actions without hiding or deleting functionality. | Reading menu/action inventory, empty states and book-level setting persistence |
 | P-06 | Expose operational settings, connectivity, updates, diagnostics and recovery with meaningful categories and target-specific availability. | Settings map, migration and update/rollback tests |
 | P-07 | Make the UI legible and consistent at native resolution, with clear focus, selection, status and errors. Each action has an entry point and return path. | Screen/action/state matrix, simulator and physical usability review |
@@ -30,16 +32,17 @@ Four permanent destinations: **Home / Books / BookOrbit / Settings**. In French:
 
 | Area | Primary route and purpose |
 | --- | --- |
-| Home | Resume the current book; reading figures link to statistics; other readings open the relevant book; pagination only for multiple custom pages; existing customization and sync remain reachable |
-| Library | Books → All / Books / Series. In All, series may be grouped; Books lists individual volumes; Series groups indexed series. Search stays accessible, status is separate from view, sorting is available where meaningful. Opening a series shows local volumes in order; Back restores view/selection/position |
-| Book detail | Book → detail or existing book action → Read/Resume, relevant metadata and available series continuation; do not invent missing statistics or summary |
-| BookOrbit | Connection/sync status, cached recent server additions not on the card, progress, synchronization history and catalog; Back from catalog returns to BookOrbit |
-| Reader | Full-screen text and configurable reading information. Menu provides Contents, Text, Bookmark, Dictionary, Notes, Exit; complementary actions remain accessible |
-| Statistics | Reachable from Home metrics and applicable settings; direct Week/Month/Year selection; lifetime totals explicitly local when based on local counters |
-| Settings | Reading experience, connections, system; preserve all existing settings. Never move essential functions into an unexplained catch-all |
-| Sleep, startup, recovery | Preserve existing settings, cover/wallpaper/brand options and safe recovery. No decorative clock frozen at the last refresh unless it is clearly a timestamp |
+| Home | One-action resume of latest and other visible current books; separate details; View all opens combined In progress; reading statistics and customization retained |
+| Library | Local All / Books / Series, search, status (To read / In progress / Finished / unknown), sort, grid/list; series stack and ordered volumes; preserve return state |
+| In progress | Local and cached BookOrbit reading view, confirmed identity matching only, on-reader filter; direct local resume or remote download |
+| Book detail | Shared local/remote contract: cover, synopsis, identity, availability, real progress/metadata, series, Read/Resume/Reread or Download and read / Download without opening |
+| BookOrbit | Search and catalogue first, supported categories and recent additions; discrete truthful sync/cache state; history/configuration accessible secondarily |
+| Reader | Full-screen reading; Contents, Text, Bookmarks, Annotations, Dictionary, Go to; Switch book, Exit and accessible grouped advanced actions |
+| Statistics | Direct Week/Month/Year; local lifetime totals explicitly labelled, accurate source and period |
+| Settings | Reading experience (4), Connections (4), System (6); all existing functions mapped, natural scroll, Files/Transfers remain discoverable |
+| Sleep, startup, recovery | Preserve existing options and safe recovery; do not invent data or frozen clock |
 
-Detailed beta.4 behaviours and changes from R3: [RFC-0001](rfc/0001-beta4-interface.md). The existing [R3 design system and screen contracts](../interface-concept/README.md) are retained as evidence and reference until the corresponding revised specifications are qualified. Apply approved changes through the RFC rather than treating old mockups as overriding the product contract.
+Detailed beta.4 behaviours and changes from R3: [RFC-0001](rfc/0001-beta4-interface.md). The existing [R3 design system and screen contracts](../interface-concept/README.md) are retained as evidence and reference until the corresponding revised specifications are qualified. Apply approved changes through the RFC rather than treating old mockups as overriding the product contract. The [visual system and native layouts](../interface-concept/README.md) are normative for appearance: no autonomous redesign, font substitution, spacing variation or invented icon. Challenge technical functionality with evidence; resolve material visual feasibility conflicts before modifying the contract.
 
 ## Interface rules
 

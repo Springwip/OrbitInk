@@ -1,7 +1,7 @@
-# R3 implementation and validation
+# Beta.4 implementation and validation
 
 1. Pin design revision, firmware baseline, build flags and actual fonts. Audit current implementation and existing known failures. Preserve functional progress.
 2. Create shared tokens, icon conversion using vector paths only, navigation, card/list/segment controls; test actual pixel sizes and hit targets. Choose only necessary glyph resources; target incremental 32 KiB indicative, justify excess and preserve OTA reserve (project minimum). Never add an SVG renderer, full-screen buffer, heavy framework or partition change for aesthetics.
-3. Implement screen by screen, compare exact R3 SVG/JSON to before/after simulator, use same populated fixture and localized states. All code in active firmware branch. No runtime demo values, no network/storage on paint. Record cumulative cost from baseline, not only per-commit delta.
+3. Implement screen by screen, compare the revised beta.4 JSON and preview sheets (R3 only for unaffected tools) to before/after simulator, use same populated fixture and localized states. All code in active firmware branch. No runtime demo values, no network/storage on paint. Record cumulative cost from baseline, not only per-commit delta.
 4. Verify EN/FR, long strings, focus, touch and physical buttons, paging, user customization, BookOrbit online/offline, dictionaries, rollback, sleep/wake and supported orientations. Validate hardware separately. Actual A4 and later Metalio physical tests are required; no claims from simulator alone.
-5. Retain permanent design branch, reference exact commit or selectively copy design files. Never merge this branch or cherry-pick cleanup commits into firmware. No changes to other branches without approval. Update firmware README only to reflect real evidence.
+5. Use only develop for work. No permanent design branch, cherry-pick, new branch, release or main merge without authorization. The approved contract already lives here; update existing files rather than create competing designs. Update firmware README only to reflect real evidence.
