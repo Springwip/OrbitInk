@@ -73,8 +73,8 @@ class LibraryActivity final : public Activity {
   enum class View : uint8_t { All, Books, Series };
   // Touch header controls precede the book rows; button-only navigation visits books directly.
   static constexpr int CONTROL_COUNT = 5;
-  // One handler per ACTION_* registered in onEnter() (row, delete, control, status, nav, empty).
-  using UiApp = freeink::ui::FreeInkApp<32, 6>;
+  // One handler per ACTION_* registered in onEnter() (row, delete, control, status, nav, empty, resume).
+  using UiApp = freeink::ui::FreeInkApp<32, 7>;
   freeink::ui::GfxRendererTarget uiTarget;
   UiApp app;
   SwipeDeleteRow swipeDelete;
