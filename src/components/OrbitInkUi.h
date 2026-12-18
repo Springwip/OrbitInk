@@ -80,6 +80,23 @@ int valueFont(const GfxRenderer& renderer, int preferred, const char* text, int 
 // R3 durations: "45 min", "5 h 28", "3 h", "0 h".
 void formatDuration(uint32_t minutes, char* out, size_t size);
 
+// The book row (beta4.json Home "other", In progress, series, BookOrbit recent): 80 px from
+// `top`, a 47 x 66 cover framed by a rule, the title in bodyBold, the author in the small
+// role, the progress track and its percentage, a 76 x 66 secondary action at the right and
+// the rule closing the row. The caller paints the cover into `cover` first.
+struct BookRowRects {
+  Rect cover;
+  Rect action;  // the play / download button
+  Rect detail;  // the rest of the row, which opens the book's detail
+};
+BookRowRects bookRowRects(const GfxRenderer& renderer, int top);
+// `permille` < 0 leaves the track and the percentage out; `action` null leaves the button out.
+void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, int permille,
+                 const char* percent, const freeink::Icon* action, bool selectedAction = false);
+// A section line (beta4.json `section` role): the label at the left and, optionally, a link
+// in the link role at the right ("Tout voir ›"), in a 34 px box from `top`.
+void drawSectionLine(const GfxRenderer& renderer, int top, const char* label, const char* link = nullptr);
+
 // The screen header (beta4.json): the heading role (ChareInk7 Bold 19/24 pt) in the box at
 // y 52, 56 high; an optional back arrow at the left (its 76 x 76 box from (24, 44), the
 // title then from x 104) and up to two actions at the right in 76 x 76 boxes.

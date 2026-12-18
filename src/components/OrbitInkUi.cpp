@@ -322,6 +322,68 @@ void drawStatusBand(const GfxRenderer& renderer) {
   drawRule(renderer, kMargin, kStatusRuleY, screenWidth - 2 * kMargin);
 }
 
+namespace {
+// A reference x measured from the right edge, so a wider calibrated canvas keeps the
+// right-hand parts on its own margin.
+int fromRight(const GfxRenderer& renderer, const int reference) {
+  return renderer.getScreenWidth() - (r3(552) - r3(reference));
+}
+// A reference offset inside a book row (beta4.json Home other-1 starts at 401).
+int rowY(const int top, const int offset) { return top + r3(401 + offset) - r3(401); }
+}  // namespace
+
+BookRowRects bookRowRects(const GfxRenderer& renderer, const int top) {
+  BookRowRects out;
+  out.cover = Rect{kMargin, rowY(top, 5), r3Span(24, 47), r3Span(406, 66)};
+  const int actionX = fromRight(renderer, 452);
+  out.action = Rect{actionX, rowY(top, 5), fromRight(renderer, 528) - actionX, r3Span(406, 66)};
+  out.detail = Rect{kMargin, top, fromRight(renderer, 440) - kMargin, kBookRow};
+  return out;
+}
+
+void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, const char* author, const int permille,
+                 const char* percent, const freeink::Icon* action, const bool selectedAction) {
+  // beta4.json other-1 (from the row's top at 401): cover (24, 406) 47 x 66, title box
+  // (83, 404) 355 x 30 baseline 425, author (83, 433) baseline 450, track (83, 461) 271 x 6,
+  // percentage right-aligned in (362, 452) 65 x 23 baseline 468, button (452, 406) 76 x 66,
+  // rule at 480.
+  const BookRowRects rects = bookRowRects(renderer, top);
+  renderer.drawRect(rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height, kFrame, true);
+  const int x = r3(83);
+  const int textWidth = fromRight(renderer, 438) - x;
+  drawText(renderer, UI_12_FONT_ID, Rect{x, rowY(top, 3), textWidth, r3Span(404, 30)}, rowY(top, 24),
+           title ? title : "", Align::Start, EpdFontFamily::BOLD);
+  if (author && author[0]) {
+    drawText(renderer, SMALL_FONT_ID, Rect{x, rowY(top, 32), textWidth, r3Span(433, 24)}, rowY(top, 49), author);
+  }
+  if (permille >= 0) {
+    drawProgress(renderer, Rect{x, rowY(top, 60), fromRight(renderer, 354) - x, r3Span(461, 6)}, permille);
+    if (percent && percent[0]) {
+      const int pctX = fromRight(renderer, 362);
+      drawText(renderer, SMALL_FONT_ID, Rect{pctX, rowY(top, 51), fromRight(renderer, 427) - pctX, r3Span(452, 23)},
+               rowY(top, 67), percent, Align::End);
+    }
+  }
+  if (action) drawButton(renderer, rects.action, nullptr, false, selectedAction, action);
+  drawRule(renderer, kMargin, rowY(top, 79), renderer.getScreenWidth() - 2 * kMargin);
+}
+
+void drawSectionLine(const GfxRenderer& renderer, const int top, const char* label, const char* link) {
+  // beta4.json Home `other` / `all`: the section role in (24, 361) 300 x 34, baseline +23;
+  // the link role right-aligned in (360, 361) 168 x 34.
+  const int baseline = top + r3(384) - r3(361);
+  const int height = r3Span(361, 34);
+  int labelWidth = renderer.getScreenWidth() - 2 * kMargin;
+  if (link && link[0]) {
+    const int linkX = fromRight(renderer, 360);
+    drawText(renderer, UI_10_FONT_ID, Rect{linkX, top, fromRight(renderer, 528) - linkX, height}, baseline, link,
+             Align::End, EpdFontFamily::BOLD);
+    labelWidth = fromRight(renderer, 324) - kMargin;
+  }
+  drawText(renderer, UI_12_FONT_ID, Rect{kMargin, top, labelWidth, height}, baseline, label, Align::Start,
+           EpdFontFamily::BOLD);
+}
+
 Rect headingActionRect(const GfxRenderer& renderer) {
   return Rect{renderer.getScreenWidth() - r3(552) + kHeaderActionX, kHeaderActionY, kAction, kAction};
 }

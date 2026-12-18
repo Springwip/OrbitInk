@@ -106,7 +106,9 @@ const freeink::Icon* formatSyncLine(const BookOrbitHomePageContext& context, cha
       formatSyncAge(*snapshot, age, sizeof(age));
       snprintf(moment, sizeof(moment), tr(STR_HOME_SYNCED_AGO_FORMAT), age);
     }
-    if (online) {
+    if (online && sameDay) {
+      snprintf(text, textSize, tr(STR_HOME_SYNCED_AT_FORMAT), clock);
+    } else if (online) {
       snprintf(text, textSize, tr(STR_HOME_LAST_SYNC_FORMAT), moment);
     } else {
       icon = &ORBITINK_ICON(wifi_off);
@@ -128,30 +130,24 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
                        dy + r3(655), text);
 }
 
-// The book-first Home's last line (Layout::Focus), over the navigation bar: a rule, then a
-// small status icon, the BookOrbit account's state ("BookOrbit account: none connected", or
-// the sync line's "Last sync · Today, 13:58") and a chevron, since the line is a button: it
-// syncs now, or opens BookOrbit to set an account up.
+// The book-first Home's sync line (beta4.json `sync`, from 614): the small status icon at
+// (24, 625), then the line in the small role from x 54 on baseline 642: "Synced at 14:28",
+// the day or the offline state otherwise, or what is missing. It opens the sync history,
+// or BookOrbit to set an account up.
 void drawAccountLine(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
   const GfxRenderer& renderer = context.renderer;
-  renderer.fillRect(tile.x, tile.y, tile.width, BookOrbitHomeLayout::kRuleWidth);
   char text[80];
   const freeink::Icon* icon = formatSyncLine(context, text, sizeof(text));
   if (!context.model.hasAccount) snprintf(text, sizeof(text), "%s", tr(STR_HOME_ACCOUNT_NONE));
   const freeink::Icon& small = icon == &ORBITINK_ICON(success)    ? ORBITINK_SMALL_ICON(success)
                                : icon == &ORBITINK_ICON(wifi_off) ? ORBITINK_SMALL_ICON(wifi_off)
                                                                   : ORBITINK_SMALL_ICON(info);
-  const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
-  const int middle = tile.y + (tile.height + BookOrbitHomeLayout::kRuleWidth) / 2;
-  drawLucideIcon(renderer, small, tile.x + r3(4), middle - small.h / 2);
-  const int x = tile.x + r3(4) + small.w + r3(10);
-  // The body font, or the small one when the line would not fit (the Metalio's larger fonts).
-  const int width = tile.x + tile.width - chevron.w - r3(12) - x;
-  const int font = renderer.getTextWidth(UI_10_FONT_ID, text) <= width ? UI_10_FONT_ID : SMALL_FONT_ID;
-  OrbitInkUi::drawText(renderer, font, Rect{x, tile.y, width, tile.height},
-                       middle + renderer.getFontAscenderSize(font) * 2 / 5, text);
-  drawLucideIcon(renderer, chevron, tile.x + tile.width - chevron.w, middle - chevron.h / 2);
+  drawLucideIcon(renderer, small, tile.x, tile.y + r3(625) - r3(614));
+  const int x = tile.x + r3(54) - r3(24);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
+                       Rect{x, tile.y + r3(620) - r3(614), tile.x + tile.width - x, OrbitInkTokens::r3Span(620, 32)},
+                       tile.y + r3(642) - r3(614), text);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {
@@ -217,7 +213,7 @@ void BookOrbitWidget::addStops(const BookOrbitHomePageContext& context, const Bo
                                BookOrbitHomeStops& stops) const {
   if (at.focus) {
     if (at.rect.height > 0) {
-      stops.add(at.rect, 0, 0, context.model.hasAccount ? Action::Refresh : Action::OpenCatalog);
+      stops.add(at.rect, 0, 0, context.model.hasAccount ? Action::OpenSyncHistory : Action::OpenCatalog);
     }
     return;
   }

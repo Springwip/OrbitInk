@@ -126,6 +126,10 @@ void BookOrbitHomeUi::layOut() {
       loadDataFor(page.widgets[slot]);
     }
   }
+  // The book-first Home lists as many other books as there are (the server's included,
+  // read just above), up to what the screen holds; absent rows collapse.
+  focusLayout =
+      BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, model.hasCurrentBook(), model.rowCount);
 
   buildStops();
   repaintRequested = true;
@@ -613,6 +617,10 @@ void BookOrbitHomeUi::addPageStops(const BookOrbitHomePageContext& context, cons
                 BookOrbitHomeStops::Action::Refresh);
     }
   }
+  // The heading's "…", last so that Confirm on a fresh Home still resumes the book.
+  if (gridFor(page).focus) {
+    stops.add(OrbitInkUi::headingActionRect(renderer), 0, 0, BookOrbitHomeStops::Action::OpenMenu);
+  }
 }
 
 void BookOrbitHomeUi::coverPlan(BookOrbitHomeStore::CoverPlan& out) const {
@@ -872,9 +880,10 @@ void BookOrbitHomeUi::paintPage(const int page) {
   renderer.clearScreen();
   const bool editorial = !drawing() && !editing() && gridFor(page).editorial;
   if (editorial && gridFor(page).focus) {
-    // The book first: no heading, the cover is the page's title. The account line at the
-    // bottom takes the sync action.
+    // beta4.json `home`: the status band, "Home" on the heading line and "…" at the right
+    // (customization, files, transfers and annotations).
     OrbitInkUi::drawStatusBand(renderer);
+    OrbitInkUi::drawHeading(renderer, tr(STR_HOME), nullptr, &ORBITINK_ICON(more));
   } else if (editorial) {
     drawEditorialHeading();
   } else {

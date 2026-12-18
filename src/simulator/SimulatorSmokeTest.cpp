@@ -2055,18 +2055,20 @@ struct ScreenCalibrationSmokeTest {
           }
           if (slot != 1) above = std::max(above, bottom);
         }
-        // The book-first Home (the default): the other books' row ends above the page dots,
-        // and the hero (cover and text block) ends before that row starts.
+        // The book-first Home (the default, beta4.json `home`): the card ends at the
+        // separator, the other books, "Reading stats" and the sync line follow in that order,
+        // and the sync line ends above the page dots, with the most rows the screen lists.
         const auto focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, true);
         const int* hero = focus.editorialSlots[0];
-        const int* status = focus.editorialSlots[1];
+        const int* stats = focus.editorialSlots[1];
         const int* row = focus.editorialSlots[2];
+        const int* sync = focus.editorialSlots[3];
         const Rect cover = BookOrbitHomeLayout::focusCoverRect(Rect{hero[0], hero[1], hero[2], hero[3]});
-        const int heroBottom = cover.y + cover.height + r3(16) + r3(BookOrbitHomeLayout::kFocusTextBlock);
-        if (row[1] + row[3] > dotsTop || heroBottom > status[1] || status[1] + status[3] > row[1] ||
-            cover.height < r3(120)) {
-          LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d row=%d..%d dots=%d cover=%d", index,
-                  heroBottom, row[1], row[1] + row[3], dotsTop, cover.height);
+        if (cover.y + cover.height > hero[1] + hero[3] || hero[1] + hero[3] > row[1] || row[1] + row[3] > stats[1] ||
+            stats[1] + stats[3] > dotsTop ||
+            (sync[3] > 0 && (stats[1] + stats[3] > sync[1] || sync[1] + sync[3] > dotsTop))) {
+          LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d rows=%d..%d stats=%d sync=%d dots=%d",
+                  index, hero[1] + hero[3], row[1], row[1] + row[3], stats[1], sync[1] + sync[3], dotsTop);
           valid = false;
         }
       }

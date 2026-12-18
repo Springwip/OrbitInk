@@ -80,7 +80,7 @@ class BookOrbitHomeModel {
   ReadingStatsDateTime today;
   BookOrbitHomeReadingData reading;
 
-  std::array<Row, BookOrbitHomeLayout::kMaxBooks - 1> rows{};
+  std::array<Row, BookOrbitHomeLayout::kHomeBooks - 1> rows{};
   int rowCount = 0;
 
   // Null without an account or before the first sync. About 2 KB for as long as Home is
@@ -97,7 +97,7 @@ class BookOrbitHomeModel {
  private:
   void computeRows();
 
-  std::array<float, BookOrbitHomeLayout::kMaxBooks> bookProgress{};
+  std::array<float, BookOrbitHomeLayout::kHomeBooks> bookProgress{};
   bool cardLoaded = false;
   bool serverBooksLoaded = false;
 };

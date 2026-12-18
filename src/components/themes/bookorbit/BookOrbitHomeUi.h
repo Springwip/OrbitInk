@@ -38,7 +38,7 @@ class BookOrbitHomeUi final {
   using Stop = BookOrbitHomeStops::Stop;
   using Source = BookOrbitHomeSource;
 
-  static constexpr int MAX_BOOKS = BookOrbitHomeLayout::kMaxBooks;
+  static constexpr int MAX_BOOKS = BookOrbitHomeLayout::kHomeBooks;
   static constexpr int TAP_PREVIOUS_PAGE = 100;  // the previous layout while editing
   static constexpr int TAP_NEXT_PAGE = 101;      // the next layout while editing
   static constexpr int TAP_DONE = 102;           // ends the edit or the drawing

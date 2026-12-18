@@ -24,8 +24,13 @@ class BookOrbitHomeStops {
     OpenSeries,
     OpenContinueReading,  // the catalog's books in progress
     Refresh,
-    EditSlot,  // arg: the slot of the page being customised
-    EditCell,  // arg: the cell of the layout being drawn, row * 4 + column
+    EditSlot,        // arg: the slot of the page being customised
+    EditCell,        // arg: the cell of the layout being drawn, row * 4 + column
+    ResumeBook,      // arg: index into the recent books; opens the reader directly
+    OpenBookDetail,  // arg: index into the recent books; opens its book sheet
+    OpenInProgress,  // the In progress list (local and cached BookOrbit books)
+    OpenSyncHistory,
+    OpenMenu,  // the header's "…": customization, files, transfers, annotations
   };
   // The saved pages' numbers run from 0, Home, to MAX_PAGES - 1.
   static constexpr int MAX_PAGES = 5;

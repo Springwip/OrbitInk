@@ -23,9 +23,16 @@ Work in progress on `develop`.
 
 - **New interface** on both readers, from the maintainer's own mockups: serif titles, one
   bottom bar (Home, Books, BookOrbit, Settings) and the same components everywhere.
-- **Book-first Home**: the book you are reading in large, Continue reading, the week's
-  reading time, streak and finished books, the other books in progress, and the BookOrbit
-  account line. Page dots only appear when Home has more than one page.
+- **Book-first Home**, as in the interface reference: "Last read" with the cover, author,
+  title, progress, Resume and a detail button; the other books being read (two rows on the
+  EEGO A4, up to four on the Metalio) with their own play button, and "View all"; "Reading
+  stats" with this week's reading time; the sync line, which opens the sync history; "…" for
+  customization and the other Home actions. Page dots only appear when Home has more than
+  one page.
+- **In progress**: every book being read, the card's first, then those the last BookOrbit
+  sync listed as being read elsewhere, filtered by All or On reader. A book on the card
+  resumes in one tap; one only on the server opens its catalog page to download it; a row
+  opens the book's sheet. Works offline, and says how old the BookOrbit list is.
 - **Book sheet**: choosing a book in the Library opens its sheet first (cover, author,
   series and volume, progress, summary from the EPUB, reading figures, the rest of the series).
 - **My reading**: reading time per week, month or year, picked directly from a segmented

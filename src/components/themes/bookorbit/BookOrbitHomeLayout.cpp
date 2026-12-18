@@ -26,7 +26,8 @@ int shelfCoverWidth(const Rect& tile, const int count) {
 }
 }  // namespace
 
-Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook) {
+Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, const bool hasBook,
+          const int otherRows) {
   Grid out;
   // OrbitInk chrome: the page's title sits on the shared heading line (as Library and
   // Settings), so the tiles start under it.
@@ -43,10 +44,11 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
   out.rowHeight = (out.height - (kRowCount - 1) * kGap) / kRowCount;
   for (int row = 0; row <= kRowCount; row++) out.rowTop[row] = out.top + row * (out.rowHeight + kGap);
   if (layout == BookOrbitHomePages::Layout::Focus) {
-    // Laid out from the bottom: the account line ends above the page dots, the other books
-    // and the band of figures above it, and the hero takes what is left. Without a book the
-    // hero takes the whole page for the empty state. Both screens use the same physical
-    // sizes; the Metalio's extra height goes to a larger cover and a list of other books.
+    // beta4.json `home` (A4 px, the Metalio's through r3): the current book's card from 124
+    // (section, cover, text, Resume and detail), the separator at 356, "Other readings" and
+    // its 80 px rows, "My reading" (566, 46 with its rule) and the sync line (614, 44); the
+    // page dots at 668. Absent rows collapse; a tall screen (the Metalio) shows up to four.
+    // Without a book the card's slot takes the page for the empty state.
     using OrbitInkTokens::r3;
     out.editorial = true;
     out.focus = true;
@@ -54,26 +56,30 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     out.columnGap = OrbitInkTokens::kGap;
     out.contentWidth = renderer.getScreenWidth() - 2 * out.left;
     out.focusList = renderer.getScreenHeight() >= r3(kFocusTallScreen);
-    const int top = OrbitInkTokens::kStatusBand;
-    const int end = bottom;
-    const int accountHeight = hasBook ? r3(kFocusAccountHeight) : 0;
-    const int shelfHeight =
-        hasBook ? r3(kFocusShelfLabel) + (out.focusList ? 2 * r3(kFocusShelfRowHeight) : r3(kFocusShelfCover) + r3(10))
-                : 0;
+    const int heroTop = OrbitInkTokens::kContentTop;
+    const int shelfTop = r3(kFocusSeparator);
+    // A shorter canvas (a screen calibration taller than the default) lists fewer rows, then
+    // drops the sync line, rather than run into the page dots (beta4.json: never overlap).
+    const int dotsTop = renderer.getScreenHeight() - kNavBarHeight - r3(14);
+    const int lines = r3(kFocusBandGap) + r3(kFocusBandHeight) + r3(kFocusAccountGap) + r3(kFocusAccountHeight);
+    int rows = hasBook ? std::clamp(otherRows, 0, focusShelfCount(out.focusList)) : 0;
+    while (rows > 0 && shelfTop + r3(kFocusShelfLabel) + rows * OrbitInkTokens::kBookRow + lines > dotsTop) rows--;
+    const int shelfHeight = rows > 0 ? r3(kFocusShelfLabel) + rows * OrbitInkTokens::kBookRow : 0;
+    const int bandTop = hasBook ? shelfTop + shelfHeight + r3(kFocusBandGap) : 0;
     const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
-    const int accountTop = end - accountHeight;
-    const int shelfTop = accountTop - shelfHeight;
-    const int bandTop = shelfTop - bandHeight;
-    const int heroEnd = hasBook ? bandTop : end;
-    const int slots[4][4] = {{out.left, top, out.contentWidth, heroEnd - top},
+    const int accountTop = bandTop + bandHeight + r3(kFocusAccountGap);
+    const bool accountFits = accountTop + r3(kFocusAccountHeight) <= dotsTop;
+    const int accountHeight = hasBook && accountFits ? r3(kFocusAccountHeight) : 0;
+    const int heroHeight = hasBook ? shelfTop - heroTop : bottom - heroTop;
+    const int slots[4][4] = {{out.left, heroTop, out.contentWidth, heroHeight},
                              {out.left, bandTop, out.contentWidth, bandHeight},
                              {out.left, shelfTop, out.contentWidth, shelfHeight},
-                             {out.left, accountTop, out.contentWidth, accountHeight}};
+                             {out.left, accountHeight > 0 ? accountTop : 0, out.contentWidth, accountHeight}};
     for (int slot = 0; slot < 4; slot++) {
       for (int i = 0; i < 4; i++) out.editorialSlots[slot][i] = slots[slot][i];
     }
-    out.top = top;
-    out.height = bottom - top;
+    out.top = heroTop;
+    out.height = bottom - heroTop;
     return out;
   }
   if (layout != BookOrbitHomePages::Layout::Essentials) return out;
@@ -147,35 +153,26 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
 }
 
 Rect focusCoverRect(const Rect& hero) {
+  // beta4.json `current-cover`: 132 x 164 at (24, 164), under the section line.
   using OrbitInkTokens::r3;
-  const int height =
-      std::max(r3(120), std::min(r3(kFocusCoverMax), hero.height - r3(kFocusTextBlock) - r3(kFocusCoverGap) - r3(12)));
-  const int width = height * 2 / 3;
-  // The block (cover, gap, text) is centred in the slot when the cover reached its cap.
-  const int block = height + r3(kFocusCoverGap) + r3(kFocusTextBlock);
-  const int top = hero.y + r3(6) + std::max(0, (hero.height - r3(12) - block) / 2);
-  return Rect{hero.x + (hero.width - width) / 2, top, width, height};
+  using OrbitInkTokens::r3Span;
+  return Rect{hero.x, hero.y + r3(164) - r3(124), r3Span(24, 132), r3Span(164, 164)};
 }
 
-int focusShelfCount(const bool list) { return list ? 2 : kFocusShelfBooks; }
+int focusShelfCount(const bool list) { return list ? kFocusTallRows : kFocusRows; }
 
-Rect focusShelfItemRect(const Rect& shelf, const int index, const bool list) {
+Rect focusShelfItemRect(const Rect& shelf, const int index, const bool) {
   using OrbitInkTokens::r3;
-  const int top = shelf.y + r3(kFocusShelfLabel);
-  if (list) {
-    return Rect{shelf.x, top + index * r3(kFocusShelfRowHeight), shelf.width, r3(kFocusShelfRowHeight)};
-  }
-  const int gap = r3(8);
-  const int width = (shelf.width - (kFocusShelfBooks - 1) * gap) / kFocusShelfBooks;
-  return Rect{shelf.x + index * (width + gap), top, width, r3(kFocusShelfCover)};
+  using OrbitInkTokens::r3Span;
+  return Rect{shelf.x, shelf.y + r3(kFocusShelfLabel) + index * OrbitInkTokens::kBookRow, shelf.width,
+              OrbitInkTokens::kBookRow};
 }
 
 Rect focusShelfCoverRect(const Rect& shelf, const int index, const bool list) {
   using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
   const Rect item = focusShelfItemRect(shelf, index, list);
-  const int height = list ? item.height - r3(12) : item.height;
-  const int width = height * 7 / 10;
-  return Rect{item.x, item.y + (item.height - height) / 2, width, height};
+  return Rect{item.x, item.y + r3(406) - r3(401), r3Span(24, 47), r3Span(406, 66)};
 }
 
 int spanHeight(const Grid& grid, const int rows) { return rows * grid.rowHeight + (rows - 1) * kGap; }

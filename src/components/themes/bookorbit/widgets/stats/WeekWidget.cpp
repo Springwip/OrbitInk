@@ -53,68 +53,30 @@ void drawWeekCard(const BookOrbitHomePageContext& context, const Rect& card) {
   }
 }
 
-// The book-first Home's band (Layout::Focus): three figures side by side between thin
-// rules, each a small icon and its label over the value: the calendar week's total, the
-// streak in days, and the books finished on this reader. The rule under the band is the
-// other books' (AlsoReadingWidget).
+// The book-first Home's "Reading stats" line (beta4.json `stats` / `week`, from 566): the
+// label in bodyBold at the left, the calendar week's reading time in the small role at the
+// right with its chevron, both on baseline 595, and the rule at 612.
 void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
   using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
   using OrbitInkUi::Align;
   const GfxRenderer& renderer = context.renderer;
-  const BookOrbitHomeModel& model = context.model;
-  const BookOrbitHomeReadingData& reading = model.reading;
-  renderer.fillRect(band.x, band.y, band.width, BookOrbitHomeLayout::kRuleWidth);
   uint32_t weekTotal = 0;
-  for (const uint16_t minutes : reading.calendarWeekMinutes) weekTotal += minutes;
-  char week[16];
-  OrbitInkUi::formatDuration(weekTotal, week, sizeof(week));
-  char streak[24];
-  snprintf(streak, sizeof(streak), "%u %s", static_cast<unsigned>(reading.streak),
-           I18N.isSingular(reading.streak) ? tr(STR_HOME_DAY) : tr(STR_HOME_DAYS));
-  char finished[12];
-  snprintf(finished, sizeof(finished), "%lu",
-           static_cast<unsigned long>(model.data.stats ? model.data.stats->completedBooks : 0));
-  const struct {
-    const freeink::Icon& icon;
-    const char* label;
-    const char* value;
-  } figures[] = {{ORBITINK_SMALL_ICON(calendar), tr(STR_HOME_THIS_WEEK), week},
-                 {ORBITINK_SMALL_ICON(streak), tr(STR_HOME_STREAK), streak},
-                 {ORBITINK_SMALL_ICON(bookmark), tr(STR_HOME_BOOKS_FINISHED_LABEL), finished}};
-  constexpr int kCount = 3;
-  const int columnWidth = band.width / kCount;
-  const int labelBaseline = band.y + r3(28);
-  const int valueBaseline = band.y + r3(54);
-  // The icons give way, all three together, when a label needs their room (the Metalio's
-  // larger small font): one column without its icon would look broken.
-  bool icons = true;
-  for (const auto& figure : figures) {
-    if (renderer.getTextWidth(SMALL_FONT_ID, figure.label) + figure.icon.w + r3(6) > columnWidth - 2 * r3(8))
-      icons = false;
-  }
-  for (int i = 0; i < kCount; i++) {
-    const int x = band.x + i * columnWidth;
-    const int width = i == kCount - 1 ? band.x + band.width - x : columnWidth;
-    if (i > 0) renderer.fillRect(x, band.y + r3(12), BookOrbitHomeLayout::kRuleWidth, band.height - r3(22));
-    const freeink::Icon& icon = figures[i].icon;
-    const int gap = r3(6);
-    const int room = width - 2 * r3(8);  // clear of the separators
-    const int fullLabel = renderer.getTextWidth(SMALL_FONT_ID, figures[i].label);
-    const int iconRoom = icons ? icon.w + gap : 0;
-    const int labelWidth = std::min(room - iconRoom, fullLabel);
-    const int valueFont = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, figures[i].value, room);
-    const int valueWidth = std::min(room, renderer.getTextWidth(valueFont, figures[i].value, EpdFontFamily::BOLD));
-    // The icon, label and value line up on one left edge, the group centred in its column.
-    const int group = std::max(iconRoom + labelWidth, valueWidth);
-    const int left = x + (width - group) / 2;
-    if (iconRoom > 0)
-      drawLucideIcon(renderer, icon, left,
-                     labelBaseline - renderer.getFontAscenderSize(SMALL_FONT_ID) / 2 - icon.h / 2);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{left + iconRoom, band.y, labelWidth + 1, r3(36)}, labelBaseline,
-                         figures[i].label);
-    OrbitInkUi::drawText(renderer, valueFont, Rect{left, band.y + r3(30), valueWidth + 1, r3(34)}, valueBaseline,
-                         figures[i].value, Align::Start, EpdFontFamily::BOLD);
-  }
+  for (const uint16_t minutes : context.model.reading.calendarWeekMinutes) weekTotal += minutes;
+  char duration[16];
+  OrbitInkUi::formatDuration(weekTotal, duration, sizeof(duration));
+  char week[48];
+  snprintf(week, sizeof(week), tr(STR_HOME_WEEK_TIME_FORMAT), duration);
+  const int top = band.y + r3(570) - r3(566);
+  const int baseline = band.y + r3(595) - r3(566);
+  const int height = r3Span(570, 36);
+  const int labelWidth = r3Span(24, 210);
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{band.x, top, labelWidth, height}, baseline,
+                       tr(STR_HOME_READING_STATS), Align::Start, EpdFontFamily::BOLD);
+  const int weekX = band.x + labelWidth + r3(3);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{weekX, top, band.x + band.width - weekX, height}, baseline, week,
+                       Align::End);
+  OrbitInkUi::drawRule(renderer, band.x, band.y + r3(612) - r3(566), band.width);
 }
 
 class WeekWidget final : public BookOrbitHomeWidget {

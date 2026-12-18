@@ -45,17 +45,18 @@ constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the s
 // two title lines, the progress track, the percentage and the way back into the book).
 // A4 physical review (beta.4): a larger cover, a taller band and other books, the
 // percentage beside the track rather than under it.
-constexpr int kFocusAccountHeight = 38;
-constexpr int kFocusBandHeight = 74;
-constexpr int kFocusShelfLabel = 34;
-constexpr int kFocusShelfCover = 70;      // a column's cover, 7:10 like the concept's thumbnails
-constexpr int kFocusShelfRowHeight = 58;  // a row of the list on a tall screen
-constexpr int kFocusShelfBooks = 3;       // columns (two rows on a tall screen)
-constexpr int kFocusTallScreen = 900;     // from this height (R3 px) the other books are a list
-constexpr int kFocusTextBlock = 158;      // with a two-line title; a one-line one centres the rest
-constexpr int kFocusTitleStep = 39;
-constexpr int kFocusCoverGap = 12;
-constexpr int kFocusCoverMax = 360;
+// The book-first Home (Layout::Focus), beta4.json `home` reference px.
+constexpr int kFocusSeparator = 356;  // the rule under the current book's card
+constexpr int kFocusShelfLabel = 45;  // the rule and "Other readings" above the first row (401)
+constexpr int kFocusBandGap = 5;      // from the last row to "My reading" (566)
+constexpr int kFocusBandHeight = 46;  // "My reading" and its rule (612)
+constexpr int kFocusAccountGap = 2;   // the sync line from 614
+constexpr int kFocusAccountHeight = 44;
+constexpr int kFocusRows = 2;          // other books on the A4
+constexpr int kFocusTallRows = 4;      // and on a tall screen (the Metalio)
+constexpr int kFocusTallScreen = 900;  // from this height (R3 px) the screen is tall
+// The recent books the Home reads: the current one and the most rows any page lists.
+constexpr int kHomeBooks = 1 + (kFocusTallRows > kMaxBooks - 1 ? kFocusTallRows : kMaxBooks - 1);
 
 struct Grid {
   int top = 0;
@@ -78,17 +79,16 @@ struct Grid {
 
 // The grid a page of this layout lays its tiles on. The compact Home's slots depend on
 // whether there is a book to resume (R3 01-home and 01-home-empty).
-// The current book's cover on the book-first Home: centred, as tall as the slot leaves above
-// the text block (at most kFocusCoverMax), 2:3.
+// The current book's cover on the book-first Home (beta4.json `current-cover`).
 Rect focusCoverRect(const Rect& hero);
-// The index-th of the other books on the book-first Home (a cover with its title and author
-// beside it): a column, or a row of the list on a tall screen; and its cover.
+// The index-th of the other books on the book-first Home: an 80 px book row, and its cover.
 Rect focusShelfItemRect(const Rect& shelf, int index, bool list);
 Rect focusShelfCoverRect(const Rect& shelf, int index, bool list);
 int focusShelfCount(bool list);
 
+// `otherRows`: the other books the book-first Home lists (at most focusShelfCount()).
 Grid grid(const GfxRenderer& renderer, BookOrbitHomePages::Layout layout = BookOrbitHomePages::Layout::Home,
-          bool hasBook = true);
+          bool hasBook = true, int otherRows = kFocusTallRows);
 
 // The main navigation bar along the bottom of the Home (OrbitNavBar): its height.
 constexpr int kNavBarHeight = OrbitInkTokens::kNavHeight;

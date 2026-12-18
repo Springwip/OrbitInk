@@ -35,6 +35,7 @@
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
+#include "InProgressActivity.h"
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
@@ -42,6 +43,7 @@
 #include "SilentRestart.h"
 #include "StatisticsActivity.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
+#include "activities/settings/SyncHistoryActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
@@ -1423,10 +1425,42 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::Refresh:
       silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_REFRESH);
       break;
+    case BookOrbitHomeUi::Action::ResumeBook:
+      if (stop.arg < recentBooks.size()) onSelectBook(recentBooks[stop.arg].path);
+      break;
+    case BookOrbitHomeUi::Action::OpenBookDetail:
+      if (stop.arg >= recentBooks.size()) break;
+      if (BookSheetActivity::supports(recentBooks[stop.arg].path)) {
+        openBookSheet(recentBooks[stop.arg].path);
+      } else {
+        onSelectBook(recentBooks[stop.arg].path);
+      }
+      break;
+    case BookOrbitHomeUi::Action::OpenInProgress:
+      openChild(makeUniqueNoThrow<InProgressActivity>(renderer, mappedInput), "in progress");
+      break;
+    case BookOrbitHomeUi::Action::OpenSyncHistory:
+      openChild(makeUniqueNoThrow<SyncHistoryActivity>(renderer, mappedInput), "sync history");
+      break;
+    case BookOrbitHomeUi::Action::OpenMenu:
+      openMinimalMenu();
+      break;
     case BookOrbitHomeUi::Action::EditSlot:  // the editor's own
+    case BookOrbitHomeUi::Action::EditCell:
     case BookOrbitHomeUi::Action::None:
       break;
   }
+}
+
+void HomeActivity::openChild(std::unique_ptr<Activity> child, const char* what) {
+  if (!child) {
+    LOG_ERR("HOME", "Cannot allocate the %s screen", what);
+    return;
+  }
+  startActivityForResult(std::move(child), [this](const ActivityResult&) {
+    mappedInput.suppressNextConfirmRelease();
+    requestUpdate();
+  });
 }
 
 void HomeActivity::loadBookOrbitThumbnails() {

@@ -122,6 +122,8 @@ class HomeActivity final : public Activity {
 
   void onSelectBook(const std::string& path);
   void openBookSheet(const std::string& path);
+  // A screen pushed over Home (In progress, the sync history); Home redraws on return.
+  void openChild(std::unique_ptr<Activity> child, const char* what);
   void onFileBrowserOpen();
   void onMinimalBrowseOpen();
   void onContinueReading();

@@ -292,98 +292,68 @@ void drawBookEditorial(const BookOrbitHomePageContext& context, const Rect& tile
   }
 }
 
-// A title over one or two centred lines, broken where the two lines come closest in width
-// ("Kerning & Ligature / Edge Cases" rather than a lone last word); longer titles wrap as
-// usual and the second line is ellipsized. Returns how many lines it drew.
-int drawBalancedTitle(const GfxRenderer& renderer, const int font, const Rect& tile, const int firstBaseline,
-                      const int step, const char* title) {
-  using OrbitInkUi::Align;
-  constexpr auto kBold = EpdFontFamily::BOLD;
-  const Rect box{tile.x, firstBaseline - step, tile.width, 2 * step};
-  if (renderer.getTextWidth(font, title, kBold) <= tile.width) {
-    OrbitInkUi::drawText(renderer, font, box, firstBaseline, title, Align::Center, kBold);
-    return 1;
-  }
-  char first[128];
-  const size_t length = strlen(title);
-  int best = -1;
-  int bestWidth = tile.width + 1;
-  for (size_t at = 1; at < length && at < sizeof(first); at++) {
-    if (title[at] != ' ') continue;
-    memcpy(first, title, at);
-    first[at] = '\0';
-    const char* rest = title + at + 1;
-    const int widest = std::max(renderer.getTextWidth(font, first, kBold), renderer.getTextWidth(font, rest, kBold));
-    if (widest < bestWidth) {
-      bestWidth = widest;
-      best = static_cast<int>(at);
-    }
-  }
-  if (best < 0 || bestWidth > tile.width) {
-    return OrbitInkUi::drawWrapped(renderer, font, box, firstBaseline, step, title, 2, Align::Center, kBold);
-  }
-  memcpy(first, title, static_cast<size_t>(best));
-  first[best] = '\0';
-  OrbitInkUi::drawText(renderer, font, box, firstBaseline, first, Align::Center, kBold);
-  OrbitInkUi::drawText(renderer, font, box, firstBaseline + step, title + best + 1, Align::Center, kBold);
-  return 2;
+// The book-first Home's card (beta4.json `home`, A4 px from the card's top at 124): the
+// section line "Last read", the 132 x 164 cover at (24, 164) framed by a rule, the author in
+// the small role (172, 164) baseline 183, the title in the book-title role over at most two
+// lines (172, 194) baselines 219 and 254, the track (172, 264) 276 x 7 with the percentage
+// in bodyBold right-aligned (454, 251) baseline 272, Resume (172, 286) 280 x 58 and the
+// detail button (464, 286) 64 x 58; the separator at 356 closes the card.
+int cardY(const Rect& tile, const int reference) {
+  return tile.y + OrbitInkTokens::r3(reference) - OrbitInkTokens::r3(124);
+}
+int cardRight(const GfxRenderer& renderer, const int reference) {
+  return renderer.getScreenWidth() - (OrbitInkTokens::r3(552) - OrbitInkTokens::r3(reference));
 }
 
-// The book-first Home (Layout::Focus): the cover large and centred on a soft shadow, the
-// author in spaced capitals, the title over at most two lines in the Home's serif (the title
-// font when it has a character the serif lacks or needs a third line), a slim progress
-// track, the percentage and "Continue reading" with its arrow. Reference px from the text
-// block's top: author baseline +16, title baselines every 39 from +56, the track 24 under
-// the last one, the percentage 25 under the track and the link 34 under that.
+Rect focusResumeRect(const GfxRenderer& renderer, const Rect& tile) {
+  using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
+  const int x = r3(172);
+  return Rect{x, cardY(tile, 286), cardRight(renderer, 452) - x, r3Span(286, 58)};
+}
+
+Rect focusDetailRect(const GfxRenderer& renderer, const Rect& tile) {
+  using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
+  const int x = cardRight(renderer, 464);
+  return Rect{x, cardY(tile, 286), cardRight(renderer, 528) - x, r3Span(286, 58)};
+}
+
 void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, const Rect& cover,
                    const RecentBook& book) {
   using OrbitInkTokens::r3;
+  using OrbitInkTokens::r3Span;
   using OrbitInkUi::Align;
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeSource& data = context.model.data;
-  const char* title = bookTitle(book);
-  int font = SERIF_FONT_ID;
-  int step = r3(BookOrbitHomeLayout::kFocusTitleStep);
-  if (!display_charset::fits(title) ||
-      renderer.wrappedText(SERIF_FONT_ID, title, tile.width, 3, EpdFontFamily::BOLD).size() > 2) {
-    font = TITLE_FONT_ID;
-    step = r3(32);
-  }
-  // The slot keeps room for two title lines: a one-line title moves the whole block (cover
-  // included, same size) down by half the line it does not use, so no gap opens under
-  // "Continue reading" (A4 physical review).
-  const size_t titleLines = std::max<size_t>(
-      1, std::min<size_t>(2, renderer.wrappedText(font, title, tile.width, 2, EpdFontFamily::BOLD).size()));
-  const int shift = titleLines < 2 ? step / 2 : 0;
-  const Rect shifted{cover.x, cover.y + shift, cover.width, cover.height};
-  const int shadow = r3(4);
-  renderer.fillRectDither(shifted.x + shadow, shifted.y + shadow, shifted.width, shifted.height, Color::LightGray);
-  context.tiles.drawCover(book, shifted, false);
-  const int top = shifted.y + shifted.height + r3(BookOrbitHomeLayout::kFocusCoverGap);
+  OrbitInkUi::drawSectionLine(renderer, tile.y, tr(STR_HOME_LAST_READ));
+  context.tiles.drawCover(book, cover, false);
+  renderer.drawRect(cover.x, cover.y, cover.width, cover.height, OrbitInkTokens::kFrame, true);
+  const int x = r3(172);
+  const int width = cardRight(renderer, 528) - x;
   if (!book.author.empty()) {
-    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, Rect{tile.x, top, tile.width, r3(22)}, top + r3(16),
-                         book.author.c_str(), r3(2), Align::Center);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 164), width, r3Span(164, 28)}, cardY(tile, 183),
+                         book.author.c_str());
   }
-  const int firstBaseline = top + r3(14) + r3(38);
-  const int lines = drawBalancedTitle(renderer, font, tile, firstBaseline, step, title);
-  int y = firstBaseline + (std::max(1, lines) - 1) * step + r3(24);
+  // The book-title role is ChareInk7 (Latin only): a title it cannot set falls back to UI_12.
+  const char* title = bookTitle(book);
+  const bool serif = display_charset::fits(title);
+  OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
+                          Rect{x, cardY(tile, 194), width, r3Span(194, 70)}, cardY(tile, 219), r3(254) - r3(219), title,
+                          2, Align::Start, EpdFontFamily::BOLD);
   if (data.currentBookProgress >= 0.0f) {
-    // The track and its percentage on one line, the pair centred.
     char percent[16];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
-    const int percentWidth = renderer.getTextWidth(UI_10_FONT_ID, percent, EpdFontFamily::BOLD);
-    const int gap = r3(12);
-    const int trackWidth = std::min(tile.width - percentWidth - gap, r3(300));
-    const int left = tile.x + (tile.width - trackWidth - gap - percentWidth) / 2;
-    OrbitInkUi::drawProgress(renderer, Rect{left, y, trackWidth, r3(6)},
+    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, 264), cardRight(renderer, 448) - x, r3Span(264, 7)},
                              static_cast<int>(data.currentBookProgress * 10.0f + 0.5f));
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{left + trackWidth + gap, y - r3(14), percentWidth, r3(26)},
-                         y + r3(8), percent, Align::Start, EpdFontFamily::BOLD);
-    y += r3(6);
+    const int pctX = cardRight(renderer, 454);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
+                         Rect{pctX, cardY(tile, 251), cardRight(renderer, 528) - pctX, r3Span(251, 30)},
+                         cardY(tile, 272), percent, Align::End, EpdFontFamily::BOLD);
   }
-  y += r3(34);
-  OrbitInkUi::drawArrowLink(renderer, UI_12_FONT_ID, Rect{tile.x, y - r3(26), tile.width, r3(34)}, y,
-                            tr(STR_HOME_CONTINUE_READING), Align::Center);
+  OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile), tr(STR_HOME_RESUME), true);
+  OrbitInkUi::drawButton(renderer, focusDetailRect(renderer, tile), nullptr, false, false, &ORBITINK_ICON(info));
+  OrbitInkUi::drawRule(renderer, tile.x, tile.y + tile.height, tile.width);
 }
 
 // Without a book: the R3 empty state, centred in the page.
@@ -454,8 +424,10 @@ void CurrentBookWidget::addStops(const BookOrbitHomePageContext& context, const 
       return stops.add(focusEmptyActionRect(context.renderer, at.rect), OrbitInkTokens::kButtonRadius, kRingOutset,
                        Action::OpenLibrary);
     }
-    // The whole hero resumes the book; the ring goes round the cover.
-    return stops.add(at.rect, 0, kRingOutset, Action::OpenBook);
+    // Resume first, so Confirm on a fresh Home still resumes the book; then its detail.
+    stops.add(focusResumeRect(context.renderer, at.rect), OrbitInkTokens::kButtonRadius, 0, Action::ResumeBook, 0);
+    return stops.add(focusDetailRect(context.renderer, at.rect), OrbitInkTokens::kButtonRadius, 0,
+                     Action::OpenBookDetail, 0);
   }
   if (at.editorial) {
     if (context.model.hasCurrentBook()) return stops.add(at.rect, 10, kRingOutset, Action::OpenBook);
