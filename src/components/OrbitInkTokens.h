@@ -24,11 +24,16 @@ constexpr int r3(const int reference) {
 }
 constexpr int r3Span(const int from, const int length) { return r3(from + length) - r3(from); }
 
-constexpr int kMargin = r3(24);         // outer margin, ~2.56 mm
-constexpr int kGap = r3(12);            // main gap between cards
-constexpr int kAction = r3(76);         // minimum normal action, ~8.1 mm
-constexpr int kRule = 2;                // dividers and outlines: 2 px on both panels
-constexpr int kFrame = 2;               // card outline
+constexpr int kMargin = r3(24);  // outer margin, ~2.56 mm
+constexpr int kGap = r3(12);     // main gap between cards
+constexpr int kAction = r3(76);  // minimum normal action, ~8.1 mm
+// beta.4 design system: every separator and outline is one native black pixel on both
+// panels; only the active-tab marker and a progress fill are thicker.
+constexpr int kRule = 1;
+constexpr int kFrame = 1;
+// Focus (physical buttons): a 2 px outline inset 2 px inside the focused target.
+constexpr int kFocusStroke = 2;
+constexpr int kFocusInset = 2;
 constexpr int kTrack = r3Span(285, 7);  // progress track height
 constexpr int kCardRadius = 8;
 constexpr int kButtonRadius = 5;
@@ -50,11 +55,27 @@ constexpr int kStatusBatteryY = r3(12);
 // Screen heading: the title's em box from y 52, the subtitle from 106, the action 76 x 76 at
 // the right (452, 48).
 constexpr int kTitleTop = r3(52);
-constexpr int kTitleHeight = r3Span(52, 55);
+constexpr int kTitleHeight = r3Span(52, 56);
+constexpr int kTitleBaseline = r3(91);
 constexpr int kSubtitleTop = r3(106);
 constexpr int kSubtitleHeight = r3Span(106, 25);
 constexpr int kHeaderActionX = r3(452);
-constexpr int kHeaderActionY = r3(48);
+constexpr int kHeaderActionY = r3(44);
+// Header icons: the back arrow at (49, 67), the right action at (477, 67); the back hit box is
+// 76 x 76 from (24, 44) and a title after it starts at x 104.
+constexpr int kHeaderBackIconX = r3(49);
+constexpr int kHeaderIconY = r3(67);
+constexpr int kHeaderActionIconX = r3(477);
+constexpr int kTitleAfterBackX = r3(104);
+// Content starts at y 124 (128 for a first control row); the scroll viewport stops 12 px
+// above the navigation.
+constexpr int kContentTop = r3(124);
+// List rows (beta4.json): normal rows and actions 76, settings rows 72, book rows 80 with a
+// 47 x 66 cover; the progress track is 7 px (9 Metalio) in a 1 px black outline.
+constexpr int kRow = r3(76);
+constexpr int kSettingsRow = r3(72);
+constexpr int kBookRow = r3(80);
+constexpr int kGroupLabelHeight = r3(34);
 
 // Main navigation (components.md): a rule at the bar's top edge, four 126-wide cells within
 // the margins, the current one marked by a 40 x 3 bar over its icon and a bold label.
@@ -63,7 +84,7 @@ constexpr int kNavMarkerWidth = r3Span(67, 40);
 constexpr int kNavMarkerHeight = r3Span(689, 3);
 constexpr int kNavIconOffset = r3(701) - r3(688);   // icon top, from the rule
 constexpr int kNavLabelOffset = r3(732) - r3(688);  // label box top, from the rule
-constexpr int kNavLabelHeight = r3Span(732, 29);
+constexpr int kNavLabelHeight = r3Span(732, 27);
 
 // Metric card (components.md): 246 x 120, 8 px radius, 2 px outline, icon and label on top.
 constexpr int kMetricHeight = r3Span(374, 120);

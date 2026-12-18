@@ -279,8 +279,8 @@ python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Reg
 #  - display: the screens' titles and big numbers (R3 40 px em), 19 pt on the EEGO A4 and
 #    24 pt on the Metalio (same physical size at 297 ppi). Tabular figures (Inter's tnum),
 #    so a number keeps its width as its digits change.
-#  - title: book titles and secondary values (R3 27-30 px em), 14 pt on the A4, 18 pt on
-#    the Metalio.
+#  - title: the beta.4 book-title role (design-system.md), ChareInk7 Bold, 14 pt on the A4,
+#    18 pt on the Metalio; Latin only like the heading, callers fall back to UI_12 bold.
 LATIN_TITLE_INTERVALS=(
   --no-default-intervals --additional-intervals 0x20,0x7E --additional-intervals 0xA0,0xFF
   --additional-intervals 0x152,0x153 --additional-intervals 0x2010,0x2026 --additional-intervals 0x2039,0x203A
@@ -294,7 +294,7 @@ for size in 19 24; do
 done
 rm -f "$tabular_inter"
 for size in 14 18; do
-  python fontconvert.py title_${size}_bold $size ../builtinFonts/source/Inter/Inter-Bold.ttf \
+  python fontconvert.py title_${size}_bold $size ../builtinFonts/source/ChareInk7/ChareInk7-Bold.ttf \
     "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/title_${size}_bold.h
 done
 

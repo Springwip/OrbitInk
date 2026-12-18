@@ -106,11 +106,11 @@ void UITheme::rebuildMetricVariants() {
     metrics.headerHeight += increase;
     metrics.homeTopPadding += increase;
     // Touch variants of the OrbitInk theme: dialogs, choice lists and the loading popup
-    // use R3's shapes (components.md: cards 8 px radius and 2 px outline, buttons 5 px
-    // radius, solid selected and bold labels), like every OrbitInk screen around them.
+    // use the beta.4 shapes (components.md: 1 px black frame, the button radius as the only
+    // rounding, solid selected and bold labels), like every OrbitInk screen around them.
     if (index >= 3) {
       metrics.popupFrameThickness = OrbitInkTokens::kFrame;
-      metrics.popupCornerRadius = OrbitInkTokens::r3(OrbitInkTokens::kCardRadius);
+      metrics.popupCornerRadius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
       metrics.optionPopupSelectionRadius = OrbitInkTokens::r3(OrbitInkTokens::kButtonRadius);
       metrics.optionPopupSelectionLight = false;
       metrics.optionPopupOptionFontBold = true;

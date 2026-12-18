@@ -46,7 +46,7 @@ int effectiveVerticalOffset(const Layout& layout, const Rect& header, const int 
 
 Layout layout(const Rect& header) {
   if (OrbitInkUi::chromeApplies()) {
-    // OrbitInk sub-page heading (as About > Updates): the back action 76 x 76 at (24, 48), the
+    // OrbitInk sub-page heading (beta4.json): the back action 76 x 76 at (24, 44), the
     // title from x 104 on the heading's line, under the status band.
     using namespace OrbitInkTokens;
     const int x0 = chromeOriginX(header);
@@ -146,11 +146,13 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     // A main destination's title starts at the margin, where the back action would sit.
     const int titleX = showBack ? back.titleX : back.iconRect.x;
     const int titleWidth = std::max(0, right - reservedRight - titleX);
-    const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
-    OrbitInkUi::drawText(renderer, font, Rect{titleX, kTitleTop, titleWidth, kTitleHeight}, r3(91), title,
-                         OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-    // Same spot as the hand-drawn R3 pages (UpdatesR3, Statistics): the icon at (43, 72).
-    if (showBack) drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + r3(43), r3(72));
+    const int font = OrbitInkUi::headingFont(renderer, title, titleWidth);
+    OrbitInkUi::drawText(renderer, font, Rect{titleX, kTitleTop, titleWidth, kTitleHeight}, kTitleBaseline, title,
+                         OrbitInkUi::Align::Start,
+                         font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+    // The shared header geometry (beta4.json): the back arrow at (49, 67).
+    if (showBack)
+      drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX, kHeaderIconY);
     return;
   }
   Layout back = layout(header);
@@ -201,7 +203,8 @@ void drawTrailingIcon(GfxRenderer& renderer, const Rect& header, const freeink::
   // The OrbitInk heading is fixed (back icon at r3 72): a trailing icon shares its line.
   if (!OrbitInkUi::chromeApplies()) back.iconRect.y += effectiveVerticalOffset(back, header, verticalOffset);
   const int x = header.x + header.width - back.iconRect.width + (back.iconRect.width - icon.w) / 2;
-  const int y = back.iconRect.y + (back.iconRect.height - icon.h) / 2;
+  const int y = OrbitInkUi::chromeApplies() ? OrbitInkTokens::kHeaderIconY
+                                            : back.iconRect.y + (back.iconRect.height - icon.h) / 2;
   auto target = makeUiTarget(renderer);
   target.bitmap(fui::Rect{static_cast<int16_t>(x), static_cast<int16_t>(y), static_cast<int16_t>(icon.w),
                           static_cast<int16_t>(icon.h)},

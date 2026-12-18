@@ -239,9 +239,7 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
   // The heading's action: download every book of the library that is not on the card.
   if (state != BrowserState::ERROR) add(OrbitInkUi::headingActionRect(renderer), R3Action::DownloadMissing, 0);
   if (state == BrowserState::ERROR) {
-    // drawEmptyState() puts its button 190 px under the illustration's top (266).
-    const int top = r3(266) + r3(358) - r3(168);
-    add(Rect{r3(76), top, renderer.getScreenWidth() - 2 * r3(76), OrbitInkTokens::kAction}, R3Action::Retry, 0);
+    add(OrbitInkUi::emptyStateButtonRect(renderer, r3(266)), R3Action::Retry, 0);
   } else {
     int card = 0;
     for (int row = window.start(); row < window.end() && card < 4; row++) {

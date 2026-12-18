@@ -298,12 +298,13 @@ const UiFontPackFace uiFontPackFaces[] = {
     UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
     UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
 #endif
-// OrbitInk R3 display (titles, big numbers) and title (book titles) fonts: Inter Bold,
-// Latin only, the same face for both styles.
+// Design-system roles (docs/interface-concept/design-system.md): DISPLAY is the number role
+// (Inter Bold, tabular figures), TITLE the book-title role (ChareInk7 Bold); both Latin only,
+// the same face for both styles.
 EpdFontFamily displayFontFamily(&displayFont, &displayFont);
 EpdFontFamily titleFontFamily(&titleFont, &titleFont);
-// The Home's serif (ChareInk7, OFL): the current book's title in bold, the section headings
-// in italic. Each face fills every style of its own family.
+// SERIF is the heading role (ChareInk7 Bold, OFL). The italic face is not a design-system
+// role; it stays only until its last caller is converted. Each face fills every style.
 EpdFontFamily serifFontFamily(&serifFont, &serifFont);
 EpdFontFamily serifItalicFontFamily(&serifItalicFont, &serifItalicFont, &serifItalicFont, &serifItalicFont);
 EpdFontFamily serifDigitsFontFamily(&serifDigitsFont, &serifDigitsFont);

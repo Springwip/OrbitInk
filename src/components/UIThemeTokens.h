@@ -61,16 +61,21 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   // two-line height and avoid overlapping the following item.
   if (props.labelText.maxLines > 1) props.rowHeight = std::max(props.rowHeight, tokens.rowHeight);
   if (props.rowGap < 0) props.rowGap = tokens.listRowGap;
+  if (OrbitInkUi::chromeApplies() && gpio.hasTouch()) {
+    // settings-subpage rows: 76 px bands closed by a 1 px rule, no gap between them.
+    props.rowHeight = std::max<int16_t>(props.rowHeight, static_cast<int16_t>(OrbitInkTokens::kRow));
+    props.rowGap = 0;
+  }
   if (OrbitInkUi::chromeApplies() && !props.toggleCheckbox) {
-    // OrbitInk switch (0.1.0-beta.1 field report: Settings still showed CrossInk's square
-    // switch): a fully rounded track with a round knob, inked when on.
+    // OrbitInk switch (components.md): a 44 x 24 track with a 1 px black frame and a filled
+    // round knob, inked when on.
     using namespace OrbitInkTokens;
     props.toggleWidth = static_cast<int16_t>(r3(44));
     props.toggleHeight = static_cast<int16_t>(r3(24));
     props.toggleRadius = static_cast<uint8_t>(r3(12));
     props.toggleKnobInset = static_cast<int16_t>(r3(4));
     props.toggleKnobRadius = static_cast<uint8_t>(r3(8));
-    props.toggleBorderWidth = 2;
+    props.toggleBorderWidth = static_cast<uint8_t>(kFrame);
   }
   return freeink::ui::listVisibleRows(rect, props.rowHeight, props.rowGap);
 }
@@ -95,29 +100,34 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   tokens.headerTitleAlign = static_cast<fui::TextAlign>(metrics.headerTitleAlign);
   tokens.bodyText.bold = metrics.listTitleBold;
   if (OrbitInkUi::chromeApplies()) {
-    // OrbitInk rows (R3 07-settings): bold labels on the 24 px margins, a rule between rows,
-    // and touch rows of at least 64 reference px.
+    // OrbitInk rows (beta.4 design system, settings-subpage template): body-role labels
+    // (Inter Regular) on the 24 px margins, a 1 px black rule between rows, 76 px targets.
     using namespace OrbitInkTokens;
     tokens.listSeparator = fui::Paint::solid(fui::Color::Black);
-    tokens.listInset = static_cast<int16_t>(kMargin - r3(8));
-    tokens.listSidePadding = static_cast<int16_t>(r3(8));
-    tokens.listTouchMinRowHeight = static_cast<int16_t>(r3(64));
+    // Rows and their rules start on the 24 px margin of the screen, whatever the viewable
+    // inset (A4 rounded corners) that the content rect already starts at.
+    extern GfxRenderer renderer;
+    int insetTop = 0, insetRight = 0, insetBottom = 0, insetLeft = 0;
+    renderer.getOrientedViewableTRBL(&insetTop, &insetRight, &insetBottom, &insetLeft);
+    tokens.listSidePadding = 0;
+    tokens.listInset = static_cast<int16_t>(std::max(0, kMargin - insetLeft));
+    tokens.listTouchMinRowHeight = static_cast<int16_t>(kRow);
     tokens.listRowRadius = 0;
-    tokens.bodyText.bold = true;
+    tokens.bodyText.bold = false;
     tokens.headerUnderline = 0;
-    // One focus style (R3): the rounded 2 px outline of the Settings root and the Menu,
-    // not a grey band, on every sub-page list. InvertFill keeps FreeInkUI from re-filling it.
+    // One focus style: a 2 px black outline, never a grey band. InvertFill keeps FreeInkUI
+    // from re-filling it.
     tokens.listRow = fui::defaultListRowStyles();
     fui::BoxStyle outline = tokens.listRow.normal;
     outline.border = fui::Paint::solid(fui::Color::Black);
-    outline.borderWidth = static_cast<uint8_t>(kRule);
-    outline.radius = static_cast<uint8_t>(kButtonRadius);
+    outline.borderWidth = static_cast<uint8_t>(kFocusStroke);
+    outline.radius = 0;
     tokens.listRow.selected = outline;
     tokens.listRow.active = outline;
     tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
-    // Disabled rows (R3-D): a gray foreground, which GfxRenderer::drawTextDither draws as
-    // a regular-weight label among the bold ones (a dither pattern made glyphs unreadable).
-    // A solid gray: textStyleWithForeground() carries only solid paints into the label.
+    // Disabled rows (R3-D): GfxRenderer::drawTextDither draws this as a regular-weight
+    // label. Open finding UI-DIS: the beta.4 contract asks for an outline and a reason
+    // instead of any grey; kept until that state is redrawn.
     tokens.listRow.disabled.foreground = fui::Paint::solid(fui::Color::DarkGray);
   }
   return tokens;

@@ -361,11 +361,12 @@ void MinimalTheme::drawHeader(const GfxRenderer& renderer, Rect rect, const char
     if (title && title[0]) {
       namespace oi = OrbitInkTokens;
       const int width = renderer.getScreenWidth() - 2 * oi::kMargin;
-      const int font = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, title, width);
-      const int baseline = std::min(oi::r3(91), rect.y + rect.height - oi::r3(8));
+      const int font = OrbitInkUi::headingFont(renderer, title, width);
+      const int baseline = std::min(oi::kTitleBaseline, rect.y + rect.height - oi::r3(8));
       const Rect box{oi::kMargin, oi::kStatusBand, width, std::max(0, rect.y + rect.height - oi::kStatusBand)};
       OrbitInkUi::drawText(renderer, filenameTitle ? renderer.filenameFontId(UI_12_FONT_ID) : font, box, baseline,
-                           title, OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+                           title, OrbitInkUi::Align::Start,
+                           font == DISPLAY_FONT_ID && !filenameTitle ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
     }
     if (showStatus) drawDisplayStatusBar(renderer, rect.y);
     return;
@@ -397,6 +398,25 @@ void MinimalTheme::drawTabBar(const GfxRenderer& renderer, Rect rect, const std:
   }
 
   const int tabCount = static_cast<int>(tabs.size());
+  if (OrbitInkUi::chromeApplies()) {
+    // Segments (components.md): contiguous equal cells in one 1 px frame, the selected one
+    // solid black with a white bold label; internal boundaries drawn once.
+    namespace oi = OrbitInkTokens;
+    renderer.drawRect(rect.x, rect.y, rect.width, rect.height, oi::kFrame, true);
+    for (int i = 0; i < tabCount; i++) {
+      const int slotX = rect.x + (i * rect.width) / tabCount;
+      const int nextSlotX = rect.x + ((i + 1) * rect.width) / tabCount;
+      const Rect slot{slotX, rect.y, nextSlotX - slotX, rect.height};
+      const auto& tab = tabs[i];
+      TouchRegistry::getInstance().add(slot, i, TouchRegistry::Tab);
+      if (tab.selected) renderer.fillRect(slot.x, slot.y, slot.width, slot.height, true);
+      if (i > 0 && !tab.selected && !tabs[i - 1].selected) renderer.fillRect(slot.x, slot.y, oi::kFrame, slot.height);
+      OrbitInkUi::drawTextInBox(renderer, UI_10_FONT_ID,
+                                Rect{slot.x + oi::r3(8), slot.y, slot.width - 2 * oi::r3(8), slot.height}, tab.label,
+                                OrbitInkUi::Align::Center, EpdFontFamily::BOLD, !tab.selected);
+    }
+    return;
+  }
   const int lineY = rect.y + rect.height - 1;
   renderer.drawLine(rect.x, rect.y, rect.x + rect.width - 1, rect.y, true);
   renderer.drawLine(rect.x, lineY, rect.x + rect.width - 1, lineY, true);

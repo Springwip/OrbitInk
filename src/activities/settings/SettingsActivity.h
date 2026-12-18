@@ -71,8 +71,11 @@ enum class SettingAction {
   DownloadFonts,
   TtfRendering,
   ClockSync,
-  SystemFirmware,  // R3 About: firmware, updates and release notes
-  SystemServices,  // R3 Services: KOReader sync, OPDS catalogs, plugins
+  SystemFirmware,      // R3 About: firmware, updates and release notes
+  SystemServices,      // R3 Services: KOReader sync, OPDS catalogs, plugins
+  SystemLanguageTime,  // R3 Language and time: language, keyboards, fallback font, clock
+  ReaderDictionaries,  // R3 Reading / Dictionaries
+  ReaderInformation,   // R3 Reading / Reading information
 };
 
 struct SettingInfo {
@@ -284,6 +287,9 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> systemDiagnosticsSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
   std::vector<SettingInfo> systemServicesSettings;
+  std::vector<SettingInfo> systemLanguageTimeSettings;
+  std::vector<SettingInfo> readerDictionarySettings;
+  std::vector<SettingInfo> readerInformationSettings;
   std::vector<SettingInfo> systemFirmwareSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;

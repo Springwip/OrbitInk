@@ -24,21 +24,20 @@ namespace {
 using namespace OrbitInkTokens;
 using OrbitInkUi::Align;
 
-// The Settings root (beta.4 concept): three sections, each a label in spaced capitals with a
-// rule, over rows of an icon, a label, an optional value at the right and a chevron. The
-// focus (buttons) inverts its row. Reference px: the first section label's baseline at 134,
-// a section label line of 34, rows of 58. The rows no longer close up to fit above the
-// navigation (A4 physical review: too dense): the list scrolls, by a swipe or with the focus.
-constexpr int kRowCount = 13;
+// The Settings root (beta4.json `settings`): three groups, each a label in the group role
+// (Inter Bold capitals, 34 px) with a 1 px rule at x 376, then rows of 72 px: a 26/32 px
+// icon at x 36, the label in the body role from x 76, an optional value in the small role and
+// a 20/25 px chevron at x 496, a 1 px rule on the row's last line. All coordinates are A4
+// reference px in content space; the viewport runs from y 124 to 676 (12 px above the
+// navigation) and scrolls by whole rows; a 2 px rail at x 535 shows where it is.
+constexpr int kRowCount = 14;
 constexpr int kSectionCount = 3;
-constexpr int kFirstSectionTop = 110;
+constexpr int kFirstSectionTop = 124;
 constexpr int kSectionHeight = 34;
-constexpr int kRowStep = 58;
-// Every setting sits in a family (beta.4 arbitration: no catch-all row). Reading: the reader,
-// the display, navigation and the reading statistics. Connections: Wi-Fi, BookOrbit and the
-// other services (KOReader sync, OPDS catalogs, plugins). System: language, the device (name,
-// sleep, clock, keyboards, Wi-Fi power), storage (files, cache, settings backups), updates,
-// diagnostics (the diagnostics centre, sync history and check, logs) and About.
+constexpr int kSectionToRow = 38;  // a group label's top to its first row
+constexpr int kSectionGap = 12;    // a group's last row to the next label
+constexpr int kRowStep = 72;
+// Every setting sits in one of 14 categories (RFC-0001 settings hierarchy, no catch-all).
 enum Row : int {
   RowReading = 0,
   RowDisplay,
@@ -46,6 +45,7 @@ enum Row : int {
   RowStats,
   RowWifi,
   RowBookOrbit,
+  RowTransfers,
   RowServices,
   RowLanguage,
   RowDevice,
@@ -67,16 +67,17 @@ struct RowSpec {
 const RowSpec& rowSpec(const int row) {
   static const RowSpec rows[kRowCount] = {
       {&ORBITINK_ICON(book), StrId::STR_SETTINGS_R3_READING},
-      {&ORBITINK_ICON(light), StrId::STR_CAT_DISPLAY},
-      {&ORBITINK_ICON(controls), StrId::STR_SETTINGS_ROOT_NAVIGATION},
-      {&ORBITINK_ICON(stats), StrId::STR_READING_STATS},
+      {&ORBITINK_ICON(display), StrId::STR_CAT_DISPLAY},
+      {&ORBITINK_ICON(controls), StrId::STR_CAT_CONTROLS},
+      {&ORBITINK_ICON(stats), StrId::STR_SETTINGS_ROOT_STATS},
       {&ORBITINK_ICON(wifi), StrId::STR_SETTINGS_ROOT_WIFI},
-      {&ORBITINK_ICON(bookorbit), StrId::STR_BOOKORBIT},
-      {&ORBITINK_ICON(collections), StrId::STR_SETTINGS_ROOT_SERVICES},
-      {&ORBITINK_ICON(web), StrId::STR_LANGUAGE},
-      {&ORBITINK_ICON(display), StrId::STR_SYSTEM_DEVICE},
+      {&ORBITINK_ICON(cloud_sync), StrId::STR_BOOKORBIT},
+      {&ORBITINK_ICON(transfer), StrId::STR_SETTINGS_ROOT_TRANSFERS},
+      {&ORBITINK_ICON(services), StrId::STR_SETTINGS_ROOT_SERVICES},
+      {&ORBITINK_ICON(language), StrId::STR_SETTINGS_ROOT_LANGUAGE_TIME},
+      {&ORBITINK_ICON(device), StrId::STR_SYSTEM_DEVICE},
       {&ORBITINK_ICON(storage), StrId::STR_SETTINGS_ROOT_STORAGE},
-      {&ORBITINK_ICON(refresh), StrId::STR_SETTINGS_ROOT_UPDATES},
+      {&ORBITINK_ICON(update), StrId::STR_SETTINGS_ROOT_UPDATES},
       {&ORBITINK_ICON(diagnostics), StrId::STR_DIAGNOSTICS},
       {&ORBITINK_ICON(info), StrId::STR_ABOUT},
   };
@@ -89,61 +90,76 @@ int sectionOf(const int row) {
   return section;
 }
 
-// One row every 58 reference px on every screen; what does not fit above the navigation is
-// reached by scrolling (rowTop() is in content coordinates, before the scroll).
+// Reference (A4 px, content space) tops of a group label and of a row.
+int refSectionTop(const int section) {
+  int top = kFirstSectionTop;
+  for (int s = 0; s < section; s++) {
+    top += kSectionToRow + (kSectionFirstRow[s + 1] - kSectionFirstRow[s]) * kRowStep + kSectionGap;
+  }
+  return top;
+}
+int refRowTop(const int row) {
+  const int section = sectionOf(row);
+  return refSectionTop(section) + kSectionToRow + (row - kSectionFirstRow[section]) * kRowStep;
+}
+
+// Native content-space edges (rounded per edge, so neighbouring rows share their rule).
+int sectionTop(const GfxRenderer&, const int section) { return r3(refSectionTop(section)); }
+int rowTop(const GfxRenderer&, const int row) { return r3(refRowTop(row)); }
 int rowStep(const GfxRenderer&) { return r3(kRowStep); }
 
-// The visible band of the list: from the first section label to just above the navigation.
+// The visible band of the list: y 124 to 12 px above the navigation.
 int viewTop() { return r3(kFirstSectionTop); }
-int viewBottom(const GfxRenderer& renderer) { return OrbitNavBar::top(renderer) - r3(4); }
+int viewBottom(const GfxRenderer& renderer) { return OrbitNavBar::top(renderer) - r3(12); }
 
-int sectionTop(const GfxRenderer& renderer, const int section) {
-  return r3(kFirstSectionTop) + section * r3(kSectionHeight) + kSectionFirstRow[section] * rowStep(renderer);
-}
-
-int rowTop(const GfxRenderer& renderer, const int row) {
-  const int section = sectionOf(row);
-  return sectionTop(renderer, section) + r3(kSectionHeight) + (row - kSectionFirstRow[section]) * rowStep(renderer);
-}
-
-// The touch band of a row, rule to rule, on the screen for a given scroll.
+// The touch band of a row on the screen for a given scroll.
 Rect rowRect(const GfxRenderer& renderer, const int row, const int scroll = 0) {
-  return Rect{kMargin, rowTop(renderer, row) - scroll, renderer.getScreenWidth() - 2 * kMargin, rowStep(renderer)};
+  const int top = rowTop(renderer, row) - scroll;
+  return Rect{kMargin, top, renderer.getScreenWidth() - 2 * kMargin,
+              r3(refRowTop(row) + kRowStep) - r3(refRowTop(row))};
 }
 
-// Scrolled, the list keeps the label of the section it shows at the top of the band, so the
-// rows start one label lower.
-int rowsTop(const int scroll) { return viewTop() + (scroll > 0 ? r3(kSectionHeight) : 0); }
+int contentBottom(const GfxRenderer& renderer) { return r3(refRowTop(kRowCount - 1) + kRowStep); }
 
-// How far the list scrolls at most: the last row's bottom on the navigation's edge.
+// The scroll positions the list stops at: each group label or row top brought to the top of
+// the viewport (whole rows only), up to the one that shows the last row.
 int maxScroll(const GfxRenderer& renderer) {
-  const int contentBottom = rowTop(renderer, kRowCount - 1) + rowStep(renderer);
-  const int overflow = contentBottom - viewBottom(renderer);
+  const int overflow = contentBottom(renderer) - viewBottom(renderer);
   if (overflow <= 0) return 0;
-  // Rounded up so a whole row starts under the kept section label: the spare room goes to
-  // the bottom, not to a gap under the label.
   for (int row = 0; row < kRowCount; row++) {
-    const int scroll = rowTop(renderer, row) - rowsTop(1);
-    if (scroll >= overflow) return scroll;
+    const int section = sectionOf(row);
+    const int top = row == kSectionFirstRow[section] ? sectionTop(renderer, section) : rowTop(renderer, row);
+    if (top - viewTop() >= overflow) return top - viewTop();
   }
   return overflow;
 }
 
-// A row drawn and touchable only when whole inside the visible band.
+// A row drawn and touchable only when whole inside the viewport.
 bool rowVisible(const GfxRenderer& renderer, const int row, const int scroll) {
   const Rect band = rowRect(renderer, row, scroll);
-  return band.y >= rowsTop(scroll) && band.y + band.height <= viewBottom(renderer);
+  return band.y >= viewTop() && band.y + band.height <= viewBottom(renderer);
 }
 
 // The scroll that shows `row` whole, moving as little as possible from `scroll`. A row first
-// in its section also brings its section label into view.
+// in its section also brings its group label into view.
 int scrollToShow(const GfxRenderer& renderer, const int row, const int scroll) {
   const int section = sectionOf(row);
-  const int top = (row == kSectionFirstRow[section] ? sectionTop(renderer, section) : rowTop(renderer, row));
-  const int bottom = rowTop(renderer, row) + rowStep(renderer);
+  const int top = row == kSectionFirstRow[section] ? sectionTop(renderer, section) : rowTop(renderer, row);
+  const int bottom = rowTop(renderer, row) + rowRect(renderer, row).height;
   int next = scroll;
-  if (top - next < rowsTop(next)) next = top == sectionTop(renderer, 0) ? 0 : top - rowsTop(1);
-  if (bottom - next > viewBottom(renderer)) next = bottom - viewBottom(renderer);
+  if (top - next < viewTop()) next = top - viewTop();
+  if (bottom - next > viewBottom(renderer)) {
+    // Down to the first stop that shows the row whole.
+    next = bottom - viewBottom(renderer);
+    for (int r = 0; r < kRowCount; r++) {
+      const int s = sectionOf(r);
+      const int stop = (r == kSectionFirstRow[s] ? sectionTop(renderer, s) : rowTop(renderer, r)) - viewTop();
+      if (stop >= next) {
+        next = stop;
+        break;
+      }
+    }
+  }
   return std::clamp(next, 0, maxScroll(renderer));
 }
 
@@ -162,6 +178,7 @@ int tabForRow(const int row) {
       return 2;
     case RowStats:
     case RowServices:
+    case RowLanguage:
     case RowDevice:
     case RowStorage:
     case RowUpdates:
@@ -202,6 +219,8 @@ SettingAction submenuForRow(const int row) {
       return SettingAction::SystemReadingStats;
     case RowServices:
       return SettingAction::SystemServices;
+    case RowLanguage:
+      return SettingAction::SystemLanguageTime;
     case RowDevice:
       return SettingAction::SystemDevice;
     case RowStorage:
@@ -250,8 +269,10 @@ void SettingsActivity::openR3Row(const int row) {
       // Wi-Fi and the language open over these rows, which they come back to.
       openNetworkSettings();
       return;
-    case RowLanguage:
-      openLanguagePicker();
+    case RowTransfers:
+      // The transfer hub (web portal, Calibre, hotspot, USB, OPDS, nearby books and stats).
+      SETTINGS.saveToFile();
+      activityManager.goToFileTransfer();
       return;
     default:
       break;
@@ -333,7 +354,17 @@ int SettingsActivity::r3RootRowsShown() const {
 // One swipe: a screen of rows less one, so the last row seen stays in view.
 int SettingsActivity::r3NextScroll(const int scroll, const bool forward) const {
   const int page = std::max(rowStep(renderer), viewBottom(renderer) - viewTop() - rowStep(renderer));
-  return std::clamp(scroll + (forward ? page : -page), 0, maxScroll(renderer));
+  const int target = std::clamp(scroll + (forward ? page : -page), 0, maxScroll(renderer));
+  if (target == 0 || target == maxScroll(renderer)) return target;
+  // Stop on a row or group top so the first visible row is whole.
+  int best = 0;
+  for (int row = 0; row < kRowCount; row++) {
+    const int section = sectionOf(row);
+    const int stop =
+        (row == kSectionFirstRow[section] ? sectionTop(renderer, section) : rowTop(renderer, row)) - viewTop();
+    if (stop <= target) best = stop;
+  }
+  return std::clamp(best, 0, maxScroll(renderer));
 }
 
 void SettingsActivity::renderR3Root() {
@@ -341,78 +372,68 @@ void SettingsActivity::renderR3Root() {
   const int width = renderer.getScreenWidth();
   const int right = width - kMargin;
   OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawHeading(renderer, tr(STR_SETTINGS_TITLE), nullptr);
+  OrbitInkUi::drawHeader(renderer, tr(STR_SETTINGS_TITLE), false);
 
-  const int rule = OrbitInkTokens::r3(1) > 1 ? 2 : 1;
   r3RootScroll = std::clamp(r3RootScroll, 0, maxScroll(renderer));
   const int scroll = r3RootScroll;
-  // The section of the first row shown: its label stays at the top while it scrolls away.
-  int pinned = -1;
-  for (int row = 0; scroll > 0 && row < kRowCount; row++) {
-    if (rowVisible(renderer, row, scroll)) {
-      pinned = sectionOf(row);
-      break;
-    }
-  }
+  const int top = viewTop();
+  const int bottom = viewBottom(renderer);
   for (int section = 0; section < kSectionCount; section++) {
-    // The label in spaced capitals, then a rule from its end to the right margin.
-    int top = sectionTop(renderer, section) - scroll;
-    if (section == pinned && top < rowsTop(scroll))
-      top = viewTop();
-    else if (top < rowsTop(scroll) || top + r3(kSectionHeight) > viewBottom(renderer))
-      continue;
-    const int baseline = top + r3(26);
-    const char* label = I18N.get(kSectionTitle[section]);
-    const int labelWidth =
-        OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, Rect{kMargin, top, width - 2 * kMargin, r3(kSectionHeight)},
-                             baseline, label, r3(2), Align::Start, EpdFontFamily::REGULAR);
-    const int ruleX = std::min(right - r3(40), kMargin + labelWidth + r3(14));
-    renderer.fillRect(ruleX, baseline - r3(5), right - ruleX, rule);
+    // The group role (Inter Bold capitals, 10/14 pt) in its 34 px box, the rule at x 376
+    // on the label's middle line (beta4.json group0 / group0-rule).
+    const int labelTop = sectionTop(renderer, section) - scroll;
+    const int labelHeight = r3(refSectionTop(section) + kSectionHeight) - r3(refSectionTop(section));
+    // A label is drawn only with its first row, never alone at the foot of the list.
+    if (labelTop < top || !rowVisible(renderer, kSectionFirstRow[section], scroll)) continue;
+    const Rect box{kMargin, labelTop, r3Span(24, 340), labelHeight};
+    OrbitInkUi::drawCaps(renderer, UI_10_FONT_ID, box, labelTop + (labelHeight * 69 + 50) / 100,
+                         I18N.get(kSectionTitle[section]), 0, Align::Start, EpdFontFamily::BOLD);
+    const int ruleX = r3(376);
+    renderer.fillRect(ruleX, labelTop + r3(refSectionTop(section) + 17) - r3(refSectionTop(section)), right - ruleX,
+                      kRule);
   }
   const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
   for (int row = 0; row < kRowCount; row++) {
     if (!rowVisible(renderer, row, scroll)) continue;
     const Rect band = rowRect(renderer, row, scroll);
     const RowSpec& spec = rowSpec(row);
-    const bool focused = row == r3RootFocus && r3FocusVisible;
-    if (focused) renderer.fillRect(band.x - r3(6), band.y, band.width + 2 * r3(6), band.height);
-    const int middle = band.y + band.height / 2;
-    drawLucideIcon(renderer, *spec.icon, band.x + r3(4), middle - spec.icon->h / 2, !focused);
-    const int textX = band.x + r3(4) + spec.icon->w + r3(18);
-    const int baseline = middle + renderer.getFontAscenderSize(UI_12_FONT_ID) * 2 / 5;
+    const int ref = refRowTop(row);
+    const auto at = [&](const int y) { return band.y + r3(ref + y) - r3(ref); };
+    drawLucideIcon(renderer, *spec.icon, r3(36), at(23));
+    // The body role; its baseline at 69 % of the 72 px label box.
+    const int baseline = at(50);
     const char* value = rowValue(row);
-    int textRight = right - chevron.w - r3(12);
+    // Right-hand positions follow the viewport's right edge (a wide calibration narrows it).
+    const auto fromRight = [&](const int reference) { return width - (r3(552) - r3(reference)); };
+    int textRight = fromRight(458);
     if (value && value[0]) {
-      const int valueWidth = std::min(r3(200), renderer.getTextWidth(UI_10_FONT_ID, value));
-      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textRight - valueWidth, band.y, valueWidth, band.height},
-                           middle + renderer.getFontAscenderSize(UI_10_FONT_ID) * 2 / 5, value, Align::End,
-                           EpdFontFamily::REGULAR, !focused);
-      textRight -= valueWidth + r3(12);
+      const int valueWidth = std::min(r3(160), renderer.getTextWidth(SMALL_FONT_ID, value));
+      const int valueRight = fromRight(496) - r3(12);
+      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{valueRight - valueWidth, band.y, valueWidth, band.height},
+                           baseline, value, Align::End);
+      textRight = std::min(textRight, valueRight - valueWidth - r3(12));
     }
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, band.y, textRight - textX, band.height}, baseline,
-                         I18N.get(spec.title), Align::Start, EpdFontFamily::REGULAR, !focused);
-    drawLucideIcon(renderer, chevron, right - chevron.w, middle - chevron.h / 2, !focused);
-    // A thin rule between the rows of a section.
-    const int section = sectionOf(row);
-    if (row + 1 < kSectionFirstRow[section + 1] && !focused && !(row + 1 == r3RootFocus && r3FocusVisible)) {
-      renderer.fillRect(band.x, band.y + band.height - 1, band.width, 1);
-    }
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(76), band.y, textRight - r3(76), band.height}, baseline,
+                         I18N.get(spec.title));
+    drawLucideIcon(renderer, chevron, fromRight(496), at(26));
+    // Every row closes with the same 1 px black rule (no lighter or thicker divider).
+    renderer.fillRect(kMargin, band.y + band.height - kRule, width - 2 * kMargin, kRule);
+    if (row == r3RootFocus && r3FocusVisible) OrbitInkUi::drawFocus(renderer, band);
   }
-  // Where the visible rows sit in the whole list, as the Library's scroll bar: a thin track
-  // at the right edge and its thumb, only when the list scrolls.
+  // The scroll rail (responsive-layouts.md): 2 px at x 535, a black thumb proportional to
+  // the visible share, at least 24/30 px; only when the list scrolls.
   const int most = maxScroll(renderer);
   if (most > 0) {
-    const int trackTop = viewTop();
-    const int trackHeight = viewBottom(renderer) - trackTop;
+    const int trackHeight = bottom - top;
     const int content = trackHeight + most;
     const int thumb = std::max(r3(24), trackHeight * trackHeight / content);
-    const int thumbTop = trackTop + (trackHeight - thumb) * scroll / most;
+    const int thumbTop = top + (trackHeight - thumb) * scroll / most;
     // Inside the viewable area: a wide screen calibration hides a border at the edge.
     int insets[4]{};
     renderer.getOrientedViewableTRBL(&insets[0], &insets[1], &insets[2], &insets[3]);
-    const int x = width - insets[1] - r3(8);
-    renderer.fillRect(x + 1, trackTop, 1, trackHeight);
-    renderer.fillRect(x, thumbTop, r3(3), thumb);
+    const int railWidth = r3Span(535, 2);
+    const int x = std::min(r3(535), width - insets[1] - r3(8) - railWidth);
+    renderer.fillRect(x, thumbTop, railWidth, thumb);
   }
   // The main navigation is always there, also when Settings opened over another screen (the
   // quick menu, the reader): Back still returns to that screen.

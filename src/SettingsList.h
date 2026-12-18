@@ -858,7 +858,20 @@ inline void addSettingByName(std::vector<SettingInfo>& target, const std::vector
   }
 }
 
-inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: the OrbitInk Reading category (RFC-0001 settings hierarchy) is four
+// sub-pages: Text, Page, Dictionaries and Reading information; the touch lock lives in
+// Controls there.
+inline std::vector<SettingInfo> buildReaderSettingsParentList(const std::vector<SettingInfo>& allSettings,
+                                                              const bool r3Families = false) {
+  if (r3Families) {
+    std::vector<SettingInfo> rows;
+    rows.reserve(4);
+    rows.push_back(SettingInfo::Submenu(StrId::STR_SETTINGS_READING_TEXT, SettingAction::ReaderFontOptions));
+    rows.push_back(SettingInfo::Submenu(StrId::STR_SETTINGS_READING_PAGE, SettingAction::ReaderPageLayout));
+    rows.push_back(SettingInfo::Submenu(StrId::STR_SETTINGS_DICTIONARIES, SettingAction::ReaderDictionaries));
+    rows.push_back(SettingInfo::Submenu(StrId::STR_SETTINGS_READING_INFO, SettingAction::ReaderInformation));
+    return rows;
+  }
   std::vector<SettingInfo> readerSettings;
   readerSettings.reserve(11);
   readerSettings.push_back(SettingInfo::Submenu(StrId::STR_READER_FONT_OPTIONS, SettingAction::ReaderFontOptions));
@@ -882,14 +895,18 @@ inline std::vector<SettingInfo> buildBookReaderSettingsParentList(const std::vec
   return settings;
 }
 
-inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: the dictionary font moves to the Dictionaries sub-page.
+inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                            const bool r3Families = false) {
   std::vector<SettingInfo> settings;
   settings.reserve(16);
   addSettingByName(settings, allSettings, StrId::STR_FONT_FAMILY);
   addSettingByName(settings, allSettings, StrId::STR_FONT_SIZE);
   addSettingByName(settings, allSettings, StrId::STR_PUBLISHER_FONTS);
-  addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT);
-  addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT_SIZE);
+  if (!r3Families) {
+    addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT);
+    addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT_SIZE);
+  }
   addSettingByName(settings, allSettings, StrId::STR_LINE_SPACING);
   addSettingByName(settings, allSettings, StrId::STR_WORD_SPACING);
   addSettingByName(settings, allSettings, StrId::STR_CHARACTER_SPACING);
@@ -906,9 +923,11 @@ inline std::vector<SettingInfo> buildReaderFontSettingsList(const std::vector<Se
   return settings;
 }
 
-inline std::vector<SettingInfo> buildReaderPageLayoutSettingsList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: Page also takes the publisher style, images and indexing method.
+inline std::vector<SettingInfo> buildReaderPageLayoutSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                                  const bool r3Families = false) {
   std::vector<SettingInfo> settings;
-  settings.reserve(7);
+  settings.reserve(10);
   addSettingByName(settings, allSettings, StrId::STR_ORIENTATION);
   addSettingByName(settings, allSettings, StrId::STR_SCREEN_MARGIN);
   addSettingByName(settings, allSettings, StrId::STR_PARA_ALIGNMENT);
@@ -916,6 +935,30 @@ inline std::vector<SettingInfo> buildReaderPageLayoutSettingsList(const std::vec
   settings.push_back(SettingInfo::Action(StrId::STR_HYPHENATION_PACKS, SettingAction::ManageHyphenation));
   addSettingByName(settings, allSettings, StrId::STR_EXTRA_SPACING);
   addSettingByName(settings, allSettings, StrId::STR_FORCE_PARAGRAPH_INDENTS);
+  if (r3Families) {
+    addSettingByName(settings, allSettings, StrId::STR_EMBEDDED_STYLE);
+    addSettingByName(settings, allSettings, StrId::STR_IMAGES);
+    addSettingByName(settings, allSettings, StrId::STR_INDEXING_METHOD);
+  }
+  return settings;
+}
+
+// The OrbitInk Reading / Dictionaries sub-page.
+inline std::vector<SettingInfo> buildReaderDictionarySettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(3);
+  addSettingByName(settings, allSettings, StrId::STR_DICTIONARY);
+  addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT);
+  addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT_SIZE);
+  return settings;
+}
+
+// The OrbitInk Reading / Reading information sub-page (reader bars and indicators).
+inline std::vector<SettingInfo> buildReaderInformationSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(2);
+  settings.push_back(SettingInfo::Action(StrId::STR_STATUS_BARS, SettingAction::CustomiseStatusBar));
+  addSettingByName(settings, allSettings, StrId::STR_PUBLISHER_PAGE_NUMBERS);
   return settings;
 }
 
@@ -945,7 +988,9 @@ inline bool hasSideButtonChordSetting(const std::vector<SettingInfo>& allSetting
   return deviceSupportsSideButtonChord(gpio) && hasSettingByName(allSettings, StrId::STR_SIDE_BUTTON_CHORD);
 }
 
-inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: Controls also holds the touch lock (Reading elsewhere).
+inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vector<SettingInfo>& allSettings,
+                                                                const bool r3Families = false) {
   const bool hasTiltPageTurnSetting = hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN);
   const bool hasTiltPageTurnDirectionSetting = hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
   const bool hasTiltNextPageOnlySetting = hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
@@ -956,7 +1001,7 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   std::vector<SettingInfo> settings;
   settings.reserve(3 + SLIDE_SWITCH_SETTINGS_COUNT + (hasHomeKey ? 1u : 0u) + (hasTiltPageTurnSetting ? 1u : 0u) +
                    (hasTiltPageTurnDirectionSetting ? 1u : 0u) + (hasTiltNextPageOnlySetting ? 1u : 0u) +
-                   (hasTiltSensitivitySetting ? 1u : 0u) + (hasTapsGestures ? 1u : 0u));
+                   (hasTiltSensitivitySetting ? 1u : 0u) + (hasTapsGestures ? 1u : 0u) + (r3Families ? 1u : 0u));
   if (hasHomeKey) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_HOME_BUTTON, SettingAction::ControlsHomeButton));
   }
@@ -970,6 +1015,7 @@ inline std::vector<SettingInfo> buildControlsSettingsParentList(const std::vecto
   if (hasTiltPageTurnDirectionSetting) addSettingByName(settings, allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION);
   if (hasTiltSensitivitySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_SENSITIVITY);
   if (hasTiltNextPageOnlySetting) addSettingByName(settings, allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY);
+  if (r3Families) addSettingByName(settings, allSettings, StrId::STR_DISABLE_TOUCHSCREEN);
   return settings;
 }
 
@@ -1232,22 +1278,14 @@ inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::ve
   return settings;
 }
 
-// `r3Families`: the OrbitInk root has no System list, so Device also takes the Wi-Fi transmit
-// power (System > Advanced elsewhere).
-inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings,
-                                                              const bool r3Families = false) {
-  std::vector<SettingInfo> settings;
-  settings.reserve(13);
-  addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
-  addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
-  addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
+// Clock settings are offered whatever the clock source: this fork also shows a clock on
+// devices without an RTC, reading the system clock, so gating these on a clock chip would
+// leave that clock impossible to configure. Sync Now writes the RTC where there is one and
+// sets the system clock otherwise, useful there precisely because that clock drifts.
+inline void addLanguageTimeSettings(std::vector<SettingInfo>& settings, const std::vector<SettingInfo>& allSettings) {
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
-  settings.push_back(SettingInfo::Action(StrId::STR_FILENAME_FALLBACK_FONT, SettingAction::FilenameFallbackFont));
   settings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
-  // Offered whatever the clock source: this fork also shows a clock on devices without an
-  // RTC, reading the system clock, so gating these on a clock chip would leave that clock
-  // impossible to configure. Sync Now writes the RTC where there is one and sets the system
-  // clock otherwise — useful there precisely because that clock drifts.
+  settings.push_back(SettingInfo::Action(StrId::STR_FILENAME_FALLBACK_FONT, SettingAction::FilenameFallbackFont));
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_FORMAT);
   addSettingByName(settings, allSettings, StrId::STR_TIME_ZONE);
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_UTC_OFFSET);
@@ -1259,7 +1297,28 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
     // which only survives sleep while the power latch is kept engaged.
     addSettingByName(settings, allSettings, StrId::STR_KEEP_CLOCK_IN_SLEEP);
   }
+}
+
+// `r3Families`: the OrbitInk root has its own Language and time and Wi-Fi rows, so Device
+// keeps only the device itself (RFC-0001 settings hierarchy) and the Wi-Fi transmit power
+// (System > Advanced elsewhere) until the Wi-Fi screen carries it.
+inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                              const bool r3Families = false) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(13);
+  addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
+  addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
+  addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
+  if (!r3Families) addLanguageTimeSettings(settings, allSettings);
   if (r3Families) addSettingByKey(settings, allSettings, "wifiTransmitPower");
+  return settings;
+}
+
+// The OrbitInk System / Language and time category.
+inline std::vector<SettingInfo> buildSystemLanguageTimeSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  settings.reserve(10);
+  addLanguageTimeSettings(settings, allSettings);
   return settings;
 }
 

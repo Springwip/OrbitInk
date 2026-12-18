@@ -62,6 +62,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -291,6 +292,27 @@ fui::BitmapRef frontlightScheduleEndpointIcon(const SettingInfo& setting) {
   return {};
 }
 
+// The symbols of the OrbitInk Reading sub-pages (beta4.json settings-subpage).
+fui::BitmapRef r3SubmenuIcon(const SettingInfo& setting) {
+  static const fui::BitmapRef font = fui::bitmapFromIcon(ORBITINK_ICON(font));
+  static const fui::BitmapRef layout = fui::bitmapFromIcon(ORBITINK_ICON(layout));
+  static const fui::BitmapRef dictionary = fui::bitmapFromIcon(ORBITINK_ICON(dictionary));
+  static const fui::BitmapRef info = fui::bitmapFromIcon(ORBITINK_ICON(info));
+  if (setting.type != SettingType::SUBMENU) return {};
+  switch (setting.action) {
+    case SettingAction::ReaderFontOptions:
+      return font;
+    case SettingAction::ReaderPageLayout:
+      return layout;
+    case SettingAction::ReaderDictionaries:
+      return dictionary;
+    case SettingAction::ReaderInformation:
+      return info;
+    default:
+      return {};
+  }
+}
+
 bool isTwoFingerSwipeSetting(const uint8_t CrossPointSettings::* const valuePtr) {
   return valuePtr == &CrossPointSettings::twoFingerSwipeUp || valuePtr == &CrossPointSettings::twoFingerSwipeDown ||
          valuePtr == &CrossPointSettings::twoFingerSwipeLeft || valuePtr == &CrossPointSettings::twoFingerSwipeRight;
@@ -362,8 +384,10 @@ void SettingsActivity::rebuildSettingsLists() {
   hideDisplayStatusBarUnderOrbitInkChrome(displaySettings, OrbitInkUi::chromeApplies());
   displaySleepSettings = buildDisplaySleepSettingsList(allSettings);
   displayFrontlightSettings = buildDisplayFrontlightSettingsList(allSettings);
-  readerSettings = buildReaderSettingsParentList(allSettings);
-  readerFontSettings = buildReaderFontSettingsList(allSettings);
+  readerSettings = buildReaderSettingsParentList(allSettings, r3LayoutApplies());
+  readerFontSettings = buildReaderFontSettingsList(allSettings, r3LayoutApplies());
+  readerDictionarySettings = buildReaderDictionarySettingsList(allSettings);
+  readerInformationSettings = buildReaderInformationSettingsList(allSettings);
   if (needsFonts && sdFontSystem.isScalableFamily(SETTINGS.sdFontFamilyName)) {
     const auto fontSize =
         std::find_if(readerFontSettings.begin(), readerFontSettings.end(),
@@ -371,7 +395,7 @@ void SettingsActivity::rebuildSettingsLists() {
     const auto insertAt = fontSize == readerFontSettings.end() ? readerFontSettings.end() : std::next(fontSize);
     readerFontSettings.insert(insertAt, SettingInfo::Action(StrId::STR_TTF_RENDERING, SettingAction::TtfRendering));
   }
-  readerPageLayoutSettings = buildReaderPageLayoutSettingsList(allSettings);
+  readerPageLayoutSettings = buildReaderPageLayoutSettingsList(allSettings, r3LayoutApplies());
   readerScreenMarginSettings = buildReaderScreenMarginSettingsList(allSettings);
   systemSettings = buildSystemSettingsParentList(allSettings, r3LayoutApplies());
   systemDeviceSettings = buildSystemDeviceSettingsList(allSettings, r3LayoutApplies());
@@ -380,9 +404,10 @@ void SettingsActivity::rebuildSettingsLists() {
   systemFirmwareSettings = buildSystemFirmwareSettingsList(allSettings);
   systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings, r3LayoutApplies());
   systemServicesSettings = buildSystemServicesSettingsList();
+  systemLanguageTimeSettings = buildSystemLanguageTimeSettingsList(allSettings);
   systemReadingStatsSettings = buildSystemReadingStatsSettingsList(allSettings);
   systemGlobalStatsSettings = buildSystemGlobalStatsSettingsList(allSettings);
-  controlsSettings = buildControlsSettingsParentList(allSettings);
+  controlsSettings = buildControlsSettingsParentList(allSettings, r3LayoutApplies());
   controlsPowerSettings = buildControlsPowerSettingsList(allSettings);
   controlsHomeButtonSettings = buildControlsHomeButtonSettingsList(allSettings);
   controlsTapsGesturesSettings = buildControlsTapsGesturesSettingsList(allSettings);
@@ -443,6 +468,12 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::ScreenMargin:
           currentSettings = &readerScreenMarginSettings;
           break;
+        case SettingAction::ReaderDictionaries:
+          currentSettings = &readerDictionarySettings;
+          break;
+        case SettingAction::ReaderInformation:
+          currentSettings = &readerInformationSettings;
+          break;
         default:
           currentSettings = &readerSettings;
           break;
@@ -493,6 +524,9 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::SystemServices:
           currentSettings = &systemServicesSettings;
           break;
+        case SettingAction::SystemLanguageTime:
+          currentSettings = &systemLanguageTimeSettings;
+          break;
         case SettingAction::SystemFirmware:
           currentSettings = &systemFirmwareSettings;
           break;
@@ -526,7 +560,11 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
     case SettingAction::DisplayFrontlight:
       return StrId::STR_FRONTLIGHT;
     case SettingAction::ReaderFontOptions:
-      return StrId::STR_READER_FONT_OPTIONS;
+      return r3Layout ? StrId::STR_SETTINGS_READING_TEXT : StrId::STR_READER_FONT_OPTIONS;
+    case SettingAction::ReaderDictionaries:
+      return StrId::STR_SETTINGS_DICTIONARIES;
+    case SettingAction::ReaderInformation:
+      return StrId::STR_SETTINGS_READING_INFO;
     case SettingAction::ReaderPageLayout:
       return StrId::STR_READER_PAGE_LAYOUT;
     case SettingAction::ScreenMargin:
@@ -561,6 +599,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_ABOUT;
     case SettingAction::SystemServices:
       return StrId::STR_SETTINGS_ROOT_SERVICES;
+    case SettingAction::SystemLanguageTime:
+      return StrId::STR_SETTINGS_ROOT_LANGUAGE_TIME;
     default:
       return StrId::STR_NONE_OPT;
   }
@@ -1652,6 +1692,9 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::SystemDiagnostics:
       case SettingAction::SystemFilesCache:
       case SettingAction::SystemServices:
+      case SettingAction::SystemLanguageTime:
+      case SettingAction::ReaderDictionaries:
+      case SettingAction::ReaderInformation:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
       case SettingAction::DisplaySleepScreen:
@@ -1850,7 +1893,9 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
   // The landscape rail has no top rule to share: it starts below the underline,
   // so the list background cannot cut that underline short.
-  const int tabTop = std::max<int>(safe.y, header.y + header.height - (landscapeTouch ? 0 : 1));
+  // The OrbitInk sub-page starts its first row at 128 (beta4.json settings-subpage).
+  const int tabTop =
+      r3Layout ? OrbitInkTokens::r3(128) : std::max<int>(safe.y, header.y + header.height - (landscapeTouch ? 0 : 1));
   setUiContentMargin(
       screen, renderer,
       fui::Insets{static_cast<int16_t>(tabTop), 0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
@@ -1952,8 +1997,8 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     tabProps.tabStyles = tabStyles;
   }
   if (r3Layout) {
-    // R3 category view: the header names the category, there is no tab band.
-    screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
+    // R3 category view: the header names the category, there is no tab band (the content
+    // already starts at the first row, 128 in beta4.json settings-subpage).
   } else if (landscapeTouch) {
     // Landscape has width to spare but little vertical room. Keep categories
     // in a left rail so the settings list can use the full remaining height.
@@ -2014,7 +2059,8 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     item.enabled = !isSettingDisabled(settings[i]);
     const fui::BitmapRef directionIcon = swipeActionIcon(settings[i].nameId);
     const fui::BitmapRef endpointIcon = frontlightScheduleEndpointIcon(settings[i]);
-    const fui::BitmapRef itemIcon = directionIcon ? directionIcon : endpointIcon;
+    const fui::BitmapRef submenuIcon = r3Layout ? r3SubmenuIcon(settings[i]) : fui::BitmapRef{};
+    const fui::BitmapRef itemIcon = directionIcon ? directionIcon : (endpointIcon ? endpointIcon : submenuIcon);
     const char* sectionLabel =
         activeSubmenu == SettingAction::ControlsSideButtons
             ? (settings[i].nameId == StrId::STR_DIR_LEFT ? leftUpLabel.c_str() : rightDownLabel.c_str())

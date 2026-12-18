@@ -102,7 +102,7 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
     const int fullLabel = renderer.getTextWidth(SMALL_FONT_ID, figures[i].label);
     const int iconRoom = icons ? icon.w + gap : 0;
     const int labelWidth = std::min(room - iconRoom, fullLabel);
-    const int valueFont = OrbitInkUi::valueFont(renderer, TITLE_FONT_ID, figures[i].value, room);
+    const int valueFont = OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, figures[i].value, room);
     const int valueWidth = std::min(room, renderer.getTextWidth(valueFont, figures[i].value, EpdFontFamily::BOLD));
     // The icon, label and value line up on one left edge, the group centred in its column.
     const int group = std::max(iconRoom + labelWidth, valueWidth);

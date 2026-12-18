@@ -12,7 +12,7 @@ The current development version brings a new interface, a bilingual web portal, 
 
 I've also made room for future improvements by removing unused features and reducing the size of the firmware, without changing the partition layout.
 
-- **EEGO Reader A4:** `0.1.0-beta.2` is the published test build; the beta.4 interface is undergoing device testing separately.
+- **EEGO Reader A4:** `2.1.0-beta.3` is the published test build; the beta.4 interface is undergoing device testing separately.
 - **Metalio E-Ink 4 Plus:** experimental; physical testing still to come.
 
 The next beta is focused on choosing and resuming books: consistent menus, book details and synopsis, several current reads and a more useful BookOrbit catalogue. These are the approved beta.4 targets, not published features. The following beta is reserved for audit, optimisation and hardening. See the [project plan](docs/project/IMPLEMENTATION.md) and [changelog](CHANGELOG.md).
@@ -29,9 +29,9 @@ The next beta is focused on choosing and resuming books: consistent menus, book 
 
 Alpha, beta and release candidate builds come from `develop`. Once a version has passed physical testing and final validation, it moves to [`main`](https://github.com/Springwip/OrbitInk/tree/main) for a stable release.
 
-Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** or **Alpha** update channel. They may contain bugs. Back up your SD card first.
+Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** update channel. They may contain bugs. Back up your SD card first.
 
-The published beta.2 still has network features without server certificate verification; avoid using them on untrusted networks. The development changelog records the TLS verification changes for beta.3, which must be qualified before release. Do not flash the experimental Metalio firmware before hardware validation.
+Since beta.3, network connections verify the server certificate (see the [changelog](CHANGELOG.md)); beta.2 and earlier did not, so avoid them on untrusted networks. Do not flash the experimental Metalio firmware before hardware validation.
 
 ## Project notes
 

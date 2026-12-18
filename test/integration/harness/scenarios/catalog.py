@@ -126,7 +126,7 @@ THUMBNAIL_GET = re.compile(r"GET: \S+/catalog/books/(\d+)/thumbnail")
 DOWNLOAD_GET = re.compile(r"GET: \S+/catalog/files/(\d+)/download")
 # The root list's Recently added row, then the grid's first cover and its download
 # button (A4: three covers a line, the button in the cover's bottom right corner).
-TO_RECENT_GRID = [*TO_CATALOG, "11000:TAP:147,323"]
+TO_RECENT_GRID = [*TO_CATALOG, "11000:TAP:147,370"]  # Recently added (76 px rows)
 GRID_FIRST_COVER = (110, 230)
 GRID_FIRST_BUTTON = (160, 330)
 

@@ -137,40 +137,59 @@ void drawRule(const GfxRenderer& renderer, const int x, const int y, const int w
 }
 
 void drawCard(const GfxRenderer& renderer, const Rect& rect, const bool selected) {
-  // Focus (physical buttons) thickens the outline instead of inverting the card.
-  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, selected ? 2 * kFrame : kFrame, kCardRadius, true);
+  // One native pixel and the button radius (design system: the only rounded corners).
+  renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, kFrame, kButtonRadius, true);
+  if (selected) drawFocus(renderer, rect);
+}
+
+void drawFocus(const GfxRenderer& renderer, const Rect& rect, const bool onDark) {
+  // Focus (physical buttons): a 2 px outline inset 2 px, white on a filled control.
+  const int inset = kFocusInset;
+  if (rect.width <= 2 * (inset + kFocusStroke) || rect.height <= 2 * (inset + kFocusStroke)) return;
+  renderer.drawRect(rect.x + inset, rect.y + inset, rect.width - 2 * inset, rect.height - 2 * inset, kFocusStroke,
+                    !onDark);
 }
 
 void drawProgress(const GfxRenderer& renderer, const Rect& track, const int permille, const bool onDark) {
+  // A 1 px outline, white inside, filled from the left with the known share; never grey.
+  if (track.width <= 2 || track.height <= 2) return;
   const int clamped = std::clamp(permille, 0, 1000);
-  const int filled = (track.width * clamped + 500) / 1000;
-  const int radius = std::min(2, track.height / 2);
-  if (onDark) {
-    // R3: #626262 track and a white fill on the #202020 card; the track reads as a
-    // dark dithered band, the fill as solid white.
-    renderer.fillRoundedRect(track.x, track.y, track.width, track.height, radius, Color::DarkGray);
-    if (filled > 0) renderer.fillRoundedRect(track.x, track.y, filled, track.height, radius, Color::White);
-    return;
-  }
-  renderer.fillRoundedRect(track.x, track.y, track.width, track.height, radius, Color::LightGray);
-  if (filled > 0) renderer.fillRoundedRect(track.x, track.y, filled, track.height, radius, Color::Black);
+  const bool ink = !onDark;
+  renderer.fillRect(track.x, track.y, track.width, track.height, !ink);
+  renderer.drawRect(track.x, track.y, track.width, track.height, kFrame, ink);
+  const int inner = track.width - 2 * kFrame;
+  const int filled = (inner * clamped + 500) / 1000;
+  if (filled > 0) renderer.fillRect(track.x + kFrame, track.y + kFrame, filled, track.height - 2 * kFrame, ink);
 }
 
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, const bool primary,
-                const bool selected) {
+                const bool selected, const freeink::Icon* icon) {
+  // Primary: solid black, white label. Secondary: 1 px outline, black label. 5/6 px radius.
   if (primary) {
     renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kButtonRadius, Color::Black);
-    if (selected) {
-      renderer.drawRoundedRect(rect.x + 3, rect.y + 3, rect.width - 6, rect.height - 6, 2, kButtonRadius, false);
-    }
   } else {
-    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, selected ? 2 * kFrame : kFrame, kButtonRadius,
-                             true);
+    renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, kFrame, kButtonRadius, true);
   }
-  const Rect box{rect.x + r3(8), rect.y, rect.width - 2 * r3(8), rect.height};
-  drawText(renderer, UI_12_FONT_ID, box,
-           rect.y + (rect.height + renderer.getFontAscenderSize(UI_12_FONT_ID) * 7 / 10) / 2, label, Align::Center,
-           EpdFontFamily::BOLD, !primary);
+  if (selected) drawFocus(renderer, rect, primary);
+  // The button role: Inter Bold 10/14 pt. The icon and the label are centred as one group.
+  const int font = UI_10_FONT_ID;
+  const int inner = r3(8);
+  const int gap = r3(8);
+  const bool hasLabel = label && label[0];
+  const int iconWidth = icon ? icon->w : 0;
+  const int labelRoom = rect.width - 2 * inner - (icon && hasLabel ? iconWidth + gap : iconWidth);
+  int labelWidth = hasLabel ? std::min(labelRoom, renderer.getTextWidth(font, label, EpdFontFamily::BOLD)) : 0;
+  if (labelWidth < 0) labelWidth = 0;
+  const int group = iconWidth + (icon && hasLabel ? gap : 0) + labelWidth;
+  int x = rect.x + (rect.width - group) / 2;
+  if (icon) {
+    drawLucideIcon(renderer, *icon, x, rect.y + (rect.height - icon->h) / 2, !primary);
+    x += iconWidth + (hasLabel ? gap : 0);
+  }
+  if (hasLabel) {
+    drawTextInBox(renderer, font, Rect{x, rect.y, labelWidth, rect.height}, label, Align::Start, EpdFontFamily::BOLD,
+                  !primary);
+  }
 }
 
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect) {
@@ -262,16 +281,18 @@ void drawStatusBand(const GfxRenderer& renderer) {
   const int rightX = screenWidth - std::max<int>(kMargin, std::max<int>(insets.edges[1], corners[1]) + r3(6));
   const int centre = kStatusRuleY / 2;
   const int textFont = SMALL_FONT_ID;
-  const int baseline = centre + (renderer.getFontAscenderSize(textFont) * 2) / 5;
-  const int textTop = centre - kStatusTextHeight / 2;
+  // beta4.json status: text boxes (y 6, 32 high) with the baseline at 28; battery 26/32 px
+  // at y 10; Wi-Fi 20/25 px at y 12.
+  const int baseline = r3(28);
+  const int textTop = kStatusTextTop;
 #ifdef SIMULATOR
   BaseTheme::noteDisplayStatusBarOriginY(textTop);
 #endif
   char text[16];
   if (halClock.canDisplayTime() &&
       halClock.formatCurrentTime(text, sizeof(text), SETTINGS.clockUtcOffsetQ, SETTINGS.clockFormat == 1)) {
-    drawText(renderer, textFont, Rect{leftX, textTop, r3Span(24, 130), kStatusTextHeight}, baseline, text, Align::Start,
-             EpdFontFamily::BOLD);
+    drawText(renderer, textFont, Rect{leftX, textTop, r3Span(24, 150), kStatusTextHeight}, baseline, text,
+             Align::Start);
   }
   // Unknown (a silent gauge) draws as a dash, never 0 %.
   const bool batteryKnown = powerManager.batteryPercentageKnown();
@@ -282,22 +303,21 @@ void drawStatusBand(const GfxRenderer& renderer) {
     snprintf(text, sizeof(text), "-");
   }
   // From the right margin: the battery, a small gap, the percentage, then the marks.
-  const int batteryLeft = rightX - kSmallIcon;
-  drawBattery(renderer, batteryLeft, centre - kSmallIcon / 2, kSmallIcon, percent);
-  const int gap = r3(6);
-  const int percentWidth = renderer.getTextWidth(textFont, text, EpdFontFamily::BOLD);
+  const int batteryLeft = rightX - kIcon;
+  drawBattery(renderer, batteryLeft, r3(10), kIcon, percent);
+  const int gap = r3(8);
+  const int percentWidth = renderer.getTextWidth(textFont, text);
   const int percentLeft = batteryLeft - gap - percentWidth;
-  drawText(renderer, textFont, Rect{percentLeft, textTop, percentWidth, kStatusTextHeight}, baseline, text, Align::End,
-           EpdFontFamily::BOLD);
+  drawText(renderer, textFont, Rect{percentLeft, textTop, percentWidth, kStatusTextHeight}, baseline, text, Align::End);
   int markRight = percentLeft - gap;
 #if CROSSINK_DEVICE_METALIO_EINK4PLUS
   markRight -= kSmallIcon;
   drawLucideIcon(renderer, hasActiveStationWifiConnection() ? ORBITINK_SMALL_ICON(wifi) : ORBITINK_SMALL_ICON(wifi_off),
-                 markRight, centre - kSmallIcon / 2);
+                 markRight, r3(12));
   markRight -= gap;
 #endif
   if (gpio.isUsbConnected()) {
-    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), markRight - kSmallIcon, centre - kSmallIcon / 2);
+    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), markRight - kSmallIcon, r3(12));
   }
   drawRule(renderer, kMargin, kStatusRuleY, screenWidth - 2 * kMargin);
 }
@@ -306,40 +326,88 @@ Rect headingActionRect(const GfxRenderer& renderer) {
   return Rect{renderer.getScreenWidth() - r3(552) + kHeaderActionX, kHeaderActionY, kAction, kAction};
 }
 
-void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle, const freeink::Icon* action) {
-  const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const int titleWidth = action ? r3Span(24, 416) : width;
-  // The heading's serif (beta.4 concept): Latin only like the display font, which it falls
-  // back to (and then UI_12 bold) for a title with any other character.
-  const int font =
-      display_charset::fits(title) ? SERIF_FONT_ID : valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
-  drawText(renderer, font, Rect{kMargin, kTitleTop, titleWidth, kTitleHeight}, r3(91), title, Align::Start,
+Rect headingSecondActionRect(const GfxRenderer& renderer) {
+  const Rect first = headingActionRect(renderer);
+  return Rect{first.x - kAction, first.y, kAction, kAction};
+}
+
+Rect headingBackRect() { return Rect{kMargin, kHeaderActionY, kAction, kAction}; }
+
+int headingFont(const GfxRenderer& renderer, const char* title, const int width) {
+  // The heading role is ChareInk7 Bold, Latin only: a title with any other character falls
+  // back to the display role, then to UI_12 bold (international book and series names).
+  if (display_charset::fits(title)) return SERIF_FONT_ID;
+  return valueFont(renderer, DISPLAY_FONT_ID, title, width);
+}
+
+void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,
+                const freeink::Icon* secondAction) {
+  // beta4.json header: title box y 52, 56 high, baseline 91; back arrow (49, 67) in a 76 x 76
+  // box from (24, 44), the title then from x 104; actions in 76 x 76 boxes from the right
+  // margin, their 26/32 px icons centred (477 and 401 on the A4).
+  const int screenWidth = renderer.getScreenWidth();
+  const int left = back ? kTitleAfterBackX : kMargin;
+  int right = screenWidth - kMargin;
+  if (action) right = headingActionRect(renderer).x;
+  if (action && secondAction) right = headingSecondActionRect(renderer).x;
+  const int width = right - left;
+  const int font = headingFont(renderer, title, width);
+  drawText(renderer, font, Rect{left, kTitleTop, width, kTitleHeight}, kTitleBaseline, title, Align::Start,
            font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
-  if (subtitle && subtitle[0]) {
-    drawText(renderer, UI_10_FONT_ID, Rect{kMargin, kSubtitleTop, width, kSubtitleHeight}, r3(124), subtitle);
+  if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
+  if (action) {
+    const Rect box = headingActionRect(renderer);
+    drawLucideIcon(renderer, *action, box.x + (box.width - action->w) / 2, kHeaderIconY);
   }
-  if (action) drawLucideIcon(renderer, *action, renderer.getScreenWidth() - r3(552) + r3(477), r3(74));
+  if (action && secondAction) {
+    const Rect box = headingSecondActionRect(renderer);
+    drawLucideIcon(renderer, *secondAction, box.x + (box.width - secondAction->w) / 2, kHeaderIconY);
+  }
+}
+
+void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle, const freeink::Icon* action) {
+  drawHeader(renderer, title, false, action);
+  // A subtitle is not part of the beta.4 header (one heading, no redundant subtitle); kept
+  // for the inherited screens that still pass one, in the small role under the title.
+  if (subtitle && subtitle[0]) {
+    drawText(renderer, SMALL_FONT_ID,
+             Rect{kMargin, kSubtitleTop, renderer.getScreenWidth() - 2 * kMargin, kSubtitleHeight},
+             kSubtitleTop + (kSubtitleHeight * 69 + 50) / 100, subtitle);
+  }
+}
+
+Rect emptyStateButtonRect(const GfxRenderer& renderer, const int top) {
+  return Rect{kMargin, top + r3(428) - r3(230), renderer.getScreenWidth() - 2 * kMargin, r3Span(428, 64)};
 }
 
 Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::Icon& icon, const char* heading,
-                    const char* explanation, const char* action) {
-  // R3 01-home-empty, from the illustration's top (168): heading box +62, its baseline
-  // +92; explanation +112 (baseline +151, second line +30); action 400 x 76 at +190.
+                    const char* explanation, const char* action, const char* secondary, Rect* secondaryRect) {
+  // beta4.json `empty`, from the 48/60 px symbol's top (230 on the A4): title (24, 296,
+  // 504 x 40) baseline 324 in the book-title role; explanation (40, 343, 472 x 66) in the
+  // body role, two lines at most, baseline 365, step 30; primary (24, 428, 504 x 64);
+  // secondary (24, 504, 504 x 58). An absent action closes its gap.
   const int screenWidth = renderer.getScreenWidth();
-  const int ref = r3(168);
+  const int ref = r3(230);
   const auto at = [top, ref](const int reference) { return top + r3(reference) - ref; };
   drawLucideIcon(renderer, icon, (screenWidth - icon.w) / 2, top);
-  drawText(renderer, TITLE_FONT_ID, Rect{r3(32), at(230), screenWidth - 2 * r3(32), r3Span(230, 44)}, at(260), heading,
-           Align::Center);
-  // One line sits in the middle of its 65-high box (baseline 319), two fill it (304, 334).
-  const Rect box{r3(36), at(280), screenWidth - 2 * r3(36), r3Span(280, 65)};
-  const bool oneLine = !explanation || renderer.getTextWidth(UI_10_FONT_ID, explanation) <= box.width;
-  drawWrapped(renderer, UI_10_FONT_ID, box, oneLine ? at(319) : at(304), r3(30), explanation, 2, Align::Center);
+  const int titleWidth = screenWidth - 2 * kMargin;
+  const int titleFont = display_charset::fits(heading) ? TITLE_FONT_ID : UI_12_FONT_ID;
+  drawText(renderer, titleFont, Rect{kMargin, at(296), titleWidth, r3Span(296, 40)}, at(324), heading, Align::Center,
+           EpdFontFamily::BOLD);
+  const Rect box{r3(40), at(343), screenWidth - 2 * r3(40), r3Span(343, 66)};
+  drawWrapped(renderer, UI_12_FONT_ID, box, at(365), r3(30), explanation, 2, Align::Center);
+  if (secondaryRect) *secondaryRect = Rect{0, 0, 0, 0};
   if (!action || !action[0]) return Rect{0, 0, 0, 0};
-  const Rect button{r3(76), at(358), screenWidth - 2 * r3(76), kAction};
+  const Rect button = emptyStateButtonRect(renderer, top);
   drawButton(renderer, button, action, true);
+  if (secondary && secondary[0]) {
+    const Rect second{kMargin, at(504), screenWidth - 2 * kMargin, r3Span(504, 58)};
+    drawButton(renderer, second, secondary, false);
+    if (secondaryRect) *secondaryRect = second;
+  }
   return button;
 }
+
 void drawBrandScreen(const GfxRenderer& renderer, const char* state, const char* detail) {
   // R3 13-system. The Metalio does not scale the A4 rows: it centres the block in its taller
   // screen, so each device has its own rows (box top, height, baseline).

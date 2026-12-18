@@ -1,5 +1,6 @@
 #pragma once
 #include "CrossPointSettings.h"
+#include "components/OrbitInkUi.h"
 #include "fontIds.h"
 
 // Maps the uiScale setting to the FreeInkUI font slots. Small and body use the
@@ -29,5 +30,7 @@ inline UIScaleSpec uiScaleSpec() {
       break;
   }
   spec.smallFontId = spec.bodyFontId;
+  // The OrbitInk chrome puts values and metadata in the small role (design system).
+  if (OrbitInkUi::chromeApplies()) spec.smallFontId = SMALL_FONT_ID;
   return spec;
 }

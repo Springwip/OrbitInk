@@ -45,9 +45,22 @@ Work in progress on `develop`.
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;
   the search button stays in the header.
-- Settings: thirteen entries in three families (Reading experience, Connections, System).
-  Services & plugins groups KOReader sync, OPDS servers and plugins; Device gains the Wi-Fi
-  transmit power and Storage the settings backups. No setting was removed.
+- Settings: fourteen categories in three groups (Reading experience, Connections, System),
+  laid out as in the interface reference. Reading opens Text, Page, Dictionaries and Reading
+  information; Transfers gathers the web portal, Calibre, hotspot, USB, OPDS and nearby
+  transfers; Language and time holds the language, keyboards, fallback font and clock;
+  Services and extensions groups KOReader sync, OPDS servers and plugins; Device keeps the
+  Wi-Fi transmit power for now and Storage the settings backups. The touch lock moved to
+  Controls. No setting was removed.
+- One look on every screen: 1 px rules and frames, a 2 px outline for the focus instead of
+  an inverted band, the same header (title, back arrow, action) and the same empty and
+  error page everywhere. Book titles use ChareInk7.
+- BookOrbit catalog: the connection to the server stays open 20 s after the last request
+  (was 3 s), so moving between catalog screens no longer pays a new secure handshake each
+  time.
+- A stats upload started without a sync server account says to set one up, without
+  recording a stopped sync in the history or an error in the log.
+- Cancelling the Library index is logged as a cancellation, not as an error.
 - Interface text is sharper and lighter on both readers: the built-in UI fonts are now hinted
   to the pixel grid, with a finer black-and-white cutoff, and the small text of the EEGO A4
   uses Inter Medium. Every icon is fitted to the pixel grid of each size, so strokes have the

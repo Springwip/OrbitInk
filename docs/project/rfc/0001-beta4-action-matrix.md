@@ -1,6 +1,6 @@
 # RFC-0001 appendix: beta.4 screen → action → destination → return matrix
 
-Deliverable of B4-01 ([implementation plan](../IMPLEMENTATION.md)) for [RFC-0001](0001-beta4-interface.md); requirement P-07 ([design](../DESIGN.md)). Recorded against the beta.4 candidate built on `develop` b0c97c1. Simulator inspection, not a physical qualification.
+Deliverable of B4-01 ([implementation plan](../IMPLEMENTATION.md)) for [RFC-0001](0001-beta4-interface.md); requirement P-07 ([design](../DESIGN.md)). Recorded against the beta.4 candidate reconciled on `develop` abd3615. Simulator inspection, not a physical qualification.
 
 Input: touch (A4, Metalio) and buttons (focus). "Nav" is the Home / Books / BookOrbit / Settings bar, present on the four destinations and on series detail.
 
@@ -35,10 +35,12 @@ Input: touch (A4, Metalio) and buttons (focus). "Nav" is the Home / Books / Book
 | Reader | Menu: Notes | Notes list (empty state when none) | Back → reader |
 | Reader | Menu: Exit | Home | — |
 | Reader | Menu: "…" | Former tabs (every other action) | Back → menu |
-| Settings | Reading, Display, Navigation | Category | Back → Settings (scroll position kept) |
-| Settings | Reading statistics, Services and extensions, Device, Storage, Diagnostics | Submenu | Back → Settings |
-| Settings | Wi-Fi, Language | Wi-Fi screen, language choice | Back → Settings |
+| Settings | Reading | Text, Page, Dictionaries, Reading information | Back → Reading → Settings (scroll position kept) |
+| Settings | Display, Controls | Category | Back → Settings (scroll position kept) |
+| Settings | Reading statistics, Services and extensions, Language and time, Device, Storage, Diagnostics | Sub-page | Back → Settings |
+| Settings | Wi-Fi | Wi-Fi screen | Back → Settings |
 | Settings | BookOrbit | BookOrbit settings | Back → Settings |
+| Settings | Transfers | Transfer hub (portal, Calibre, hotspot, USB, OPDS, nearby, sync server) | Back → Home (open gap: should return to Settings) |
 | Settings | Update, About | Updates page, About list | Back → Settings |
 | Statistics | Week / Month / Year | Same screen, chosen period | Back → originating screen |
 | Sleep (Agenda, when chosen) | Wake | Screen shown before sleep | — |

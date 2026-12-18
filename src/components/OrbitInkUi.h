@@ -39,15 +39,20 @@ int drawArrowLink(const GfxRenderer& renderer, int fontId, const Rect& box, int 
 int arrowLinkWidth(const GfxRenderer& renderer, int fontId, const char* text,
                    EpdFontFamily::Style style = EpdFontFamily::REGULAR);
 
-// A 2 px divider (R3's #B8B8B8, in black).
+// A separator: one native pixel, solid black (design system), the same on every screen.
 void drawRule(const GfxRenderer& renderer, int x, int y, int width);
-// An outlined card: 2 px, 8 px radius, no fill.
+// An outlined box: 1 px, the button radius, no fill; focus adds the 2 px inset outline.
 void drawCard(const GfxRenderer& renderer, const Rect& rect, bool selected = false);
-// A progress track, 7 reference px tall: on a light surface a dithered track with a black
-// fill; on the dark resume card a dark grey track with a white fill.
+// The focus mark (physical buttons): a 2 px outline inset 2 px in `rect`, white on a filled
+// control (`onDark`). Distinct from selection (filled) and from the active destination.
+void drawFocus(const GfxRenderer& renderer, const Rect& rect, bool onDark = false);
+// A progress track: 1 px black outline, white inside, black fill for the known share
+// (inverted with `onDark`). Never grey; omit it when the progress is unknown.
 void drawProgress(const GfxRenderer& renderer, const Rect& track, int permille, bool onDark = false);
-// Primary (filled ink) or secondary (outlined) button, 5 px radius, label centred.
-void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false);
+// Primary (solid black, white label) or secondary (1 px outline) button, 5/6 px radius, in
+// the button role; an optional icon is centred with the label as one group.
+void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false,
+                const freeink::Icon* icon = nullptr);
 // The outline of an action this reader or this book cannot take (R3 "disable"): dotted, so it
 // reads as unavailable without a grey. The caller draws the label or icon inside.
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
@@ -75,16 +80,28 @@ int valueFont(const GfxRenderer& renderer, int preferred, const char* text, int 
 // R3 durations: "45 min", "5 h 28", "3 h", "0 h".
 void formatDuration(uint32_t minutes, char* out, size_t size);
 
-// The screen heading under the status band: the title (40 px Inter Bold) from y 52, the
-// subtitle from y 106, and an optional 26 px action icon in the 76 x 76 box at (452, 48).
+// The screen header (beta4.json): the heading role (ChareInk7 Bold 19/24 pt) in the box at
+// y 52, 56 high; an optional back arrow at the left (its 76 x 76 box from (24, 44), the
+// title then from x 104) and up to two actions at the right in 76 x 76 boxes.
+void drawHeader(const GfxRenderer& renderer, const char* title, bool back, const freeink::Icon* action = nullptr,
+                const freeink::Icon* secondAction = nullptr);
+// The font the heading is set in for `title`: the serif when it carries every character.
+int headingFont(const GfxRenderer& renderer, const char* title, int width);
+// The header without a back arrow; a subtitle (inherited screens only) in the small role.
 void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle,
                  const freeink::Icon* action = nullptr);
-Rect headingActionRect(const GfxRenderer& renderer);
+Rect headingActionRect(const GfxRenderer& renderer);        // rightmost action box
+Rect headingSecondActionRect(const GfxRenderer& renderer);  // the action box left of it
+Rect headingBackRect();
 
-// An empty or error state: illustration, heading, explanation and an optional primary action.
-// Returns the action's rectangle (empty when there is none).
+// Where drawEmptyState() puts its primary button for a symbol at `top` (for hit tests).
+Rect emptyStateButtonRect(const GfxRenderer& renderer, int top);
+// The common empty / offline / error template (beta4.json `empty`): symbol, title, at most
+// two lines of explanation, a primary action and an optional secondary one. Returns the
+// primary action's rectangle (empty when there is none); `secondaryRect` gets the other.
 Rect drawEmptyState(const GfxRenderer& renderer, int top, const freeink::Icon& icon, const char* heading,
-                    const char* explanation, const char* action);
+                    const char* explanation, const char* action, const char* secondary = nullptr,
+                    Rect* secondaryRect = nullptr);
 
 // The R3 brand screen (13-system): the official mark in its 184 px square (228 on the
 // Metalio), the ORBITINK wordmark, the tagline and, when given, the boot state near the

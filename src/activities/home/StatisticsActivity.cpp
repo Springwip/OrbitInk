@@ -25,8 +25,8 @@ using OrbitInkUi::Align;
 
 // "My reading", A4 reference units (the Metalio scales them with r3() and keeps the
 // extra height at the bottom, where the annual goal goes).
-constexpr int kTitleBaseline = 142;  // the serif title, under the back arrow (62)
-constexpr int kPeriodTop = 160;      // period menu row (160-212), rules above and below
+constexpr int kStatsTitleBaseline = 142;  // the serif title, under the back arrow (62)
+constexpr int kPeriodTop = 160;           // period menu row (160-212), rules above and below
 constexpr int kPeriodBottom = 212;
 constexpr int kTotalBaseline = 280;  // the period's time in large figures, its label at 306
 constexpr int kAxisY = 432;          // chart axis, three grid lines 28 apart above it
@@ -234,8 +234,8 @@ void StatisticsActivity::render(RenderLock&&) {
   drawLucideIcon(renderer, ORBITINK_ICON(back), kMargin, r3(62));
   const char* title = tr(STR_STATS_MY_READING);
   const int titleFont = display_charset::fits(title) ? SERIF_FONT_ID : DISPLAY_FONT_ID;
-  OrbitInkUi::drawText(renderer, titleFont, Rect{kMargin, r3(96), width, r3Span(96, 56)}, r3(kTitleBaseline), title,
-                       Align::Start, titleFont == SERIF_FONT_ID ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
+  OrbitInkUi::drawText(renderer, titleFont, Rect{kMargin, r3(96), width, r3Span(96, 56)}, r3(kStatsTitleBaseline),
+                       title, Align::Start, titleFont == SERIF_FONT_ID ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
   // The period selector (the maintainer's arbitration 4): one segmented bar, Week / Month / Year,
   // the active period in ink, as the Library tabs.
   {

@@ -115,7 +115,7 @@ void drawGoalCard(const BookOrbitHomePageContext& context, const Rect& card) {
   }
   const int percentLeft = right - r3Span(441, 73);
   const int countWidth = (percent[0] ? percentLeft - r3(8) : right) - dx(36);
-  OrbitInkUi::drawText(renderer, OrbitInkUi::valueFont(renderer, TITLE_FONT_ID, count, countWidth),
+  OrbitInkUi::drawText(renderer, OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, count, countWidth),
                        Rect{dx(36), dy(548), countWidth, r3Span(548, 31)}, dy(571), count, Align::Start,
                        EpdFontFamily::BOLD);
   if (!hasGoal) return;
