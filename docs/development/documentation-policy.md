@@ -30,7 +30,7 @@ candidate is merged, so at that point it must describe exactly what the release 
 | --- | --- |
 | `README.md` | The role of the two branches and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
 | `tools/metalio-probe/README.md` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
-| `docs/interface-concept/` | The R3 design reference and its approved later deltas: design only, no implementation claim. |
+| `docs/interface-concept/` | The current interface contract and retained technical screen references: design only, no implementation claim. |
 | A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
 
 ## When to update
@@ -87,4 +87,4 @@ documents linked from it.
 
 ## Consolidation
 
-Keep project-level contracts, work plans and decision registers under `docs/project/`. Keep subsystem, hardware and active interface specifications in their existing sections. Retire superseded documents and obsolete captures from the working tree only after checking references and preserving a pinned link to their source revision in the project handbook. Do not discard unresolved findings, active design assets or user instructions during cleanup. Do not create another roadmap when the implementation plan can be updated.
+Keep project-level contracts, work plans and decision registers under `docs/project/`. Keep subsystem, hardware and active interface specifications in their existing sections. Retire superseded documents and obsolete captures from the working tree only after checking references and preserving a pinned link to their source revision in the project handbook. Do not discard unresolved findings, active design assets or user instructions during cleanup. Do not create another roadmap when the implementation plan can be updated. Keep one canonical vector per icon under `assets/orbitink-icons/`; generate target-size firmware masks with the existing generator. Do not commit per-size copies of the same vector or reintroduce archived superseded mockups.

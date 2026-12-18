@@ -1,6 +1,6 @@
 # OrbitInk icons
 
-These are the monochrome R3 icons from the [design reference](../../docs/interface-concept/icons/README.md). The firmware uses one-bit bitmaps rather than rendering SVGs on the reader.
+These are the canonical monochrome icon sources for OrbitInk. The [design index and gallery](../../docs/interface-concept/icons/README.md) refer here; the firmware source and design geometry are not maintained in separate per-size SVG copies. The firmware uses one-bit bitmaps rather than rendering SVGs on the reader.
 
 Run `scripts/generate_all_icons.sh` to regenerate the icon headers. Each icon is fitted to the pixel grid of every size before it is rasterised (see [UI font and icon rendering](../../docs/development/ui-font-rendering.md)). The manifests in `src/components/icons/` select the sizes used by each device:
 
