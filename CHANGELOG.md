@@ -33,8 +33,11 @@ Work in progress on `develop`.
   sync listed as being read elsewhere, filtered by All or On reader. A book on the card
   resumes in one tap; one only on the server opens its catalog page to download it; a row
   opens the book's sheet. Works offline, and says how old the BookOrbit list is.
-- **Book sheet**: choosing a book in the Library opens its sheet first (cover, author,
-  series and volume, progress, summary from the EPUB, reading figures, the rest of the series).
+- **Book details**: choosing a book in the Library, Home or In progress opens its details
+  first, as in the interface reference: cover, author, title, the series link (which opens
+  the series in the Library), progress and one action (Start, Resume or Read again), then
+  four lines of synopsis with "Read full synopsis" when it is longer, the book's reading
+  figures and the next volume further down. "…" in the Library opens the book's actions.
 - **My reading**: reading time per week, month or year, picked directly from a segmented
   bar, with the all-time totals of this reader.
 - **BookOrbit page** (BookOrbit tab): account and Sync, recent additions on the server that

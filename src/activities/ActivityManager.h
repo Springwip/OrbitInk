@@ -178,6 +178,9 @@ class ActivityManager {
   void markReleaseNotesShown() { releaseNotesShown = true; }
   void goToFileBrowser(std::string path = {});
   void goToLibrary();
+  // The Library opened on one series' screen (a book detail's series link); the series tab
+  // when the series is not on the current one.
+  void goToLibrarySeries(std::string series);
   // The navigation bar's Library tab: the Library, or the file browser when Swap
   // Library/Files is on.
   void goToLibraryTab();

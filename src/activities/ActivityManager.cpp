@@ -1150,6 +1150,16 @@ void ActivityManager::goToLibrary() {
   replaceActivity(std::move(library));
 }
 
+void ActivityManager::goToLibrarySeries(std::string series) {
+  auto library = makeUniqueNoThrow<LibraryActivity>(renderer, mappedInput);
+  if (!library) {
+    LOG_ERR("ACT", "Cannot allocate Library activity");
+    return;
+  }
+  library->showSeriesOnEnter(std::move(series));
+  replaceActivity(std::move(library));
+}
+
 void ActivityManager::goToLibraryTab() {
   if (SETTINGS.isLibraryFileBrowserSwapped()) {
     goToFileBrowser();

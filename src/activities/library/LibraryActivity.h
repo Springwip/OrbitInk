@@ -24,6 +24,8 @@
 class LibraryActivity final : public Activity {
  public:
   LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  // Opens this series' screen once the Library is loaded (a book detail's series link).
+  void showSeriesOnEnter(std::string series) { pendingSeries = std::move(series); }
   void onEnter() override;
   void onExit() override;
   void loop() override;
@@ -102,6 +104,7 @@ class LibraryActivity final : public Activity {
   bool groupFailed = false;
   // The open series: its run of rows, title and author; Back returns to the tab.
   bool seriesOpen = false;
+  std::string pendingSeries;  // showSeriesOnEnter()
   uint16_t seriesFirst = 0;
   uint16_t seriesLength = 0;
   std::string seriesTitle;
@@ -202,7 +205,8 @@ class LibraryActivity final : public Activity {
   bool isFinishedRow(int row);
   // Grouped tabs (R3 only).
   bool grouped() const;
-  void setView(View next);
+  void setView(View next, bool remember = true);
+  bool openSeriesNamed(const std::string& name);
   void buildEntries();
   // The row in the filtered index order that a visible row shows (its first volume for a
   // stack); -1 when out of range.

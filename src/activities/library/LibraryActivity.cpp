@@ -237,6 +237,10 @@ void LibraryActivity::onEnter() {
       gridPageStart = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
       loadGridProgress();
     }
+    if (!pendingSeries.empty()) {
+      openSeriesNamed(pendingSeries);
+      pendingSeries.clear();
+    }
     ignoreConfirmRelease = mappedInput.isPressed(MappedInputManager::Button::Confirm);
     requestUpdate();
   }
@@ -768,7 +772,7 @@ int LibraryActivity::finishedInStack(const int row) {
   return finished;
 }
 
-void LibraryActivity::setView(const View next) {
+void LibraryActivity::setView(const View next, const bool remember) {
   if (!r3Layout || (next == view && !seriesOpen)) return;
   seriesOpen = false;
   if (view == View::Books) {
@@ -776,8 +780,10 @@ void LibraryActivity::setView(const View next) {
     booksDescending = descending;
   }
   view = next;
-  SETTINGS.libraryView = static_cast<uint8_t>(next);
-  if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library tab");
+  if (remember) {
+    SETTINGS.libraryView = static_cast<uint8_t>(next);
+    if (!SETTINGS.saveToFile()) LOG_ERR("LIB", "Cannot save the Library tab");
+  }
   if (grouped()) {
     sort = Sort::Series;
     descending = false;
@@ -908,6 +914,29 @@ void LibraryActivity::openSeries(const int row) {
   seriesOpen = true;
   resetViewport();
   requestUpdate();
+}
+
+// A series named by a book detail: its stack on the current grouped tab, or on the Series
+// tab (shown for this visit, not remembered) when the Books tab is open. False when the
+// series has no stack here (one volume, or hidden by the status filter).
+bool LibraryActivity::openSeriesNamed(const std::string& name) {
+  if (!r3Layout || name.empty()) return false;
+  if (!grouped()) setView(View::Series, false);
+  std::string wanted;
+  std::string series;
+  std::string folded;
+  library::foldInto(name, wanted);
+  for (int row = 0; row < rowCount(); ++row) {
+    if (!isStack(row)) continue;
+    if (!readSeriesName(entryFirst[row], series)) break;
+    library::foldInto(series, folded);
+    if (!folded.empty() && folded == wanted) {
+      openSeries(row);
+      return true;
+    }
+  }
+  LOG_INF("LIB", "No series stack for %s", name.c_str());
+  return false;
 }
 
 void LibraryActivity::closeSeries() {
@@ -1182,7 +1211,8 @@ void LibraryActivity::openBook(const int row) {
   }
   // beta.4: the book's sheet first. It reads the index itself, so ours is closed while it
   // is open (one open handle per file on the card) and opened again on return.
-  auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, book.path);
+  auto sheet =
+      makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, book.path, BookSheetActivity::Origin::Library);
   if (!sheet) {
     LOG_ERR("LIB", "Cannot allocate the book sheet; opening the book");
     app.clearTapFlash();
@@ -1193,9 +1223,13 @@ void LibraryActivity::openBook(const int row) {
   }
   const bool indexWasOpen = index.isOpen();
   index.close();
-  openDialog(std::move(sheet), [this, indexWasOpen](const ActivityResult&) {
+  openDialog(std::move(sheet), [this, indexWasOpen, row](const ActivityResult& result) {
     if (indexWasOpen && !index.isOpen() && !index.open(library::libraryIndexPath()))
       index.openForReconciliation(library::libraryIndexPath());
+    // "More" on the detail: the book's actions, run here where the rows are refreshed.
+    const auto* menu = std::get_if<MenuResult>(&result.data);
+    if (!result.isCancelled && menu && menu->action == BookSheetActivity::kResultBookActions)
+      showBookActionMenu(static_cast<size_t>(row));
   });
 }
 

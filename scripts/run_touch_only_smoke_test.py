@@ -7,7 +7,7 @@ runs it with ORBITINK_SIM_DEVICE_KEYS=metalio-4plus (simulator package patch ste
 package's own 4 Plus key rule, every other key ignored from the keyboard and the script.
 
 One run, touch and volume keys only, with the detailed trace on:
-- Home -> Library -> a book's sheet -> the book, by taps;
+- Home -> Library -> a book's detail -> the book, by taps;
 - the page turns with a tap and with volume Down;
 - Back, Left and Right are refused (nothing traced, the page unchanged);
 - a swipe up opens the reader menu, a tap above it closes it (same page);
@@ -40,6 +40,7 @@ from PIL import Image  # noqa: E402
 # top drawer Home icon, first Settings row and the Settings page back arrow.
 HOME_TAB, LIBRARY_TAB, BOOKORBIT_TAB, SETTINGS_TAB = (108, 1166), (264, 1166), (420, 1166), (576, 1166)
 FIRST_BOOK = (180, 440)
+SHEET_PRIMARY = (342, 485)  # the book detail's primary button (A4 [24,360,504,64], scaled)
 PAGE_RIGHT = (600, 600)
 ABOVE_MENU = (342, 200)
 DRAWER_HOME = (617, 100)
@@ -52,7 +53,7 @@ READER_STATUS_BAR = 48  # bottom rows of the panel the reader's status bar draws
 STEPS = [
     (3000, "TAP:%d,%d" % LIBRARY_TAB),
     (6000, "TAP:%d,%d" % FIRST_BOOK),
-    (9000, "TAP:%d,%d" % FIRST_BOOK),  # the book sheet: its cover resumes
+    (9000, "TAP:%d,%d" % SHEET_PRIMARY),  # the book detail: its primary button opens the book
     (13000, "TAP:%d,%d" % PAGE_RIGHT),
     (16000, "DOWN"),
     (19000, "BACK"),

@@ -2,19 +2,30 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
 
-// The book sheet (beta.4 "Fiche livre"): choosing a book in the Library, in an open series
-// or in Home's other books shows it before reading. Cover, title, author, volume and series,
-// progress with "Resume", the EPUB's summary, the book's own statistics and the next volume
-// on the card. Everything is read once in onEnter() (and again when the next volume is
-// opened in place), so drawing reads no file but the cover thumbnail.
+// The book's detail (beta4.json `book-local`, "Fiche livre"): choosing a book in the Library,
+// in an open series, in Home or in In progress shows it before reading. The header with Back
+// and "More", the cover with the author, the title, the series link, where the book is, its
+// progress and the primary action, then the synopsis (4 lines, "Read full synopsis" when it
+// is cut), the book's own statistics and the next volume in a scroll flow that snaps to
+// whole blocks. The full synopsis (`synopsis-full`) is a second mode of the same screen.
+// Everything is read once in onEnter() (and again when the next volume is opened in place),
+// so drawing reads no file but the cover thumbnails.
 class BookSheetActivity final : public Activity {
  public:
-  BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path)
-      : Activity("BookSheet", renderer, mappedInput), path(std::move(path)) {}
+  // Where the detail was opened from: its tab in the navigation bar and, from the Library,
+  // the book actions behind "More" (the Library runs them and refreshes its rows).
+  enum class Origin : uint8_t { Library, Home };
+  // MenuResult::action set when "More" asks the Library for the book's actions.
+  static constexpr int kResultBookActions = 1;
+
+  BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path,
+                    Origin origin = Origin::Home)
+      : Activity("BookSheet", renderer, mappedInput), path(std::move(path)), origin(origin) {}
 
   // True when the sheet can show this book; other formats open straight in the reader.
   static bool supports(const std::string& path);
@@ -28,24 +39,39 @@ class BookSheetActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  enum class Focus : uint8_t { Resume, Next };
+  // The blocks of the scroll flow after the card, each kept whole on one page.
+  enum class Block : uint8_t { Synopsis, Stats, Next, Count };
+  // A physical-button stop: a control, or a page without one.
+  enum class Stop : uint8_t { Primary, Series, FullSynopsis, NextDetail, NextRead, Page };
 
   void load();
+  void layout();
   void openReader();
   void openNext();
-  bool drawCover(const std::string& thumb, int x, int y, int width, int height) const;
+  void openFullSynopsis();
+  void closeFullSynopsis();
+  void act(Stop stop);
+  bool handleNavTap(int x, int y);
+  void turnPage(int delta);
+  void drawCard() const;
+  void drawSynopsis(int top) const;
   int drawStats(int top) const;
   void drawNext(int top) const;
-  int coverWidth() const;
-  int coverHeight() const;
+  void drawRail(int shownPage, int pageCount) const;
+  void renderFullSynopsis();
+  int viewBottom() const;
+  bool hasPercent() const;
+  bool focused(Stop stop) const;
 
   std::string path;
+  Origin origin = Origin::Home;
   std::string title;
   std::string author;
-  std::string summary;
+  std::string summary;  // paragraphs separated by '\n'
   std::string cachePath;
   std::string thumbPath;
-  std::string volumeLine;  // "Volume 1 · Dune", the series alone, or empty
+  std::string seriesName;
+  std::string seriesLine;  // "Dune · Volume 1", the series alone, or empty
   std::string nextPath;
   std::string nextTitle;
   std::string nextVolume;  // "Volume 2"
@@ -53,16 +79,29 @@ class BookSheetActivity final : public Activity {
   float percent = -1.0f;
   bool statsShown = false;
   bool completed = false;
+  bool summaryCut = false;
+  int summaryLines = 0;
   uint32_t readingSeconds = 0;
   uint32_t timeLeftSeconds = 0;
   bool timeLeftKnown = false;
   uint8_t startDay = 0;
   uint8_t startMonth = 0;
-  Focus focus = Focus::Resume;
+
+  // The flow laid out by layout(): each block's page (-1 when absent) and top.
+  int8_t blockPage[static_cast<int>(Block::Count)]{};
+  int16_t blockTop[static_cast<int>(Block::Count)]{};
+  int pages = 1;
+  int page = 0;
+  static constexpr int kStopsMax = 12;
+  Stop stops[kStopsMax]{};
+  int8_t stopPage[kStopsMax]{};
+  int stopCount = 0;
+  int focus = -1;  // index in stops; -1 until a physical button moves it
+
+  // The full synopsis: its wrapped lines, kept only while it is open.
+  bool fullSynopsis = false;
+  std::vector<std::string> synopsisLines;
+  int synopsisPage = 0;
+
   ButtonNavigator buttonNavigator;
-  // Tap targets laid out by the last render.
-  int resumeTop = 0;
-  int resumeBottom = 0;
-  int nextTop = -1;
-  int nextBottom = -1;
 };
