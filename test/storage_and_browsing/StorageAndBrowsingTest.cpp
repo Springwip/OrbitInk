@@ -69,6 +69,7 @@ struct LibraryActivity {
   int pageSize = GRID_PAGE_SIZE;  // R3 Library: 4 on the A4, 6 on the Metalio
   int gridPageSize() const { return pageSize; }
   bool gridEnabled() const { return true; }
+  bool paged() const { return gridEnabled(); }
   int rowCount() const { return covers.size(); }
   bool loadGridCover(int row) {
     attempted.push_back(row);

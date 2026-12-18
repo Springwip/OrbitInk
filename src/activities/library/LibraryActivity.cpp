@@ -59,15 +59,20 @@ constexpr fui::ActionId ACTION_CONTROL = 2;
 constexpr fui::ActionId ACTION_STATUS = 4;
 constexpr fui::ActionId ACTION_NAV = 5;
 constexpr fui::ActionId ACTION_EMPTY = 6;
+constexpr fui::ActionId ACTION_RESUME = 7;
 constexpr int EMPTY_ACTION_CATALOG = 0;
 constexpr int EMPTY_ACTION_RESET_FILTER = 1;
 constexpr int EMPTY_ACTION_ALL_BOOKS = 2;
 constexpr int EMPTY_ACTION_BOOKS_TAB = 3;
 constexpr int STATUS_TAB_BASE = 10;
-// Reference y of the sort row: beta.4 library, and under an open series' header (its grid
-// from y 296).
+// Reference y of the sort row (beta.4 library).
 constexpr int sortRowRef = 194;
-constexpr int sortRowSeriesRef = 236;
+// beta.4 series: volume rows from y 244, then "Continue the series" 17 px under the last
+// row's rule and its 64 px button 39 px under that (120 px in all).
+constexpr int kSeriesRowsRef = 244;
+constexpr int kSeriesContinueGapRef = 17;
+constexpr int kSeriesContinueButtonRef = 39;
+constexpr int kSeriesContinueRef = 120;
 // beta.4 library tile, in reference px from the tile's top: height, cover (108 x 132 inside
 // the 138 x 132 frame, centred), title, author and percentage baselines, track top and width.
 constexpr int kGridTileRef = 208;
@@ -197,6 +202,7 @@ void LibraryActivity::onEnter() {
     app.on(ACTION_STATUS, &LibraryActivity::onStatusEvent, this);
     app.on(ACTION_NAV, &LibraryActivity::onNavEvent, this);
     app.on(ACTION_EMPTY, &LibraryActivity::onEmptyEvent, this);
+    app.on(ACTION_RESUME, &LibraryActivity::onResumeEvent, this);
     if (app.handlerOverflowed()) LOG_ERR("LIB", "Touch handler table overflowed; a control's action is silently dead");
     app.setScreen(&LibraryActivity::listScreen, this);
     if (psramHeapAvailable()) gridCovers = makeUniqueNoThrow<CoverRegionCache>(renderer);
@@ -560,6 +566,18 @@ int LibraryActivity::rowCount() const {
   return seriesOpen ? seriesLength : entryCount;
 }
 
+int LibraryActivity::listRows() const {
+  // beta.4 reference (library, list mode): the 80 px book row, as many whole rows as the
+  // viewport (from y 254 to 12 px above the navigation) holds: five on the A4, seven on
+  // the Metalio.
+  int room = contentBottom() - OrbitInkTokens::r3(gridTop()) - gridBottomGap();
+  // An open series keeps room under its rows for "Continue the series".
+  if (seriesOpen) room -= OrbitInkTokens::r3Span(kSeriesRowsRef, kSeriesContinueRef);
+  return std::max(1, room / OrbitInkTokens::kBookRow);
+}
+
+bool LibraryActivity::paged() const { return r3Layout || gridEnabled(); }
+
 bool LibraryActivity::gridEnabled() const {
   // R3: each tab keeps its own choice, the cover grid unless switched to the list. The
   // legacy themes share one choice and offer the grid only for recent books.
@@ -606,7 +624,8 @@ Rect LibraryActivity::nestedBackRect() const {
 }
 
 int LibraryActivity::gridPageSize() const {
-  return r3Layout ? std::min(GRID_PAGE_MAX, 2 * gridRows()) : GRID_PAGE_SIZE;
+  if (!r3Layout) return GRID_PAGE_SIZE;
+  return gridEnabled() && !seriesOpen ? std::min(GRID_PAGE_MAX, 2 * gridRows()) : std::min(GRID_PAGE_MAX, listRows());
 }
 
 uint8_t LibraryActivity::tabBit() const { return static_cast<uint8_t>(1u << static_cast<uint8_t>(view)); }
@@ -631,7 +650,7 @@ void LibraryActivity::setGridView(const bool grid) {
 
 void LibraryActivity::loadGridProgress() {
   const int row = selection - CONTROL_COUNT;
-  if (!gridEnabled() || row < 0 || row >= rowCount()) {
+  if (!paged() || row < 0 || row >= rowCount()) {
     gridProgressRow = -1;
     gridProgress = -1.0f;
     return;
@@ -921,7 +940,7 @@ void LibraryActivity::openStatusPicker() {
 
 // The grid starts under the sort row; an open series keeps its taller header (A4 physical
 // review: less room between the title, the tabs and the filters, larger covers).
-int LibraryActivity::gridTop() const { return seriesOpen ? 296 : 254; }
+int LibraryActivity::gridTop() const { return seriesOpen ? kSeriesRowsRef : 254; }
 
 void LibraryActivity::applyFilter() {
   filterRows();
@@ -1268,7 +1287,7 @@ void LibraryActivity::activateControl(const int control) {
   if (r3Layout) {
     // R3 controls: More (Back on a series), Search, Sort (Books tab), status, grid or list.
     if (control == 0) seriesOpen ? closeSeries() : openMenu();
-    if (control == 1 && !seriesOpen) openSearch();
+    if (control == 1) seriesOpen ? openMenu() : openSearch();
     if (control == 2 && !grouped()) openSortPicker();
     if (control == 3) openStatusPicker();
     if (control == 4) setGridView(!gridEnabled());
@@ -1515,7 +1534,7 @@ void LibraryActivity::loop() {
     return;
   }
   // Prepare at most one cover between input checks, then repaint the completed page.
-  if (gridEnabled())
+  if (paged())
     loadGridPageCovers();
   else
     resolveRecentBadgeWhileIdle();
@@ -1598,7 +1617,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
                      : input.type == Type::SwipeRight ? MappedInputManager::SwipeDir::Right
                                                       : MappedInputManager::SwipeDir::None;
   // A stack row has no swipe delete: it stands for several books.
-  if (!gridEnabled() && uiReady && !(grouped() && !seriesOpen) &&
+  if (!paged() && uiReady && !(grouped() && !seriesOpen) &&
       (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right)) {
     swipeDelete.swipe(app, swipe, input.x, input.y, ACTION_ROW);
     requestUpdate();
@@ -1606,10 +1625,9 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
   }
   if (swipe != MappedInputManager::SwipeDir::None) swipeDelete.close();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down ||
-      (gridEnabled() &&
-       (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right))) {
+      (paged() && (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right))) {
     if (mappedInput.hasTouchHardware()) showSelection = false;
-    if (gridEnabled()) {
+    if (paged()) {
       const int lastPage = rowCount() > 0 ? ((rowCount() - 1) / gridPageSize()) * gridPageSize() : 0;
       const bool nextPage = swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left;
       gridPageStart = std::clamp(gridPageStart + (nextPage ? gridPageSize() : -gridPageSize()), 0, lastPage);
@@ -1651,7 +1669,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
       return;
     }
     selection = next;
-    if (gridEnabled()) {
+    if (paged()) {
       if (selection >= CONTROL_COUNT) {
         const int nextPage = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
         if (nextPage != gridPageStart) {
@@ -1672,7 +1690,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
   if (mappedInput.hasTouchHardware()) {
     if (input.type == Type::Next) move(ButtonNavigator::nextIndex(selection, count));
     if (input.type == Type::Previous) move(ButtonNavigator::previousIndex(selection, count));
-    const int page = gridEnabled() ? gridPageSize() : listNav.pageRowsFor(rowCount());
+    const int page = paged() ? gridPageSize() : listNav.pageRowsFor(rowCount());
     if (input.type == Type::NextPage) move(ButtonNavigator::nextPageIndex(selection, count, page));
     if (input.type == Type::PreviousPage) move(ButtonNavigator::previousPageIndex(selection, count, page));
   } else if (rowCount() > 0) {
@@ -1681,7 +1699,7 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     const auto moveBook = [&](const int next) { move(CONTROL_COUNT + next); };
     if (input.type == Type::Next) moveBook(ButtonNavigator::nextIndex(row, bookCount));
     if (input.type == Type::Previous) moveBook(ButtonNavigator::previousIndex(row, bookCount));
-    const int page = gridEnabled() ? gridPageSize() : listNav.pageRowsFor(bookCount);
+    const int page = paged() ? gridPageSize() : listNav.pageRowsFor(bookCount);
     if (input.type == Type::NextPage) moveBook(ButtonNavigator::nextPageIndex(row, bookCount, page));
     if (input.type == Type::PreviousPage) moveBook(ButtonNavigator::previousPageIndex(row, bookCount, page));
   }
@@ -2121,28 +2139,26 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
   const int screenWidth = renderer.getScreenWidth();
   // The row under the heading: tabs on the Library, the series header on an open series.
   if (seriesOpen) {
-    // beta.4 series detail (the maintainer's mockup): the back arrow on its own line, the
-    // series name in the headings' serif, author · volumes · read under it, then a rule.
-    const Rect back{r3(14), r3(50), r3Span(14, 56), r3Span(50, 50)};
-    if (focus && selection == 0)
-      renderer.drawRoundedRect(back.x, back.y, back.width, back.height, 2, kButtonRadius, true);
-    drawLucideIcon(renderer, ORBITINK_ICON(back), kMargin, r3(62));
-    screen.frame().hit(toUi(Rect{0, kStatusBand, r3(100), r3(100) - kStatusBand}), ACTION_CONTROL, 0, fui::InputTouch);
-    const int titleWidth = screenWidth - 2 * kMargin;
-    const bool serif = display_charset::fits(seriesTitle.c_str());
-    const int titleFont =
-        serif ? SERIF_FONT_ID : OrbitInkUi::valueFont(renderer, DISPLAY_FONT_ID, seriesTitle.c_str(), titleWidth);
-    OrbitInkUi::drawText(renderer, titleFont, Rect{kMargin, r3(104), titleWidth, r3Span(104, 52)}, r3(146),
-                         seriesTitle.c_str(), OrbitInkUi::Align::Start,
-                         titleFont == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
+    // beta.4 reference (series): back arrow and the series name as the heading, "…" for the
+    // Library options; the author (body) and volumes · finished (small) under it, a rule,
+    // then "Reading order".
+    OrbitInkUi::drawHeader(renderer, seriesTitle.c_str(), true, &ORBITINK_ICON(more));
+    const Rect back = OrbitInkUi::headingBackRect();
+    const Rect more = OrbitInkUi::headingActionRect(renderer);
+    if (focus && selection == 0) OrbitInkUi::drawFocus(renderer, back);
+    if (focus && selection == 1) OrbitInkUi::drawFocus(renderer, more);
+    screen.frame().hit(toUi(back), ACTION_CONTROL, 0, fui::InputTouch);
+    screen.frame().hit(toUi(more), ACTION_CONTROL, 1, fui::InputTouch);
+    const int width = screenWidth - 2 * kMargin;
+    if (!seriesAuthor.empty())
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, r3(124), width, r3Span(124, 34)}, r3(147),
+                           seriesAuthor.c_str());
     char counts[64];
     formatStackCounts(seriesLength, seriesFinished, counts, sizeof(counts));
-    std::string line = seriesAuthor;
-    if (!line.empty()) line.append(" \xC2\xB7 ");
-    line.append(counts);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{kMargin, r3(158), titleWidth, r3Span(158, 26)}, r3(178),
-                         line.c_str());
-    OrbitInkUi::drawRule(renderer, kMargin, r3(196), titleWidth);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, r3(159), width, r3Span(159, 30)}, r3(180), counts);
+    OrbitInkUi::drawRule(renderer, kMargin, r3(196), width);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, r3(204), width, r3Span(204, 34)}, r3(227),
+                         tr(STR_LIBRARY_READING_ORDER), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
   } else {
     if (nestedScreen()) {
       // With Swap Library/Files the Library is reached from the Menu: a nested screen with a
@@ -2193,22 +2209,20 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     renderer.drawRoundedRect(bar.x, bar.y, bar.width, bar.height, kFrame, kButtonRadius, true);
   }
 
-  // Sort row (beta.4 reference, library): Sort 222 x 48 at x 24, Status 146 x 48 at x 306,
+  // Sort row (beta.4 reference, library; an open series has none): Sort 222 x 48 at x 24, Status 146 x 48 at x 306,
   // the grid or list switch 64 x 48 at x 464, outlined buttons with centred labels. Kept
   // when empty so a filter can be reset. A fixed order (All and Series tabs, an open
   // series) keeps its button without an action.
-  {
+  if (!seriesOpen) {
     const char* label = tr(STR_LIBRARY_SORT_TITLE_AZ);
-    if (seriesOpen)
-      label = tr(STR_LIBRARY_SERIES_ORDER);
-    else if (view == View::Books)
+    if (view == View::Books)
       label = sort == Sort::Title ? (descending ? tr(STR_LIBRARY_SORT_TITLE_ZA) : tr(STR_LIBRARY_SORT_TITLE_AZ))
                                   : sortLabel();
     // The status button reads "Status" until a filter is on, then names it.
     static constexpr StrId STATUS[] = {StrId::STR_LIBRARY_STATUS_CHIP, StrId::STR_LIBRARY_STATUS_TO_READ,
                                        StrId::STR_IN_PROGRESS, StrId::STR_BOOKORBIT_STATUS_FINISHED};
     const char* status = I18N.get(STATUS[std::min<int>(SETTINGS.libraryStatusFilter, std::size(STATUS) - 1)]);
-    const int topRef = seriesOpen ? sortRowSeriesRef : sortRowRef;
+    const int topRef = sortRowRef;
     const int top = r3(topRef);
     const int height = r3Span(topRef, 48);
     // Right-aligned on the screen, also when a calibration narrows it.
@@ -2243,42 +2257,10 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     screen.setContentMarginFromScreen(fui::Insets{static_cast<int16_t>(r3(gridTop())), static_cast<int16_t>(bounds[1]),
                                                   static_cast<int16_t>(renderer.getScreenHeight() - navTop),
                                                   static_cast<int16_t>(bounds[3])});
-    if (gridEnabled()) {
+    if (gridEnabled() && !seriesOpen)
       buildR3Grid(screen);
-    } else {
-      fui::ListProps props;
-      props.rowProvider = &LibraryActivity::provideRow;
-      props.rowProviderCtx = this;
-      props.count = static_cast<uint16_t>(rowCount());
-      props.selectedIndex = showSelection ? static_cast<int16_t>(selection - CONTROL_COUNT) : -1;
-      const auto reveal = swipeDelete.reveal(ACTION_DELETE);
-      props.reveal = &reveal;
-      props.action = ACTION_ROW;
-      props.inputMask = fui::InputTouch | fui::InputLongPress;
-      props.iconSize = 28;
-      props.labelText = screen.theme().bodyText;
-      props.labelText.bold = true;
-      props.labelText.maxLines = 1;
-      props.headerText = screen.theme().bodyText;
-      props.headerText.bold = true;
-      props.rtl = I18N.isRightToLeft();
-      configureUiList(props, screen.theme(), screen.body(), UiListRowType::WithSubtitle);
-      props.subtitleText.maxLines = 3;
-      listNav.selected = showSelection ? selection - CONTROL_COUNT : -1;
-      listNav.top = topIndex;
-      listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, rowCount(), props);
-      topIndex = listNav.top;
-      loadListPercents(topIndex, std::max(listNav.visibleRows, listNav.pageRowsFor(rowCount())) + 1);
-      {
-        FilenameUiFontScope fonts(uiTarget, renderer);
-        screen.list(props);
-      }
-#ifdef SIMULATOR
-      simRowRects.addList(screen.body(), listNav.top, listNav.drawnRows, props.rowHeight,
-                          std::max<int>(0, props.rowGap));
-#endif
-      queueRecentBadges(props);
-    }
+    else
+      buildR3List(screen);
   }
 
   // Reached from the Menu when the Library tab holds the file browser: a nested screen, no bar.
@@ -2376,16 +2358,20 @@ void LibraryActivity::loadListPercents(const int top, const int rows) {
 }
 
 // On an open series: "Volume 2" ("Tome 2" in French) when the volume number is known.
-void LibraryActivity::volumeLabel(const int row, std::string& out) {
-  out.clear();
+bool LibraryActivity::volumeNumber(const int row, char* out, const size_t size) {
   library::ClixRecord record{};
   uint32_t bits = library::CLIX_UNKNOWN_SERIES_POSITION;
   const uint16_t ordinal = ordinalForRow(row);
   if (ordinal == UINT16_MAX || !index.readRecord(ordinal, record) || !index.readSeriesPosition(record, bits) ||
       bits == library::CLIX_UNKNOWN_SERIES_POSITION)
-    return;
+    return false;
+  return NextBookFinder::formatSeriesPosition(bits, out, size);
+}
+
+void LibraryActivity::volumeLabel(const int row, std::string& out) {
+  out.clear();
   char number[16];
-  if (!NextBookFinder::formatSeriesPosition(bits, number, sizeof(number))) return;
+  if (!volumeNumber(row, number, sizeof(number))) return;
   char text[48];
   snprintf(text, sizeof(text), tr(STR_LIBRARY_VOLUME_FORMAT), number);
   out = text;
@@ -2524,6 +2510,129 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
                                theme.listScrollInset);
 }
 
+void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
+  using namespace OrbitInkTokens;
+  // beta.4 reference (library, list mode): the shared 80 px book row from y 254 without its
+  // trailing resume button; the whole row opens the book's detail (or the series). Pages of
+  // whole rows, like the grid: a row is never cut by the navigation.
+  const int top = r3(gridTop());
+  const auto firstRow = OrbitInkUi::bookRowRects(renderer, top);
+  if (firstRow.cover.width != gridCoverWidth || firstRow.cover.height != gridCoverHeight) {
+    gridCoverWidth = static_cast<int16_t>(firstRow.cover.width);
+    gridCoverHeight = static_cast<int16_t>(firstRow.cover.height);
+    loadedGridPageStart = -1;
+    nextGridCoverRow = -1;
+  }
+  if (gridCovers && (gridCoversPageStart != gridPageStart || gridCoversStale.exchange(false))) {
+    gridCovers->invalidate();
+    gridCoversPageStart = gridPageStart;
+  }
+  loadGridPercents();
+  const int selectedRow = showSelection ? selection - CONTROL_COUNT : -1;
+  const int rows = gridPageSize();
+  const int visible = std::min(rows, rowCount() - gridPageStart);
+  for (int slot = 0; slot < visible; ++slot) {
+    const int row = gridPageStart + slot;
+    if (!readBook(row, rowScratch)) continue;
+    const int rowTop = top + slot * kBookRow;
+    const bool stack = isStack(row);
+    const char* title = rowScratch.title.c_str();
+    if (stack && readSeriesName(baseRowFor(row), seriesScratch) && !seriesScratch.empty())
+      title = seriesScratch.c_str();
+    char counts[64];
+    const char* subtitle = rowScratch.author.c_str();
+    if (stack) {
+      formatStackCounts(stackSize(row), std::max<int>(0, gridFinished[slot]), counts, sizeof(counts));
+      subtitle = counts;
+    } else if (seriesOpen) {
+      // beta.4 series: "Volume 1 · On reader", "Volume 3 · Finished".
+      volumeLabel(row, subtitleScratch);
+      if (!subtitleScratch.empty()) subtitleScratch.append(" \xC2\xB7 ");
+      subtitleScratch.append(finishedBaseRow(baseRowFor(row)) ? tr(STR_COMPLETE) : tr(STR_FILTER_ON_READER));
+      subtitle = subtitleScratch.c_str();
+    }
+    int permille = -1;
+    std::string percent;
+    if (!stack && RecentBookProgress::hasPercent(gridPercents[slot])) {
+      permille = std::clamp(static_cast<int>(gridPercents[slot] * 10.0f + 0.5f), 0, 1000);
+      percent = RecentBookProgress::formatPercent(gridPercents[slot]);
+    }
+    // An open series (beta.4 series): each volume keeps its action, Resume (play) or, once
+    // finished, its detail (info).
+    const bool finished = seriesOpen && finishedBaseRow(baseRowFor(row));
+    const freeink::Icon* action = seriesOpen ? (finished ? &ORBITINK_ICON(info) : &ORBITINK_ICON(play)) : nullptr;
+    const bool actionFocused = seriesOpen && row == selectedRow;
+    OrbitInkUi::drawBookRow(renderer, rowTop, title, subtitle, permille, percent.c_str(), action, actionFocused);
+    const auto rects = OrbitInkUi::bookRowRects(renderer, rowTop);
+    if (action) {
+      screen.frame().hit(toUi(rects.action), finished ? ACTION_ROW : ACTION_RESUME, static_cast<int16_t>(row),
+                         fui::InputTouch);
+    }
+    if (drawCoverThumb(rowScratch, rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height)) {
+      renderer.drawRect(rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height, true);
+    } else {
+      const auto& mark = ORBITINK_ICON(book);
+      drawLucideIcon(renderer, mark, rects.cover.x + (rects.cover.width - mark.w) / 2,
+                     rects.cover.y + (rects.cover.height - mark.h) / 2);
+    }
+    const Rect hit =
+        seriesOpen ? rects.detail : Rect{kMargin, rowTop, renderer.getScreenWidth() - 2 * kMargin, kBookRow};
+    if (row == selectedRow && !seriesOpen)
+      renderer.drawRoundedRect(hit.x, hit.y, hit.width, hit.height - 1, 3, kCardRadius, true);
+    screen.frame().hit(toUi(hit), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
+#ifdef SIMULATOR
+    simRowRects.add(row, toUi(hit));
+#endif
+  }
+  if (seriesOpen) {
+    // "Continue the series": the earliest volume not finished, in reading order (an absent
+    // volume is never skipped silently: the order is the one the series index holds).
+    const int next = seriesContinueRow();
+    if (next >= 0) {
+      const int sectionTop = top + visible * kBookRow + r3Span(kSeriesRowsRef, kSeriesContinueGapRef);
+      const int width = renderer.getScreenWidth() - 2 * kMargin;
+      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, sectionTop, width, r3Span(500, 34)},
+                           sectionTop + r3(523) - r3(500), tr(STR_LIBRARY_CONTINUE_SERIES), OrbitInkUi::Align::Start,
+                           EpdFontFamily::BOLD);
+      char number[16];
+      char label[96];
+      if (volumeNumber(next, number, sizeof(number)))
+        snprintf(label, sizeof(label), tr(STR_LIBRARY_RESUME_VOLUME_FORMAT), number);
+      else
+        snprintf(label, sizeof(label), "%s", tr(STR_HOME_RESUME));
+      const Rect button{kMargin, sectionTop + r3Span(500, kSeriesContinueButtonRef), width, r3Span(539, 64)};
+      OrbitInkUi::drawButton(renderer, button, label, true, false);
+      screen.frame().hit(toUi(button), ACTION_RESUME, static_cast<int16_t>(next), fui::InputTouch);
+    }
+  }
+  const auto& theme = screen.theme();
+  fui::drawListScrollIndicator(screen.frame().target(), screen.body(), static_cast<uint32_t>(rowCount()),
+                               static_cast<uint32_t>(rows), static_cast<uint32_t>(gridPageStart), theme.listScrollWidth,
+                               theme.listScrollSide, theme.listScrollInset);
+}
+
+int LibraryActivity::seriesContinueRow() {
+  for (int row = 0; row < rowCount(); ++row) {
+    if (!finishedBaseRow(baseRowFor(row))) return row;
+  }
+  return -1;
+}
+
+void LibraryActivity::resumeRow(const int row) {
+  RecentBook book;
+  if (!readBook(row, book)) return;
+  app.clearTapFlash();
+  recentBadgeWork.reset();
+  index.close();
+  onSelectBook(book.path);
+}
+
+void LibraryActivity::onResumeEvent(const fui::ActionEvent& event, void* user) {
+  auto* self = static_cast<LibraryActivity*>(user);
+  if (event.value < 0 || event.value >= self->rowCount()) return;
+  self->resumeRow(event.value);
+}
+
 void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
   const auto& metrics = UITheme::getInstance().getMetrics();
   const int count = rowCount();
@@ -2657,7 +2766,7 @@ bool LibraryActivity::drawCoverThumb(const RecentBook& book, const int x, const 
 }
 
 void LibraryActivity::loadGridPageCovers() {
-  if (!gridEnabled() || gridCoverWidth <= 0 || gridCoverHeight <= 0 || gridPageStart == loadedGridPageStart) return;
+  if (!paged() || gridCoverWidth <= 0 || gridCoverHeight <= 0 || gridPageStart == loadedGridPageStart) return;
   const int pageEnd = std::min(gridPageStart + gridPageSize(), rowCount());
   if (nextGridCoverRow < 0) {
     nextGridCoverRow = gridPageStart;

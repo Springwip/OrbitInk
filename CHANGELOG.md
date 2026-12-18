@@ -53,7 +53,9 @@ Work in progress on `develop`.
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;
   Search and "…" in the header, and the cover grid laid out as in the interface reference
-  (two rows of covers on the EEGO A4, three on the Metalio).
+  (two rows of covers on the EEGO A4, three on the Metalio). The list view uses the same book
+  rows as Home, and a series opens on its reading order: each volume with its state and a
+  Resume (or detail) button, then "Continue the series" with the first volume not finished.
 - Library status: All, To read, In progress or Finished, from what this reader knows (the
   finished mark, then a saved reading position). A book whose state it cannot know (TXT,
   Markdown, XTC) only appears under All. An earlier "unfinished" choice becomes In progress.

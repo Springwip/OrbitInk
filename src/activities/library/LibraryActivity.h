@@ -221,6 +221,8 @@ class LibraryActivity final : public Activity {
   void openStatusPicker();
   int gridTop() const;
   void volumeLabel(int row, std::string& out);
+  // The row's position in its series ("2", "2.5"); false when unknown.
+  bool volumeNumber(int row, char* out, size_t size);
   void resolveRecentBadgeWhileIdle();
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
@@ -237,6 +239,16 @@ class LibraryActivity final : public Activity {
   // view row, a two-column cover grid or the list, the main navigation.
   void buildR3Screen(UiApp::ScreenType& screen);
   void buildR3Grid(UiApp::ScreenType& screen);
+  void buildR3List(UiApp::ScreenType& screen);
+  // Whole 80 px rows the list mode shows per page.
+  int listRows() const;
+  // R3 grid and list, and the legacy grid, move by pages of whole tiles or rows.
+  bool paged() const;
+  // An open series: the first volume, in reading order, not finished (-1 when all are).
+  int seriesContinueRow();
+  // Opens a row's book directly, without its detail (Resume).
+  void resumeRow(int row);
+  static void onResumeEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildR3EmptyState(UiApp::ScreenType& screen);
   // Queues the finished-badge checks of the recent rows the list just laid out.
   void queueRecentBadges(const freeink::ui::ListProps& props);
