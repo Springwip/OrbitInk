@@ -14,6 +14,11 @@ namespace fui = freeink::ui;
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr int ROW_COUNT = 9;
+
+bool showsFinished() {
+  return SETTINGS.libraryStatusFilter == CrossPointSettings::LIBRARY_STATUS_ALL ||
+         SETTINGS.libraryStatusFilter == CrossPointSettings::LIBRARY_STATUS_FINISHED;
+}
 }  // namespace
 
 LibrarySettingsActivity::LibrarySettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -45,11 +50,10 @@ void LibrarySettingsActivity::toggle(const int row) {
                                      : CrossPointSettings::RECENT_BOOKS_GRID;
       break;
     case 3:
-      // Finished-only (a Library tab) shows finished books too: the toggle hides them.
-      SETTINGS.libraryHideFinishedBooks =
-          SETTINGS.libraryHideFinishedBooks == CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED
-              ? CrossPointSettings::LIBRARY_STATUS_ALL
-              : CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED;
+      // "Show finished books" maps onto the Library status filter: off keeps the books in
+      // progress, on returns to all books. Finished-only shows finished books too.
+      SETTINGS.libraryStatusFilter =
+          showsFinished() ? CrossPointSettings::LIBRARY_STATUS_IN_PROGRESS : CrossPointSettings::LIBRARY_STATUS_ALL;
       break;
     case 4:
       SETTINGS.libraryShowSeries = !SETTINGS.libraryShowSeries;
@@ -171,7 +175,7 @@ void LibrarySettingsActivity::provideRow(void*, const uint16_t row, fui::ListIte
       break;
     case 3:
       item.sectionHeading = tr(STR_CAT_DISPLAY);
-      item.toggleChecked = SETTINGS.libraryHideFinishedBooks != CrossPointSettings::LIBRARY_STATUS_NOT_FINISHED;
+      item.toggleChecked = showsFinished();
       break;
     case 4:
       item.toggleChecked = SETTINGS.libraryShowSeries;

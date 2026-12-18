@@ -615,7 +615,7 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["libraryShowXtc"] = libraryShowXtc;
   doc["libraryShowTxt"] = libraryShowTxt;
   doc["libraryShowMarkdown"] = libraryShowMarkdown;
-  doc["libraryHideFinishedBooks"] = libraryHideFinishedBooks;
+  doc["libraryStatusFilter"] = libraryStatusFilter;
   doc["libraryView"] = libraryView;
   doc["libraryListTabs"] = libraryListTabs;
 
@@ -895,7 +895,17 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   readLibraryChoice("libraryShowXtc", libraryShowXtc, 2);
   readLibraryChoice("libraryShowTxt", libraryShowTxt, 2);
   readLibraryChoice("libraryShowMarkdown", libraryShowMarkdown, 2);
-  readLibraryChoice("libraryHideFinishedBooks", libraryHideFinishedBooks, 3);
+  if (doc["libraryStatusFilter"].isNull() && !doc["libraryHideFinishedBooks"].isNull()) {
+    // Before beta.4 the filter had three values under this key: 0 all, 1 unfinished,
+    // 2 finished. Unfinished becomes In progress, the books being read.
+    const int legacy = doc["libraryHideFinishedBooks"] | 0;
+    libraryStatusFilter = legacy == 1   ? LIBRARY_STATUS_IN_PROGRESS
+                          : legacy == 2 ? LIBRARY_STATUS_FINISHED
+                                        : LIBRARY_STATUS_ALL;
+    needsResave = true;
+  } else {
+    readLibraryChoice("libraryStatusFilter", libraryStatusFilter, LIBRARY_STATUS_COUNT);
+  }
   readLibraryChoice("libraryView", libraryView, 3);
   readLibraryChoice("libraryListTabs", libraryListTabs, 8);
 

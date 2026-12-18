@@ -52,7 +52,11 @@ Work in progress on `develop`.
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;
-  the search button stays in the header.
+  Search and "…" in the header, and the cover grid laid out as in the interface reference
+  (two rows of covers on the EEGO A4, three on the Metalio).
+- Library status: All, To read, In progress or Finished, from what this reader knows (the
+  finished mark, then a saved reading position). A book whose state it cannot know (TXT,
+  Markdown, XTC) only appears under All. An earlier "unfinished" choice becomes In progress.
 - Settings: fourteen categories in three groups (Reading experience, Connections, System),
   laid out as in the interface reference. Reading opens Text, Page, Dictionaries and Reading
   information; Transfers gathers the web portal, Calibre, hotspot, USB, OPDS and nearby

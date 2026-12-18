@@ -3643,7 +3643,7 @@ class SimulatorSmokeTest {
     SETTINGS.librarySortDescending = 1;
     SETTINGS.libraryUseMetadata = 1;
     SETTINGS.libraryShowTxt = 1;
-    SETTINGS.libraryHideFinishedBooks = 0;
+    SETTINGS.libraryStatusFilter = 0;
     for (int i = 0; i < 20; ++i) {
       const std::string path = "/books/recent-smoke-" + std::to_string(i) + ".txt";
       if (!Storage.writeFile(path.c_str(), "Recent Library smoke fixture")) fail("Cannot create recent fixture");
@@ -5394,7 +5394,7 @@ class SimulatorSmokeTest {
     SETTINGS.libraryListExpanded = 1;
     SETTINGS.recentBooksView = CrossPointSettings::RECENT_BOOKS_GRID;
     SETTINGS.libraryShowMarkdown = 0;
-    SETTINGS.libraryHideFinishedBooks = 1;
+    SETTINGS.libraryStatusFilter = 1;
     JsonDocument librarySaved;
     SETTINGS.toJson(librarySaved);
     SETTINGS.librarySortMethod = 0;
@@ -5402,19 +5402,19 @@ class SimulatorSmokeTest {
     SETTINGS.libraryListExpanded = 0;
     SETTINGS.recentBooksView = CrossPointSettings::RECENT_BOOKS_LIST;
     SETTINGS.libraryShowMarkdown = 1;
-    SETTINGS.libraryHideFinishedBooks = 0;
+    SETTINGS.libraryStatusFilter = 0;
     smokeFromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.librarySortMethod != 3 || SETTINGS.librarySortDescending || !SETTINGS.libraryListExpanded ||
         SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_GRID || SETTINGS.libraryShowMarkdown ||
-        !SETTINGS.libraryHideFinishedBooks) {
+        !SETTINGS.libraryStatusFilter) {
       fail("Library settings round-trip mismatch");
     }
     librarySaved["librarySortMethod"] = 99;
     librarySaved["libraryShowTxt"] = 2;
-    librarySaved["libraryHideFinishedBooks"] = 3;
+    librarySaved["libraryStatusFilter"] = CrossPointSettings::LIBRARY_STATUS_COUNT;
     librarySaved["recentBooksView"] = 2;
     smokeFromJson(librarySaved.as<JsonVariantConst>());
-    if (SETTINGS.librarySortMethod != 3 || SETTINGS.libraryShowTxt != 1 || !SETTINGS.libraryHideFinishedBooks ||
+    if (SETTINGS.librarySortMethod != 3 || SETTINGS.libraryShowTxt != 1 || !SETTINGS.libraryStatusFilter ||
         SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_LIST) {
       fail("Invalid Library settings were not rejected");
     }
@@ -5423,6 +5423,17 @@ class SimulatorSmokeTest {
     smokeFromJson(librarySaved.as<JsonVariantConst>());
     if (SETTINGS.recentBooksView != CrossPointSettings::RECENT_BOOKS_LIST)
       fail("Missing Recently Opened view did not default to List");
+    // Before beta.4 the status filter was "libraryHideFinishedBooks" (1 unfinished, 2 finished).
+    librarySaved.remove("libraryStatusFilter");
+    librarySaved["libraryHideFinishedBooks"] = 1;
+    smokeFromJson(librarySaved.as<JsonVariantConst>());
+    if (SETTINGS.libraryStatusFilter != CrossPointSettings::LIBRARY_STATUS_IN_PROGRESS)
+      fail("Legacy unfinished Library filter did not become In progress");
+    librarySaved["libraryHideFinishedBooks"] = 2;
+    smokeFromJson(librarySaved.as<JsonVariantConst>());
+    if (SETTINGS.libraryStatusFilter != CrossPointSettings::LIBRARY_STATUS_FINISHED)
+      fail("Legacy finished Library filter was not kept");
+    librarySaved.remove("libraryHideFinishedBooks");
     smokeFromJson(original.as<JsonVariantConst>());
   }
 
@@ -7685,7 +7696,7 @@ class SimulatorSmokeTest {
         SETTINGS.librarySortMethod = 4;  // Recently Read includes TXT fixtures
         SETTINGS.libraryUseMetadata = 1;
         SETTINGS.libraryShowTxt = 1;
-        SETTINGS.libraryHideFinishedBooks = 0;
+        SETTINGS.libraryStatusFilter = 0;
         activityManager.replaceActivity(std::make_unique<LibraryActivity>(renderer, mappedInputManager));
         queueStep("Filename mixed Library", SmokeStep::Start, 12);
         break;
@@ -11641,10 +11652,16 @@ class SimulatorSmokeTest {
           stats.isCompleted = true;
           if (!stats.save(cachePath)) fail("Cannot save completed-book fixture");
           RECENT_BOOKS.addOrUpdateBook(epubPath, "Completed smoke book", "", "");
-          SETTINGS.libraryHideFinishedBooks = 1;
+          // Finished keeps only the finished EPUB; In progress keeps neither it nor the TXT
+          // fixtures, whose format has no reading statistics (unknown, listed under All only).
+          SETTINGS.libraryStatusFilter = CrossPointSettings::LIBRARY_STATUS_FINISHED;
           activity->simulatorSetView(4, true);
-          if (activity->simulatorRowCount() != 17) fail("Recent Library did not hide finished EPUB");
-          SETTINGS.libraryHideFinishedBooks = 0;
+          if (activity->simulatorRowCount() != 1 || !activity->simulatorReadBook(0, book) || book.path != epubPath)
+            fail("Recent Library Finished filter did not keep only the finished EPUB");
+          SETTINGS.libraryStatusFilter = CrossPointSettings::LIBRARY_STATUS_IN_PROGRESS;
+          activity->simulatorSetView(4, true);
+          if (activity->simulatorRowCount() != 0) fail("Recent Library classified an unknown or finished book");
+          SETTINGS.libraryStatusFilter = 0;
           activity->simulatorSetView(4, true);
           if (activity->simulatorRowCount() != 18 || !activity->simulatorReadBook(0, book) || book.path != epubPath)
             fail("Recent Library did not restore finished EPUB");

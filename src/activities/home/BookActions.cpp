@@ -250,6 +250,22 @@ bool isBookCompletedForList(const std::string& fullPath) {
   return BookReadingStats::peekCompleted(cachePath);
 }
 
+ReadingStatus readingStatusForCache(const std::string& cachePath, const bool finished) {
+  if (cachePath.empty()) return reading_status::classify(true, false, false, false);
+  const std::string position = cachePath + "/progress.bin";
+  return reading_status::classify(true, true, finished, !finished && Storage.exists(position.c_str()));
+}
+
+ReadingStatus readingStatusForList(const std::string& fullPath) {
+  if (!FsHelpers::hasEpubExtension(fullPath)) return ReadingStatus::Unknown;
+  std::string cachePath = Epub::cachePathForFilePath(fullPath, ORBITINK_DATA_DIR);
+  if (!Storage.exists(cachePath.c_str())) {
+    cachePath = ORBITINK_DATA_DIR "/epub_" + std::to_string(std::hash<std::string>{}(fullPath));
+    if (!Storage.exists(cachePath.c_str())) cachePath.clear();
+  }
+  return readingStatusForCache(cachePath, !cachePath.empty() && BookReadingStats::peekCompleted(cachePath));
+}
+
 bool isBookStatsTrackingEnabled(const std::string& fullPath) {
   return BookStatsTracking::isBookEnabled(bookStatsCachePath(fullPath));
 }

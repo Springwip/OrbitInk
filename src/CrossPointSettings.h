@@ -731,14 +731,16 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t libraryShowXtc = 1;
   uint8_t libraryShowTxt = 1;
   uint8_t libraryShowMarkdown = 1;
-  // Library status filter, under its historical key: 0 all books, 1 hide finished books,
-  // 2 finished books only (the Library's status tabs).
+  // Library status filter (RFC-0001): all books, to read, in progress, finished. A book
+  // whose state is unknown appears under All only. Values match ReadingStatus.
   enum LibraryStatusFilter : uint8_t {
     LIBRARY_STATUS_ALL = 0,
-    LIBRARY_STATUS_NOT_FINISHED = 1,
-    LIBRARY_STATUS_FINISHED = 2
+    LIBRARY_STATUS_TO_READ = 1,
+    LIBRARY_STATUS_IN_PROGRESS = 2,
+    LIBRARY_STATUS_FINISHED = 3,
+    LIBRARY_STATUS_COUNT
   };
-  uint8_t libraryHideFinishedBooks = LIBRARY_STATUS_ALL;
+  uint8_t libraryStatusFilter = LIBRARY_STATUS_ALL;
   // OrbitInk Library tab: 0 All (series stacks and single books), 1 Books, 2 Series.
   uint8_t libraryView = 0;
   // OrbitInk Library: one bit per tab (1 << libraryView) set when that tab shows the list;

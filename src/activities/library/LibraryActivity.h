@@ -19,6 +19,7 @@
 #include "components/SwipeDeleteRow.h"
 #include "simulator/SimulatorRowRects.h"
 #include "util/ButtonNavigator.h"
+#include "util/ReadingStatus.h"
 
 class LibraryActivity final : public Activity {
  public:
@@ -260,8 +261,8 @@ class LibraryActivity final : public Activity {
   bool gridEnabled() const;
   void buildSortHeader(UiApp::ScreenType& screen);
   void buildStatusTabs(UiApp::ScreenType& screen);
-  // Whether the Library status filter (SETTINGS.libraryHideFinishedBooks) leaves a book out.
-  static bool excludedByStatus(bool finished);
+  // Whether the Library status filter (SETTINGS.libraryStatusFilter) leaves a book out.
+  static bool excludedByStatus(ReadingStatus status);
   const char* sortLabel() const;
   library::SortOrder indexOrder() const;
   int rowCount() const;
