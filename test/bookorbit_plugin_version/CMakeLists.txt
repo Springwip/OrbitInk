@@ -1,0 +1,4 @@
+add_executable(BookOrbitPluginVersionTest BookOrbitPluginVersionTest.cpp)
+target_include_directories(BookOrbitPluginVersionTest PRIVATE ${REPO_ROOT}/lib/BookOrbitSync)
+target_link_libraries(BookOrbitPluginVersionTest PRIVATE GTest::gtest_main)
+gtest_discover_tests(BookOrbitPluginVersionTest)
