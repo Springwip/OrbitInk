@@ -339,6 +339,7 @@ void SettingsActivity::rebuildSettingsLists() {
   systemAdvancedSettings.clear();
   systemDiagnosticsSettings.clear();
   systemFilesCacheSettings.clear();
+  systemServicesSettings.clear();
   fileBrowserSettings.clear();
   systemReadingStatsSettings.clear();
   systemGlobalStatsSettings.clear();
@@ -373,11 +374,12 @@ void SettingsActivity::rebuildSettingsLists() {
   readerPageLayoutSettings = buildReaderPageLayoutSettingsList(allSettings);
   readerScreenMarginSettings = buildReaderScreenMarginSettingsList(allSettings);
   systemSettings = buildSystemSettingsParentList(allSettings, r3LayoutApplies());
-  systemDeviceSettings = buildSystemDeviceSettingsList(allSettings);
+  systemDeviceSettings = buildSystemDeviceSettingsList(allSettings, r3LayoutApplies());
   systemAdvancedSettings = buildSystemAdvancedSettingsList(allSettings);
   systemDiagnosticsSettings = buildSystemDiagnosticsSettingsList(allSettings);
   systemFirmwareSettings = buildSystemFirmwareSettingsList(allSettings);
-  systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings);
+  systemFilesCacheSettings = buildSystemFilesCacheSettingsList(allSettings, r3LayoutApplies());
+  systemServicesSettings = buildSystemServicesSettingsList();
   systemReadingStatsSettings = buildSystemReadingStatsSettingsList(allSettings);
   systemGlobalStatsSettings = buildSystemGlobalStatsSettingsList(allSettings);
   controlsSettings = buildControlsSettingsParentList(allSettings);
@@ -488,6 +490,9 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::SystemFilesCache:
           currentSettings = &systemFilesCacheSettings;
           break;
+        case SettingAction::SystemServices:
+          currentSettings = &systemServicesSettings;
+          break;
         case SettingAction::SystemFirmware:
           currentSettings = &systemFirmwareSettings;
           break;
@@ -554,6 +559,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_ALL_TIME_STATS;
     case SettingAction::SystemFirmware:
       return StrId::STR_ABOUT;
+    case SettingAction::SystemServices:
+      return StrId::STR_SETTINGS_ROOT_SERVICES;
     default:
       return StrId::STR_NONE_OPT;
   }
@@ -835,6 +842,22 @@ void SettingsActivity::openFilenameFontPicker() {
   }
   optionPopup.setOptionNotes(std::move(notes));
   requestUpdate();
+}
+
+void SettingsActivity::openNetworkSettings() {
+  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, false),
+                         [this](const ActivityResult&) {
+                           SETTINGS.saveToFile();
+                           requestUpdate();
+                           // Settings only manages credentials; no parent needs the connection.
+                           // Cancelled selections already stop WiFi in the picker.
+                           if (WiFi.getMode() == WIFI_MODE_NULL) return;
+                           WiFi.disconnect(false);
+                           delay(30);
+                           if (!WiFi.mode(WIFI_OFF)) {
+                             LOG_ERR("SET", "Failed to stop WiFi after network settings");
+                           }
+                         });
 }
 
 void SettingsActivity::openLanguagePicker() {
@@ -1251,8 +1274,8 @@ void SettingsActivity::loop() {
       showSettingSelection = true;
       enterCategory(forward ? ButtonNavigator::nextIndex(selectedCategoryIndex, categoryCount)
                             : ButtonNavigator::previousIndex(selectedCategoryIndex, categoryCount));
-      // R3 rows Display, Reading, Controls, System match the four tabs.
-      r3OpenRow = selectedCategoryIndex == 3 ? 4 : selectedCategoryIndex;
+      // The R3 root's rows Display, Reading, Controls and More settings match the four tabs.
+      r3OpenRow = r3RowForTab(selectedCategoryIndex);
       requestUpdate();
     };
     if (classicNavigation) {
@@ -1522,18 +1545,7 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::Network:
-        startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, false),
-                               [](const ActivityResult&) {
-                                 SETTINGS.saveToFile();
-                                 // Settings only manages credentials; no parent needs the connection.
-                                 // Cancelled selections already stop WiFi in the picker.
-                                 if (WiFi.getMode() == WIFI_MODE_NULL) return;
-                                 WiFi.disconnect(false);
-                                 delay(30);
-                                 if (!WiFi.mode(WIFI_OFF)) {
-                                   LOG_ERR("SET", "Failed to stop WiFi after network settings");
-                                 }
-                               });
+        openNetworkSettings();
         break;
       case SettingAction::BackupStats:
         startActivityForResult(std::make_unique<BackupStatsActivity>(renderer, mappedInput), resultHandler);
@@ -1639,6 +1651,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::SystemAdvanced:
       case SettingAction::SystemDiagnostics:
       case SettingAction::SystemFilesCache:
+      case SettingAction::SystemServices:
       case SettingAction::SystemReadingStats:
       case SettingAction::SystemGlobalStats:
       case SettingAction::DisplaySleepScreen:
@@ -1874,7 +1887,10 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     return;
   }
 
-  if (selectedCategoryIndex == 3) {
+  // The version footer belongs to the system pages, not to the reading statistics and
+  // services pages that the R3 root files under other families.
+  if (selectedCategoryIndex == 3 && activeSubmenu != SettingAction::SystemReadingStats &&
+      activeSubmenu != SettingAction::SystemServices) {
     const int footerTop = drawSystemVersionFooter(renderer, metrics);
     const int footerReserve = std::max(0, screen.body().bottom() - footerTop + metrics.verticalSpacing);
     screen.insetContent(fui::Insets{0, 0, static_cast<int16_t>(footerReserve), 0});

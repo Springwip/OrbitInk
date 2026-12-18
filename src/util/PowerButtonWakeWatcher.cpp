@@ -18,6 +18,7 @@ bool PowerButtonWakeWatcher::start(const unsigned long holdMs, const bool heldAt
   stop();
   detector = SleepWakePolicy::WakePressDetector(holdMs, heldAtStart);
   requested.store(false);
+  latchedAtMs.store(0);
 #ifdef SIMULATOR
   return true;
 #else
@@ -40,13 +41,19 @@ void PowerButtonWakeWatcher::stop() {
   taskHandle = nullptr;
 }
 
+void PowerButtonWakeWatcher::latch(const unsigned long nowMs) {
+  // The first latch only: the press time, never a later sample of the same press.
+  if (!requested.exchange(true)) latchedAtMs.store(nowMs == 0 ? 1 : nowMs);
+}
+
 bool PowerButtonWakeWatcher::wakeRequested() {
 #ifdef SIMULATOR
   // The simulator has no raw pin a task could sample. Its network calls return quickly,
   // so polling the key state whenever the sync asks is enough there.
   gpio.update();
   const bool pressed = gpio.isPressed(HalGPIO::BTN_POWER) || gpio.wasPressed(HalGPIO::BTN_POWER);
-  if (detector.update(pressed, millis())) requested.store(true);
+  const unsigned long now = millis();
+  if (detector.update(pressed, now)) latch(now);
 #endif
   return requested.load();
 }
@@ -55,9 +62,8 @@ bool PowerButtonWakeWatcher::wakeRequested() {
 void PowerButtonWakeWatcher::taskEntry(void* context) {
   auto* self = static_cast<PowerButtonWakeWatcher*>(context);
   while (true) {
-    if (self->detector.update(gpio.isPowerButtonPhysicallyPressed(), millis())) {
-      self->requested.store(true);
-    }
+    const unsigned long now = millis();
+    if (self->detector.update(gpio.isPowerButtonPhysicallyPressed(), now)) self->latch(now);
     vTaskDelay(pdMS_TO_TICKS(SAMPLE_PERIOD_MS));
   }
 }

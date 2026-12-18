@@ -3,6 +3,7 @@
 
 #include <cassert>
 #include <cstdio>
+#include <string>
 
 #include "network/HttpSessionFraming.h"
 namespace freeink {
@@ -61,10 +62,47 @@ int main() {
     freeink::SecureHttpClient http;
     http.setReuse(true);
     assert(http.begin("https://fixture/catalog") && http.GET() == 200);
+#if defined(FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS)
+    assert(!http.responseComplete());  // Patch 0007: an unread trailer is an incomplete body.
+#else
     assert(http.responseComplete());  // The known pin defect must stay covered.
+#endif
     finish(http);
     assert(http.begin("https://fixture/description") && http.GET() == 200);
     assert(http.getString() == "clean" && FakeNet::hosts().size() == 2);
+  }
+  // A complete chunked reply (cover thumbnails): with patch 0007 the next request reuses
+  // the connection, a new TLS handshake saved (A4 logs N1); pinned alone, it reconnects.
+  reset({std::string("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\n\r\n") + fixed("after"),
+         fixed("after")});
+  {
+    freeink::SecureHttpClient http;
+    http.setReuse(true);
+    assert(http.begin("https://fixture/thumbnail") && http.GET() == 200 && http.getString() == "ok");
+    assert(http.responseComplete());
+    finish(http);
+    assert(http.begin("https://fixture/next") && http.GET() == 200 && http.getString() == "after");
+#if defined(FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS)
+    assert(FakeNet::hosts().size() == 1);
+#else
+    assert(FakeNet::hosts().size() == 2);
+#endif
+  }
+  // A chunked reply whose trailer never ends (the server stops mid-trailer): incomplete,
+  // closed, and the next request reconnects cleanly.
+  reset({std::string("HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\nok\r\n0\r\nX-Partial: 1"),
+         fixed("fresh")});
+  {
+    freeink::SecureHttpClient http;
+    http.setReuse(true);
+    http.setTimeout(50);
+    assert(http.begin("https://fixture/thumbnail") && http.GET() == 200);
+#if defined(FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS)
+    assert(!http.responseComplete());
+#endif
+    finish(http);
+    assert(http.begin("https://fixture/next") && http.GET() == 200 && http.getString() == "fresh");
+    assert(FakeNet::hosts().size() == 2);
   }
   // A stale connection and a short body both reconnect; callback abort closes.
   reset({fixed("old"), fixed("new")});
@@ -95,5 +133,20 @@ int main() {
     assert(http.begin("https://fixture/b") && http.GET() == 200 && http.getString() == "clean");
     assert(FakeNet::hosts().size() == 2);
   }
+  // The J3-1 log line says why a connection was not kept (A4 logs N1: "kept" was printed
+  // for chunked replies that were then dropped).
+  assert(httpSessionDropReason(true, true, true, "") == nullptr);
+  assert(std::string(httpSessionDropReason(false, true, true, "")) == "one request");
+  assert(std::string(httpSessionDropReason(true, false, true, "")) == "closed: incomplete body");
+  assert(std::string(httpSessionDropReason(true, true, false, "")) == "closed: body without length");
+#if defined(FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS)
+  assert(httpSessionDropReason(true, true, false, "chunked") == nullptr);
+#else
+  assert(std::string(httpSessionDropReason(true, true, false, "chunked")) == "closed: chunked body");
+#endif
+#if defined(FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS)
+  std::puts("Patched SDK (0007) session framing, chunked reuse, reconnect and abort checks passed");
+#else
   std::puts("Pinned SDK session framing, reuse, reconnect and abort checks passed");
+#endif
 }

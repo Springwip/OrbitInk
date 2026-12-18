@@ -98,6 +98,37 @@ TEST(ContentOpfParserMetadata, ReadsCalibreSeriesAndFirstSubject) {
   EXPECT_EQ(parser.subject, "Fantasy & Adventure");
 }
 
+TEST(ContentOpfParserMetadata, ReadsDescriptionOnlyWhenAsked) {
+  const std::string xml = R"(<package xmlns:dc="http://purl.org/dc/elements/1.1/"><metadata>
+    <dc:title>Orin</dc:title>
+    <dc:description>&lt;p&gt;Sur Orin,
+      plan&#232;te de sable.&lt;/p&gt;</dc:description>
+    <dc:description>A second one is ignored.</dc:description>
+  </metadata></package>)";
+  ContentOpfParser skipped(kEmptyPath, kEmptyPath, xml.size(), nullptr);
+  parse(skipped, xml);
+  EXPECT_TRUE(skipped.description.empty());
+  EXPECT_EQ(skipped.title, "Orin");
+
+  ContentOpfParser parser(kEmptyPath, kEmptyPath, xml.size(), nullptr);
+  parser.captureDescription = true;
+  parse(parser, xml);
+  // Whitespace collapses; the escaped HTML stays for the sheet to strip.
+  EXPECT_EQ(parser.description, "<p>Sur Orin, planète de sable.</p>");
+  EXPECT_EQ(parser.title, "Orin");
+}
+
+TEST(ContentOpfParserMetadata, ClampsDescriptionToItsOwnLimit) {
+  const std::string body(8 * 1024, 'd');
+  const std::string xml = "<package xmlns:dc=\"http://purl.org/dc/elements/1.1/\"><metadata><dc:description>" + body +
+                          "</dc:description><dc:title>After</dc:title></metadata></package>";
+  ContentOpfParser parser(kEmptyPath, kEmptyPath, xml.size(), nullptr);
+  parser.captureDescription = true;
+  parse(parser, xml);
+  EXPECT_EQ(parser.description.size(), 1536u);
+  EXPECT_EQ(parser.title, "After");
+}
+
 TEST(ContentOpfParserMetadata, DistinguishesEpubThreeSeriesFromSets) {
   const std::string xml = R"(<package><metadata>
     <meta property="belongs-to-collection" id="collection">Earthsea</meta>

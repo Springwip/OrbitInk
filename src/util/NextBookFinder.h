@@ -38,4 +38,22 @@ float seriesPositionValue(uint32_t sortableBits);
 // when `next` comes after it: 2 -> 4 misses 3; 2 -> 3, 2 -> 2.5 and 2.5 -> 3 miss nothing.
 bool missingVolumeBetween(float current, float next, int& missing);
 
+// What the book sheet shows of a series: the book's own series name and position as the
+// Library index holds them (BookOrbit's series wins over the EPUB's there), and the next
+// volume on the card when there is one. Positions are the index's sortable bits;
+// CLIX_UNKNOWN_SERIES_POSITION (UINT32_MAX) when unknown. False when the index is missing
+// or unreadable, or the book is not in it.
+struct SeriesPlace {
+  std::string series;
+  uint32_t position = UINT32_MAX;
+  std::string nextPath;
+  std::string nextTitle;
+  uint32_t nextPosition = UINT32_MAX;
+};
+bool findSeriesPlace(const std::string& currentBookPath, SeriesPlace& out);
+
+// "2" or "2,5" ("2.5" in English) from the index's sortable position bits; false when the
+// position is unknown or out of range.
+bool formatSeriesPosition(uint32_t bits, char* out, size_t size);
+
 }  // namespace NextBookFinder

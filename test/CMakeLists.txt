@@ -94,6 +94,8 @@ add_subdirectory(sleep_image_deck)
 add_subdirectory(firmware_board_tag)
 add_subdirectory(ota_staging_guard)
 add_subdirectory(boot_image_switch)
+add_subdirectory(session_scope)
+add_subdirectory(shown_percent)
 add_subdirectory(firmware_version)
 add_subdirectory(version_tag)
 add_subdirectory(font_cache_manager)
@@ -169,6 +171,8 @@ add_test(NAME CrashTaskContextRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_crash_task_context.py)
 add_test(NAME NoInsecureTlsRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_no_insecure_tls.py)
+add_test(NAME CatalogChildConnectionRelease
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_catalog_child_release.py)
 add_test(NAME RedrawTouchQueueWiring
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_redraw_touch_queue_wiring.py)
 add_test(NAME EpubBookMetadataBounds

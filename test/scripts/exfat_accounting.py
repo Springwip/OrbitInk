@@ -11,7 +11,7 @@ entries use with the allocation bitmap:
   clusters of a live folder);
 - stray_streams: stream entries (0xC0) without their file entry (0x85).
 
-Written after the control thread's tool (orbitink-next/controle-beta3/outils/exfat_leak.py).
+Written after the exFAT leak check used during the beta.3 control.
 """
 from __future__ import annotations
 

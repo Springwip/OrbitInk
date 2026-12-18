@@ -19,5 +19,11 @@
 // The Home's big numbers: Inter Bold digits, %, +, h, m and a few signs only.
 #include <builtinFonts/display_19_bold.h>
 #include <builtinFonts/display_24_bold.h>
+#include <builtinFonts/serif_12_italic.h>
+#include <builtinFonts/serif_16_italic.h>
+#include <builtinFonts/serif_19_bold.h>
+#include <builtinFonts/serif_24_bold.h>
+#include <builtinFonts/serif_digits_112.h>
+#include <builtinFonts/serif_digits_80.h>
 #include <builtinFonts/title_14_bold.h>
 #include <builtinFonts/title_18_bold.h>

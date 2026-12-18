@@ -2,6 +2,7 @@
 
 #include <BitmapHelpers.h>
 #include <BmpToBmpConverter.h>
+#include <DisplayCharset.h>
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -38,6 +39,8 @@
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/SessionSummary.h"
+#include "components/OrbitInkFormat.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/themes/dashboard/DashboardTheme.h"
@@ -681,7 +684,8 @@ void SleepActivity::renderSleepScreen() {
   const bool sleepScreenUsesRecentBooks = sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::READING_STATS_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_SLEEP ||
                                           sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::MINIMAL_STATS_SLEEP ||
-                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP;
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP ||
+                                          sleepScreen == CrossPointSettings::SLEEP_SCREEN_MODE::AGENDA_SLEEP;
   const std::string& recentBookPath = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
   if (sleepScreenUsesRecentBooks && !recentBookPath.empty()) {
     RECENT_BOOKS.ensureLoaded();
@@ -717,6 +721,8 @@ void SleepActivity::renderSleepScreen() {
       return renderMinimalStatsSleepScreen();
     case (CrossPointSettings::SLEEP_SCREEN_MODE::DASHBOARD_SLEEP):
       return renderDashboardSleepScreen();
+    case (CrossPointSettings::SLEEP_SCREEN_MODE::AGENDA_SLEEP):
+      return renderAgendaSleepScreen();
     default:
       return renderDefaultSleepScreen();
   }
@@ -1159,6 +1165,190 @@ void SleepActivity::renderDashboardSleepScreen() const {
                         sleepCoverFilterInvertsGeneratedScreen());
   renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
   monochromeFrame = true;
+}
+
+// The maintainer's "Veille" mockup (beta.4): today's day in very large serif figures, the
+// weekday, day and month under it and a rule, then a picture from the sleep images folder
+// cut to the page's width (the book's cover when the folder has none), and at the foot the
+// book being read with its progress. Without a trusted clock the date gives way; without
+// a book, the picture takes the page.
+void SleepActivity::renderAgendaSleepScreen() const {
+  using OrbitInkTokens::r3;
+  using OrbitInkUi::Align;
+  display.setInverted(false);
+  renderer.clearScreen();
+  const int width = renderer.getScreenWidth();
+  const int height = renderer.getScreenHeight();
+  const int margin = OrbitInkTokens::kMargin;
+  const int lineWidth = width - 2 * margin;
+  int y = r3(40);
+
+  ReadingStatsDateTime now;
+  if (getCurrentLocalReadingStatsDateTimeAnyClock(now) && now.date.isValid()) {
+    static constexpr StrId kWeekdays[] = {StrId::STR_WEEKDAY_MONDAY,    StrId::STR_WEEKDAY_TUESDAY,
+                                          StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
+                                          StrId::STR_WEEKDAY_FRIDAY,    StrId::STR_WEEKDAY_SATURDAY,
+                                          StrId::STR_WEEKDAY_SUNDAY};
+    static constexpr StrId kMonths[] = {StrId::STR_MONTH_JAN, StrId::STR_MONTH_FEB, StrId::STR_MONTH_MAR,
+                                        StrId::STR_MONTH_APR, StrId::STR_MONTH_MAY, StrId::STR_MONTH_JUN,
+                                        StrId::STR_MONTH_JUL, StrId::STR_MONTH_AUG, StrId::STR_MONTH_SEP,
+                                        StrId::STR_MONTH_OCT, StrId::STR_MONTH_NOV, StrId::STR_MONTH_DEC};
+    // The day: ChareInk figures from a digits-only face sized for each screen (~12 KB on
+    // the A4, ~23 KB on the 4 Plus); scaled-up text glyphs came out stepped.
+    char day[4];
+    snprintf(day, sizeof(day), "%u", static_cast<unsigned>(now.date.day));
+    const int dayBaseline = y + renderer.getFontAscenderSize(SERIF_DIGITS_FONT_ID) * 7 / 8;
+    renderer.drawText(SERIF_DIGITS_FONT_ID, margin - r3(4),
+                      dayBaseline - renderer.getFontAscenderSize(SERIF_DIGITS_FONT_ID), day, true);
+    y = dayBaseline + r3(10);
+    const uint8_t weekday = readingStatsDayOfWeekIndex(now.date);
+    const uint8_t month = now.date.month >= 1 && now.date.month <= 12 ? now.date.month : 1;
+    char date[64];
+    snprintf(date, sizeof(date), "%s %u %s", I18N.get(kWeekdays[weekday % 7]), static_cast<unsigned>(now.date.day),
+             I18N.get(kMonths[month - 1]));
+    const int font = display_charset::fits(date) ? SERIF_FONT_ID : UI_12_FONT_ID;
+    OrbitInkUi::drawText(renderer, font, Rect{margin, y, lineWidth, r3(44)}, y + r3(34), date, Align::Start,
+                         EpdFontFamily::BOLD);
+    y += r3(52);
+  }
+  OrbitInkUi::drawRule(renderer, margin, y, lineWidth);
+  y += r3(20);
+
+  const std::string& path = currentBookPath.empty() ? APP_STATE.openEpubPath : currentBookPath;
+  const bool hasBook = !path.empty();
+  const int footHeight = hasBook ? r3(150) : 0;
+  const Rect band{margin, y, lineWidth, height - y - footHeight - r3(24)};
+
+  // The picture: a sleep image converted once to the band's size (cropped to fill it).
+  bool pictured = false;
+  SleepImageSelection selection;
+  if (band.height > r3(120) &&
+      (selectPinnedSleepImage(SleepImageMode::Custom, selection) ||
+       selectRandomSleepImage(SleepImageMode::Custom, selection)) &&
+      !selection.isPng) {
+    // Edge to edge, like the mockup.
+    pictured = drawAgendaPicture(selection.path, Rect{0, band.y, width, band.height});
+    ImageFolderIndex::recordSleepAttempt(selection.rotation, pictured);
+  }
+
+  RecentBook book;
+  std::string thumb;
+  if (hasBook) {
+    book = recentBookForPath(path);
+    if (!pictured) {
+      // No picture: the book's cover, centred in the band at 2:3.
+      Rect cover{0, band.y, band.height * 2 / 3, band.height};
+      if (cover.width > band.width) {
+        cover.width = band.width;
+        cover.height = band.width * 3 / 2;
+      }
+      cover.x = (width - cover.width) / 2;
+      pictured = drawAgendaCover(path, cover);
+    }
+  }
+  if (!hasBook) {
+    if (!pictured)
+      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{margin, band.y, lineWidth, r3(30)}, band.y + r3(24),
+                           tr(STR_ORBITINK_TAGLINE), Align::Center);
+    renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+    monochromeFrame = true;
+    return;
+  }
+
+  // The foot: small cover, title in the serif, author, percentage and track.
+  const int footTop = height - footHeight;
+  const Rect small{margin, footTop + r3(14), r3(88), r3(116)};
+  if (!drawAgendaCover(path, small)) renderer.drawRect(small.x, small.y, small.width, small.height, true);
+  const int textX = small.x + small.width + r3(20);
+  const int textWidth = width - margin - textX;
+  const char* title = book.title.empty() ? path.c_str() : book.title.c_str();
+  const int titleFont = display_charset::fits(title) ? SERIF_FONT_ID : TITLE_FONT_ID;
+  const float progress = RecentBookProgress::loadPercent(book);
+  const bool known = RecentBookProgress::hasPercent(progress);
+  OrbitInkUi::drawText(renderer, titleFont, Rect{textX, footTop + r3(14), textWidth, r3(44)}, footTop + r3(46), title,
+                       Align::Start, EpdFontFamily::BOLD);
+  const int percentWidth = known ? r3(70) : 0;
+  if (!book.author.empty())
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, footTop + r3(56), textWidth - percentWidth, r3(28)},
+                         footTop + r3(78), book.author.c_str());
+  if (known) {
+    const std::string percent = RecentBookProgress::formatPercent(progress);
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
+                         Rect{width - margin - percentWidth, footTop + r3(56), percentWidth, r3(28)}, footTop + r3(78),
+                         percent.c_str(), Align::End);
+    OrbitInkUi::drawProgress(renderer, Rect{textX, footTop + r3(100), textWidth, r3(6)},
+                             static_cast<int>(progress * 10.0f + 0.5f));
+  }
+  renderer.displayBuffer(HalDisplay::HALF_REFRESH, TURN_OFF_SCREEN_AFTER_SLEEP_REFRESH);
+  monochromeFrame = true;
+}
+
+// A sleep image cut to `band` (cropped to fill), converted once and kept beside the other
+// converted sleep images; false when it cannot be read or converted.
+bool SleepActivity::drawAgendaPicture(const std::string& path, const Rect& band) const {
+  FsFile file;
+  if (!Storage.openFileForRead("SLP", path, file)) return false;
+  uint64_t fingerprint = 0;
+  if (!sleepImageFingerprint(file, fingerprint)) {
+    file.close();
+    return false;
+  }
+  const auto toneProfile = imageToneProfile(false);
+  const std::string key = path + '|' + std::to_string(fingerprint) + '|' + std::to_string(band.width) + 'x' +
+                          std::to_string(band.height) + "|agenda" + coverToneSuffix(toneProfile) +
+                          panelGrayLevelsTag(toneProfile);
+  const std::string cachePath = ORBITINK_DATA_DIR "/sleep_" + std::to_string(std::hash<std::string>{}(key)) + ".bmp";
+  if (!Storage.exists(cachePath.c_str())) {
+    const std::string tmpPath = cachePath + ".tmp";
+    FsFile out;
+    bool ok = Storage.openFileForWrite("SLP", tmpPath, out) &&
+              BmpToBmpConverter::bmpFileToBmpStream(file, out, band.width, band.height, true, toneProfile);
+    if (out.isOpen()) ok = out.close() && ok;
+    if (ok) ok = Storage.rename(tmpPath.c_str(), cachePath.c_str());
+    if (!ok) {
+      LOG_ERR("SLP", "Agenda: cannot convert %s", path.c_str());
+      Storage.remove(tmpPath.c_str());
+      file.close();
+      return false;
+    }
+  }
+  file.close();  // one reader per path on the card
+  if (!Storage.openFileForRead("SLP", cachePath, file)) return false;
+  Bitmap bitmap(file);
+  bool drawn = false;
+  if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+    // Centred in the band: the conversion keeps the ratio and may come out smaller.
+    const int x = band.x + std::max(0, (band.width - bitmap.getWidth()) / 2);
+    const int y = band.y + std::max(0, (band.height - bitmap.getHeight()) / 2);
+    drawn = renderer.drawBitmap(bitmap, x, y, band.width, band.height);
+  }
+  file.close();
+  if (!drawn) Storage.remove(cachePath.c_str());
+  return drawn;
+}
+
+// The book's cover at `cover`'s size, converted once into its cache; framed in ink.
+bool SleepActivity::drawAgendaCover(const std::string& path, const Rect& cover) const {
+  if (!FsHelpers::hasEpubExtension(path)) return false;
+  std::string thumb = Epub(path, ORBITINK_DATA_DIR).getAdaptiveThumbBmpPath(cover.width, cover.height);
+  if (!Storage.exists(thumb.c_str())) {
+    Epub epub(path, ORBITINK_DATA_DIR);
+    if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) ||
+        !epub.generateAdaptiveThumbBmp(cover.width, cover.height, &renderer, SETTINGS.getReaderFontId())) {
+      LOG_ERR("SLP", "Agenda: no cover thumbnail for %s", path.c_str());
+      return false;
+    }
+  }
+  HalFile file = Storage.open(thumb.c_str(), O_RDONLY);
+  if (!file) return false;
+  bool drawn = false;
+  Bitmap bitmap(file);
+  if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+    drawn = renderer.drawBitmap(bitmap, cover.x, cover.y, cover.width, cover.height);
+    if (drawn) renderer.drawRect(cover.x, cover.y, cover.width, cover.height, true);
+  }
+  file.close();
+  return drawn;
 }
 
 void SleepActivity::renderLastScreenSleepScreen() const {

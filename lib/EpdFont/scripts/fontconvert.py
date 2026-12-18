@@ -26,6 +26,8 @@ parser.add_argument("--zopfli", dest="zopfli", action="store_true", help="Use Zo
 parser.add_argument("--force-autohint", dest="force_autohint", action="store_true", help="Force FreeType auto-hinter instead of native font hinting. Improves stem width consistency for fonts with weak or no native TrueType hints.")
 parser.add_argument("--pnum", dest="pnum", action="store_true", help="Use proportional numerals (pnum OpenType feature) instead of default tabular figures. Reduces visual gaps between digits in running prose.")
 parser.add_argument("--darken-aa", dest="darken_aa", action="store_true", help="Use darker 2-bit anti-aliasing thresholds for reader fonts.")
+parser.add_argument("--light-hinting", dest="light_hinting", action="store_true", help="Hint vertically only (FreeType light target). Combined with --force-autohint, stems and the x-height snap to the pixel grid while the horizontal shapes and spacing stay as designed. Used for the 1-bit UI fonts.")
+parser.add_argument("--mono-threshold", dest="mono_threshold", type=int, default=2, help="1-bit only: a pixel is black when its 4-bit coverage (0-15) is at least this value. Default 2 (about 12%%, the historical cutoff). The UI fonts use 6 (40%%), which keeps hinted stems at their true width.")
 parser.add_argument("--no-default-intervals", action="store_true", help="Export only explicitly requested intervals, without default characters or controls.")
 args = parser.parse_args()
 
@@ -42,6 +44,12 @@ aa_thresholds = (3, 6, 10) if args.darken_aa else (4, 8, 12)
 load_flags = freetype.FT_LOAD_RENDER | freetype.FT_LOAD_NO_BITMAP
 if args.force_autohint:
     load_flags |= freetype.FT_LOAD_FORCE_AUTOHINT
+if args.light_hinting:
+    load_flags |= freetype.FT_LOAD_TARGET_LIGHT
+if not 1 <= args.mono_threshold <= 15:
+    parser.error("--mono-threshold must be between 1 and 15")
+if is2Bit and args.mono_threshold != 2:
+    parser.error("--mono-threshold only applies to 1-bit fonts")
 
 # inclusive unicode code point intervals
 # must not overlap and be in ascending order
@@ -362,11 +370,16 @@ for i_start, i_end in intervals:
             continue
 
         bitmap = face.glyph.bitmap
+        bitmap_buffer = bitmap.buffer
+        if bitmap.pitch != bitmap.width and bitmap.rows > 0:
+            # Drop any row padding so the loop below can index by width.
+            bitmap_buffer = [bitmap.buffer[y * bitmap.pitch + x]
+                             for y in range(bitmap.rows) for x in range(bitmap.width)]
 
         # Build out 4-bit greyscale bitmap
         pixels4g = []
         px = 0
-        for i, v in enumerate(bitmap.buffer):
+        for i, v in enumerate(bitmap_buffer):
             y = i / bitmap.width
             x = i % bitmap.width
             if x % 2 == 0:
@@ -417,7 +430,8 @@ for i_start, i_end in intervals:
             #     print(line)
             # print('')
         else:
-            # Downsample to 1-bit bitmap - treat any 2+ as black
+            # Downsample to 1-bit bitmap: a pixel is black when its 4-bit coverage
+            # reaches --mono-threshold (default 2, i.e. "treat any 2+ as black").
             pixelsbw = []
             px = 0
             pitch = (bitmap.width // 2) + (bitmap.width % 2)
@@ -425,7 +439,8 @@ for i_start, i_end in intervals:
                 for x in range(bitmap.width):
                     px = px << 1
                     bm = pixels4g[y * pitch + (x // 2)]
-                    px += 1 if ((x & 1) == 0 and bm & 0xE > 0) or ((x & 1) == 1 and bm & 0xE0 > 0) else 0
+                    level = (bm & 0xF) if (x & 1) == 0 else (bm >> 4)
+                    px += 1 if level >= args.mono_threshold else 0
 
                     if (y * bitmap.width + x) % 8 == 7:
                         pixelsbw.append(px)

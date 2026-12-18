@@ -65,6 +65,7 @@ enum class Layout : uint8_t {
   Bands = 9,
   Compact = 10,
   Essentials = 11,  // the compact Home (OrbitInk design system): the book, two figures, goal, status
+  Focus = 12,       // the book first: cover, title and progress, three figures, the other books, the account
   Count
 };
 constexpr uint8_t kFirstCustomLayout = 0x80;

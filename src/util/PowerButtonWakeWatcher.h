@@ -23,11 +23,16 @@ class PowerButtonWakeWatcher {
   void stop();
   // Latched: stays true once a wake press has been seen.
   bool wakeRequested();
+  // millis() when the wake press was latched, 0 before (A4 logs N5: how long the sync made
+  // the reader wait after the press).
+  unsigned long requestedAtMs() const { return latchedAtMs.load(); }
 
  private:
   static void taskEntry(void* context);
 
   SleepWakePolicy::WakePressDetector detector{0, false};
   std::atomic<bool> requested{false};
+  std::atomic<unsigned long> latchedAtMs{0};
+  void latch(unsigned long nowMs);
   TaskHandle_t taskHandle = nullptr;
 };

@@ -7,7 +7,7 @@ runs it with ORBITINK_SIM_DEVICE_KEYS=metalio-4plus (simulator package patch ste
 package's own 4 Plus key rule, every other key ignored from the keyboard and the script.
 
 One run, touch and volume keys only, with the detailed trace on:
-- Home -> Library -> a book, by taps;
+- Home -> Library -> a book's sheet -> the book, by taps;
 - the page turns with a tap and with volume Down;
 - Back, Left and Right are refused (nothing traced, the page unchanged);
 - a swipe up opens the reader menu, a tap above it closes it (same page);
@@ -52,24 +52,25 @@ READER_STATUS_BAR = 48  # bottom rows of the panel the reader's status bar draws
 STEPS = [
     (3000, "TAP:%d,%d" % LIBRARY_TAB),
     (6000, "TAP:%d,%d" % FIRST_BOOK),
-    (10000, "TAP:%d,%d" % PAGE_RIGHT),
-    (13000, "DOWN"),
-    (16000, "BACK"),
-    (16500, "LEFT"),
-    (17000, "RIGHT"),
-    (19000, "SWIPE:0.5,0.8,0.5,0.3,300"),
-    (22000, "TAP:%d,%d" % ABOVE_MENU),
-    (25000, "SWIPE:0.5,0.01,0.5,0.5,300"),
-    (28000, "TAP:%d,%d" % DRAWER_HOME),
-    (31000, "TAP:%d,%d" % BOOKORBIT_TAB),
-    (34000, "TAP:%d,%d" % SETTINGS_TAB),
-    (37000, "TAP:%d,%d" % SETTINGS_DISPLAY),
-    (40000, "TAP:%d,%d" % SETTINGS_BACK),
-    (43000, "TAP:%d,%d" % HOME_TAB),
-    (46000, "QUIT"),
+    (9000, "TAP:%d,%d" % FIRST_BOOK),  # the book sheet: its cover resumes
+    (13000, "TAP:%d,%d" % PAGE_RIGHT),
+    (16000, "DOWN"),
+    (19000, "BACK"),
+    (19500, "LEFT"),
+    (20000, "RIGHT"),
+    (22000, "SWIPE:0.5,0.8,0.5,0.3,300"),
+    (25000, "TAP:%d,%d" % ABOVE_MENU),
+    (28000, "SWIPE:0.5,0.01,0.5,0.5,300"),
+    (31000, "TAP:%d,%d" % DRAWER_HOME),
+    (34000, "TAP:%d,%d" % BOOKORBIT_TAB),
+    (37000, "TAP:%d,%d" % SETTINGS_TAB),
+    (40000, "TAP:%d,%d" % SETTINGS_DISPLAY),
+    (43000, "TAP:%d,%d" % SETTINGS_BACK),
+    (46000, "TAP:%d,%d" % HOME_TAB),
+    (49000, "QUIT"),
 ]
-SHOTS = {"book": 9000, "tapped": 12000, "volume": 15000, "refused": 18000, "menu_closed": 24000,
-         "settings": 36000, "display": 39000, "settings_again": 42000}
+SHOTS = {"book": 12000, "tapped": 15000, "volume": 18000, "refused": 21000, "menu_closed": 27000,
+         "settings": 39000, "display": 42000, "settings_again": 45000}
 
 
 def epub_cache_dir(data: Path, sim_path: str) -> Path:
@@ -119,8 +120,8 @@ def main() -> int:
             return image.tobytes()
 
         opened = [line[len("screen open "):] for line in trace if line.startswith("screen open ")]
-        expected = ["Library", "EpubReader", "EpubReaderDrawer", "EpubReader", "FrontlightPanel", "Home",
-                    "BookOrbitCatalogBrowser", "Settings", "Home"]
+        expected = ["Library", "BookSheet", "EpubReader", "EpubReaderDrawer", "EpubReader", "FrontlightPanel",
+                    "Home", "BookOrbitHub", "Settings", "Home"]
         it = iter(opened)
         missing = [name for name in expected if name not in it]
         assert not missing, f"screens not reached in order: {missing}; opened {opened}"

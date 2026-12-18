@@ -109,6 +109,7 @@ void BookOrbitHomeUi::layOut() {
   showRing = !mappedInput.hasTouch();
   layout = BookOrbitHomeLayout::grid(renderer);
   editorialLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, model.hasCurrentBook());
+  focusLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, model.hasCurrentBook());
 
   editedPage = -1;
   drawnLayout = -1;
@@ -588,7 +589,9 @@ bool BookOrbitHomeUi::finishDrawing() {
 }
 
 const BookOrbitHomeLayout::Grid& BookOrbitHomeUi::gridFor(const int page) const {
-  return pages[static_cast<size_t>(page)].layout == BookOrbitHomePages::Layout::Essentials ? editorialLayout : layout;
+  const BookOrbitHomePages::Layout shown = pages[static_cast<size_t>(page)].layout;
+  if (shown == BookOrbitHomePages::Layout::Essentials) return editorialLayout;
+  return shown == BookOrbitHomePages::Layout::Focus ? focusLayout : layout;
 }
 
 BookOrbitHomeTile BookOrbitHomeUi::tileAt(const int page, const int slot) const {
@@ -598,7 +601,7 @@ BookOrbitHomeTile BookOrbitHomeUi::tileAt(const int page, const int slot) const 
 // In slot order, which is the order the buttons walk.
 void BookOrbitHomeUi::addPageStops(const BookOrbitHomePageContext& context, const int page) {
   const auto& shown = pages[static_cast<size_t>(page)];
-  const bool syncAction = gridFor(page).editorial && model.hasAccount;
+  const bool syncAction = gridFor(page).editorial && !gridFor(page).focus && model.hasAccount;
   for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
     const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
     const BookOrbitHomeTile tile = tileAt(page, slot);
@@ -868,7 +871,11 @@ void BookOrbitHomeUi::paintPage(const int page) {
   if (covers) covers->beginPaint();
   renderer.clearScreen();
   const bool editorial = !drawing() && !editing() && gridFor(page).editorial;
-  if (editorial) {
+  if (editorial && gridFor(page).focus) {
+    // The book first: no heading, the cover is the page's title. The account line at the
+    // bottom takes the sync action.
+    OrbitInkUi::drawStatusBand(renderer);
+  } else if (editorial) {
     drawEditorialHeading();
   } else {
     if (OrbitInkUi::chromeApplies()) {
@@ -960,5 +967,12 @@ void BookOrbitHomeUi::fillStatistics(StatisticsData& out) const {
   if (const BookOrbitHomeSnapshot* server = model.snapshot.get()) {
     out.goalBooks = server->goalBooks;
     out.goalCompleted = reading.goalCompleted;
+  }
+  if (model.hasCurrentBook()) {
+    const RecentBook& book = model.data.books->front();
+    out.currentPath = book.path;
+    out.currentTitle = book.title;
+    out.currentAuthor = book.author;
+    out.currentPercent = model.data.currentBookProgress;
   }
 }

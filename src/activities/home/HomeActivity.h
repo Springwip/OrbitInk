@@ -121,6 +121,7 @@ class HomeActivity final : public Activity {
   std::string initialBookPath;
 
   void onSelectBook(const std::string& path);
+  void openBookSheet(const std::string& path);
   void onFileBrowserOpen();
   void onMinimalBrowseOpen();
   void onContinueReading();

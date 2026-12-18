@@ -675,6 +675,10 @@ bool EpubReaderClippingListActivity::handleR3Input() {
         setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::ReturnToBook});
         finish();
         break;
+      case AnnotationsR3::Hit::Chapters:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenChapters});
+        finish();
+        break;
       case AnnotationsR3::Hit::Row:
         // R3: a tap opens the book at the clipping. One whose chapter changed has no place
         // to open, so it shows its text and why instead.

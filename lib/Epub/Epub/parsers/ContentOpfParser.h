@@ -21,6 +21,7 @@ class ContentOpfParser final : public Print {
     IN_BOOK_LANGUAGE,
     IN_BOOK_IDENTIFIER,
     IN_BOOK_SUBJECT,
+    IN_BOOK_DESCRIPTION,
     IN_BOOK_COLLECTION,
     IN_BOOK_COLLECTION_TYPE,
     IN_BOOK_COLLECTION_POSITION,
@@ -55,6 +56,7 @@ class ContentOpfParser final : public Print {
   std::string identifierText;
   uint8_t identifierKind = 0;
   bool subjectTruncated = false;
+  bool descriptionTruncated = false;
   bool seriesTruncated = false;
   bool collectionTypeTruncated = false;
   bool collectionPositionTruncated = false;
@@ -135,6 +137,10 @@ class ContentOpfParser final : public Print {
   std::string isbn;
   std::string asin;
   std::string subject;
+  // dc:description, read only when captureDescription is set (the book sheet): it can be
+  // long, so it has its own cap and is never kept in the metadata cache.
+  bool captureDescription = false;
+  std::string description;
   std::string series;
   std::string seriesIndex;
   std::string tocNcxPath;

@@ -143,7 +143,7 @@ struct DictionaryHistoryRequest {};
 // The R3 annotations screen (bookmark and clipping lists): Return to book closes the list
 // without reopening the reader menu; a segment tap swaps to the other list.
 struct AnnotationsNavRequest {
-  enum class Action : uint8_t { ReturnToBook, OpenBookmarks, OpenClippings };
+  enum class Action : uint8_t { ReturnToBook, OpenBookmarks, OpenClippings, OpenChapters };
   Action action = Action::ReturnToBook;
 };
 

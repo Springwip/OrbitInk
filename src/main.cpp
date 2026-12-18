@@ -259,6 +259,10 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 
 EpdFont displayFont(&display_24_bold);
 EpdFont titleFont(&title_18_bold);
+EpdFont serifFont(&serif_24_bold);
+EpdFont serifItalicFont(&serif_16_italic);
+// Digits only: the big day number of the Agenda sleep screen.
+EpdFont serifDigitsFont(&serif_digits_112);
 
 const UiFontPackFace uiFontPackFaces[] = {
     UI_FONT_PACK_FACE(smallFont, inter_11_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
@@ -285,6 +289,9 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 
 EpdFont displayFont(&display_19_bold);
 EpdFont titleFont(&title_14_bold);
+EpdFont serifFont(&serif_19_bold);
+EpdFont serifItalicFont(&serif_12_italic);
+EpdFont serifDigitsFont(&serif_digits_80);
 
 const UiFontPackFace uiFontPackFaces[] = {
     UI_FONT_PACK_FACE(smallFont, inter_8_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
@@ -295,6 +302,11 @@ const UiFontPackFace uiFontPackFaces[] = {
 // Latin only, the same face for both styles.
 EpdFontFamily displayFontFamily(&displayFont, &displayFont);
 EpdFontFamily titleFontFamily(&titleFont, &titleFont);
+// The Home's serif (ChareInk7, OFL): the current book's title in bold, the section headings
+// in italic. Each face fills every style of its own family.
+EpdFontFamily serifFontFamily(&serifFont, &serifFont);
+EpdFontFamily serifItalicFontFamily(&serifItalicFont, &serifItalicFont, &serifItalicFont, &serifItalicFont);
+EpdFontFamily serifDigitsFontFamily(&serifDigitsFont, &serifDigitsFont);
 
 uint32_t uiFontPackHash(const uint8_t* data, const size_t size) {
   uint32_t value = 2166136261u;
@@ -1601,7 +1613,11 @@ bool sleepSyncWakeRequested() { return sleepSyncWakeWatcher.wakeRequested(); }
 
 void wakeFromSleepSync() {
   sleepSyncWakeWatcher.stop();
-  LOG_INF("SLP", "Woken during the BookOrbit sleep sync; restarting as a power-button wake");
+  const unsigned long pressedAt = sleepSyncWakeWatcher.requestedAtMs();
+  LOG_INF("SLP",
+          "Woken during the BookOrbit sleep sync %lu ms after the wake press was recognised; restarting as a "
+          "power-button wake",
+          pressedAt != 0 ? millis() - pressedAt : 0UL);
   clearSilentRestartReaderPageBuild();
   silentRebootTarget = 0;
   silentRebootPayload = 0;
@@ -1696,6 +1712,9 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   renderer.insertFont(SMALL_FONT_ID, smallFontFamily);
   renderer.insertFont(DISPLAY_FONT_ID, displayFontFamily);
   renderer.insertFont(TITLE_FONT_ID, titleFontFamily);
+  renderer.insertFont(SERIF_FONT_ID, serifFontFamily);
+  renderer.insertFont(SERIF_ITALIC_FONT_ID, serifItalicFontFamily);
+  renderer.insertFont(SERIF_DIGITS_FONT_ID, serifDigitsFontFamily);
   // Network screens can return Home without another reboot. Keep the lookup
   // callback available for the next reader, without loading font data here.
   sdFontSystem.begin(renderer, loadReaderResources);
@@ -2198,6 +2217,9 @@ void setup() {
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
     activityManager.goToSettings();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::BookOrbit)) {
+    activityManager.goToBookOrbitHub();
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              APP_STATE.pendingOverlayResume.returnsToBookList()) {
     if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {

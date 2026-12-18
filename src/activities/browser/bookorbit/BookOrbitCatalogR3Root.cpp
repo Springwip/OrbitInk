@@ -462,7 +462,10 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
       break;
   }
   const auto destination = static_cast<OrbitNavBar::Destination>(target.value);
-  if (destination == OrbitNavBar::Destination::Catalog) return;
+  if (destination == OrbitNavBar::Destination::Catalog) {
+    leaveToHub();
+    return;
+  }
   if (destination == OrbitNavBar::Destination::Home) {
     leaveCatalog();
     return;

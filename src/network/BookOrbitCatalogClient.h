@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "network/HttpDownloader.h"
+#include "network/SessionScope.h"
 
 struct BookOrbitHomeSnapshot;
 class HalFile;
@@ -107,6 +108,8 @@ struct BookOrbitBookPage {
   int page = 1;
   int total = 0;
   int pageSize = 0;
+  // When the page was written to the card cache (Unix time; 0: unknown or fetched just now).
+  uint32_t savedAt = 0;
   // The whole listing's letters, in its order: page 1 of a title or author sort only.
   std::vector<BookOrbitLetterBucket> letters;
 };
@@ -148,6 +151,24 @@ struct BookOrbitCatalogCounts {
  */
 class BookOrbitCatalogClient {
  public:
+  /**
+   * Keeps one https connection to the server for the catalog's JSON requests and cover
+   * downloads made on this task while the scope lives (beta.4 J3-2): one certificate check
+   * per screen rather than one per request, each costing seconds on the device. A sync holds
+   * one on its stack; the catalog screen holds one for its visit and calls
+   * releaseIdleConnection() from its loop, so an idle screen keeps no connection. The
+   * connection opens at the first request and is dropped after 8 requests or 30 s, when the
+   * heap is short, on any failure, or on release. Book file downloads keep their own.
+   */
+  struct ConnectionTag;
+  using ConnectionScope = SessionScope<HttpDownloader::Session, ConnectionTag>;
+
+  // Frees the current scope's connection, if any: for work that needs the heap it holds.
+  static void releaseConnection();
+  // Frees it once no request used it for IDLE_CONNECTION_MS.
+  static constexpr uint32_t IDLE_CONNECTION_MS = 3000;
+  static void releaseIdleConnection();
+
   static constexpr int PAGE_SIZE = 20;
   // The dashboard shelf of books marked "want to read", which BookOrbit's KOReader plugin
   // shows; the catalog lists it as a root section of the same id.

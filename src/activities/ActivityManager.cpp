@@ -37,10 +37,12 @@
 #include "browser/OpdsBookBrowserActivity.h"
 #include "browser/bookorbit/BookOrbitCatalogBrowserActivity.h"
 #include "browser/bookorbit/BookOrbitCatalogListCache.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "diagnostics/Trace.h"
 #include "home/AlertActivity.h"
+#include "home/BookOrbitHubActivity.h"
 #include "home/CrashActivity.h"
 #include "home/FileBrowserActivity.h"
 #include "home/HomeActivity.h"
@@ -1183,6 +1185,19 @@ void ActivityManager::goToBrowser() {
   } else {
     replaceActivity(std::make_unique<OpdsServerListActivity>(renderer, mappedInput, true));
   }
+}
+
+void ActivityManager::goToBookOrbitHub() {
+  if (!OrbitInkUi::chromeApplies()) {
+    goToBookOrbitCatalog();
+    return;
+  }
+  auto hub = makeUniqueNoThrow<BookOrbitHubActivity>(renderer, mappedInput);
+  if (!hub) {
+    LOG_ERR("ACT", "OOM: BookOrbit hub");
+    return;
+  }
+  replaceActivity(std::move(hub));
 }
 
 bool ActivityManager::goToBookOrbitCatalog(const bool networkBootReady, const bool resumeDownload) {

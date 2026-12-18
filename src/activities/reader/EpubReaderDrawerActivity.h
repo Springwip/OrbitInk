@@ -62,6 +62,8 @@ class EpubReaderDrawerActivity final : public Activity {
 
   // Button menu only: shown under the book title. Set before the activity starts.
   void setChapterTitle(std::string title) { chapterTitle = std::move(title); }
+  // True when the OrbitInk reader menu (top bar + action grid) replaces the classic drawer.
+  static bool r3Enabled();
   using PublisherBodyFontProbe = uint32_t (*)(void* context);
   void setPublisherBodyFontProbe(PublisherBodyFontProbe probe, void* context) {
     publisherBodyFontProbe = probe;
@@ -253,26 +255,16 @@ class EpubReaderDrawerActivity final : public Activity {
 
   void buildDrawer(UiApp::ScreenType& screen);
 
-  // R3 05-reader: with the BookOrbit theme on touch the drawer opens on a panel of eight
-  // actions over the lower page; Font, Layout and More lead to the existing tabs, whose
-  // Back returns to the panel.
-  enum class R3Action : uint8_t {
-    Font,
-    Layout,
-    Light,
-    Refresh,
-    Chapters,
-    Bookmarks,
-    Dictionary,
-    Sync,
-    More,
-    Close,
-    Count
-  };
-  // The R3 reading panel (EpubReaderDrawerR3.cpp) is off: after testing 0.1.0-alpha.1 on the
-  // EEGO A4 the menu opens on its original tabs again. The panel code stays for a later
-  // decision; the linker drops it while this is false.
-  static constexpr bool r3Mode = false;
+  // The reading menu (beta.4 "Menu de lecture" mockup): with the BookOrbit theme on touch the
+  // drawer opens on a bar over the page's top (back, chapter, more) and a panel at its foot:
+  // the position, then six actions. Text leads to the font tab and More to every other tab,
+  // whose Back returns to the panel.
+  enum class R3Action : uint8_t { Chapters, Text, Bookmark, Dictionary, Notes, Quit, More, Close, Count };
+  // Button focus order: back, the six actions, then more.
+  static constexpr R3Action kR3Order[] = {R3Action::Close,      R3Action::Chapters, R3Action::Text, R3Action::Bookmark,
+                                          R3Action::Dictionary, R3Action::Notes,    R3Action::Quit, R3Action::More};
+  static constexpr int kR3OrderCount = static_cast<int>(sizeof(kR3Order) / sizeof(kR3Order[0]));
+  static constexpr bool r3Mode = true;
   bool r3PanelShown = false;
   int8_t r3Focus = -1;  // -1: no button focus yet
   void buildR3Panel(UiApp::ScreenType& screen);
@@ -281,6 +273,27 @@ class EpubReaderDrawerActivity final : public Activity {
   void showR3Panel(bool shown);
   bool handleR3ButtonInput();
   int r3PanelTop() const;
+  // The Text pane (beta.4 "Typographie" mockup): the live page under a "Texte" bar, then
+  // size, line spacing, margins, weight, font and justification, and Done. Its taps share
+  // ACTION_R3 (the handler table is full): values from kR3TextBase are row * 4 + control.
+  enum class R3TextRow : uint8_t { Size, Line, Margins, Darkness, Weight, Font, Justify, Done, Count };
+  enum class R3TextControl : uint8_t { Minus = 0, Plus = 1, Tap = 2 };
+  static constexpr int16_t kR3TextBase = 32;
+  static constexpr int kR3TextRowCount = static_cast<int>(R3TextRow::Count);
+  bool r3TextShown = false;
+  bool r3TextEditing = false;  // buttons: Confirm on a stepper row switches Previous/Next to -/+
+  int8_t r3TextFocus = -1;
+  void showR3Text();
+  void buildR3TextPane(UiApp::ScreenType& screen);
+  void stepR3Text(R3TextRow row, int direction);
+  void onR3TextControl(R3TextRow row, R3TextControl control);
+  bool handleR3TextButtonInput();
+  int r3TextTop() const;
+  const char* r3TextValue(R3TextRow row, char* buffer, size_t size) const;
+  // The rows shown, Done last: the typeface weight only for a scalable SD font.
+  int r3TextRows(R3TextRow* rows) const;
+  bool r3TextRowActive(R3TextRow row) const;
+  void loadR3TextWeightProfile();
   void drawButtonBookHeader();
   void renderPreviewUnavailable();
   void buildTabBar(UiApp::ScreenType& screen, freeink::ui::Rect rect, bool drawBottomRule);

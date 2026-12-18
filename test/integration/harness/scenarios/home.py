@@ -235,15 +235,16 @@ def scenario_home_customize_page() -> None:
     with sd_card(manifest) as fs:
         fs.write_settings()
         edit = [*TO_CUSTOMIZE, "7600:CONFIRM:120",  # Edit this page
-                "9600:RIGHT:120",  # Essentials, the default, wraps round to the Home layout
+                "9600:RIGHT:120",  # Book first, the default, wraps round to the Home layout
                 "11000:DOWN:120", "11600:CONFIRM:120",  # the second slot's widgets: Streak
                 "13200:DOWN:120", "13800:CONFIRM:120",  # the next one: Yearly goal
                 "15600:BACK:120", "18000:QUIT"]
         output = run_simulator(fs, input_script=";".join(edit), choice="none", timeout_s=30)
         assert "Saving Home page 1: layout 0" in output, "the edit saved no page"
         flags, layout, widgets = read_home_pages(fs)[0]
-        expected = [HOME_WIDGET[name] for name in
-                    ("current_book", "goal", "streak", "goal", "also_reading", "bookorbit")]
+        # The default page's four widgets (book first: current book, week, also reading,
+        # BookOrbit) in the Home layout's first slots, the second one now Yearly goal.
+        expected = [HOME_WIDGET[name] for name in ("current_book", "goal", "also_reading", "bookorbit")]
         assert (flags, layout, widgets) == (1, HOME_LAYOUT_HOME, expected), (flags, layout, widgets)
 
         # The popup now offers Reset this page, after Edit.
@@ -311,11 +312,11 @@ def scenario_home_pages_and_layouts() -> None:
         assert layouts[0][:2] == [(0, 0, 1, 1), (2, 0, 2, 2)], layouts[0]
         assert not any(layouts[1:]), layouts
 
-        # Edit this page: seven layouts on from the mosaic, Custom 1 follows Essentials. Then
+        # Edit this page: eight layouts on from the mosaic, Custom 1 follows Book first. Then
         # deleting Custom 1 (Layouts, the seventh choice of the page's Customize; Delete
         # this layout comes after Edit its tiles and Rename this layout) is refused.
         apply = timed("RIGHT", ("BACK", 600), "UP", ("CONFIRM", 500), ("CONFIRM", 600),
-                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
+                      ("RIGHT", 1000), "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", "RIGHT", ("BACK", 600),
                       ("BACK", 1500), ("CONFIRM", 500), ("DOWN", 600), "DOWN", "DOWN", "DOWN", "DOWN", "DOWN",
                       "CONFIRM",
                       ("CONFIRM", 400), ("DOWN", 400), "DOWN", "CONFIRM", ("CONFIRM", 400))
@@ -409,7 +410,7 @@ def scenario_home_portal_pages() -> None:
                 offered = json.load(response)
             assert offered["preview"], offered
             assert [p["template"] for p in offered["pages"]] == [0, 1, 2], offered["pages"]
-            assert len(offered["builtIn"]) == 12 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
+            assert len(offered["builtIn"]) == 13 and len(offered["layouts"]) == HOME_CUSTOM_LAYOUTS, offered
             assert HOME_WIDGET["shelf"] not in [w["id"] for w in offered["widgets"]], offered["widgets"]
             assert not offered["refresh"], "a hotspot offers to refresh the lists"
             status, _, reason = post_home_pages(url, {}, "/api/home-pages/refresh-lists")
@@ -509,8 +510,8 @@ def scenario_home_download_returns_home() -> None:
 def scenario_home_also_reading_link() -> None:
     """The sync counts the books in progress for the Home's "Also reading" (the Metalio's R3
     Home lists two of them; the A4's has no room, as in the design). On the A4 the books in
-    progress stay one tap away through the navigation bar's BookOrbit destination, which
-    opens the catalog root."""
+    progress stay two taps away through the navigation bar's BookOrbit destination and its
+    Catalog row, which opens the catalog root."""
     manifest, _ = load_seed()
     reading_total = sim_device(manifest).catalog_page(size=1, format="epub", readStatus="reading")["total"]
     with sd_card(manifest) as fs:
@@ -520,8 +521,9 @@ def scenario_home_also_reading_link() -> None:
         assert home_snapshot_continue_total(fs) == reading_total, \
             f"snapshot counts {home_snapshot_continue_total(fs)} books in progress, the server {reading_total}"
 
-        # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4).
-        script = ";".join(["3000:TAP:339,728", "14000:QUIT"])
+        # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4), then the
+        # BookOrbit page's Catalog row, on the bar (636-688).
+        script = ";".join(["3000:TAP:339,728", "3800:TAP:276,662", "14000:QUIT"])
         run_simulator(fs, input_script=script, choice="none", timeout_s=40)
 
         caches = fs.list_caches()

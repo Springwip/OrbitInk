@@ -15,9 +15,24 @@ class MappedInputManager;
 // pixels; the rows and the Return to book button follow the R3 geometry, the Metalio's extra
 // height holds more rows.
 namespace AnnotationsR3 {
-enum class Tab : uint8_t { Bookmarks, Clippings };
+enum class Tab : uint8_t { Bookmarks, Clippings, Chapters };
 
-enum class Hit : uint8_t { None, Back, Bookmarks, Clippings, ReturnToBook, Row };
+enum class Hit : uint8_t { None, Back, Bookmarks, Clippings, ReturnToBook, Row, Chapters };
+
+// Opened from the reader (beta.4 "Sommaire" mockup), the screen is the book's: its title in
+// the serif, three tabs (Chapters, Bookmarks, Notes) and the reading position at the foot
+// instead of Return to book. The reader sets this before opening a list and the saved-items
+// Home clears it. No heap: the title is copied into a fixed buffer.
+void setReaderContext(const char* bookTitle, int permille, uint32_t page, uint32_t pageCount);
+void clearReaderContext();
+bool inReader();
+
+// The chapter rows (reader only): one line each, the title and its stable page.
+int chapterRowsPerPage(const GfxRenderer& renderer);
+void drawChapterRow(const GfxRenderer& renderer, int slot, const char* title, int level, uint32_t page, bool current,
+                    bool focused);
+// The slot under (x, y), or -1.
+int chapterRowAt(const GfxRenderer& renderer, int x, int y, int listed);
 
 // The BookOrbit theme on a portrait touch reader.
 bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput);

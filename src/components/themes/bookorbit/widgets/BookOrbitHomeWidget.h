@@ -33,6 +33,10 @@ struct BookOrbitHomeTile {
   // On the compact Home's editorial grid (mockup 01b): no frame (the page draws the section
   // rules), an uppercase label, the display font for the big values.
   bool editorial = false;
+  // On the book-first Home (Layout::Focus), also editorial: the hero, the band of figures,
+  // the other books (a list on a tall screen) and the account line.
+  bool focus = false;
+  bool focusList = false;
 
   BookOrbitHomeSize size() const {
     if (columns >= 4) return rows >= 2 ? BookOrbitHomeSize::S4x2 : BookOrbitHomeSize::S4x1;

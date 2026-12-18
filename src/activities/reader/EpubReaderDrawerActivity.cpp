@@ -554,8 +554,10 @@ void EpubReaderDrawerActivity::onEnter() {
   app.on(ACTION_KEYPAD_KEY, &EpubReaderDrawerActivity::onKeypadKeyEvent, this);
   app.on(ACTION_KEYPAD_BACKSPACE, &EpubReaderDrawerActivity::onKeypadBackspaceEvent, this);
   app.on(ACTION_R3, &EpubReaderDrawerActivity::onR3Event, this);
-  // The R3 reading panel is off (see r3Mode); a drawer opens on its original tabs.
-  r3PanelShown = r3Mode && state.pane == ReaderDrawerPane::Root;
+  // The reading menu opens on its panel (OrbitInk chrome on touch); elsewhere, and when the
+  // reader opens the drawer on a given pane, on the original tabs.
+  r3PanelShown = r3Enabled() && state.pane == ReaderDrawerPane::Root;
+  r3TextShown = false;
   r3Focus = -1;
   if (app.handlerOverflowed()) {
     LOG_ERR("ERDM", "Touch menu handler table overflowed; a control's action is silently dead");
@@ -927,6 +929,7 @@ void EpubReaderDrawerActivity::drawerScreen(UiApp::ScreenType& screen, void* use
 
 int16_t EpubReaderDrawerActivity::drawerHeight() const {
   if (r3PanelShown) return static_cast<int16_t>(renderer.getScreenHeight() - r3PanelTop());
+  if (r3TextShown) return static_cast<int16_t>(renderer.getScreenHeight() - r3TextTop());
   fui::SheetProps sheet;
   sheet.ruleWidth = DRAWER_RULE_WIDTH;
   const int16_t grabberBand = DrawerHandle::bandHeight(sheet);
@@ -963,6 +966,10 @@ fui::Rect EpubReaderDrawerActivity::previewBounds() const {
 void EpubReaderDrawerActivity::buildDrawer(UiApp::ScreenType& screen) {
   if (r3PanelShown) {
     buildR3Panel(screen);
+    return;
+  }
+  if (r3TextShown) {
+    buildR3TextPane(screen);
     return;
   }
   fui::SheetProps sheet;
@@ -1638,7 +1645,7 @@ void EpubReaderDrawerActivity::closePane() {
   percentKeypadActive = false;
   if (state.pane == ReaderDrawerPane::Root) {
     // R3: Back from a tab returns to the reading panel, Back there closes the drawer.
-    if (r3Mode && !r3PanelShown) {
+    if (r3Enabled() && !r3PanelShown) {
       showR3Panel(true);
       return;
     }
@@ -2763,7 +2770,7 @@ void EpubReaderDrawerActivity::loop() {
     closeAndReturn(true);
     return;
   }
-  if (r3PanelShown) {
+  if (r3PanelShown || r3TextShown) {
     fui::InputSnapshot snap{};
     if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
       if (snap.touchReleased) {
@@ -2771,7 +2778,11 @@ void EpubReaderDrawerActivity::loop() {
         return;
       }
     }
-    handleR3ButtonInput();
+    if (r3TextShown) {
+      handleR3TextButtonInput();
+    } else {
+      handleR3ButtonInput();
+    }
     return;
   }
   const auto swipe = mappedInput.wasSwipe();

@@ -6,7 +6,9 @@
 #include <algorithm>
 #include <string>
 
+#include "Epub/EpubRenderMode.h"
 #include "Epub/Section.h"
+#include "activities/reader/EpubReaderActivity.h"
 
 namespace BookOrbitRemotePosition {
 
@@ -15,11 +17,31 @@ CrossPointPosition toLocal(const std::shared_ptr<Epub>& epub, GfxRenderer& rende
   KOReaderPosition koPos = {remote.progress, remote.percentage};
   CrossPointPosition remotePosition = ProgressMapper::toCrossPoint(epub, koPos, currentSpineIndex, totalPagesInSpine);
 
-  // Refine page using section cache LUTs: li index, anchor, or paragraph index.
-  if (remotePosition.hasLiIndex || remotePosition.xpathAnchorId[0] != '\0' || remotePosition.hasParagraphIndex) {
-    Section tempSection(epub, remotePosition.spineIndex, renderer);
+  // Refine page using section cache LUTs: visible text offset first, then li index, anchor
+  // or paragraph index. The offset is exact: a page that starts inside a paragraph goes out
+  // as that paragraph plus a character offset, and the paragraph LUT alone gives the page
+  // where the paragraph starts, one page early (A4 logs N3: 31 -> 30, 19 -> 18). The
+  // KOReader sync path already refines this way (KOReaderSyncActivity).
+  if (remotePosition.hasVisibleTextOffset || remotePosition.hasLiIndex || remotePosition.xpathAnchorId[0] != '\0' ||
+      remotePosition.hasParagraphIndex) {
+    // The book's own render mode picks its section cache, as the reader and the KOReader
+    // sync path do: with Balanced or Light the default cache does not exist.
+    const auto renderMode = static_cast<EpubRenderMode>(EpubReaderActivity::loadBookRenderMode(*epub));
+    Section tempSection(epub, remotePosition.spineIndex, renderer, sectionCacheSuffixForRenderMode(renderMode));
     bool refined = false;
-    if (remotePosition.hasLiIndex) {
+    if (remotePosition.hasVisibleTextOffset) {
+      const auto contentPage = tempSection.getPageForVisibleTextOffset(remotePosition.visibleTextOffset, true);
+      if (contentPage.has_value()) {
+        LOG_DBG("BookOrbit", "Visible offset %lu -> page %d (was %d)",
+                static_cast<unsigned long>(remotePosition.visibleTextOffset), *contentPage, remotePosition.pageNumber);
+        remotePosition.pageNumber = *contentPage;
+        refined = true;
+      } else {
+        LOG_DBG("BookOrbit", "Visible offset %lu is beyond the cached section watermark",
+                static_cast<unsigned long>(remotePosition.visibleTextOffset));
+      }
+    }
+    if (!refined && remotePosition.hasLiIndex) {
       const auto liPage = tempSection.getPageForListItemIndex(remotePosition.liIndex);
       if (liPage.has_value()) {
         LOG_DBG("BookOrbit", "Li index %u -> page %d (was %d)", remotePosition.liIndex, *liPage,

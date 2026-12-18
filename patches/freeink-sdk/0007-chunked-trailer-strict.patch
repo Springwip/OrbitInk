@@ -1,0 +1,52 @@
+OrbitInk 2.1.0-beta.4 (A4 logs N1): a chunked response is complete only once its trailers
+have been read up to the empty line that ends them.
+
+readChunked() drained trailers with `while (readLine(...) && !line.empty())` and returned
+success whether that loop ended on the empty line or on a failed read (timeout, closed
+socket, a line over MAX_LINE). A failed trailer read thus marked the body complete and the
+connection reusable with unread bytes on it, so the application kept no chunked connection
+at all (src/network/HttpSessionFraming.h), and every chunked reply (BookOrbit cover
+thumbnails) cost a new TLS handshake, about 2 s on the A4. Now a failed trailer read makes
+the body incomplete and closes the connection; FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS
+tells callers that a complete chunked response leaves a clean connection.
+Tested by test/http_downloader/sdk_session/SdkSessionTest.cpp (HttpSdkSessionRegression),
+which compiles the patched header.
+
+diff --git a/libs/network/SecureNet/include/SecureHttpClient.h b/libs/network/SecureNet/include/SecureHttpClient.h
+--- a/libs/network/SecureNet/include/SecureHttpClient.h
++++ b/libs/network/SecureNet/include/SecureHttpClient.h
+@@ -1,5 +1,9 @@
+ #pragma once
+ 
++// A complete chunked response ends at the empty line after its trailers: callers may keep
++// the connection after one (OrbitInk patch 0007).
++#define FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS 1
++
+ // FreeInk SDK — minimal HTTPS client over SecureClient (wolfSSL TLS 1.3).
+ //
+ // Self-contained on purpose: it does NOT wrap Arduino HTTPClient. HTTPClient's
+@@ -726,7 +730,10 @@
+     }
+   }
+ 
+-  // Decodes a chunked body. Stops at the zero-size chunk and drains trailers.
++  // Decodes a chunked body. Stops at the zero-size chunk and drains trailers up to the
++  // empty line that ends them. A trailer line that cannot be read (timeout, closed socket,
++  // over MAX_LINE) makes the body incomplete, so the connection is never kept with unread
++  // bytes (FREEINK_SECURE_HTTP_STRICT_CHUNKED_TRAILERS below).
+   bool readChunked(Client& c, const DataCallback& onData, const AbortCallback& shouldAbort = nullptr) {
+     std::string line;
+     for (;;) {
+@@ -738,9 +745,10 @@
+       const unsigned long size = strtoul(sizeText.c_str(), &parseEnd, 16);
+       if (parseEnd == sizeText.c_str()) return false;
+       if (size == 0) {
+-        while (readLine(c, line, millis() + _timeoutMs, shouldAbort) && !line.empty()) {
++        for (;;) {
++          if (!readLine(c, line, millis() + _timeoutMs, shouldAbort)) return false;
++          if (line.empty()) return !_aborted;
+         }
+-        return !_aborted;
+       }
+       if (!readFixed(c, size, onData, shouldAbort)) return false;
+       if (!readLine(c, line, millis() + _timeoutMs, shouldAbort)) return false;  // consume trailing CRLF

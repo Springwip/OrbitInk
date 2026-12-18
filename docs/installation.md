@@ -75,10 +75,12 @@ personal data.
 - The release feed is compiled into the firmware; release data cannot point the updater
   to another host.
 - The repository is public: no access token is compiled into OrbitInk builds.
-- Drafts are invisible. Alpha, beta and release-candidate builds are published as
-  pre-releases and are offered only on the **Beta** channel (betas and candidates) or the
-  **Alpha** channel (every test build), in Settings > About > Update Channel. A test build
-  (any `0.Y.Z` version included) starts on Beta, and a reader updated from 0.1.0-beta.1 on Stable moves to Beta once. The **Manual (SD card)** channel never checks online.
+- Drafts are invisible. Beta and release-candidate builds are published as pre-releases and
+  are offered only on the **Beta** channel, in Settings > About > Update Channel; an alpha
+  build is installed from the SD card only (the Alpha channel was retired in 2.1.0-beta.4,
+  and a reader left on it moves to Beta). A test build (any `0.Y.Z` version included) starts
+  on Beta, and a reader updated from 0.1.0-beta.1 on Stable moves to Beta once. The **From
+  the SD card** channel never checks online.
 
 ### Version numbers
 

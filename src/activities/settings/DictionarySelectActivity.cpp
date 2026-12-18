@@ -14,16 +14,23 @@
 #include "I18nKeys.h"
 #include "MappedInputManager.h"
 #include "Memory.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
+#include "fontIds.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
 
 namespace fui = freeink::ui;
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
+
+bool insideRect(const Rect& rect, const int x, const int y) {
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
+}
 }  // namespace
 
 DictionarySelectActivity::DictionarySelectActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
@@ -51,6 +58,14 @@ void DictionarySelectActivity::onEnter() {
   ignoreNextConfirmRelease = bookCachePath.empty();
 
   scanDictionaries();
+
+  // Opened from the reader's Dictionary action with no dictionary on the card: a list with
+  // only "Use global (None)" would lead nowhere, so say how to add one instead.
+  noneInstalled = !bookCachePath.empty() && !temporarySelection && dictFolders.empty();
+  if (noneInstalled) {
+    requestUpdate();
+    return;
+  }
 
   if (bookCachePath.empty()) {
     // Settings mode: validate global path, pre-select from SETTINGS.
@@ -274,6 +289,24 @@ void DictionarySelectActivity::onRowEvent(const fui::ActionEvent& event, void* u
 }
 
 void DictionarySelectActivity::loop() {
+  if (noneInstalled) {
+    int x = 0;
+    int y = 0;
+    const bool tapped = mappedInput.wasScreenTapped(x, y);
+    const bool leave = mappedInput.wasReleased(MappedInputManager::Button::Back) ||
+                       mappedInput.wasReleased(MappedInputManager::Button::Confirm) ||
+                       (tapped && (insideRect(emptyAction, x, y) ||
+                                   insideRect(Rect{0, OrbitInkTokens::kStatusBand, OrbitInkTokens::r3(100),
+                                                   OrbitInkTokens::r3(100) - OrbitInkTokens::kStatusBand},
+                                              x, y)));
+    if (leave) {
+      ActivityResult result;
+      result.isCancelled = true;
+      setResult(std::move(result));
+      finish();
+    }
+    return;
+  }
   if (usesPopup()) {
     optionPopup.handleInput(mappedInput, [this] { requestUpdate(); });
     if (!optionPopup.isActive() && !popupSelectionMade) {
@@ -396,6 +429,10 @@ void DictionarySelectActivity::buildListScreen(UiApp::ScreenType& screen) {
 }
 
 void DictionarySelectActivity::render(RenderLock&&) {
+  if (noneInstalled) {
+    renderNoneInstalled();
+    return;
+  }
   if (usesPopup()) {
     optionPopup.processRender(renderer, mappedInput);
     return;
@@ -416,5 +453,21 @@ void DictionarySelectActivity::render(RenderLock&&) {
       mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
 
+  renderer.displayBuffer();
+}
+
+// The OrbitInk empty state for a card without dictionaries: the header with its back
+// arrow, the dictionary icon, what is missing, how to add one, and a way back to the book.
+void DictionarySelectActivity::renderNoneInstalled() {
+  using namespace OrbitInkTokens;
+  renderer.clearScreen();
+  OrbitInkUi::drawStatusBand(renderer);
+  const int width = renderer.getScreenWidth();
+  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
+                       r3(91), tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  emptyAction =
+      OrbitInkUi::drawEmptyState(renderer, r3(220), ORBITINK_LARGE_ICON(dictionary), tr(STR_DICT_NONE_INSTALLED),
+                                 tr(STR_DICT_NONE_INSTALLED_HINT), tr(STR_RETURN_TO_BOOK));
   renderer.displayBuffer();
 }

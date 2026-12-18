@@ -187,6 +187,80 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
   }
 }
 
+// The book-first Home (Layout::Focus): "Also reading" in the serif italic and "See all" with
+// its arrow over three columns (two rows of a list on a tall screen), each a cover with the
+// title in bold and the author in spaced capitals beside it (the percentage without an
+// author). The rule over the heading closes the band of figures above.
+Rect focusLinkRect(const BookOrbitHomePageContext& context, const Rect& tile) {
+  using OrbitInkTokens::r3;
+  const int label = r3(BookOrbitHomeLayout::kFocusShelfLabel);
+  if (!context.showRing) return Rect{tile.x + tile.width / 2, tile.y, tile.width - tile.width / 2, label};
+  const int width = OrbitInkUi::arrowLinkWidth(context.renderer, SMALL_FONT_ID, tr(STR_HOME_SEE_ALL)) + r3(12);
+  return Rect{tile.x + tile.width - width, tile.y + r3(4), width, label - r3(6)};
+}
+
+void drawFocusBook(const BookOrbitHomePageContext& context, const Rect& item, const Rect& cover,
+                   const BookOrbitHomeModel::Row& book, const bool list) {
+  using OrbitInkTokens::r3;
+  using OrbitInkUi::Align;
+  const GfxRenderer& renderer = context.renderer;
+  drawBookRowCover(context, book, cover);
+  const int x = cover.x + cover.width + r3(list ? 14 : 7);
+  const int chevron = list ? ORBITINK_SMALL_ICON(chevron_right).w + r3(8) : 0;
+  const int width = item.x + item.width - x - chevron;
+  const char* author = book.local != nullptr ? book.local->author.c_str() : "";
+  char percent[8] = "";
+  if (book.progress >= 0.0f) formatPercent(book.progress, percent, sizeof(percent));
+  // Two title lines in a column, one in a row of the list, then the author (or the
+  // percentage). A column's title that needs a third line takes the author's place.
+  const int step = r3(19);
+  const Rect box{x, item.y, width, item.height};
+  int titleLines = list ? 1 : 2;
+  const char* second = author[0] ? author : percent;
+  if (!list && renderer.wrappedText(UI_10_FONT_ID, rowTitle(book), width, 3, EpdFontFamily::BOLD).size() > 2) {
+    titleLines = 3;
+    second = "";
+  }
+  const int textHeight = titleLines * step + (second[0] ? r3(20) : 0);
+  // A row of the list keeps its text clear of the rule above it.
+  const int firstBaseline =
+      list ? item.y + r3(25) : cover.y + std::max(r3(14), (cover.height - textHeight) / 2 + r3(14));
+  const int lines = OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID, box, firstBaseline, step, rowTitle(book),
+                                            titleLines, Align::Start, EpdFontFamily::BOLD);
+  const int secondBaseline = firstBaseline + std::max(1, lines) * step + r3(list ? 3 : 2);
+  if (second == author && author[0]) {
+    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, box, secondBaseline, author, list ? 1 : 0);
+  } else if (second[0]) {
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, box, secondBaseline, second);
+  }
+  if (list) {
+    const freeink::Icon& icon = ORBITINK_SMALL_ICON(chevron_right);
+    drawLucideIcon(renderer, icon, item.x + item.width - icon.w, item.y + (item.height - icon.h) / 2);
+  }
+}
+
+void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& tile, const bool list) {
+  using OrbitInkTokens::r3;
+  using OrbitInkUi::Align;
+  const GfxRenderer& renderer = context.renderer;
+  const BookOrbitHomeModel& model = context.model;
+  renderer.fillRect(tile.x, tile.y, tile.width, BookOrbitHomeLayout::kRuleWidth);
+  const int baseline = tile.y + r3(27);
+  const int linkWidth = OrbitInkUi::arrowLinkWidth(renderer, SMALL_FONT_ID, tr(STR_HOME_SEE_ALL));
+  OrbitInkUi::drawText(renderer, SERIF_ITALIC_FONT_ID,
+                       Rect{tile.x, tile.y + r3(4), tile.width - linkWidth - r3(12), r3(32)}, baseline,
+                       tr(STR_HOME_ALSO_READING));
+  OrbitInkUi::drawArrowLink(renderer, SMALL_FONT_ID, Rect{tile.x, tile.y + r3(4), tile.width, r3(32)}, baseline,
+                            tr(STR_HOME_SEE_ALL), Align::End);
+  const int shown = std::min(model.rowCount, BookOrbitHomeLayout::focusShelfCount(list));
+  for (int i = 0; i < shown; i++) {
+    const Rect item = BookOrbitHomeLayout::focusShelfItemRect(tile, i, list);
+    if (list && i > 0) renderer.fillRect(item.x + r3(56), item.y, item.width - r3(56), 1);
+    drawFocusBook(context, item, BookOrbitHomeLayout::focusShelfCoverRect(tile, i, list),
+                  model.rows[static_cast<size_t>(i)], list);
+  }
+}
+
 class AlsoReadingWidget final : public BookOrbitHomeWidget {
  public:
   void draw(const BookOrbitHomePageContext& context, const BookOrbitHomeTile& at) const override;
@@ -201,6 +275,10 @@ void AlsoReadingWidget::draw(const BookOrbitHomePageContext& context, const Book
   const BookOrbitHomeTiles& tiles = context.tiles;
   const BookOrbitHomeModel& model = context.model;
   const Size size = at.size();
+  if (at.focus) {
+    if (model.rowCount > 0 && at.rect.height > 0) drawAlsoReadingFocus(context, tile, at.focusList);
+    return;
+  }
   if (at.editorial) {
     if (model.rowCount > 0 && editorialRoom(at)) drawAlsoReadingEditorial(context, tile);
     return;
@@ -231,6 +309,14 @@ void AlsoReadingWidget::addStops(const BookOrbitHomePageContext& context, const 
       stops.add(rect, radius, outset, Action::OpenCatalogBook, row.remoteArg);
     }
   };
+  if (at.focus) {
+    if (model.rowCount == 0 || at.rect.height <= 0) return;
+    stops.add(focusLinkRect(context, at.rect), 6, 0, linkAction);
+    for (int i = 0; i < std::min(model.rowCount, BookOrbitHomeLayout::focusShelfCount(at.focusList)); i++) {
+      addRow(BookOrbitHomeLayout::focusShelfItemRect(at.rect, i, at.focusList), 6, kRingOutset, i);
+    }
+    return;
+  }
   if (at.editorial) {
     if (!editorialRoom(at)) return;
     for (int i = 0; i < std::min(model.rowCount, kEditorialRows); i++)
@@ -250,6 +336,12 @@ void AlsoReadingWidget::addStops(const BookOrbitHomePageContext& context, const 
 // Every size draws the rows' covers, the cell's included.
 void AlsoReadingWidget::addCovers(const BookOrbitHomeLayout::Grid& grid, const BookOrbitHomeTile& at,
                                   BookOrbitHomeStore::CoverPlan& covers) const {
+  if (at.focus) {
+    if (at.rect.height <= 0) return;
+    const Rect cover = BookOrbitHomeLayout::focusShelfCoverRect(at.rect, 0, at.focusList);
+    return covers.add(BookOrbitHomeStore::CoverPlan::List::Rows, BookOrbitHomeLayout::focusShelfCount(at.focusList),
+                      cover.width, cover.height);
+  }
   if (at.editorial) {
     if (!editorialRoom(at)) return;
     const Rect cover = editorialCoverRect(at.rect, 0);

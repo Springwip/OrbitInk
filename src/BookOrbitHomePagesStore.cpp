@@ -129,6 +129,11 @@ constexpr Slot kSlots[] = {
     {0, 3, 4, 1},
     {0, 4, 4, 1},
     {0, 5, 4, 1},
+    // Focus
+    {0, 0, 4, 2},
+    {0, 2, 4, 1},
+    {0, 3, 4, 2},
+    {0, 5, 4, 1},
 };
 
 struct LayoutSlots {
@@ -136,7 +141,7 @@ struct LayoutSlots {
   uint8_t count;
 };
 constexpr LayoutSlots kLayouts[] = {
-    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14}, {81, 6},
+    {0, 6}, {6, 6}, {12, 7}, {19, 4}, {23, 6}, {29, 6}, {35, 8}, {43, 11}, {54, 7}, {61, 6}, {67, 14}, {81, 6}, {87, 4},
 };
 static_assert(sizeof(kLayouts) / sizeof(kLayouts[0]) == static_cast<size_t>(Layout::Count), "a row per layout");
 static_assert(kLayouts[static_cast<size_t>(Layout::Count) - 1].first +
@@ -419,11 +424,10 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
   using W = Widget;
   switch (origin) {
     case Template::Home:
-      // Layout::Home keeps the fuller grid. R3 01-home: the book to resume, the week and the streak, the annual goal,
-      // the other books being read where the panel has room (the Metalio), the last sync.
-      if (inputs.stats)
-        return makePage(Layout::Essentials,
-                        {W::CurrentBook, W::Week, W::Streak, W::Goal, W::AlsoReading, W::BookOrbit});
+      // The book first (beta.4): its cover, title and progress, a band of three figures (the
+      // week, the streak, the books finished), the other books being read, the BookOrbit
+      // account. Essentials (R3 01-home) and the fuller grids remain a Customize away.
+      if (inputs.stats) return makePage(Layout::Focus, {W::CurrentBook, W::Week, W::AlsoReading, W::BookOrbit});
       return makePage(Layout::Reading, {W::CurrentBook, W::BookOrbit, W::AlsoReading, W::Card});
     case Template::Library: {
       Page library = makePage(Layout::Library, {W::Shelf, W::Shelf, W::Catalog, W::Authors, W::Series, W::Card});

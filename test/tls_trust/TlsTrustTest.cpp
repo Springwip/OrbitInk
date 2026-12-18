@@ -256,6 +256,69 @@ TEST_F(TlsTrust, AcceptsAChainUnderARsaBundleRootAfterOneRetry) {
   EXPECT_EQ(second.attempts, 1);
 }
 
+// J3-1: the log line of a new connection names the keys of the chain the server sent.
+TEST_F(TlsTrust, NotesTheKeysOfEachVerifiedChain) {
+  const uint32_t before = tls_trust::lastChainKeys().serial;
+  ASSERT_TRUE(handshake({"leaf_via_intermediate", "intermediate"}, "books.test").connected);
+  const tls_trust::ChainKeys chain = tls_trust::lastChainKeys();
+  EXPECT_GT(chain.serial, before);
+  EXPECT_EQ(chain.certificates, 2);
+  char text[96];
+  tls_trust::formatChainKeys(chain, text, sizeof(text));
+  EXPECT_STREQ(text, "P-256 ecdsa-sha256 < P-256 rsa-sha256");
+  // A connection that verifies nothing more leaves the serial alone.
+  EXPECT_EQ(tls_trust::lastChainKeys().serial, chain.serial);
+  // Cut short, the text still ends inside the buffer.
+  char shortText[12];
+  tls_trust::formatChainKeys(chain, shortText, sizeof(shortText));
+  EXPECT_EQ(strlen(shortText), sizeof(shortText) - 1);
+}
+
+// J3-3: a chain shaped like Let's Encrypt's ECDSA one (P-384 root and intermediate signing
+// with ecdsa-with-SHA384) goes through WOLFSSL_SP_384 when the flags have it, and its
+// signatures are really checked.
+TEST_F(TlsTrust, VerifiesAP384ChainAndNamesItsKeys) {
+  const Result result = handshake({"leaf_via_p384", "p384_intermediate"}, "p384.test", "p384_root");
+  EXPECT_TRUE(result.connected);
+  EXPECT_EQ(result.attempts, 1);
+  char text[96];
+  tls_trust::formatChainKeys(tls_trust::lastChainKeys(), text, sizeof(text));
+  EXPECT_STREQ(text, "P-256 ecdsa-sha384 < P-384 ecdsa-sha384");
+  const auto root = fixture("p384_root.der");
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(root.data(), root.size(), names));
+  char label[16];
+  tls_trust::describePublicKey(names.publicKey, names.publicKeyLength, label, sizeof(label));
+  EXPECT_STREQ(label, "P-384");
+}
+
+TEST_F(TlsTrust, RefusesAP384IntermediateSignedByAnotherKey) {
+  const Result result = handshake({"leaf_via_p384", "p384_forged_intermediate"}, "p384.test", "p384_root");
+  EXPECT_FALSE(result.connected);
+}
+
+TEST_F(TlsTrust, DescribesKeysForTheLogs) {
+  char label[16];
+  const auto root = fixture("rsa_root.der");
+  tls_trust::CertificateNames names;
+  ASSERT_TRUE(tls_trust::readCertificateNames(root.data(), root.size(), names));
+  tls_trust::describePublicKey(names.publicKey, names.publicKeyLength, label, sizeof(label));
+  EXPECT_STREQ(label, "RSA-2048");
+  const auto ecc = fixture("ecc_root.der");
+  ASSERT_TRUE(tls_trust::readCertificateNames(ecc.data(), ecc.size(), names));
+  tls_trust::describePublicKey(names.publicKey, names.publicKeyLength, label, sizeof(label));
+  EXPECT_STREQ(label, "P-256");
+  tls_trust::describeSignatureAlgorithm(names.signatureAlgorithm, names.signatureAlgorithmLength, label, sizeof(label));
+  EXPECT_STREQ(label, "ecdsa-sha256");
+  // A truncated key reads as unknown, never past its end.
+  tls_trust::describePublicKey(names.publicKey, names.publicKeyLength / 2, label, sizeof(label));
+  EXPECT_STREQ(label, "?");
+  tls_trust::describePublicKey(nullptr, 0, label, sizeof(label));
+  EXPECT_STREQ(label, "?");
+  tls_trust::describeSignatureAlgorithm(nullptr, 0, label, sizeof(label));
+  EXPECT_STREQ(label, "?");
+}
+
 TEST_F(TlsTrust, AcceptsALeafSignedDirectlyByAnEccBundleRoot) {
   EXPECT_TRUE(handshake({"leaf_from_ecc_root"}, "ecc.test").connected);
 }

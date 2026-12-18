@@ -45,7 +45,10 @@ class HttpDownloader {
     WOLFSSL,
   };
 
-  // Stack-scoped synchronous operation only, never an activity member. Opt-in
+  // Stack-scoped synchronous operation only, never an activity member. The one exception
+  // is BookOrbitCatalogClient::ConnectionScope (SessionScope.h), held for a catalog visit:
+  // its screen drops the connection after 3 s without a request, so no idle client stays
+  // in RAM (beta.4 J3-2). Opt-in
   // WOLFSSL reuse; no transport or authentication policy changes. At most eight
   // acquisitions or 30 seconds may share a client before the next request
   // replaces it. Destruction ends retention immediately; no idle/background task.

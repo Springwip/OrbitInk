@@ -81,6 +81,7 @@ struct FileJsonReader {
 // tens of KB. Buffering them in a std::string aborts on OOM (throwing operator new with
 // -fno-exceptions), so stream the body to a temp file on SD instead and parse it from
 // there with a filter that keeps only the handful of fields we actually read.
+
 bool fetchJson(const std::string& url, const JsonDocument& filter, JsonDocument& outDoc) {
   constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_catalog.json";
   BookOrbitCatalogClient::lastFetchBadResponse = false;
@@ -95,9 +96,11 @@ bool fetchJson(const std::string& url, const JsonDocument& filter, JsonDocument&
   // Credentials: sent only to the request's own origin, never across a redirect.
   const auto headers = authHeaders();
   options.headers = &headers;
+  options.session = BookOrbitCatalogClient::ConnectionScope::use(millis());
   HttpDownloader::DownloadError err = HttpDownloader::HTTP_ERROR;
   for (int attempt = 0; attempt < 2; attempt++) {
     err = HttpDownloader::downloadToFile(url, TMP_PATH, nullptr, nullptr, "", "", options);
+    BookOrbitCatalogClient::ConnectionScope::touch(millis());
     if (err == HttpDownloader::OK) break;
     LOG_ERR("BookOrbit", "Catalog fetch attempt %d failed (err=%d, http=%d)", attempt + 1, static_cast<int>(err),
             HttpDownloader::lastHttpStatus);
@@ -453,6 +456,10 @@ bool BookOrbitCatalogClient::fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalF
   return true;
 }
 
+void BookOrbitCatalogClient::releaseConnection() { ConnectionScope::releaseCurrent(); }
+
+void BookOrbitCatalogClient::releaseIdleConnection() { ConnectionScope::releaseIfIdle(millis(), IDLE_CONNECTION_MS); }
+
 HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
     const int64_t bookId, const char* destPath, const HttpDownloader::CancelCallback& shouldStop,
     const uint8_t maxAttempts) {
@@ -466,9 +473,12 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadThumbnail(
   const auto headers = authHeaders();
   options.headers = &headers;
   options.transport = HttpDownloader::Transport::WOLFSSL;
+  options.session = BookOrbitCatalogClient::ConnectionScope::use(millis());
   if (shouldStop) options.shouldCancel = shouldStop;
   if (maxAttempts != 0) options.maxAttempts = maxAttempts;
-  return HttpDownloader::downloadToFile(url, destPath, nullptr, nullptr, "", "", std::move(options));
+  const auto result = HttpDownloader::downloadToFile(url, destPath, nullptr, nullptr, "", "", std::move(options));
+  ConnectionScope::touch(millis());
+  return result;
 }
 
 bool BookOrbitCatalogClient::fetchBooks(const BookOrbitBookQuery& query, const int page, BookOrbitBookPage& outPage) {
@@ -617,6 +627,9 @@ HttpDownloader::DownloadError BookOrbitCatalogClient::downloadFile(const int64_t
                                                                    bool* cancelFlag,
                                                                    HttpDownloader::DownloadOptions options) {
   if (!BOOKORBIT_STORE.hasCredentials()) return HttpDownloader::HTTP_ERROR;
+  // A book transfer opens its own connection: the screen's kept one would only hold its
+  // heap meanwhile.
+  releaseConnection();
 
   // Without a variant the server streams the file whole and with no validator, so a dropped
   // transfer can only start over. Naming the variant it would deliver anyway sends the same

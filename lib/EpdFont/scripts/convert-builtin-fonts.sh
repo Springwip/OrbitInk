@@ -176,10 +176,19 @@ generate_reading_fonts() {
 if [[ "${1:-}" != "--ui-only" ]]; then
   # Built-in reader fonts retain the PHM fallback ranges, but exclude emoticons.
   generate_reading_fonts
-
-  # Shared fixed-size UI symbols
-  bash ./generate-ui-symbols.sh
 fi
+
+# UI fonts - 1-bit rendering method (beta.4 font-rendering audit)
+# Inter 4.001 ships without TrueType hinting instructions, so a plain FreeType render
+# leaves the stems on fractional pixels; the historical 1-bit cutoff (coverage >= 2/15,
+# about 12%) then turns every grey edge into ink, giving 2-3 px stems and about 40%
+# extra ink at UI sizes. Every UI face below therefore uses:
+#  - FreeType's auto-hinter in light mode: stems, x-height and baseline snap to the
+#    pixel grid vertically; horizontal shapes and the designed (unhinted) advances
+#    are kept, so spacing does not drift;
+#  - a 40% coverage cutoff (6/15) for the 1-bit conversion.
+# The reading fonts (2-bit, above) are not affected.
+UI_RENDER_ARGS=(--force-autohint --light-hinting --mono-threshold 6)
 
 # UI Font - Inter
 
@@ -233,28 +242,35 @@ for size in ${UI_FONT_SIZES[@]}; do
     arabic_path="../builtinFonts/source/NotoSansArabic/NotoSansArabic-${style}.ttf"
     output_path="../builtinFonts/${font_name}.h"
     python fontconvert.py $font_name $size $font_path $hebrew_path $arabic_path \
-      --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > $output_path
+      --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
+      "${UI_RENDER_ARGS[@]}" > $output_path
     echo "Generated $output_path"
   done
 done
 
-# Small UI Font - Inter
+# Small UI Font - Inter Medium
+# At 8 pt (the EEGO A4's small text), hinted Inter Regular stems land on 1 px and read
+# too light at 238 ppi; Inter Medium (same version, same character set) keeps them at a
+# steady 2 px. The face keeps the inter_8_regular name: it is the "regular" small font.
 
 python fontconvert.py inter_8_regular 8 \
-  ../builtinFonts/source/Inter/Inter-Regular.ttf \
+  ../builtinFonts/source/Inter/Inter-Medium.ttf \
   ../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-Regular.ttf \
   ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Regular.ttf \
-  --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" > ../builtinFonts/inter_8_regular.h
+  --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
+  "${UI_RENDER_ARGS[@]}" > ../builtinFonts/inter_8_regular.h
 
 # High-density UI fonts (Metalio E-Ink 4 Plus, 297 ppi): Inter one step up,
 # Latin and Cyrillic only (the default intervals).
 for size in 14 16; do
   for style in Regular Bold; do
     font_name="inter_${size}_$(echo $style | tr '[:upper:]' '[:lower:]')"
-    python fontconvert.py $font_name $size ../builtinFonts/source/Inter/Inter-${style}.ttf > ../builtinFonts/${font_name}.h
+    python fontconvert.py $font_name $size ../builtinFonts/source/Inter/Inter-${style}.ttf "${UI_RENDER_ARGS[@]}" \
+      > ../builtinFonts/${font_name}.h
   done
 done
-python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Regular.ttf > ../builtinFonts/inter_11_regular.h
+python fontconvert.py inter_11_regular 11 ../builtinFonts/source/Inter/Inter-Regular.ttf "${UI_RENDER_ARGS[@]}" \
+  > ../builtinFonts/inter_11_regular.h
 
 # OrbitInk R3 fonts: Inter Bold with Basic Latin, Latin-1, the French ligatures, the
 # dashes, quotes, bullet and ellipsis (U+2010-2026), the guillemets and the narrow no-break
@@ -273,14 +289,38 @@ LATIN_TITLE_INTERVALS=(
 tabular_inter=$(mktemp --suffix=.ttf)
 python freeze_tabular_figures.py ../builtinFonts/source/Inter/Inter-Bold.ttf "$tabular_inter"
 for size in 19 24; do
-  python fontconvert.py display_${size}_bold $size "$tabular_inter" "${LATIN_TITLE_INTERVALS[@]}" \
+  python fontconvert.py display_${size}_bold $size "$tabular_inter" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
     > ../builtinFonts/display_${size}_bold.h
 done
 rm -f "$tabular_inter"
 for size in 14 18; do
   python fontconvert.py title_${size}_bold $size ../builtinFonts/source/Inter/Inter-Bold.ttf \
-    "${LATIN_TITLE_INTERVALS[@]}" > ../builtinFonts/title_${size}_bold.h
+    "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/title_${size}_bold.h
 done
+
+# OrbitInk Home serif (beta.4): ChareInk7 (Charter, OFL), the same Latin range as the
+# display fonts. Bold for the current book's title (19 pt on the A4, 24 pt on the Metalio),
+# italic for the section headings (12 / 16 pt).
+for size in 19 24; do
+  python fontconvert.py serif_${size}_bold $size ../builtinFonts/source/ChareInk7/ChareInk7-Bold.ttf \
+    "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_${size}_bold.h
+done
+for size in 12 16; do
+  python fontconvert.py serif_${size}_italic $size ../builtinFonts/source/ChareInk7/ChareInk7-Italic.ttf \
+    "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_${size}_italic.h
+done
+
+# Big serif day number (Stats and the Agenda sleep screen): ChareInk7 Regular, digits only,
+# 80 pt on the A4 and 112 pt on the Metalio. Keep the size under 128 pt: the font's
+# advanceY is a uint8_t and a larger line height does not fit.
+for size in 80 112; do
+  python fontconvert.py serif_digits_${size} $size ../builtinFonts/source/ChareInk7/ChareInk7-Regular.ttf \
+    --no-default-intervals --additional-intervals 0x30,0x39 "${UI_RENDER_ARGS[@]}" \
+    > ../builtinFonts/serif_digits_${size}.h
+done
+
+# Shared fixed-size UI symbols, same 1-bit method as the UI text.
+bash ./generate-ui-symbols.sh
 
 echo ""
 echo "Running compression verification..."

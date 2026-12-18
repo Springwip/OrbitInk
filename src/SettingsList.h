@@ -360,12 +360,13 @@ inline SettingInfo buildDictionarySetting(const DictionaryRegistry& dictRegistry
 }
 
 inline SettingInfo buildSleepScreenSetting() {
-  SettingInfo s = SettingInfo::Enum(
-      StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen,
-      {StrId::STR_NONE_OPT, StrId::STR_DARK, StrId::STR_LIGHT, StrId::STR_CUSTOM, StrId::STR_COVER,
-       StrId::STR_COVER_CUSTOM, StrId::STR_COVER_TRANSPARENT, StrId::STR_PAGE_OVERLAY, StrId::STR_READING_STATS,
-       StrId::STR_THEME_MINIMAL, StrId::STR_THEME_MINIMAL_STATS, StrId::STR_THEME_DASHBOARD, StrId::STR_QUICK_RESUME},
-      "sleepScreen", StrId::STR_CAT_DISPLAY);
+  SettingInfo s =
+      SettingInfo::Enum(StrId::STR_SLEEP_SCREEN, &CrossPointSettings::sleepScreen,
+                        {StrId::STR_NONE_OPT, StrId::STR_DARK, StrId::STR_LIGHT, StrId::STR_CUSTOM, StrId::STR_COVER,
+                         StrId::STR_COVER_CUSTOM, StrId::STR_COVER_TRANSPARENT, StrId::STR_PAGE_OVERLAY,
+                         StrId::STR_READING_STATS, StrId::STR_THEME_MINIMAL, StrId::STR_THEME_MINIMAL_STATS,
+                         StrId::STR_THEME_DASHBOARD, StrId::STR_SLEEP_AGENDA, StrId::STR_QUICK_RESUME},
+                        "sleepScreen", StrId::STR_CAT_DISPLAY);
   s.withEnumRawValues({
       static_cast<uint8_t>(CrossPointSettings::BLANK),
       static_cast<uint8_t>(CrossPointSettings::DARK),
@@ -379,6 +380,7 @@ inline SettingInfo buildSleepScreenSetting() {
       static_cast<uint8_t>(CrossPointSettings::MINIMAL_SLEEP),
       static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP),
       static_cast<uint8_t>(CrossPointSettings::DASHBOARD_SLEEP),
+      static_cast<uint8_t>(CrossPointSettings::AGENDA_SLEEP),
       static_cast<uint8_t>(CrossPointSettings::QUICK_RESUME),
   });
   return s;
@@ -1150,8 +1152,8 @@ inline std::vector<SettingInfo> buildDisplaySleepSettingsList(const std::vector<
   return sleepSettings;
 }
 
-// `r3Categories`: the OrbitInk Settings root (portrait, touch) already lists BookOrbit,
-// Diagnostics and About as categories of their own, so System leaves out their rows there.
+// `r3Categories`: the OrbitInk Settings root (portrait, touch) already lists BookOrbit and
+// the updates (Updates, About) as rows of their own, so System leaves out their rows there.
 // The tabbed layout (landscape, no touch, file browser settings) keeps them: System is
 // its only way to those screens.
 inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<SettingInfo>& allSettings,
@@ -1163,9 +1165,7 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
-  if (!r3Categories) {
-    systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
-  }
+  systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
   if (!r3Categories) {
@@ -1202,6 +1202,16 @@ inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vecto
   return settings;
 }
 
+// R3 Services (Connections): the sync and catalog services other than BookOrbit, and plugins.
+inline std::vector<SettingInfo> buildSystemServicesSettingsList() {
+  std::vector<SettingInfo> settings;
+  settings.reserve(3);
+  settings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
+  settings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
+  settings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
+  return settings;
+}
+
 inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
   settings.reserve(1);
@@ -1222,9 +1232,12 @@ inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::ve
   return settings;
 }
 
-inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: the OrbitInk root has no System list, so Device also takes the Wi-Fi transmit
+// power (System > Advanced elsewhere).
+inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                              const bool r3Families = false) {
   std::vector<SettingInfo> settings;
-  settings.reserve(12);
+  settings.reserve(13);
   addSettingByName(settings, allSettings, StrId::STR_DEVICE_NAME);
   addSettingByName(settings, allSettings, StrId::STR_TIME_TO_SLEEP);
   addSettingByName(settings, allSettings, StrId::STR_CUSTOM_BOOTSCREEN);
@@ -1246,12 +1259,15 @@ inline std::vector<SettingInfo> buildSystemDeviceSettingsList(const std::vector<
     // which only survives sleep while the power latch is kept engaged.
     addSettingByName(settings, allSettings, StrId::STR_KEEP_CLOCK_IN_SLEEP);
   }
+  if (r3Families) addSettingByKey(settings, allSettings, "wifiTransmitPower");
   return settings;
 }
 
-inline std::vector<SettingInfo> buildSystemFilesCacheSettingsList(const std::vector<SettingInfo>& allSettings) {
+// `r3Families`: Storage also holds the settings backups (System elsewhere).
+inline std::vector<SettingInfo> buildSystemFilesCacheSettingsList(const std::vector<SettingInfo>& allSettings,
+                                                                  const bool r3Families = false) {
   std::vector<SettingInfo> settings;
-  settings.reserve(6);
+  settings.reserve(9);
   addSettingByName(settings, allSettings, StrId::STR_SHOW_HIDDEN_FILES);
   addSettingByName(settings, allSettings, StrId::STR_HIDE_FILE_EXTENSION);
   addSettingByName(settings, allSettings, StrId::STR_FILE_BROWSER_DISPLAY);
@@ -1259,6 +1275,7 @@ inline std::vector<SettingInfo> buildSystemFilesCacheSettingsList(const std::vec
   addSettingByName(settings, allSettings, StrId::STR_MOVE_FINISHED_TO_READ);
   settings.push_back(SettingInfo::Action(StrId::STR_CLEAR_READING_CACHE, SettingAction::ClearCache));
   settings.push_back(SettingInfo::Action(StrId::STR_ORPHAN_CACHES, SettingAction::OrphanCaches));
+  if (r3Families) settings.push_back(SettingInfo::Action(StrId::STR_SETTINGS_BACKUPS, SettingAction::SettingsBackups));
   return settings;
 }
 

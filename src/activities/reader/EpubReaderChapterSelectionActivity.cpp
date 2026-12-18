@@ -5,8 +5,10 @@
 
 #include <algorithm>
 
+#include "AnnotationsR3.h"
 #include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
+#include "activities/ActivityResult.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -51,6 +53,13 @@ void EpubReaderChapterSelectionActivity::onEnter() {
   topIndex = 0;
   visibleRows = 1;
   initialViewportPending = true;
+  r3 = AnnotationsR3::applies(renderer, mappedInput) && AnnotationsR3::inReader();
+  r3ButtonFocus = false;
+  if (r3) {
+    visibleRows = AnnotationsR3::chapterRowsPerPage(renderer);
+    topIndex = std::max(0, selectorIndex / visibleRows * visibleRows);
+    initialViewportPending = false;
+  }
   uiReady = false;
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &EpubReaderChapterSelectionActivity::onRowEvent, this);
@@ -93,10 +102,10 @@ void EpubReaderChapterSelectionActivity::loop() {
   }
 
   const int totalItems = getTotalItems();
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  if (r3 && handleR3Tap()) return;
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
-  if (TouchHeaderBackButton::wasTapped(mappedInput, header) ||
+  if ((!r3 && TouchHeaderBackButton::wasTapped(mappedInput, header)) ||
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     ActivityResult result;
     result.isCancelled = true;
@@ -106,7 +115,7 @@ void EpubReaderChapterSelectionActivity::loop() {
   }
 
   fui::InputSnapshot snap{};
-  if (redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
+  if (!r3 && redrawTouches.next(uiReady, touchSnapshotFrom(mappedInput), snap, RedrawTouchQueue::anyTarget(app))) {
     if (snap.touchPressed || snap.touchReleased) {
       const auto event = app.route(snap);
       if (app.invalidated()) requestUpdate();
@@ -127,6 +136,7 @@ void EpubReaderChapterSelectionActivity::loop() {
 
   const auto moveSelection = [this, totalItems](const int index) {
     selectorIndex = index;
+    r3ButtonFocus = true;
     topIndex = followListSelection(selectorIndex, topIndex, visibleRows, totalItems);
     requestUpdate();
   };
@@ -192,9 +202,64 @@ void EpubReaderChapterSelectionActivity::buildChapterScreen(UiApp::ScreenType& s
                                screen.theme().listScrollInset);
 }
 
+bool EpubReaderChapterSelectionActivity::handleR3Tap() {
+  int x = 0;
+  int y = 0;
+  if (!mappedInput.wasScreenTapped(x, y)) return false;
+  r3ButtonFocus = false;
+  int row = -1;
+  switch (AnnotationsR3::hitTest(renderer, x, y, 0, false, row)) {
+    case AnnotationsR3::Hit::Back: {
+      ActivityResult result;
+      result.isCancelled = true;
+      setResult(std::move(result));
+      finish();
+      return true;
+    }
+    case AnnotationsR3::Hit::Bookmarks:
+      setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenBookmarks});
+      finish();
+      return true;
+    case AnnotationsR3::Hit::Clippings:
+      setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenClippings});
+      finish();
+      return true;
+    default:
+      break;
+  }
+  const int listed = std::max(0, std::min(visibleRows, getTotalItems() - topIndex));
+  const int slot = AnnotationsR3::chapterRowAt(renderer, x, y, listed);
+  if (slot >= 0) {
+    selectorIndex = topIndex + slot;
+    selectChapter();
+  }
+  return true;
+}
+
+void EpubReaderChapterSelectionActivity::renderR3() {
+  AnnotationsR3::drawFrame(renderer, AnnotationsR3::Tab::Chapters, false);
+  const int total = getTotalItems();
+  visibleRows = AnnotationsR3::chapterRowsPerPage(renderer);
+  topIndex = scrollListBy(topIndex, 0, visibleRows, total);
+  for (int slot = 0; slot < visibleRows && topIndex + slot < total; slot++) {
+    const int index = topIndex + slot;
+    const auto item = epub->getTocItem(index);
+    uint32_t page = 0;
+    uint32_t pageCount = 0;
+    if (item.spineIndex >= 0) epub->resolveReferencePage(item.spineIndex, 0.0f, page, pageCount);
+    AnnotationsR3::drawChapterRow(renderer, slot, item.title.c_str(), item.level, page, index == currentTocIndex,
+                                  r3ButtonFocus && index == selectorIndex);
+  }
+  AnnotationsR3::drawPageIndicator(renderer, topIndex / visibleRows, (total + visibleRows - 1) / visibleRows);
+  renderer.displayBuffer();
+}
+
 void EpubReaderChapterSelectionActivity::render(RenderLock&&) {
   renderer.clearScreen();
-  const auto& metrics = UITheme::getInstance().getMetrics();
+  if (r3) {
+    renderR3();
+    return;
+  }
   const Rect safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput, safe);
   if (mappedInput.hasTouchHardware()) {

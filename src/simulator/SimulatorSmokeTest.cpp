@@ -111,6 +111,7 @@
 #include "activities/reader/ReaderRuling.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/TxtReaderActivity.h"
+#include "activities/reader/bookorbit/BookOrbitRemotePosition.h"
 #include "activities/settings/AboutActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/DictionarySelectActivity.h"
@@ -350,7 +351,70 @@ struct EpubReaderCompletionSmokeTest {
             total, sentWhileBuilding.percentage, sentAtEnd.percentage);
     return true;
   }
+  // A4 logs N3 (18/12): a page sent to BookOrbit came back one page early whenever it
+  // started inside a paragraph, because the return trip refined by the paragraph's first
+  // page only. Every page of a laid-out chapter must come back as itself.
+  static bool remotePageRoundTrip(EpubReaderActivity& active) {
+    const auto& epub = active.epub;
+    const auto renderMode = static_cast<EpubRenderMode>(EpubReaderActivity::loadBookRenderMode(*epub));
+    const char* suffix = sectionCacheSuffixForRenderMode(renderMode);
+    const auto spec = SETTINGS.readerRenderSpec(160, 200, renderMode);
+    int checked = 0;
+    int exact = 0;
+    for (int spine = 0; spine < epub->getSpineItemsCount() && checked < 40; ++spine) {
+      auto section = std::make_unique<Section>(epub, spine, renderer, suffix);
+      section->clearCache();
+      if (!section->startBuild(spec)) return false;
+      int guard = 0;
+      while (!section->isBuildComplete() && guard++ < 10000) {
+        if (!section->buildSomeMore(8)) return false;
+      }
+      const int total = section->pageCount;
+      for (int page = 1; page < total && checked < 40; ++page) {
+        const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page));
+        if (!offset) continue;
+        CrossPointPosition local{spine, page, total};
+        local.totalPagesExact = true;
+        local.visibleTextOffset = *offset;
+        local.hasVisibleTextOffset = true;
+        const auto sent = ProgressMapper::toKOReader(epub, local);
+        if (!sent.valid) continue;
+        KOReaderProgress remote{};
+        remote.progress = sent.xpath;
+        remote.percentage = sent.percentage;
+        const auto back = BookOrbitRemotePosition::toLocal(epub, renderer, remote, spine, total);
+        ++checked;
+        // Exact, or one page early: the known residual of the xpath counters (pages that
+        // start in a text node after an inline element, beta.5 finding B5F-10). Never later,
+        // never further off.
+        if (back.spineIndex != spine || back.pageNumber > page || back.pageNumber < page - 1) {
+          LOG_ERR("SMOKE", "Remote round trip: spine %d page %d/%d sent %s came back as spine %d page %d", spine, page,
+                  total, sent.xpath.c_str(), back.spineIndex, back.pageNumber);
+          return false;
+        }
+        if (back.pageNumber == page) ++exact;
+      }
+      section->clearCache();
+    }
+    if (checked == 0) {
+      LOG_ERR("SMOKE", "Remote round trip: no page past a chapter start to check");
+      return false;
+    }
+    // Before the visible-offset refinement 9 of the 40 smoke pages came back as themselves;
+    // with it 32 do. Ratchet: at least four in five.
+    if (exact * 5 < checked * 4) {
+      LOG_ERR("SMOKE", "Remote round trip: only %d of %d pages came back as themselves", exact, checked);
+      return false;
+    }
+    LOG_INF("SMOKE", "Remote round trip: %d of %d pages came back as themselves, the rest one page early", exact,
+            checked);
+    return true;
+  }
   static bool run(EpubReaderActivity& active, void (*capture)(const char*)) {
+    if (!remotePageRoundTrip(active)) {
+      LOG_ERR("SMOKE", "Remote page round trip failed");
+      return false;
+    }
     if (!bookEndTotals(active)) {
       LOG_ERR("SMOKE", "Book end totals failed");
       return false;
@@ -1991,6 +2055,20 @@ struct ScreenCalibrationSmokeTest {
           }
           if (slot != 1) above = std::max(above, bottom);
         }
+        // The book-first Home (the default): the other books' row ends above the page dots,
+        // and the hero (cover and text block) ends before that row starts.
+        const auto focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, true);
+        const int* hero = focus.editorialSlots[0];
+        const int* status = focus.editorialSlots[1];
+        const int* row = focus.editorialSlots[2];
+        const Rect cover = BookOrbitHomeLayout::focusCoverRect(Rect{hero[0], hero[1], hero[2], hero[3]});
+        const int heroBottom = cover.y + cover.height + r3(16) + r3(BookOrbitHomeLayout::kFocusTextBlock);
+        if (row[1] + row[3] > dotsTop || heroBottom > status[1] || status[1] + status[3] > row[1] ||
+            cover.height < r3(120)) {
+          LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d row=%d..%d dots=%d cover=%d", index,
+                  heroBottom, row[1], row[1] + row[3], dotsTop, cover.height);
+          valid = false;
+        }
       }
       {
         LibraryActivity library(renderer, mappedInputManager);
@@ -2004,8 +2082,8 @@ struct ScreenCalibrationSmokeTest {
       {
         SettingsActivity settings(renderer, mappedInputManager);
         check("settings", settings);
-        // D6: all seven category rows, About (firmware and updates) included, stay reachable.
-        if (settings.r3Layout && settings.r3RootRowsShown() != 7) {
+        // D6: every root row, About (firmware and updates) included, stays reachable.
+        if (settings.r3Layout && settings.r3RootRowsShown() != SettingsActivity::r3RootRowCount()) {
           LOG_ERR("SMOKE", "OrbitInk Settings rows hidden case=%u shown=%d", index, settings.r3RootRowsShown());
           valid = false;
         }

@@ -75,11 +75,10 @@ void OtaUpdateActivity::onWifiSelectionComplete(const bool success) {
     return;
   }
 
-  // Stable reads GitHub's latest final release; Beta and Alpha read the newest releases and
-  // keep the highest one from their own kind up (a beta channel never gets an alpha).
+  // Stable reads GitHub's latest final release; Beta reads the newest releases and keeps the
+  // highest beta, release candidate or final (never an alpha).
   const uint8_t channel = SETTINGS.otaIncludePrereleases;
-  updater.setIncludePrereleases(channel == CrossPointSettings::UPDATE_CHANNEL_ALPHA ||
-                                channel == CrossPointSettings::UPDATE_CHANNEL_BETA);
+  updater.setIncludePrereleases(channel == CrossPointSettings::UPDATE_CHANNEL_BETA);
   updater.setMinimumReleaseRank(channel == CrossPointSettings::UPDATE_CHANNEL_BETA ? firmware_version::RANK_BETA
                                                                                    : firmware_version::RANK_ALPHA);
   const auto res = updater.checkForUpdate();
@@ -155,8 +154,9 @@ void OtaUpdateActivity::render(RenderLock&&) {
     // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
     renderer.clearScreen();
     // Indexed by the stored value (CrossPointSettings::UPDATE_CHANNEL).
-    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_ALPHA),
-                              tr(STR_UPDATE_CHANNEL_MANUAL), tr(STR_UPDATE_CHANNEL_BETA)};
+    // 1 (the retired Alpha) never stays loaded; Beta is its fallback.
+    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_BETA), tr(STR_UPDATE_CHANNEL_MANUAL),
+                              tr(STR_UPDATE_CHANNEL_BETA)};
     const uint8_t channel = SETTINGS.otaIncludePrereleases < 4 ? SETTINGS.otaIncludePrereleases : 0;
     char error[160];
     snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),

@@ -51,6 +51,8 @@ struct CertificateNames {
   size_t subjectLength = 0;
   const uint8_t* authorityKeyId = nullptr;
   size_t authorityKeyIdLength = 0;
+  const uint8_t* publicKey = nullptr;  // the SubjectPublicKeyInfo element, header included
+  size_t publicKeyLength = 0;
   bool notForServers = false;
 };
 bool readCertificateNames(const uint8_t* certificate, size_t length, CertificateNames& out);
@@ -88,6 +90,28 @@ const RootBundle& bundle();
 // True for a signature algorithm accepted on a certificate the server sent: SHA-256 and
 // above with RSA (PKCS #1 v1.5 or PSS) or ECDSA, and Ed25519. MD5 and SHA-1 are refused.
 bool signatureAlgorithmAccepted(const uint8_t* oid, size_t length);
+
+// Short labels for the logs: "P-256", "P-384", "P-521", "RSA-2048", "Ed25519" ("?" when
+// unknown) for a SubjectPublicKeyInfo, "ecdsa-sha384", "rsa-sha256"... for a signature
+// algorithm OID. Never longer than out's capacity (always NUL-terminated when capacity > 0).
+void describePublicKey(const uint8_t* spki, size_t length, char* out, size_t capacity);
+void describeSignatureAlgorithm(const uint8_t* oid, size_t length, char* out, size_t capacity);
+
+// What the last chain verifyCallback() saw (the certificates the server sent, server's own
+// first): each certificate's key and the algorithm its issuer signed it with. serial grows
+// by one per completed chain (when the server's own certificate has been seen), so a caller
+// can tell whether its request opened a new connection. Only for diagnostics: no trust
+// decision reads it.
+constexpr size_t kChainKeysShown = 3;
+struct ChainKeys {
+  uint32_t serial = 0;
+  uint8_t certificates = 0;  // certificates the server sent
+  char key[kChainKeysShown][10] = {};
+  char signature[kChainKeysShown][14] = {};
+};
+ChainKeys lastChainKeys();
+// "P-256 ecdsa-sha384 < P-384 ecdsa-sha384" (server's own first).
+void formatChainKeys(const ChainKeys& chain, char* out, size_t capacity);
 
 // wolfSSL verify callback, for wolfSSL_CTX_set_verify(ctx, WOLFSSL_VERIFY_PEER, verifyCallback).
 // wolfSSL must call it for every certificate (WOLFSSL_ALWAYS_VERIFY_CB and

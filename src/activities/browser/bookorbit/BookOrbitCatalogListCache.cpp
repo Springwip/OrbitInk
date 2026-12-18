@@ -7,6 +7,7 @@
 
 #include <cstdio>
 #include <cstring>
+#include <ctime>
 #include <functional>
 
 #include "BookOrbitCatalogLink.h"
@@ -231,6 +232,7 @@ bool loadBooksPage(const BookOrbitBookQuery& query, const int page, BookOrbitBoo
   outPage.page = doc["page"] | page;
   outPage.total = doc["total"] | 0;
   outPage.pageSize = doc["size"] | BookOrbitCatalogClient::PAGE_SIZE;
+  outPage.savedAt = doc["savedAt"] | 0u;
   for (JsonObjectConst item : doc["items"].as<JsonArrayConst>()) {
     BookOrbitCatalogBook book;
     book.id = item["id"] | 0;
@@ -263,7 +265,11 @@ void saveBooksPage(const BookOrbitBookQuery& query, const int page, const BookOr
   json += "{\"key\":";
   appendJsonEscaped(json, booksCacheKey(query, page));
   json += ",\"page\":" + std::to_string(pageData.page) + ",\"total\":" + std::to_string(pageData.total) +
-          ",\"size\":" + std::to_string(pageData.pageSize) + ",\"items\":[";
+          ",\"size\":" + std::to_string(pageData.pageSize);
+  // The hub says how old the cached listing is; a clock not yet set writes no time.
+  const time_t now = time(nullptr);
+  if (now > 1735689600) json += ",\"savedAt\":" + std::to_string(static_cast<uint32_t>(now));
+  json += ",\"items\":[";
   for (size_t i = 0; i < pageData.books.size(); i++) {
     if (i > 0) json += ",";
     json += "{\"id\":" + std::to_string(pageData.books[i].id) + ",\"title\":";

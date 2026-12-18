@@ -35,7 +35,9 @@ class Epub {
   }
 
   bool loadMetadata(std::string& title, std::string& author, const bool allowCachedMetadata = true,
-                    std::string* series = nullptr, std::string* genre = nullptr, std::string* seriesIndex = nullptr) {
+                    std::string* series = nullptr, std::string* genre = nullptr, std::string* seriesIndex = nullptr,
+                    std::string* description = nullptr) {
+    (void)description;
     ++fake::parses;
     metadataCacheUse.push_back(allowCachedMetadata);
     const auto cached = cachedBookMetadata.find(path);

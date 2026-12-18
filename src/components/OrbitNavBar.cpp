@@ -28,7 +28,7 @@ void draw(const GfxRenderer& renderer, const Destination current) {
   // Swap Library/Files turns the Library tab into the file browser's Files tab.
   const bool files = SETTINGS.isLibraryFileBrowserSwapped();
   const freeink::Icon* icons[] = {&ORBITINK_ICON(home), files ? &ORBITINK_ICON(storage) : &ORBITINK_ICON(library),
-                                  &ORBITINK_ICON(catalog), &ORBITINK_ICON(settings)};
+                                  &ORBITINK_ICON(bookorbit), &ORBITINK_ICON(settings)};
   const char* labels[] = {tr(STR_HOME), files ? tr(STR_NAV_FILES) : tr(STR_NAV_LIBRARY), tr(STR_BOOKORBIT),
                           tr(STR_SETTINGS_TITLE)};
   // One size for the four labels: when one is too wide for its cell in the bold UI font

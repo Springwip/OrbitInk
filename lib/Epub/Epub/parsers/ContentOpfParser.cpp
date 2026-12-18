@@ -60,6 +60,8 @@ bool isXmlWhitespace(const char c) { return c == ' ' || c == '\t' || c == '\r' |
 // maliciously large title would exhaust the heap. Downstream consumers
 // truncate far below this anyway, so overflow is clamped, not fatal.
 constexpr size_t MAX_METADATA_TEXT = 512;
+// The book sheet shows a few lines of the summary; tags it may hold count in this cap.
+constexpr size_t MAX_DESCRIPTION_TEXT = 1536;
 
 // Appends one characterData() chunk to a metadata field, collapsing XML
 // whitespace runs to a single space and (for multi-author dc:creator) joining
@@ -67,9 +69,9 @@ constexpr size_t MAX_METADATA_TEXT = 512;
 // split one text node into several write() calls, notably around entity
 // references, and title/author must read the same either way.
 void appendMetadataText(std::string& out, const XML_Char* text, const int len, bool& spacePending, bool& truncated,
-                        bool* separatorPending = nullptr) {
+                        bool* separatorPending = nullptr, const size_t limit = MAX_METADATA_TEXT) {
   if (truncated) return;
-  if (out.size() >= MAX_METADATA_TEXT) {
+  if (out.size() >= limit) {
     out.resize(static_cast<size_t>(utf8SafeTruncateBuffer(out.data(), static_cast<int>(out.size()))));
     truncated = true;
     return;
@@ -88,8 +90,8 @@ void appendMetadataText(std::string& out, const XML_Char* text, const int len, b
     const bool useSeparator = separatorPending != nullptr && *separatorPending;
     const bool useSpace = !useSeparator && spacePending && !out.empty();
     const size_t prefixLen = useSeparator ? 2 : (useSpace ? 1 : 0);
-    if (out.size() + prefixLen + 1 > MAX_METADATA_TEXT) {
-      LOG_DBG("COF", "Metadata text exceeds %u bytes; truncating", static_cast<unsigned>(MAX_METADATA_TEXT));
+    if (out.size() + prefixLen + 1 > limit) {
+      LOG_DBG("COF", "Metadata text exceeds %u bytes; truncating", static_cast<unsigned>(limit));
       out.resize(static_cast<size_t>(utf8SafeTruncateBuffer(out.data(), static_cast<int>(out.size()))));
       truncated = true;
       return;
@@ -395,6 +397,14 @@ void XMLCALL ContentOpfParser::startElement(void* userData, const XML_Char* name
     return;
   }
 
+  if (self->state == IN_METADATA && self->captureDescription && isDcElement(name, "description")) {
+    if (self->description.empty()) {
+      self->state = IN_BOOK_DESCRIPTION;
+      self->metadataSpacePending = false;
+    }
+    return;
+  }
+
   if (self->state == IN_METADATA && isDcElement(name, "subject")) {
     // Subjects are free-form tags; keep the first one as the Library genre.
     if (self->subject.empty()) {
@@ -654,6 +664,11 @@ void XMLCALL ContentOpfParser::characterData(void* userData, const XML_Char* s, 
     appendMetadataText(self->subject, s, len, self->metadataSpacePending, self->subjectTruncated);
     return;
   }
+  if (self->state == IN_BOOK_DESCRIPTION) {
+    appendMetadataText(self->description, s, len, self->metadataSpacePending, self->descriptionTruncated, nullptr,
+                       MAX_DESCRIPTION_TEXT);
+    return;
+  }
   if (self->state == IN_BOOK_COLLECTION) {
     appendMetadataText(self->collectionText, s, len, self->metadataSpacePending, self->seriesTruncated);
     return;
@@ -728,6 +743,10 @@ void XMLCALL ContentOpfParser::endElement(void* userData, const XML_Char* name) 
     return;
   }
   if (self->state == IN_BOOK_SUBJECT && isDcElement(name, "subject")) {
+    self->state = IN_METADATA;
+    return;
+  }
+  if (self->state == IN_BOOK_DESCRIPTION && isDcElement(name, "description")) {
     self->state = IN_METADATA;
     return;
   }

@@ -9,6 +9,7 @@
 
 #include <algorithm>
 
+#include "../reader/AnnotationsR3.h"
 #include "../reader/EpubReaderBookmarkListActivity.h"
 #include "../reader/EpubReaderClippingListActivity.h"
 #include "BookActions.h"
@@ -390,6 +391,7 @@ bool SavedItemsHomeActivity::handleAnnotationsNav(const ActivityResult& result, 
 }
 
 void SavedItemsHomeActivity::openBookmarkList(const SavedBookEntry& entry) {
+  AnnotationsR3::clearReaderContext();  // the lists outside a book keep their own frame
   if (!BOOKMARKS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType)) {
     LOG_ERR("SVA", "Failed to load bookmarks");
     requestUpdate();
@@ -426,6 +428,7 @@ void SavedItemsHomeActivity::openBookmarkList(const SavedBookEntry& entry) {
 }
 
 void SavedItemsHomeActivity::openClippingList(const SavedBookEntry& entry) {
+  AnnotationsR3::clearReaderContext();
   CLIPPINGS.loadForBook(entry.bookPath, entry.bookTitle, entry.bookAuthor, entry.bookType);
 
   startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),

@@ -276,8 +276,8 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
   }
   renderer.fillRect(slot.x, slot.y, slot.width, slot.height, false);
   renderer.drawRect(slot.x, slot.y, slot.width, slot.height, !onBlack);
-  if (slot.width >= icon_book_open_32.w + 8) {
-    drawLucideIcon(renderer, icon_book_open_32, slot.x + (slot.width - icon_book_open_32.w) / 2,
-                   slot.y + (slot.height - icon_book_open_32.h) / 2);
-  }
+  // The placeholder's book: the small one in a narrow slot (the Metalio's list rows).
+  const freeink::Icon& book = slot.width >= icon_book_open_32.w + 8 ? icon_book_open_32 : icon_book_open_24;
+  if (slot.width >= book.w + 8)
+    drawLucideIcon(renderer, book, slot.x + (slot.width - book.w) / 2, slot.y + (slot.height - book.h) / 2);
 }

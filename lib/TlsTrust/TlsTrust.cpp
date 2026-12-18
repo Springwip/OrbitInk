@@ -6,6 +6,7 @@
 #include <wolfssl/wolfcrypt/error-crypt.h>
 
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <initializer_list>
 #include <mutex>
@@ -24,6 +25,9 @@ namespace tls_trust {
 namespace {
 
 RootBundle s_bundle;
+std::mutex s_chainMutex;
+ChainKeys s_chain;
+ChainKeys s_chainPending;
 std::mutex s_learnedMutex;
 LearnedRoot s_learned[kMaxLearned];
 size_t s_learnedCount = 0;
@@ -276,6 +280,8 @@ bool readCertificateNames(const uint8_t* certificate, const size_t length, Certi
   out.subjectLength = field.total();
   at += field.total();
   if (!readElement(certificate, tbsEnd, at, field) || field.tag != SEQUENCE) return false;  // subjectPublicKeyInfo
+  out.publicKey = certificate + at;
+  out.publicKeyLength = field.total();
   at += field.total();
   while (at < tbsEnd) {
     if (!readElement(certificate, tbsEnd, at, field)) return false;
@@ -365,11 +371,140 @@ bool signatureAlgorithmAccepted(const uint8_t* oid, const size_t length) {
 void setBundle(const RootBundle& bundle) { s_bundle = bundle; }
 const RootBundle& bundle() { return s_bundle; }
 
+namespace {
+void copyLabel(const char* label, char* out, const size_t capacity) {
+  if (capacity == 0) return;
+  strncpy(out, label, capacity - 1);
+  out[capacity - 1] = '\0';
+}
+
+bool oidIs(const uint8_t* oid, const size_t length, const uint8_t* expected, const size_t expectedLength) {
+  return length == expectedLength && memcmp(oid, expected, length) == 0;
+}
+
+// Notes one certificate of the chain being verified; the server's own (depth 0) comes last
+// and publishes the chain.
+void recordChainCertificate(const int depth, const int count, const CertificateNames& names) {
+  std::lock_guard<std::mutex> lock(s_chainMutex);
+  if (depth == count - 1) {
+    const uint32_t serial = s_chain.serial;
+    s_chainPending = ChainKeys{};
+    s_chainPending.serial = serial;
+  }
+  if (depth >= 0 && static_cast<size_t>(depth) < kChainKeysShown) {
+    describePublicKey(names.publicKey, names.publicKeyLength, s_chainPending.key[depth],
+                      sizeof(s_chainPending.key[depth]));
+    describeSignatureAlgorithm(names.signatureAlgorithm, names.signatureAlgorithmLength,
+                               s_chainPending.signature[depth], sizeof(s_chainPending.signature[depth]));
+  }
+  if (depth == 0) {
+    s_chainPending.certificates = static_cast<uint8_t>(count > 255 ? 255 : count);
+    s_chainPending.serial = s_chain.serial + 1;
+    s_chain = s_chainPending;
+  }
+}
+}  // namespace
+
+void describePublicKey(const uint8_t* spki, const size_t length, char* out, const size_t capacity) {
+  static constexpr uint8_t P256[] = {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x03, 0x01, 0x07};
+  static constexpr uint8_t P384[] = {0x2B, 0x81, 0x04, 0x00, 0x22};
+  static constexpr uint8_t P521[] = {0x2B, 0x81, 0x04, 0x00, 0x23};
+  static constexpr uint8_t ED25519[] = {0x2B, 0x65, 0x70};
+  copyLabel("?", out, capacity);
+  // SubjectPublicKeyInfo ::= SEQUENCE { AlgorithmIdentifier SEQUENCE { OID, parameters }, BIT STRING }
+  Element outer, algorithm, oid;
+  if (spki == nullptr || !readElement(spki, length, 0, outer) || outer.tag != SEQUENCE || outer.total() > length)
+    return;
+  const size_t end = outer.total();
+  if (!readElement(spki, end, outer.header, algorithm) || algorithm.tag != SEQUENCE) return;
+  const size_t algorithmEnd = outer.header + algorithm.total();
+  const size_t oidAt = outer.header + algorithm.header;
+  if (!readElement(spki, algorithmEnd, oidAt, oid) || oid.tag != OID_TAG) return;
+  const uint8_t* oidValue = spki + oidAt + oid.header;
+  if (oidIs(oidValue, oid.length, ED25519, sizeof(ED25519))) {
+    copyLabel("Ed25519", out, capacity);
+  } else if (oidIs(oidValue, oid.length, EC_PUBLIC_KEY, sizeof(EC_PUBLIC_KEY))) {
+    Element curve;
+    const size_t curveAt = oidAt + oid.total();
+    if (!readElement(spki, algorithmEnd, curveAt, curve) || curve.tag != OID_TAG) return;
+    const uint8_t* curveValue = spki + curveAt + curve.header;
+    if (oidIs(curveValue, curve.length, P256, sizeof(P256)))
+      copyLabel("P-256", out, capacity);
+    else if (oidIs(curveValue, curve.length, P384, sizeof(P384)))
+      copyLabel("P-384", out, capacity);
+    else if (oidIs(curveValue, curve.length, P521, sizeof(P521)))
+      copyLabel("P-521", out, capacity);
+    else
+      copyLabel("EC", out, capacity);
+  } else if (oidIs(oidValue, oid.length, RSA_ENCRYPTION, sizeof(RSA_ENCRYPTION))) {
+    copyLabel("RSA", out, capacity);
+    // BIT STRING { 0 unused bits, RSAPublicKey SEQUENCE { INTEGER modulus, INTEGER exponent } }
+    Element bits, key, modulus;
+    if (!readElement(spki, end, algorithmEnd, bits) || bits.tag != 0x03 || bits.length < 1) return;
+    const size_t keyAt = algorithmEnd + bits.header + 1;
+    if (!readElement(spki, end, keyAt, key) || key.tag != SEQUENCE) return;
+    const size_t modulusAt = keyAt + key.header;
+    if (!readElement(spki, end, modulusAt, modulus) || modulus.tag != 0x02 || modulus.length == 0) return;
+    size_t bytes = modulus.length;
+    if (spki[modulusAt + modulus.header] == 0 && bytes > 1) bytes--;  // sign byte
+    if (capacity > 0) snprintf(out, capacity, "RSA-%u", static_cast<unsigned>(bytes * 8));
+  }
+}
+
+void describeSignatureAlgorithm(const uint8_t* oid, const size_t length, char* out, const size_t capacity) {
+  struct Known {
+    uint8_t length;
+    uint8_t bytes[9];
+    const char* label;
+  };
+  static const Known known[] = {
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x05}, "rsa-sha1"},
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0B}, "rsa-sha256"},
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0C}, "rsa-sha384"},
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0D}, "rsa-sha512"},
+      {9, {0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x0A}, "rsa-pss"},
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x02}, "ecdsa-sha256"},
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x03}, "ecdsa-sha384"},
+      {8, {0x2A, 0x86, 0x48, 0xCE, 0x3D, 0x04, 0x03, 0x04}, "ecdsa-sha512"},
+      {3, {0x2B, 0x65, 0x70}, "ed25519"},
+  };
+  for (const Known& entry : known) {
+    if (oid != nullptr && oidIs(oid, length, entry.bytes, entry.length)) {
+      copyLabel(entry.label, out, capacity);
+      return;
+    }
+  }
+  copyLabel("?", out, capacity);
+}
+
+ChainKeys lastChainKeys() {
+  std::lock_guard<std::mutex> lock(s_chainMutex);
+  return s_chain;
+}
+
+void formatChainKeys(const ChainKeys& chain, char* out, const size_t capacity) {
+  if (capacity == 0) return;
+  out[0] = '\0';
+  size_t used = 0;
+  const size_t shown = chain.certificates < kChainKeysShown ? chain.certificates : kChainKeysShown;
+  for (size_t i = 0; i < shown && used < capacity; ++i) {
+    const int written =
+        snprintf(out + used, capacity - used, "%s%s %s", i == 0 ? "" : " < ", chain.key[i], chain.signature[i]);
+    if (written < 0) break;
+    used += static_cast<size_t>(written);
+  }
+}
+
 int verifyCallback(const int preverify, WOLFSSL_X509_STORE_CTX* store) {
   if (store == nullptr || store->certs == nullptr) return preverify;
   const int count = store->totalCerts;
   int current = store->error_depth;
   if (current < 0 || current >= count) return preverify;
+  {
+    CertificateNames seen;
+    if (readCertificateNames(store->certs[current].buffer, store->certs[current].length, seen))
+      recordChainCertificate(current, count, seen);
+  }
   if (preverify) {
     CertificateNames names;
     if (!readCertificateNames(store->certs[current].buffer, store->certs[current].length, names)) return 0;

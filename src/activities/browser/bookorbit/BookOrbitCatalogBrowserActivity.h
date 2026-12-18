@@ -176,6 +176,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // right after, before the listing it changes is fetched: its strings and layout
   // must not sit in the heap the TLS session is about to need.
   std::unique_ptr<OptionPopup> listOptions;
+  // One https connection for the visit's listings and covers (beta.4 J3-2).
+  std::unique_ptr<BookOrbitCatalogClient::ConnectionScope> connection;
   ListOption openListOption = ListOption::Sort;
   int pendingListChoice = -1;  // the row picked, applied once the picker has closed
 
@@ -269,9 +271,13 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // Session: Wi-Fi, how it starts and how it ends.
   void checkAndConnectWifi();
   void launchWifiSelection();
+  // Every child screen opens through this: it first drops the catalog's kept https
+  // connection, which loop() can no longer release while the child runs (L1 SESS-2).
+  void startChild(std::unique_ptr<Activity>&& child, ActivityResultHandler handler);
   void openAccountSetup();
   void onWifiSelectionComplete(bool connected);
   void restoreFromResume(BookOrbitDownloadResume& resume);
+  void leaveToHub();
   void leaveCatalog();
   void openLocalBook(const std::string& path);
   void showLoadingBeforeFetch();

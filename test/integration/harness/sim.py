@@ -312,15 +312,18 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
     return [f"{start_ms + i * step_ms}:{key}" for i in range(count)]
 
 
-# The navigation bar's BookOrbit tab, then the catalog root's "All categories" (anchored
-# above the bar), from a boot with no open book: the sections list, focus on its first row.
-TO_CATALOG = ["5000:TAP:339,728", "8500:TAP:275,630"]
+# The navigation bar's BookOrbit tab (the BookOrbit page) and its Catalog row, on the bar
+# (one step, so TO_CATALOG[0] alone opens the catalog root), then the root's "All
+# categories" (anchored above the bar), from a boot with no open book: the sections list,
+# focus on its first row.
+TO_CATALOG = ["4500:TAP:339,728;5300:TAP:276,662", "8500:TAP:275,630"]
 # The catalog's root, left once built: it counts the books on the card as it builds.
 CATALOG_ROOT = ";".join(TO_CATALOG + ["13000:QUIT"])
-# The BookOrbit Home's heading sync action (R3 01-home), the default "Essentials" page's
-# second stop (after the current book, or the empty state's Open library): Confirm syncs the
-# Home, over two restarts, so such a run can only end on its timeout.
-HOME_TILE_SYNC = "3000:DOWN:120;4500:CONFIRM:120"
+# The Home sync from the BookOrbit page (the navigation bar's BookOrbit tab, then its Sync
+# button, 344-528 x 129-175 on the A4): the same refresh the Home's account line starts, over
+# two restarts, so such a run can only end on its timeout. The book-first Home has no sync
+# action while no book is open.
+HOME_TILE_SYNC = "3000:TAP:339,728;4000:TAP:440,152"
 
 
 # --- the file transfer portal ------------------------------------------------------

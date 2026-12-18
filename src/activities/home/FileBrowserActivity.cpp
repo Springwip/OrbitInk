@@ -1489,7 +1489,7 @@ void FileBrowserActivity::onNavEvent(const fui::ActionEvent& event, void* user) 
       }
       break;
     case OrbitNavBar::Destination::Catalog:
-      activityManager.goToBookOrbitCatalog();
+      activityManager.goToBookOrbitHub();
       break;
     case OrbitNavBar::Destination::Settings:
       activityManager.goToSettings();

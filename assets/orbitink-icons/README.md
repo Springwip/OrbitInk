@@ -2,7 +2,7 @@
 
 These are the monochrome R3 icons from the [design reference](../../docs/interface-concept/icons/README.md). The firmware uses one-bit bitmaps rather than rendering SVGs on the reader.
 
-Run `python3 scripts/generate_icons.py --library orbitink` to regenerate the icon headers. The manifests in `src/components/icons/` select the sizes used by each device:
+Run `scripts/generate_all_icons.sh` to regenerate the icon headers. Each icon is fitted to the pixel grid of every size before it is rasterised (see [UI font and icon rendering](../../docs/development/ui-font-rendering.md)). The manifests in `src/components/icons/` select the sizes used by each device:
 
 - `orbitInkIcons.manifest`: 26 / 32 px (A4 / Metalio).
 - `orbitInkSmallIcons.manifest`: 20 / 25 px.

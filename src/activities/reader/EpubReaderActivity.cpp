@@ -41,6 +41,7 @@
 #include "../settings/BookOrbitSettingsActivity.h"
 #include "../settings/DictionarySelectActivity.h"
 #include "../settings/KOReaderSettingsActivity.h"
+#include "AnnotationsR3.h"
 #include "BookFontSystem.h"
 #include "BookOrbitAnnotationStore.h"
 #include "BookOrbitBookmarkStore.h"
@@ -3096,7 +3097,8 @@ void EpubReaderActivity::openReaderMenu() {
     }
     isBookCompleted = stats.isCompleted;
     bookProgress = getCurrentBookProgressPercent();
-    if (showChapterTitle && !previewActive) chapterTitle = currentChapterTitle();
+    if ((showChapterTitle || EpubReaderDrawerActivity::r3Enabled()) && !previewActive)
+      chapterTitle = currentChapterTitle();
   }
   pauseReadingPaceTimer("reader_menu");
   const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(epub->getCachePath());
@@ -4573,6 +4575,9 @@ bool EpubReaderActivity::handleAnnotationsNav(const ActivityResult& result, cons
     case AnnotationsNavRequest::Action::OpenClippings:
       onReaderMenuConfirm(EpubReaderMenuAction::VIEW_CLIPPINGS, returnToReaderMenu);
       break;
+    case AnnotationsNavRequest::Action::OpenChapters:
+      onReaderMenuConfirm(EpubReaderMenuAction::SELECT_CHAPTER, returnToReaderMenu);
+      break;
     case AnnotationsNavRequest::Action::ReturnToBook:
     default:
       resumeReadingPaceTimer("annotations_return");
@@ -4582,8 +4587,28 @@ bool EpubReaderActivity::handleAnnotationsNav(const ActivityResult& result, cons
   return true;
 }
 
+void EpubReaderActivity::publishContentsContext() {
+  RenderLock lock(*this);
+  if (!epub) {
+    AnnotationsR3::clearReaderContext();
+    return;
+  }
+  const int totalPages = section ? section->estimatedTotalPages() : 0;
+  const float sectionProgress =
+      (section && totalPages > 0) ? static_cast<float>(section->currentPage) / totalPages : 0.0f;
+  uint32_t page = 0;
+  uint32_t pageCount = 0;
+  if (!activeFootnotePreview) epub->resolveReferencePage(currentSpineIndex, sectionProgress, page, pageCount);
+  AnnotationsR3::setReaderContext(epub->getTitle().c_str(),
+                                  static_cast<int>(getCurrentBookProgressPercent() * 10.0f + 0.5f), page, pageCount);
+}
+
 void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const bool returnToReaderMenu,
                                              const PendingOverlayResume* replacementResume) {
+  if (action == EpubReaderMenuAction::SELECT_CHAPTER || action == EpubReaderMenuAction::VIEW_BOOKMARKS ||
+      action == EpubReaderMenuAction::VIEW_CLIPPINGS) {
+    publishContentsContext();
+  }
   switch (action) {
     case EpubReaderMenuAction::STATUS_BAR_SETTINGS: {
       auto statusBar = makeUniqueNoThrow<StatusBarSettingsActivity>(renderer, mappedInput, true,
@@ -4639,6 +4664,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
       pauseReadingPaceTimer("chapter_selection");
       startActivityForResult(std::move(chapterSelection), [this, returnToReaderMenu](const ActivityResult& result) {
+        if (handleAnnotationsNav(result, returnToReaderMenu)) return;
         if (!result.isCancelled) {
           const auto& chapterResult = std::get<ChapterResult>(result.data);
           RenderLock lock(*this);

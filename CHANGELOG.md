@@ -11,6 +11,80 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.4
+
+Work in progress on `develop`.
+
+#### Added
+
+- **Agenda sleep screen** (Settings > Display > Sleep Screen > Wallpaper): a light page with
+  today's date in large type, the book you are reading with its cover, title, progress and
+  time left, and how to wake the reader. Its cover is converted once per book, then reused.
+
+- **New interface** on both readers, from the maintainer's own mockups: serif titles, one
+  bottom bar (Home, Books, BookOrbit, Settings) and the same components everywhere.
+- **Book-first Home**: the book you are reading in large, Continue reading, the week's
+  reading time, streak and finished books, the other books in progress, and the BookOrbit
+  account line. Page dots only appear when Home has more than one page.
+- **Book sheet**: choosing a book in the Library opens its sheet first (cover, author,
+  series and volume, progress, summary from the EPUB, reading figures, the rest of the series).
+- **My reading**: reading time per week, month or year, picked directly from a segmented
+  bar, with the all-time totals of this reader.
+- **BookOrbit page** (BookOrbit tab): account and Sync, recent additions on the server that
+  are not on the card yet (marked when they come from the cache), progress, sync history and
+  the catalog. Back from the catalog returns to this page.
+- **Reading menu**: Contents, Text, Bookmark, Dictionary, Notes and Exit, with every other
+  reader option behind "…". The Text pane sets size, line spacing, side margins, text
+  darkness, weight (SD TrueType fonts only), font and justification with a live preview.
+  Contents shows chapters, bookmarks and notes in one place.
+- Dictionary in the reading menu explains how to add one when the card has none.
+
+#### Changed
+
+- The Library's list view shows how far you are in each book you have started ("42 %"),
+  read once per page from the small progress record, never from the book.
+- Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;
+  the search button stays in the header.
+- Settings: thirteen entries in three families (Reading experience, Connections, System).
+  Services & plugins groups KOReader sync, OPDS servers and plugins; Device gains the Wi-Fi
+  transmit power and Storage the settings backups. No setting was removed.
+- Interface text is sharper and lighter on both readers: the built-in UI fonts are now hinted
+  to the pixel grid, with a finer black-and-white cutoff, and the small text of the EEGO A4
+  uses Inter Medium. Every icon is fitted to the pixel grid of each size, so strokes have the
+  same width everywhere. Reading fonts are unchanged.
+
+- Update channels: Stable, Beta and From the SD card. The Alpha channel is gone; a reader
+  left on it moves to Beta at its next start.
+- After the first A4 test: Home gives the current cover more room and closes the gap under
+  "Continue reading"; the streak is labelled "Days in a Row". The Library header is shorter
+  and its covers larger, with a margin above the navigation. Settings rows are taller and the
+  list scrolls (swipe or buttons) instead of squeezing every row onto one screen.
+- The BookOrbit tab lists the newest server books not on the reader right after a sync, not
+  only after a visit to the catalog, and says why the list is empty: no account, no list
+  until the next sync, or every new book already on the reader.
+
+#### Fixed
+
+- BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,
+  each new connection costs seconds on the reader, and the catalog, its covers and the Home
+  refresh opened one per request. The catalog now keeps one connection for the visit and the
+  Home refresh one for the whole sync. P-384 keys (Let's Encrypt's ECDSA certificates) are
+  checked with the fast code path too. The certificate is still verified on every new
+  connection. Cover thumbnails, which the server sends in pieces ("chunked"), no longer close
+  that connection: the SDK now reads such a reply to its true end before keeping it.
+- Each new https connection writes one line to the log with its time, the keys of the
+  server's certificate chain and whether it is kept for the next request (or why not), to
+  follow connection times on the reader.
+- A position read back from BookOrbit no longer lands one page early when the page starts
+  in the middle of a paragraph: the reader now uses the exact character the other device
+  sent, as the KOReader sync already did. Some pages that start just after bold or italic
+  words can still come back one page early. It also reads the right layout cache when the
+  book uses the Balanced or Light render mode.
+- Waking the reader with Power during a sleep sync now logs how long the sync made it wait.
+- A book short of its last page no longer reads "100 %" (99.6 % showed as 100 %): 100 %
+  now always means the end, which the finished-books count follows once the book is marked
+  finished.
+
 ### 2.1.0-beta.3
 
 Work in progress on `develop`.

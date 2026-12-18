@@ -2,7 +2,8 @@
 """Regenerates the TlsTrust test certificates and the ESP-IDF-format root bundle.
 
 Test-only keys and certificates, never used anywhere else. Run from any directory:
-    python3 test/tls_trust/make_fixtures.py
+    python3 test/tls_trust/make_fixtures.py          (all of them, new keys)
+    python3 test/tls_trust/make_fixtures.py --p384   (only the P-384 chain)
 The bundle has the layout of ESP-IDF's x509_crt_bundle (as linked in the firmware): a table
 of little-endian uint32 offsets (count = first offset / 4), then per root a little-endian
 uint16 name length, a uint16 key length, the subject Name in DER and the
@@ -28,7 +29,8 @@ def name(cn):
                       x509.NameAttribute(NameOID.COMMON_NAME, cn)])
 
 
-def cert(subject, key, issuer, issuer_key, ca, dates=LONG, host=None, path_length=None, extensions=()):
+def cert(subject, key, issuer, issuer_key, ca, dates=LONG, host=None, path_length=None, extensions=(),
+         digest=hashes.SHA256):
     b = (x509.CertificateBuilder().subject_name(name(subject)).issuer_name(name(issuer))
          .public_key(key.public_key()).serial_number(x509.random_serial_number())
          .not_valid_before(dates[0]).not_valid_after(dates[1])
@@ -40,7 +42,7 @@ def cert(subject, key, issuer, issuer_key, ca, dates=LONG, host=None, path_lengt
         extensions.append(key_usage(True))  # wolfSSL, like RFC 5280, requires keyCertSign on a CA
     for extension, critical in extensions:
         b = b.add_extension(extension, critical=critical)
-    return b.sign(issuer_key, hashes.SHA256())
+    return b.sign(issuer_key, digest())
 
 
 def der(tag, body):
@@ -81,8 +83,28 @@ def save(stem, c, key=None):
             serialization.NoEncryption()))
 
 
+def p384_fixtures():
+    """J3-3 (beta.4): a chain shaped like Let's Encrypt's ECDSA one, a P-384 root and
+    intermediate signing with ecdsa-with-SHA384, over a P-256 server key. The root is not in
+    the bundle: the tests hand it over as an SD card root. Regenerated alone with --p384."""
+    OUT.mkdir(exist_ok=True)
+    root_key = ec.generate_private_key(ec.SECP384R1())
+    inter_key = ec.generate_private_key(ec.SECP384R1())
+    other_key = ec.generate_private_key(ec.SECP384R1())
+    leaf_key = ec.generate_private_key(ec.SECP256R1())
+    save('p384_root', cert('Test P-384 Root', root_key, 'Test P-384 Root', root_key, True, digest=hashes.SHA384))
+    save('p384_intermediate', cert('Test P-384 Intermediate', inter_key, 'Test P-384 Root', root_key, True,
+                                   digest=hashes.SHA384))
+    # Same names and key, signed by another P-384 key: only the P-384 signature check refuses it.
+    save('p384_forged_intermediate', cert('Test P-384 Intermediate', inter_key, 'Test P-384 Root', other_key,
+                                          True, digest=hashes.SHA384))
+    save('leaf_via_p384', cert('p384.test', leaf_key, 'Test P-384 Intermediate', inter_key, False,
+                               host='p384.test', digest=hashes.SHA384), leaf_key)
+
+
 def main():
     OUT.mkdir(exist_ok=True)
+    p384_fixtures()
     rsa_root_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     ecc_root_key = ec.generate_private_key(ec.SECP256R1())
     stray_root_key = ec.generate_private_key(ec.SECP256R1())
@@ -231,4 +253,5 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    import sys
+    p384_fixtures() if '--p384' in sys.argv[1:] else main()

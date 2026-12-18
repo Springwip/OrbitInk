@@ -267,6 +267,10 @@ bool EpubReaderBookmarkListActivity::handleR3Input() {
         setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::ReturnToBook});
         finish();
         break;
+      case AnnotationsR3::Hit::Chapters:
+        setResult(AnnotationsNavRequest{AnnotationsNavRequest::Action::OpenChapters});
+        finish();
+        break;
       case AnnotationsR3::Hit::Row:
         selectedIndex = topIndex + row;
         selectBookmark();

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "BookOrbitStatsQueue.h"
+#include "activities/browser/bookorbit/BookOrbitCatalogListCache.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "activities/reader/ReadingDailyMinutes.h"
 #include "activities/reader/ReadingStatsUtils.h"
@@ -287,6 +288,8 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
     }
     settledCovers.store(0);  // Home may draw this book too: its covers are worth a look again
   }
+  // A kept catalog connection (J3-2) gives its heap back to the decoder.
+  if (ESP.getMaxAllocHeap() < MIN_MAX_ALLOC_FOR_DECODE) BookOrbitCatalogClient::releaseConnection();
   if (ESP.getMaxAllocHeap() < MIN_MAX_ALLOC_FOR_DECODE) {
     LOG_INF("BookOrbit", "Catalog cover decode waits for more heap (maxAlloc=%u)", ESP.getMaxAllocHeap());
     return CatalogCover::Later;
@@ -412,13 +415,22 @@ bool fetchShelf(BookOrbitHomeShelf& shelf) {
 }  // namespace
 
 bool hasHeapForFetch() {
-  return ESP.getFreeHeap() >= MIN_FREE_HEAP_FOR_FETCH && ESP.getMaxAllocHeap() >= MIN_MAX_ALLOC_FOR_FETCH;
+  const auto enough = [] {
+    return ESP.getFreeHeap() >= MIN_FREE_HEAP_FOR_FETCH && ESP.getMaxAllocHeap() >= MIN_MAX_ALLOC_FOR_FETCH;
+  };
+  if (enough()) return true;
+  // A kept catalog connection (J3-2) holds tens of KB: give them back before waiting.
+  BookOrbitCatalogClient::releaseConnection();
+  return enough();
 }
 
 bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
   // The sleep sync comes here after the book's own exchanges. Everything below is
   // retried by the next sync, so short of heap it can simply wait for one.
   settledCovers.store(0);  // covers come and go below
+  // One connection for the dashboard, the shelves and the covers (J3-2): each new one
+  // costs a certificate check of seconds on the device.
+  BookOrbitCatalogClient::ConnectionScope connection;
   if (!hasHeapForFetch()) {
     LOG_INF("BookOrbit", "Leaving the Home snapshot for the next sync (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
             ESP.getMaxAllocHeap());
@@ -478,6 +490,16 @@ bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
       BookOrbitCatalogClient::fetchBookTotal(BookOrbitCatalogClient::sectionBookQuery("continue-reading"));
   if (next->continueTotal < 0 && hadPrevious) next->continueTotal = previous->continueTotal;
   previous.reset();
+
+  // The catalog's "Recently added" first page, kept in its list cache: the BookOrbit tab
+  // lists from it what is not on the card yet, without the network. Before this, only a
+  // visit to the catalog filled it, so the tab showed none (A4 physical review). Same
+  // connection; a failure keeps the cached page.
+  if (shouldStop == nullptr || !shouldStop()) {
+    const BookOrbitBookQuery recent = BookOrbitCatalogClient::sectionBookQuery("recent");
+    BookOrbitBookPage page;
+    if (BookOrbitCatalogClient::fetchBooks(recent, 1, page)) BookOrbitCatalogListCache::saveBooksPage(recent, 1, page);
+  }
 
   ok = file.seekSet(HEADER_SIZE) &&
        file.write(reinterpret_cast<const uint8_t*>(next.get()), sizeof(*next)) == sizeof(*next);

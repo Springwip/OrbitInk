@@ -670,6 +670,8 @@ class EpubReaderActivity final : public Activity {
   static std::unique_ptr<Page> reloadDictionaryLookupPageCallback(void* context, int pageOffset);
   // R3 annotations: Return to book, or a swap between the bookmark and clipping lists.
   bool handleAnnotationsNav(const ActivityResult& result, bool returnToReaderMenu);
+  // Gives the Sommaire screens (chapters, bookmarks, notes) the book's title and position.
+  void publishContentsContext();
   void onReaderMenuConfirm(EpubReaderMenuAction action, bool returnToReaderMenu = false,
                            const PendingOverlayResume* replacementResume = nullptr);
   // Opens the reader menu for the current position (short-press Confirm)

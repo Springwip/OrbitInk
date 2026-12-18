@@ -6,6 +6,7 @@
 #include "activities/Activity.h"
 
 class Bitmap;
+struct Rect;
 
 // The BookOrbit sleep sync draws the sleep screen twice: before the sync, and again once
 // it is over, because the screen loses contrast while the sync runs behind it. The first
@@ -48,6 +49,9 @@ class SleepActivity final : public Activity {
   void renderMinimalSleepScreen() const;
   void renderMinimalStatsSleepScreen() const;
   void renderDashboardSleepScreen() const;
+  void renderAgendaSleepScreen() const;
+  bool drawAgendaPicture(const std::string& path, const Rect& band) const;
+  bool drawAgendaCover(const std::string& path, const Rect& cover) const;
   struct BitmapPlacement {
     int x, y, width, height;
     float cropX, cropY;

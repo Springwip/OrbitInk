@@ -8,6 +8,7 @@
 #include <cstring>
 
 #include "RecentBooksStore.h"
+#include "activities/home/RecentBookProgress.h"
 
 namespace BookOrbitHomeText {
 
@@ -42,7 +43,7 @@ void formatCount(const uint32_t value, char* out, const size_t outSize) {
 }
 
 void formatPercent(const float percent, char* out, const size_t outSize) {
-  snprintf(out, outSize, "%d%%", static_cast<int>(percent + 0.5f));
+  snprintf(out, outSize, "%d%%", RecentBookProgress::shownPercent(percent));
 }
 
 const char* bookTitle(const RecentBook& book) { return book.title.empty() ? book.path.c_str() : book.title.c_str(); }
@@ -108,6 +109,8 @@ StrId layoutName(const BookOrbitHomePages::Layout layout) {
       return StrId::STR_HOME_LAYOUT_BANDS;
     case Layout::Essentials:
       return StrId::STR_HOME_LAYOUT_ESSENTIALS;
+    case Layout::Focus:
+      return StrId::STR_HOME_LAYOUT_FOCUS;
     case Layout::Compact:
     case Layout::Count:
       break;

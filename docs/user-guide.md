@@ -364,8 +364,9 @@ The rows below are in **Settings > About**, the category that gathers the firmwa
 - **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
 - **Update Channel**: **Stable** offers final releases only, **Beta** also offers betas and
-  release candidates, **Alpha** every test release, and **Manual (SD card)** never looks for
-  firmware online: Check for Updates opens the SD card firmware picker instead. A test build
+  release candidates, and **From the SD card** never looks for firmware online: Check for
+  Updates opens the SD card firmware picker instead. The Alpha channel was retired in
+  2.1.0-beta.4: a reader left on it moves to Beta. A test build
   (alpha, beta or candidate, and any `0.Y.Z` version of the first numbering) starts on **Beta** when no channel was ever set, a final release on
   **Stable**. A reader updated from 0.1.0-beta.1 or earlier on Stable moves to Beta once; any channel chosen afterwards is kept across updates. While no final release is published,
   Stable says "No final release published yet" and suggests Beta. Going back to Stable keeps
@@ -513,6 +514,7 @@ The sleep screen is what the display shows while the device sleeps. To change it
 | **Minimal**        | A compact sleep screen based on the Minimal home layout.                                                                                               |
 | **Minimal Stats**  | A compact sleep screen with recent reading stats, on supported devices; falls back to **Minimal** while tracking is off for the device or recent book. |
 | **Dashboard**      | A dashboard-style sleep screen (the former Dashboard theme's sleep screen).                                                                                           |
+| **Agenda**         | A light page: today's date in large type, then the current book's cover, title, progress and time left, and how to wake the reader. Without a book, the date alone. |
 | **Quick Resume**   | Keeps whatever was on the screen (a page or a menu) visible while the device sleeps.                                                                   |
 
 The same screen also has **Quick Resume on Timeout**. When it is on, the device uses **Quick Resume** whenever it falls asleep from inactivity (see **Time to Sleep** in [Settings > System > Device](#364-system)), whatever mode you chose above. Pressing Power to sleep still uses your chosen mode.

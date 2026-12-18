@@ -10,6 +10,7 @@
 #include "../Activity.h"
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 #include "util/Dictionary.h"
 
@@ -54,6 +55,10 @@ class DictionarySelectActivity final : public Activity {
   bool disableCurrentSelection = false;
   // Lookup switchers return the chosen path without writing book/global settings.
   bool temporarySelection = false;
+  // Opened from the reader with no dictionary on the card: an empty state, not a list.
+  bool noneInstalled = false;
+  Rect emptyAction{};
+  void renderNoneInstalled();
 
   ButtonNavigator buttonNavigator;
   using UiApp = freeink::ui::FreeInkApp<20, 4>;

@@ -2,13 +2,19 @@
 
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <I18n.h>
+#include <LibraryBuilder.h>
+#include <LibraryIndexFile.h>
 #include <Logging.h>
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
+#include <cstring>
 #include <string_view>
 
 #include "CrossPointSettings.h"
+#include "components/OrbitInkFormat.h"
 
 namespace {
 constexpr size_t NAME_BUFFER_SIZE = 500;
@@ -81,4 +87,86 @@ std::vector<std::string> NextBookFinder::findNextBooks(const std::string& curren
   dir.close();
 
   return result;
+}
+
+// The book sheet's series line (beta.4): this book's own series and position, and the
+// next volume on the card by position alone (the end-of-book offer, NextInSeries.cpp,
+// also matches the author and lists editions).
+bool NextBookFinder::findSeriesPlace(const std::string& currentBookPath, SeriesPlace& out) {
+  out = SeriesPlace{};
+  if (currentBookPath.empty() || !Storage.exists(library::libraryIndexPath())) return false;
+  // The index as the Library last left it, even when due for a rescan: series and paths
+  // are only read, and the result is checked on the card below.
+  library::LibraryIndexFile index;
+  if (!index.open(library::libraryIndexPath()) && !index.openForReconciliation(library::libraryIndexPath())) {
+    return false;
+  }
+  const uint64_t target = library::clixPathHash(currentBookPath.data(), currentBookPath.size());
+  const uint16_t count = index.bookCount();
+
+  // Pass 1: this book's series and position.
+  library::ClixRecord record{};
+  uint16_t self = UINT16_MAX;
+  for (uint16_t k = 0; k < count; ++k) {
+    uint64_t hash = 0;
+    if (!index.readRecord(k, record) || !index.readPathHash(record, hash)) return false;
+    if (hash != target) continue;
+    if (!index.readSeries(record, out.series)) return false;
+    // An index without positions (format < 6) still names the series.
+    if (!index.readSeriesPosition(record, out.position)) out.position = UINT32_MAX;
+    self = k;
+    break;
+  }
+  if (self == UINT16_MAX) return false;
+  if (out.series.empty() || out.position == UINT32_MAX) return true;
+
+  // Pass 2: the smallest later position in the same series. Positions are stored as
+  // sortable float bits, so they compare as unsigned integers.
+  uint16_t best = UINT16_MAX;
+  uint32_t bestPosition = UINT32_MAX;
+  std::string other;
+  for (uint16_t k = 0; k < count; ++k) {
+    if (k == self) continue;
+    uint32_t candidate = UINT32_MAX;
+    if (!index.readRecord(k, record) || !index.readSeriesPosition(record, candidate)) return true;
+    if (candidate == UINT32_MAX || candidate <= out.position || candidate >= bestPosition) continue;
+    if (!index.readSeries(record, other) || other != out.series) continue;
+    best = k;
+    bestPosition = candidate;
+  }
+  if (best == UINT16_MAX || !index.readRecord(best, record) || !index.readPath(record, out.nextPath)) {
+    out.nextPath.clear();
+    return true;
+  }
+  if (!Storage.exists(out.nextPath.c_str())) {  // moved since the last scan
+    out.nextPath.clear();
+    return true;
+  }
+  out.nextPosition = bestPosition;
+  std::string author;
+  if (!index.readDisplayText(record, out.nextTitle, author) || out.nextTitle.empty()) {
+    out.nextTitle = FsHelpers::extractFolderPath(out.nextPath) == "/"
+                        ? out.nextPath.substr(1)
+                        : out.nextPath.substr(out.nextPath.rfind('/') + 1);
+  }
+  LOG_INF("NBF", "Next in series \"%s\": %s", out.series.c_str(), out.nextPath.c_str());
+  return true;
+}
+
+bool NextBookFinder::formatSeriesPosition(const uint32_t bits, char* out, const size_t size) {
+  if (size == 0) return false;
+  out[0] = '\0';
+  if (bits == library::CLIX_UNKNOWN_SERIES_POSITION) return false;
+  // The index stores the float with its sign half flipped so u32 order is numeric order.
+  const uint32_t raw = (bits & 0x80000000u) ? (bits ^ 0x80000000u) : ~bits;
+  float position = 0.0f;
+  static_assert(sizeof(position) == sizeof(raw), "series position is a 32-bit float");
+  memcpy(&position, &raw, sizeof(position));
+  if (!(position >= 0.0f) || position > 99999.0f) return false;
+  if (position == static_cast<float>(static_cast<int>(position)))
+    snprintf(out, size, "%d", static_cast<int>(position));
+  else  // One decimal, with the interface language's separator: "Tome 2,5", "Volume 2.5".
+    OrbitInkFormat::tenths(static_cast<uint32_t>(position * 10.0f + 0.5f),
+                           OrbitInkFormat::decimalSeparator(I18N.getCode()), out, size);
+  return true;
 }

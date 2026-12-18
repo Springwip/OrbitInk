@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstdint>
+#include <string>
 
 #include "activities/Activity.h"
 #include "util/ButtonNavigator.h"
@@ -27,11 +28,17 @@ struct StatisticsData {
   // The server's yearly goal; goalBooks 0 when none is set.
   int32_t goalCompleted = 0;
   int16_t goalBooks = 0;
+  // The book being read (Home's current book), for "Reading now"; empty path when none.
+  std::string currentPath;
+  std::string currentTitle;
+  std::string currentAuthor;
+  float currentPercent = -1.0f;
 };
 
-// R3 04-statistics: Week / Month / Year, the period's reading time and daily average,
-// its chart on a real scale, the finished books and pages, and the annual goal. Opened
-// from Home's week and streak cards with the BookOrbit theme on a touch reader.
+// "My reading" (beta.4 mockup, after R3 04-statistics): the period menu (this week, month
+// or year), the period's reading time in large figures, its chart on a real scale, its
+// reading days and daily average, the book being read, then the all-time totals. Opened
+// from Home's figures with the BookOrbit theme on a touch reader.
 class StatisticsActivity final : public Activity {
  public:
   enum class Period : uint8_t { Week, Month, Year, Count };
@@ -44,10 +51,12 @@ class StatisticsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  void drawChart() const;
+  void drawChart(int axis, int gridStep, int labelTop) const;
+  void drawCurrentBook(int top) const;
   void select(Period next);
 
   StatisticsData data;
   Period period = Period::Week;
+  std::string currentCover;  // its small cover thumbnail, prepared in onEnter()
   ButtonNavigator buttonNavigator;
 };

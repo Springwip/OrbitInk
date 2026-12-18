@@ -43,6 +43,7 @@ in the history of `lib/I18n/translations/` in this repository.
 | Tabler Icons | MIT | `assets/tabler-icons/` (Git submodule) |
 | Hyphenation patterns | MIT, Apache-2.0, LPPL | `assets/hyphenation/`, `assets/hyphenation-extra/licenses/` |
 | Built-in fonts (Bitter, ChareInk7, Lexend Deca, Noto Sans CJK SC, Noto Symbols) | SIL Open Font License | `lib/EpdFont/scalableFonts/licenses/` |
+| Built-in UI fonts (Inter, IBM Plex Sans Hebrew, Noto Sans Arabic) | SIL Open Font License | `lib/EpdFont/builtinFonts/source/<family>/OFL.txt` |
 | Expat | MIT | `lib/expat/` |
 | OPDS parser portions | See `LICENSE.FreeInk` | `lib/OpdsParser/` |
 | JSZip | MIT or GPLv3 (used under MIT) | `src/network/html/js/jszip.min.js` |

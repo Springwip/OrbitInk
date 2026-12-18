@@ -44,12 +44,13 @@ the current book, so a single press resumes reading.
 
 ## The default pages
 
-- **Home** shows:
-  - the current book, with its chapter, progress and time left;
-  - your streak and this week's reading;
-  - your yearly goal;
-  - the BookOrbit tile, which refreshes everything;
-  - the other books you are reading, on this device or another one.
+- **Home** puts the book first: the current book's cover, large and centred, its author and
+  title, a slim progress bar with the percentage and the time left, then one line (the last
+  BookOrbit sync with an account, otherwise your reading streak or how to resume) and a row
+  of the other books you are reading, on this device or another one, with **All (N)** to
+  list them. Tap the cover, or press **Confirm**, to resume. The figures (week, streak,
+  goal) are on the **Statistics** page; the former default, **Essentials**, is one of the
+  layouts in **Edit this page**.
 - **Library** shows:
   - the catalog's Discover and Recently Added shelves;
   - links to the catalog, its authors and its series;
@@ -67,8 +68,7 @@ the current book, so a single press resumes reading.
 
   The page is hidden while **Track Reading Stats** is off.
 
-Without reading statistics, Home shows the current book, the BookOrbit tile, the other
-books you are reading and what is on the card instead.
+Without reading statistics, Home is the same; only the Statistics page is hidden.
 
 ## Customizing on the reader
 
@@ -82,7 +82,7 @@ there are left out. For example, Home cannot be renamed, moved or deleted.
 
 1. Choose **Customize > Edit this page**. The page stays in view, with a frame around
    each slot. The layout's name and number show at the top.
-2. **Left** and **Right** go through the layouts: the eleven built-in ones, then yours.
+2. **Left** and **Right** go through the layouts: the thirteen built-in ones, then yours.
    On touch devices, tap the arrows at the bottom.
 3. **Up** and **Down** select a slot. **Confirm** (or a tap) opens the widget list. Pick a
    widget, or **Empty** to leave the slot blank.
@@ -143,7 +143,7 @@ which starts from the layout of the page on screen.
 
 A tile can start on any column it fits from, so a row can hold a 1×1, a 2×1 and another
 1×1. Cells can stay empty, and a layout holds up to 16 tiles. Your layouts come after the
-eleven built-in ones in **Edit this page**. If you change a layout that pages use, those
+thirteen built-in ones in **Edit this page**. If you change a layout that pages use, those
 pages lose the widgets of the slots it no longer has.
 
 Selecting one of your layouts in **Layouts** offers:

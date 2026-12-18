@@ -42,6 +42,40 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
   out.height = bottom - out.top;
   out.rowHeight = (out.height - (kRowCount - 1) * kGap) / kRowCount;
   for (int row = 0; row <= kRowCount; row++) out.rowTop[row] = out.top + row * (out.rowHeight + kGap);
+  if (layout == BookOrbitHomePages::Layout::Focus) {
+    // Laid out from the bottom: the account line ends above the page dots, the other books
+    // and the band of figures above it, and the hero takes what is left. Without a book the
+    // hero takes the whole page for the empty state. Both screens use the same physical
+    // sizes; the Metalio's extra height goes to a larger cover and a list of other books.
+    using OrbitInkTokens::r3;
+    out.editorial = true;
+    out.focus = true;
+    out.left = OrbitInkTokens::kMargin;
+    out.columnGap = OrbitInkTokens::kGap;
+    out.contentWidth = renderer.getScreenWidth() - 2 * out.left;
+    out.focusList = renderer.getScreenHeight() >= r3(kFocusTallScreen);
+    const int top = OrbitInkTokens::kStatusBand;
+    const int end = bottom;
+    const int accountHeight = hasBook ? r3(kFocusAccountHeight) : 0;
+    const int shelfHeight =
+        hasBook ? r3(kFocusShelfLabel) + (out.focusList ? 2 * r3(kFocusShelfRowHeight) : r3(kFocusShelfCover) + r3(10))
+                : 0;
+    const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
+    const int accountTop = end - accountHeight;
+    const int shelfTop = accountTop - shelfHeight;
+    const int bandTop = shelfTop - bandHeight;
+    const int heroEnd = hasBook ? bandTop : end;
+    const int slots[4][4] = {{out.left, top, out.contentWidth, heroEnd - top},
+                             {out.left, bandTop, out.contentWidth, bandHeight},
+                             {out.left, shelfTop, out.contentWidth, shelfHeight},
+                             {out.left, accountTop, out.contentWidth, accountHeight}};
+    for (int slot = 0; slot < 4; slot++) {
+      for (int i = 0; i < 4; i++) out.editorialSlots[slot][i] = slots[slot][i];
+    }
+    out.top = top;
+    out.height = bottom - top;
+    return out;
+  }
   if (layout != BookOrbitHomePages::Layout::Essentials) return out;
 
   // R3 01-home (native px): the resume card, the week and the streak, the annual goal, the
@@ -112,6 +146,38 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
   return out;
 }
 
+Rect focusCoverRect(const Rect& hero) {
+  using OrbitInkTokens::r3;
+  const int height =
+      std::max(r3(120), std::min(r3(kFocusCoverMax), hero.height - r3(kFocusTextBlock) - r3(kFocusCoverGap) - r3(12)));
+  const int width = height * 2 / 3;
+  // The block (cover, gap, text) is centred in the slot when the cover reached its cap.
+  const int block = height + r3(kFocusCoverGap) + r3(kFocusTextBlock);
+  const int top = hero.y + r3(6) + std::max(0, (hero.height - r3(12) - block) / 2);
+  return Rect{hero.x + (hero.width - width) / 2, top, width, height};
+}
+
+int focusShelfCount(const bool list) { return list ? 2 : kFocusShelfBooks; }
+
+Rect focusShelfItemRect(const Rect& shelf, const int index, const bool list) {
+  using OrbitInkTokens::r3;
+  const int top = shelf.y + r3(kFocusShelfLabel);
+  if (list) {
+    return Rect{shelf.x, top + index * r3(kFocusShelfRowHeight), shelf.width, r3(kFocusShelfRowHeight)};
+  }
+  const int gap = r3(8);
+  const int width = (shelf.width - (kFocusShelfBooks - 1) * gap) / kFocusShelfBooks;
+  return Rect{shelf.x + index * (width + gap), top, width, r3(kFocusShelfCover)};
+}
+
+Rect focusShelfCoverRect(const Rect& shelf, const int index, const bool list) {
+  using OrbitInkTokens::r3;
+  const Rect item = focusShelfItemRect(shelf, index, list);
+  const int height = list ? item.height - r3(12) : item.height;
+  const int width = height * 7 / 10;
+  return Rect{item.x, item.y + (item.height - height) / 2, width, height};
+}
+
 int spanHeight(const Grid& grid, const int rows) { return rows * grid.rowHeight + (rows - 1) * kGap; }
 
 int bookRowHeight(const Grid& grid) {
@@ -119,6 +185,12 @@ int bookRowHeight(const Grid& grid) {
 }
 
 Rect cell(const Grid& grid, const int column, const int row, const int columns, const int rows) {
+  if (grid.focus) {
+    const int slot = row == 0 ? 0 : row == 2 ? 1 : row == 3 ? 2 : row == 5 ? 3 : -1;
+    if (slot < 0) return Rect{grid.left, 0, 0, 0};
+    const int* r = grid.editorialSlots[slot];
+    return Rect{r[0], r[1], r[2], r[3]};
+  }
   if (grid.editorial) {
     // Essentials' slots by where they start: the book (row 0), the week and the streak
     // (row 2, left and right), the goal (3), the other books (4), the sync line (5).

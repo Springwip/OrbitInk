@@ -28,6 +28,17 @@ int drawWrapped(const GfxRenderer& renderer, int fontId, const Rect& box, int fi
                 const char* text, int maxLines, Align align = Align::Start,
                 EpdFontFamily::Style style = EpdFontFamily::REGULAR, bool black = true);
 
+// One line in capitals, letter-spaced by `tracking` px (the book-first Home's author line):
+// ASCII and Latin-1 letters are raised, anything else is drawn as it is. Ellipsized to the box.
+// Returns the width drawn.
+int drawCaps(const GfxRenderer& renderer, int fontId, const Rect& box, int baseline, const char* text, int tracking,
+             Align align = Align::Start, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
+// A text link followed by the small arrow, both in `box` at `baseline`; returns its width.
+int drawArrowLink(const GfxRenderer& renderer, int fontId, const Rect& box, int baseline, const char* text,
+                  Align align = Align::Start, EpdFontFamily::Style style = EpdFontFamily::REGULAR);
+int arrowLinkWidth(const GfxRenderer& renderer, int fontId, const char* text,
+                   EpdFontFamily::Style style = EpdFontFamily::REGULAR);
+
 // A 2 px divider (R3's #B8B8B8, in black).
 void drawRule(const GfxRenderer& renderer, int x, int y, int width);
 // An outlined card: 2 px, 8 px radius, no fill.

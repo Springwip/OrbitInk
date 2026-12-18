@@ -314,13 +314,14 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_SESSION_SUMMARY_SETTING, &CrossPointSettings::sessionSummary, "sessionSummary",
                           StrId::STR_CAT_SYSTEM));
   {
-    // Shown Stable, Beta, Alpha, Manual; the stored values keep their meaning (see UPDATE_CHANNEL).
-    auto channel = SettingInfo::Enum(StrId::STR_UPDATE_CHANNEL, &CrossPointSettings::otaIncludePrereleases,
-                                     {StrId::STR_UPDATE_CHANNEL_STABLE, StrId::STR_UPDATE_CHANNEL_BETA,
-                                      StrId::STR_UPDATE_CHANNEL_ALPHA, StrId::STR_UPDATE_CHANNEL_MANUAL},
-                                     "otaIncludePrereleases", StrId::STR_CAT_SYSTEM);
+    // Shown Stable, Beta, SD card (Alpha retired in beta.4); the stored values keep their
+    // meaning (see UPDATE_CHANNEL).
+    auto channel = SettingInfo::Enum(
+        StrId::STR_UPDATE_CHANNEL, &CrossPointSettings::otaIncludePrereleases,
+        {StrId::STR_UPDATE_CHANNEL_STABLE, StrId::STR_UPDATE_CHANNEL_BETA, StrId::STR_UPDATE_CHANNEL_MANUAL},
+        "otaIncludePrereleases", StrId::STR_CAT_SYSTEM);
     channel.enumRawValues = {CrossPointSettings::UPDATE_CHANNEL_STABLE, CrossPointSettings::UPDATE_CHANNEL_BETA,
-                             CrossPointSettings::UPDATE_CHANNEL_ALPHA, CrossPointSettings::UPDATE_CHANNEL_MANUAL};
+                             CrossPointSettings::UPDATE_CHANNEL_MANUAL};
     add(std::move(channel));
   }
   // OrbitInk Diagnostics journal: every line the build produces, 4 MB in all (no level or size

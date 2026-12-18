@@ -72,6 +72,7 @@ enum class SettingAction {
   TtfRendering,
   ClockSync,
   SystemFirmware,  // R3 About: firmware, updates and release notes
+  SystemServices,  // R3 Services: KOReader sync, OPDS catalogs, plugins
 };
 
 struct SettingInfo {
@@ -282,6 +283,7 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> systemAdvancedSettings;
   std::vector<SettingInfo> systemDiagnosticsSettings;
   std::vector<SettingInfo> systemFilesCacheSettings;
+  std::vector<SettingInfo> systemServicesSettings;
   std::vector<SettingInfo> systemFirmwareSettings;
   std::vector<SettingInfo> fileBrowserSettings;
   std::vector<SettingInfo> systemReadingStatsSettings;
@@ -375,6 +377,7 @@ class SettingsActivity final : public Activity {
   bool r3Layout = false;
   bool r3RootShown = false;
   int r3RootFocus = 0;
+  int r3RootScroll = 0;         // px the root list is scrolled by (A4 physical review)
   bool r3FocusVisible = false;  // the focus outline appears once a button moves it
   // The row that opened the current view, for its title and to come back to it.
   int r3OpenRow = 0;
@@ -382,6 +385,10 @@ class SettingsActivity final : public Activity {
   void renderR3Root();
   // Root category rows whose whole touch band sits above the navigation bar (D6 smoke).
   int r3RootRowsShown() const;
+  static int r3RootRowCount();
+  int r3NextScroll(int scroll, bool forward) const;
+  static int r3RowForTab(int tab);
+  void openNetworkSettings();
   bool handleR3RootInput();
   void openR3Row(int row);
   void showR3Root();

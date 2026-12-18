@@ -57,6 +57,68 @@ void drawTextInBox(const GfxRenderer& renderer, const int fontId, const Rect& bo
   drawText(renderer, fontId, box, box.y + (box.height * 69 + 50) / 100, text, align, style, black);
 }
 
+int drawCaps(const GfxRenderer& renderer, const int fontId, const Rect& box, const int baseline, const char* text,
+             const int tracking, const Align align, const EpdFontFamily::Style style) {
+  if (!text || !text[0] || box.width <= 0) return 0;
+  char caps[96];
+  size_t out = 0;
+  for (const char* in = text; *in && out + 3 < sizeof(caps);) {
+    const auto c = static_cast<uint8_t>(*in);
+    if (c >= 'a' && c <= 'z') {
+      caps[out++] = static_cast<char>(c - 'a' + 'A');
+      in++;
+    } else if (c == 0xC3 && static_cast<uint8_t>(in[1]) >= 0xA0 && static_cast<uint8_t>(in[1]) <= 0xBE &&
+               static_cast<uint8_t>(in[1]) != 0xB7) {
+      // à-þ to À-Þ (not ÷): the same lead byte, the trail byte 0x20 lower.
+      caps[out++] = static_cast<char>(c);
+      caps[out++] = static_cast<char>(static_cast<uint8_t>(in[1]) - 0x20);
+      in += 2;
+    } else if (c == 0xC5 && static_cast<uint8_t>(in[1]) == 0x93) {  // œ to Œ
+      caps[out++] = static_cast<char>(c);
+      caps[out++] = static_cast<char>(0x92);
+      in += 2;
+    } else {
+      caps[out++] = *in++;
+    }
+  }
+  // Never end on half a character when the buffer ran out.
+  while (out > 0 && (static_cast<uint8_t>(caps[out - 1]) & 0xC0) == 0xC0) out--;
+  caps[out] = '\0';
+  const auto spacing = static_cast<int8_t>(std::clamp(tracking, 0, 20));
+  int width = renderer.getTextWidth(fontId, caps, style, BidiUtils::BidiBaseDir::AUTO, spacing);
+  while (width > box.width && out > 0) {
+    // Ellipsize: drop characters until the text and "…" fit.
+    do {
+      out--;
+    } while (out > 0 && (static_cast<uint8_t>(caps[out]) & 0xC0) == 0x80);
+    while (out > 0 && caps[out - 1] == ' ') out--;
+    snprintf(caps + out, sizeof(caps) - out, "\xE2\x80\xA6");
+    width = renderer.getTextWidth(fontId, caps, style, BidiUtils::BidiBaseDir::AUTO, spacing);
+  }
+  renderer.drawText(fontId, alignedX(box, width, align), baseline - renderer.getFontAscenderSize(fontId), caps, true,
+                    style, BidiUtils::BidiBaseDir::AUTO, spacing);
+  return width;
+}
+
+int arrowLinkWidth(const GfxRenderer& renderer, const int fontId, const char* text, const EpdFontFamily::Style style) {
+  const freeink::Icon& arrow = ORBITINK_SMALL_ICON(arrow_right);
+  return renderer.getTextWidth(fontId, text, style) + OrbitInkTokens::r3(8) + arrow.w;
+}
+
+int drawArrowLink(const GfxRenderer& renderer, const int fontId, const Rect& box, const int baseline, const char* text,
+                  const Align align, const EpdFontFamily::Style style) {
+  const freeink::Icon& arrow = ORBITINK_SMALL_ICON(arrow_right);
+  const int textWidth = renderer.getTextWidth(fontId, text, style);
+  const int width = std::min(box.width, textWidth + OrbitInkTokens::r3(8) + arrow.w);
+  const int x = alignedX(box, width, align);
+  drawText(renderer, fontId, Rect{x, box.y, width - OrbitInkTokens::r3(8) - arrow.w, box.height}, baseline, text,
+           Align::Start, style);
+  // The arrow sits on the text's x-height middle.
+  const int middle = baseline - renderer.getFontAscenderSize(fontId) * 2 / 5;
+  drawLucideIcon(renderer, arrow, x + width - arrow.w, middle - arrow.h / 2);
+  return width;
+}
+
 int drawWrapped(const GfxRenderer& renderer, const int fontId, const Rect& box, const int firstBaseline,
                 const int lineStep, const char* text, const int maxLines, const Align align,
                 const EpdFontFamily::Style style, const bool black) {
@@ -247,8 +309,12 @@ Rect headingActionRect(const GfxRenderer& renderer) {
 void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle, const freeink::Icon* action) {
   const int width = renderer.getScreenWidth() - 2 * kMargin;
   const int titleWidth = action ? r3Span(24, 416) : width;
-  drawText(renderer, DISPLAY_FONT_ID, Rect{kMargin, kTitleTop, titleWidth, kTitleHeight}, r3(91), title, Align::Start,
-           EpdFontFamily::REGULAR);
+  // The heading's serif (beta.4 concept): Latin only like the display font, which it falls
+  // back to (and then UI_12 bold) for a title with any other character.
+  const int font =
+      display_charset::fits(title) ? SERIF_FONT_ID : valueFont(renderer, DISPLAY_FONT_ID, title, titleWidth);
+  drawText(renderer, font, Rect{kMargin, kTitleTop, titleWidth, kTitleHeight}, r3(91), title, Align::Start,
+           font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
   if (subtitle && subtitle[0]) {
     drawText(renderer, UI_10_FONT_ID, Rect{kMargin, kSubtitleTop, width, kSubtitleHeight}, r3(124), subtitle);
   }

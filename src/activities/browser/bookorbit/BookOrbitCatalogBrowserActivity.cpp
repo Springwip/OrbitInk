@@ -109,6 +109,8 @@ BookOrbitCatalogBrowserActivity::~BookOrbitCatalogBrowserActivity() = default;
 
 void BookOrbitCatalogBrowserActivity::onEnter() {
   Activity::onEnter();
+  // Without it (no heap) every request simply opens its own connection, as before.
+  connection = makeUniqueNoThrow<BookOrbitCatalogClient::ConnectionScope>();
   redrawTouches.reset();
 
   sdFontSystem.releaseLoadedFont(renderer);
@@ -172,6 +174,7 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
 
 void BookOrbitCatalogBrowserActivity::onExit() {
   Activity::onExit();
+  connection.reset();
   listOptions.reset();
   window.rows().clear();
   if (bookList.onDeviceFiles) BookOrbitLocalBooks::clear();
@@ -218,25 +221,32 @@ void BookOrbitCatalogBrowserActivity::checkAndConnectWifi() {
 void BookOrbitCatalogBrowserActivity::openAccountSetup() {
   // Back from the BookOrbit settings with an account starts the catalog as a fresh entry does.
   LOG_INF("BookOrbit", "No account: opening the BookOrbit settings");
-  startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput),
-                         [this](const ActivityResult&) {
-                           SETTINGS.saveToFile();
-                           if (!BOOKORBIT_STORE.hasCredentials()) {
-                             requestUpdate();
-                             return;
-                           }
-                           LOG_INF("BookOrbit", "Account set up: loading the catalog");
-                           errorMessage.clear();
-                           state = BrowserState::CHECK_WIFI;
-                           requestUpdate();
-                           checkAndConnectWifi();
-                         });
+  startChild(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput), [this](const ActivityResult&) {
+    SETTINGS.saveToFile();
+    if (!BOOKORBIT_STORE.hasCredentials()) {
+      requestUpdate();
+      return;
+    }
+    LOG_INF("BookOrbit", "Account set up: loading the catalog");
+    errorMessage.clear();
+    state = BrowserState::CHECK_WIFI;
+    requestUpdate();
+    checkAndConnectWifi();
+  });
+}
+
+void BookOrbitCatalogBrowserActivity::startChild(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) {
+  // loop() stops running while the child is on top, so its idle release would never fire and
+  // the TLS session (and its heap) would stay held for the child's whole visit. The next
+  // catalog request after the child reopens a fresh connection, on whatever Wi-Fi is current.
+  BookOrbitCatalogClient::releaseConnection();
+  Activity::startActivityForResult(std::move(child), std::move(handler));
 }
 
 void BookOrbitCatalogBrowserActivity::launchWifiSelection() {
   state = BrowserState::WIFI_SELECTION;
-  startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
-                         [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
+  startChild(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
+             [this](const ActivityResult& result) { onWifiSelectionComplete(!result.isCancelled); });
 }
 
 void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connected) {
@@ -276,6 +286,21 @@ void BookOrbitCatalogBrowserActivity::onWifiSelectionComplete(const bool connect
     } else {
       openBookListing(BookOrbitCatalogClient::sectionBookQuery(link.sectionId), link.title, /*fromFacet=*/false);
     }
+  }
+}
+
+// Back from the root and the navigation's BookOrbit tab: the BookOrbit page the catalog is
+// opened from with the OrbitInk chrome, through a restart when Wi-Fi was used.
+void BookOrbitCatalogBrowserActivity::leaveToHub() {
+  if (!r3Layout || !reopenPath.empty()) {
+    leaveCatalog();
+    return;
+  }
+  if (WiFi.getMode() != WIFI_MODE_NULL || networkBoot) {
+    exitLanding = static_cast<uint32_t>(SilentLanding::BookOrbit);
+    onGoHome();
+  } else {
+    activityManager.goToBookOrbitHub();
   }
 }
 
@@ -610,7 +635,7 @@ void BookOrbitCatalogBrowserActivity::launchSearch() {
   requestUpdate();
 
   auto keyboard = std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_SEARCH));
-  startActivityForResult(std::move(keyboard), [this](const ActivityResult& result) {
+  startChild(std::move(keyboard), [this](const ActivityResult& result) {
     state = BrowserState::BROWSING;
     if (!result.isCancelled) {
       performSearch(std::get<KeyboardResult>(result.data).text);
@@ -664,7 +689,7 @@ void BookOrbitCatalogBrowserActivity::navigateBack() {
     rootAllCategories = false;
     requestUpdate();
   } else if (navLevel == NavLevel::Root) {
-    leaveCatalog();
+    leaveToHub();
   } else if (navLevel == NavLevel::Books && bookList.fromFacet) {
     reopenListing(NavLevel::FacetList, facetList.page, facetList.selectorIndex, facetList.topIndex);
   } else {
@@ -865,6 +890,9 @@ bool BookOrbitCatalogBrowserActivity::wrapToEndFromCache() {
 // --- Input ------------------------------------------------------------------------
 
 void BookOrbitCatalogBrowserActivity::loop() {
+  // The visit's connection (J3-2) stays only while requests keep coming: an idle screen
+  // gives its TLS buffers back.
+  BookOrbitCatalogClient::releaseIdleConnection();
   if (state == BrowserState::WIFI_SELECTION || state == BrowserState::SEARCH_INPUT) {
     return;
   }
@@ -1258,63 +1286,63 @@ void BookOrbitCatalogBrowserActivity::showBookActionMenu(const bool ignoreInitia
 
   // Captured by row: the menu is modal, so the listing cannot change under it.
   const int row = selectorIndex;
-  startActivityForResult(std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, entry.title,
-                                                                     std::move(items), ignoreInitialConfirmRelease),
-                         [this, row](const ActivityResult& result) {
-                           longPressFired = false;
-                           const Entry* current = window.at(row);
-                           if (result.isCancelled || !current) return;
-                           const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
-                           if (!actionResult) {
-                             LOG_ERR("BookOrbit", "Book action result missing");
-                             return;
-                           }
-                           // Copies: downloadBook() frees the listing these would point into.
-                           const Entry entry = *current;
-                           LOG_DBG("BookOrbit", "Book action %d on book %lld", actionResult->action,
-                                   static_cast<long long>(entry.bookId));
-                           switch (static_cast<FileBrowserAction>(actionResult->action)) {
-                             case FileBrowserAction::Open:
-                               openLocalBook(entry.path);
-                               return;
-                             case FileBrowserAction::Download:
-                               downloadBook(entry.bookId, entry.title);
-                               return;
-                             case FileBrowserAction::Redownload:
-                               downloadBook(entry.bookId, entry.title, entry.path);
-                               return;
-                             case FileBrowserAction::Delete:
-                               promptDeleteBook(row);
-                               return;
-                             default:
-                               return;
-                           }
-                         });
+  startChild(std::make_unique<FileBrowserActionActivity>(renderer, mappedInput, entry.title, std::move(items),
+                                                         ignoreInitialConfirmRelease),
+             [this, row](const ActivityResult& result) {
+               longPressFired = false;
+               const Entry* current = window.at(row);
+               if (result.isCancelled || !current) return;
+               const auto* actionResult = std::get_if<FileBrowserActionResult>(&result.data);
+               if (!actionResult) {
+                 LOG_ERR("BookOrbit", "Book action result missing");
+                 return;
+               }
+               // Copies: downloadBook() frees the listing these would point into.
+               const Entry entry = *current;
+               LOG_DBG("BookOrbit", "Book action %d on book %lld", actionResult->action,
+                       static_cast<long long>(entry.bookId));
+               switch (static_cast<FileBrowserAction>(actionResult->action)) {
+                 case FileBrowserAction::Open:
+                   openLocalBook(entry.path);
+                   return;
+                 case FileBrowserAction::Download:
+                   downloadBook(entry.bookId, entry.title);
+                   return;
+                 case FileBrowserAction::Redownload:
+                   downloadBook(entry.bookId, entry.title, entry.path);
+                   return;
+                 case FileBrowserAction::Delete:
+                   promptDeleteBook(row);
+                   return;
+                 default:
+                   return;
+               }
+             });
 }
 
 void BookOrbitCatalogBrowserActivity::promptDeleteBook(const int row) {
   const Entry* book = window.at(row);
   if (!book) return;
   const std::string heading = tr(STR_DELETE) + std::string("? ");
-  startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, book->title),
-                         [this, row](const ActivityResult& result) {
-                           Entry* current = window.at(row);
-                           if (result.isCancelled || !current) return;
-                           Entry& entry = *current;
-                           BookActions::clearFileMetadata(entry.path);
-                           if (!Storage.remove(entry.path.c_str())) {
-                             LOG_ERR("BookOrbit", "Failed to delete book: %s", entry.path.c_str());
-                             return;
-                           }
-                           RECENT_BOOKS.removeByPath(entry.path);
-                           library::invalidateLibraryIndex();
-                           localOnDeviceCount = -1;  // recounted by the next root
-                           // Re-detect rather than just clearing the flag: another copy (the SD root,
-                           // /Read) may still match. The index drops its now-stale entry on lookup.
-                           entry.onDevice = BookOrbitCatalogDownload::findOnDevice(entry.bookId, entry.title,
-                                                                                   entry.subtitle, entry.path);
-                           requestUpdate();
-                         });
+  startChild(std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, book->title),
+             [this, row](const ActivityResult& result) {
+               Entry* current = window.at(row);
+               if (result.isCancelled || !current) return;
+               Entry& entry = *current;
+               BookActions::clearFileMetadata(entry.path);
+               if (!Storage.remove(entry.path.c_str())) {
+                 LOG_ERR("BookOrbit", "Failed to delete book: %s", entry.path.c_str());
+                 return;
+               }
+               RECENT_BOOKS.removeByPath(entry.path);
+               library::invalidateLibraryIndex();
+               localOnDeviceCount = -1;  // recounted by the next root
+               // Re-detect rather than just clearing the flag: another copy (the SD root,
+               // /Read) may still match. The index drops its now-stale entry on lookup.
+               entry.onDevice =
+                   BookOrbitCatalogDownload::findOnDevice(entry.bookId, entry.title, entry.subtitle, entry.path);
+               requestUpdate();
+             });
 }
 
 // --- Download ---------------------------------------------------------------------

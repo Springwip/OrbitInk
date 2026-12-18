@@ -47,8 +47,6 @@ const char* channelHint() {
   switch (SETTINGS.otaIncludePrereleases) {
     case CrossPointSettings::UPDATE_CHANNEL_BETA:
       return tr(STR_UPDATE_CHANNEL_BETA_HINT);
-    case CrossPointSettings::UPDATE_CHANNEL_ALPHA:
-      return tr(STR_UPDATE_CHANNEL_ALPHA_HINT);
     case CrossPointSettings::UPDATE_CHANNEL_MANUAL:
       return tr(STR_UPDATE_CHANNEL_MANUAL_HINT);
     default:

@@ -27,4 +27,12 @@ bool hasPercent(float progress);
 // Formats progress as a rounded percentage string such as "42%".
 // Returns an empty string when progress is unknown.
 std::string formatPercent(float progress);
+// The whole percent shown for a reading position: rounded, except that a book not at its very
+// end never reads "100 %" (99.6 shows 99), so 100 % always means the last position (A4
+// physical review, B4-UI-02).
+inline int shownPercent(const float progress) {
+  const float clamped = progress < 0.0f ? 0.0f : (progress > 100.0f ? 100.0f : progress);
+  const int rounded = static_cast<int>(clamped + 0.5f);
+  return rounded >= 100 && clamped < 100.0f ? 99 : rounded;
+}
 }  // namespace RecentBookProgress

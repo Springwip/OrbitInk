@@ -41,6 +41,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     MINIMAL_STATS_SLEEP = 10,
     DASHBOARD_SLEEP = 11,
     COVER_OVERLAY = 12,
+    AGENDA_SLEEP = 13,  // light: today's date, then the book being read and its progress
     SLEEP_SCREEN_MODE_COUNT
   };
   enum SLEEP_SCREEN_COVER_MODE { FIT = 0, CROP = 1, SLEEP_SCREEN_COVER_MODE_COUNT };
@@ -533,12 +534,12 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Update channel, under its first name's key so an older firmware still reads it:
   // 0 stable releases, 1 release candidates too (the old toggle on), 2 manual (SD card only;
   // an older firmware reads 2 as an invalid toggle and falls back to stable).
-  // Stored values never move: 1 was "Release candidates", which offered every pre-release,
-  // and is now Alpha with the same behaviour; Beta came later as 3. Shown in the order
-  // Stable, Beta, Alpha, Manual (SettingsList.cpp).
+  // Stored values never move: 1 was "Release candidates", then Alpha (every pre-release);
+  // the maintainer retired it in beta.4 and a stored 1 now loads as Beta. Beta came later
+  // as 3. Shown in the order Stable, Beta, SD card (SettingsList.cpp).
   enum UPDATE_CHANNEL : uint8_t {
     UPDATE_CHANNEL_STABLE = 0,
-    UPDATE_CHANNEL_ALPHA = 1,
+    UPDATE_CHANNEL_RETIRED_ALPHA = 1,  // never offered nor kept: read as Beta
     UPDATE_CHANNEL_MANUAL = 2,
     UPDATE_CHANNEL_BETA = 3
   };

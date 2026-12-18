@@ -200,6 +200,7 @@ class BookOrbitHomeUi final {
   BookOrbitHomeModel model;
   BookOrbitHomeLayout::Grid layout;
   BookOrbitHomeLayout::Grid editorialLayout;  // the compact Home's (Layout::Essentials)
+  BookOrbitHomeLayout::Grid focusLayout;      // the book-first Home's (Layout::Focus)
   const BookOrbitHomeLayout::Grid& gridFor(int page) const;
   BookOrbitHomeStops stops;
   // The pages as saved, read in begin(), and what each page shows: the saved pages or

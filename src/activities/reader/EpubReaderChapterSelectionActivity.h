@@ -37,6 +37,11 @@ class EpubReaderChapterSelectionActivity final : public Activity {
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
   void buildChapterScreen(UiApp::ScreenType& screen);
   void selectChapter();
+  // The reader's Sommaire (beta.4 mockup, AnnotationsR3): its Chapters tab.
+  bool r3 = false;
+  bool r3ButtonFocus = false;
+  bool handleR3Tap();
+  void renderR3();
 
   // Total TOC items count
   int getTotalItems() const;

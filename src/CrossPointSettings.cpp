@@ -106,6 +106,7 @@ constexpr uint8_t SLEEP_SCREEN_STORAGE_ORDER[] = {
     static_cast<uint8_t>(CrossPointSettings::MINIMAL_STATS_SLEEP),
     static_cast<uint8_t>(CrossPointSettings::DASHBOARD_SLEEP),
     static_cast<uint8_t>(CrossPointSettings::COVER_OVERLAY),
+    static_cast<uint8_t>(CrossPointSettings::AGENDA_SLEEP),
 };
 constexpr uint8_t SLEEP_SCREEN_STORAGE_ORDER_COUNT =
     sizeof(SLEEP_SCREEN_STORAGE_ORDER) / sizeof(SLEEP_SCREEN_STORAGE_ORDER[0]);
@@ -1022,6 +1023,20 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     otaIncludePrereleases = UPDATE_CHANNEL_BETA;
     needsResave = true;
   }
+  // Alpha was retired in beta.4 (Stable, Beta and the SD card remain): a reader left on it
+  // moves to Beta, the closest channel still offered, and so does any unknown value. The
+  // stored number is read here: the setting's own loader skips a value it does not list and
+  // would leave the per-build default (Stable on a release build) in its place.
+  const JsonVariantConst storedChannel = doc["otaIncludePrereleases"];
+  const bool storedRetired = storedChannel.is<int>() && storedChannel.as<int>() != UPDATE_CHANNEL_STABLE &&
+                             storedChannel.as<int>() != UPDATE_CHANNEL_BETA &&
+                             storedChannel.as<int>() != UPDATE_CHANNEL_MANUAL;
+  if (storedRetired ||
+      (otaIncludePrereleases != UPDATE_CHANNEL_STABLE && otaIncludePrereleases != UPDATE_CHANNEL_BETA &&
+       otaIncludePrereleases != UPDATE_CHANNEL_MANUAL)) {
+    otaIncludePrereleases = UPDATE_CHANNEL_BETA;
+    needsResave = true;
+  }
 
   // The default name became OrbitInk's in 0.1.0-beta.2, and beta.3 moves the readers that still
   // hold the old default (beta.2 kept it on configured cards) to the new one. BookOrbit knows a
@@ -1598,7 +1613,13 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   load(R"({"deviceName":"","otaIncludePrereleases":2})");
   expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_MANUAL, "beta.1 Manual is kept");
   load(R"({"deviceName":"","otaIncludePrereleases":1})");
-  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_ALPHA, "beta.1 Alpha is kept");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "retired Alpha moves to Beta");
+  load(R"({"deviceName":"","otaIncludePrereleases":1,"updateChannelSchema":1})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "beta.3 Alpha moves to Beta");
+  load(R"({"deviceName":"","otaIncludePrereleases":9,"updateChannelSchema":1})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "unknown channel moves to Beta");
+  load(R"({"deviceName":"","otaIncludePrereleases":3,"updateChannelSchema":1})");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "Beta stays Beta");
   load(R"({"deviceName":"","otaIncludePrereleases":0,"updateChannelSchema":1})");
   expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_STABLE, "beta.2 Stable stays Stable");
 

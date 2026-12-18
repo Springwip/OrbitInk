@@ -731,8 +731,8 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("SecureNet extra roots (ORBITINK_SIM_TRUSTED_ROOTS)")
 
-    # 14. Scripted input that survives a frozen host (beta.3 FLK-1/FLK-2, plan
-    #     orbitink-next/beta3/flk-entrees-simulateur.md, L1 and L2 conditions). The package
+    # 14. Scripted input that survives a frozen host (beta.3 FLK-1/FLK-2, under the
+    #     controllers' conditions; tests test_sim_input_timing.py). The package
     #     delivered every due event in one frame, so a host stall dropped four presses into
     #     one frame (a device never sees that). Now: one event per frame ('=' keeps an item
     #     with the event before it), the rest of the script moves by the time the whole

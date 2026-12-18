@@ -28,6 +28,7 @@
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitHomeStore.h"
+#include "BookSheetActivity.h"
 #include "BookmarkStore.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -722,7 +723,7 @@ void HomeActivity::loopBookOrbitHome() {
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_LIBRARY) {
       activityManager.goToLibraryTab();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_CATALOG) {
-      activityManager.goToBookOrbitCatalog();
+      activityManager.goToBookOrbitHub();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_SETTINGS) {
       activityManager.goToSettings();
     } else if (const auto* stop = bookOrbitUi->stopAt(tapped)) {
@@ -1365,7 +1366,13 @@ void HomeActivity::finishBookOrbitDrawing() {
 void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
   switch (stop.action) {
     case BookOrbitHomeUi::Action::OpenBook:
-      if (stop.arg < recentBooks.size()) onSelectBook(recentBooks[stop.arg].path);
+      if (stop.arg >= recentBooks.size()) break;
+      // The current book (the hero) resumes; the other books show their sheet first.
+      if (stop.arg > 0 && BookSheetActivity::supports(recentBooks[stop.arg].path)) {
+        openBookSheet(recentBooks[stop.arg].path);
+      } else {
+        onSelectBook(recentBooks[stop.arg].path);
+      }
       break;
     case BookOrbitHomeUi::Action::OpenLibrary:
       onLibraryOpen();
@@ -1680,7 +1687,7 @@ void HomeActivity::loop() {
             activityManager.goToLibraryTab();
             return;
           case OrbitNavBar::Destination::Catalog:
-            activityManager.goToBookOrbitCatalog();
+            activityManager.goToBookOrbitHub();
             return;
           case OrbitNavBar::Destination::Settings:
             onSettingsOpen();
@@ -1979,6 +1986,19 @@ void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
 
 void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
+
+void HomeActivity::openBookSheet(const std::string& path) {
+  auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, path);
+  if (!sheet) {
+    LOG_ERR("HOME", "Cannot allocate the book sheet; opening the book");
+    onSelectBook(path);
+    return;
+  }
+  startActivityForResult(std::move(sheet), [this](const ActivityResult&) {
+    mappedInput.suppressNextConfirmRelease();
+    requestUpdate();
+  });
+}
 
 void HomeActivity::onStatisticsOpen() {
   StatisticsData data;

@@ -8,6 +8,8 @@
 #include <cstdio>
 #include <ctime>
 
+#include "TlsChainLog.h"
+
 #ifndef SIMULATOR
 #include <Memory.h>
 #include <SecureClient.h>
@@ -143,6 +145,10 @@ void begin() {
   trust.learn = learn;
   freeink::SecureClient::setDefaultTrust(trust);
   network_error_hint::install([] { return refusalMessage(latestRefusal()); });
+  // J3-1: HttpDownloader logs each new connection with the keys of its chain.
+  tls_chain_log::install(
+      [] { return tls_trust::lastChainKeys().serial; },
+      [](char* out, const size_t capacity) { tls_trust::formatChainKeys(tls_trust::lastChainKeys(), out, capacity); });
   LOG_INF("TLS", "Server certificates verified: %s roots kept, %u from the SD card",
           restored ? "learned" : "no learned", static_cast<unsigned>(tls_trust::extraRoots()));
 #endif

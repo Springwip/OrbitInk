@@ -27,6 +27,7 @@
 #include "network/HttpDownloadResume.h"
 #include "network/HttpRedirectPolicy.h"
 #include "network/HttpSessionFraming.h"
+#include "network/TlsChainLog.h"
 #include "network/WifiPowerSaveGuard.h"
 #include "util/CardSpace.h"
 #include "util/UrlUtils.h"
@@ -352,6 +353,26 @@ std::string responseValidator(const freeink::SecureHttpClient& http) {
 #endif
 
 #if defined(FREEINK_NET_WOLFSSL) || defined(FREEINK_NET_EXTERNAL_TLS)
+// One INF line per new https connection (beta.4 J3-1): how long the request took to its
+// first body byte, the key types of the chain the server sent, and whether the connection
+// is kept for the next request or why not (A4 logs N1). A reused connection stays at DBG level.
+void logConnectionTiming(const std::string& host, const char* dropReason, const uint32_t chainsBefore,
+                         const uint32_t requestStarted, const uint32_t firstByteMs) {
+  const bool sessionKept = dropReason == nullptr;
+  const uint32_t totalMs = millis() - requestStarted;
+  if (tls_chain_log::verifiedChains() != chainsBefore) {
+    char chain[96];
+    tls_chain_log::describeLastChain(chain, sizeof(chain));
+    LOG_INF("HTTP", "New TLS connection to %s: first byte %lu ms, request %lu ms, %s, chain %s", host.c_str(),
+            static_cast<unsigned long>(firstByteMs), static_cast<unsigned long>(totalMs),
+            sessionKept ? "kept for the next request" : dropReason, chain);
+  } else {
+    LOG_DBG("HTTP", "Request on a reused connection to %s: first byte %lu ms, request %lu ms, %s", host.c_str(),
+            static_cast<unsigned long>(firstByteMs), static_cast<unsigned long>(totalMs),
+            sessionKept ? "kept for the next request" : dropReason);
+  }
+}
+
 HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::string& username,
                                             const std::string& password,
                                             const HttpRedirectPolicy::Url& credentialOrigin, const bool hasCredentials,
@@ -412,9 +433,15 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
           currentParsed && HttpRedirectPolicy::sameOrigin(currentOrigin, credentialOrigin);
       sink.diagnostics->authorizationWithheld = hasCredentials && !sendAuthorization;
     }
+    // J3-1: a verified chain during this GET means it opened a new connection; the time to
+    // the first body byte is then mostly the TLS handshake.
+    const uint32_t chainsBefore = tls_chain_log::verifiedChains();
+    const uint32_t requestStarted = millis();
+    uint32_t firstByteMs = 0;
     const int status = http.GET(
-        [&http, &sink, &progressNotifier, &prepared, &challengeBytes, &challengeRejected](const uint8_t* data,
-                                                                                          const size_t len) {
+        [&http, &sink, &progressNotifier, &prepared, &challengeBytes, &challengeRejected, &firstByteMs, requestStarted](
+            const uint8_t* data, const size_t len) {
+          if (firstByteMs == 0) firstByteMs = std::max<uint32_t>(1, millis() - requestStarted);
           const int responseStatus = http.getStatus();
           if (responseStatus == 401 && sink.options->authChallenge) {
             if (len > 8192 - challengeBytes || !sink.options->authChallenge(data, len)) {
@@ -447,6 +474,11 @@ HttpDownloader::DownloadError runGetWolfSsl(const std::string& url, const std::s
         },
         [&sink]() { return isCancelRequested(sink.cancelFlag, sink.shouldCancel); });
 
+    // Decided as the end of this function decides it (a later failure still drops it).
+    logConnectionTiming(currentOrigin.host,
+                        httpSessionDropReason(retained != nullptr, http.responseComplete(), http.hasContentLength(),
+                                              http.getHeader("transfer-encoding")),
+                        chainsBefore, requestStarted, firstByteMs);
     // GET can fail after receiving headers (including a truncated 200).
     HttpDownloader::lastHttpStatus = http.getStatus();
     if (sink.diagnostics) {

@@ -19,6 +19,8 @@ BookOrbitHomeTile slotTile(const BookOrbitHomeLayout::Grid& grid, const BookOrbi
   const BookOrbitHomePages::Slot cells = BookOrbitHomePages::slotAt(config, page.layout, slot);
   BookOrbitHomeTile tile{BookOrbitHomeLayout::slotRect(grid, cells), cells.columns, cells.rows};
   tile.editorial = grid.editorial;
+  tile.focus = grid.focus;
+  tile.focusList = grid.focusList;
   if (page.widgets[slot] == BookOrbitHomePages::Widget::Shelf) tile.shelf = &shelfSource(config, page.shelves[slot]);
   return tile;
 }
@@ -46,12 +48,16 @@ void forSync(const GfxRenderer& renderer, const bool trackedStats, BookOrbitHome
   const BookOrbitHomeLayout::Grid grid = BookOrbitHomeLayout::grid(renderer);
   const BookOrbitHomeLayout::Grid editorial =
       BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials);
+  const BookOrbitHomeLayout::Grid focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus);
   for (int page = 0; page < config->pageCount; page++) {
     // A Library page shows once there is a snapshot, which the sync writes; a Stats page
     // needs tracked reading (BookOrbitHomeUi::pageShown()).
     if (config->pages[page].origin == BookOrbitHomePages::Template::Stats && !trackedStats) continue;
     const BookOrbitHomePages::Page shown = BookOrbitHomePages::shownPage(*config, page, inputs);
-    addPage(shown.layout == BookOrbitHomePages::Layout::Essentials ? editorial : grid, *config, shown, out);
+    const BookOrbitHomeLayout::Grid& used = shown.layout == BookOrbitHomePages::Layout::Essentials ? editorial
+                                            : shown.layout == BookOrbitHomePages::Layout::Focus    ? focus
+                                                                                                   : grid;
+    addPage(used, *config, shown, out);
   }
 }
 
