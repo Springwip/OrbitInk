@@ -36,7 +36,8 @@ Work in progress on `develop`.
 - **Reading menu**: Contents, Text, Bookmark, Dictionary, Notes and Exit, with every other
   reader option behind "…". The Text pane sets size, line spacing, side margins, text
   darkness, weight (SD TrueType fonts only), font and justification with a live preview.
-  Contents shows chapters, bookmarks and notes in one place.
+  Contents shows chapters, bookmarks and notes in one place. This is the menu as it stands;
+  the beta.4 reference still adds Go to and Switch book.
 - Dictionary in the reading menu explains how to add one when the card has none.
 
 #### Changed
