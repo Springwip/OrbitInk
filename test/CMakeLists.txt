@@ -274,6 +274,7 @@ add_test(NAME TlsFragmentConfigRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/test_tls_fragment_config.py)
 add_subdirectory(bookorbit_download_index)
 add_subdirectory(bookorbit_home_pages)
+add_subdirectory(bookorbit_plugin_version)
 add_test(NAME BmpRowWindowTest
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_bmp_row_window.py)
 add_test(NAME IdleTtfLookaheadGuardsTest

@@ -36,6 +36,7 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitJsonFilter.h"
+#include "BookOrbitPluginVersion.h"
 #include "BookOrbitServerInfo.h"
 #include "StreamingJsonParser.h"
 
@@ -62,6 +63,16 @@ const char* BookOrbitSyncClient::deviceId() {
     return value;
   }();
   return id.data();
+}
+
+// See BookOrbitPluginVersion.h: built once from the firmware version, never longer than 20.
+static const char* bookOrbitPluginVersion() {
+  static const std::array<char, BookOrbitPluginVersion::kMaxLength + 1> value = [] {
+    std::array<char, BookOrbitPluginVersion::kMaxLength + 1> out{};
+    BookOrbitPluginVersion::format(AppVersion::version(), out.data(), out.size());
+    return out;
+  }();
+  return value.data();
 }
 
 void bookOrbitSetFilter(JsonDocument& filter, const char* json) {
@@ -815,11 +826,8 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
 
   // Body shape mirrors BookOrbit's own KOReader plugin: device fields at the top
   // level plus books[].hash and books[].events[].{page,startTime,durationSeconds,totalPages}.
-  // pluginVersion: the server caps this field at 20 characters and rejects the whole
-  // upload with HTTP 400 beyond that (verified against a live server by the samfoy
-  // fork). Never build it from CROSSINK_VERSION — variant/branch builds overflow
-  // (e.g. "crossink-1.4.0-xlarge" is 21 chars). Bump the numeric suffix when the
-  // payload shape changes.
+  // pluginVersion: capped at 20 characters by the server (HTTP 400 beyond), see
+  // BookOrbitPluginVersion.h for why it is "<MAJOR.MINOR.PATCH>-orbitink".
   // The JsonDocument is scoped so its node pool is freed before the TLS session
   // starts: only the serialized body stays alive through the handshake.
   JsonBody body;
@@ -827,7 +835,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::uploadPageStats(const std::strin
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
     char deviceTime[20] = {};
     bookOrbitFormatDatetime(static_cast<uint32_t>(time(nullptr)), deviceTime);
     doc["deviceTime"] = deviceTime;
@@ -916,7 +924,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::matchCheck(const std::string& de
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
     JsonArray hashes = doc["hashes"].to<JsonArray>();
     for (size_t i = 0; i < count; i++) {
       hashes.add(queries[i].hash);
@@ -1006,7 +1014,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::completeSweep(const std::string&
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
     char deviceTime[20] = {};
     if (bookOrbitFormatDatetime(static_cast<uint32_t>(time(nullptr)), deviceTime)) {
       // Optional server-side, but an empty string fails its format validation with HTTP 400
@@ -1424,7 +1432,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeAnnotations(
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
 
     JsonArray books = doc["books"].to<JsonArray>();
     JsonObject book = books.add<JsonObject>();
@@ -1555,7 +1563,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::ackAnnotations(const std::string
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
     JsonArray books = doc["books"].to<JsonArray>();
     JsonObject book = books.add<JsonObject>();
     book["hash"] = documentHash;
@@ -1636,7 +1644,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::exchangeBookmarks(
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
 
     JsonArray books = doc["books"].to<JsonArray>();
     JsonObject book = books.add<JsonObject>();
@@ -1779,7 +1787,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::ackBookmarks(const std::string& 
     JsonDocument doc;
     doc["deviceId"] = deviceId();
     doc["deviceModel"] = deviceModel;
-    doc["pluginVersion"] = "crossink-bo-1";
+    doc["pluginVersion"] = bookOrbitPluginVersion();
     JsonArray books = doc["books"].to<JsonArray>();
     JsonObject book = books.add<JsonObject>();
     book["hash"] = documentHash;

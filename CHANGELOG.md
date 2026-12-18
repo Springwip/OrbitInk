@@ -105,6 +105,10 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- BookOrbit no longer lists the reader as an outdated KOReader plugin needing a manual update
+  with version "crossink-bo-1": the reader now reports its own firmware version, for
+  example "2.1.0-orbitink". Its BookOrbit device identity is unchanged, so its reading
+  sessions, progress and statistics stay attached to the same device, with no duplicate.
 - **Series at the end of a book and in the Library search.** The end-of-book screen now
   offers the next volume of the series even when it sits in another folder. It skips other
   editions of the volume just read, tells a series apart from another one of the same name
