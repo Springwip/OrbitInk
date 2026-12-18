@@ -15,7 +15,7 @@ seule une nouvelle décision du mainteneur peut le modifier.
 
 | Branche | Rôle | Releases construites depuis la branche |
 | --- | --- | --- |
-| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `v0.Y.Z` (bêtas), `v1.0.0-rc.N` (candidates) : préversions |
+| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `vX.Y.Z-beta.N` (bêtas), `vX.Y.Z-rc.N` (candidates) : préversions |
 | `main` | Versions stables entièrement validées, et rien d'autre. Branche par défaut du dépôt. | `vX.Y.Z` |
 
 - Aucun développement direct dans `main` : elle ne reçoit que des fusions de `develop`
@@ -91,7 +91,7 @@ simulateur n'est jamais présenté comme tel.
 
 ## 7. Correctif d'urgence d'une version stable
 
-Cas rare. Avant la 1.0, préférer le retour à la version précédente (Réglages, slot OTA
+Cas rare. Avant la première version stable, préférer le retour à la version précédente (Réglages, slot OTA
 précédent) suivi d'une RC normale depuis `develop`. Si un correctif stable est
 indispensable alors que `develop` contient du travail non validé : avec l'autorisation du
 mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
@@ -201,9 +201,7 @@ Fixée par le mainteneur le 13 décembre 2026, complétée le 16 décembre 2026,
 | `2.1.0` | Version stable sur `main`, après validation explicite du mainteneur |
 
 Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
-positif. Détail dans la
-[feuille de route](orbitink-next/feuille-de-route.md#12-cycle-suivant-après-la-préversion-bêta-a4-en-cours)
-et le [plan de la bêta.5](orbitink-next/beta5-plan.md).
+positif. Détail dans le [plan d’implémentation](project/IMPLEMENTATION.md) et le [plan de la bêta.5](project/beta5-plan.md). Les anciens rapports et feuilles de route restent accessibles depuis le [dossier projet](project/README.md).
 
 ## 14. Priorités
 

@@ -37,10 +37,8 @@ Metalio E-Ink 4 Plus, connected to a self-hosted BookOrbit server.
 
 ## Developer Docs
 
-- [Project handbook: design, architecture, implementation plan, RFCs and ADRs](./engineering/README.md)
-
+- [Project handbook: design, architecture, implementation plan, RFCs and ADRs](project/README.md)
 - [EEGO A4 performance notes](./eego-a4-performance.md)
-- [Beta.5 plan: audit, optimisation and hardening](./orbitink-next/beta5-plan.md)
 - [Project scope](../SCOPE.md)
 - [Notices and attributions](../NOTICE.md)
 - [CrossPoint BookOrbit changelog (archive)](./history/crosspoint-bookorbit-changelog.md)

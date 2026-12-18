@@ -12,18 +12,18 @@ The current development version brings a new interface, a bilingual web portal, 
 
 I've also made room for future improvements by removing unused features and reducing the size of the firmware, without changing the partition layout.
 
-- **EEGO Reader A4:** currently testing `0.1.0-beta.2` on the device.
+- **EEGO Reader A4:** `0.1.0-beta.2` is the published test build; the beta.4 interface is undergoing device testing separately.
 - **Metalio E-Ink 4 Plus:** experimental; physical testing still to come.
 
-The next steps are to refine the interface, improve how books are grouped into series and finish the TLS security work. More details are in the [roadmap](docs/orbitink-next/feuille-de-route.md) and [changelog](CHANGELOG.md).
+The current work is the beta.4 interface refinement, followed by an audit and optimisation pass before the release candidate. See the [project plan](docs/project/IMPLEMENTATION.md) and [changelog](CHANGELOG.md).
 
 ## Screenshots
 
-<img src="docs/orbitink-next/images/r3/gallery-a4-en.png" alt="OrbitInk interface on the EEGO Reader A4 simulator" width="100%">
+<img src="docs/interface-concept/evidence/r3/gallery-a4-en.png" alt="OrbitInk interface on the EEGO Reader A4 simulator" width="100%">
 
-*Current R3 interface, captured in the simulator.*
+*R3 interface baseline, captured in the simulator before the beta.4 redesign. Not a physical-device test.*
 
-[French interface](docs/orbitink-next/images/r3/gallery-a4-fr.png) · [Metalio](docs/orbitink-next/images/r3/gallery-metalio-en.png) · [Web portal](docs/orbitink-next/images/r3/14-portal-i18n-desktop.png)
+[French interface](docs/interface-concept/evidence/r3/gallery-a4-fr.png) · [Metalio](docs/interface-concept/evidence/r3/gallery-metalio-en.png) · [Web portal](docs/interface-concept/evidence/r3/14-portal-i18n-desktop.png)
 
 ## Testing and releases
 
@@ -31,13 +31,13 @@ Alpha, beta and release candidate builds come from `develop`. Once a version has
 
 Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** or **Alpha** update channel. They may contain bugs. Back up your SD card first.
 
-For now, several network features do not verify server certificates. Avoid using them on untrusted networks. OTA downloads use verified HTTPS. Do not flash the experimental Metalio firmware before hardware validation.
+The published beta.2 still has network features without server certificate verification; avoid using them on untrusted networks. The development changelog records the TLS verification changes for beta.3, which must be qualified before release. Do not flash the experimental Metalio firmware before hardware validation.
 
 ## Project notes
 
 [User guide](docs/user-guide.md) · [Build instructions](docs/development/getting-started.md) · [Design reference](docs/interface-concept/README.md) · [Development cycle](docs/cycle-de-developpement.md)
 
-Technical details, test results and memory measurements are kept in [docs/orbitink-next](docs/orbitink-next). Earlier development notes remain [in the Git history](https://github.com/Springwip/OrbitInk/blob/a6eb251ad344635b12055890c92cb3fec3f1ad46/README.md).
+The [project handbook](docs/project/README.md) is the single entry point for product requirements, architecture, decisions, implementation and previous evidence. Earlier development notes remain [in the Git history](https://github.com/Springwip/OrbitInk/blob/a6eb251ad344635b12055890c92cb3fec3f1ad46/README.md).
 
 This is a personal project, shared as-is without support or a release schedule. It builds on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), [CrossInk](https://github.com/uxjulia/CrossInk), [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) and [BookOrbit](https://github.com/bookorbit/bookorbit).
 

@@ -6,12 +6,11 @@ has_children: true
 
 # Development
 
-Start with [Getting started](getting-started.md) to build OrbitInk locally. [Architecture](architecture.md) explains how the code fits together, and [Testing and debugging](testing-debugging.md) is useful when something breaks.
+Start with [Getting started](getting-started.md) to build OrbitInk locally. [Architecture](../project/ARCHITECTURE.md) explains how the code fits together, and [Testing and debugging](testing-debugging.md) is useful when something breaks.
 
 ## Reference
 
-- [Project handbook](../engineering/README.md) — product contracts, architecture dossier, work packages, RFCs and decisions.
-
+- [Project handbook](../project/README.md) — product contracts, architecture dossier, work packages, RFCs and decisions.
 - [Icons](icons.md) and [fonts](font-development.md)
 - [Dictionaries](../dictionary-development.md) and [plugins](plugin-development.md)
 - [File formats](../file-formats.md), [safe writes on the SD card](safe-writes.md) and [web server endpoints](../webserver-endpoints.md)

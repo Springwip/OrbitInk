@@ -65,3 +65,5 @@ migration and a restore path.
 Phases are tags and GitHub releases (`vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, `vX.Y.Z`). No
 branch is created and no stable release is published without Springwip's explicit
 approval. Process: [docs/cycle-de-developpement.md](docs/cycle-de-developpement.md).
+
+The [project handbook](docs/project/README.md) gathers the current product design, architecture, implementation plan, decisions and previous evidence; this scope and the development cycle remain authoritative.

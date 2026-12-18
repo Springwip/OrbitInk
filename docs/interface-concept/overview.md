@@ -62,6 +62,6 @@ Near-identical physical width; Metalio uses extra vertical space. Normal touch t
 
 ## Governance
 
-Permanent documentation-only branch. Implement in [develop/orbitink-next](https://github.com/Springwip/OrbitInk/tree/develop/orbitink-next) or active firmware branch. Reference exact revision or transfer approved design files selectively. Never merge this branch or cherry-pick cleanup commits into firmware. Old R1/R2 graphics removed from current tree, retained in Git history. No code, SDK, workflows or releases here. Maintain actual implementation evidence separately. Personal project shared as-is, no external support or maintenance commitment.
+The interface reference lives on `develop` alongside firmware. R3 remains the baseline for unchanged screens; the accepted [beta.4 delta](../project/rfc/0001-beta4-interface.md) governs affected screens. Use the [development cycle](../cycle-de-developpement.md); no separate design branch. Superseded R1/R2 graphics remain in Git history. Keep implementation evidence separate from design mockups.
 
 OrbitInk builds on CrossPoint Reader, CrossInk, CrossInk BookOrbit and BookOrbit. Original [LICENSE](../../LICENSE) and [NOTICE.md](../../NOTICE.md) retained. [Firmware main](https://github.com/Springwip/OrbitInk/tree/main).

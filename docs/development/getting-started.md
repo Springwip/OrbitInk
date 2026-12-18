@@ -138,5 +138,5 @@ pio run -e metalio_eink4plus -j1
 
 ## What to read next
 
-- [Architecture Overview](./architecture.md)
+- [Architecture Overview](../project/ARCHITECTURE.md)
 - [Testing and Debugging](./testing-debugging.md)

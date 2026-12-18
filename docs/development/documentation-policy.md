@@ -12,7 +12,7 @@ branch and every development session.
 
 ## Project references
 
-The [project handbook](../engineering/README.md) points to the product design,
+The [project handbook](../project/README.md) points to the product design,
 technical architecture dossier, implementation plan, RFC and ADR registers.
 The project scope and development cycle remain authoritative. Use the applicable
 accepted RFC to resolve a bounded change to an older reference; record a lasting
@@ -84,3 +84,7 @@ documents linked from it.
 - Use only authentic screenshots of the interface of the branch concerned, and
   label screenshots taken on the simulator.
 - Do not add a brand-guidelines section or a "Maintained by" signature.
+
+## Consolidation
+
+Keep project-level contracts, work plans and decision registers under `docs/project/`. Keep subsystem, hardware and active interface specifications in their existing sections. Retire superseded documents and obsolete captures from the working tree only after checking references and preserving a pinned link to their source revision in the project handbook. Do not discard unresolved findings, active design assets or user instructions during cleanup. Do not create another roadmap when the implementation plan can be updated.
