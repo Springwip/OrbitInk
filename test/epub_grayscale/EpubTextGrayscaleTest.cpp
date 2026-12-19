@@ -85,6 +85,23 @@ struct RasterFont {
   }
 };
 
+TEST(EpubTextGrayscaleTest, RepeatedLatinTextLeavesSpaceForOtherScriptsOnSd) {
+  fakeheap::reset(true);
+  Storage.reset();
+  RasterFont fixture(12);
+  Storage.put("mixed.cpfont", fixture.file());
+  SdCardFont sd;
+  ASSERT_TRUE(sd.load("mixed.cpfont"));
+  std::string text(1024, 'A');
+  text += "··B一一";
+  ASSERT_EQ(sd.prewarm(text.c_str(), 1), 0);
+  const auto reads = Storage.data("mixed.cpfont").readCalls;
+  for (uint32_t cp : {0x41u, 0xB7u, 0x42u, 0x4E00u}) {
+    EXPECT_NE(sd.getEpdFont()->findGlyph(cp), nullptr);
+  }
+  EXPECT_EQ(Storage.data("mixed.cpfont").readCalls, reads);
+}
+
 TEST(EpubTextGrayscaleTest, CharacterSpacingMeasuresAndDrawsTheSameGlyphPositions) {
   for (bool sd : {false, true}) {
     fakeheap::reset(true);

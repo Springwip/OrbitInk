@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <array>
+#include <string>
 #include <vector>
 
 namespace {
@@ -117,6 +118,32 @@ TEST(FontScratch, ReusesOneAllocationAndReleasesItBeforeReturning) {
     EXPECT_EQ(decoder.getStats().cacheHits, 3u);
     EXPECT_EQ(decoder.getStats().cacheMisses, 0u);
   }
+}
+
+TEST(FontScratch, RepeatedLatinAndNonLatinCodepointsKeepTheirOwnGlyphs) {
+  fakeheap::reset(false);
+  GroupFont font(true);
+  EpdUnicodeInterval ranges[] = {{'A', 'A', 0}, {0xC1, 0xC1, 1}, {0x141, 0x141, 2}};
+  font.data.intervals = ranges;
+  font.data.intervalCount = 3;
+  FontDecompressor decoder;
+  ASSERT_EQ(decoder.prewarmCache(&font.data, "AAAÁÁŁŁA"), 0);
+  expectPackedGlyphs(decoder, font);
+  EXPECT_EQ(decoder.getStats().cacheHits, 3u);
+  EXPECT_EQ(decoder.getStats().cacheMisses, 0u);
+}
+
+TEST(FontScratch, DISABLED_PrewarmRepeatedPage) {
+  fakeheap::reset(false);
+  GroupFont font(false);
+  FontDecompressor decoder;
+  std::string page;
+  for (int i = 0; i < 200; ++i) page += "ABC ABCABA ";
+  for (int i = 0; i < 5000; ++i) {
+    decoder.clearCache();
+    ASSERT_EQ(decoder.prewarmCache(&font.data, page.c_str()), 0);
+  }
+  expectPackedGlyphs(decoder, font);
 }
 
 TEST(FontScratch, GrowthNeverNeedsTwoScratchBuffers) {

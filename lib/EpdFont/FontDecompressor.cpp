@@ -8,6 +8,8 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "Latin1Coverage.h"
+
 FontDecompressor::~FontDecompressor() { deinit(); }
 
 bool FontDecompressor::init() {
@@ -262,11 +264,16 @@ int FontDecompressor::prewarmCache(const EpdFontData* fontData, const char* utf8
   uint32_t neededGlyphs[MAX_PAGE_GLYPHS];
   uint16_t glyphCount = 0;
   bool glyphCapWarned = false;
+  // Repeated Latin text would otherwise repeat the interval lookup and a linear
+  // glyph search for every letter. Keep glyph deduplication below for aliases,
+  // replacement glyphs and codepoints outside Latin-1.
+  Latin1Coverage seenLatin;
 
   const unsigned char* p = reinterpret_cast<const unsigned char*>(utf8Text);
   while (*p) {
     uint32_t cp = utf8NextCodepoint(&p);
     if (cp == 0) break;
+    if (cp < 256 && !seenLatin.insert(static_cast<uint8_t>(cp))) continue;
     if (utf8IsVariationSelector(cp)) continue;
 
     int32_t glyphIdx = findGlyphIndex(fontData, cp);
