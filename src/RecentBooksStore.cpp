@@ -53,8 +53,10 @@ bool RecentBooksStore::fromJson(JsonVariantConst doc) {
     if (recentBooks.size() >= static_cast<size_t>(MAX_RECENT_BOOKS)) break;
     RecentBook book;
     book.path = obj["path"] | "";
-    // XTC books are no longer readable: drop them from Home and the Library's recents.
-    if (FsHelpers::isRetiredBookFormat(book.path)) continue;
+    // XTC books are no longer readable: drop them from Home and the Library's recents. A file
+    // the firmware wrote, or one in a hidden or system folder, was never a reading either: a
+    // log opened in the text reader once must not stay under "Other reading".
+    if (FsHelpers::isRetiredBookFormat(book.path) || !FsHelpers::isReadingPath(book.path)) continue;
     book.title = obj["title"] | "";
     book.author = obj["author"] | "";
     book.coverBmpPath = obj["coverBmpPath"] | "";
@@ -79,6 +81,10 @@ bool RecentBooksStore::saveToFile() const {
 void RecentBooksStore::addOrUpdateBook(const std::string& path, const std::string& title, const std::string& author,
                                        const std::string& coverBmpPath, const RecentBook::CoverState coverState) {
   ensureLoaded();
+  if (!FsHelpers::isReadingPath(path)) {
+    LOG_DBG("RBS", "Not a reading, kept out of recents: %s", path.c_str());
+    return;
+  }
 
   // No-op write suppression adapted from Sichroteph/YACP commit
   // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT), preserving CrossInk's

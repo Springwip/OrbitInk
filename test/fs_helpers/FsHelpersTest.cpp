@@ -147,3 +147,34 @@ TEST(TransferWriteCheckpoint, ResumeAndZeroLengthWritesKeepTheirExistingSemantic
 }
 
 }  // namespace
+
+TEST(IsReadingPath, KeepsBooksAndTextOpenedOnPurpose) {
+  EXPECT_TRUE(FsHelpers::isReadingPath("/books/notes.txt"));
+  EXPECT_TRUE(FsHelpers::isReadingPath("/notes.txt"));
+  EXPECT_TRUE(FsHelpers::isReadingPath("/Books/Series/Tome 1.epub"));
+  EXPECT_TRUE(FsHelpers::isReadingPath("/books/v1.2 notes.txt"));  // a dot inside a name is no hidden marker
+}
+
+TEST(IsReadingPath, LeavesOutFilesTheFirmwareWrites) {
+  // HalSystem's crash report and ClippingsManager's export, whatever the case on FAT.
+  EXPECT_FALSE(FsHelpers::isReadingPath("/crash_report.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/CRASH_REPORT.TXT"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/My Clippings.txt"));
+  EXPECT_TRUE(FsHelpers::isFirmwareWrittenFile("/my clippings.txt"));
+  // Only at the root: a book of that name elsewhere is the owner's.
+  EXPECT_TRUE(FsHelpers::isReadingPath("/books/My Clippings.txt"));
+  EXPECT_FALSE(FsHelpers::isFirmwareWrittenFile("/books/crash_report.txt"));
+}
+
+TEST(IsReadingPath, LeavesOutHiddenAndSystemFolders) {
+  EXPECT_FALSE(FsHelpers::isReadingPath("/.orbitink/diagnostics/report.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/.orbitink/plugin-install.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/.orbitink/migration.txt"));  // seen on Home after a test build
+  EXPECT_FALSE(FsHelpers::isReadingPath("/.crosspoint/epub_1/dictionary_history.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/books/._notes.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/System Volume Information/IndexerVolumeGuid.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath("/xtcache/book.txt"));
+  EXPECT_FALSE(FsHelpers::isReadingPath(""));
+  // A file merely named like a system folder is still a book.
+  EXPECT_TRUE(FsHelpers::isReadingPath("/books/XTCache"));
+}

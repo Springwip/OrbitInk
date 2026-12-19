@@ -78,6 +78,19 @@ inline bool hasEpubExtension(const String& fileName) {
 // firmware are recognised only so they can be skipped quietly.
 bool isRetiredBookFormat(std::string_view fileName);
 
+// Folders the firmware never reads books from, by whole name, case-insensitive (FAT):
+// XTCache and System Volume Information. Hidden folders (".orbitink") are checked apart.
+bool isSystemDirectoryName(std::string_view name);
+
+// Text files the firmware writes where the card's owner can see them: the crash report and
+// the clippings export, both at the card's root (HalSystem, ClippingsManager). Case-insensitive.
+bool isFirmwareWrittenFile(std::string_view path);
+
+// Whether a file can be a reading for Home, In progress, recents and the Library: no hidden
+// or system folder on its path, not a hidden file, not a file the firmware writes. A .txt in
+// /.orbitink/diagnostics or /crash_report.txt is not; /books/notes.txt is.
+bool isReadingPath(std::string_view path);
+
 // Check for .txt extension (case-insensitive)
 bool hasTxtExtension(std::string_view fileName);
 inline bool hasTxtExtension(const String& fileName) {

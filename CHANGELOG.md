@@ -107,6 +107,11 @@ Work in progress on `develop`.
 - Update channels: Stable and Beta. Installing a file from the SD card is its own button in
   Settings > Update ("Install from SD card"), whatever the channel. A reader left on the
   retired Alpha or "From the SD card" channel moves to Beta at its next start.
+- Home, In progress, recents and the Library leave out the files the firmware writes: a
+  text file in a hidden or system folder (such as `/.orbitink/migration.txt` or a
+  diagnostics report), the crash report and the clippings export at the card's root. One
+  opened by mistake in the text reader no longer appears under "Other reading", and one
+  already listed there goes at the next start.
 - Settings > About opens the build and device information directly. The update entries are
   in Settings > Update only, instead of in both.
 - After the first A4 test: Home gives the current cover more room and closes the gap under

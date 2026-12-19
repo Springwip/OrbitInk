@@ -240,6 +240,41 @@ bool isRetiredBookFormat(std::string_view fileName) {
   return checkFileExtension(fileName, ".xtc") || checkFileExtension(fileName, ".xtch");
 }
 
+namespace {
+bool equalsIgnoreCase(const std::string_view a, const std::string_view b) {
+  if (a.size() != b.size()) return false;
+  for (size_t i = 0; i < a.size(); ++i) {
+    if (std::tolower(static_cast<unsigned char>(a[i])) != std::tolower(static_cast<unsigned char>(b[i]))) return false;
+  }
+  return true;
+}
+}  // namespace
+
+bool isSystemDirectoryName(const std::string_view name) {
+  return equalsIgnoreCase(name, "XTCache") || equalsIgnoreCase(name, "System Volume Information");
+}
+
+bool isFirmwareWrittenFile(const std::string_view path) {
+  return equalsIgnoreCase(path, "/crash_report.txt") || equalsIgnoreCase(path, "/My Clippings.txt");
+}
+
+bool isReadingPath(const std::string_view path) {
+  if (path.empty() || isFirmwareWrittenFile(path)) return false;
+  size_t start = path.front() == '/' ? 1 : 0;
+  while (start < path.size()) {
+    const size_t slash = path.find('/', start);
+    const std::string_view part =
+        path.substr(start, slash == std::string_view::npos ? std::string_view::npos : slash - start);
+    // Hidden folder or file (".orbitink", ".crosspoint", macOS "._" sidecars), or a system folder.
+    if (!part.empty() && (part.front() == '.' || (slash != std::string_view::npos && isSystemDirectoryName(part)))) {
+      return false;
+    }
+    if (slash == std::string_view::npos) break;
+    start = slash + 1;
+  }
+  return true;
+}
+
 bool hasTxtExtension(std::string_view fileName) { return checkFileExtension(fileName, ".txt"); }
 
 bool hasMarkdownExtension(std::string_view fileName) { return checkFileExtension(fileName, ".md"); }

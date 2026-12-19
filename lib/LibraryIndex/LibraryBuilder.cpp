@@ -358,20 +358,7 @@ bool isBookName(const std::string& name) { return fileTypeFor(name) != 0; }
 // card written on a Mac shows every book twice.
 bool isHiddenOrSidecar(const char* name) { return name[0] == '.'; }
 
-bool isSystemDirectory(const char* name) {
-  // FAT names are case-insensitive. Match whole directory names, never book
-  // basenames or prefixes such as XTCacheArchive. No temporary strings needed.
-  for (const char* system : {"XTCache", "System Volume Information"}) {
-    const char* candidate = name;
-    while (*candidate && *system &&
-           std::tolower(static_cast<unsigned char>(*candidate)) == std::tolower(static_cast<unsigned char>(*system))) {
-      ++candidate;
-      ++system;
-    }
-    if (!*candidate && !*system) return true;
-  }
-  return false;
-}
+bool isSystemDirectory(const char* name) { return FsHelpers::isSystemDirectoryName(name); }
 
 std::string stemOf(const std::string& name) {
   const size_t dot = name.find_last_of('.');
@@ -869,6 +856,11 @@ void walk(WalkState& st, HalFile& dir, const std::string& path, const int depth)
       continue;
     }
     const std::string name(st.nameBuf);
+    // A text file the firmware writes at the root (crash report, clippings export) is no book.
+    if (!isDir && depth == 0 && FsHelpers::isFirmwareWrittenFile(joinLibraryPath(path, name))) {
+      entry.close();
+      continue;
+    }
 
     if (isDir) {
       if (depth >= LIBRARY_MAX_DEPTH) {

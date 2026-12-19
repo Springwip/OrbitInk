@@ -144,6 +144,22 @@ TEST_F(LibraryBuilderTest, SkipsOnlyExactSystemDirectoriesInAnyFatCasing) {
   EXPECT_TRUE(recordAtPath(index, "/System Volume Information.md", record));
 }
 
+TEST_F(LibraryBuilderTest, LeavesOutTextFilesTheFirmwareWritesAtTheRoot) {
+  // HalSystem's crash report and ClippingsManager's export are no books; a book of the same
+  // name in a folder is the owner's.
+  for (const char* path : {"/crash_report.txt", "/My Clippings.txt", "/books/My Clippings.txt", "/notes.txt"})
+    fake::add(path);
+  initial();
+  LibraryIndexFile index;
+  ASSERT_TRUE(index.open(INDEX));
+  EXPECT_EQ(index.bookCount(), 4u);
+  ClixRecord record{};
+  EXPECT_FALSE(recordAtPath(index, "/crash_report.txt", record));
+  EXPECT_FALSE(recordAtPath(index, "/My Clippings.txt", record));
+  EXPECT_TRUE(recordAtPath(index, "/books/My Clippings.txt", record));
+  EXPECT_TRUE(recordAtPath(index, "/notes.txt", record));
+}
+
 TEST_F(LibraryBuilderTest, PreviousScanPolicyRebuildPreservesArrivalAndSourceFiles) {
   // Build the old index with an included folder, then give its on-disk folder
   // entry the system name. V6 and V7 share the same layout.
