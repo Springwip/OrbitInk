@@ -28,7 +28,7 @@ constexpr char PATH[] = ORBITINK_DATA_DIR "/bookorbit_home.bin";
 constexpr char TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home.tmp";
 constexpr char COVER_DIR[] = ORBITINK_DATA_DIR "/bookorbit_home";
 constexpr uint32_t MAGIC = 0x484F4242;  // "BBOH"
-constexpr uint16_t VERSION = 4;         // 2: continueTotal, 3: shelves chosen, 4: a shelf per source
+constexpr uint16_t VERSION = 5;         // 2: continueTotal, 3: shelves chosen, 4: a shelf per source, 5: book authors
 constexpr size_t HEADER_SIZE = 8;       // magic, version, sizeof(BookOrbitHomeSnapshot)
 // One boot's worth of covers: the rest comes with the next sync.
 constexpr int MAX_COVER_FETCHES = 8;
@@ -409,6 +409,7 @@ bool fetchShelf(BookOrbitHomeShelf& shelf) {
     out.hasCover = !book.coverKnown || book.hasCover;
     out.coverVersion = book.coverVersion;
     copyText(out.title, book.title.c_str());
+    copyText(out.author, book.author.c_str());
   }
   return true;
 }

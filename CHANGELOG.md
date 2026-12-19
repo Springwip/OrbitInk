@@ -124,6 +124,10 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- Home, "Other reading": a book the server lists as read elsewhere that is already on the
+  card now shows its play button, as tapping it already opened the copy on the card; only a
+  book off the card shows the download button. Each row also shows the author in small type
+  between the title and the progress.
 - Reading sessions waiting for BookOrbit are no longer lost when the card fails a read: a
   queue the card cannot read is kept for the next sync instead of being deleted, and an
   upload stops before clearing the queue if any batch comes back incomplete. Trimming a full

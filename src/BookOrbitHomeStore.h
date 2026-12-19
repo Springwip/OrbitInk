@@ -23,6 +23,7 @@ struct BookOrbitHomeBook {
   uint8_t progress = NO_PROGRESS;
   bool hasCover = false;
   char title[46] = {};
+  char author[32] = {};  // the first author, for the Home rows (version 5)
 };
 
 // One shelf the pages list, as the sync that wrote it fetched it. A slot finds it by its

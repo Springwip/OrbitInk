@@ -1654,7 +1654,7 @@ uncovers. All values are little-endian.
 
 ## `/.orbitink/bookorbit_home.bin`
 
-### Version 4
+### Version 5
 
 What the BookOrbit Home shows from the server, so that opening Home never touches the
 network. A sync writes it to `bookorbit_home.tmp` and renames it into place. A file with
@@ -1677,6 +1677,10 @@ sync met them (`BookOrbitHomeCovers::forSync()`), and adds `shelfCount` after
 source, kind and id, so a shelf chosen in Customize since the last sync shows only its
 title until the next one. A version 3 file is ignored, so Home shows no server data until
 the next sync.
+
+Version 5 adds `author` (32 bytes, the first of the book's `authors`, cut to fit) after each
+`BookOrbitHomeBook`'s `title`, for the author line of Home's "Other reading" rows. A version 4
+file is ignored, so Home shows no server data until the next sync.
 
 | Offset | Size | Field |
 | --- | --- | --- |

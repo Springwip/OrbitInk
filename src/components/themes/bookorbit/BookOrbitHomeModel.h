@@ -48,6 +48,16 @@ class BookOrbitHomeModel {
     int remoteArg = 0;
     float progress = -1.0f;
     bool onCard = false;
+
+    // A recent book, or a server book the download index found on the card: the row
+    // opens that file, so it shows Play rather than Download.
+    bool opensFromCard() const { return local != nullptr || onCard; }
+    // The small line under the title (beta4.json `other-N-author`): the card's author for
+    // a recent book, the server's for one read elsewhere.
+    const char* author() const {
+      if (local != nullptr) return local->author.c_str();
+      return remote != nullptr ? remote->author : "";
+    }
   };
 
   // trackedStats is SETTINGS.shouldTrackReadingStats(), read by the caller (see

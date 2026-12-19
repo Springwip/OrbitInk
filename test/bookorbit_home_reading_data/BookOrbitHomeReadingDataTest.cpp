@@ -10,6 +10,8 @@
 #include <ReadingDailyMinutes.h>
 #include <gtest/gtest.h>
 
+#include <cstdio>
+
 #include "BookOrbitHomeStore.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
@@ -100,4 +102,27 @@ TEST_F(BookOrbitHomeReadingDataTest, TheFirstDayOf2000IsTheWindowsLast) {
   EXPECT_EQ(reading.weekdayMinutes[5], 30u);
   EXPECT_EQ(reading.yearDaysRead, 1);
   EXPECT_EQ(reading.yearMinutes, 30u);
+}
+
+// "Other reading" rows: a server book already on the card opens that file, so it shows
+// Play like a recent book; only a book off the card offers Download.
+TEST(BookOrbitHomeRowTest, AServerBookOnTheCardOpensFromTheCard) {
+  BookOrbitHomeBook remote;
+  snprintf(remote.author, sizeof(remote.author), "%s", "Andy Weir");
+  BookOrbitHomeModel::Row row;
+  row.remote = &remote;
+  EXPECT_FALSE(row.opensFromCard());
+  row.onCard = true;
+  EXPECT_TRUE(row.opensFromCard());
+  EXPECT_STREQ(row.author(), "Andy Weir");
+}
+
+TEST(BookOrbitHomeRowTest, ARecentBookShowsTheCardsAuthor) {
+  RecentBook book;
+  book.author = "Ursula K. Le Guin";
+  BookOrbitHomeModel::Row row;
+  row.local = &book;
+  EXPECT_TRUE(row.opensFromCard());
+  EXPECT_STREQ(row.author(), "Ursula K. Le Guin");
+  EXPECT_STREQ(BookOrbitHomeModel::Row{}.author(), "");
 }

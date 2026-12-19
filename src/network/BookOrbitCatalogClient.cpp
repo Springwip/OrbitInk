@@ -379,6 +379,7 @@ int readBooks(JsonArrayConst books, BookOrbitHomeBook* out, const int capacity) 
     entry.progress =
         progress >= 0.0f ? static_cast<uint8_t>(std::min(progress + 0.5f, 100.0f)) : BookOrbitHomeBook::NO_PROGRESS;
     copyText(entry.title, book["title"] | "");
+    copyText(entry.author, book["authors"][0] | "");
   }
   return count;
 }
@@ -390,9 +391,10 @@ bool BookOrbitCatalogClient::fetchHomeDashboard(BookOrbitHomeSnapshot& out, HalF
   JsonDocument filter;
   bookOrbitSetFilter(
       filter, R"({"displayName":true,"totalBooks":true,"browseCounts":{"authors":true,"series":true,)"
-              R"("collections":true},"continueReading":[{"id":true,"title":true,"formats":true,"hasCover":true,)"
-              R"("updatedAt":true,"progressPercentage":true}],"discover":[{"id":true,"title":true,"formats":true,)"
-              R"("hasCover":true,"updatedAt":true,"progressPercentage":true}],"readingGoal":{"goalBooks":true,)"
+              R"("collections":true},"continueReading":[{"id":true,"title":true,"authors":true,"formats":true,)"
+              R"("hasCover":true,"updatedAt":true,"progressPercentage":true}],"discover":[{"id":true,"title":true,)"
+              R"("authors":true,"formats":true,"hasCover":true,"updatedAt":true,"progressPercentage":true}],)"
+              R"("readingGoal":{"goalBooks":true,)"
               R"("completedBooks":true,"year":true},"readingStreak":{"currentStreak":true,"longestStreak":true,)"
               R"("lastSevenDays":true},"highlightOfTheDay":{"text":true,"bookTitle":true},)"
               R"("readingYear":{"startDate":true,"minutes":true},"achievements":{"next":{"name":true,)"

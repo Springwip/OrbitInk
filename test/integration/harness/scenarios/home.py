@@ -16,8 +16,9 @@ from sim import (BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, PANEL,
                  file_transfer_portal, run_simulator, sd_card, sleep_sync)
 
 # /.orbitink/bookorbit_home.bin, BookOrbitHomeSnapshot.
-# BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46].
-HOME_BOOK = struct.Struct("<iIBB46s")
+# BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46]
+# title, char[32] author.
+HOME_BOOK = struct.Struct("<iIBB46s32s")
 # BookOrbitHomeShelf: its BookOrbitHomeShelfSource (kind, char id[20], char name[46]), the
 # book count, then its four books.
 HOME_SHELF_SOURCE = struct.Struct("<B20s46s")
@@ -176,17 +177,18 @@ def home_snapshot_shelves(fs: SimFs) -> list[dict]:
     BookOrbitHomeSnapshot."""
     raw = (fs.orbitink / "bookorbit_home.bin").read_bytes()
     _, version, size = struct.unpack_from("<IHH", raw)
-    assert version == 4, f"unexpected Home snapshot version {version}"
+    assert version == 5, f"unexpected Home snapshot version {version}"
     count = raw[8 + HOME_SNAPSHOT_SHELF_COUNT_OFFSET]
     assert count <= HOME_SNAPSHOT_SHELVES, f"the snapshot claims {count} shelves"
     shelves = []
     for index in range(count):
         base = 8 + size - (HOME_SNAPSHOT_SHELVES - index) * HOME_SHELF_SIZE
         kind, source_id, name, count = HOME_SHELF_HEAD.unpack_from(raw, base)
-        ids = [HOME_BOOK.unpack_from(raw, base + HOME_SHELF_HEAD.size + i * HOME_BOOK.size)[0]
-               for i in range(count)]
+        books = [HOME_BOOK.unpack_from(raw, base + HOME_SHELF_HEAD.size + i * HOME_BOOK.size)
+                 for i in range(count)]
         shelves.append({"kind": kind, "sourceId": source_id.split(b"\0")[0].decode(),
-                        "name": name.split(b"\0")[0].decode(), "ids": ids})
+                        "name": name.split(b"\0")[0].decode(), "ids": [book[0] for book in books],
+                        "authors": {book[0]: book[5].split(b"\0")[0].decode() for book in books}})
     return shelves
 
 
@@ -630,6 +632,11 @@ def scenario_home_shelf_sources() -> None:
         assert top["kind"] == HOME_SHELF_KIND["collection"] and top["sourceId"] == str(collection["id"]), \
             f"the top shelf does not list the collection: {top}"
         assert top["name"] == collection["name"], f"the collection shelf lost its name: {top}"
+        # Each book keeps its first author, for the small line of Home's rows (version 5).
+        server_authors = {b["id"]: (b.get("authors") or [""])[0]
+                          for b in server.catalog_page(size=50, format="epub", collectionId=collection["id"])["items"]}
+        assert all(top["authors"][i] and server_authors[i].startswith(top["authors"][i]) for i in top["ids"]) and any(top["authors"].values()), \
+            f"the collection shelf's authors {top['authors']} are not the server's"
         assert set(top["ids"]) <= collection_ids and len(top["ids"]) == min(4, len(collection_ids)), \
             f"collection shelf {top['ids']} is not the collection's {collection_ids}"
         assert bottom["kind"] == HOME_SHELF_KIND["want_to_read"], f"the bottom shelf is not Want to read: {bottom}"

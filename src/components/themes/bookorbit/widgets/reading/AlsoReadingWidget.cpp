@@ -106,7 +106,7 @@ void drawBookRow(const BookOrbitHomePageContext& context, const Rect& row, const
   const int width = right - x;
   const bool narrow = row.width < 200;
   tiles.drawFitted(narrow ? SMALL_FONT_ID : UI_10_FONT_ID, x, row.y + ORBITINK_UI_PX(4), rowTitle(book), width, true);
-  if (!narrow && !book.onCard)
+  if (!narrow && !book.opensFromCard())
     drawLucideIcon(context.renderer, HOME_ICON(cloud_down), right - 66, row.y + ORBITINK_UI_PX(28));
   if (book.progress < 0.0f) return;
   char percent[8];
@@ -133,7 +133,8 @@ void drawAlsoReadingCell(const BookOrbitHomePageContext& context, const Rect& ti
     formatPercent(book.progress, percent, sizeof(percent));
     tiles.drawFitted(SMALL_FONT_ID, x, slot.y, percent, tile.x + tile.width - kPad - x, true);
   }
-  if (!book.onCard) drawLucideIcon(context.renderer, HOME_ICON(cloud_down), x, slot.y + slot.height - kIconSize);
+  if (!book.opensFromCard())
+    drawLucideIcon(context.renderer, HOME_ICON(cloud_down), x, slot.y + slot.height - kIconSize);
   tiles.drawTileFooter(tile, rowTitle(book));
 }
 
@@ -173,7 +174,7 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
     OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, row.y, width, 40}, row.y + 28, rowTitle(book), Align::Start,
                          EpdFontFamily::BOLD);
     char line[96];
-    const char* author = book.local != nullptr ? book.local->author.c_str() : "";
+    const char* author = book.author();
     char percent[8] = "";
     if (book.progress >= 0.0f) formatPercent(book.progress, percent, sizeof(percent));
     if (author[0] && percent[0]) {
@@ -190,7 +191,8 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
 // The book-first Home's other books (beta4.json `other`, from the separator at 356):
 // "Other reading" and "View all ›" on one section line, then one 80 px book row each
 // (OrbitInkUi::drawBookRow): the cover, title, author, progress, and a play button that
-// resumes a book on the card (download for one only on the server).
+// resumes a book on the card, one the server lists included (download for one only on the
+// server).
 Rect focusLinkRect(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
   const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352));
@@ -216,9 +218,9 @@ void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& t
       formatPercent(book.progress, percent, sizeof(percent));
       permille = static_cast<int>(book.progress * 10.0f + 0.5f);
     }
-    const char* author = book.local != nullptr ? book.local->author.c_str() : "";
+    const char* author = book.author();
     OrbitInkUi::drawBookRow(renderer, item.y, rowTitle(book), author, permille, percent,
-                            book.local != nullptr ? &ORBITINK_ICON(play) : &ORBITINK_ICON(download));
+                            book.opensFromCard() ? &ORBITINK_ICON(play) : &ORBITINK_ICON(download));
   }
 }
 
