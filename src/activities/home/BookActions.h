@@ -51,6 +51,10 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
 bool startNewRead(const Epub& epub, const std::string& bookStateDir);
 // Which read of the book this is: 1 for a first read, 2 after one "Read again", and so on.
 int currentReadNumber(const std::string& fullPath);
+// A finished mark that BookOrbit holds, applied without anybody's hand: no move to /Read and
+// no new reading of the book, so a book BookOrbit unfinishes keeps its count in the finished
+// books. finishedAt (epoch, 0 = now) dates a book it finishes. False when nothing was saved.
+bool applyCompletedFromBookOrbit(const std::string& fullPath, bool completed, int64_t finishedAt);
 // True when an EPUB has something "Reset reading" would undo: a saved position or the finished flag.
 bool hasReadingToReset(const std::string& fullPath);
 // "Reset reading" (and "Read again"): the book starts again from the beginning. Forgets the

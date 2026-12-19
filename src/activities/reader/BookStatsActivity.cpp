@@ -2,6 +2,7 @@
 
 #include <I18n.h>
 
+#include "BookOrbitBookStates.h"
 #include "BookStatsView.h"
 #include "EpubReaderMenuModel.h"
 #include "FilenameFontSystem.h"
@@ -107,7 +108,10 @@ void BookStatsActivity::saveStats() {
   if (!syncBookPath.empty()) {
     SyncPending::mark(syncBookPath, SyncPending::STATS_BIT);
     // The date editor can mark the book finished (or not) too.
-    if (stats.isCompleted != savedCompleted) BookSyncFile::onFinishedChanged(syncBookPath, stats.isCompleted);
+    if (stats.isCompleted != savedCompleted) {
+      BookSyncFile::onFinishedChanged(syncBookPath, stats.isCompleted);
+      BookOrbitBookStates::onFinishedChanged(syncBookPath);
+    }
   }
   savedCompleted = stats.isCompleted;
   refreshAllDevicesStats();

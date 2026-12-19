@@ -1550,6 +1550,40 @@ Binary layout (all little-endian):
 
 A file whose magic or length does not match reads as an empty list.
 
+## `/.orbitink/bookorbit_states.bin`
+
+### Version 1
+
+The status and rating of the BookOrbit books on the card, as the library sync settles them
+with BookOrbit (`BookOrbitBookStates`, `BookOrbitStatusSync`). One record per book of the
+download index, keyed by the server's book id. A book's finished mark is not stored here: it
+stays the book's statistics flag. The record holds what only this feature needs: the
+reader's own abandoned mark and rating, when the reader last changed its status and its
+rating (for the newest-wins rule when both sides moved), what both sides agreed on at the
+last sync (which tells a side that moved since), and the book's partial MD5 with the file
+size it was computed for, so a sync hashes a book once.
+
+The file is read whole for a sync and for an edit from the book actions (12 KB at most) and
+written through `bookorbit_states.bin.tmp` and a `.bak` backup. Capped at 256 records; past
+the cap, the first records go. Book ids belong to one server: the header records the CRC32
+of the configured server URL, and records kept for another URL are dropped.
+
+Binary layout (all little-endian):
+
+- `[0-3]` magic + version: ASCII `BOS1`
+- `[4-7]` `serverCrc` (`uint32_t`, CRC32 of the configured BookOrbit server URL)
+- `[8-11]` `count` (`uint32_t`, number of records, at most 256)
+- `count` fixed-size records of 48 bytes:
+  - `[0-7]` `bookId` (`int64_t`, the server's book id)
+  - `[8-11]` `hashedSize` (`uint32_t`, file size the hash was computed for; 0 = no hash yet)
+  - `[12-27]` `hash` (16 bytes, the book's KOReader partial MD5)
+  - `[28]` `flags` (bit 0: an agreement is recorded; bit 1: abandoned on this reader)
+  - `[29]` `agreedStatus` (0 reading, 1 finished, 2 abandoned)
+  - `[30]` `agreedRating` (0-5, 0 = none)
+  - `[31]` `rating` (this reader's rating, 0-5, 0 = none)
+  - `[32-39]` `statusAt` (`int64_t`, epoch seconds the status last changed here; 0 = unknown)
+  - `[40-47]` `ratingAt` (`int64_t`, epoch seconds the rating last changed here; 0 = unknown)
+
 ## `/.orbitink/bookorbit_downloads.bin`
 
 ### Version 2

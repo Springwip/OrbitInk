@@ -141,6 +141,33 @@ class BookOrbitSyncClient {
                           void (*visit)(const char* hash, int64_t bookId, int64_t bookFileId, void* context),
                           void* context, char* outLibraryVersion);
 
+  /** One book's status and rating as BookOrbit holds them, from fetchBookStates(). */
+  struct BookState {
+    const char* hash;             // as sent
+    const char* status;           // "reading", "complete" or "abandoned"; "" when unset
+    const char* statusUpdatedAt;  // ISO 8601 UTC; "" when unknown
+    uint8_t rating;               // 1-5, 0 when unset
+    const char* ratingUpdatedAt;  // ISO 8601 UTC; "" when unknown
+  };
+  static constexpr size_t BOOK_STATES_MAX = 200;  // server-side cap per request
+
+  /**
+   * Reads the status and rating of the books with these hashes (POST /plugin/book-states,
+   * the KOReader plugin's route, sent with bare hashes so it changes nothing). visit() is
+   * called for each hash the server resolves; an unresolved one is not visited.
+   */
+  static Error fetchBookStates(const std::string& deviceModel, const char* const* hashes, size_t count,
+                               void (*visit)(const BookState& state, void* context), void* context);
+
+  /**
+   * Sets a book's status in BookOrbit (PUT /plugin/catalog/books/:id/read-status): "reading",
+   * "read" or "abandoned". Unlike book-states, which compares calendar days and keeps the
+   * server's value on a tie, it applies, so call it only for a change known to be newer.
+   */
+  static Error setReadStatus(int64_t bookId, const char* status);
+  /** Sets or (0) clears a book's rating in BookOrbit (PUT /plugin/catalog/books/:id/rating). */
+  static Error setRating(int64_t bookId, uint8_t rating);
+
   /**
    * Record a completed sync on the server (POST /plugin/sweeps), the same call BookOrbit's
    * own KOReader plugin makes at the end of a sweep.

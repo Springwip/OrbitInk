@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "BookOrbitDownloadIndex.h"
+#include "BookOrbitStatusSync.h"
 #include "CrossPointSettings.h"
 #include "RecentBooksStore.h"
 #include "activities/reader/EpubReaderUtils.h"
@@ -257,6 +258,7 @@ void BookOrbitLibrarySync::prepare(bool (*cancelled)(), const Progress* progress
   std::vector<Book>().swap(work);
   findQueuedStats(cancelled);
   findMovedPositions(cancelled, progress, skipPath);
+  BookOrbitStatusSync::prepare(cancelled);
   size_t positions = 0;
   for (const Book& book : work) positions += book.position ? 1 : 0;
   LOG_INF("BookOrbit", "Library sync prepared: %u books, %u positions (%lu ms)", static_cast<unsigned>(work.size()),
@@ -267,10 +269,17 @@ BookOrbitLibrarySync::Summary BookOrbitLibrarySync::run(bool (*cancelled)(), con
   Summary summary;
   std::vector<Book> books;
   books.swap(work);
-  if (books.empty()) return summary;
   const unsigned long startMs = millis();
   Reporter reporter(cancelled);
   BookOrbitSyncClient::Session session;
+  // Statuses first: one request for up to 40 books, and what the shelves and filters show.
+  const BookOrbitStatusSync::Summary states = BookOrbitStatusSync::run(cancelled);
+  summary.statesChanged = states.applied + states.sent;
+  if (states.failed) {
+    summary.failed = true;
+    return summary;
+  }
+  if (books.empty()) return summary;
   size_t done = 0;
   for (const Book& book : books) {
     if (cancelled != nullptr && cancelled()) break;

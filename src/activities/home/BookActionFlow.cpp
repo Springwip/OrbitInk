@@ -1,6 +1,7 @@
 #include "BookActionFlow.h"
 
 #include <Arduino.h>
+#include <FsHelpers.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
@@ -8,9 +9,11 @@
 #include <Memory.h>
 
 #include <algorithm>
+#include <cstdio>
 #include <vector>
 
 #include "BookActions.h"
+#include "BookOrbitBookStates.h"
 #include "FileBrowserActionActivity.h"
 #include "RecentBooksStore.h"
 #include "activities/ActivityManager.h"
@@ -122,6 +125,37 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
       host.onBookActionDone(book.path, Outcome::Changed);
       return;
     }
+    case FileBrowserAction::ToggleAbandoned: {
+      const bool abandoned = !BookOrbitBookStates::isAbandoned(book.path);
+      if (BookOrbitBookStates::setAbandoned(book.path, abandoned))
+        toastAndWait(renderer, abandoned ? tr(STR_MARKED_ABANDONED) : tr(STR_UNMARKED_ABANDONED));
+      host.onBookActionDone(book.path, Outcome::Changed);
+      return;
+    }
+    case FileBrowserAction::RateBook: {
+      std::vector<std::string> options;
+      options.reserve(6);
+      options.emplace_back(tr(STR_NO_RATING));
+      for (int stars = 1; stars <= 5; stars++) {
+        char label[16];
+        snprintf(label, sizeof(label), tr(STR_RATING_FORMAT), stars);
+        options.emplace_back(label);
+      }
+      host.openBookDialog(
+          makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "BookRatingSelect", StrId::STR_RATE_BOOK,
+                                                     std::move(options), BookOrbitBookStates::rating(book.path)),
+          [&host, path = book.path](const ActivityResult& selectionResult) {
+            if (!selectionResult.isCancelled) {
+              const auto* selection = std::get_if<OptionSelectionResult>(&selectionResult.data);
+              if (selection != nullptr &&
+                  !BookOrbitBookStates::setRating(path, static_cast<uint8_t>(selection->index))) {
+                LOG_ERR("BKACT", "Failed to save the rating of: %s", path.c_str());
+              }
+            }
+            host.onBookActionDone(path, Outcome::Changed);
+          });
+      return;
+    }
     case FileBrowserAction::EpubRenderMode: {
       const uint8_t currentIndex =
           BookActions::epubRenderModeDisplayIndex(EpubReaderActivity::loadBookRenderMode(book.path));
@@ -201,6 +235,15 @@ void show(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, co
                                     [&book](const RecentBook& recent) { return recent.path == book.path; });
   std::vector<FileBrowserActionActivity::MenuItem> items =
       BookActions::buildBookActionItems(book.path, /*includeRemoveFromRecents=*/isRecent);
+  // A BookOrbit book's abandoned mark and rating, which its sync shares with BookOrbit.
+  if (FsHelpers::hasEpubExtension(book.path) && BookOrbitBookStates::isBookOrbitBook(book.path)) {
+    if (!BookActions::isBookCompleted(book.path)) {
+      items.push_back({FileBrowserAction::ToggleAbandoned, BookOrbitBookStates::isAbandoned(book.path)
+                                                               ? StrId::STR_UNMARK_ABANDONED
+                                                               : StrId::STR_MARK_ABANDONED});
+    }
+    items.push_back({FileBrowserAction::RateBook, StrId::STR_RATE_BOOK});
+  }
   if (BookActions::canSendNearby(book.path)) {
     items.push_back({FileBrowserAction::SendNearby, StrId::STR_SEND_NEARBY_BOOK});
   }

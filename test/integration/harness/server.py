@@ -52,6 +52,8 @@ FRESH_BOOK = {
     "sync_unopened_no_remote": 53,
     "library_sync_open_book": 54,
     "library_sync_page_book": 55,
+    "states_read_book": 56,
+    "states_pushed_book": 57,
 }
 
 

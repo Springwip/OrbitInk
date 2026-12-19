@@ -45,6 +45,7 @@
 #include "AnnotationsR3.h"
 #include "BookFontSystem.h"
 #include "BookOrbitAnnotationStore.h"
+#include "BookOrbitBookStates.h"
 #include "BookOrbitBookmarkStore.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitStatsQueue.h"
@@ -6826,6 +6827,7 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
   if (!stats.save(epub->getCachePath())) return;
   pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(epub->getPath(), isCompleted);
+  BookOrbitBookStates::onFinishedChanged(epub->getPath());
   if (statsTrackingActive) {
     if (isCompleted) {
       globalStats.completedBooks++;

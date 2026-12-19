@@ -17,6 +17,9 @@
  *   still holds what that sync left there (BookOrbitLibraryRules). Any other case needs the
  *   book open and is left to its own sync.
  *
+ * - the status (reading, finished, abandoned) and rating of the BookOrbit books, both ways
+ *   (BookOrbitStatusSync).
+ *
  * Both halves are bounded (BookOrbitLibraryRules::MAX_*): the rest waits for the next pass.
  * Runs from the BookOrbit syncs that need no open book: the sleep sync, after the open
  * book's own sync, and the BookOrbit page's Sync. prepare() runs before Wi-Fi (it loads each
@@ -41,6 +44,7 @@ struct Summary {
   size_t statsEvents = 0;    // reading-session events the server accepted
   size_t positionsSent = 0;  // positions sent and confirmed
   size_t positionsLeft = 0;  // positions left to the book's own sync (the server moved)
+  size_t statesChanged = 0;  // books whose status or rating was settled one way or the other
   bool failed = false;       // the server could not be reached or refused this reader
 };
 

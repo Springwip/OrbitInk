@@ -988,6 +988,141 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::matchCheck(const std::string& de
   return OK;
 }
 
+namespace {
+// One JSON request whose reply stays small (book states in batches, a status, a rating).
+int sendJson(const char* method, const std::string& url, const JsonBody& body, std::string& response) {
+#ifdef SIMULATOR
+  trace::Span traceNetwork(trace::Phase::Network);
+  HTTPClient http;
+  std::unique_ptr<WiFiClientSecure> secureClient;
+  WiFiClient plainClient;
+  if (isHttpsUrl(url)) {
+    secureClient.reset(new WiFiClientSecure);
+    secureClient->setInsecure();
+    http.begin(*secureClient, url.c_str());
+  } else {
+    http.begin(plainClient, url.c_str());
+  }
+  addAuthHeaders(http);
+  http.addHeader("Content-Type", "application/json");
+  const int httpCode = strcmp(method, "PUT") == 0 ? http.PUT(body.c_str()) : http.POST(body.c_str());
+  response = httpCode > 0 ? http.getString().c_str() : "";
+  http.end();
+  return httpCode;
+#else
+  return sendBookOrbitRequest(method, url, &body, response);
+#endif
+}
+
+BookOrbitSyncClient::Error resultOf(const int httpCode) {
+  BookOrbitSyncClient::lastHttpCode = httpCode > 0 ? httpCode : 0;
+  BookOrbitSyncClient::lastTransportError = httpCode < 0 ? httpCode : 0;
+  if (httpCode < 0) return transportFailure();
+  if (httpCode >= 200 && httpCode < 300) return BookOrbitSyncClient::OK;
+  if (httpCode == 401) return BookOrbitSyncClient::AUTH_FAILED;
+  if (httpCode == 404) return BookOrbitSyncClient::NOT_FOUND;
+  return BookOrbitSyncClient::SERVER_ERROR;
+}
+
+BookOrbitSyncClient::Error checkRequestable() {
+  BookOrbitSyncClient::lastHttpCode = 0;
+  BookOrbitSyncClient::lastTransportError = 0;
+  if (!BOOKORBIT_STORE.hasCredentials()) return BookOrbitSyncClient::NO_CREDENTIALS;
+  const uint32_t freeHeap = ESP.getFreeHeap();
+  const uint32_t heapFloor = requiredHeapFloor();
+  if (freeHeap < heapFloor) {
+    LOG_ERR("BookOrbit", "Insufficient heap for sync request: %u bytes free (need %u)", freeHeap, heapFloor);
+    return BookOrbitSyncClient::LOW_MEMORY;
+  }
+  return BookOrbitSyncClient::OK;
+}
+}  // namespace
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::fetchBookStates(const std::string& deviceModel,
+                                                                const char* const* hashes, const size_t count,
+                                                                void (*visit)(const BookState& state, void* context),
+                                                                void* context) {
+  if (hashes == nullptr || count == 0 || count > BOOK_STATES_MAX) return JSON_ERROR;
+  const Error ready = checkRequestable();
+  if (ready != OK) return ready;
+
+  JsonBody body;
+  {
+    JsonDocument doc;
+    doc["deviceId"] = deviceId();
+    doc["deviceModel"] = deviceModel;
+    doc["pluginVersion"] = bookOrbitPluginVersion();
+    JsonArray books = doc["books"].to<JsonArray>();
+    for (size_t i = 0; i < count; i++) books.add<JsonObject>()["hash"] = hashes[i];
+    if (!body.build(doc)) return LOW_MEMORY;
+  }
+  std::string response;
+  const Error result = resultOf(sendJson("POST", BOOKORBIT_STORE.getBaseUrl() + "/plugin/book-states", body, response));
+  body.release();
+  LOG_DBG("BookOrbit", "Book states response: %d (%u hashes)", lastHttpCode, static_cast<unsigned>(count));
+  if (result != OK) return result;
+
+  JsonDocument filter;
+  bookOrbitSetFilter(filter, R"({"results":[{"hash":true,"status":true,"statusSet":true,"statusUpdatedAt":true,)"
+                             R"("rating":true,"ratingSet":true,"ratingUpdatedAt":true}]})");
+  JsonDocument doc;
+  if (deserializeJson(doc, response, DeserializationOption::Filter(filter)) != DeserializationError::Ok) {
+    LOG_ERR("BookOrbit", "Failed to parse book states response");
+    return JSON_ERROR;
+  }
+  for (JsonObjectConst entry : doc["results"].as<JsonArrayConst>()) {
+    BookState state{};
+    state.hash = entry["hash"] | "";
+    const bool statusSet = entry["statusSet"] | false;
+    state.status = statusSet ? (entry["status"] | "") : "";
+    state.statusUpdatedAt = entry["statusUpdatedAt"] | "";
+    const bool ratingSet = entry["ratingSet"] | false;
+    const int rating = ratingSet ? (entry["rating"] | 0) : 0;
+    state.rating = rating >= 1 && rating <= 5 ? static_cast<uint8_t>(rating) : 0;
+    state.ratingUpdatedAt = entry["ratingUpdatedAt"] | "";
+    if (state.hash[0] != '\0' && visit != nullptr) visit(state, context);
+  }
+  return OK;
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::setReadStatus(const int64_t bookId, const char* status) {
+  const Error ready = checkRequestable();
+  if (ready != OK) return ready;
+  JsonBody body;
+  {
+    JsonDocument doc;
+    doc["status"] = status;
+    if (!body.build(doc)) return LOW_MEMORY;
+  }
+  std::string response;
+  const Error result = resultOf(
+      sendJson("PUT", BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) + "/read-status",
+               body, response));
+  LOG_DBG("BookOrbit", "Read status response: %d", lastHttpCode);
+  return result;
+}
+
+BookOrbitSyncClient::Error BookOrbitSyncClient::setRating(const int64_t bookId, const uint8_t rating) {
+  const Error ready = checkRequestable();
+  if (ready != OK) return ready;
+  JsonBody body;
+  {
+    JsonDocument doc;
+    if (rating >= 1 && rating <= 5) {
+      doc["rating"] = rating;
+    } else {
+      doc["rating"] = nullptr;
+    }
+    if (!body.build(doc)) return LOW_MEMORY;
+  }
+  std::string response;
+  const Error result = resultOf(
+      sendJson("PUT", BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) + "/rating",
+               body, response));
+  LOG_DBG("BookOrbit", "Rating response: %d", lastHttpCode);
+  return result;
+}
+
 BookOrbitSyncClient::Error BookOrbitSyncClient::completeSweep(const std::string& deviceModel,
                                                               const uint32_t booksMatched,
                                                               const uint32_t pageStatsUploaded,

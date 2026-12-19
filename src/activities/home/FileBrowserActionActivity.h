@@ -46,6 +46,9 @@ enum class FileBrowserAction : int {
   CancelSelection = 71,
   // Book sheet "More": start the book again from the beginning.
   ResetReading = 72,
+  // A BookOrbit book's abandoned mark and rating, synced with BookOrbit.
+  ToggleAbandoned = 73,
+  RateBook = 74,
 };
 
 class FileBrowserActionActivity final : public Activity {

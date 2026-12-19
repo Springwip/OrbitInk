@@ -978,6 +978,8 @@ void FileBrowserActivity::showDirectoryActionMenu(const std::string& entry, bool
                              case FileBrowserAction::DeleteStats:
                              case FileBrowserAction::ToggleCompleted:
                              case FileBrowserAction::ResetReading:
+                             case FileBrowserAction::ToggleAbandoned:
+                             case FileBrowserAction::RateBook:
                              case FileBrowserAction::RemoveFromRecents:
                              case FileBrowserAction::PinFavorite:
                              case FileBrowserAction::UnpinFavorite:

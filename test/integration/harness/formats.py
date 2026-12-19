@@ -349,3 +349,41 @@ def listings_by_key(caches: list[dict], first: int, last: int) -> dict[tuple[str
     """The cached book listings by a slice of their cache key, which reads
     books|page|sort|readStatus|order|shelf|..."""
     return {tuple(c["key"].split("|")[first:last]): c for c in caches if c.get("key", "").startswith("books|")}
+
+
+# --- BookOrbit book states (/.orbitink/bookorbit_states.bin, docs/file-formats.md) -----
+
+STATES_RECORD = struct.Struct("<qI16sBBBBqq")  # BookOrbitBookStates record, 48 bytes
+STATES_FLAG_AGREED = 1
+STATES_FLAG_ABANDONED = 2
+
+
+def write_book_states(path: Path, server_url: str, records: list[dict]) -> None:
+    """Writes BOS1 records: dicts with book_id, hash (hex), size, agreed (None or
+    (status, rating)), abandoned, rating, status_at, rating_at."""
+    out = bytearray(b"BOS1") + struct.pack("<II", zlib.crc32(server_url.encode()), len(records))
+    for r in records:
+        agreed = r.get("agreed")
+        flags = (STATES_FLAG_AGREED if agreed else 0) | (STATES_FLAG_ABANDONED if r.get("abandoned") else 0)
+        out += STATES_RECORD.pack(r["book_id"], r.get("size", 0), bytes.fromhex(r.get("hash", "00" * 16)), flags,
+                                  agreed[0] if agreed else 0, agreed[1] if agreed else 0, r.get("rating", 0),
+                                  r.get("status_at", 0), r.get("rating_at", 0))
+    path.write_bytes(bytes(out))
+
+
+def read_book_states(path: Path, server_url: str) -> dict[int, dict]:
+    """Parses a BOS1 file into records by book id."""
+    data = path.read_bytes()
+    assert data[:4] == b"BOS1", f"book states file is not BOS1: {data[:4]!r}"
+    crc, count = struct.unpack_from("<II", data, 4)
+    assert crc == zlib.crc32(server_url.encode()), "book states recorded for another server URL"
+    records = {}
+    for i in range(count):
+        book_id, size, digest, flags, status, agreed_rating, rating, status_at, rating_at = \
+            STATES_RECORD.unpack_from(data, 12 + i * STATES_RECORD.size)
+        records[book_id] = {
+            "size": size, "hash": digest.hex(), "abandoned": bool(flags & STATES_FLAG_ABANDONED),
+            "agreed": (status, agreed_rating) if flags & STATES_FLAG_AGREED else None,
+            "rating": rating, "status_at": status_at, "rating_at": rating_at,
+        }
+    return records

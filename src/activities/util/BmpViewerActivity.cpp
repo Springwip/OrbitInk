@@ -434,6 +434,8 @@ void BmpViewerActivity::showContextMenu() {
                              case FileBrowserAction::ClearSleepFolder:
                              case FileBrowserAction::ToggleCompleted:
                              case FileBrowserAction::ResetReading:
+                             case FileBrowserAction::ToggleAbandoned:
+                             case FileBrowserAction::RateBook:
                              case FileBrowserAction::RemoveFromRecents:
                              case FileBrowserAction::DeleteStats:
                              case FileBrowserAction::ViewBookmarks:

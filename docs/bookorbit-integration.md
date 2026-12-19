@@ -179,6 +179,35 @@ on the next pass. A book counts only if it came from the catalog or was synced o
 before. Highlights and bookmarks still travel with each book's own sync, because placing them
 needs the book open.
 
+### Finished, abandoned and rating
+
+The same two syncs also settle the status and the rating of the BookOrbit books on the
+reader, in both directions:
+
+- A book marked **read** in BookOrbit (on the web, or by finishing it in KOReader) is marked
+  finished here, as **Mark as Finished** would, dated from BookOrbit's change. It is not moved
+  to `/Read`. **Abandoned** (or on hold) in BookOrbit marks it abandoned here, and **reading**
+  again (a reread started elsewhere) removes the finished mark, without taking the book out of
+  the count of finished books.
+- A book finished here, abandoned here (book details, **…**, **Mark as Abandoned**), or read
+  again with **Reset reading**, is marked read, abandoned or reading in BookOrbit.
+- A rating set here (book details, **…**, **Rate**, 1 to 5) goes to BookOrbit, and a rating
+  given in BookOrbit shows here, next to the sync time on the book's details.
+
+Each side is compared with what both held at the last sync of the book. The side that changed
+since wins. When both changed, the more recent change wins, to the second: BookOrbit sends the
+time of its change, and the reader records the time of its own. A change made before this
+reader kept those times gives way to BookOrbit's. On the first sync of a book, BookOrbit's
+"reading", which it sets by itself as soon as a book is opened anywhere, never overrides a
+book finished or abandoned here.
+
+This covers the books BookOrbit knows: catalog downloads and the BookOrbit books that the
+device scan recognised, up to 256. Each pass asks BookOrbit about 40 books per request, and
+hashes at most 48 books it has not hashed before (a dozen small reads each); the rest follow on
+the next pass. Changes made while offline wait for the next sync. The Library's status filter
+still sorts an abandoned book by its progress, and the file browser's menu has no abandoned
+mark or rating: they are on the book's details.
+
 ## Syncing highlights and bookmarks
 
 Every BookOrbit sync of a book also exchanges its highlights and bookmarks with the

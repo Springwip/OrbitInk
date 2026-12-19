@@ -14,6 +14,7 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookOrbitBookStates.h"
 #include "BookOrbitDownloadIndex.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -229,6 +230,18 @@ void BookSheetActivity::load() {
   book.cachePath = cachePath;
   percent = RecentBookProgress::loadCachedEpubPercent(book);
   loadSyncLine();
+  // The abandoned mark and the rating shared with BookOrbit, on the same line.
+  BookOrbitBookStates::Record record;
+  if (BookOrbitBookStates::find(path, record)) {
+    char state[32] = {};
+    const uint8_t rating = record.rating;
+    const bool abandoned = record.abandoned && !BookReadingStats::peekCompleted(cachePath);
+    if (rating > 0) snprintf(state, sizeof(state), tr(STR_RATING_FORMAT), static_cast<int>(rating));
+    for (const char* part : {abandoned ? tr(STR_BOOK_ABANDONED) : "", static_cast<const char*>(state)}) {
+      if (part[0] == '\0') continue;
+      syncLine = syncLine.empty() ? std::string(part) : syncLine + " · " + part;
+    }
+  }
 
   // Finished decides "Read again" whether or not statistics are shown.
   const BookReadingStats stats = BookReadingStats::load(cachePath);

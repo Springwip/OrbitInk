@@ -99,6 +99,11 @@ void BookOrbitHomeRefreshActivity::addLibrarySummary(const BookOrbitLibrarySync:
     snprintf(line, sizeof(line), tr(STR_BOOKORBIT_LIBRARY_LEFT_FORMAT), static_cast<int>(summary.positionsLeft));
     summaryLines[2] = summaryLines[2].empty() ? std::string(line) : summaryLines[2] + " · " + line;
   }
+  if (summary.statesChanged > 0) {
+    snprintf(line, sizeof(line), tr(STR_BOOKORBIT_STATES_FORMAT), static_cast<int>(summary.statesChanged));
+    std::string& target = summaryLines[1].empty() ? summaryLines[1] : summaryLines[2];
+    target = target.empty() ? std::string(line) : target + " · " + line;
+  }
 }
 
 void BookOrbitHomeRefreshActivity::setScanSummary(const BookOrbitDeviceScan::Summary& summary) {

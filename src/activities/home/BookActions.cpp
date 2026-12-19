@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdio>
 
+#include "BookOrbitBookStates.h"
 #include "BookmarkStore.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -312,6 +313,7 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
   }
   SyncPending::mark(fullPath, SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(fullPath, completed);
+  BookOrbitBookStates::onFinishedChanged(fullPath);
   if (trackStats) {
     GlobalReadingStats globalStats = GlobalReadingStats::load();
     if (completed) {
@@ -391,12 +393,45 @@ bool startNewRead(const Epub& epub, const std::string& stateDir) {
   // The finished count keeps the finished read; the new one counts once it is finished too.
   SyncPending::mark(epub.getPath(), SyncPending::STATS_BIT);
   BookSyncFile::onFinishedChanged(epub.getPath(), false);
+  // BookOrbit learns of the new read at the next sync (back to "reading"), not the other way.
+  BookOrbitBookStates::onFinishedChanged(epub.getPath());
   LOG_INF("BookActions", "New read %d of %s", history.currentReadNumber(), epub.getPath().c_str());
   return true;
 }
 
 int currentReadNumber(const std::string& fullPath) {
   return ReadHistoryFile::read(BookContentId::bookStateDirName(fullPath)).currentReadNumber();
+}
+
+bool applyCompletedFromBookOrbit(const std::string& fullPath, const bool completed, const int64_t finishedAt) {
+  if (!FsHelpers::hasEpubExtension(fullPath) || !Storage.exists(fullPath.c_str())) return false;
+  Epub epub(fullPath, ORBITINK_DATA_DIR);
+  epub.setupCacheDir();
+  const std::string cachePath = epub.getCachePath();
+  BookReadingStats stats = BookReadingStats::load(cachePath);
+  if (stats.isCompleted == completed) return true;
+  stats.isCompleted = completed;
+  const bool trackStats = BookStatsTracking::isEnabled(cachePath);
+  if (completed && trackStats && !stats.finishedDateManual) {
+    ReadingStatsDateTime when;
+    const bool dated = finishedAt > 0 ? readingStatsDateTimeFromUtc(static_cast<time_t>(finishedAt), when)
+                                      : getCurrentLocalReadingStatsDateTime(when);
+    if (dated) stats.finishedDate = when.date;
+  }
+  if (!stats.save(cachePath)) {
+    LOG_ERR("BookActions", "Could not save BookOrbit's finished mark for: %s", fullPath.c_str());
+    return false;
+  }
+  SyncPending::mark(fullPath, SyncPending::STATS_BIT);
+  BookSyncFile::onFinishedChanged(fullPath, completed);
+  if (completed && trackStats) {
+    GlobalReadingStats globalStats = GlobalReadingStats::load();
+    globalStats.completedBooks++;
+    globalStats.save();
+  }
+  if (completed && SETTINGS.removeReadBooksFromRecents) RECENT_BOOKS.removeByPath(fullPath);
+  LOG_INF("BookActions", "BookOrbit marks %s %s", fullPath.c_str(), completed ? "finished" : "unfinished");
+  return true;
 }
 
 bool hasReadingToReset(const std::string& fullPath) {

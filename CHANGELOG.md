@@ -22,6 +22,11 @@ Work in progress on `develop`.
   now reach BookOrbit without opening that book. A position is sent only when BookOrbit still
   holds what this reader left there, then read back; a book read elsewhere in the meantime is
   left to its own sync. Each pass is bounded (64 books' sessions, 8 positions).
+- **Finished, abandoned and rating, shared with BookOrbit** (sleep sync, and Sync on the
+  BookOrbit page): a book marked read in BookOrbit is now marked finished on the reader, and a
+  book finished, abandoned or read again here is marked so in BookOrbit. Books can be marked
+  abandoned and rated from 1 to 5 in their details ("…"); the rating goes both ways too. When
+  both sides changed since the last sync, the more recent change wins.
 - **Reset reading** (book details, "…"; also in the file browser): starts a book again from
   the beginning. It forgets the saved position, the percentage shown and the book's place in
   recents; an unfinished book keeps its reading time and sessions. The next BookOrbit sync of the
