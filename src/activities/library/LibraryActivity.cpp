@@ -2143,14 +2143,15 @@ void drawSquareAction(const GfxRenderer& renderer, const Rect& box, const freein
     renderer.fillRoundedRect(box.x, box.y, box.width, box.height, kButtonRadius, Color::Black);
     if (focused) renderer.drawRoundedRect(box.x + 4, box.y + 4, box.width - 8, box.height - 8, 2, 3, false);
   } else {
-    renderer.drawRoundedRect(box.x, box.y, box.width, box.height, focused ? 2 * kFrame : kFrame, kButtonRadius, true);
+    renderer.drawRoundedRect(box.x, box.y, box.width, box.height, kFrame, kButtonRadius, true);
+    if (focused) OrbitInkUi::drawFocus(renderer, box);
   }
   drawLucideIcon(renderer, icon, box.x + (box.width - icon.w) / 2, box.y + (box.height - icon.h) / 2, !active);
 }
 
-// A header icon without a frame (R3 header-action); focus draws the frame.
+// A header icon without a frame (R3 header-action); focus is the grey band of every list.
 void drawHeaderAction(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon, const bool focused) {
-  if (focused) renderer.drawRoundedRect(box.x, box.y, box.width, box.height, 2, OrbitInkTokens::kButtonRadius, true);
+  if (focused) OrbitInkUi::drawFocus(renderer, box);
   drawLucideIcon(renderer, icon, box.x + (box.width - icon.w) / 2, box.y + (box.height - icon.h) / 2);
 }
 
@@ -2271,7 +2272,8 @@ void LibraryActivity::buildR3Screen(UiApp::ScreenType& screen) {
     const Rect viewBox{r3(464) + shift, top, r3Span(464, 64), height};
     const int baseline = top + (r3(227) - r3(194));
     const auto button = [&](const Rect& box, const char* text, const bool focused) {
-      renderer.drawRoundedRect(box.x, box.y, box.width, box.height, focused ? 2 * kFrame : kFrame, kButtonRadius, true);
+      renderer.drawRoundedRect(box.x, box.y, box.width, box.height, kFrame, kButtonRadius, true);
+      if (focused) OrbitInkUi::drawFocus(renderer, box);
       if (text)
         OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{box.x + r3(8), box.y, box.width - 2 * r3(8), box.height},
                              baseline, text, OrbitInkUi::Align::Center, EpdFontFamily::BOLD);
@@ -2476,6 +2478,12 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     const bool stack = isStack(row);
     const int coverX = tile.x + (tile.width - coverWidth) / 2;
     const int step = r3(kGridStackStepRef);
+    // Focus: the grey band under the cover and its text, drawn first so the cover keeps
+    // its own pixels. It stops short of the next row's series stack, which rises
+    // 2 steps above that row.
+    if (row == selectedRow) {
+      OrbitInkUi::drawFocus(renderer, Rect{tile.x, tile.y, tile.width, tile.height - 2 * step});
+    }
     for (int i = 2; stack && i >= 1; --i) {
       const Rect back{coverX + i * step, tile.y - i * step, coverWidth, coverHeight};
       renderer.fillRect(back.x, back.y, back.width, back.height, false);
@@ -2537,7 +2545,6 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
                            Rect{percentX, tile.y + percentBaseline - r3(17), tile.x + tile.width - percentX, r3(24)},
                            tile.y + percentBaseline, percent.c_str(), OrbitInkUi::Align::Start);
     }
-    if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
     screen.frame().hit(toUi(tile), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
 #ifdef SIMULATOR
     simRowRects.add(row, toUi(tile));
@@ -2607,6 +2614,11 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
     const bool actionFocused = seriesOpen && row == selectedRow;
     OrbitInkUi::drawBookRow(renderer, rowTop, title, subtitle, permille, percent.c_str(), action, actionFocused);
     const auto rects = OrbitInkUi::bookRowRects(renderer, rowTop);
+    const Rect hit =
+        seriesOpen ? rects.detail : Rect{kMargin, rowTop, renderer.getScreenWidth() - 2 * kMargin, kBookRow};
+    // Focus: the grey band of every list, before the cover so the cover keeps its pixels.
+    if (row == selectedRow && !seriesOpen)
+      OrbitInkUi::drawFocus(renderer, Rect{hit.x, hit.y, hit.width, hit.height - 1});
     if (action) {
       screen.frame().hit(toUi(rects.action), finished ? ACTION_ROW : ACTION_RESUME, static_cast<int16_t>(row),
                          fui::InputTouch);
@@ -2617,10 +2629,6 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
       drawLucideIcon(renderer, mark, rects.cover.x + (rects.cover.width - mark.w) / 2,
                      rects.cover.y + (rects.cover.height - mark.h) / 2);
     }
-    const Rect hit =
-        seriesOpen ? rects.detail : Rect{kMargin, rowTop, renderer.getScreenWidth() - 2 * kMargin, kBookRow};
-    if (row == selectedRow && !seriesOpen)
-      renderer.drawRoundedRect(hit.x, hit.y, hit.width, hit.height - 1, 3, kCardRadius, true);
     screen.frame().hit(toUi(hit), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);
 #ifdef SIMULATOR
     simRowRects.add(row, toUi(hit));
