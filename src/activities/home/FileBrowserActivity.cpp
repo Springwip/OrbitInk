@@ -529,8 +529,14 @@ bool FileBrowserActivity::entrySelectable(const std::string& entry) const {
   return !entry.empty() && !filebatch::isUntouchable(normalizeDirectoryPath(buildFullPath(basepath, entry)));
 }
 
+bool FileBrowserActivity::folderAllowsSelection() const {
+  // Hidden and system folders (.orbitink holds settings, credentials, sync data and caches)
+  // refuse every batch: nothing in them could be ticked, so selection is not offered there.
+  return basepath == "/" || !filebatch::isUntouchable(normalizeDirectoryPath(basepath));
+}
+
 void FileBrowserActivity::enterSelection(const std::string& firstEntry) {
-  if (mode != Mode::Books) return;
+  if (mode != Mode::Books || !folderAllowsSelection()) return;
   {
     RenderLock lock(*this);
     swipeDelete.close();
@@ -1885,6 +1891,7 @@ void FileBrowserActivity::listScreen(UiApp::ScreenType& screen, void* user) {
 void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
 #ifdef SIMULATOR
   simRowRects.clear();
+  selectIconRect = {};
 #endif
   const auto& metrics = UITheme::getInstance().getMetrics();
   // Content below the GUI.drawHeader band, above the button hints or the navigation bar.
@@ -1936,8 +1943,10 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
     headerIcon(
         0, ACTION_SETTINGS, 0,
         orbitInk ? fui::bitmapFromIcon(ORBITINK_ICON(controls)) : fui::bitmapFromIcon(icon_sliders_horizontal_24));
-    headerIcon(1, ACTION_BATCH, BATCH_START,
-               orbitInk ? fui::bitmapFromIcon(ORBITINK_ICON(check)) : fui::bitmapFromIcon(icon_book_check_24));
+    if (folderAllowsSelection()) {
+      headerIcon(1, ACTION_BATCH, BATCH_START,
+                 orbitInk ? fui::bitmapFromIcon(ORBITINK_ICON(check)) : fui::bitmapFromIcon(icon_book_check_24));
+    }
   }
   screen.spacer(static_cast<int16_t>(metrics.verticalSpacing));
 
@@ -1994,11 +2003,20 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
   // deepest directory stays visible.
   {
     const int pathLineHeight = renderer.getLineHeight(SMALL_FONT_ID);
-    const fui::Rect band = screen.takeBottom(static_cast<int16_t>(pathLineHeight + metrics.verticalSpacing));
+    // In a protected folder a line above the path says why there is no Select icon.
+    const bool protectedNote = mode == Mode::Books && !folderAllowsSelection();
+    const int noteHeight = protectedNote ? pathLineHeight : 0;
+    const fui::Rect band =
+        screen.takeBottom(static_cast<int16_t>(noteHeight + pathLineHeight + metrics.verticalSpacing));
     screen.target().fill(fui::Rect{band.x, band.y, band.width, 3}, fui::Paint::solid(fui::Color::Black));
-    const int pathY =
-        band.y + metrics.verticalSpacing / 2 + (band.height - metrics.verticalSpacing / 2 - pathLineHeight) / 2;
     const int pathMaxWidth = band.width - metrics.contentSidePadding * 2;
+    const int firstLineY = band.y + metrics.verticalSpacing / 2 +
+                           (band.height - metrics.verticalSpacing / 2 - pathLineHeight - noteHeight) / 2;
+    if (protectedNote) {
+      const std::string note = renderer.truncatedText(SMALL_FONT_ID, tr(STR_FILES_PROTECTED_FOLDER), pathMaxWidth);
+      renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, firstLineY, note.c_str());
+    }
+    const int pathY = firstLineY + noteHeight;
     const char* pathStr = basepath.c_str();
     const char* pathDisplay = pathStr;
     char leftTruncBuf[256];

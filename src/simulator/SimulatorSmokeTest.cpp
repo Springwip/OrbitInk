@@ -9485,11 +9485,22 @@ class SimulatorSmokeTest {
           fail("File selection: Delete left items behind");
         if (browser->simulatorSelecting()) fail("File selection: still selecting after Delete");
         if (!Storage.exists("/select-src/.hidden.txt")) fail("File selection: the hidden file was deleted");
+        browser->simulatorOpenFolder(ORBITINK_DATA_DIR);
+        queueStep("File selection protected folder", SmokeStep::Start, 4);
+        break;
+      }
+      case 12: {
+        // Nothing in a hidden or system folder can join a batch: no Select icon there.
+        auto* browser = fileSelectionBrowser("protected folder");
+        if (browser->simulatorFolderPath() != ORBITINK_DATA_DIR) fail("File selection: protected folder not opened");
+        if (browser->simulatorSelectIconRect().width > 0)
+          fail("File selection: the Select icon is offered in %s", ORBITINK_DATA_DIR);
         SETTINGS.showHiddenFiles = 0;
         LOG_INF("SMOKE",
                 "Simulator smoke test passed: file selection (header Select, rows ticked and unticked by touch, All, "
                 "Move into a picked folder with "
-                "the book's reading data, hidden file untouched, Delete cancelled then confirmed)");
+                "the book's reading data, hidden file untouched, Delete cancelled then confirmed, no Select icon in "
+                "the data folder)");
         std::_Exit(0);
       }
     }

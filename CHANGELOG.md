@@ -134,6 +134,9 @@ Work in progress on `develop`.
   card now shows its play button, as tapping it already opened the copy on the card; only a
   book off the card shows the download button. Each row also shows the author in small type
   between the title and the progress.
+- **Browse Files** no longer offers Select inside hidden and system folders such as
+  `.orbitink`, where nothing can be ticked (settings, credentials, sync data and caches are
+  protected from batch moves and deletes). A line above the path says why.
 - Reading sessions waiting for BookOrbit are no longer lost when the card fails a read: a
   queue the card cannot read is kept for the next sync instead of being deleted, and an
   upload stops before clearing the queue if any batch comes back incomplete. Trimming a full

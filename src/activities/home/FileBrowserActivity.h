@@ -83,6 +83,7 @@ class FileBrowserActivity final : public Activity {
   std::vector<std::string> selectedEntries;
   bool isEntrySelected(const std::string& entry) const;
   bool entrySelectable(const std::string& entry) const;
+  bool folderAllowsSelection() const;
   void enterSelection(const std::string& firstEntry);
   void leaveSelection();
   void toggleEntrySelection(size_t row);
