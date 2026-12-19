@@ -78,6 +78,7 @@ void InProgressActivity::load() {
   entries.reserve(recent.size() + BookOrbitHomeSnapshot::CONTINUE_COUNT);
   for (const RecentBook& book : recent) {
     if (RecentBooksStore::isMissing(book)) continue;
+    if (fromReader && book.path == openBook) continue;
     if (BookActions::isBookCompletedForList(book.path)) continue;
     Entry entry;
     entry.path = book.path;
@@ -200,7 +201,12 @@ void InProgressActivity::loop() {
         if (x < cell.x || x >= cell.x + cell.width) continue;
         switch (static_cast<OrbitNavBar::Destination>(i)) {
           case OrbitNavBar::Destination::Home:
-            finish();
+            // Over the reader, Home closes the book as Exit book does.
+            if (fromReader) {
+              activityManager.goHome();
+            } else {
+              finish();
+            }
             return;
           case OrbitNavBar::Destination::Library:
             activityManager.goToLibraryTab();

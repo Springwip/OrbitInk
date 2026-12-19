@@ -19,6 +19,10 @@ class InProgressActivity final : public Activity {
  public:
   InProgressActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("InProgress", renderer, mappedInput) {}
+  // "Switch book" from the reading menu: the open book is left out, and Back returns to it
+  // (RFC-0001: Cancel returns to the page).
+  InProgressActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string openBook)
+      : Activity("InProgress", renderer, mappedInput), openBook(std::move(openBook)), fromReader(true) {}
 
   void onEnter() override;
   void loop() override;
@@ -52,4 +56,6 @@ class InProgressActivity final : public Activity {
   uint32_t cacheTime = 0;
   bool hasAccount = false;
   ButtonNavigator buttonNavigator;
+  std::string openBook;  // the reader's book, left out of the list
+  bool fromReader = false;
 };

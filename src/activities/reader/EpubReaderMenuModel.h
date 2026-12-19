@@ -38,6 +38,7 @@ enum class EpubReaderMenuAction : uint8_t {
   RESET_BOOK_READER_SETTINGS,
   REFRESH_SCREEN,    // R3 reading panel: a clean refresh of the page
   OPEN_LIGHT_PANEL,  // R3 reading panel: the frontlight panel over the page
+  SWITCH_BOOK,       // reading menu: In progress over the reader, to open another book
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };

@@ -259,14 +259,33 @@ class EpubReaderDrawerActivity final : public Activity {
   // drawer opens on a bar over the page's top (back, chapter, more) and a panel at its foot:
   // the position, then six actions. Text leads to the font tab and More to every other tab,
   // whose Back returns to the panel.
-  enum class R3Action : uint8_t { Chapters, Text, Bookmark, Dictionary, Notes, Quit, More, Close, Count };
+  enum class R3Action : uint8_t {
+    Chapters,
+    Text,
+    Bookmarks,
+    Annotations,
+    Dictionary,
+    GoTo,
+    SwitchBook,
+    Quit,
+    Sync,
+    Light,
+    More,
+    Close,
+    Count
+  };
   // Button focus order: back, the six actions, then more.
-  static constexpr R3Action kR3Order[] = {R3Action::Close,      R3Action::Chapters, R3Action::Text, R3Action::Bookmark,
-                                          R3Action::Dictionary, R3Action::Notes,    R3Action::Quit, R3Action::More};
+  // Physical buttons walk the sheet as it reads: the top icons, the grid, then the two
+  // full-width actions.
+  static constexpr R3Action kR3Order[] = {R3Action::Sync,      R3Action::Light,       R3Action::More,
+                                          R3Action::Close,     R3Action::Chapters,    R3Action::Text,
+                                          R3Action::Bookmarks, R3Action::Annotations, R3Action::Dictionary,
+                                          R3Action::GoTo,      R3Action::SwitchBook,  R3Action::Quit};
   static constexpr int kR3OrderCount = static_cast<int>(sizeof(kR3Order) / sizeof(kR3Order[0]));
   static constexpr bool r3Mode = true;
   bool r3PanelShown = false;
-  int8_t r3Focus = -1;  // -1: no button focus yet
+  int8_t r3Focus = -1;           // -1: no button focus yet
+  bool r3PaneFromPanel = false;  // a pane opened from the reading panel returns to it
   void buildR3Panel(UiApp::ScreenType& screen);
   bool r3ActionAvailable(R3Action action) const;
   void activateR3(R3Action action);

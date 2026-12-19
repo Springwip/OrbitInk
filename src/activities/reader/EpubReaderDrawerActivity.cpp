@@ -1643,6 +1643,12 @@ void EpubReaderDrawerActivity::openPane(const ReaderDrawerPane pane) {
 void EpubReaderDrawerActivity::closePane() {
   buttonSliderState.editing = false;
   percentKeypadActive = false;
+  if (r3PaneFromPanel && state.pane != ReaderDrawerPane::Root) {
+    // "Go to…" opened from the reading panel: Back returns there.
+    r3PaneFromPanel = false;
+    showR3Panel(true);
+    return;
+  }
   if (state.pane == ReaderDrawerPane::Root) {
     // R3: Back from a tab returns to the reading panel, Back there closes the drawer.
     if (r3Enabled() && !r3PanelShown) {

@@ -89,6 +89,7 @@
 #include "SessionSummary.h"
 #include "SilentRestart.h"
 #include "WordRef.h"
+#include "activities/home/InProgressActivity.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/settings/HyphenationManagerActivity.h"
@@ -4824,6 +4825,28 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
       activityManager.openFrontlightPanelOver(*this);
       return;
+    case EpubReaderMenuAction::SWITCH_BOOK: {
+      // In progress over the page. The position is saved first; the session ends once, in
+      // onExit(), when another book replaces this reader. Back returns to the same page.
+      {
+        RenderLock lock(*this);
+        if (section) section->releaseBuildFile();
+        if (!saveReadingProgress()) LOG_ERR("READER", "Failed to save progress before switching books");
+      }
+      auto picker =
+          makeUniqueNoThrow<InProgressActivity>(renderer, mappedInput, epub ? epub->getPath() : std::string{});
+      if (!picker) {
+        LOG_ERR("READER", "Cannot allocate In progress");
+        requestUpdate();
+        return;
+      }
+      pauseReadingPaceTimer("switch_book");
+      startActivityForResult(std::move(picker), [this](const ActivityResult&) {
+        resumeReadingPaceTimer("switch_book_return");
+        requestUpdate();
+      });
+      return;
+    }
     case EpubReaderMenuAction::DELETE_STATS: {
       if (!statsTrackingActive) break;
       pauseReadingPaceTimer("delete_stats_confirm");

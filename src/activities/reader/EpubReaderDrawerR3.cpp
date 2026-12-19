@@ -8,7 +8,9 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookOrbitCredentialStore.h"
 #include "EpubReaderDrawerActivity.h"
+#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "ReaderFontLoading.h"
 #include "ReaderFontSizeStep.h"
@@ -19,20 +21,26 @@
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UiAppHelpers.h"
+#include "components/icons/orbitInkIcons.h"
 #include "fontIds.h"
 
 namespace fui = freeink::ui;
 using namespace OrbitInkTokens;
 
 namespace {
-constexpr int kActionCount = 6;
-// A4 reference px; the Metalio keeps the panel the same scaled height above its bottom.
-// The bar over the page: the status band, then back, chapter and more from 46 to 100.
-// The panel from 520: the position row (64), then two rows of three actions (92 each).
-constexpr int kPanelRef = 520;
+// beta4.json `reader-menu`, A4 reference px, anchored to the screen's foot: the sheet from
+// 330 (its rule), the book title and "chapter · percent" at the left with sync, light, more
+// and close at the right, two columns of three secondary actions (246 x 58, every 66), then
+// Switch book (primary, 504 x 64) and Exit book (text button). The page stays visible above.
+constexpr int kPanelRef = 330;
+constexpr int kTopIconX[] = {300, 354, 408, 462};  // hit boxes 54 x 64 from y 337, icons +14/+13
+constexpr int kGridTop = 425;
+constexpr int kGridStep = 66;
+constexpr int kGridButtonH = 58;
+constexpr int kColumnW = 246;
+constexpr int kSecondColumnX = 282;
+// The Text pane keeps its bar over the page: the status band, then back and "Text" to 100.
 constexpr int kBarBottom = 100;
-constexpr int kPositionRow = 64;
-constexpr int kActionRow = 84;  // two rows leave r3(16) under the grid
 
 fui::Rect toUi(const Rect& rect) {
   return fui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y), static_cast<int16_t>(rect.width),
@@ -44,12 +52,17 @@ bool EpubReaderDrawerActivity::r3Enabled() { return r3Mode && OrbitInkUi::chrome
 
 int EpubReaderDrawerActivity::r3PanelTop() const { return renderer.getScreenHeight() - r3(768) + r3(kPanelRef); }
 
-// Every action stays reachable: Notes opens its empty state when the book has none yet, and
-// Dictionary without a dictionary opens the book's dictionary choice.
-bool EpubReaderDrawerActivity::r3ActionAvailable(const R3Action) const { return true; }
+// Every other action stays reachable: Annotations and Bookmarks open their empty states when
+// the book has none yet, and Dictionary without a dictionary opens the book's dictionary choice.
+// The light needs a frontlight (beta4.json: an absent icon reserves no action, the others
+// keep their places).
+bool EpubReaderDrawerActivity::r3ActionAvailable(const R3Action action) const {
+  return action != R3Action::Light || Frontlight.present();
+}
 
 void EpubReaderDrawerActivity::showR3Panel(const bool shown) {
   r3PanelShown = shown;
+  if (shown) r3PaneFromPanel = false;
   r3TextShown = false;
   state.pane = ReaderDrawerPane::Root;
   state.selectedIndex = 0;
@@ -68,8 +81,11 @@ void EpubReaderDrawerActivity::activateR3(const R3Action action) {
     case R3Action::Text:
       showR3Text();
       return;
-    case R3Action::Bookmark:
-      activateRow(RowId::BookmarkToggle);
+    case R3Action::Bookmarks:
+      activateRow(RowId::ViewBookmarks);
+      return;
+    case R3Action::Annotations:
+      activateRow(RowId::ViewClippings);
       return;
     case R3Action::Dictionary:
       if (hasDictionary) {
@@ -78,11 +94,27 @@ void EpubReaderDrawerActivity::activateR3(const R3Action action) {
         closeAndReturn(false, EpubReaderMenuAction::SET_BOOK_DICTIONARY, true);
       }
       return;
-    case R3Action::Notes:
-      activateRow(RowId::ViewClippings);
+    case R3Action::GoTo:
+      showR3Panel(false);
+      r3PaneFromPanel = true;
+      activateRow(RowId::GoToPercent);
+      return;
+    case R3Action::SwitchBook:
+      closeAndReturn(false, EpubReaderMenuAction::SWITCH_BOOK, false);
       return;
     case R3Action::Quit:
       closeAndReturn(false, EpubReaderMenuAction::GO_HOME, false);
+      return;
+    case R3Action::Sync:
+      // BookOrbit when it is set up (or nothing is: its settings open), else KOReader Sync.
+      closeAndReturn(false,
+                     BOOKORBIT_STORE.hasCredentials() || !KOREADER_STORE.hasCredentials()
+                         ? EpubReaderMenuAction::BOOKORBIT_SYNC
+                         : EpubReaderMenuAction::SYNC,
+                     false);
+      return;
+    case R3Action::Light:
+      closeAndReturn(false, EpubReaderMenuAction::OPEN_LIGHT_PANEL, false);
       return;
     case R3Action::More:
       showR3Panel(false);
@@ -149,101 +181,83 @@ void EpubReaderDrawerActivity::buildR3Panel(UiApp::ScreenType& screen) {
   const int width = renderer.getScreenWidth();
   const int height = renderer.getScreenHeight();
   const int top = r3PanelTop();
-  const int barBottom = r3(kBarBottom);
-  const int lineWidth = width - 2 * kMargin;
-  const int rule = r3(1) > 1 ? 2 : 1;
+  // Reference y to this screen: the sheet keeps its reference height above the foot.
+  const int shift = top - r3(kPanelRef);
+  const auto at = [shift](const int x, const int y, const int w, const int h) {
+    return Rect{r3(x), shift + r3(y), r3Span(x, w), r3Span(y, h)};
+  };
   drawerHandleRect = {};
   const auto focused = [this](const R3Action action) { return r3Focus >= 0 && kR3Order[r3Focus] == action; };
-  const auto focusRing = [this](const Rect& rect) {
-    renderer.drawRoundedRect(rect.x + 2, rect.y + 2, rect.width - 4, rect.height - 4, 3, kButtonRadius, true);
+  const auto hit = [&screen](const Rect& rect, const R3Action action) {
+    screen.frame().hit(toUi(rect), ACTION_R3, static_cast<int16_t>(action), fui::InputTouch);
   };
 
-  // The bar over the page's top: the status band, then back, the chapter and more.
-  renderer.fillRect(0, 0, width, barBottom, false);
-  OrbitInkUi::drawStatusBand(renderer);
-  const Rect back{0, kStatusBand, r3(76), barBottom - kStatusBand};
-  const Rect more{width - r3(76), kStatusBand, r3(76), barBottom - kStatusBand};
-  const freeink::Icon& backIcon = ORBITINK_ICON(back);
-  const freeink::Icon& moreIcon = ORBITINK_ICON(more);
-  const int barMiddle = (kStatusBand + barBottom) / 2;
-  drawLucideIcon(renderer, backIcon, kMargin, barMiddle - backIcon.h / 2);
-  drawLucideIcon(renderer, moreIcon, width - kMargin - moreIcon.w, barMiddle - moreIcon.h / 2);
-  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{back.width, kStatusBand, width - 2 * back.width, back.height},
-                       barMiddle + renderer.getFontAscenderSize(UI_10_FONT_ID) * 2 / 5, chapterTitle.c_str(),
-                       OrbitInkUi::Align::Center);
-  renderer.fillRect(kMargin, barBottom - rule, lineWidth, rule);
-  if (focused(R3Action::Close)) focusRing(back);
-  if (focused(R3Action::More)) focusRing(more);
-  screen.frame().hit(toUi(back), ACTION_R3, static_cast<int16_t>(R3Action::Close), fui::InputTouch);
-  screen.frame().hit(toUi(more), ACTION_R3, static_cast<int16_t>(R3Action::More), fui::InputTouch);
-
-  // The page between the bar and the panel stays visible; a tap on it closes the menu.
-  screen.frame().hit(
-      fui::Rect{0, static_cast<int16_t>(barBottom), static_cast<int16_t>(width), static_cast<int16_t>(top - barBottom)},
-      ACTION_DISMISS, 0, fui::InputTouch);
+  // The page above stays visible; a tap on it closes the menu.
+  screen.frame().hit(fui::Rect{0, 0, static_cast<int16_t>(width), static_cast<int16_t>(top)}, ACTION_DISMISS, 0,
+                     fui::InputTouch);
   renderer.fillRect(0, top, width, height - top, false);
-  renderer.fillRect(0, top, width, rule);
+  renderer.fillRect(0, top, width, 1);
 
-  // The position: the track, then "36 % · 128 / 412" (the book's stable pages when known).
-  char position[48];
-  const int whole = percent / 100;  // percent is in hundredths
+  // The book and where in it: "Chapter VII · 42 %".
+  const std::string title = epub ? epub->getTitle() : std::string{};
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, at(24, 344, 276, 32), shift + r3(366), title.c_str(),
+                       OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
   char percentText[16];
-  snprintf(percentText, sizeof(percentText), tr(STR_MENU_PERCENT_FORMAT), whole);
-  if (stablePageCount > 0) {
-    snprintf(position, sizeof(position), "%s · %lu / %lu", percentText, static_cast<unsigned long>(stablePage),
-             static_cast<unsigned long>(stablePageCount));
-  } else {
-    snprintf(position, sizeof(position), "%s", percentText);
-  }
-  const int positionMiddle = top + r3(kPositionRow) / 2;
-  const int positionWidth = renderer.getTextWidth(UI_10_FONT_ID, position);
-  OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
-                       Rect{width - kMargin - positionWidth, top, positionWidth, r3(kPositionRow)},
-                       positionMiddle + renderer.getFontAscenderSize(UI_10_FONT_ID) * 2 / 5, position);
-  const int trackWidth = std::max(r3(80), width - 2 * kMargin - positionWidth - r3(24));
-  OrbitInkUi::drawProgress(renderer, Rect{kMargin, positionMiddle - r3(3), trackWidth, r3(7)}, percent / 10);
-  const int gridTop = top + r3(kPositionRow);
-  renderer.fillRect(kMargin, gridTop - 1, lineWidth, 1);
+  snprintf(percentText, sizeof(percentText), tr(STR_MENU_PERCENT_FORMAT), percent / 100);  // hundredths
+  std::string where = chapterTitle;
+  if (!where.empty()) where += " · ";
+  where += percentText;
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, at(24, 378, 276, 28), shift + r3(397), where.c_str());
 
-  // Six actions, three by two, with thin rules between them.
+  // Sync, light, more, close: a light-less reader leaves its place empty.
+  struct TopIcon {
+    R3Action action;
+    const freeink::Icon& icon;
+  };
+  const TopIcon icons[] = {{R3Action::Sync, ORBITINK_ICON(sync)},
+                           {R3Action::Light, ORBITINK_ICON(light)},
+                           {R3Action::More, ORBITINK_ICON(more)},
+                           {R3Action::Close, ORBITINK_ICON(close)}};
+  for (int i = 0; i < 4; i++) {
+    if (!r3ActionAvailable(icons[i].action)) continue;
+    const Rect box = at(kTopIconX[i], 337, 54, 64);
+    drawLucideIcon(renderer, icons[i].icon, box.x + (box.width - icons[i].icon.w) / 2,
+                   box.y + (box.height - icons[i].icon.h) / 2);
+    hit(box, icons[i].action);
+    if (focused(icons[i].action)) OrbitInkUi::drawFocus(renderer, box);
+  }
+
+  // Six secondary actions, two columns.
   struct Item {
     R3Action action;
     StrId label;
     const freeink::Icon& icon;
   };
-  const Item items[kActionCount] = {
+  const Item items[] = {
       {R3Action::Chapters, StrId::STR_MENU_CONTENTS, ORBITINK_ICON(chapters)},
       {R3Action::Text, StrId::STR_MENU_TEXT, ORBITINK_ICON(font)},
-      {R3Action::Bookmark, StrId::STR_MENU_BOOKMARK, ORBITINK_ICON(bookmark)},
+      {R3Action::Bookmarks, StrId::STR_BOOKMARKS, ORBITINK_ICON(bookmark)},
+      {R3Action::Annotations, StrId::STR_ANNOTATIONS, ORBITINK_ICON(annotations)},
       {R3Action::Dictionary, StrId::STR_READER_PANEL_DICTIONARY, ORBITINK_ICON(dictionary)},
-      {R3Action::Notes, StrId::STR_MENU_NOTES, ORBITINK_ICON(annotations)},
-      {R3Action::Quit, StrId::STR_EXIT, ORBITINK_ICON(exit)},
+      {R3Action::GoTo, StrId::STR_MENU_GO_TO, ORBITINK_ICON(go_to)},
   };
-  const int rowHeight = r3(kActionRow);
-  for (int i = 0; i < kActionCount; i++) {
-    const int column = i % 3;
-    const int row = i / 3;
-    const int left = kMargin + lineWidth * column / 3;
-    const int right = kMargin + lineWidth * (column + 1) / 3;
-    const Rect cell{left, gridTop + row * rowHeight, right - left, rowHeight};
-    const bool available = r3ActionAvailable(items[i].action);
-    if (available) screen.frame().hit(toUi(cell), ACTION_R3, static_cast<int16_t>(items[i].action), fui::InputTouch);
-    // The separators: inset from the cell's top and bottom, as the mockup draws them.
-    if (column > 0) renderer.fillRect(left, cell.y + r3(14), 1, rowHeight - 2 * r3(14));
-    if (row > 0 && column == 0) renderer.fillRect(kMargin, cell.y, lineWidth, 1);
-    const freeink::Icon& icon = items[i].icon;
-    const int iconTop = cell.y + r3(14);
-    drawLucideIcon(renderer, icon, left + (cell.width - icon.w) / 2, iconTop);
-    const int baseline = iconTop + icon.h + r3(26);
-    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{cell.x + r3(4), baseline - r3(24), cell.width - r3(8), r3(32)},
-                         baseline, I18N.get(items[i].label), OrbitInkUi::Align::Center);
-    // Not on this book (no dictionary, no notes yet): a dotted frame and no action.
-    if (!available) {
-      OrbitInkUi::drawDottedOutline(
-          renderer, Rect{cell.x + r3(10), cell.y + r3(8), cell.width - 2 * r3(10), cell.height - 2 * r3(8)});
-    }
-    if (focused(items[i].action)) focusRing(cell);
+  for (int i = 0; i < 6; i++) {
+    const Rect cell = at(i % 2 == 0 ? 24 : kSecondColumnX, kGridTop + (i / 2) * kGridStep, kColumnW, kGridButtonH);
+    OrbitInkUi::drawButton(renderer, cell, I18N.get(items[i].label), false, focused(items[i].action), &items[i].icon);
+    hit(cell, items[i].action);
   }
+
+  // Switch book, then Exit book (a text button).
+  const Rect switchBook = at(24, 627, 504, 64);
+  OrbitInkUi::drawButton(renderer, switchBook, tr(STR_MENU_SWITCH_BOOK), true, focused(R3Action::SwitchBook),
+                         &ORBITINK_ICON(switch_book));
+  hit(switchBook, R3Action::SwitchBook);
+  const Rect exitBook = at(24, 703, 504, 52);
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, exitBook, shift + r3(739), tr(STR_MENU_EXIT_BOOK),
+                       OrbitInkUi::Align::Center, EpdFontFamily::BOLD);
+  if (focused(R3Action::Quit)) OrbitInkUi::drawFocus(renderer, exitBook);
+  hit(exitBook, R3Action::Quit);
+  (void)height;
 }
 
 // ---- The Text pane (beta.4 "Typographie" mockup) ----

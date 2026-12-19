@@ -44,6 +44,11 @@ Work in progress on `develop`.
   the reader). Holding a row still opens the actions menu. The synopses of the last 16 books
   opened this way are kept on the card (4 KB each), so a downloaded book shows the server's
   synopsis, also offline.
+- **Reading menu as in the interface reference**: a sheet at the foot of the page with the
+  book, its chapter and position, sync, light (on readers that have one), "…" and close, then
+  Contents, Text, Bookmarks, Annotations, Dictionary and **Go to…**, **Switch book** and Exit
+  book. Switch book saves the position and opens In progress over the page, without the open
+  book; choosing another book closes this one, and Back returns to the same page.
 - **Sync line on book details**: under the main button, "Synced · 14:28" says when the book's
   reading position was last settled with BookOrbit (the day and month when not today).
 - **My reading**: reading time per week, month or year, picked directly from a segmented
