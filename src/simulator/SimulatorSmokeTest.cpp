@@ -114,6 +114,7 @@
 #include "activities/reader/bookorbit/BookOrbitRemotePosition.h"
 #include "activities/settings/AboutActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
+#include "activities/settings/BookOrbitSettingsActivity.h"
 #include "activities/settings/DictionarySelectActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/FontSelectionActivity.h"
@@ -8275,9 +8276,51 @@ class SimulatorSmokeTest {
         auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
         if (!nearby || ListFocusSmokeTest::selected(*nearby) != 1)
           fail("The second Down on Nearby receive did not move the ring to Change folder");
+        // Settings > BookOrbit is longer than the screen: a finger swipe must page it.
+        InputFocus::buttonsInUse() = false;
+        current->startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager),
+                                        [](const ActivityResult&) {});
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      }
+      case 19: {
+        if (!waitFor("BookOrbitSettings")) return;
+        auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
+        if (!bookOrbit || bookOrbit->simulatorTopIndex() != 0) fail("BookOrbit settings did not open at the top");
+        const int x = renderer.getScreenWidth() / 2;
+        const int height = renderer.getScreenHeight();
+        inputScript.push_back(touchDown(x, height * 3 / 4));
+        inputScript.push_back(touchMove(x, height / 2));
+        inputScript.push_back(touchRelease(x, height / 3));
+        inputScript.push_back(render("BookOrbit settings swiped up", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 20: {
+        auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
+        if (!bookOrbit) fail("BookOrbit settings missing after the swipe");
+        // A page that holds every row has nothing to scroll; one that does not must move.
+        if (bookOrbit->simulatorOverflows() ? bookOrbit->simulatorTopIndex() <= 0 : bookOrbit->simulatorTopIndex() != 0)
+          fail("A swipe up left BookOrbit settings at top %d (rows %s the page)", bookOrbit->simulatorTopIndex(),
+               bookOrbit->simulatorOverflows() ? "overflow" : "fit");
+        const int x = renderer.getScreenWidth() / 2;
+        const int height = renderer.getScreenHeight();
+        inputScript.push_back(touchDown(x, height / 3));
+        inputScript.push_back(touchMove(x, height / 2));
+        inputScript.push_back(touchRelease(x, height * 3 / 4));
+        inputScript.push_back(render("BookOrbit settings swiped down", 4));
+        ++listFocusPhase;
+        return;
+      }
+      case 21: {
+        auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
+        if (!bookOrbit || bookOrbit->simulatorTopIndex() != 0)
+          fail("A swipe down did not bring BookOrbit settings back to the top (top %d)",
+               bookOrbit ? bookOrbit->simulatorTopIndex() : -1);
         LOG_INF("SMOKE",
                 "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions, "
-                "Quick Actions and Nearby receive");
+                "Quick Actions and Nearby receive; BookOrbit settings scroll by touch");
         std::_Exit(0);
       }
       default:

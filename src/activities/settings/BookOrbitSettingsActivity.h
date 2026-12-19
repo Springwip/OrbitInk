@@ -35,6 +35,11 @@ class BookOrbitSettingsActivity final : public Activity {
   void loop() override;
   void render(RenderLock&&) override;
   bool preventAutoSleep() override { return fetching; }
+#ifdef SIMULATOR
+  int simulatorTopIndex() const { return topIndex; }
+  // More rows than one page shows (the A4; the Metalio's taller screen holds them all).
+  bool simulatorOverflows() const { return listNav.pageRowsFor(rowCount()) < rowCount(); }
+#endif
 
  private:
   // FreeInkApp hosts the settings list (themed rows, touch routing); the
@@ -54,6 +59,7 @@ class BookOrbitSettingsActivity final : public Activity {
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   int visibleRows = 1;             // rows per page at the current scale; set by the screen builder
   int topIndex = 0;                // viewport scroll position, decoupled from the selection
+  freeink::ui::ListNav listNav;    // render-owned viewport: swipes page it, buttons follow the focus
 
   static void listScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);

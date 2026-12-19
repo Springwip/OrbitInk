@@ -76,8 +76,14 @@ int BookOrbitSettingsActivity::rowCount() const { return page == Page::Home ? HO
 void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<BookOrbitSettingsActivity*>(user);
   if (event.value < 0 || event.value >= self->rowCount()) return;
-  self->selectedIndex = static_cast<size_t>(event.value);
-  self->focusShown = true;
+  {
+    // listNav and the viewport are render-owned; the render task may be mid-pass on S3.
+    RenderLock lock(*self);
+    self->selectedIndex = static_cast<size_t>(event.value);
+    self->listNav.selected = event.value;
+    self->topIndex = self->listNav.top;
+    self->focusShown = true;
+  }
   // Activation opens a keyboard/sub-activity or repaints a new value; a
   // lingering flash would gray an unrelated row.
   self->app.clearTapFlash();
@@ -96,6 +102,7 @@ void BookOrbitSettingsActivity::onEnter() {
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
+  listNav.reset(static_cast<int>(selectedIndex));
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &BookOrbitSettingsActivity::onRowEvent, this);
   app.setScreen(&BookOrbitSettingsActivity::listScreen, this);
@@ -162,14 +169,33 @@ void BookOrbitSettingsActivity::loop() {
   }
 
   const int count = rowCount();
+  // A vertical swipe pages the list, as in KOReader Sync; the focus stays where it was.
+  const auto swipe = mappedInput.wasSwipe();
+  if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
+    {
+      RenderLock lock(*this);
+      listNav.top = topIndex;
+      const int pageRows = listNav.pageRowsFor(count);
+      listNav.scrollBy(swipe == MappedInputManager::SwipeDir::Up ? pageRows : -pageRows, count);
+      topIndex = listNav.top;
+    }
+    requestUpdate();
+    return;
+  }
   buttonNavigator.onNext([this, count] {
     if (!focusShown) {
       focusShown = true;
       requestUpdate();
       return;
     }
-    selectedIndex = (selectedIndex + 1) % count;
-    topIndex = followListSelection(static_cast<int>(selectedIndex), topIndex, visibleRows, count);
+    {
+      RenderLock lock(*this);
+      selectedIndex = (selectedIndex + 1) % count;
+      listNav.selected = static_cast<int>(selectedIndex);
+      listNav.top = topIndex;
+      listNav.follow(count);
+      topIndex = listNav.top;
+    }
     requestUpdate();
   });
 
@@ -179,8 +205,14 @@ void BookOrbitSettingsActivity::loop() {
       requestUpdate();
       return;
     }
-    selectedIndex = (selectedIndex + count - 1) % count;
-    topIndex = followListSelection(static_cast<int>(selectedIndex), topIndex, visibleRows, count);
+    {
+      RenderLock lock(*this);
+      selectedIndex = (selectedIndex + count - 1) % count;
+      listNav.selected = static_cast<int>(selectedIndex);
+      listNav.top = topIndex;
+      listNav.follow(count);
+      topIndex = listNav.top;
+    }
     requestUpdate();
   });
 }
@@ -380,8 +412,13 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.labelText.maxLines = 2;
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
-  topIndex = scrollListBy(topIndex, 0, visibleRows, count);  // clamp to range
-  props.topIndex = static_cast<uint16_t>(topIndex);
+  // Two-line labels make rows variable height; ListNav pages by what was drawn.
+  listNav.selected = static_cast<int>(selectedIndex);
+  listNav.top = topIndex;
+  listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, count, props);
+  topIndex = listNav.top;
+  // After syncToProps, which writes the selection: opened by a tap, no row is highlighted.
+  if (!focusShown) props.selectedIndex = -1;
   screen.list(props);
 }
 
