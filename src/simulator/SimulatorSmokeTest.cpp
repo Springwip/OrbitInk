@@ -9274,6 +9274,7 @@ class SimulatorSmokeTest {
   // another folder (each book keeps its cache, so its reading position), a hidden file
   // stays out of the batch, then Delete asks first and removes only after OK.
   unsigned fileSelectionPhase = 0;
+  unsigned fileSelectionRowStep = 0;
 
   static bool writeSmokeFile(const char* path, const char* text) {
     FsFile file;
@@ -9358,10 +9359,40 @@ class SimulatorSmokeTest {
       }
       case 2: {
         auto* browser = fileSelectionBrowser("select icon");
-        if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 0)
-          fail("File selection: header icon did not start an empty selection");
-        tapRect(browser->simulatorBatchRect(0), "All button");
-        inputScript.push_back(render("File selection all", 4));
+        // A finger ticks rows one by one before All is tried: three rows (.hidden.txt,
+        // Series/ and notes.txt), tapped once to tick, then once more to untick.
+        const auto tapEveryRow = [this, browser](const char* what) {
+          for (int row = 0; row < 3; ++row) {
+            int x = 0, y = 0;
+            if (!browser->simulatorRowCenter(row, x, y)) fail("File selection: row %d not laid out (%s)", row, what);
+            inputScript.push_back(touchDown(x, y));
+            inputScript.push_back(touchRelease(x, y));
+            inputScript.push_back(render(what, 4));
+          }
+        };
+        switch (fileSelectionRowStep++) {
+          case 0:
+            if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 0)
+              fail("File selection: header icon did not start an empty selection");
+            tapEveryRow("File selection row ticked");
+            fileSelectionPhase = 2;
+            break;
+          case 1:
+            // The hidden file is listed but refuses the tick.
+            if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 2)
+              fail("File selection: tapping the rows selected %u items, expected 2",
+                   static_cast<unsigned>(browser->simulatorSelectedCount()));
+            tapEveryRow("File selection row unticked");
+            fileSelectionPhase = 2;
+            break;
+          default:
+            if (!browser->simulatorSelecting() || browser->simulatorSelectedCount() != 0)
+              fail("File selection: tapping the rows again left %u items selected",
+                   static_cast<unsigned>(browser->simulatorSelectedCount()));
+            tapRect(browser->simulatorBatchRect(0), "All button");
+            inputScript.push_back(render("File selection all", 4));
+            break;
+        }
         break;
       }
       case 3: {
@@ -9456,7 +9487,8 @@ class SimulatorSmokeTest {
         if (!Storage.exists("/select-src/.hidden.txt")) fail("File selection: the hidden file was deleted");
         SETTINGS.showHiddenFiles = 0;
         LOG_INF("SMOKE",
-                "Simulator smoke test passed: file selection (header Select, All, Move into a picked folder with "
+                "Simulator smoke test passed: file selection (header Select, rows ticked and unticked by touch, All, "
+                "Move into a picked folder with "
                 "the book's reading data, hidden file untouched, Delete cancelled then confirmed)");
         std::_Exit(0);
       }
