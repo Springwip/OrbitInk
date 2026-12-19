@@ -50,6 +50,8 @@ FRESH_BOOK = {
     "bookmark_pull_same_chapter": 50,
     "bookmark_recover_lost": 52,
     "sync_unopened_no_remote": 53,
+    "library_sync_open_book": 54,
+    "library_sync_page_book": 55,
 }
 
 

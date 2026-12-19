@@ -17,7 +17,11 @@
 namespace BookOrbitStatsUpload {
 
 size_t uploadQueued(const std::string& epubPath, const std::string& documentHash, BookOrbitSyncReporter& reporter) {
-  const std::string stateDir = BookContentId::bookStateDir(epubPath);
+  return uploadQueuedFrom(BookContentId::bookStateDir(epubPath), documentHash, reporter);
+}
+
+size_t uploadQueuedFrom(const std::string& stateDir, const std::string& documentHash, BookOrbitSyncReporter& reporter) {
+  if (stateDir.empty()) return 0;
   // The queue is drained one upload batch at a time. Reading it whole cost 16 bytes
   // per event -- 32KB for a full queue -- and held them for the length of the upload,
   // beside the TLS session and every body built for it; a long backlog left too

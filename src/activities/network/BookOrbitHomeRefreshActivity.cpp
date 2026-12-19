@@ -41,6 +41,8 @@ void BookOrbitHomeRefreshActivity::connect() {
   // (the Library index, the hashes) runs before Wi-Fi takes its share of the heap.
   const BookOrbitDeviceScan::Progress progress{this, &BookOrbitHomeRefreshActivity::onScanProgress};
   BookOrbitDeviceScan::prepare(nullptr, &progress);
+  const BookOrbitLibrarySync::Progress libraryProgress{this, &BookOrbitHomeRefreshActivity::onLibraryProgress};
+  BookOrbitLibrarySync::prepare(nullptr, &libraryProgress);
   // Shown again if the Wi-Fi screen hands back before the refresh starts.
   state = State::Connecting;
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
@@ -74,9 +76,33 @@ void BookOrbitHomeRefreshActivity::onScanProgress(void* context, const BookOrbit
   self->scanPaintedAt = millis();
 }
 
+void BookOrbitHomeRefreshActivity::onLibraryProgress(void* context, const BookOrbitLibrarySync::Step step,
+                                                     const size_t done, const size_t total) {
+  auto* self = static_cast<BookOrbitHomeRefreshActivity*>(context);
+  const bool newStep = self->state != State::Library || step != self->libraryStep;
+  if (!newStep && millis() - self->scanPaintedAt < SCAN_REPAINT_MS) return;
+  self->libraryStep = step;
+  self->scanDone = done;
+  self->scanTotal = total;
+  self->showStep(State::Library);
+  self->scanPaintedAt = millis();
+}
+
+void BookOrbitHomeRefreshActivity::addLibrarySummary(const BookOrbitLibrarySync::Summary& summary) {
+  char line[96];
+  const size_t books = std::max(summary.statsBooks, summary.positionsSent);
+  if (books > 0) {
+    snprintf(line, sizeof(line), tr(STR_BOOKORBIT_LIBRARY_RESULT_FORMAT), static_cast<int>(books));
+    summaryLines[2] = line;
+  }
+  if (summary.positionsLeft > 0) {
+    snprintf(line, sizeof(line), tr(STR_BOOKORBIT_LIBRARY_LEFT_FORMAT), static_cast<int>(summary.positionsLeft));
+    summaryLines[2] = summaryLines[2].empty() ? std::string(line) : summaryLines[2] + " · " + line;
+  }
+}
+
 void BookOrbitHomeRefreshActivity::setScanSummary(const BookOrbitDeviceScan::Summary& summary) {
-  summaryLines[0].clear();
-  summaryLines[1].clear();
+  for (std::string& line : summaryLines) line.clear();
   if (summary.recognised == 0) return;
   char line[96];
   snprintf(line, sizeof(line), tr(STR_BOOKORBIT_SCAN_RESULT_FORMAT), static_cast<int>(summary.recognised),
@@ -106,6 +132,8 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
   if (refreshed) {
     const BookOrbitDeviceScan::Progress progress{this, &BookOrbitHomeRefreshActivity::onScanProgress};
     setScanSummary(BookOrbitDeviceScan::run(nullptr, &progress));
+    const BookOrbitLibrarySync::Progress libraryProgress{this, &BookOrbitHomeRefreshActivity::onLibraryProgress};
+    addLibrarySummary(BookOrbitLibrarySync::run(nullptr, &libraryProgress));
   }
 
   SavedWifiConnect::disconnect();
@@ -116,7 +144,8 @@ void BookOrbitHomeRefreshActivity::runRefresh() {
   }
   LOG_INF("BookOrbit", "Home refresh over (ok=%d, free=%u maxAlloc=%u)", refreshed, ESP.getFreeHeap(),
           ESP.getMaxAllocHeap());
-  if (refreshed && summaryLines[0].empty()) {
+  const bool nothingToShow = summaryLines[0].empty() && summaryLines[1].empty() && summaryLines[2].empty();
+  if (refreshed && nothingToShow) {
     silentRestart();
     return;
   }
@@ -183,12 +212,18 @@ void BookOrbitHomeRefreshActivity::render(RenderLock&&) {
     case State::Refreshing:
       status = tr(STR_HOME_FETCHING_STATS);
       break;
+    case State::Library:
+      status = libraryStep == BookOrbitLibrarySync::Step::Preparing ? tr(STR_BOOKORBIT_LIBRARY_PREPARING)
+                                                                    : tr(STR_BOOKORBIT_LIBRARY_SENDING);
+      done = scanDone;
+      total = scanTotal;
+      break;
     case State::DecodingCovers:
       status = tr(STR_HOME_PREPARING_COVERS);
       showSummary = true;
       break;
     case State::ScanSummary:
-      status = tr(STR_BOOKORBIT_SCAN_DONE);
+      status = summaryLines[0].empty() ? tr(STR_BOOKORBIT_LIBRARY_DONE) : tr(STR_BOOKORBIT_SCAN_DONE);
       showSummary = true;
       break;
     case State::Failed:

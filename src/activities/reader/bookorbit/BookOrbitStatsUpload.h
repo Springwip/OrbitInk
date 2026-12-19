@@ -18,4 +18,10 @@ namespace BookOrbitStatsUpload {
  */
 size_t uploadQueued(const std::string& epubPath, const std::string& documentHash, BookOrbitSyncReporter& reporter);
 
+/**
+ * uploadQueued() for a book known by its content-keyed state folder
+ * (BookContentId::stateDirNameForHash), as the library sync knows the books it did not open.
+ */
+size_t uploadQueuedFrom(const std::string& stateDir, const std::string& documentHash, BookOrbitSyncReporter& reporter);
+
 }  // namespace BookOrbitStatsUpload

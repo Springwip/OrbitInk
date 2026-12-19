@@ -17,6 +17,11 @@ Work in progress on `develop`.
 
 #### Added
 
+- **Syncing the other books** (sleep sync, and Sync on the BookOrbit page): the reading
+  sessions waiting for any book, and the position of a recent book read since its last sync,
+  now reach BookOrbit without opening that book. A position is sent only when BookOrbit still
+  holds what this reader left there, then read back; a book read elsewhere in the meantime is
+  left to its own sync. Each pass is bounded (64 books' sessions, 8 positions).
 - **Reset reading** (book details, "…"; also in the file browser): starts a book again from
   the beginning. It forgets the saved position, the percentage shown and the book's place in
   recents; an unfinished book keeps its reading time and sessions. The next BookOrbit sync of the

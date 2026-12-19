@@ -142,6 +142,32 @@ Turn on **Settings → System → BookOrbit Sync → Sync on Sleep** and the dev
 
 Each sync keeps Wi-Fi on for a few seconds, and longer when no saved network answers, so the option is off by default.
 
+### Syncing the other books
+
+A sync used to cover one book. A book you read, then left for another without syncing, kept
+its reading sessions on the card and its position to itself until you opened and synced it
+again. Two syncs now also look at the other books on the reader:
+
+- **the sleep sync**, after the open book's own sync, on the same Wi-Fi connection;
+- **Sync** on the BookOrbit page, which needs no open book.
+
+They send:
+
+- **The reading sessions** waiting for any book, as the book's own sync would send them.
+- **The position of a recent book** read since its last sync, but only when nothing can be
+  lost by it: BookOrbit has no position for the book, or what it holds is still what this
+  reader left there at its last sync. The device then reads the position back, and only a
+  position BookOrbit kept counts as synced. When another reader moved the book in the
+  meantime, or a reset is waiting (made in BookOrbit or with **Reset reading**), the book is
+  left to its own sync, which can show the choice screen when you open it. The BookOrbit
+  page's summary says how many positions wait like this.
+
+Each pass is bounded: the reading sessions of up to 64 books, and the positions of up to 8 of
+the recent books, each loaded once before Wi-Fi to compute where it stands. The rest follows
+on the next pass. A book counts only if it came from the catalog or was synced on this reader
+before. Highlights and bookmarks still travel with each book's own sync, because placing them
+needs the book open.
+
 ## Syncing highlights and bookmarks
 
 Every BookOrbit sync of a book also exchanges its highlights and bookmarks with the

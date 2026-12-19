@@ -24,6 +24,7 @@
 #include "BookOrbitDeviceScan.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitHomeStore.h"
+#include "BookOrbitLibrarySync.h"
 #include "BookOrbitRemotePosition.h"
 #include "BookOrbitStatsUpload.h"
 #include "BookOrbitSyncMarkerFile.h"
@@ -348,6 +349,9 @@ void BookOrbitSyncActivity::runSleepSync() {
   // (the Library index, the hashes) runs before Wi-Fi takes its share of the heap.
   const bool bookOrbitHome = UITheme::hasBookOrbitHome();
   if (bookOrbitHome) BookOrbitDeviceScan::prepare(&sleepSyncWakeRequested);
+  // The other books' reading: sessions queued and positions left unsent (BookOrbitLibrarySync).
+  // This book has its own sync just below.
+  if (!sleepSyncWakeRequested()) BookOrbitLibrarySync::prepare(&sleepSyncWakeRequested, nullptr, epubPath);
   wifiActivated = true;
   bool wifiConnectedForSleepSync = false;
   if (SavedWifiConnect::connect(&sleepSyncWakeRequested)) {
@@ -373,6 +377,8 @@ void BookOrbitSyncActivity::runSleepSync() {
   if (planned) BookOrbitHomeCovers::forSync(renderer, SETTINGS.shouldTrackReadingStats(), *homeCovers);
   if (planned && !sleepSyncWakeRequested()) BookOrbitHomeStore::refresh(&sleepSyncWakeRequested, *homeCovers);
   if (refreshHome && !sleepSyncWakeRequested()) BookOrbitDeviceScan::run(&sleepSyncWakeRequested);
+  // After this book's sync, on the same network: a failed one does not stop the others.
+  if (wifiConnectedForSleepSync && !sleepSyncWakeRequested()) BookOrbitLibrarySync::run(&sleepSyncWakeRequested);
   SavedWifiConnect::disconnect();
   if (planned && !sleepSyncWakeRequested()) {
     BookOrbitHomeStore::decodePendingCovers(&sleepSyncWakeRequested, *homeCovers);
