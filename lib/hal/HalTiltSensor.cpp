@@ -25,7 +25,8 @@ void HalTiltSensor::begin() {
 
   _available = false;
   if (!_sdkImu.begin()) {
-    LOG_ERR("GYR", "SDK IMU not found");
+    // Not a fault: the EEGO A4 has no motion sensor, so this ran as an error at every boot.
+    LOG_INF("GYR", "No IMU on this reader; tilt page turns unavailable");
     return;
   }
   // Stand by even accelerometer-only parts; they cannot drive gyro page turns.

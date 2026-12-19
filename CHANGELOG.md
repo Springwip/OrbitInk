@@ -93,6 +93,7 @@ Work in progress on `develop`.
   each pixel's error, as CrossInk does for its cover grid). Existing small covers are
   converted again the first time they are shown, and the old files are removed.
 
+- The EEGO A4 no longer writes an error about its missing motion sensor at every start.
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;
