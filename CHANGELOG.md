@@ -123,6 +123,8 @@ Work in progress on `develop`.
   otherwise.
 - The BookOrbit sync history of a book survives a power cut during its save: the previous one
   is kept until the new one is fully written.
+- The BookOrbit device scan no longer hashes books it downloaded itself when the download
+  index cannot be read: the pass stops and the next one starts over.
 - BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,
   each new connection costs seconds on the reader, and the catalog, its covers and the Home
   refresh opened one per request. The catalog now keeps one connection for the visit and the

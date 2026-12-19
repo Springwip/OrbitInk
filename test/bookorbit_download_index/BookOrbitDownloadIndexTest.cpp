@@ -209,6 +209,45 @@ TEST_F(BookOrbitDownloadIndexTest, FindPathsMarksTheClaimedOnes) {
   EXPECT_FALSE(BookOrbitDownloadIndex::bookIdForPath("/Books/Other.epub", bookId));
 }
 
+// The device scan hashes every book the index does not claim. An index it could not read
+// through is an unknown answer, which must not send every book of the batch to be hashed.
+TEST_F(BookOrbitDownloadIndexTest, FindPathsReportsAnIndexItCouldNotRead) {
+  for (int i = 1; i < 60; i++) putBook(bookPath(i), 100);
+  recordRange(1, 60);
+  const std::string paths[] = {bookPath(59), "/Books/Other.epub"};
+  bool claimed[2] = {};
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(paths, 2, claimed));
+  EXPECT_TRUE(claimed[0]);
+
+  readsBeforeError = 3;  // the header, then a chunk or two of records
+  EXPECT_FALSE(BookOrbitDownloadIndex::findPaths(paths, 2, claimed));
+  readsBeforeError = -1;
+
+  // No index at all is a complete answer: nothing claimed.
+  Storage.reset();
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(paths, 2, claimed));
+  EXPECT_FALSE(claimed[0]);
+  EXPECT_FALSE(claimed[1]);
+}
+
+TEST_F(BookOrbitDownloadIndexTest, FindPathsStopsOnceEveryPathIsClaimed) {
+  for (int i = 1; i < 200; i++) putBook(bookPath(i), 100);
+  recordRange(1, 200);
+  bool claimed[2] = {};
+  const std::string absent[] = {"/Books/Other.epub", "/Books/Another.epub"};
+  readCalls = 0;
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(absent, 2, claimed));
+  const size_t fullScan = readCalls;
+
+  // The two oldest entries: claimed in the first chunk of records.
+  const std::string early[] = {bookPath(1), bookPath(2)};
+  readCalls = 0;
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(early, 2, claimed));
+  EXPECT_TRUE(claimed[0]);
+  EXPECT_TRUE(claimed[1]);
+  EXPECT_LT(readCalls * 4, fullScan);
+}
+
 TEST_F(BookOrbitDownloadIndexTest, RelocateFollowsAMovedBook) {
   putBook(bookPath(1), 100);
   putBook(bookPath(2), 200);

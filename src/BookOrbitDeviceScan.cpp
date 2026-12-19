@@ -285,7 +285,13 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
     }
     if (!ok) break;
     // A file the download index holds is a catalog book already in place: not hashed.
-    BookOrbitDownloadIndex::findPaths(batch->paths, batch->count, batch->claimed);
+    if (!BookOrbitDownloadIndex::findPaths(batch->paths, batch->count, batch->claimed)) {
+      // Unknown is not "not a download": hashing them would redo the server's work on books
+      // it already filed. The pass stops and the next one starts over.
+      LOG_ERR("BookOrbit", "Device scan could not read the download index; stopping this pass");
+      ok = false;
+      break;
+    }
     for (size_t k = 0; k < batch->count && ok; k++) {
       const Candidate& candidate = batch->items[k];
       if (batch->claimed[k]) continue;

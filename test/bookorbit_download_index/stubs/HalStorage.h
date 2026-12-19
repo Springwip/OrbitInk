@@ -17,6 +17,11 @@ struct HostFileData {
   std::vector<uint8_t> bytes;
 };
 
+// Card faults: reads that fail once this many have succeeded (-1: never), and a count of
+// the reads made, to see how far a lookup went.
+inline int readsBeforeError = -1;
+inline size_t readCalls = 0;
+
 class HalFile {
  public:
   HalFile() = default;
@@ -24,6 +29,9 @@ class HalFile {
 
   int read(void* output, const size_t length) {
     if (!data_) return 0;
+    ++readCalls;
+    if (readsBeforeError == 0) return -1;
+    if (readsBeforeError > 0) --readsBeforeError;
     const size_t readable = std::min(length, data_->bytes.size() - std::min(cursor_, data_->bytes.size()));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
     cursor_ += readable;
@@ -63,6 +71,8 @@ class HalStorage {
   void reset() {
     files_.clear();
     failRenameFrom_.clear();
+    readsBeforeError = -1;
+    readCalls = 0;
   }
 
   bool exists(const char* path) const { return files_.contains(path); }

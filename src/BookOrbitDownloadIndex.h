@@ -49,9 +49,11 @@ void recordAll(const Download* downloads, size_t n);
 // recordAll() for one download.
 void record(int64_t bookId, const std::string& path);
 
-// Sets outClaimed[i] when some recorded download claims exactly paths[i]. One pass: lets a
-// directory scan skip the files the index already holds.
-void findPaths(const std::string* paths, size_t n, bool* outClaimed);
+// Sets outClaimed[i] when some recorded download claims exactly paths[i]. One pass, which
+// stops once every path is claimed: lets a directory scan skip the files the index already
+// holds. Returns false when the index could not be read through (open, memory or read
+// failure): the unclaimed answers are then unknown, not "not a download".
+bool findPaths(const std::string* paths, size_t n, bool* outClaimed);
 
 // findPaths() for one path.
 bool hasPath(const std::string& path);

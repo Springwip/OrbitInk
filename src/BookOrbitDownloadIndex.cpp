@@ -589,26 +589,33 @@ void BookOrbitDownloadIndex::record(const int64_t bookId, const std::string& pat
   recordAll(&download, 1);
 }
 
-void BookOrbitDownloadIndex::findPaths(const std::string* paths, const size_t n, bool* outClaimed) {
-  if (paths == nullptr || outClaimed == nullptr || n == 0) return;
+bool BookOrbitDownloadIndex::findPaths(const std::string* paths, const size_t n, bool* outClaimed) {
+  if (paths == nullptr || outClaimed == nullptr || n == 0) return true;
   std::fill_n(outClaimed, n, false);
   Reader in;
-  if (in.open() != Reader::State::Open) return;
+  const Reader::State state = in.open();
+  if (state == Reader::State::Failed) return false;
+  if (state != Reader::State::Open) return true;  // no index (or a discarded one): nothing claimed
   // A batch of the device scan at most: runtime-sized, so neither stack nor static storage fits.
   auto hashes = makeUniqueNoThrow<uint32_t[]>(n);
   if (!hashes) {
     LOG_ERR("BODI", "Out of memory matching %u paths", static_cast<unsigned>(n));
-    return;
+    return false;
   }
   for (size_t i = 0; i < n; i++) hashes[i] = pathHashOf(paths[i]);
+  size_t unclaimed = n;
   uint32_t index = 0;
   Record record{};
   std::string scratch;
-  while (in.next(index, record)) {
+  while (unclaimed > 0 && in.next(index, record)) {
     for (size_t i = 0; i < n; i++) {
-      if (!outClaimed[i] && in.pathIs(record, paths[i], hashes[i], scratch)) outClaimed[i] = true;
+      if (!outClaimed[i] && in.pathIs(record, paths[i], hashes[i], scratch)) {
+        outClaimed[i] = true;
+        unclaimed--;
+      }
     }
   }
+  return !in.failed();
 }
 
 bool BookOrbitDownloadIndex::hasPath(const std::string& path) {
