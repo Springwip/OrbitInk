@@ -4750,7 +4750,7 @@ function encodeOrbitInkPxc2(legacy) {
   return out;
 }
 
-function crossInkIndexPath(path, limit) {
+function orbitInkIndexPath(path, limit) {
   return path && !path.startsWith("/") && !path.includes("..") && !/[\x00-\x1f\\:%]/.test(path) &&
     new TextEncoder().encode(path).length <= limit;
 }
@@ -5390,7 +5390,7 @@ async function convertEpubFile(file, progressCallback) {
       images: imageCacheEntries,
     }));
     out.file(ORBITINK_OPTIMIZER_MANIFEST_PATH, manifest, { compression: "STORE", createFolders: false });
-    out.file("META-INF/crossink/optimizer-images-v1.idx", buildCrossInkImageIndex(manifest, imageCacheEntries),
+    out.file("META-INF/crossink/optimizer-images-v1.idx", buildOrbitInkImageIndex(manifest, imageCacheEntries),
       { compression: "STORE", createFolders: false });
   }
 
