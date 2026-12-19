@@ -509,3 +509,12 @@ bool BookReadingStats::remove(const std::string& cachePath) {
   fresh.counterId = StatsCounterId::create();
   return ok && fresh.save(cachePath);
 }
+
+void BookReadingStats::startNewRead() {
+  BookReadingStats next;
+  next.avgSecondsPerForwardPage = avgSecondsPerForwardPage;
+  next.paceFractionMillis = paceFractionMillis;
+  next.paceSampleCount = paceSampleCount;
+  next.counterId = StatsCounterId::create();
+  *this = next;
+}

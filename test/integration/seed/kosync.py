@@ -304,6 +304,16 @@ class AdminClient:
         detail = request_json("GET", self.api(f"/books/{book_id}"), self._headers(), ok=(200,))
         return sorted(f["format"].lower() for f in detail["files"])
 
+    def reading_attempts(self, book_id: int) -> list[dict]:
+        """The book's reads as BookOrbit keeps them: each with its dates and its outcome
+        (``completed``, ``abandoned``...; ``None`` for the read in progress)."""
+        listing = request_json("GET", self.api(f"/books/{book_id}/reading-attempts?pageSize=50"), self._headers(),
+                               ok=(200,))
+        return listing["items"]
+
+    def delete_reading_attempt(self, book_id: int, attempt_id: int) -> None:
+        _request("DELETE", self.api(f"/books/{book_id}/reading-attempts/{attempt_id}"), self._headers())
+
     def epub_file_id(self, book_id: int) -> int:
         """The id of a book's EPUB file, which the web reader's own endpoints are keyed on."""
         detail = request_json("GET", self.api(f"/books/{book_id}"), self._headers(), ok=(200,))

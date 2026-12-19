@@ -11,6 +11,7 @@
 class GfxRenderer;
 class MappedInputManager;
 class Activity;
+class Epub;
 
 namespace BookActions {
 
@@ -44,13 +45,20 @@ ReadingStatus readingStatusForCache(const std::string& cachePath, bool finished)
 bool isBookStatsTrackingEnabled(const std::string& fullPath);
 bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled);
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed);
+// A finished book starts a new read: archives the finished one (ReadHistoryFile) and starts the
+// statistics again (BookReadingStats::startNewRead). Does nothing for a book not finished. False,
+// with nothing changed, when the finished read could not be archived.
+bool startNewRead(const Epub& epub, const std::string& bookStateDir);
+// Which read of the book this is: 1 for a first read, 2 after one "Read again", and so on.
+int currentReadNumber(const std::string& fullPath);
 // True when an EPUB has something "Reset reading" would undo: a saved position or the finished flag.
 bool hasReadingToReset(const std::string& fullPath);
-// "Reset reading": the book starts again from the beginning. Forgets the position (both homes
-// and the shown percentage), any remote position kept for its next opening, the finished flag
-// (as "Mark as unfinished" does) and its place in recents. Reading time, sessions and pages
-// stay: they were read. Leaves a pending-reset record so the next BookOrbit sync of the book
-// sends this device's position instead of offering the old one back (ReadingReset.h).
+// "Reset reading" (and "Read again"): the book starts again from the beginning. Forgets the
+// position (both homes and the shown percentage), any remote position kept for its next opening
+// and its place in recents. A finished book starts a new read (startNewRead): its first read is
+// archived, not erased. An unfinished one keeps its reading time, sessions and pages. Leaves a pending-reset record so
+// the next BookOrbit sync of the book sends this device's position instead of offering the old one back
+// (ReadingReset.h).
 bool resetReading(const std::string& fullPath, const std::string& displayName);
 void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail = nullptr);
 void showTouchscreenToast(const GfxRenderer& renderer);

@@ -31,6 +31,7 @@
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/GlobalReadingStats.h"
+#include "activities/reader/ReadHistoryFile.h"
 #include "activities/reader/bookorbit/ReadingResetFile.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
@@ -355,6 +356,49 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
   return true;
 }
 
+namespace {
+ReadHistory::Date historyDate(const ReadingStatsDate& date) {
+  if (!date.isValid()) return {};
+  return {date.year, date.month, date.day};
+}
+}  // namespace
+
+bool startNewRead(const Epub& epub, const std::string& stateDir) {
+  const std::string& cachePath = epub.getCachePath();
+  BookReadingStats stats = BookReadingStats::load(cachePath);
+  if (!stats.isCompleted) return true;  // not finished: the current read just goes on from the start
+  if (stateDir.empty()) {
+    LOG_ERR("BookActions", "New read: no state folder to archive the finished read in");
+    return false;
+  }
+  ReadHistory::History history = ReadHistoryFile::read(stateDir);
+  ReadHistory::PastRead finished;
+  finished.started = historyDate(stats.startDate);
+  finished.finished = historyDate(stats.finishedDate);
+  finished.readingSeconds = stats.totalReadingSeconds;
+  finished.sessions = stats.sessionCount;
+  finished.pagesTurned = stats.totalPagesTurned;
+  history.append(finished);
+  if (!ReadHistoryFile::write(stateDir, history)) {
+    LOG_ERR("BookActions", "New read: could not archive the finished read; nothing reset");
+    return false;
+  }
+  stats.startNewRead();
+  if (!stats.save(cachePath)) {
+    LOG_ERR("BookActions", "New read: could not start the statistics of the new read");
+    return false;
+  }
+  // The finished count keeps the finished read; the new one counts once it is finished too.
+  SyncPending::mark(epub.getPath(), SyncPending::STATS_BIT);
+  BookSyncFile::onFinishedChanged(epub.getPath(), false);
+  LOG_INF("BookActions", "New read %d of %s", history.currentReadNumber(), epub.getPath().c_str());
+  return true;
+}
+
+int currentReadNumber(const std::string& fullPath) {
+  return ReadHistoryFile::read(BookContentId::bookStateDirName(fullPath)).currentReadNumber();
+}
+
 bool hasReadingToReset(const std::string& fullPath) {
   if (!FsHelpers::hasEpubExtension(fullPath)) return false;
   // Read-only probes, as for list rows: no cache folder is created or migrated here.
@@ -372,12 +416,17 @@ bool hasReadingToReset(const std::string& fullPath) {
 bool resetReading(const std::string& fullPath, const std::string& displayName) {
   if (!FsHelpers::hasEpubExtension(fullPath)) return false;
   Epub epub(fullPath, ORBITINK_DATA_DIR);
-  LOG_INF("BookActions", "Reset reading: %s", fullPath.c_str());
+  LOG_INF("BookActions", "Reset reading: %s (%s)", displayName.c_str(), fullPath.c_str());
+  const std::string stateDir = BookContentId::bookStateDir(fullPath);
+
+  // A finished book starts a new read, as BookOrbit opens a new reading attempt: the finished
+  // read is archived (reads.bin), then the book's statistics describe the new one. Nothing is
+  // reset if the archive cannot be written, so the first read is never lost.
+  if (!startNewRead(epub, stateDir)) return false;
 
   // The pending record goes first: a power cut after it leaves, at worst, the old position
   // sent back to the server at the next sync (where it already is). The other order could
   // leave a book at its start whose next sync offers the old position back.
-  const std::string stateDir = BookContentId::bookStateDir(fullPath);
   bool ok = true;
   if (!stateDir.empty() && !ReadingResetFile::write(stateDir, trustedtime::trustedNow())) {
     LOG_ERR("BookActions", "Reset reading: could not record the reset for the next sync");
@@ -390,16 +439,6 @@ bool resetReading(const std::string& fullPath, const std::string& displayName) {
   // A remote position kept for the next opening ("Continue from 45 %?") would undo the reset.
   KeptPosition::Offer offer;
   if (KeptPosition::find(fullPath, offer)) KeptPosition::resolve(fullPath, offer, false);
-
-  // Finished, then started again: the same path as "Mark as unfinished", so the finished
-  // count and the BookOrbit status move exactly as they do there.
-  if (isBookCompleted(fullPath)) {
-    bool completed = true;
-    if (!toggleBookCompleted(fullPath, displayName, completed) || completed) {
-      LOG_ERR("BookActions", "Reset reading: could not clear the finished flag");
-      ok = false;
-    }
-  }
 
   // Recents list books being read; a reset book is to read again until it is opened.
   RECENT_BOOKS.removeByPath(fullPath);

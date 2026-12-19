@@ -407,3 +407,47 @@ TEST_F(BookReadingStatsAtomicTest, InvalidFractionTempFallsBackToValidBackup) {
   EXPECT_FALSE(BookReadingStats::peekCompleted(CACHE_PATH));
   EXPECT_EQ(BookReadingStats::load(CACHE_PATH).totalReadingSeconds, 123U);
 }
+
+// "Read again" (Joel 19/12, as BookOrbit's reading attempts): the next read starts from zero
+// under a new counter id, keeps the reader's pace, and survives a save and a load.
+TEST_F(BookReadingStatsAtomicTest, NewReadStartsFromZeroAndKeepsThePace) {
+  BookReadingStats stats;
+  stats.sessionCount = 12;
+  stats.totalReadingSeconds = 36000;
+  stats.totalPagesTurned = 900;
+  stats.isCompleted = true;
+  stats.avgSecondsPerForwardPage = 41;
+  stats.paceFractionMillis = 250;
+  stats.paceSampleCount = 700;
+  stats.estimatedTimeLeftSeconds = 60;
+  stats.startDate = {2026, 11, 2};
+  stats.finishedDate = {2026, 12, 1};
+  stats.finishedDateManual = true;
+  stats.timeOfDaySeconds[1] = 500;
+  stats.dayOfWeekSeconds[3] = 500;
+  stats.counterId = StatsCounterId::create();
+  const auto firstId = stats.counterId.bytes;
+
+  stats.startNewRead();
+  EXPECT_EQ(stats.sessionCount, 0U);
+  EXPECT_EQ(stats.totalReadingSeconds, 0U);
+  EXPECT_EQ(stats.totalPagesTurned, 0U);
+  EXPECT_FALSE(stats.isCompleted);
+  EXPECT_EQ(stats.estimatedTimeLeftSeconds, 0U);
+  EXPECT_FALSE(stats.startDate.isValid());
+  EXPECT_FALSE(stats.finishedDate.isValid());
+  EXPECT_FALSE(stats.finishedDateManual);
+  EXPECT_EQ(stats.timeOfDaySeconds[1], 0U);
+  EXPECT_EQ(stats.dayOfWeekSeconds[3], 0U);
+  EXPECT_EQ(stats.avgSecondsPerForwardPage, 41U);
+  EXPECT_EQ(stats.paceFractionMillis, 250U);
+  EXPECT_EQ(stats.paceSampleCount, 700U);
+  EXPECT_NE(stats.counterId.bytes, firstId);
+
+  ASSERT_TRUE(stats.save(CACHE_PATH));
+  const BookReadingStats loaded = BookReadingStats::load(CACHE_PATH);
+  EXPECT_FALSE(loaded.isCompleted);
+  EXPECT_EQ(loaded.totalReadingSeconds, 0U);
+  EXPECT_EQ(loaded.counterId.bytes, stats.counterId.bytes);
+  EXPECT_FALSE(BookReadingStats::peekCompleted(CACHE_PATH));
+}

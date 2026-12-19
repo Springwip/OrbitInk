@@ -86,3 +86,69 @@ TEST(ReadingReset, AServerResetAfterALocalResetStillUploads) {
   EXPECT_EQ(ReadingReset::decide(pendingAt(kReset), kReset + 3600, kServerReset || ReadingReset::atStart(3, 7)),
             Decision::UploadLocal);
 }
+
+// --- Earlier reads (ReadHistory.h) ---
+
+#include "ReadHistory.h"
+
+namespace {
+ReadHistory::PastRead pastRead(const uint8_t day, const uint32_t seconds) {
+  ReadHistory::PastRead read;
+  read.started = {2026, 11, day};
+  read.finished = {2026, 12, day};
+  read.readingSeconds = seconds;
+  read.sessions = 3;
+  read.pagesTurned = 120;
+  return read;
+}
+}  // namespace
+
+TEST(ReadHistory, AFirstReadHasNoHistory) {
+  ReadHistory::History history;
+  EXPECT_EQ(history.currentReadNumber(), 1);
+  EXPECT_FALSE(ReadHistory::decode(nullptr, 0, history));
+  EXPECT_EQ(history.currentReadNumber(), 1);
+}
+
+TEST(ReadHistory, ArchivedReadsRoundTrip) {
+  ReadHistory::History history;
+  history.append(pastRead(1, 3600));
+  history.append(pastRead(2, 7200));
+  EXPECT_EQ(history.currentReadNumber(), 3);
+  uint8_t raw[ReadHistory::MAX_SIZE];
+  const size_t size = ReadHistory::encode(history, raw);
+  EXPECT_EQ(size, ReadHistory::HEADER_SIZE + 2 * ReadHistory::ENTRY_SIZE);
+  ReadHistory::History back;
+  ASSERT_TRUE(ReadHistory::decode(raw, size, back));
+  EXPECT_EQ(back.finishedReads, 2);
+  ASSERT_EQ(back.count, 2);
+  EXPECT_EQ(back.reads[1].readingSeconds, 7200U);
+  EXPECT_EQ(back.reads[1].started.day, 2);
+  EXPECT_EQ(back.reads[0].finished.month, 12);
+  EXPECT_EQ(back.reads[0].sessions, 3);
+  EXPECT_EQ(back.reads[0].pagesTurned, 120U);
+}
+
+TEST(ReadHistory, TheOldestReadGoesButTheCountStays) {
+  ReadHistory::History history;
+  for (uint8_t i = 0; i < ReadHistory::MAX_READS + 2; ++i) history.append(pastRead(i + 1, i));
+  EXPECT_EQ(history.count, ReadHistory::MAX_READS);
+  EXPECT_EQ(history.finishedReads, ReadHistory::MAX_READS + 2);
+  EXPECT_EQ(history.reads[0].readingSeconds, 2U);
+  uint8_t raw[ReadHistory::MAX_SIZE];
+  ReadHistory::History back;
+  ASSERT_TRUE(ReadHistory::decode(raw, ReadHistory::encode(history, raw), back));
+  EXPECT_EQ(back.currentReadNumber(), ReadHistory::MAX_READS + 3);
+}
+
+TEST(ReadHistory, TornOrForeignRecordsAreAFirstRead) {
+  ReadHistory::History history;
+  history.append(pastRead(1, 60));
+  uint8_t raw[ReadHistory::MAX_SIZE];
+  const size_t size = ReadHistory::encode(history, raw);
+  ReadHistory::History back;
+  EXPECT_FALSE(ReadHistory::decode(raw, size - 1, back));
+  EXPECT_EQ(back.currentReadNumber(), 1);
+  raw[4] = ReadHistory::VERSION + 1;
+  EXPECT_FALSE(ReadHistory::decode(raw, size, back));
+}

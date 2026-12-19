@@ -46,6 +46,13 @@ struct BookReadingStats {
   // treated as success.
   static bool remove(const std::string& cachePath);
 
+  // Starts the book again as a new read ("Read again", "Reset reading" on a finished book),
+  // as BookOrbit opens a new reading attempt: what describes one read (sessions, time, pages,
+  // dates, the finished mark, the time-of-day buckets) starts from zero under a new counter id,
+  // so a stats server sees a new counter set rather than counters going down. The reading pace
+  // is the reader's, not the read's: it stays. The caller archives the finished read first.
+  void startNewRead();
+
   uint32_t averageForwardPageMillis() const;
   void setAverageForwardPageMillis(uint32_t millis);
 

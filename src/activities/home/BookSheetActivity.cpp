@@ -21,6 +21,7 @@
 #include "SynopsisCache.h"
 #include "activities/ActivityManager.h"
 #include "activities/ActivityResult.h"
+#include "activities/home/BookActions.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/bookorbit/BookOrbitSyncMarkerFile.h"
@@ -176,6 +177,7 @@ void BookSheetActivity::load() {
   percent = -1.0f;
   statsShown = false;
   completed = false;
+  readNumber = 1;
   summaryCut = false;
   summaryLines = 0;
   readingSeconds = 0;
@@ -231,6 +233,7 @@ void BookSheetActivity::load() {
   // Finished decides "Read again" whether or not statistics are shown.
   const BookReadingStats stats = BookReadingStats::load(cachePath);
   completed = stats.isCompleted;
+  readNumber = BookActions::currentReadNumber(path);
   if (SETTINGS.shouldTrackReadingStats()) {
     statsShown = true;
     readingSeconds = stats.totalReadingSeconds;
@@ -349,6 +352,12 @@ void BookSheetActivity::finishWith(const int action) {
 }
 
 void BookSheetActivity::openReader() {
+  // "Read again" on a finished book starts it from the beginning, as "Reset reading" does:
+  // the saved position would reopen it where it ended, and the next BookOrbit sync would
+  // offer that position back (Joel, 19/12).
+  if (completed && !BookActions::resetReading(path, title)) {
+    LOG_ERR("SHEET", "Read again: the reading reset was incomplete for %s", path.c_str());
+  }
   // Replaces the whole stack (the Library under the sheet too), as opening a book did.
   activityManager.goToReader(path);
 }
@@ -630,9 +639,15 @@ void BookSheetActivity::drawCard() const {
                               EpdFontFamily::BOLD);
     if (focused(Stop::Series)) OrbitInkUi::drawFocus(renderer, refRect(kColumnX - 6, 247, kColumnW + 6, 37));
   }
-  char available[64];
-  snprintf(available, sizeof(available), "%s \xC2\xB7 EPUB",
-           remote ? tr(STR_SHEET_ON_BOOKORBIT) : tr(STR_FILTER_ON_READER));
+  char available[96];
+  int used = snprintf(available, sizeof(available), "%s \xC2\xB7 EPUB",
+                      remote ? tr(STR_SHEET_ON_BOOKORBIT) : tr(STR_FILTER_ON_READER));
+  // A second read and later ones say so, as BookOrbit lists each read of a book.
+  if (!remote && readNumber > 1 && used > 0 && static_cast<size_t>(used) < sizeof(available)) {
+    char number[32];
+    snprintf(number, sizeof(number), tr(STR_SHEET_READ_NUMBER_FORMAT), readNumber);
+    snprintf(available + used, sizeof(available) - used, " \xC2\xB7 %s", number);
+  }
   OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 286, kColumnW, 28), r3(305), available);
   if (hasPercent()) {
     OrbitInkUi::drawProgress(renderer, refRect(kColumnX, 328, 270, 7), static_cast<int>(percent * 10.0f + 0.5f));

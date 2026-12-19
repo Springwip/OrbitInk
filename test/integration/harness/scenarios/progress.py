@@ -6,7 +6,7 @@ from __future__ import annotations
 import time
 
 from formats import read_progress_bin, write_progress_bin
-from server import FRESH_BOOK, device, load_seed, open_in_web_reader, peer_device, web_session
+from server import FRESH_BOOK, admin_book, device, load_seed, open_in_web_reader, peer_device, web_session
 from sim import LIBRARY, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
 
 
@@ -369,6 +369,44 @@ def scenario_sync_reading_reset_then_read_elsewhere() -> None:
         remote = peer.get_progress(book_hash)
         assert remote.get("device_id") == manifest["peer_device_id"], f"the reset overwrote newer reading: {remote}"
     finally:
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
+def scenario_sync_after_read_again_starts_a_reread() -> None:
+    """"Read again" on a finished book (Joel 19/12): BookOrbit keeps each read of a book as its
+    own reading attempt. Once the device sends the start of the book over the finished position,
+    the server opens a new read beside the finished one instead of rewriting it, so the sessions
+    read from then on belong to the second read."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][5]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    admin, book_id = admin_book(manifest, seeded)
+    before = {attempt["id"] for attempt in admin.reading_attempts(book_id)}
+
+    try:
+        # Finished on another reader: the server closes a completed read.
+        peer.put_progress(book_hash, "/body/DocFragment[5]/body", 1.0)
+        attempts = admin.reading_attempts(book_id)
+        assert any(a["outcome"] == "completed" for a in attempts), f"the finish made no completed read: {attempts}"
+
+        with sd_card(manifest) as fs:
+            # What "Read again" leaves: the book at its start, the history of a sync at the end.
+            fs.open_book(seeded, progress=(0, 0, 1))
+            fs.write_sync_marker(book_hash, int(time.time()) + 3600, position=(4, 0, 1))
+            fs.write_reading_reset(book_hash, int(time.time()) + 60)
+            output = sync(fs, "apply")
+            assert "Progress decision: upload local (reading reset on this device)" in output, output[-2000:]
+
+        attempts = admin.reading_attempts(book_id)
+        completed = [a for a in attempts if a["outcome"] == "completed"]
+        current = [a for a in attempts if a["outcome"] is None]
+        assert completed, f"the finished read was rewritten: {attempts}"
+        assert len(current) == 1, f"no second read opened on the server: {attempts}"
+    finally:
+        for attempt in admin.reading_attempts(book_id):
+            if attempt["id"] not in before:
+                admin.delete_reading_attempt(book_id, attempt["id"])
         peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
 
 

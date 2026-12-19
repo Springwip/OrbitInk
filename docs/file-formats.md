@@ -1404,7 +1404,8 @@ history at all: Smart sync then asks, and the sleep sync leaves the progress alo
 
 ## `reading_reset.bin`
 
-`reading_reset.bin` records a "Reset reading" made on this device (book details, "…"),
+`reading_reset.bin` records a "Reset reading" made on this device (book details, "…", or "Read again" on a
+finished book),
 in the book's content-keyed state directory (`/.orbitink/book_<contentHash>/`), beside
 `bookorbit_sync.bin`. The reset removes the position from both progress homes at once;
 the server keeps the old one until this device next syncs the book. While the file exists,
@@ -1420,6 +1421,25 @@ A short or foreign file reads as no pending reset.
 | --- | --- | --- |
 | 0 | 4 | magic `0x52524F42` ("BORR"), device byte order |
 | 4 | 8 | reset time, epoch seconds (`int64`), 0 when the clock was not trustworthy |
+
+## `reads.bin`
+
+`reads.bin` keeps a book's earlier reads, in the book's content-keyed state directory
+(`/.orbitink/book_<contentHash>/`). It is written when a finished book is started again
+("Read again" on its details, or "Reset reading"), as BookOrbit opens a new reading attempt
+beside the finished one: the finished read is archived here, then the book's statistics
+(`stats_v7_*.bin`) start again under a new counter id and describe the new read. The book's
+details then show which read it is ("Read 2"). Nothing is reset if this file cannot be written.
+Written through `OwnedFileSwap`; a short, foreign or other-version file reads as no history
+(a first read).
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | magic `0x48524F42` ("BORH"), device byte order |
+| 4 | 1 | version (1) |
+| 5 | 2 | finished reads ever archived (`uint16`), still counted once dropped from the list |
+| 7 | 1 | entries listed (at most 8, oldest dropped first) |
+| 8 | 18 × n | entries, oldest first: start date, finish date (`uint16` year, `uint8` month, `uint8` day; zeros when unknown), reading seconds (`uint32`), sessions (`uint16`), forward pages turned (`uint32`) |
 
 ## `bookorbit_synopses.bin`
 

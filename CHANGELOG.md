@@ -18,12 +18,18 @@ Work in progress on `develop`.
 #### Added
 
 - **Reset reading** (book details, "…"; also in the file browser): starts a book again from
-  the beginning. It forgets the saved position, the percentage shown, the finished mark and
-  the book's place in recents; reading time and sessions stay. The next BookOrbit sync of the
+  the beginning. It forgets the saved position, the percentage shown and the book's place in
+  recents; an unfinished book keeps its reading time and sessions. The next BookOrbit sync of the
   book sends the new position instead of offering the old one back, unless the book was read
   further on another reader after the reset. Before, clearing the cache or the statistics
   kept the position (a second copy follows the book through moves), so a book opened once
-  stayed at 1 %.
+  stayed at 1 %. "Read again" on a finished book now does the same reset, then opens
+  the book at its beginning.
+- **Second reads, as in BookOrbit**: starting a finished book again ("Read again", or "Reset
+  reading") begins a new read. The finished read is kept apart (dates, reading time, sessions,
+  pages), the book's statistics then count the new read, and its details say "Read 2". The
+  finished-book count keeps the first read. BookOrbit opens its own second read when the
+  device sends the start of the book, so the sessions read from then on belong to it.
 - **Agenda sleep screen** (Settings > Display > Sleep Screen > Wallpaper): a light page with
   today's date in large type, the book you are reading with its cover, title, progress and
   time left, and how to wake the reader. Its cover is converted once per book, then reused.
