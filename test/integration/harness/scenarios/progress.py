@@ -315,6 +315,43 @@ def scenario_sync_progress_reset_converges() -> None:
         peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
 
 
+def scenario_sync_upload_over_reset_is_kept() -> None:
+    """The book's progress was reset in BookOrbit, and on the choice screen the reader keeps
+    this device's position instead. The server answers 200 to every upload but holds back a
+    device's positions until that device has taken the reset, so the upload first takes it
+    (the start of the book), then sends the position, and reads it back: the server shares
+    it, and the sync marker carries the server's date."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][6]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+
+    try:
+        admin, file_id = web_session(manifest, seeded)
+        admin.reset_progress(file_id)
+        served = peer.get_progress(book_hash)
+        assert served.get("device_id") == "bookorbit-web" and float(served.get("percentage", 1)) == 0, \
+            f"the server does not serve the reset: {served}"
+
+        with sd_card(manifest) as fs:
+            fs.open_book(seeded, progress=(4, 0, 1))
+            output = sync(fs, "upload")
+            assert "Progress reset: start of the book confirmed to the server" in output, \
+                "keeping the device position did not take the reset first"
+            assert "Upload kept by the server" in output, output[-2000:]
+            marker = fs.read_sync_marker(book_hash)
+            assert marker is not None and marker["position"] == (4, 0, 1), f"no sync marker: {marker}"
+
+        remote = peer.get_progress(book_hash)
+        assert remote.get("device_id") == SIM_DEVICE_ID and float(remote.get("percentage", 0)) > 0.5, \
+            f"the kept position was held back behind the reset: {remote}"
+        assert marker["timestamp"] == int(remote.get("timestamp", 0)), \
+            f"the marker does not carry the server's date: {marker} vs {remote}"
+    finally:
+        peer.put_progress(book_hash, "/body/DocFragment[1]/body", 0.0)
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
 def scenario_sync_after_reading_reset() -> None:
     """Reset reading (book details, "…") on a book the server holds further on: the next
     sync sends this device's start of the book instead of offering the old position back.

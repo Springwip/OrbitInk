@@ -235,8 +235,9 @@ bool sendPosition(const Book& book, BookOrbitLibrarySync::Summary& summary) {
   // this device): only its own answer says the position is shared.
   KOReaderProgress kept{};
   error = BookOrbitSyncClient::getProgress(book.hash, kept);
-  if (error != BookOrbitSyncClient::OK || kept.deviceId != BookOrbitSyncClient::deviceId() ||
-      kept.progress != book.xpath) {
+  if (BookOrbitSmartSync::checkPush(error == BookOrbitSyncClient::OK, kept.deviceId, kept.progress,
+                                    BookOrbitSyncClient::deviceId(),
+                                    book.xpath) != BookOrbitSmartSync::PushCheck::Kept) {
     LOG_ERR("BookOrbit", "Library sync: the server did not keep the position of %s (now %.4f from %s)",
             book.hash.c_str(), kept.percentage, kept.device.c_str());
     summary.positionsLeft++;

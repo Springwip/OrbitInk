@@ -124,6 +124,17 @@ Anything else still shows the choice screen: the first sync of a book on a devic
 
 A newer date on the server is not enough to say it has moved, because BookOrbit's web reader saves the position a book opens at: opening the book there and closing it gives the server's position a new date without anyone having read a page. What the web reader saves is the start of its own page, so a server position found in the chapter your device last synced in, at or before the page it synced, counts as not having moved, and your further position is still uploaded. A server position further on means someone read elsewhere. One in an earlier chapter means someone went back on purpose, which is also how BookOrbit hands out a progress reset, and it is never overwritten without asking. When you apply a progress reset, the device tells BookOrbit at once that it is back at the start of the book; until a device has done so, BookOrbit keeps what it uploads for that book to itself, and your other readers would never see your new position.
 
+An upload is checked. BookOrbit answers "done" to every position it receives, including one it
+records without sharing it: a position dated before the one it already holds, or one sent while
+a progress reset waits for this device. So after uploading, the device reads the position back.
+Only the position BookOrbit now serves as this reader's counts as synced, and the sync history
+keeps BookOrbit's own date for it. If BookOrbit serves something else, the sync ends with
+"BookOrbit kept another position", its percentage and the reader it came from, and no history is
+written, so the next sync compares both sides again and offers the choice. When you choose
+**Upload local progress** over a progress reset made in BookOrbit, the device first tells
+BookOrbit it took the reset, then sends your position as reading on from it, so that it is
+shared instead of held.
+
 Each device remembers its last sync of each book (the server's date and the position both sides were left at) in a small file next to the book's cache, and every sync updates it whichever mode is active, so the history smart sync relies on is already in place when you enable it. A book last synced with v1.6.1+bookorbit.1 or earlier has the date only, and goes by it until its next sync settles the progress.
 
 BookOrbit identifies books by the binary partial-MD5 hash of the EPUB file (the same "Binary" matching KOReader offers), so the **same EPUB file** has to be present on both readers for positions to pair up. A book downloaded from your BookOrbit catalog is the exact file your server knows about, so it matches automatically.

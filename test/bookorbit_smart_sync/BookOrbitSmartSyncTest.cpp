@@ -267,3 +267,19 @@ TEST(BookOrbitSmartSync, AServerResetIsDecidedBeforeTheAutomaticRules) {
     EXPECT_NE(decide(c.local, start, 0, marker, true), Decision::UploadLocal);
   }
 }
+
+TEST(BookOrbitSmartSyncPush, OnlyThisDevicesPositionReadBackCountsAsKept) {
+  using BookOrbitSmartSync::checkPush;
+  using BookOrbitSmartSync::PushCheck;
+  constexpr const char* sent = "/body/DocFragment[4]/body/p[12]/text().0";
+  EXPECT_EQ(checkPush(true, "a4", sent, "a4", sent), PushCheck::Kept);
+  // Recorded but not shared: an older date than the server's, or a reset still waiting.
+  EXPECT_EQ(checkPush(true, "boox", "/body/DocFragment[9]/body/p[1]/text().0", "a4", sent), PushCheck::Other);
+  EXPECT_EQ(checkPush(true, "bookorbit-web", "/body/DocFragment[1]/body", "a4", sent), PushCheck::Other);
+  // Another device at the very same place is not this push.
+  EXPECT_EQ(checkPush(true, "boox", sent, "a4", sent), PushCheck::Other);
+  // Without a device id of its own, the position alone tells.
+  EXPECT_EQ(checkPush(true, "boox", sent, "", sent), PushCheck::Kept);
+  // Nothing read back: the push cannot be judged either way.
+  EXPECT_EQ(checkPush(false, "", "", "a4", sent), PushCheck::Unknown);
+}

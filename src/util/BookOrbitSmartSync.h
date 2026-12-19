@@ -133,6 +133,26 @@ constexpr bool isServerReset(const std::string_view deviceId, const std::string_
   return deviceId == RESET_DEVICE_ID && progress == RESET_START_XPATH && percentage <= 0.0f;
 }
 
+// What the server says it holds once this device pushed a position. BookOrbit answers 200
+// to a push it records without sharing it (an older date than what it has, or a progress
+// reset still waiting for this device), so only reading the position back tells.
+enum class PushCheck : uint8_t {
+  Kept,     // the server serves this device's position: the push is shared
+  Other,    // the server serves something else: the push was recorded, not shared
+  Unknown,  // the position could not be read back
+};
+
+// readBack: the GET after the push answered with a position. Without a device id of its
+// own (no credentials yet) the position alone has to tell.
+constexpr PushCheck checkPush(const bool readBack, const std::string_view keptDeviceId,
+                              const std::string_view keptProgress, const std::string_view ownDeviceId,
+                              const std::string_view sentProgress) {
+  if (!readBack) return PushCheck::Unknown;
+  if (keptProgress != sentProgress) return PushCheck::Other;
+  if (!ownDeviceId.empty() && keptDeviceId != ownDeviceId) return PushCheck::Other;
+  return PushCheck::Kept;
+}
+
 enum class Decision : uint8_t {
   AlreadySynced,  // both sides are at the same place
   ApplyRemote,    // the server moved since the last sync, and this device is not past it

@@ -176,6 +176,12 @@ Work in progress on `develop`.
 - **Browse Files** no longer offers Select inside hidden and system folders such as
   `.orbitink`, where nothing can be ticked (settings, credentials, sync data and caches are
   protected from batch moves and deletes). A line above the path says why.
+- **A BookOrbit upload is checked.** BookOrbit answers "done" even to a position it keeps to
+  itself (older than the one it holds, or sent while a reset waits for this reader). The
+  device now reads the position back: only a position BookOrbit serves counts as synced,
+  otherwise the sync says which position BookOrbit kept and the next sync offers the choice
+  again. Keeping this reader's position over a reset made in BookOrbit used to be held back
+  silently; the device now takes the reset first, then sends its position.
 - Reading sessions waiting for BookOrbit are no longer lost when the card fails a read: a
   queue the card cannot read is kept for the next sync instead of being deleted, and an
   upload stops before clearing the queue if any batch comes back incomplete. Trimming a full

@@ -764,6 +764,15 @@ void BookOrbitSyncActivity::performUpload() {
     LOG_DBG("BookOrbit", "Released epub before upload (heap: %u)", (unsigned)ESP.getFreeHeap());
   }
 
+  // Keeping this device's position over a progress reset made in BookOrbit: the server holds
+  // back every position of a device that has not taken the reset, so take it first, then
+  // send the position as reading on from it (koreader.service.ts, resolveResetHold).
+  if (stopIfWoken()) return;
+  if (!confirmServerReset()) {
+    if (!sleepSync) SavedWifiConnect::disconnect();
+    return;
+  }
+
   KOReaderProgress progress;
   progress.document = documentHash;
   progress.progress = localProgress.xpath;
@@ -773,6 +782,10 @@ void BookOrbitSyncActivity::performUpload() {
 
   if (stopIfWoken()) return;
   const auto result = BookOrbitSyncClient::updateProgress(progress);
+  // The server answers 200 to a push it records without sharing it: read it back.
+  KOReaderProgress kept{};
+  const bool readBack = result == BookOrbitSyncClient::OK &&
+                        BookOrbitSyncClient::getProgress(documentHash, kept) == BookOrbitSyncClient::OK;
 
   syncSession.reset();
   // The sleep sync refreshes Home on this connection next; runSleepSync() closes it.
@@ -788,7 +801,37 @@ void BookOrbitSyncActivity::performUpload() {
     return;
   }
 
-  BookOrbitSyncMarkerFile::write(BookContentId::bookStateDir(epubPath), progress.timestamp,
+  int64_t markerTimestamp = progress.timestamp;
+  switch (BookOrbitSmartSync::checkPush(readBack, kept.deviceId, kept.progress, BookOrbitSyncClient::deviceId(),
+                                        progress.progress)) {
+    case BookOrbitSmartSync::PushCheck::Kept:
+      // The server's own date of the position: the next comparison is against what it holds.
+      if (kept.timestamp > 0) markerTimestamp = kept.timestamp;
+      LOG_INF("BookOrbit", "Upload kept by the server (%.4f, ts %lld)", kept.percentage,
+              static_cast<long long>(kept.timestamp));
+      break;
+    case BookOrbitSmartSync::PushCheck::Other: {
+      // No marker: the next sync compares both sides again and offers the choice.
+      LOG_ERR("BookOrbit", "Upload not kept: the server holds %.4f from %s (ts %lld)", kept.percentage,
+              kept.device.c_str(), static_cast<long long>(kept.timestamp));
+      char message[160];
+      snprintf(message, sizeof(message), tr(STR_BOOKORBIT_PUSH_NOT_KEPT_FORMAT),
+               static_cast<int>(kept.percentage * 100.0f + 0.5f), kept.device.c_str());
+      {
+        RenderLock lock(*this);
+        state = SYNC_FAILED;
+        statusMessage = message;
+      }
+      requestUpdate();
+      return;
+    }
+    case BookOrbitSmartSync::PushCheck::Unknown:
+      LOG_ERR("BookOrbit", "Upload sent but not read back (http %d); keeping the device date",
+              BookOrbitSyncClient::lastHttpCode);
+      break;
+  }
+
+  BookOrbitSyncMarkerFile::write(BookContentId::bookStateDir(epubPath), markerTimestamp,
                                  {currentSpineIndex, currentPage, totalPagesInSpine});
   settleReadingReset();
   {
