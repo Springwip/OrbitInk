@@ -41,6 +41,11 @@ bool MetalioEpd_Init(void) {
     // 默认均衡完整 GC/GL；设置→屏幕可切换快速裁剪波形，DU 保持完整。
     my_waveform_init();
     s_hl = epd_hl_init(&MY_WAVEFORM);
+    if (s_hl.front_fb == NULL) {
+        ESP_LOGE(TAG, "EPDiy framebuffers could not be allocated");
+        s_ready = false;
+        return false;
+    }
 
     const size_t free_int_after = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
     const size_t free_dma_after =

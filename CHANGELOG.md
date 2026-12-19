@@ -128,6 +128,8 @@ Work in progress on `develop`.
   releases instead of five, so a beta behind other pre-releases is still found.
 - The BookOrbit device scan no longer hashes books it downloaded itself when the download
   index cannot be read: the pass stops and the next one starts over.
+- Metalio E-Ink 4 Plus: a display that cannot get its framebuffers at start-up is reported
+  as not ready instead of crashing on the first refresh.
 - BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,
   each new connection costs seconds on the reader, and the catalog, its covers and the Home
   refresh opened one per request. The catalog now keeps one connection for the visit and the

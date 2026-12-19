@@ -7,6 +7,7 @@
 #include <esp_log.h>
 #include <esp_timer.h>
 #include <esp_types.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "epd_highlevel.h"
@@ -43,18 +44,29 @@ EpdiyHighlevelState epd_hl_init(const EpdWaveform* waveform) {
 #else
     const size_t fb_align = 16;
 #endif
-    EpdiyHighlevelState state;
+    // Each allocation is checked: with assertions compiled out (release builds) a refused one
+    // would leave a null buffer for the first refresh to write through. On any failure the
+    // ones obtained are released and an empty state is returned; the caller reports the
+    // display as not ready and draws nothing.
+    EpdiyHighlevelState state = {0};
     state.back_fb = heap_caps_aligned_alloc(fb_align, fb_size, MALLOC_CAP_SPIRAM);
-    assert(state.back_fb != NULL);
     state.front_fb = heap_caps_aligned_alloc(fb_align, fb_size, MALLOC_CAP_SPIRAM);
-    assert(state.front_fb != NULL);
     state.difference_fb = heap_caps_aligned_alloc(fb_align, 2 * fb_size, MALLOC_CAP_SPIRAM);
-    assert(state.difference_fb != NULL);
     state.dirty_lines = malloc(epd_height() * sizeof(bool));
-    assert(state.dirty_lines != NULL);
     state.dirty_columns
         = heap_caps_aligned_alloc(16, epd_width() / 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
-    assert(state.dirty_columns != NULL);
+    if (state.back_fb == NULL || state.front_fb == NULL || state.difference_fb == NULL
+        || state.dirty_lines == NULL || state.dirty_columns == NULL) {
+        ESP_LOGE("epd_dram", "hl init: out of memory (framebuffers %u KB in PSRAM)",
+                 (unsigned)((fb_size * 4) / 1024));
+        heap_caps_free(state.back_fb);
+        heap_caps_free(state.front_fb);
+        heap_caps_free(state.difference_fb);
+        free(state.dirty_lines);
+        heap_caps_free(state.dirty_columns);
+        EpdiyHighlevelState empty = {0};
+        return empty;
+    }
     state.waveform = waveform;
 
     ESP_LOGW("epd_dram",

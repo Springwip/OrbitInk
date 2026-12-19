@@ -71,7 +71,7 @@ class EpdiyPanelDriver final : public PanelDriver {
     if (!metalio4plus::ensureBooted(3000)) LOG_ERR("EPD", "I/O expander not ready, display init may fail");
     ready_ = MetalioEpd_Init();
     if (!ready_) {
-      LOG_ERR("EPD", "EPDiy init failed (PMIC not ready)");
+      LOG_ERR("EPD", "EPDiy init failed (framebuffers or PMIC not ready)");
       return;
     }
     // The board writes the stored VCOM to the PMIC at every power-on, so setting it after
