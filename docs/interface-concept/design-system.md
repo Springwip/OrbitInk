@@ -20,11 +20,11 @@
 | Outline/button frame, missing-cover placeholder | 1 native px, solid black | 1 native px, solid black |
 | Cover with artwork | no frame (Joel, 19/12/2026: covers drawn bare; `cover` role `border` = `none`) | same |
 | Active tab marker only | 40×3 px | 50×4 px (edge rounded) |
-| Focus outline | 2 px, inset 2 px | 2 px, inset 2 px |
+| Focus band | light grey (one pixel in four), inset 2 px; on a filled control a 2 px white outline | same |
 | Button corner radius | 5 px | 6 px |
 | Progress track | 7 px, white inside, 1 px black outline | 9 px, same |
 
-All rule and outline positions are integer edges; fill exact pixel rectangles, no anti-aliased strokes, grays, gradients, shadows or variable opacity. Settings section rules and row separators must have **identical darkness and stroke width**. Hierarchy comes from whitespace, size and weight, never lighter rules or a thicker divider. Only selection/focus marker and actual progress filled segment have a special width. A white-on-black primary button is always solid, not dithered. Cover dithering remains the responsibility of the existing image pipeline. Do not use gray or dithering for text. Do not add decorative border boxes around groups.
+All rule and outline positions are integer edges; fill exact pixel rectangles, no anti-aliased strokes, grays (except the focus band), gradients, shadows or variable opacity. Settings section rules and row separators must have **identical darkness and stroke width**. Hierarchy comes from whitespace, size and weight, never lighter rules or a thicker divider. Only selection/focus marker and actual progress filled segment have a special width. A white-on-black primary button is always solid, not dithered. Cover dithering remains the responsibility of the existing image pipeline. Do not use gray or dithering for text. Do not add decorative border boxes around groups.
 
 ## Typography — one semantic font mapping
 
@@ -51,7 +51,7 @@ Baseline for single-line text is y + round(0.69×box height) as recorded in the 
 - Shared chrome and native widgets must be reused across activities. Screen-level custom painting cannot redefine typography, rules, icons or global coordinates. Full-screen reading, keyboards and modal surfaces are explicit exceptions, not alternate themes.
 - Each icon has a semantic key and source path; see [manifest](icons/manifest.json). Build a single native monochrome variant for each needed size. Raster on native grid at 50% coverage, snap horizontal/vertical strokes and ends to pixel boundaries; aim for 2 px stems for main icon at both native sizes, no gray. Existing SVG geometry and added keys are the authoritative shape. Validate generated bitmaps at 1× and 4× nearest-neighbor; hand-correct merged calendar tabs and the info dot only if measured necessary, in the source/generator, not invisible runtime edits.
 - New icons are provided for cloud synchronization, language/time, device, services, transfer, switch book and go-to. Inverse = white mask on black. No external icon family, emoji, or new generic icon invented by a screen.
-- State grammar: outline normal, fill selected primary/segment, 2 px inset focus, disabled outline plus explicit unavailable reason, error icon plus genuine recovery, offline cache timestamp. Distinguish active destination from focus and from pressed; no fake spinner or status.
+- State grammar: outline normal, fill selected primary/segment, light grey focus band inset 2 px under black text (a cover keeps its outline), disabled outline plus explicit unavailable reason, error icon plus genuine recovery, offline cache timestamp. Distinguish active destination from focus and from pressed; no fake spinner or status.
 - Preserve official branding assets and existing licenses. Do not use R3 moodboard logo. No runtime SVG renderer or additional full-screen frame buffer.
 
 Any observed deviation from the contract is a finding with evidence. If geometry or font measurements prove it impossible, document the conflict, proposed smallest correction and affected targets, and obtain a design decision; do not freestyle a new layout. Implementation autonomy concerns feasibility, performance and correctness, not aesthetics.

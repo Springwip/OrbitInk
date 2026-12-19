@@ -1728,6 +1728,14 @@ void GfxRenderer::drawPixelDither<Color::DarkGray>(const int x, const int y) con
   drawPixel(x, y, (x + y) % 2 == 0);  // TODO: maybe find a better pattern?
 }
 
+void GfxRenderer::shadeRect(const int x, const int y, const int width, const int height) const {
+  if (width <= 0 || height <= 0) return;
+  // The LightGray pattern of drawPixelDither: one pixel in four, on even x and y.
+  for (int py = y + (y & 1); py < y + height; py += 2) {
+    for (int px = x + (x & 1); px < x + width; px += 2) drawPixel(px, py, true);
+  }
+}
+
 void GfxRenderer::fillRectDither(const int x, const int y, const int width, const int height, Color color) const {
   switch (color) {
     case Color::Clear:

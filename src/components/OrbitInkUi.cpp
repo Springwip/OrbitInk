@@ -143,11 +143,16 @@ void drawCard(const GfxRenderer& renderer, const Rect& rect, const bool selected
 }
 
 void drawFocus(const GfxRenderer& renderer, const Rect& rect, const bool onDark) {
-  // Focus (physical buttons): a 2 px outline inset 2 px, white on a filled control.
+  // Focus (physical buttons): a light grey band under the row's own text and icons, inset
+  // 2 px; a 2 px white outline on a filled control, where grey would not show.
   const int inset = kFocusInset;
   if (rect.width <= 2 * (inset + kFocusStroke) || rect.height <= 2 * (inset + kFocusStroke)) return;
+  if (!onDark) {
+    renderer.shadeRect(rect.x + inset, rect.y + inset, rect.width - 2 * inset, rect.height - 2 * inset);
+    return;
+  }
   renderer.drawRect(rect.x + inset, rect.y + inset, rect.width - 2 * inset, rect.height - 2 * inset, kFocusStroke,
-                    !onDark);
+                    false);
 }
 
 void drawProgress(const GfxRenderer& renderer, const Rect& track, const int permille, const bool onDark) {

@@ -113,6 +113,9 @@ Work in progress on `develop`.
 
 #### Changed
 
+- The selected row in menus and lists (Settings, option lists, the reading menu, book details)
+  is shown by a light grey band under its text instead of a black frame. A filled button keeps
+  a white outline, and a cover in the BookOrbit catalogue keeps its frame.
 - **Book covers** (Home, other books, In progress, Library, book details, BookOrbit catalog,
   agenda sleep screen) are drawn without the frame around them; a missing cover keeps its
   outline.

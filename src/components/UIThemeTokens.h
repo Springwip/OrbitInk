@@ -115,16 +115,13 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
     tokens.listRowRadius = 0;
     tokens.bodyText.bold = false;
     tokens.headerUnderline = 0;
-    // One focus style: a 2 px black outline, never a grey band. InvertFill keeps FreeInkUI
-    // from re-filling it.
+    // One focus style, as OrbitInkUi::drawFocus: a light grey band, black text on it.
     tokens.listRow = fui::defaultListRowStyles();
-    fui::BoxStyle outline = tokens.listRow.normal;
-    outline.border = fui::Paint::solid(fui::Color::Black);
-    outline.borderWidth = static_cast<uint8_t>(kFocusStroke);
-    outline.radius = 0;
-    tokens.listRow.selected = outline;
-    tokens.listRow.active = outline;
-    tokens.listSelectionStyle = fui::SelectionStyle::InvertFill;
+    fui::BoxStyle band = tokens.listRow.normal;
+    band.radius = 0;
+    tokens.listRow.selected = band;
+    tokens.listRow.active = band;
+    tokens.listSelectionStyle = fui::SelectionStyle::LightPill;
     // Disabled rows (R3-D): GfxRenderer::drawTextDither draws this as a regular-weight
     // label. Open finding UI-DIS: the beta.4 contract asks for an outline and a reason
     // instead of any grey; kept until that state is redrawn.
