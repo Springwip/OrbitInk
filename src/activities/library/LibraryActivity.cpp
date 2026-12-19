@@ -68,7 +68,8 @@ constexpr int kSeriesContinueGapRef = 17;
 constexpr int kSeriesContinueButtonRef = 39;
 constexpr int kSeriesContinueRef = 120;
 // beta.4 library tile, in reference px from the tile's top: height, cover (108 x 132 inside
-// the 138 x 132 frame, centred), title, author and percentage baselines, track top and width.
+// the 138 x 132 frame, centred), title, author and percentage baselines, track top and width,
+// and the gap between the track and its percentage.
 constexpr int kGridTileRef = 208;
 constexpr int kGridCoverRef = 132;
 constexpr int kGridCoverWidthRef = 108;
@@ -76,7 +77,7 @@ constexpr int kGridTitleBaselineRef = 154;
 constexpr int kGridAuthorBaselineRef = 181;
 constexpr int kGridTrackRef = 193;
 constexpr int kGridTrackWidthRef = 174;
-constexpr int kGridPercentXRef = 182;
+constexpr int kGridPercentGapRef = 8;  // track end (198) to percentage box (206)
 constexpr int kGridPercentBaselineRef = 199;
 constexpr int kGridStackStepRef = 4;
 constexpr unsigned long LONG_PRESS_MS = 1000;
@@ -2410,7 +2411,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   // beta.4 reference (library): 246 x 208 tiles in two columns (x 24 and 282) from y 254
   // (296 on an open series). In a tile: the cover centred at the top, the title (bodyBold, centred,
   // baseline +154), the author (+181), the progress track (+193, 174 x 6) and its
-  // percentage right-aligned (x +182, 64 wide). A stack shows its series name and its
+  // percentage 8 px after it, the pair centred under the cover. A stack shows its series name and its
   // volumes and read count; two outlines peek 4 px right and up behind its first cover.
   const int topRef = gridTop();
   const auto dy = [topRef](const int ref) { return r3(topRef + ref) - r3(topRef); };
@@ -2516,12 +2517,17 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
       const std::string percent = RecentBookProgress::formatPercent(gridPercents[slot]);
-      OrbitInkUi::drawProgress(renderer, Rect{tile.x, tile.y + trackTop, r3Span(24, kGridTrackWidthRef) + loss, kTrack},
+      // Track and percentage form one group centred under the cover, like the title above.
+      const int trackWidth = r3Span(24, kGridTrackWidthRef) + loss;
+      const int gap = r3Span(198, kGridPercentGapRef);
+      const int percentWidth = renderer.getTextWidth(authorFont, percent.c_str());
+      const int trackX = tile.x + std::max(0, (tile.width - trackWidth - gap - percentWidth) / 2);
+      OrbitInkUi::drawProgress(renderer, Rect{trackX, tile.y + trackTop, trackWidth, kTrack},
                                std::clamp(permille, 0, 1000));
-      const int percentX = tile.x + r3Span(24, kGridPercentXRef) + loss;
+      const int percentX = trackX + trackWidth + gap;
       OrbitInkUi::drawText(renderer, authorFont,
                            Rect{percentX, tile.y + percentBaseline - r3(17), tile.x + tile.width - percentX, r3(24)},
-                           tile.y + percentBaseline, percent.c_str(), OrbitInkUi::Align::End);
+                           tile.y + percentBaseline, percent.c_str(), OrbitInkUi::Align::Start);
     }
     if (row == selectedRow) renderer.drawRoundedRect(tile.x, tile.y, tile.width, tile.height, 3, kCardRadius, true);
     screen.frame().hit(toUi(tile), ACTION_ROW, static_cast<int16_t>(row), fui::InputTouch | fui::InputLongPress);

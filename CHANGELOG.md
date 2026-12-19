@@ -130,6 +130,8 @@ Work in progress on `develop`.
   index cannot be read: the pass stops and the next one starts over.
 - Metalio E-Ink 4 Plus: a display that cannot get its framebuffers at start-up is reported
   as not ready instead of crashing on the first refresh.
+- Library grid: a book's progress bar and percentage are centred under its cover, like its
+  title.
 - BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,
   each new connection costs seconds on the reader, and the catalog, its covers and the Home
   refresh opened one per request. The catalog now keeps one connection for the visit and the
