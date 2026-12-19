@@ -113,8 +113,8 @@ bool drawCover(const GfxRenderer& renderer, const BookOrbitCatalogBook& shelfBoo
   bool drawn = false;
   if (bitmap.parseHeaders() == BmpReaderError::Ok) {
     const Rect fitted = fittedBitmapRect(bitmap, rect);
+    // No frame around a cover (Joel 19/12); drawCoverPlaceholder() outlines a missing one.
     renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
-    renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, true);
     drawn = true;
   }
   file.close();

@@ -79,6 +79,10 @@ Work in progress on `develop`.
 
 #### Changed
 
+- **Book covers** (Home, other books, In progress, Library, book details, BookOrbit catalog,
+  agenda sleep screen) are drawn without the frame around them; a missing cover keeps its
+  outline.
+
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;

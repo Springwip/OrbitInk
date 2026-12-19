@@ -341,14 +341,19 @@ BookRowRects bookRowRects(const GfxRenderer& renderer, const int top) {
   return out;
 }
 
+void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover) {
+  renderer.drawRect(cover.x, cover.y, cover.width, cover.height, kFrame, true);
+}
+
 void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, const char* author, const int permille,
                  const char* percent, const freeink::Icon* action, const bool selectedAction) {
   // beta4.json other-1 (from the row's top at 401): cover (24, 406) 47 x 66, title box
   // (83, 404) 355 x 30 baseline 425, author (83, 433) baseline 450, track (83, 461) 271 x 6,
   // percentage right-aligned in (362, 452) 65 x 23 baseline 468, button (452, 406) 76 x 66,
   // rule at 480.
+  // The cover slot is the caller's: a cover is drawn bare (no frame, Joel 19/12), a
+  // missing one as drawCoverPlaceholderFrame().
   const BookRowRects rects = bookRowRects(renderer, top);
-  renderer.drawRect(rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height, kFrame, true);
   const int x = r3(83);
   const int textWidth = fromRight(renderer, 438) - x;
   drawText(renderer, UI_12_FONT_ID, Rect{x, rowY(top, 3), textWidth, r3Span(404, 30)}, rowY(top, 24),

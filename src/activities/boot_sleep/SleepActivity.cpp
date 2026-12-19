@@ -1344,8 +1344,8 @@ bool SleepActivity::drawAgendaCover(const std::string& path, const Rect& cover) 
   bool drawn = false;
   Bitmap bitmap(file);
   if (bitmap.parseHeaders() == BmpReaderError::Ok) {
+    // No frame around a cover (Joel 19/12); the caller outlines a missing one.
     drawn = renderer.drawBitmap(bitmap, cover.x, cover.y, cover.width, cover.height);
-    if (drawn) renderer.drawRect(cover.x, cover.y, cover.width, cover.height, true);
   }
   file.close();
   return drawn;

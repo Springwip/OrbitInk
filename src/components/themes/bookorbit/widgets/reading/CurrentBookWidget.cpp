@@ -327,8 +327,8 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeSource& data = context.model.data;
   OrbitInkUi::drawSectionLine(renderer, tile.y, tr(STR_HOME_LAST_READ));
+  // No frame around the cover (Joel 19/12); drawCover() outlines a missing one.
   context.tiles.drawCover(book, cover, false);
-  renderer.drawRect(cover.x, cover.y, cover.width, cover.height, OrbitInkTokens::kFrame, true);
   const int x = r3(172);
   const int width = cardRight(renderer, 528) - x;
   if (!book.author.empty()) {

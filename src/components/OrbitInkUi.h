@@ -90,6 +90,9 @@ struct BookRowRects {
   Rect detail;  // the rest of the row, which opens the book's detail
 };
 BookRowRects bookRowRects(const GfxRenderer& renderer, int top);
+// Covers are drawn without a frame (Joel 19/12); only a missing cover keeps the 1 px
+// outline of beta4.json's `cover` role, so its placeholder still reads as a book.
+void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover);
 // `permille` < 0 leaves the track and the percentage out; `action` null leaves the button out.
 void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, int permille,
                  const char* percent, const freeink::Icon* action, bool selectedAction = false);

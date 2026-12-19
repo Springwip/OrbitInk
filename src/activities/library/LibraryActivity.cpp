@@ -2471,10 +2471,8 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
       renderer.fillRect(back.x, back.y, back.width, back.height, false);
       renderer.drawRect(back.x, back.y, back.width, back.height, true);
     }
-    if (drawCoverThumb(rowScratch, coverX, tile.y, coverWidth, coverHeight)) {
-      // Every cover is outlined (1 px ink), so a white cover keeps its edge.
-      renderer.drawRect(coverX, tile.y, coverWidth, coverHeight, true);
-    } else {
+    // A cover is drawn without a frame (Joel 19/12); a missing one keeps its outline.
+    if (!drawCoverThumb(rowScratch, coverX, tile.y, coverWidth, coverHeight)) {
       // Missing cover: the title in capitals at the top, the book mark in the middle and
       // the author at the bottom of an outlined cover.
       renderer.fillRect(coverX, tile.y, coverWidth, coverHeight, false);
@@ -2603,9 +2601,8 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
       screen.frame().hit(toUi(rects.action), finished ? ACTION_ROW : ACTION_RESUME, static_cast<int16_t>(row),
                          fui::InputTouch);
     }
-    if (drawCoverThumb(rowScratch, rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height)) {
-      renderer.drawRect(rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height, true);
-    } else {
+    if (!drawCoverThumb(rowScratch, rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height)) {
+      OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
       const auto& mark = ORBITINK_ICON(book);
       drawLucideIcon(renderer, mark, rects.cover.x + (rects.cover.width - mark.w) / 2,
                      rects.cover.y + (rects.cover.height - mark.h) / 2);

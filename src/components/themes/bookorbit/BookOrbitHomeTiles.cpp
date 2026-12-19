@@ -264,8 +264,8 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
       if (bitmap.parseHeaders() == BmpReaderError::Ok) {
         const Rect fitted = fittedBitmapRect(bitmap, slot);
         renderer.fillRect(fitted.x, fitted.y, fitted.width, fitted.height, false);
+        // No frame around a cover (Joel 19/12): only the placeholder below keeps one.
         renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
-        renderer.drawRect(fitted.x, fitted.y, fitted.width, fitted.height, !onBlack);
         file.close();
         if (covers != nullptr) covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height, fileKey);
         return;

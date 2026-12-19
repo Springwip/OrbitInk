@@ -17,7 +17,8 @@
 | Icon visual size | 26 px | 32 px |
 | Small icon visual size | 20 px | 25 px |
 | Every horizontal separator | 1 native px, solid black | 1 native px, solid black |
-| Outline/button/cover frame | 1 native px, solid black | 1 native px, solid black |
+| Outline/button frame, missing-cover placeholder | 1 native px, solid black | 1 native px, solid black |
+| Cover with artwork | no frame (Joel, 19/12/2026: covers drawn bare; `cover` role `border` = `none`) | same |
 | Active tab marker only | 40×3 px | 50×4 px (edge rounded) |
 | Focus outline | 2 px, inset 2 px | 2 px, inset 2 px |
 | Button corner radius | 5 px | 6 px |

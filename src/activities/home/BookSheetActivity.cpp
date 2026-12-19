@@ -609,12 +609,10 @@ void BookSheetActivity::loadSyncLine() {
 }
 
 void BookSheetActivity::drawCard() const {
-  // The cover, framed by a rule; its title in a frame when there is no picture.
+  // The cover without a frame (Joel 19/12); its title in a frame when there is no picture.
   const Rect cover = refRect(kCoverX, kCoverY, kCoverW, kCoverH);
-  if (drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height)) {
-    renderer.drawRect(cover.x, cover.y, cover.width, cover.height, kFrame, true);
-  } else {
-    renderer.drawRect(cover.x, cover.y, cover.width, cover.height, kFrame, true);
+  if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height)) {
+    OrbitInkUi::drawCoverPlaceholderFrame(renderer, cover);
     OrbitInkUi::drawWrapped(
         renderer, UI_12_FONT_ID, Rect{cover.x + r3(10), cover.y, cover.width - r3(20), cover.height},
         cover.y + cover.height / 2 - r3(20), r3(27), title.c_str(), 3, Align::Center, EpdFontFamily::BOLD);
@@ -730,6 +728,7 @@ void BookSheetActivity::drawNext(const int top) const {
   const int rowTop = top + r3(8 + 34);
   const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, rowTop);
   if (!drawCoverFile(renderer, nextThumb, rects.cover.x, rects.cover.y, rects.cover.width, rects.cover.height)) {
+    OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
     const auto& icon = ORBITINK_SMALL_ICON(bookmark);
     drawLucideIcon(renderer, icon, rects.cover.x + (rects.cover.width - icon.w) / 2,
                    rects.cover.y + (rects.cover.height - icon.h) / 2);

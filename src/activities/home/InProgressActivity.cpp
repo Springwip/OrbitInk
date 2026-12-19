@@ -348,9 +348,9 @@ void InProgressActivity::render(RenderLock&&) {
     const Entry& entry = shown(first + row);
     const int top = listTop() + row * kBookRow;
     const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, top);
-    if (!entry.thumb.empty()) {
-      BookSheetActivity::drawCoverFile(renderer, entry.thumb, rects.cover.x, rects.cover.y, rects.cover.width,
-                                       rects.cover.height);
+    if (!BookSheetActivity::drawCoverFile(renderer, entry.thumb, rects.cover.x, rects.cover.y, rects.cover.width,
+                                          rects.cover.height)) {
+      OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
     }
     char percent[16] = "";
     int permille = -1;
