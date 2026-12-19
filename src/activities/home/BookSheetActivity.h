@@ -65,6 +65,7 @@ class BookSheetActivity final : public Activity {
   void load();
   void measureSummary();
   int cardBottom() const;
+  void loadSyncLine();
   void layout();
   void finishWith(int action);
   void openReader();
@@ -94,6 +95,7 @@ class BookSheetActivity final : public Activity {
   std::string thumbPath;
   std::string seriesName;
   std::string seriesLine;  // "Dune · Volume 1", the series alone, or empty
+  std::string syncLine;    // "Synced · 14:28" from the book's last settled BookOrbit sync, or empty
   std::string nextPath;
   std::string nextTitle;
   std::string nextVolume;  // "Volume 2"

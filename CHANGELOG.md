@@ -44,6 +44,8 @@ Work in progress on `develop`.
   the reader). Holding a row still opens the actions menu. The synopses of the last 16 books
   opened this way are kept on the card (4 KB each), so a downloaded book shows the server's
   synopsis, also offline.
+- **Sync line on book details**: under the main button, "Synced · 14:28" says when the book's
+  reading position was last settled with BookOrbit (the day and month when not today).
 - **My reading**: reading time per week, month or year, picked directly from a segmented
   bar, with the all-time totals of this reader.
 - **BookOrbit page** (BookOrbit tab): account and Sync, recent additions on the server that

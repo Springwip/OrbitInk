@@ -23,6 +23,7 @@
 #include "activities/ActivityResult.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/reader/BookReadingStats.h"
+#include "activities/reader/bookorbit/BookOrbitSyncMarkerFile.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -31,6 +32,8 @@
 #include "components/icons/orbitInkIcons.h"
 #include "components/icons/orbitInkSmallIcons.h"
 #include "fontIds.h"
+#include "util/BookContentId.h"
+#include "util/LocalTime.h"
 #include "util/NextBookFinder.h"
 #include "util/SynopsisText.h"
 
@@ -40,9 +43,9 @@ using OrbitInkUi::Align;
 
 // beta4.json `book-local` / `synopsis-full`, A4 reference px (the Metalio's own geometry is
 // the same layout through r3()). The card: cover [24,128,146,216], the text column from 186,
-// 342 wide, the primary button [24,360,504,64]; the flow continues at 432 (468 with the sync
-// line) with the synopsis block: rule, section 10 below, 4 body lines from baseline +69 every
-// 27 px, the "Read full synopsis" link at +155 when the text is cut.
+// 342 wide, the primary button [24,360,504,64], the sync line [24,432,504,28] centred on
+// baseline 451; the flow continues at 432 (468 under the sync line) with the synopsis block: rule, section 10 below, 4
+// body lines from baseline +69 every 27 px, the "Read full synopsis" link at +155 when the text is cut.
 constexpr int kCoverX = 24;
 constexpr int kCoverY = 128;
 constexpr int kCoverW = 146;
@@ -50,6 +53,7 @@ constexpr int kCoverH = 216;
 constexpr int kColumnX = 186;
 constexpr int kColumnW = 342;
 constexpr int kCardBottom = 432;
+constexpr int kSyncLineBottom = 468;
 constexpr int kSummaryLines = 4;
 constexpr int kSummaryStep = 27;
 constexpr int kSummaryCutHeight = 191;
@@ -105,7 +109,9 @@ void BookSheetActivity::coverSize(int& width, int& height) {
 
 // Where the flow starts after the card: below the primary button (432), and for a BookOrbit
 // book below "Download without opening" too (496).
-int BookSheetActivity::cardBottom() const { return r3(remote ? 496 : kCardBottom); }
+int BookSheetActivity::cardBottom() const {
+  return r3(remote ? 496 : syncLine.empty() ? kCardBottom : kSyncLineBottom);
+}
 
 std::string BookSheetActivity::smallCover(const GfxRenderer& renderer, const std::string& bookPath, const int width,
                                           const int height) {
@@ -161,6 +167,7 @@ void BookSheetActivity::load() {
   summary.clear();
   seriesName.clear();
   seriesLine.clear();
+  syncLine.clear();
   nextPath.clear();
   nextTitle.clear();
   nextVolume.clear();
@@ -219,6 +226,7 @@ void BookSheetActivity::load() {
   book.path = path;
   book.cachePath = cachePath;
   percent = RecentBookProgress::loadCachedEpubPercent(book);
+  loadSyncLine();
 
   // Finished decides "Read again" whether or not statistics are shown.
   const BookReadingStats stats = BookReadingStats::load(cachePath);
@@ -564,6 +572,33 @@ bool BookSheetActivity::focused(const Stop stop) const {
   return focus >= 0 && focus < stopCount && stops[focus] == stop;
 }
 
+// "Synced · 14:28": the server timestamp of the book's last settled BookOrbit sync (the
+// position both sides were left at), in local time; the day and month when not today. No
+// line for a book never synced.
+void BookSheetActivity::loadSyncLine() {
+  const std::string stateDir = BookContentId::bookStateDirName(path);
+  if (stateDir.empty()) return;
+  const BookOrbitSmartSync::Marker marker = BookOrbitSyncMarkerFile::read(stateDir);
+  if (marker.timestamp <= 0) return;
+  const time_t utc = static_cast<time_t>(marker.timestamp);
+  const time_t at = utc + LocalTime::offsetSecondsAt(utc);
+  const time_t nowUtc = time(nullptr);
+  const time_t now = nowUtc + LocalTime::offsetSecondsAt(nowUtc);
+  struct tm when = {};
+  struct tm today = {};
+  gmtime_r(&at, &when);
+  gmtime_r(&now, &today);
+  char moment[24];
+  if (when.tm_year == today.tm_year && when.tm_yday == today.tm_yday) {
+    snprintf(moment, sizeof(moment), "%02d:%02d", when.tm_hour, when.tm_min);
+  } else {
+    snprintf(moment, sizeof(moment), "%d %s", when.tm_mday, I18n::getInstance().get(kMonths[when.tm_mon % 12]));
+  }
+  char line[64];
+  snprintf(line, sizeof(line), tr(STR_SHEET_SYNCED_FORMAT), moment);
+  syncLine = line;
+}
+
 void BookSheetActivity::drawCard() const {
   // The cover, framed by a rule; its title in a frame when there is no picture.
   const Rect cover = refRect(kCoverX, kCoverY, kCoverW, kCoverH);
@@ -617,6 +652,10 @@ void BookSheetActivity::drawCard() const {
   // Start, resume or read again: one primary action.
   const char* primary = completed ? tr(STR_SHEET_REREAD) : hasPercent() ? tr(STR_SHEET_RESUME) : tr(STR_SHEET_START);
   OrbitInkUi::drawButton(renderer, refRect(24, 360, 504, 64), primary, true, focused(Stop::Primary));
+  if (!syncLine.empty()) {
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(24, kCardBottom, 504, 28), r3(451), syncLine.c_str(),
+                         Align::Center);
+  }
 }
 
 void BookSheetActivity::drawSynopsis(const int top) const {
