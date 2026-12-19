@@ -26,8 +26,7 @@
 // to contiguous, non-overlapping destination row ranges, so once a block whose
 // top row is Y arrives, every output row < Y is final and can be flushed to disk.
 struct PixelCache {
-  uint8_t* buffer;   // band buffer: (bandRows + 1) rows; last row kept zeroed
-  uint8_t* zeroRow;  // points at the spare zeroed row, for gap/clip fill
+  uint8_t* buffer;  // bandRows packed rows, reused for padding after a flush
   int width;
   int height;
   int bytesPerRow;
@@ -42,7 +41,6 @@ struct PixelCache {
 
   PixelCache()
       : buffer(nullptr),
-        zeroRow(nullptr),
         width(0),
         height(0),
         bytesPerRow(0),
@@ -88,14 +86,13 @@ struct PixelCache {
     bandRows = wantRows;
     maxBlockRows = maxBlockDstRows;
 
-    const size_t bufSize = (size_t)(bandRows + 1) * bytesPerRow;  // +1 spare zero row
+    const size_t bufSize = static_cast<size_t>(bandRows) * bytesPerRow;
     buffer = (uint8_t*)malloc(bufSize);
     if (!buffer) {
       LOG_ERR("IMG", "OOM cache band: %u bytes", (unsigned)bufSize);
       return false;
     }
     memset(buffer, 0, bufSize);
-    zeroRow = buffer + (size_t)bandRows * bytesPerRow;
 
     if (!Storage.openFileForWrite("IMG", cachePath, file)) {
       LOG_ERR("IMG", "Failed to open cache file for writing: %s", cachePath.c_str());
@@ -134,9 +131,17 @@ struct PixelCache {
     const int buffered = pending < bandRows ? pending : bandRows;
     const size_t bytes = static_cast<size_t>(buffered) * bytesPerRow;
     ok = file.write(buffer, bytes) == bytes;
-    // Clipped or incomplete images can leave a gap beyond the buffered rows.
-    for (int r = buffered; ok && r < pending; ++r) {
-      ok = file.write(zeroRow, bytesPerRow) == static_cast<size_t>(bytesPerRow);
+    // When a clipped image leaves a gap, the whole band has already been
+    // written. Reuse it for zero padding instead of issuing one write per row.
+    if (ok && pending > buffered) {
+      memset(buffer, 0, bytes);
+      int remaining = pending - buffered;
+      while (ok && remaining > 0) {
+        const int rows = remaining < bandRows ? remaining : bandRows;
+        const size_t padding = static_cast<size_t>(rows) * bytesPerRow;
+        ok = file.write(buffer, padding) == padding;
+        remaining -= rows;
+      }
     }
     if (!ok) {
       LOG_ERR("IMG", "Cache write failed for rows %d to %d", bandStart, endRow);

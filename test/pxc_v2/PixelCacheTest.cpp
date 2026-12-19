@@ -62,3 +62,30 @@ TEST(PixelCache, KeepsWholeJpegBlocksInBandAndZeroFillsUncoveredTail) {
   ASSERT_TRUE(cache.finalize());
   EXPECT_EQ(Storage.bytes("/block.pxc"), expected);
 }
+
+TEST(PixelCache, PadsLargeGapsInBandsAndResumesAtNextBlock) {
+  Storage.reset();
+  PixelCache cache;
+  ASSERT_TRUE(cache.begin("/gap.pxc", 13, 128, 0, 0, 1));
+  ASSERT_EQ(cache.bandRows, 16);
+  memset(cache.buffer, 0x5a, 16 * 4);
+  ASSERT_TRUE(cache.advanceTo(83));
+  memset(cache.buffer, 0xa5, 4);
+  ASSERT_TRUE(cache.finalize());
+  std::vector<uint8_t> expected(4 + 128 * 4);
+  expected[0] = 13;
+  expected[2] = 128;
+  memset(expected.data() + 4, 0x5a, 16 * 4);
+  memset(expected.data() + 4 + 83 * 4, 0xa5, 4);
+  EXPECT_EQ(Storage.bytes("/gap.pxc"), expected);
+  EXPECT_EQ(Storage.writeCalls("/gap.pxc"), 2u + 6u + 3u);
+}
+
+TEST(PixelCache, ShortWriteDuringPaddingDropsPartialFile) {
+  Storage.reset();
+  PixelCache cache;
+  ASSERT_TRUE(cache.begin("/gap.pxc", 13, 128, 0, 0, 1));
+  Storage.failWritesAt("/gap.pxc", 4 + 16 * 4 + 3);
+  EXPECT_FALSE(cache.finalize());
+  EXPECT_FALSE(Storage.exists("/gap.pxc"));
+}
