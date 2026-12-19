@@ -11,6 +11,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <StoragePaths.h>
+#include <TrustedTime.h>
 
 #include <algorithm>
 #include <cstdio>
@@ -28,13 +29,17 @@
 #include "activities/reader/BookStatsActivity.h"
 #include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/EpubReaderActivity.h"
+#include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/GlobalReadingStats.h"
+#include "activities/reader/bookorbit/ReadingResetFile.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
 #include "network/ReadingSyncUpload.h"
 #include "sync/BookSyncFile.h"
+#include "sync/KeptPosition.h"
 #include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
+#include "util/BookContentId.h"
 #include "util/BookMoveUtils.h"
 
 namespace BookActions {
@@ -54,7 +59,7 @@ std::string bookStatsCachePath(const std::string& path) {
 std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std::string& fullPath,
                                                                       const bool includeRemoveFromRecents) {
   std::vector<FileBrowserActionActivity::MenuItem> items;
-  items.reserve(includeRemoveFromRecents ? 10 : 9);
+  items.reserve(includeRemoveFromRecents ? 11 : 10);
   items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE});
   if (hasClearableBookCache(fullPath)) {
     items.push_back({FileBrowserAction::DeleteCache, StrId::STR_DELETE_CACHE});
@@ -78,6 +83,7 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
     }
     items.push_back({FileBrowserAction::ToggleCompleted,
                      isBookCompleted(fullPath) ? StrId::STR_MARK_UNFINISHED : StrId::STR_MARK_FINISHED});
+    if (hasReadingToReset(fullPath)) items.push_back({FileBrowserAction::ResetReading, StrId::STR_RESET_READING});
   }
   if (includeRemoveFromRecents) {
     items.push_back({FileBrowserAction::RemoveFromRecents, StrId::STR_REMOVE_FROM_RECENTS_ACTION});
@@ -347,6 +353,58 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
   }
 
   return true;
+}
+
+bool hasReadingToReset(const std::string& fullPath) {
+  if (!FsHelpers::hasEpubExtension(fullPath)) return false;
+  // Read-only probes, as for list rows: no cache folder is created or migrated here.
+  const std::string cachePath = Epub::cachePathForFilePath(fullPath, ORBITINK_DATA_DIR);
+  const std::string stateDir = BookContentId::bookStateDirName(fullPath);
+  for (const std::string& home : {cachePath, stateDir}) {
+    if (home.empty()) continue;
+    if (Storage.exists((home + "/progress.bin").c_str()) || Storage.exists((home + "/progress.bin.bak").c_str())) {
+      return true;
+    }
+  }
+  return Storage.exists(cachePath.c_str()) && BookReadingStats::peekCompleted(cachePath);
+}
+
+bool resetReading(const std::string& fullPath, const std::string& displayName) {
+  if (!FsHelpers::hasEpubExtension(fullPath)) return false;
+  Epub epub(fullPath, ORBITINK_DATA_DIR);
+  LOG_INF("BookActions", "Reset reading: %s", fullPath.c_str());
+
+  // The pending record goes first: a power cut after it leaves, at worst, the old position
+  // sent back to the server at the next sync (where it already is). The other order could
+  // leave a book at its start whose next sync offers the old position back.
+  const std::string stateDir = BookContentId::bookStateDir(fullPath);
+  bool ok = true;
+  if (!stateDir.empty() && !ReadingResetFile::write(stateDir, trustedtime::trustedNow())) {
+    LOG_ERR("BookActions", "Reset reading: could not record the reset for the next sync");
+    ok = false;
+  }
+
+  if (!EpubReaderUtils::clearProgress(epub)) ok = false;
+  RecentBookProgress::clearCachedEpubPercent(epub.getCachePath());
+
+  // A remote position kept for the next opening ("Continue from 45 %?") would undo the reset.
+  KeptPosition::Offer offer;
+  if (KeptPosition::find(fullPath, offer)) KeptPosition::resolve(fullPath, offer, false);
+
+  // Finished, then started again: the same path as "Mark as unfinished", so the finished
+  // count and the BookOrbit status move exactly as they do there.
+  if (isBookCompleted(fullPath)) {
+    bool completed = true;
+    if (!toggleBookCompleted(fullPath, displayName, completed) || completed) {
+      LOG_ERR("BookActions", "Reset reading: could not clear the finished flag");
+      ok = false;
+    }
+  }
+
+  // Recents list books being read; a reset book is to read again until it is opened.
+  RECENT_BOOKS.removeByPath(fullPath);
+  if (!ok) LOG_ERR("BookActions", "Reset reading incomplete: %s", fullPath.c_str());
+  return ok;
 }
 
 void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail) {

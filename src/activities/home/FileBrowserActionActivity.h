@@ -44,6 +44,8 @@ enum class FileBrowserAction : int {
   DeleteSelection = 69,
   SelectAll = 70,
   CancelSelection = 71,
+  // Book sheet "More": start the book again from the beginning.
+  ResetReading = 72,
 };
 
 class FileBrowserActionActivity final : public Activity {

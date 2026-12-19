@@ -1402,6 +1402,25 @@ whenever its timestamp is newer.
 A file shorter than 12 bytes, with another magic or with a timestamp of 0 or less, is no
 history at all: Smart sync then asks, and the sleep sync leaves the progress alone.
 
+## `reading_reset.bin`
+
+`reading_reset.bin` records a "Reset reading" made on this device (book details, "…"),
+in the book's content-keyed state directory (`/.orbitink/book_<contentHash>/`), beside
+`bookorbit_sync.bin`. The reset removes the position from both progress homes at once;
+the server keeps the old one until this device next syncs the book. While the file exists,
+that sync sends this device's position instead of offering the old one back, unless the
+server's position is dated after the reset and is not the start of the book (somebody read
+on another reader since): then the usual Smart sync rules decide. Any sync that settles the
+book (an upload, an applied server position, both sides at the same place) removes it.
+
+It is written through `OwnedFileSwap` (`.tmp` then rename, `.bak` kept during the swap).
+A short or foreign file reads as no pending reset.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | magic `0x52524F42` ("BORR"), device byte order |
+| 4 | 8 | reset time, epoch seconds (`int64`), 0 when the clock was not trustworthy |
+
 ## `bookorbit_synopses.bin`
 
 ### Version 1

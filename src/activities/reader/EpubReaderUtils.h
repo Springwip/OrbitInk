@@ -151,4 +151,27 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
   return pathOk && stateOk;
 }
 
+// Removes one progress home (both of its slots). Missing files are success.
+inline bool clearProgressPath(const std::string& path) {
+  bool ok = true;
+  for (const std::string& slot : {path, path + ".bak"}) {
+    if (Storage.exists(slot.c_str()) && !Storage.remove(slot.c_str())) {
+      LOG_ERR("ERS", "Could not remove progress slot %s", slot.c_str());
+      ok = false;
+    }
+  }
+  return ok;
+}
+
+// "Reset reading": forgets the position in both homes (see loadProgress), so the book opens
+// at its start again. Clearing the render cache alone is not enough by design: the
+// content-keyed copy survives it, and loadProgress() then brings the old position back.
+inline bool clearProgress(const Epub& epub) {
+  bool ok = clearProgressPath(epub.getCachePath() + "/progress.bin");
+  // Name-only lookup: a book without a state folder has nothing there to clear.
+  const std::string stateDir = BookContentId::bookStateDirName(epub.getPath());
+  if (!stateDir.empty()) ok = clearProgressPath(stateDir + "/progress.bin") && ok;
+  return ok;
+}
+
 }  // namespace EpubReaderUtils

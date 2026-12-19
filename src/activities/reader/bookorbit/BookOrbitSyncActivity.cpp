@@ -32,6 +32,7 @@
 #include "CrossPointState.h"
 #include "KOReaderDocumentId.h"
 #include "MappedInputManager.h"
+#include "ReadingResetFile.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
@@ -163,6 +164,12 @@ void BookOrbitSyncActivity::endPhase() {
   progressTotal = 0;
 }
 
+void BookOrbitSyncActivity::settleReadingReset() const {
+  const std::string stateDir = BookContentId::bookStateDirName(epubPath);
+  if (!ReadingResetFile::read(stateDir).present) return;
+  if (ReadingResetFile::clear(stateDir)) LOG_INF("BookOrbit", "Reading reset settled with the server");
+}
+
 bool BookOrbitSyncActivity::wakeRequested() const { return sleepSync && sleepSyncWakeRequested(); }
 
 bool BookOrbitSyncActivity::confirmServerReset() {
@@ -217,6 +224,8 @@ void BookOrbitSyncActivity::saveProgressAndReturn(const CrossPointPosition& posi
   // already there the day the option gets switched on.
   BookOrbitSyncMarkerFile::write(BookContentId::bookStateDir(epubPath), remoteProgress.timestamp,
                                  {position.spineIndex, position.pageNumber, pageCount});
+  // The person chose the server's position over the reset (choice screen): it is settled.
+  settleReadingReset();
   returnToReader();
 }
 
@@ -640,7 +649,13 @@ void BookOrbitSyncActivity::resolveRemoteProgress() {
   {
     RenderLock lock(*this);
     state = SHOWING_RESULT;
-    selectedOption = BookOrbitSmartSync::isAhead(local, remote) ? 1 : 0;  // 1 = Upload local, 0 = Apply remote
+    // 1 = Upload local, 0 = Apply remote. After "Reset reading" here, the server's position is
+    // the one the person threw away: Upload is offered first.
+    const bool resetPending =
+        ReadingReset::decide(ReadingResetFile::read(BookContentId::bookStateDirName(epubPath)),
+                             remoteProgress.timestamp, ReadingReset::atStart(remote.spineIndex, remote.pageNumber)) ==
+        ReadingReset::Decision::UploadLocal;
+    selectedOption = resetPending || BookOrbitSmartSync::isAhead(local, remote) ? 1 : 0;
   }
   requestUpdate(true);
 }
@@ -657,6 +672,28 @@ bool BookOrbitSyncActivity::decideAutomatically(const BookOrbitSmartSync::Positi
           (unsigned)lastSync.pageNumber, (unsigned)lastSync.pageCount);
   const bool serverReset =
       BookOrbitSmartSync::isServerReset(remoteProgress.deviceId, remoteProgress.progress, remoteProgress.percentage);
+  // "Reset reading" on this device (BookActions::resetReading) comes before the usual rules,
+  // a reset served by the server included: the server still holds the position the person
+  // chose to start over from, or the start of the book, which this device's position replaces.
+  switch (ReadingReset::decide(ReadingResetFile::read(stateDir), remoteProgress.timestamp,
+                               serverReset || ReadingReset::atStart(remote.spineIndex, remote.pageNumber))) {
+    case ReadingReset::Decision::UploadLocal:
+      LOG_INF("BookOrbit",
+              "Progress decision: upload local (reading reset on this device); local spine=%d page=%d/%d, "
+              "server spine=%d page=%d/%d",
+              local.spineIndex, local.pageNumber, local.pageCount, remote.spineIndex, remote.pageNumber,
+              remote.pageCount);
+      performUpload();
+      return true;
+    case ReadingReset::Decision::FollowServer:
+      // Somebody read on another reader after the reset: that is not the position the person
+      // threw away. The usual rules decide, and the reset is settled.
+      LOG_INF("BookOrbit", "Reading reset predates a newer server position; usual rules apply");
+      settleReadingReset();
+      break;
+    case ReadingReset::Decision::NoReset:
+      break;
+  }
   const auto decision = BookOrbitSmartSync::decide(local, remote, remoteProgress.timestamp, lastSync, serverReset);
   static constexpr const char* DECISION_NAMES[] = {"already synced", "apply server", "upload local",
                                                    "ask (no sync history)", "ask (conflict)"};
@@ -674,6 +711,7 @@ bool BookOrbitSyncActivity::decideAutomatically(const BookOrbitSmartSync::Positi
       // Both sides agree; refresh the marker so the next visit still knows
       // whether the server moved in the meantime.
       BookOrbitSyncMarkerFile::write(stateDir, remoteProgress.timestamp, BookOrbitSmartSync::furtherOf(local, remote));
+      settleReadingReset();
       completeAlreadySynced();
       return true;
     case BookOrbitSmartSync::Decision::ApplyRemote:
@@ -746,6 +784,7 @@ void BookOrbitSyncActivity::performUpload() {
 
   BookOrbitSyncMarkerFile::write(BookContentId::bookStateDir(epubPath), progress.timestamp,
                                  {currentSpineIndex, currentPage, totalPagesInSpine});
+  settleReadingReset();
   {
     RenderLock lock(*this);
     state = UPLOAD_COMPLETE;

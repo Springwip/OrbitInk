@@ -996,6 +996,8 @@ STR_KB_HINT_LOWER_SECONDARY: "Maintenez SELECT pour les caractères minuscules o
 STR_KB_HINT_URL_SNIPPETS: "Appuyez sur l'URL pour obtenir des extraits"
 STR_MARKED_FINISHED: "Marqué comme terminé"
 STR_MARKED_UNFINISHED: "Marqué comme inachevé"
+STR_RESET_READING: "Réinitialiser la lecture"
+STR_READING_RESET_DONE: "Lecture remise au début"
 STR_TILT_TO_TURN_OFF: "Inclinaison pour tourner : OFF"
 STR_TILT_TO_TURN_ON: "Inclinaison pour tourner : ON"
 STR_EPUB_LAYOUT_MEMORY_TITLE: "Le chapitre a besoin de trop de mémoire"

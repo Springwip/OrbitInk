@@ -20,6 +20,8 @@ float loadPercent(const RecentBook& book);
 float loadCachedEpubPercent(const RecentBook& book);
 // Saves a cached EPUB reading percentage for fast Home screen rendering.
 void saveCachedEpubPercent(const std::string& cachePath, float progress);
+// Forgets the shown percentage of an EPUB (reset reading). Missing file is fine.
+void clearCachedEpubPercent(const std::string& cachePath);
 // Calculates and saves cached EPUB progress from a reader position.
 void saveCachedEpubPercent(const Epub& epub, int spineIndex, int currentPage, int pageCount);
 // Returns true when progress contains a known 0-100 percentage.

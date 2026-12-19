@@ -54,6 +54,8 @@ SYNC_BEHAVIOR_SMART = 1
 BOOKORBIT_SYNC_FAILED = 7  # BookOrbitSyncActivity::SYNC_FAILED
 SYNC_MARKER_MAGIC = 0x424F5359  # "BOSY", BookOrbitSmartSync::MARKER_MAGIC
 SYNC_MARKER_FILE = "bookorbit_sync.bin"
+READING_RESET_MAGIC = 0x52524F42  # "BORR", ReadingReset::MAGIC
+READING_RESET_FILE = "reading_reset.bin"
 ANNOTATION_STORE = "bookorbit_annotations.bin"
 BOOKMARK_STORE = "bookorbit_bookmarks.bin"
 
@@ -132,6 +134,16 @@ class SimFs:
         if position is not None:
             data += struct.pack("<HHH", *position)
         (state_dir / SYNC_MARKER_FILE).write_bytes(data)
+
+    def write_reading_reset(self, book_hash: str, reset_time: int) -> None:
+        """What "Reset reading" (BookActions::resetReading) leaves for the next sync: the
+        time of the reset, 0 when the device's clock was unknown."""
+        state_dir = self.state_dir(book_hash)
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / READING_RESET_FILE).write_bytes(struct.pack("<Iq", READING_RESET_MAGIC, reset_time))
+
+    def reading_reset_pending(self, book_hash: str) -> bool:
+        return (self.state_dir(book_hash) / READING_RESET_FILE).exists()
 
     def read_sync_marker(self, book_hash: str) -> dict | None:
         path = self.state_dir(book_hash) / SYNC_MARKER_FILE

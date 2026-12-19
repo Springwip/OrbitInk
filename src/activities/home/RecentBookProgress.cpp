@@ -213,6 +213,14 @@ float loadTxtProgressPercent(const RecentBook& book) {
 }
 }  // namespace
 
+void RecentBookProgress::clearCachedEpubPercent(const std::string& cachePath) {
+  if (cachePath.empty()) return;
+  const std::string path = epubPercentCachePath(cachePath);
+  if (Storage.exists(path.c_str()) && !Storage.remove(path.c_str())) {
+    LOG_ERR("RBPR", "failed to remove EPUB percent cache: %s", cachePath.c_str());
+  }
+}
+
 float RecentBookProgress::loadPercent(const RecentBook& book) {
   if (FsHelpers::hasEpubExtension(book.path)) {
     return loadEpubProgressPercent(book);

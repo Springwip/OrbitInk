@@ -315,6 +315,63 @@ def scenario_sync_progress_reset_converges() -> None:
         peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
 
 
+def scenario_sync_after_reading_reset() -> None:
+    """Reset reading (book details, "…") on a book the server holds further on: the next
+    sync sends this device's start of the book instead of offering the old position back.
+    Without the reset record, the same card (local at the start, server where this device
+    last synced it) is a conflict, and the "apply" answer below would bring it back."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][4]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+    try:
+        with sd_card(manifest) as fs:
+            # What the reset leaves: no position (the reader reopened the book at its start),
+            # the history of the last sync, made where the server still is, and the record.
+            fs.open_book(seeded, progress=(0, 0, 1))
+            fs.write_sync_marker(book_hash, int(time.time()) + 3600, position=(2, 0, 1))
+            fs.write_reading_reset(book_hash, int(time.time()) + 60)
+            output = sync(fs, "apply")
+            assert "Progress decision: upload local (reading reset on this device)" in output, output[-2000:]
+            assert not fs.reading_reset_pending(book_hash), "the reset record outlived the upload"
+
+        remote = peer.get_progress(book_hash)
+        assert remote.get("device_id") == SIM_DEVICE_ID, f"the start of the book was not sent: {remote}"
+        assert float(remote.get("percentage", 1)) < 0.1, f"the server kept the old position: {remote}"
+    finally:
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
+def scenario_sync_reading_reset_then_read_elsewhere() -> None:
+    """Reset reading, then the book read further on another reader before this device syncs:
+    that position is not the one thrown away. The usual rules apply it, and the record goes."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][4]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+    try:
+        with sd_card(manifest) as fs:
+            sim_path = fs.open_book(seeded, progress=(0, 0, 1))
+            # The last sync and the reset both predate the other reader's position.
+            fs.write_sync_marker(book_hash, int(time.time()) - 7200, position=(0, 0, 1))
+            fs.write_reading_reset(book_hash, int(time.time()) - 3600)
+            output = sync(fs, "upload")
+            assert "Reading reset predates a newer server position" in output, output[-2000:]
+            assert "Progress decision: apply server" in output, output[-2000:]
+            assert not fs.reading_reset_pending(book_hash), "the reset record outlived the sync"
+            progress = read_progress_bin(fs.progress_file(sim_path))
+            assert progress is not None and progress["spine"] > 0, f"the other reader's position was lost: {progress}"
+
+        remote = peer.get_progress(book_hash)
+        assert remote.get("device_id") == manifest["peer_device_id"], f"the reset overwrote newer reading: {remote}"
+    finally:
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+
 def scenario_sleep_sync_cancel() -> None:
     """A Power press during the sleep sync cancels it and wakes the device the way a
     power-button wake would."""

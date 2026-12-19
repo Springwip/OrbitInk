@@ -44,6 +44,14 @@ ReadingStatus readingStatusForCache(const std::string& cachePath, bool finished)
 bool isBookStatsTrackingEnabled(const std::string& fullPath);
 bool toggleBookStatsTracking(const std::string& fullPath, bool& enabled);
 bool toggleBookCompleted(const std::string& fullPath, const std::string& displayName, bool& completed);
+// True when an EPUB has something "Reset reading" would undo: a saved position or the finished flag.
+bool hasReadingToReset(const std::string& fullPath);
+// "Reset reading": the book starts again from the beginning. Forgets the position (both homes
+// and the shown percentage), any remote position kept for its next opening, the finished flag
+// (as "Mark as unfinished" does) and its place in recents. Reading time, sessions and pages
+// stay: they were read. Leaves a pending-reset record so the next BookOrbit sync of the book
+// sends this device's position instead of offering the old one back (ReadingReset.h).
+bool resetReading(const std::string& fullPath, const std::string& displayName);
 void drawToast(const GfxRenderer& renderer, const char* msg, const char* detail = nullptr);
 void showTouchscreenToast(const GfxRenderer& renderer);
 

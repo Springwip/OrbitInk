@@ -209,6 +209,8 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   void saveProgressAndReturn(const CrossPointPosition& position);
   // After applying a progress reset served by BookOrbit, pushes the start of the book on
   // the kept session so the server shares this device's later positions again.
+  // Removes a pending "reset reading" record once a sync has settled the book with the server.
+  void settleReadingReset() const;
   bool confirmServerReset();
   void returnToReader();
 };

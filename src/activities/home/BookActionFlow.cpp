@@ -105,6 +105,16 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
                     return Outcome::Changed;
                   });
       return;
+    case FileBrowserAction::ResetReading:
+      confirmThen(host, renderer, mappedInput, BookActions::confirmationHeading(StrId::STR_RESET_READING), book,
+                  [&renderer, title = book.title](const std::string& path) {
+                    if (!BookActions::resetReading(path, title))
+                      LOG_ERR("BKACT", "Failed to reset reading for: %s", path.c_str());
+                    else
+                      toastAndWait(renderer, tr(STR_READING_RESET_DONE));
+                    return Outcome::Changed;
+                  });
+      return;
     case FileBrowserAction::ToggleCompleted: {
       bool completed = false;
       if (BookActions::toggleBookCompleted(book.path, book.title, completed))

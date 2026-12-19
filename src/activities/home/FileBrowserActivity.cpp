@@ -971,6 +971,7 @@ void FileBrowserActivity::showDirectoryActionMenu(const std::string& entry, bool
                              case FileBrowserAction::ReadingStats:
                              case FileBrowserAction::DeleteStats:
                              case FileBrowserAction::ToggleCompleted:
+                             case FileBrowserAction::ResetReading:
                              case FileBrowserAction::RemoveFromRecents:
                              case FileBrowserAction::PinFavorite:
                              case FileBrowserAction::UnpinFavorite:
@@ -1226,6 +1227,23 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
                   }
                   requestUpdate();
                 });
+            return;
+          case FileBrowserAction::ResetReading:
+            startActivityForResult(std::make_unique<ConfirmationActivity>(
+                                       renderer, mappedInput,
+                                       BookActions::confirmationHeading(StrId::STR_RESET_READING), getFileName(entry)),
+                                   [this, fullPath, name = getFileName(entry)](const ActivityResult& confirmation) {
+                                     if (!confirmation.isCancelled) {
+                                       if (!BookActions::resetReading(fullPath, name)) {
+                                         LOG_ERR("FileBrowser", "Failed to reset reading for: %s", fullPath.c_str());
+                                       } else {
+                                         BookActions::drawToast(renderer, tr(STR_READING_RESET_DONE));
+                                         delay(1000);
+                                       }
+                                     }
+                                     markFinishedRowsStale();
+                                     requestUpdate();
+                                   });
             return;
           case FileBrowserAction::ToggleCompleted:
             if (BookActions::toggleBookCompleted(fullPath, getFileName(entry), completedFeedbackIsFinished)) {
