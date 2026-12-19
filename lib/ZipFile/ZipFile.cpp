@@ -245,14 +245,9 @@ bool ZipFileStreamReader::begin(const std::string& zipPathIn, const char* filena
   totalProduced = 0;
   compressedConsumed = 0;
 
-  readBuffer = static_cast<uint8_t*>(malloc(chunkSize));
-  if (!readBuffer) {
-    LOG_ERR("ZIP", "Failed to allocate cooperative read buffer (free=%u, maxAlloc=%u, chunk=%zu)", ESP.getFreeHeap(),
-            ESP.getMaxAllocHeap(), chunkSize);
-    abort();
-    return false;
-  }
-  outputBuffer = static_cast<uint8_t*>(malloc(chunkSize));
+  const size_t outputBytes =
+      method == ZIP_METHOD_STORED ? std::max<size_t>(1, std::min<size_t>(chunkSize, uncompressedSize)) : chunkSize;
+  outputBuffer = static_cast<uint8_t*>(malloc(outputBytes));
   if (!outputBuffer) {
     LOG_ERR("ZIP", "Failed to allocate cooperative output buffer (free=%u, maxAlloc=%u, chunk=%zu)", ESP.getFreeHeap(),
             ESP.getMaxAllocHeap(), chunkSize);
@@ -261,9 +256,17 @@ bool ZipFileStreamReader::begin(const std::string& zipPathIn, const char* filena
   }
 
   if (method == ZIP_METHOD_DEFLATED) {
+    // Stored entries read directly into outputBuffer. Only DEFLATE needs input scratch.
+    const size_t inputBytes = std::max<size_t>(1, std::min<size_t>(chunkSize, compressedSize));
+    readBuffer = static_cast<uint8_t*>(malloc(inputBytes));
+    if (!readBuffer) {
+      LOG_ERR("ZIP", "Failed to allocate cooperative read buffer (%zu bytes)", inputBytes);
+      abort();
+      return false;
+    }
     inflateCtx.fileRemaining = compressedSize;
     inflateCtx.readBuf = readBuffer;
-    inflateCtx.readBufSize = chunkSize;
+    inflateCtx.readBufSize = inputBytes;
     if (!inflateCtx.reader.init(true)) {
       LOG_ERR("ZIP", "Failed to init cooperative inflate reader (free=%u, maxAlloc=%u, chunk=%zu)", ESP.getFreeHeap(),
               ESP.getMaxAllocHeap(), chunkSize);
@@ -971,6 +974,7 @@ bool ZipFile::readStoredFileToStream(const char* filename, Print& out) {
 }
 
 bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t chunkSize, const bool allowEarlyStop) {
+  if (chunkSize == 0) return false;
   const uint32_t started = micros();
   const ScopedOpenClose zip{*this};
   if (!zip) return false;
@@ -990,7 +994,8 @@ bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t ch
 
   if (fileStat.method == ZIP_METHOD_STORED) {
     // no deflation, just read content
-    const auto buffer = static_cast<uint8_t*>(malloc(chunkSize));
+    if (inflatedDataSize == 0) return true;
+    const auto buffer = static_cast<uint8_t*>(malloc(std::min<size_t>(chunkSize, inflatedDataSize)));
     if (!buffer) {
       LOG_ERR("ZIP", "Failed to allocate memory for buffer");
       return false;
@@ -1032,14 +1037,20 @@ bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t ch
     ctx.file = &file;
     ctx.fileRemaining = deflatedDataSize;
 
-    auto* fileReadBuffer = static_cast<uint8_t*>(malloc(chunkSize));
+    // If the whole output fits, tinfl can use it directly for back-references.
+    // Reserve one extra byte to detect an understated size without reusing the
+    // non-wrapping buffer. Larger entries keep the streaming window.
+    const bool singleChunk = inflatedDataSize < chunkSize;
+    const size_t outputBytes = singleChunk ? static_cast<size_t>(inflatedDataSize) + 1 : chunkSize;
+    const size_t inputBytes = std::max<size_t>(1, std::min<size_t>(chunkSize, deflatedDataSize));
+    auto* fileReadBuffer = static_cast<uint8_t*>(malloc(inputBytes));
     if (!fileReadBuffer) {
       LOG_ERR("ZIP", "Failed to allocate memory for zip file read buffer (free=%u, maxAlloc=%u, chunk=%zu)",
               ESP.getFreeHeap(), ESP.getMaxAllocHeap(), chunkSize);
       return false;
     }
 
-    auto* outputBuffer = static_cast<uint8_t*>(malloc(chunkSize));
+    auto* outputBuffer = static_cast<uint8_t*>(malloc(outputBytes));
     if (!outputBuffer) {
       LOG_ERR("ZIP", "Failed to allocate memory for output buffer (free=%u, maxAlloc=%u, chunk=%zu)", ESP.getFreeHeap(),
               ESP.getMaxAllocHeap(), chunkSize);
@@ -1048,10 +1059,10 @@ bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t ch
     }
 
     ctx.readBuf = fileReadBuffer;
-    ctx.readBufSize = chunkSize;
+    ctx.readBufSize = inputBytes;
 
     InflateStream inflate;
-    if (!inflate.init(true)) {
+    if (!inflate.init(!singleChunk)) {
       LOG_ERR("ZIP", "Failed to init inflate stream for %s (free=%u, maxAlloc=%u, chunk=%zu)", filename,
               ESP.getFreeHeap(), ESP.getMaxAllocHeap(), chunkSize);
       free(outputBuffer);
@@ -1066,9 +1077,13 @@ bool ZipFile::readFileToStream(const char* filename, Print& out, const size_t ch
     while (true) {
       size_t produced;
       const uint32_t inflateStarted = micros();
-      const InflateStream::Status status = inflate.readAtMost(outputBuffer, chunkSize, &produced);
+      const InflateStream::Status status = inflate.readAtMost(outputBuffer, outputBytes, &produced);
       readInflateUs += micros() - inflateStarted;
 
+      if (singleChunk && status != InflateStream::Status::Done) {
+        LOG_ERR("ZIP", "Invalid or oversized single-chunk entry");
+        break;
+      }
       totalProduced += produced;
       if (totalProduced > static_cast<size_t>(inflatedDataSize)) {
         LOG_ERR("ZIP", "Decompressed size exceeds expected (%zu > %zu)", totalProduced,

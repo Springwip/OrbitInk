@@ -43,3 +43,10 @@ add_executable(PxcHeaderSinkTest PxcHeaderSinkTest.cpp)
 target_include_directories(PxcHeaderSinkTest PRIVATE stubs)
 target_link_libraries(PxcHeaderSinkTest PRIVATE gtest_main crosspoint_test_common)
 gtest_discover_tests(PxcHeaderSinkTest)
+
+# Exercise ZipFile's streaming paths with the production inflater.
+target_sources(ZipCentralDirectoryTest PRIVATE ZipStreamTest.cpp
+  ${PXC_ROOT}/lib/miniz/src/InflateStream.cpp ${PXC_ROOT}/lib/miniz/src/miniz_impl.c
+  ${PXC_ROOT}/lib/Memory/BuildScratch.cpp)
+target_include_directories(ZipCentralDirectoryTest BEFORE PRIVATE ${PXC_ROOT}/lib/miniz/src)
+target_compile_definitions(ZipCentralDirectoryTest PRIVATE ZIP_SAMPLE_DIR="${CMAKE_CURRENT_LIST_DIR}/golden")
