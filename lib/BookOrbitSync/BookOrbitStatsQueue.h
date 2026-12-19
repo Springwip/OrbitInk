@@ -53,16 +53,18 @@ class BookOrbitStatsQueue {
   // failure. An empty batch is a no-op success.
   static bool appendBatch(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events);
 
-  // Reads every queued event. Returns false on storage failure or a bad header;
-  // an absent file (or a discarded pre-v2 queue) yields true with an empty vector.
+  // Reads every queued event. Returns false, and keeps the file, when the card fails to
+  // open it or to return every record it holds; an absent file (or a discarded queue of
+  // another format) yields true with an empty vector.
   // Costs 16 bytes of heap per queued event, so a full queue is 32KB: prefer
   // readRange() for anything that runs beside a TLS session.
   static bool readAll(const std::string& bookCachePath, std::vector<BookOrbitStatEvent>& outEvents);
 
   // Reads at most maxEvents events starting at firstIndex, in queue order, so a long
   // backlog can be drained a batch at a time instead of held whole (see
-  // BookOrbitStatsUpload::uploadQueued). Returns false on storage failure or a
-  // bad header; running past the end of the queue yields true with fewer events.
+  // BookOrbitStatsUpload::uploadQueued). Returns false, and keeps the file, when the card
+  // fails to return every event of the range; a range that starts past the end of the
+  // queue yields true with no events, one that runs past it the events up to the end.
   static bool readRange(const std::string& bookCachePath, size_t firstIndex, size_t maxEvents,
                         std::vector<BookOrbitStatEvent>& outEvents);
 

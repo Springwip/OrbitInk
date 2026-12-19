@@ -108,6 +108,14 @@ Work in progress on `develop`.
 
 #### Fixed
 
+- Reading sessions waiting for BookOrbit are no longer lost when the card fails a read: a
+  queue the card cannot read is kept for the next sync instead of being deleted, and an
+  upload stops before clearing the queue if any batch comes back incomplete.
+- A progress reset made on BookOrbit Web is no longer overwritten by the automatic sync of a
+  reader still in the first chapter: the reader moves to the start when it is there, and asks
+  otherwise.
+- The BookOrbit sync history of a book survives a power cut during its save: the previous one
+  is kept until the new one is fully written.
 - BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,
   each new connection costs seconds on the reader, and the catalog, its covers and the Home
   refresh opened one per request. The catalog now keeps one connection for the visit and the

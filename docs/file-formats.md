@@ -1334,8 +1334,10 @@ the oldest records are dropped.
 Each record carries the WallClock power era its timestamp was taken in, plus a
 flag marking the timestamp approximate (taken from the system clock rather than a
 battery-backed RTC), so it can be corrected to real time at upload — see
-`wallclock.bin`. A queue whose header does not match is discarded on read and
-replaced on append.
+`wallclock.bin`. A queue whose whole header was read and does not match is discarded on
+read and replaced on append. A queue the card fails to open or to read in full (header or
+records) is kept as it is: the read fails, the upload stops before clearing anything, and
+the next sync tries again.
 
 Binary layout (all little-endian):
 
@@ -1356,7 +1358,10 @@ content-keyed state directory (`/.orbitink/book_<contentHash>/`): what this devi
 at the end of its last successful sync of the book. Every sync that settles the progress
 rewrites it (an upload, an applied server position, or both sides found at the same
 place), whichever Sync Behavior is selected. A sync that leaves the choice to the user,
-or that the sleep sync leaves for a manual sync, does not touch it.
+or that the sleep sync leaves for a manual sync, does not touch it. It is written to
+`bookorbit_sync.bin.tmp`, then swapped in with the previous marker kept as
+`bookorbit_sync.bin.bak` until the swap is done; the next read restores a `.bak` left by
+an interrupted swap.
 
 The file carries no version field: the two layouts share their magic and differ by
 length, the second being the first with a position appended. A release that only knows

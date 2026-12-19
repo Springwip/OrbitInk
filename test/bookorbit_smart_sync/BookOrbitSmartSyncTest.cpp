@@ -239,3 +239,31 @@ TEST(BookOrbitSmartSync, RecognisesTheProgressResetBookOrbitServes) {
   EXPECT_FALSE(isServerReset("crossink-a1b2c3", "/body/DocFragment[1]/body", 0.0f));
   EXPECT_FALSE(isServerReset("", "", 0.0f));
 }
+
+// A progress reset made on BookOrbit Web after reading on this device: the server serves the
+// start of the book, dated after the last sync. Read in the first chapter, the reset looked
+// like a reopening there (onlyRedated) and was overwritten by an upload the server then held
+// back; it must apply when this device is at the start, and reach a person anywhere else.
+TEST(BookOrbitSmartSync, AServerResetIsDecidedBeforeTheAutomaticRules) {
+  const Position start{0, 0, 30};
+  struct Case {
+    Position local;
+    Decision withoutReset;  // what the rules alone give
+    Decision decided;
+  };
+  const Case cases[] = {
+      {{0, 0, 30}, Decision::AlreadySynced, Decision::ApplyRemote},
+      {{0, 1, 30}, Decision::AlreadySynced, Decision::ApplyRemote},
+      {{0, 15, 30}, Decision::UploadLocal, Decision::AskConflict},
+      {{1, 15, 30}, Decision::AskConflict, Decision::AskConflict},
+  };
+  for (const Case& c : cases) {
+    const Marker marker = makeMarker(kLastSync, c.local);
+    SCOPED_TRACE(testing::Message() << "local spine " << c.local.spineIndex << " page " << c.local.pageNumber);
+    EXPECT_EQ(decide(c.local, start, kLater, marker), c.withoutReset);
+    EXPECT_EQ(decide(c.local, start, kLater, marker, /*serverReset=*/true), c.decided);
+    // Never an upload over a reset, whatever the history says.
+    EXPECT_NE(decide(c.local, start, kLater, Marker{}, true), Decision::UploadLocal);
+    EXPECT_NE(decide(c.local, start, 0, marker, true), Decision::UploadLocal);
+  }
+}

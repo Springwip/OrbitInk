@@ -655,17 +655,20 @@ bool BookOrbitSyncActivity::decideAutomatically(const BookOrbitSmartSync::Positi
           local.spineIndex, local.pageNumber, remote.spineIndex, remote.pageNumber, remote.pageCount,
           (long long)remoteProgress.timestamp, (long long)lastSync.timestamp, (unsigned)lastSync.spineIndex,
           (unsigned)lastSync.pageNumber, (unsigned)lastSync.pageCount);
-  const auto decision = BookOrbitSmartSync::decide(local, remote, remoteProgress.timestamp, lastSync);
+  const bool serverReset =
+      BookOrbitSmartSync::isServerReset(remoteProgress.deviceId, remoteProgress.progress, remoteProgress.percentage);
+  const auto decision = BookOrbitSmartSync::decide(local, remote, remoteProgress.timestamp, lastSync, serverReset);
   static constexpr const char* DECISION_NAMES[] = {"already synced", "apply server", "upload local",
                                                    "ask (no sync history)", "ask (conflict)"};
   const auto decisionIndex = static_cast<size_t>(decision);
   // Release builds log INF only: this line is what a reported conflict is analysed from.
   LOG_INF("BookOrbit",
           "Progress decision: %s; local spine=%d page=%d/%d (%.1f%%), server spine=%d page=%d/%d (%.1f%%), "
-          "last sync spine=%u page=%u",
+          "last sync spine=%u page=%u%s",
           decisionIndex < std::size(DECISION_NAMES) ? DECISION_NAMES[decisionIndex] : "?", local.spineIndex,
           local.pageNumber, local.pageCount, localProgress.percentage * 100.0f, remote.spineIndex, remote.pageNumber,
-          remote.pageCount, remoteLocalPercent * 100.0f, (unsigned)lastSync.spineIndex, (unsigned)lastSync.pageNumber);
+          remote.pageCount, remoteLocalPercent * 100.0f, (unsigned)lastSync.spineIndex, (unsigned)lastSync.pageNumber,
+          serverReset ? "; server reset" : "");
   switch (decision) {
     case BookOrbitSmartSync::Decision::AlreadySynced:
       // Both sides agree; refresh the marker so the next visit still knows

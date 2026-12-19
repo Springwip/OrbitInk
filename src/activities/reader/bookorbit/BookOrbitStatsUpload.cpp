@@ -70,11 +70,13 @@ size_t uploadQueued(const std::string& epubPath, const std::string& documentHash
       LOG_ERR("BookOrbit", "Failed to read queued stats at event %u; keeping the queue", (unsigned)offset);
       return uploaded;
     }
-    if (batch.empty()) {
-      // The file is shorter than its size implied: a truncated queue. Clearing it
-      // below is the self-heal; leaving it would stall every future sync here.
-      LOG_ERR("BookOrbit", "Stats queue ended early at event %u of %u", (unsigned)offset, (unsigned)total);
-      break;
+    // readRange() returns every event of the range or fails, so anything else means the
+    // queue changed under the upload: keep it rather than clear events never sent.
+    const size_t expected = std::min(BATCH_SIZE, total - offset);
+    if (batch.size() != expected) {
+      LOG_ERR("BookOrbit", "Stats queue gave %u of %u events at event %u; keeping the queue", (unsigned)batch.size(),
+              (unsigned)expected, (unsigned)offset);
+      return uploaded;
     }
 
     size_t droppedInBatch = 0;

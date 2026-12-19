@@ -143,9 +143,13 @@ enum class Decision : uint8_t {
 
 // local and remote are both in today's pages, remote being the server position mapped
 // into them. Acts only when the order of the positions and what happened on the server
-// since the last sync tell the same story.
+// since the last sync tell the same story. serverReset is isServerReset() of what the
+// server served: a progress reset is decided before anything else, because the server
+// holds back what this device uploads until it has taken the reset, and onlyRedated()
+// cannot tell a reset from a reopening in the chapter last synced (the first one).
 constexpr Decision decide(const Position& local, const Position& remote, const int64_t remoteTimestamp,
-                          const Marker& marker) {
+                          const Marker& marker, const bool serverReset = false) {
+  if (serverReset) return samePlace(local, remote) ? Decision::ApplyRemote : Decision::AskConflict;
   if (samePlace(local, remote)) return Decision::AlreadySynced;
   if (remoteTimestamp <= 0 || marker.timestamp <= 0) return Decision::AskNoHistory;
 

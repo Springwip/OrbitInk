@@ -54,6 +54,23 @@ bool rtcUtcEpoch(uint32_t& outEpochSeconds) {
 }  // namespace
 
 namespace {
+enum class Header : uint8_t {
+  Ok,
+  Foreign,  // a whole header from another format, or none at all: no record of ours to keep
+  Unread,   // the card did not answer: the queue may be intact, so it is kept
+};
+
+// Reads the header of an open queue. Only a header that was read whole and is not ours
+// lets the caller discard the file; a failed read never does.
+Header readHeader(FsFile& file) {
+  if (file.fileSize() < sizeof(QUEUE_MAGIC)) return Header::Foreign;
+  char magic[sizeof(QUEUE_MAGIC)] = {};
+  if (file.read(magic, sizeof(magic)) != static_cast<int>(sizeof(magic))) return Header::Unread;
+  return memcmp(magic, QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) == 0 ? Header::Ok : Header::Foreign;
+}
+
+size_t recordCount(FsFile& file) { return (file.fileSize() - sizeof(QUEUE_MAGIC)) / sizeof(BookOrbitStatEvent); }
+
 // Writes header + records to a freshly truncated queue file.
 bool rewriteQueue(const char* path, const std::vector<BookOrbitStatEvent>& events, size_t firstIndex) {
   FsFile file;
@@ -88,15 +105,19 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
   size_t existingCount = 0;
   if (Storage.exists(path.c_str())) {
     FsFile existing;
-    char magic[4] = {};
-    const bool headerOk = Storage.openFileForRead("BOQ", path.c_str(), existing) &&
-                          existing.read(magic, sizeof(magic)) == sizeof(magic) &&
-                          memcmp(magic, QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) == 0;
-    if (headerOk) {
-      existingCount = (existing.fileSize() - sizeof(QUEUE_MAGIC)) / sizeof(BookOrbitStatEvent);
+    if (!Storage.openFileForRead("BOQ", path.c_str(), existing)) {
+      LOG_ERR("BOQ", "Cannot open stats queue; keeping it and these %u event(s) unqueued: %s", (unsigned)events.size(),
+              path.c_str());
+      return false;
     }
-    if (existing.isOpen()) existing.close();
-    if (!headerOk) {
+    const Header header = readHeader(existing);
+    if (header == Header::Ok) existingCount = recordCount(existing);
+    existing.close();
+    if (header == Header::Unread) {
+      LOG_ERR("BOQ", "Cannot read stats queue header; keeping it: %s", path.c_str());
+      return false;
+    }
+    if (header == Header::Foreign) {
       LOG_INF("BOQ", "Replacing old-format stats queue: %s", path.c_str());
       Storage.remove(path.c_str());
     }
@@ -106,7 +127,8 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
   if (existingCount + events.size() > MAX_QUEUED_EVENTS) {
     std::vector<BookOrbitStatEvent> merged;
     if (!readAll(bookCachePath, merged)) {
-      merged.clear();
+      LOG_ERR("BOQ", "Cannot read stats queue to trim it; keeping it: %s", path.c_str());
+      return false;
     }
     merged.reserve(merged.size() + events.size());
     merged.insert(merged.end(), events.begin(), events.end());
@@ -153,22 +175,33 @@ bool BookOrbitStatsQueue::readAll(const std::string& bookCachePath, std::vector<
     return false;
   }
 
-  char magic[4];
-  if (file.read(magic, sizeof(magic)) != sizeof(magic) || memcmp(magic, QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) != 0) {
-    LOG_ERR("BOQ", "Old or bad stats queue header, discarding queue: %s", path.c_str());
+  const Header header = readHeader(file);
+  if (header != Header::Ok) {
     file.close();
+    if (header == Header::Unread) {
+      LOG_ERR("BOQ", "Cannot read stats queue header; keeping it: %s", path.c_str());
+      return false;
+    }
+    LOG_ERR("BOQ", "Old or bad stats queue header, discarding queue: %s", path.c_str());
     Storage.remove(path.c_str());
     return true;
   }
 
-  const size_t recordBytes = file.fileSize() - sizeof(QUEUE_MAGIC);
-  outEvents.reserve(std::min(recordBytes / sizeof(BookOrbitStatEvent), MAX_QUEUED_EVENTS));
-
+  // Every whole record the file holds must come back: a read that stops early is a card
+  // error, never the end of the queue.
+  const size_t expected = std::min(recordCount(file), MAX_QUEUED_EVENTS);
+  outEvents.reserve(expected);
   BookOrbitStatEvent event;
-  while (outEvents.size() < MAX_QUEUED_EVENTS && file.read(&event, sizeof(event)) == sizeof(event)) {
+  while (outEvents.size() < expected && file.read(&event, sizeof(event)) == static_cast<int>(sizeof(event))) {
     outEvents.push_back(event);
   }
   file.close();
+  if (outEvents.size() != expected) {
+    LOG_ERR("BOQ", "Stats queue read stopped at %u of %u events: %s", (unsigned)outEvents.size(), (unsigned)expected,
+            path.c_str());
+    outEvents.clear();
+    return false;
+  }
   return true;
 }
 
@@ -188,29 +221,46 @@ bool BookOrbitStatsQueue::readRange(const std::string& bookCachePath, const size
     return false;
   }
 
-  char magic[4];
-  if (file.read(magic, sizeof(magic)) != sizeof(magic) || memcmp(magic, QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) != 0) {
-    LOG_ERR("BOQ", "Old or bad stats queue header, discarding queue: %s", path.c_str());
+  const Header header = readHeader(file);
+  if (header != Header::Ok) {
     file.close();
+    if (header == Header::Unread) {
+      LOG_ERR("BOQ", "Cannot read stats queue header; keeping it: %s", path.c_str());
+      return false;
+    }
+    LOG_ERR("BOQ", "Old or bad stats queue header, discarding queue: %s", path.c_str());
     Storage.remove(path.c_str());
     return true;
   }
 
+  const size_t available = std::min(recordCount(file), MAX_QUEUED_EVENTS);
+  if (firstIndex >= available) {
+    file.close();
+    return true;  // past the end of the queue
+  }
   if (!file.seek(sizeof(QUEUE_MAGIC) + firstIndex * sizeof(BookOrbitStatEvent))) {
     LOG_ERR("BOQ", "Failed to seek stats queue to event %u: %s", (unsigned)firstIndex, path.c_str());
     file.close();
     return false;
   }
 
-  // Never read past the cap readAll() enforces, so both paths agree on what the
-  // queue contains even if a file from a future format grew beyond it.
-  const size_t wanted = std::min(maxEvents, MAX_QUEUED_EVENTS - firstIndex);
-  outEvents.reserve(wanted);
+  // Never read past the cap readAll() enforces, so both paths agree on what the queue
+  // contains even if a file from a future format grew beyond it. Every event of the range
+  // must come back: a short read is a card error, and the upload that would follow it
+  // clears the queue as if the missing events had been sent.
+  const size_t expected = std::min(maxEvents, available - firstIndex);
+  outEvents.reserve(expected);
   BookOrbitStatEvent event;
-  while (outEvents.size() < wanted && file.read(&event, sizeof(event)) == sizeof(event)) {
+  while (outEvents.size() < expected && file.read(&event, sizeof(event)) == static_cast<int>(sizeof(event))) {
     outEvents.push_back(event);
   }
   file.close();
+  if (outEvents.size() != expected) {
+    LOG_ERR("BOQ", "Stats queue read stopped at event %u of %u: %s", (unsigned)(firstIndex + outEvents.size()),
+            (unsigned)(firstIndex + expected), path.c_str());
+    outEvents.clear();
+    return false;
+  }
   return true;
 }
 
@@ -219,11 +269,7 @@ size_t BookOrbitStatsQueue::queuedCount(const std::string& bookCachePath) {
   if (!Storage.exists(path.c_str())) return 0;
   FsFile file;
   if (!Storage.openFileForRead("BOQ", path.c_str(), file)) return 0;
-  char magic[4];
-  size_t count = 0;
-  if (file.read(magic, sizeof(magic)) == sizeof(magic) && memcmp(magic, QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) == 0) {
-    count = (file.fileSize() - sizeof(QUEUE_MAGIC)) / sizeof(BookOrbitStatEvent);
-  }
+  const size_t count = readHeader(file) == Header::Ok ? recordCount(file) : 0;
   file.close();
   return count;
 }
