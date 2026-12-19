@@ -59,6 +59,7 @@ class FontDecompressor {
     const EpdFontData* fontData;
     PageGlyphEntry* glyphs;
     uint16_t glyphCount;
+    bool separateBitmap;  // Otherwise buffer aliases the tail of the glyph allocation.
   };
   PageSlot pageSlots[MAX_PAGE_SLOTS] = {};
   uint8_t pageSlotCount = 0;

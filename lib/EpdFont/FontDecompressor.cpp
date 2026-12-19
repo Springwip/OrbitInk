@@ -29,7 +29,7 @@ void FontDecompressor::clearCache() {
 
 void FontDecompressor::freePageBuffer() {
   for (uint8_t i = 0; i < pageSlotCount; i++) {
-    free(pageSlots[i].buffer);
+    if (pageSlots[i].separateBitmap) free(pageSlots[i].buffer);
     free(pageSlots[i].glyphs);
     pageSlots[i] = {};
   }
@@ -368,19 +368,29 @@ int FontDecompressor::prewarmCache(const EpdFontData* fontData, const char* utf8
 
   stats.uniqueGroupsAccessed = groupCount;
 
-  // Step 3: Allocate page buffer and lookup table
+  // Step 3: The lookup table and packed bitmaps have the same lifetime.
+  // Put the table first for malloc alignment; the byte buffer needs no padding.
+  // Both sizes are bounded by MAX_PAGE_GLYPHS and the 16-bit glyph dataLength.
   PageSlot& slot = pageSlots[pageSlotCount];
-  slot.buffer = static_cast<uint8_t*>(malloc(totalBytes));
-  slot.glyphs = static_cast<PageGlyphEntry*>(malloc(glyphCount * sizeof(PageGlyphEntry)));
-  if (!slot.buffer || !slot.glyphs) {
-    LOG_ERR("FDC", "Failed to allocate page buffer (%u bytes, %u glyphs)", totalBytes, glyphCount);
-    free(slot.buffer);
-    free(slot.glyphs);
-    slot = {};
-    return glyphCount;
+  const size_t tableBytes = glyphCount * sizeof(PageGlyphEntry);
+  const size_t bitmapBytes = totalBytes ? totalBytes : 1;
+  slot.glyphs = static_cast<PageGlyphEntry*>(malloc(tableBytes + bitmapBytes));
+  if (slot.glyphs) {
+    slot.buffer = reinterpret_cast<uint8_t*>(slot.glyphs) + tableBytes;
+  } else {
+    // A fragmented heap may still fit the two smaller allocations separately.
+    slot.buffer = static_cast<uint8_t*>(malloc(bitmapBytes));
+    if (slot.buffer) slot.glyphs = static_cast<PageGlyphEntry*>(malloc(tableBytes));
+    if (!slot.glyphs) {
+      LOG_ERR("FDC", "Failed to allocate page buffer (%u bytes, %u glyphs)", totalBytes, glyphCount);
+      free(slot.buffer);
+      slot = {};
+      return glyphCount;
+    }
+    slot.separateBitmap = true;
   }
   stats.pageBufferBytes += totalBytes;
-  stats.pageGlyphsBytes += glyphCount * sizeof(PageGlyphEntry);
+  stats.pageGlyphsBytes += tableBytes;
 
   slot.fontData = fontData;
   slot.glyphCount = glyphCount;

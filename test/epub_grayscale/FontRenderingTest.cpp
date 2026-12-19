@@ -66,6 +66,20 @@ void expectPackedGlyphs(FontDecompressor& decoder, const GroupFont& font) {
   }
 }
 
+TEST(FontScratch, RepeatedPageSlotReuseKeepsStylesIndependent) {
+  fakeheap::reset(false);
+  GroupFont styles[] = {GroupFont(false), GroupFont(true), GroupFont(false), GroupFont(true)};
+  FontDecompressor decoder;
+  for (int page = 0; page < 1000; ++page) {
+    for (auto& font : styles) ASSERT_EQ(decoder.prewarmCache(&font.data, "ABCABC"), 0);
+    for (auto& font : styles) expectPackedGlyphs(decoder, font);
+    decoder.clearCache();
+    ASSERT_TRUE(fakeheap::live.empty());
+  }
+  EXPECT_EQ(decoder.getStats().cacheHits, 12000u);
+  EXPECT_EQ(decoder.getStats().cacheMisses, 0u);
+}
+
 TEST(FontGroupAdmission, DominantBodyKeepsFourSlotsAcrossBwAndAaWithExplicitFallback) {
   for (const bool psram : {false, true}) {
     fakeheap::reset(psram);
