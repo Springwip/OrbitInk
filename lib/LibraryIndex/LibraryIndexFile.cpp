@@ -346,6 +346,18 @@ bool LibraryIndexFile::readSeriesPosition(const ClixRecord& record, uint32_t& ou
   if (!opened || head.formatVersion < 6 || record.nameOff > head.nameLen ||
       sizeof(uint64_t) + record.nameLen > head.nameLen - record.nameOff)
     return false;
+  // The position follows the fifth field. Reuse the browser's decoded row
+  // without forcing a full blob read for callers asking only for a position.
+  if (cachedBlobMatches(record)) {
+    const auto& cache = *displayRowCache;
+    if (cache.fieldCount != 5) return false;
+    const size_t genre = cache.fieldOffsets[4];
+    const size_t position = genre + 1u + cache.bytes[genre];
+    const size_t available = std::min<size_t>(sizeof(cache.bytes), head.nameLen - record.nameOff);
+    if (position + sizeof(out) > available) return false;
+    memcpy(&out, cache.bytes + position, sizeof(out));
+    return true;
+  }
   uint32_t at = record.nameOff + sizeof(uint64_t) + record.nameLen;
   for (uint8_t field = 0; field < 5; field++) {
     if (at >= head.nameLen) return false;

@@ -361,6 +361,43 @@ TEST(LibraryIndexFile, BrowserRowDecodesOnceAndInvalidatesOnReopen) {
   EXPECT_TRUE(field.empty());
 }
 
+TEST(LibraryIndexFile, CachedSeriesPositionNeedsNoExtraReadsAndRejectsTruncation) {
+  library::ClixHeader header{};
+  std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));
+  header.formatVersion = library::CLIX_FORMAT_VERSION;
+  header.foldVersion = library::CLIX_FOLD_VERSION;
+  header.bookCount = 1;
+  const uint32_t position = 0x40200000;
+  auto blob = makeBlob(1, {'x', 0, 1, 't', 0, 1, 's', 0});
+  const size_t at = blob.size();
+  blob.resize(at + sizeof(position));
+  std::memcpy(blob.data() + at, &position, sizeof(position));
+  library::ClixRecord record{};
+  record.nameLen = 1;
+  library::LibraryIndexFile index(true);
+  for (const bool truncated : {false, true}) {
+    library::layoutSections(header, 0, blob.size() - truncated);
+    std::vector<uint8_t> bytes(header.selfSize, 0);
+    std::memcpy(bytes.data(), &header, sizeof(header));
+    std::memcpy(bytes.data() + header.nameStart, blob.data(), header.nameLen);
+    Storage.setFile("/series.clx", std::move(bytes));
+    ASSERT_TRUE(index.open("/series.clx"));
+    uint32_t bits = 0;
+    EXPECT_EQ(index.readSeriesPosition(record, bits), !truncated);
+    EXPECT_EQ(bits, truncated ? library::CLIX_UNKNOWN_SERIES_POSITION : position);
+    std::string series;
+    ASSERT_TRUE(index.readSeries(record, series));
+    EXPECT_EQ(series, "s");
+    const size_t before = HalFile::reads;
+    bits = 0;
+    EXPECT_EQ(index.readSeriesPosition(record, bits), !truncated);
+    EXPECT_EQ(bits, truncated ? library::CLIX_UNKNOWN_SERIES_POSITION : position);
+    if (!truncated) RecordProperty("series_reads", static_cast<int>(HalFile::reads - before));
+    EXPECT_EQ(HalFile::reads, before);
+    index.close();
+  }
+}
+
 TEST(LibraryIndexFile, BrowserCacheHandlesMaximumFieldsAndSwitchingRows) {
   library::ClixHeader header{};
   std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));
@@ -378,7 +415,7 @@ TEST(LibraryIndexFile, BrowserCacheHandlesMaximumFieldsAndSwitchingRows) {
       blob.push_back(255);
       blob.insert(blob.end(), 255, 'a' + field + row);
     }
-    blob.insert(blob.end(), 4, 0);  // Series position.
+    blob.insert(blob.end(), 4, row + 1);  // Series position.
   }
   library::layoutSections(header, 0, blob.size());
   std::vector<uint8_t> bytes(header.selfSize, 0);
@@ -401,6 +438,9 @@ TEST(LibraryIndexFile, BrowserCacheHandlesMaximumFieldsAndSwitchingRows) {
     EXPECT_EQ(field, std::string(255, 'd' + row));
     ASSERT_TRUE(index.readGenre(record, field));
     EXPECT_EQ(field, std::string(255, 'e' + row));
+    uint32_t bits = 0;
+    ASSERT_TRUE(index.readSeriesPosition(record, bits));
+    EXPECT_EQ(bits, 0x01010101u * (row + 1));
     ASSERT_TRUE(index.readName(record, field));
     EXPECT_EQ(field, std::string(255, 'n' + row));
   }
