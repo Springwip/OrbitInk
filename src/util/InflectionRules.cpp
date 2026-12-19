@@ -487,9 +487,6 @@ void variants(const Language language, const std::string& word, std::vector<std:
       addVariant(word, elided, out);
       base = elided;
     }
-  }
-
-  if (language == Language::French) {
     addRuleVariants(kFrenchRules, sizeof(kFrenchRules) / sizeof(kFrenchRules[0]), FRENCH_MAX_SUFFIX, word, base, out);
   }
 }
