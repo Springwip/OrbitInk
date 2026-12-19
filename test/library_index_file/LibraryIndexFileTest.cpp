@@ -219,6 +219,7 @@ TEST(LibraryIndexFile, RejectsFolderRecordBeyondFolderBlob) {
   header.formatVersion = library::CLIX_FORMAT_VERSION;
   header.foldVersion = library::CLIX_FOLD_VERSION;
   header.bookCount = 1;
+  header.folderCount = 1;
   const uint8_t folder[] = {5, '/'};
   const auto blob = makeBlob(1, {'x', 0, 0, 0});
   library::layoutSections(header, sizeof(folder), blob.size());
@@ -234,6 +235,10 @@ TEST(LibraryIndexFile, RejectsFolderRecordBeyondFolderBlob) {
   ASSERT_TRUE(index.open("/library.clx"));
   std::string path;
   EXPECT_FALSE(index.readPath(record, path));
+  uint32_t offsets[library::LibraryIndexFile::FOLDER_CHECKPOINT_COUNT]{};
+  uint16_t stride = 99;
+  EXPECT_FALSE(index.buildFolderCheckpoints(offsets, stride));
+  EXPECT_EQ(stride, 0);
 }
 
 TEST(LibraryIndexFile, FolderCheckpointsResolvePathsAcrossBuckets) {
@@ -261,16 +266,88 @@ TEST(LibraryIndexFile, FolderCheckpointsResolvePathsAcrossBuckets) {
   ASSERT_TRUE(index.open("/library.clx"));
   uint32_t offsets[library::LibraryIndexFile::FOLDER_CHECKPOINT_COUNT]{};
   uint16_t stride = 0;
+  const size_t before = HalFile::reads;
   ASSERT_TRUE(index.buildFolderCheckpoints(offsets, stride));
+  RecordProperty("checkpoint_reads", static_cast<int>(HalFile::reads - before));
+  EXPECT_LE(HalFile::reads - before, 8u);
   EXPECT_EQ(stride, 2);
   library::ClixRecord record{};
   record.nameLen = 1;
   std::string path;
-  for (const uint16_t folderId : {uint16_t{0}, uint16_t{1}, uint16_t{128}, uint16_t{129}}) {
+  for (uint16_t folderId = 0; folderId < header.folderCount; ++folderId) {
     record.folderId = folderId;
     ASSERT_TRUE(index.readPath(record, path, offsets, stride));
     EXPECT_EQ(path, "/b" + std::to_string(folderId) + "/x");
   }
+}
+
+TEST(LibraryIndexFile, FolderWalkReusesOnlyTheLastDirectoryOfThisOpenIndex) {
+  library::ClixHeader header{};
+  std::memcpy(header.magic, library::CLIX_MAGIC, sizeof(header.magic));
+  header.formatVersion = library::CLIX_FORMAT_VERSION;
+  header.foldVersion = library::CLIX_FOLD_VERSION;
+  header.bookCount = 2;
+  header.folderCount = 130;
+  std::vector<uint8_t> folders;
+  for (unsigned i = 0; i < header.folderCount; ++i) {
+    const std::string dir = i == 1 ? "/" + std::string(254, 'a') : "/b" + std::to_string(i);
+    folders.push_back(static_cast<uint8_t>(dir.size()));
+    folders.insert(folders.end(), dir.begin(), dir.end());
+  }
+  auto blob = makeBlob(1, {'x'});
+  const auto second = makeBlob(2, {'y'});
+  const size_t secondOffset = blob.size();
+  blob.insert(blob.end(), second.begin(), second.end());
+  library::layoutSections(header, folders.size(), blob.size());
+  std::vector<uint8_t> bytes(header.selfSize, 0);
+  std::memcpy(bytes.data(), &header, sizeof(header));
+  std::memcpy(bytes.data() + header.folderStart, folders.data(), folders.size());
+  std::memcpy(bytes.data() + header.nameStart, blob.data(), blob.size());
+  Storage.setFile("/folders.clx", bytes);
+  library::LibraryIndexFile index;
+  ASSERT_TRUE(index.open("/folders.clx"));
+  library::ClixRecord record{};
+  record.nameLen = 1;
+  std::string path;
+  uint16_t stride = 0;
+  uint32_t offsets[library::LibraryIndexFile::FOLDER_CHECKPOINT_COUNT]{};
+  ASSERT_TRUE(index.buildFolderCheckpoints(offsets, stride));
+  record.folderId = 1;
+  ASSERT_TRUE(index.readPath(record, path, offsets, stride));
+  EXPECT_EQ(path, "/" + std::string(254, 'a') + "/x");
+  record.folderId = 128;
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/b128/x");
+  record.nameOff = secondOffset;
+  const size_t same = HalFile::reads;
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/b128/y");
+  RecordProperty("same_folder_reads", static_cast<int>(HalFile::reads - same));
+  EXPECT_EQ(HalFile::reads - same, 1u);
+  record.folderId = 129;
+  const size_t next = HalFile::reads;
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/b129/y");
+  RecordProperty("next_folder_reads", static_cast<int>(HalFile::reads - next));
+  EXPECT_EQ(HalFile::reads - next, 3u);
+  record.folderId = 0;
+  HalFile::failRead = HalFile::reads + 2;  // The directory bytes after the length.
+  EXPECT_FALSE(index.readPath(record, path));
+  EXPECT_TRUE(index.ioFailed());
+  EXPECT_TRUE(path.empty());
+  HalFile::failRead = 0;
+  record.folderId = 129;
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/b129/y");
+  record.folderId = 0;
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/b0/y");
+  index.close();
+  bytes[header.folderStart + 2] = 'z';
+  Storage.setFile("/folders.clx", std::move(bytes));
+  ASSERT_TRUE(index.open("/folders.clx"));
+  ASSERT_TRUE(index.readPath(record, path));
+  EXPECT_EQ(path, "/z0/y");
 }
 
 TEST(LibraryIndexFile, DisplayTextAcceptsMissingMetadataAndRejectsMalformedFields) {

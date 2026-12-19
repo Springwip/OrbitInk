@@ -113,6 +113,11 @@ class LibraryIndexFile {
   bool readPath(const ClixRecord& record, std::string& out, const uint32_t* offsets, uint16_t stride);
 
  private:
+  struct FolderWindow;
+  // Just the last resolved directory for this open file. An empty path is invalid.
+  std::string lastDirectory;
+  uint16_t lastFolderId = 0;
+  uint32_t nextFolderOffset = 0;
   bool openImpl(const char* path, bool acceptStaleFold);
   bool readAt(uint32_t offset, void* dst, size_t len);
   bool readBlobField(const ClixRecord& record, uint8_t field, std::string& out);

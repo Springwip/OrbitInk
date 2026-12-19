@@ -49,6 +49,7 @@ void LibraryIndexFile::close() {
   if (file.isOpen()) file.close();
   opened = false;
   displayRowCache.reset();
+  std::string().swap(lastDirectory);
   cacheAllocationAttempted = false;
 }
 
@@ -374,19 +375,40 @@ bool LibraryIndexFile::readPath(const ClixRecord& record, std::string& out) {
   return readPath(record, out, nullptr, 0);
 }
 
+// Folder records are length-prefixed. Batch the tiny reads during long walks,
+// without reading past the folder section or retaining a second cache per file.
+struct LibraryIndexFile::FolderWindow {
+  uint8_t bytes[128];
+  uint32_t start = 0;
+  uint32_t end = 0;
+
+  bool length(LibraryIndexFile& index, uint32_t offset, uint32_t remaining, uint8_t& out) {
+    const uint32_t limit = index.head.folderStart + index.head.folderLen;
+    if (offset < index.head.folderStart || offset >= limit) return false;
+    if (offset < start || offset >= end) {
+      const size_t size = remaining < 4 ? 1 : std::min<size_t>(sizeof(bytes), limit - offset);
+      if (!index.readAt(offset, bytes, size)) return false;
+      start = offset;
+      end = offset + size;
+    }
+    out = bytes[offset - start];
+    return out != 0 && out <= limit - offset - 1u;
+  }
+};
+
 bool LibraryIndexFile::buildFolderCheckpoints(uint32_t* offsets, uint16_t& stride) {
   stride = 0;
   if (!opened || !offsets || head.folderCount == 0) return false;
-  stride = (head.folderCount + FOLDER_CHECKPOINT_COUNT - 1) / FOLDER_CHECKPOINT_COUNT;
+  const uint16_t step = (head.folderCount + FOLDER_CHECKPOINT_COUNT - 1) / FOLDER_CHECKPOINT_COUNT;
   uint32_t offset = head.folderStart;
-  const uint32_t folderEnd = head.folderStart + head.folderLen;
+  FolderWindow window;
   for (uint32_t i = 0; i < head.folderCount; ++i) {
-    if (offset >= folderEnd) return false;
-    if (i % stride == 0) offsets[i / stride] = offset;
-    uint8_t pathLen = 0;
-    if (!readAt(offset, &pathLen, sizeof(pathLen)) || pathLen == 0 || pathLen > folderEnd - offset - 1u) return false;
+    if (i % step == 0) offsets[i / step] = offset;
+    uint8_t pathLen;
+    if (!window.length(*this, offset, head.folderCount - i, pathLen)) return false;
     offset += 1u + pathLen;
   }
+  stride = step;  // Only publish a complete table; callers can fall back to a direct walk.
   return true;
 }
 
@@ -395,28 +417,42 @@ bool LibraryIndexFile::readPath(const ClixRecord& record, std::string& out, cons
   out.clear();
   if (!opened || record.folderId >= head.folderCount) return false;
 
-  // Folder records are variable length. A scan can supply sparse offsets to
-  // bound each walk; ordinary single-book reads still start at folder zero.
-  const uint16_t firstFolder = offsets && stride ? (record.folderId / stride) * stride : 0;
-  uint32_t offset = offsets && stride ? offsets[record.folderId / stride] : head.folderStart;
-  const uint32_t folderEnd = head.folderStart + head.folderLen;
-  for (uint32_t i = firstFolder; i <= record.folderId; i++) {
-    if (offset >= folderEnd) return false;
-    uint8_t pathLen = 0;
-    if (!readAt(offset, &pathLen, sizeof(pathLen)) || pathLen == 0) return false;
-    if (pathLen > folderEnd - offset - 1u) return false;
-    if (i == record.folderId) {
-      std::string dir(pathLen, '\0');
-      if (!readAt(offset + 1, dir.data(), pathLen)) return false;
-      std::string name;
-      if (!readName(record, name)) return false;
-      out = joinLibraryPath(dir, name);
-      return true;
+  if (lastDirectory.empty() || lastFolderId != record.folderId) {
+    uint32_t first = 0;
+    uint32_t offset = head.folderStart;
+    if (offsets && stride) {
+      const size_t bucket = record.folderId / stride;
+      if (bucket >= FOLDER_CHECKPOINT_COUNT) return false;
+      first = bucket * stride;
+      offset = offsets[bucket];
     }
-    offset += 1u + pathLen;
-    if (offset >= folderEnd) return false;
+    // A sequential scan may already be closer than the nearest checkpoint.
+    if (!lastDirectory.empty() && lastFolderId >= first && lastFolderId < record.folderId) {
+      first = lastFolderId + 1u;
+      offset = nextFolderOffset;
+    }
+    FolderWindow window;
+    for (uint32_t i = first; i <= record.folderId; ++i) {
+      uint8_t pathLen;
+      if (!window.length(*this, offset, record.folderId - i + 1u, pathLen)) return false;
+      if (i == record.folderId) {
+        lastDirectory.resize(pathLen);
+        if (offset + 1u + pathLen <= window.end) {
+          memcpy(lastDirectory.data(), window.bytes + (offset - window.start) + 1u, pathLen);
+        } else if (!readAt(offset + 1, lastDirectory.data(), pathLen)) {
+          lastDirectory.clear();
+          return false;
+        }
+        lastFolderId = record.folderId;
+        nextFolderOffset = offset + 1u + pathLen;
+      }
+      offset += 1u + pathLen;
+    }
   }
-  return false;
+  std::string name;
+  if (!readName(record, name)) return false;
+  out = joinLibraryPath(lastDirectory, name);
+  return true;
 }
 
 }  // namespace library
