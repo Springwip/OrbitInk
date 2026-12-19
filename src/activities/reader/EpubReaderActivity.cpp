@@ -23,6 +23,7 @@
 #include <Logging.h>
 #include <Memory.h>
 #include <MemoryBudget.h>
+#include <OwnedFileSwap.h>
 #include <Utf8.h>
 #include <WallClock.h>
 
@@ -96,6 +97,7 @@
 #include "activities/settings/StatusBarSettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
+#include "activities/util/OptionSelectionActivity.h"
 #include "bookorbit/BookOrbitSyncActivity.h"
 #include "clippings/ClippingHighlightGeometry.h"
 #include "clippings/ClippingMatchTracker.h"
@@ -110,6 +112,7 @@
 #include "util/BookMoveUtils.h"
 #include "util/ChapterMarks.h"
 #include "util/Dictionary.h"
+#include "util/LocalTime.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SleepTimer.h"
 
@@ -2942,6 +2945,7 @@ void EpubReaderActivity::onEnter() {
   }
 
   loadLinkStack();
+  loadRecentPages();
 
   // Load reading stats and record session start time.
   // Session count and reading time are committed on exit, or when tracking is
@@ -3064,6 +3068,7 @@ void EpubReaderActivity::onExit() {
   if (epub && !saveLinkStack()) {
     LOG_ERR("ERS", "Failed to save link return stack on exit");
   }
+  if (epub) saveRecentPages();
 
   if (pendingReadFolderMove && epub) {
     const std::string srcPath = epub->getPath();
@@ -3153,6 +3158,7 @@ void EpubReaderActivity::openReaderMenu() {
     requestUpdate();
     return;
   }
+  menuActivity->setHasRecentPages(!previewActive && hasRecentPages());
   menuActivity->setBookWordHoldAction(bookSettings.wordHoldAction, [](void* context, const uint8_t action) {
     auto& reader = *static_cast<EpubReaderActivity*>(context);
     if (reader.section && reader.section->isBuilding()) reader.section->releaseBuildFile();
@@ -4851,6 +4857,9 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
       activityManager.openFrontlightPanelOver(*this);
       return;
+    case EpubReaderMenuAction::RECENT_PAGES:
+      openRecentPages(returnToReaderMenu);
+      break;
     case EpubReaderMenuAction::SWITCH_BOOK: {
       // In progress over the page. The position is saved first; the session ends once, in
       // onExit(), when another book replaces this reader. Back returns to the same page.
@@ -8128,6 +8137,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         progressSaveRequiredAfterRelayout = false;
       }
     }
+    noteRecentPage(currentSpineIndex, section->currentPage, totalPages);
     silentIndexNextChapterIfNeeded(viewportWidth, viewportHeight);
     queueCompletionPromptIfNeeded();
   }
@@ -8515,6 +8525,201 @@ bool EpubReaderActivity::saveReadingProgress() {
   if (!progress) return true;
   return saveProgress(progress->spineIndex, progress->pageNumber, progress->pageCount,
                       /*allowDuringFootnotePreview=*/preview);
+}
+
+void EpubReaderActivity::noteRecentPage(const int spineIndex, const int page, const int pageCount) {
+  if (!epub || page < 0) return;
+  RecentPages::Place place;
+  place.spineIndex = static_cast<uint16_t>(std::clamp(spineIndex, 0, 0xFFFF));
+  place.page = static_cast<uint16_t>(std::clamp(page, 0, 0xFFFF));
+  place.totalPages = static_cast<uint16_t>(std::clamp(pageCount, 0, 0xFFFF));
+  place.percent = static_cast<uint8_t>(std::clamp(std::lround(getCurrentBookProgressPercent()), 0L, 100L));
+  // The page render() just showed: its offset is already in memory, no section file is read.
+  if (const auto offset = visibleTextOffsetForPage(place.page)) {
+    place.hasOffset = true;
+    place.offset = *offset;
+  }
+  // A clock never set reads as a date before 2020: such a place shows no time.
+  const time_t now = time(nullptr);
+  if (now >= 1577836800) place.readAt = static_cast<uint32_t>(now);
+  std::lock_guard<std::mutex> lock(recentPagesMutex);
+  recentPages.note(place, millis());
+}
+
+bool EpubReaderActivity::hasRecentPages() const {
+  std::lock_guard<std::mutex> lock(recentPagesMutex);
+  return recentPages.count() > 1;
+}
+
+// "Chapter · Page 3 · 21:14", "… · yesterday 21:14" or "… · 6 Nov": one line per place read
+// before the page on screen, newest first.
+void EpubReaderActivity::openRecentPages(const bool returnToReaderMenu) {
+  static constexpr StrId kMonths[] = {
+      StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT, StrId::STR_MONTH_MAR_SHORT, StrId::STR_MONTH_APR_SHORT,
+      StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT, StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT,
+      StrId::STR_MONTH_SEP_SHORT, StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
+  // Copied out first: the table-of-contents reads below take the render lock, which the render
+  // task holds while it notes a page under recentPagesMutex.
+  RecentPages::Place places[RecentPages::MAX_PLACES];
+  int count = 0;
+  {
+    std::lock_guard<std::mutex> lock(recentPagesMutex);
+    // Place 0 is the page on screen.
+    for (int i = 1; i < recentPages.count(); i++) places[count++] = recentPages.at(i);
+  }
+  if (count == 0 || !epub) {
+    requestUpdate();
+    return;
+  }
+  const time_t nowUtc = time(nullptr);
+  const bool haveNow = nowUtc >= 1577836800;
+  struct tm today = {};
+  if (haveNow) {
+    const time_t now = nowUtc + LocalTime::offsetSecondsAt(nowUtc);
+    gmtime_r(&now, &today);
+  }
+  std::vector<std::string> labels;  // at most five short lines, only while the list is open
+  labels.reserve(count);
+  {
+    RenderLock lock(*this);
+    if (section && section->isBuilding()) section->releaseBuildFile();
+    for (int i = 0; i < count; i++) {
+      const RecentPages::Place& place = places[i];
+      std::string label;
+      const int tocIndex = epub->getTocIndexForSpineIndex(place.spineIndex);
+      if (tocIndex >= 0) {
+        // A long chapter name is shortened so the page and time stay on the row.
+        const std::string title = epub->getTocItem(tocIndex).title;
+        constexpr int kMaxTitleChars = 22;
+        size_t end = 0;
+        int chars = 0;
+        while (end < title.size() && chars < kMaxTitleChars) {
+          end++;
+          while (end < title.size() && (static_cast<unsigned char>(title[end]) & 0xC0) == 0x80) end++;
+          chars++;
+        }
+        label = title.substr(0, end);
+        if (end < title.size()) label += "\u2026";
+        if (!label.empty()) label += " \u00b7 ";
+      }
+      // The page within the chapter, as the status bar counts it.
+      char part[48];
+      snprintf(part, sizeof(part), tr(STR_RECENT_PAGE_FORMAT), place.page + 1);
+      label += part;
+      if (place.readAt != 0 && haveNow) {
+        const time_t utc = static_cast<time_t>(place.readAt);
+        const time_t at = utc + LocalTime::offsetSecondsAt(utc);
+        struct tm when = {};
+        gmtime_r(&at, &when);
+        char time[12];
+        if (SETTINGS.clockFormat == 1) {
+          snprintf(time, sizeof(time), "%d:%02d %s", when.tm_hour % 12 == 0 ? 12 : when.tm_hour % 12, when.tm_min,
+                   when.tm_hour >= 12 ? "PM" : "AM");
+        } else {
+          snprintf(time, sizeof(time), "%02d:%02d", when.tm_hour, when.tm_min);
+        }
+        const time_t yesterdayLocal = at + 86400;
+        struct tm nextDay = {};
+        gmtime_r(&yesterdayLocal, &nextDay);
+        if (when.tm_year == today.tm_year && when.tm_yday == today.tm_yday) {
+          snprintf(part, sizeof(part), " \u00b7 %s", time);
+        } else if (nextDay.tm_year == today.tm_year && nextDay.tm_yday == today.tm_yday) {
+          snprintf(part, sizeof(part), " \u00b7 ");
+          label += part;
+          snprintf(part, sizeof(part), tr(STR_RECENT_PAGE_YESTERDAY_FORMAT), time);
+        } else {
+          snprintf(part, sizeof(part), " \u00b7 %d %s", when.tm_mday, I18N.get(kMonths[when.tm_mon % 12]));
+        }
+        label += part;
+      }
+      labels.push_back(std::move(label));
+    }
+  }
+  auto picker =
+      makeUniqueNoThrow<OptionSelectionActivity>(renderer, mappedInput, "EpubRecentPages", StrId::STR_RECENT_PAGES,
+                                                 std::move(labels), OptionSelectionActivity::NO_CURRENT,
+                                                 /*readerMode=*/true);
+  if (!picker) {
+    LOG_ERR("ERS", "Could not allocate recent pages list");
+    requestUpdate();
+    return;
+  }
+  pauseReadingPaceTimer("recent_pages");
+  startActivityForResult(std::move(picker), [this, returnToReaderMenu](const ActivityResult& result) {
+    resumeReadingPaceTimer("recent_pages_return");
+    if (!result.isCancelled) {
+      goToRecentPage(std::get<OptionSelectionResult>(result.data).index);
+    } else if (returnToReaderMenu) {
+      openReaderMenu();
+    } else {
+      requestUpdate();
+    }
+  });
+}
+
+// Reopens the place exactly as onEnter() resumes saved progress: the page, then its text
+// offset once the chapter is laid out, so a place survives a font or margin change.
+void EpubReaderActivity::goToRecentPage(const int index) {
+  RecentPages::Place place;
+  {
+    std::lock_guard<std::mutex> lock(recentPagesMutex);
+    // The list skips place 0, the page on screen.
+    const int placeIndex = index + 1;
+    if (index < 0 || placeIndex >= recentPages.count()) return;
+    place = recentPages.at(placeIndex);
+  }
+  if (!epub || place.spineIndex >= epub->getSpineItemsCount()) return;
+  pageLoadRetryCount = 0;
+  clearPendingManualPageTurns();
+  RenderLock lock(*this);
+  clearFootnotePreviewState();
+  pendingPercentJump = false;
+  pendingPageJump.reset();
+  pendingParagraphIndex = UINT16_MAX;
+  pendingClippingIndex = UINT16_MAX;
+  pendingAnchor.clear();
+  currentSpineIndex = place.spineIndex;
+  nextPageNumber = place.page;
+  cachedSpineIndex = currentSpineIndex;
+  cachedChapterPageNumber = place.page;
+  cachedChapterTotalPageCount = std::max<int>(place.totalPages, place.page + 1);
+  cachedVisibleTextOffset = place.hasOffset ? std::optional<uint32_t>(place.offset) : std::nullopt;
+  cachedPageParagraphIndex = UINT16_MAX;
+  cachedPageParagraphOffset = 0;
+  cachedPageParagraphSpan = 0;
+  pendingRelayoutReposition = place.hasOffset;
+  section.reset();
+  armReadingPaceWarmup("recent_page");
+  requestUpdate();
+}
+
+void EpubReaderActivity::saveRecentPages() const {
+  uint8_t data[RecentPages::MAX_SERIALIZED_SIZE];
+  size_t size = 0;
+  {
+    std::lock_guard<std::mutex> lock(recentPagesMutex);
+    size = recentPages.serialize(data, sizeof(data));
+  }
+  if (size == 0) return;
+  if (!OwnedFileSwap::save("ERS", epub->getCachePath() + "/recent_pages.bin", data, size)) {
+    LOG_ERR("ERS", "Failed to save recent pages");
+  }
+}
+
+void EpubReaderActivity::loadRecentPages() {
+  const std::string path = epub->getCachePath() + "/recent_pages.bin";
+  if (!OwnedFileSwap::recover(path) || !Storage.exists(path.c_str())) return;
+  uint8_t data[RecentPages::MAX_SERIALIZED_SIZE];
+  int size = -1;
+  FsFile file;
+  if (Storage.openFileForRead("ERS", path, file)) {
+    size = file.read(data, sizeof(data));
+    file.close();
+  }
+  std::lock_guard<std::mutex> lock(recentPagesMutex);
+  if (size <= 0 || !recentPages.deserialize(data, static_cast<size_t>(size), epub->getSpineItemsCount())) {
+    LOG_ERR("ERS", "Ignoring unreadable recent_pages.bin (%d bytes)", size);
+  }
 }
 
 bool EpubReaderActivity::saveLinkStack() const {
@@ -10177,6 +10382,7 @@ bool EpubReaderActivity::saveProgressBeforeRestart() {
     LOG_ERR("READER", "Failed to save link return stack before restart");
     saved = false;
   }
+  if (epub) saveRecentPages();
   // The session's BookOrbit reading events live in RAM until onExit(), which such a
   // restart never reaches.
   flushBookOrbitReadingEvents();

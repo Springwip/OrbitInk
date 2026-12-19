@@ -39,6 +39,7 @@ enum class EpubReaderMenuAction : uint8_t {
   REFRESH_SCREEN,    // R3 reading panel: a clean refresh of the page
   OPEN_LIGHT_PANEL,  // R3 reading panel: the frontlight panel over the page
   SWITCH_BOOK,       // reading menu: In progress over the reader, to open another book
+  RECENT_PAGES,      // the places last read in this book (Matcha Reader)
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -163,6 +164,7 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   BookWordHoldAction,
   BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
   SleepTimer,     // OrbitInk Next: sleep after N minutes or at the end of the chapter
+  RecentPages,    // the places last read in this book, newest first
 };
 
 struct ReaderDrawerAvailability {
@@ -179,6 +181,8 @@ struct ReaderDrawerAvailability {
   // tests keep describing it; the reader drawer sets both from the build.
   bool hasKOReaderSync = true;
   bool hasBookOrbitSync = false;
+  // At least one place read before the page on screen (RecentPages).
+  bool hasRecentPages = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -225,6 +229,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   more.add(ReaderDrawerCatalogItem::SelectChapter);
   more.add(ReaderDrawerCatalogItem::GoToPercent);
   if (available.hasStablePageNumbers) more.add(ReaderDrawerCatalogItem::GoToStablePage);
+  if (available.hasRecentPages) more.add(ReaderDrawerCatalogItem::RecentPages);
   more.add(ReaderDrawerCatalogItem::AutoPageTurn);
   more.add(ReaderDrawerCatalogItem::SleepTimer);
   if (available.buttonDevice && available.globalStatsEnabled && available.bookStatsEnabled)

@@ -128,6 +128,20 @@ cannot revive history from a previous session. This new sidecar does not change
 EPUB layout cache formats. As with in-memory Back history, changing font or
 layout may shift the destination page.
 
+## `epub_<hash>/recent_pages.bin`
+
+The places last read in the book, for the reading menu's "Recent pages", newest first;
+the first is the page that was on screen. Written on exit (Home, sleep, restart) through a
+staged copy and a `.bak` backup (`OwnedFileSwap`); an empty history writes nothing.
+
+Version 1: `u8` version (1), `u8` count (1–6), then count records of 16 bytes,
+little-endian: `u16` spine index, `u16` page in the spine item (0-based), `u16` the spine
+item's page count when recorded, `u8` book percent (0–100), `u8` 1 when the next field is
+set, `u32` visible-text offset in the spine item, `u32` UTC seconds when last read (0 =
+clock not set). The reader rejects the whole file when the version, count, length or any
+spine index is wrong; the history then starts empty. The text offset brings a place back to
+the same text after a font or margin change; deleting the book's cache forgets the history.
+
 ## `/.orbitink/home_carousel_cache_<index>.bin`
 
 **Retired.** The Lyra Carousel theme was removed in OrbitInk Next, so these

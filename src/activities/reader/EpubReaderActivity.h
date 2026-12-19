@@ -12,6 +12,7 @@
 #include <array>
 #include <atomic>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -43,6 +44,7 @@
 #include "components/OptionPopup.h"
 #include "sync/KeptPosition.h"
 #include "sync/SyncPending.h"
+#include "util/RecentPages.h"
 
 struct Clipping;
 
@@ -564,6 +566,18 @@ class EpubReaderActivity final : public Activity {
   bool saveReadingProgress();
   bool saveLinkStack() const;
   void loadLinkStack();
+
+  // The reading menu's "Recent pages" (Matcha Reader): the places last read in this book,
+  // kept in <cache>/recent_pages.bin. Noted by the render task under the render lock, read by
+  // the main loop for the menu: the mutex guards the list itself, never held with RenderLock.
+  RecentPages recentPages;
+  mutable std::mutex recentPagesMutex;
+  void noteRecentPage(int spineIndex, int page, int pageCount);
+  bool hasRecentPages() const;
+  void openRecentPages(bool returnToReaderMenu);
+  void goToRecentPage(int index);
+  void saveRecentPages() const;
+  void loadRecentPages();
 
   // How a position mint went: Skipped when there was nothing to do (or nothing that can be
   // done), Deferred when the heap was too short and the backfill should try again later, Done

@@ -31,6 +31,11 @@ Work in progress on `develop`.
   finished-book count keeps the first read. BookOrbit opens its own second read when the
   device sends the start of the book, so the sessions read from then on belong to it.
   stayed at 1 %.
+- **Recent pages** (reading menu, More): the last five places read in the book, newest
+  first, each with its chapter, page and when it was read; choosing one goes back there.
+  Turning pages moves the newest place along, a jump (chapter, Go to %, link, sync) starts a
+  new one, and a place only passed through in under ten seconds is not kept. Kept with the
+  book's cache across sessions. From Matcha Reader (MIT).
 - **Chapters on the progress bar**: when the reader's progress bar follows the book, it is
   cut where each chapter starts, over a light track for the part still to read. Adapted
   from Kaft (MIT).

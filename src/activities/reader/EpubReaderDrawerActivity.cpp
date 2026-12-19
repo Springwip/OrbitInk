@@ -526,7 +526,7 @@ void EpubReaderDrawerActivity::onEnter() {
   constexpr bool hasKOReaderSync = true;
   const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
       {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
-       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasKOReaderSync, true});
+       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasKOReaderSync, true, hasRecentPages});
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -1815,6 +1815,9 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
       return;
     case RowId::GoToPercent:
       openPane(ReaderDrawerPane::Percent);
+      return;
+    case RowId::RecentPages:
+      closeAndReturn(false, EpubReaderMenuAction::RECENT_PAGES, !mappedInput.hasTouchHardware());
       return;
     case RowId::GoToStablePage:
       if (!mappedInput.hasTouchHardware()) {
@@ -3150,6 +3153,8 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_GO_TO_PERCENT);
     case RowId::GoToStablePage:
       return tr(STR_GO_TO_STABLE_PAGE);
+    case RowId::RecentPages:
+      return tr(STR_RECENT_PAGES);
     case RowId::BookmarkToggle:
       return isCurrentPageBookmarked ? tr(STR_REMOVE_BOOKMARK) : tr(STR_ADD_BOOKMARK);
     case RowId::ViewBookmarks:

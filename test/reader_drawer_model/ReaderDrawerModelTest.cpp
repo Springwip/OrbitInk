@@ -139,6 +139,16 @@ TEST(ReaderDrawerModel, CatalogOrderAndConditionalRowsMatchTouchDesign) {
   EXPECT_EQ(stableMore.items[1], ReaderDrawerCatalogItem::GoToPercent);
   EXPECT_EQ(stableMore.items[2], ReaderDrawerCatalogItem::GoToStablePage);
 
+  // "Recent pages" follows the other ways to move through the book, only once a place was left.
+  ReaderDrawerAvailability recentAvailable = stableAvailable;
+  recentAvailable.hasRecentPages = true;
+  const ReaderDrawerCatalog recentCatalog = makeReaderDrawerCatalog(recentAvailable);
+  const auto& recentMore = recentCatalog[static_cast<size_t>(ReaderDrawerTab::More)];
+  EXPECT_EQ(recentMore.count, 6);
+  EXPECT_EQ(recentMore.items[2], ReaderDrawerCatalogItem::GoToStablePage);
+  EXPECT_EQ(recentMore.items[3], ReaderDrawerCatalogItem::RecentPages);
+  EXPECT_EQ(recentMore.items[4], ReaderDrawerCatalogItem::AutoPageTurn);
+
   const auto& minimalLocation = minimal[static_cast<size_t>(ReaderDrawerTab::Location)];
   EXPECT_EQ(minimalLocation.count, 4);
   EXPECT_EQ(minimalLocation.items[0], ReaderDrawerCatalogItem::BookmarkToggle);

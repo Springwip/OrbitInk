@@ -53,6 +53,9 @@ class EpubReaderDrawerActivity final : public Activity {
       void* dictionaryFontChangedContext = nullptr, ReaderDrawerState initialState = initialReaderDrawerState(true),
       std::unique_ptr<EpubReaderPreviewModel> ownedPreviewModel = nullptr);
 
+  // Before the drawer opens: whether the More tab lists "Recent pages".
+  void setHasRecentPages(const bool available) { hasRecentPages = available; }
+
   using SaveBookWordHoldAction = bool (*)(void* ctx, uint8_t action);
   // Uses the reader settings context supplied to the constructor.
   void setBookWordHoldAction(uint8_t action, SaveBookWordHoldAction save) {
@@ -172,6 +175,7 @@ class EpubReaderDrawerActivity final : public Activity {
   bool percentConfirmLongPressFired = false;
   int percentBeforeKeypad = 0;
   bool hasFootnotes = false;
+  bool hasRecentPages = false;
   bool hasDictionary = false;
   bool hasBookmarks = false;
   bool hasClippings = false;

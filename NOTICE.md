@@ -12,7 +12,7 @@ retained. Their contributors are credited in the Git history of this repository.
 | [CrossInk](https://github.com/uxjulia/CrossInk) | MIT | Reader engine, interface and device support |
 | [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) | MIT | BookOrbit synchronization, catalog and Home dashboard |
 | [Kaft](https://github.com/maxvoltar/kaft-crosspoint) | MIT | Chapter segments of the book progress bar (`src/util/ChapterMarks.h`) |
-| [Matcha Reader](https://github.com/eszter007/matcha-reader) | MIT, Copyright (c) 2026 Eszter Schuffert | French conjugation and agreement rules of the dictionary lookup (`src/util/InflectionRules.*`) |
+| [Matcha Reader](https://github.com/eszter007/matcha-reader) | MIT, Copyright (c) 2026 Eszter Schuffert | French conjugation and agreement rules of the dictionary lookup (`src/util/InflectionRules.*`); recent pages history (`src/util/RecentPages.*`) |
 
 OrbitInk was developed under the name CrossPoint BookOrbit until December 2026. The
 changelog of that period is archived in
