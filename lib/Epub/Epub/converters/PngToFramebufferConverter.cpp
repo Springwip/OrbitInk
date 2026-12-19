@@ -29,7 +29,8 @@ struct PngContext {
   int screenHeight{0};
 
   // Scaling state
-  float scale{1.f};
+  int stepX{0};
+  int remainderX{0};
   int srcWidth{0};
   int srcHeight{0};
   int dstWidth{0};
@@ -338,9 +339,10 @@ int pngDrawCallback(PNGDRAW* pDraw) {
         if (caching) cw.writePixel(outX, ditheredGray);
       }
 
-      // Bresenham-style stepping: advance srcX based on ratio srcWidth/dstWidth
-      error += srcWidth;
-      while (error >= dstWidth) {
+      // Maintain srcX = floor((dstX + 1) * srcWidth / dstWidth).
+      srcX += ctx->stepX;
+      error += ctx->remainderX;
+      if (error >= dstWidth) {
         error -= dstWidth;
         srcX++;
       }
@@ -423,16 +425,15 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
     // Use exact dimensions as specified (avoids rounding mismatches with pre-calculated sizes)
     ctx.dstWidth = config.maxWidth;
     ctx.dstHeight = config.maxHeight;
-    ctx.scale = (float)ctx.dstWidth / ctx.srcWidth;
   } else {
     // Calculate scale factor to fit within maxWidth/maxHeight
     float scaleX = (float)config.maxWidth / ctx.srcWidth;
     float scaleY = (float)config.maxHeight / ctx.srcHeight;
-    ctx.scale = (scaleX < scaleY) ? scaleX : scaleY;
-    if (ctx.scale > 1.0f) ctx.scale = 1.0f;  // Don't upscale
+    float scale = (scaleX < scaleY) ? scaleX : scaleY;
+    if (scale > 1.0f) scale = 1.0f;  // Don't upscale
 
-    ctx.dstWidth = (int)(ctx.srcWidth * ctx.scale);
-    ctx.dstHeight = (int)(ctx.srcHeight * ctx.scale);
+    ctx.dstWidth = (int)(ctx.srcWidth * scale);
+    ctx.dstHeight = (int)(ctx.srcHeight * scale);
   }
   if (ctx.dstWidth <= 0 || ctx.dstHeight <= 0) {
     LOG_ERR("PNG", "Invalid output dimensions: %dx%d", ctx.dstWidth, ctx.dstHeight);
@@ -440,7 +441,10 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
     delete png;
     return false;
   }
-  ctx.lastDstY = -1;  // Reset row tracking
+  // Split the horizontal ratio once. The fractional part can carry at most
+  // once per output pixel, even for a reduction from 2048 columns to one.
+  ctx.stepX = ctx.srcWidth / ctx.dstWidth;
+  ctx.remainderX = ctx.srcWidth % ctx.dstWidth;
 
   const int pixelType = png->getPixelType();
   const int bitsPerSample = png->getBpp();
