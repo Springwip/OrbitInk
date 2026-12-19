@@ -123,6 +123,9 @@ Work in progress on `develop`.
   otherwise.
 - The BookOrbit sync history of a book survives a power cut during its save: the previous one
   is kept until the new one is fully written.
+- Update checks: a rate limit or a server error (HTTP 403, 429, 5xx) is reported as a failed
+  check instead of an unreadable release, and the Beta channel looks through the last ten
+  releases instead of five, so a beta behind other pre-releases is still found.
 - The BookOrbit device scan no longer hashes books it downloaded itself when the download
   index cannot be read: the pass stops and the next one starts over.
 - BookOrbit is fast again over https. Since 2.1.0-beta.3 checks the server's certificate,

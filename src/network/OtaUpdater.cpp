@@ -26,11 +26,12 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "esp_ota_ops.h"
 #include "mbedtls/sha256.h"
 #include "network/HttpDownloader.h"
+#include "network/OtaReleaseChoice.h"
 #include "network/WifiPowerSaveGuard.h"
 
 namespace {
 #ifndef CROSSINK_OTA_RELEASE_URL
-#define CROSSINK_OTA_RELEASE_URL "https://api.github.com/repos/uxjulia/CrossInk/releases/latest"
+#define CROSSINK_OTA_RELEASE_URL "https://api.github.com/repos/Springwip/OrbitInk/releases/latest"
 #endif
 
 // GitHub's /releases/latest never returns a pre-release, so a check that also wants release
@@ -38,7 +39,7 @@ namespace {
 // lists releases newest first, so the highest sits near the top; each one listed costs
 // about 12 KB of response.
 #ifndef CROSSINK_OTA_RELEASE_LIST_URL
-#define CROSSINK_OTA_RELEASE_LIST_URL "https://api.github.com/repos/uxjulia/CrossInk/releases?per_page=5"
+#define CROSSINK_OTA_RELEASE_LIST_URL "https://api.github.com/repos/Springwip/OrbitInk/releases?per_page=10"
 #endif
 
 constexpr char latestReleaseUrl[] = CROSSINK_OTA_RELEASE_URL;
@@ -139,17 +140,7 @@ struct OtaInstallContext {
 int listedMinimumRank = firmware_version::RANK_ALPHA;
 
 void keepNewestListedRelease(void* ctx, const ReleaseJsonParser::Release& release) {
-  auto* newest = static_cast<ReleaseJsonParser::Release*>(ctx);
-  if (!firmware_version::isComparable(release.tagName)) {
-    LOG_DBG("OTA", "Skipping listed release %s: its tag is not a version", release.tagName);
-    return;
-  }
-  if (firmware_version::releaseRank(release.tagName) < listedMinimumRank) {
-    LOG_DBG("OTA", "Skipping listed release %s: not on this update channel", release.tagName);
-    return;
-  }
-  if (newest->tagFound && firmware_version::compare(release.tagName, newest->tagName) <= 0) return;
-  *newest = release;
+  ota_release::keepNewest(*static_cast<ReleaseJsonParser::Release*>(ctx), release, listedMinimumRank);
 }
 
 esp_err_t release_manifest_event_handler(esp_http_client_event_t* event) {
@@ -310,9 +301,16 @@ OtaUpdater::OtaUpdaterError OtaUpdater::checkForUpdate() {
     LOG_ERR("OTA", "esp_http_client_cleanup Failed : %s", esp_err_to_name(esp_err));
     return INTERNAL_UPDATE_ERROR;
   }
-  if (!includePrereleases && httpStatus == 404) {
-    LOG_INF("OTA", "No final release published yet (HTTP 404 on the latest release)");
-    return NO_FINAL_RELEASE;
+  switch (ota_release::classify(httpStatus, includePrereleases)) {
+    case ota_release::Answer::Release:
+      break;
+    case ota_release::Answer::NoFinalRelease:
+      LOG_INF("OTA", "No final release published yet (HTTP 404 on the latest release)");
+      return NO_FINAL_RELEASE;
+    case ota_release::Answer::Failed:
+      // A rate limit (403, 429) or a server error is a failed check, never a release to parse.
+      LOG_ERR("OTA", "Release check failed: HTTP %d", httpStatus);
+      return HTTP_ERROR;
   }
 
   LOG_DBG("OTA", "Response received: %zu bytes total", totalBytesReceived);
