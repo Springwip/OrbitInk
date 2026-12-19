@@ -245,10 +245,24 @@ void CoverPlan::add(const List list, const int books, const int width, const int
   size.height = static_cast<int16_t>(height);
 }
 
+// "_m3": the thumbnails revision 3 of docs/file-formats.md (whole-error dithering). A
+// BMP decoded before it has the name without the suffix; removeSupersededCover()
+// deletes it once its successor is in place, and evictCovers() any left over.
 void coverPath(const BookOrbitHomeBook& book, const int width, const int height, char* out, const size_t outSize) {
-  snprintf(out, outSize, "%s/%ld_%08lx_%dx%d.bmp", COVER_DIR, static_cast<long>(book.id),
+  snprintf(out, outSize, "%s/%ld_%08lx_%dx%d_m3.bmp", COVER_DIR, static_cast<long>(book.id),
            static_cast<unsigned long>(book.coverVersion), width, height);
 }
+
+namespace {
+void removeSupersededCover(const BookOrbitHomeBook& book, const int width, const int height) {
+  char superseded[64];
+  snprintf(superseded, sizeof(superseded), "%s/%ld_%08lx_%dx%d.bmp", COVER_DIR, static_cast<long>(book.id),
+           static_cast<unsigned long>(book.coverVersion), width, height);
+  if (Storage.exists(superseded) && !Storage.remove(superseded)) {
+    LOG_ERR("BookOrbit", "Could not remove superseded cover %s", superseded);
+  }
+}
+}  // namespace
 
 CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersion, const int width, const int height,
                                 const bool fetch, const std::function<bool()>& shouldStop) {
@@ -307,7 +321,10 @@ CatalogCover ensureCatalogCover(const int32_t bookId, const uint32_t coverVersio
     bmp.close();
   }
   jpeg.close();
-  if (decoded && Storage.rename(partPath, path)) return CatalogCover::Ready;
+  if (decoded && Storage.rename(partPath, path)) {
+    removeSupersededCover(book, width, height);
+    return CatalogCover::Ready;
+  }
   Storage.remove(partPath);
   if (decoded) {
     LOG_ERR("BookOrbit", "Catalog cover of book %ld not put in place", static_cast<long>(bookId));
@@ -705,6 +722,7 @@ bool decodePendingCovers(const StopCheck shouldStop, const CoverPlan& plan, cons
     }
     jpeg.close();
     wrote = wrote || decoded;
+    if (decoded) removeSupersededCover(book, width, height);
     // With the heap it asked for, a failed decode means a bad file: a retry would fail
     // the same way, and the next sync can fetch it again. A good one stays for the other
     // sizes, today's and those of a page changed later.

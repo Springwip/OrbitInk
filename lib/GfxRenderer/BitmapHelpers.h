@@ -33,66 +33,56 @@ enum class BmpRowOrder { BottomUp, TopDown };
 // Populates a 1-bit BMP header in the provided memory.
 void createBmpHeader(BmpHeader* bmpHeader, int width, int height, BmpRowOrder rowOrder);
 
-// 1-bit Atkinson dithering - better quality than noise dithering for thumbnails
-// Error distribution pattern (same as 2-bit but quantizes to 2 levels):
-//     X  1/8 1/8
-// 1/8 1/8 1/8
-//     1/8
-class Atkinson1BitDitherer {
+// 1-bit error diffusion for covers and thumbnails (Floyd-Steinberg weights, the whole
+// error passed on). Atkinson, used before 2.1.0-beta.4, kept only 6/8 of each pixel's
+// error: mid-tones and soft gradients (a face, a cloth cover) turned into scattered
+// dots or flat black and white, the "grainy" small covers of field report 19/12.
+// Passing the whole error keeps each area's average gray (measured on the cover corpus
+// of docs/file-formats.md "Cover thumbnails revision 3": the blurred tone error drops
+// from about 15 to about 6 gray levels at Home's sizes). Same idea as CrossInk eae52ea4
+// ("preserve detail in Cover Grid thumbnails"), applied to every 1-bit cover here.
+//     X   7/16
+// 3/16 5/16 1/16
+class Mono1BitDitherer {
  public:
-  explicit Atkinson1BitDitherer(int width) {
+  explicit Mono1BitDitherer(int width) {
     if (width <= 0) return;
-    const size_t candidateRowSize = static_cast<size_t>(width) + 4;
-    if (candidateRowSize > SIZE_MAX / (3 * sizeof(int16_t))) return;
+    const size_t candidateRowSize = static_cast<size_t>(width) + 2;
+    if (candidateRowSize > SIZE_MAX / (2 * sizeof(int16_t))) return;
     rowSize = candidateRowSize;
-    errorRows = makeUniqueNoThrow<int16_t[]>(rowSize * 3);
+    errorRows = makeUniqueNoThrow<int16_t[]>(rowSize * 2);
     if (!errorRows) return;
+    reset();
     errorRow0 = errorRows.get();
     errorRow1 = errorRow0 + rowSize;
-    errorRow2 = errorRow1 + rowSize;
   }
 
   bool isValid() const { return errorRows != nullptr; }
 
-  // EXPLICITLY DELETE THE COPY CONSTRUCTOR
-  Atkinson1BitDitherer(const Atkinson1BitDitherer& other) = delete;
+  Mono1BitDitherer(const Mono1BitDitherer& other) = delete;
+  Mono1BitDitherer& operator=(const Mono1BitDitherer& other) = delete;
 
-  // EXPLICITLY DELETE THE COPY ASSIGNMENT OPERATOR
-  Atkinson1BitDitherer& operator=(const Atkinson1BitDitherer& other) = delete;
-
+  // Pixels must come left to right, one row at a time (x = 0 .. width - 1, then
+  // nextRow()). Returns 0 for black, 1 for white.
   uint8_t processPixel(int gray, int x) {
     if (!isValid()) return adjustPixel(gray) < 128 ? 0 : 1;
 
-    // Apply brightness/contrast/gamma adjustments
     gray = adjustPixel(gray);
-
-    // Add accumulated error
-    int adjusted = gray + errorRow0[x + 2];
+    // Index x + 1: one guard cell on each side keeps the neighbours in bounds.
+    int adjusted = gray + errorRow0[x + 1];
     if (adjusted < 0) adjusted = 0;
     if (adjusted > 255) adjusted = 255;
 
-    // Quantize to 2 levels (1-bit): 0 = black, 1 = white
-    uint8_t quantized;
-    int quantizedValue;
-    if (adjusted < 128) {
-      quantized = 0;
-      quantizedValue = 0;
-    } else {
-      quantized = 1;
-      quantizedValue = 255;
-    }
-
-    // Calculate error (only distribute 6/8 = 75%)
-    int error = (adjusted - quantizedValue) >> 3;  // error/8
-
-    // Distribute 1/8 to each of 6 neighbors
-    errorRow0[x + 3] += error;  // Right
-    errorRow0[x + 4] += error;  // Right+1
-    errorRow1[x + 1] += error;  // Bottom-left
-    errorRow1[x + 2] += error;  // Bottom
-    errorRow1[x + 3] += error;  // Bottom-right
-    errorRow2[x + 2] += error;  // Two rows down
-
+    const uint8_t quantized = adjusted < 128 ? 0 : 1;
+    const int error = adjusted - (quantized ? 255 : 0);
+    // Integer split that loses nothing: the remainder goes to the pixel below.
+    const int right = error * 7 / 16;
+    const int downLeft = error * 3 / 16;
+    const int downRight = error / 16;
+    errorRow0[x + 2] += right;
+    errorRow1[x] += downLeft;
+    errorRow1[x + 1] += error - right - downLeft - downRight;
+    errorRow1[x + 2] += downRight;
     return quantized;
   }
 
@@ -100,16 +90,13 @@ class Atkinson1BitDitherer {
     if (!isValid()) return;
     int16_t* temp = errorRow0;
     errorRow0 = errorRow1;
-    errorRow1 = errorRow2;
-    errorRow2 = temp;
-    memset(errorRow2, 0, rowSize * sizeof(int16_t));
+    errorRow1 = temp;
+    memset(errorRow1, 0, rowSize * sizeof(int16_t));
   }
 
   void reset() {
-    if (!isValid()) return;
-    memset(errorRow0, 0, rowSize * sizeof(int16_t));
-    memset(errorRow1, 0, rowSize * sizeof(int16_t));
-    memset(errorRow2, 0, rowSize * sizeof(int16_t));
+    if (!errorRows) return;
+    memset(errorRows.get(), 0, rowSize * 2 * sizeof(int16_t));
   }
 
  private:
@@ -117,7 +104,6 @@ class Atkinson1BitDitherer {
   std::unique_ptr<int16_t[]> errorRows;
   int16_t* errorRow0 = nullptr;
   int16_t* errorRow1 = nullptr;
-  int16_t* errorRow2 = nullptr;
 };
 
 // Decision boundaries and error-diffusion reference values for a four-tone image.

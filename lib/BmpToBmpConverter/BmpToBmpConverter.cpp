@@ -89,9 +89,9 @@ bool BmpToBmpConverter::bmpFileToBmpStream(HalFile& bmpFile, Print& bmpOut, cons
     return false;
   }
   std::unique_ptr<AtkinsonDitherer> dither2;
-  std::unique_ptr<Atkinson1BitDitherer> dither1;
+  std::unique_ptr<Mono1BitDitherer> dither1;
   if (oneBit) {
-    dither1 = makeUniqueNoThrow<Atkinson1BitDitherer>(dstW);
+    dither1 = makeUniqueNoThrow<Mono1BitDitherer>(dstW);
   } else if (!nativeLevels) {
     dither2 = makeUniqueNoThrow<AtkinsonDitherer>(dstW, toneProfile);
   }

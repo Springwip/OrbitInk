@@ -80,7 +80,7 @@ struct GifBmpContext {
   std::unique_ptr<uint32_t[]> rowAccum;
   std::unique_ptr<uint32_t[]> rowCount;
   std::unique_ptr<AtkinsonDitherer> atkinsonDitherer;
-  std::unique_ptr<Atkinson1BitDitherer> atkinson1BitDitherer;
+  std::unique_ptr<Mono1BitDitherer> mono1BitDitherer;
   bool success{true};
   bool writeFailed{false};  // success went false on a short write, not on the image
   uint32_t lastYieldMs{0};
@@ -130,12 +130,12 @@ void emitOutputRow(const uint8_t* row, GifBmpContext& ctx) {
 
   if (ctx.oneBit) {
     for (int x = 0; x < ctx.dstWidth; ++x) {
-      const uint8_t bit = ctx.atkinson1BitDitherer->processPixel(row[x], x);
+      const uint8_t bit = ctx.mono1BitDitherer->processPixel(row[x], x);
       const int byteIndex = x / 8;
       const int bitOffset = 7 - (x % 8);
       ctx.rowBuffer[byteIndex] |= (bit << bitOffset);
     }
-    ctx.atkinson1BitDitherer->nextRow();
+    ctx.mono1BitDitherer->nextRow();
   } else {
     for (int x = 0; x < ctx.dstWidth; ++x) {
       const uint8_t gray = adjustPixel(row[x]);
@@ -354,9 +354,9 @@ bool GifToBmpConverter::gifFileToBmpStreamInternal(FsFile& gifFile, Print& bmpOu
   }
 
   if (oneBit) {
-    ctx.atkinson1BitDitherer = makeUniqueNoThrow<Atkinson1BitDitherer>(ctx.dstWidth);
-    if (!ctx.atkinson1BitDitherer || !ctx.atkinson1BitDitherer->isValid()) {
-      LOG_ERR("GIF", "OOM: Atkinson1BitDitherer");
+    ctx.mono1BitDitherer = makeUniqueNoThrow<Mono1BitDitherer>(ctx.dstWidth);
+    if (!ctx.mono1BitDitherer || !ctx.mono1BitDitherer->isValid()) {
+      LOG_ERR("GIF", "OOM: Mono1BitDitherer");
       return false;
     }
   } else {

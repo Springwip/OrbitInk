@@ -82,6 +82,10 @@ Work in progress on `develop`.
 - **Book covers** (Home, other books, In progress, Library, book details, BookOrbit catalog,
   agenda sleep screen) are drawn without the frame around them; a missing cover keeps its
   outline.
+- **Small covers keep their shades**: soft gradients such as a face or a cloth cover no
+  longer break up into scattered black and white dots (the dithering now passes on all of
+  each pixel's error, as CrossInk does for its cover grid). Existing small covers are
+  converted again the first time they are shown, and the old files are removed.
 
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.

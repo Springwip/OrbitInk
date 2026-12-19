@@ -3037,3 +3037,22 @@ The defined-property mask uses bit 31 for CSS visibility. In the background byte
 Mixed-case selectors now use the same comparison when merging and matching
 rules. Revision 24 rebuilds the rules and chapter layouts on book reopen so
 cached pages pick up the corrected styling. The binary format is unchanged.
+
+## Cover thumbnails revision 3 (2.1.0-beta.4)
+
+Small covers (Home, In progress, Library, book details, the agenda sleep screen) are 1-bit
+BMPs dithered by `Mono1BitDitherer` (`lib/GfxRenderer/BitmapHelpers.h`): Floyd-Steinberg
+weights with the whole error passed on. Revision 2 used Atkinson, which keeps only 6/8 of
+each pixel's error: highlights and shadows of soft gradients clipped to white and black.
+On the corpus of public-domain EPUB covers used for the change, the tone error of the
+thumbnail seen through a 1.2 px blur fell from about 15 to about 6 gray levels (out of 255)
+at Home's 132 x 164 and 47 x 66.
+
+EPUB cache thumbnails end in `_v3.bmp` (`thumb_<w>x<h>_v3.bmp`, adaptive
+`thumb_<w>x<h>_fit_v3.bmp`); BookOrbit catalog covers under `/.orbitink/bookorbit_home/`
+end in `_m3.bmp`. The BMP layout is unchanged. A revision 2 file is never drawn again: each
+cover is converted again the first time it is shown at a size, and the revision 2 file of
+that size (`_v2.bmp`, `_fit_v2.bmp`, or the catalog name without `_m3`) is removed once its
+successor is written. Catalog files nothing shows any more also go through the usual
+eviction. Full-screen covers (`cover*_v2.bmp`, 2-bit) and inline image caches are unchanged.
+Recent-book entries point at the new template on load (`refreshEpubCoverPath`).

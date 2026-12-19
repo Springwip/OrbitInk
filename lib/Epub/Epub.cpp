@@ -240,12 +240,33 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
           after.freeHeap, before.maxAllocHeap, after.maxAllocHeap);
 }
 
+// Thumbnails revision 3 (2.1.0-beta.4): dithered with the whole error passed on
+// (Mono1BitDitherer). The revision is in the name, so a revision 2 thumbnail is never
+// drawn again; removeSupersededThumb() deletes it once its successor is written.
+constexpr char kThumbRevision[] = "_v3.bmp";
+constexpr char kSupersededThumbRevision[] = "_v2.bmp";
+
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_v2.bmp";
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + kThumbRevision;
 }
 
 std::string getAdaptiveThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
-  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit_v2.bmp";
+  return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit" + kThumbRevision;
+}
+
+// The revision 2 file of the same size and fit, which nothing reads any more: one small
+// BMP per size and book, removed when the new one is in place rather than all at once
+// (a card can hold hundreds of book caches).
+void removeSupersededThumb(const std::string& thumbPath) {
+  constexpr size_t kRevisionLength = sizeof(kThumbRevision) - 1;
+  if (thumbPath.size() < kRevisionLength ||
+      thumbPath.compare(thumbPath.size() - kRevisionLength, kRevisionLength, kThumbRevision) != 0) {
+    return;
+  }
+  const std::string superseded = thumbPath.substr(0, thumbPath.size() - kRevisionLength) + kSupersededThumbRevision;
+  if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
+    LOG_ERR("EBP", "Could not remove superseded thumbnail %s", superseded.c_str());
+  }
 }
 
 std::string legacyCachePathForFilePath(const std::string& filepath, const std::string& cacheDir) {
@@ -1410,7 +1431,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
   return false;
 }
 
-std::string Epub::getThumbBmpPath() const { return cachePath + "/thumb_[WIDTH]x[HEIGHT]_v2.bmp"; }
+std::string Epub::getThumbBmpPath() const { return cachePath + "/thumb_[WIDTH]x[HEIGHT]" + kThumbRevision; }
 std::string Epub::getThumbBmpPath(int height) const { return getThumbBmpPath(0, height); }
 std::string Epub::getThumbBmpPath(int width, int height) const {
   normalizeThumbDimensions(width, height);
@@ -1462,8 +1483,11 @@ bool Epub::tryGenerateJpegThumbPair(int width, int height, int secondWidth, int 
   if (second && !second.close()) converted = false;
   source.close();
   if (converted && Storage.rename(firstTmp.c_str(), firstPath.c_str()) &&
-      Storage.rename(secondTmp.c_str(), secondPath.c_str()))
+      Storage.rename(secondTmp.c_str(), secondPath.c_str())) {
+    removeSupersededThumb(firstPath);
+    removeSupersededThumb(secondPath);
     return true;
+  }
 
   Storage.remove(firstTmp.c_str());
   Storage.remove(secondTmp.c_str());
@@ -1610,6 +1634,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     // Explicitly close() files before leaving the converter path.
     coverJpg.close();
     thumbBmp.close();
+    if (success) removeSupersededThumb(thumbPath);
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from JPG cover image");
@@ -1644,6 +1669,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
     // Explicitly close() files before leaving the converter path.
     coverPng.close();
     thumbBmp.close();
+    if (success) removeSupersededThumb(thumbPath);
 
     if (!success) {
       LOG_ERR("EBP", "Failed to generate thumb BMP from PNG cover image");
@@ -1665,6 +1691,7 @@ bool Epub::generateThumbBmpInternal(int width, int height, const bool adaptiveCo
           return converted;
         });
     if (badImage) rememberFailure();
+    if (success) removeSupersededThumb(thumbPath);
     return success;
   } else {
     LOG_ERR("EBP", "Cover image is not a supported format, skipping thumbnail");
