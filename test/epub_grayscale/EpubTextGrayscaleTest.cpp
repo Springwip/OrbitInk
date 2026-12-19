@@ -102,6 +102,26 @@ TEST(EpubTextGrayscaleTest, RepeatedLatinTextLeavesSpaceForOtherScriptsOnSd) {
   EXPECT_EQ(Storage.data("mixed.cpfont").readCalls, reads);
 }
 
+TEST(EpubTextGrayscaleTest, SdPrewarmLeavesRoomForReplacementAndChainedLigatures) {
+  fakeheap::reset(true);
+  Storage.reset();
+  RasterFont fixture(12);
+  auto bytes = fixture.file();
+  bytes[32 + 23] = 2;  // Ligature count in the single style's table of contents.
+  const EpdLigaturePair pairs[] = {{('A' << 16) | 'B', 'C'}, {('C' << 16) | 'B', 'D'}};
+  const auto* data = reinterpret_cast<const uint8_t*>(pairs);
+  bytes.insert(bytes.end() - fixture.pixels.size(), data, data + sizeof(pairs));
+  Storage.put("pairs.cpfont", bytes);
+  SdCardFont sd;
+  ASSERT_TRUE(sd.load("pairs.cpfont"));
+  ASSERT_EQ(sd.prewarm("", 1, true), 0);
+  // 31 distinct inputs plus replacement fill the smallest bucket exactly.
+  ASSERT_EQ(sd.prewarm("ABabcdefghijklmnopqrstuvwxyz123", 1), 0);
+  const auto reads = Storage.data("pairs.cpfont").readCalls;
+  for (uint32_t cp : {0x43u, 0x44u, 0xFFFDu}) EXPECT_NE(sd.getEpdFont()->findGlyph(cp), nullptr);
+  EXPECT_EQ(Storage.data("pairs.cpfont").readCalls, reads);
+}
+
 TEST(EpubTextGrayscaleTest, CharacterSpacingMeasuresAndDrawsTheSameGlyphPositions) {
   for (bool sd : {false, true}) {
     fakeheap::reset(true);

@@ -1295,16 +1295,27 @@ int SdCardFont::prewarm(const char* utf8Text, uint8_t styleMask, bool metadataOn
   // A 32-byte bitmap handles Latin-1 in constant time. Other scripts keep
   // the bounded linear search and the same first-occurrence order.
   Latin1Coverage seenLatin;
-  // Heap-allocated: MAX_PAGE_GLYPHS * 4 = 2048 bytes, too large for stack (limit < 256 bytes)
-  std::unique_ptr<uint32_t[]> codepoints(new (std::nothrow) uint32_t[MAX_PAGE_GLYPHS]);
+  // A byte can contribute at most one codepoint. Allow one replacement and
+  // one output per ligature pair, including chained pairs across styles.
+  // Keep just five allocation sizes so similar pages reuse the same heap blocks.
+  size_t bound = strnlen(utf8Text, MAX_PAGE_GLYPHS) + 1;
+  if (!metadataOnly) {
+    for (uint8_t si = 0; si < MAX_STYLES; ++si) {
+      if ((styleMask & (1 << si)) && styles_[si].present) bound += styles_[si].header.ligaturePairCount;
+    }
+  }
+  const size_t limit = std::min<size_t>(bound, MAX_PAGE_GLYPHS);
+  size_t capacity = 32;
+  while (capacity < limit) capacity *= 2;
+  std::unique_ptr<uint32_t[]> codepoints(new (std::nothrow) uint32_t[capacity]);
   if (!codepoints) {
-    LOG_ERR("SDCF", "Failed to allocate codepoint buffer (%u bytes)", MAX_PAGE_GLYPHS * 4);
+    LOG_ERR("SDCF", "Failed to allocate codepoint buffer (%zu bytes)", capacity * sizeof(uint32_t));
     return failPrewarm(-1);
   }
   uint32_t cpCount = 0;
 
   const unsigned char* p = reinterpret_cast<const unsigned char*>(utf8Text);
-  while (*p && cpCount < MAX_PAGE_GLYPHS) {
+  while (*p && cpCount < limit) {
     uint32_t cp = utf8NextCodepoint(&p);
     if (cp == 0) break;
     if (cp < 256) {
@@ -1334,7 +1345,7 @@ int SdCardFont::prewarm(const char* utf8Text, uint8_t styleMask, bool metadataOn
         break;
       }
     }
-    if (!hasReplacement && cpCount < MAX_PAGE_GLYPHS) {
+    if (!hasReplacement && cpCount < limit) {
       codepoints[cpCount++] = REPLACEMENT_GLYPH;
     }
   }
@@ -1350,7 +1361,7 @@ int SdCardFont::prewarm(const char* utf8Text, uint8_t styleMask, bool metadataOn
 
       loadStyleLigatures(s);
       if (s.ligaturePairs && s.header.ligaturePairCount > 0) {
-        for (uint8_t li = 0; li < s.header.ligaturePairCount && cpCount < MAX_PAGE_GLYPHS; li++) {
+        for (uint8_t li = 0; li < s.header.ligaturePairCount && cpCount < limit; li++) {
           uint32_t leftCp = s.ligaturePairs[li].pair >> 16;
           uint32_t rightCp = s.ligaturePairs[li].pair & 0xFFFF;
           uint32_t outCp = s.ligaturePairs[li].ligatureCp;
