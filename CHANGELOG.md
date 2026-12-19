@@ -113,7 +113,11 @@ Work in progress on `develop`.
   queue the card cannot read is kept for the next sync instead of being deleted, and an
   upload stops before clearing the queue if any batch comes back incomplete. Trimming a full
   queue no longer risks it on a power cut: the previous queue is kept until the new one is
-  written.
+  written, copied a block at a time instead of being read whole into memory. A session saved
+  after one that a power cut interrupted no longer mixes two events into one: the queue is
+  rebuilt from its complete events first. A server that answers that it has no statistics
+  endpoint (HTTP 404, 405 or 501) no longer makes the reader delete the queue: it is kept
+  for the next sync.
 - A progress reset made on BookOrbit Web is no longer overwritten by the automatic sync of a
   reader still in the first chapter: the reader moves to the start when it is there, and asks
   otherwise.

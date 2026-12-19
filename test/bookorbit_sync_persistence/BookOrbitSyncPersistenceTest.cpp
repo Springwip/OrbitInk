@@ -10,7 +10,10 @@
 #include <vector>
 
 #include "BookOrbitStatsQueue.h"
+#include "BookOrbitStatsUpload.h"
+#include "BookOrbitSyncClient.h"
 #include "BookOrbitSyncMarkerFile.h"
+#include "BookOrbitSyncReporter.h"
 #include "HalStorage.h"
 
 namespace {
@@ -136,6 +139,46 @@ TEST_F(StatsQueue, AnUnreadableQueueIsNotTrimmedAwayAtTheCap) {
   EXPECT_EQ(bytesOf(kQueue), before);
 }
 
+// An append cut by a power loss leaves part of a record at the end of the queue. The next
+// append must not write after it: every later record would straddle two events.
+TEST_F(StatsQueue, AnAppendAfterACutOneKeepsRecordsAligned) {
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(3)));
+  cardFaults.writeBudget = 5;  // the next session's first record is cut after 5 bytes
+  EXPECT_FALSE(BookOrbitStatsQueue::appendBatch(kDir, events(2, 1'800'000'000)));
+  cardFaults = {};
+  ASSERT_EQ(bytesOf(kQueue).size(), recordOffset(3) + 5);
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 3u);
+
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(2, 1'810'000'000)));
+  EXPECT_EQ(bytesOf(kQueue).size(), recordOffset(5));
+  std::vector<BookOrbitStatEvent> all;
+  ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+  ASSERT_EQ(all.size(), 5u);
+  const auto first = events(3);
+  for (size_t i = 0; i < 3; i++) EXPECT_EQ(std::memcmp(&all[i], &first[i], sizeof(BookOrbitStatEvent)), 0) << i;
+  EXPECT_EQ(all[3].startTime, 1'810'000'000u);
+  EXPECT_EQ(all[4].startTime, 1'810'000'060u);
+  EXPECT_EQ(all[4].durationSeconds, 30u);
+}
+
+// At the cap, the oldest go whatever the split between the queue and the new session.
+TEST_F(StatsQueue, TheCapDropsTheOldestEvents) {
+  constexpr size_t kCap = BookOrbitStatsQueue::MAX_QUEUED_EVENTS;
+  for (const size_t queued : {kCap - 1, kCap, size_t{10}}) {
+    SCOPED_TRACE(queued);
+    Storage.reset();
+    ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(queued)));
+    const size_t added = queued == 10 ? kCap + 5 : 2;  // a session longer than the cap too
+    ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(added, 1'800'000'000)));
+    std::vector<BookOrbitStatEvent> all;
+    ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+    ASSERT_EQ(all.size(), std::min(queued + added, kCap));
+    EXPECT_EQ(all.back().startTime, 1'800'000'000u + static_cast<uint32_t>(added - 1) * 60);
+    const size_t dropped = queued + added - all.size();
+    if (dropped < queued) EXPECT_EQ(all.front().page, dropped);
+  }
+}
+
 // At the cap the queue is rewritten without its oldest events. A power cut during that
 // rewrite, at any point, leaves the previous queue whole: never a cut or empty file.
 TEST_F(StatsQueue, ATrimAtTheCapIsAtomic) {
@@ -228,4 +271,63 @@ TEST_F(SyncMarker, ACutSaveKeepsThePreviousMarker) {
   const auto restored = BookOrbitSyncMarkerFile::read(kDir);
   EXPECT_EQ(restored.timestamp, 1'790'000'000);
   EXPECT_TRUE(Storage.exists(kMarker.c_str()));
+}
+
+namespace {
+
+class StatsUpload : public ::testing::Test, public BookOrbitSyncReporter {
+ protected:
+  void SetUp() override {
+    Storage.reset();
+    BookOrbitSyncClient::reset();
+  }
+  void beginPhase(const char*, size_t) override {}
+  void reportProgress(size_t, size_t) override {}
+  void endPhase() override {}
+  bool wakeRequested() const override { return false; }
+  size_t upload() { return BookOrbitStatsUpload::uploadQueued("/books/a.epub", "hash", *this); }
+};
+
+}  // namespace
+
+TEST_F(StatsUpload, AllAcceptedClearsTheQueue) {
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(100)));
+  EXPECT_EQ(upload(), 100u);
+  EXPECT_EQ(BookOrbitSyncClient::received.size(), 100u);
+  EXPECT_FALSE(Storage.exists(kQueue.c_str()));
+}
+
+// 100 events, the card failing inside the second batch: nothing more is sent and nothing
+// is cleared, then the next sync sends all of them.
+TEST_F(StatsUpload, AReadErrorStopsTheUploadWithoutClearing) {
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(100)));
+  const auto before = bytesOf(kQueue);
+  cardFaults.readErrorPath = kQueue;
+  cardFaults.readErrorAt = recordOffset(35);
+  EXPECT_EQ(upload(), 25u);
+  EXPECT_EQ(BookOrbitSyncClient::calls, 1u);
+  EXPECT_EQ(bytesOf(kQueue), before);
+
+  cardFaults = {};
+  BookOrbitSyncClient::received.clear();
+  EXPECT_EQ(upload(), 100u);
+  ASSERT_EQ(BookOrbitSyncClient::received.size(), 100u);
+  for (size_t i = 0; i < 100; i++) EXPECT_EQ(BookOrbitSyncClient::received[i].page, i);
+  EXPECT_FALSE(Storage.exists(kQueue.c_str()));
+}
+
+// A first batch accepted, then 404 (a proxy, a server being updated): the queue stays,
+// and is sent once the endpoint answers again.
+TEST_F(StatsUpload, AMissingEndpointKeepsTheQueue) {
+  for (const int code : {404, 405, 501}) {
+    SCOPED_TRACE(code);
+    Storage.reset();
+    BookOrbitSyncClient::reset();
+    ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(60)));
+    BookOrbitSyncClient::script = {{BookOrbitSyncClient::OK, 200}, {BookOrbitSyncClient::SERVER_ERROR, code}};
+    EXPECT_EQ(upload(), 25u);
+    EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 60u);
+    EXPECT_EQ(upload(), 60u);
+    EXPECT_FALSE(Storage.exists(kQueue.c_str()));
+  }
 }

@@ -121,19 +121,18 @@ size_t uploadQueued(const std::string& epubPath, const std::string& documentHash
     const auto result = BookOrbitSyncClient::uploadPageStats(documentHash, SETTINGS.getEffectiveDeviceName(),
                                                              batch.data(), batch.size());
     if (result != BookOrbitSyncClient::OK) {
+      // Every failure keeps the whole queue for a later attempt; re-sending an already
+      // accepted batch next time is harmless compared to losing sessions. That includes
+      // 404, 405 and 501: a server without the page-stats endpoint answers them, but so
+      // can a proxy or a server being updated, and the queue is bounded (2000 events).
       const int httpCode = BookOrbitSyncClient::lastHttpCode;
       if (httpCode == 404 || httpCode == 405 || httpCode == 501) {
-        // Self-heal: this BookOrbit server predates the page-stats endpoint. Drop
-        // the queue instead of re-firing a doomed upload on every future sync;
-        // progress sync is unaffected. Updating the server starts buffering fresh.
-        LOG_INF("BookOrbit", "Server has no page-stats endpoint (http=%d); discarding queued stats", httpCode);
-        BookOrbitStatsQueue::clear(stateDir);
-        return uploaded;
+        LOG_ERR("BookOrbit", "No page-stats endpoint answered (http=%d); keeping %u queued events", httpCode,
+                (unsigned)total);
+      } else {
+        LOG_ERR("BookOrbit", "Stats upload failed after %u/%u events (http=%d)", (unsigned)uploaded, (unsigned)total,
+                httpCode);
       }
-      // Transient failure: keep the whole queue for a later attempt; re-sending an
-      // already-accepted batch next time is harmless compared to losing sessions.
-      LOG_ERR("BookOrbit", "Stats upload failed after %u/%u events (http=%d)", (unsigned)uploaded, (unsigned)total,
-              httpCode);
       return uploaded;
     }
     uploaded += batch.size();

@@ -2,6 +2,7 @@ add_executable(BookOrbitSyncPersistenceTest
   BookOrbitSyncPersistenceTest.cpp
   ${REPO_ROOT}/lib/BookOrbitSync/BookOrbitStatsQueue.cpp
   ${REPO_ROOT}/src/activities/reader/bookorbit/BookOrbitSyncMarkerFile.cpp
+  ${REPO_ROOT}/src/activities/reader/bookorbit/BookOrbitStatsUpload.cpp
 )
 
 target_include_directories(BookOrbitSyncPersistenceTest PRIVATE

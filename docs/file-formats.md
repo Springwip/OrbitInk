@@ -1337,7 +1337,9 @@ battery-backed RTC), so it can be corrected to real time at upload — see
 `wallclock.bin`. A queue whose whole header was read and does not match is discarded on
 read and replaced on append. A queue the card fails to open or to read in full (header or
 records) is kept as it is: the read fails, the upload stops before clearing anything, and
-the next sync tries again. Trimming the queue at its cap writes the kept records to
+the next sync tries again. An append that finds the file ending inside a record (an earlier
+append cut by a power loss) rebuilds the queue from its whole records before adding its own.
+Trimming the queue at its cap copies the kept records, a block at a time, to
 `bookorbit_stats.bin.tmp`, then swaps it in with the previous queue kept as
 `bookorbit_stats.bin.bak` until the swap is done; every read or write of the queue first
 restores a `.bak` left by an interrupted trim.

@@ -80,18 +80,42 @@ bool recoverQueue(const std::string& path) {
   return false;
 }
 
-// Writes header + records to <path>.tmp, then swaps it in: the previous queue stays whole
-// (as <path>.bak during the swap) until the new one is, so a power cut while trimming the
-// queue at its cap never costs the events it was keeping.
-bool rewriteQueue(const std::string& path, const std::vector<BookOrbitStatEvent>& events, size_t firstIndex) {
+// Rebuilds the queue in <path>.tmp from the whole records it keeps (from `firstKept` of the
+// `existingCount` it holds) followed by `events` from `firstEvent`, then swaps it in: the
+// previous queue stays whole (as <path>.bak during the swap) until the new one is, so a
+// power cut never costs the events it was keeping. The kept records are copied a block at a
+// time instead of being read whole into the heap (32 KB for a full queue).
+bool rebuildQueue(const std::string& path, const size_t existingCount, const size_t firstKept,
+                  const std::vector<BookOrbitStatEvent>& events, const size_t firstEvent) {
   const std::string stage = path + ".tmp";
+  FsFile source;
+  if (existingCount > firstKept) {
+    if (!Storage.openFileForRead("BOQ", path.c_str(), source) ||
+        !source.seek(sizeof(QUEUE_MAGIC) + firstKept * sizeof(BookOrbitStatEvent))) {
+      LOG_ERR("BOQ", "Cannot read the stats queue to rebuild it; keeping it: %s", path.c_str());
+      if (source.isOpen()) source.close();
+      return false;
+    }
+  }
   FsFile file;
   if (!Storage.openFileForWrite("BOQ", stage.c_str(), file)) {
     LOG_ERR("BOQ", "Failed to open stats queue for rewrite: %s", stage.c_str());
+    if (source.isOpen()) source.close();
     return false;
   }
   bool ok = file.write(QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) == sizeof(QUEUE_MAGIC);
-  for (size_t i = firstIndex; ok && i < events.size(); i++) {
+  // 32 records, 512 bytes of stack: one SD block per read and write, on the reader's exit
+  // path, which holds no other large frame.
+  constexpr size_t kBlockRecords = 32;
+  BookOrbitStatEvent block[kBlockRecords];
+  for (size_t left = existingCount - std::min(existingCount, firstKept); ok && left > 0;) {
+    const size_t n = std::min(left, kBlockRecords);
+    const int bytes = static_cast<int>(n * sizeof(BookOrbitStatEvent));
+    ok = source.read(block, bytes) == bytes && file.write(block, bytes) == static_cast<size_t>(bytes);
+    left -= n;
+  }
+  if (source.isOpen()) source.close();
+  for (size_t i = firstEvent; ok && i < events.size(); i++) {
     ok = file.write(&events[i], sizeof(BookOrbitStatEvent)) == sizeof(BookOrbitStatEvent);
   }
   ok = file.sync() && ok;
@@ -117,6 +141,7 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
   // Never append onto a queue with an old/foreign header: readAll() would discard
   // the whole file — including the records we are about to add. Recreate it instead.
   size_t existingCount = 0;
+  bool torn = false;  // a cut append left part of a record at the end
   if (Storage.exists(path.c_str())) {
     FsFile existing;
     if (!Storage.openFileForRead("BOQ", path.c_str(), existing)) {
@@ -125,7 +150,10 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
       return false;
     }
     const Header header = readHeader(existing);
-    if (header == Header::Ok) existingCount = recordCount(existing);
+    if (header == Header::Ok) {
+      existingCount = recordCount(existing);
+      torn = (existing.fileSize() - sizeof(QUEUE_MAGIC)) % sizeof(BookOrbitStatEvent) != 0;
+    }
     existing.close();
     if (header == Header::Unread) {
       LOG_ERR("BOQ", "Cannot read stats queue header; keeping it: %s", path.c_str());
@@ -137,18 +165,19 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     }
   }
 
-  // Cap overflow: drop the OLDEST events (recent reading beats stale backlog).
-  if (existingCount + events.size() > MAX_QUEUED_EVENTS) {
-    std::vector<BookOrbitStatEvent> merged;
-    if (!readAll(bookCachePath, merged)) {
-      LOG_ERR("BOQ", "Cannot read stats queue to trim it; keeping it: %s", path.c_str());
-      return false;
-    }
-    merged.reserve(merged.size() + events.size());
-    merged.insert(merged.end(), events.begin(), events.end());
-    const size_t firstKept = merged.size() > MAX_QUEUED_EVENTS ? merged.size() - MAX_QUEUED_EVENTS : 0;
-    LOG_INF("BOQ", "Stats queue over cap; dropping %u oldest events", (unsigned)firstKept);
-    return rewriteQueue(path, merged, firstKept);
+  // Over the cap the OLDEST events go (recent reading beats stale backlog). After a cut
+  // append, the queue is rebuilt from its whole records: appending after the partial one
+  // would shift every later record off its 16-byte boundary.
+  if (torn || existingCount + events.size() > MAX_QUEUED_EVENTS) {
+    const size_t total = existingCount + events.size();
+    const size_t dropped = total > MAX_QUEUED_EVENTS ? total - MAX_QUEUED_EVENTS : 0;
+    const size_t firstKept = std::min(dropped, existingCount);
+    const size_t firstEvent = dropped - firstKept;
+    if (dropped > 0) LOG_INF("BOQ", "Stats queue over cap; dropping %u oldest events", (unsigned)dropped);
+    if (torn)
+      LOG_ERR("BOQ", "Stats queue ends inside a record; rebuilding it from its %u whole events",
+              (unsigned)existingCount);
+    return rebuildQueue(path, existingCount, firstKept, events, firstEvent);
   }
 
   FsFile file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
