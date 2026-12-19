@@ -187,8 +187,18 @@ Work in progress on `develop`.
 - **Home customization**: the Customize menu, the page and layout editors and the web portal's
   Home Screen tab are gone. Home always shows its three fixed pages (Home, Library, Statistics);
   pages saved by an earlier build in `/.orbitink/bookorbit_home_pages.bin` are ignored.
+  BookOrbit Sync > Home (Refresh lists), which only fed the shelf choices, is gone with it.
 
 #### Fixed
+
+- End of a book in a series: "Next in series" opened Home when the tap landed a little low;
+  the suggestions now have full-height rows.
+- Library: the selected cover, row or button is shown with the grey band of the lists instead
+  of an outline that overlapped the row below.
+- A finished or abandoned book shows its status (Complete, Abandoned) instead of a progress bar
+  in the Library, its details and on Home, and leaves "Other reading".
+- Two expected states are no longer logged as errors: a section cache rebuilt after a layout
+  change, and the touch row of the Controls settings on touch readers.
 
 - Home, "Other reading": a book the server lists as read elsewhere that is already on the
   card now shows its play button, as tapping it already opened the copy on the card; only a
