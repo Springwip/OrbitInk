@@ -13,6 +13,7 @@
 #include "RecentBadgeWork.h"
 #include "RecentBooksStore.h"
 #include "activities/Activity.h"
+#include "activities/home/BookActionFlow.h"
 #include "activities/home/FinishedBookCache.h"
 #include "components/CoverRegionCache.h"
 #include "components/OptionPopup.h"
@@ -21,7 +22,7 @@
 #include "util/ButtonNavigator.h"
 #include "util/ReadingStatus.h"
 
-class LibraryActivity final : public Activity {
+class LibraryActivity final : public Activity, private BookActionFlow::Host {
  public:
   LibraryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
   // Opens this series' screen once the Library is loaded (a book detail's series link).
@@ -317,7 +318,11 @@ class LibraryActivity final : public Activity {
   void activateControl(int control);
   // Owns the allocation-failure check and render lock for every child result.
   void openDialog(std::unique_ptr<Activity>&& activity, ActivityResultHandler handler);
-  void promptDeleteBook(const RecentBook& book);
-  void promptRemoveBook(const std::string& path, const std::string& title);
   void showBookActionMenu(size_t bookIndex, bool ignoreInitialConfirmRelease = false);
+  // BookActionFlow::Host
+  void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) override {
+    openDialog(std::move(child), std::move(handler));
+  }
+  void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
+  PendingOverlayResume bookSyncReturn() override;
 };

@@ -25,6 +25,7 @@
 #include "../reader/BookStatsActivity.h"
 #include "../reader/BookStatsTracking.h"
 #include "../reader/EpubReaderUtils.h"
+#include "BookActions.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitHomeStore.h"
@@ -2028,10 +2029,36 @@ void HomeActivity::openBookSheet(const std::string& path) {
     onSelectBook(path);
     return;
   }
-  startActivityForResult(std::move(sheet), [this](const ActivityResult&) {
+  startActivityForResult(std::move(sheet), [this, path](const ActivityResult& result) {
     mappedInput.suppressNextConfirmRelease();
+    const auto* menu = std::get_if<MenuResult>(&result.data);
+    if (!result.isCancelled && menu && menu->action == BookSheetActivity::kResultBookActions)
+      BookActionFlow::show(*this, renderer, mappedInput, BookActionFlow::bookForPath(path));
     requestUpdate();
   });
+}
+
+void HomeActivity::openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) {
+  if (!child) {
+    LOG_ERR("HOME", "Cannot allocate a book dialog");
+    return;
+  }
+  startActivityForResult(std::move(child), [this, handler = std::move(handler)](const ActivityResult& result) {
+    RenderLock lock;
+    mappedInput.suppressNextConfirmRelease();
+    handler(result);
+    requestUpdate();
+  });
+}
+
+void HomeActivity::onBookActionDone(const std::string&, const BookActionFlow::Outcome outcome) {
+  if (outcome == BookActionFlow::Outcome::CacheDeleted) {
+    BookActions::drawToast(renderer, tr(STR_BOOK_CACHE_DELETED));
+    delay(1000);
+  }
+  // Home's rows, covers and counters come from the Recents and the books' state: read them
+  // again from a fresh Home rather than patch each one here.
+  activityManager.goHome();
 }
 
 void HomeActivity::onStatisticsOpen() {

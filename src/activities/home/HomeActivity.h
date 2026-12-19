@@ -13,6 +13,7 @@
 #include "./FileBrowserActivity.h"
 #include "QuickActions.h"
 #include "activities/Activity.h"
+#include "activities/home/BookActionFlow.h"
 #include "activities/reader/BookReadingStats.h"
 #include "activities/reader/GlobalReadingStats.h"
 #include "components/OptionPopup.h"
@@ -22,7 +23,7 @@
 struct RecentBook;
 struct Rect;
 
-class HomeActivity final : public Activity {
+class HomeActivity final : public Activity, private BookActionFlow::Host {
  public:
   // Recent books Home keeps loaded for the classic themes (and the book swap).
   static constexpr int kMaxCachedBooks = 3;
@@ -122,6 +123,10 @@ class HomeActivity final : public Activity {
 
   void onSelectBook(const std::string& path);
   void openBookSheet(const std::string& path);
+  // BookActionFlow::Host: "More" on a book's detail.
+  void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) override;
+  void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
+  PendingOverlayResume bookSyncReturn() override { return {}; }
   // A screen pushed over Home (In progress, the sync history); Home redraws on return.
   void openChild(std::unique_ptr<Activity> child, const char* what);
   void onFileBrowserOpen();

@@ -1,5 +1,6 @@
 #include "InProgressActivity.h"
 
+#include <Arduino.h>
 #include <DisplayCharset.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
@@ -165,10 +166,38 @@ void InProgressActivity::activate(const int index, const Part part) {
     activityManager.goToReader(entry.path);
     return;
   }
-  startActivityForResult(std::move(sheet), [this](const ActivityResult&) {
+  startActivityForResult(std::move(sheet), [this, path = entry.path](const ActivityResult& result) {
     mappedInput.suppressNextConfirmRelease();
+    const auto* menu = std::get_if<MenuResult>(&result.data);
+    if (!result.isCancelled && menu && menu->action == BookSheetActivity::kResultBookActions)
+      BookActionFlow::show(*this, renderer, mappedInput, BookActionFlow::bookForPath(path));
     requestUpdate();
   });
+}
+
+void InProgressActivity::openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) {
+  if (!child) {
+    LOG_ERR("PROG", "Cannot allocate a book dialog");
+    return;
+  }
+  startActivityForResult(std::move(child), [this, handler = std::move(handler)](const ActivityResult& result) {
+    RenderLock lock;
+    mappedInput.suppressNextConfirmRelease();
+    handler(result);
+    requestUpdate();
+  });
+}
+
+void InProgressActivity::onBookActionDone(const std::string&, const BookActionFlow::Outcome outcome) {
+  if (outcome == BookActionFlow::Outcome::CacheDeleted) {
+    BookActions::drawToast(renderer, tr(STR_BOOK_CACHE_DELETED));
+    delay(1000);
+  }
+  // A deleted or finished book leaves the list: read it again, on the same page if it exists.
+  load();
+  const int perPage = std::max(1, rowsPerPage());
+  page = std::min(page, std::max(0, (shownCount() - 1) / perPage));
+  focus = -1;
 }
 
 void InProgressActivity::loop() {

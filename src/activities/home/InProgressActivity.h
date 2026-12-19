@@ -7,6 +7,7 @@
 
 #include "BookOrbitHomeStore.h"
 #include "activities/Activity.h"
+#include "activities/home/BookActionFlow.h"
 #include "util/ButtonNavigator.h"
 
 // In progress (beta4.json `in-progress`, RFC-0001 "In progress"): every book being read, the
@@ -15,7 +16,7 @@
 // one only on the server opens its catalog page to download it. A row opens the book's
 // detail. Everything is read once in onEnter(): no network, so another local book is always
 // one tap away. Finished books are left out; an unknown state is kept.
-class InProgressActivity final : public Activity {
+class InProgressActivity final : public Activity, private BookActionFlow::Host {
  public:
   InProgressActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
       : Activity("InProgress", renderer, mappedInput) {}
@@ -47,6 +48,10 @@ class InProgressActivity final : public Activity {
   int listTop() const;
   void activate(int index, Part part);
   void setFilter(bool local);
+  // BookActionFlow::Host: "More" on a book's detail.
+  void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) override;
+  void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
+  PendingOverlayResume bookSyncReturn() override { return {}; }
 
   std::vector<Entry> entries;
   int localCount = 0;  // the card's books come first in `entries`

@@ -17,10 +17,10 @@
 // so drawing reads no file but the cover thumbnails.
 class BookSheetActivity final : public Activity {
  public:
-  // Where the detail was opened from: its tab in the navigation bar and, from the Library,
-  // the book actions behind "More" (the Library runs them and refreshes its rows).
+  // Where the detail was opened from: its tab in the navigation bar. A book on the card has
+  // its actions behind "More" (BookActionFlow, run by the screen that opened the detail).
   enum class Origin : uint8_t { Library, Home, Catalog };
-  // MenuResult::action set when "More" asks the Library for the book's actions, and when a
+  // MenuResult::action set when "More" asks the opening screen for the book's actions, and when a
   // BookOrbit book's detail asks the catalog to download it, then open it or not.
   static constexpr int kResultBookActions = 1;
   static constexpr int kResultDownloadRead = 2;

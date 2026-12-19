@@ -37,7 +37,8 @@ Work in progress on `develop`.
   first, as in the interface reference: cover, author, title, the series link (which opens
   the series in the Library), progress and one action (Start, Resume or Read again), then
   four lines of synopsis with "Read full synopsis" when it is longer, the book's reading
-  figures and the next volume further down. "…" in the Library opens the book's actions.
+  figures and the next volume further down. "…" opens the book's actions, from the Library,
+  Home and In progress alike.
 - **BookOrbit book details**: choosing a book of the BookOrbit catalog that is not on the
   reader opens the same details, with its BookOrbit synopsis and progress, and two actions:
   "Download and read" or "Download without opening" (which then shows the book's details on

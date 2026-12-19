@@ -490,7 +490,7 @@ void BookSheetActivity::loop() {
       return;
     }
     if (fullSynopsis) return;
-    if (origin == Origin::Library && inside(x, y, OrbitInkUi::headingActionRect(renderer))) {
+    if (origin != Origin::Catalog && inside(x, y, OrbitInkUi::headingActionRect(renderer))) {
       finishWith(kResultBookActions);
       return;
     }
@@ -762,7 +762,7 @@ void BookSheetActivity::render(RenderLock&&) {
     renderFullSynopsis();
   } else {
     OrbitInkUi::drawHeader(renderer, tr(STR_SHEET_TITLE), true,
-                           origin == Origin::Library ? &ORBITINK_ICON(more) : nullptr);
+                           origin != Origin::Catalog ? &ORBITINK_ICON(more) : nullptr);
     if (page == 0) drawCard();
     const int synopsis = static_cast<int>(Block::Synopsis);
     const int stats = static_cast<int>(Block::Stats);
