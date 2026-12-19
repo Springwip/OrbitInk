@@ -401,6 +401,17 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     PAGE_TURN_GESTURE_DISABLED = 4,
     PAGE_TURN_GESTURE_COUNT
   };
+  // What a tap in one ninth of the page does (CrossMux tap zones). DEFAULT keeps the page
+  // turn chosen by the Next/Previous Page settings, so an untouched grid reads as before.
+  enum TAP_ZONE_ACTION : uint8_t {
+    TAP_ZONE_DEFAULT = 0,
+    TAP_ZONE_PREVIOUS = 1,
+    TAP_ZONE_NEXT = 2,
+    TAP_ZONE_MENU = 3,
+    TAP_ZONE_NOTHING = 4,
+    TAP_ZONE_ACTION_COUNT
+  };
+  static constexpr int TAP_ZONE_COUNT = 9;
 
   enum INDEXING_METHOD { INDEXING_INCREMENTAL = 0, INDEXING_FULL_SECTION = 1, INDEXING_METHOD_COUNT };
   static uint8_t defaultIndexingMethod();
@@ -577,6 +588,40 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t disablePageTurnGestures = 0;
   uint8_t pageTurnGesture = TAP_AND_SWIPE;
   uint8_t previousPageGesture = TAP_AND_SWIPE;
+  // Tap zones, row by row from the top left of the page as it is held (TAP_ZONE_ACTION).
+  uint8_t tapZoneTopLeft = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneTopCenter = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneTopRight = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneMiddleLeft = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneMiddleCenter = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneMiddleRight = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneBottomLeft = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneBottomCenter = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneBottomRight = TAP_ZONE_DEFAULT;
+  uint8_t tapZoneAction(const int zone) const {
+    switch (zone) {
+      case 0:
+        return tapZoneTopLeft;
+      case 1:
+        return tapZoneTopCenter;
+      case 2:
+        return tapZoneTopRight;
+      case 3:
+        return tapZoneMiddleLeft;
+      case 4:
+        return tapZoneMiddleCenter;
+      case 5:
+        return tapZoneMiddleRight;
+      case 6:
+        return tapZoneBottomLeft;
+      case 7:
+        return tapZoneBottomCenter;
+      case 8:
+        return tapZoneBottomRight;
+      default:
+        return TAP_ZONE_DEFAULT;
+    }
+  }
   uint8_t customBootscreenEnabled = 1;
   uint8_t tapToHideStatusBar = 1;
   // Disables all touchscreen input while a reader is active. Reader menus temporarily override this.

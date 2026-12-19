@@ -16,6 +16,7 @@
 #include "ReaderStatusBarTapTarget.h"
 #include "ReaderTiltPageTurn.h"
 #include "components/UITheme.h"
+#include "util/TapZones.h"
 
 namespace ReaderUtils {
 
@@ -140,6 +141,7 @@ struct TouchPageTurn {
   int x;
   int y;
   unsigned long heldMs;
+  bool menu = false;  // a tap zone set to open the reading menu
 };
 
 inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const MappedInputManager& input,
@@ -194,6 +196,27 @@ inline TouchPageTurn detectTouchPageTurn(const GfxRenderer& renderer, const Mapp
   const bool nextZone = invertedTaps ? x < (width * 2) / 3 : x >= width / 3;
   result.next = nextTaps && (!previousTaps || nextZone);
   result.prev = previousTaps && (!nextTaps || !nextZone);
+
+  // A zone given its own action replaces the page turn above; "Default" keeps it.
+  switch (SETTINGS.tapZoneAction(TapZones::index(x, y, width, renderer.getScreenHeight()))) {
+    case CrossPointSettings::TAP_ZONE_PREVIOUS:
+      result.prev = true;
+      result.next = false;
+      break;
+    case CrossPointSettings::TAP_ZONE_NEXT:
+      result.prev = false;
+      result.next = true;
+      break;
+    case CrossPointSettings::TAP_ZONE_MENU:
+      result.menu = true;
+      result.prev = result.next = false;
+      break;
+    case CrossPointSettings::TAP_ZONE_NOTHING:
+      result.prev = result.next = false;
+      break;
+    default:
+      break;
+  }
   return result;
 }
 

@@ -650,9 +650,10 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // eight Sync Server account entries and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
 // ones, the clock latch toggle and the release-candidate update toggle, less the Diagnostics journal level
 // and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration, and the time zone.
-// Publisher Fonts is compiled only on scalable-font builds; ten entries (nine two-finger and edge gestures, and Word
-// Hold Action) only for touch devices; the eight Sync Server account entries only with its build switch; Two-tone Text
-// AA only on the EEGO A4. getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
+// Publisher Fonts is compiled only on scalable-font builds; nineteen entries (nine two-finger and edge gestures, the
+// nine tap zones and Word Hold Action) only for touch devices; the eight Sync Server account entries only with its
+// build switch; Two-tone Text AA only on the EEGO A4. getBaseSettingsCapacity() adds the four persisted IMU entries and
+// the slide switch.
 inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
 inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
 #if FREEINK_DEVICE_EEGO_A4
@@ -661,7 +662,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    111 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 10 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
+    111 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 19 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -1025,7 +1026,7 @@ inline std::vector<SettingInfo> buildControlsTapsGesturesSettingsList(const std:
   const bool hasRotation = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_ROTATION);
   const bool hasTwoFingerSwipe = hasSettingByName(allSettings, StrId::STR_TWO_FINGER_SWIPE_UP);
   const bool hasEdgeGestures = hasSettingByName(allSettings, StrId::STR_LEFT_EDGE_UP);
-  settings.reserve(5 + (hasPinch ? 1u : 0u) + (hasRotation ? 1u : 0u) + (hasTwoFingerSwipe ? 1u : 0u) +
+  settings.reserve(6 + (hasPinch ? 1u : 0u) + (hasRotation ? 1u : 0u) + (hasTwoFingerSwipe ? 1u : 0u) +
                    (hasEdgeGestures ? 1u : 0u));
   addSettingByName(settings, allSettings, StrId::STR_NEXT_PAGE);
   addSettingByName(settings, allSettings, StrId::STR_PREV_PAGE);
@@ -1033,6 +1034,9 @@ inline std::vector<SettingInfo> buildControlsTapsGesturesSettingsList(const std:
   if (hasPinch) addSettingByName(settings, allSettings, StrId::STR_PINCH_FONT_RESIZE);
   if (hasRotation) addSettingByName(settings, allSettings, StrId::STR_TWO_FINGER_ROTATION);
   addSettingByName(settings, allSettings, StrId::STR_TAP_HIDE_STATUS_BAR);
+  if (hasSettingByName(allSettings, StrId::STR_TAP_ZONE_TOP_LEFT)) {
+    settings.push_back(SettingInfo::Submenu(StrId::STR_TAP_ZONES, SettingAction::ControlsTapZones));
+  }
   if (hasTwoFingerSwipe) {
     settings.push_back(SettingInfo::Submenu(StrId::STR_TWO_FINGER_SWIPE, SettingAction::ControlsTwoFingerSwipe));
   }
@@ -1062,6 +1066,24 @@ inline std::vector<SettingInfo> buildControlsEdgeGestureSettingsList(const std::
   settings.push_back(SettingInfo::SectionHeader(StrId::STR_RIGHT_EDGE));
   addSettingByName(settings, allSettings, StrId::STR_RIGHT_EDGE_UP);
   addSettingByName(settings, allSettings, StrId::STR_RIGHT_EDGE_DOWN);
+  return settings;
+}
+
+// Three rows of three, top to bottom as the page is held; "Default" keeps the page turn of
+// the Next/Previous Page settings for that part of the page.
+inline std::vector<SettingInfo> buildControlsTapZoneSettingsList(const std::vector<SettingInfo>& allSettings) {
+  std::vector<SettingInfo> settings;
+  if (!hasSettingByName(allSettings, StrId::STR_TAP_ZONE_TOP_LEFT)) return settings;
+  settings.reserve(CrossPointSettings::TAP_ZONE_COUNT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_TOP_LEFT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_TOP_CENTER);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_TOP_RIGHT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_MIDDLE_LEFT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_MIDDLE_CENTER);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_MIDDLE_RIGHT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_BOTTOM_LEFT);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_BOTTOM_CENTER);
+  addSettingByName(settings, allSettings, StrId::STR_TAP_ZONE_BOTTOM_RIGHT);
   return settings;
 }
 

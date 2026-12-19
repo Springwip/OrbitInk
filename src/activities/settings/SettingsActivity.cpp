@@ -356,6 +356,7 @@ void SettingsActivity::rebuildSettingsLists() {
   controlsTapsGesturesSettings.clear();
   controlsTwoFingerSwipeSettings.clear();
   controlsEdgeGestureSettings.clear();
+  controlsTapZoneSettings.clear();
   systemSettings.clear();
   systemDeviceSettings.clear();
   systemAdvancedSettings.clear();
@@ -413,6 +414,7 @@ void SettingsActivity::rebuildSettingsLists() {
   controlsTapsGesturesSettings = buildControlsTapsGesturesSettingsList(allSettings);
   controlsTwoFingerSwipeSettings = buildControlsTwoFingerSwipeSettingsList(allSettings);
   controlsEdgeGestureSettings = buildControlsEdgeGestureSettingsList(allSettings);
+  controlsTapZoneSettings = buildControlsTapZoneSettingsList(allSettings);
   const size_t expectedSideButtonCount =
       controlsSideButtonBaseCount + (hasSideButtonChordSetting(allSettings) ? 1u : 0u);
   controlsSideButtonSettings = buildControlsSideButtonSettingsList(allSettings);
@@ -502,6 +504,9 @@ void SettingsActivity::setCurrentSettingsForCategory() {
         case SettingAction::ControlsEdgeGestures:
           currentSettings = &controlsEdgeGestureSettings;
           break;
+        case SettingAction::ControlsTapZones:
+          currentSettings = &controlsTapZoneSettings;
+          break;
         default:
           currentSettings = &controlsSettings;
           break;
@@ -583,6 +588,8 @@ StrId SettingsActivity::activeSubmenuTitleId() const {
       return StrId::STR_TWO_FINGER_SWIPE;
     case SettingAction::ControlsEdgeGestures:
       return StrId::STR_EDGE_GESTURES;
+    case SettingAction::ControlsTapZones:
+      return StrId::STR_TAP_ZONES;
     case SettingAction::SystemDevice:
       return StrId::STR_SYSTEM_DEVICE;
     case SettingAction::SystemAdvanced:
@@ -1681,6 +1688,7 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::ControlsTapsGestures:
       case SettingAction::ControlsTwoFingerSwipe:
       case SettingAction::ControlsEdgeGestures:
+      case SettingAction::ControlsTapZones:
       case SettingAction::SystemDevice:
       case SettingAction::SystemAdvanced:
       case SettingAction::SystemDiagnostics:

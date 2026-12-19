@@ -4032,7 +4032,7 @@ void EpubReaderActivity::loop() {
   }
 
   if (automaticPageTurnActive && !endOfBookMenuOpen) {
-    if (confirmReleased || (!touch.prev && !touch.next && wasBackReleased()) ||
+    if (confirmReleased || (!touch.prev && !touch.next && wasBackReleased()) || touch.menu ||
         ReaderUtils::isTouchMenuGesture(mappedInput)) {
       automaticPageTurnActive = false;
       // updates chapter title space to indicate page turn disabled
@@ -4092,8 +4092,9 @@ void EpubReaderActivity::loop() {
   }
 
   // Enter reader menu activity.
-  if (!endOfBookMenuOpen && (confirmReleased || ReaderUtils::isTouchMenuGesture(mappedInput))) {
+  if (!endOfBookMenuOpen && (confirmReleased || touch.menu || ReaderUtils::isTouchMenuGesture(mappedInput))) {
     openReaderMenu();
+    if (touch.menu) return;
   }
 
   if (!endOfBookMenuOpen && handleTouchDictionaryLookup()) {

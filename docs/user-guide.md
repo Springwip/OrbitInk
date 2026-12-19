@@ -330,6 +330,8 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
     readers.
   - **Tap to Hide Status Bar**: Enable or disable tapping the visible status-bar
     area to show or hide it for the current reading session.
+  - **Tap Zones**: Choose what a tap does in each of nine parts of the page;
+    see [Tap Zones](./controls.md#tap-zones).
   - **Edge Gestures**: Assign upward and downward slides on the left and right
     screen edges; see [Edge Gestures](./controls.md#edge-gestures).
   - **Two-finger Swipe** (multi-touch devices): Assign an action to each

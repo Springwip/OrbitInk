@@ -38,6 +38,7 @@ detect more than one finger at a time.
 - **Pinch to Resize Font** (multi-touch only)
 - **Two-finger Screen Rotation** (multi-touch only)
 - **Tap to Hide Status Bar**
+- **Tap Zones**
 - **Two-finger Swipe** (multi-touch only)
 - **Edge Gestures**
 
@@ -126,6 +127,18 @@ Available actions depend on the device and the book:
 Brightness and warmth change while you drag, and a longer swipe gives finer
 adjustments. Use a clear, mostly straight motion so both fingers are read as
 one gesture. **Select Chapter** opens the chapter list.
+
+## Tap Zones
+
+On touchscreen devices, open **Settings > Controls > Taps & Gestures > Tap
+Zones**. The page is cut into three rows of three parts, from **Top Left** to
+**Bottom Right** as you hold the reader. Each part can be **Default**, **Previous
+Page**, **Next Page**, **Reader Menu** or **None**. **Default**, the setting of
+every part to start with, keeps the page turn chosen by **Next Page** and
+**Previous Page**; the other choices replace it in that part only. A tap on a
+visible status bar still shows or hides it when **Tap to Hide Status Bar** is on,
+and pausing page-turn gestures pauses the tap zones too. TXT books have no
+reading menu, so **Reader Menu** does nothing there.
 
 ## Edge Gestures
 

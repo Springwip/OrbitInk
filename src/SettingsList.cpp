@@ -265,6 +265,29 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
                         "previousPageGesture", StrId::STR_CAT_CONTROLS));
   add(SettingInfo::Toggle(StrId::STR_TAP_HIDE_STATUS_BAR, &CrossPointSettings::tapToHideStatusBar, "tapToHideStatusBar",
                           StrId::STR_CAT_CONTROLS));
+  {
+    const std::vector<StrId> tapZoneActions = {StrId::STR_DEFAULT_VALUE, StrId::STR_PREV_PAGE, StrId::STR_NEXT_PAGE,
+                                               StrId::STR_READER_MENU, StrId::STR_NONE_OPT};
+    struct TapZoneRow {
+      StrId name;
+      uint8_t CrossPointSettings::* field;
+      const char* key;
+    };
+    static constexpr TapZoneRow kTapZoneRows[] = {
+        {StrId::STR_TAP_ZONE_TOP_LEFT, &CrossPointSettings::tapZoneTopLeft, "tapZoneTopLeft"},
+        {StrId::STR_TAP_ZONE_TOP_CENTER, &CrossPointSettings::tapZoneTopCenter, "tapZoneTopCenter"},
+        {StrId::STR_TAP_ZONE_TOP_RIGHT, &CrossPointSettings::tapZoneTopRight, "tapZoneTopRight"},
+        {StrId::STR_TAP_ZONE_MIDDLE_LEFT, &CrossPointSettings::tapZoneMiddleLeft, "tapZoneMiddleLeft"},
+        {StrId::STR_TAP_ZONE_MIDDLE_CENTER, &CrossPointSettings::tapZoneMiddleCenter, "tapZoneMiddleCenter"},
+        {StrId::STR_TAP_ZONE_MIDDLE_RIGHT, &CrossPointSettings::tapZoneMiddleRight, "tapZoneMiddleRight"},
+        {StrId::STR_TAP_ZONE_BOTTOM_LEFT, &CrossPointSettings::tapZoneBottomLeft, "tapZoneBottomLeft"},
+        {StrId::STR_TAP_ZONE_BOTTOM_CENTER, &CrossPointSettings::tapZoneBottomCenter, "tapZoneBottomCenter"},
+        {StrId::STR_TAP_ZONE_BOTTOM_RIGHT, &CrossPointSettings::tapZoneBottomRight, "tapZoneBottomRight"},
+    };
+    for (const TapZoneRow& row : kTapZoneRows) {
+      add(SettingInfo::Enum(row.name, row.field, tapZoneActions, row.key, StrId::STR_CAT_CONTROLS));
+    }
+  }
 
   add(SettingInfo::Enum(StrId::STR_MENU_NAVIGATION, &CrossPointSettings::menuNavigation,
                         {StrId::STR_MENU_DIRECTIONAL, StrId::STR_MENU_CLASSIC}, "menuNavigation",

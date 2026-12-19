@@ -31,6 +31,11 @@ Work in progress on `develop`.
   finished-book count keeps the first read. BookOrbit opens its own second read when the
   device sends the start of the book, so the sessions read from then on belong to it.
   stayed at 1 %.
+- **Tap zones** (Settings > Controls > Taps & Gestures > Tap Zones): the page is cut into
+  three rows of three, and each part can turn back, turn forward, open the reading menu or
+  do nothing. "Default", the setting of every part to start with, keeps the page turn of
+  the Next/Previous Page settings, so nothing changes until a part is set. TXT books have no
+  reading menu: that choice does nothing there. Idea from CrossMux (MIT).
 - **Recent pages** (reading menu, More): the last five places read in the book, newest
   first, each with its chapter, page and when it was read; choosing one goes back there.
   Turning pages moves the newest place along, a jump (chapter, Go to %, link, sync) starts a

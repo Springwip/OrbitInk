@@ -76,6 +76,7 @@ enum class SettingAction {
   SystemLanguageTime,  // R3 Language and time: language, keyboards, fallback font, clock
   ReaderDictionaries,  // R3 Reading / Dictionaries
   ReaderInformation,   // R3 Reading / Reading information
+  ControlsTapZones,    // Taps & Gestures / Tap zones: what a tap in each ninth of the page does
 };
 
 struct SettingInfo {
@@ -281,6 +282,7 @@ class SettingsActivity final : public Activity {
   std::vector<SettingInfo> controlsTapsGesturesSettings;
   std::vector<SettingInfo> controlsTwoFingerSwipeSettings;
   std::vector<SettingInfo> controlsEdgeGestureSettings;
+  std::vector<SettingInfo> controlsTapZoneSettings;
   std::vector<SettingInfo> systemSettings;
   std::vector<SettingInfo> systemDeviceSettings;
   std::vector<SettingInfo> systemAdvancedSettings;

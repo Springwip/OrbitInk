@@ -96,6 +96,7 @@ void ControlsOptionsActivity::rebuildSettingsList() {
   tapsGesturesSettings.clear();
   twoFingerSwipeSettings.clear();
   edgeGestureSettings.clear();
+  tapZoneSettings.clear();
 
   const auto allSettings = getSettingsList();
   settings = buildControlsSettingsParentList(allSettings);
@@ -104,6 +105,7 @@ void ControlsOptionsActivity::rebuildSettingsList() {
   tapsGesturesSettings = buildControlsTapsGesturesSettingsList(allSettings);
   twoFingerSwipeSettings = buildControlsTwoFingerSwipeSettingsList(allSettings);
   edgeGestureSettings = buildControlsEdgeGestureSettingsList(allSettings);
+  tapZoneSettings = buildControlsTapZoneSettingsList(allSettings);
   if (!gpio.hasTouch()) {
     frontButtonSettings = buildControlsFrontButtonSettingsList(allSettings);
   }
@@ -136,6 +138,9 @@ void ControlsOptionsActivity::setCurrentSettings() {
     case SettingAction::ControlsEdgeGestures:
       currentSettings = &edgeGestureSettings;
       break;
+    case SettingAction::ControlsTapZones:
+      currentSettings = &tapZoneSettings;
+      break;
     default:
       currentSettings = &settings;
       break;
@@ -159,6 +164,8 @@ StrId ControlsOptionsActivity::activeSubmenuTitleId() const {
       return StrId::STR_TWO_FINGER_SWIPE;
     case SettingAction::ControlsEdgeGestures:
       return StrId::STR_EDGE_GESTURES;
+    case SettingAction::ControlsTapZones:
+      return StrId::STR_TAP_ZONES;
     default:
       return StrId::STR_NONE_OPT;
   }
