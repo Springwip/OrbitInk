@@ -197,23 +197,20 @@ def scenario_home_swap_library_files() -> None:
 
 def scenario_home_shelf_sources() -> None:
     """The BookOrbit Home's shelves list their slots' sources: the Library page lists what
-    bookorbit.json chose, a collection and the want-to-read shelf. Refresh lists, in
-    BookOrbit Sync > Home, restarts into its own network boot and saves the server's
-    collections and SmartScopes, which the BookOrbit settings pick the shelves from."""
+    bookorbit.json chose, a collection and the want-to-read shelf."""
     manifest, books = load_seed()
     server = sim_device(manifest)
-    collection, scope = manifest["collection"], manifest["smart_scope"]
+    collection = manifest["collection"]
     mark_want_to_read(server, books)
 
     def listing_ids(**params) -> set[int]:
         return {b["id"] for b in server.catalog_page(size=50, format="epub", **params)["items"]}
 
     collection_ids = listing_ids(collectionId=collection["id"])
-    scope_ids = listing_ids(smartScopeId=scope["id"])
     want_ids = set(want_to_read_epubs(server))
-    assert collection_ids and scope_ids and want_ids, "the seed has no books to shelve"
+    assert collection_ids and want_ids, "the seed has no books to shelve"
 
-    with sd_card(manifest) as fs:  # no open book: Power opens BookOrbit Sync
+    with sd_card(manifest) as fs:
         # Each shelf is "kind:id:name"; only a collection or SmartScope has an id and name.
         fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['collection']}:{collection['id']}:{collection['name']}",
                             homeShelfBottom=f"{HOME_SHELF_KIND['want_to_read']}::")
@@ -233,14 +230,6 @@ def scenario_home_shelf_sources() -> None:
         assert bottom["kind"] == HOME_SHELF_KIND["want_to_read"], f"the bottom shelf is not Want to read: {bottom}"
         assert set(bottom["ids"]) <= want_ids and len(bottom["ids"]) == min(4, len(want_ids)), \
             f"want-to-read shelf {bottom['ids']} is not the server's {want_ids}"
-
-        # Power (BookOrbit Sync without a book) opens its settings; Up wraps to Home, the
-        # last row, whose page holds Refresh lists alone: it restarts into the shelves'
-        # boot, which fetches, and Back from there restarts to Home.
-        script = "3000:POWER:120;4500:UP:120;5500:CONFIRM:120;6500:CONFIRM:120"
-        output = run_simulator(fs, input_script=script, choice="none", timeout_s=30,
-                               after_reboot_script="9000:BACK:120")
-        assert "Saved 3 shelf options" in output, "Refresh lists did not save both collections and the scope"
 
 
 

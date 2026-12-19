@@ -11,13 +11,9 @@
 #include <vector>
 
 #include "BookOrbitCredentialStore.h"
-#include "BookOrbitHomeStore.h"
 #include "InputFocus.h"
 #include "MappedInputManager.h"
-#include "SdCardFontSystem.h"
-#include "SilentRestart.h"
 #include "activities/ActivityManager.h"
-#include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/BookOrbitAuthActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/TouchHeaderBackButton.h"
@@ -25,7 +21,6 @@
 #include "components/UIThemeTokens.h"
 #include "components/UiAppHelpers.h"
 #include "fontIds.h"
-#include "network/SavedWifiConnect.h"
 
 namespace fui = freeink::ui;
 
@@ -41,16 +36,9 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
                                      StrId::STR_OPDS_DOWNLOAD_FOLDER,
                                      StrId::STR_SYNC_BEHAVIOR,
                                      StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
-                                     StrId::STR_BOOKORBIT_CHECK_ON_OPEN,
-                                     StrId::STR_BOOKORBIT_HOME_LISTS};
-constexpr int HOME_ROW = 9;
+                                     StrId::STR_BOOKORBIT_CHECK_ON_OPEN};
 constexpr int SYNC_ON_SLEEP_ROW = 7;
 constexpr int CHECK_ON_OPEN_ROW = 8;
-// The Home page: the refresh of the lists its shelves are picked from.
-constexpr int HOME_ITEMS = 1;
-constexpr int REFRESH_ROW = 0;
-const StrId homeNames[HOME_ITEMS] = {StrId::STR_HOME_REFRESH_LISTS};
-constexpr unsigned long FAILURE_MESSAGE_MS = 2500;
 constexpr fui::ActionId ACTION_ROW = 1;
 
 // Mirrors OpdsServerListActivity's normalizeDownloadFolder: "" for the SD root,
@@ -65,15 +53,12 @@ std::string normalizeDownloadFolder(std::string folder) {
 }
 }  // namespace
 
-BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                                     const Page page, const bool networkBoot)
+BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
     : Activity("BookOrbitSettings", renderer, mappedInput),
       uiTarget(makeUiTarget(renderer)),
-      app(uiTarget, uiTarget.deviceContext()),
-      page(page),
-      networkBoot(networkBoot) {}
+      app(uiTarget, uiTarget.deviceContext()) {}
 
-int BookOrbitSettingsActivity::rowCount() const { return page == Page::Home ? HOME_ITEMS : MENU_ITEMS; }
+int BookOrbitSettingsActivity::rowCount() const { return MENU_ITEMS; }
 
 void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<BookOrbitSettingsActivity*>(user);
@@ -96,11 +81,11 @@ void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
   redrawTouches.reset();
 
-  selectedIndex = networkBoot ? REFRESH_ROW : 0;
+  selectedIndex = 0;
   // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
   // the first button press shows the focus on the first row. Opened with a button (Power,
   // or the Menu steered with the buttons), the focus is already in use and stays shown.
-  focusShown = networkBoot || InputFocus::focusVisible(mappedInput.hasTouchHardware());
+  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware());
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -108,44 +93,15 @@ void BookOrbitSettingsActivity::onEnter() {
   applySharedUiTheme(app, uiTarget);
   app.on(ACTION_ROW, &BookOrbitSettingsActivity::onRowEvent, this);
   app.setScreen(&BookOrbitSettingsActivity::listScreen, this);
-  // The network boot counts the lists once its refresh is over: its TLS session comes first.
-  if (page == Page::Home && !networkBoot) {
-    hasShelfOptions = BookOrbitHomeStore::countShelfOptions(optionCollections, optionScopes);
-  }
-  if (networkBoot) {
-    fetching = true;
-    startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput),
-                           [this](const ActivityResult& result) {
-                             // Out of this callback: the session belongs on loop()'s stack.
-                             // Without Wi-Fi, loop() only reads the list already saved.
-                             fetchOnline = !result.isCancelled;
-                             fetchPending = true;
-                           });
-  }
   requestUpdate();
 }
 
 void BookOrbitSettingsActivity::onExit() { Activity::onExit(); }
 
 void BookOrbitSettingsActivity::loop() {
-  if (fetchPending) {
-    fetchPending = false;
-    fetchShelfOptions();
-    return;
-  }
-  if (fetching) return;
-  if (fetchFailed) {
-    if (millis() - failedAt < FAILURE_MESSAGE_MS) return;
-    fetchFailed = false;
-    requestUpdate();
-  }
   if (TouchHeaderBackButton::wasTapped(mappedInput, renderer) ||
       mappedInput.wasPressed(MappedInputManager::Button::Back)) {
-    if (page == Page::Home) {
-      leaveHome();
-    } else {
-      finishAfterBackPress();
-    }
+    finishAfterBackPress();
     return;
   }
 
@@ -220,9 +176,7 @@ void BookOrbitSettingsActivity::loop() {
 }
 
 void BookOrbitSettingsActivity::handleSelection() {
-  if (page == Page::Home) {
-    handleHomeSelection();
-  } else if (selectedIndex == 0) {
+  if (selectedIndex == 0) {
     // Username
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_BOOKORBIT_USERNAME),
                                                                    BOOKORBIT_STORE.getUsername(), 64, InputType::Text),
@@ -301,44 +255,7 @@ void BookOrbitSettingsActivity::handleSelection() {
     BOOKORBIT_STORE.setCheckOnOpen(!BOOKORBIT_STORE.getCheckOnOpen());
     BOOKORBIT_STORE.saveToFile();
     requestUpdate();
-  } else if (selectedIndex == HOME_ROW) {
-    startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput, Page::Home),
-                           [](const ActivityResult&) {});
   }
-}
-
-void BookOrbitSettingsActivity::handleHomeSelection() {
-  // Without an account there is no server to ask.
-  if (BOOKORBIT_STORE.hasCredentials()) silentRestartToNetwork(NetworkBootTarget::BOOKORBIT_HOME_SHELVES);
-}
-
-void BookOrbitSettingsActivity::fetchShelfOptions() {
-  bool fetched = false;
-  if (fetchOnline) {
-    sdFontSystem.releaseForNetwork(renderer);
-    if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
-      LOG_ERR("BookOrbit", "Shelf options refresh could not be shown");
-    }
-    fetched = BookOrbitHomeStore::refreshShelfOptions();
-    SavedWifiConnect::disconnect();
-  }
-  {
-    RenderLock lock(*this);
-    hasShelfOptions = BookOrbitHomeStore::countShelfOptions(optionCollections, optionScopes);
-    fetching = false;
-    fetchFailed = fetchOnline && !fetched;
-  }
-  failedAt = millis();
-  requestUpdate();
-}
-
-void BookOrbitSettingsActivity::leaveHome() {
-  // Wi-Fi has been up in this boot: only a restart gives its heap back whole.
-  if (networkBoot) {
-    silentRestart();
-    return;
-  }
-  finishAfterBackPress();
 }
 
 void BookOrbitSettingsActivity::listScreen(UiApp::ScreenType& screen, void* user) {
@@ -358,13 +275,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   std::vector<std::string> values(count);
   const bool hasCredentials = BOOKORBIT_STORE.hasCredentials();
   for (int i = 0; i < count; i++) {
-    if (page == Page::Home) {
-      if (hasShelfOptions) {
-        char counts[48];
-        snprintf(counts, sizeof(counts), tr(STR_HOME_SHELF_OPTIONS_FORMAT), optionCollections, optionScopes);
-        values[i] = counts;
-      }
-    } else if (i == 0) {
+    if (i == 0) {
       const auto username = BOOKORBIT_STORE.getUsername();
       values[i] = username.empty() ? tr(STR_NOT_SET) : username;
     } else if (i == 1) {
@@ -380,8 +291,6 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
                                                                                     : tr(STR_ASK_EVERY_TIME);
     } else if (i == SYNC_ON_SLEEP_ROW || i == CHECK_ON_OPEN_ROW) {
       // Drawn as a switch (below).
-    } else if (i == HOME_ROW) {
-      values[i] = ">";  // a page of its own: a chevron under the OrbitInk theme
     } else {
       // Authenticate and Browse Catalog both need credentials to do anything; with them,
       // each opens a screen.
@@ -393,16 +302,16 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   items.reserve(count);
   for (int i = 0; i < count; i++) {
     fui::ListItem item;
-    item.label = I18N.get(page == Page::Home ? homeNames[i] : menuNames[i]);
+    item.label = I18N.get(menuNames[i]);
     if (!values[i].empty()) item.value = values[i].c_str();
     uiNavigationCaret(item);
     // Without the OrbitInk chevron, a bare ">" would read as a value.
     if (item.value && item.value[0] == '>' && item.value[1] == '\0') item.value = nullptr;
-    if (page != Page::Home && i == SYNC_ON_SLEEP_ROW) {
+    if (i == SYNC_ON_SLEEP_ROW) {
       item.toggle = true;
       item.toggleChecked = BOOKORBIT_STORE.getSyncOnSleep();
     }
-    if (page != Page::Home && i == CHECK_ON_OPEN_ROW) {
+    if (i == CHECK_ON_OPEN_ROW) {
       item.toggle = true;
       item.toggleChecked = BOOKORBIT_STORE.getCheckOnOpen();
     }
@@ -438,7 +347,7 @@ void BookOrbitSettingsActivity::render(RenderLock&&) {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const char* title = page == Page::Home ? tr(STR_BOOKORBIT_HOME_LISTS) : tr(STR_BOOKORBIT_SYNC);
+  const char* title = tr(STR_BOOKORBIT_SYNC);
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
   } else {
@@ -450,9 +359,6 @@ void BookOrbitSettingsActivity::render(RenderLock&&) {
   uiReady = true;
   const auto labels = mappedInput.mapLabels(tr(STR_BACK), tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
-  if (fetching || fetchFailed) {
-    GUI.drawPopup(renderer, fetching ? tr(STR_LOADING) : tr(STR_BOOKORBIT_CATALOG_ERROR));
-  }
 
   renderer.displayBuffer();
 }

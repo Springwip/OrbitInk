@@ -1735,7 +1735,7 @@ counted it. A version 1 file is ignored, so Home shows no server data until the 
 Version 3 replaces the Library page's `discover` and `recent` lists, and their two counts
 after `continueCount`, with `shelves`: two `BookOrbitHomeShelf` at the end of the struct,
 top then bottom. Each starts with the `BookOrbitHomeShelfSource` it was fetched for (kind,
-then the collection's or SmartScope's id and name, see `bookorbit_home_shelves.bin`), then
+then the collection's or SmartScope's id and name), then
 its book count and four books. A version 2 file is ignored, so Home shows no server data
 until the next sync.
 
@@ -1764,26 +1764,10 @@ size decodes it on the next Home visit, without a sync. `<version>` hashes the s
 `updatedAt`, so a changed cover gets new files. A sync removes files nothing shows once
 the folder holds more than 96.
 
-## `/.orbitink/bookorbit_home_shelves.bin`
+## BookOrbit Home shelves in `bookorbit.json`
 
-### Version 1
-
-The collections and SmartScopes the BookOrbit Home's shelves can be set to, as BookOrbit
-Sync > Home > Refresh lists last fetched them (`BookOrbitHomeStore::refreshShelfOptions()`).
-Customize picks from this file without the network. A refresh writes it to
-`bookorbit_home_shelves.tmp`, the entries as each page arrives and the count at the end,
-then renames it into place, so a failed refresh keeps the previous list.
-
-| Offset | Size | Field |
-| --- | --- | --- |
-| 0 | 4 | Magic, `0x53424248` |
-| 4 | 2 | Version |
-| 6 | 2 | Entry count, at most 64: collections first, then SmartScopes |
-| 8 | 67 each | `BookOrbitHomeShelfSource` (`lib/BookOrbitSync/BookOrbitHomeShelfSource.h`): `uint8_t` kind (3 collection, 4 SmartScope), `char[20]` id, `char[46]` name, NUL-terminated |
-
-`bookorbit.json` keeps the Library page's own top and bottom shelves, the ones it lists
-until it is customised, as two strings, `homeShelfTop` and `homeShelfBottom`, each
-`kind:id:name`: `kind` is 0 Discover, 1 Recently Added, 2 Want to Read, 3 collection, 4
+`bookorbit.json` keeps the Library page's top and bottom shelves as two strings,
+`homeShelfTop` and `homeShelfBottom`, each `kind:id:name`: `kind` is 0 Discover, 1 Recently Added, 2 Want to Read, 3 collection, 4
 SmartScope or 5 Next in series (appended in 2.1.0-beta.4: an older firmware reads it as invalid
 and falls back to its default shelves), and only a collection or SmartScope has an id and a name
 (`3:12:Science fiction`, `2::`). The name runs to the end of the string, so it may hold

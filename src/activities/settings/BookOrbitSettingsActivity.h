@@ -19,22 +19,12 @@
  */
 class BookOrbitSettingsActivity final : public Activity {
  public:
-  // Main is BookOrbit Sync itself. Home is its Home row, a page of its own: the refresh of
-  // the server's collections and SmartScopes, saved to the SD card for the BookOrbit
-  // theme's Customize to pick shelves from. The refresh runs in its own network boot
-  // (NetworkBootTarget::BOOKORBIT_HOME_SHELVES), which opens the Home page alone with
-  // networkBoot set: it fetches first, turns Wi-Fi off, and leaving restarts to Home. One
-  // class for both pages keeps the C3 from paying for a second list screen.
-  enum class Page : uint8_t { Main, Home };
-
-  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Page page = Page::Main,
-                                     bool networkBoot = false);
+  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
   void onExit() override;
   void loop() override;
   void render(RenderLock&&) override;
-  bool preventAutoSleep() override { return fetching; }
 #ifdef SIMULATOR
   int simulatorTopIndex() const { return topIndex; }
   // More rows than one page shows (the A4; the Metalio's taller screen holds them all).
@@ -67,21 +57,4 @@ class BookOrbitSettingsActivity final : public Activity {
 
   void handleSelection();
   int rowCount() const;
-
-  // The Home page.
-  void handleHomeSelection();
-  void fetchShelfOptions();
-  void leaveHome();
-
-  const Page page;
-  const bool networkBoot;
-  // What the last refresh saved, counted under the render lock.
-  unsigned optionCollections = 0;
-  unsigned optionScopes = 0;
-  bool hasShelfOptions = false;  // a refresh has saved a list, possibly empty
-  bool fetching = false;         // the network boot's refresh, under its popup
-  bool fetchPending = false;
-  bool fetchOnline = false;  // Wi-Fi came up for the network boot's refresh
-  bool fetchFailed = false;
-  unsigned long failedAt = 0;
 };

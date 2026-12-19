@@ -85,5 +85,3 @@ A cover the reader has not fetched yet comes with the next sync.
 - **The Statistics page is missing.** Turn on **Track Reading Stats**.
 - **A shelf shows no covers.** The shelf has not been fetched yet. Select the BookOrbit
   tile, or wait for the next Sync on Sleep.
-- **A collection or SmartScope is not in the list.** Use **Refresh lists** in
-  **Settings > BookOrbit > Home** while the reader can reach the server.

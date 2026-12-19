@@ -21,9 +21,8 @@ constexpr bool isNamedHomeShelfKind(const BookOrbitHomeShelfKind kind) {
   return kind == BookOrbitHomeShelfKind::COLLECTION || kind == BookOrbitHomeShelfKind::SMART_SCOPE;
 }
 
-// Where a shelf's books come from. The shelf settings, each entry of the list they are
-// picked from (/.orbitink/bookorbit_home_shelves.bin) and the head of a Home snapshot
-// shelf all hold one, so a choice is a plain copy.
+// Where a shelf's books come from. The shelf settings and the head of a Home snapshot
+// shelf both hold one, so a choice is a plain copy.
 struct BookOrbitHomeShelfSource {
   BookOrbitHomeShelfKind kind = BookOrbitHomeShelfKind::DISCOVER;
   char id[20] = {};    // the collection's or SmartScope's id; empty for the other kinds

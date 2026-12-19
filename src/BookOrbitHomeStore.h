@@ -125,19 +125,6 @@ bool refresh(StopCheck shouldStop, const CoverPlan& plan);
 // which churns through tens of KB, and the SDK's response headers.
 bool hasHeapForFetch();
 
-// The most collections and SmartScopes refreshShelfOptions() saves, together.
-constexpr int MAX_SHELF_OPTIONS = 64;
-
-// Saves the server's collections and SmartScopes for the shelf settings to pick from,
-// collections first. Needs Wi-Fi up.
-bool refreshShelfOptions();
-
-// The collections or SmartScopes the last refreshShelfOptions() saved. False when it
-// never ran or its file is unreadable, which leaves out empty.
-bool loadShelfOptions(BookOrbitHomeShelfKind kind, std::vector<BookOrbitHomeShelfSource>& out);
-// How many of each it saved; false as above, with both at 0.
-bool countShelfOptions(unsigned& collections, unsigned& smartScopes);
-
 // The snapshot's shelf listing that source; null when no sync fetched it yet.
 const BookOrbitHomeShelf* findShelf(const BookOrbitHomeSnapshot& snapshot, const BookOrbitHomeShelfSource& source);
 

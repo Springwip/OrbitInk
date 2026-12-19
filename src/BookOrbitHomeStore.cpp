@@ -44,18 +44,6 @@ constexpr uint32_t MIN_PLAUSIBLE_EPOCH = 1700000000;
 constexpr char BOOK_STATE_ROOT[] = ORBITINK_DATA_DIR;
 constexpr char BOOK_STATE_PREFIX[] = "book_";  // BookContentId::bookStateDirName()
 constexpr size_t QUEUE_BATCH = 32;             // 512 bytes of events at a time
-constexpr char OPTIONS_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_shelves.bin";
-constexpr char OPTIONS_TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_home_shelves.tmp";
-constexpr uint32_t OPTIONS_MAGIC = 0x53424248;  // "HBBS"
-constexpr uint16_t OPTIONS_VERSION = 1;
-struct OptionsHeader {
-  uint32_t magic = OPTIONS_MAGIC;
-  uint16_t version = OPTIONS_VERSION;
-  uint16_t count = 0;
-};
-static_assert(sizeof(OptionsHeader) == 8, "bookorbit_home_shelves.bin starts with 8 bytes");
-
-static_assert(sizeof(BookOrbitHomeShelfSource) == 67, "bookorbit_home_shelves.bin holds 67-byte entries");
 
 // The covers the last decodePendingCovers() left nothing to do for, as coversKey() names
 // them; 0 for none. Kept for the boot, so the next Home does not ask the card about each
@@ -539,98 +527,6 @@ bool refresh(const StopCheck shouldStop, const CoverPlan& plan) {
   fetchMissingCovers(*next, shouldStop, plan);
   evictCovers(*next, plan);
   return true;
-}
-
-bool refreshShelfOptions() {
-  // Written as the pages arrive, so no list of them waits in RAM beside the TLS session;
-  // the count goes into the header at the end, and the old file stays until then.
-  HalFile file;
-  if (!Storage.openFileForWrite("BookOrbit", OPTIONS_TMP_PATH, file)) return false;
-  OptionsHeader header;
-  bool ok = file.write(reinterpret_cast<const uint8_t*>(&header), sizeof(header)) == sizeof(header);
-
-  const struct {
-    const char* section;
-    BookOrbitHomeShelfKind kind;
-  } lists[] = {{"collections", BookOrbitHomeShelfKind::COLLECTION},
-               {"smart-scopes", BookOrbitHomeShelfKind::SMART_SCOPE}};
-  uint16_t& count = header.count;
-  BookOrbitFacetPage page;
-  for (const auto& list : lists) {
-    for (int number = 1; ok && count < MAX_SHELF_OPTIONS; number++) {
-      ok = BookOrbitCatalogClient::fetchSectionEntries(list.section, number, page);
-      for (size_t i = 0; ok && i < page.entries.size() && count < MAX_SHELF_OPTIONS; i++) {
-        const BookOrbitFacetEntry& entry = page.entries[i];
-        if (entry.id.empty()) continue;
-        BookOrbitHomeShelfSource option;
-        option.kind = list.kind;
-        copyText(option.id, entry.id.c_str());
-        copyText(option.name, entry.title.c_str());
-        ok = file.write(reinterpret_cast<const uint8_t*>(&option), sizeof(option)) == sizeof(option);
-        count++;
-      }
-      if (!page.hasNext) break;
-    }
-  }
-  ok = ok && file.seekSet(0) && file.write(reinterpret_cast<const uint8_t*>(&header), sizeof(header)) == sizeof(header);
-  file.close();
-  if (ok) {
-    Storage.remove(OPTIONS_PATH);
-    ok = Storage.rename(OPTIONS_TMP_PATH, OPTIONS_PATH);
-  }
-  if (!ok) {
-    LOG_ERR("BookOrbit", "Shelf options not refreshed (http=%d)", HttpDownloader::lastHttpStatus);
-    Storage.remove(OPTIONS_TMP_PATH);
-    return false;
-  }
-  LOG_INF("BookOrbit", "Saved %u shelf options", static_cast<unsigned>(count));
-  return true;
-}
-
-namespace {
-// Each saved option in turn, read one at a time: no list of them all waits in RAM.
-template <typename Visitor>
-bool forEachShelfOption(Visitor visit) {
-  HalFile file = Storage.open(OPTIONS_PATH);
-  if (!file) return false;
-  OptionsHeader header;
-  bool ok = file.read(reinterpret_cast<uint8_t*>(&header), sizeof(header)) == static_cast<int>(sizeof(header)) &&
-            header.magic == OPTIONS_MAGIC && header.version == OPTIONS_VERSION && header.count <= MAX_SHELF_OPTIONS;
-  for (uint16_t i = 0; ok && i < header.count; i++) {
-    BookOrbitHomeShelfSource option;
-    ok = file.read(reinterpret_cast<uint8_t*>(&option), sizeof(option)) == static_cast<int>(sizeof(option));
-    option.id[sizeof(option.id) - 1] = '\0';
-    option.name[sizeof(option.name) - 1] = '\0';
-    if (ok) visit(option);
-  }
-  file.close();
-  if (!ok) LOG_ERR("BookOrbit", "Ignoring an unreadable list of shelf options");
-  return ok;
-}
-}  // namespace
-
-bool loadShelfOptions(const BookOrbitHomeShelfKind kind, std::vector<BookOrbitHomeShelfSource>& out) {
-  out.clear();
-  unsigned collections = 0;
-  unsigned smartScopes = 0;
-  if (!countShelfOptions(collections, smartScopes)) return false;
-  out.reserve(kind == BookOrbitHomeShelfKind::COLLECTION ? collections : smartScopes);
-  const bool ok = forEachShelfOption([&](const BookOrbitHomeShelfSource& option) {
-    if (option.kind == kind && out.size() < out.capacity()) out.push_back(option);
-  });
-  if (!ok) out.clear();
-  return ok;
-}
-
-bool countShelfOptions(unsigned& collections, unsigned& smartScopes) {
-  collections = 0;
-  smartScopes = 0;
-  const bool ok = forEachShelfOption([&](const BookOrbitHomeShelfSource& option) {
-    if (option.kind == BookOrbitHomeShelfKind::COLLECTION) collections++;
-    if (option.kind == BookOrbitHomeShelfKind::SMART_SCOPE) smartScopes++;
-  });
-  if (!ok) collections = smartScopes = 0;
-  return ok;
 }
 
 namespace {
