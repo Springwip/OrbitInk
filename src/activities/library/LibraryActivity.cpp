@@ -1652,15 +1652,25 @@ void LibraryActivity::handleInput(const LibraryInputBuffer::Event& input) {
     requestUpdate();
     return;
   }
-  if (swipe != MappedInputManager::SwipeDir::None) swipeDelete.close();
+  const bool closedDelete = swipe != MappedInputManager::SwipeDir::None && swipeDelete.close();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down ||
       (paged() && (swipe == MappedInputManager::SwipeDir::Left || swipe == MappedInputManager::SwipeDir::Right))) {
+    const bool hadSelection = showSelection;
     if (mappedInput.hasTouchHardware()) showSelection = false;
     if (paged()) {
-      const int lastPage = rowCount() > 0 ? ((rowCount() - 1) / gridPageSize()) * gridPageSize() : 0;
+      const int rows = rowCount();
+      const int pageSize = gridPageSize();
+      const int lastPage = rows > 0 ? ((rows - 1) / pageSize) * pageSize : 0;
       const bool nextPage = swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Left;
-      gridPageStart = std::clamp(gridPageStart + (nextPage ? gridPageSize() : -gridPageSize()), 0, lastPage);
-      if (rowCount() > 0) selection = CONTROL_COUNT + gridPageStart;
+      const int start = std::clamp(gridPageStart + (nextPage ? pageSize : -pageSize), 0, lastPage);
+      const int nextSelection = rows > 0 ? CONTROL_COUNT + start : selection;
+      // A swipe past either end should not restart thumbnail work or repaint an unchanged page.
+      if (start == gridPageStart && nextSelection == selection && hadSelection == showSelection && !closedDelete &&
+          uiReady && !app.invalidated()) {
+        return;
+      }
+      gridPageStart = start;
+      selection = nextSelection;
       loadedGridPageStart = -1;
       nextGridCoverRow = -1;
       gridProgressRow = -1;
