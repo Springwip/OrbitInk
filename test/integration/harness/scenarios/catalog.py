@@ -23,12 +23,12 @@ from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, 
 
 
 # The catalog root's rows, from the top: Search, then Books (Continue reading, Recently
-# added, All books, Want to Read), Browse (Authors, Series, Collections, SmartScopes,
-# Libraries) and On this device (On device, In progress). The root opens on Continue
-# reading, the row under Search.
+# added, All books, Want to Read, Up next in series), Browse (Authors, Series, Collections,
+# SmartScopes, Libraries) and On this device (On device, In progress). The root opens on
+# Continue reading, the row under Search.
 # The root is opened with a finger, so it shows no focus: the first Down only shows it on
 # Continue reading, each next one moves it.
-TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 7, step_ms=250) + ["12900:CONFIRM"]
+TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 8, step_ms=250) + ["12900:CONFIRM"]
 TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 3) + ["13450:CONFIRM"]
 
 
@@ -213,8 +213,8 @@ def scenario_catalog_local_lists_say_why_empty() -> None:
     nothing: both are read from the card, and a new card has neither."""
     manifest, _ = load_seed()
     with sd_card(manifest) as fs:
-        for downs, expected in ((10, "No BookOrbit book on this device yet."),
-                                (11, "No book in progress on this device.")):
+        for downs, expected in ((11, "No BookOrbit book on this device yet."),
+                                (12, "No book in progress on this device.")):
             script = ";".join([*TO_CATALOG, *presses(11000, "DOWN", downs, step_ms=250), "15000:CONFIRM",
                                "19000:QUIT"])
             output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
@@ -306,7 +306,7 @@ def scenario_catalog_libraries_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 9, step_ms=300), "13800:CONFIRM",  # root -> Libraries (last of Browse)
+            *presses(11000, "DOWN", 10, step_ms=300), "13800:CONFIRM",  # root -> Libraries (last of Browse)
             "16500:CONFIRM",                              # the seeded library -> its books
             "19500:QUIT",
         ])
@@ -343,7 +343,7 @@ def scenario_catalog_smart_scopes_browse() -> None:
     with sd_card(manifest) as fs:  # no open book: boots to home
         script = ";".join([
             *TO_CATALOG,
-            *presses(11000, "DOWN", 8, step_ms=300), "13450:CONFIRM",  # root -> SmartScopes (4th of Browse)
+            *presses(11000, "DOWN", 9, step_ms=280), "13450:CONFIRM",  # root -> SmartScopes (4th of Browse)
             "14500:CONFIRM",                              # the seeded scope -> its books
             "17500:QUIT",
         ])
