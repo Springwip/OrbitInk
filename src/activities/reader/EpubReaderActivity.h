@@ -692,6 +692,12 @@ class EpubReaderActivity final : public Activity {
   // ProgressMapper::lastContentSpineIndex of the open book, found on the first end-of-chapter page
   // near the end (-1 until then).
   mutable int cachedLastContentSpine = -1;
+  // Chapter starts on the book progress bar (util/ChapterMarks.h), read once from the
+  // contents; again if the book's X-locations change the progress scale.
+  mutable std::vector<uint16_t> chapterMarks;
+  mutable bool chapterMarksLoaded = false;
+  mutable bool chapterMarksFromLocations = false;
+  const std::vector<uint16_t>* bookChapterMarks() const;
   // Caller holds RenderLock. Matches the status bar's chapter-group title.
   std::string currentChapterTitle() const;
   // The TOC entry of the current chapter group's title spine, memoized per spine because

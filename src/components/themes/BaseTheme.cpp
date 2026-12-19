@@ -329,7 +329,22 @@ void BaseTheme::drawReaderStatusBar(const GfxRenderer& renderer, const ReaderSta
     const int barWidth = std::max(0, screenWidth - marginLeft - marginRight - bookmarkOffset);
     const int filled = static_cast<int>(barWidth * std::clamp(percent, 0.0f, 100.0f) / 100.0f);
     const int barY = top ? edgeY : edgeY + totalHeight - progressHeight;
-    renderer.fillRect(marginLeft + bookmarkOffset, barY, filled, progressHeight, foregroundBlack);
+    const int barX = marginLeft + bookmarkOffset;
+    const bool chapterSegments = config.progressBar == CrossPointSettings::BOOK_PROGRESS && content.chapterMarks &&
+                                 !content.chapterMarks->empty();
+    // Segments need the unread part drawn too: a light track (Kaft, MIT). Dark mode keeps
+    // the plain bar's empty track, the gaps alone mark the chapters there.
+    if (chapterSegments && !content.darkMode && filled < barWidth) {
+      renderer.fillRectDither(barX + filled, barY, barWidth - filled, progressHeight, Color::LightGray);
+    }
+    renderer.fillRect(barX, barY, filled, progressHeight, foregroundBlack);
+    if (chapterSegments) {
+      constexpr int gap = 2;
+      for (const uint16_t mark : *content.chapterMarks) {
+        const int x = std::max(barX, barX + barWidth * mark / 1000 - gap / 2);
+        renderer.fillRect(x, barY, gap, progressHeight, content.darkMode);
+      }
+    }
   }
   int bookmarkReserve = 0;
   if (!top && content.bookmarked) {

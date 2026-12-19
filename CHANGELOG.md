@@ -31,6 +31,9 @@ Work in progress on `develop`.
   finished-book count keeps the first read. BookOrbit opens its own second read when the
   device sends the start of the book, so the sessions read from then on belong to it.
   stayed at 1 %.
+- **Chapters on the progress bar**: when the reader's progress bar follows the book, it is
+  cut where each chapter starts, over a light track for the part still to read. Adapted
+  from Kaft (MIT).
 - **French dictionary forms**: with a French dictionary, a word not found as written is
   looked up again in its base form: conjugated verbs ("parlaient" → parler, "éteignit" →
   éteindre), feminines and plurals ("heureuse" → heureux, "journaux" → journal), adverbs

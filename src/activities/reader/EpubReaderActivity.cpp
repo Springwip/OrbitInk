@@ -108,6 +108,7 @@
 #include "util/BookCacheUtils.h"
 #include "util/BookContentId.h"
 #include "util/BookMoveUtils.h"
+#include "util/ChapterMarks.h"
 #include "util/Dictionary.h"
 #include "util/ScreenshotUtil.h"
 #include "util/SleepTimer.h"
@@ -1893,6 +1894,31 @@ float EpubReaderActivity::getCurrentBookProgressPercent() const {
   }
   const float chapterProgress = static_cast<float>(section->currentPage) / static_cast<float>(totalPages);
   return epub->calculateProgress(currentSpineIndex, chapterProgress) * 100.0f;
+}
+
+const std::vector<uint16_t>* EpubReaderActivity::bookChapterMarks() const {
+  if (!epub) return nullptr;
+  if (chapterMarksLoaded && chapterMarksFromLocations == epub->hasXLocations()) return &chapterMarks;
+  chapterMarksLoaded = true;
+  chapterMarksFromLocations = epub->hasXLocations();
+  chapterMarks.clear();
+  // Each contents entry is a read from book.bin, once per book, under the render lock.
+  constexpr int kMaxTocEntries = 1000;
+  const int tocCount = epub->getTocItemsCount();
+  const int spines = epub->getSpineItemsCount();
+  if (tocCount <= 0 || tocCount > kMaxTocEntries || spines <= 1) return &chapterMarks;
+  std::vector<ChapterMarks::Entry> entries;
+  entries.reserve(static_cast<size_t>(tocCount));
+  for (int i = 0; i < tocCount; ++i) {
+    const auto entry = epub->getTocItem(i);
+    // A chapter starts at its spine item: one that starts mid-file has no position
+    // before that file is laid out. Same scale as the bar's fill (calculateProgress).
+    if (entry.spineIndex <= 0 || entry.spineIndex >= spines) continue;
+    const float start = epub->calculateProgress(entry.spineIndex, 0.0f);
+    entries.push_back({entry.level, static_cast<uint16_t>(std::clamp(start, 0.0f, 1.0f) * 1000.0f)});
+  }
+  ChapterMarks::select(entries, chapterMarks);
+  return &chapterMarks;
 }
 
 void EpubReaderActivity::pauseReadingPaceTimer(const char* reason) {
@@ -9585,6 +9611,10 @@ void EpubReaderActivity::renderStatusBar() const {
   ReaderStatusBarContent content;
   if (uses(ReaderStatusBarItem::Battery)) content.batteryPercentage = BaseTheme::readerBatteryPercentage();
   content.bookProgress = bookProgress;
+  if (!activeFootnotePreview && (topBar.progressBar == CrossPointSettings::BOOK_PROGRESS ||
+                                 bottomBar.progressBar == CrossPointSettings::BOOK_PROGRESS)) {
+    content.chapterMarks = bookChapterMarks();
+  }
   content.chapterProgress = chapterProgress * 100.0f;
   content.chapterPage = currentPage;
   content.chapterPageCount = pageCount;

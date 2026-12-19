@@ -51,6 +51,9 @@ struct ReaderStatusBarContent {
   const char* timeLeftChapter = nullptr;
   const char* previewClock = nullptr;
   const char* autoTurnLabel = nullptr;
+  // Chapter starts in thousandths of the book (util/ChapterMarks.h): the book progress
+  // bar is cut there. Borrowed for this draw call; null or empty draws a plain bar.
+  const std::vector<uint16_t>* chapterMarks = nullptr;
   bool bookmarked = false;
   bool showProgress = true;
   bool pageCountEstimated = false;
