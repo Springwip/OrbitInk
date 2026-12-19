@@ -428,7 +428,8 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
         spec.characterSpacing != fileCharacterSpacing || static_cast<uint8_t>(spec.renderMode) != fileRenderMode ||
         spec.publisherFonts != filePublisherFonts || spec.publisherFontSignature != filePublisherFontSignature) {
       file.close();
-      LOG_ERR("SCT", "Deserialization failed: Parameters do not match");
+      // Expected after a settings or firmware change: the chapter is laid out again.
+      LOG_INF("SCT", "Section cache made with other layout settings: rebuilding");
       clearCache();
       return false;
     }

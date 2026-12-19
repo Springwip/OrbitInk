@@ -420,13 +420,14 @@ void SettingsActivity::rebuildSettingsLists() {
   controlsSideButtonSettings = buildControlsSideButtonSettingsList(allSettings);
 
   // Front Buttons and Menu Navigation are both absent from touch-device menus.
-  const size_t expectedControlsCount = controlsParentBaseCount + SLIDE_SWITCH_SETTINGS_COUNT +
-                                       (gpio.hasHomeKey() ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
-                                       (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u);
+  const size_t expectedControlsCount =
+      controlsParentBaseCount + SLIDE_SWITCH_SETTINGS_COUNT + (gpio.hasHomeKey() ? 1u : 0u) +
+      (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN) ? 1u : 0u) +
+      (hasSettingByName(allSettings, StrId::STR_TILT_PAGE_TURN_DIRECTION) ? 1u : 0u) +
+      (hasSettingByName(allSettings, StrId::STR_TILT_NEXT_PAGE_ONLY) ? 1u : 0u) +
+      (hasSettingByName(allSettings, StrId::STR_TILT_SENSITIVITY) ? 1u : 0u) +
+      (hasSettingByName(allSettings, StrId::STR_NEXT_PAGE) ? 1u : 0u) +
+      (r3LayoutApplies() && hasSettingByName(allSettings, StrId::STR_DISABLE_TOUCHSCREEN) ? 1u : 0u);
   if (controlsSettings.size() != expectedControlsCount ||
       (gpio.hasHomeKey() && controlsHomeButtonSettings.size() != controlsHomeButtonCount) ||
       controlsPowerSettings.size() < controlsPowerMinCount || controlsPowerSettings.size() > controlsPowerMaxCount ||
