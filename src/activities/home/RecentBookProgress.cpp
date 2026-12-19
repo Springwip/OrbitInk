@@ -3,6 +3,7 @@
 #include <Epub.h>
 #include <FsHelpers.h>
 #include <HalStorage.h>
+#include <I18n.h>
 #include <Logging.h>
 #include <OwnedFileSwap.h>
 #include <Serialization.h>
@@ -15,7 +16,9 @@
 #include <cstring>
 #include <string>
 
+#include "BookOrbitBookStates.h"
 #include "RecentBooksStore.h"
+#include "activities/reader/BookReadingStats.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "util/FileContentEquals.h"
 
@@ -242,6 +245,15 @@ float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
     return cachedProgress;
   }
   return loadEpubSizeProgressPercentFromCachePath(cachePath);
+}
+
+const char* RecentBookProgress::closedLabel(const RecentBook& book) {
+  if (!FsHelpers::hasEpubExtension(book.path)) return nullptr;
+  const std::string cachePath =
+      book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
+  if (BookReadingStats::peekCompleted(cachePath)) return tr(STR_COMPLETE);
+  if (BookOrbitBookStates::isAbandoned(book.path)) return tr(STR_BOOK_ABANDONED);
+  return nullptr;
 }
 
 void RecentBookProgress::saveCachedEpubPercent(const std::string& cachePath, const float progress) {

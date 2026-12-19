@@ -26,6 +26,7 @@
 #include "../reader/BookStatsTracking.h"
 #include "../reader/EpubReaderUtils.h"
 #include "BookActions.h"
+#include "BookOrbitBookStates.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitHomeStore.h"
@@ -623,6 +624,7 @@ void HomeActivity::onFrontlightPanelClosed() {
 void HomeActivity::updateHighlightedBookContext(const bool allowChapterTitleRead, const RenderLockHeld lockHeld) {
   currentBookStats = BookReadingStats{};
   currentBookProgressPercent = -1.0f;
+  currentBookAbandoned = false;
   currentBookChapterTitle.clear();
 
   const int idx = getHighlightedBookIndex();
@@ -631,6 +633,7 @@ void HomeActivity::updateHighlightedBookContext(const bool allowChapterTitleRead
     const bool isEpub = FsHelpers::hasEpubExtension(book.path);
     currentBookStats = RecentBookData::loadStats(book);
     currentBookProgressPercent = RecentBookData::loadProgress(book);
+    currentBookAbandoned = isEpub && BookOrbitBookStates::isAbandoned(book.path);
     if (isEpub && allowChapterTitleRead && UITheme::hasBookOrbitHome()) {
       currentBookChapterTitle = RecentBookData::loadEpubChapterTitle(book);
     }
@@ -657,6 +660,7 @@ void HomeActivity::beginBookOrbitUi() {
   source.stats = showAllDevicesStats ? &allDevicesGlobalStats : &globalStats;
   source.currentBookStats = &currentBookStats;
   source.currentBookProgress = currentBookProgressPercent;
+  source.currentBookAbandoned = currentBookAbandoned;
   source.chapterTitle = &currentBookChapterTitle;
   source.recentBookCount = RECENT_BOOKS.getBooks().size();
   source.localFinishedBooks = globalStats.completedBooks;

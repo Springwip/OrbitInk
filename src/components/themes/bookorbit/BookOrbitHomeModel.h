@@ -23,6 +23,8 @@ struct BookOrbitHomeSource {
   const GlobalReadingStats* stats = nullptr;
   const BookReadingStats* currentBookStats = nullptr;
   float currentBookProgress = -1.0f;
+  // BookOrbit's abandoned mark on the current book (finished is currentBookStats').
+  bool currentBookAbandoned = false;
   const std::string* chapterTitle = nullptr;
   size_t recentBookCount = 0;
   // This device's own count, whichever stats are shown: the snapshot's baseline is one.
@@ -108,6 +110,8 @@ class BookOrbitHomeModel {
   void computeRows();
 
   std::array<float, BookOrbitHomeLayout::kHomeBooks> bookProgress{};
+  // Finished or abandoned: left out of the rows under the current book.
+  std::array<bool, BookOrbitHomeLayout::kHomeBooks> bookClosed{};
   bool cardLoaded = false;
   bool serverBooksLoaded = false;
 };

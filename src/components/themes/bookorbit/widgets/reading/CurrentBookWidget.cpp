@@ -341,7 +341,12 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
                           Rect{x, cardY(tile, 194), width, r3Span(194, 70)}, cardY(tile, 219), r3(254) - r3(219), title,
                           2, Align::Start, EpdFontFamily::BOLD);
-  if (data.currentBookProgress >= 0.0f) {
+  const bool finished = data.currentBookStats && data.currentBookStats->isCompleted;
+  if (finished || data.currentBookAbandoned) {
+    // A finished or abandoned book shows its status, not a progress bar.
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, cardY(tile, 251), width, r3Span(251, 30)}, cardY(tile, 272),
+                         finished ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), Align::Start, EpdFontFamily::BOLD);
+  } else if (data.currentBookProgress >= 0.0f) {
     char percent[16];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
     OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, 264), cardRight(renderer, 448) - x, r3Span(264, 7)},

@@ -13,6 +13,7 @@
 #include <ctime>
 
 #include "BookActions.h"
+#include "BookOrbitBookStates.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookSheetActivity.h"
@@ -81,6 +82,7 @@ void InProgressActivity::load() {
     if (RecentBooksStore::isMissing(book)) continue;
     if (fromReader && book.path == openBook) continue;
     if (BookActions::isBookCompletedForList(book.path)) continue;
+    if (FsHelpers::hasEpubExtension(book.path) && BookOrbitBookStates::isAbandoned(book.path)) continue;
     Entry entry;
     entry.path = book.path;
     entry.title = book.title.empty() ? book.path.substr(book.path.find_last_of('/') + 1) : book.title;

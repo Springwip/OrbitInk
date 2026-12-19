@@ -376,6 +376,10 @@ void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, 
       drawText(renderer, SMALL_FONT_ID, Rect{pctX, rowY(top, 51), fromRight(renderer, 427) - pctX, r3Span(452, 23)},
                rowY(top, 67), percent, Align::End);
     }
+  } else if (percent && percent[0]) {
+    // A finished or abandoned book: its status, in bold, where the track would be.
+    drawText(renderer, SMALL_FONT_ID, Rect{x, rowY(top, 51), textWidth, r3Span(452, 23)}, rowY(top, 67), percent,
+             Align::Start, EpdFontFamily::BOLD);
   }
   if (action) drawButton(renderer, rects.action, nullptr, false, selectedAction, action);
   drawRule(renderer, kMargin, rowY(top, 79), renderer.getScreenWidth() - 2 * kMargin);

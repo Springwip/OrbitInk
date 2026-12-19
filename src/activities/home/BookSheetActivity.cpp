@@ -233,16 +233,16 @@ void BookSheetActivity::load() {
   book.cachePath = cachePath;
   percent = RecentBookProgress::loadCachedEpubPercent(book);
   loadSyncLine();
-  // The abandoned mark and the rating shared with BookOrbit, on the same line.
+  // The rating shared with BookOrbit, on the same line; the abandoned mark replaces the
+  // progress bar.
   BookOrbitBookStates::Record record;
+  abandoned = false;
   if (BookOrbitBookStates::find(path, record)) {
-    char state[32] = {};
-    const uint8_t rating = record.rating;
-    const bool abandoned = record.abandoned && !BookReadingStats::peekCompleted(cachePath);
-    if (rating > 0) snprintf(state, sizeof(state), tr(STR_RATING_FORMAT), static_cast<int>(rating));
-    for (const char* part : {abandoned ? tr(STR_BOOK_ABANDONED) : "", static_cast<const char*>(state)}) {
-      if (part[0] == '\0') continue;
-      syncLine = syncLine.empty() ? std::string(part) : syncLine + " · " + part;
+    abandoned = record.abandoned && !BookReadingStats::peekCompleted(cachePath);
+    if (record.rating > 0) {
+      char state[32] = {};
+      snprintf(state, sizeof(state), tr(STR_RATING_FORMAT), static_cast<int>(record.rating));
+      syncLine = syncLine.empty() ? std::string(state) : syncLine + " · " + state;
     }
   }
 
@@ -663,7 +663,11 @@ void BookSheetActivity::drawCard() const {
     snprintf(available + used, sizeof(available) - used, " \xC2\xB7 %s", number);
   }
   OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 286, kColumnW, 28), r3(305), available);
-  if (hasPercent()) {
+  if (!remote && (completed || abandoned)) {
+    // A finished or abandoned book shows its status, not a progress bar.
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, refRect(kColumnX, 315, kColumnW, 28), r3(334),
+                         completed ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), Align::Start, EpdFontFamily::BOLD);
+  } else if (hasPercent()) {
     OrbitInkUi::drawProgress(renderer, refRect(kColumnX, 328, 270, 7), static_cast<int>(percent * 10.0f + 0.5f));
     const std::string label = RecentBookProgress::formatPercent(percent);
     OrbitInkUi::drawText(renderer, UI_12_FONT_ID, refRect(461, 315, 67, 28), r3(334), label.c_str(), Align::End,

@@ -103,7 +103,8 @@ class BookSheetActivity final : public Activity {
   float percent = -1.0f;
   bool statsShown = false;
   bool completed = false;
-  int readNumber = 1;  // 2 and more after "Read again" (shown beside where the book is)
+  bool abandoned = false;  // BookOrbit's abandoned mark, for a book not finished
+  int readNumber = 1;      // 2 and more after "Read again" (shown beside where the book is)
   bool summaryCut = false;
   int summaryLines = 0;
   uint32_t readingSeconds = 0;

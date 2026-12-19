@@ -2368,6 +2368,7 @@ void LibraryActivity::loadGridPercents() {
   RecentBook book;
   for (int slot = 0; slot < GRID_PAGE_MAX; ++slot) {
     gridPercents[slot] = -1.0f;
+    gridClosed[slot] = nullptr;
     gridFinished[slot] = -1;
     if (slot < visible && isStack(gridPageStart + slot)) {
       // A stack shows its read volumes instead of a progress bar.
@@ -2378,6 +2379,7 @@ void LibraryActivity::loadGridPercents() {
     // Both read one small progress record; neither opens the book.
     gridPercents[slot] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                                 : RecentBookProgress::loadPercent(book);
+    gridClosed[slot] = RecentBookProgress::closedLabel(book);
   }
 }
 
@@ -2530,7 +2532,11 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     } else if (!rowScratch.author.empty()) {
       OrbitInkUi::drawText(renderer, authorFont, smallBox, tile.y + authorBaseline, rowScratch.author.c_str(), kCentre);
     }
-    if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
+    if (!stack && slot < GRID_PAGE_MAX && gridClosed[slot]) {
+      // A finished or abandoned book: its status where the progress bar would be.
+      OrbitInkUi::drawText(renderer, authorFont, Rect{tile.x, tile.y + percentBaseline - r3(17), tile.width, r3(24)},
+                           tile.y + percentBaseline, gridClosed[slot], kCentre, EpdFontFamily::BOLD);
+    } else if (!stack && slot < GRID_PAGE_MAX && RecentBookProgress::hasPercent(gridPercents[slot])) {
       const int permille = static_cast<int>(gridPercents[slot] * 10.0f + 0.5f);
       const std::string percent = RecentBookProgress::formatPercent(gridPercents[slot]);
       // Track and percentage form one group centred under the cover, like the title above.
@@ -2603,7 +2609,10 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
     }
     int permille = -1;
     std::string percent;
-    if (!stack && RecentBookProgress::hasPercent(gridPercents[slot])) {
+    // An open series names a finished volume in its subtitle already.
+    if (!stack && gridClosed[slot] && !(seriesOpen && finishedBaseRow(baseRowFor(row)))) {
+      percent = gridClosed[slot];
+    } else if (!stack && RecentBookProgress::hasPercent(gridPercents[slot])) {
       permille = std::clamp(static_cast<int>(gridPercents[slot] * 10.0f + 0.5f), 0, 1000);
       percent = RecentBookProgress::formatPercent(gridPercents[slot]);
     }

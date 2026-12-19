@@ -137,6 +137,8 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   // Reading progress of the R3 grid page's books (percent, negative unknown).
   static constexpr int GRID_PAGE_MAX = 9;
   float gridPercents[GRID_PAGE_MAX]{};
+  // "Finished" or "Abandoned" for a closed book of the page, in place of its progress bar.
+  const char* gridClosed[GRID_PAGE_MAX]{};
   int gridPercentPage = -1;
   // The list view's progress on the rows in view (Monoleaf-style "42 %" at the row's end),
   // read once per page like the grid's: one small progress record per book, never the book.

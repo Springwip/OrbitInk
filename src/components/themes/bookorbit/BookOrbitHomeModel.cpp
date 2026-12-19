@@ -130,6 +130,7 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
   cardUsedBytes = 0;
 
   bookProgress.fill(-1.0f);
+  bookClosed.fill(false);
   if (data.books != nullptr) {
     const size_t count = std::min<size_t>(data.books->size(), bookProgress.size());
     for (size_t i = 0; i < count; i++) {
@@ -139,6 +140,7 @@ void BookOrbitHomeModel::load(const BookOrbitHomeSource& source, const bool trac
       } else {
         bookProgress[i] = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
                                                                  : RecentBookProgress::loadPercent(book);
+        bookClosed[i] = RecentBookProgress::closedLabel(book) != nullptr;
       }
     }
   }
@@ -152,6 +154,8 @@ void BookOrbitHomeModel::computeRows() {
   rows.fill(Row{});
   const int localBooks = data.books != nullptr ? static_cast<int>(data.books->size()) : 0;
   for (int i = 1; i < localBooks && rowCount < static_cast<int>(rows.size()); i++) {
+    // Other reads are books in progress: a finished or abandoned one is left out.
+    if (i < static_cast<int>(bookClosed.size()) && bookClosed[static_cast<size_t>(i)]) continue;
     Row& row = rows[static_cast<size_t>(rowCount++)];
     row.local = &(*data.books)[static_cast<size_t>(i)];
     row.progress = bookProgress[static_cast<size_t>(i)];

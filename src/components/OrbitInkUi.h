@@ -95,7 +95,8 @@ BookRowRects bookRowRects(const GfxRenderer& renderer, int top);
 // white band inside its frame. A missing cover's placeholder takes the whole slot.
 void drawCoverFrame(const GfxRenderer& renderer, const Rect& drawn, bool black = true);
 void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover);
-// `permille` < 0 leaves the track and the percentage out; `action` null leaves the button out.
+// `permille` < 0 leaves the track out and shows `percent`, when given, as a status word in
+// its place ("Finished"); `action` null leaves the button out.
 void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, int permille,
                  const char* percent, const freeink::Icon* action, bool selectedAction = false);
 // A section line (beta4.json `section` role): the label at the left and, optionally, a link

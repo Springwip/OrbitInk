@@ -104,6 +104,7 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   int coverRectW = 0;
   int coverRectH = 0;
   float currentBookProgressPercent = -1.0f;
+  bool currentBookAbandoned = false;
   std::string currentBookChapterTitle;
   BookReadingStats currentBookStats;
   GlobalReadingStats globalStats;
