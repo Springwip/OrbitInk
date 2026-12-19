@@ -14,9 +14,11 @@
 #include <cstdio>
 #include <cstring>
 
+#include "BookOrbitDownloadIndex.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "RecentBooksStore.h"
+#include "SynopsisCache.h"
 #include "activities/ActivityManager.h"
 #include "activities/ActivityResult.h"
 #include "activities/home/RecentBookProgress.h"
@@ -30,6 +32,7 @@
 #include "components/icons/orbitInkSmallIcons.h"
 #include "fontIds.h"
 #include "util/NextBookFinder.h"
+#include "util/SynopsisText.h"
 
 namespace {
 using namespace OrbitInkTokens;
@@ -55,7 +58,6 @@ constexpr int kNextHeight = 8 + 34 + 80;  // gap, section line, book row
 constexpr int kFullFirstBaseline = 203;
 constexpr int kFullStep = 29;
 constexpr int kFullLines = 16;
-constexpr size_t kSummaryMaxBytes = 8192;  // a longer dc:description is cut at a character
 
 Rect refRect(const int x, const int y, const int w, const int h) {
   return Rect{r3(x), r3(y), r3Span(x, w), r3Span(y, h)};
@@ -65,104 +67,6 @@ bool inside(const int x, const int y, const Rect& r) {
   return x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
 }
 
-bool blockTag(const std::string& source, const size_t open) {
-  // The tag's name after '<' and an optional '/': the ones that end a paragraph.
-  size_t i = open + 1;
-  if (i < source.size() && source[i] == '/') ++i;
-  static constexpr const char* kBlocks[] = {"p", "br", "div", "li", "h1", "h2", "h3", "h4", "h5", "h6"};
-  for (const char* name : kBlocks) {
-    const size_t length = strlen(name);
-    if (source.size() < i + length || strncasecmp(source.c_str() + i, name, length) != 0) continue;
-    const char after = i + length < source.size() ? source[i + length] : '>';
-    if (after == '>' || after == ' ' || after == '/' || after == '\t' || after == '\n') return true;
-  }
-  return false;
-}
-
-// The summary as plain text: dc:description often carries escaped HTML. Tags are dropped,
-// block ends and blank lines become paragraph breaks ('\n'), the common entities are read
-// and other whitespace collapses.
-std::string plainSummary(const std::string& source) {
-  std::string out;
-  out.reserve(std::min(source.size(), kSummaryMaxBytes));
-  bool inTag = false;
-  bool space = false;
-  bool paragraph = false;
-  int newlines = 0;
-  for (size_t i = 0; i < source.size(); ++i) {
-    const char c = source[i];
-    if (inTag) {
-      if (c == '>') inTag = false;
-      continue;
-    }
-    if (c == '<') {
-      inTag = true;
-      if (blockTag(source, i))
-        paragraph = true;
-      else
-        space = true;
-      continue;
-    }
-    const char* replacement = nullptr;
-    size_t skip = 0;
-    if (c == '&') {
-      static constexpr struct {
-        const char* entity;
-        const char* text;
-      } kEntities[] = {{"&nbsp;", " "},
-                       {"&amp;", "&"},
-                       {"&quot;", "\""},
-                       {"&#39;", "'"},
-                       {"&apos;", "'"},
-                       {"&lt;", "<"},
-                       {"&gt;", ">"},
-                       {"&rsquo;", "\xE2\x80\x99"},
-                       {"&laquo;", "\xC2\xAB"},
-                       {"&raquo;", "\xC2\xBB"},
-                       {"&hellip;", "\xE2\x80\xA6"}};
-      for (const auto& entry : kEntities) {
-        const size_t length = strlen(entry.entity);
-        if (source.compare(i, length, entry.entity) == 0) {
-          replacement = entry.text;
-          skip = length - 1;
-          break;
-        }
-      }
-    }
-    if (c == '\n' && ++newlines >= 2) paragraph = true;
-    if (c == ' ' || c == '\t' || c == '\r' || c == '\n' || (replacement && replacement[0] == ' ')) {
-      space = true;
-      i += skip;
-      continue;
-    }
-    newlines = 0;
-    if (!out.empty() && (paragraph || space)) out.push_back(paragraph ? '\n' : ' ');
-    space = false;
-    paragraph = false;
-    if (out.size() >= kSummaryMaxBytes) {
-      // Cut before a UTF-8 continuation byte, never inside a character.
-      while (!out.empty() && (static_cast<unsigned char>(out.back()) & 0xC0) == 0x80) out.pop_back();
-      if (!out.empty() && (static_cast<unsigned char>(out.back()) & 0x80)) out.pop_back();
-      out.append("\xE2\x80\xA6");
-      break;
-    }
-    if (replacement) {
-      out.append(replacement);
-      i += skip;
-    } else {
-      out.push_back(c);
-    }
-  }
-  return out;
-}
-
-// The card's synopsis is one flow: paragraph breaks read as spaces there.
-std::string flatSummary(const std::string& summary) {
-  std::string flat = summary;
-  std::replace(flat.begin(), flat.end(), '\n', ' ');
-  return flat;
-}
-
 const StrId kMonths[] = {StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT, StrId::STR_MONTH_MAR_SHORT,
                          StrId::STR_MONTH_APR_SHORT, StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT,
                          StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT, StrId::STR_MONTH_SEP_SHORT,
@@ -170,6 +74,38 @@ const StrId kMonths[] = {StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT,
 }  // namespace
 
 bool BookSheetActivity::supports(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
+
+BookSheetActivity::BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, RemoteBook book)
+    : Activity("BookSheet", renderer, mappedInput), origin(Origin::Catalog), remote(true) {
+  title = std::move(book.title);
+  author = std::move(book.author);
+  summary = std::move(book.summary);
+  thumbPath = std::move(book.coverPath);
+  percent = book.percent;
+  if (!book.series.empty()) {
+    // Calibre-style "2.0": the volume as the Library shows it.
+    std::string volume = std::move(book.seriesIndex);
+    const auto dot = volume.find('.');
+    if (dot != std::string::npos && volume.find_first_not_of('0', dot + 1) == std::string::npos) volume.resize(dot);
+    if (!volume.empty() && volume.size() < 12) {
+      char line[192];
+      snprintf(line, sizeof(line), tr(STR_SHEET_SERIES_VOLUME_FORMAT), book.series.c_str(), volume.c_str());
+      seriesLine = line;
+    } else {
+      seriesLine = std::move(book.series);
+    }
+  }
+}
+
+void BookSheetActivity::coverSize(int& width, int& height) {
+  const Rect cover = refRect(kCoverX, kCoverY, kCoverW, kCoverH);
+  width = cover.width;
+  height = cover.height;
+}
+
+// Where the flow starts after the card: below the primary button (432), and for a BookOrbit
+// book below "Download without opening" too (496).
+int BookSheetActivity::cardBottom() const { return r3(remote ? 496 : kCardBottom); }
 
 std::string BookSheetActivity::smallCover(const GfxRenderer& renderer, const std::string& bookPath, const int width,
                                           const int height) {
@@ -214,6 +150,12 @@ void BookSheetActivity::onEnter() {
 }
 
 void BookSheetActivity::load() {
+  if (remote) {
+    // Everything came from the catalog: lay it out.
+    measureSummary();
+    layout();
+    return;
+  }
   title.clear();
   author.clear();
   summary.clear();
@@ -253,16 +195,15 @@ void BookSheetActivity::load() {
     const auto slash = path.find_last_of('/');
     title = slash == std::string::npos ? path : path.substr(slash + 1);
   }
-  summary = plainSummary(description);
+  // BookOrbit's synopsis first for a book downloaded from the catalog (kept on the card when
+  // its detail was seen), then the EPUB's own dc:description.
+  int64_t bookId = 0;
+  if (!BookOrbitDownloadIndex::bookIdForPath(path, bookId) || !SynopsisCache::get(bookId, summary)) {
+    summary = synopsis_text::plain(description);
+  }
   description.clear();
   description.shrink_to_fit();
-  if (!summary.empty()) {
-    // Cut when the card's four lines do not hold it all: only then the link to the full text.
-    const auto lines =
-        renderer.wrappedText(UI_12_FONT_ID, flatSummary(summary).c_str(), r3Span(kMargin, 504), kSummaryLines + 1);
-    summaryCut = static_cast<int>(lines.size()) > kSummaryLines;
-    summaryLines = std::min(kSummaryLines, static_cast<int>(lines.size()));
-  }
+  measureSummary();
 
   // The cover at the card's size, prepared in the book's cache like the Library grid's.
   const Rect cover = refRect(kCoverX, kCoverY, kCoverW, kCoverH);
@@ -333,6 +274,17 @@ void BookSheetActivity::load() {
   layout();
 }
 
+void BookSheetActivity::measureSummary() {
+  summaryCut = false;
+  summaryLines = 0;
+  if (summary.empty()) return;
+  // Cut when the card's four lines do not hold it all: only then the link to the full text.
+  const auto lines = renderer.wrappedText(UI_12_FONT_ID, synopsis_text::flat(summary).c_str(), r3Span(kMargin, 504),
+                                          kSummaryLines + 1);
+  summaryCut = static_cast<int>(lines.size()) > kSummaryLines;
+  summaryLines = std::min(kSummaryLines, static_cast<int>(lines.size()));
+}
+
 // The scroll flow: the card fills page 0 down to 432, then the synopsis, the statistics and
 // the next volume, each block whole on a page ("snap to complete row/paragraph").
 void BookSheetActivity::layout() {
@@ -343,7 +295,7 @@ void BookSheetActivity::layout() {
   };
   const int bottom = viewBottom();
   int current = 0;
-  int y = r3(kCardBottom);
+  int y = cardBottom();
   for (int i = 0; i < static_cast<int>(Block::Count); i++) {
     blockPage[i] = -1;
     if (heights[i] <= 0) continue;
@@ -368,6 +320,7 @@ void BookSheetActivity::layout() {
     const int before = stopCount;
     if (p == 0) {
       add(Stop::Primary, 0);
+      if (remote) add(Stop::DownloadOnly, 0);
       if (!seriesName.empty()) add(Stop::Series, 0);
     }
     if (summaryCut && blockPage[static_cast<int>(Block::Synopsis)] == p) add(Stop::FullSynopsis, p);
@@ -378,6 +331,13 @@ void BookSheetActivity::layout() {
     if (stopCount == before) add(Stop::Page, p);
   }
   page = std::clamp(page, 0, pages - 1);
+}
+
+void BookSheetActivity::finishWith(const int action) {
+  MenuResult result;
+  result.action = action;
+  setResult(std::move(result));
+  finish();
 }
 
 void BookSheetActivity::openReader() {
@@ -444,7 +404,14 @@ void BookSheetActivity::turnPage(const int delta) {
 void BookSheetActivity::act(const Stop stop) {
   switch (stop) {
     case Stop::Primary:
-      openReader();
+      if (remote) {
+        finishWith(kResultDownloadRead);
+      } else {
+        openReader();
+      }
+      return;
+    case Stop::DownloadOnly:
+      finishWith(kResultDownloadOnly);
       return;
     case Stop::Series:
       // The series' own screen in the Library (its volumes and "Continue the series").
@@ -479,7 +446,10 @@ bool BookSheetActivity::handleNavTap(const int x, const int y) {
           activityManager.goToLibraryTab();
         break;
       case OrbitNavBar::Destination::Catalog:
-        activityManager.goToBookOrbitHub();
+        if (origin == Origin::Catalog)
+          finish();
+        else
+          activityManager.goToBookOrbitHub();
         break;
       case OrbitNavBar::Destination::Settings:
         activityManager.goToSettings();
@@ -513,15 +483,16 @@ void BookSheetActivity::loop() {
     }
     if (fullSynopsis) return;
     if (origin == Origin::Library && inside(x, y, OrbitInkUi::headingActionRect(renderer))) {
-      MenuResult result;
-      result.action = kResultBookActions;
-      setResult(std::move(result));
-      finish();
+      finishWith(kResultBookActions);
       return;
     }
     if (page == 0) {
       if (inside(x, y, refRect(24, 360, 504, 64))) {
-        openReader();
+        act(Stop::Primary);
+        return;
+      }
+      if (remote && inside(x, y, refRect(24, 436, 504, 48))) {
+        act(Stop::DownloadOnly);
         return;
       }
       if (!seriesName.empty() && inside(x, y, refRect(kColumnX, 247, kColumnW, 37))) {
@@ -567,7 +538,7 @@ void BookSheetActivity::loop() {
     } else if (focus >= 0 && focus < stopCount) {
       act(stops[focus]);
     } else {
-      openReader();
+      act(Stop::Primary);
     }
     return;
   }
@@ -614,14 +585,19 @@ void BookSheetActivity::drawCard() const {
   const bool serif = display_charset::fits(title.c_str());
   OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID, refRect(kColumnX, 161, kColumnW, 85),
                           r3(186), r3(35), title.c_str(), 2, Align::Start, EpdFontFamily::BOLD);
-  if (!seriesLine.empty()) {
+  if (!seriesLine.empty() && seriesName.empty()) {
+    // A BookOrbit book: the series without the link (its screen is the Library's).
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, refRect(kColumnX, 251, kColumnW, 35), r3(275), seriesLine.c_str(),
+                         Align::Start, EpdFontFamily::BOLD);
+  } else if (!seriesLine.empty()) {
     const Rect link = refRect(kColumnX, 251, kColumnW, 35);
     OrbitInkUi::drawArrowLink(renderer, UI_10_FONT_ID, link, r3(275), seriesLine.c_str(), Align::Start,
                               EpdFontFamily::BOLD);
     if (focused(Stop::Series)) OrbitInkUi::drawFocus(renderer, refRect(kColumnX - 6, 247, kColumnW + 6, 37));
   }
   char available[64];
-  snprintf(available, sizeof(available), "%s \xC2\xB7 EPUB", tr(STR_FILTER_ON_READER));
+  snprintf(available, sizeof(available), "%s \xC2\xB7 EPUB",
+           remote ? tr(STR_SHEET_ON_BOOKORBIT) : tr(STR_FILTER_ON_READER));
   OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 286, kColumnW, 28), r3(305), available);
   if (hasPercent()) {
     OrbitInkUi::drawProgress(renderer, refRect(kColumnX, 328, 270, 7), static_cast<int>(percent * 10.0f + 0.5f));
@@ -630,6 +606,14 @@ void BookSheetActivity::drawCard() const {
                          EpdFontFamily::BOLD);
   }
 
+  if (remote) {
+    // Not on the card: download and read, or download only (the text-style second button).
+    OrbitInkUi::drawButton(renderer, refRect(24, 360, 504, 64), tr(STR_SHEET_DOWNLOAD_READ), true,
+                           focused(Stop::Primary));
+    OrbitInkUi::drawButton(renderer, refRect(24, 436, 504, 48), tr(STR_SHEET_DOWNLOAD_ONLY), false,
+                           focused(Stop::DownloadOnly));
+    return;
+  }
   // Start, resume or read again: one primary action.
   const char* primary = completed ? tr(STR_SHEET_REREAD) : hasPercent() ? tr(STR_SHEET_RESUME) : tr(STR_SHEET_START);
   OrbitInkUi::drawButton(renderer, refRect(24, 360, 504, 64), primary, true, focused(Stop::Primary));
@@ -639,7 +623,7 @@ void BookSheetActivity::drawSynopsis(const int top) const {
   const int width = r3Span(kMargin, 504);
   OrbitInkUi::drawRule(renderer, kMargin, top, width);
   OrbitInkUi::drawSectionLine(renderer, top + r3(10), tr(STR_SHEET_SYNOPSIS));
-  const std::string flat = summary.empty() ? std::string(tr(STR_SHEET_NO_SUMMARY)) : flatSummary(summary);
+  const std::string flat = summary.empty() ? std::string(tr(STR_SHEET_NO_SUMMARY)) : synopsis_text::flat(summary);
   OrbitInkUi::drawWrapped(renderer, UI_12_FONT_ID, Rect{kMargin, top + r3(47), width, r3(kSummaryLines * 26)},
                           top + r3(69), r3(kSummaryStep), flat.c_str(), kSummaryLines);
   if (summaryCut) {
@@ -749,7 +733,9 @@ void BookSheetActivity::render(RenderLock&&) {
     if (blockPage[next] == page) drawNext(blockTop[next]);
     drawRail(page, pages);
   }
-  OrbitNavBar::draw(renderer,
-                    origin == Origin::Library ? OrbitNavBar::Destination::Library : OrbitNavBar::Destination::Home);
+  OrbitNavBar::Destination tab = OrbitNavBar::Destination::Home;
+  if (origin == Origin::Library) tab = OrbitNavBar::Destination::Library;
+  if (origin == Origin::Catalog) tab = OrbitNavBar::Destination::Catalog;
+  OrbitNavBar::draw(renderer, tab);
   renderer.displayBuffer();
 }

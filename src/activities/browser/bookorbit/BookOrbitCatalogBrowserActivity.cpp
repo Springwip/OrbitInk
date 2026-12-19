@@ -19,6 +19,7 @@
 #include "BookOrbitCatalogScreens.h"
 #include "BookOrbitCredentialStore.h"
 #include "BookOrbitDownloadIndex.h"
+#include "BookOrbitHomeStore.h"
 #include "BookOrbitLocalBooks.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
@@ -26,7 +27,9 @@
 #include "RecentBooksStore.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
+#include "SynopsisCache.h"
 #include "activities/home/BookActions.h"
+#include "activities/home/BookSheetActivity.h"
 #include "activities/home/FileBrowserActionActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/settings/BookOrbitSettingsActivity.h"
@@ -730,7 +733,7 @@ void BookOrbitCatalogBrowserActivity::activateSelected() {
       if (entry.onDevice) {
         openLocalBook(entry.path);
       } else {
-        downloadBook(entry.bookId, entry.title, "", /*openExisting=*/true);
+        openRemoteDetail(selectorIndex);
       }
       break;
   }
@@ -1358,6 +1361,87 @@ void BookOrbitCatalogBrowserActivity::showDownloadScreen(const std::string& titl
   requestUpdate(true);
 }
 
+void BookOrbitCatalogBrowserActivity::openRemoteDetail(const int row) {
+  const Entry* selected = window.at(row);
+  if (!selected || selected->type != EntryType::BOOK) return;
+  // Copies: the child outlives nothing here, but the listing may be rebuilt under it.
+  const Entry entry = *selected;
+  LOG_INF("BookOrbit", "Opening the details of book %lld", static_cast<long long>(entry.bookId));
+  {
+    RenderLock lock(*this);
+    state = BrowserState::LOADING;
+    statusMessage = tr(STR_LOADING);
+  }
+  requestUpdate(true);
+
+  BookSheetActivity::RemoteBook book;
+  book.id = entry.bookId;
+  book.title = entry.title.substr(0, entry.badgeAt > 0 ? entry.badgeAt : std::string::npos);
+  book.author = entry.subtitle;
+  BookOrbitBookDetail detail;
+  if (BookOrbitCatalogClient::fetchBookDetail(entry.bookId, detail, /*withSummary=*/true)) {
+    if (!detail.title.empty()) book.title = std::move(detail.title);
+    if (!detail.author.empty()) book.author = std::move(detail.author);
+    book.series = std::move(detail.series);
+    book.seriesIndex = std::move(detail.seriesIndex);
+    book.percent = detail.progressPercent;
+    book.summary = std::move(detail.summary);
+    if (!book.summary.empty()) SynopsisCache::put(entry.bookId, book.summary);
+  } else {
+    // Offline or a server error: the listing's own fields and the synopsis kept last time.
+    LOG_INF("BookOrbit", "Book %lld detail not fetched; showing what the card has",
+            static_cast<long long>(entry.bookId));
+    SynopsisCache::get(entry.bookId, book.summary);
+  }
+  if (entry.hasCover || !entry.coverKnown) {
+    int width = 0;
+    int height = 0;
+    BookSheetActivity::coverSize(width, height);
+    const bool online = WiFi.status() == WL_CONNECTED;
+    if (BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(entry.bookId), entry.coverVersion, width, height,
+                                               online,
+                                               [] { return false; }) == BookOrbitHomeStore::CatalogCover::Ready) {
+      BookOrbitHomeBook cover;
+      cover.id = static_cast<int32_t>(entry.bookId);
+      cover.coverVersion = entry.coverVersion;
+      char path[64];
+      BookOrbitHomeStore::coverPath(cover, width, height, path, sizeof(path));
+      book.coverPath = path;
+    }
+  }
+  {
+    RenderLock lock(*this);
+    state = BrowserState::BROWSING;
+  }
+  auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, std::move(book));
+  if (!sheet) {
+    LOG_ERR("BookOrbit", "Cannot allocate the book detail; downloading");
+    downloadBook(entry.bookId, entry.title, "", /*openExisting=*/true);
+    return;
+  }
+  const int64_t bookId = entry.bookId;
+  const std::string title = entry.title;
+  startChild(std::move(sheet), [this, bookId, title](const ActivityResult& result) {
+    const auto* menu = std::get_if<MenuResult>(&result.data);
+    if (result.isCancelled || !menu) {
+      requestUpdate();
+      return;
+    }
+    if (menu->action == BookSheetActivity::kResultDownloadRead) {
+      openAfterDownload = true;
+      downloadBook(bookId, title, "", /*openExisting=*/true);
+    } else if (menu->action == BookSheetActivity::kResultDownloadOnly) {
+      // A copy already on the card is not downloaded again: its details open instead.
+      detailAfterDownload = true;
+      downloadBook(bookId, title, "", /*openExisting=*/true);
+    }
+    // downloadBook() runs to its end here; a failure before the transfer must not carry
+    // these into a later download.
+    openAfterDownload = false;
+    detailAfterDownload = false;
+  });
+}
+
 void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const std::string& title,
                                                    const std::string& replacePath, const bool openExisting) {
   showDownloadScreen(title);
@@ -1393,6 +1477,11 @@ void BookOrbitCatalogBrowserActivity::downloadBook(const int64_t bookId, const s
     LOG_INF("BookOrbit", "Book %lld is already at %s, opening it", static_cast<long long>(bookId), finalPath.c_str());
     BookOrbitDownloadIndex::record(bookId, finalPath);
     BookOrbitCatalogDownload::rememberSeries(downloadSeries, downloadVolume, finalPath);
+    if (detailAfterDownload) {
+      detailAfterDownload = false;
+      showDownloadedDetail(finalPath);
+      return;
+    }
     openLocalBook(finalPath);
     return;
   }
@@ -1438,17 +1527,33 @@ void BookOrbitCatalogBrowserActivity::runPendingDownload(const bool wifiConnecte
   transferBook(job.bookId, job.fileId, job.variant, job.path);
 }
 
+// "Download without opening": the listing back, then the book's details, now on the card.
+void BookOrbitCatalogBrowserActivity::showDownloadedDetail(const std::string& path) {
+  restoreBookListAfterDownload();
+  requestUpdate();
+  auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, path, BookSheetActivity::Origin::Catalog);
+  if (sheet) startChild(std::move(sheet), [this](const ActivityResult&) { requestUpdate(); });
+}
+
 void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const int64_t fileId,
                                                    const std::string& variant, const std::string& finalPath) {
   const HttpDownloader::DownloadError result =
       BookOrbitCatalogDownload::transfer(bookId, fileId, variant, finalPath, *this);
   const bool downloadFailed = result != HttpDownloader::OK && result != HttpDownloader::ABORTED;
 
+  const bool openAfter = openAfterDownload;
+  const bool detailAfter = detailAfterDownload;
+  openAfterDownload = false;
+  detailAfterDownload = false;
   if (result == HttpDownloader::OK) {
     localOnDeviceCount = -1;  // recounted by the next root
     BookOrbitCatalogDownload::rememberSeries(downloadSeries, downloadVolume, finalPath);
-    if (!reopenPath.empty()) {
+    if (!reopenPath.empty() || openAfter) {
       openLocalBook(finalPath);
+      return;
+    }
+    if (detailAfter) {
+      showDownloadedDetail(finalPath);
       return;
     }
     // Reading continuity: where another reader left this book, kept for the first open,
@@ -1672,7 +1777,7 @@ void BookOrbitCatalogBrowserActivity::onRowEvent(const fui::ActionEvent& event, 
   // would gray an unrelated row of whatever comes next.
   self->app.clearTapFlash();
   // A grid cover opens the book's actions; its button downloads or opens it.
-  if (entry->type == EntryType::BOOK && (event.longPress || self->gridShown())) {
+  if (entry->type == EntryType::BOOK && (event.longPress || (self->gridShown() && entry->onDevice))) {
     self->showBookActionMenu(/*ignoreInitialConfirmRelease=*/false);
     return;
   }

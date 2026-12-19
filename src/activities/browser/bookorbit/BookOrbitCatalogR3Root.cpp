@@ -629,6 +629,11 @@ void BookOrbitCatalogBrowserActivity::onGridButtonEvent(const freeink::ui::Actio
   self->selectorIndex = row;
   self->app.clearTapFlash();
   LOG_DBG("BookOrbit", "Grid button on book %lld", static_cast<long long>(entry->bookId));
+  // The button is the explicit download (or open): the cover opens the book's detail.
+  if (!entry->onDevice) {
+    self->downloadBook(entry->bookId, entry->title, "", /*openExisting=*/true);
+    return;
+  }
   self->activateSelected();
 }
 

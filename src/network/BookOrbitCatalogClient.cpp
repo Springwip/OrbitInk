@@ -20,6 +20,7 @@
 #include "BookOrbitSyncClient.h"
 #include "DaysFromCivil.h"
 #include "activities/reader/ReadingStatsUtils.h"
+#include "util/SynopsisText.h"
 
 bool BookOrbitCatalogClient::lastFetchBadResponse = false;
 
@@ -581,7 +582,8 @@ bool BookOrbitCatalogClient::fetchSectionEntries(const std::string& sectionId, c
   return true;
 }
 
-bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBookDetail& outDetail) {
+bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBookDetail& outDetail,
+                                             const bool withSummary) {
   outDetail = BookOrbitBookDetail{};
   if (!BOOKORBIT_STORE.hasCredentials()) return false;
 
@@ -591,11 +593,25 @@ bool BookOrbitCatalogClient::fetchBookDetail(const int64_t bookId, BookOrbitBook
   const std::string url = BOOKORBIT_STORE.getBaseUrl() + "/plugin/catalog/books/" + std::to_string(bookId) +
                           "?deviceId=" + BookOrbitSyncClient::deviceId();
   JsonDocument filter;
-  bookOrbitSetFilter(filter, R"({"id":true,"title":true,"authors":true,"seriesName":true,"seriesIndex":true,)"
-                             R"("files":[{"id":true,"format":true,"sizeBytes":true,)"
-                             R"("devicePath":true,"downloadVariant":true}]})");
+  // The description can run to kilobytes: only a detail screen asks for it, never the
+  // download, which runs with the TLS session's tight heap.
+  if (withSummary) {
+    bookOrbitSetFilter(filter, R"({"id":true,"title":true,"authors":true,"seriesName":true,"seriesIndex":true,)"
+                               R"("description":true,"progressPercentage":true,)"
+                               R"("files":[{"id":true,"format":true,"sizeBytes":true,)"
+                               R"("devicePath":true,"downloadVariant":true}]})");
+  } else {
+    bookOrbitSetFilter(filter, R"({"id":true,"title":true,"authors":true,"seriesName":true,"seriesIndex":true,)"
+                               R"("files":[{"id":true,"format":true,"sizeBytes":true,)"
+                               R"("devicePath":true,"downloadVariant":true}]})");
+  }
   JsonDocument doc;
   if (!fetchJson(url, filter, doc)) return false;
+  if (withSummary) {
+    outDetail.summary = synopsis_text::plain(std::string(doc["description"] | ""));
+    const float progress = doc["progressPercentage"] | -1.0f;
+    outDetail.progressPercent = progress >= 0.0f ? std::min(progress, 100.0f) : -1.0f;
+  }
 
   outDetail.id = doc["id"] | bookId;
   outDetail.title = std::string(doc["title"] | "");

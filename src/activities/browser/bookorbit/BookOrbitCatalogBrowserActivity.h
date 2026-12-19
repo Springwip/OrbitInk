@@ -136,6 +136,10 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // The download was started from a BookOrbit Home shelf: whatever its outcome, it ends
   // on Home rather than on the listing it was fetched through.
   bool downloadFromHome = false;
+  // What a book's detail asked of the download it started: open the book once it is on the
+  // card ("Download and read"), or show its detail again ("Download without opening").
+  bool openAfterDownload = false;
+  bool detailAfterDownload = false;
   // The book a sync sent this session to update (BookOrbitCatalogLink::replacePath): the
   // session ends by reopening it rather than on Home, the download done or not.
   std::string reopenPath;
@@ -373,6 +377,10 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
 
   // Book actions.
   void showBookActionMenu(bool ignoreInitialConfirmRelease);
+  // A server book's detail (beta4.json `book-remote`): its description and progress from the
+  // server, kept for offline use, then Download and read or Download without opening.
+  void openRemoteDetail(int row);
+  void showDownloadedDetail(const std::string& path);
   void promptDeleteBook(int row);
 
   // Download.

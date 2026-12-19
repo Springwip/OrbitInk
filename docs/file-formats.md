@@ -1392,6 +1392,39 @@ whenever its timestamp is newer.
 A file shorter than 12 bytes, with another magic or with a timestamp of 0 or less, is no
 history at all: Smart sync then asks, and the sleep sync leaves the progress alone.
 
+## `bookorbit_synopses.bin`
+
+### Version 1
+
+`/.orbitink/bookorbit_synopses.bin` keeps the BookOrbit synopses of the books whose detail
+was opened from the catalog, so a book's detail shows the server's text offline, and a
+downloaded book shows it in place of its EPUB's `dc:description`. The text is the server's
+`description` turned into plain paragraphs (`src/util/SynopsisText.cpp`), cut on a
+character boundary to 4,096 bytes with an ellipsis.
+
+The file has a fixed size: 12 + 16 × 4,110 = 65,772 bytes. It is created whole on the first
+write, and only its slots are rewritten after that. Nothing is held in RAM between reads.
+A file of another size, another magic, or written for another server URL is not read, and
+the next write starts it again. Book ids belong to one server, so changing the server
+empties the cache.
+
+Binary layout (all little-endian):
+
+- `[0-3]` magic + version: ASCII `OSY1`
+- `[4-7]` CRC32 of the configured server URL (`uint32_t`)
+- `[8-11]` use counter (`uint32_t`): each read or write of a slot takes the next value as
+  that slot's last use. When it would overflow, the file is started again.
+- 16 slots of 4,110 bytes each:
+  - `[0-7]` BookOrbit book id (`int64_t`)
+  - `[8-11]` last use (`uint32_t`, `0` = empty slot)
+  - `[12-13]` text length in bytes (`uint16_t`, at most 4,096)
+  - `[14-4109]` UTF-8 text, then unused bytes
+
+A write goes to the book's own slot, else to the first empty slot, else to the slot with the
+smallest last use. It sets that slot's last use to `0` first, then writes the text, then the
+head. A write that fails part way leaves an empty slot, never a book id over another book's
+text.
+
 ## `orphaned_clippings.bin`
 
 ### Version 1

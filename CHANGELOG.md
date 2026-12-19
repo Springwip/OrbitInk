@@ -38,6 +38,12 @@ Work in progress on `develop`.
   the series in the Library), progress and one action (Start, Resume or Read again), then
   four lines of synopsis with "Read full synopsis" when it is longer, the book's reading
   figures and the next volume further down. "…" in the Library opens the book's actions.
+- **BookOrbit book details**: choosing a book of the BookOrbit catalog that is not on the
+  reader opens the same details, with its BookOrbit synopsis and progress, and two actions:
+  "Download and read" or "Download without opening" (which then shows the book's details on
+  the reader). Holding a row still opens the actions menu. The synopses of the last 16 books
+  opened this way are kept on the card (4 KB each), so a downloaded book shows the server's
+  synopsis, also offline.
 - **My reading**: reading time per week, month or year, picked directly from a segmented
   bar, with the all-time totals of this reader.
 - **BookOrbit page** (BookOrbit tab): account and Sync, recent additions on the server that

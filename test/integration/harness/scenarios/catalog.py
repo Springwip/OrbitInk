@@ -31,6 +31,14 @@ from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, 
 TO_COLLECTIONS = TO_CATALOG + presses(11000, "DOWN", 7, step_ms=250) + ["12900:CONFIRM"]
 TO_ALL_BOOKS = TO_CATALOG + presses(11000, "DOWN", 3) + ["13450:CONFIRM"]
 
+
+def download_from_detail(at: int) -> list[str]:
+    """Confirm on a book the reader does not have opens its details first (RFC-0001 book
+    detail); "Download without opening" is the detail's second control: two Next presses
+    select it, Confirm downloads, and the catalog stays open. A book already on the reader
+    opens at the first Confirm instead, and the presses after it go to the reader."""
+    return [f"{at}:CONFIRM", f"{at + 5000}:DOWN", f"{at + 5400}:DOWN", f"{at + 5800}:CONFIRM"]
+
 def titles_match(listed, books: list[dict]) -> bool:
     """True when `listed` names each seeded book exactly once (INT-3). The server lists a
     book under its file name until its metadata scan ends, then under its OPF title: a
@@ -133,17 +141,17 @@ GRID_FIRST_BUTTON = (160, 330)
 
 def scenario_catalog_grid_covers_and_download() -> None:
     """On the OrbitInk theme a server book listing is a grid of covers. The page's covers
-    come from the server; touching a cover opens the book's actions without downloading
+    come from the server; touching a cover opens the book's details without downloading
     it, and the cover's button downloads it at once."""
     manifest, _ = load_seed()
 
     with sd_card(manifest) as fs:
         script = ";".join([
             *TO_RECENT_GRID,
-            f"19000:TAP:{GRID_FIRST_COVER[0]},{GRID_FIRST_COVER[1]}",   # the actions, no download
-            "21000:BACK",
-            f"23000:TAP:{GRID_FIRST_BUTTON[0]},{GRID_FIRST_BUTTON[1]}",  # downloads it
-            "33000:QUIT",
+            f"19000:TAP:{GRID_FIRST_COVER[0]},{GRID_FIRST_COVER[1]}",   # the details, no download
+            "23000:BACK",
+            f"25000:TAP:{GRID_FIRST_BUTTON[0]},{GRID_FIRST_BUTTON[1]}",  # downloads it
+            "35000:QUIT",
         ])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
                                after_reboot_script="12000:QUIT")
@@ -155,9 +163,9 @@ def scenario_catalog_grid_covers_and_download() -> None:
         assert len(covers) >= 3, f"the grid asked for {len(covers)} covers"
         assert covers <= {int(i) for i in page}, f"covers {covers} outside the first page {page}"
 
-        menu = output.find("Entering activity: FileBrowserAction")
+        menu = output.find("Entering activity: BookSheet")
         button = output.find("Grid button on book")
-        assert menu >= 0, "touching a cover did not open the book's actions"
+        assert menu >= 0, "touching a cover did not open the book's details"
         assert button > menu, "the cover's button was never reached"
         assert not DOWNLOAD_GET.search(output[:button]), "touching the cover downloaded the book"
         first = int(page[0])
@@ -435,8 +443,8 @@ def scenario_catalog_download_naming() -> None:
         # neither it nor they exist on this card yet.
         first_book_script = ";".join([
             *TO_ALL_BOOKS,
-            "16000:CONFIRM",                              # first book -> download
-            "24000:QUIT",                                 # only reached if no restart dropped it
+            *download_from_detail(16000),                 # first book -> its details -> download
+            "30000:QUIT",
         ])
         output = run_simulator(fs, input_script=first_book_script, choice="apply", timeout_s=90,
                                after_reboot_script="12000:QUIT")
@@ -479,12 +487,13 @@ def scenario_catalog_download_naming() -> None:
 
         # Third run: the same file, as another app or a copy over USB would leave it at the
         # template's path, unknown to the index (here a full one of other books), so its row
-        # is not marked. Confirm finds it through the book's details and opens it rather than
+        # is not marked. The details' "Download and read" finds it and opens it rather than
         # downloading it again, and the index records it after the books it already held.
         book_path = f"/Downloads/{device_path}"
         others = [(-1 - i, f"/Downloads/Older/Book {i}.epub", 10) for i in range(135)]
         fs.write_download_index(others, version=2)
-        output = run_simulator(fs, input_script=first_book_script, choice="apply", timeout_s=90,
+        read_script = ";".join([*TO_ALL_BOOKS, "16000:CONFIRM", "21000:CONFIRM", "30000:QUIT"])
+        output = run_simulator(fs, input_script=read_script, choice="apply", timeout_s=90,
                                after_reboot_script="6000:QUIT")
         assert not DOWNLOAD_STARTED.search(output), "the copy in place downloaded again"
         assert f"is already at {book_path}, opening it" in output, "Confirm did not find the copy in place"
@@ -539,7 +548,7 @@ def scenario_catalog_download_series_folders() -> None:
             assert "/" not in standalone, f"a book with no series should not get a folder: {standalone!r}"
 
             for presses_before, path in (([], in_series), (["15000:DOWN"], standalone)):
-                script = ";".join([*TO_ALL_BOOKS, *presses_before, "16000:CONFIRM", "24000:QUIT"])
+                script = ";".join([*TO_ALL_BOOKS, *presses_before, *download_from_detail(16000), "30000:QUIT"])
                 output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
                                        after_reboot_script="12000:QUIT")
                 assert DOWNLOAD_STARTED.search(output), f"the download of {path!r} did not start"
@@ -560,7 +569,7 @@ def scenario_catalog_download_series_folders() -> None:
             # finds the book in its series folder through the book's details and opens it rather
             # than downloading a second copy with its own progress.
             fs.write_download_index([(-1, "/Books/Other.epub", 10)], version=2)
-            script = ";".join([*TO_ALL_BOOKS, "16000:CONFIRM", "24000:QUIT"])
+            script = ";".join([*TO_ALL_BOOKS, *download_from_detail(16000), "30000:QUIT"])
             output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
                                    after_reboot_script="6000:QUIT")
             assert not DOWNLOAD_STARTED.search(output), "the series book downloaded again without the index"
@@ -615,7 +624,7 @@ def scenario_catalog_download_device_series_patterns() -> None:
                     if f["format"].lower() == "epub")
 
     def download(fs, presses_before: list[str], path: str) -> None:
-        script = ";".join([*TO_ALL_BOOKS, *presses_before, "16000:CONFIRM", "24000:QUIT"])
+        script = ";".join([*TO_ALL_BOOKS, *presses_before, *download_from_detail(16000), "30000:QUIT"])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,
                                after_reboot_script="12000:QUIT")
         assert DOWNLOAD_STARTED.search(output), f"the download of {path!r} did not start"
@@ -686,7 +695,7 @@ def scenario_catalog_download_resumes() -> None:
     from where that left off and completes the book, leaving nothing staged behind."""
     manifest, _ = load_seed()
     sim = sim_device(manifest)
-    script = ";".join([*TO_ALL_BOOKS, "16000:CONFIRM", "24000:QUIT"])
+    script = ";".join([*TO_ALL_BOOKS, *download_from_detail(16000), "30000:QUIT"])
     staging = Path(".orbitink") / "xfer" / "http-download"
 
     def staged(fs: SimFs) -> dict[str, int]:
@@ -865,7 +874,7 @@ def scenario_catalog_deep_listing() -> None:
         # loads can be missed, so the assertions follow the book the log names.
         down = presses(16000, "DOWN", 72, step_ms=400)
         # 45 Previous presses walk back past the window's first row.
-        script = [*TO_ALL_BOOKS, *down, *presses(46000, "UP", 45, step_ms=400), "66000:CONFIRM", "80000:QUIT"]
+        script = [*TO_ALL_BOOKS, *down, *presses(46000, "UP", 45, step_ms=400), *download_from_detail(66000), "80000:QUIT"]
         output = run_simulator(fs, input_script=";".join(script), choice="apply", timeout_s=120)
 
         marker = DOWNLOAD_STARTED.search(output)
@@ -932,7 +941,7 @@ def scenario_catalog_sort_filter() -> None:
             "21000:UP", "21400:UP", "21800:UP", "22200:CONFIRM",
             f"24500:{LIST_FILTER}",                       # filter picker, on All
             "25000:DOWN", "25400:DOWN", "25800:CONFIRM",  # -> Reading
-            "29000:CONFIRM",                              # the first book -> download
+            *download_from_detail(29000),                 # the first book -> its details -> download
             "45000:QUIT",                                 # only reached if no restart dropped it
         ])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90,

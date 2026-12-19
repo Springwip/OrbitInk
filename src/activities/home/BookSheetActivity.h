@@ -19,13 +19,31 @@ class BookSheetActivity final : public Activity {
  public:
   // Where the detail was opened from: its tab in the navigation bar and, from the Library,
   // the book actions behind "More" (the Library runs them and refreshes its rows).
-  enum class Origin : uint8_t { Library, Home };
-  // MenuResult::action set when "More" asks the Library for the book's actions.
+  enum class Origin : uint8_t { Library, Home, Catalog };
+  // MenuResult::action set when "More" asks the Library for the book's actions, and when a
+  // BookOrbit book's detail asks the catalog to download it, then open it or not.
   static constexpr int kResultBookActions = 1;
+  static constexpr int kResultDownloadRead = 2;
+  static constexpr int kResultDownloadOnly = 3;
+
+  // A book only on the BookOrbit server (beta4.json `book-remote`), as the catalog read it.
+  struct RemoteBook {
+    int64_t id = 0;
+    std::string title;
+    std::string author;
+    std::string series;
+    std::string seriesIndex;
+    std::string summary;    // plain text (synopsis_text::plain)
+    std::string coverPath;  // a BMP at the card's cover size, or empty
+    float percent = -1.0f;  // this account's progress on the server, 0-100; -1 unknown
+  };
 
   BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, std::string path,
                     Origin origin = Origin::Home)
       : Activity("BookSheet", renderer, mappedInput), path(std::move(path)), origin(origin) {}
+  BookSheetActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, RemoteBook book);
+  // The card's cover size, for a caller preparing a remote book's cover.
+  static void coverSize(int& width, int& height);
 
   // True when the sheet can show this book; other formats open straight in the reader.
   static bool supports(const std::string& path);
@@ -42,10 +60,13 @@ class BookSheetActivity final : public Activity {
   // The blocks of the scroll flow after the card, each kept whole on one page.
   enum class Block : uint8_t { Synopsis, Stats, Next, Count };
   // A physical-button stop: a control, or a page without one.
-  enum class Stop : uint8_t { Primary, Series, FullSynopsis, NextDetail, NextRead, Page };
+  enum class Stop : uint8_t { Primary, DownloadOnly, Series, FullSynopsis, NextDetail, NextRead, Page };
 
   void load();
+  void measureSummary();
+  int cardBottom() const;
   void layout();
+  void finishWith(int action);
   void openReader();
   void openNext();
   void openFullSynopsis();
@@ -65,6 +86,7 @@ class BookSheetActivity final : public Activity {
 
   std::string path;
   Origin origin = Origin::Home;
+  bool remote = false;  // a BookOrbit book not on the card
   std::string title;
   std::string author;
   std::string summary;  // paragraphs separated by '\n'

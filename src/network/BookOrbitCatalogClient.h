@@ -100,6 +100,10 @@ struct BookOrbitBookDetail {
   std::string series;
   std::string seriesIndex;
   std::vector<BookOrbitCatalogFile> files;
+  // Asked for by a book's detail only (fetchBookDetail withSummary): the synopsis as plain
+  // text (synopsis_text::plain, bounded) and this account's progress, 0-100, -1 unknown.
+  std::string summary;
+  float progressPercent = -1.0f;
 };
 
 /** Result of a paged book listing request. */
@@ -221,8 +225,9 @@ class BookOrbitCatalogClient {
    */
   static bool fetchSectionEntries(const std::string& sectionId, int page, BookOrbitFacetPage& outPage);
 
-  /** Fetch full detail (including downloadable files) for one book. */
-  static bool fetchBookDetail(int64_t bookId, BookOrbitBookDetail& outDetail);
+  /** Fetch full detail (including downloadable files) for one book; withSummary also reads
+   *  its description and progress (a book's detail screen, not a download). */
+  static bool fetchBookDetail(int64_t bookId, BookOrbitBookDetail& outDetail, bool withSummary = false);
 
   /**
    * Fill the BookOrbit Home snapshot from the dashboard endpoint, the one BookOrbit's own
