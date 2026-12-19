@@ -410,7 +410,7 @@ def scenario_sync_reading_reset_then_read_elsewhere() -> None:
 
 
 def scenario_sync_after_read_again_starts_a_reread() -> None:
-    """"Read again" on a finished book (Joel 19/12): BookOrbit keeps each read of a book as its
+    """"Read again" on a finished book (maintainer 19/12): BookOrbit keeps each read of a book as its
     own reading attempt. Once the device sends the start of the book over the finished position,
     the server opens a new read beside the finished one instead of rewriting it, so the sessions
     read from then on belong to the second read."""

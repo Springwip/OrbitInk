@@ -116,9 +116,10 @@ Work in progress on `develop`.
 - The selected row in menus and lists (Settings, option lists, the reading menu, book details)
   is shown by a light grey band under its text instead of a black frame. A filled button keeps
   a white outline, and a cover in the BookOrbit catalogue keeps its frame.
-- **Book covers** (Home, other books, In progress, Library, book details, BookOrbit catalog,
-  agenda sleep screen) are drawn without the frame around them; a missing cover keeps its
-  outline.
+- **Book covers** (Home, other books, In progress, Library, book details, statistics,
+  BookOrbit catalog, agenda sleep screen) keep a thin frame that now follows the picture's own
+  edge: a cover narrower than its place no longer shows white bands inside its frame. A
+  missing cover keeps its outline.
 - **Small covers keep their shades**: soft gradients such as a face or a cloth cover no
   longer break up into scattered black and white dots (the dithering now passes on all of
   each pixel's error, as CrossInk does for its cover grid). Existing small covers are

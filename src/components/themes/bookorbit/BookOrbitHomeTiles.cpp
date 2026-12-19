@@ -17,6 +17,7 @@
 #include "BookOrbitHomeText.h"
 #include "RecentBooksStore.h"
 #include "components/CoverRegionCache.h"
+#include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/listIcons.h"
@@ -263,9 +264,11 @@ void BookOrbitHomeTiles::drawCoverFile(const char* path, const Rect& slot, const
       Bitmap bitmap(file);
       if (bitmap.parseHeaders() == BmpReaderError::Ok) {
         const Rect fitted = fittedBitmapRect(bitmap, slot);
-        renderer.fillRect(fitted.x, fitted.y, fitted.width, fitted.height, false);
-        // No frame around a cover (Joel 19/12): only the placeholder below keeps one.
+        const Rect drawn = drawnBitmapRect(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
+        renderer.fillRect(drawn.x, drawn.y, drawn.width, drawn.height, false);
         renderer.drawBitmap(bitmap, fitted.x, fitted.y, fitted.width, fitted.height);
+        // The frame sits on the picture's edge: no white band between them.
+        OrbitInkUi::drawCoverFrame(renderer, drawn, !onBlack);
         file.close();
         if (covers != nullptr) covers->store(key, fitted.x, fitted.y, fitted.width, fitted.height, fileKey);
         return;

@@ -51,7 +51,7 @@ TEST(ReadingReset, NoRecordLeavesTheUsualRules) {
   EXPECT_EQ(ReadingReset::decide(Pending{}, kReset + 60, false), Decision::NoReset);
 }
 
-// The case Joel hit: the server still holds the position from before the reset.
+// The case the maintainer hit: the server still holds the position from before the reset.
 TEST(ReadingReset, ServerPositionFromBeforeTheResetIsReplaced) {
   EXPECT_EQ(ReadingReset::decide(pendingAt(kReset), kReset - 3600, false), Decision::UploadLocal);
   EXPECT_EQ(ReadingReset::decide(pendingAt(kReset), kReset, false), Decision::UploadLocal);

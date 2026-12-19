@@ -29,6 +29,10 @@ struct Rect {
 
 // Where a bitmap lands centered in target, shrunk to fit and never enlarged.
 Rect fittedBitmapRect(const Bitmap& bitmap, const Rect& target);
+// The pixels GfxRenderer::drawBitmap(bitmap, x, y, maxWidth, maxHeight) covers: it only
+// scales down, keeps the aspect ratio and starts at (x, y). A cover's frame follows this
+// rectangle, so no white band shows between the picture and its frame.
+Rect drawnBitmapRect(const Bitmap& bitmap, int x, int y, int maxWidth, int maxHeight);
 
 struct TabInfo {
   const char* label;

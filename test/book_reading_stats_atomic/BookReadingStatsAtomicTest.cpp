@@ -408,7 +408,7 @@ TEST_F(BookReadingStatsAtomicTest, InvalidFractionTempFallsBackToValidBackup) {
   EXPECT_EQ(BookReadingStats::load(CACHE_PATH).totalReadingSeconds, 123U);
 }
 
-// "Read again" (Joel 19/12, as BookOrbit's reading attempts): the next read starts from zero
+// "Read again" (maintainer 19/12, as BookOrbit's reading attempts): the next read starts from zero
 // under a new counter id, keeps the reader's pace, and survives a save and a load.
 TEST_F(BookReadingStatsAtomicTest, NewReadStartsFromZeroAndKeepsThePace) {
   BookReadingStats stats;

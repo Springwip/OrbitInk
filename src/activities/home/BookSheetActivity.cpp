@@ -138,8 +138,11 @@ bool BookSheetActivity::drawCoverFile(const GfxRenderer& renderer, const std::st
   if (!file) return false;
   bool drawn = false;
   Bitmap bitmap(file);
-  if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0)
+  if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
     drawn = renderer.drawBitmap(bitmap, x, y, width, height);
+    // The frame sits on the picture's edge: no white band between them.
+    if (drawn) OrbitInkUi::drawCoverFrame(renderer, drawnBitmapRect(bitmap, x, y, width, height));
+  }
   file.close();
   return drawn;
 }
@@ -367,7 +370,7 @@ void BookSheetActivity::finishWith(const int action) {
 void BookSheetActivity::openReader() {
   // "Read again" on a finished book starts it from the beginning, as "Reset reading" does:
   // the saved position would reopen it where it ended, and the next BookOrbit sync would
-  // offer that position back (Joel, 19/12).
+  // offer that position back (maintainer, 19/12).
   if (completed && !BookActions::resetReading(path, title)) {
     LOG_ERR("SHEET", "Read again: the reading reset was incomplete for %s", path.c_str());
   }
@@ -622,7 +625,7 @@ void BookSheetActivity::loadSyncLine() {
 }
 
 void BookSheetActivity::drawCard() const {
-  // The cover without a frame (Joel 19/12); its title in a frame when there is no picture.
+  // The cover, framed on its own edge; its title in a frame when there is no picture.
   const Rect cover = refRect(kCoverX, kCoverY, kCoverW, kCoverH);
   if (!drawCoverFile(renderer, thumbPath, cover.x, cover.y, cover.width, cover.height)) {
     OrbitInkUi::drawCoverPlaceholderFrame(renderer, cover);

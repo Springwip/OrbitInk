@@ -18,7 +18,7 @@
 | Small icon visual size | 20 px | 25 px |
 | Every horizontal separator | 1 native px, solid black | 1 native px, solid black |
 | Outline/button frame, missing-cover placeholder | 1 native px, solid black | 1 native px, solid black |
-| Cover with artwork | no frame (Joel, 19/12/2026: covers drawn bare; `cover` role `border` = `none`) | same |
+| Cover with artwork | 1 native px, solid black, on the picture's own edge: never around the slot, so no white band shows inside the frame (maintainer, 19/12/2026) | same |
 | Active tab marker only | 40×3 px | 50×4 px (edge rounded) |
 | Focus band | light grey (one pixel in four), inset 2 px; on a filled control a 2 px white outline | same |
 | Button corner radius | 5 px | 6 px |

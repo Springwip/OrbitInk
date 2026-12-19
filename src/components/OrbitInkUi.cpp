@@ -346,9 +346,12 @@ BookRowRects bookRowRects(const GfxRenderer& renderer, const int top) {
   return out;
 }
 
-void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover) {
-  renderer.drawRect(cover.x, cover.y, cover.width, cover.height, kFrame, true);
+void drawCoverFrame(const GfxRenderer& renderer, const Rect& drawn, const bool black) {
+  if (drawn.width <= 0 || drawn.height <= 0) return;
+  renderer.drawRect(drawn.x, drawn.y, drawn.width, drawn.height, kFrame, black);
 }
+
+void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover) { drawCoverFrame(renderer, cover); }
 
 void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, const char* author, const int permille,
                  const char* percent, const freeink::Icon* action, const bool selectedAction) {
@@ -356,8 +359,8 @@ void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, 
   // (83, 404) 355 x 30 baseline 425, author (83, 433) baseline 450, track (83, 461) 271 x 6,
   // percentage right-aligned in (362, 452) 65 x 23 baseline 468, button (452, 406) 76 x 66,
   // rule at 480.
-  // The cover slot is the caller's: a cover is drawn bare (no frame, Joel 19/12), a
-  // missing one as drawCoverPlaceholderFrame().
+  // The cover slot is the caller's: its drawing frames the picture itself
+  // (drawCoverFrame()), a missing one as drawCoverPlaceholderFrame().
   const BookRowRects rects = bookRowRects(renderer, top);
   const int x = r3(83);
   const int textWidth = fromRight(renderer, 438) - x;

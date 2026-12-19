@@ -2471,7 +2471,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
       renderer.fillRect(back.x, back.y, back.width, back.height, false);
       renderer.drawRect(back.x, back.y, back.width, back.height, true);
     }
-    // A cover is drawn without a frame (Joel 19/12); a missing one keeps its outline.
+    // drawCoverThumb() frames the picture itself; a missing cover is outlined below.
     if (!drawCoverThumb(rowScratch, coverX, tile.y, coverWidth, coverHeight)) {
       // Missing cover: the title in capitals at the top, the book mark in the middle and
       // the author at the bottom of an outlined cover.
@@ -2731,7 +2731,8 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
     const int16_t x = static_cast<int16_t>(cell.x + (cell.width - coverWidth) / 2);
     const int16_t y = static_cast<int16_t>(cell.y + (cell.height - coverHeight) / 2);
     const bool available = readBook(row, rowScratch);
-    const bool drawn = available && drawCoverThumb(rowScratch, x, y, coverWidth, coverHeight);
+    // The legacy grid draws its own rounded frame around the slot.
+    const bool drawn = available && drawCoverThumb(rowScratch, x, y, coverWidth, coverHeight, false);
     if (!drawn) {
       renderer.fillRoundedRect(x, y, coverWidth, coverHeight, GRID_COVER_CORNER_RADIUS, Color::White);
       if (coverWidth >= 36 && coverHeight >= 36)
@@ -2771,7 +2772,7 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
 }
 
 bool LibraryActivity::drawCoverThumb(const RecentBook& book, const int x, const int y, const int width,
-                                     const int height) {
+                                     const int height, const bool frame) {
   const RecentBook* recent = recentBookForPath(book.path);
   std::string path;
   if (recent && !recent->coverBmpPath.empty()) {
@@ -2789,8 +2790,11 @@ bool LibraryActivity::drawCoverThumb(const RecentBook& book, const int x, const 
   HalFile file = Storage.open(path.c_str(), O_RDONLY);
   if (file) {
     Bitmap bitmap(file);
-    if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0)
+    if (bitmap.parseHeaders() == BmpReaderError::Ok && bitmap.getWidth() > 0 && bitmap.getHeight() > 0) {
       drawn = renderer.drawBitmap(bitmap, x, y, width, height);
+      // The frame sits on the picture's edge, before the region is kept for the next paint.
+      if (drawn && frame) OrbitInkUi::drawCoverFrame(renderer, drawnBitmapRect(bitmap, x, y, width, height));
+    }
     file.close();
   }
   if (drawn && gridCovers) gridCovers->store(key, x, y, width, height);

@@ -259,7 +259,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void queueRecentBadges(const freeink::ui::ListProps& props);
   void loadGridPercents();
   // Draws a book's generated cover thumbnail; false when there is none to draw.
-  bool drawCoverThumb(const RecentBook& book, int x, int y, int width, int height);
+  bool drawCoverThumb(const RecentBook& book, int x, int y, int width, int height, bool frame = true);
   int gridPageSize() const;
   // With Swap Library/Files the Library is a nested screen reached from the Menu: back
   // arrow, no navigation bar; the list reaches the bottom margin, the grid keeps the tab's tiles.

@@ -875,3 +875,17 @@ Rect fittedBitmapRect(const Bitmap& bitmap, const Rect& target) {
   const int drawnH = std::min(target.height, std::max(1, static_cast<int>(std::ceil(bitmap.getHeight() * scale))));
   return Rect{target.x + (target.width - drawnW) / 2, target.y + (target.height - drawnH) / 2, drawnW, drawnH};
 }
+
+Rect drawnBitmapRect(const Bitmap& bitmap, const int x, const int y, const int maxWidth, const int maxHeight) {
+  const int width = bitmap.getWidth();
+  const int height = bitmap.getHeight();
+  if (width <= 0 || height <= 0) return Rect{x, y, 0, 0};
+  // Same scale and rounding as drawBitmap() and drawBitmap1Bit().
+  float scale = 1.0f;
+  if (maxWidth > 0 && width > maxWidth) scale = static_cast<float>(maxWidth) / static_cast<float>(width);
+  if (maxHeight > 0 && height > maxHeight)
+    scale = std::min(scale, static_cast<float>(maxHeight) / static_cast<float>(height));
+  if (scale >= 1.0f) return Rect{x, y, width, height};
+  return Rect{x, y, static_cast<int>(std::floor((width - 1) * scale)) + 1,
+              static_cast<int>(std::floor((height - 1) * scale)) + 1};
+}
