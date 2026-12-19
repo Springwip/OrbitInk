@@ -455,7 +455,7 @@ void BookOrbitSyncActivity::performSync() {
   if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
     LOG_ERR("BookOrbit", "Fetch progress screen could not be rendered synchronously; aborting sync");
     SavedWifiConnect::disconnect();
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_COULD_NOT_START));
     return;
   }
 
@@ -737,7 +737,7 @@ void BookOrbitSyncActivity::performUpload() {
     LOG_ERR("BookOrbit", "Local position has no structural xpointer; not uploading it");
     syncSession.reset();
     SavedWifiConnect::disconnect();
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_LOCAL_POSITION_UNAVAILABLE));
     return;
   }
   {
@@ -749,7 +749,7 @@ void BookOrbitSyncActivity::performUpload() {
     LOG_ERR("BookOrbit", "Upload progress screen could not be rendered synchronously; aborting upload");
     syncSession.reset();
     SavedWifiConnect::disconnect();
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_COULD_NOT_START));
     return;
   }
 

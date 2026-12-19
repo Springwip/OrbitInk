@@ -93,6 +93,10 @@ Work in progress on `develop`.
   each pixel's error, as CrossInk does for its cover grid). Existing small covers are
   converted again the first time they are shown, and the old files are removed.
 
+- A failed sync now says why: the SD card could not be read, this book's saved position is
+  unreadable, the synced position is not in this edition of the EPUB, the server's reply
+  was unusable, or memory ran out, instead of only "Sync failed". Adapted from CrossInk
+  (MIT).
 - The EEGO A4 no longer writes an error about its missing motion sensor at every start.
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.

@@ -170,7 +170,7 @@ void KOReaderSyncActivity::saveProgressAndReturn(const CrossPointPosition& posit
       RenderLock lock(*this);
       state = SYNC_FAILED;
       progressFailed = true;
-      statusMessage = tr(STR_SAVE_PROGRESS_FAILED);
+      statusMessage = tr(STR_SYNC_SD_ERROR);
     }
     requestUpdate(true);
     return;
@@ -484,7 +484,7 @@ void KOReaderSyncActivity::performSync() {
       RenderLock lock(*this);
       state = SYNC_FAILED;
       progressFailed = true;
-      statusMessage = tr(STR_SYNC_FAILED_MSG);
+      statusMessage = tr(STR_SYNC_COULD_NOT_START);
     }
     requestUpdate(true);
     return;
@@ -583,9 +583,17 @@ void KOReaderSyncActivity::finishComparison(const KOReaderSyncClient::Error resu
       RenderLock lock(*this);
       state = SYNC_FAILED;
       progressFailed = true;
-      statusMessage = result != KOReaderSyncClient::OK && result != KOReaderSyncClient::NOT_FOUND
-                          ? KOReaderSyncClient::errorString(result)
-                          : tr(STR_SYNC_FAILED_MSG);
+      // Say which side failed (CrossInk f5468565): the server, this book's saved
+      // position, or a synced position the local EPUB does not contain.
+      if (result != KOReaderSyncClient::OK && result != KOReaderSyncClient::NOT_FOUND) {
+        statusMessage = KOReaderSyncClient::errorString(result);
+      } else if (localProgress.needsReoptimization) {
+        statusMessage = tr(STR_SYNC_REOPTIMIZE_REQUIRED);
+      } else if (!localProgress.valid) {
+        statusMessage = tr(STR_SYNC_LOCAL_POSITION_UNAVAILABLE);
+      } else {
+        statusMessage = tr(STR_SYNC_REMOTE_POSITION_UNAVAILABLE);
+      }
     }
     requestUpdate(true);
     return;
@@ -637,7 +645,7 @@ void KOReaderSyncActivity::performUpload() {
     RenderLock lock(*this);
     state = SYNC_FAILED;
     progressFailed = true;
-    statusMessage = tr(STR_SYNC_FAILED_MSG);
+    statusMessage = tr(STR_SYNC_LOCAL_POSITION_UNAVAILABLE);
     requestUpdate(true);
     return;
   }
@@ -657,7 +665,7 @@ void KOReaderSyncActivity::performUpload() {
       RenderLock lock(*this);
       state = SYNC_FAILED;
       progressFailed = true;
-      statusMessage = tr(STR_SYNC_FAILED_MSG);
+      statusMessage = tr(STR_SYNC_COULD_NOT_START);
     }
     requestUpdate(true);
     return;
@@ -875,7 +883,7 @@ void KOReaderSyncActivity::onEnter() {
       RenderLock lock(*this);
       state = SYNC_FAILED;
       progressFailed = true;
-      statusMessage = tr(STR_SYNC_FAILED_MSG);
+      statusMessage = tr(STR_SYNC_SD_ERROR);
       requestUpdate(true);
     }
     return;
@@ -939,7 +947,7 @@ void KOReaderSyncActivity::onEnter() {
         RenderLock lock(*this);
         state = SYNC_FAILED;
         progressFailed = true;
-        statusMessage = tr(STR_SYNC_FAILED_MSG);
+        statusMessage = tr(STR_SYNC_COULD_NOT_START);
       }
       requestUpdate(true);
       return;
@@ -953,7 +961,8 @@ void KOReaderSyncActivity::onEnter() {
         RenderLock lock(*this);
         state = SYNC_FAILED;
         progressFailed = true;
-        statusMessage = localProgress.needsReoptimization ? tr(STR_SYNC_REOPTIMIZE_REQUIRED) : tr(STR_SYNC_FAILED_MSG);
+        statusMessage = localProgress.needsReoptimization ? tr(STR_SYNC_REOPTIMIZE_REQUIRED)
+                                                          : tr(STR_SYNC_LOCAL_POSITION_UNAVAILABLE);
       }
       requestUpdate(true);
       return;

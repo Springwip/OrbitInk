@@ -222,7 +222,7 @@ void StatsUploadActivity::start() {
   WiFi.mode(WIFI_OFF);
   ownsWifi = true;
   if (!PreparedProgress::begin()) {
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_SD_ERROR));
     return;
   }
   preparationOwned = true;
@@ -231,7 +231,7 @@ void StatsUploadActivity::start() {
                            SyncState::findPreparedCovering(scopePath(), known);
   if (preparationPendingOnly) {
     if (!pending.begin()) {
-      fail(tr(STR_SYNC_FAILED_MSG));
+      fail(tr(STR_SYNC_SD_ERROR));
       return;
     }
   } else {
@@ -266,7 +266,7 @@ void StatsUploadActivity::prepareNext() {
     if (step == FolderBookIterator::Result::Book) ++preparedBookCount;
   }
   if (error) {
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_SD_ERROR));
     return;
   }
   if (done) {
@@ -282,7 +282,7 @@ void StatsUploadActivity::prepareNext() {
   if (preparationPendingOnly && (!FsHelpers::hasEpubExtension(book) || !hasUsableSavedPosition(book))) return;
   setCurrentBook(book);
   if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_COULD_NOT_START));
     return;
   }
   {
@@ -317,7 +317,7 @@ void StatsUploadActivity::startTransfer() {
     phase = Phase::CatchUp;
     folderBooks = makeUniqueNoThrow<FolderBookIterator>("/");
     if (!folderBooks) {
-      fail(tr(STR_SYNC_FAILED_MSG));
+      fail(tr(STR_KOREADER_SYNC_LOW_MEMORY));
       return;
     }
   } else if (scope == Scope::Folder || scope == Scope::Library) {
@@ -522,7 +522,7 @@ void StatsUploadActivity::planIncremental() {
         syncScope.walkId = syncState.newStampId();
         syncScope.cursor = page.cursor;
         if (!syncState.save() || !SyncState::putScope(syncScope)) {
-          fail(tr(STR_SYNC_FAILED_MSG));
+          fail(tr(STR_SYNC_SD_ERROR));
           return;
         }
       }
@@ -581,7 +581,7 @@ void StatsUploadActivity::advanceFlow() {
     flow = Flow::Push;
     phase = Phase::Pending;
     progressTotal = countPendingInScope();
-    if (!pending.begin()) fail(tr(STR_SYNC_FAILED_MSG));
+    if (!pending.begin()) fail(tr(STR_SYNC_SD_ERROR));
   } else if (flow < Flow::PushClippings && KOREADER_STORE.getSyncClippings()) {
     // Pending clippings need their own TLS connections and may load a full
     // book index. Finish the other uploads before releasing their buffers.
@@ -591,7 +591,7 @@ void StatsUploadActivity::advanceFlow() {
     phase = Phase::Pending;
     progressTotal = countPendingInScope();
     LOG_INF("StatsSync", "Pending clippings: free=%u maxAlloc=%u", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    if (!pending.begin()) fail(tr(STR_SYNC_FAILED_MSG));
+    if (!pending.begin()) fail(tr(STR_SYNC_SD_ERROR));
   } else {
     flushBookStats();
     flow = Flow::Done;
@@ -762,7 +762,7 @@ void StatsUploadActivity::loadPage() {
     // lose changes or loop forever.
     LOG_ERR("StatsSync", "Unusable change feed page (overflow=%d, cursor %lu -> %lu)", pageOverflow ? 1 : 0,
             static_cast<unsigned long>(syncScope.cursor), static_cast<unsigned long>(page.cursor));
-    fail(tr(STR_SYNC_FAILED_MSG));
+    fail(tr(STR_SYNC_SERVER_REPLY_UNUSABLE));
     return;
   }
   anyPageLoaded = true;
@@ -806,7 +806,7 @@ bool StatsUploadActivity::keepRemote(const KOReaderProgressChange& change) {
     ++pulledParked;
     return true;
   }
-  fail(tr(STR_SYNC_FAILED_MSG));
+  fail(tr(STR_SYNC_SD_ERROR));
   return false;
 }
 
@@ -977,7 +977,7 @@ void StatsUploadActivity::pushStep() {
     case SyncPending::Cursor::Step::Error:
       flushBookStats();
       flushProgressBatch();
-      fail(tr(STR_SYNC_FAILED_MSG));
+      fail(tr(STR_SYNC_SD_ERROR));
       return;
     case SyncPending::Cursor::Step::Done:
       pending.end();
@@ -1430,7 +1430,7 @@ void StatsUploadActivity::syncEpub(std::string&& bookPath, const KOReaderProgres
     // Refresh the panel only for books that will reach the network, not for
     // every unread EPUB in a large Library.
     if (requestUpdateAndWait() != RequestUpdateResult::Rendered) {
-      fail(tr(STR_SYNC_FAILED_MSG));
+      fail(tr(STR_SYNC_COULD_NOT_START));
       return;
     }
   }
