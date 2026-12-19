@@ -249,7 +249,8 @@ int jpegDrawCallback(JPEGDRAW* pDraw) {
   DirectCacheWriter cw;
   int cacheOriginY = 0;
   if (caching) {
-    if (!ctx->cache.advanceTo(dstYStart)) {
+    // Reject a partial cache if a decoder ever exceeds the planned block height.
+    if (dstYEnd - dstYStart > ctx->cache.maxBlockRows || !ctx->cache.advanceTo(dstYStart)) {
       caching = false;
       ctx->caching = false;
     } else {
@@ -516,12 +517,13 @@ bool JpegToFramebufferConverter::decodeToFramebuffer(const std::string& imagePat
   jpeg->setPixelType(EIGHT_BIT_GRAYSCALE);
   jpeg->setUserPointer(&ctx);
 
-  // Start streaming the pixel cache to disk. The band only needs to hold the
-  // tallest single decode block: a JPEGDEC MCU cell is at most 16 scaled-source
-  // rows tall, which our fine scale maps to this many output rows.
+  // JPEGDEC scales the MCU height before issuing draw callbacks. In eighth
+  // scale (including progressive DC), at most two source rows arrive at once.
   ctx.caching = !config.cachePath.empty();
   if (ctx.caching) {
-    const int maxBlockDstRows = (int)(((int64_t)16 * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
+    const int maxBlockRows = 16 / jpegScaleDenom;
+    // Keep slack for rounding and the final block ending at the exact destination height.
+    const int maxBlockDstRows = static_cast<int>((int64_t{maxBlockRows} * ctx.fineScaleFPY) >> FP_SHIFT) + 2;
     if (!ctx.cache.begin(config.cachePath, destWidth, destHeight, config.x, config.y, maxBlockDstRows)) {
       LOG_ERR("JPG", "Failed to start cache stream, continuing without caching");
       ctx.caching = false;

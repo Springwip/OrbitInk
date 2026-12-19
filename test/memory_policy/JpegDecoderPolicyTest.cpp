@@ -91,3 +91,21 @@ TEST_F(JpegDecoderPolicyTest, SuccessfulDecodeUsesPsramAndClosesTakenFileExactly
   EXPECT_EQ(jpegdec_test::closeCalls, 1);
   EXPECT_EQ(Storage.openHandles("image.jpg"), 0);
 }
+
+TEST_F(JpegDecoderPolicyTest, ProgressiveCacheFitsAfterDecoderScalesTheMcuHeight) {
+  jpegdec_test::jpegType = JPEG_MODE_PROGRESSIVE;
+  GfxRenderer renderer;
+  RenderConfig config{};
+  config.maxWidth = 640;
+  config.maxHeight = 480;
+  config.useExactDimensions = true;
+  config.cachePath = "image.pxc";
+  JpegToFramebufferConverter converter;
+
+  // The stub emits no pixels. Check cache admission and finalization: at 16x
+  // fine scale a 2-row MCU fits the band budget, a 16-row MCU would not.
+  ASSERT_TRUE(converter.decodeToFramebuffer("image.jpg", renderer, config));
+  ASSERT_TRUE(Storage.exists("image.pxc"));
+  EXPECT_EQ(Storage.bytes("image.pxc").size(), 4u + 160u * 480u);
+  EXPECT_EQ(Storage.openHandles("image.pxc"), 0);
+}
