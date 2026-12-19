@@ -111,7 +111,9 @@ Work in progress on `develop`.
 
 - Reading sessions waiting for BookOrbit are no longer lost when the card fails a read: a
   queue the card cannot read is kept for the next sync instead of being deleted, and an
-  upload stops before clearing the queue if any batch comes back incomplete.
+  upload stops before clearing the queue if any batch comes back incomplete. Trimming a full
+  queue no longer risks it on a power cut: the previous queue is kept until the new one is
+  written.
 - A progress reset made on BookOrbit Web is no longer overwritten by the automatic sync of a
   reader still in the first chapter: the reader moves to the start when it is there, and asks
   otherwise.

@@ -3,6 +3,7 @@
 #include <HalClock.h>
 #include <HalStorage.h>
 #include <Logging.h>
+#include <OwnedFileSwap.h>
 #include <WallClock.h>
 
 #include <algorithm>
@@ -71,22 +72,34 @@ Header readHeader(FsFile& file) {
 
 size_t recordCount(FsFile& file) { return (file.fileSize() - sizeof(QUEUE_MAGIC)) / sizeof(BookOrbitStatEvent); }
 
-// Writes header + records to a freshly truncated queue file.
-bool rewriteQueue(const char* path, const std::vector<BookOrbitStatEvent>& events, size_t firstIndex) {
+// A trim cut short by a power loss leaves the previous queue in its .bak: put it back before
+// the queue is read or written again.
+bool recoverQueue(const std::string& path) {
+  if (OwnedFileSwap::recover(path)) return true;
+  LOG_ERR("BOQ", "Cannot restore the stats queue left by an interrupted trim: %s", path.c_str());
+  return false;
+}
+
+// Writes header + records to <path>.tmp, then swaps it in: the previous queue stays whole
+// (as <path>.bak during the swap) until the new one is, so a power cut while trimming the
+// queue at its cap never costs the events it was keeping.
+bool rewriteQueue(const std::string& path, const std::vector<BookOrbitStatEvent>& events, size_t firstIndex) {
+  const std::string stage = path + ".tmp";
   FsFile file;
-  if (!Storage.openFileForWrite("BOQ", path, file)) {
-    LOG_ERR("BOQ", "Failed to open stats queue for rewrite: %s", path);
+  if (!Storage.openFileForWrite("BOQ", stage.c_str(), file)) {
+    LOG_ERR("BOQ", "Failed to open stats queue for rewrite: %s", stage.c_str());
     return false;
   }
   bool ok = file.write(QUEUE_MAGIC, sizeof(QUEUE_MAGIC)) == sizeof(QUEUE_MAGIC);
   for (size_t i = firstIndex; ok && i < events.size(); i++) {
     ok = file.write(&events[i], sizeof(BookOrbitStatEvent)) == sizeof(BookOrbitStatEvent);
   }
-  file.close();
-  if (!ok) {
-    LOG_ERR("BOQ", "Failed to rewrite stats queue");
-  }
-  return ok;
+  ok = file.sync() && ok;
+  ok = file.close() && ok;
+  if (ok && OwnedFileSwap::publish(path, stage)) return true;
+  LOG_ERR("BOQ", "Failed to rewrite stats queue; keeping the previous one: %s", path.c_str());
+  Storage.remove(stage.c_str());
+  return false;
 }
 }  // namespace
 
@@ -99,6 +112,7 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     return false;
   }
   const std::string path = queuePath(bookCachePath);
+  if (!recoverQueue(path)) return false;
 
   // Never append onto a queue with an old/foreign header: readAll() would discard
   // the whole file — including the records we are about to add. Recreate it instead.
@@ -134,7 +148,7 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     merged.insert(merged.end(), events.begin(), events.end());
     const size_t firstKept = merged.size() > MAX_QUEUED_EVENTS ? merged.size() - MAX_QUEUED_EVENTS : 0;
     LOG_INF("BOQ", "Stats queue over cap; dropping %u oldest events", (unsigned)firstKept);
-    return rewriteQueue(path.c_str(), merged, firstKept);
+    return rewriteQueue(path, merged, firstKept);
   }
 
   FsFile file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
@@ -166,6 +180,7 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
 bool BookOrbitStatsQueue::readAll(const std::string& bookCachePath, std::vector<BookOrbitStatEvent>& outEvents) {
   outEvents.clear();
   const std::string path = queuePath(bookCachePath);
+  if (!recoverQueue(path)) return false;
   if (!Storage.exists(path.c_str())) {
     return true;
   }
@@ -212,6 +227,7 @@ bool BookOrbitStatsQueue::readRange(const std::string& bookCachePath, const size
     return true;
   }
   const std::string path = queuePath(bookCachePath);
+  if (!recoverQueue(path)) return false;
   if (!Storage.exists(path.c_str())) {
     return true;
   }
@@ -266,6 +282,7 @@ bool BookOrbitStatsQueue::readRange(const std::string& bookCachePath, const size
 
 size_t BookOrbitStatsQueue::queuedCount(const std::string& bookCachePath) {
   const std::string path = queuePath(bookCachePath);
+  if (!recoverQueue(path)) return 0;
   if (!Storage.exists(path.c_str())) return 0;
   FsFile file;
   if (!Storage.openFileForRead("BOQ", path.c_str(), file)) return 0;
@@ -276,6 +293,7 @@ size_t BookOrbitStatsQueue::queuedCount(const std::string& bookCachePath) {
 
 void BookOrbitStatsQueue::clear(const std::string& bookCachePath) {
   const std::string path = queuePath(bookCachePath);
+  recoverQueue(path);  // a leftover .bak would otherwise come back as the queue
   if (Storage.exists(path.c_str())) {
     Storage.remove(path.c_str());
   }

@@ -136,6 +136,46 @@ TEST_F(StatsQueue, AnUnreadableQueueIsNotTrimmedAwayAtTheCap) {
   EXPECT_EQ(bytesOf(kQueue), before);
 }
 
+// At the cap the queue is rewritten without its oldest events. A power cut during that
+// rewrite, at any point, leaves the previous queue whole: never a cut or empty file.
+TEST_F(StatsQueue, ATrimAtTheCapIsAtomic) {
+  constexpr size_t kCap = BookOrbitStatsQueue::MAX_QUEUED_EVENTS;
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(kCap)));
+  const auto full = bytesOf(kQueue);
+
+  for (const long budget : {0L, 3L, 4L, 1000L, static_cast<long>(full.size()) - 1}) {
+    SCOPED_TRACE(budget);
+    Storage.files[kQueue] = std::make_shared<std::vector<uint8_t>>(full);
+    cardFaults.writeBudget = budget;
+    EXPECT_FALSE(BookOrbitStatsQueue::appendBatch(kDir, events(5, 1'800'000'000)));
+    cardFaults = {};
+    EXPECT_EQ(bytesOf(kQueue), full);
+    EXPECT_FALSE(Storage.exists((kQueue + ".tmp").c_str()));
+  }
+
+  // Cut after the old queue was moved aside, before the new one was moved in.
+  Storage.files.erase(kQueue + ".tmp");
+  Storage.files[kQueue] = std::make_shared<std::vector<uint8_t>>(full);
+  cardFaults.failRenameFrom = kQueue + ".tmp";
+  EXPECT_FALSE(BookOrbitStatsQueue::appendBatch(kDir, events(5, 1'800'000'000)));
+  cardFaults = {};
+  EXPECT_EQ(bytesOf(kQueue), full);
+
+  // A power cut that left only the .bak: the next read restores it.
+  ASSERT_TRUE(Storage.rename(kQueue.c_str(), (kQueue + ".bak").c_str()));
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), kCap);
+  EXPECT_EQ(bytesOf(kQueue), full);
+
+  // Uncut: the oldest five go, the new five come last.
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(5, 1'800'000'000)));
+  std::vector<BookOrbitStatEvent> all;
+  ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+  ASSERT_EQ(all.size(), kCap);
+  EXPECT_EQ(all.front().page, 5);
+  EXPECT_EQ(all.back().startTime, 1'800'000'000u + 4 * 60);
+  EXPECT_FALSE(Storage.exists((kQueue + ".bak").c_str()));
+}
+
 namespace {
 
 class SyncMarker : public ::testing::Test {
