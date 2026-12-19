@@ -1,10 +1,17 @@
 #include <GfxRenderer.h>
+#include <esp_heap_caps.h>
 #include <gtest/gtest.h>
 
 #include "CrossPointSettings.h"
 #include "src/components/CoverRegionCache.h"
 
-TEST(CoverRegionCacheTest, PreservesAdjacentPixelsAndRestoresAllEdgeAlignments) {
+// Other suites in this binary leave the simulated PSRAM empty; the cache needs it.
+class CoverRegionCacheTest : public testing::Test {
+ protected:
+  void SetUp() override { fakeheap::reset(true); }
+};
+
+TEST_F(CoverRegionCacheTest, PreservesAdjacentPixelsAndRestoresAllEdgeAlignments) {
   HalDisplay panel(128, 96);
   GfxRenderer renderer(panel);
   renderer.begin();
@@ -31,7 +38,7 @@ TEST(CoverRegionCacheTest, PreservesAdjacentPixelsAndRestoresAllEdgeAlignments) 
   }
 }
 
-TEST(CoverRegionCacheTest, CompactionAndViewChanges) {
+TEST_F(CoverRegionCacheTest, CompactionAndViewChanges) {
   HalDisplay panel(800, 480);
   GfxRenderer renderer(panel);
   renderer.begin();
@@ -53,7 +60,7 @@ TEST(CoverRegionCacheTest, CompactionAndViewChanges) {
   SETTINGS.screenInverted = false;
 }
 
-TEST(CoverRegionCacheTest, SinglePoolReleasedAndClippedDrawsNeverCached) {
+TEST_F(CoverRegionCacheTest, SinglePoolReleasedAndClippedDrawsNeverCached) {
   HalDisplay panel(800, 480);
   GfxRenderer renderer(panel);
   renderer.begin();
