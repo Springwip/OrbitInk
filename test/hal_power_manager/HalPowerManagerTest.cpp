@@ -182,3 +182,19 @@ TEST_F(HalPowerManagerTest, AnAdcReadingIsAlwaysKnown) {
   EXPECT_TRUE(manager.batteryPercentageKnown());
   EXPECT_EQ(manager.getBatteryPercentage(), 0);
 }
+
+TEST_F(HalPowerManagerTest, FullSpeedRequestsSkipRadioQueriesAndActivationRestoresClock) {
+  WiFi.modeReads = 0;
+  for (int i = 0; i < 100; ++i) powerManager.setPowerSaving(false);
+  {
+    HalPowerManager::Lock lock;
+    powerManager.setPowerSaving(true);
+  }
+  EXPECT_EQ(WiFi.modeReads, 0u);
+  powerManager.setPowerSaving(true);
+  EXPECT_EQ(power_test::frequency, HalPowerManager::LOW_POWER_FREQ);
+  WiFi.value = WIFI_MODE_AP;
+  powerManager.setPowerSaving(true);
+  EXPECT_EQ(power_test::frequency, 160);
+  EXPECT_EQ(WiFi.modeReads, 2u);
+}

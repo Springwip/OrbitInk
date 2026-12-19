@@ -57,7 +57,7 @@ class FontDownloadActivity : public Activity {
            // during downloading.
            state_ == COMPLETE || state_ == ERROR;
   }
-  bool skipLoopDelay() override { return true; }
+  bool skipLoopDelay() override { return state_ == LOADING_MANIFEST || state_ == DOWNLOADING; }
 
  private:
   enum State {
