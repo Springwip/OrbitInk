@@ -125,7 +125,8 @@ function slotSelect(page, slot) {
   const option = (key, label) => el('option', { value: key, selected: key === value }, label);
   select.append(
     group('Widgets', data.widgets.map(w => option('w' + w.id, w.name))),
-    group('Shelves', data.shelfKinds.slice(0, 3).map((name, kind) => option('k' + kind, name))),
+    group('Shelves', [0, 1, 2, 5].filter(kind => data.shelfKinds[kind])
+      .map(kind => option('k' + kind, data.shelfKinds[kind]))),
     ...[3, 4].map(kind => group(data.shelfKinds[kind], data.options
       .map((o, index) => o.k === kind ? option('o' + index, o.n || o.i) : null).filter(Boolean))));
   // A shelf the lists no longer name keeps its place until changed.

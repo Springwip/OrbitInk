@@ -402,7 +402,8 @@ void sendPages(WebServer& server, const bool canPreview, const bool canRefresh) 
                  I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::RECENTLY_ADDED)),
                  I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::WANT_TO_READ)),
                  I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::COLLECTION)),
-                 I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::SMART_SCOPE))});
+                 I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::SMART_SCOPE)),
+                 I18N.get(BookOrbitHomeText::shelfKindName(BookOrbitHomeShelfKind::UP_NEXT_IN_SERIES))});
   json.append(",");
   appendOptions(json);
   appendStrings(json, "templates", {tr(STR_HOME), tr(STR_LIBRARY), tr(STR_HOME_STATS), tr(STR_HOME_EMPTY_PAGE)});

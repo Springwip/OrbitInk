@@ -39,6 +39,8 @@ const freeink::Icon& shelfIcon(const BookOrbitHomeShelfKind kind) {
       return HOME_ICON(collection);
     case BookOrbitHomeShelfKind::SMART_SCOPE:
       return HOME_ICON(scope);
+    case BookOrbitHomeShelfKind::UP_NEXT_IN_SERIES:
+      return HOME_ICON(series);
   }
   return HOME_ICON(shuffle);
 }

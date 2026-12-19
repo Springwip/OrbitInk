@@ -1784,8 +1784,9 @@ then renames it into place, so a failed refresh keeps the previous list.
 
 `bookorbit.json` keeps the Library page's own top and bottom shelves, the ones it lists
 until it is customised, as two strings, `homeShelfTop` and `homeShelfBottom`, each
-`kind:id:name`: `kind` is 0 Discover, 1 Recently Added, 2 Want to Read, 3 collection or 4
-SmartScope, and only a collection or SmartScope has an id and a name
+`kind:id:name`: `kind` is 0 Discover, 1 Recently Added, 2 Want to Read, 3 collection, 4
+SmartScope or 5 Next in series (appended in 2.1.0-beta.4: an older firmware reads it as invalid
+and falls back to its default shelves), and only a collection or SmartScope has an id and a name
 (`3:12:Science fiction`, `2::`). The name runs to the end of the string, so it may hold
 colons. A missing or unreadable value falls back to Discover over Recently Added. The
 settings chose them before each slot had its own source; no screen changes them now.

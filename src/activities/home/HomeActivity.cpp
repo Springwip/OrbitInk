@@ -809,6 +809,7 @@ constexpr PickerRow kPickerRows[] = {
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::DISCOVER},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::RECENTLY_ADDED},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::WANT_TO_READ},
+    {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::UP_NEXT_IN_SERIES},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::COLLECTION},
     {BookOrbitHomePages::Widget::Shelf, BookOrbitHomeShelfKind::SMART_SCOPE},
     {BookOrbitHomePages::Widget::Catalog, {}},

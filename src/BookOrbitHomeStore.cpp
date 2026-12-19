@@ -406,7 +406,9 @@ void copyText(char (&out)[N], const char* text) {
 // changed, where the catalog lists them by title.
 BookOrbitBookQuery shelfQuery(const BookOrbitHomeShelfSource& source) {
   BookOrbitBookQuery query = BookOrbitCatalogClient::sectionBookQuery(
-      source.kind == BookOrbitHomeShelfKind::WANT_TO_READ ? BookOrbitCatalogClient::WANT_TO_READ_SHELF : "recent");
+      source.kind == BookOrbitHomeShelfKind::WANT_TO_READ        ? BookOrbitCatalogClient::WANT_TO_READ_SHELF
+      : source.kind == BookOrbitHomeShelfKind::UP_NEXT_IN_SERIES ? BookOrbitCatalogClient::UP_NEXT_SHELF
+                                                                 : "recent");
   if (source.kind == BookOrbitHomeShelfKind::COLLECTION) query.collectionId = source.id;
   if (source.kind == BookOrbitHomeShelfKind::SMART_SCOPE) query.smartScopeId = source.id;
   return query;

@@ -179,6 +179,8 @@ class BookOrbitCatalogClient {
   // The dashboard shelf of books marked "want to read", which BookOrbit's KOReader plugin
   // shows; the catalog lists it as a root section of the same id.
   static constexpr char WANT_TO_READ_SHELF[] = "want-to-read";
+  // The dashboard's next unread book of each series being read (one per series).
+  static constexpr char UP_NEXT_SHELF[] = "up-next-in-series";
 
   // True when the last failed fetch reached a server but got a non-catalog reply
   // (HTML page, invalid JSON...) — typically a BookOrbit version without the

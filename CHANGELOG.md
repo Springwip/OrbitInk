@@ -22,6 +22,8 @@ Work in progress on `develop`.
   now reach BookOrbit without opening that book. A position is sent only when BookOrbit still
   holds what this reader left there, then read back; a book read elsewhere in the meantime is
   left to its own sync. Each pass is bounded (64 books' sessions, 8 positions).
+- **Next in series**: a shelf of the BookOrbit Home and a row of the catalog that list the next
+  unread book of each series being read, as BookOrbit's own dashboard does.
 - **Finished, abandoned and rating, shared with BookOrbit** (sleep sync, and Sync on the
   BookOrbit page): a book marked read in BookOrbit is now marked finished on the reader, and a
   book finished, abandoned or read again here is marked so in BookOrbit. Books can be marked

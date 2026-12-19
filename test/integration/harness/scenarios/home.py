@@ -10,7 +10,8 @@ import urllib.error
 import urllib.request
 
 from formats import listings_by_key
-from server import (load_seed, mark_want_to_read, server_with_failing_progress, sim_device,
+from kosync import request_json
+from server import (FRESH_BOOK, admin_book, load_seed, mark_want_to_read, server_with_failing_progress, sim_device,
                     want_to_read_epubs)
 from sim import (BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, PANEL, SimFs,
                  file_transfer_portal, run_simulator, sd_card, sleep_sync)
@@ -24,7 +25,8 @@ HOME_BOOK = struct.Struct("<iIBB46s32s")
 HOME_SHELF_SOURCE = struct.Struct("<B20s46s")
 HOME_SHELF_HEAD = struct.Struct("<B20s46sB")
 HOME_SHELF_SIZE = HOME_SHELF_HEAD.size + 4 * HOME_BOOK.size
-HOME_SHELF_KIND = {"discover": 0, "recently_added": 1, "want_to_read": 2, "collection": 3, "smart_scope": 4}
+HOME_SHELF_KIND = {"discover": 0, "recently_added": 1, "want_to_read": 2, "collection": 3, "smart_scope": 4,
+                   "up_next_in_series": 5}
 # /.orbitink/bookorbit_home_pages.bin (BookOrbitHomePagesStore.h): the page count, then
 # five pages of template, flags, layout, a widget then a shelf per slot and a name; the
 # customised pages' six shelves; five custom layouts of a tile count, sixteen tiles and a
@@ -708,3 +710,34 @@ def scenario_sleep_sync_failure_keeps_home() -> None:
         assert "Restarting into the BookOrbit sleep sync" in output, "sleep did not hand over to the sleep sync"
         assert "Sleep sync over (state=%d)" % BOOKORBIT_SYNC_FAILED in output, "the sleep sync did not fail"
         assert home_snapshot_header(fs) is None, "a failed sleep sync wrote a Home snapshot"
+
+
+def scenario_home_up_next_in_series_shelf() -> None:
+    """A Home shelf set to "Next in series" lists what BookOrbit's dashboard serves there: the
+    next volume of a series whose previous one is read."""
+    manifest, books = load_seed()
+    server = sim_device(manifest)
+    first, second = books[FRESH_BOOK["series_first_volume"]], books[FRESH_BOOK["series_second_volume"]]
+    admin, first_id = admin_book(manifest, first)
+    _, second_id = admin_book(manifest, second)
+    try:
+        for book_id, index in ((first_id, "1"), (second_id, "2")):
+            request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
+                         {"seriesName": "Orbit Next Test", "seriesIndex": index}, ok=(200,))
+        server.set_read_status(first_id, "read")
+        section = request_json("GET", server.api("/plugin/catalog/dashboard/sections/up-next-in-series"),
+                               server._headers(), ok=(200,))["section"]["books"]
+        assert second_id in [b["id"] for b in section], f"the server does not offer volume 2 next: {section}"
+
+        with sd_card(manifest) as fs:
+            fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['recently_added']}::",
+                                homeShelfBottom=f"{HOME_SHELF_KIND['up_next_in_series']}::")
+            run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=20)
+            _, bottom = home_snapshot_shelves(fs)
+            assert bottom["kind"] == HOME_SHELF_KIND["up_next_in_series"], f"the shelf is not Next in series: {bottom}"
+            assert second_id in bottom["ids"], f"the shelf does not list volume 2: {bottom}"
+    finally:
+        server.set_read_status(first_id, "unread")
+        for book_id in (first_id, second_id):
+            request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
+                         {"seriesName": None, "seriesIndex": None}, ok=(200,))

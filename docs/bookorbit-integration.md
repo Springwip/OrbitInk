@@ -25,7 +25,7 @@ Left and Right turn pages, Up and Down move between tiles; on touch devices, swi
 **Menu → Customize** changes the page on screen:
 
 - **Edit this page** — pick one of eleven layouts, or one of your own, and the widget of each slot. All twenty widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
-- **Shelves** — a shelf lists Discover, Recently added, Want to Read, or one of your collections or SmartScopes.
+- **Shelves** — a shelf lists Discover, Recently added, Want to Read, Next in series, or one of your collections or SmartScopes.
 - **Pages** — add, name, move and delete pages, up to five.
 - **Layouts** — draw up to five of your own, tile by tile on the 4 × 6 grid.
 - **Restore the default pages** — brings the original three back.
@@ -275,6 +275,7 @@ The root list contains:
 | **Authors** / **Series**                      | Paged lists with a book count per entry; pick one to see its books (series are listed in series order)                                              |
 | **Collections**                               | Your server's collections, with a book count per entry; pick one to see its books                                                                   |
 | **Want to Read**                              | The books you most recently marked as want to read, when your server offers that shelf                                                             |
+| **Next in series**                            | The next unread book of each series you are reading, when your server offers that shelf                                                            |
 | **Search**                                    | Free-text search of your library                                                                                                                    |
 | **On device**                                 | Everything downloaded from the catalog, wherever it was filed, plus every EPUB in the download folder, the SD card root and `/Read` — works offline |
 | **In progress**                               | Recent books you haven't finished yet — works offline                                                                                               |

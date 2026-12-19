@@ -6,14 +6,15 @@
 // What a shelf of the BookOrbit Home's Library page lists. Saved as a number in
 // bookorbit.json and on the SD card, so values are only ever appended.
 enum class BookOrbitHomeShelfKind : uint8_t {
-  DISCOVER = 0,        // the dashboard's random draw
-  RECENTLY_ADDED = 1,  // the catalog's newest books
-  WANT_TO_READ = 2,    // the dashboard's want-to-read shelf
-  COLLECTION = 3,      // one collection, by id
-  SMART_SCOPE = 4,     // one SmartScope, by id
+  DISCOVER = 0,           // the dashboard's random draw
+  RECENTLY_ADDED = 1,     // the catalog's newest books
+  WANT_TO_READ = 2,       // the dashboard's want-to-read shelf
+  COLLECTION = 3,         // one collection, by id
+  SMART_SCOPE = 4,        // one SmartScope, by id
+  UP_NEXT_IN_SERIES = 5,  // the dashboard's next unread book of each series being read
 };
 
-constexpr int BOOKORBIT_HOME_SHELF_KIND_COUNT = 5;
+constexpr int BOOKORBIT_HOME_SHELF_KIND_COUNT = 6;
 
 // Collections and SmartScopes are the server's own lists, picked by id.
 constexpr bool isNamedHomeShelfKind(const BookOrbitHomeShelfKind kind) {

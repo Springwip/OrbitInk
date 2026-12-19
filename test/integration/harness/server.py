@@ -54,6 +54,8 @@ FRESH_BOOK = {
     "library_sync_page_book": 55,
     "states_read_book": 56,
     "states_pushed_book": 57,
+    "series_first_volume": 58,
+    "series_second_volume": 59,
 }
 
 

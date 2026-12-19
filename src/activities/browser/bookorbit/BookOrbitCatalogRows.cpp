@@ -133,6 +133,14 @@ void appendRoot(std::vector<Entry>& rows, const std::vector<BookOrbitCatalogSect
     setRootCount(wantToRead, counts.wantToRead);
     wantToRead.sectionId = BookOrbitCatalogClient::WANT_TO_READ_SHELF;
     rows.push_back(std::move(wantToRead));
+    // The next book of each series being read: the dashboard serves it beside Want to Read,
+    // with no count (the server does not size this shelf).
+    Entry upNext;
+    upNext.type = Entry::Type::SECTION;
+    upNext.title = tr(STR_BOOKORBIT_UP_NEXT_IN_SERIES);
+    setRootCount(upNext, -1);
+    upNext.sectionId = BookOrbitCatalogClient::UP_NEXT_SHELF;
+    rows.push_back(std::move(upNext));
   }
   // Browse: the facet sections the server lists, authors and series first.
   for (const char* id : FACET_ORDER) {

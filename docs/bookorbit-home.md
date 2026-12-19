@@ -96,10 +96,12 @@ as it was. **Customize > Reset this page** brings back the page's original tiles
 
 ### Choosing a shelf
 
-The widget list has five kinds of shelf:
+The widget list has six kinds of shelf:
 
 - **Discover**, **Recently added** and **Want to Read** list those shelves of your
   BookOrbit library.
+- **Next in series** lists the next unread book of each series you are reading, as
+  BookOrbit's own dashboard does: the volume after the last one you finished.
 - **Collection** and **SmartScope** open the list of your collections or SmartScopes, as
   **BookOrbit Sync > Home > Refresh lists** last fetched them. With an account, **Refresh
   lists** at the end of that list fetches them again.
@@ -228,7 +230,7 @@ essentials, and a large one adds details: a cover, a chart, more books.
 | Records | Your all-time reading time, pages, books finished and best streak. |
 | Activity | How you read: sessions, their length, your pace and the days read. |
 | Next badge | The server's next badge and how far along you are. |
-| Discover, Recently added, Want to Read, Collection, SmartScope | A shelf of your BookOrbit library, with its covers. |
+| Discover, Recently added, Want to Read, Next in series, Collection, SmartScope | A shelf of your BookOrbit library, with its covers. |
 | Catalog | The server's catalog, with links to its authors and series in the larger sizes. |
 | Authors / Series | The catalog's authors or series, to browse. |
 | On card | The books on the card, how many came from the catalog, and how full the card is. |

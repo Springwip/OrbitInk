@@ -302,6 +302,8 @@ BookOrbitBookQuery BookOrbitCatalogClient::sectionBookQuery(const std::string& s
     query.sort = "title";
   } else if (sectionId == WANT_TO_READ_SHELF) {
     query.shelf = WANT_TO_READ_SHELF;
+  } else if (sectionId == UP_NEXT_SHELF) {
+    query.shelf = UP_NEXT_SHELF;
   } else {
     query.sort = "recently_added";
   }

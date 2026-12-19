@@ -74,6 +74,8 @@ StrId shelfKindName(const BookOrbitHomeShelfKind kind) {
       return StrId::STR_HOME_COLLECTION;
     case BookOrbitHomeShelfKind::SMART_SCOPE:
       return StrId::STR_HOME_SMART_SCOPE;
+    case BookOrbitHomeShelfKind::UP_NEXT_IN_SERIES:
+      return StrId::STR_BOOKORBIT_UP_NEXT_IN_SERIES;
   }
   return StrId::STR_HOME_DISCOVER;
 }
