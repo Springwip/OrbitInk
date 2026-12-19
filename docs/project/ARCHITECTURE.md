@@ -26,7 +26,7 @@ The local browser portal is a separate interaction surface from the normal readi
 | EEGO Reader A4, ESP32-S3 | `eego_a4`, `eego_a4-debug`, `eego-a4-simulator` | 552 × 768 portrait. A4 display path and calibration; existing input, power and lighting capabilities preserved |
 | Metalio E-Ink 4 Plus, ESP32-S31 | `metalio_eink4plus`, `metalio-4plus-simulator` | 684 × 1216 portrait. Board-specific EPDiy path; physical validation pending |
 
-Verified capability details and conditional hardware are in the [hardware contract](../development/hardware-capabilities.md). A4 audio and Metalio-only display components must not be linked into the A4 binary. No cross-flashing.
+Verified capability details and conditional hardware are in the [hardware contract](../development/hardware-capabilities.md). A4 audio and Metalio-only display components must not be linked into the A4 binary. The A4 ELF is checked for audio symbols in CI (`scripts/check_no_audio_symbols.py`). No cross-flashing.
 
 ## Logical boundaries and existing entry points
 

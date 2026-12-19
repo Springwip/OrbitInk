@@ -106,6 +106,7 @@ jobs:
           python3 scripts/test_eego_a4_release.py
           python3 scripts/test_build_identity.py
           python3 scripts/test_ui_handler_capacity.py
+          python3 test/scripts/test_check_no_audio_symbols.py
 
       - name: Build ${{ matrix.environment }} firmware
         # Every runner core: a parallel build gives the same firmware as -j1 (same size and ELF
@@ -113,6 +114,12 @@ jobs:
         run: |
           set -euo pipefail
           pio run -j"$(nproc)" -e ${{ matrix.environment }} | tee pio-${{ matrix.environment }}.log
+
+      - name: Check that the EEGO A4 firmware carries no audio code
+        # Audio may come to the Metalio only (study EchoPoint E9): its libraries must never
+        # reach the A4 image, which has no speaker and no flash to spare.
+        if: matrix.environment == 'eego_a4'
+        run: python3 scripts/check_no_audio_symbols.py .pio/build/eego_a4/firmware.elf
 
       - name: Check the data layout marker in the firmware
         # An image without ORBITINK-DATA-LAYOUT-1 is taken for an older firmware: installing it
