@@ -4,7 +4,9 @@
 #include <gtest/gtest.h>
 #include <uzlib.h>
 
+#include <chrono>
 #include <cstring>
+#include <iostream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -189,6 +191,51 @@ TEST_F(BookOrbitDownloadIndexTest, RecordAllSupersedesWithinTheBatchToo) {
   EXPECT_EQ(lookup(2), "<none>");  // book 4 took that file later in the batch
   EXPECT_EQ(lookup(4), p2);
   EXPECT_EQ(storedRecordCount(), 2U);
+}
+
+TEST_F(BookOrbitDownloadIndexTest, StopsAfterTheLastRequestedPathIncludingDuplicates) {
+  std::vector<RawEntry> entries;
+  for (int i = 0; i < 256; ++i) entries.push_back({i, bookPath(i)});
+  Storage.put(INDEX_PATH, currentIndex(entries));
+  const std::string paths[] = {bookPath(1), bookPath(0), bookPath(1)};
+  bool claimed[3] = {};
+  bytesRead = 0;
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(paths, 3, claimed));
+  for (bool hit : claimed) EXPECT_TRUE(hit);
+  EXPECT_LT(bytesRead, 512u);
+}
+
+TEST_F(BookOrbitDownloadIndexTest, MixedBatchStillVerifiesFullPathsOnHashCollision) {
+  auto bytes = currentIndex({{1, "/a.epub"}, {2, "/z.epub"}});
+  const uint32_t forged = fnv1a("/b.epub");
+  memcpy(bytes.data() + 12 + 12, &forged, sizeof(forged));
+  Storage.put(INDEX_PATH, bytes);
+  const std::string paths[] = {"/b.epub", "/z.epub", "/missing.epub"};
+  bool claimed[3] = {true, false, true};
+  EXPECT_TRUE(BookOrbitDownloadIndex::findPaths(paths, 3, claimed));
+  EXPECT_FALSE(claimed[0]);
+  EXPECT_TRUE(claimed[1]);
+  EXPECT_FALSE(claimed[2]);
+}
+
+// Host benchmark of a device-scan batch (32 paths) against a full index; run with
+// --gtest_also_run_disabled_tests --gtest_filter='*DISABLED_ScanFullIndex'.
+TEST_F(BookOrbitDownloadIndexTest, DISABLED_ScanFullIndex) {
+  std::vector<RawEntry> entries;
+  for (int i = 0; i < static_cast<int>(MAX_ENTRIES); ++i) entries.push_back({i, bookPath(i)});
+  Storage.put(INDEX_PATH, currentIndex(entries));
+  for (int hits : {0, 16, 32}) {
+    std::string paths[32];
+    for (int i = 0; i < 32; ++i) paths[i] = bookPath(i < hits ? i : i + 3000);
+    bool claimed[32] = {};
+    bytesRead = 0;
+    const auto start = std::chrono::steady_clock::now();
+    for (int i = 0; i < 2000; ++i) BookOrbitDownloadIndex::findPaths(paths, 32, claimed);
+    const auto elapsed = std::chrono::steady_clock::now() - start;
+    for (int i = 0; i < 32; ++i) EXPECT_EQ(claimed[i], i < hits);
+    std::cout << hits << " hits: " << bytesRead / 2000 << " bytes/scan, "
+              << std::chrono::duration_cast<std::chrono::microseconds>(elapsed).count() / 2000.0 << " us/scan\n";
+  }
 }
 
 TEST_F(BookOrbitDownloadIndexTest, FindPathsMarksTheClaimedOnes) {

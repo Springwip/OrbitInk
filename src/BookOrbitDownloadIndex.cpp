@@ -596,18 +596,34 @@ bool BookOrbitDownloadIndex::findPaths(const std::string* paths, const size_t n,
   const Reader::State state = in.open();
   if (state == Reader::State::Failed) return false;
   if (state != Reader::State::Open) return true;  // no index (or a discarded one): nothing claimed
-  // A batch of the device scan at most: runtime-sized, so neither stack nor static storage fits.
-  auto hashes = makeUniqueNoThrow<uint32_t[]>(n);
-  if (!hashes) {
-    LOG_ERR("BODI", "Out of memory matching %u paths", static_cast<unsigned>(n));
-    return false;
+  // One path (hasPath()) needs no heap for its hash. A batch of the device scan is
+  // runtime-sized, so neither stack nor static storage fits it.
+  uint32_t singleHash = 0;
+  std::unique_ptr<uint32_t[]> batch;
+  if (n > 1) {
+    batch = makeUniqueNoThrow<uint32_t[]>(n);
+    if (!batch) {
+      LOG_ERR("BODI", "Out of memory matching %u paths", static_cast<unsigned>(n));
+      return false;
+    }
   }
-  for (size_t i = 0; i < n; i++) hashes[i] = pathHashOf(paths[i]);
+  uint32_t* hashes = batch ? batch.get() : &singleHash;
+  // A 256-bit filter on the low byte of the wanted hashes: most records are rejected with
+  // one bit test instead of one comparison per wanted path. The full path is still compared
+  // before a path is claimed, so a collision costs a read, never a wrong answer.
+  uint32_t buckets[8] = {};
+  for (size_t i = 0; i < n; i++) {
+    hashes[i] = pathHashOf(paths[i]);
+    const uint8_t key = static_cast<uint8_t>(hashes[i]);
+    buckets[key >> 5] |= 1u << (key & 31);
+  }
   size_t unclaimed = n;
   uint32_t index = 0;
   Record record{};
   std::string scratch;
   while (unclaimed > 0 && in.next(index, record)) {
+    const uint8_t key = static_cast<uint8_t>(record.pathHash);
+    if ((buckets[key >> 5] & (1u << (key & 31))) == 0) continue;
     for (size_t i = 0; i < n; i++) {
       if (!outClaimed[i] && in.pathIs(record, paths[i], hashes[i], scratch)) {
         outClaimed[i] = true;

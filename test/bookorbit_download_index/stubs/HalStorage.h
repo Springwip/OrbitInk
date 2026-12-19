@@ -21,6 +21,7 @@ struct HostFileData {
 // the reads made, to see how far a lookup went.
 inline int readsBeforeError = -1;
 inline size_t readCalls = 0;
+inline size_t bytesRead = 0;
 
 class HalFile {
  public:
@@ -34,6 +35,7 @@ class HalFile {
     if (readsBeforeError > 0) --readsBeforeError;
     const size_t readable = std::min(length, data_->bytes.size() - std::min(cursor_, data_->bytes.size()));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
+    bytesRead += readable;
     cursor_ += readable;
     return static_cast<int>(readable);
   }
@@ -73,6 +75,7 @@ class HalStorage {
     failRenameFrom_.clear();
     readsBeforeError = -1;
     readCalls = 0;
+    bytesRead = 0;
   }
 
   bool exists(const char* path) const { return files_.contains(path); }
