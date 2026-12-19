@@ -186,6 +186,9 @@ void EndOfBookOptions::buildListScreen(UiApp::ScreenType& screen) {
   props.selectedIndex = static_cast<int16_t>(selector.load(std::memory_order_relaxed));
   props.action = ACTION_ROW;
   props.inputMask = fui::InputTouch;  // physical buttons stay in handleMenuInput()
+  // The app's list rows (76 px bands on touch screens): the bare theme height left each
+  // suggestion a thin strip, so a tap a little low on "next in series" opened Home.
+  configureUiList(props, screen.theme(), screen.body());
   screen.list(props);
 }
 
