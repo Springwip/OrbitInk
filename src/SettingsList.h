@@ -1233,18 +1233,17 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
   return systemSettings;
 }
 
-// R3 "About" category (07-settings): the firmware rows of System, gathered under one entry.
-// The R3 System list leaves them out (buildSystemSettingsParentList with r3Categories); the
-// legacy themes' System list keeps them.
+// R3 "Update" category (07-settings): the firmware rows of System, gathered under one entry.
+// About is its own row and stays out of it. The R3 System list leaves them out
+// (buildSystemSettingsParentList with r3Categories); the legacy themes' System list keeps them.
 inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(6);
+  settings.reserve(5);
   settings.push_back(SettingInfo::Action(StrId::STR_CHECK_UPDATES, SettingAction::CheckForUpdates));
   addSettingByName(settings, allSettings, StrId::STR_UPDATE_CHANNEL);
   settings.push_back(SettingInfo::Action(StrId::STR_SD_FIRMWARE_UPDATE, SettingAction::SdFirmwareUpdate));
   settings.push_back(SettingInfo::Action(StrId::STR_FIRMWARE_ROLLBACK, SettingAction::FirmwareRollback));
   settings.push_back(SettingInfo::Action(StrId::STR_RELEASE_NOTES, SettingAction::ReleaseNotes));
-  settings.push_back(SettingInfo::Action(StrId::STR_ABOUT, SettingAction::About));
   return settings;
 }
 

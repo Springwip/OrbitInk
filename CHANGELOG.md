@@ -104,8 +104,11 @@ Work in progress on `develop`.
   uses Inter Medium. Every icon is fitted to the pixel grid of each size, so strokes have the
   same width everywhere. Reading fonts are unchanged.
 
-- Update channels: Stable, Beta and From the SD card. The Alpha channel is gone; a reader
-  left on it moves to Beta at its next start.
+- Update channels: Stable and Beta. Installing a file from the SD card is its own button in
+  Settings > Update ("Install from SD card"), whatever the channel. A reader left on the
+  retired Alpha or "From the SD card" channel moves to Beta at its next start.
+- Settings > About opens the build and device information directly. The update entries are
+  in Settings > Update only, instead of in both.
 - After the first A4 test: Home gives the current cover more room and closes the gap under
   "Continue reading"; the streak is labelled "Days in a Row". The Library header is shorter
   and its covers larger, with a margin above the navigation. Settings rows are taller and the

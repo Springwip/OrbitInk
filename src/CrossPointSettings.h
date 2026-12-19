@@ -532,15 +532,14 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Let Check for Updates offer this fork's release candidates (GitHub pre-releases) as well
   // as its final releases. Off by default: candidates are test builds.
   // Update channel, under its first name's key so an older firmware still reads it:
-  // 0 stable releases, 1 release candidates too (the old toggle on), 2 manual (SD card only;
-  // an older firmware reads 2 as an invalid toggle and falls back to stable).
-  // Stored values never move: 1 was "Release candidates", then Alpha (every pre-release);
-  // the maintainer retired it in beta.4 and a stored 1 now loads as Beta. Beta came later
-  // as 3. Shown in the order Stable, Beta, SD card (SettingsList.cpp).
+  // 0 stable releases, 3 betas too. Stored values never move: 1 was "Release candidates",
+  // then Alpha (every pre-release), retired in beta.4; 2 was "SD card only", a channel until
+  // beta.4, when installing from the card became an action of its own (Update > Install from
+  // SD card). A stored 1 or 2 now loads as Beta. Shown in the order Stable, Beta.
   enum UPDATE_CHANNEL : uint8_t {
     UPDATE_CHANNEL_STABLE = 0,
-    UPDATE_CHANNEL_RETIRED_ALPHA = 1,  // never offered nor kept: read as Beta
-    UPDATE_CHANNEL_MANUAL = 2,
+    UPDATE_CHANNEL_RETIRED_ALPHA = 1,    // never offered nor kept: read as Beta
+    UPDATE_CHANNEL_RETIRED_SD_CARD = 2,  // never offered nor kept: read as Beta
     UPDATE_CHANNEL_BETA = 3
   };
   // A pre-release firmware (alpha, beta, rc) starts on Beta, a final one on Stable. Only the

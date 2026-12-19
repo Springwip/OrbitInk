@@ -153,15 +153,14 @@ void OtaUpdateActivity::render(RenderLock&&) {
   if (state == FAILED && UpdatesR3::applies(renderer, mappedInput)) {
     // R3 11-firmware error: the Updates rows, what failed (nothing was installed) and Retry.
     renderer.clearScreen();
-    // Indexed by the stored value (CrossPointSettings::UPDATE_CHANNEL).
-    // 1 (the retired Alpha) never stays loaded; Beta is its fallback.
-    const char* channels[] = {tr(STR_UPDATE_CHANNEL_STABLE), tr(STR_UPDATE_CHANNEL_BETA), tr(STR_UPDATE_CHANNEL_MANUAL),
-                              tr(STR_UPDATE_CHANNEL_BETA)};
-    const uint8_t channel = SETTINGS.otaIncludePrereleases < 4 ? SETTINGS.otaIncludePrereleases : 0;
+    // Stable or Beta: the retired values (Alpha, SD card) never stay loaded.
+    const char* channel = SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_BETA
+                              ? tr(STR_UPDATE_CHANNEL_BETA)
+                              : tr(STR_UPDATE_CHANNEL_STABLE);
     char error[160];
     snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
              tr(STR_UPDATES_R3_NOTHING_INSTALLED));
-    UpdatesR3::draw(renderer, channels[channel], error, false);
+    UpdatesR3::draw(renderer, channel, error, false);
     renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
     return;
   }

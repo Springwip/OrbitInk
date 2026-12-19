@@ -357,21 +357,22 @@ On the EEGO A4 the entries are **Power Button**, **Side Buttons**, **Quick Actio
 
 - **OPDS Servers**: Manage one or more OPDS [(Open Publication Distribution System)](https://en.wikipedia.org/wiki/Open_Publication_Distribution_System) libraries (online book catalogs) for browsing and downloading books. See [OPDS Servers (Multiple Libraries)](#365-opds-servers-multiple-libraries) below.
 
-The rows below are in **Settings > About**, the category that gathers the firmware entries.
+The rows below are in **Settings > Update**, the page that gathers the firmware entries. Its
+header button shows them as a list, with the release notes.
 
-- **Check for Updates** and **SD Card Firmware Update**: Check for new firmware over Wi-Fi, or install a `firmware.bin` file you placed on the SD card.
+- **Check for Updates** and **Install from SD card**: Check for new firmware over Wi-Fi on the
+  chosen channel, or install a `firmware.bin` file you placed on the SD card, whatever the channel.
 
-- **About**: Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
+- **About** (its own row in Settings): Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
 - **Update Channel**: **Stable** offers final releases only, **Beta** also offers betas and
-  release candidates, and **From the SD card** never looks for firmware online: Check for
-  Updates opens the SD card firmware picker instead. The Alpha channel was retired in
-  2.1.0-beta.4: a reader left on it moves to Beta. A test build
+  release candidates. The Alpha and "From the SD card" channels were retired in 2.1.0-beta.4:
+  a reader left on either moves to Beta (installing from the card is the action above). A test build
   (alpha, beta or candidate, and any `0.Y.Z` version of the first numbering) starts on **Beta** when no channel was ever set, a final release on
   **Stable**. A reader updated from 0.1.0-beta.1 or earlier on Stable moves to Beta once; any channel chosen afterwards is kept across updates. While no final release is published,
   Stable says "No final release published yet" and suggests Beta. Going back to Stable keeps
   the installed test build until a newer release comes out, since the updater never installs an
-  older version. Older firmware reads Manual as Stable.
+  older version.
 
 - **Language** (in **Device**): Set the menu language. English is included. Download other interface languages on the reader or install them from SD; see [Languages](./languages.md). Text that has not been translated appears in English.
 

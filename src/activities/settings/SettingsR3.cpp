@@ -5,6 +5,7 @@
 
 #include <algorithm>
 
+#include "AboutActivity.h"
 #include "BookOrbitSettingsActivity.h"
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
@@ -228,7 +229,6 @@ SettingAction submenuForRow(const int row) {
     case RowDiagnostics:
       return SettingAction::SystemDiagnostics;
     case RowUpdates:
-    case RowAbout:
       return SettingAction::SystemFirmware;
     default:
       return SettingAction::None;
@@ -269,6 +269,16 @@ void SettingsActivity::openR3Row(const int row) {
       // Wi-Fi and the language open over these rows, which they come back to.
       openNetworkSettings();
       return;
+    case RowAbout: {
+      // About: the build and device information, nothing to change. Updates live in Update only.
+      auto about = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
+      if (!about) {
+        LOG_ERR("SET", "OOM: About activity");
+        return;
+      }
+      startActivityForResult(std::move(about), [this](const ActivityResult&) { requestUpdate(); });
+      return;
+    }
     case RowTransfers:
       // The transfer hub (web portal, Calibre, hotspot, USB, OPDS, nearby books and stats).
       SETTINGS.saveToFile();
@@ -280,9 +290,9 @@ void SettingsActivity::openR3Row(const int row) {
   r3OpenRow = row;
   r3RootShown = false;
   enterCategory(tabForRow(row));
-  if (row == RowUpdates || row == RowAbout) {
-    // Updates is the R3 updates page; About goes straight to its list (release notes, About).
-    r3UpdatesList = row == RowAbout;
+  if (row == RowUpdates) {
+    // The R3 updates page; its header button shows the same entries as a list.
+    r3UpdatesList = false;
     openSubmenu(SettingAction::SystemFirmware);
   } else if (submenuForRow(row) != SettingAction::None) {
     openSubmenu(submenuForRow(row));
@@ -582,6 +592,9 @@ bool SettingsActivity::handleR3UpdatesInput() {
       case UpdatesR3::Hit::Check:
         runFirmwareEntry(StrId::STR_CHECK_UPDATES);
         break;
+      case UpdatesR3::Hit::SdInstall:
+        runFirmwareEntry(StrId::STR_SD_FIRMWARE_UPDATE);
+        break;
       default:
         break;
     }
@@ -595,7 +608,7 @@ bool SettingsActivity::handleR3UpdatesInput() {
     runFirmwareEntry(StrId::STR_CHECK_UPDATES);
     return true;
   }
-  // Down shows the full firmware list (SD card update, release notes, About).
+  // Down shows the full firmware list (SD card update, release notes).
   const auto down = mappedInput.menuButton(MappedInputManager::Button::Down);
   buttonNavigator.onRelease({down, down}, [this] {
     r3UpdatesList = true;

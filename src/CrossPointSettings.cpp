@@ -1033,17 +1033,15 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     otaIncludePrereleases = UPDATE_CHANNEL_BETA;
     needsResave = true;
   }
-  // Alpha was retired in beta.4 (Stable, Beta and the SD card remain): a reader left on it
-  // moves to Beta, the closest channel still offered, and so does any unknown value. The
-  // stored number is read here: the setting's own loader skips a value it does not list and
-  // would leave the per-build default (Stable on a release build) in its place.
+  // Alpha and the SD card channel were retired in beta.4 (Stable and Beta remain; the card is
+  // an action of Update): a reader left on either moves to Beta, and so does any unknown
+  // value. The stored number is read here: the setting's own loader skips a value it does not
+  // list and would leave the per-build default (Stable on a release build) in its place.
   const JsonVariantConst storedChannel = doc["otaIncludePrereleases"];
   const bool storedRetired = storedChannel.is<int>() && storedChannel.as<int>() != UPDATE_CHANNEL_STABLE &&
-                             storedChannel.as<int>() != UPDATE_CHANNEL_BETA &&
-                             storedChannel.as<int>() != UPDATE_CHANNEL_MANUAL;
+                             storedChannel.as<int>() != UPDATE_CHANNEL_BETA;
   if (storedRetired ||
-      (otaIncludePrereleases != UPDATE_CHANNEL_STABLE && otaIncludePrereleases != UPDATE_CHANNEL_BETA &&
-       otaIncludePrereleases != UPDATE_CHANNEL_MANUAL)) {
+      (otaIncludePrereleases != UPDATE_CHANNEL_STABLE && otaIncludePrereleases != UPDATE_CHANNEL_BETA)) {
     otaIncludePrereleases = UPDATE_CHANNEL_BETA;
     needsResave = true;
   }
@@ -1621,7 +1619,7 @@ bool CrossPointSettings::verifyBeta2DefaultsMigrationContract() {
   expect(settings.otaIncludePrereleases == (testBuild ? UPDATE_CHANNEL_BETA : UPDATE_CHANNEL_STABLE),
          "beta.1 Stable moves to Beta on a test build");
   load(R"({"deviceName":"","otaIncludePrereleases":2})");
-  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_MANUAL, "beta.1 Manual is kept");
+  expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "retired SD card channel moves to Beta");
   load(R"({"deviceName":"","otaIncludePrereleases":1})");
   expect(settings.otaIncludePrereleases == UPDATE_CHANNEL_BETA, "retired Alpha moves to Beta");
   load(R"({"deviceName":"","otaIncludePrereleases":1,"updateChannelSchema":1})");

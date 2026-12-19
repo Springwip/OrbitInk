@@ -21,13 +21,15 @@ using namespace OrbitInkTokens;
 using OrbitInkUi::Align;
 
 namespace {
-// Rows from y 137, one every 98 reference px (rule at +83); buttons 504 x 76 at 334 and 422
-// (Retry at 424 under the two-line failure at 332); the rollback note from 520. The previous
-// version has its button only: a row beside it could say nothing until the other slot is read.
+// Rows from y 137, one every 98 reference px (rule at +83); buttons 504 x 76 every 88 px from
+// 334: check, install from the SD card, previous version (Retry at 424 under the two-line
+// failure at 332); the rollback note from 608. The previous version has its button only: a row
+// beside it could say nothing until the other slot is read.
 constexpr int kRowTop[] = {137, 235};
 constexpr int kCheckTop = 334;
-constexpr int kRollbackTop = 422;
-constexpr int kNoteTop = 520;
+constexpr int kSdTop = 422;
+constexpr int kRollbackTop = 510;
+constexpr int kNoteTop = 608;
 constexpr int kErrorTop = 332;
 constexpr int kRetryTop = 424;
 
@@ -44,14 +46,8 @@ void displayVersion(char* out, const size_t size) {
 
 // What the chosen channel offers, under its name.
 const char* channelHint() {
-  switch (SETTINGS.otaIncludePrereleases) {
-    case CrossPointSettings::UPDATE_CHANNEL_BETA:
-      return tr(STR_UPDATE_CHANNEL_BETA_HINT);
-    case CrossPointSettings::UPDATE_CHANNEL_MANUAL:
-      return tr(STR_UPDATE_CHANNEL_MANUAL_HINT);
-    default:
-      return tr(STR_UPDATE_CHANNEL_STABLE_HINT);
-  }
+  return SETTINGS.otaIncludePrereleases == CrossPointSettings::UPDATE_CHANNEL_BETA ? tr(STR_UPDATE_CHANNEL_BETA_HINT)
+                                                                                   : tr(STR_UPDATE_CHANNEL_STABLE_HINT);
 }
 
 bool inside(const Rect& r, const int x, const int y) {
@@ -135,6 +131,8 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
     return;
   }
   drawIconButton(renderer, buttonRect(renderer, kCheckTop), ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHECK), true);
+  // Installing a file from the card is an action of its own, whatever the channel.
+  drawIconButton(renderer, buttonRect(renderer, kSdTop), ORBITINK_ICON(storage), tr(STR_SD_FIRMWARE_UPDATE), false);
   drawIconButton(renderer, buttonRect(renderer, kRollbackTop), ORBITINK_ICON(rollback), tr(STR_UPDATES_R3_PREVIOUS),
                  false);
   OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID,
@@ -148,6 +146,7 @@ Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool er
   if (inside(rowRect(renderer, 1), x, y)) return Hit::Channel;
   if (error) return inside(buttonRect(renderer, kRetryTop), x, y) ? Hit::Retry : Hit::None;
   if (inside(buttonRect(renderer, kCheckTop), x, y)) return Hit::Check;
+  if (inside(buttonRect(renderer, kSdTop), x, y)) return Hit::SdInstall;
   if (inside(buttonRect(renderer, kRollbackTop), x, y)) return Hit::Rollback;
   return Hit::None;
 }

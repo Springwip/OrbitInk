@@ -71,7 +71,7 @@ enum class SettingAction {
   DownloadFonts,
   TtfRendering,
   ClockSync,
-  SystemFirmware,      // R3 About: firmware, updates and release notes
+  SystemFirmware,      // R3 Update: firmware, updates and release notes
   SystemServices,      // R3 Services: KOReader sync, OPDS catalogs, plugins
   SystemLanguageTime,  // R3 Language and time: language, keyboards, fallback font, clock
   ReaderDictionaries,  // R3 Reading / Dictionaries

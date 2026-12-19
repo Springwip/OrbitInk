@@ -10,7 +10,7 @@ class MappedInputManager;
 // failed check or install, the failure and Retry check. Drawn by Settings (R3 About) and by
 // the online update screen's failure state.
 namespace UpdatesR3 {
-enum class Hit { None, Back, More, Channel, Check, Rollback, Retry };
+enum class Hit { None, Back, More, Channel, Check, SdInstall, Rollback, Retry };
 
 bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput);
 // `error` is the failure text, or nullptr for the normal screen; `withMore` adds the header
