@@ -132,7 +132,7 @@ class PagesExportTest(unittest.TestCase):
         with patch.dict('os.environ', {}, clear=True):
             built_in = pages_export.firmware_public_key()
         self.assertRegex(built_in, r'^04[0-9a-f]{128}$')
-        with patch.dict('os.environ', {'CROSSINK_ASSET_CATALOG_KEY': '04' + 'ab' * 64}):
+        with patch.dict('os.environ', {'ORBITINK_ASSET_CATALOG_KEY': '04' + 'ab' * 64}):
             self.assertEqual(pages_export.firmware_public_key(), '04' + 'ab' * 64)
 
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A web rename keeps the highlights this fork stores under the book's content hash.
 
-CrossInk names an EPUB's clipping store after the book's path and moves it when the book
+OrbitInk names an EPUB's clipping store after the book's path and moves it when the book
 is renamed; scripts/test_web_rename_state.py covers that. This fork names the store after
 the book's content, so it needs no move, and the renamed file does not exist yet when the
 rename is prepared: the rename must neither be refused because of the store nor touch it.
@@ -61,7 +61,7 @@ def run(program: Path) -> None:
                    CROSSPOINT_SIM_HTTP_PORT=str(port),
                    CROSSPOINT_SIM_SILENT_REBOOT_MAGIC=str(0xC1EAB007),
                    CROSSPOINT_SIM_SILENT_REBOOT_TARGET="6", CROSSPOINT_SIM_SILENT_REBOOT_PAYLOAD="2")
-        env.pop("CROSSINK_SIMULATOR_SMOKE_TEST", None)
+        env.pop("ORBITINK_SIMULATOR_SMOKE_TEST", None)
         env.pop("CROSSPOINT_SIM_INPUT_SCRIPT", None)
         log_path = root / "simulator.log"
         with log_path.open("w") as log:

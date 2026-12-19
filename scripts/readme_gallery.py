@@ -44,7 +44,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 INTEGRATION = ROOT / "test" / "integration"
 sys.path[:0] = [str(INTEGRATION / "harness"), str(INTEGRATION / "seed"), str(ROOT / "scripts")]
-os.environ.setdefault("CROSSINK_SIM_ENV", "eego-a4-simulator")
+os.environ.setdefault("ORBITINK_SIM_ENV", "eego-a4-simulator")
 
 import readme_gallery_data as data  # noqa: E402
 from kosync import BASE_URL, ENV, AdminClient, KosyncDevice, partial_md5  # noqa: E402
@@ -339,7 +339,7 @@ def run_simulator_wrapped(card: SimFs, script: str, extra_env: dict[str, str], t
     env["CROSSPOINT_SIM_INPUT_SCRIPT"] = script
     if wake:
         env["CROSSPOINT_SIM_WAKE_REASON"] = "power"
-    for name in ("CROSSINK_SIM_BOOKORBIT_CHOICE", "CROSSINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"):
+    for name in ("ORBITINK_SIM_BOOKORBIT_CHOICE", "ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"):
         env.pop(name, None)
     with (card.root / "simulator.log").open("w") as log:
         subprocess.run([*xvfb, str(PROGRAM)], cwd=card.root, env=env, stdout=log, stderr=subprocess.STDOUT,

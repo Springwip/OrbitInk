@@ -52,7 +52,7 @@ class BookOrbitSyncClient {
    * The identifier this reader reports to BookOrbit as device_id / deviceId.
    *
    * "crossink-" followed by the twelve hex digits of the chip's factory MAC, so two
-   * CrossInk readers on the same account are told apart. The server keys everything
+   * OrbitInk readers on the same account are told apart. The server keys everything
    * per device on this id alone — which highlights a device has seen (and therefore
    * which ones it is deemed to have deleted), reading-session ids, device retirement,
    * progress resets; the human-readable device name only appears on progress rows.
@@ -107,7 +107,7 @@ class BookOrbitSyncClient {
   /**
    * Upload queued reading-session events for one document to BookOrbit's
    * page-stats endpoint (POST /plugin/page-stats). Upload-only: the endpoint has no
-   * download counterpart, so stats flow CrossInk -> BookOrbit.
+   * download counterpart, so stats flow OrbitInk -> BookOrbit.
    * @param documentHash The binary partial-MD5 document hash
    * @param deviceModel Human-readable device name reported alongside the stats
    * @param events Events to upload (callers batch; keep each call small)

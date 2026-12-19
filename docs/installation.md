@@ -89,7 +89,7 @@ which it is based on. This cycle is aligned on CrossPoint 2.1.0: betas are `2.1.
 (`2.1.0-beta.3` is the third), release candidates `2.1.0-rc.N`, then the stable `2.1.0`. The
 first test builds kept their earlier names and come first:
 `0.1.0-alpha.1` < `0.1.0-beta.1` < `0.1.0-beta.2` < `2.1.0-beta.3` < `2.1.0-beta.4` < `2.1.0-rc.1` < `2.1.0`.
-Development builds are named by `platformio.ini` (`[crossink] version`) and, like CrossPoint's,
+Development builds are named by `platformio.ini` (`[orbitink] version`) and, like CrossPoint's,
 add the branch and short commit (`2.1.0-beta.3-dev-develop-4be8c60-eego_a4`); the release
 workflow is started with the published version.
 

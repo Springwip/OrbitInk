@@ -17,7 +17,7 @@ def without_includes(path):
 source = (ROOT / 'lib/FsHelpers/FsHelpers.cpp').read_text()
 start = source.index('std::string normalisePath(')
 normalise = source[start:source.index('\n}', start) + 2]
-with tempfile.TemporaryDirectory(prefix='crossink-webdav-') as folder:
+with tempfile.TemporaryDirectory(prefix='orbitink-webdav-') as folder:
     folder = Path(folder)
     (folder / 'Production.inc').write_text(
         '#include "' + str(ROOT / 'lib/StoragePaths/StoragePaths.h') + '"\n' + 

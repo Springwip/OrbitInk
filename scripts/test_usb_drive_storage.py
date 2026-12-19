@@ -97,7 +97,7 @@ int main() {
   assert(activityManager.homes == 1 && restarts == 1 && Storage.finishes == 3);
 }
 '''
-with tempfile.TemporaryDirectory(prefix='crossink-usb-storage-') as directory:
+with tempfile.TemporaryDirectory(prefix='orbitink-usb-storage-') as directory:
     path = Path(directory)
     (path / 'test.cpp').write_text('#include <initializer_list>\n' + harness + production + checks)
     subprocess.run(['c++', '-std=c++17', '-Wall', '-Wextra', '-Werror',

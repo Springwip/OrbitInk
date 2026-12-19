@@ -17,13 +17,13 @@ extern MappedInputManager mappedInputManager;
 namespace TouchPresence {
 namespace {
 
-#if defined(SIMULATOR) && CROSSINK_DEVICE_METALIO_EINK4PLUS
-// The simulator always has its touch: CROSSINK_SIM_TOUCH_MISSING=1 plays a controller that
+#if defined(SIMULATOR) && ORBITINK_DEVICE_METALIO_EINK4PLUS
+// The simulator always has its touch: ORBITINK_SIM_TOUCH_MISSING=1 plays a controller that
 // never answers, =retry one that answers the second detection.
 constexpr bool kApplies = true;
-bool firstDetection() { return getenv("CROSSINK_SIM_TOUCH_MISSING") == nullptr; }
+bool firstDetection() { return getenv("ORBITINK_SIM_TOUCH_MISSING") == nullptr; }
 bool secondDetection() {
-  const char* missing = getenv("CROSSINK_SIM_TOUCH_MISSING");
+  const char* missing = getenv("ORBITINK_SIM_TOUCH_MISSING");
   return missing && missing[0] == 'r';
 }
 unsigned chipId() { return 0x64; }

@@ -1,6 +1,6 @@
 #ifdef SIMULATOR
 // --storage-migration, REV-t (beta.3 n° 1, lot D): the way back to an older firmware, end to
-// end in the running app. CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT selects the path:
+// end in the running app. ORBITINK_SIMULATOR_SMOKE_DATA_LAYOUT selects the path:
 //   usb-flash          Diagnostics > Actions > "prepare an older version (USB flash)", run as
 //                      its row runs it; the app then stays up on the final message, so the
 //                      test can check that nothing writes a new data folder afterwards.
@@ -40,7 +40,7 @@ bool newLayoutOnCard() { return Storage.exists(ORBITINK_DATA_DIR) && !Storage.ex
 }  // namespace
 
 bool tickDataLayoutSmokeTest() {
-  const char* mode = std::getenv("CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT");
+  const char* mode = std::getenv("ORBITINK_SIMULATOR_SMOKE_DATA_LAYOUT");
   if (!mode) return false;
   if (phase == 0) {
     if (!activityManager.isCurrentActivityNamed("Home")) return true;
@@ -65,7 +65,7 @@ bool tickDataLayoutSmokeTest() {
       if (!newLayoutOnCard()) fail("the data folder did not come back after the cancelled install");
       LOG_INF("SMOKE", "Data layout smoke: old layout restored, then the data folder after a cancelled install");
     } else {
-      fail("unknown CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT");
+      fail("unknown ORBITINK_SIMULATOR_SMOKE_DATA_LAYOUT");
     }
     return true;
   }

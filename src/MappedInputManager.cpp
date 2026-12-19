@@ -1,8 +1,8 @@
 #include "MappedInputManager.h"
 
-#include <CrossInkHalFrontlight.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <OrbitInkHalFrontlight.h>
 
 #include <algorithm>
 #include <cstdio>

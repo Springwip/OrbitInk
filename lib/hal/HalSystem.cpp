@@ -353,7 +353,7 @@ std::string getPanicInfo(bool full) {
     std::string info;
 
     info += std::string("OrbitInk version: ") + AppVersion::version();
-    info += "\nOrbitInk device type: " CROSSINK_FIRMWARE_DEVICE_TYPE;
+    info += "\nOrbitInk device type: " ORBITINK_FIRMWARE_DEVICE_TYPE;
     char elfSha[65] = {};
     esp_app_get_elf_sha256(elfSha, sizeof(elfSha));
     info += "\nFirmware ELF SHA256: " + std::string(elfSha);

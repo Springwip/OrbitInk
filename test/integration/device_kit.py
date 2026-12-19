@@ -98,7 +98,7 @@ def write_book(path: Path, title: str, variant: int) -> None:
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="uid">urn:uuid:00000000-0000-4000-8000-{variant:012d}</dc:identifier>
-<dc:title>{title}</dc:title><dc:creator>CrossInk Kit</dc:creator><dc:language>en</dc:language>
+<dc:title>{title}</dc:title><dc:creator>OrbitInk Kit</dc:creator><dc:language>en</dc:language>
 <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta>
 </metadata>
 <manifest><item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>
@@ -254,7 +254,7 @@ def main() -> None:
     url = f"https://{host}:{args.port}"
 
     out = args.out.expanduser().resolve()
-    title = f"CrossInk Sync Kit {args.variant}"
+    title = f"OrbitInk Sync Kit {args.variant}"
     book_path = out / "books" / f"crossink-sync-kit-{args.variant}.epub"
     book_path.parent.mkdir(parents=True, exist_ok=True)
     write_book(book_path, title, args.variant)
@@ -288,7 +288,7 @@ def main() -> None:
         records.append({"timestamp": 1000 + i, "identityEpoch": epoch, "spine": s["spine"],
                         "paragraph": s["paragraph"], "pos0": s["pos0"], "pos1": s["pos1"]})
     rng.shuffle(records)
-    write_clipping_store(crosspoint / "clippings" / f"epub_{book_hash}.bin", title, "CrossInk Kit",
+    write_clipping_store(crosspoint / "clippings" / f"epub_{book_hash}.bin", title, "OrbitInk Kit",
                          f"/books/{book_path.name}", clippings)
     write_boa_store(state_dir / "bookorbit_annotations.bin", 0, records)
     (state_dir / "bookorbit_stats.bin").write_bytes(reading_events(args.events, now, rng))

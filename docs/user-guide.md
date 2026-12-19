@@ -365,7 +365,7 @@ header button shows them as a list, with the release notes.
 - **Check for Updates** and **Install from SD card**: Check for new firmware over Wi-Fi on the
   chosen channel, or install a `firmware.bin` file you placed on the SD card, whatever the channel.
 
-- **About** (its own row in Settings): Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/crossink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
+- **About** (its own row in Settings): Shows the device model, software version, screen, storage, and memory details. Use the buttons or swipe to scroll; **Back** returns to Settings. The figures are captured when the screen opens; reopen it for a fresh snapshot. See [Troubleshooting](./troubleshooting.md#device-information). You can also choose **Export** to save a support file (`/orbitink-support.json`) to the SD card, with device and global settings alone or with the last opened EPUB's saved settings without its title or filename. Nothing is uploaded. See [export coverage and privacy](./troubleshooting.md#export-support-information).
 
 - **Update Channel**: **Stable** offers final releases only, **Beta** also offers betas and
   release candidates. The Alpha and "From the SD card" channels were retired in 2.1.0-beta.4:

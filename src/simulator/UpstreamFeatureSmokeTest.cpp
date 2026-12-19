@@ -28,7 +28,7 @@ struct UpstreamFeatureSmokeTest {
     std::_Exit(2);
   }
   static void capture(const char* name) {
-    const char* output = std::getenv("CROSSINK_UPSTREAM_FEATURE_CAPTURES");
+    const char* output = std::getenv("ORBITINK_UPSTREAM_FEATURE_CAPTURES");
     if (!output) return;
     std::filesystem::create_directories(output);
     const auto path = std::filesystem::path(output) / (std::string(name) + ".pgm");
@@ -245,8 +245,8 @@ struct UpstreamFeatureSmokeTest {
   }
 };
 bool tickUpstreamFeatureSmokeTest() {
-  if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CUSTOM_SLEEP_IMAGES")) UpstreamFeatureSmokeTest::runCustomSleepImages();
-  if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_UPSTREAM_FEATURES")) return false;
+  if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CUSTOM_SLEEP_IMAGES")) UpstreamFeatureSmokeTest::runCustomSleepImages();
+  if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_UPSTREAM_FEATURES")) return false;
   UpstreamFeatureSmokeTest::run();
   return true;
 }

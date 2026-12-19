@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that each simulator builds the same app capabilities as its device.
 
-A capability compiled out of a simulator (CROSSINK_APP_CAP_*) is never exercised by
+A capability compiled out of a simulator (ORBITINK_APP_CAP_*) is never exercised by
 the smoke and integration tests, although the device ships it: KOReader Sync was missing
 from both simulators until 0.1.0-beta.2. Hardware capabilities that a desktop
 simulator cannot have are listed in HARDWARE_ONLY and may differ.
@@ -14,7 +14,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAIRS = {"eego_a4": "eego-a4-simulator", "metalio_eink4plus": "metalio-4plus-simulator"}
 HARDWARE_ONLY: set[str] = set()
-CAP = re.compile(r"-D(CROSSINK_APP_CAP_\w+)(?:=(\S+))?")
+CAP = re.compile(r"-D(ORBITINK_APP_CAP_\w+)(?:=(\S+))?")
 REF = re.compile(r"\$\{([\w.-]+)\.(\w+)\}")
 
 

@@ -64,7 +64,7 @@ def run(env, kind, case, mode='select', program=None, logs=None):
         script += ['7800:BACK','9000:QUIT']
         e=os.environ.copy()
         for key in list(e):
-            if key.startswith(('CROSSPOINT_SIM_','CROSSINK_SIMULATOR_SMOKE')): del e[key]
+            if key.startswith(('CROSSPOINT_SIM_','ORBITINK_SIMULATOR_SMOKE')): del e[key]
         e.update(SDL_VIDEODRIVER='dummy',CROSSPOINT_SIM_WAKE_REASON='power',CROSSPOINT_SIM_INPUT_SCRIPT=';'.join(script))
         # A frozen host moves the rest of the script later (simulator package step 14, capped at
         # 10 s), so the run may last that much longer than the script.

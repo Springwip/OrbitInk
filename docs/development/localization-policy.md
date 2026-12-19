@@ -35,7 +35,7 @@ hyphenation, fonts and BookOrbit content keep their multilingual support.
   only. The two 64 KB language slots of the resource partition are no
   longer written; the partition table is unchanged.
 - **No online language packs.** OrbitInk publishes no language catalog and depends on
-  no CrossInk language publication. The firmware has no online language download:
+  no OrbitInk language publication. The firmware has no online language download:
   the **Download Languages** list and What's New's language buttons were removed
   (0.1.0-beta.2), and What's New shows a single OK button. Hyphenation pack downloads are a separate feature and are not affected;
   they still come from CrossInk BookOrbit's catalog, and the same packs ship in the
@@ -94,7 +94,7 @@ its own tests and the language cache and pack generator tests. It fails on:
   characters;
 - a value still identical to English that `lib/I18n/same-as-english.json` does not list
   (brand names, units and formats are listed there on purpose);
-- a visible "CrossInk" in any language;
+- a visible "OrbitInk" in any language;
 - a built-in table over 64 KiB or a pack over the 64 KiB cache slot;
 - text drawn on screen from a string literal instead of `tr(STR_*)`.
 

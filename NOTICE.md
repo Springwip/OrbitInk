@@ -34,7 +34,7 @@ anew in OrbitInk's own code and documentation, and names them where they are use
 
 ## Interface translations
 
-The French interface text started from the CrossPoint Reader and CrossInk community
+The French interface text started from the CrossPoint Reader and OrbitInk community
 translations (MIT). Their translators are credited in those projects' Git history and
 in the history of `lib/I18n/translations/` in this repository.
 

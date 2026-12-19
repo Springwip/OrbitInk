@@ -30,7 +30,7 @@ struct Envelope {
 };
 
 // Checks the envelope against this build's catalog key, and in the simulator also against
-// CROSSINK_SIM_ASSET_CATALOG_KEY (the smoke test signs its fixtures with a throwaway key).
+// ORBITINK_SIM_ASSET_CATALOG_KEY (the smoke test signs its fixtures with a throwaway key).
 // Returns nullptr when it holds, else the reason, for the log.
 // The envelope must name the hyphenation catalog (kind=hyphenation).
 const char* verify(const char* text, size_t length, Envelope& out);

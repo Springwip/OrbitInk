@@ -61,7 +61,7 @@ TEST(FirmwareVersionTest, LeavesWorkflowCandidateTagsOutOfTheOrder) {
 }
 
 // This repository numbers its own releases in a fourth segment, ahead of the base's
-// '+bookorbit.N': <CrossInk version>.<own counter>+bookorbit.<base counter>. The counter keeps
+// '+bookorbit.N': <OrbitInk version>.<own counter>+bookorbit.<base counter>. The counter keeps
 // growing across base changes, and an EEGO A4 names itself with the '-eego_a4' suffix.
 TEST(FirmwareVersionTest, OrdersThisRepositorysReleasesByTheFourthSegment) {
   EXPECT_EQ(compare("v2.0.0.2+bookorbit.2", "2.0.0.1-bookorbit.2-eego_a4"), 1);

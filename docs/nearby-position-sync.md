@@ -20,7 +20,7 @@ The receiving reader only applies the position after you confirm it.
 
 ## Requirements
 
-- Both readers must be running CrossInk.
+- Both readers must be running OrbitInk.
 - Both readers must have the same EPUB open.
 - Both readers must be near each other.
 

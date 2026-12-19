@@ -53,13 +53,13 @@ struct AssetDownloadSmokeTest {
     LOG_ERR("SMOKE", "Asset downloads: %s", message);
     std::_Exit(2);
   }
-  static const char* originalUi() { return std::getenv("CROSSINK_ASSET_SMOKE_UI"); }
+  static const char* originalUi() { return std::getenv("ORBITINK_ASSET_SMOKE_UI"); }
   static int stage() {
-    const char* value = std::getenv("CROSSINK_ASSET_SMOKE_STAGE");
+    const char* value = std::getenv("ORBITINK_ASSET_SMOKE_STAGE");
     return value ? std::atoi(value) : 0;
   }
   static void capture(const char* name) {
-    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
     if (!output) return;
     activityManager.requestUpdateAndWait();
     RenderLock lock;
@@ -74,7 +74,7 @@ struct AssetDownloadSmokeTest {
     require(std::fclose(image) == 0, "capture close failed");
   }
   static void checkProgress() {
-    require(APP_STATE.openEpubPath == std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), "book context changed");
+    require(APP_STATE.openEpubPath == std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), "book context changed");
     std::ifstream input("fs_" ORBITINK_DATA_DIR "/asset-progress-sentinel", std::ios::binary);
     std::string value;
     std::getline(input, value);
@@ -168,7 +168,7 @@ struct AssetDownloadSmokeTest {
     return 0;
   }
   static void startNetwork(const char* nextStage) {
-    setenv("CROSSINK_ASSET_SMOKE_STAGE", nextStage, 1);
+    setenv("ORBITINK_ASSET_SMOKE_STAGE", nextStage, 1);
     RenderLock lock;
     silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_ASSETS, AssetDownloadActivity::bootPayload(germanIndex()));
   }
@@ -459,17 +459,17 @@ struct AssetDownloadSmokeTest {
         if (!manager || managerPhase > 7 || manager->pending_ != HyphenationManagerActivity::Pending::None) return;
         require(std::strstr(manager->simulatorLabel(2), tr(STR_HYPHENATION_INSTALL_ACTION)),
                 "German is not offered as Install");
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", "1", 1);
+        setenv("ORBITINK_ASSET_SMOKE_STAGE", "1", 1);
         tapPopup(manager->popup_, 2);
         managerPhase = 8;
         return;
       }
       if (!activityManager.isHomeActivity()) return;
       require(std::getenv("CROSSINK_SIM_HTTP_MOCK_ROOT"), "requires isolated HTTP mock root");
-      setenv("CROSSINK_ASSET_SMOKE_UI", I18N.getCode(), 1);
+      setenv("ORBITINK_ASSET_SMOKE_UI", I18N.getCode(), 1);
       require(WIFI_STORE.addCredential("asset-smoke", ""), "cannot save synthetic open Wi-Fi fixture");
       WIFI_STORE.setLastConnectedSsid("asset-smoke");
-      APP_STATE.openEpubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+      APP_STATE.openEpubPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
       require(APP_STATE.saveToFile(), "cannot save book context");
       std::ofstream("fs_" ORBITINK_DATA_DIR "/asset-progress-sentinel") << "book progress retained\n";
       const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR);
@@ -483,7 +483,7 @@ struct AssetDownloadSmokeTest {
               "cannot persist EPUB progress fixture");
       // Hold back one companion so the first install stops at Retry, where the
       // service-level preservation checks run before the real activation.
-      if (!std::getenv("CROSSINK_ASSET_SMOKE_EMPTY_CATALOG"))
+      if (!std::getenv("ORBITINK_ASSET_SMOKE_EMPTY_CATALOG"))
         require(!heldCompanion(true).empty(), "no companion to hold");
       activityManager.pushActivity(makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInputManager, "de"));
       managerPhase = 7;
@@ -510,7 +510,7 @@ struct AssetDownloadSmokeTest {
         captureMatrix("hyphenation-manager-actions");
       }
       if (mappedInputManager.hasTouchHardware() || updatePhase == 4) {
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", "7", 1);
+        setenv("ORBITINK_ASSET_SMOKE_STAGE", "7", 1);
         if (mappedInputManager.hasTouchHardware())
           tapPopup(manager->popup_, 0);
         else
@@ -532,7 +532,7 @@ struct AssetDownloadSmokeTest {
       updatePhase = 1;
       return;
     }
-    const bool expectEmpty = bootStage == 1 && std::getenv("CROSSINK_ASSET_SMOKE_EMPTY_CATALOG");
+    const bool expectEmpty = bootStage == 1 && std::getenv("ORBITINK_ASSET_SMOKE_EMPTY_CATALOG");
     if (expectEmpty && phase == 1 && activityManager.isHomeActivity()) {
       unchanged(false);
       LOG_INF("SMOKE", "Simulator smoke test passed: empty catalog exits to Home without transfer or activation");
@@ -559,7 +559,7 @@ struct AssetDownloadSmokeTest {
         delivered(activity->selection_, activity->selection_.entry);
         transactionChecks(*activity);
         preservationChecks(*activity);
-        setenv("CROSSINK_ASSET_SMOKE_STAGE", "2", 1);
+        setenv("ORBITINK_ASSET_SMOKE_STAGE", "2", 1);
         if (mappedInputManager.hasTouchHardware()) {
           tapOption(*activity, 1);
           phase = 2;
@@ -642,7 +642,7 @@ struct AssetDownloadSmokeTest {
 };
 
 bool tickAssetDownloadSmokeTest() {
-  if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_ASSET_DOWNLOADS")) return false;
+  if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_ASSET_DOWNLOADS")) return false;
   static AssetDownloadSmokeTest smoke;
   smoke.tick();
   return true;

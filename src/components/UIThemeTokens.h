@@ -133,7 +133,7 @@ inline freeink::ui::ThemeTokens uiThemeTokens(const freeink::ui::GfxRendererTarg
   return tokens;
 }
 
-// OrbitInk rows show the chevron icon where CrossInk wrote a ">" value: a row that opens a
+// OrbitInk rows show the chevron icon where OrbitInk wrote a ">" value: a row that opens a
 // sub-page. Call on each built item; other values are left alone.
 inline void uiNavigationCaret(freeink::ui::ListItem& item) {
   if (!OrbitInkUi::chromeApplies() || item.value == nullptr || item.value[0] != '>' || item.value[1] != '\0') return;

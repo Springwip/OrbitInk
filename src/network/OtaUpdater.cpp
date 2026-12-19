@@ -30,27 +30,27 @@ OtaUpdater::OtaUpdaterError OtaUpdater::installUpdate(ProgressCallback, void*, s
 #include "network/WifiPowerSaveGuard.h"
 
 namespace {
-#ifndef CROSSINK_OTA_RELEASE_URL
-#define CROSSINK_OTA_RELEASE_URL "https://api.github.com/repos/Springwip/OrbitInk/releases/latest"
+#ifndef ORBITINK_OTA_RELEASE_URL
+#define ORBITINK_OTA_RELEASE_URL "https://api.github.com/repos/Springwip/OrbitInk/releases/latest"
 #endif
 
 // GitHub's /releases/latest never returns a pre-release, so a check that also wants release
 // candidates reads the newest few releases instead and keeps the highest version. GitHub
 // lists releases newest first, so the highest sits near the top; each one listed costs
 // about 12 KB of response.
-#ifndef CROSSINK_OTA_RELEASE_LIST_URL
-#define CROSSINK_OTA_RELEASE_LIST_URL "https://api.github.com/repos/Springwip/OrbitInk/releases?per_page=10"
+#ifndef ORBITINK_OTA_RELEASE_LIST_URL
+#define ORBITINK_OTA_RELEASE_LIST_URL "https://api.github.com/repos/Springwip/OrbitInk/releases?per_page=10"
 #endif
 
-constexpr char latestReleaseUrl[] = CROSSINK_OTA_RELEASE_URL;
-constexpr char releaseListUrl[] = CROSSINK_OTA_RELEASE_LIST_URL;
+constexpr char latestReleaseUrl[] = ORBITINK_OTA_RELEASE_URL;
+constexpr char releaseListUrl[] = ORBITINK_OTA_RELEASE_LIST_URL;
 
 // Only assets named orbitink-<device>[-<version>].bin are installed. Upstream projects name
 // theirs firmware-*.bin, so even a release feed pointed at the wrong repository never
 // overwrites OrbitInk with another firmware.
-#ifdef CROSSINK_FIRMWARE_DEVICE_TYPE
-constexpr char firmwareAssetStem[] = "orbitink-" CROSSINK_FIRMWARE_DEVICE_TYPE;
-constexpr char firmwareAssetName[] = "orbitink-" CROSSINK_FIRMWARE_DEVICE_TYPE ".bin";
+#ifdef ORBITINK_FIRMWARE_DEVICE_TYPE
+constexpr char firmwareAssetStem[] = "orbitink-" ORBITINK_FIRMWARE_DEVICE_TYPE;
+constexpr char firmwareAssetName[] = "orbitink-" ORBITINK_FIRMWARE_DEVICE_TYPE ".bin";
 #else
 constexpr char firmwareAssetStem[] = "orbitink";
 constexpr char firmwareAssetName[] = "orbitink.bin";

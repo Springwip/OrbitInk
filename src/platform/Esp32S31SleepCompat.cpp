@@ -6,7 +6,7 @@
 // firmware must keep (rails, the wake key) are re-armed and held one by one
 // afterwards, exactly as on the S3 (gpio_hold_en / esp_sleep_enable_ext*).
 // Weak, so a later IDF definition wins without a source change.
-#if defined(CROSSINK_DEVICE_METALIO_EINK4PLUS) && CROSSINK_DEVICE_METALIO_EINK4PLUS && !defined(SIMULATOR)
+#if defined(ORBITINK_DEVICE_METALIO_EINK4PLUS) && ORBITINK_DEVICE_METALIO_EINK4PLUS && !defined(SIMULATOR)
 
 #include <driver/gpio.h>
 #include <soc/soc_caps.h>

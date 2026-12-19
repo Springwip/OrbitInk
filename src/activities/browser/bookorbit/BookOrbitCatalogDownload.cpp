@@ -223,7 +223,7 @@ HttpDownloader::DownloadError transfer(const int64_t bookId, const int64_t fileI
   // connection's input buffer to a full record while the heap still has the block
   // (skipped when the server agreed to small records, issue #96).
   downloadOptions.reserveFullRecord = true;
-  // CrossInk's download safeguards, as its OPDS browser uses them: stage the file in the
+  // OrbitInk's download safeguards, as its OPDS browser uses them: stage the file in the
   // private transfer directory, refuse a book the card cannot hold before writing any of it, and
   // only put the file in place once it opens as an EPUB. A body cut short without a
   // Content-Length, or an error page served as the file, used to land as the book.

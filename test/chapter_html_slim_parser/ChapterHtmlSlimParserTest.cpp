@@ -837,7 +837,7 @@ TEST_F(ChapterHtmlSlimParserTest, MixedImageParagraphKeepsReaderAlignment) {
 }
 
 TEST_F(ChapterHtmlSlimParserTest, ImageOnlyAlignmentWorksAcrossReadingModesAndReaderPreferences) {
-  for (const auto mode : {EpubRenderMode::CrossInkDefault, EpubRenderMode::Balanced, EpubRenderMode::Light}) {
+  for (const auto mode : {EpubRenderMode::OrbitInkDefault, EpubRenderMode::Balanced, EpubRenderMode::Light}) {
     for (const auto readerAlignment :
          {CssTextAlign::Justify, CssTextAlign::Left, CssTextAlign::Right, CssTextAlign::None}) {
       for (const auto sourceAlignment : {"left", "center", "right"}) {

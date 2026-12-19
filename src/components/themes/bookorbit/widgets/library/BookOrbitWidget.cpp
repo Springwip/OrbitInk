@@ -70,7 +70,7 @@ void drawSyncAge(const BookOrbitHomePageContext& context, const Rect& tile) {
 const freeink::Icon* formatSyncLine(const BookOrbitHomePageContext& context, char* text, const size_t textSize) {
   const BookOrbitHomeModel& model = context.model;
   const BookOrbitHomeSnapshot* snapshot = model.snapshot.get();
-#if CROSSINK_DEVICE_METALIO_EINK4PLUS
+#if ORBITINK_DEVICE_METALIO_EINK4PLUS
   const bool online = hasActiveStationWifiConnection();
 #else
   // The A4 joins Wi-Fi only for a sync or a download, so being offline is its normal

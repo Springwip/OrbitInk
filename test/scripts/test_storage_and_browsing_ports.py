@@ -16,7 +16,7 @@ parts = [function('src/activities/reader/StatsBackup.cpp', signature) for signat
 parts += [function('src/activities/library/LibraryActivity.cpp', 'void LibraryActivity::loadGridPageCovers(')]
 parts += [function('src/activities/home/RecentBookProgress.cpp', signature) for signature in (
     'float loadEpubSizeProgressPercentFromCachePath(', 'float loadEpubProgressPercent(')]
-with tempfile.TemporaryDirectory(prefix='crossink-storage-browsing-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-storage-browsing-') as tmp:
     tmp = Path(tmp)
     (tmp / 'Production.inc').write_text('#include "' + str(ROOT / 'lib/StoragePaths/StoragePaths.h') + '"\n' + '\n'.join(parts))
     executable = tmp / 'test'

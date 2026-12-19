@@ -1,11 +1,11 @@
 #pragma once
 
-#ifndef CROSSINK_APP_CAP_USB_DRIVE
-#error "Define CROSSINK_APP_CAP_USB_DRIVE as 0 or 1 in the PlatformIO environment"
+#ifndef ORBITINK_APP_CAP_USB_DRIVE
+#error "Define ORBITINK_APP_CAP_USB_DRIVE as 0 or 1 in the PlatformIO environment"
 #endif
 
-#if CROSSINK_APP_CAP_USB_DRIVE != 0 && CROSSINK_APP_CAP_USB_DRIVE != 1
-#error "CROSSINK_APP_CAP_USB_DRIVE must be 0 or 1"
+#if ORBITINK_APP_CAP_USB_DRIVE != 0 && ORBITINK_APP_CAP_USB_DRIVE != 1
+#error "ORBITINK_APP_CAP_USB_DRIVE must be 0 or 1"
 #endif
 
 // OrbitInk builds English and French into the firmware and reads no interface language
@@ -21,8 +21,8 @@
 #if !FREEINK_CAP_TOUCH
 #error "OrbitInk targets touch readers only: FREEINK_CAP_TOUCH must be 1"
 #endif
-#if CROSSINK_APP_CAP_USB_DRIVE != FREEINK_CAP_USB_MSC
-#error "CROSSINK_APP_CAP_USB_DRIVE must match FREEINK_CAP_USB_MSC"
+#if ORBITINK_APP_CAP_USB_DRIVE != FREEINK_CAP_USB_MSC
+#error "ORBITINK_APP_CAP_USB_DRIVE must match FREEINK_CAP_USB_MSC"
 #endif
 #endif
 

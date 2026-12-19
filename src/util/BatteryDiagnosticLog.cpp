@@ -1,6 +1,6 @@
 #include "BatteryDiagnosticLog.h"
 
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
 
 #include <Arduino.h>
 #include <HalStorage.h>
@@ -239,4 +239,4 @@ void record(const Event event, const char* deviceName, const char* wakeRoute) {
 
 }  // namespace BatteryDiagnosticLog
 
-#endif  // CROSSINK_BATTERY_DIAG_LOG
+#endif  // ORBITINK_BATTERY_DIAG_LOG

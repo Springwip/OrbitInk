@@ -55,8 +55,8 @@ constexpr const char* TEMP_UPLOAD_PATH = FilePublication::USB_SERIAL_STAGE;
 constexpr const char* INTERNAL_DIR = ORBITINK_DATA_DIR;
 constexpr const char* HIDDEN_ITEMS[] = {"System Volume Information", "XTCache"};
 
-#ifndef CROSSINK_FIRMWARE_DEVICE_TYPE
-#define CROSSINK_FIRMWARE_DEVICE_TYPE "unknown"
+#ifndef ORBITINK_FIRMWARE_DEVICE_TYPE
+#define ORBITINK_FIRMWARE_DEVICE_TYPE "unknown"
 #endif
 
 uint8_t commandMatchPos = 0;
@@ -318,7 +318,7 @@ bool handleStatus() {
            "STATUS:protocol=1,progress_sync=1,sync_extras=1,sync_book_scope=1,sync_current=1,sync_reader=%s,device=%s,"
            "firmware=%s,"
            "free=%u,largest=%u\n",
-           reader, CROSSINK_FIRMWARE_DEVICE_TYPE, AppVersion::version(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+           reader, ORBITINK_FIRMWARE_DEVICE_TYPE, AppVersion::version(), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
   return writeLine(response);
 }
 

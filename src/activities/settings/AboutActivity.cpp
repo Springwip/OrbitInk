@@ -233,7 +233,7 @@ void AboutActivity::provideRow(void* user, uint16_t index, fui::ListItem& item) 
       item.subtitle = AppVersion::version();
       break;
     case Build:
-      snprintf(buf, size, "%s / %s / %s", CROSSINK_FIRMWARE_DEVICE_TYPE, AppVersion::gitSha(),
+      snprintf(buf, size, "%s / %s / %s", ORBITINK_FIRMWARE_DEVICE_TYPE, AppVersion::gitSha(),
                AppVersion::gitDirtyFlag()[0] == '1'   ? tr(STR_ABOUT_MODIFIED)
                : AppVersion::gitDirtyFlag()[0] == '0' ? tr(STR_ABOUT_CLEAN)
                                                       : tr(STR_UNAVAILABLE));

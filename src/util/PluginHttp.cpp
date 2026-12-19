@@ -26,7 +26,7 @@ freeink::SecureHttpClient* openClient(freeink::SecureHttpClient* session, freein
                                       const std::function<bool()>& shouldAbort) {
   freeink::SecureHttpClient& http = session ? *session : tmp;
   if ((shouldAbort && shouldAbort()) || !pluginhttp::validHeaders(headers)) return nullptr;
-  http.setUserAgent("CrossInk");
+  http.setUserAgent("OrbitInk");
   // The server's certificate is verified, as for every SecureNet request (default trust).
   http.setTimeout(timeoutMs);
   if (!http.begin(url) || !http.connect(shouldAbort)) {

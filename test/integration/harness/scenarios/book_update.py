@@ -146,7 +146,7 @@ def scenario_book_update_offer() -> None:
     holding the library's original copy (copied to the card: the download index does not know
     it), syncs a highlight. The sync takes the positionIncompatible reply, finds the book through
     the match check, and offers the update at its end; the scripted run accepts it
-    (CROSSINK_SIM_BOOKORBIT_UPDATE). The catalog downloads the library's file over the copy and
+    (ORBITINK_SIM_BOOKORBIT_UPDATE). The catalog downloads the library's file over the copy and
     reopens the book, whose highlight followed it to the new copy's hash: the chapter comparison
     ran and orphaned nothing. A second sync then sends that highlight."""
     manifest, books = load_seed()
@@ -163,7 +163,7 @@ def scenario_book_update_offer() -> None:
         # Sync, offer, catalog download and the reader reopening the book: nothing ends that
         # chain, so the run stops on its timeout and the card tells how far it went.
         output = run_simulator(fs, POWER_PRESS, choice="upload", timeout_s=75,
-                               extra_env={"CROSSINK_SIM_BOOKORBIT_UPDATE": "1"})
+                               extra_env={"ORBITINK_SIM_BOOKORBIT_UPDATE": "1"})
         assert "Restarting into the catalog to update" in output, "the sync did not offer the update"
         assert "Downloading file" in output, "the catalog did not download the library's copy"
         book_file = fs.path(sim_path)

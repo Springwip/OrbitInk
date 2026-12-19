@@ -14,7 +14,7 @@ namespace ReaderUtils {
 template <typename PlaneFn>
 bool renderGrayscalePlanes(GfxRenderer& renderer, uint8_t* lsb, uint8_t* msb, PlaneFn&& renderPlane) {
   const int height = renderer.getDisplayHeight();
-#if CROSSINK_GFX_GRAY_PAIR
+#if ORBITINK_GFX_GRAY_PAIR
   renderer.setRenderMode(GfxRenderer::GRAYSCALE_LSB);
   renderer.beginGrayPairTarget(lsb, msb, height);
   renderer.clearScreen(0x00);

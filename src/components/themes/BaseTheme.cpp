@@ -556,7 +556,7 @@ void BaseTheme::noteDisplayStatusBarOriginY(const int y) { g_lastDisplayStatusBa
 
 void BaseTheme::drawDisplayStatusBar(const GfxRenderer& renderer, const int topY, const Rect* horizontalBounds) const {
   // The OrbitInk chrome has one status band on every screen (Home's): same clock, battery and
-  // rule everywhere, instead of the configurable CrossInk display bar.
+  // rule everywhere, instead of the configurable OrbitInk display bar.
   if (horizontalBounds == nullptr && OrbitInkUi::chromeApplies()) {
     OrbitInkUi::drawStatusBand(renderer);
     return;

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Touch controller missing at boot on the Metalio 4 Plus simulator (beta.3 n° 25 b).
 
-The simulator always has its touch screen, so CROSSINK_SIM_TOUCH_MISSING plays the two
+The simulator always has its touch screen, so ORBITINK_SIM_TOUCH_MISSING plays the two
 field cases of a controller that does not answer on the I2C bus:
   answers   (unset)  the first detection succeeds; no second detection, no notice
   retry     (retry)  the second detection succeeds; no notice
@@ -22,11 +22,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def boot(program, card, missing):
-    env = dict(os.environ, SDL_VIDEODRIVER="dummy", CROSSINK_SIM_FROZEN_UTC="1797325200")
+    env = dict(os.environ, SDL_VIDEODRIVER="dummy", ORBITINK_SIM_FROZEN_UTC="1797325200")
     env.pop("CROSSPOINT_SIM_SD", None)
-    env.pop("CROSSINK_SIM_TOUCH_MISSING", None)
+    env.pop("ORBITINK_SIM_TOUCH_MISSING", None)
     if missing:
-        env["CROSSINK_SIM_TOUCH_MISSING"] = missing
+        env["ORBITINK_SIM_TOUCH_MISSING"] = missing
     log_path = card / "boot.log"
     with open(log_path, "w") as log:
         process = subprocess.Popen([str(program)], cwd=card, env=env, stdout=log, stderr=subprocess.STDOUT)

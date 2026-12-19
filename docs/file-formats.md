@@ -683,7 +683,7 @@ struct ReaderSettingsBin {
     u8 version; // 16 or 17
     u8 flags;   // bit 0 = at least one custom reader field, bit 1 = custom auto-page-turn interval, bit 2 = render mode override, bit 3 = dictionary font override, bit 4 = Safe Mode override
     u16 autoPageTurnSeconds;
-    u8 renderMode; // 0 = CrossInk Default, 1 = Balanced, 2 = Light
+    u8 renderMode; // 0 = OrbitInk Default, 1 = Balanced, 2 = Light
 
     u8 fontFamily;
     u8 readerFontPointSize; // physical point size; versions 2-5 stored a size slot
@@ -2495,7 +2495,7 @@ struct SectionBin {
     bool focusReadingEnabled;
     bool guideReadingEnabled;
     u8 wordSpacing;
-    u8 renderMode; // 0 = CrossInk Default, 1 = Balanced, 2 = Light
+    u8 renderMode; // 0 = OrbitInk Default, 1 = Balanced, 2 = Light
 
     u16 pageCount;
     u32 protectedImageUnits;
@@ -2951,7 +2951,7 @@ decoded content and are usable by the reader only after its book-open access che
 
 ## Optional battery diagnostic log (CSV v3)
 
-`/battery_log.csv` is enabled only with `CROSSINK_BATTERY_DIAG_LOG=1` and appends
+`/battery_log.csv` is enabled only with `ORBITINK_BATTERY_DIAG_LOG=1` and appends
 one row on wake and sleep. `display_soc` comes from the status bar in the last
 completed foreground render and is empty when that source has no numeric
 battery readout.

@@ -40,7 +40,7 @@ parts.append(function(activity, 'bool CrossPointWebServerActivity::checkUploadCa
 batch = activity[activity.index('      // Process a batch of HTTP requests'):activity.index('      lastHandleClientTime = millis();', activity.index('      // Process a batch'))]
 assert 'mappedInput.update(' not in batch
 assert 'exitToOrigin();' in batch and 'if (leaveRequested)' in batch
-with tempfile.TemporaryDirectory(prefix='crossink-upload-cancel-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-upload-cancel-') as tmp:
     root = Path(tmp)
     (root / 'UploadHandlers.inc').write_text('\n'.join(parts))
     executable = root / 'test'

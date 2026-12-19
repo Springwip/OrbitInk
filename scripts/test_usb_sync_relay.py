@@ -124,7 +124,7 @@ int main() {
  puts("USB HTTP relay checks passed (large files, bounds, CRC/status, interruption, storage failure)");
 }
 '''
-with tempfile.TemporaryDirectory(prefix='crossink-usb-relay-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-usb-relay-') as tmp:
     tmp = Path(tmp)
     (tmp / 'test.cpp').write_text(harness + relay + tests)
     binary = tmp / 'test'

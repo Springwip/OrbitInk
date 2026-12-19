@@ -29,7 +29,7 @@ const SdCardFontFileInfo* SdCardFontFamilyInfo::findFile(uint8_t size, uint8_t s
 int main(int argc, char** argv) {
   assert(argc >= 2);
   const std::filesystem::path repo = argv[1];
-  char temp[] = "/tmp/crossink-font-errors-XXXXXX";
+  char temp[] = "/tmp/orbitink-font-errors-XXXXXX";
   testRoot = mkdtemp(temp);
   const auto put = [&](const char* family, const char* name, const std::filesystem::path& source) {
     const auto dir = std::filesystem::path(testRoot) / ".orbitink/languages/fonts" / family;

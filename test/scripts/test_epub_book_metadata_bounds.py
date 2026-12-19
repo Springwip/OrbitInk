@@ -14,12 +14,12 @@ constants = re.findall(r'^constexpr [^\n]+ (?:BOOK_CACHE_(?:MAGIC|VERSION)|bookB
 assert len(constants) == 3
 start = source.index('namespace {\n// A book.bin metadata field')
 end = source.index('void BookMetadataCache::cacheSpineCumulativeSizes', start)
-with tempfile.TemporaryDirectory(prefix='crossink-metadata-bounds-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-metadata-bounds-') as tmp:
     build = Path(tmp)
     (build / 'BoundedMetadataLoad.inc').write_text('\n'.join(constants) + '\n' + source[start:end])
     executable = build / 'test'
     compiler = shlex.split(os.environ.get('CXX', 'c++'))
-    sanitizers = ['-fsanitize=address,undefined'] if os.environ.get('CROSSINK_TEST_SANITIZERS') == '1' else []
+    sanitizers = ['-fsanitize=address,undefined'] if os.environ.get('ORBITINK_TEST_SANITIZERS') == '1' else []
     subprocess.run([*compiler, '-std=c++20', '-Wall', '-Wextra', *sanitizers,
                     '-I' + str(build), str(ROOT / 'test/book_metadata_bounds/MetadataBoundsTest.cpp'),
                     '-o', str(executable)], check=True)

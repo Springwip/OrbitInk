@@ -1,9 +1,9 @@
 #pragma once
 
-#include <CrossInkHalFrontlight.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
 #include <I18n.h>
+#include <OrbitInkHalFrontlight.h>
 
 #include <array>
 #include <functional>

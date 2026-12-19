@@ -11,7 +11,7 @@ This guide describes the dictionary implementation currently shipped on this bra
 | `.ifo` | Recommended | Metadata and `sametypesequence` used to interpret definition fields |
 | `.syn` | Optional | Alternate forms mapped to `.idx` ordinals |
 | `.idx.oft` / `.syn.oft` | Optional | Coarse page offsets used to narrow a scan |
-| `.idx.oft.cspt` / `.syn.oft.cspt` | Optional | CrossInk-format prefix indexes (from Inky) used as the fastest lookup path |
+| `.idx.oft.cspt` / `.syn.oft.cspt` | Optional | OrbitInk-format prefix indexes (from Inky) used as the fastest lookup path |
 | `.syn.qidx` | Generated | Sampled offsets for unprepared synonym lists |
 | `.qidx` | Generated | Disposable sampled index built by the device when `.idx` has no prepared accelerator |
 

@@ -3,13 +3,13 @@
 #include <AppVersion.h>
 #include <BoardConfig.h>
 #include <ClockZone.h>
-#include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalStorage.h>
 #include <I18n.h>
 #include <Logging.h>
 #include <ObfuscationUtils.h>
+#include <OrbitInkHalFrontlight.h>
 #include <PersistableStore.h>
 #include <ScalableBuiltins.h>
 #include <Serialization.h>
@@ -746,8 +746,8 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     if (!doc[info.key].isNull()) {
       value = carryBookOrbitShortcut(info.key, value, savedBookOrbitNumbers, bookOrbitShortcutsCarried);
     }
-    // CrossPoint stores normal spacing as 100%; CrossInk stores it as level 0.
-    // Keep native CrossInk levels intact, including files at the legacy path.
+    // CrossPoint stores normal spacing as 100%; OrbitInk stores it as level 0.
+    // Keep native OrbitInk levels intact, including files at the legacy path.
     if (importingCrossPoint && info.valuePtr == &CrossPointSettings::wordSpacing && value == 100) {
       value = 0;
       needsResave = true;
@@ -910,7 +910,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   readLibraryChoice("libraryListTabs", libraryListTabs, 8);
 
   // Only the generic-file fallback imports CrossPoint's combined touch mode.
-  // Explicit CrossInk gesture keys identify a CrossInk document, even at the old path.
+  // Explicit OrbitInk gesture keys identify a OrbitInk document, even at the old path.
   if (importingCrossPoint && doc["pageTurnGesture"].isNull() && doc["previousPageGesture"].isNull()) {
     disableReaderTouchscreen = 0;
     if (doc["touchReaderControls"].is<uint8_t>()) {
@@ -1287,14 +1287,14 @@ bool CrossPointSettings::loadFromFile() {
     return JsonLoadStatus::MissingOrEmpty;
   };
 
-  // Prefer CrossInk's namespaced settings file. Use the old generic file only
+  // Prefer OrbitInk's namespaced settings file. Use the old generic file only
   // as a migration fallback so other firmware can keep its own settings.json.
-  const bool hasCrossInkSettings = Storage.exists(SETTINGS_FILE_JSON) || Storage.exists(SETTINGS_FILE_JSON_BAK);
+  const bool hasOrbitInkSettings = Storage.exists(SETTINGS_FILE_JSON) || Storage.exists(SETTINGS_FILE_JSON_BAK);
   JsonLoadStatus jsonStatus = loadJsonSettings(SETTINGS_FILE_JSON, false);
-  // A CrossInk-specific settings file takes precedence even when it is
+  // A OrbitInk-specific settings file takes precedence even when it is
   // damaged. Falling through would import another firmware's settings.json
-  // and replace the user's CrossInk preferences.
-  if (hasCrossInkSettings || jsonStatus != JsonLoadStatus::MissingOrEmpty) {
+  // and replace the user's OrbitInk preferences.
+  if (hasOrbitInkSettings || jsonStatus != JsonLoadStatus::MissingOrEmpty) {
     return jsonStatus == JsonLoadStatus::Loaded;
   }
 

@@ -94,7 +94,7 @@ inline constexpr size_t BOOKORBIT_ANNOTATION_BATCH = 8;
 inline constexpr size_t BOOKORBIT_ANNOTATION_BATCH_TEXT_BYTES = 5 * 1024;
 
 // Wire-side bound on one annotation's text, deliberately below CLIPPING_TEXT_MAX since
-// CrossInk raised that to 4 KB for local previews. What this bounds is the RAM an incoming
+// OrbitInk raised that to 4 KB for local previews. What this bounds is the RAM an incoming
 // batch holds inside a TLS session, and the collection loop caps entries by nothing at all,
 // so the per-entry trim is the only limit there is. A web highlight longer than this keeps
 // its position and loses the tail of its text.

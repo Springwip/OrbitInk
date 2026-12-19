@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate CrossInk icon headers from a pinned SVG icon library.
+"""Generate OrbitInk icon headers from a pinned SVG icon library.
 
 By default every icon is fitted to the pixel grid of each output size before it is
 rasterised (see icon_pixel_grid.py): whole-pixel strokes, end points on pixel edges or

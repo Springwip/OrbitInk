@@ -48,7 +48,7 @@ struct BookmarkListSmokeTest {
   }
 
   static void capture(const char* name) {
-    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
     if (!output) return;
     RenderLock lock;
     std::filesystem::create_directories(output);
@@ -63,12 +63,12 @@ struct BookmarkListSmokeTest {
   }
 
   static bool tick() {
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CLIPPING_METADATA")) return tickClippingMetadata();
-    if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOKMARKS")) return false;
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CLIPPING_METADATA")) return tickClippingMetadata();
+    if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOKMARKS")) return false;
     static unsigned phase = 0;
     switch (phase++) {
       case 0: {
-        const char* path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* path = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         require(path && BOOKMARKS.loadForBook(path, "Bookmark fixture", "Author", "epub"), "fixture load failed");
         BOOKMARKS.clearAll();
         for (size_t i = 0; i < COUNT; ++i) {
@@ -193,7 +193,7 @@ struct BookmarkListSmokeTest {
     constexpr char unreadablePath[] = "/books/unreadable.epub";
     switch (phase++) {
       case 0: {
-        const char* path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* path = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         require(path != nullptr, "missing metadata fixture");
         {
           Epub epub(path, ORBITINK_DATA_DIR);
@@ -230,7 +230,7 @@ struct BookmarkListSmokeTest {
         // whose metadata cannot be read, to exercise both recovery and fallback.
         // Byte-identical copies share their clippings by content identity, so the
         // legacy book is another EPUB, not a copy of the moved one.
-        const char* secondBook = std::getenv("CROSSINK_SIMULATOR_SMOKE_SECOND_BOOK");
+        const char* secondBook = std::getenv("ORBITINK_SIMULATOR_SMOKE_SECOND_BOOK");
         require(secondBook != nullptr, "missing second metadata fixture");
         std::filesystem::copy_file(secondBook, std::string("fs_") + legacyPath);
         {

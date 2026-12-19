@@ -1,10 +1,10 @@
 #pragma once
 
-#include <CrossInkHalFrontlight.h>
 #include <HalClock.h>
 #include <HalGPIO.h>
 #include <HalTiltSensor.h>
 #include <I18n.h>
+#include <OrbitInkHalFrontlight.h>
 #include <SdCardFontRegistry.h>
 #include <WifiTransmitPower.h>
 

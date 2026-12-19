@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check silent-restart light restoration using the simulator's RTC bridge.
 
-Build first with: pio run -e eego-a4-simulator -j1 (CROSSINK_SIM_ENV picks another
+Build first with: pio run -e eego-a4-simulator -j1 (ORBITINK_SIM_ENV picks another
 frontlit simulator build).
 USB's physical storage handoff and reset still require a device check.
 """
@@ -14,7 +14,7 @@ import subprocess
 import tempfile
 import time
 
-PROGRAM = (Path(__file__).resolve().parents[1] / ".pio/build" / os.environ.get("CROSSINK_SIM_ENV", "eego-a4-simulator")
+PROGRAM = (Path(__file__).resolve().parents[1] / ".pio/build" / os.environ.get("ORBITINK_SIM_ENV", "eego-a4-simulator")
            / "program")
 MAGIC = 0xC1EAB007
 LIGHT_VALID = 1 << 31
@@ -23,7 +23,7 @@ LIGHT_ON = 1 << 30
 
 def run(work, target=None, magic=MAGIC):
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("CROSSPOINT_SIM_", "CROSSINK_SIMULATOR_SMOKE"))}
+           if not key.startswith(("CROSSPOINT_SIM_", "ORBITINK_SIMULATOR_SMOKE"))}
     # A firmware restart relaunches the simulator without the first script; the
     # OPDS fallback restarts Home, so the relaunched process needs its own QUIT.
     env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT="500:QUIT",

@@ -118,16 +118,16 @@
 #include "util/SleepTimer.h"
 
 // Per-page render timing: debug builds (LOG_LEVEL >= 2) log it at DBG, and perf
-// trace builds (CROSSINK_PERF_TRACE, eego_a4-debug) at INF for field comparisons.
-#if defined(ENABLE_SERIAL_LOG) && (LOG_LEVEL >= 2 || CROSSINK_PERF_TRACE)
-#define CROSSINK_READER_RENDER_TIMING 1
-#if CROSSINK_PERF_TRACE
+// trace builds (ORBITINK_PERF_TRACE, eego_a4-debug) at INF for field comparisons.
+#if defined(ENABLE_SERIAL_LOG) && (LOG_LEVEL >= 2 || ORBITINK_PERF_TRACE)
+#define ORBITINK_READER_RENDER_TIMING 1
+#if ORBITINK_PERF_TRACE
 #define READER_RENDER_TIMING_LOG LOG_INF
 #else
 #define READER_RENDER_TIMING_LOG LOG_DBG
 #endif
 #else
-#define CROSSINK_READER_RENDER_TIMING 0
+#define ORBITINK_READER_RENDER_TIMING 0
 #endif
 
 namespace {
@@ -239,7 +239,7 @@ std::string confirmationHeading(const StrId actionLabelId) {
 }
 
 EpubRenderMode normalizeRenderMode(const uint8_t rawMode) {
-  return isValidEpubRenderMode(rawMode) ? static_cast<EpubRenderMode>(rawMode) : EpubRenderMode::CrossInkDefault;
+  return isValidEpubRenderMode(rawMode) ? static_cast<EpubRenderMode>(rawMode) : EpubRenderMode::OrbitInkDefault;
 }
 
 uint8_t normalizeRenderModeRaw(const uint8_t rawMode) { return static_cast<uint8_t>(normalizeRenderMode(rawMode)); }
@@ -274,7 +274,7 @@ const char* labelForRenderModeToast(const EpubRenderMode renderMode) {
       return tr(STR_BALANCED_MODE);
     case EpubRenderMode::Light:
       return tr(STR_LIGHT_MODE);
-    case EpubRenderMode::CrossInkDefault:
+    case EpubRenderMode::OrbitInkDefault:
     default:
       return "";
   }
@@ -288,10 +288,10 @@ std::array<EpubRenderMode, 3> fallbackModesForSelection(const EpubRenderMode sel
     case EpubRenderMode::Light:
       count = 1;
       return {EpubRenderMode::Light, EpubRenderMode::Light, EpubRenderMode::Light};
-    case EpubRenderMode::CrossInkDefault:
+    case EpubRenderMode::OrbitInkDefault:
     default:
       count = 3;
-      return {EpubRenderMode::CrossInkDefault, EpubRenderMode::Balanced, EpubRenderMode::Light};
+      return {EpubRenderMode::OrbitInkDefault, EpubRenderMode::Balanced, EpubRenderMode::Light};
   }
 }
 
@@ -310,7 +310,7 @@ const char* sectionBuildLabelForRenderMode(const EpubRenderMode renderMode) {
       return "balanced";
     case EpubRenderMode::Light:
       return "light";
-    case EpubRenderMode::CrossInkDefault:
+    case EpubRenderMode::OrbitInkDefault:
     default:
       return "primary";
   }
@@ -1631,7 +1631,7 @@ BookReaderSettingsData loadBookReaderSettingsFile(const std::string& cachePath,
 
   uint8_t flags = 0;
   uint16_t seconds = 0;
-  uint8_t renderMode = static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+  uint8_t renderMode = static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
   EpubReaderActivity::ReaderSettingsSnapshot snapshot;
   // Version 2 books inherit the current global indexing method instead of
   // silently changing modes when their older custom settings are loaded.
@@ -1855,7 +1855,7 @@ uint8_t EpubReaderActivity::loadBookRenderMode(const std::string& filePath) {
 uint8_t EpubReaderActivity::loadBookRenderMode(const Epub& epub) {
   const BookReaderSettingsData data = loadBookReaderSettingsFile(epub.getCachePath());
   return data.hasRenderModeOverride ? normalizeRenderModeRaw(data.renderMode)
-                                    : static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+                                    : static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
 }
 
 bool EpubReaderActivity::saveBookRenderMode(const std::string& filePath, const uint8_t renderMode) {
@@ -2575,7 +2575,7 @@ void EpubReaderActivity::loadBookReaderSettings() {
     applySafeModeReaderSettings();
   }
   SETTINGS.epubRenderMode = data.hasRenderModeOverride ? normalizeRenderModeRaw(data.renderMode)
-                                                       : static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+                                                       : static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
   captureReaderSettings(initialBookReaderSettings.readerSettings);
 }
 
@@ -2631,7 +2631,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   data.hasSafeModeOverride = keepSafeMode;
   data.hasAutoPageTurnInterval = bookHasAutoPageTurnInterval;
   data.autoPageTurnSeconds = lastAutoPageTurnIntervalSeconds;
-  data.hasRenderModeOverride = currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+  data.hasRenderModeOverride = currentSettings.epubRenderMode != static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
   data.renderMode = currentSettings.epubRenderMode;
   if (!saveBookReaderSettingsFile(epub->getCachePath(), data)) return;
 
@@ -6866,7 +6866,7 @@ void EpubReaderActivity::toggleHomeButtonInReader() {
 }
 
 void EpubReaderActivity::showRenderModeToast(const uint8_t renderMode) {
-  if (normalizeRenderMode(renderMode) == EpubRenderMode::CrossInkDefault) {
+  if (normalizeRenderMode(renderMode) == EpubRenderMode::OrbitInkDefault) {
     return;
   }
   renderModeToastMode = normalizeRenderModeRaw(renderMode);
@@ -7786,7 +7786,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     if (!buildingFootnotePreview && safeModeBuildSucceeded && !safeModeToastShown) {
       showSafeModeToast();
     } else if (!buildingFootnotePreview && renderModeChangedDuringLoad &&
-               usedRenderMode != EpubRenderMode::CrossInkDefault && !renderModeToastShown) {
+               usedRenderMode != EpubRenderMode::OrbitInkDefault && !renderModeToastShown) {
       showRenderModeToast(static_cast<uint8_t>(usedRenderMode));
     }
 
@@ -9075,7 +9075,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                                         const int orientedMarginRight, const int orientedMarginBottom,
                                         const int orientedMarginLeft, const bool updatePanel) {
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
-#if CROSSINK_READER_RENDER_TIMING
+#if ORBITINK_READER_RENDER_TIMING
   // Log after presentation so serial output does not delay the first pixels.
   // The final stage includes AA rendering, upload, panel waits and history.
   struct RenderTiming {
@@ -9106,7 +9106,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
       LOG_DBG("ERDM", "Skipping touch reader preview outside the 8 KiB/256-run snapshot budget");
     }
   }
-#if CROSSINK_READER_RENDER_TIMING
+#if ORBITINK_READER_RENDER_TIMING
   timing.previewDone = millis();
 #endif
   // Font prewarm: scan pass accumulates text, then prewarm, then real render.
@@ -9141,7 +9141,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     }
   }
 
-#if CROSSINK_READER_RENDER_TIMING
+#if ORBITINK_READER_RENDER_TIMING
   timing.fontsDone = millis();
 #endif
   buildFootnoteTouchTargets(*page, fontId, orientedMarginTop, orientedMarginLeft);
@@ -9246,7 +9246,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   }
   composePageBuffer();
   renderStatusBar();
-#if CROSSINK_READER_RENDER_TIMING
+#if ORBITINK_READER_RENDER_TIMING
   timing.bwDone = millis();
   timing.composed = true;
 #endif
@@ -10154,7 +10154,7 @@ bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gf
   }
   SETTINGS.epubRenderMode = readerSettings.hasRenderModeOverride
                                 ? normalizeRenderModeRaw(readerSettings.renderMode)
-                                : static_cast<uint8_t>(EpubRenderMode::CrossInkDefault);
+                                : static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
 
   // Load CSS when embeddedStyle is enabled, as createSectionFile may need it to rebuild the cache.
   {

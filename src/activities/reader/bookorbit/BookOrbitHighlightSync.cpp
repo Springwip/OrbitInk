@@ -500,7 +500,7 @@ bool BookOrbitHighlightSync::applyIncomingAnnotations(const Epub& epub, size_t& 
     // Matched on chapter and text, never on the paragraph hint. The server normalizes the
     // xpointers it stores (crengine omits the index of a single child), so a highlight of ours
     // comes back with a path that no longer matches the one we sent -- and the paragraph number
-    // read out of it is a sibling index, not the count CrossInk assigns. The text is the only
+    // read out of it is a sibling index, not the count OrbitInk assigns. The text is the only
     // identity both sides agree on, and it is also what the reader draws from.
     if (incoming.text.empty()) {
       unplacedAnnotationIds.push_back(incoming.serverId);

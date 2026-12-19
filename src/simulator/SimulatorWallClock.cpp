@@ -9,11 +9,11 @@ namespace {
 std::atomic<bool> pinned{false};
 std::atomic<time_t> pinnedAt{0};
 
-// CROSSINK_SIM_FROZEN_UTC=<seconds> pins the clock from the first instruction on, for smokes
+// ORBITINK_SIM_FROZEN_UTC=<seconds> pins the clock from the first instruction on, for smokes
 // whose result depends on the date (time zone guess at settings load).
 struct FrozenFromEnvironment {
   FrozenFromEnvironment() {
-    const char* value = std::getenv("CROSSINK_SIM_FROZEN_UTC");
+    const char* value = std::getenv("ORBITINK_SIM_FROZEN_UTC");
     if (!value || !*value) return;
     pinnedAt.store(static_cast<time_t>(std::strtoll(value, nullptr, 10)));
     pinned.store(true);

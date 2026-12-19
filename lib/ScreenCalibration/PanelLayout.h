@@ -5,7 +5,7 @@
 
 #include "ScreenInsets.h"
 
-// CrossInk UI clearance policy, separate from user-adjustable straight edges.
+// OrbitInk UI clearance policy, separate from user-adjustable straight edges.
 struct PanelLayout {
   int headerOffsetY = 0;
   int statusBarOffsetY = 0;

@@ -421,7 +421,7 @@ KOReaderSyncClient::Error KOReaderSyncClient::authenticate() {
   }
   http.end();
   // KOSync-compatible implementations use different successful 2xx codes.
-  // Keep CrossInk's validation of the reference server's 200 JSON response.
+  // Keep OrbitInk's validation of the reference server's 200 JSON response.
   if (isSuccessfulHttpCode(httpCode)) return request.finish(OK);
   if (httpCode == 401) return request.finish(AUTH_FAILED);
   return request.finish(SERVER_ERROR);

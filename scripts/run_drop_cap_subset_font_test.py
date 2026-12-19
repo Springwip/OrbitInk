@@ -79,7 +79,7 @@ with tempfile.TemporaryDirectory() as tmp:
     shot = Path(tmp) / 'page.bmp'
     env = {**os.environ, 'CROSSPOINT_SIM_SD': str(sd), 'CROSSPOINT_SIM_SCREENSHOTS': f'9000:{shot}',
            'CROSSPOINT_SIM_INPUT_SCRIPT': '10500:QUIT', 'CROSSPOINT_SIM_WAKE_REASON': 'power',
-           'CROSSINK_SIM_FROZEN_UTC': '1765870000'}
+           'ORBITINK_SIM_FROZEN_UTC': '1765870000'}
     # The simulator builds its screenshots from the panel pixels (patch_simulator_package.py
     # step 12), so no display is needed.
     if not os.environ.get('DISPLAY'):

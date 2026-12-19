@@ -37,7 +37,7 @@ WEB_FOLDER = re.compile(r'(^|[/"\'`])\.(crosspoint|crossink|orbitink)(?=$|[/\-"\
 WEB_SUFFIXES = (".html", ".js", ".css")
 ALLOWED = {
     # Host file of the simulator next to its SD image, never on the card.
-    ("lib/DeviceSecret/DeviceSecret.cpp", ".crossink-device-secret"),
+    ("lib/DeviceSecret/DeviceSecret.cpp", ".orbitink-device-secret"),
 }
 
 

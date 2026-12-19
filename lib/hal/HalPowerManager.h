@@ -14,8 +14,8 @@
 // Opt-in battery telemetry for diagnosing a miscalibrated fuel gauge. Off in
 // every shipping environment; the `debug` PlatformIO env sets it to 1. Defined
 // here because this is the lowest layer that consumes it.
-#ifndef CROSSINK_BATTERY_DIAG_LOG
-#define CROSSINK_BATTERY_DIAG_LOG 0
+#ifndef ORBITINK_BATTERY_DIAG_LOG
+#define ORBITINK_BATTERY_DIAG_LOG 0
 #endif
 
 class HalPowerManager;
@@ -68,7 +68,7 @@ class HalPowerManager {
     return _batteryKnown;
   }
 
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
   // Raw battery telemetry for the diagnostic log, kept behind the flag so
   // shipping builds carry neither the struct nor the extra I2C traffic.
   struct BatteryDiagnostics {

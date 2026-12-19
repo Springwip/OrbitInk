@@ -40,7 +40,7 @@ Not changed, on purpose:
 
 ## Measuring on a device
 
-Build and flash the debug environment, which enables `CROSSINK_PERF_TRACE`:
+Build and flash the debug environment, which enables `ORBITINK_PERF_TRACE`:
 
 ```sh
 pio run -e eego_a4-debug -t upload

@@ -28,7 +28,7 @@ namespace {
 void shownVersion(const char* in, char* out, const size_t size) {
   if (in && (in[0] == 'v' || in[0] == 'V')) ++in;
   snprintf(out, size, "%s", in ? in : "");
-  static constexpr char kSuffix[] = "-" CROSSINK_FIRMWARE_DEVICE_TYPE;
+  static constexpr char kSuffix[] = "-" ORBITINK_FIRMWARE_DEVICE_TYPE;
   const size_t length = strlen(out);
   const size_t suffix = sizeof(kSuffix) - 1;
   if (length > suffix && strcmp(out + length - suffix, kSuffix) == 0) out[length - suffix] = '\0';

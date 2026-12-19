@@ -39,6 +39,6 @@ foreach(target SectionPersistenceTest SectionPersistencePageTableTest)
   )
 endforeach()
 
-target_compile_definitions(SectionPersistencePageTableTest PRIVATE CROSSINK_SECTION_PAGE_TABLE_HOST_TEST=1)
+target_compile_definitions(SectionPersistencePageTableTest PRIVATE ORBITINK_SECTION_PAGE_TABLE_HOST_TEST=1)
 gtest_discover_tests(SectionPersistenceTest)
 gtest_discover_tests(SectionPersistencePageTableTest TEST_PREFIX "PageTable.")

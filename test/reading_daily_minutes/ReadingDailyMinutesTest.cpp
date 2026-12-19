@@ -144,7 +144,7 @@ TEST_F(ReadingDailyMinutesTest, AClockCorrectedBackPastTheWindowStartsOver) {
   EXPECT_EQ(minutesOn(dayOf(2030, 1, 1)), 0);
 }
 
-// A clock chip that lost its time reads 2000-01-01, where day indexes start (CrossInk
+// A clock chip that lost its time reads 2000-01-01, where day indexes start (OrbitInk
 // BookOrbit 07747d1, Alexis Gosez, MIT).
 TEST_F(ReadingDailyMinutesTest, AClockResetTo2000StartsOver) {
   const uint32_t reset = dayOf(2000, 1, 3);

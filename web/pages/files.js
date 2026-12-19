@@ -107,7 +107,7 @@ const MODAL_CANCEL_FNS = {
 const MODAL_OUTSIDE_CLICK_FNS = { ...MODAL_CANCEL_FNS, uploadModal: closeUploadModal };
 
 async function hydrate() {
-  // Fetch CrossInk version
+  // Fetch OrbitInk version
   fetchVersion();
 
   // Dismiss only clicks that also began on the backdrop (CrossPoint #3931).
@@ -1697,7 +1697,7 @@ const logSection = document.getElementById("log-section");
 const logContainer = document.getElementById("log-container");
 const exportLogCheckbox = document.getElementById("export-log-checkbox");
 
-// CrossInk version (fetched from API)
+// OrbitInk version (fetched from API)
 let crosspointVersion = "Unknown";
 
 // Fetch version from API
@@ -2855,7 +2855,7 @@ function findXmlRootElementStart(content) {
 
 function protectWhitespaceOnlyTextNodes(content) {
   const preserved = [];
-  const tokenPrefix = "__CROSSINK_PRESERVE_WS_";
+  const tokenPrefix = "__ORBITINK_PRESERVE_WS_";
   const rootStart = findXmlRootElementStart(content);
   const protectedContent = content.replace(/>([\s\u00a0]+)</g, (match, whitespace, offset) => {
     if (offset < rootStart) return match;
@@ -4635,11 +4635,11 @@ function imageMimeType(filename) {
   return "image/jpeg";
 }
 
-const CROSSINK_OPTIMIZER_MANIFEST_PATH = "META-INF/crossink/optimizer-v1.json";
-const CROSSINK_PXC_DIR = "META-INF/crossink/pxc";
-const CROSSINK_BAYER_4X4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+const ORBITINK_OPTIMIZER_MANIFEST_PATH = "META-INF/crossink/optimizer-v1.json";
+const ORBITINK_PXC_DIR = "META-INF/crossink/pxc";
+const ORBITINK_BAYER_4X4 = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
-function crossInkPxcRules(text) {
+function orbitInkPxcRules(text) {
   const rules = [];
   for (const match of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
     const declarations = {};
@@ -4652,7 +4652,7 @@ function crossInkPxcRules(text) {
   return rules;
 }
 
-function crossInkPxcStyle(rules, image) {
+function orbitInkPxcStyle(rules, image) {
   const style = {};
   for (const rule of rules) {
     try {
@@ -4661,12 +4661,12 @@ function crossInkPxcStyle(rules, image) {
       // Unsupported/invalid selectors must not style unrelated images.
     }
   }
-  const inline = crossInkPxcRules(`x{${image.getAttribute("style") || ""}}`)[0];
+  const inline = orbitInkPxcRules(`x{${image.getAttribute("style") || ""}}`)[0];
   if (inline) Object.assign(style, inline.declarations);
   return style;
 }
 
-function crossInkPxcLength(value, relative, viewportWidth = relative) {
+function orbitInkPxcLength(value, relative, viewportWidth = relative) {
   if (!value) return undefined;
   const parsed = Number.parseFloat(value);
   if (!Number.isFinite(parsed)) return undefined;
@@ -4676,9 +4676,9 @@ function crossInkPxcLength(value, relative, viewportWidth = relative) {
   return Math.max(1, Math.round(parsed));
 }
 
-function crossInkPxcSize(width, height, style) {
-  let resolvedWidth = crossInkPxcLength(style.width, MAX_WIDTH);
-  let resolvedHeight = crossInkPxcLength(style.height, MAX_HEIGHT, MAX_WIDTH);
+function orbitInkPxcSize(width, height, style) {
+  let resolvedWidth = orbitInkPxcLength(style.width, MAX_WIDTH);
+  let resolvedHeight = orbitInkPxcLength(style.height, MAX_HEIGHT, MAX_WIDTH);
   if (!resolvedWidth && !resolvedHeight) return { width, height };
   if (!resolvedWidth) resolvedWidth = Math.max(1, Math.round(resolvedHeight * width / height));
   if (!resolvedHeight) resolvedHeight = Math.max(1, Math.round(resolvedWidth * height / width));
@@ -4690,13 +4690,13 @@ function crossInkPxcSize(width, height, style) {
   return { width: resolvedWidth, height: resolvedHeight };
 }
 
-function crossInkPxcPathKey(value) {
+function orbitInkPxcPathKey(value) {
   let hash = 0x811c9dc5;
   for (let index = 0; index < value.length; index++) hash = Math.imul(hash ^ value.charCodeAt(index), 0x01000193) >>> 0;
   return hash.toString(16).padStart(8, "0");
 }
 
-function crossInkCrc32(data) {
+function orbitInkCrc32(data) {
   let crc = 0xffffffff;
   for (const byte of data) {
     crc ^= byte;
@@ -4705,7 +4705,7 @@ function crossInkCrc32(data) {
   return (crc ^ 0xffffffff) >>> 0;
 }
 
-function crossInkPackBits(data) {
+function orbitInkPackBits(data) {
   const out = [];
   let i = 0;
   while (i < data.length) {
@@ -4722,7 +4722,7 @@ function crossInkPackBits(data) {
   return new Uint8Array(out);
 }
 
-function encodeCrossInkPxc2(legacy) {
+function encodeOrbitInkPxc2(legacy) {
   const input = new DataView(legacy.buffer, legacy.byteOffset, legacy.byteLength);
   const width = input.getUint16(0, true), height = input.getUint16(2, true);
   const raw = legacy.subarray(4), rowBytes = Math.ceil(width / 4);
@@ -4732,7 +4732,7 @@ function encodeCrossInkPxc2(legacy) {
   let size = 32;
   for (let offset = 0; offset < raw.length; offset += 2048) {
     const block = raw.subarray(offset, offset + 2048);
-    let encoded = crossInkPackBits(block), codec = 2;
+    let encoded = orbitInkPackBits(block), codec = 2;
     if (encoded.length >= block.length) { encoded = block; codec = 0; }
     blocks.push({ block, encoded, codec }); size += 12 + encoded.length;
   }
@@ -4740,12 +4740,12 @@ function encodeCrossInkPxc2(legacy) {
   out.set([80, 88, 67, 50, 2, 1]); view.setUint16(6, 32, true);
   view.setUint16(8, width, true); view.setUint16(10, height, true); view.setUint16(12, rowBytes, true);
   view.setUint16(14, 2048, true); view.setUint16(16, blocks.length, true);
-  view.setUint32(20, raw.length, true); view.setUint32(24, crossInkCrc32(raw), true); view.setUint32(28, size, true);
+  view.setUint32(20, raw.length, true); view.setUint32(24, orbitInkCrc32(raw), true); view.setUint32(28, size, true);
   let offset = 32;
   blocks.forEach(({ block, encoded, codec }, sequence) => {
     out[offset] = codec; view.setUint16(offset + 2, block.length, true);
     view.setUint16(offset + 4, encoded.length, true); view.setUint16(offset + 6, sequence, true);
-    view.setUint32(offset + 8, crossInkCrc32(block), true); out.set(encoded, offset + 12); offset += 12 + encoded.length;
+    view.setUint32(offset + 8, orbitInkCrc32(block), true); out.set(encoded, offset + 12); offset += 12 + encoded.length;
   });
   return out;
 }
@@ -4755,12 +4755,12 @@ function crossInkIndexPath(path, limit) {
     new TextEncoder().encode(path).length <= limit;
 }
 
-function buildCrossInkImageIndex(manifest, entries) {
+function buildOrbitInkImageIndex(manifest, entries) {
   if (entries.length > 256) throw new Error("Too many optimizer index records");
   const out = new Uint8Array(32 + 208 * entries.length), view = new DataView(out.buffer), encoder = new TextEncoder();
   const seen = new Set();
   entries.forEach((e, i) => {
-    if (seen.has(e.href) || !crossInkIndexPath(e.href, 128) || !crossInkIndexPath(e.pxc, 64))
+    if (seen.has(e.href) || !orbitInkIndexPath(e.href, 128) || !orbitInkIndexPath(e.pxc, 64))
       throw new Error("Invalid optimizer index path");
     seen.add(e.href);
     const at = 32 + 208 * i;
@@ -4770,12 +4770,12 @@ function buildCrossInkImageIndex(manifest, entries) {
   });
   out.set([67, 79, 73, 88]); view.setUint16(4, 1, true); view.setUint16(6, 32, true);
   view.setUint16(8, 208, true); view.setUint16(10, entries.length, true);
-  view.setUint32(16, crossInkCrc32(manifest), true); view.setUint32(20, manifest.length, true);
-  view.setUint32(24, crossInkCrc32(out.subarray(32)), true); view.setUint32(28, crossInkCrc32(out.subarray(0, 28)), true);
+  view.setUint32(16, orbitInkCrc32(manifest), true); view.setUint32(20, manifest.length, true);
+  view.setUint32(24, orbitInkCrc32(out.subarray(32)), true); view.setUint32(28, orbitInkCrc32(out.subarray(0, 28)), true);
   return out;
 }
 
-async function buildCrossInkPxc(data, width, height) {
+async function buildOrbitInkPxc(data, width, height) {
   const bitmap = await createImageBitmap(new Blob([data]));
   const canvas = document.createElement("canvas");
   canvas.width = width;
@@ -4798,7 +4798,7 @@ async function buildCrossInkPxc(data, width, height) {
     for (let x = 0; x < width; x++) {
       const index = (y * width + x) * 4;
       const grayBase = Math.round(pixels[index] * 0.299 + pixels[index + 1] * 0.587 + pixels[index + 2] * 0.114);
-      const gray = Math.max(0, Math.min(255, grayBase + (CROSSINK_BAYER_4X4[y & 3][x & 3] - 8) * 5));
+      const gray = Math.max(0, Math.min(255, grayBase + (ORBITINK_BAYER_4X4[y & 3][x & 3] - 8) * 5));
       const level = gray < 64 ? 0 : gray < 128 ? 1 : gray < 192 ? 2 : 3;
       packed |= level << shift;
       if (shift === 0) {
@@ -4811,19 +4811,19 @@ async function buildCrossInkPxc(data, width, height) {
     }
     if (shift !== 6) output[offset++] = packed;
   }
-  return encodeCrossInkPxc2(output);
+  return encodeOrbitInkPxc2(output);
 }
 
-function resolveCrossInkPxcPath(basePath, reference) {
+function resolveOrbitInkPxcPath(basePath, reference) {
   const source = decodeHref((reference || "").split("#")[0]);
   if (!source || source.startsWith("data:")) return "";
   return resolvePath(basePath, source);
 }
 
-async function buildCrossInkPxcSidecars(out, zip, xhtmlFiles) {
+async function buildOrbitInkPxcSidecars(out, zip, xhtmlFiles) {
   const cssRules = new Map();
   for (const [path, fileObj] of Object.entries(zip.files)) {
-    if (!fileObj.dir && path.toLowerCase().endsWith(".css")) cssRules.set(path, crossInkPxcRules(await safeReadText(fileObj)));
+    if (!fileObj.dir && path.toLowerCase().endsWith(".css")) cssRules.set(path, orbitInkPxcRules(await safeReadText(fileObj)));
   }
   const entries = [];
   const seen = new Set();
@@ -4831,11 +4831,11 @@ async function buildCrossInkPxcSidecars(out, zip, xhtmlFiles) {
     const doc = new DOMParser().parseFromString(xhtml, "text/html");
     const rules = [];
     doc.querySelectorAll('link[rel="stylesheet"]').forEach((link) => {
-      rules.push(...(cssRules.get(resolveCrossInkPxcPath(xhtmlPath, link.getAttribute("href"))) || []));
+      rules.push(...(cssRules.get(resolveOrbitInkPxcPath(xhtmlPath, link.getAttribute("href"))) || []));
     });
-    doc.querySelectorAll("style").forEach((style) => rules.push(...crossInkPxcRules(style.textContent || "")));
+    doc.querySelectorAll("style").forEach((style) => rules.push(...orbitInkPxcRules(style.textContent || "")));
     for (const image of doc.querySelectorAll("img")) {
-      const href = resolveCrossInkPxcPath(xhtmlPath, image.getAttribute("src"));
+      const href = resolveOrbitInkPxcPath(xhtmlPath, image.getAttribute("src"));
       const imageFile = href && out.file(href);
       if (!imageFile) continue;
       try {
@@ -4845,12 +4845,12 @@ async function buildCrossInkPxcSidecars(out, zip, xhtmlFiles) {
         const sourceHeight = bitmap.height;
         if (bitmap.close) bitmap.close();
         if (!sourceWidth || !sourceHeight) continue;
-        const size = crossInkPxcSize(sourceWidth, sourceHeight, crossInkPxcStyle(rules, image));
-        if (entries.length >= 256 || entries.some((e) => e.href === href) || !crossInkIndexPath(href, 128)) continue;
+        const size = orbitInkPxcSize(sourceWidth, sourceHeight, orbitInkPxcStyle(rules, image));
+        if (entries.length >= 256 || entries.some((e) => e.href === href) || !orbitInkIndexPath(href, 128)) continue;
         const key = `${href}:${size.width}x${size.height}`;
         if (seen.has(key)) continue;
-        const pxcPath = `${CROSSINK_PXC_DIR}/${crossInkPxcPathKey(key)}.pxc2`;
-        const payload = await buildCrossInkPxc(data, size.width, size.height);
+        const pxcPath = `${ORBITINK_PXC_DIR}/${orbitInkPxcPathKey(key)}.pxc2`;
+        const payload = await buildOrbitInkPxc(data, size.width, size.height);
         out.file(pxcPath, payload, { compression: "STORE", createFolders: false });
         seen.add(key);
         entries.push({ href, pxc: pxcPath, ...size, pxcFormat: "pxc2", pxcBytes: payload.length,
@@ -5145,7 +5145,7 @@ async function convertEpubFile(file, progressCallback) {
         let modified = false;
 
         // Remove width/height attributes from ALL img tags (dimensions may have changed)
-        // This prevents CrossInk and other readers from using wrong dimensions
+        // This prevents OrbitInk and other readers from using wrong dimensions
         const allImgElements = doc.querySelectorAll("img");
         for (const img of allImgElements) {
           if (img.hasAttribute("width")) {
@@ -5379,7 +5379,7 @@ async function convertEpubFile(file, progressCallback) {
     out.file(xhtmlPath, content, DEFLATE_OPTS);
   }
 
-  const imageCacheEntries = await buildCrossInkPxcSidecars(out, zip, processedXhtmlFiles);
+  const imageCacheEntries = await buildOrbitInkPxcSidecars(out, zip, processedXhtmlFiles);
   if (optimizedOpfContent) {
     const manifest = new TextEncoder().encode(JSON.stringify({
       format: "crossink-optimizer",
@@ -5389,7 +5389,7 @@ async function convertEpubFile(file, progressCallback) {
       features: { htmlNormalized: true, fontsRemoved: removeEmbeddedFonts, cssFlattened: false, xLocations: true, prebuiltPxc: imageCacheEntries.length > 0 },
       images: imageCacheEntries,
     }));
-    out.file(CROSSINK_OPTIMIZER_MANIFEST_PATH, manifest, { compression: "STORE", createFolders: false });
+    out.file(ORBITINK_OPTIMIZER_MANIFEST_PATH, manifest, { compression: "STORE", createFolders: false });
     out.file("META-INF/crossink/optimizer-images-v1.idx", buildCrossInkImageIndex(manifest, imageCacheEntries),
       { compression: "STORE", createFolders: false });
   }
@@ -5399,8 +5399,8 @@ async function convertEpubFile(file, progressCallback) {
     if (operationCancelled) throw new Error("Cancelled by user");
     if (fileObj.dir || path === "mimetype") continue;
     const low = path.toLowerCase();
-    if (low === X_LOCATION_MANIFEST_PATH.toLowerCase() || low === CROSSINK_OPTIMIZER_MANIFEST_PATH.toLowerCase() || low === "meta-inf/crossink/optimizer-images-v1.idx" ||
-        low.startsWith(`${CROSSINK_PXC_DIR.toLowerCase()}/`)) continue;
+    if (low === X_LOCATION_MANIFEST_PATH.toLowerCase() || low === ORBITINK_OPTIMIZER_MANIFEST_PATH.toLowerCase() || low === "meta-inf/crossink/optimizer-images-v1.idx" ||
+        low.startsWith(`${ORBITINK_PXC_DIR.toLowerCase()}/`)) continue;
     if (low.match(/\.(png|gif|webp|bmp|jpg|jpeg|svg)$/) || low.match(/\.(xhtml|html|htm)$/) || low.endsWith(".opf"))
       continue;
 

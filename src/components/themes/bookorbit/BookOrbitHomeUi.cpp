@@ -824,7 +824,7 @@ void BookOrbitHomeUi::drawNavigation(const int page) const {
 
 // OrbitInk chrome: a custom page's title on the shared heading line, as on every other
 // page (the page dots stay above the navigation bar, a layout counter goes under the
-// title); otherwise the CrossInk title row.
+// title); otherwise the OrbitInk title row.
 void BookOrbitHomeUi::drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const int pageCount,
                                    const int currentPage) const {
   if (OrbitInkUi::chromeApplies()) return OrbitInkUi::drawHeading(renderer, title, nullptr, nullptr);

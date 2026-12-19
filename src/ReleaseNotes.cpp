@@ -7,9 +7,9 @@
 namespace {
 constexpr bool sameText(const char* a, const char* b) { return *a == *b && (*a == '\0' || sameText(a + 1, b + 1)); }
 
-#ifdef CROSSINK_FIRMWARE_DEVICE_TYPE
+#ifdef ORBITINK_FIRMWARE_DEVICE_TYPE
 constexpr uint8_t THIS_DEVICE =
-    sameText(CROSSINK_FIRMWARE_DEVICE_TYPE, "metalio_eink4plus") ? RELEASE_NOTE_METALIO_4PLUS : RELEASE_NOTE_EEGO_A4;
+    sameText(ORBITINK_FIRMWARE_DEVICE_TYPE, "metalio_eink4plus") ? RELEASE_NOTE_METALIO_4PLUS : RELEASE_NOTE_EEGO_A4;
 #else
 constexpr uint8_t THIS_DEVICE = RELEASE_NOTE_EEGO_A4;
 #endif

@@ -30,7 +30,7 @@ struct CrossPointSettings {
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
 };
 enum class PublisherFonts : uint8_t { Off, Accents, All };
-enum class EpubRenderMode : uint8_t { CrossInkDefault };
+enum class EpubRenderMode : uint8_t { OrbitInkDefault };
 uint8_t normalizeRenderModeRaw(uint8_t v) { return v < 3 ? v : 0; }
 uint16_t clampAutoPageTurnIntervalSeconds(uint16_t v) { return std::clamp<uint16_t>(v, 5, 120); }
 struct FsFile {
@@ -229,7 +229,7 @@ struct { char dictionarySdFontFamilyName[64] = ""; uint8_t dictionaryFontPointSi
 void captureReaderSettings(EpubReaderActivity::ReaderSettingsSnapshot& out) { out = globalSnapshot; }
 '''
     program = FIXTURE + 'struct EpubReaderActivity {\n' + structs + '\nenum class BookSettingsReadStatus : uint8_t { Missing, Loaded, Invalid };\n};\n' + constants + io + setup + production + CASES
-    with tempfile.TemporaryDirectory(prefix='crossink-image-settings-') as directory:
+    with tempfile.TemporaryDirectory(prefix='orbitink-image-settings-') as directory:
         source = Path(directory) / 'settings.cpp'
         binary = Path(directory) / 'settings'
         source.write_text(program)

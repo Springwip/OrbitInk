@@ -1,6 +1,6 @@
 # Test-only BookOrbit server for the integration suite. Fixed secrets live in
 # .env next to this file — they never protect anything real.
-name: crossink-integration
+name: orbitink-integration
 
 services:
   bookorbit:

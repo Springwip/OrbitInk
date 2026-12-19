@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 text = (ROOT / 'lib/Epub/Epub.cpp').read_text()
 start = text.index('bool Epub::seedOptimizerImageCache(')
 function = text[start:text.index('\n}', start) + 2]
-with tempfile.TemporaryDirectory(prefix='crossink-optimizer-seed-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-optimizer-seed-') as tmp:
     tmp = Path(tmp)
     (tmp / 'Seed.inc').write_text(function)
     executable = tmp / 'test'

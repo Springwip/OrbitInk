@@ -2,7 +2,7 @@
 """Check Rotate Page 180 through the simulator's production settings API.
 
 By default the script starts the simulator itself, with
-CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS=1 and CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB=1,
+ORBITINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS=1 and ORBITINK_SIMULATOR_SMOKE_ROTATE_WEB=1,
 on an isolated SD card. Pass --base-url to check a simulator that is already running.
 Pass --home on a Home-key profile (the EEGO A4 simulator has one).
 The check restores the original shortcut selections after testing save/reload.
@@ -70,13 +70,13 @@ def free_port():
 
 def run_simulator(program, home):
     port = free_port()
-    with tempfile.TemporaryDirectory(prefix='crossink-rotate-') as directory:
+    with tempfile.TemporaryDirectory(prefix='orbitink-rotate-') as directory:
         work = Path(directory)
         (work / 'fs_').mkdir()
         env = {key: value for key, value in os.environ.items()
-               if not key.startswith(('CROSSPOINT_SIM_', 'CROSSINK_SIMULATOR_SMOKE'))}
-        env.update(SDL_VIDEODRIVER='dummy', CROSSINK_SIMULATOR_SMOKE_TEST='1',
-                   CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS='1', CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB='1',
+               if not key.startswith(('CROSSPOINT_SIM_', 'ORBITINK_SIMULATOR_SMOKE'))}
+        env.update(SDL_VIDEODRIVER='dummy', ORBITINK_SIMULATOR_SMOKE_TEST='1',
+                   ORBITINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS='1', ORBITINK_SIMULATOR_SMOKE_ROTATE_WEB='1',
                    CROSSPOINT_SIM_HTTP_PORT=str(port))
         with open(work / 'simulator.log', 'wb') as log:
             process = subprocess.Popen([str(program)], cwd=work, env=env, stdout=log, stderr=subprocess.STDOUT)

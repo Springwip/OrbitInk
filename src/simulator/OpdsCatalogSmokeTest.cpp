@@ -107,7 +107,7 @@ struct OpdsCatalogSmokeTest {
   }
 
   static void capture(const char* name) {
-    const char* output = std::getenv("CROSSINK_SIMULATOR_OPDS_CAPTURES");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_OPDS_CAPTURES");
     if (!output) return;
     std::filesystem::create_directories(output);
     const auto path = std::filesystem::path(output) / (std::string(name) + ".pgm");
@@ -397,7 +397,7 @@ struct OpdsCatalogSmokeTest {
   }
 
   static bool tick() {
-    if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_OPDS_CATALOG")) return false;
+    if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_OPDS_CATALOG")) return false;
     if (settingsTick()) return true;
     static int phase = 0;
     static OpdsBookBrowserActivity* browser = nullptr;

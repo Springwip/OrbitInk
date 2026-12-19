@@ -138,10 +138,10 @@ TEST(AssetCatalogSignature, SimulatorAlsoTrustsTheSmokeTestKey) {
   TestKey smoke;
   const std::string text = smoke.sign(signedLines("hyphenation"));
   Envelope out;
-  unsetenv("CROSSINK_SIM_ASSET_CATALOG_KEY");
+  unsetenv("ORBITINK_SIM_ASSET_CATALOG_KEY");
   EXPECT_NE(verifyBuiltIn(text, out), nullptr);
-  setenv("CROSSINK_SIM_ASSET_CATALOG_KEY", hex(smoke.publicKey, sizeof(smoke.publicKey)).c_str(), 1);
+  setenv("ORBITINK_SIM_ASSET_CATALOG_KEY", hex(smoke.publicKey, sizeof(smoke.publicKey)).c_str(), 1);
   EXPECT_EQ(verifyBuiltIn(text, out), nullptr);
   EXPECT_EQ(verifyBuiltIn(RELEASE_ENVELOPE, out), nullptr) << "the release key still holds";
-  unsetenv("CROSSINK_SIM_ASSET_CATALOG_KEY");
+  unsetenv("ORBITINK_SIM_ASSET_CATALOG_KEY");
 }

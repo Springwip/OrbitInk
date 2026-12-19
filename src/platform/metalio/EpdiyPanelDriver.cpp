@@ -6,7 +6,7 @@
 // EPDiy keeps its own 4-bit framebuffer in PSRAM (two pixels per byte, even x in the low nibble,
 // 0xF = white); each refresh expands one into the other and lets EPDiy compute the waveform from
 // its front/back buffers.
-#if defined(CROSSINK_DEVICE_METALIO_EINK4PLUS) && !defined(SIMULATOR)
+#if defined(ORBITINK_DEVICE_METALIO_EINK4PLUS) && !defined(SIMULATOR)
 
 #include <BoardConfig.h>
 #include <I2cBusLock.h>

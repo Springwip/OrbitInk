@@ -57,7 +57,7 @@ DiagnosticsLog::Config configFromSettings() {
   return config;
 }
 
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
 // Streams one power log through the summary, a line at a time (rows are ~110 bytes).
 void summarizePowerFile(const char* path, PowerSummary& summary, char* chunk, size_t chunkBytes, char* line,
                         size_t lineBytes) {
@@ -105,7 +105,7 @@ void summarizePower(Snapshot& out) {
 #endif
 
 void recordPower(BatteryDiagnosticLog::Event event, const char* route) {
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
   if (!journalOn() || !Storage.ready()) return;
   if (!Storage.ensureDirectoryExists(DiagnosticsLog::DIRECTORY)) return;
   {
@@ -154,7 +154,7 @@ void readVcom(Vcom& out) {
   out.state = VcomState::Simulated;
 #elif FREEINK_DEVICE_EEGO_A4
   readEegoVcom(out);
-#elif CROSSINK_DEVICE_METALIO_EINK4PLUS
+#elif ORBITINK_DEVICE_METALIO_EINK4PLUS
 #ifndef ORBITINK_METALIO_VCOM_MV
 #define ORBITINK_METALIO_VCOM_MV 0
 #endif
@@ -344,7 +344,7 @@ void recordStart(const char* wakeRoute) {
   startWakeRoute = wakeRoute;
   const auto info = HalDeviceInfo::capture();
   LOG_INF("DIAG", "Start %s (%s) on %s, reset=%s, wake=%s", AppVersion::version(), AppVersion::gitSha(),
-          CROSSINK_FIRMWARE_DEVICE_TYPE, resetReasonName(info.resetReason), wakeRoute ? wakeRoute : "?");
+          ORBITINK_FIRMWARE_DEVICE_TYPE, resetReasonName(info.resetReason), wakeRoute ? wakeRoute : "?");
   recordPower(BatteryDiagnosticLog::Event::Wake, wakeRoute);
 }
 
@@ -383,7 +383,7 @@ void capture(Snapshot& out) {
     out.sdUsedKnown = true;
   }
   readVcom(out.vcom);
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
   HalPowerManager::BatteryDiagnostics battery;
   if (powerManager.getBatteryDiagnostics(battery)) {
     out.batteryKnown = battery.socKnown;
@@ -404,7 +404,7 @@ void capture(Snapshot& out) {
     BookOrbitServerInfo::load(out.server);
     lastLineOf(SyncLog::PATH, out.lastSync, sizeof(out.lastSync));
     lastLineOf(BENCH_PATH, out.lastBench, sizeof(out.lastBench));
-#if CROSSINK_BATTERY_DIAG_LOG
+#if ORBITINK_BATTERY_DIAG_LOG
     summarizePower(out);
 #endif
   }
@@ -531,7 +531,7 @@ BenchResult runBenchmarks(GfxRenderer& renderer) {
     const int length =
         snprintf(row, sizeof(row), "%lld,%s,%s,%s,%lu,%lu,%d,%lu,%lu,%lu,%lu,%lu,%lu\n",
                  static_cast<long long>(time(nullptr)), AppVersion::version(), AppVersion::gitSha(),
-                 CROSSINK_FIRMWARE_DEVICE_TYPE, static_cast<unsigned long>(result.sdWriteKBps),
+                 ORBITINK_FIRMWARE_DEVICE_TYPE, static_cast<unsigned long>(result.sdWriteKBps),
                  static_cast<unsigned long>(result.sdReadKBps), result.sdVerified ? 1 : 0,
                  static_cast<unsigned long>(result.cpuMs), static_cast<unsigned long>(result.psramCopyMBps),
                  static_cast<unsigned long>(result.displayFullMs), static_cast<unsigned long>(result.displayFastMs),
@@ -602,7 +602,7 @@ ExportResult exportReport() {
   w.line("");
   w.line("[firmware]");
   w.line("version=%s git=%s dirty=%s sdk=%s target=%s", AppVersion::version(), AppVersion::gitSha(),
-         AppVersion::gitDirtyFlag(), AppVersion::sdkSha(), CROSSINK_FIRMWARE_DEVICE_TYPE);
+         AppVersion::gitDirtyFlag(), AppVersion::sdkSha(), ORBITINK_FIRMWARE_DEVICE_TYPE);
   w.line("running_slot=%s image_bytes=%lu slot_bytes=%lu", s.runningSlot ? s.runningSlot : "-",
          static_cast<unsigned long>(s.appBytes), static_cast<unsigned long>(s.appPartitionBytes));
   w.line("");

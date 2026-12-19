@@ -30,8 +30,8 @@ from kosync import BASE_URL, partial_md5
 ROOT = Path(__file__).resolve().parents[3]
 INTEGRATION = ROOT / "test" / "integration"
 LIBRARY = INTEGRATION / "library"
-# The EEGO A4 profile by default; CROSSINK_SIM_ENV picks another simulator env.
-SIM_ENV = os.environ.get("CROSSINK_SIM_ENV", "eego-a4-simulator")
+# The EEGO A4 profile by default; ORBITINK_SIM_ENV picks another simulator env.
+SIM_ENV = os.environ.get("ORBITINK_SIM_ENV", "eego-a4-simulator")
 PROGRAM = ROOT / ".pio" / "build" / SIM_ENV / "program"
 # The profile's panel in portrait, as the firmware renders and exports it (width, height).
 PANEL = (552, 768)
@@ -264,8 +264,8 @@ def run_simulator(fs: SimFs, input_script: str, choice: str, timeout_s: int,
     # Firmware-side scenario hooks (see BookOrbitSyncActivity's SIMULATOR
     # blocks): they answer the sync's screens and end the run, because
     # synthetic input does not survive the silent network reboot.
-    env["CROSSINK_SIM_BOOKORBIT_CHOICE"] = choice
-    env["CROSSINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"] = "1"
+    env["ORBITINK_SIM_BOOKORBIT_CHOICE"] = choice
+    env["ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"] = "1"
     # Stream to a file: the output survives a timeout kill, and a forked curl
     # inheriting a PIPE cannot wedge the harness on read.
     log_path = fs.root / "simulator.log"
@@ -360,8 +360,8 @@ def file_transfer_portal(fs: SimFs, join: bool = False):
     env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_SD=str(fs.fs), CROSSPOINT_SIM_HTTP_PORT=str(port),
                CROSSPOINT_SIM_SILENT_REBOOT_MAGIC=str(0xC1EAB007), CROSSPOINT_SIM_SILENT_REBOOT_TARGET="6",
                CROSSPOINT_SIM_SILENT_REBOOT_PAYLOAD="0" if join else "2")
-    for name in ("CROSSPOINT_SIM_INPUT_SCRIPT", "CROSSINK_SIMULATOR_SMOKE_TEST",
-                 "CROSSINK_SIM_BOOKORBIT_CHOICE", "CROSSINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"):
+    for name in ("CROSSPOINT_SIM_INPUT_SCRIPT", "ORBITINK_SIMULATOR_SMOKE_TEST",
+                 "ORBITINK_SIM_BOOKORBIT_CHOICE", "ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC"):
         env.pop(name, None)
     url = f"http://127.0.0.1:{port}"
     log_path = fs.root / "simulator.log"

@@ -954,7 +954,7 @@ void GfxRenderer::drawGlyphBitmap(const uint8_t* bitmap, const int width, const 
   physical.dyX = nextX - physical.x;
   physical.dyY = nextY - physical.y;
 
-#if CROSSINK_GFX_GRAY_PAIR
+#if ORBITINK_GFX_GRAY_PAIR
   if (grayPairMsb_) {
     if (mode != GRAYSCALE_LSB) {
       grayPairTainted_ = true;
@@ -2480,7 +2480,7 @@ void GfxRenderer::clearScreen(const uint8_t color) const {
   if (_stripActive) {
     // Clear only the active band's scratch, not the shared framebuffer.
     memset(_stripBuf, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
-#if CROSSINK_GFX_GRAY_PAIR
+#if ORBITINK_GFX_GRAY_PAIR
     if (grayPairMsb_) memset(grayPairMsb_, color, static_cast<size_t>(panelWidthBytes) * _stripRows);
 #endif
     return;
@@ -2499,7 +2499,7 @@ void GfxRenderer::beginStripTarget(uint8_t* scratch, int stripY0, int stripRows)
   _stripActive = true;
 }
 
-#if CROSSINK_GFX_GRAY_PAIR
+#if ORBITINK_GFX_GRAY_PAIR
 void GfxRenderer::beginGrayPairTarget(uint8_t* lsb, uint8_t* msb, const int rows) const {
   assert(msb != nullptr && msb != lsb && renderMode == GRAYSCALE_LSB);
   beginStripTarget(lsb, 0, rows);
@@ -2515,7 +2515,7 @@ bool GfxRenderer::endGrayPairTarget() const {
 #endif
 
 void GfxRenderer::endStripTarget() const {
-#if CROSSINK_GFX_GRAY_PAIR
+#if ORBITINK_GFX_GRAY_PAIR
   grayPairMsb_ = nullptr;
   grayPairTainted_ = false;
 #endif

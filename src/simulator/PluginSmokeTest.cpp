@@ -46,7 +46,7 @@ struct PluginCatalogSmokeTest {
     TouchRegistry::getInstance().beginFrame();
     activity.render(std::move(lock));
     TouchRegistry::getInstance().publish();
-    if (const char* directory = std::getenv("CROSSINK_PLUGIN_CAPTURES")) {
+    if (const char* directory = std::getenv("ORBITINK_PLUGIN_CAPTURES")) {
       std::filesystem::create_directories(directory);
       const auto path = std::filesystem::path(directory) / (std::string(name) + ".pgm");
       FILE* file = std::fopen(path.c_str(), "wb");
@@ -70,7 +70,7 @@ struct PluginCatalogSmokeTest {
     require(false, "fixture plugin missing");
   }
   static void tick() {
-    if (std::getenv("CROSSINK_VERIFY_COPIED_KEYS")) {
+    if (std::getenv("ORBITINK_VERIFY_COPIED_KEYS")) {
       uint8_t key[32];
       int64_t expiry;
       require(bookkey::read("/Books/protected256.epub", key, &expiry) == 0, "Copied key opened on another device");

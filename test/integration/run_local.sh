@@ -27,7 +27,7 @@ python3 test/integration/seed/seed.py
 
 # The EEGO A4 profile by default. The fetched simulator package has no A4 board:
 # the patcher adds it (idempotent, a no-op once applied).
-SIM_ENV="${CROSSINK_SIM_ENV:-eego-a4-simulator}"
+SIM_ENV="${ORBITINK_SIM_ENV:-eego-a4-simulator}"
 "$PIO" pkg install -e "$SIM_ENV"
 python3 test/integration/ci/patch_simulator_package.py "$SIM_ENV"
 "$PIO" run -e "$SIM_ENV"

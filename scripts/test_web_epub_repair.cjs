@@ -109,7 +109,7 @@ test('HTTPS File Transfer uploads repaired EPUBs without changing valid chapters
         copyright: doc.getElementById('copyright')?.textContent,
         spaced: doc.getElementById('spaced')?.textContent,
         table: doc.querySelector('td')?.textContent,
-        bodyContainsMarker: doc.querySelector('body')?.textContent.includes('__CROSSINK_PRESERVE_WS_'),
+        bodyContainsMarker: doc.querySelector('body')?.textContent.includes('__ORBITINK_PRESERVE_WS_'),
         cdata: Array.from(doc.querySelectorAll('p')).some(p => p.textContent === 'Literal <text> & more.'),
         style: doc.querySelector('style')?.textContent,
         footnote: doc.getElementById('note')?.getAttributeNS('http://www.idpf.org/2007/ops', 'type'),

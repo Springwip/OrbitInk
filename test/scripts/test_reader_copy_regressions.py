@@ -19,7 +19,7 @@ end = reader.index('\n  if (resumePageBuildAfterRestart)', start)
 parts = [function('src/network/WebDAVHandler.cpp', 'void WebDAVHandler::handleCopy('),
          function('lib/Epub/Epub.cpp', 'int Epub::resolveHrefToSpineIndex('),
          'void Reader::restore() {\n' + reader[start:end] + '\n}\n']
-with tempfile.TemporaryDirectory(prefix='crossink-reader-copy-') as directory:
+with tempfile.TemporaryDirectory(prefix='orbitink-reader-copy-') as directory:
     tmp = Path(directory)
     (tmp / 'Production.inc').write_text('\n'.join(parts))
     binary = tmp / 'test'

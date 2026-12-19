@@ -25,7 +25,7 @@
 // Hyphenation packs come from OrbitInk's own GitHub Pages site (gh-pages, published by
 // release.yml), listed in a catalog verified with OrbitInk's signing key
 // (AssetCatalogSignature.cpp). Until 0.2.0 they came from CrossInk BookOrbit's site.
-// CROSSINK_ASSET_BASE_URL overrides the host at build time. Catalog data cannot select a
+// ORBITINK_ASSET_BASE_URL overrides the host at build time. Catalog data cannot select a
 // host or redirect.
 #ifndef ASSET_DOWNLOAD_BASE_URL
 #define ASSET_DOWNLOAD_BASE_URL "https://springwip.github.io/OrbitInk/assets/"

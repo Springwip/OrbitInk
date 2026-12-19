@@ -35,12 +35,12 @@ def taps(program, edge):
         data.mkdir(parents=True)
         (data / "crossink-settings.json").write_text(json.dumps({"diagTrace": 1, "showBootScreen": False}))
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("CROSSPOINT_SIM_", "CROSSINK_SIMULATOR_SMOKE"))}
+               if not k.startswith(("CROSSPOINT_SIM_", "ORBITINK_SIMULATOR_SMOKE"))}
         env.update(SDL_VIDEODRIVER="dummy", CROSSPOINT_SIM_INPUT_SCRIPT="5000:TAP:100,200;8000:QUIT")
         if edge is not None:
             calibration = work / "calibration.nvs"
             calibration.write_bytes(calibration_record(edge))
-            env["CROSSINK_CALIBRATION_PATH"] = str(calibration)
+            env["ORBITINK_CALIBRATION_PATH"] = str(calibration)
         result = subprocess.run([str(program)], cwd=work, env=env, text=True, capture_output=True, timeout=60)
         out = result.stdout + result.stderr
         assert result.returncode == 0, (edge, result.returncode, out[-2000:])

@@ -99,9 +99,9 @@ def main() -> int:
         (data / "crossink-settings.json").write_text(
             json.dumps({"diagTrace": 1, "showBootScreen": False, "bookOrbitShortcutIds": 3}))
         env = {k: v for k, v in os.environ.items()
-               if not k.startswith(("CROSSPOINT_SIM_", "CROSSINK_SIMULATOR_SMOKE", "ORBITINK_SIM_"))}
+               if not k.startswith(("CROSSPOINT_SIM_", "ORBITINK_SIMULATOR_SMOKE", "ORBITINK_SIM_"))}
         env.update(SDL_VIDEODRIVER="offscreen", CROSSPOINT_SIM_SD=str(work / "fs_"),
-                   CROSSINK_SIM_FROZEN_UTC="1765870000", ORBITINK_SIM_DEVICE_KEYS="metalio-4plus",
+                   ORBITINK_SIM_FROZEN_UTC="1765870000", ORBITINK_SIM_DEVICE_KEYS="metalio-4plus",
                    CROSSPOINT_SIM_INPUT_SCRIPT=";".join(f"{ms}:{item}" for ms, item in STEPS),
                    CROSSPOINT_SIM_SCREENSHOTS=";".join(f"{ms}:{work}/{name}.bmp" for name, ms in SHOTS.items()))
         result = subprocess.run([str(program)], cwd=work, env=env, text=True, capture_output=True, timeout=300)

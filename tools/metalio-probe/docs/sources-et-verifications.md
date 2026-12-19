@@ -53,7 +53,7 @@ notes de version 5.2.0, 5.3.0 et 5.7.0.
   première installation sur certains appareils.
 - **FreeInk SDK** : pas de prise en charge de l'S31 en amont ; le profil 4 Plus d'OrbitInk est un correctif local
   (écrit sur l'ancienne branche beta, aujourd'hui sur `develop`).
-- **CrossPoint Reader / CrossInk** : rien de propre au diagnostic de l'S31.
+- **CrossPoint Reader / OrbitInk** : rien de propre au diagnostic de l'S31.
 - **Docs bêta OrbitInk** (`docs/metalio-4plus/`) : contrôles à réception et procédure de sauvegarde, que cet outil
   automatise et durcit (double lecture, garde de lecture seule).
 

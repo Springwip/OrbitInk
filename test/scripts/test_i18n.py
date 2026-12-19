@@ -25,7 +25,7 @@ class I18nTest(unittest.TestCase):
         )
         path = re.compile(
             r"/\.orbitink/(?:languages(?:/fonts)?|hyphenation|stats-backup/)|"
-            r"/crossink-support\.json|\.bak|crash_report\.txt|firmware\.bin|/Read\b|\.bin\b"
+            r"/orbitink-support\.json|\.bak|crash_report\.txt|firmware\.bin|/Read\b|\.bin\b"
         )
         for file in sorted(directory.glob("*.yaml")):
             data = gen_i18n.parse_yaml_file(str(file))

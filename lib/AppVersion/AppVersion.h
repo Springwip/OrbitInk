@@ -12,10 +12,10 @@ const char* sdkSha();
 const char* gitDirtyFlag();
 }  // namespace AppVersion
 
-#ifndef CROSSINK_BUILD_ENV
-#define CROSSINK_BUILD_ENV "unknown"
+#ifndef ORBITINK_BUILD_ENV
+#define ORBITINK_BUILD_ENV "unknown"
 #endif
 
-#ifndef CROSSINK_FIRMWARE_DEVICE_TYPE
-#define CROSSINK_FIRMWARE_DEVICE_TYPE "unknown"
+#ifndef ORBITINK_FIRMWARE_DEVICE_TYPE
+#define ORBITINK_FIRMWARE_DEVICE_TYPE "unknown"
 #endif

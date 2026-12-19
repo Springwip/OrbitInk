@@ -310,7 +310,7 @@ void drawStatusBand(const GfxRenderer& renderer) {
   const int percentLeft = batteryLeft - gap - percentWidth;
   drawText(renderer, textFont, Rect{percentLeft, textTop, percentWidth, kStatusTextHeight}, baseline, text, Align::End);
   int markRight = percentLeft - gap;
-#if CROSSINK_DEVICE_METALIO_EINK4PLUS
+#if ORBITINK_DEVICE_METALIO_EINK4PLUS
   markRight -= kSmallIcon;
   drawLucideIcon(renderer, hasActiveStationWifiConnection() ? ORBITINK_SMALL_ICON(wifi) : ORBITINK_SMALL_ICON(wifi_off),
                  markRight, r3(12));

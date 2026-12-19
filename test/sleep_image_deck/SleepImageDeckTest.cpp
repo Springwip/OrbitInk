@@ -52,7 +52,7 @@ void populate(const std::string& folder, int count) {
 }
 
 int main() {
-  char temporary[] = "/tmp/crossink-sleep-deck-XXXXXX";
+  char temporary[] = "/tmp/orbitink-sleep-deck-XXXXXX";
   assert(mkdtemp(temporary));
   test_storage::root = temporary;
 

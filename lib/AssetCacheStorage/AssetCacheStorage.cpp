@@ -17,7 +17,7 @@
 
 namespace {
 bool hasPsram() {
-#if defined(SIMULATOR) && (defined(SIMULATOR_DEVICE_EEGO_A4) || defined(CROSSINK_ASSET_CACHE_TEST_PSRAM))
+#if defined(SIMULATOR) && (defined(SIMULATOR_DEVICE_EEGO_A4) || defined(ORBITINK_ASSET_CACHE_TEST_PSRAM))
   return true;
 #else
   return psramHeapAvailable();

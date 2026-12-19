@@ -1,10 +1,10 @@
 #include "FrontlightPanelActivity.h"
 
-#include <CrossInkHalFrontlight.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Memory.h>
+#include <OrbitInkHalFrontlight.h>
 
 #include <algorithm>
 #include <cstdio>

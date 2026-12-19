@@ -28,7 +28,7 @@ from a CI log); a scenario missing there counts as 20 s. `--print-shards 3` show
 and [ci/test_scenario_shards.py](ci/test_scenario_shards.py) checks that the shards together
 run every scenario exactly once.
 
-The default simulator is `eego-a4-simulator`. Set `CROSSINK_SIM_ENV` to use another built profile.
+The default simulator is `eego-a4-simulator`. Set `ORBITINK_SIM_ENV` to use another built profile.
 
 ## How it works
 

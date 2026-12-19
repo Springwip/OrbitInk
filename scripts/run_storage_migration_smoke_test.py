@@ -52,7 +52,7 @@ def boot(program, card, extra_env=None, settle=3, until="[MIGR]"):
     default), lets it run `settle` more seconds, stops it."""
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", **(extra_env or {}))
     env.pop("CROSSPOINT_SIM_SD", None)  # the card is ./fs_ in the working directory
-    env["CROSSINK_SIM_FROZEN_UTC"] = "1797325200"  # 15 December 2026 (winter), as the time-zone smoke
+    env["ORBITINK_SIM_FROZEN_UTC"] = "1797325200"  # 15 December 2026 (winter), as the time-zone smoke
     log_path = card / "boot.log"
     with open(log_path, "w") as log:
         process = subprocess.Popen([str(program)], cwd=card, env=env, stdout=log, stderr=subprocess.STDOUT)
@@ -188,9 +188,9 @@ def check_crashloop(program, card):
     fs = card / "fs_"
     (fs / OLD).mkdir(parents=True)
     (fs / OLD / "state.json").write_text("{}")
-    attempts = {"CROSSINK_SIM_BOOT_ATTEMPTS_FILE": str(card / "boot-attempts.bin")}
+    attempts = {"ORBITINK_SIM_BOOT_ATTEMPTS_FILE": str(card / "boot-attempts.bin")}
     for crash in (1, 2):
-        lines = boot(program, card, dict(attempts, CROSSINK_SIM_MIGRATION_CRASH="1"))
+        lines = boot(program, card, dict(attempts, ORBITINK_SIM_MIGRATION_CRASH="1"))
         assert any("Simulated crash inside the migration" in line for line in lines), (crash, lines)
         assert (fs / OLD / "state.json").exists()
     lines = boot(program, card, attempts)
@@ -246,7 +246,7 @@ def check_usb_flash(program, card):
     crossink_card(fs, journal_on=True)
     lines = boot(program, card)
     assert any("Data folder: migrated" in line for line in lines), lines
-    smoke = {"CROSSINK_SIMULATOR_SMOKE_TEST": "1", "CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT": "usb-flash"}
+    smoke = {"ORBITINK_SIMULATOR_SMOKE_TEST": "1", "ORBITINK_SIMULATOR_SMOKE_DATA_LAYOUT": "usb-flash"}
     # The journal writes its buffer every 30 s: 35 s after the action, any write would show.
     lines = boot(program, card, smoke, settle=35, until="old layout ready for a USB flash")
     assert any("Old layout for a USB flash: old layout restored" in line for line in lines), lines
@@ -265,7 +265,7 @@ def check_usb_flash(program, card):
 def check_cancelled_install(program, card):
     fs = card / "fs_"
     crossink_card(fs)
-    smoke = {"CROSSINK_SIMULATOR_SMOKE_TEST": "1", "CROSSINK_SIMULATOR_SMOKE_DATA_LAYOUT": "cancelled-install"}
+    smoke = {"ORBITINK_SIMULATOR_SMOKE_TEST": "1", "ORBITINK_SIMULATOR_SMOKE_DATA_LAYOUT": "cancelled-install"}
     lines = boot(program, card, smoke, until="after a cancelled install")
     assert any("Old layout for an older image: old layout restored" in line for line in lines), lines
     assert any("Data folder after a cancelled install: migrated" in line for line in lines), lines

@@ -1,8 +1,8 @@
 // The reading menu (beta.4 mockup): a bar over the page's top and a panel at its foot, with
 // the BookOrbit theme on touch.
-#include <CrossInkHalFrontlight.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
+#include <OrbitInkHalFrontlight.h>
 
 #include <algorithm>
 #include <cstdio>

@@ -310,7 +310,7 @@ struct EpubReaderCompletionSmokeTest {
     reader->currentSpineIndex = last;
     reader->section = std::make_unique<Section>(reader->epub, last, renderer, "_end_smoke");
     reader->section->clearCache();
-    const auto spec = SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::CrossInkDefault);
+    const auto spec = SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::OrbitInkDefault);
     if (!reader->section->startBuild(spec)) return false;
     if (!reader->section->buildSomeMore(1)) return false;
     if (reader->section->isBuildComplete() || !reader->section->isBuilding() || reader->section->pageCount < 1) {
@@ -429,7 +429,7 @@ struct EpubReaderCompletionSmokeTest {
 
     if (reader->epub->hasStablePageNumbers()) {
       reader->section = std::make_unique<Section>(reader->epub, 0, renderer, "_eta_smoke");
-      const auto spec = SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::CrossInkDefault);
+      const auto spec = SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::OrbitInkDefault);
       if (!reader->section->startBuild(spec)) return false;
       while (reader->section->pageCount < 5 && !reader->section->isBuildComplete()) {
         if (!reader->section->buildSomeMore(1)) return false;
@@ -721,7 +721,7 @@ struct ReaderDrawerLayoutSmokeTest {
     const int ttfId = sdFontSystem.ensureBuiltInReaderFont(renderer);
     const int width = renderer.getScreenWidth(), height = renderer.getScreenHeight();
     const size_t count = static_cast<size_t>(width) * height;
-    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
     for (const int fontId : {bitmapId, ttfId}) {
       std::vector<uint8_t> previous;
       for (uint8_t level = 0; level <= 2; ++level) {
@@ -1795,7 +1795,7 @@ struct DictionaryPagingSmokeTest {
     location.folderPath = ORBITINK_DATA_DIR "/paging-dictionary";
     location.size = static_cast<uint32_t>(definition.size());
     location.found = true;
-    const bool compressed = getenv("CROSSINK_SIMULATOR_SMOKE_DICTZIP") != nullptr;
+    const bool compressed = getenv("ORBITINK_SIMULATOR_SMOKE_DICTZIP") != nullptr;
     if (compressed) {
       location.folderPath = "/.dictionaries/Dictzip/dict";
       DictionaryRegistry registry;
@@ -2271,7 +2271,7 @@ struct ScreenCalibrationSmokeTest {
 
   static bool themeCoverGeneration(const StatusBarFeatureSmokeTest::Capture& capture) {
     RecentBook book;
-    book.path = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+    book.path = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
     Epub epub(book.path, ORBITINK_DATA_DIR);
     if (!epub.load(true, true, Epub::XLocationLoadMode::Skip) || !epub.hasCoverImage()) return false;
     book.coverBmpPath = epub.getThumbBmpPath();
@@ -3355,12 +3355,12 @@ class SimulatorSmokeTest {
     if (!enabled()) return;
 
     try {
-      if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TOUCH_AVAILABILITY")) {
+      if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TOUCH_AVAILABILITY")) {
         tickTouchAvailability();
         return;
       }
       static bool checkedSpaces = false;
-      if (!checkedSpaces && std::getenv("CROSSINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
+      if (!checkedSpaces && std::getenv("ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
         checkedSpaces = true;
         verifyUnicodeSpaces();
       }
@@ -3702,10 +3702,10 @@ class SimulatorSmokeTest {
     std::_Exit(0);
   }
 
-  static bool enabled() { return std::getenv("CROSSINK_SIMULATOR_SMOKE_TEST") != nullptr; }
+  static bool enabled() { return std::getenv("ORBITINK_SIMULATOR_SMOKE_TEST") != nullptr; }
 
   static int pageTurnCount() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_PAGE_TURNS");
+    const char* raw = std::getenv("ORBITINK_SIMULATOR_SMOKE_PAGE_TURNS");
     if (raw == nullptr || raw[0] == '\0') {
       return 2;
     }
@@ -3713,12 +3713,12 @@ class SimulatorSmokeTest {
   }
 
   static bool landscapeReaderRequested() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_LANDSCAPE_READER");
+    const char* raw = std::getenv("ORBITINK_SIMULATOR_SMOKE_LANDSCAPE_READER");
     return raw != nullptr && raw[0] != '\0' && raw[0] != '0';
   }
 
   static void applyRequestedTheme() {
-    const char* raw = std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME");
+    const char* raw = std::getenv("ORBITINK_SIMULATOR_SMOKE_THEME");
     if (raw == nullptr || raw[0] == '\0') {
       return;
     }
@@ -4109,7 +4109,7 @@ class SimulatorSmokeTest {
   }
 
   static void captureStatusBarScreen(const char* name) {
-    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
     if (!output) return;
     std::filesystem::create_directories(output);
     const auto path = std::filesystem::path(output) / (std::string(name) + ".pgm");
@@ -5225,7 +5225,7 @@ class SimulatorSmokeTest {
         JsonDocument savedSpacing;
         savedSpacing["wordSpacing"] = spacing;
         smokeFromJson(savedSpacing.as<JsonVariantConst>(), importingCrossPoint);
-        if (SETTINGS.wordSpacing != spacing) fail("CrossInk word spacing changed during settings load");
+        if (SETTINGS.wordSpacing != spacing) fail("OrbitInk word spacing changed during settings load");
       }
     }
     JsonDocument crossPointSpacing;
@@ -5275,13 +5275,13 @@ class SimulatorSmokeTest {
     locked["touchReaderControls"] = 1;
     locked["disableReaderTouchscreen"] = 1;
     smokeFromJson(locked.as<JsonVariantConst>());
-    if (!SETTINGS.disableReaderTouchscreen) fail("CrossInk touch lock was lost");
+    if (!SETTINGS.disableReaderTouchscreen) fail("OrbitInk touch lock was lost");
     locked["pageTurnGesture"] = CrossPointSettings::TAP_ONLY;
     locked["previousPageGesture"] = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
     smokeFromJson(locked.as<JsonVariantConst>(), true);
     if (!SETTINGS.disableReaderTouchscreen || SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::PAGE_TURN_GESTURE_DISABLED) {
-      fail("Legacy CrossInk gesture settings were treated as CrossPoint");
+      fail("Legacy OrbitInk gesture settings were treated as CrossPoint");
     }
     SETTINGS.previousPageGesture = CrossPointSettings::SWIPE_ONLY;
     SETTINGS.pageTurnGesture = CrossPointSettings::TAP_ONLY;
@@ -5298,25 +5298,25 @@ class SimulatorSmokeTest {
         SETTINGS.tapToHideStatusBar) {
       fail("Reader controls settings round-trip mismatch");
     }
-    constexpr char CROSSINK_SETTINGS_FILE_BAK[] = ORBITINK_DATA_DIR "/crossink-settings.json.bak";
+    constexpr char ORBITINK_SETTINGS_FILE_BAK[] = ORBITINK_DATA_DIR "/crossink-settings.json.bak";
     constexpr char LEGACY_SETTINGS_FILE_JSON[] = ORBITINK_DATA_DIR "/settings.json";
-    const char* const crossInkSettingsPath = CrossPointSettings::getFilePath();
-    const bool hadCrossInkSettings = Storage.exists(crossInkSettingsPath);
-    const String savedCrossInkSettings = hadCrossInkSettings ? Storage.readFile(crossInkSettingsPath) : String();
-    const bool hadCrossInkSettingsBackup = Storage.exists(CROSSINK_SETTINGS_FILE_BAK);
-    const String savedCrossInkSettingsBackup =
-        hadCrossInkSettingsBackup ? Storage.readFile(CROSSINK_SETTINGS_FILE_BAK) : String();
+    const char* const orbitInkSettingsPath = CrossPointSettings::getFilePath();
+    const bool hadOrbitInkSettings = Storage.exists(orbitInkSettingsPath);
+    const String savedOrbitInkSettings = hadOrbitInkSettings ? Storage.readFile(orbitInkSettingsPath) : String();
+    const bool hadOrbitInkSettingsBackup = Storage.exists(ORBITINK_SETTINGS_FILE_BAK);
+    const String savedOrbitInkSettingsBackup =
+        hadOrbitInkSettingsBackup ? Storage.readFile(ORBITINK_SETTINGS_FILE_BAK) : String();
     const bool hadLegacySettings = Storage.exists(LEGACY_SETTINGS_FILE_JSON);
     const String savedLegacySettings = hadLegacySettings ? Storage.readFile(LEGACY_SETTINGS_FILE_JSON) : String();
 
-    JsonDocument crossInkSettings;
-    crossInkSettings["touchReaderControls"] = 1;
-    crossInkSettings["pageTurnGesture"] = CrossPointSettings::TAP_ONLY;
-    crossInkSettings["previousPageGesture"] = CrossPointSettings::SWIPE_ONLY;
-    crossInkSettings["disableReaderTouchscreen"] = 0;
-    crossInkSettings["wordSpacing"] = 4;
-    String crossInkJson;
-    serializeJson(crossInkSettings, crossInkJson);
+    JsonDocument orbitInkSettings;
+    orbitInkSettings["touchReaderControls"] = 1;
+    orbitInkSettings["pageTurnGesture"] = CrossPointSettings::TAP_ONLY;
+    orbitInkSettings["previousPageGesture"] = CrossPointSettings::SWIPE_ONLY;
+    orbitInkSettings["disableReaderTouchscreen"] = 0;
+    orbitInkSettings["wordSpacing"] = 4;
+    String orbitInkJson;
+    serializeJson(orbitInkSettings, orbitInkJson);
 
     JsonDocument crossPointSettings;
     crossPointSettings["touchReaderControls"] = 2;
@@ -5325,7 +5325,7 @@ class SimulatorSmokeTest {
     String crossPointJson;
     serializeJson(crossPointSettings, crossPointJson);
 
-    if (!Storage.writeFile(crossInkSettingsPath, crossInkJson) ||
+    if (!Storage.writeFile(orbitInkSettingsPath, orbitInkJson) ||
         !Storage.writeFile(LEGACY_SETTINGS_FILE_JSON, crossPointJson)) {
       fail("Could not write settings migration test fixture");
     }
@@ -5335,54 +5335,54 @@ class SimulatorSmokeTest {
     if (!smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY || SETTINGS.wordSpacing != 4) {
-      fail("CrossInk settings file did not take precedence over CrossPoint settings");
+      fail("OrbitInk settings file did not take precedence over CrossPoint settings");
     }
 
-    // A corrupt CrossInk file still blocks the foreign fallback. It is safer
+    // A corrupt OrbitInk file still blocks the foreign fallback. It is safer
     // to leave settings unchanged than to silently import CrossPoint values.
-    if (!Storage.writeFile(crossInkSettingsPath, "{")) fail("Could not corrupt CrossInk settings test fixture");
+    if (!Storage.writeFile(orbitInkSettingsPath, "{")) fail("Could not corrupt OrbitInk settings test fixture");
     if (smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
         SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY) {
-      fail("Corrupt CrossInk settings fell through to CrossPoint settings");
+      fail("Corrupt OrbitInk settings fell through to CrossPoint settings");
     }
 
-    // An interrupted atomic replacement leaves the CrossInk backup as the
+    // An interrupted atomic replacement leaves the OrbitInk backup as the
     // sole namespaced file. Recover it before considering CrossPoint's file.
-    if (!Storage.writeFile(CROSSINK_SETTINGS_FILE_BAK, crossInkJson) || !Storage.remove(crossInkSettingsPath)) {
-      fail("Could not create interrupted CrossInk settings fixture");
+    if (!Storage.writeFile(ORBITINK_SETTINGS_FILE_BAK, orbitInkJson) || !Storage.remove(orbitInkSettingsPath)) {
+      fail("Could not create interrupted OrbitInk settings fixture");
     }
     SETTINGS.disableReaderTouchscreen = 1;
     SETTINGS.pageTurnGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
     SETTINGS.previousPageGesture = CrossPointSettings::PAGE_TURN_GESTURE_DISABLED;
     if (!smokeLoadSettings() || SETTINGS.disableReaderTouchscreen ||
         SETTINGS.pageTurnGesture != CrossPointSettings::TAP_ONLY ||
-        SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY || !Storage.exists(crossInkSettingsPath) ||
-        Storage.exists(CROSSINK_SETTINGS_FILE_BAK) || SETTINGS.wordSpacing != 4) {
-      fail("Interrupted CrossInk settings save did not recover before CrossPoint import");
+        SETTINGS.previousPageGesture != CrossPointSettings::SWIPE_ONLY || !Storage.exists(orbitInkSettingsPath) ||
+        Storage.exists(ORBITINK_SETTINGS_FILE_BAK) || SETTINGS.wordSpacing != 4) {
+      fail("Interrupted OrbitInk settings save did not recover before CrossPoint import");
     }
 
-    if (!Storage.remove(crossInkSettingsPath)) fail("Could not remove CrossInk settings migration fixture");
-    if (!smokeLoadSettings() || SETTINGS.wordSpacing != 0 || !Storage.exists(crossInkSettingsPath)) {
+    if (!Storage.remove(orbitInkSettingsPath)) fail("Could not remove OrbitInk settings migration fixture");
+    if (!smokeLoadSettings() || SETTINGS.wordSpacing != 0 || !Storage.exists(orbitInkSettingsPath)) {
       fail("CrossPoint word spacing file migration failed");
     }
     SETTINGS.wordSpacing = 4;
     if (!smokeLoadSettings() || SETTINGS.wordSpacing != 0) {
-      fail("Migrated word spacing was not saved to CrossInk settings");
+      fail("Migrated word spacing was not saved to OrbitInk settings");
     }
-    LOG_INF("SMOKE", "CrossPoint word spacing migration and CrossInk spacing preservation passed");
+    LOG_INF("SMOKE", "CrossPoint word spacing migration and OrbitInk spacing preservation passed");
 
-    if (hadCrossInkSettings) {
-      if (!Storage.writeFile(crossInkSettingsPath, savedCrossInkSettings)) fail("Could not restore CrossInk settings");
-    } else if (Storage.exists(crossInkSettingsPath) && !Storage.remove(crossInkSettingsPath)) {
-      fail("Could not remove CrossInk settings test fixture");
+    if (hadOrbitInkSettings) {
+      if (!Storage.writeFile(orbitInkSettingsPath, savedOrbitInkSettings)) fail("Could not restore OrbitInk settings");
+    } else if (Storage.exists(orbitInkSettingsPath) && !Storage.remove(orbitInkSettingsPath)) {
+      fail("Could not remove OrbitInk settings test fixture");
     }
-    if (hadCrossInkSettingsBackup) {
-      if (!Storage.writeFile(CROSSINK_SETTINGS_FILE_BAK, savedCrossInkSettingsBackup)) {
-        fail("Could not restore CrossInk settings backup");
+    if (hadOrbitInkSettingsBackup) {
+      if (!Storage.writeFile(ORBITINK_SETTINGS_FILE_BAK, savedOrbitInkSettingsBackup)) {
+        fail("Could not restore OrbitInk settings backup");
       }
-    } else if (Storage.exists(CROSSINK_SETTINGS_FILE_BAK) && !Storage.remove(CROSSINK_SETTINGS_FILE_BAK)) {
-      fail("Could not remove CrossInk settings backup fixture");
+    } else if (Storage.exists(ORBITINK_SETTINGS_FILE_BAK) && !Storage.remove(ORBITINK_SETTINGS_FILE_BAK)) {
+      fail("Could not remove OrbitInk settings backup fixture");
     }
     if (hadLegacySettings) {
       if (!Storage.writeFile(LEGACY_SETTINGS_FILE_JSON, savedLegacySettings)) fail("Could not restore legacy settings");
@@ -6015,11 +6015,11 @@ class SimulatorSmokeTest {
     captureGalleryScreen(name);
   }
 
-  // CROSSINK_SIMULATOR_SMOKE_GALLERY=<dir>: every rendered step is also written as a
+  // ORBITINK_SIMULATOR_SMOKE_GALLERY=<dir>: every rendered step is also written as a
   // numbered PGM, so one smoke run gives a gallery of the screens it walks through (the
   // screen-coherence review). Off by default; it changes nothing the test checks.
   static void captureGalleryScreen(const char* name) {
-    const char* output = std::getenv("CROSSINK_SIMULATOR_SMOKE_GALLERY");
+    const char* output = std::getenv("ORBITINK_SIMULATOR_SMOKE_GALLERY");
     if (!output) return;
     static int counter = 0;
     std::filesystem::create_directories(output);
@@ -6891,7 +6891,7 @@ class SimulatorSmokeTest {
     const auto savedMode = SETTINGS.publisherFonts;
     if (savedMode != static_cast<uint8_t>(PublisherFonts::Accents))
       fail("Fresh settings did not default to Ignore Body Font");
-    Epub book(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+    Epub book(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
     if (!book.load()) fail("Cannot open publisher-font fixture");
     const auto settingsPath = book.getCachePath() + "/reader_settings.bin";
     uint8_t record[160]{};
@@ -7046,7 +7046,7 @@ class SimulatorSmokeTest {
     lock.unlock();  // Opening Font Options takes its own render lock.
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
       for (const bool useTtf : {false, true}) {
-        const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY");
+        const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY");
         if (useTtf && !family) continue;
         std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", useTtf ? family : "");
         renderer.setOrientation(orientation);
@@ -7133,11 +7133,11 @@ class SimulatorSmokeTest {
   }
 
   void verifyBitmapBook(const int fontId, const char* label) {
-    if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_SIZE_BOOK")) return;
-    const char* initial = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_SIZE_INITIAL");
+    if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_SIZE_BOOK")) return;
+    const char* initial = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_SIZE_INITIAL");
     if (!initial) initial = "R";
     RenderLock lock;
-    Epub book(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+    Epub book(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
     if (!book.load()) fail("Cannot load supplied font-size book");
     unsigned dropCaps = 0, pages = 0;
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
@@ -7250,8 +7250,8 @@ class SimulatorSmokeTest {
 
   void verifyFontCacheIdentity() {
     RenderLock lock;
-    const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY");
-    Epub book(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+    const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY");
+    Epub book(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
     if (!family || !book.load() || book.getSpineItemsCount() == 0) fail("Font identity fixtures unavailable");
     std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", family);
     SETTINGS.readerFontPointSize = 17;
@@ -7303,7 +7303,7 @@ class SimulatorSmokeTest {
     verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer), "s3-scalable");
     if (renderer.getFontPointSize(UI_12_FONT_ID) != 0 || renderer.getFontIdForSize(UI_12_FONT_ID, 24) != UI_12_FONT_ID)
       fail("Reader sizing changed UI fonts");
-    if (const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
+    if (const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
       std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", family);
       SETTINGS.readerFontPointSize = 12;
       sdFontSystem.ensureLoaded(renderer);
@@ -7325,18 +7325,18 @@ class SimulatorSmokeTest {
       if (sdFontSystem.restoreReaderFont(renderer) != original) fail("Bitmap dictionary return lost content sizes");
       verifyBlockFontSizes(original, "bitmap-sd-dictionary-return");
       verifyBitmapBook(original, "sd12");
-      if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CPFONT_HEADINGS")) verifyCpfontHeadingSizes(family);
+      if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CPFONT_HEADINGS")) verifyCpfontHeadingSizes(family);
     }
     renderer.setOrientation(orientation);
     LOG_INF("SMOKE", "Bitmap size snapping, page cache and selection passed");
   }
 
   void tickFileBrowserSyncReturn() {
-    const char* contextMenu = std::getenv("CROSSINK_SIMULATOR_SMOKE_CONTEXT_MENU_SYNC_RETURN");
+    const char* contextMenu = std::getenv("ORBITINK_SIMULATOR_SMOKE_CONTEXT_MENU_SYNC_RETURN");
     const bool fromLibrary = contextMenu && std::string_view(contextMenu) == "library";
-    const char* phase = std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE");
+    const char* phase = std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE");
     if (!phase) {
-      const char* bookPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+      const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
       if (!bookPath || !Storage.exists(bookPath)) fail("Browser sync book fixture missing");
       for (int row = 0; row < 24; ++row) {
         const std::string path = "/books/a-sync-fixture-" + std::to_string(row) + ".txt";
@@ -7359,7 +7359,7 @@ class SimulatorSmokeTest {
       } else {
         activityManager.goToFileBrowser(bookPath);
       }
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "launch", 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "launch", 1);
       settleFrames = 4;
       return;
     }
@@ -7376,7 +7376,7 @@ class SimulatorSmokeTest {
         if (!SETTINGS.saveToFile()) fail("Cannot save Library sync settings fixture");
         library->requestUpdate();
       }
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "library-view", 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "library-view", 1);
       settleFrames = 4;
       return;
     }
@@ -7387,12 +7387,12 @@ class SimulatorSmokeTest {
         RenderLock lock;
         const std::string selection = std::to_string(library->simulatorSelection());
         const std::string scroll = std::to_string(library->simulatorTopIndex());
-        setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
-        setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
+        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
+        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
         // As if buttons had been used before: the finger must hide the focus ring.
         InputFocus::buttonsInUse() = true;
       }
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
       // A real long press on the selected book row opens its menu (no direct menu call).
       inputScript.clear();
       addListRowLongPress(library->simulatorSelectedRow());
@@ -7411,9 +7411,9 @@ class SimulatorSmokeTest {
         fail("Expected a selected book inside its folder before sync");
       const std::string selection = std::to_string(browser->simulatorSelectedIndex());
       const std::string scroll = std::to_string(browser->simulatorTopIndex());
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
       if (contextMenu) {
         // A Confirm press first shows the focused entry (and scrolls it into view); then a real
         // long press on that entry opens its menu (no direct menu call) and hides the focus ring.
@@ -7445,7 +7445,7 @@ class SimulatorSmokeTest {
     }
     if (std::string_view(phase) == "drawer") {
       if (scriptIndex + 1 == inputScript.size())
-        setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "network", 1);
+        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "network", 1);
       runReaderInputScript();
       return;
     }
@@ -7461,7 +7461,7 @@ class SimulatorSmokeTest {
           (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
           (fromLibrary && APP_STATE.pendingOverlayResume.libraryQuery != "Sync"))
         fail("Book list return route was lost across network reboot");
-      setenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "returned", 1);
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "returned", 1);
       inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back)};
       scriptIndex = 0;
       return;
@@ -7478,11 +7478,11 @@ class SimulatorSmokeTest {
           !library->simulatorDescending())
         fail("Sync did not restore the Library view");
       if (library->simulatorSelection() !=
-              std::atoi(std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION")) ||
-          library->simulatorTopIndex() != std::atoi(std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"))) {
+              std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION")) ||
+          library->simulatorTopIndex() != std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"))) {
         LOG_ERR("SMOKE", "Library actual selection=%d scroll=%d expected=%s/%s rows=%d", library->simulatorSelection(),
-                library->simulatorTopIndex(), std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"),
-                std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"), library->simulatorRowCount());
+                library->simulatorTopIndex(), std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"),
+                std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"), library->simulatorRowCount());
         fail("Library selection or scroll changed after sync");
       }
       if (APP_STATE.pendingOverlayResume.valid()) fail("Library sync return route was not consumed");
@@ -7492,8 +7492,8 @@ class SimulatorSmokeTest {
     auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
     if (!browser || browser->simulatorFolderPath() != "/books") fail("Sync did not return to the original folder");
     if (browser->simulatorSelectedIndex() !=
-            static_cast<size_t>(std::atoi(std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"))) ||
-        browser->simulatorTopIndex() != std::atoi(std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL")))
+            static_cast<size_t>(std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"))) ||
+        browser->simulatorTopIndex() != std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL")))
       fail("Browser selection or scroll changed after sync");
     if (APP_STATE.pendingOverlayResume.valid()) fail("Browser sync return route was not consumed");
     LOG_INF("SMOKE", "Simulator smoke test passed: browser sync returns through both reboots");
@@ -7501,7 +7501,7 @@ class SimulatorSmokeTest {
   }
 
   void tickFilenameFont() {
-    const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT");
+    const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT");
     if (scriptIndex < inputScript.size()) {
       runReaderInputScript();
       return;
@@ -7563,11 +7563,11 @@ class SimulatorSmokeTest {
         const auto* settings = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
         if (!settings || !settings->simulatorOptionPopupActive()) fail("Filename picker did not open");
         const auto& names = settings->simulatorFilenameFontNames();
-        const char* failedFamily = std::getenv("CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR");
+        const char* failedFamily = std::getenv("ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR");
         if (!failedFamily) failedFamily = "Corrupt Only";
         const auto unavailable =
             std::find_if(names.begin(), names.end(), [&](const auto& entry) { return entry.name == failedFamily; });
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR") && unavailable == names.end())
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR") && unavailable == names.end())
           fail("Expected failing family is missing from picker");
         if (unavailable != names.end() && filenameFontErrorPhase < 3) {
           if (unavailable->error == FontLoadError::None) fail("Unavailable picker family lacks a failure reason");
@@ -7743,7 +7743,7 @@ class SimulatorSmokeTest {
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_SMALL;
         UITheme::getInstance().reload();
         filenameFontSystem.release(renderer);
-        auto epub = std::make_shared<Epub>(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+        auto epub = std::make_shared<Epub>(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
         if (!epub->load()) fail("Metadata EPUB could not load");
         activityManager.replaceActivity(std::make_unique<EpubReaderChapterSelectionActivity>(
             renderer, mappedInputManager, epub, epub->getPath(), 0));
@@ -7756,7 +7756,7 @@ class SimulatorSmokeTest {
         captureStatusBarScreen("metadata-chapters-small");
         SETTINGS.uiScale = CrossPointSettings::UI_SCALE_LARGE;
         UITheme::getInstance().reload();
-        auto epub = std::make_shared<Epub>(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+        auto epub = std::make_shared<Epub>(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
         if (!epub->load()) fail("Large metadata EPUB could not load");
         activityManager.replaceActivity(std::make_unique<EpubReaderChapterSelectionActivity>(
             renderer, mappedInputManager, epub, epub->getPath(), 0));
@@ -7907,19 +7907,19 @@ class SimulatorSmokeTest {
     }
     inputScript.clear();
     scriptIndex = 0;
-    const char* savedStage = std::getenv("CROSSINK_HYPHENATION_SMOKE_STAGE");
+    const char* savedStage = std::getenv("ORBITINK_HYPHENATION_SMOKE_STAGE");
     const int stage = savedStage ? std::atoi(savedStage) : 0;
     auto* manager = dynamic_cast<HyphenationManagerActivity*>(activityManager.simulatorCurrentActivity());
     if (stage == 2) {
       switch (hyphenationPhase++) {
         case 0: {
-          const char* ui = std::getenv("CROSSINK_HYPHENATION_SMOKE_UI");
+          const char* ui = std::getenv("ORBITINK_HYPHENATION_SMOKE_UI");
           if (ui && std::strcmp(I18N.getCode(), ui)) fail("Pack removal changed the UI language");
           if (Hyphenator::patternIdentity("de-DE") || !Hyphenator::patternIdentity("en") ||
               !HyphenationPackStore::hasSource("de"))
             fail("Pack removal changed the wrong resources");
           SETTINGS.hyphenationEnabled = true;
-          activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+          activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
           inputScript.push_back(render("Missing pack reader", 8));
           break;
         }
@@ -7948,7 +7948,7 @@ class SimulatorSmokeTest {
           inputScript.push_back(render("Home before new reader session", 4));
           break;
         case 3:
-          activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+          activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
           inputScript.push_back(render("New reader session", 8));
           break;
         case 5:
@@ -7968,7 +7968,7 @@ class SimulatorSmokeTest {
     }
     switch (hyphenationPhase++) {
       case 0: {
-        const char* ui = std::getenv("CROSSINK_HYPHENATION_SMOKE_UI");
+        const char* ui = std::getenv("ORBITINK_HYPHENATION_SMOKE_UI");
         if (ui && std::strcmp(I18N.getCode(), ui)) fail("Hyphenation update changed the UI language");
         if (HyphenationPackStore::isInstalled("de") != (stage == 1)) fail("Hyphenation boot selection mismatch");
         if (!HyphenationPackStore::hasSource("de")) fail("Hyphenation source was removed");
@@ -8001,7 +8001,7 @@ class SimulatorSmokeTest {
           captureStatusBarScreen(stage ? "hyphenation-installed" : "hyphenation-sd");
         }
         // A pack with an SD source installs directly, with no actions menu.
-        if (!stage) setenv("CROSSINK_HYPHENATION_SMOKE_STAGE", "1", 1);
+        if (!stage) setenv("ORBITINK_HYPHENATION_SMOKE_STAGE", "1", 1);
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render(stage ? "Hyphenation actions" : "Install hyphenation from SD", stage ? 4 : 10));
         break;
@@ -8025,7 +8025,7 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Reopen hyphenation actions", 4));
         break;
       case 4:
-        setenv("CROSSINK_HYPHENATION_SMOKE_STAGE", "2", 1);
+        setenv("ORBITINK_HYPHENATION_SMOKE_STAGE", "2", 1);
         addTap(MappedInputManager::Button::Up);  // Cancel -> Delete
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Delete hyphenation pack", 10));
@@ -8617,7 +8617,7 @@ class SimulatorSmokeTest {
         if (journal.empty()) fail("Journal was not written during the trace smoke");
         if (journal.find("[TRC]") != std::string::npos || journal.find("input masked") != std::string::npos)
           fail("Trace lines reached system.log");
-        const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* book = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (book && *book && text.find(book) != std::string::npos) fail("Trace file holds a book path");
         // Rotation: well past one file, the older half moves to trace.1.log and both stay bounded.
         char line[128];
@@ -8786,7 +8786,7 @@ class SimulatorSmokeTest {
   }
 
   void tickCalibration() {
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_THEME_CALIBRATION")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_THEME_CALIBRATION")) {
       RenderLock lock;
       if (!ScreenCalibrationSmokeTest::themeArtwork(
               [this](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
@@ -9028,9 +9028,9 @@ class SimulatorSmokeTest {
         auto* editor = dynamic_cast<ScreenCalibrationActivity*>(activityManager.simulatorCurrentActivity());
         if (!editor) fail("Calibration localized reopen failed");
         renderCapture("calibration-localized-large");
-        const char* storage = std::getenv("CROSSINK_CALIBRATION_PATH");
+        const char* storage = std::getenv("ORBITINK_CALIBRATION_PATH");
         calibrationStoragePath = storage ? storage : ".screen-calibration.nvs";
-        setenv("CROSSINK_CALIBRATION_PATH", "/missing-calibration-directory/settings", 1);
+        setenv("ORBITINK_CALIBRATION_PATH", "/missing-calibration-directory/settings", 1);
         if (mappedInputManager.hasTouch()) {
           tapControl(*editor, 15);
           inputScript.push_back(render("Calibration unsaved touch edit", 4));
@@ -9050,7 +9050,7 @@ class SimulatorSmokeTest {
         if (!editor || !editor->simulatorSaveFailed() || renderer.getCalibrationInsets() != calibrationExpected)
           fail("Calibration save error changed live geometry or dismissed the editor");
         renderCapture("calibration-save-failed");
-        setenv("CROSSINK_CALIBRATION_PATH", calibrationStoragePath.c_str(), 1);
+        setenv("ORBITINK_CALIBRATION_PATH", calibrationStoragePath.c_str(), 1);
         if (HalScreenCalibration::load() != calibrationExpected) fail("Failed save changed persisted geometry");
         if (mappedInputManager.hasTouch())
           tapControl(*editor, 8);
@@ -9100,7 +9100,7 @@ class SimulatorSmokeTest {
           fail("TXT calibration reflow or reading-position preservation failed");
         captureStatusBarScreen("calibration-txt-reflow");
         lock.unlock();
-        activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"));
+        activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"));
         queueStep("Calibration EPUB entry", SmokeStep::Start, 5);
         break;
       }
@@ -9370,7 +9370,7 @@ class SimulatorSmokeTest {
     switch (fileSelectionPhase++) {
       case 0: {
         if (!mappedInputManager.hasTouchHardware()) fail("File selection smoke needs a touch simulator");
-        const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* book = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (!book || !Storage.exists(book)) fail("File selection: smoke book missing");
         Storage.mkdir("/select-src/Series");
         // A Series folder already at the destination: the move merges into it, as when the
@@ -10249,7 +10249,7 @@ class SimulatorSmokeTest {
           std::strcpy(SETTINGS.opdsDownloadFolder, "PRIVATE_SUPPORT_SENTINEL_FOLDER");
           std::strcpy(SETTINGS.nearbyReceiveFolder, "PRIVATE_SUPPORT_SENTINEL_NEARBY");
         }
-        APP_STATE.openEpubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        APP_STATE.openEpubPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR);
         Storage.mkdir(cache.c_str());
         uint8_t record[157]{};  // Fixed v10 fixture; includes poisoned font names, no metadata parse.
@@ -10316,7 +10316,7 @@ class SimulatorSmokeTest {
         checkSupportExport(false);
         priorSupportExport = Storage.readFile(SupportInfo::Path).c_str();
         // A directory at the temp filename deterministically rejects the HAL write.
-        if (!Storage.mkdir(SupportInfo::TempPath) || !Storage.writeFile("/crossink-support.json.tmp/blocker", "test"))
+        if (!Storage.mkdir(SupportInfo::TempPath) || !Storage.writeFile("/orbitink-support.json.tmp/blocker", "test"))
           fail("Support failure fixture failed");
         supportOpenScope();
         break;
@@ -10332,7 +10332,7 @@ class SimulatorSmokeTest {
       }
         if (std::string(Storage.readFile(SupportInfo::Path).c_str()) != priorSupportExport)
           fail("Failed export destroyed prior file");
-        if (!Storage.remove("/crossink-support.json.tmp/blocker") || !Storage.rmdir(SupportInfo::TempPath))
+        if (!Storage.remove("/orbitink-support.json.tmp/blocker") || !Storage.rmdir(SupportInfo::TempPath))
           fail("Support failure fixture cleanup failed");
         if (static_cast<AboutActivity*>(activityManager.simulatorCurrentActivity())->simulatorExportStatus() !=
             StrId::STR_SUPPORT_FAILED)
@@ -10366,7 +10366,7 @@ class SimulatorSmokeTest {
 
   void tickFontBrowserReturn() {
     static unsigned phase = 0;
-    const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY");
+    const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY");
     if (!family) fail("Font browser return requires an SD font fixture");
     if (phase == 0) {
       if (!activityManager.isCurrentActivityNamed("WifiSelection")) return;
@@ -10386,7 +10386,7 @@ class SimulatorSmokeTest {
       if (std::strcmp(SETTINGS.sdFontFamilyName, family) != 0) fail("Font browser changed the saved selection");
       const int fontId = sdFontSystem.resolveFontId(family, SETTINGS.readerFontPointSize);
       if (!fontId || SETTINGS.getReaderFontId() != fontId) fail("Font browser return lost the SD font resolver");
-      activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"));
+      activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"));
       ++phase;
       return;
     }
@@ -10496,7 +10496,7 @@ class SimulatorSmokeTest {
     SETTINGS.quickResumeSleepScreen = CrossPointSettings::QUICK_RESUME_SLEEP_SCREEN::QUICK_RESUME_NEVER;
     APP_STATE.openEpubPath.clear();
     APP_STATE.lastSleepFromReader = false;
-    const char* captures = std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
+    const char* captures = std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES");
     for (const bool inverted : {false, true}) {
       SETTINGS.screenInverted = inverted;
       for (const auto mode : {CrossPointSettings::OVERLAY, CrossPointSettings::QUICK_RESUME, CrossPointSettings::DARK,
@@ -10547,11 +10547,11 @@ class SimulatorSmokeTest {
 
   void tickImpl() {
     mappedInputManager.simulatorClearInputFrame();
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SLEEP_SCREEN_COLORS")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SLEEP_SCREEN_COLORS")) {
       tickSleepScreenColors();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_PLUGINS")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_PLUGINS")) {
       runPluginSmokeTestTick();
       return;
     }
@@ -10566,16 +10566,16 @@ class SimulatorSmokeTest {
       return;
     }
 
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_BROWSER_RETURN")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_BROWSER_RETURN")) {
       tickFontBrowserReturn();
       return;
     }
 
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_HYPHENATION")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_HYPHENATION")) {
       tickHyphenation();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FILENAME_FONT")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT")) {
       tickFilenameFont();
       return;
     }
@@ -10585,51 +10585,51 @@ class SimulatorSmokeTest {
     if (tickRedrawTouchSmokeTest()) return;
     if (tickBookmarkListSmokeTest()) return;
 
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SUPPORT_EXPORT")) {
       tickSupportExport();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_LIST_FOCUS")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_LIST_FOCUS")) {
       tickListFocus();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
       tickWifiListFocus();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_ZONE")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TIME_ZONE")) {
       tickTimeZone();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DETAILED_TRACE")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_DETAILED_TRACE")) {
       tickDetailedTrace();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TIME_PICKER")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TIME_PICKER")) {
       tickTimePicker();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CALIBRATION")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CALIBRATION")) {
       tickCalibration();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RECEIVE_FOLDER")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_RECEIVE_FOLDER")) {
       tickReceiveFolder();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_SELECTION")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_SELECTION")) {
       tickFileSelection();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ABOUT")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_ABOUT")) {
       tickAbout();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RELEASE_NOTES")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_RELEASE_NOTES")) {
       tickReleaseNotes();
       return;
     }
-    if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_RETURN")) {
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_RETURN")) {
       tickFileBrowserSyncReturn();
       return;
     }
@@ -10638,18 +10638,18 @@ class SimulatorSmokeTest {
       case SmokeStep::Start:
         LOG_INF("SMOKE", "Starting simulator smoke test");
         verifyThemeDefaultsAndUseButtonScreens();
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DICTIONARY_HINTS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_DICTIONARY_HINTS")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };
           if (!ScreenCalibrationSmokeTest::dictionaryHints(lock, capture)) fail("Dictionary hint pixels changed");
           LOG_INF("SMOKE", "Simulator smoke test passed: dictionary hint backgrounds and stale labels");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_UNICODE_SPACES") ||
-            std::getenv("CROSSINK_SIMULATOR_SMOKE_RULED_LINES")) {
-          const char* book = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES") ||
+            std::getenv("ORBITINK_SIMULATOR_SMOKE_RULED_LINES")) {
+          const char* book = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
           if (!book || !Storage.exists(book)) fail("Reader fixture is missing");
-          if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RULED_LINES")) {
+          if (std::getenv("ORBITINK_SIMULATOR_SMOKE_RULED_LINES")) {
             SETTINGS.ruledLines = reopenedRuledLayout ? 1 : 0;
             if (!SETTINGS.saveToFile()) fail("Cannot save ruled line preference");
           }
@@ -10657,17 +10657,17 @@ class SimulatorSmokeTest {
           queueStep("Reader fixture", SmokeStep::Reader, 8);
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
-          activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
+          activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
           queueStep("Reader before top drawer", SmokeStep::Reader, 12);
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_HOME_SWIPE")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_HOME_SWIPE")) {
           buildHomeSwipeScript();
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_KOSYNC_SETTINGS_UI")) {
+        if (std::getenv("ORBITINK_KOSYNC_SETTINGS_UI")) {
           KOREADER_STORE.setCustomHeader(0, "CF-Access-Client-Id", "fixture-id");
           activityManager.replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
           inputScript.clear();
@@ -10682,22 +10682,22 @@ class SimulatorSmokeTest {
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_APP_NOTES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_APP_NOTES")) {
           activityManager.replaceActivity(std::make_unique<EntryRenderSmokeActivity>(renderer, mappedInputManager));
           queueStep("Entry render isolation and short note", SmokeStep::Done, 8);
           break;
         }
-        if (std::getenv("CROSSINK_READING_TEST_MENU") && Storage.exists("/expected-progress.json")) {
+        if (std::getenv("ORBITINK_READING_TEST_MENU") && Storage.exists("/expected-progress.json")) {
           if (Storage.exists("/menu-network-checked")) {
             if (!activityManager.isCurrentActivityNamed("Library") || APP_STATE.pendingOverlayResume.valid())
               fail("Completed menu sync did not return to Library");
             // Sync Book reconciled the book, so the position kept for it is gone.
-            if (std::getenv("CROSSINK_READING_TEST_MENU_KEPT") && !SyncParked::empty())
+            if (std::getenv("ORBITINK_READING_TEST_MENU_KEPT") && !SyncParked::empty())
               fail("Sync Book left the book's kept position");
-            if (std::getenv("CROSSINK_READING_TEST_COLD")) {
-              const bool expected = !std::getenv("CROSSINK_READING_TEST_RECOVERY_CANCEL") &&
-                                    !std::getenv("CROSSINK_READING_TEST_PERCENT_ONLY") &&
-                                    !std::getenv("CROSSINK_READING_TEST_NO_REMOTE");
+            if (std::getenv("ORBITINK_READING_TEST_COLD")) {
+              const bool expected = !std::getenv("ORBITINK_READING_TEST_RECOVERY_CANCEL") &&
+                                    !std::getenv("ORBITINK_READING_TEST_PERCENT_ONLY") &&
+                                    !std::getenv("ORBITINK_READING_TEST_NO_REMOTE");
               if (writeProgressSnapshot("/read/unread.epub", "/unread-progress.json") != expected)
                 fail("Unread-book recovery must save only after a valid, confirmed remote position");
             }
@@ -10706,16 +10706,16 @@ class SimulatorSmokeTest {
           }
           if (!Storage.writeFile("/menu-network-checked", "checked")) fail("Cannot mark menu sync reboot");
           const char* selectedBook =
-              std::getenv("CROSSINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub";
+              std::getenv("ORBITINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub";
           if (APP_STATE.openEpubPath != selectedBook || !activityManager.hasActivityNamed(KOReaderSyncActivity::NAME))
             fail("Book menu did not reboot into selected book sync");
           inputScript.clear();
           scriptIndex = 0;
           inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
           inputScript.push_back(render("Selected book combined sync", 100));
-          if (std::getenv("CROSSINK_READING_TEST_COLD") && !std::getenv("CROSSINK_READING_TEST_PERCENT_ONLY") &&
-              !std::getenv("CROSSINK_READING_TEST_NO_REMOTE")) {
-            if (std::getenv("CROSSINK_READING_TEST_RECOVERY_CANCEL")) addTap(MappedInputManager::Button::Down);
+          if (std::getenv("ORBITINK_READING_TEST_COLD") && !std::getenv("ORBITINK_READING_TEST_PERCENT_ONLY") &&
+              !std::getenv("ORBITINK_READING_TEST_NO_REMOTE")) {
+            if (std::getenv("ORBITINK_READING_TEST_RECOVERY_CANCEL")) addTap(MappedInputManager::Button::Down);
             addTap(MappedInputManager::Button::Confirm);
             inputScript.push_back(render("Explicit remote progress recovery", 100));
           }
@@ -10724,22 +10724,22 @@ class SimulatorSmokeTest {
         }
         // Applying remote progress intentionally reboots into the reader. The
         // isolated fixture marks re-entry so this test cannot repeat uploads.
-        if (std::getenv("CROSSINK_READING_TEST_CURRENT") && Storage.exists("/expected-progress.json")) {
+        if (std::getenv("ORBITINK_READING_TEST_CURRENT") && Storage.exists("/expected-progress.json")) {
           LOG_INF("SMOKE", "Stats upload transport smoke passed");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_STATS_TEST_READER_RESET")) {
+        if (std::getenv("ORBITINK_STATS_TEST_READER_RESET")) {
           if (!ReaderMenuOrientationSmokeTest::resetCounters()) fail("Live reader reset lost its counter identity");
           LOG_INF("SMOKE", "EPUB live reader counter reset passed");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SYNC_DIAGNOSTICS_CAPTURES") || std::getenv("CROSSINK_PROGRESS_DISCOVERY_TEST"))
+        if (std::getenv("ORBITINK_SYNC_DIAGNOSTICS_CAPTURES") || std::getenv("ORBITINK_PROGRESS_DISCOVERY_TEST"))
           verifySyncDiagnosticsScreens(renderer, mappedInputManager);
         verifyStatsUploadContract();
         if (prepareReadingUploadSmokeTest()) {
           WiFi.mode(WIFI_STA);
           WiFi.begin("reading-smoke");
-          if (const char* matching = std::getenv("CROSSINK_READING_TEST_MATCHING")) {
+          if (const char* matching = std::getenv("ORBITINK_READING_TEST_MATCHING")) {
             // Sync state keyed by Filename ids: a recorded book, a prepared
             // folder and a kept position, all dropped by a confirmed change.
             if (!SyncState::load().save()) fail("Cannot save sync state fixture");
@@ -10781,7 +10781,7 @@ class SimulatorSmokeTest {
             step = SmokeStep::ReaderInput;
             break;
           }
-          if (const char* kept = std::getenv("CROSSINK_READING_TEST_OPEN_KEPT")) {
+          if (const char* kept = std::getenv("ORBITINK_READING_TEST_OPEN_KEPT")) {
             // Another reader left first.epub further ahead (page 7 of 10 vs 2), or
             // well behind it.
             const bool prepared = std::strcmp(kept, "unprepared") != 0;
@@ -10813,7 +10813,7 @@ class SimulatorSmokeTest {
             step = SmokeStep::ReaderInput;
             break;
           }
-          if (std::getenv("CROSSINK_READING_TEST_MENU")) {
+          if (std::getenv("ORBITINK_READING_TEST_MENU")) {
             for (const auto* path : {"/read/first.epub", "/read/notes.txt", "/read/book.xtc"}) {
               const auto actions = BookActions::buildBookActionItems(path, true);
               const auto count = std::count_if(actions.begin(), actions.end(), [](const auto& item) {
@@ -10831,9 +10831,9 @@ class SimulatorSmokeTest {
             resume.origin = PendingOverlayOrigin::Library;
             resume.tab = 4;
             resume.pane = true;
-            if (std::getenv("CROSSINK_READING_TEST_MENU_KEPT") && !parkRemoteFixture("/read/first.epub"))
+            if (std::getenv("ORBITINK_READING_TEST_MENU_KEPT") && !parkRemoteFixture("/read/first.epub"))
               fail("Cannot keep a remote position");
-            if (std::getenv("CROSSINK_READING_TEST_UNCACHED")) {
+            if (std::getenv("ORBITINK_READING_TEST_UNCACHED")) {
               // The Home drawer's Sync Book route (startGlobalSyncProgress) on a book with no
               // cache (never opened, or after Clear cache): unlike the file browser's Sync
               // Book, nothing builds it before the network reboot, so the sync must build it
@@ -10848,18 +10848,18 @@ class SimulatorSmokeTest {
             }
             BookActions::syncProgress(
                 renderer, mappedInputManager,
-                std::getenv("CROSSINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub",
+                std::getenv("ORBITINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub",
                 std::move(resume));
             break;
           }
-          const bool currentBook = std::getenv("CROSSINK_READING_TEST_CURRENT");
-          // Earlier checks leave Lyra on; CROSSINK_SIMULATOR_SMOKE_THEME=8 shows the sync screens
+          const bool currentBook = std::getenv("ORBITINK_READING_TEST_CURRENT");
+          // Earlier checks leave Lyra on; ORBITINK_SIMULATOR_SMOKE_THEME=8 shows the sync screens
           // under the OrbitInk theme for the gallery. Unset, nothing changes.
           applyRequestedTheme();
           if (currentBook)
             activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
                 renderer, mappedInputManager, "/read/first.epub", DocumentMatchMethod::FILENAME, SETTINGS.orientation));
-          else if (std::getenv("CROSSINK_READING_TEST_CLIPPINGS_ONLY")) {
+          else if (std::getenv("ORBITINK_READING_TEST_CLIPPINGS_ONLY")) {
             // Sync Clippings lists the clippings folder; no overall stats, stats, or progress.
             // Started as if from File Transfer opened inside a book: leaving reopens it.
             auto sync = std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, std::string{},
@@ -10876,13 +10876,13 @@ class SimulatorSmokeTest {
             inputScript.push_back(assertActivity("EpubReader"));
             step = SmokeStep::ReaderInput;
             break;
-          } else if (std::getenv("CROSSINK_READING_TEST_ALL")) {
+          } else if (std::getenv("ORBITINK_READING_TEST_ALL")) {
             // Sync Books walks the Library index, not a folder.
             library::BuildStats stats;
             if (!library::buildLibraryIndex("/", stats)) fail("Cannot build Sync Books Library fixture");
             // An indexed book deleted afterwards is skipped, not a failure.
             if (!Storage.remove("/read-sibling/outside.epub")) fail("Cannot remove indexed fixture book");
-            if (std::getenv("CROSSINK_READING_TEST_STATS_ENTRY")) {
+            if (std::getenv("ORBITINK_READING_TEST_STATS_ENTRY")) {
               // Reading Stats asks first, closes, then Sync Reading Stats replaces the stack.
               activityManager.pushActivity(std::make_unique<StatsParentSmokeActivity>(renderer, mappedInputManager));
               inputScript.clear();
@@ -10904,7 +10904,7 @@ class SimulatorSmokeTest {
             activityManager.replaceActivity(std::make_unique<StatsUploadActivity>(renderer, mappedInputManager));
           } else {
             // Bulk sync screens follow the reader orientation setting.
-            if (std::getenv("CROSSINK_READING_TEST_LANDSCAPE"))
+            if (std::getenv("ORBITINK_READING_TEST_LANDSCAPE"))
               SETTINGS.orientation = CrossPointSettings::LANDSCAPE_CCW;
             activityManager.replaceActivity(
                 std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, "/read"));
@@ -10918,7 +10918,7 @@ class SimulatorSmokeTest {
             break;
           }
           inputScript.push_back(render("Folder upload confirmation", 5));
-          if (std::getenv("CROSSINK_READING_TEST_EXIT_HELD")) {
+          if (std::getenv("ORBITINK_READING_TEST_EXIT_HELD")) {
             // Smart sync with no prompts: holding Exit once the run starts stops it.
             addTap(MappedInputManager::Button::Confirm);
             inputScript.push_back(press(MappedInputManager::Button::Back));
@@ -10929,23 +10929,23 @@ class SimulatorSmokeTest {
             step = SmokeStep::ReaderInput;
             break;
           }
-          if (!std::getenv("CROSSINK_READING_TEST_CANCEL")) {
+          if (!std::getenv("ORBITINK_READING_TEST_CANCEL")) {
             addTap(MappedInputManager::Button::Confirm);
-            if (std::getenv("CROSSINK_READING_TEST_ASK")) {
+            if (std::getenv("ORBITINK_READING_TEST_ASK")) {
               // Ask on conflicts: only first.epub's differing remote position asks, after
               // the run; second.EPUB has no remote position and uploads without asking.
               for (int book = 0; book < 1; ++book) {
                 inputScript.push_back(render("Folder sync choice", 60));
                 inputScript.push_back(assertActivity("KOReaderSync"));
-                if (std::getenv("CROSSINK_READING_TEST_ASK_CANCEL")) break;
-                if (std::getenv("CROSSINK_READING_TEST_ASK_SKIP")) {
+                if (std::getenv("ORBITINK_READING_TEST_ASK_CANCEL")) break;
+                if (std::getenv("ORBITINK_READING_TEST_ASK_SKIP")) {
                   // Skip book is one step up from the default.
                   addTap(MappedInputManager::Button::Up);
                   inputScript.push_back(render("Folder sync Skip book selected", 5));
                   addTap(MappedInputManager::Button::Confirm);
                   continue;
                 }
-                if (std::getenv("CROSSINK_READING_TEST_ASK_EXIT_HELD")) {
+                if (std::getenv("ORBITINK_READING_TEST_ASK_EXIT_HELD")) {
                   // Upload local while Exit is held: the upload checkpoint stops the batch.
                   addTap(MappedInputManager::Button::Down);
                   inputScript.push_back(press(MappedInputManager::Button::Back));
@@ -10958,12 +10958,12 @@ class SimulatorSmokeTest {
               }
             }
             inputScript.push_back(render("Folder upload result", 100));
-            if (std::getenv("CROSSINK_READING_TEST_SKIP_FAILED") || std::getenv("CROSSINK_READING_TEST_ERROR")) {
+            if (std::getenv("ORBITINK_READING_TEST_SKIP_FAILED") || std::getenv("ORBITINK_READING_TEST_ERROR")) {
               // Failed books never stop the run: it ends on the summary, which lists them.
               inputScript.push_back(assertActivity("StatsUpload"));
             }
           }
-          if (std::getenv("CROSSINK_READING_TEST_DONE_TOUCH")) {
+          if (std::getenv("ORBITINK_READING_TEST_DONE_TOUCH")) {
             if (!mappedInputManager.hasTouchHardware()) fail("Touch Back test requires a touch simulator");
             const auto area = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
             const int x = area.x + area.width / 2;
@@ -10971,14 +10971,14 @@ class SimulatorSmokeTest {
             inputScript.push_back(touchDown(x, y));
             inputScript.push_back(touchRelease(x, y));
           } else {
-            addTap(std::getenv("CROSSINK_READING_TEST_DONE_CONFIRM") ? MappedInputManager::Button::Confirm
+            addTap(std::getenv("ORBITINK_READING_TEST_DONE_CONFIRM") ? MappedInputManager::Button::Confirm
                                                                      : MappedInputManager::Button::Back);
           }
           inputScript.push_back(assertActivity("Home"));
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_STATS_TEST_EMPTY_LIBRARY")) {
+        if (std::getenv("ORBITINK_STATS_TEST_EMPTY_LIBRARY")) {
           library::BuildStats stats;
           if (!Storage.mkdir("/empty-stats-library") || !library::buildLibraryIndex("/empty-stats-library", stats) ||
               stats.books || stats.folders)
@@ -11001,9 +11001,9 @@ class SimulatorSmokeTest {
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_READER_FONT_LAYOUT")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_FONT_LAYOUT")) {
           sdFontSystem.ensureRegistry();
-          const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY");
+          const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY");
           if (!family) fail("Reader Font layout requires a TTF family");
           std::snprintf(SETTINGS.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName), "%s", family);
           RenderLock lock;
@@ -11013,19 +11013,19 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: reader font layout");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TEXT_DARKNESS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TEXT_DARKNESS")) {
           if (!ReaderDrawerLayoutSmokeTest::verifyTextDarkness(
                   [&](const std::string& name) { captureStatusBarScreen(name.c_str()); }))
             fail("Text darkness persistence, menu or glyph comparison failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: text darkness");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_PUBLISHER_FONTS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_PUBLISHER_FONTS")) {
           verifyPublisherFonts();
           LOG_INF("SMOKE", "Simulator smoke test passed: publisher fonts");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_RECOVERY")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_RECOVERY")) {
           // A catalog-only fixture: the detail allocation fails before the
           // deliberately invalid font bytes are opened.
           std::filesystem::create_directories("fs_/fonts/Recovery");
@@ -11064,24 +11064,24 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: font recovery");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SETTINGS_BACK")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SETTINGS_BACK")) {
           RenderLock lock;
           const auto capture = [](const std::string& name) { captureStatusBarScreen(name.c_str()); };
           if (!ReaderDrawerLayoutSmokeTest::verifySettingsBackZones(lock, capture)) fail("Settings back zone failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: settings back zones");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_INTERVAL_LAYOUT")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_INTERVAL_LAYOUT")) {
           verifyIntervalLayout();
           LOG_INF("SMOKE", "Simulator smoke test passed: interval layout");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_MENU_ORIENTATION")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_MENU_ORIENTATION")) {
           verifyMenuOrientation();
           LOG_INF("SMOKE", "Simulator smoke test passed: menu orientation");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_GESTURE_SHORTCUTS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_GESTURE_SHORTCUTS")) {
           verifyGestureShortcutChanges();
           verifyReaderControlsSettings();
           verifyMixedPageGestures();
@@ -11089,44 +11089,44 @@ class SimulatorSmokeTest {
           LOG_INF("SMOKE", "Simulator smoke test passed: gesture shortcuts");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_CACHE_IDENTITY")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_CACHE_IDENTITY")) {
           verifyFontCacheIdentity();
           LOG_INF("SMOKE", "Simulator smoke test passed: font cache identity");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_C3_FONT_SIZES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_C3_FONT_SIZES")) {
           verifyBitmapFontSizes();
           LOG_INF("SMOKE", "Simulator smoke test passed: bitmap font sizes");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DICTIONARY_PAGING")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_DICTIONARY_PAGING")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };
           if (!DictionaryPagingSmokeTest::run(lock, capture)) fail("Dictionary power-button paging failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: dictionary power-button paging");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_DICTIONARY")) verifyDictionaryElisions();
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CHAPTER_PERCENTAGE")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_DICTIONARY")) verifyDictionaryElisions();
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CHAPTER_PERCENTAGE")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };
           if (!StatusBarFeatureSmokeTest::chapterPercentage(lock, capture)) fail("Chapter percentage controls failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: chapter percentage");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CENTERED_STATUS_BAR")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CENTERED_STATUS_BAR")) {
           RenderLock lock;
           const auto capture = [&](const std::string& name) { captureStatusBarScreen(name.c_str()); };
           if (!StatusBarFeatureSmokeTest::centeredBar(lock, capture)) fail("Centered status bar settings failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: centered status bar");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_FEATURE")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_FEATURE")) {
           verifyStatusBarFeature();
           LOG_INF("SMOKE", "Simulator smoke test passed: status bar feature");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BARS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BARS")) {
           verifyStatusBarSettings();
           SETTINGS.clockDateHasBeenSynced = true;
           SETTINGS.dateFormat = CrossPointSettings::DATE_FORMAT_YEAR_MONTH_DAY_NUMERIC;
@@ -11139,7 +11139,7 @@ class SimulatorSmokeTest {
           break;
         }
 
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_HOME_THEMES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_HOME_THEMES")) {
           if (!mappedInputManager.hasHomeKey() || !mappedInputManager.hasTouchHardware())
             fail("Home theme regression requires the X4 Pro simulator");
           for (const char* path : {"/books/theme-first.txt", "/books/theme-second.txt"}) {
@@ -11155,31 +11155,31 @@ class SimulatorSmokeTest {
           queueStep("Initial themed Home", SmokeStep::ThemeHome, 8);
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_LAYOUT")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FRONTLIGHT_LAYOUT")) {
           if (!mappedInputManager.hasHomeKey() || !mappedInputManager.hasTouchHardware())
             fail("Frontlight layout regression requires the X4 Pro simulator");
-          activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+          activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
           queueStep("Frontlight layout reader", SmokeStep::FrontlightLayout, 12);
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_WIFI_POWER")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_WIFI_POWER")) {
           verifyWifiTransmitPowerSettings();
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_IMAGE_DISPLAY")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_IMAGE_DISPLAY")) {
           if (!ReaderDrawerLayoutSmokeTest::verifyImageDisplay(captureStatusBarScreen))
             fail("Combined image display settings, reader choices or persistence failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: combined image display settings and persistence");
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_TILT_SETTINGS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TILT_SETTINGS")) {
           verifyTiltPageTurnSettings();
           std::_Exit(0);
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_ROTATE_SHORTCUTS")) {
           verifyRotateShortcutPickers();
           verifyUpDownShortcutAvailability();
-          if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ROTATE_WEB")) {
+          if (std::getenv("ORBITINK_SIMULATOR_SMOKE_ROTATE_WEB")) {
             // Serve the production page/API for an external browser round-trip check.
             WiFi.mode(WIFI_AP);
             auto server = std::make_unique<CrossPointWebServer>();
@@ -11228,7 +11228,7 @@ class SimulatorSmokeTest {
         verifyMixedPageGestures();
         verifyBitterSdPack();
         verifyBlockFontSizes(sdFontSystem.ensureBuiltInReaderFont(renderer));
-        if (const char* family = std::getenv("CROSSINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
+        if (const char* family = std::getenv("ORBITINK_SIMULATOR_SMOKE_FONT_FAMILY")) {
           // Exercise the production registry, adapter, size cache, and dictionary
           // handoff before the normal reader navigation smoke sequence.
           sdFontSystem.ensureRegistry();
@@ -11310,7 +11310,7 @@ class SimulatorSmokeTest {
             if (SETTINGS.getReaderFontId() == SETTINGS.getBuiltInReaderFontId()) fail("TTF size activation failed");
           }
           if (SETTINGS.getReaderFontId() != original) fail("TTF size identity changed on reuse");
-          if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ISOLATED_FONTS")) {
+          if (std::getenv("ORBITINK_SIMULATOR_SMOKE_ISOLATED_FONTS")) {
             // A clean resize must use resident metadata, even with the cache temporarily unavailable.
             namespace fs = std::filesystem;
             fs::rename("fs_" ORBITINK_DATA_DIR "/font-catalog.bin", "fs_" ORBITINK_DATA_DIR "/font-catalog.saved");
@@ -11346,7 +11346,7 @@ class SimulatorSmokeTest {
           sdFontSystem.releaseLoadedFont(renderer);
           sdFontSystem.ensureLoaded(renderer);
           if (SETTINGS.getReaderFontId() != original) fail("TTF reload changed identity");
-          if (std::getenv("CROSSINK_SIMULATOR_SMOKE_ISOLATED_FONTS")) {
+          if (std::getenv("ORBITINK_SIMULATOR_SMOKE_ISOLATED_FONTS")) {
             namespace fs = std::filesystem;
             // The runner provides disposable copies; never mutate a user's SD tree.
             const auto* current = sdFontSystem.registry().findFamily(family);
@@ -11555,7 +11555,7 @@ class SimulatorSmokeTest {
         savedNavigationMenu = SETTINGS.longPressMenuAction;
         savedNavigationBack = SETTINGS.longPressBackAction;
         navigationLongPass = 0;
-        activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+        activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
         queueStep("Navigation long-press reader", SmokeStep::NavigationLongReader, 8);
         break;
 
@@ -11590,7 +11590,7 @@ class SimulatorSmokeTest {
         if (activityManager.simulatorCurrentActivity() != navigationExpected)
           fail("Navigation release leaked into the destination screen (pass %u)", navigationLongPass);
         if (++navigationLongPass < 4) {
-          activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+          activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
           queueStep("Next navigation long-press", SmokeStep::NavigationLongReader, 8);
         } else {
           SETTINGS.longPressMenuAction = savedNavigationMenu;
@@ -11603,7 +11603,7 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::NavigationPicker:
-        if (const char* path = std::getenv("CROSSINK_SIMULATOR_SMOKE_NAVIGATION_CAPTURE")) {
+        if (const char* path = std::getenv("ORBITINK_SIMULATOR_SMOKE_NAVIGATION_CAPTURE")) {
           FILE* image = std::fopen(path, "wb");
           if (!image) fail("Cannot create navigation picker capture");
           RenderLock lock;
@@ -11616,7 +11616,7 @@ class SimulatorSmokeTest {
           std::fclose(image);
         }
         LOG_INF("SMOKE", "Navigation catalogs, persistence, nested menus, holds and releases passed");
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_NAVIGATION_ONLY")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_NAVIGATION_ONLY")) {
           LOG_INF("SMOKE", "Simulator smoke test passed: navigation shortcuts");
           std::_Exit(0);
         }
@@ -11625,7 +11625,7 @@ class SimulatorSmokeTest {
         break;
 
       case SmokeStep::Home:
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK_LOADING")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK_LOADING")) {
           RenderLock lock;
           BookLoadingFeedback feedback;
           feedback.start();
@@ -11678,7 +11678,7 @@ class SimulatorSmokeTest {
         break;
 
       case SmokeStep::FileBrowserSettings:
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_SYNC")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FRONTLIGHT_SYNC")) {
           if (!mappedInputManager.hasHomeKey()) fail("Frontlight sync regression requires X4 Pro simulator");
           LOG_INF("SMOKE", "Frontlight sync: stats on/off menu and dispatch checks passed");
           step = SmokeStep::Done;
@@ -11729,7 +11729,7 @@ class SimulatorSmokeTest {
         activity->simulatorSetView(4, true);
         if (activity->simulatorRowCount() != 18 || !activity->simulatorReadBook(0, book))
           fail("Recent Library stayed unavailable after a failed full scan");
-        const char* epubPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* epubPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (epubPath) {
           const std::string cachePath = Epub(epubPath, ORBITINK_DATA_DIR).getCachePath();
           if (!Storage.exists(cachePath.c_str()) && !Storage.mkdir(cachePath.c_str()))
@@ -11768,7 +11768,7 @@ class SimulatorSmokeTest {
         activity->simulatorSetView(1, false);
         if (library::libraryIndexNeedsRefresh() || activity->simulatorRowCount() == 0)
           fail("Full Library did not build its deferred index");
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SERIES_SEARCH")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SERIES_SEARCH")) {
           // beta.3 n° 3: neither title nor author of these two volumes names their series.
           constexpr char VOLUME_1[] = "/books/series-search-a.epub";
           constexpr char VOLUME_2[] = "/books/series-search-b.epub";
@@ -11822,7 +11822,7 @@ class SimulatorSmokeTest {
         // Rendering an error screen is not a successful Library smoke test.
         // The script supplies an isolated card with at least one EPUB.
         library::LibraryIndexFile shelf;
-        const bool hasFixture = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK") != nullptr;
+        const bool hasFixture = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK") != nullptr;
         const bool readable = shelf.open(library::libraryIndexPath());
         const bool populated = readable && (!hasFixture || shelf.bookCount() > 0);
         const uint16_t books = shelf.bookCount();
@@ -11907,7 +11907,7 @@ class SimulatorSmokeTest {
       case SmokeStep::StatsUploadEntry:
         inputScript.clear();
         scriptIndex = 0;
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_SYNC_SERVER_CAPTURES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SYNC_SERVER_CAPTURES")) {
           // Capture-only pass: top of the list, the scrolled sync groups, then a KOSync-only server.
           {
             RenderLock lock;
@@ -12001,15 +12001,15 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::StatsUploadEmptyDone:
-        if (std::getenv("CROSSINK_READING_TEST_TWICE") && !secondSyncStarted) {
+        if (std::getenv("ORBITINK_READING_TEST_TWICE") && !secondSyncStarted) {
           // A later sync of the same card: the catch-up is done, so only books
           // changed since (marked pending) are sent.
           secondSyncStarted = true;
           LOG_INF("SMOKE", "Starting second sync");
-          if (std::getenv("CROSSINK_READING_TEST_FEED")) {
+          if (std::getenv("ORBITINK_READING_TEST_FEED")) {
             // Incremental Sync Folder: the first walk prepared /read, so this run
             // pulls the change feed and pushes only the book marked pending.
-            if (std::getenv("CROSSINK_READING_TEST_PROGRESS_SNAPSHOT") &&
+            if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") &&
                 !writeProgressSnapshot("/read/first.epub", "/progress-before-pull.json"))
               fail("Cannot read the progress slot before change-feed pull");
             if (!Storage.writeFile("/second-sync-started", "1")) fail("Cannot mark second sync");
@@ -12017,7 +12017,7 @@ class SimulatorSmokeTest {
               fail("Cannot mark book progress pending");
             // first.epub also gets a pulled change: its pending stats must survive the apply.
             if (!SyncPending::mark("/read/first.epub", SyncPending::STATS_BIT)) fail("Cannot mark book stats pending");
-            if (std::getenv("CROSSINK_READING_TEST_PARKED")) {
+            if (std::getenv("ORBITINK_READING_TEST_PARKED")) {
               // A remote position parked for second.EPUB (further ahead): the push
               // must compare with it (Smart applies it) instead of uploading.
               if (!parkRemoteFixture("/read/sub/second.EPUB")) fail("Cannot park a remote position");
@@ -12032,7 +12032,7 @@ class SimulatorSmokeTest {
             step = SmokeStep::ReaderInput;
             break;
           }
-          const bool clippingsOnly = std::getenv("CROSSINK_READING_TEST_CLIPPINGS_ONLY");
+          const bool clippingsOnly = std::getenv("ORBITINK_READING_TEST_CLIPPINGS_ONLY");
           if (clippingsOnly) {
             // Save a clipping the way the reader does; the store queues the book itself.
             if (!CLIPPINGS.loadForBook("/read/first.epub", "Fixture", "Writer", "epub") ||
@@ -12040,7 +12040,7 @@ class SimulatorSmokeTest {
                                       1234) != ClippingStore::AddResult::Added)
               fail("Cannot add a clipping between syncs");
             CLIPPINGS.unload();
-          } else if (const char* changed = std::getenv("CROSSINK_READING_TEST_MARK_PENDING")) {
+          } else if (const char* changed = std::getenv("ORBITINK_READING_TEST_MARK_PENDING")) {
             if (!SyncPending::mark(changed, SyncPending::STATS_BIT)) fail("Cannot mark book pending");
           }
           const auto scope =
@@ -12055,20 +12055,20 @@ class SimulatorSmokeTest {
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_READING_TEST_STATS_ENTRY") && !statsParentHandlerRan)
+        if (std::getenv("ORBITINK_READING_TEST_STATS_ENTRY") && !statsParentHandlerRan)
           fail("Reading Stats parent handler did not run before the sync replaced the stack");
-        if (std::getenv("CROSSINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
+        if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
           fail("Cannot read the winning saved progress slot");
         LOG_INF("SMOKE", "Stats upload transport smoke passed");
         std::_Exit(0);
 
       case SmokeStep::KeptPositionDone: {
-        if (std::getenv("CROSSINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
+        if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
           fail("Cannot read the winning saved progress slot");
-        const bool prepared = std::strcmp(std::getenv("CROSSINK_READING_TEST_OPEN_KEPT"), "unprepared") != 0;
+        const bool prepared = std::strcmp(std::getenv("ORBITINK_READING_TEST_OPEN_KEPT"), "unprepared") != 0;
         // Offered (and settled either way) only inside a prepared scope.
         if (SyncParked::empty() != prepared) fail("Kept position not settled as expected");
-        const char* kept = std::getenv("CROSSINK_READING_TEST_OPEN_KEPT");
+        const char* kept = std::getenv("ORBITINK_READING_TEST_OPEN_KEPT");
         if (std::strcmp(kept, "accept") == 0) {
           auto* reader = dynamic_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity());
           if (!reader || !EpubReaderCompletionSmokeTest::logKeptPageShown(*reader))
@@ -12091,7 +12091,7 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::MatchingChangeDone: {
-        const bool changed = std::strcmp(std::getenv("CROSSINK_READING_TEST_MATCHING"), "cancel") != 0;
+        const bool changed = std::strcmp(std::getenv("ORBITINK_READING_TEST_MATCHING"), "cancel") != 0;
         SyncScope scope;
         const bool prepared = SyncState::findScope("/read", scope) && scope.prepared && scope.cursor == 5;
         if ((KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY) != changed)
@@ -12238,9 +12238,9 @@ class SimulatorSmokeTest {
         break;
 
       case SmokeStep::Sleep: {
-        const char* bookPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (bookPath == nullptr || bookPath[0] == '\0') {
-          LOG_INF("SMOKE", "Skipping Reader step; CROSSINK_SIMULATOR_SMOKE_BOOK is not set");
+          LOG_INF("SMOKE", "Skipping Reader step; ORBITINK_SIMULATOR_SMOKE_BOOK is not set");
           step = SmokeStep::Reader;
           break;
         }
@@ -12257,19 +12257,19 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::Reader:
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
           buildReaderTopDrawerScript();
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_CLIPPING_SELECTION")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_CLIPPING_SELECTION")) {
           if (ClippingSelectionSmokeTest::tick()) {
             LOG_INF("SMOKE", "Simulator smoke test passed: touch clipping actions");
             std::_Exit(0);
           }
           break;
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_RULED_LINES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_RULED_LINES")) {
           auto* reader = activityManager.simulatorCurrentActivity();
           if (!reader || !reader->isReaderActivity()) fail("Expected a reader page for ruled lines");
           static std::vector<uint8_t> rulePixels;
@@ -12349,7 +12349,7 @@ class SimulatorSmokeTest {
           std::_Exit(0);
         }
         if (!activityManager.isCurrentActivityNamed("EpubReader")) fail("Completion test requires EPUB reader");
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
           RenderLock lock;
           captureStatusBarScreen("unicode-spaces-reader");
           LOG_INF("SMOKE", "Simulator smoke test passed: Unicode spaces and EPUB rendering");
@@ -12365,12 +12365,12 @@ class SimulatorSmokeTest {
 
       case SmokeStep::CompletionReturnedHome:
         if (!activityManager.isCurrentActivityNamed("Home")) fail("End-screen forward shortcut did not return Home");
-        activityManager.goToReader(std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK"), true);
+        activityManager.goToReader(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), true);
         queueStep("Reader after completion shortcuts", SmokeStep::CompletionReaderRestored, 8);
         break;
 
       case SmokeStep::CompletionReaderRestored:
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_STATUS_BAR_LIFECYCLE")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_LIFECYCLE")) {
           if (!EpubReaderCompletionSmokeTest::openStatusSettings(
                   *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity())))
             fail("Global status size repaginated reader or missing initial chapter");
@@ -12482,7 +12482,7 @@ class SimulatorSmokeTest {
         if (frontlightLayoutPass % 2 && portrait && !panel->simulatorShowsChapterLine()) {
           fail("Frontlight chapter line dropped in portrait layout matrix case %u", frontlightLayoutPass);
         }
-        if (const char* outputDir = std::getenv("CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES")) {
+        if (const char* outputDir = std::getenv("ORBITINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES")) {
           const auto path = std::filesystem::path(outputDir) / (std::to_string(frontlightLayoutPass) + ".pgm");
           FILE* image = std::fopen(path.c_str(), "wb");
           if (!image) fail("Cannot create frontlight layout capture");
@@ -12603,7 +12603,7 @@ class SimulatorSmokeTest {
       }
 
       case SmokeStep::Done:
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_APP_NOTES")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_APP_NOTES")) {
           RenderLock lock;
           captureStatusBarScreen("short-note-popup");
         }
@@ -13480,7 +13480,7 @@ class SimulatorSmokeTest {
         APP_STATE.openEpubPath.clear();
         break;
       case ScriptActionType::PrepareFrontlightSync: {
-        const char* bookPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (!bookPath || !Storage.exists(bookPath)) fail("Frontlight sync fixture is missing");
         APP_STATE.openEpubPath = bookPath;
         break;
@@ -13512,7 +13512,7 @@ class SimulatorSmokeTest {
                 fail("Unselected sync option is highlighted");
           }
         }
-        if (const char* outputDir = std::getenv("CROSSINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES")) {
+        if (const char* outputDir = std::getenv("ORBITINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES")) {
           const auto path = std::filesystem::path(outputDir) / (unavailable                  ? "sync-no-book.pgm"
                                                                 : SETTINGS.trackReadingStats ? "sync-stats-on.pgm"
                                                                                              : "sync-stats-off.pgm");
@@ -13658,7 +13658,7 @@ class SimulatorSmokeTest {
         }
         break;
       case ScriptActionType::OpenSmokeBook: {
-        const char* bookPath = std::getenv("CROSSINK_SIMULATOR_SMOKE_BOOK");
+        const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         if (bookPath == nullptr || bookPath[0] == '\0') fail("Smoke test book path is missing");
         activityManager.goToReader(bookPath, true);
         break;
@@ -13821,13 +13821,13 @@ class SimulatorSmokeTest {
       }
       case ScriptActionType::AssertActivity:
         if (!activityManager.isCurrentActivityNamed(action.label)) fail("Expected current activity: %s", action.label);
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_TOP_DRAWER")) {
           if (auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity())) {
             if (panel->simulatorShowsReaderDetails() == Frontlight.present())
               fail("Reader top drawer did not match frontlight capability");
           }
         }
-        if (std::getenv("CROSSINK_SIMULATOR_SMOKE_HOME_SWIPE")) {
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_HOME_SWIPE")) {
           RenderLock lock;
           captureStatusBarScreen(action.label);
         }
@@ -13860,8 +13860,8 @@ void prepareSimulatorSmokeState() {
   bootHadSettingsFile =
       Storage.exists(ORBITINK_DATA_DIR "/crossink-settings.json") || Storage.exists(ORBITINK_DATA_DIR "/settings.json");
   // Smoke tests and scripted-input harnesses (scripts/test_*.py) expect to drive Home directly.
-  const bool harness = std::getenv("CROSSINK_SIMULATOR_SMOKE_TEST") || std::getenv("CROSSPOINT_SIM_INPUT_SCRIPT");
-  if (harness && !std::getenv("CROSSINK_SIMULATOR_SMOKE_RELEASE_NOTES"))
+  const bool harness = std::getenv("ORBITINK_SIMULATOR_SMOKE_TEST") || std::getenv("CROSSPOINT_SIM_INPUT_SCRIPT");
+  if (harness && !std::getenv("ORBITINK_SIMULATOR_SMOKE_RELEASE_NOTES"))
     APP_STATE.releaseNotesSeen = RELEASE_NOTES_REVISION;
 }
 

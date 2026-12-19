@@ -1,7 +1,6 @@
 #include "ActivityManager.h"
 
 #include <BoardConfig.h>
-#include <CrossInkHalFrontlight.h>
 #include <Epub.h>
 #include <FontCacheManager.h>
 #include <FsHelpers.h>
@@ -11,6 +10,7 @@
 #include <I18n.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <OrbitInkHalFrontlight.h>
 #include <StoragePaths.h>
 #include <TraceTiming.h>
 
@@ -537,7 +537,7 @@ void ActivityManager::renderTaskLoop() {
       // preserves it for retained pages and clears it for generated sleep screens.
       display.setInverted(SETTINGS.screenInverted != 0);
       mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
-#if CROSSINK_PERF_TRACE
+#if ORBITINK_PERF_TRACE
       const unsigned long perfRenderStartedMs = millis();
 #endif
       // An overlay is about to paint over this frame and refresh the panel
@@ -556,7 +556,7 @@ void ActivityManager::renderTaskLoop() {
         }
       }
       Trace::frame(traceName);
-#if CROSSINK_PERF_TRACE
+#if ORBITINK_PERF_TRACE
       // render() includes the panel waits of synchronous refreshes.
       const unsigned long perfNowMs = millis();
       if (perfFirstFramePending) {
@@ -1000,7 +1000,7 @@ void ActivityManager::enterCurrentActivity() {
     RenderLock lock;
     mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
   }
-#if CROSSINK_PERF_TRACE
+#if ORBITINK_PERF_TRACE
   perfEnterStartedMs = millis();
 #endif
   Trace::screen(currentActivity->name.c_str(), true);
@@ -1010,7 +1010,7 @@ void ActivityManager::enterCurrentActivity() {
     currentActivity->onEnter();
   }
   RenderLock lock;
-#if CROSSINK_PERF_TRACE
+#if ORBITINK_PERF_TRACE
   perfEnterMs = millis() - perfEnterStartedMs;
   perfFirstFramePending = true;
 #endif
@@ -1077,7 +1077,7 @@ void ActivityManager::goToHotspotFileTransfer(const std::string& returnBookPath)
 }
 
 void ActivityManager::goToUsbDrive() {
-#if CROSSINK_APP_CAP_USB_DRIVE
+#if ORBITINK_APP_CAP_USB_DRIVE
   auto activity = makeUniqueNoThrow<UsbDriveActivity>(renderer, mappedInput);
   if (!activity) {
     LOG_ERR("ACT", "OOM: USB Drive activity");

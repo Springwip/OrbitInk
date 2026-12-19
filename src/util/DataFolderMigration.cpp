@@ -110,26 +110,26 @@ void pauseJournals(const bool paused) {
 
 #ifdef SIMULATOR
 // The simulator restarts as a new process: the count goes to the host file named by
-// CROSSINK_SIM_BOOT_ATTEMPTS_FILE (beside the card, never on it) when a test sets it, and
+// ORBITINK_SIM_BOOT_ATTEMPTS_FILE (beside the card, never on it) when a test sets it, and
 // stays in memory otherwise, like a device after a cold start.
 storage_migration::BootAttempts bootAttempts{};
 void loadBootAttempts() {
-  const char* path = getenv("CROSSINK_SIM_BOOT_ATTEMPTS_FILE");
+  const char* path = getenv("ORBITINK_SIM_BOOT_ATTEMPTS_FILE");
   FILE* file = path ? fopen(path, "rb") : nullptr;
   if (!file) return;
   if (fread(&bootAttempts, sizeof(bootAttempts), 1, file) != 1) bootAttempts = {};
   fclose(file);
 }
 void saveBootAttempts() {
-  const char* path = getenv("CROSSINK_SIM_BOOT_ATTEMPTS_FILE");
+  const char* path = getenv("ORBITINK_SIM_BOOT_ATTEMPTS_FILE");
   FILE* file = path ? fopen(path, "wb") : nullptr;
   if (!file) return;
   fwrite(&bootAttempts, sizeof(bootAttempts), 1, file);
   fclose(file);
 }
-// CROSSINK_SIM_MIGRATION_CRASH=1: the process dies inside the migration (BOOT-1 test).
+// ORBITINK_SIM_MIGRATION_CRASH=1: the process dies inside the migration (BOOT-1 test).
 void crashIfAsked() {
-  const char* crash = getenv("CROSSINK_SIM_MIGRATION_CRASH");
+  const char* crash = getenv("ORBITINK_SIM_MIGRATION_CRASH");
   if (crash && crash[0] == '1') {
     LOG_ERR("MIGR", "Simulated crash inside the migration");
     DiagnosticsLog::flush();

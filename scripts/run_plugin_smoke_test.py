@@ -33,7 +33,7 @@ def main():
     parser.add_argument('--output', type=Path, required=True)
     args = parser.parse_args()
     args.output.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix='crossink-plugin-smoke-') as directory:
+    with tempfile.TemporaryDirectory(prefix='orbitink-plugin-smoke-') as directory:
         work = Path(directory)
         sd = work / 'fs_'
         def write(path, value):
@@ -191,8 +191,8 @@ def main():
         write('/.orbitink/wifi.json', {'private': True})
         with socket.socket() as port_probe:
             port_probe.bind(('127.0.0.1', 0)); port = port_probe.getsockname()[1]
-        env = os.environ | {'SDL_VIDEODRIVER': 'dummy', 'CROSSINK_SIMULATOR_SMOKE_TEST': '1',
-            'CROSSINK_SIMULATOR_SMOKE_PLUGINS': '1', 'CROSSINK_PLUGIN_CAPTURES': str(args.output.resolve()),
+        env = os.environ | {'SDL_VIDEODRIVER': 'dummy', 'ORBITINK_SIMULATOR_SMOKE_TEST': '1',
+            'ORBITINK_SIMULATOR_SMOKE_PLUGINS': '1', 'ORBITINK_PLUGIN_CAPTURES': str(args.output.resolve()),
             'CROSSPOINT_SIM_HTTP_PORT': str(port),
             # The reader verifies server certificates (beta.3 n° 2): the simulator's SecureNet
             # client (OpenSSL) trusts the fixture's self-signed certificate, as a root copied to
@@ -333,8 +333,8 @@ def main():
                 assert encoded_downloads == {
                     "/book/Caf%C3%A9%20stories", "/bundle/Caf%C3%A9%20scripts/plugin.js"
                 }, encoded_downloads
-                other_env = env | {'CROSSINK_VERIFY_COPIED_KEYS': '1',
-                                   'CROSSINK_DEVICE_SECRET_PATH': str(work / 'second-device-secret')}
+                other_env = env | {'ORBITINK_VERIFY_COPIED_KEYS': '1',
+                                   'ORBITINK_DEVICE_SECRET_PATH': str(work / 'second-device-secret')}
                 copied = subprocess.run([str(ROOT / '.pio/build' / args.env / 'program')], cwd=work,
                                         env=other_env, stdout=output, stderr=subprocess.STDOUT, timeout=30)
                 assert copied.returncode == 0, 'Copied key accepted or second-device test failed'

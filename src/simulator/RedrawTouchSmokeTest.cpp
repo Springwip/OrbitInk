@@ -222,7 +222,7 @@ const char* check(const Screen& screen) {
 }  // namespace
 
 bool tickRedrawTouchSmokeTest() {
-  if (!std::getenv("CROSSINK_SIMULATOR_SMOKE_REDRAW_TOUCHES")) return false;
+  if (!std::getenv("ORBITINK_SIMULATOR_SMOKE_REDRAW_TOUCHES")) return false;
   constexpr size_t count = sizeof(kScreens) / sizeof(kScreens[0]);
   if (screenIndex == count) {
     LOG_INF("SMOKE", "Simulator smoke test passed: redraw touches kept and replayed on %u screens",

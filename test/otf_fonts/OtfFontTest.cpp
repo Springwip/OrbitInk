@@ -59,7 +59,7 @@ static void rejected(const Bytes& bytes) {
 }
 int main(int argc, char** argv) {
   assert(argc == 3);
-  char temp[] = "/tmp/crossink-otf-XXXXXX";
+  char temp[] = "/tmp/orbitink-otf-XXXXXX";
   testRoot = mkdtemp(temp);
   assert(!testRoot.empty());
   const std::string fonts = std::string(argv[1]) + "/lib/EpdFont/scalableFonts/";

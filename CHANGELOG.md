@@ -126,6 +126,9 @@ Work in progress on `develop`.
   was unusable, or memory ran out, instead of only "Sync failed". Adapted from CrossInk
   (MIT).
 - The EEGO A4 no longer writes an error about its missing motion sensor at every start.
+- The support export (Settings > About > Export) is now saved as `/orbitink-support.json`.
+  The build settings, macros and scripts no longer carry the CrossInk name; data already on the
+  card (folders, statistics files, the BookOrbit device id) keeps its names.
 - The Library's list view shows how far you are in each book you have started ("42 %"),
   read once per page from the small progress record, never from the book.
 - Library: segmented tabs (All, Books, Series), sort and status menus, grid or list view;

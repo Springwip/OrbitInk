@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 cd "$(dirname "$0")"
-BUILD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/crossink-input-wake.XXXXXX")
+BUILD_DIR=$(mktemp -d "${TMPDIR:-/tmp}/orbitink-input-wake.XXXXXX")
 trap 'rm -rf "$BUILD_DIR"' EXIT
 for device in EEGO_A4; do
   c++ -std=c++17 -Wall -Wextra -Werror -Wno-unused-parameter -DARDUINO_ARCH_ESP32=1 \

@@ -7,30 +7,30 @@
 // The board name derives from the FREEINK_DEVICE_* build flags so every
 // environment (and any fork built from this source) is tagged automatically.
 // X3/X4 share one ESP32-C3 compatibility binary and one tag.
-#if defined(CROSSINK_DEVICE_METALIO_EINK4PLUS) && CROSSINK_DEVICE_METALIO_EINK4PLUS
+#if defined(ORBITINK_DEVICE_METALIO_EINK4PLUS) && ORBITINK_DEVICE_METALIO_EINK4PLUS
 // Checked first: until the SDK has an E-Ink 4 Plus profile, this build borrows
 // the E-Ink 4's, and must still refuse an E-Ink 4 image (and the reverse).
-#define CROSSINK_BOARD_NAME "metalio-4plus"
+#define ORBITINK_BOARD_NAME "metalio-4plus"
 #elif FREEINK_DEVICE_METALIO_EINK4
-#define CROSSINK_BOARD_NAME "metalio-4"
+#define ORBITINK_BOARD_NAME "metalio-4"
 #elif FREEINK_DEVICE_EEGO_A4
-#define CROSSINK_BOARD_NAME "eego_a4"
+#define ORBITINK_BOARD_NAME "eego_a4"
 #elif FREEINK_DEVICE_PAPERMONO
-#define CROSSINK_BOARD_NAME "papermono"
+#define ORBITINK_BOARD_NAME "papermono"
 #elif FREEINK_DEVICE_M5PAPER
-#define CROSSINK_BOARD_NAME "m5paper"
+#define ORBITINK_BOARD_NAME "m5paper"
 #elif FREEINK_DEVICE_LILYGO
-#define CROSSINK_BOARD_NAME "lilygo"
+#define ORBITINK_BOARD_NAME "lilygo"
 #elif FREEINK_DEVICE_M5
-#define CROSSINK_BOARD_NAME "m5"
+#define ORBITINK_BOARD_NAME "m5"
 #elif FREEINK_DEVICE_MURPHY
-#define CROSSINK_BOARD_NAME "murphy"
+#define ORBITINK_BOARD_NAME "murphy"
 #elif FREEINK_DEVICE_MURPHY_M4
-#define CROSSINK_BOARD_NAME "murphy-m4"
+#define ORBITINK_BOARD_NAME "murphy-m4"
 #elif FREEINK_DEVICE_DELINK
-#define CROSSINK_BOARD_NAME "delink"
+#define ORBITINK_BOARD_NAME "delink"
 #elif FREEINK_DEVICE_PAPERS3
-#define CROSSINK_BOARD_NAME "papers3"
+#define ORBITINK_BOARD_NAME "papers3"
 #else
 #error "FirmwareBoardTag: no FREEINK_DEVICE_* flag set; cannot derive board name"
 #endif
@@ -43,7 +43,7 @@ namespace {
 constexpr size_t MAGIC_LEN = sizeof("CROSSPOINT-BOARD-V1:") - 1;
 }  // namespace
 
-const char TAG[] = "CROSSPOINT-BOARD-V1:" CROSSINK_BOARD_NAME ";";
+const char TAG[] = "CROSSPOINT-BOARD-V1:" ORBITINK_BOARD_NAME ";";
 
 const char* boardName() { return TAG + MAGIC_LEN; }
 size_t boardNameLen() { return sizeof(TAG) - 1 - MAGIC_LEN - 1; }  // strip magic and ';'

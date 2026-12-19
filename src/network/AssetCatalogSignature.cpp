@@ -9,7 +9,7 @@
 
 // The public half of the key the release workflows sign with (secret
 // ASSET_CATALOG_SIGNING_KEY). A build for another asset host passes its own through
-// CROSSINK_ASSET_CATALOG_KEY (scripts/git_branch.py).
+// ORBITINK_ASSET_CATALOG_KEY (scripts/git_branch.py).
 #ifndef ASSET_CATALOG_PUBLIC_KEY
 #define ASSET_CATALOG_PUBLIC_KEY                                                                     \
   "0414ad59ee78bad3ce82d11fa0b5b4b10abd6d1079a4913f61b0d716a2b914f2bdb4a992cdacbb86d399dbb469be833e" \
@@ -127,7 +127,7 @@ const char* verify(const char* text, const size_t length, Envelope& out) {
   if (!parseKey(ASSET_CATALOG_PUBLIC_KEY, key)) return "invalid built-in catalog key";
   const char* error = verifyWithKey(text, length, key, out);
 #ifdef SIMULATOR
-  if (error && parseKey(std::getenv("CROSSINK_SIM_ASSET_CATALOG_KEY"), key))
+  if (error && parseKey(std::getenv("ORBITINK_SIM_ASSET_CATALOG_KEY"), key))
     error = verifyWithKey(text, length, key, out);
 #endif
   return error;

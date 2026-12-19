@@ -47,7 +47,7 @@ dist-publish/
 
 # Simulator SD root and device identity
 fs_/
-.crossink-device-secret
+.orbitink-device-secret
 
 # Integration test generated artifacts
 test/integration/library-dock/

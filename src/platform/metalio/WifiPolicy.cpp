@@ -1,6 +1,6 @@
 #include "WifiPolicy.h"
 
-#if defined(CROSSINK_DEVICE_METALIO_EINK4PLUS) && CROSSINK_DEVICE_METALIO_EINK4PLUS && !defined(SIMULATOR)
+#if defined(ORBITINK_DEVICE_METALIO_EINK4PLUS) && ORBITINK_DEVICE_METALIO_EINK4PLUS && !defined(SIMULATOR)
 
 #include <Logging.h>
 #include <WiFi.h>

@@ -1,7 +1,6 @@
 #include <Arduino.h>
 #include <BitmapHelpers.h>
 #include <BoardConfig.h>
-#include <CrossInkHalFrontlight.h>
 #include <FilePublication.h>
 #include <FontCacheManager.h>
 #include <FontDecompressor.h>
@@ -23,6 +22,7 @@
 #include <LibraryScanSleepToken.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <OrbitInkHalFrontlight.h>
 #include <SPI.h>
 #include <StoragePaths.h>
 #include <TrustedTime.h>
@@ -571,7 +571,7 @@ static bool syncStorageBeforeTransition() {
 #ifdef SIMULATOR
   // The simulator uses its own POSIX HAL, without the SDK volume API. Keep a
   // fault-injection seam to exercise transition cancellation on the real UI.
-  const char* failure = std::getenv("CROSSINK_FAIL_STORAGE_SYNC");
+  const char* failure = std::getenv("ORBITINK_FAIL_STORAGE_SYNC");
   return !failure || strcmp(failure, "1") != 0;
 #else
   return !Storage.ready() || Storage.syncFilesystem();

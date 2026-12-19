@@ -76,7 +76,7 @@ inline bool progressIsFurther(const Progress& a, const Progress& b) {
 
 // Progress lives in two homes. The content-keyed copy (book_<hash>/) follows the book
 // through moves and renames; the path-keyed copy in the render cache is what stock
-// CrossInk reads and writes, so a firmware revert keeps working. When both exist, the
+// OrbitInk reads and writes, so a firmware revert keeps working. When both exist, the
 // further position wins: a detour through stock firmware never rewinds the fork's
 // position, and vice versa. Each home is a pair of slots (ProgressRecord.h).
 inline bool loadProgress(const Epub& epub, Progress& progress, const char* moduleName = "ERS") {
@@ -138,7 +138,7 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
                                        visibleTextOffset.value_or(0),     visibleTextOffset.has_value()};
   // Saves are debounced and skip unchanged positions, so the second home costs little
   // next to what it buys: the content-keyed copy survives moves and renames, the
-  // path-keyed copy keeps stock CrossInk fully working after a firmware revert.
+  // path-keyed copy keeps stock OrbitInk fully working after a firmware revert.
   bool pathWritten = false;
   const bool pathOk = saveProgressPath(epub.getCachePath() + "/progress.bin", fields, &pathWritten);
   // Lets progress sync find the book from its cache without walking the card.

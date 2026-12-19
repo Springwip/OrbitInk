@@ -83,7 +83,7 @@ void syncTimeWithNTP() {
 // files and uploads are settled. Those are the deterministic places a scripted run can
 // end at. The state says how it went.
 void endSimulatorScenarioIfRequested(const int state) {
-  if (std::getenv("CROSSINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC") != nullptr) {
+  if (std::getenv("ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC") != nullptr) {
     LOG_INF("BookOrbit", "Simulator sync scenario finished (state=%d)", state);
     std::_Exit(0);
   }
@@ -303,13 +303,13 @@ void BookOrbitSyncActivity::startBookUpdate() {
 void BookOrbitSyncActivity::handleUpdateOfferInput(const bool backRequested) {
   const bool canUpdate = updateBookId != 0;
 #ifdef SIMULATOR
-  // Scripted runs: CROSSINK_SIM_BOOKORBIT_UPDATE takes the update, any other scripted run
+  // Scripted runs: ORBITINK_SIM_BOOKORBIT_UPDATE takes the update, any other scripted run
   // declines it and ends as usual.
-  if (std::getenv("CROSSINK_SIM_BOOKORBIT_UPDATE") != nullptr && canUpdate) {
+  if (std::getenv("ORBITINK_SIM_BOOKORBIT_UPDATE") != nullptr && canUpdate) {
     startBookUpdate();
     return;
   }
-  if (std::getenv("CROSSINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC") != nullptr) {
+  if (std::getenv("ORBITINK_SIM_BOOKORBIT_QUIT_AFTER_SYNC") != nullptr) {
     returnToReader();
     return;
   }
@@ -1116,7 +1116,7 @@ void BookOrbitSyncActivity::handleResultInput(const bool backRequested) {
   // silent network reboot (the simulator only promotes after-wake input
   // scripts on deep-sleep wakes), so the harness answers the choice screen
   // through the environment instead.
-  if (const char* choice = std::getenv("CROSSINK_SIM_BOOKORBIT_CHOICE")) {
+  if (const char* choice = std::getenv("ORBITINK_SIM_BOOKORBIT_CHOICE")) {
     LOG_INF("BookOrbit", "Simulator scripted choice: %s", choice);
     if (std::strcmp(choice, "upload") == 0) {
       performUpload();
@@ -1182,7 +1182,7 @@ void BookOrbitSyncActivity::handleNoRemoteProgressInput(const bool backRequested
 #ifdef SIMULATOR
   // Scripted runs answer the "no progress on the server yet" prompt too;
   // uploading is its only affirmative action, whatever the choice value.
-  if (std::getenv("CROSSINK_SIM_BOOKORBIT_CHOICE") != nullptr) {
+  if (std::getenv("ORBITINK_SIM_BOOKORBIT_CHOICE") != nullptr) {
     uploadFromNoRemotePrompt();
     return;
   }

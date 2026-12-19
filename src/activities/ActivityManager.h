@@ -116,7 +116,7 @@ class ActivityManager {
   // Guarded by RenderLock. The next render only has to supply the pixels behind
   // a partial-screen overlay, so the activity may skip its panel refresh.
   bool backdropRenderRequested = false;
-#if CROSSINK_PERF_TRACE
+#if ORBITINK_PERF_TRACE
   // Field timing for perf comparisons (eego_a4-debug): onEnter cost and the time
   // from entering an activity until its first render() returns.
   unsigned long perfEnterStartedMs = 0;

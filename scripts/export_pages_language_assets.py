@@ -28,8 +28,8 @@ FIRMWARE_KEY_SOURCE = Path(publisher.root) / 'src/network/AssetCatalogSignature.
 
 
 def firmware_public_key():
-    """The catalog key the firmware trusts: CROSSINK_ASSET_CATALOG_KEY when set, else the built-in one."""
-    override = os.environ.get('CROSSINK_ASSET_CATALOG_KEY')
+    """The catalog key the firmware trusts: ORBITINK_ASSET_CATALOG_KEY when set, else the built-in one."""
+    override = os.environ.get('ORBITINK_ASSET_CATALOG_KEY')
     if override:
         return override
     match = re.search(r'#define ASSET_CATALOG_PUBLIC_KEY((?:\s*\\?\s*"[0-9a-f]*")+)', FIRMWARE_KEY_SOURCE.read_text())

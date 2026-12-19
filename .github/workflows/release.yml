@@ -90,13 +90,13 @@ jobs:
         env:
           RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
         run: |
-          sed -i "/^\[crossink\]$/,/^\[/s/^version = .*/version = $RELEASE_VERSION/" platformio.ini
+          sed -i "/^\[orbitink\]$/,/^\[/s/^version = .*/version = $RELEASE_VERSION/" platformio.ini
 
-      - name: Build CrossInk
+      - name: Build OrbitInk
         env:
-          CROSSINK_RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
-          CROSSINK_ASSET_BASE_URL: ${{ vars.CROSSINK_ASSET_BASE_URL }}
-          CROSSINK_FONT_BASE_URL: ${{ vars.CROSSINK_FONT_BASE_URL }}
+          ORBITINK_RELEASE_VERSION: ${{ needs.prepare-release.outputs.release_version }}
+          ORBITINK_ASSET_BASE_URL: ${{ vars.ORBITINK_ASSET_BASE_URL || vars.CROSSINK_ASSET_BASE_URL }}
+          ORBITINK_FONT_BASE_URL: ${{ vars.ORBITINK_FONT_BASE_URL || vars.CROSSINK_FONT_BASE_URL }}
         run: pio run -j1 -e ${{ matrix.environment }}
 
       - name: Check the data layout marker in the firmware
@@ -243,7 +243,7 @@ jobs:
       # Upstream also publishes a signed release catalog and a language editor
       # template to its GitHub Pages source here (scripts/generate_release_catalog.py).
       # This fork's updater reads the GitHub releases API directly
-      # (CROSSINK_OTA_RELEASE_URL), and that step needs upstream's commit-signing
+      # (ORBITINK_OTA_RELEASE_URL), and that step needs upstream's commit-signing
       # secret, so it is left out.
       # The SD zip is the offline alternative to the Hyphenation Packs download.
       - name: Package SD hyphenation packs

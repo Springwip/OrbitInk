@@ -91,10 +91,10 @@ The easiest way to give a developer what they need is a support file. It is save
    - **Also include last opened EPUB settings**, which adds the reader settings for the one book you opened most recently.
 4. Read the confirmation, then confirm. **Cancel** is selected by default on both screens, so nothing is saved by accident.
 
-The reader saves `/crossink-support.json` in the top folder of the SD card. A new export replaces the previous one. Attach that file to your report.
+The reader saves `/orbitink-support.json` in the top folder of the SD card. A new export replaces the previous one. Attach that file to your report.
 
 The file leaves out passwords, Wi-Fi and server names, usernames, device names, custom font names, folder and book paths, book titles and authors, bookmarks, clippings, reading history, and logs. It still shows your device model and your preference choices, so give it a quick look before sharing.
 
 If the reader says a previous export was kept as `.bak`, check
-`/crossink-support.json.bak` on the SD card before removing it. If an export
+`/orbitink-support.json.bak` on the SD card before removing it. If an export
 fails, try again or keep the previous file for your support report.

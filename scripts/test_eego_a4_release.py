@@ -48,13 +48,13 @@ class EegoA4ReleaseTest(unittest.TestCase):
                 flags = get('build_flags')
                 for define in ('FREEINK_DEVICE_EEGO_A4',
                                'FREEINK_FB_PSRAM', 'FREEINK_CAP_USB_MSC',
-                               'CROSSINK_APP_CAP_USB_DRIVE', 'USE_BLOCK_DEVICE_INTERFACE',
+                               'ORBITINK_APP_CAP_USB_DRIVE', 'USE_BLOCK_DEVICE_INTERFACE',
                                'ARDUINO_USB_MODE'):
                     self.assertIn(f'-D{define}=1', flags)
                 self.assertIn('-DBOARD_HAS_PSRAM', flags)
                 self.assertEqual([f for f in flags if f.startswith('-DLOG_LEVEL=')],
                                  ['-DLOG_LEVEL=1'])
-                self.assertFalse(any(f.startswith('-DCROSSINK_VERSION=') for f in flags))
+                self.assertFalse(any(f.startswith('-DORBITINK_VERSION=') for f in flags))
                 self.assertEqual('-DCROSSPOINT_WAIT_FOR_USB_SERIAL' in flags, name.endswith('-debug'))
 
     def test_release_and_rc_versions(self):
@@ -62,19 +62,19 @@ class EegoA4ReleaseTest(unittest.TestCase):
         with patch.dict(os.environ, {}, clear=True):
             development = VERSION['get_hardware_version'](str(ROOT), env['PIOENV'])
             # CrossPoint's development scheme: <version>-dev-<branch>-<commit>, then the device.
-            self.assertRegex(development, r'^' + re.escape(VERSION['get_crossink_version'](str(ROOT)))
+            self.assertRegex(development, r'^' + re.escape(VERSION['get_orbitink_version'](str(ROOT)))
                              + r'-dev-[A-Za-z0-9._-]+-[0-9a-f]{4,}-eego_a4$')
             self.assertNotIn('+', development)
             metalio = VERSION['get_hardware_version'](str(ROOT), 'metalio_eink4plus')
             self.assertTrue(metalio.endswith('-metalio_eink4plus'), metalio)
-        with patch.dict(os.environ, {'CROSSINK_RELEASE_VERSION': '2.0.0'}, clear=True):
+        with patch.dict(os.environ, {'ORBITINK_RELEASE_VERSION': '2.0.0'}, clear=True):
             self.assertEqual(VERSION['get_hardware_version'](str(ROOT), env['PIOENV']), '2.0.0-eego_a4')
-        with patch.dict(os.environ, {'CROSSINK_RELEASE_VERSION': '1', 'CROSSINK_RC_HASH': 'abc1234'}, clear=True):
-            expected = VERSION['get_crossink_version'](str(ROOT)) + '-abc1234-RC'
+        with patch.dict(os.environ, {'ORBITINK_RELEASE_VERSION': '1', 'ORBITINK_RC_HASH': 'abc1234'}, clear=True):
+            expected = VERSION['get_orbitink_version'](str(ROOT)) + '-abc1234-RC'
             self.assertEqual(VERSION['get_hardware_version'](str(ROOT), env['PIOENV']), expected)
 
     def test_assets_and_catalog(self):
-        with tempfile.TemporaryDirectory(prefix='crossink-eego-assets-') as directory:
+        with tempfile.TemporaryDirectory(prefix='orbitink-eego-assets-') as directory:
             root = Path(directory)
             # Exercise the real post-build hook for both environments.
             for name in ('eego_a4', 'eego_a4-debug'):
@@ -86,9 +86,9 @@ class EegoA4ReleaseTest(unittest.TestCase):
                 binary.write_bytes(payload)
                 for variables, expected in (
                     ({}, 'orbitink-eego_a4.bin'),
-                    ({'CROSSINK_RELEASE_VERSION': '2.0.0'}, 'orbitink-eego_a4-v2.0.0.bin'),
-                    ({'CROSSINK_RELEASE_VERSION': '1', 'CROSSINK_RC_BRANCH': '2.0.0',
-                      'CROSSINK_RC_HASH': 'abc1234'}, 'orbitink-eego_a4-2.0.0-abc1234-RC.bin'),
+                    ({'ORBITINK_RELEASE_VERSION': '2.0.0'}, 'orbitink-eego_a4-v2.0.0.bin'),
+                    ({'ORBITINK_RELEASE_VERSION': '1', 'ORBITINK_RC_BRANCH': '2.0.0',
+                      'ORBITINK_RC_HASH': 'abc1234'}, 'orbitink-eego_a4-2.0.0-abc1234-RC.bin'),
                 ):
                     with patch.dict(os.environ, variables, clear=True):
                         RENAME['rename_firmware'](None, [binary], env)

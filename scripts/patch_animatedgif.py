@@ -82,7 +82,7 @@ COPY_NEW = """#ifdef ALLOWS_UNALIGNED
 
 # playFrame() paces frames with millis() and delay() everywhere but macOS and __LINUX__
 # (which GCC never defines), yet the header includes Arduino.h only under ARDUINO, so the
-# simulator fails to build on Linux. CrossInk calls playFrame() with bSync false, so the
+# simulator fails to build on Linux. OrbitInk calls playFrame() with bSync false, so the
 # timer only ever measured an unused delay; device builds define ARDUINO and keep it.
 FRAME_TIMER_OLD = "#if !defined( __MACH__ ) && !defined( __LINUX__ )"
 FRAME_TIMER_NEW = "#if defined(ARDUINO) && !defined( __MACH__ ) && !defined( __LINUX__ )"

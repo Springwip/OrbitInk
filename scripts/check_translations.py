@@ -36,7 +36,7 @@ BLOB_LIMIT = 65535
 # Paths and file names the firmware really uses; translations must keep them verbatim.
 PATH_TOKEN = re.compile(
     r"/\.orbitink/(?:languages(?:/fonts)?|hyphenation|stats-backup/)|"
-    r"/crossink-support\.json|\.bak|crash_report\.txt|firmware\.bin|/Read\b|\.bin\b"
+    r"/orbitink-support\.json|\.bak|crash_report\.txt|firmware\.bin|/Read\b|\.bin\b"
 )
 VISIBLE_CROSSINK = re.compile(r"cross\s*ink", re.IGNORECASE)
 # Calls that put text on screen. A literal with a letter in it should be tr(STR_*).

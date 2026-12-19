@@ -1565,7 +1565,7 @@ namespace {
 constexpr uint16_t PAGE_TABLE_MAX_PAGES = 4096;
 
 bool pageTableSupported() {
-#if defined(CROSSINK_SECTION_PAGE_TABLE_HOST_TEST)
+#if defined(ORBITINK_SECTION_PAGE_TABLE_HOST_TEST)
   return true;
 #else
   return psramHeapAvailable();
@@ -1573,7 +1573,7 @@ bool pageTableSupported() {
 }
 
 HeapByteBuffer allocatePageTable(const size_t bytes) {
-#if defined(CROSSINK_SECTION_PAGE_TABLE_HOST_TEST)
+#if defined(ORBITINK_SECTION_PAGE_TABLE_HOST_TEST)
   return makeHeapByteBufferNoThrow(bytes);
 #else
   return makePsramByteBufferNoThrow(bytes);

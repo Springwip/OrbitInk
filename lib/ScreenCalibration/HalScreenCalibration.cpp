@@ -40,7 +40,7 @@ bool decode(const uint8_t* record, size_t size, ScreenInsets& result) {
 }
 #ifdef SIMULATOR
 const char* storagePath() {
-  const char* overridePath = std::getenv("CROSSINK_CALIBRATION_PATH");
+  const char* overridePath = std::getenv("ORBITINK_CALIBRATION_PATH");
   return overridePath && *overridePath ? overridePath : ".screen-calibration.nvs";
 }
 #else
@@ -50,7 +50,7 @@ constexpr const char* KEY = "bounds";
 }  // namespace
 
 ScreenInsets HalScreenCalibration::defaults() {
-  // CrossInk's initial calibration is app policy, independent of SDK board
+  // OrbitInk's initial calibration is app policy, independent of SDK board
   // geometry. Saved device calibration continues to take precedence.
 #if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
   // Also the EEGO A4 simulator profile, so its layouts match the reader's.
@@ -64,7 +64,7 @@ ScreenInsets HalScreenCalibration::defaults() {
 
 PanelLayout HalScreenCalibration::panelLayout() {
 #if defined(FREEINK_DEVICE_EEGO_A4) && FREEINK_DEVICE_EEGO_A4
-  // Provisional A4 UI clearances belong to CrossInk, where they can be tuned
+  // Provisional A4 UI clearances belong to OrbitInk, where they can be tuned
   // without changing the layout policy of other SDK consumers.
   PanelLayout layout;
   layout.headerOffsetY = 6;

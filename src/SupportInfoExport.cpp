@@ -159,7 +159,7 @@ SupportInfo::Result save(bool includeLastOpenedEpub) {
   d.version = AppVersion::supportVersion();
   d.sourceSha = AppVersion::gitSha();
   d.sdkSha = AppVersion::sdkSha();
-  d.target = CROSSINK_FIRMWARE_DEVICE_TYPE;
+  d.target = ORBITINK_FIRMWARE_DEVICE_TYPE;
   d.dirty = AppVersion::gitDirtyFlag();
   // Capture immediately before writing, so heap values include export's own allocation.
   d.hardware = HalDeviceInfo::capture();

@@ -38,7 +38,7 @@ constexpr int kRetryTop = 424;
 // its column. OTA comparisons keep using AppVersion::version().
 void displayVersion(char* out, const size_t size) {
   snprintf(out, size, "%s", AppVersion::version());
-  static constexpr char kSuffix[] = "-" CROSSINK_FIRMWARE_DEVICE_TYPE;
+  static constexpr char kSuffix[] = "-" ORBITINK_FIRMWARE_DEVICE_TYPE;
   const size_t length = strlen(out);
   const size_t suffix = sizeof(kSuffix) - 1;
   if (length > suffix && strcmp(out + length - suffix, kSuffix) == 0) out[length - suffix] = '\0';

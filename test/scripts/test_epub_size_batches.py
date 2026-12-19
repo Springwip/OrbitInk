@@ -10,7 +10,7 @@ source = (ROOT / 'lib/Epub/Epub/BookMetadataCache.cpp').read_text()
 start = source.index('  if (spineCount >= LARGE_SPINE_THRESHOLD) {', source.index('bool BookMetadataCache::buildBookBin'))
 end = source.index('  if (tryExactSizeBatch) {', start)
 constant = re.search(r'constexpr size_t MAX_SIZE_LOOKUP_TARGETS = \d+;', source).group()
-with tempfile.TemporaryDirectory(prefix='crossink-size-batches-') as tmp:
+with tempfile.TemporaryDirectory(prefix='orbitink-size-batches-') as tmp:
     root = Path(tmp)
     (root / 'SizeLookup.inc').write_text(constant + '\n' + source[start:end])
     (root / 'Arena.h').write_text('''#pragma once

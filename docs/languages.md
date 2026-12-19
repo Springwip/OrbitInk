@@ -128,7 +128,7 @@ The generator reads `\patterns{...}` blocks; it does not import separate
 TeX exception lists. It writes `tries/xx.bin`, where `xx` is your language
 code. Its test can report that files were outdated after rewriting them;
 rerun it to check that the output is current.
-Use [CrossInk's SD pack script](../scripts/package_hyphenation_sd.py) to wrap
+Use [OrbitInk's SD pack script](../scripts/package_hyphenation_sd.py) to wrap
 that trie as CPHY v1. From a OrbitInk checkout, run:
 
 ```sh
