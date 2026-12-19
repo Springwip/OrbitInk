@@ -79,6 +79,7 @@ target_include_directories(IdleTextScanTest PRIVATE scalable_stubs ${idle_text_i
 target_compile_definitions(IdleTextScanTest PRIVATE ${idle_text_definitions})
 target_link_libraries(IdleTextScanTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(IdleTextScanTest)
+target_sources(EpubTextGrayscaleTest PRIVATE CoverRegionCacheTest.cpp ${REPO_ROOT}/src/components/CoverRegionCache.cpp)
 # The scalable-font adapter's host build (no Arduino or task watchdog).
 set_source_files_properties(${REPO_ROOT}/lib/ScalableFont/HalScalableFont.cpp TARGET_DIRECTORY EpubTextGrayscaleTest
   PROPERTIES COMPILE_DEFINITIONS SIMULATOR=1)

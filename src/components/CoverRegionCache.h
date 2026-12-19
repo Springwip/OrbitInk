@@ -14,7 +14,7 @@ class GfxRenderer;
 // Unlike HomeCoverCache, a restore only writes the rect's own pixels: the framebuffer
 // stores 8 pixels per byte, and a raw region copy would also bring back whatever sat
 // beside the cover in its edge bytes when it was stored (a selection ring, a title that
-// changed since). store() therefore records a bit mask of the rect alongside the pixels.
+// changed since). The renderer masks those edge bytes on restore.
 //
 // Owners create one only when psramHeapAvailable(); the pool is allocated on the first
 // store() and freed with the object. Every call runs on the render task.
@@ -65,8 +65,8 @@ class CoverRegionCache {
     int16_t height = 0;
     uint32_t key = 0;
     uint32_t file = 0;
-    size_t offset = 0;  // pixels at offset, then the rect's mask
-    size_t bytes = 0;   // per half
+    size_t offset = 0;
+    size_t bytes = 0;
     uint32_t used = 0;  // the clock at its last store() or restore()
     bool valid = false;
   };
@@ -82,14 +82,16 @@ class CoverRegionCache {
 
   GfxRenderer& renderer;
   HeapByteBuffer pool;
-  HeapByteBuffer scratch;
   size_t poolCapacity = 0;
   size_t poolUsed = 0;
-  size_t scratchCapacity = 0;
   std::array<Entry, MAX_SLOTS> entries{};
   std::array<uint32_t, 16> missing{};  // 0: free; the oldest goes first
   uint8_t nextMissing = 0;
   int orientation = -1;
+  int viewportX = 0;
+  int viewportY = 0;
+  int screenWidth = 0;
+  int screenHeight = 0;
   bool inverted = false;
   bool poolFailed = false;
   uint32_t clock = 0;

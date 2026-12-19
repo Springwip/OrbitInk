@@ -352,6 +352,7 @@ class GfxRenderer {
   void endTextBounds() const;
   void recordTextBounds(int x0, int y0, int x1, int y1) const;
   bool isStripTargetActive() const { return _stripActive; }
+  bool isTextClipActive() const { return textClipActive_; }
   uint8_t* getWriteTarget() const {
     markGrayPairTainted();
     return _stripActive ? _stripBuf : frameBuffer;
@@ -643,6 +644,8 @@ class GfxRenderer {
   // copyRegionToBuffer / copyBufferToRegion: false if `bufSize` is smaller than that.
   size_t getRegionByteSize(int logicalX, int logicalY, int logicalW, int logicalH) const;
   bool copyRegionToBuffer(int logicalX, int logicalY, int logicalW, int logicalH, uint8_t* buf, size_t bufSize) const;
-  bool copyBufferToRegion(int logicalX, int logicalY, int logicalW, int logicalH, const uint8_t* buf,
-                          size_t bufSize) const;
+  // Preserve neighbors sharing the first or last byte when restoring cached tiles.
+  enum class RegionEdges { Overwrite, Preserve };
+  bool copyBufferToRegion(int logicalX, int logicalY, int logicalW, int logicalH, const uint8_t* buf, size_t bufSize,
+                          RegionEdges edges = RegionEdges::Overwrite) const;
 };

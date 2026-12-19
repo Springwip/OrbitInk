@@ -2933,7 +2933,8 @@ bool GfxRenderer::copyRegionToBuffer(int lx, int ly, int lw, int lh, uint8_t* bu
   return true;
 }
 
-bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8_t* buf, size_t bufSize) const {
+bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8_t* buf, size_t bufSize,
+                                     RegionEdges edges) const {
   int x0, y0, x1, y1;
   if (!logicalRectToPhysicalBounds(orientation, lx + viewportX_, ly + viewportY_, lw, lh, panelWidth, panelHeight, &x0,
                                    &y0, &x1, &y1)) {
@@ -2945,9 +2946,24 @@ bool GfxRenderer::copyBufferToRegion(int lx, int ly, int lw, int lh, const uint8
   const int rowCount = y1 - y0 + 1;
   const size_t needed = static_cast<size_t>(bytesPerRow) * static_cast<size_t>(rowCount);
   if (bufSize < needed || !frameBuffer || !buf) return false;
+  // Packed rows are MSB first. Only the two edge bytes can contain neighboring pixels.
+  const uint8_t first = edges == RegionEdges::Preserve ? 0xFFu >> (x0 & 7) : 0xFFu;
+  const uint8_t last = edges == RegionEdges::Preserve ? 0xFFu << (7 - (x1 & 7)) : 0xFFu;
+  const auto merge = [](uint8_t& dst, uint8_t src, uint8_t mask) {
+    dst = static_cast<uint8_t>((dst & ~mask) | (src & mask));
+  };
   for (int row = 0; row < rowCount; row++) {
     uint8_t* dst = frameBuffer + (y0 + row) * panelWidthBytes + byteX0;
-    memcpy(dst, buf + row * bytesPerRow, bytesPerRow);
+    const uint8_t* src = buf + row * bytesPerRow;
+    if (first == 0xFF && last == 0xFF) {
+      memcpy(dst, src, bytesPerRow);
+    } else if (bytesPerRow == 1) {
+      merge(dst[0], src[0], first & last);
+    } else {
+      merge(dst[0], src[0], first);
+      if (bytesPerRow > 2) memcpy(dst + 1, src + 1, bytesPerRow - 2);
+      merge(dst[bytesPerRow - 1], src[bytesPerRow - 1], last);
+    }
   }
   return true;
 }
