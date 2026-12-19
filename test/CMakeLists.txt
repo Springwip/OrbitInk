@@ -291,3 +291,6 @@ add_test(NAME IdleTtfLookaheadGuardsTest
 
 add_test(NAME EegoPanelIdleRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_eego_panel_idle.py)
+
+add_test(NAME ReaderMetricsTest
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_reader_metrics.py)
