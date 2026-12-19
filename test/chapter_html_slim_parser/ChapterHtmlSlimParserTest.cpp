@@ -2644,6 +2644,42 @@ TEST_F(ChapterHtmlSlimParserTest, DeferredPrewarmDoesNotDelayBeginAndRestoresPar
   EXPECT_FALSE(parser.prewarmSectionAdvanceStep());
 }
 
+TEST_F(ChapterHtmlSlimParserTest, CountsUnicodeOnceWithoutCouplingVisibleAndSourceOffsets) {
+  parser.visibleTextOffset = 17;
+  parser.sourceTextOffset = 9;
+  const std::string text = "é中🙂 ";
+  ChapterHtmlSlimParser::characterData(&parser, text.data(), text.size());
+  EXPECT_EQ(parser.sourceTextOffset, 13u);
+  EXPECT_EQ(parser.visibleTextOffset, 21u);
+  parser.sourceExcludedUntilDepth = parser.depth - 1;
+  ChapterHtmlSlimParser::characterData(&parser, text.data(), text.size());
+  EXPECT_EQ(parser.sourceTextOffset, 13u);
+  EXPECT_EQ(parser.visibleTextOffset, 25u);
+  parser.syntheticCharacterData = true;
+  ChapterHtmlSlimParser::characterData(&parser, text.data(), text.size());
+  EXPECT_EQ(parser.sourceTextOffset, 13u);
+  EXPECT_EQ(parser.visibleTextOffset, 25u);
+}
+
+TEST_F(ChapterHtmlSlimParserTest, GaplessCjkAvoidsRedundantKerningAtDefaultSpacing) {
+  renderer.textAdvancePerChar = 1;
+  for (const int spacing : {0, 2}) {
+    ParsedText paragraph(false);
+    paragraph.characterSpacing = spacing;
+    paragraph.addWord("日", EpdFontFamily::REGULAR);
+    paragraph.addWord("本", EpdFontFamily::REGULAR, false, true);
+    ASSERT_TRUE(paragraph.wordNoSpaceBefore[1]);
+    renderer.kerningCalls = 0;
+    std::shared_ptr<TextBlock> line;
+    ASSERT_TRUE(paragraph.layoutAndExtractLines(
+        renderer, 0, 480, [&](std::shared_ptr<TextBlock> row, uint32_t, uint32_t) { line = std::move(row); }));
+    ASSERT_NE(line, nullptr);
+    ASSERT_EQ(line->wordCount(), 2u);
+    EXPECT_EQ(line->wordXpos(1) - line->wordXpos(0), 3 + spacing);
+    if (!spacing) EXPECT_EQ(renderer.kerningCalls, 0);
+  }
+}
+
 TEST_F(ChapterHtmlSlimParserTest, SourceOffsetsIncludeHiddenBodyTextAndRestartAtBody) {
   parser.visibleTextOffset = 123;
   const XML_Char* empty[] = {nullptr};

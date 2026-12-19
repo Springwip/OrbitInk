@@ -68,7 +68,11 @@ class GfxRenderer {
            (scalableBaseSize ? scalableBaseSize : 1);
   }
   int getSpaceWidth(int, EpdFontFamily::Style) const { return 0; }
-  int getKerning(int, uint32_t, uint32_t, EpdFontFamily::Style, int8_t = 0) const { return 0; }
+  mutable int kerningCalls = 0;
+  int getKerning(int, uint32_t, uint32_t, EpdFontFamily::Style, int8_t spacing = 0) const {
+    ++kerningCalls;
+    return spacing;
+  }
   int getSpaceAdvance(int, uint32_t, uint32_t, EpdFontFamily::Style) const { return 0; }
   bool sdFont = false;
   mutable size_t prewarmCalls = 0;

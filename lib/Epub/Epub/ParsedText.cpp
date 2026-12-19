@@ -420,6 +420,9 @@ int naturalGapBeforeToken(const GfxRenderer& renderer, const int fontId, const s
                           const std::string& rightWord, const EpdFontFamily::Style leftStyle, const bool continues,
                           const bool noSpaceBefore, const bool guideDotBefore, const uint8_t wordSpacing,
                           const int8_t characterSpacing) {
+  // Without extra tracking, the two kerning terms below cancel exactly.
+  if (noSpaceBefore && !guideDotBefore && characterSpacing == 0) return 0;
+
   uint16_t imageId, imageWidth, imageHeight;
   const bool imageEdge = parseInlineImageToken(leftWord.c_str(), imageId, imageWidth, imageHeight) ||
                          parseInlineImageToken(rightWord.c_str(), imageId, imageWidth, imageHeight);

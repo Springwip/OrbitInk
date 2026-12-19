@@ -3790,14 +3790,20 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   auto* self = static_cast<ChapterHtmlSlimParser*>(userData);
   const uint32_t callbackSourceOffset = self->sourceTextOffset;
   const bool countSourceOffsets = !self->syntheticCharacterData && self->sourceExcludedUntilDepth >= self->depth;
-  if (countSourceOffsets) {
+  // Both coordinates count the same UTF-8 span for ordinary text. Keep
+  // separate eligibility rules for hidden, synthetic and ruby content.
+  const auto countCharacters = [s, len]() {
     const auto* ptr = reinterpret_cast<const unsigned char*>(s);
     const auto* const end = ptr + len;
+    uint32_t count = 0;
     while (ptr < end) {
       utf8NextCodepoint(&ptr);
-      ++self->sourceTextOffset;
+      ++count;
     }
-  }
+    return count;
+  };
+  const uint32_t sourceLength = countSourceOffsets ? countCharacters() : 0;
+  self->sourceTextOffset += sourceLength;
   if (self->isScanningForPreviewAnchor() || self->previewStopRequested) {
     return;
   }
@@ -3818,14 +3824,7 @@ void XMLCALL ChapterHtmlSlimParser::characterData(void* userData, const XML_Char
   // text and ruby annotations must not move previously saved reading positions.
   const uint32_t callbackVisibleOffset = self->visibleTextOffset;
   const bool countVisibleOffsets = !self->syntheticCharacterData && !self->collectingRubyText;
-  if (countVisibleOffsets) {
-    const auto* ptr = reinterpret_cast<const unsigned char*>(s);
-    const auto* const end = ptr + len;
-    while (ptr < end) {
-      utf8NextCodepoint(&ptr);
-      ++self->visibleTextOffset;
-    }
-  }
+  if (countVisibleOffsets) self->visibleTextOffset += countSourceOffsets ? sourceLength : countCharacters();
 
   // Collect ruby text instead of normal word processing
   if (self->collectingRubyText) {
