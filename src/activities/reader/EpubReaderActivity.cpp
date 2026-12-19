@@ -3356,9 +3356,11 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   RenderLock lock(*this, RenderLock::Mode::Try);
   if (!lock.ownsLock()) return;
 
-  const int ttfFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-  if (auto* manager = renderer.getFontCacheManager(); manager && manager->isScalableFont(ttfFontId)) {
-    idlePrewarmTtf(ttfFontId, *manager);
+  auto* fcm = renderer.getFontCacheManager();
+  if (!fcm) return;
+  const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+  if (fcm->isScalableFont(renderFontId)) {
+    idlePrewarmTtf(renderFontId, *fcm);
     return;
   }
 
@@ -3368,7 +3370,6 @@ void EpubReaderActivity::idlePrewarmNextPage() {
     return;
   }
 
-  const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
   if (!renderer.isSdCardFont(renderFontId) ||
       (idlePrewarmSpine == currentSpineIndex && idlePrewarmPage == section->currentPage &&
        idlePrewarmFontId == renderFontId)) {
@@ -3394,16 +3395,15 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   idlePrewarmPage = section->currentPage;
   idlePrewarmFontId = renderFontId;
 
-  auto page = section->loadPage(nextPage);
+  std::unique_ptr<Page> loaded;
+  const Page* page = peekLookaheadPage(nextPage);
   if (!page) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
-    return;
-  }
-
-  auto* fcm = renderer.getFontCacheManager();
-  if (!fcm) {
-    LOG_DBG("ERS", "Idle SD font prewarm skipped: no font cache manager");
-    return;
+    loaded = section->loadPage(nextPage);
+    if (!loaded) {
+      LOG_DBG("ERS", "Idle SD font prewarm skipped: failed to load spine=%d page=%d", currentSpineIndex, nextPage);
+      return;
+    }
+    page = loaded.get();
   }
 
   const unsigned long startedAt = millis();
@@ -3411,9 +3411,7 @@ void EpubReaderActivity::idlePrewarmNextPage() {
   page->renderText(renderer, renderFontId, 0, 0);
   scope.endScanAndPrewarm();
   LOG_DBG("ERS", "Idle SD font prewarm: spine=%d page=%d in %lums", currentSpineIndex, nextPage, millis() - startedAt);
-  // A forward page turn shows exactly this page: keep it instead of reading it again
-  // (the slot only accepts the page after the visible one).
-  retainLookaheadPage(std::move(page), nextPage);
+  if (loaded) retainLookaheadPage(std::move(loaded), nextPage);
 }
 
 namespace {
@@ -3458,14 +3456,12 @@ void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& mana
   if (!MemoryBudget::hasHeap(heap, IDLE_SD_FONT_PREWARM_MIN_FREE, IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) return;
 
   if (idleTtfJob.count == 0) {
-    // Reuse the existing bounded page loader once per lookahead page and never
-    // retain its section. Other pages are released before cold rasterization;
-    // the page after the visible one is kept in the one-slot lookahead cache,
-    // because a forward page turn renders exactly that page. A backward
-    // lookahead never fills the slot.
-    const bool nextPage = lookaheadIndex == section->currentPage + 1;
+    // Only the adjacent page in the direction of travel can occupy the slot.
+    // Deeper scans must not evict it, even if interrupted before rasterization.
+    const int step = idleTtfLookahead.backward() ? -1 : 1;
+    const bool adjacent = lookaheadIndex == section->currentPage + step;
     std::unique_ptr<Page> loaded;
-    const Page* page = nextPage ? peekLookaheadPage(lookaheadIndex) : nullptr;
+    const Page* page = adjacent ? peekLookaheadPage(lookaheadIndex) : nullptr;
     if (!page) {
       loaded = section->loadPage(lookaheadIndex);
       if (!loaded) {
@@ -3481,7 +3477,7 @@ void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& mana
     auto scope = manager.createPrewarmScope(FontCacheManager::PreparationPolicy::IdleScalable);
     const bool scanned = page->renderText(renderer, fontId, 0, 0, true, inputPending, &slice);
     // An interrupted scan leaves the page itself intact.
-    if (loaded && nextPage) retainLookaheadPage(std::move(loaded), lookaheadIndex);
+    if (loaded && adjacent) retainLookaheadPage(std::move(loaded), lookaheadIndex);
     if (!scanned) return;
     scope.endScanForIdle(idleTtfJob);
   }
@@ -3511,7 +3507,16 @@ const Page* EpubReaderActivity::peekLookaheadPage(const int pageIndex) const {
 }
 
 void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const int pageIndex) {
-  if (!page || !section || section->isBuilding() || pageIndex != section->currentPage + 1) return;
+  if (!page || !section || section->isBuilding() || pageIndex < 0 || pageIndex >= section->pageCount) return;
+  if (pageIndex != section->currentPage + 1) {
+    if (pageIndex != section->currentPage - 1) return;
+    // Backward scans used to release the page immediately. Keep it only if
+    // the idle heap margins still hold after loading and scanning its text.
+    if (!MemoryBudget::hasHeap(MemoryBudget::snapshot(), IDLE_SD_FONT_PREWARM_MIN_FREE,
+                               IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+      return;
+    }
+  }
   lookaheadPage.page = std::move(page);
   lookaheadPage.sectionId = section->instanceId();
   lookaheadPage.pageIndex = pageIndex;
@@ -3522,7 +3527,7 @@ void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const i
 std::unique_ptr<Page> EpubReaderActivity::takeLookaheadPage(const int pageIndex) {
   std::unique_ptr<Page> page;
   if (lookaheadPageMatches(pageIndex)) page = std::move(lookaheadPage.page);
-  // Empty the slot either way: a miss (page turned backwards, jump, relayout) must not keep
+  // Empty the slot either way: a miss (direction change, jump, relayout) must not keep
   // the page while the next one is read.
   dropLookaheadPage();
   return page;

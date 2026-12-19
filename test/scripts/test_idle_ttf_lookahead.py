@@ -6,19 +6,33 @@ import tempfile
 
 root = Path(__file__).resolve().parents[2]
 source = (root / "src/activities/reader/EpubReaderActivity.cpp").read_text()
-start = source.index("void EpubReaderActivity::idlePrewarmTtf(")
-body = source.index("{", start)
-end, depth = body + 1, 1
-while depth:
-    depth += (source[end] == "{") - (source[end] == "}")
-    end += 1
-function = source[start:end]
+
+
+def method(signature):
+    start = source.index(signature)
+    end, depth = source.index("{", start) + 1, 1
+    while depth:
+        depth += (source[end] == "{") - (source[end] == "}")
+        end += 1
+    return source[start:end]
+
+
+functions = "\n".join(method(signature) for signature in (
+    "void EpubReaderActivity::idlePrewarmNextPage(",
+    "void EpubReaderActivity::idlePrewarmTtf(",
+    "bool EpubReaderActivity::lookaheadPageMatches(",
+    "const Page* EpubReaderActivity::peekLookaheadPage(",
+    "void EpubReaderActivity::retainLookaheadPage(",
+    "std::unique_ptr<Page> EpubReaderActivity::takeLookaheadPage(",
+    "void EpubReaderActivity::dropLookaheadPage(",
+))
 # Every repaint and failed render must invalidate the previous successful page.
 render = source[source.index("void EpubReaderActivity::render(RenderLock&& lock)"):]
 assert render.index("idleTtfReady.store(false") < render.index("idleTtfReady.store(true")
 header = (root / "src/activities/reader/EpubReaderActivity.h").read_text()
 request = header[header.index("void requestUpdate(bool immediate"):]
 assert request.index("idleTtfReady.store(false") < request.index("Activity::requestUpdate(immediate)")
+slot = header[header.index("  struct LookaheadPage {"):header.index("  int idlePrewarmSpine")]
 lookahead = (root / "src/activities/reader/IdleTtfLookahead.h").read_text()
 code = lookahead.replace("#pragma once", "") + r'''
 #include <atomic>
@@ -40,7 +54,9 @@ struct FontCacheManager {
   enum class PreparationPolicy { IdleScalable };
   enum class IdleResult { Complete, Yielded, Failed };
   struct IdleScalableJob { int count = 0; void reset() { count = 0; } };
-  struct Scope { void endScanForIdle(IdleScalableJob& j) { j.count = 1; } };
+  bool isScalableFont(int) const { return false; }
+  struct Scope { void endScanAndPrewarm() {} void endScanForIdle(IdleScalableJob& j) { j.count = 1; } };
+  Scope createPrewarmScope() { return {}; }
   Scope createPrewarmScope(PreparationPolicy) { return {}; }
   int slices = 0;
   IdleResult result = IdleResult::Complete;
@@ -48,13 +64,31 @@ struct FontCacheManager {
     ++slices; return yield(ctx) ? IdleResult::Yielded : result;
   }
 };
-struct Renderer { bool present = true; bool hasFrameBuffer() { return present; } };
+struct Renderer {
+  bool present = true;
+  FontCacheManager* manager = nullptr;
+  FontCacheManager* getFontCacheManager() { return manager; }
+  bool isSdCardFont(int) const { return true; }
+  bool hasFrameBuffer() { return present; }
+};
+constexpr int IDLE_SD_FONT_PREWARM_DELAY_MS = 10;
+struct Settings { int getReaderFontId() { return 1; } } SETTINGS;
+struct RenderLock {
+  enum class Mode { Try };
+  template<class T> RenderLock(T&, Mode) {}
+  bool ownsLock() const { return true; }
+};
 struct Page {
+  bool renderText(Renderer&, int, int, int) const { return true; }
   bool renderText(Renderer&, int, int, int, bool, bool (*stop)(void*), void* ctx) const { return !stop(ctx); }
 };
 struct Section {
   int currentPage = 0, pageCount = 10, loads = 0, lastLoaded = -1;
-  bool building = false, failed = false;
+  bool building = false, failed = false, partial = false;
+  uint32_t id = 1, signature = 2;
+  uint32_t instanceId() const { return id; }
+  uint32_t layoutSignature() const { return signature; }
+  bool isPartial() const { return partial; }
   bool isBuilding() { return building; }
   std::unique_ptr<Page> loadPage(int index) { ++loads; lastLoaded = index; return failed ? nullptr : std::make_unique<Page>(); }
 };
@@ -74,14 +108,14 @@ struct EpubReaderActivity {
   Renderer renderer;
   struct Input { bool pending = false; bool hasPendingActivity() const { return pending; } } mappedInput;
   FontCacheManager::IdleScalableJob idleTtfJob;
-  // One-slot lookahead cache: counted here, its reuse is covered by the reader itself.
-  int retained = 0;
-  const Page* peekLookaheadPage(int) const { return nullptr; }
-  void retainLookaheadPage(std::unique_ptr<Page>, int) { ++retained; }
+''' + slot + r'''
+  int idlePrewarmSpine = -1, idlePrewarmPage = -1, idlePrewarmFontId = -1;
+  int activeSectionFontId = 1, lastRenderCompleteMs = 1;
+  void idlePrewarmNextPage();
   void idlePrewarmTtf(int, FontCacheManager&);
 };
 '''
-code += function
+code += functions
 code += r'''
 int main() {
   const auto blocked = [](auto mutate) {
@@ -109,12 +143,55 @@ int main() {
   for (int i = 0; i < 10; ++i) r.idlePrewarmTtf(1, f);
   assert(f.slices == 5 && r.section->loads == 5 && r.section->lastLoaded == 5);
   // Only the page after the visible one is offered to the one-slot page cache.
-  assert(r.retained == 1);
-  // A backward page turn prepares the pages before the new one, and keeps none.
+  assert(r.peekLookaheadPage(1) && !r.peekLookaheadPage(2));
+  assert(r.takeLookaheadPage(1) && !r.takeLookaheadPage(1));
+  // A backward page turn prepares the pages before the new one, and keeps only the nearest.
   EpubReaderActivity back; back.present(7);
   back.idleTtfLookahead.noteTurn(false, 0, 6); back.present(6);
   for (int i = 0; i < 10; ++i) back.idlePrewarmTtf(1, f);
-  assert(back.section->loads == 5 && back.section->lastLoaded == 1 && back.retained == 0);
+  assert(back.section->loads == 5 && back.section->lastLoaded == 1);
+  assert(back.peekLookaheadPage(5));
+  // A repeated scan and the actual backward turn reuse the original deserialization.
+  back.present(6);
+  back.idlePrewarmTtf(1, f);
+  back.section->currentPage = 5;
+  auto displayed = back.takeLookaheadPage(5);
+  if (!displayed) displayed = back.section->loadPage(5);
+  assert(displayed && back.section->loads == 5 && !back.peekLookaheadPage(5));
+  const auto checkInvalidation = [](auto invalidate) {
+    EpubReaderActivity reader;
+    reader.present(4);
+    reader.retainLookaheadPage(std::make_unique<Page>(), 3);
+    assert(reader.peekLookaheadPage(3));
+    invalidate(*reader.section);
+    assert(!reader.takeLookaheadPage(3) && !reader.lookaheadPage.page);
+  };
+  checkInvalidation([](Section& s) { ++s.id; });
+  checkInvalidation([](Section& s) { ++s.signature; });
+  checkInvalidation([](Section& s) { s.partial = true; });
+  checkInvalidation([](Section& s) { s.building = true; });
+  EpubReaderActivity guarded;
+  guarded.present(4);
+  MemoryBudget::heap = false;
+  guarded.retainLookaheadPage(std::make_unique<Page>(), 3);
+  assert(!guarded.lookaheadPage.page);
+  MemoryBudget::heap = true;
+  guarded.retainLookaheadPage(std::make_unique<Page>(), 2);
+  assert(!guarded.lookaheadPage.page);
+  guarded.retainLookaheadPage(std::make_unique<Page>(), 3);
+  assert(!guarded.takeLookaheadPage(5) && !guarded.lookaheadPage.page);
+  EpubReaderActivity sd;
+  sd.present(7);
+  sd.idleTtfLookahead.noteTurn(false, 0, 6); sd.present(6);
+  sd.idlePrewarmNextPage();
+  assert(sd.section->loads == 0);
+  sd.renderer.manager = &f;
+  sd.idlePrewarmNextPage();
+  assert(sd.section->loads == 1 && sd.peekLookaheadPage(5));
+  sd.idlePrewarmPage = -1;  // re-scan after a repaint
+  sd.idlePrewarmNextPage();
+  sd.section->currentPage = 5;
+  assert(sd.takeLookaheadPage(5) && sd.section->loads == 1);
   // It stops at the chapter's first page.
   EpubReaderActivity start; start.present(3);
   start.idleTtfLookahead.noteTurn(false, 0, 2); start.present(2);
@@ -155,4 +232,4 @@ with tempfile.TemporaryDirectory(prefix="crossink-idle-guards-") as tmp:
     binary = Path(tmp) / "test"
     subprocess.run([os.environ.get("CXX", "c++"), "-std=c++17", str(cpp), "-o", str(binary)], check=True)
     subprocess.run([str(binary)], check=True)
-print("Reader idle TTF lifecycle, input, heap, failure, and lookahead guards passed")
+print("Reader idle TTF and SD lifecycle, input, heap, failure, and lookahead guards passed")

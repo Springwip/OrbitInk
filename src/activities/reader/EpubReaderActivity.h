@@ -231,8 +231,8 @@ class EpubReaderActivity final : public Activity {
   IdleTtfLookahead idleTtfLookahead;
   int idleTtfFont = 0;
   void idlePrewarmTtf(int fontId, FontCacheManager& manager);
-  // One-slot cache of the page after the visible one, filled by the idle lookahead that
-  // loads it anyway to prewarm glyphs when reading forward, and taken by the next render() instead of a second
+  // One adjacent page in the direction of travel. The idle glyph scan loads it
+  // anyway, so the next render() can take ownership instead of making a second
   // SD read. S3 boards only: on the C3 a held page (a few KB of internal heap) would sit
   // through menus, dictionary and Wi-Fi sync flows whose heap floors are already tight.
   struct LookaheadPage {
