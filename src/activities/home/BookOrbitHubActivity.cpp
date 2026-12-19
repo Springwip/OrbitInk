@@ -376,7 +376,7 @@ void BookOrbitHubActivity::activate(const Target target, const int arg) {
       return;
     }
     case Target::Progress:
-      if (!currentPath.empty()) activityManager.goToReader(currentPath);
+      if (!currentPath.empty()) activityManager.openBook(currentPath);
       return;
     case Target::Positions: {
       auto history = makeUniqueNoThrow<SyncHistoryActivity>(renderer, mappedInput);

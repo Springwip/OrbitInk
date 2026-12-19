@@ -108,7 +108,7 @@ void BookOrbitSyncActivity::ensureEpubLoaded() {
 }
 
 bool BookOrbitSyncActivity::smartSyncEnabled() const {
-  return BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART;
+  return openCheck || BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART;
 }
 
 void BookOrbitSyncActivity::markAutoReturn() { autoReturnAt = millis() + AUTO_RETURN_DELAY_MS; }
@@ -137,6 +137,8 @@ void BookOrbitSyncActivity::fail(const char* message) {
     state = SYNC_FAILED;
     statusMessage = message;
   }
+  // Opening a book: the failure is shown briefly, then the book opens as it is.
+  if (openCheck) markAutoReturn();
   requestUpdate(true);
 }
 
@@ -907,6 +909,15 @@ void BookOrbitSyncActivity::onEnter() {
   sdFontSystem.releaseLoadedFont(renderer);
   wifiActivated = true;
 
+  if (openCheck) {
+    // Saved networks only, joined from loop() (this runs inside setup() at boot): a book
+    // being opened never stops on the Wi-Fi list.
+    state = CONNECTING;
+    openCheckConnectPending = true;
+    requestUpdate();
+    return;
+  }
+
   if (WiFi.status() == WL_CONNECTED) {
     LOG_DBG("BookOrbit", "Already connected to WiFi");
     onWifiSelectionComplete(true);
@@ -1049,6 +1060,17 @@ void BookOrbitSyncActivity::renderResult(const Rect& screen, const ThemeMetrics&
 void BookOrbitSyncActivity::loop() {
   if (sleepSync) {
     runSleepSync();  // ends in deep sleep or in a wake restart
+    return;
+  }
+
+  if (openCheckConnectPending) {
+    openCheckConnectPending = false;
+    if (SavedWifiConnect::connect([] { return false; })) {
+      onWifiSelectionComplete(true);
+    } else {
+      LOG_INF("BookOrbit", "Open check: no saved network reachable, opening the book");
+      returnToReader();
+    }
     return;
   }
 

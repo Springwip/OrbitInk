@@ -30,7 +30,7 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int MENU_ITEMS = 9;
+constexpr int MENU_ITEMS = 10;
 // The folder row reuses the OPDS strings: "Download Folder" and "SD Root" are
 // generic and already translated in every language file.
 const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
@@ -41,9 +41,11 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
                                      StrId::STR_OPDS_DOWNLOAD_FOLDER,
                                      StrId::STR_SYNC_BEHAVIOR,
                                      StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
+                                     StrId::STR_BOOKORBIT_CHECK_ON_OPEN,
                                      StrId::STR_BOOKORBIT_HOME_LISTS};
-constexpr int HOME_ROW = 8;
+constexpr int HOME_ROW = 9;
 constexpr int SYNC_ON_SLEEP_ROW = 7;
+constexpr int CHECK_ON_OPEN_ROW = 8;
 // The Home page: the refresh of the lists Customize picks shelves from.
 constexpr int HOME_ITEMS = 1;
 constexpr int REFRESH_ROW = 0;
@@ -295,6 +297,10 @@ void BookOrbitSettingsActivity::handleSelection() {
     BOOKORBIT_STORE.setSyncOnSleep(!BOOKORBIT_STORE.getSyncOnSleep());
     BOOKORBIT_STORE.saveToFile();
     requestUpdate();
+  } else if (selectedIndex == CHECK_ON_OPEN_ROW) {
+    BOOKORBIT_STORE.setCheckOnOpen(!BOOKORBIT_STORE.getCheckOnOpen());
+    BOOKORBIT_STORE.saveToFile();
+    requestUpdate();
   } else if (selectedIndex == HOME_ROW) {
     startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput, Page::Home),
                            [](const ActivityResult&) {});
@@ -372,7 +378,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     } else if (i == 6) {
       values[i] = BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART ? tr(STR_SMART_SYNC)
                                                                                     : tr(STR_ASK_EVERY_TIME);
-    } else if (i == SYNC_ON_SLEEP_ROW) {
+    } else if (i == SYNC_ON_SLEEP_ROW || i == CHECK_ON_OPEN_ROW) {
       // Drawn as a switch (below).
     } else if (i == HOME_ROW) {
       values[i] = ">";  // a page of its own: a chevron under the OrbitInk theme
@@ -395,6 +401,10 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
     if (page != Page::Home && i == SYNC_ON_SLEEP_ROW) {
       item.toggle = true;
       item.toggleChecked = BOOKORBIT_STORE.getSyncOnSleep();
+    }
+    if (page != Page::Home && i == CHECK_ON_OPEN_ROW) {
+      item.toggle = true;
+      item.toggleChecked = BOOKORBIT_STORE.getCheckOnOpen();
     }
     item.actionValue = static_cast<int16_t>(i);
     items.push_back(item);

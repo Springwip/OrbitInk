@@ -202,6 +202,9 @@ class ActivityManager {
   void goToReader(std::string path, bool suppressBackRelease = false, bool allowFastInitialRefresh = false,
                   bool cleanImageBaseOnEntry = false, bool keepWakeFrame = false);
   void goToReaderAndRunMenuAction(std::string path, uint8_t action);
+  // A book opened by the person from a list: goToReader(), after a BookOrbit check when
+  // "Sync When Opening a Book" is on (BookOrbitOpenCheck).
+  void openBook(std::string path);
   // recordForRedraw: the BookOrbit sleep sync follows and draws the sleep screen again
   // (see SleepScreenPass). Returns true only when sleep rendered a known complete B/W frame.
   bool goToSleep(bool fromTimeout = false, bool recordForRedraw = false);

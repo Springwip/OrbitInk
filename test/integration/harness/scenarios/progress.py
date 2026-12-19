@@ -599,3 +599,27 @@ def scenario_sync_after_data_folder_migration() -> None:
     remote = device(manifest, manifest["peer_device_id"]).get_progress(seeded["hash"])
     assert float(remote.get("percentage", 0)) > 0.5, f"server progress not advanced after the migration: {remote}"
     assert remote.get("device_id") == SIM_DEVICE_ID, f"unexpected device id: {remote}"
+
+
+def scenario_open_check_pulls_before_reading() -> None:
+    """Sync When Opening a Book: Read on the book's sheet (Library) restarts into the BookOrbit
+    sync before the reader, joins the saved network without the Wi-Fi list, and applies
+    the position read elsewhere with no choice screen (only the server moved since this
+    device's last sync). The run ends where the reader would open."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][0]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+
+    with sd_card(manifest) as fs:
+        fs.update_bookorbit(checkOnOpen=True)
+        sim_path = fs.open_book(seeded, progress=(0, 0, 10))
+        fs.write_sync_marker(book_hash, int(time.time()) - 3600, (0, 0, 10))
+        # Home -> Library, its only book's sheet, then Read.
+        output = run_simulator(fs, "6000:CONFIRM;8000:CONFIRM;10000:CONFIRM", choice="none", timeout_s=90)
+        assert "Checking BookOrbit before opening" in output, f"the open check never started:\n{output[-2000:]}"
+        assert "sync scenario finished" in output, f"the open check never settled:\n{output[-2000:]}"
+        assert "Updating progress" not in output, "the open check sent the start of the book back"
+        progress = read_progress_bin(fs.progress_file(sim_path))
+        assert progress is not None and progress["spine"] > 0, f"the remote position was not applied: {progress}"

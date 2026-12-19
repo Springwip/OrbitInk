@@ -832,6 +832,7 @@ bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payloa
     LOG_ERR("MAIN", "OOM: BookOrbit sync activity (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
     return false;
   }
+  if ((payload & BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK) != 0) syncActivity->setOpenCheck();
   activityManager.replaceActivity(std::move(syncActivity));
   return true;
 }

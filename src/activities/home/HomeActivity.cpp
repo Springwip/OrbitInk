@@ -1997,7 +1997,7 @@ void HomeActivity::render(RenderLock&&) {
   }
 }
 
-void HomeActivity::onSelectBook(const std::string& path) { activityManager.goToReader(path); }
+void HomeActivity::onSelectBook(const std::string& path) { activityManager.openBook(path); }
 
 void HomeActivity::onMinimalBrowseOpen() {
   if (SETTINGS.isLibraryFileBrowserSwapped()) {

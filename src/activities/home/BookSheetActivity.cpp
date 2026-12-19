@@ -372,7 +372,7 @@ void BookSheetActivity::openReader() {
     LOG_ERR("SHEET", "Read again: the reading reset was incomplete for %s", path.c_str());
   }
   // Replaces the whole stack (the Library under the sheet too), as opening a book did.
-  activityManager.goToReader(path);
+  activityManager.openBook(path);
 }
 
 void BookSheetActivity::openNext() {
@@ -454,7 +454,7 @@ void BookSheetActivity::act(const Stop stop) {
       openNext();
       return;
     case Stop::NextRead:
-      if (!nextPath.empty()) activityManager.goToReader(nextPath);
+      if (!nextPath.empty()) activityManager.openBook(nextPath);
       return;
     case Stop::Page:
       return;

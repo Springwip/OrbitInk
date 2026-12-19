@@ -63,6 +63,9 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
   // No gesture may act on a device the user sees asleep.
   bool blocksGlobalInput() const override { return sleepSync; }
+  // The check BookOrbitOpenCheck starts before a book opens: saved Wi-Fi only, automatic
+  // decisions, and back to the book on its own whatever happens.
+  void setOpenCheck() { openCheck = true; }
 
  private:
   // The integration harness reads these values from the logs (test/integration/harness/sim.py): keep the order.
@@ -104,6 +107,8 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   // screen, progress follows smart sync's rules and is left alone when they cannot
   // decide. Power is the only input: the press that would wake the device cancels it.
   bool sleepSync = false;
+  bool openCheck = false;
+  bool openCheckConnectPending = false;
   void runSleepSync();
   // True once the sync has been abandoned for a wake press; the device is rebooting.
   bool stopIfWoken();

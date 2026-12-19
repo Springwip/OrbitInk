@@ -157,13 +157,13 @@ void InProgressActivity::activate(const int index, const Part part) {
     return;
   }
   if (part == Part::Action || !BookSheetActivity::supports(entry.path)) {
-    activityManager.goToReader(entry.path);
+    activityManager.openBook(entry.path);
     return;
   }
   auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, entry.path);
   if (!sheet) {
     LOG_ERR("PROG", "Cannot allocate the book sheet; opening the book");
-    activityManager.goToReader(entry.path);
+    activityManager.openBook(entry.path);
     return;
   }
   startActivityForResult(std::move(sheet), [this, path = entry.path](const ActivityResult& result) {

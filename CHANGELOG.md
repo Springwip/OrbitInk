@@ -22,6 +22,9 @@ Work in progress on `develop`.
   now reach BookOrbit without opening that book. A position is sent only when BookOrbit still
   holds what this reader left there, then read back; a book read elsewhere in the meantime is
   left to its own sync. Each pass is bounded (64 books' sessions, 8 positions).
+- **Sync When Opening a Book** (BookOrbit Sync settings, off by default): opening a book that
+  BookOrbit knows first syncs it on a saved Wi-Fi network with the Smart sync rules, then
+  opens it at the position the sync settled on. No network or no answer only costs the wait.
 - **Next in series**: a shelf of the BookOrbit Home and a row of the catalog that list the next
   unread book of each series being read, as BookOrbit's own dashboard does.
 - **Finished, abandoned and rating, shared with BookOrbit** (sleep sync, and Sync on the

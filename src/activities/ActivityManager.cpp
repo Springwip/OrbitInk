@@ -16,6 +16,7 @@
 
 #include <algorithm>
 
+#include "BookOrbitOpenCheck.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 
 #if FREEINK_DEVICE_EEGO_A4 && !defined(SIMULATOR)
@@ -1280,6 +1281,11 @@ void ActivityManager::goToReader(std::string path, const bool suppressBackReleas
   OPDS_STORE.release();
   replaceActivity(std::make_unique<ReaderActivity>(renderer, mappedInput, std::move(path), suppressBackRelease,
                                                    allowFastInitialRefresh, cleanImageBaseOnEntry, keepWakeFrame));
+}
+
+void ActivityManager::openBook(std::string path) {
+  if (BookOrbitOpenCheck::start(path)) return;
+  goToReader(std::move(path));
 }
 
 void ActivityManager::goToReaderAndRunMenuAction(std::string path, const uint8_t action) {

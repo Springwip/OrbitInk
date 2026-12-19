@@ -51,6 +51,10 @@ constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_HAS_PARAGRAPH = 1u << 16;
 // (Mirrors the KOReader sync orientation payload.)
 constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT = 17u;
 constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_MASK = 0x7u << BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT;
+// BOOKORBIT_SYNC payload: the sync checks a book being opened from a list (Check when opening).
+// It joins a saved network on its own, follows the Smart sync rules, and opens the book
+// whatever happens; only a choice a person must make is shown.
+constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_OPEN_CHECK = 1u << 20;
 // BOOKORBIT_SLEEP_SYNC payload: Power was still held when the device went to sleep (a
 // long-press sleep), so that press belongs to the sleep gesture and must be released
 // before a press can wake the device out of the sync.

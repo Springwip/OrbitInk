@@ -153,6 +153,12 @@ Turn on **Settings → System → BookOrbit Sync → Sync on Sleep** and the dev
 
 Each sync keeps Wi-Fi on for a few seconds, and longer when no saved network answers, so the option is off by default.
 
+### Syncing when a book opens
+
+Turn on **Settings → System → BookOrbit Sync → Sync When Opening a Book** (off by default) and opening a book from Home, the Library, In progress or a book's details first asks BookOrbit where you are. The device restarts into its network mode, joins a saved Wi-Fi network (never the Wi-Fi list), syncs that book with the Smart sync rules whatever **Sync Behavior** says, then opens it. When both sides have moved, the usual choice screen asks you. No saved network in range, a server that does not answer or a failed sync only cost the wait: the book then opens as it is.
+
+It is skipped for books BookOrbit does not know yet (neither downloaded from the catalog nor synced before), when no Wi-Fi network is saved, and when you come back to the book you just left (the reader, Quick Resume and the sync itself never check again). Expect a few seconds before the book opens, like a manual sync.
+
 ### Syncing the other books
 
 A sync used to cover one book. A book you read, then left for another without syncing, kept
