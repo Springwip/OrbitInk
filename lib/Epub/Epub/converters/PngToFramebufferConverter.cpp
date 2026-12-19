@@ -239,23 +239,32 @@ void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
 
 int pngDrawCallback(PNGDRAW* pDraw) {
   PngContext* ctx = reinterpret_cast<PngContext*>(pDraw->pUser);
-  if (!ctx || !ctx->config || !ctx->renderer || !ctx->grayLineBuffer) return 0;
+  if (!ctx || !ctx->config || !ctx->renderer || !pDraw->pPixels || pDraw->iWidth != ctx->srcWidth) return 0;
 
   ImageToFramebufferDecoder::yieldDuringDecode(ctx->lastYieldMs);
 
   int srcY = pDraw->y;
   int srcWidth = ctx->srcWidth;
 
+  // PNGdec owns the unfiltered row until this callback returns. Both consumers
+  // read it synchronously. Convert only rows that will actually be consumed.
+  const bool directGray = pDraw->iPixelType == PNG_PIXEL_GRAYSCALE && pDraw->iBpp == 8;
+  if (!directGray && !ctx->grayLineBuffer) return 0;
+  const auto grayRow = [&]() -> const uint8_t* {
+    if (directGray) return pDraw->pPixels;
+    convertLineToGray(pDraw->pPixels, ctx->grayLineBuffer, srcWidth, pDraw->iPixelType, pDraw->iBpp, pDraw->pPalette,
+                      pDraw->iHasAlpha);
+    return ctx->grayLineBuffer;
+  };
+
   if (ctx->toneMapper) {
     // Never feed interlaced/out-of-order or incomplete rows into stateful error
     // diffusion. PNGdec rejects interlace, but keep the boundary explicit.
-    if (srcY != ctx->nextSourceY || pDraw->iWidth != srcWidth) {
-      LOG_ERR("PNG", "Unexpected scanline order or width in tone mapper");
+    if (srcY != ctx->nextSourceY) {
+      LOG_ERR("PNG", "Unexpected scanline order in tone mapper");
       return 0;
     }
-    convertLineToGray(pDraw->pPixels, ctx->grayLineBuffer, srcWidth, pDraw->iPixelType, pDraw->iBpp, pDraw->pPalette,
-                      pDraw->iHasAlpha);
-    ctx->toneMapper->addSourceRow(ctx->grayLineBuffer);
+    ctx->toneMapper->addSourceRow(grayRow());
     ++ctx->nextSourceY;
     return 1;
   }
@@ -275,9 +284,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
   if (firstDstY >= endDstY || firstDstY >= ctx->dstHeight) return 1;
   if (endDstY > ctx->dstHeight) endDstY = ctx->dstHeight;
 
-  // Convert entire source line to grayscale (improves cache locality)
-  convertLineToGray(pDraw->pPixels, ctx->grayLineBuffer, srcWidth, pDraw->iPixelType, pDraw->iBpp, pDraw->pPalette,
-                    pDraw->iHasAlpha);
+  const uint8_t* grayLine = grayRow();
 
   // Render scaled rows using Bresenham-style integer stepping (no floating-point division)
   int dstWidth = ctx->dstWidth;
@@ -322,7 +329,7 @@ int pngDrawCallback(PNGDRAW* pDraw) {
     for (int dstX = 0; dstX < dstWidth; dstX++) {
       int outX = outXBase + dstX;
       if (outX >= 0 && outX < screenWidth) {
-        uint8_t gray = ctx->grayLineBuffer[srcX];
+        uint8_t gray = grayLine[srcX];
 
         const uint8_t ditheredGray = ctx->config->finalMonochrome ? quantizeGrayToMono(gray, dstX, dstY, useDithering)
                                      : useDithering               ? dither4(gray, outX, outY)
@@ -458,9 +465,7 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
     return false;
   }
 
-  // The converter expands each source row to 8-bit grayscale before dithering,
-  // so this scratch buffer is sized by source pixels even when PNGdec reads a
-  // packed 1/2/4-bit row internally.
+  // Packed samples and color need one byte per source pixel after conversion.
   constexpr size_t MAX_GRAY_LINE_BUFFER_BYTES = PNG_MAX_BUFFERED_PIXELS / 2;
   const size_t grayBufSize = static_cast<size_t>(ctx.srcWidth);
   if (grayBufSize > MAX_GRAY_LINE_BUFFER_BYTES) {
@@ -471,8 +476,9 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
     return false;
   }
 
-  auto grayLineBuffer = makeUniqueNoThrow<uint8_t[]>(grayBufSize);
-  if (!grayLineBuffer) {
+  const bool directGray = pixelType == PNG_PIXEL_GRAYSCALE && bitsPerSample == 8;
+  auto grayLineBuffer = directGray ? nullptr : makeUniqueNoThrow<uint8_t[]>(grayBufSize);
+  if (!directGray && !grayLineBuffer) {
     LOG_ERR("PNG", "Failed to allocate gray line buffer");
     png->close();
     delete png;
