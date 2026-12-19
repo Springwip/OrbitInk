@@ -1016,7 +1016,9 @@ bool Dictionary::openLookupSession(LookupSession& session, const std::string& fo
   if (session.folderPath.empty()) return false;
 
   const DictPaths paths(session.folderPath);
-  session.suffixBytes = idxEntrySuffixBytes(readInfo(session.folderPath.c_str()));
+  const DictInfo info = readInfo(session.folderPath.c_str());
+  session.suffixBytes = idxEntrySuffixBytes(info);
+  session.language = InflectionRules::languageFromDictionary(info.lang, session.folderPath);
   const std::string idxPath = paths.idx();
   if (!Storage.openFileForRead("DICT", idxPath.c_str(), session.idx)) {
     LOG_ERR("DICT", "Failed to open index %s", idxPath.c_str());
@@ -1204,7 +1206,7 @@ DictLocation Dictionary::locateWithStemVariantsIn(const std::string& folderPath,
 
   DictLocation result = locateInSession(session, word, cbs);
   if (!result.found && !result.readError && !(cbs.shouldCancel && cbs.shouldCancel(cbs.ctx))) {
-    const auto stems = getStemVariants(word);
+    const auto stems = getStemVariants(word, session.language);
     for (const auto& stem : stems) {
       result = locateInSession(session, stem, cbs);
       if (result.found) {
@@ -1395,7 +1397,20 @@ DictLocation Dictionary::resolveExactAltForm(const std::string& word, const std:
 // Stemming
 // ---------------------------------------------------------------------------
 
-std::vector<std::string> Dictionary::getStemVariants(const std::string& word) {
+std::vector<std::string> Dictionary::getStemVariants(const std::string& word,
+                                                     const InflectionRules::Language language) {
+  // French: elisions, conjugations and agreements, from the folded spelling so a
+  // sentence-initial "Élevait" still reaches "élever". The English rules would only
+  // spend index probes on meaningless forms there.
+  if (language == InflectionRules::Language::French) {
+    std::vector<std::string> variants;
+    InflectionRules::variants(language, word, variants);
+    return variants;
+  }
+  return genericStemVariants(word);
+}
+
+std::vector<std::string> Dictionary::genericStemVariants(const std::string& word) {
   // Try common French elisions before English stemming, including UTF-8
   // apostrophes. Exact headwords have already been tried by the caller.
   // Keep the remainder intact: French accents and endings are not English stems.

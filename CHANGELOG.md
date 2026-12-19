@@ -30,6 +30,12 @@ Work in progress on `develop`.
   pages), the book's statistics then count the new read, and its details say "Read 2". The
   finished-book count keeps the first read. BookOrbit opens its own second read when the
   device sends the start of the book, so the sessions read from then on belong to it.
+  stayed at 1 %.
+- **French dictionary forms**: with a French dictionary, a word not found as written is
+  looked up again in its base form: conjugated verbs ("parlaient" → parler, "éteignit" →
+  éteindre), feminines and plurals ("heureuse" → heureux, "journaux" → journal), adverbs
+  ("lentement" → lent) and elided words ("jusqu'ici" → ici). The rules come from Matcha
+  Reader (MIT). Other dictionaries keep the English forms as before.
 - **Agenda sleep screen** (Settings > Display > Sleep Screen > Wallpaper): a light page with
   today's date in large type, the book you are reading with its cover, title, progress and
   time left, and how to wake the reader. Its cover is converted once per book, then reused.

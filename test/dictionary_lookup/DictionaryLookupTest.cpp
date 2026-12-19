@@ -110,6 +110,30 @@ TEST_F(DictionaryLookup, PreservesNfcCasePreferenceAndStemming) {
   EXPECT_EQ(Dictionary::locateWithStemVariants("running", &stem).headword, "run");
   EXPECT_TRUE(stem);
 }
+TEST_F(DictionaryLookup, FrenchDictionaryResolvesConjugationsAndAgreements) {
+  // Matcha Reader's French rules (MIT): the .ifo language selects them.
+  index({"parler", "journal", "heureux", "éteindre", "élever", "eau", "lent"});
+  files["/test.ifo"] = "StarDict's dict ifo file\nversion=3.0.0\nlang=fr-fr\n";
+  bool stem = false;
+  for (const auto& [surface, lemma] : std::vector<std::pair<const char*, const char*>>{{"parlaient", "parler"},
+                                                                                       {"journaux", "journal"},
+                                                                                       {"heureuse", "heureux"},
+                                                                                       {"éteignit", "éteindre"},
+                                                                                       {"Élevait", "élever"},
+                                                                                       {"l’eau", "eau"},
+                                                                                       {"lentement", "lent"}}) {
+    const DictLocation found = Dictionary::locateWithStemVariants(Dictionary::cleanWord(surface), &stem);
+    EXPECT_EQ(found.headword, lemma) << surface;
+    EXPECT_TRUE(stem) << surface;
+  }
+}
+TEST_F(DictionaryLookup, UntaggedDictionaryKeepsTheEnglishRules) {
+  index({"parler", "run"});
+  bool stem = false;
+  EXPECT_FALSE(Dictionary::locateWithStemVariants("parlaient", &stem).found);
+  EXPECT_EQ(Dictionary::locateWithStemVariants("running", &stem).headword, "run");
+  EXPECT_TRUE(stem);
+}
 TEST_F(DictionaryLookup, CapitalizedNonAsciiWordsRetryInLowercase) {
   // Adapted from CrossPoint Reader PR #4724: a sentence-initial capital outside A-Z.
   index({"été", "être", "école", "ωμέγα", "привет", "Ève"});

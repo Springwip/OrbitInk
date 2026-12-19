@@ -5,6 +5,8 @@
 #include <string>
 #include <vector>
 
+#include "InflectionRules.h"
+
 // Helper for constructing dictionary file paths from a folder base path.
 struct DictPaths {
   const std::string& folder;
@@ -181,7 +183,10 @@ class Dictionary {
                                        const DictLookupCallbacks& cbs);
 
   static std::string cleanWord(const std::string& word);
-  static std::vector<std::string> getStemVariants(const std::string& word);
+  // Lemma candidates for a missed lookup. French dictionaries get conjugations and
+  // agreements (InflectionRules); any other gets the English rules below.
+  static std::vector<std::string> getStemVariants(
+      const std::string& word, InflectionRules::Language language = InflectionRules::Language::Generic);
 
   // Returns up to maxResults words from .idx that are close in edit distance to word.
   // Requires .idx to be accessible; uses .idx.oft if present for neighbourhood search.
@@ -199,6 +204,9 @@ class Dictionary {
 
   enum class LookupAccelerator : uint8_t { None, Cspt, Oft, QuickIndex };
 
+  // The English suffix rules (and elisions) applied to dictionaries not recognised as French.
+  static std::vector<std::string> genericStemVariants(const std::string& word);
+
   struct LookupSession {
     std::string folderPath;
     HalFile idx;
@@ -207,6 +215,7 @@ class Dictionary {
     uint32_t qidxSampleCount = 0;
     uint8_t suffixBytes = 8;
     LookupAccelerator acceleratorKind = LookupAccelerator::None;
+    InflectionRules::Language language = InflectionRules::Language::Generic;
   };
 
   static DictLocation resolveExactAltForm(const std::string& word, const std::string& folderPath,

@@ -6,6 +6,7 @@ add_executable(DictionaryLookupTest
   ${REPO_ROOT}/lib/uzlib/src/tinflate.c
   ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
   ${REPO_ROOT}/src/util/Dictionary.cpp
+  ${REPO_ROOT}/src/util/InflectionRules.cpp
   ${REPO_ROOT}/lib/Utf8/Utf8.cpp
 )
 target_include_directories(DictionaryLookupTest PRIVATE
