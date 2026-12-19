@@ -1529,17 +1529,13 @@ void GfxRenderer::drawLine(int x1, int y1, int x2, int y2, const bool state) con
     if (y2 < y1) std::swap(y1, y2);
     y1 = std::max(y1, 0);
     y2 = std::min(y2, sh - 1);
-    for (int y = y1; y <= y2; y++) {
-      drawPixel(x1, y, state);
-    }
+    if (y1 <= y2) fillRect(x1, y1, 1, y2 - y1 + 1, state);
   } else if (y1 == y2) {
     if (y1 < 0 || y1 >= sh) return;
     if (x2 < x1) std::swap(x1, x2);
     x1 = std::max(x1, 0);
     x2 = std::min(x2, sw - 1);
-    for (int x = x1; x <= x2; x++) {
-      drawPixel(x, y1, state);
-    }
+    if (x1 <= x2) fillRect(x1, y1, x2 - x1 + 1, 1, state);
   } else {
     // Bresenham's line algorithm — integer arithmetic only
     int dx = x2 - x1;
@@ -1809,6 +1805,11 @@ void GfxRenderer::fillRectImpl(const int x, const int y, const int width, const 
   if constexpr (C == Color::Black || C == Color::White) {
     // Solid fill. Framebuffer: 0 = black, 1 = white.
     const uint8_t fillByte = (C == Color::Black) ? 0x00u : 0xFFu;
+    // Only complete physical rows are contiguous, including in a clipped strip.
+    if (phyX0 == 0 && phyX1 + 1 == panelStride * 8) {
+      memset(target + (phyY0 - originY) * panelStride, fillByte, (phyY1 - phyY0 + 1) * panelStride);
+      return;
+    }
     for (int py = phyY0; py <= phyY1; ++py) {
       uint8_t* row = target + static_cast<int32_t>(py - originY) * panelStride;
       if (byteStart == byteEnd) {
