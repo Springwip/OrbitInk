@@ -81,6 +81,7 @@ inline size_t encode(const History& history, uint8_t out[MAX_SIZE]) {
   p += 2;
   const uint8_t count = history.count > MAX_READS ? MAX_READS : history.count;
   *p++ = count;
+  // cppcheck-suppress knownConditionTrueFalse
   for (uint8_t i = 0; i < count; ++i) {
     const PastRead& read = history.reads[i];
     detail::putDate(p, read.started);
