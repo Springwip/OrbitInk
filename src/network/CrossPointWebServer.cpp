@@ -49,7 +49,6 @@
 #include <iterator>
 
 #include "AppVersion.h"
-#include "BookOrbitHomePagesApi.h"
 #include "CrossPointSettings.h"
 #include "FontInstaller.h"
 #include "OpdsServerStore.h"
@@ -66,7 +65,6 @@
 #include "html/FilesPageHtml.generated.h"
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
-#include "html/HomePagesPageHtml.generated.h"
 #include "html/LogoPng.generated.h"
 #include "html/PluginHostJs.generated.h"
 #include "html/PortalFrJson.generated.h"
@@ -543,35 +541,6 @@ void CrossPointWebServer::begin() {
   });
   server->on("/api/wifi/delete", HTTP_POST, [this] {
     if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleDeleteWifiNetwork();
-  });
-
-  // The BookOrbit Home's pages and layouts, and the device's own preview of a page.
-  server->on("/home-pages", HTTP_GET, [this] { handleHomePagesPage(); });
-  server->on("/api/home-pages", HTTP_GET, [this] {
-    const I18n::ScopedLanguage language(portalLanguage(*server));
-    BookOrbitHomePagesApi::sendPages(*server, previewRenderer != nullptr, !apMode);
-  });
-  server->on("/api/home-pages", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) BookOrbitHomePagesApi::receivePages(*server);
-  });
-  server->on("/api/home-pages/refresh-lists", HTTP_POST, [this] {
-    if (webtransfer::rejectMutationDuringWebSocketUpload(*server)) return;
-    if (apMode) {
-      server->send(503, "text/plain", "The device is its own hotspot: no server to ask");
-      return;
-    }
-    // The fetch's TLS session takes the heap the WebSocket server and discovery hold.
-    suspendTransferServices();
-    ScopedCleanup resumeServices{[this] { resumeTransferServices(); }};
-    BookOrbitHomePagesApi::refreshLists(*server);
-  });
-  server->on("/api/home-pages/preview", HTTP_POST, [this] {
-    if (previewRenderer == nullptr || previewInput == nullptr) {
-      server->send(503, "text/plain", "No preview here");
-      return;
-    }
-    BookOrbitHomePagesApi::sendPreview(*server, *previewRenderer, *previewInput);
-    if (previewRepaint != nullptr) previewRepaint(previewContext);
   });
 
   server->onNotFound([this] { handleNotFound(); });
@@ -2761,10 +2730,6 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
 }
 
 // --- Font management handlers ---
-
-void CrossPointWebServer::handleHomePagesPage() const {
-  sendStaticContent(server.get(), HomePagesPageHtml, sizeof(HomePagesPageHtml), HomePagesPageHtmlETag);
-}
 
 void CrossPointWebServer::handleDiagnosticsPage() const {
   sendStaticContent(server.get(), DiagnosticsPageHtml, sizeof(DiagnosticsPageHtml), DiagnosticsPageHtmlETag);

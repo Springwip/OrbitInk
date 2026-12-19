@@ -41,7 +41,7 @@ void forSync(const GfxRenderer& renderer, const bool trackedStats, BookOrbitHome
     LOG_ERR("HOME", "Cannot allocate the Home pages (%u bytes)", static_cast<unsigned>(sizeof(*config)));
     return;
   }
-  BookOrbitHomePages::load(*config);
+  BookOrbitHomePages::clear(*config);
   // The badge and the highlight of the day only choose between widgets without covers.
   BookOrbitHomePages::DefaultInputs inputs;
   inputs.stats = trackedStats;

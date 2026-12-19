@@ -182,6 +182,12 @@ Work in progress on `develop`.
   only after a visit to the catalog, and says why the list is empty: no account, no list
   until the next sync, or every new book already on the reader.
 
+#### Removed
+
+- **Home customization**: the Customize menu, the page and layout editors and the web portal's
+  Home Screen tab are gone. Home always shows its three fixed pages (Home, Library, Statistics);
+  pages saved by an earlier build in `/.orbitink/bookorbit_home_pages.bin` are ignored.
+
 #### Fixed
 
 - Home, "Other reading": a book the server lists as read elsewhere that is already on the

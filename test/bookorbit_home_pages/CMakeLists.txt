@@ -4,7 +4,6 @@ add_executable(BookOrbitHomePagesTest
 )
 
 target_include_directories(BookOrbitHomePagesTest PRIVATE
-  ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/BookOrbitSync
 )

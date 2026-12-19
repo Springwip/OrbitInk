@@ -12,8 +12,8 @@ struct BookOrbitHomeTile;
 // syncs fetch the server's.
 namespace BookOrbitHomeCovers {
 
-// The source a Shelf slot lists: one of the customised pages' own, or one the BookOrbit
-// settings chose for the Library page. The reference stays valid with config.
+// The source a Shelf slot lists: one the BookOrbit settings chose for the Library page.
+// The reference stays valid with config.
 const BookOrbitHomeShelfSource& shelfSource(const BookOrbitHomePages::Config& config, uint8_t shelf);
 
 // A slot's tile, with its source for a Shelf.

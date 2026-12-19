@@ -620,8 +620,6 @@ R3MenuRow r3MenuRow(const UIIcon icon) {
       return {&ORBITINK_ICON(annotations), StrId::STR_MENU_R3_SAVED_SUB};
     case UIIcon::Transfer:
       return {&ORBITINK_ICON(web), StrId::STR_MENU_R3_TRANSFER_SUB};
-    case UIIcon::HomeLayout:
-      return {&ORBITINK_ICON(layout), StrId::STR_MENU_R3_CUSTOMIZE_SUB};
     case UIIcon::Library:
       return {&ORBITINK_ICON(library), StrId::STR_MENU_R3_LIBRARY_SUB};
     case UIIcon::Settings:
@@ -702,8 +700,6 @@ const freeink::Icon* MinimalTheme::menuIcon(const UIIcon icon) {
       return &icon_bookmark_32;
     case UIIcon::BookOrbit:
       return &icon_bookorbit_32;
-    case UIIcon::HomeLayout:
-      return &icon_home_layout_32;
     default:
       return iconForName(icon, kMenuIconSize);
   }

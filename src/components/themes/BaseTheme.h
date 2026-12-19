@@ -251,7 +251,6 @@ enum UIIcon {
   BookCheck,
   Plugins,
   BookOrbit,
-  HomeLayout,  // the BookOrbit Home's Customize
 };
 
 // Default theme implementation (Classic Theme)

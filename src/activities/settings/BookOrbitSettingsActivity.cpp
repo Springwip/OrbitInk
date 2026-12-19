@@ -46,7 +46,7 @@ const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
 constexpr int HOME_ROW = 9;
 constexpr int SYNC_ON_SLEEP_ROW = 7;
 constexpr int CHECK_ON_OPEN_ROW = 8;
-// The Home page: the refresh of the lists Customize picks shelves from.
+// The Home page: the refresh of the lists its shelves are picked from.
 constexpr int HOME_ITEMS = 1;
 constexpr int REFRESH_ROW = 0;
 const StrId homeNames[HOME_ITEMS] = {StrId::STR_HOME_REFRESH_LISTS};

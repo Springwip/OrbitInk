@@ -70,30 +70,16 @@ BookOrbitHomeUi::BookOrbitHomeUi(GfxRenderer& renderer, const MappedInputManager
 BookOrbitHomeUi::~BookOrbitHomeUi() = default;
 
 void BookOrbitHomeUi::begin(const Source& source) {
-  BookOrbitHomePages::load(config);
+  BookOrbitHomePages::clear(config);
   loadModel(source);
   // Whatever changed the data may have brought a cover that was missing.
   if (covers) covers->forgetMissing();
   layOut();
 }
 
-void BookOrbitHomeUi::reloadPages() {
-  BookOrbitHomePages::load(config);
-  layOut();
-}
-
 void BookOrbitHomeUi::coversChanged() {
   if (covers) covers->invalidate();
   repaintRequested = true;
-}
-
-void BookOrbitHomeUi::drawPreview(const Source& source, const BookOrbitHomePages::Config& shown, const int page) {
-  config = shown;
-  loadModel(source);
-  layOut();
-  stops.showPage(page);
-  paintPage(page);
-  if (auto* fontCache = renderer.getFontCacheManager()) fontCache->clearCache();
 }
 
 void BookOrbitHomeUi::loadModel(const Source& source) {
@@ -111,8 +97,6 @@ void BookOrbitHomeUi::layOut() {
   editorialLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, model.hasCurrentBook());
   focusLayout = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, model.hasCurrentBook());
 
-  editedPage = -1;
-  drawnLayout = -1;
   const BookOrbitHomeSnapshot* serverSnapshot = model.snapshot.get();
   BookOrbitHomePages::DefaultInputs inputs;
   inputs.stats = model.showStats;
@@ -142,45 +126,27 @@ void BookOrbitHomeUi::loadDataFor(const Widget widget) {
   if (widget == Widget::AlsoReading || widget == Widget::Shelf) model.loadServerBooks();
 }
 
-// The page being edited has a stop per slot instead of its widgets' own, and the page a
-// layout is drawn over a stop per cell.
 void BookOrbitHomeUi::buildStops() {
   static_assert(BookOrbitHomeStops::MAX_PAGES == BookOrbitHomePages::kMaxPages, "a stop page per page");
   std::array<bool, BookOrbitHomePages::kMaxPages> shown{};
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) shown[static_cast<size_t>(i)] = pageShown(i);
-  // Read before the reset: the drawing stays on the page it started on.
-  const int drawnOn = pageOnScreen();
   stops.reset(shown);
   const BookOrbitHomePageContext context = pageContext();
   for (int i = 0; i < BookOrbitHomePages::kMaxPages; i++) {
     stops.startPage(i);
     if (!shown[static_cast<size_t>(i)]) continue;
-    if (drawing() && i == drawnOn) {
-      addCellStops();
-    } else if (i != editedPage) {
-      addPageStops(context, i);
-    } else {
-      for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, pages[static_cast<size_t>(i)].layout); slot++) {
-        stops.add(tileAt(i, slot).rect, BookOrbitHomeLayout::kTileRadius, BookOrbitHomeLayout::kRingOutset,
-                  Action::EditSlot, slot);
-      }
-    }
+    addPageStops(context, i);
   }
   stops.startPage(BookOrbitHomePages::kMaxPages);
 }
 
-// Every cell in reading order, so a cell's stop is its number on the page.
-void BookOrbitHomeUi::addCellStops() {
-  for (int row = 0; row < BookOrbitHomePages::kRows; row++) {
-    for (int column = 0; column < BookOrbitHomePages::kColumns; column++) {
-      stops.add(BookOrbitHomeLayout::cell(layout, column, row), BookOrbitHomeLayout::kTileRadius,
-                BookOrbitHomeLayout::kRingOutset, Action::EditCell, row * BookOrbitHomePages::kColumns + column);
-    }
-  }
-}
-
 BookOrbitHomePageContext BookOrbitHomeUi::pageContext() const {
   return BookOrbitHomePageContext{renderer, BookOrbitHomeTiles(renderer, covers.get()), model, layout, showRing};
+}
+
+void BookOrbitHomeUi::showPage(const int page) {
+  stops.showPage(page);
+  repaintRequested = true;
 }
 
 bool BookOrbitHomeUi::pageShown(const int page) const {
@@ -200,395 +166,6 @@ bool BookOrbitHomeUi::templateShown(const BookOrbitHomePages::Template origin) c
     case BookOrbitHomePages::Template::Count:
       break;
   }
-  return true;
-}
-
-// A failed save is logged by the store, and begin() then shows the pages as they were.
-void BookOrbitHomeUi::savePages() { BookOrbitHomePages::save(config); }
-
-void BookOrbitHomeUi::showPage(const int page) {
-  stops.showPage(page);
-  repaintRequested = true;
-}
-
-bool BookOrbitHomeUi::pageCustomised() const {
-  return (config.pages[pageOnScreen()].flags & BookOrbitHomePages::PAGE_CUSTOM) != 0;
-}
-
-void BookOrbitHomeUi::resetPage() {
-  BookOrbitHomePages::PageEntry& entry = config.pages[pageOnScreen()];
-  entry.flags = 0;
-  entry.page = BookOrbitHomePages::Page{};
-  savePages();
-}
-
-int BookOrbitHomeUi::addPage(const BookOrbitHomePages::Template origin, const char* name) {
-  const int page = pageOnScreen() + 1;
-  // A name left as the template's follows the language.
-  char standard[BookOrbitHomePages::kNameSize];
-  newPageName(origin, standard, sizeof(standard));
-  const char* kept = name == nullptr || strcmp(name, standard) == 0 ? "" : name;
-  if (!BookOrbitHomePages::insertPage(config, page, origin, kept)) return -1;
-  keepNameApart(page);
-  LOG_INF("HOME", "Adding Home page %d (template %u)", page + 1, static_cast<unsigned>(origin));
-  savePages();
-  return page;
-}
-
-// A name another page shows takes the first number that sets it apart, "Library 2".
-void BookOrbitHomeUi::keepNameApart(const int page) {
-  if (!BookOrbitHomeText::pageNameTaken(config, page)) return;
-  char base[BookOrbitHomePages::kNameSize];
-  pageName(page, base, sizeof(base));
-  cutForNumber(base);
-  char numbered[BookOrbitHomePages::kNameSize];
-  for (int number = 2; number <= BookOrbitHomePages::kMaxPages; number++) {
-    snprintf(numbered, sizeof(numbered), "%s %d", base, number);
-    BookOrbitHomePages::renamePage(config, page, numbered);
-    if (!BookOrbitHomeText::pageNameTaken(config, page)) return;
-  }
-}
-
-// A page called by its number takes another one when moved or when a page before it goes,
-// which another page can have as its own name.
-void BookOrbitHomeUi::keepNamesApart() {
-  for (int page = 1; page < config.pageCount; page++) keepNameApart(page);
-}
-
-void BookOrbitHomeUi::renamePage(const char* name) {
-  const int page = pageOnScreen();
-  repaintRequested = true;
-  const BookOrbitHomePages::PageEntry& entry = config.pages[page];
-  // Cleared, then compared with the name the page would have without one.
-  char saved[BookOrbitHomePages::kNameSize];
-  memcpy(saved, entry.name, sizeof(saved));
-  BookOrbitHomePages::renamePage(config, page, "");
-  char standard[BookOrbitHomePages::kNameSize];
-  pageName(page, standard, sizeof(standard));
-  BookOrbitHomePages::renamePage(config, page, name == nullptr || strcmp(name, standard) == 0 ? "" : name);
-  keepNameApart(page);
-  if (strcmp(saved, entry.name) != 0) savePages();
-}
-
-void BookOrbitHomeUi::deletePage() {
-  const int page = pageOnScreen();
-  if (!BookOrbitHomePages::removePage(config, page)) return;
-  keepNamesApart();
-  LOG_INF("HOME", "Deleting Home page %d", page + 1);
-  savePages();
-}
-
-int BookOrbitHomeUi::pageMoveTarget(const int delta) const {
-  const int page = pageOnScreen();
-  const int step = delta < 0 ? -1 : 1;
-  if (page < 1 || delta == 0) return -1;
-  for (int other = page + step; other >= 1 && other < config.pageCount; other += step) {
-    if (pageShown(other)) return other;
-  }
-  return -1;
-}
-
-int BookOrbitHomeUi::movePageOnScreen(const int delta) {
-  const int from = pageOnScreen();
-  const int to = pageMoveTarget(delta);
-  if (to < 0 || !BookOrbitHomePages::movePage(config, from, to)) return -1;
-  keepNamesApart();
-  LOG_INF("HOME", "Moving Home page %d to %d", from + 1, to + 1);
-  savePages();
-  return to;
-}
-
-void BookOrbitHomeUi::restoreDefaults() {
-  BookOrbitHomePages::clear(config);
-  LOG_INF("HOME", "Restoring the default Home pages");
-  savePages();
-}
-
-void BookOrbitHomeUi::pageName(const int page, char* out, const size_t size) const {
-  BookOrbitHomeText::formatPageName(config, page, out, size);
-}
-
-void BookOrbitHomeUi::newPageName(const BookOrbitHomePages::Template origin, char* out, const size_t size) const {
-  if (origin == BookOrbitHomePages::Template::Library) {
-    snprintf(out, size, "%s", tr(STR_LIBRARY));
-  } else if (origin == BookOrbitHomePages::Template::Stats) {
-    snprintf(out, size, "%s", tr(STR_HOME_STATS));
-  } else {
-    snprintf(out, size, tr(STR_HOME_PAGE_NUMBER_FORMAT), pageOnScreen() + 2);
-  }
-}
-
-void BookOrbitHomeUi::startEditing() {
-  editedPage = pageOnScreen();
-  const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
-  pageBeforeEdit = page;
-  std::copy(std::begin(page.widgets), std::end(page.widgets), editedWidgets.begin());
-  std::copy(std::begin(page.shelves), std::end(page.shelves), editedShelves.begin());
-  buildStops();
-  repaintRequested = true;
-}
-
-void BookOrbitHomeUi::changeLayout(const int delta) {
-  if (!editing()) return;
-  BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
-  page.layout =
-      BookOrbitHomePages::layoutAtPosition(config, BookOrbitHomePages::layoutPosition(config, page.layout) + delta);
-  const int slots = BookOrbitHomePages::slotCount(config, page.layout);
-  for (int slot = 0; slot < BookOrbitHomePages::kMaxSlots; slot++) {
-    page.widgets[slot] = slot < slots ? editedWidgets[static_cast<size_t>(slot)] : Widget::None;
-    page.shelves[slot] = slot < slots ? editedShelves[static_cast<size_t>(slot)] : 0;
-  }
-  // The ring stays on the same slot number, or the last one.
-  const Stop* selected = stops.selectedStop();
-  const int slot = selected != nullptr ? selected->arg : 0;
-  buildStops();
-  stops.select(slot);
-  repaintRequested = true;
-}
-
-BookOrbitHomePages::Widget BookOrbitHomeUi::slotWidget(const int slot) const {
-  if (!editing() || slot < 0 || slot >= BookOrbitHomePages::kMaxSlots) return Widget::None;
-  return pages[static_cast<size_t>(editedPage)].widgets[slot];
-}
-
-void BookOrbitHomeUi::setSlotWidget(const int slot, const Widget widget) {
-  if (!editing() || slot < 0 || slot >= BookOrbitHomePages::kMaxSlots) return;
-  editedWidgets[static_cast<size_t>(slot)] = widget;
-  editedShelves[static_cast<size_t>(slot)] = 0;
-  BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
-  page.widgets[slot] = widget;
-  page.shelves[slot] = 0;
-  loadDataFor(widget);
-  repaintRequested = true;
-}
-
-const BookOrbitHomeShelfSource* BookOrbitHomeUi::slotShelf(const int slot) const {
-  if (slotWidget(slot) != Widget::Shelf) return nullptr;
-  return &BookOrbitHomeCovers::shelfSource(config, pages[static_cast<size_t>(editedPage)].shelves[slot]);
-}
-
-// Where the edited slot finds that source: an entry that already holds it, the settings'
-// own, or a free one. -1 when the pages would list more different shelves than a sync
-// fetches, those of pages not shown included: they keep their entries.
-int BookOrbitHomeUi::shelfFor(const BookOrbitHomeShelfSource& source, const int slot) const {
-  using BookOrbitHomePages::kMaxShelves;
-  std::array<const BookOrbitHomeShelfSource*, kMaxShelves> listed{};
-  size_t listedCount = 0;
-  const auto list = [&](const BookOrbitHomeShelfSource& shelf) {
-    for (size_t i = 0; i < listedCount; i++) {
-      if (listed[i]->sameAs(shelf)) return true;
-    }
-    if (listedCount >= listed.size()) return false;
-    listed[listedCount++] = &shelf;
-    return true;
-  };
-  std::array<bool, kMaxShelves> used{};
-  bool fits = list(source);
-  for (int i = 0; i < config.pageCount; i++) {
-    const BookOrbitHomePages::Page& page = pages[static_cast<size_t>(i)];
-    for (int s = 0; s < BookOrbitHomePages::kMaxSlots; s++) {
-      if (i == editedPage && s == slot) continue;
-      // The edited page keeps its widgets past the layout, which hold their entries.
-      const bool edited = i == editedPage;
-      const Widget widget = edited ? editedWidgets[static_cast<size_t>(s)] : page.widgets[s];
-      const uint8_t shelf = edited ? editedShelves[static_cast<size_t>(s)] : page.shelves[s];
-      if (widget != Widget::Shelf) continue;
-      if (shelf < kMaxShelves) used[shelf] = true;
-      if (s < BookOrbitHomePages::slotCount(config, page.layout)) {
-        fits = list(BookOrbitHomeCovers::shelfSource(config, shelf)) && fits;
-      }
-    }
-  }
-  if (!fits) return -1;
-  const auto* held = std::find_if(std::begin(config.shelves), std::end(config.shelves),
-                                  [&source](const BookOrbitHomeShelfSource& shelf) { return shelf.sameAs(source); });
-  if (held != std::end(config.shelves)) return static_cast<int>(held - std::begin(config.shelves));
-  using BookOrbitHomePages::kDefaultBottomShelf;
-  using BookOrbitHomePages::kDefaultTopShelf;
-  if (BookOrbitHomeCovers::shelfSource(config, kDefaultTopShelf).sameAs(source)) return kDefaultTopShelf;
-  if (BookOrbitHomeCovers::shelfSource(config, kDefaultBottomShelf).sameAs(source)) return kDefaultBottomShelf;
-  const auto freeEntry = std::find(used.begin(), used.end(), false);
-  return freeEntry != used.end() ? static_cast<int>(freeEntry - used.begin()) : -1;
-}
-
-bool BookOrbitHomeUi::setSlotShelf(const int slot, const BookOrbitHomeShelfSource& source) {
-  if (!editing() || slot < 0 || slot >= BookOrbitHomePages::kMaxSlots) return false;
-  const int shelf = shelfFor(source, slot);
-  if (shelf < 0) {
-    LOG_INF("HOME", "No room for shelf kind %d %s", static_cast<int>(source.kind), source.id);
-    return false;
-  }
-  // The name as the last refresh of the lists gave it.
-  if (shelf < BookOrbitHomePages::kMaxShelves) config.shelves[shelf] = source;
-  editedWidgets[static_cast<size_t>(slot)] = Widget::Shelf;
-  editedShelves[static_cast<size_t>(slot)] = static_cast<uint8_t>(shelf);
-  BookOrbitHomePages::Page& page = pages[static_cast<size_t>(editedPage)];
-  page.widgets[slot] = Widget::Shelf;
-  page.shelves[slot] = static_cast<uint8_t>(shelf);
-  loadDataFor(Widget::Shelf);
-  repaintRequested = true;
-  return true;
-}
-
-bool BookOrbitHomeUi::finishEditing() {
-  if (!editing()) return false;
-  const auto index = static_cast<size_t>(editedPage);
-  editedPage = -1;
-  const BookOrbitHomePages::Page& page = pages[index];
-  if (page.layout == pageBeforeEdit.layout &&
-      std::equal(std::begin(page.widgets), std::end(page.widgets), std::begin(pageBeforeEdit.widgets)) &&
-      std::equal(std::begin(page.shelves), std::end(page.shelves), std::begin(pageBeforeEdit.shelves))) {
-    buildStops();
-    repaintRequested = true;
-    return false;
-  }
-  config.pages[index].page = page;
-  config.pages[index].flags |= BookOrbitHomePages::PAGE_CUSTOM;
-  LOG_INF("HOME", "Saving Home page %u: layout %u", static_cast<unsigned>(index + 1),
-          static_cast<unsigned>(page.layout));
-  savePages();
-  return true;
-}
-
-bool BookOrbitHomeUi::customLayoutExists(const int index) const {
-  return index >= 0 && index < BookOrbitHomePages::kMaxCustomLayouts && config.layouts[index].count > 0;
-}
-
-bool BookOrbitHomeUi::canAddLayout() const {
-  return std::any_of(std::begin(config.layouts), std::end(config.layouts),
-                     [](const BookOrbitHomePages::CustomLayout& custom) { return custom.count == 0; });
-}
-
-void BookOrbitHomeUi::deleteLayout(const int index) {
-  if (!customLayoutExists(index) || layoutInUse(index)) return;
-  BookOrbitHomePages::freeLayout(config, index);
-  LOG_INF("HOME", "Deleting custom layout %d", index + 1);
-  savePages();
-}
-
-void BookOrbitHomeUi::customLayoutName(const int index, char* out, const size_t size) const {
-  BookOrbitHomeText::formatLayoutName(config, BookOrbitHomePages::customLayout(index), out, size);
-}
-
-void BookOrbitHomeUi::renameLayout(const int index, const char* name) {
-  if (!customLayoutExists(index)) return;
-  const BookOrbitHomePages::CustomLayout& custom = config.layouts[index];
-  // Cleared, then compared with its number's name, which follows the language.
-  char saved[BookOrbitHomePages::kNameSize];
-  memcpy(saved, custom.name, sizeof(saved));
-  BookOrbitHomePages::renameLayout(config, index, "");
-  char standard[BookOrbitHomePages::kNameSize];
-  customLayoutName(index, standard, sizeof(standard));
-  BookOrbitHomePages::renameLayout(config, index, name == nullptr || strcmp(name, standard) == 0 ? "" : name);
-  keepLayoutNameApart(index);
-  if (strcmp(saved, custom.name) == 0) return;
-  LOG_INF("HOME", "Renaming custom layout %d", index + 1);
-  savePages();
-}
-
-// As a page's: "Mosaic 2". Five layouts take at most five numbers past the name.
-void BookOrbitHomeUi::keepLayoutNameApart(const int index) {
-  if (!BookOrbitHomeText::layoutNameTaken(config, index)) return;
-  char base[BookOrbitHomePages::kNameSize];
-  customLayoutName(index, base, sizeof(base));
-  cutForNumber(base);
-  char numbered[BookOrbitHomePages::kNameSize];
-  for (int number = 2; number <= BookOrbitHomePages::kMaxCustomLayouts + 1; number++) {
-    snprintf(numbered, sizeof(numbered), "%s %d", base, number);
-    BookOrbitHomePages::renameLayout(config, index, numbered);
-    if (!BookOrbitHomeText::layoutNameTaken(config, index)) return;
-  }
-}
-
-bool BookOrbitHomeUi::startDrawing(int index) {
-  if (index < 0) {
-    // The first free number, from the layout the page shows.
-    const auto* custom = std::find_if(std::begin(config.layouts), std::end(config.layouts),
-                                      [](const BookOrbitHomePages::CustomLayout& other) { return other.count == 0; });
-    if (custom == std::end(config.layouts)) return false;
-    index = static_cast<int>(custom - std::begin(config.layouts));
-    const BookOrbitHomePages::Layout shown = pages[static_cast<size_t>(pageOnScreen())].layout;
-    const int count = std::min(BookOrbitHomePages::slotCount(config, shown), BookOrbitHomePages::kMaxSlots);
-    for (int i = 0; i < BookOrbitHomePages::kMaxSlots; i++)
-      draft.slots[i] = BookOrbitHomePages::slotAt(config, shown, i);
-    draft.count = static_cast<uint8_t>(count);
-    memset(draft.name, 0, sizeof(draft.name));
-  } else if (customLayoutExists(index)) {
-    draft = config.layouts[index];
-  } else {
-    return false;
-  }
-  drawnLayout = index;
-  buildStops();
-  repaintRequested = true;
-  return true;
-}
-
-void BookOrbitHomeUi::moveCell(const int columns, const int rows) {
-  if (!drawing()) return;
-  using BookOrbitHomePages::kColumns;
-  using BookOrbitHomePages::kRows;
-  const Stop* selected = stops.selectedStop();
-  const int cell = selected != nullptr ? selected->arg : 0;
-  const int column = ((cell % kColumns + columns) % kColumns + kColumns) % kColumns;
-  const int row = ((cell / kColumns + rows) % kRows + kRows) % kRows;
-  stops.select(row * kColumns + column);
-  // The ring crosses the tiles' frames, which a ring move would leave broken.
-  repaintRequested = true;
-}
-
-BookOrbitHomePages::Slot BookOrbitHomeUi::cellTile(const int cell) const {
-  const int tile =
-      BookOrbitHomePages::tileAt(draft, cell % BookOrbitHomePages::kColumns, cell / BookOrbitHomePages::kColumns);
-  return drawing() && tile >= 0 ? draft.slots[tile] : BookOrbitHomePages::Slot{0, 0, 0, 0};
-}
-
-bool BookOrbitHomeUi::placeTile(const int cell, const int columns, const int rows) {
-  if (!drawing()) return false;
-  const BookOrbitHomePages::Slot tile = BookOrbitHomePages::tileFor(cell % BookOrbitHomePages::kColumns,
-                                                                    cell / BookOrbitHomePages::kColumns, columns, rows);
-  if (!BookOrbitHomePages::placeTile(draft, tile)) return false;
-  repaintRequested = true;
-  return true;
-}
-
-void BookOrbitHomeUi::removeTile(const int cell) {
-  if (!drawing()) return;
-  BookOrbitHomePages::removeTile(draft, BookOrbitHomePages::tileAt(draft, cell % BookOrbitHomePages::kColumns,
-                                                                   cell / BookOrbitHomePages::kColumns));
-  repaintRequested = true;
-}
-
-// A layout left without a tile keeps what it was, or is never made. The pages it already
-// lays out lose the widgets of the slots it no longer has.
-bool BookOrbitHomeUi::finishDrawing() {
-  if (!drawing()) return false;
-  const int index = drawnLayout;
-  drawnLayout = -1;
-  BookOrbitHomePages::CustomLayout& custom = config.layouts[index];
-  const bool same =
-      draft.count == custom.count &&
-      std::equal(draft.slots, draft.slots + draft.count, custom.slots,
-                 [](const BookOrbitHomePages::Slot& a, const BookOrbitHomePages::Slot& b) {
-                   return a.column == b.column && a.row == b.row && a.columns == b.columns && a.rows == b.rows;
-                 });
-  if (draft.count == 0 || same) {
-    buildStops();
-    repaintRequested = true;
-    return false;
-  }
-  custom = draft;
-  const BookOrbitHomePages::Layout drawn = BookOrbitHomePages::customLayout(index);
-  for (int i = 0; i < config.pageCount; i++) {
-    BookOrbitHomePages::Page& page = config.pages[i].page;
-    if ((config.pages[i].flags & BookOrbitHomePages::PAGE_CUSTOM) == 0 || page.layout != drawn) continue;
-    for (int slot = custom.count; slot < BookOrbitHomePages::kMaxSlots; slot++) {
-      page.widgets[slot] = Widget::None;
-      page.shelves[slot] = 0;
-    }
-  }
-  LOG_INF("HOME", "Saving custom layout %d: %u tiles", index + 1, static_cast<unsigned>(custom.count));
-  savePages();
   return true;
 }
 
@@ -737,15 +314,9 @@ void BookOrbitHomeUi::registerTouchTargets() const {
   }
   const int footerY = renderer.getScreenHeight() - UITheme::getInstance().getMetrics().buttonHintsHeight - 40;
   const int footerWidth = renderer.getScreenWidth() / 3;
-  if (!drawing()) {
-    TouchRegistry::getInstance().add(Rect{0, footerY, footerWidth, 40}, TAP_PREVIOUS_PAGE, TouchRegistry::Item);
-    TouchRegistry::getInstance().add(Rect{renderer.getScreenWidth() - footerWidth, footerY, footerWidth, 40},
-                                     TAP_NEXT_PAGE, TouchRegistry::Item);
-  }
-  if (editing() || drawing()) {
-    TouchRegistry::getInstance().add(Rect{footerWidth, footerY, renderer.getScreenWidth() - 2 * footerWidth, 40},
-                                     TAP_DONE, TouchRegistry::Item);
-  }
+  TouchRegistry::getInstance().add(Rect{0, footerY, footerWidth, 40}, TAP_PREVIOUS_PAGE, TouchRegistry::Item);
+  TouchRegistry::getInstance().add(Rect{renderer.getScreenWidth() - footerWidth, footerY, footerWidth, 40},
+                                   TAP_NEXT_PAGE, TouchRegistry::Item);
 }
 
 void BookOrbitHomeUi::drawRing(const int stopIndex, const bool state) const {
@@ -764,7 +335,7 @@ void BookOrbitHomeUi::drawTopBar() const {
       nullptr);
 }
 
-bool BookOrbitHomeUi::navBarShown() const { return !showRing && !editing() && !drawing(); }
+bool BookOrbitHomeUi::navBarShown() const { return !showRing; }
 
 void BookOrbitHomeUi::drawNavBar() const { OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home); }
 
@@ -796,28 +367,18 @@ void BookOrbitHomeUi::drawNavigation(const int page) const {
   }
   if (showRing) {
     const auto labels =
-        drawing() ? mappedInput.mapLabels(tr(STR_DONE), tr(STR_SELECT), tr(STR_DIR_LEFT), tr(STR_DIR_RIGHT))
-        : editing()
-            ? mappedInput.mapLabels(tr(STR_DONE), tr(STR_SELECT), tr(STR_HOME_LAYOUT_PREVIOUS),
-                                    tr(STR_HOME_LAYOUT_NEXT))
-            : mappedInput.mapLabels(tr(STR_MENU), tr(STR_OPEN), tr(STR_HOME_PAGE_PREVIOUS), tr(STR_HOME_PAGE_NEXT));
+        mappedInput.mapLabels(tr(STR_MENU), tr(STR_OPEN), tr(STR_HOME_PAGE_PREVIOUS), tr(STR_HOME_PAGE_NEXT));
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
     return;
   }
-  // While editing, the arrows go through the layouts, which wrap around, and the middle
-  // ends the edit; a drawing has only the middle.
   const int currentPage = stops.currentPageIndex();
   const int y = renderer.getScreenHeight() - 40;
-  if (!drawing() && (editing() || currentPage > 0)) drawLucideIcon(renderer, HOME_ICON(prev), kMargin + 2, y + 8);
-  if (!drawing() && (editing() || currentPage < stops.pageCount() - 1)) {
+  if (currentPage > 0) drawLucideIcon(renderer, HOME_ICON(prev), kMargin + 2, y + 8);
+  if (currentPage < stops.pageCount() - 1) {
     drawLucideIcon(renderer, HOME_ICON(next), renderer.getScreenWidth() - kMargin - 26, y + 8);
   }
   char name[BookOrbitHomePages::kNameSize];
-  if (editing() || drawing()) {
-    snprintf(name, sizeof(name), "%s", tr(STR_DONE));
-  } else {
-    pageName(page, name, sizeof(name));
-  }
+  pageName(page, name, sizeof(name));
   const int width = renderer.getTextWidth(UI_10_FONT_ID, name, EpdFontFamily::BOLD);
   renderer.drawText(UI_10_FONT_ID, (renderer.getScreenWidth() - width) / 2, y + 7, name, true, EpdFontFamily::BOLD);
 }
@@ -846,22 +407,6 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
   const int pageCount = stops.pageCount();
   const int currentPage = stops.currentPageIndex();
   char title[64];
-  if (drawing()) {
-    customLayoutName(drawnLayout, title, sizeof(title));
-    return drawTitleRow(tiles, title, "");
-  }
-  // While editing, the layout's number replaces the page dots: it shows where the layouts
-  // wrap around.
-  if (editing()) {
-    const BookOrbitHomePages::Layout shown = pages[static_cast<size_t>(page)].layout;
-    char name[BookOrbitHomePages::kNameSize];
-    BookOrbitHomeText::formatLayoutName(config, shown, name, sizeof(name));
-    snprintf(title, sizeof(title), tr(STR_HOME_LAYOUT_FORMAT), name);
-    char counter[12];
-    snprintf(counter, sizeof(counter), "%d / %d", BookOrbitHomePages::layoutPosition(config, shown) + 1,
-             BookOrbitHomePages::layoutCount(config));
-    return drawTitleRow(tiles, title, counter);
-  }
   if (page > 0) {
     pageName(page, title, sizeof(title));
     return drawTitleRow(tiles, title, pageCount, currentPage);
@@ -878,10 +423,10 @@ void BookOrbitHomeUi::drawTitle(const int page) const {
 void BookOrbitHomeUi::paintPage(const int page) {
   if (covers) covers->beginPaint();
   renderer.clearScreen();
-  const bool editorial = !drawing() && !editing() && gridFor(page).editorial;
+  const bool editorial = gridFor(page).editorial;
   if (editorial && gridFor(page).focus) {
     // beta4.json `home`: the status band, "Home" on the heading line and "…" at the right
-    // (customization, files, transfers and annotations).
+    // (files, transfers and annotations).
     OrbitInkUi::drawStatusBand(renderer);
     OrbitInkUi::drawHeading(renderer, tr(STR_HOME), nullptr, &ORBITINK_ICON(more));
   } else if (editorial) {
@@ -894,61 +439,20 @@ void BookOrbitHomeUi::paintPage(const int page) {
     }
     drawTitle(page);
   }
-  if (drawing()) {
-    drawDraft();
-  } else {
-    const BookOrbitHomePageContext context = pageContext();
-    const auto& shown = pages[static_cast<size_t>(page)];
-    for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
-      const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
-      const BookOrbitHomeTile tile = tileAt(page, slot);
-      // The compact Home leaves out what its canvas has no room for (a zero-height slot).
-      if (tile.rect.height <= 0) continue;
-      if (widget != nullptr) {
-        widget->draw(context, tile);
-      } else if (editing()) {
-        drawEmptySlot(tileAt(page, slot));
-      }
-    }
+  const BookOrbitHomePageContext context = pageContext();
+  const auto& shown = pages[static_cast<size_t>(page)];
+  for (int slot = 0; slot < BookOrbitHomePages::slotCount(config, shown.layout); slot++) {
+    const BookOrbitHomeWidget* widget = BookOrbitHomeWidgets::find(shown.widgets[slot]);
+    const BookOrbitHomeTile tile = tileAt(page, slot);
+    // The compact Home leaves out what its canvas has no room for (a zero-height slot).
+    if (tile.rect.height <= 0 || widget == nullptr) continue;
+    widget->draw(context, tile);
   }
   drawNavigation(page);
 }
 
-// A slot left to fill: its size in cells and a plus, in a dotted frame.
-void BookOrbitHomeUi::drawEmptySlot(const BookOrbitHomeTile& tile) const {
-  const Rect& rect = tile.rect;
-  drawDottedFrame(renderer, rect);
-  char size[8];
-  BookOrbitHomeText::formatTileSize(tile.columns, tile.rows, size, sizeof(size));
-  constexpr const char* kPlus = "+";
-  const int plusWidth = renderer.getTextWidth(UI_12_FONT_ID, kPlus, EpdFontFamily::BOLD);
-  const int sizeWidth = renderer.getTextWidth(SMALL_FONT_ID, size);
-  const int top = rect.y + (rect.height - ORBITINK_UI_PX(52)) / 2;
-  renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - plusWidth) / 2, top, kPlus, true, EpdFontFamily::BOLD);
-  renderer.drawText(SMALL_FONT_ID, rect.x + (rect.width - sizeWidth) / 2, top + 32, size);
-}
-
-// The layout being drawn: a dotted frame for each cell no tile covers, then each tile's
-// frame with its size in cells.
-void BookOrbitHomeUi::drawDraft() const {
-  for (int row = 0; row < BookOrbitHomePages::kRows; row++) {
-    for (int column = 0; column < BookOrbitHomePages::kColumns; column++) {
-      if (BookOrbitHomePages::tileAt(draft, column, row) < 0) {
-        drawDottedFrame(renderer, BookOrbitHomeLayout::cell(layout, column, row));
-      }
-    }
-  }
-  const BookOrbitHomeTiles tiles(renderer);
-  for (int i = 0; i < draft.count; i++) {
-    const BookOrbitHomePages::Slot& tile = draft.slots[i];
-    const Rect rect = BookOrbitHomeLayout::slotRect(layout, tile);
-    tiles.drawTileFrame(rect);
-    char size[8];
-    BookOrbitHomeText::formatTileSize(tile.columns, tile.rows, size, sizeof(size));
-    const int width = renderer.getTextWidth(UI_12_FONT_ID, size, EpdFontFamily::BOLD);
-    renderer.drawText(UI_12_FONT_ID, rect.x + (rect.width - width) / 2, rect.y + (rect.height - ORBITINK_UI_PX(28)) / 2,
-                      size, true, EpdFontFamily::BOLD);
-  }
+void BookOrbitHomeUi::pageName(const int page, char* out, const size_t size) const {
+  BookOrbitHomeText::formatPageName(config, page, out, size);
 }
 
 void BookOrbitHomeUi::fillStatistics(StatisticsData& out) const {

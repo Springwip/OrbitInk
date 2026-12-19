@@ -97,14 +97,6 @@ h2 {
       }
 .device-model { margin: 0; font-size: 17px; font-weight: 600; color: var(--title-color); }
 .device-version { margin: 4px 0 14px; font-size: 14px; color: var(--label-color); }
-.device-link {
-        display: inline-flex;
-        align-items: center;
-        min-height: 44px;
-        color: var(--title-color);
-        font-size: 15px;
-        font-weight: 600;
-      }
 .activity-row {
         display: flex;
         align-items: center;

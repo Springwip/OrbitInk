@@ -5,14 +5,13 @@
 #include <cstdint>
 
 /**
- * The BookOrbit Home's pages: one to five, Home first, each one of the layouts of its
- * grid of 4 columns by 6 rows with a widget in each of the layout's slots. Up to five
- * layouts drawn on the device join the built-in ones.
+ * The BookOrbit Home's pages: Home, Library and Stats, each one of the layouts of its
+ * grid of 4 columns by 6 rows with a widget in each of the layout's slots.
  *
- * A page nobody customised follows its template's screen (defaultPage()), which adapts
- * to the reading stats setting and to what the snapshot holds. Saved in
- * /.orbitink/bookorbit_home_pages.bin (docs/file-formats.md). Cells and slots only:
- * pixels are BookOrbitHomeLayout's, so the syncs can read this without the UI.
+ * Each page follows its template's screen (defaultPage()), which adapts to the reading
+ * stats setting and to what the snapshot holds. The Home cannot be customised: nothing
+ * is saved. Cells and slots only: pixels are BookOrbitHomeLayout's, so the syncs can
+ * read this without the UI.
  */
 namespace BookOrbitHomePages {
 
@@ -124,7 +123,7 @@ struct Config {
 
   uint8_t pageCount = 3;
   PageEntry pages[kMaxPages];
-  // The customised pages' shelves. An entry no saved Shelf slot names is free.
+  // Shelves of a page's own: none since the Home cannot be customised.
   BookOrbitHomeShelfSource shelves[kMaxShelves] = {};
   CustomLayout layouts[kMaxCustomLayouts] = {};
 };
@@ -136,27 +135,6 @@ void clear(Config& config);
 int slotCount(const Config& config, Layout layout);
 Slot slotAt(const Config& config, Layout layout, int index);
 
-// The layouts the page editor goes through: the built-in ones, then the custom ones in
-// use, by number. A position past either end wraps around.
-int layoutCount(const Config& config);
-int layoutPosition(const Config& config, Layout layout);
-Layout layoutAtPosition(const Config& config, int position);
-// Whether a page shows that custom layout.
-bool layoutInUse(const Config& config, int index);
-// The name is trimmed and cut as a page's is. Frees it of its tiles and its name.
-void renameLayout(Config& config, int index, const char* name);
-void freeLayout(Config& config, int index);
-
-// The tile of a custom layout over that cell; -1 for none.
-int tileAt(const CustomLayout& layout, int column, int row);
-// A tile of that size from that cell: shifted left when it would pass the last column,
-// and up when it would pass the last row.
-Slot tileFor(int column, int row, int columns, int rows);
-// Puts the tile in place of those it overlaps. False, leaving the layout as it was, when
-// it would hold more than kMaxSlots tiles.
-bool placeTile(CustomLayout& layout, const Slot& tile);
-void removeTile(CustomLayout& layout, int index);
-
 // What today's screens adapt to.
 struct DefaultInputs {
   bool stats = true;       // reading stats tracked
@@ -167,28 +145,7 @@ struct DefaultInputs {
 // The template's screen. An Empty page is a mosaic left to fill.
 Page defaultPage(Template origin, const DefaultInputs& inputs);
 
-// What the page shows: the saved one once customised, its template's otherwise.
+// What the page shows: its template's screen.
 Page shownPage(const Config& config, int page, const DefaultInputs& inputs);
-
-// A new page at that index, after Home, not customised. False when there are already
-// kMaxPages. The name loses the spaces around it and is cut to kNameSize - 1 bytes on
-// a character boundary.
-bool insertPage(Config& config, int index, Template origin, const char* name);
-void renamePage(Config& config, int page, const char* name);
-// Any page but Home.
-bool removePage(Config& config, int page);
-// Takes the page out and puts it back at that index, the pages between shifting by one.
-// Home stays first.
-bool movePage(Config& config, int from, int to);
-// The default three pages, none renamed or customised, and no layout drawn.
-bool isDefault(const Config& config);
-
-// Whether two names read the same: ASCII letters match whatever their case.
-bool sameName(const char* a, const char* b);
-
-// Reads the saved pages. False without a file or with an unreadable one, which leaves
-// the default three pages.
-bool load(Config& out);
-bool save(const Config& config);
 
 }  // namespace BookOrbitHomePages

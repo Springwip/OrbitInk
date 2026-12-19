@@ -18,23 +18,7 @@ Home is three pages of tiles modeled on BookOrbit's own dashboard:
 
 Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account the theme runs on your own numbers.
 
-### Making it yours
-
-![On the reader: a customised Weekend page whose first row holds a 1×1, a 2×1 and a 1×1; Menu → Customize with every page action; and that layout being drawn tile by tile](./images/bookorbit-home/customize.png)
-
-**Menu → Customize** changes the page on screen:
-
-- **Edit this page** — pick one of eleven layouts, or one of your own, and the widget of each slot. All twenty widgets fit every size, from 1×1 to 4×2, and a bigger tile shows more.
-- **Shelves** — a shelf lists Discover, Recently added, Want to Read, Next in series, or one of your collections or SmartScopes.
-- **Pages** — add, name, move and delete pages, up to five.
-- **Layouts** — draw up to five of your own, tile by tile on the 4 × 6 grid.
-- **Restore the default pages** — brings the original three back.
-
-![The web portal's Home Screen tab: page tabs, the layouts drawn to choose from, a list per slot, and the reader's own preview of the page](./images/bookorbit-home/portal.png)
-
-The web portal's **Home Screen** tab (**File Transfer** → **Join a Network**) does the same from a computer or phone. The reader draws a preview of the page, with its own data, as you go.
-
-The [BookOrbit Home guide](./bookorbit-home.md) walks through every step, the layouts and the widgets.
+The [BookOrbit Home guide](./bookorbit-home.md) describes the pages and where their data comes from.
 
 _Screenshots taken in the simulator, with invented books, covers and reading data._
 

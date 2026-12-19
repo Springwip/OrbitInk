@@ -274,7 +274,7 @@ class Shot:
 READING_TYPE = {"fontSize": 11}  # points: a page closer to a printed book than the 14-point default
 
 # The Home's Back key opens its menu of tiles: Library, Browse Files, BookOrbit, Stats, File
-# Transfer, Customize, then Settings across the last row.
+# Transfer, then Settings across the last row.
 MENU = ["3000:BACK:120"]
 
 
@@ -286,7 +286,6 @@ def shots() -> list[Shot]:
         Shot("reader", ["9000:TAP:500,400", "11000:TAP:40,400"], 14000, reading=True, settings=READING_TYPE),
         Shot("dictionary", ["9000:TAP:352,226,1500"], 13000, reading=True, settings=READING_TYPE),
         Shot("catalog", [*MENU, "5000:TAP:126,250"], 11000),
-        Shot("customize", [*MENU, "4000:UP:120", "4600:UP:120", "6000:CONFIRM:120", "7600:CONFIRM:120"], 10500),
         Shot("settings", [*MENU, "5000:TAP:276,497"], 9000),
     ]
 

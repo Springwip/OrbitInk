@@ -44,7 +44,6 @@ Back on Home opens the menu. It lists what the navigation bar does not reach:
 - **Statistics**, while reading stats are tracked
 - **Bookmarks & Clippings**, if you have saved any
 - **File Transfer**
-- **Customize**, to rearrange the Home pages
 
 ## Going back
 
