@@ -169,7 +169,7 @@ bool migrateLegacy() {
     ok = readLegacyEntry(in, bookId, size, path) && out.write(path.data(), path.size()) == path.size();
   }
   ok = ok && out.sync();
-  out.close();
+  ok = out.close() && ok;
   in.close();
   if (!ok) {
     LOG_ERR("BODI", "Failed to migrate download index");
@@ -211,6 +211,12 @@ class Reader {
         file = Storage.open(INDEX_PATH);
       }
       if (!file) {
+        // Present but refused (a card error): not "no index", or the next save would replace
+        // it, and its backup, with the newest downloads alone.
+        if (Storage.exists(INDEX_PATH)) {
+          LOG_ERR("BODI", "Download index present but unreadable, left untouched");
+          return State::Failed;
+        }
         rememberCount(0);
         return State::Missing;
       }
@@ -218,10 +224,15 @@ class Reader {
       uint32_t crc = 0;
       // Only the two known layouts count as readable, so a CRC mismatch on them really is
       // another server.
-      const bool readable =
-          file.read(magic, sizeof(magic)) == static_cast<int>(sizeof(magic)) &&
-          (memcmp(magic, INDEX_MAGIC, sizeof(magic)) == 0 || memcmp(magic, LEGACY_MAGIC, sizeof(magic)) == 0) &&
-          serialization::tryReadPod(file, crc);
+      const bool headerRead =
+          file.read(magic, sizeof(magic)) == static_cast<int>(sizeof(magic)) && serialization::tryReadPod(file, crc);
+      if (!headerRead && file.available() > 0) {
+        file.close();
+        LOG_ERR("BODI", "Download index header unreadable, left untouched");
+        return State::Failed;
+      }
+      const bool readable = headerRead && (memcmp(magic, INDEX_MAGIC, sizeof(magic)) == 0 ||
+                                           memcmp(magic, LEGACY_MAGIC, sizeof(magic)) == 0);
       if (!readable || crc != serverCrc()) {
         file.close();
         LOG_INF("BODI", "Discarding download index (%s)", readable ? "recorded for another server URL" : "unreadable");
@@ -234,7 +245,12 @@ class Reader {
       }
       uint32_t stored = 0;
       if (!serialization::tryReadPod(file, stored)) {
+        const bool failed = file.available() > 0;
         file.close();
+        if (failed) {
+          LOG_ERR("BODI", "Download index header unreadable, left untouched");
+          return State::Failed;
+        }
         LOG_INF("BODI", "Discarding download index (unreadable)");
         return State::Discarded;
       }
@@ -425,7 +441,7 @@ bool rewrite(Reader& in, const Edit& edit) {
     ok = out.write(additions[i].path->data(), additions[i].path->size()) == additions[i].path->size();
   }
   ok = ok && !in.failed() && out.sync();
-  out.close();
+  ok = out.close() && ok;
   in.close();
   if (!ok) {
     LOG_ERR("BODI", "Failed to write download index");

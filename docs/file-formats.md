@@ -1606,7 +1606,9 @@ server's file naming template filed it, without walking the card. It is a
 best-effort convenience cache: entries are verified on lookup (the file must
 still exist with its recorded size) and dropped when stale, and a missing or
 discarded index costs the marker and the listing entry, leaving the filename
-heuristic and a flat directory scan as fallbacks.
+heuristic and a flat directory scan as fallbacks. An index present on the card but
+unreadable (refused open, header or record read error) is left untouched and nothing
+is recorded into it until it reads again.
 
 Nothing of the index stays in RAM. Each call reads the fixed-size records in one
 pass, a few at a time, and reads a path back at its recorded offset only for a
