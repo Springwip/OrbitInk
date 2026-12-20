@@ -36,7 +36,7 @@ class BuiltinFontTablesTest(unittest.TestCase):
 
     def test_real_header_payloads_and_inputs_are_preserved(self):
         source = {entry.name: entry.read_text() for entry in FONT_DIR.glob("*.h")}
-        ids_before = (ROOT / "src/fontIds.h").read_bytes()
+        ids_before = (ROOT / "lib/EpdFont/fontIds.h").read_bytes()
         with tempfile.TemporaryDirectory() as temp:
             out = Path(temp)
             unique_shared = share.generate(FONT_DIR, out)
@@ -76,7 +76,7 @@ class BuiltinFontTablesTest(unittest.TestCase):
             self.assertEqual({entry.name: entry.stat().st_mtime_ns for entry in out.iterdir()}, mtimes)
 
         self.assertEqual({entry.name: entry.read_text() for entry in FONT_DIR.glob("*.h")}, source)
-        self.assertEqual((ROOT / "src/fontIds.h").read_bytes(), ids_before)
+        self.assertEqual((ROOT / "lib/EpdFont/fontIds.h").read_bytes(), ids_before)
 
     def test_type_is_part_of_identity_and_bitmap_is_not_eligible(self):
         with tempfile.TemporaryDirectory() as temp:

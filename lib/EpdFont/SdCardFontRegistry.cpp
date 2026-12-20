@@ -13,9 +13,9 @@
 #include <cstdio>
 #include <cstring>
 
-#include "../../src/ReaderFontSizeStep.h"
 #include "FontCatalogIndex.h"
 #include "FontFileTypes.h"
+#include "ReaderFontSizeStep.h"
 
 namespace {
 std::atomic<uint32_t> indexGeneration{0};

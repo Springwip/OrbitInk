@@ -6,12 +6,12 @@
 #include <InflateStream.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <ReaderFontSizeStep.h>
+#include <fontIds.h>
 
 #include <cstdio>
 #include <optional>
 
-#include "../../src/ReaderFontSizeStep.h"
-#include "../../src/fontIds.h"
 #include "HalScalableFont.h"
 #include "ScalableAssets.generated.h"
 namespace {

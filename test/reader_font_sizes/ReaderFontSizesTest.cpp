@@ -1,7 +1,7 @@
 #include <cassert>
 #include <iterator>
 
-#include "../../src/ReaderFontSizeStep.h"
+#include "../../lib/EpdFont/ReaderFontSizeStep.h"
 #include "../../src/util/FontFamilyLabel.h"
 
 int main() {

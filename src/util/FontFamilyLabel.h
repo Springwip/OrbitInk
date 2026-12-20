@@ -1,13 +1,12 @@
 #pragma once
 
+#include <ReaderFontSizeStep.h>
 #include <SdCardFontRegistry.h>
 
 #include <cstdint>
 #include <iterator>
 #include <string>
 #include <string_view>
-
-#include "../ReaderFontSizeStep.h"
 
 struct FontFamilyPointSizeRange {
   uint8_t first = 0;

@@ -5,6 +5,7 @@ add_executable(PinchFontResizeTest
 target_include_directories(PinchFontResizeTest PRIVATE
   ${REPO_ROOT}
   ${REPO_ROOT}/src
+  ${REPO_ROOT}/lib/EpdFont
 )
 
 target_link_libraries(PinchFontResizeTest PRIVATE
