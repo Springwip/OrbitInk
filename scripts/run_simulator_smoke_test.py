@@ -382,10 +382,10 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.filename_font_captures).resolve())
         if args.detailed_trace:
             env["ORBITINK_SIMULATOR_SMOKE_DETAILED_TRACE"] = "1"
-        if args.time_zone:
-            env["ORBITINK_SIMULATOR_SMOKE_TIME_ZONE"] = "1"
         if args.pagination_fingerprint:
             env["ORBITINK_SIMULATOR_SMOKE_PAGINATION_FINGERPRINT"] = str(Path(args.pagination_fingerprint).resolve())
+        if args.time_zone:
+            env["ORBITINK_SIMULATOR_SMOKE_TIME_ZONE"] = "1"
             # The zone guess depends on the date: boot on 15 December 2026, 09:00 UTC (winter).
             env["ORBITINK_SIM_FROZEN_UTC"] = "1797325200"
             # Settings saved by beta.2: a fixed UTC+1 offset and no time zone yet.
@@ -710,7 +710,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--series-search", action="store_true", help="Check that a Library search (all books and Recently opened) finds books by their series name")
     parser.add_argument("--list-focus", action="store_true", help="Check the option picker, OPDS servers and Settings Backups lists opened by touch: no focus ring, first button only shows it, a suppressed Confirm picks nothing")
     parser.add_argument("--wifi-list-focus", action="store_true", help="Check the Wi-Fi networks list opened by touch: no focus ring, saved/secured status in words, first button only shows the ring, a touch hides it")
-    parser.add_argument("--pagination-fingerprint", help="Write a layout and pixel hash of every page of --book (built-in families, 2 sizes, 2 orientations) to this TSV; compare two with scripts/compare_pagination.py")
+    parser.add_argument("--pagination-fingerprint", help="Write a layout and pixel hash of every page of --book (built-in families, 2 sizes, 2 orientations) to this TSV; compare two with scripts/pagination_fingerprint.py compare")
     parser.add_argument("--time-zone", action="store_true", help="Check time zones: beta.2 offset migrated to Central Europe, summer-time changes, read-only offset row, past instants")
     parser.add_argument("--detailed-trace", action="store_true", help="Check the Diagnostics detailed trace: input, screen and frame lines, no private text, file rotation, automatic switch-off")
     parser.add_argument("--time-picker", action="store_true", help="Check the frontlight time picker under OrbitInk: 24-hour and 12-hour keypad entry, AM/PM field, OK result")

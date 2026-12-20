@@ -7187,7 +7187,7 @@ class SimulatorSmokeTest {
   // Pagination fingerprint (beta.5 O-09): for every page of the --book EPUB, with each
   // built-in reader family at two sizes and in two orientations, one line with a hash of the
   // laid-out page (Page::serialize: elements, positions, text, styles) and a hash of the
-  // rendered framebuffer. Nothing is judged here: scripts/compare_pagination.py compares the
+  // rendered framebuffer. Nothing is judged here: scripts/pagination_fingerprint.py compares the
   // files of two commits, so a change of layout or of pixels is found before it ships.
   class HashPrint final : public Print {
    public:
