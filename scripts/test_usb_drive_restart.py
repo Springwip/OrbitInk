@@ -46,7 +46,6 @@ int tr(int value) { return value; }
 template <typename... Args> void logStub(Args...) {}
 #define LOG_DBG(...) logStub(__VA_ARGS__)
 #define LOG_INF(...) logStub(__VA_ARGS__)
-const char* silentRestartRouteName(uint32_t) { return "home"; }
 struct RenderLock { static bool heldByCurrentTask() { return false; } };
 namespace DiagnosticsLog { void flush() { events.push_back(Flush); } }
 bool heldEventsWritten = true;

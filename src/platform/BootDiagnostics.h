@@ -52,6 +52,4 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 const char* resetReasonName(esp_reset_reason_t reason);
 const char* wakeupCauseName(esp_sleep_wakeup_cause_t cause);
 const char* wakeupRouteName(HalGPIO::WakeupReason reason);
-// The wake route a silent restart reports in the diagnostics journal and power.csv.
-const char* silentRestartRouteName(uint32_t target);
 void logMemoryStats(const char* phase);

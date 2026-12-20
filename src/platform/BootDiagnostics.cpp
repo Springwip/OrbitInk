@@ -3,8 +3,6 @@
 #include <Arduino.h>
 #include <Logging.h>
 
-#include "SilentRestart.h"
-
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
     case ESP_RST_POWERON:
@@ -87,39 +85,6 @@ const char* wakeupRouteName(const HalGPIO::WakeupReason reason) {
     case HalGPIO::WakeupReason::Other:
     default:
       return "Other";
-  }
-}
-
-// The wake route a silent restart reports in the diagnostics journal and power.csv:
-// these restarts are the firmware's own (memory reclaim, network boots), not wakes.
-const char* silentRestartRouteName(const uint32_t target) {
-  switch (target) {
-    case 0:
-      return "RestartHome";
-    case 1:
-      return "RestartReader";
-    case static_cast<uint32_t>(NetworkBootTarget::OTA):
-      return "RestartOTA";
-    case static_cast<uint32_t>(NetworkBootTarget::OPDS):
-      return "RestartOPDS";
-    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC):
-    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH):
-      return "RestartKOReader";
-    case static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER):
-      return "RestartTransfer";
-    case static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS):
-    case static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS):
-    case static_cast<uint32_t>(NetworkBootTarget::PLUGINS):
-      return "RestartDownloads";
-    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC):
-      return "RestartSync";
-    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD):
-    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG):
-      return "RestartCatalog";
-    case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH):
-      return "RestartHomeRefresh";
-    default:
-      return "Restart";
   }
 }
 

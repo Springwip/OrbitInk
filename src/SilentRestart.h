@@ -155,6 +155,8 @@ void restoreSilentRebootTokenAfterSimulatorRestart();
 // once at boot and returns the count so far; countSilentRestart() adds one restart.
 uint32_t startSilentRestartCount(bool coldBoot);
 void countSilentRestart();
+// The wake route a silent restart reports in the diagnostics journal and power.csv.
+const char* silentRestartRouteName(uint32_t target);
 
 void clearSilentRestartReaderPageBuild();
 void armSilentRestartReaderPageBuild(const std::string& bookPath, uint16_t spineIndex, uint16_t targetPage,
