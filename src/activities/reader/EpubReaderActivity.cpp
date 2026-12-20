@@ -7304,6 +7304,9 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     // another file open while a still-building EPUB section keeps files open.
     section->releaseBuildFile();
   }
+  // The debouncer observed the chapter's own count; it must be told that this one was saved,
+  // or a padded total (below) leaves the save pending and every later page rewrites it.
+  const uint32_t observedPageCount = static_cast<uint32_t>(pageCount);
   // An estimated total of the last chapter is saved one page past the current page, so that
   // sync never reads it as the end of the book (progress_record::pageCountToSave).
   pageCount = progress_record::pageCountToSave(
@@ -7318,7 +7321,7 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     // in sync with the position file written above.
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
     const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
-    progressSaveDebouncer.markPersisted(positionKey, static_cast<uint32_t>(pageCount));
+    progressSaveDebouncer.markPersisted(positionKey, observedPageCount);
     if (!progressSaveDebouncer.hasPending()) {
       idleProgressSaveDue.store(false, std::memory_order_relaxed);
       progressSaveDeferredRenders = 0;
