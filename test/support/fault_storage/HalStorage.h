@@ -19,6 +19,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <map>
 #include <memory>
 #include <set>
@@ -57,6 +58,13 @@ inline Card& card() {
 
 class HalFile {
  public:
+  // Directory walks are not simulated; the type lets directory-walking headers compile.
+  struct DirectoryPosition {
+    size_t offset = 0;
+  };
+  DirectoryPosition directoryPosition() const { return {cursor_}; }
+  bool seekDirectoryPosition(const DirectoryPosition& position) { return seek(position.offset); }
+
   HalFile() = default;
   HalFile(std::string path, std::shared_ptr<fault_storage::Data> data, const bool writable)
       : path_(std::move(path)), data_(std::move(data)), writable_(writable) {}
@@ -105,6 +113,11 @@ class HalFile {
     cursor_ = position;
     return true;
   }
+  bool seekSet(const size_t position) { return seek(position); }
+  bool seekCur(const int64_t offset) {
+    const int64_t target = static_cast<int64_t>(cursor_) + offset;
+    return target >= 0 && seek(static_cast<size_t>(target));
+  }
   size_t position() const { return cursor_; }
   size_t size() const { return data_ ? data_->bytes.size() : 0; }
   size_t fileSize() const { return size(); }
@@ -130,6 +143,14 @@ class HalFile {
 };
 
 using FsFile = HalFile;
+
+#ifndef O_RDONLY
+#define O_RDONLY 0x00
+#define O_WRONLY 0x01
+#define O_RDWR 0x02
+#define O_CREAT 0x40
+#define O_TRUNC 0x200
+#endif
 
 class HalStorage {
  public:
@@ -208,6 +229,39 @@ class HalStorage {
     file.close();
     if (!read) out.clear();
     return read;
+  }
+
+  // SdFat-style open: O_CREAT makes a missing file, O_TRUNC empties it, otherwise the bytes
+  // stay and a write overwrites them in place. An empty HalFile when refused.
+  HalFile open(const char* path, const int flags = O_RDONLY) {
+    auto& c = fault_storage::card();
+    ++c.opens;
+    const bool writable = (flags & (O_WRONLY | O_RDWR)) != 0;
+    if (writable) c.writeOpens.push_back(path);
+    if ((writable ? c.failOpenWrite : c.failOpenRead).count(path)) return {};
+    auto found = c.files.find(path);
+    if (found == c.files.end()) {
+      if (!(flags & O_CREAT) || !c.step()) return {};
+      found = c.files.emplace(path, std::make_shared<fault_storage::Data>()).first;
+    } else if (flags & O_TRUNC) {
+      if (!c.step()) return {};
+      found->second->bytes.clear();
+    }
+    return HalFile(path, found->second, writable);
+  }
+
+  // Names of the files directly in a folder, in name order.
+  std::vector<std::string> listFiles(const char* directory, const size_t limit = SIZE_MAX) const {
+    std::vector<std::string> names;
+    const std::string prefix = std::string(directory) + "/";
+    for (const auto& entry : fault_storage::card().files) {
+      const std::string& path = entry.first;
+      if (names.size() < limit && path.compare(0, prefix.size(), prefix) == 0 &&
+          path.find('/', prefix.size()) == std::string::npos) {
+        names.push_back(path.substr(prefix.size()));
+      }
+    }
+    return names;
   }
 
   // Test helpers.
