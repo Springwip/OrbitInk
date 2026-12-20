@@ -297,11 +297,16 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
                                     version >= PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION,
                                     version <= PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION);
   }
-  if (ok && version >= PRE_POINT_SIZE_READER_SETTINGS_FILE_VERSION) {
-    ok = readExact(file, data.dictionarySdFontFamilyName, sizeof(data.dictionarySdFontFamilyName));
+  // Read into locals: a truncated or damaged file must leave the global dictionary font
+  // in data, not a name or size read halfway (they are only taken once the whole file read).
+  char dictionaryFontName[sizeof(data.dictionarySdFontFamilyName)] = "";
+  uint8_t dictionaryFontPointSize = data.dictionaryFontPointSize;
+  const bool hasDictionaryFontName = version >= PRE_POINT_SIZE_READER_SETTINGS_FILE_VERSION;
+  if (ok && hasDictionaryFontName) {
+    ok = readExact(file, dictionaryFontName, sizeof(dictionaryFontName));
   }
   if (ok && version >= PRE_SPLIT_SCREEN_MARGIN_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, data.dictionaryFontPointSize);
+    ok = readU8(file, dictionaryFontPointSize);
   }
   uint32_t overrideMask = 0;
   if (ok && version >= PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION) {
@@ -348,6 +353,9 @@ BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings& sett
     LOG_ERR("ERS", "Reader settings file is truncated, using defaults");
     return data;
   }
+  if (hasDictionaryFontName)
+    std::memcpy(data.dictionarySdFontFamilyName, dictionaryFontName, sizeof(dictionaryFontName));
+  data.dictionaryFontPointSize = dictionaryFontPointSize;
 
   if ((flags & READER_SETTINGS_FLAG_AUTO_PAGE_TURN) && seconds != 0) {
     data.hasAutoPageTurnInterval = true;

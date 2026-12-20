@@ -18,55 +18,55 @@ v4 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/G
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v5: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/11 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=25 mh=25 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=
-v5 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/11 hold=3
+v5 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v6: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/11 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=25 mh=25 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v6 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/11 hold=3
+v6 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v7: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=25 mh=25 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v7 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/11 hold=3
+v7 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v8: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v8 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/11 hold=3
+v8 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v9: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v9 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/11 hold=3
+v9 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v10: loaded auto=1/120 custom=1 mask=000bffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=1 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v10 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v10 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v11: loaded auto=1/120 custom=1 mask=000fffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=5 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v11 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v11 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v12: loaded auto=1/120 custom=1 mask=001fffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=1 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v12 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v12 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v13: loaded auto=1/120 custom=1 mask=003fffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=2 hy=1 aa=0 2t=0 dk=0 rl=0 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v13 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v13 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v14: loaded auto=1/120 custom=1 mask=007fffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=2 hy=1 aa=0 2t=0 dk=1 rl=0 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v14 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v14 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v15: loaded auto=1/120 custom=1 mask=00ffffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=2 hy=1 aa=0 2t=1 dk=1 rl=0 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v15 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v15 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v16: loaded auto=1/120 custom=1 mask=01ffffff safe=1 render=1/1 dict=1/DictFont/18 hold=3
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=2 hy=1 aa=0 2t=1 dk=1 rl=2 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v16 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v16 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v17: loaded auto=1/120 custom=1 mask=01ffffff safe=1 render=1/1 dict=1/DictFont/18 hold=1
   snap ff=1 pt=5 lh=150 ws=7 cs=9 or=2 mv=20 mh=30 pn=1 al=3 es=0 pf=2 hy=1 aa=0 2t=1 dk=1 rl=2 im=2 gr=0 xs=0 fi=1 fo=1 gu=1 rm=0 ix=0 sd=Literata
-v17 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v17 truncated: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v10 font size + sd font bit 18: loaded auto=0/0 custom=1 mask=00080002 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=5 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=Literata
@@ -74,13 +74,13 @@ v17 word + character spacing + ruled lines: loaded auto=0/0 custom=1 mask=011000
   snap ff=0 pt=14 lh=100 ws=7 cs=9 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=2 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 v17 no flags: loaded auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=1
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
-v12 mask bit beyond its version: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v12 mask bit beyond its version: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 unknown version 18: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 empty file: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
-v14 text darkness out of range: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/DictFont/18 hold=3
+v14 text darkness out of range: invalid auto=0/0 custom=0 mask=00000000 safe=0 render=0/0 dict=0/GlobalDict/11 hold=3
   snap ff=0 pt=14 lh=100 ws=0 cs=5 or=0 mv=5 mh=5 pn=0 al=0 es=1 pf=1 hy=0 aa=1 2t=0 dk=0 rl=0 im=0 gr=1 xs=1 fi=0 fo=0 gu=0 rm=0 ix=1 sd=
 save without word hold (163 bytes): 10 0f 05 00 00 00 0e 64 00 00 05 05 00 00 01 00 01 00 01 00 00 00 00 01 53 65 72 69 66 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 44 69 63 74 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 00 0d 09 00 08 01 01 0a 00 00 01 00
 reload without word hold: loaded auto=1/5 custom=1 mask=01080009 safe=0 render=1/0 dict=1/Dict/13 hold=3
