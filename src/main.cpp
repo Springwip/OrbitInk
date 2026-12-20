@@ -475,23 +475,8 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   filenameFontSystem.ensureLoaded(renderer);
 }
 
-void setup() {
-#ifdef SIMULATOR
-  restoreSilentRebootTokenAfterSimulatorRestart();
-#endif
-  BoardConfig::holdPowerRails();
-
-  const esp_reset_reason_t rawResetReason = esp_reset_reason();
-  startDiagnosticsCounters(rawResetReason);
-  if (rawResetReason != ESP_RST_DEEPSLEEP && !(rawResetReason == ESP_RST_SW && silentRebootTokenArmed())) {
-    ProgressBookIterator::resetLegacyLookups();
-  }
-  const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
-  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
-                                    (rawResetReason == ESP_RST_SW && silentRebootTokenArmed()))) {
-    library::restoreLibraryIndexAfterSleep();
-  }
-
+// Serial logging, with the USB CDC queues that Web Serial transfers rely on.
+static void beginSerialLog() {
 #ifdef ENABLE_SERIAL_LOG
 #ifdef CROSSPOINT_WAIT_FOR_USB_SERIAL
   // Development builds preserve reliable early CDC logs; release builds let
@@ -510,6 +495,392 @@ void setup() {
   logSerial.setTxTimeoutMs(1);  // This is a load-bearing 1. Do not modify.
 #endif
 #endif
+}
+
+// Adopts the RTC chip's time when it can be trusted, then starts trusted time.
+static void adoptBootClock([[maybe_unused]] const esp_reset_reason_t rawResetReason) {
+#ifndef SIMULATOR
+  halClock.setNtpHooks(&WallClock::now, &WallClock::markNtpSynced);
+  // Convert the RTC's UTC calendar without depending on the display timezone.
+  uint16_t rtcYear;
+  uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;
+  if (halClock.getReadingDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
+    const int64_t rtcEpoch = HalClock::utcEpoch(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond);
+    // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
+    // 0.1.0-alpha.1): this line says which clock ran ahead across the sleep or restart that
+    // preceded this boot. A present chip wins over a system clock that drifted ahead of it.
+    const int64_t systemEpoch = static_cast<int64_t>(time(nullptr));
+    // Without an RTC chip, getReadingDateTime() returns the system clock itself: "chip absent"
+    // then means the time after a deep sleep came from the ESP32's RC-clocked RTC timer.
+    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s, chip %s), reset %s",
+            (long long)systemEpoch, (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch),
+            halClock.isAvailable() ? "present" : "absent", resetReasonName(rawResetReason));
+    trustedtime::adopt(rtcEpoch, halClock.isAvailable());
+  } else {
+    // The chip did not answer, or it answered with its low-voltage flag set (PCF8563 VL: its
+    // time was lost, n° 25), or no chip and no set clock: its time is not adopted, and the
+    // time after a deep sleep comes from the ESP32's own RTC timer, whose RC oscillator can
+    // drift by percents. The next NTP sync writes the chip, which clears the flag.
+    LOG_ERR("CLK", "Boot clocks: system %lld, RTC chip unreadable or its time lost (chip %s), reset %s",
+            static_cast<long long>(time(nullptr)), halClock.isAvailable() ? "present" : "absent",
+            resetReasonName(rawResetReason));
+  }
+#endif
+  trustedtime::init();
+}
+
+// Whether this wake goes on booting: a wake on USB power goes back to sleep, except on
+// the A4.
+static bool continueAfterWakeRoute(const HalGPIO::WakeupReason wakeupReason) {
+  switch (wakeupReason) {
+    case HalGPIO::WakeupReason::PowerButton:
+      break;
+    case HalGPIO::WakeupReason::AfterUSBPower:
+#if FREEINK_DEVICE_EEGO_A4
+      // Native-USB resets after flashing can report POWERON. Keep A4 awake
+      // so a flash or USB Drive exit cannot immediately send it back to sleep.
+      LOG_INF("BOOT", "AfterUSBPower route: continuing EEGO A4 boot");
+      break;
+#endif
+      LOG_INF("BOOT", "AfterUSBPower route: returning to sleep");
+      powerManager.startDeepSleep(gpio);
+      return false;
+    case HalGPIO::WakeupReason::AfterFlash:
+      // After flashing, just proceed to boot
+      LOG_INF("BOOT", "AfterFlash route: continuing boot");
+      break;
+    case HalGPIO::WakeupReason::Other:
+    default:
+      LOG_INF("BOOT", "Other wake route: continuing boot");
+      break;
+  }
+  return true;
+}
+
+// The SD card, the data folder migration, interrupted transfers and server trust. False
+// when the boot ends on an error screen.
+static bool initStorage(const bool recoveryFirmwareMode, const bool isSilentReboot, const bool useReaderRenderStack) {
+  // SD Card Initialization
+  // We need 6 open files concurrently when parsing a new chapter
+  if (!Storage.begin()) {
+    auto description = StrId::STR_SD_START_FAILED;
+#ifndef SIMULATOR
+    switch (Storage.startupError()) {
+      case HalStorage::StartupError::CardNotDetected:
+      case HalStorage::StartupError::CardCommunicationFailure:
+        description = StrId::STR_SD_NO_RESPONSE;
+        break;
+      case HalStorage::StartupError::VolumeMountFailed:
+        description = StrId::STR_SD_MOUNT_FAILED;
+        break;
+      default:
+        break;
+    }
+#endif
+    LOG_ERR("MAIN", "SD card initialization failed: %s", I18n::getInstance().get(description));
+    setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
+    activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
+    return false;
+  }
+  // Before anything reads or writes the data folder (MIG-2): the folders of an older
+  // layout become /.orbitink here, or a cut migration is finished. The rescue mode (Up +
+  // Power) skips it (BOOT-1): it must stay reachable on a card the migration cannot handle,
+  // and an older firmware it installs gets the old layout back through switchBootImage.
+  if (recoveryFirmwareMode) {
+    LOG_INF("MIGR", "Rescue mode: data folder migration skipped");
+  } else if (data_folders::migrateAtBoot().outcome == storage_migration::Outcome::Failed) {
+    setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
+    activityManager.goToFullScreenMessage(StrId::STR_DATA_FOLDER_ERROR, StrId::STR_DATA_FOLDER_ERROR_HINT);
+    return false;
+  }
+  if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
+  // Server certificate checks: bundle roots, roots learned before this sleep, SD card roots.
+  server_trust::begin();
+  logBootHeap("storage ready");
+  return true;
+}
+
+// Settings and session state, with what depends on them first.
+static void loadSettingsAndState() {
+  if (!PluginBundle::recoverPending()) LOG_ERR("PLUG", "Plugin install recovery pending");
+  // I2C light capabilities must be known before settings validate saved gestures.
+  // Apply brightness and wake policy only after the saved settings are loaded.
+  Frontlight.initializeHardware();
+  SETTINGS.loadFromFile();
+  LocalTime::refresh();  // a summer-time change during sleep shows at once
+  Diagnostics::applySettings();
+#if FREEINK_DEVICE_EEGO_A4
+  // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
+  SETTINGS.disableReaderTouchscreen = 0;
+#endif
+  pluginevents::refreshSubscriptions();
+  Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
+  // Restore an approximate wall clock on cold boot (RTC-less devices) and track the
+  // power era used to correct queued reading-stats timestamps at sync time.
+  WallClock::initAtBoot();
+  APP_STATE.loadFromFile();
+#ifdef SIMULATOR
+  prepareSimulatorSmokeState();
+#endif
+  mirrorWakeShortPressToNvs();
+}
+
+// Language, hyphenation, theme, and the stores a network boot reads before Wi-Fi.
+static void loadBootStores(const bool isNetworkResume, const uint32_t snapshotTarget) {
+  I18N.begin(SETTINGS.languageCode);
+  HyphenationPackStore::begin();
+  // Normal boot store deferral adapted from Sichroteph/YACP commit
+  // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT). Accessors load these
+  // stores when Home, reader bookkeeping, or sync actually need them.
+  // KOReader Sync never targets the server BookOrbit Sync already sends positions to.
+  KOREADER_STORE.setReservedServer([] { return BOOKORBIT_STORE.getBaseUrl(); });
+  if (!isNetworkResume) {
+    Dictionary::isValidDictionary();
+  } else {
+    // Network sessions load the stores they read before Wi-Fi claims the heap.
+    if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
+      KOREADER_STORE.loadFromFile();
+    }
+    if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH) ||
+        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
+      BOOKORBIT_STORE.loadFromFile();
+    }
+  }
+  UITheme::getInstance().reload();
+  ButtonNavigator::setMappedInputManager(mappedInputManager);
+  logBootHeap("boot state ready");
+}
+
+// Whether the light comes back on with this boot.
+static bool frontlightOnAtBoot(const bool isSilentReboot, const bool isValidSilentTarget,
+                               const bool hasRestartFrontlight, const bool restartFrontlightOn) {
+  // Silent restarts are invisible recovery steps, so they always retain the
+  // current light state rather than applying wake or schedule policy.
+  const bool wasLightOnBeforeSleep =
+      isSilentReboot && isValidSilentTarget && hasRestartFrontlight ? restartFrontlightOn : SETTINGS.frontlightOn != 0;
+  const bool preserveLightAcrossRestart = FrontlightSchedule::shouldPreserveLightAcrossRestart(isSilentReboot);
+  bool restoreLightOn = FrontlightSchedule::shouldRestoreLightOnStart(
+      preserveLightAcrossRestart, SETTINGS.frontlightRestoreOnWake != 0, wasLightOnBeforeSleep);
+  if (FrontlightSchedule::shouldApplyOnWakeSchedule(preserveLightAcrossRestart, SETTINGS.frontlightRestoreOnWake != 0,
+                                                    wasLightOnBeforeSleep) &&
+      FrontlightSchedule::hasCompleteWindow(SETTINGS.frontlightScheduleEnabled != 0, SETTINGS.frontlightScheduleStart,
+                                            SETTINGS.frontlightScheduleEnd)) {
+    uint8_t utcHour = 0;
+    uint8_t utcMinute = 0;
+    if (halClock.getTime(utcHour, utcMinute)) {
+      const uint16_t localTimeOfDay = FrontlightSchedule::localTimeOfDay(utcHour, utcMinute, SETTINGS.clockUtcOffsetQ);
+      restoreLightOn = FrontlightSchedule::containsTimeOfDay(SETTINGS.frontlightScheduleStart,
+                                                             SETTINGS.frontlightScheduleEnd, localTimeOfDay);
+    } else {
+      restoreLightOn = false;
+    }
+  }
+  // The sleep sync runs while the device looks asleep; the light went out with it.
+  if (sleepSyncBoot) restoreLightOn = false;
+  return restoreLightOn;
+}
+
+// Whether a power-button wake resumes without the boot splash.
+static bool wakeSkipsSplash(const bool isSleepWake) {
+  // A boot-screen folder or an explicitly selected BMP opts a reader into
+  // seeing its boot image after a power-button wake as well as a cold boot.
+  // Without either, retain the fast splashless resume path.
+  bool hasBootScreenDirectory = false;
+  bool hasPinnedBootScreen = false;
+  if (SETTINGS.customBootscreenEnabled && isSleepWake && !APP_STATE.showBootScreen) {
+    std::string bootScreenDirectory;
+    hasBootScreenDirectory = ImageFolderIndex::resolveBootScreenDirectory(bootScreenDirectory);
+    hasPinnedBootScreen = !APP_STATE.favoriteBootImagePath.empty() &&
+                          FsHelpers::hasBmpExtension(APP_STATE.favoriteBootImagePath) &&
+                          Storage.exists(APP_STATE.favoriteBootImagePath.c_str());
+  }
+  const bool skipSplashOnWake =
+      isSleepWake && !APP_STATE.showBootScreen && !hasBootScreenDirectory && !hasPinnedBootScreen;
+  return skipSplashOnWake;
+}
+
+// Opens the screen a minimal network boot was started for. False when it could not start.
+static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_t snapshotPayload) {
+  bool launched = false;
+  switch (static_cast<NetworkBootTarget>(snapshotTarget)) {
+    case NetworkBootTarget::OTA: {
+      auto otaActivity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInputManager);
+      if (otaActivity) {
+        activityManager.replaceActivity(std::move(otaActivity));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: OTA activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap());
+      }
+      break;
+    }
+    case NetworkBootTarget::OPDS:
+      launched = activityManager.goToOpdsServer(snapshotPayload, true);
+      break;
+    case NetworkBootTarget::PLUGINS:
+      launched = activityManager.goToPlugins(true);
+      break;
+    case NetworkBootTarget::KOREADER_SYNC:
+      launched = startGlobalSyncProgress(true, decodeKOReaderSyncOrientation(snapshotPayload));
+      break;
+    case NetworkBootTarget::BOOKORBIT_SYNC:
+      launched = startGlobalBookOrbitSync(true, snapshotPayload);
+      break;
+    case NetworkBootTarget::BOOKORBIT_SLEEP_SYNC:
+      launched = startBookOrbitSleepSync(snapshotPayload);
+      break;
+    case NetworkBootTarget::BOOKORBIT_DOWNLOAD:
+      launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true, /*resumeDownload=*/true);
+      break;
+    case NetworkBootTarget::BOOKORBIT_CATALOG:
+      launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true);
+      break;
+    case NetworkBootTarget::BOOKORBIT_HOME_REFRESH: {
+      if ((snapshotPayload & BOOKORBIT_HOME_REFRESH_PAYLOAD_LIBRARY_CURRENT) != 0) {
+        library::restoreLibraryIndexAfterSleep();
+      }
+      auto refresh = makeUniqueNoThrow<BookOrbitHomeRefreshActivity>(renderer, mappedInputManager);
+      if (refresh) {
+        activityManager.replaceActivity(std::move(refresh));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: BookOrbit Home refresh after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap());
+      }
+      break;
+    }
+    case NetworkBootTarget::KOREADER_AUTH: {
+      const auto mode =
+          snapshotPayload == 1 ? KOReaderAuthActivity::Mode::SIGN_UP : KOReaderAuthActivity::Mode::AUTHENTICATE;
+      auto authActivity = makeUniqueNoThrow<KOReaderAuthActivity>(renderer, mappedInputManager, mode);
+      if (authActivity) {
+        activityManager.replaceActivity(std::move(authActivity));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: KOReader auth activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap());
+      }
+      break;
+    }
+    case NetworkBootTarget::FILE_TRANSFER:
+      launched = activityManager.resumeFileTransferFromNetworkBoot(snapshotPayload);
+      break;
+    case NetworkBootTarget::DOWNLOAD_ASSETS: {
+      if (!AssetDownloadActivity::validBootPayload(snapshotPayload)) break;
+      auto assets = makeUniqueNoThrow<AssetDownloadActivity>(renderer, mappedInputManager, snapshotPayload);
+      if (assets) {
+        activityManager.replaceActivity(std::move(assets));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: asset downloads after minimal boot");
+      }
+      break;
+    }
+    case NetworkBootTarget::MANAGE_FONTS: {
+      auto fontsActivity = makeUniqueNoThrow<FontDownloadActivity>(renderer, mappedInputManager);
+      if (fontsActivity) {
+        activityManager.replaceActivity(std::move(fontsActivity));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: Manage Fonts activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap());
+      }
+      break;
+    }
+  }
+  return launched;
+}
+
+// Picks the first screen: rescue, crash report, network target, silent-restart landing,
+// Home, or the book that was open.
+static void routeFirstScreen(const bool recoveryFirmwareMode, const bool rebootedFromPanic, const BootResume resume,
+                             const uint32_t snapshotTarget, const uint32_t snapshotPayload,
+                             const bool cleanImageBaseOnEntry, const bool allowFastInitialReaderRefresh,
+                             const bool quickResumeFrameVisible) {
+  if (recoveryFirmwareMode) {
+    // Skip normal home/reader routing: jump straight into the SD firmware picker.
+    activityManager.replaceActivity(
+        std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
+  } else if (rebootedFromPanic) {
+    // If we rebooted from a panic, go to crash report screen to show the panic info
+    activityManager.goToCrashReport();
+  } else if (resume == BootResume::Network) {
+    const bool launched = launchNetworkBootTarget(snapshotTarget, snapshotPayload);
+    if (!launched && sleepSyncBoot) {
+      // Nothing could be synced after all: complete the sleep it was postponing.
+      LOG_ERR("MAIN", "BookOrbit sleep sync could not start; sleeping");
+      completeSleepAfterSleepSync();
+    } else if (!launched) {
+      LOG_ERR("MAIN", "Minimal network boot target failed; returning home");
+      silentRestart();
+    }
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Library)) {
+    activityManager.goToLibraryTab();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
+    activityManager.goToSettings();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             snapshotPayload == static_cast<uint32_t>(SilentLanding::BookOrbit)) {
+    activityManager.goToBookOrbitHub();
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
+             APP_STATE.pendingOverlayResume.returnsToBookList()) {
+    if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
+      activityManager.goToLibrary();
+    } else {
+      activityManager.goToFileBrowser(APP_STATE.pendingOverlayResume.fileBrowserPath);
+    }
+  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_READER &&
+             !APP_STATE.openEpubPath.empty()) {
+    activityManager.goToReader(APP_STATE.openEpubPath, false, false, cleanImageBaseOnEntry);
+  } else if (resume == BootResume::Silent) {
+    // target == home (or reader with no open book): land on home — don't fall
+    // through to the sleep-wake "resume reader" logic, which fires on stale
+    // openEpubPath + lastSleepFromReader from a prior session.
+    // HALF refresh: the same single-pass clean transition used by network screens.
+    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
+  } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
+             mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
+    // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity
+    // crashed (indicated by readerActivityLoadCount > 0)
+    // After the boot logo, Home's first paint is a clean refresh: a fast one left the logo's
+    // grays printed through the dark reading card (beta.3 A4 report D3).
+    activityManager.goHome(HomeMenuItem::NONE,
+                           resume == BootResume::Splash ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
+  } else {
+    // Clear app state to avoid getting into a boot loop if the epub doesn't load
+    const auto path = APP_STATE.openEpubPath;
+    APP_STATE.openEpubPath = "";
+    APP_STATE.readerActivityLoadCount++;
+    APP_STATE.saveToFile();
+    activityManager.goToReader(path, false, allowFastInitialReaderRefresh, false, quickResumeFrameVisible);
+  }
+}
+
+void setup() {
+#ifdef SIMULATOR
+  restoreSilentRebootTokenAfterSimulatorRestart();
+#endif
+  BoardConfig::holdPowerRails();
+
+  const esp_reset_reason_t rawResetReason = esp_reset_reason();
+  startDiagnosticsCounters(rawResetReason);
+  if (rawResetReason != ESP_RST_DEEPSLEEP && !(rawResetReason == ESP_RST_SW && silentRebootTokenArmed())) {
+    ProgressBookIterator::resetLegacyLookups();
+  }
+  const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
+  if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
+                                    (rawResetReason == ESP_RST_SW && silentRebootTokenArmed()))) {
+    library::restoreLibraryIndexAfterSleep();
+  }
+
+  beginSerialLog();
 
   HalSystem::begin();
   // checkPanic() clears the watchdog capture marker after a successful SD
@@ -578,34 +949,7 @@ void setup() {
 
   halTiltSensor.begin();
   halClock.begin();
-#ifndef SIMULATOR
-  halClock.setNtpHooks(&WallClock::now, &WallClock::markNtpSynced);
-  // Convert the RTC's UTC calendar without depending on the display timezone.
-  uint16_t rtcYear;
-  uint8_t rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond;
-  if (halClock.getReadingDateTime(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond)) {
-    const int64_t rtcEpoch = HalClock::utcEpoch(rtcYear, rtcMonth, rtcDay, rtcHour, rtcMinute, rtcSecond);
-    // Field check for the clock running minutes ahead between two NTP syncs (EEGO A4,
-    // 0.1.0-alpha.1): this line says which clock ran ahead across the sleep or restart that
-    // preceded this boot. A present chip wins over a system clock that drifted ahead of it.
-    const int64_t systemEpoch = static_cast<int64_t>(time(nullptr));
-    // Without an RTC chip, getReadingDateTime() returns the system clock itself: "chip absent"
-    // then means the time after a deep sleep came from the ESP32's RC-clocked RTC timer.
-    LOG_INF("CLK", "Boot clocks: system %lld, RTC chip %lld (system %+lld s, chip %s), reset %s",
-            (long long)systemEpoch, (long long)rtcEpoch, (long long)(systemEpoch - rtcEpoch),
-            halClock.isAvailable() ? "present" : "absent", resetReasonName(rawResetReason));
-    trustedtime::adopt(rtcEpoch, halClock.isAvailable());
-  } else {
-    // The chip did not answer, or it answered with its low-voltage flag set (PCF8563 VL: its
-    // time was lost, n° 25), or no chip and no set clock: its time is not adopted, and the
-    // time after a deep sleep comes from the ESP32's own RTC timer, whose RC oscillator can
-    // drift by percents. The next NTP sync writes the chip, which clears the flag.
-    LOG_ERR("CLK", "Boot clocks: system %lld, RTC chip unreadable or its time lost (chip %s), reset %s",
-            static_cast<long long>(time(nullptr)), halClock.isAvailable() ? "present" : "absent",
-            resetReasonName(rawResetReason));
-  }
-#endif
-  trustedtime::init();
+  adoptBootClock(rawResetReason);
 
 #ifdef SIMULATOR
   LOG_INF("MAIN", "Device: Simulator");
@@ -619,148 +963,23 @@ void setup() {
     mappedInputManager.suppressNextPowerRelease();
     mappedInputManager.suppressNextPowerConfirmRelease();
   }
-  switch (wakeupReason) {
-    case HalGPIO::WakeupReason::PowerButton:
-      break;
-    case HalGPIO::WakeupReason::AfterUSBPower:
-#if FREEINK_DEVICE_EEGO_A4
-      // Native-USB resets after flashing can report POWERON. Keep A4 awake
-      // so a flash or USB Drive exit cannot immediately send it back to sleep.
-      LOG_INF("BOOT", "AfterUSBPower route: continuing EEGO A4 boot");
-      break;
-#endif
-      LOG_INF("BOOT", "AfterUSBPower route: returning to sleep");
-      powerManager.startDeepSleep(gpio);
-      return;
-    case HalGPIO::WakeupReason::AfterFlash:
-      // After flashing, just proceed to boot
-      LOG_INF("BOOT", "AfterFlash route: continuing boot");
-      break;
-    case HalGPIO::WakeupReason::Other:
-    default:
-      LOG_INF("BOOT", "Other wake route: continuing boot");
-      break;
-  }
+  if (!continueAfterWakeRoute(wakeupReason)) return;
 
-  // SD Card Initialization
-  // We need 6 open files concurrently when parsing a new chapter
-  if (!Storage.begin()) {
-    auto description = StrId::STR_SD_START_FAILED;
-#ifndef SIMULATOR
-    switch (Storage.startupError()) {
-      case HalStorage::StartupError::CardNotDetected:
-      case HalStorage::StartupError::CardCommunicationFailure:
-        description = StrId::STR_SD_NO_RESPONSE;
-        break;
-      case HalStorage::StartupError::VolumeMountFailed:
-        description = StrId::STR_SD_MOUNT_FAILED;
-        break;
-      default:
-        break;
-    }
-#endif
-    LOG_ERR("MAIN", "SD card initialization failed: %s", I18n::getInstance().get(description));
-    setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
-    activityManager.goToFullScreenMessage(StrId::STR_SD_START_ERROR, description);
-    return;
-  }
-  // Before anything reads or writes the data folder (MIG-2): the folders of an older
-  // layout become /.orbitink here, or a cut migration is finished. The rescue mode (Up +
-  // Power) skips it (BOOT-1): it must stay reachable on a card the migration cannot handle,
-  // and an older firmware it installs gets the old layout back through switchBootImage.
-  if (recoveryFirmwareMode) {
-    LOG_INF("MIGR", "Rescue mode: data folder migration skipped");
-  } else if (data_folders::migrateAtBoot().outcome == storage_migration::Outcome::Failed) {
-    setupDisplayAndFonts(isSilentReboot, false, useReaderRenderStack);
-    activityManager.goToFullScreenMessage(StrId::STR_DATA_FOLDER_ERROR, StrId::STR_DATA_FOLDER_ERROR_HINT);
-    return;
-  }
-  if (!FilePublication::recoverAtBoot()) LOG_ERR("MAIN", "Interrupted SD transfer needs recovery");
-  // Server certificate checks: bundle roots, roots learned before this sleep, SD card roots.
-  server_trust::begin();
-  logBootHeap("storage ready");
+  if (!initStorage(recoveryFirmwareMode, isSilentReboot, useReaderRenderStack)) return;
   display.startBegin();
 
   HalSystem::checkPanic();
 
-  if (!PluginBundle::recoverPending()) LOG_ERR("PLUG", "Plugin install recovery pending");
-  // I2C light capabilities must be known before settings validate saved gestures.
-  // Apply brightness and wake policy only after the saved settings are loaded.
-  Frontlight.initializeHardware();
-  SETTINGS.loadFromFile();
-  LocalTime::refresh();  // a summer-time change during sleep shows at once
-  Diagnostics::applySettings();
-#if FREEINK_DEVICE_EEGO_A4
-  // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
-  SETTINGS.disableReaderTouchscreen = 0;
-#endif
-  pluginevents::refreshSubscriptions();
-  Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
-  // Restore an approximate wall clock on cold boot (RTC-less devices) and track the
-  // power era used to correct queued reading-stats timestamps at sync time.
-  WallClock::initAtBoot();
-  APP_STATE.loadFromFile();
-#ifdef SIMULATOR
-  prepareSimulatorSmokeState();
-#endif
-  mirrorWakeShortPressToNvs();
+  loadSettingsAndState();
   // Needs SETTINGS for the clock's UTC offset, so it cannot run any earlier.
   Diagnostics::recordStart(sleepSyncBoot                             ? "SleepSync"
                            : isSleepSyncWake                         ? "SleepSyncWake"
                            : (isSilentReboot && isValidSilentTarget) ? silentRestartRouteName(snapshotTarget)
                                                                      : wakeupRouteName(wakeupReason));
   const bool isSleepWake = wakeupReason == HalGPIO::WakeupReason::PowerButton;
-  I18N.begin(SETTINGS.languageCode);
-  HyphenationPackStore::begin();
-  // Normal boot store deferral adapted from Sichroteph/YACP commit
-  // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT). Accessors load these
-  // stores when Home, reader bookkeeping, or sync actually need them.
-  // KOReader Sync never targets the server BookOrbit Sync already sends positions to.
-  KOREADER_STORE.setReservedServer([] { return BOOKORBIT_STORE.getBaseUrl(); });
-  if (!isNetworkResume) {
-    Dictionary::isValidDictionary();
-  } else {
-    // Network sessions load the stores they read before Wi-Fi claims the heap.
-    if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
-      KOREADER_STORE.loadFromFile();
-    }
-    if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_CATALOG) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_HOME_REFRESH) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
-      BOOKORBIT_STORE.loadFromFile();
-    }
-  }
-  UITheme::getInstance().reload();
-  ButtonNavigator::setMappedInputManager(mappedInputManager);
-  logBootHeap("boot state ready");
-  // Silent restarts are invisible recovery steps, so they always retain the
-  // current light state rather than applying wake or schedule policy.
-  const bool wasLightOnBeforeSleep =
-      isSilentReboot && isValidSilentTarget && hasRestartFrontlight ? restartFrontlightOn : SETTINGS.frontlightOn != 0;
-  const bool preserveLightAcrossRestart = FrontlightSchedule::shouldPreserveLightAcrossRestart(isSilentReboot);
-  bool restoreLightOn = FrontlightSchedule::shouldRestoreLightOnStart(
-      preserveLightAcrossRestart, SETTINGS.frontlightRestoreOnWake != 0, wasLightOnBeforeSleep);
-  if (FrontlightSchedule::shouldApplyOnWakeSchedule(preserveLightAcrossRestart, SETTINGS.frontlightRestoreOnWake != 0,
-                                                    wasLightOnBeforeSleep) &&
-      FrontlightSchedule::hasCompleteWindow(SETTINGS.frontlightScheduleEnabled != 0, SETTINGS.frontlightScheduleStart,
-                                            SETTINGS.frontlightScheduleEnd)) {
-    uint8_t utcHour = 0;
-    uint8_t utcMinute = 0;
-    if (halClock.getTime(utcHour, utcMinute)) {
-      const uint16_t localTimeOfDay = FrontlightSchedule::localTimeOfDay(utcHour, utcMinute, SETTINGS.clockUtcOffsetQ);
-      restoreLightOn = FrontlightSchedule::containsTimeOfDay(SETTINGS.frontlightScheduleStart,
-                                                             SETTINGS.frontlightScheduleEnd, localTimeOfDay);
-    } else {
-      restoreLightOn = false;
-    }
-  }
-  // The sleep sync runs while the device looks asleep; the light went out with it.
-  if (sleepSyncBoot) restoreLightOn = false;
+  loadBootStores(isNetworkResume, snapshotTarget);
+  const bool restoreLightOn =
+      frontlightOnAtBoot(isSilentReboot, isValidSilentTarget, hasRestartFrontlight, restartFrontlightOn);
   LOG_DBG("LIGHT", "Frontlight boot state: %s (silent=%d)", restoreLightOn ? "on" : "off", isSilentReboot ? 1 : 0);
   Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
 
@@ -782,20 +1001,7 @@ void setup() {
     APP_STATE.quickLockRestoreFrontlight = false;
     APP_STATE.saveToFile();
   }
-  // A boot-screen folder or an explicitly selected BMP opts a reader into
-  // seeing its boot image after a power-button wake as well as a cold boot.
-  // Without either, retain the fast splashless resume path.
-  bool hasBootScreenDirectory = false;
-  bool hasPinnedBootScreen = false;
-  if (SETTINGS.customBootscreenEnabled && isSleepWake && !APP_STATE.showBootScreen) {
-    std::string bootScreenDirectory;
-    hasBootScreenDirectory = ImageFolderIndex::resolveBootScreenDirectory(bootScreenDirectory);
-    hasPinnedBootScreen = !APP_STATE.favoriteBootImagePath.empty() &&
-                          FsHelpers::hasBmpExtension(APP_STATE.favoriteBootImagePath) &&
-                          Storage.exists(APP_STATE.favoriteBootImagePath.c_str());
-  }
-  const bool skipSplashOnWake =
-      isSleepWake && !APP_STATE.showBootScreen && !hasBootScreenDirectory && !hasPinnedBootScreen;
+  const bool skipSplashOnWake = wakeSkipsSplash(isSleepWake);
   const BootResume resume = isNetworkResume    ? BootResume::Network
                             : isSilentReboot   ? BootResume::Silent
                             : skipSplashOnWake ? BootResume::SplashlessWake
@@ -841,150 +1047,8 @@ void setup() {
       break;
   }
 
-  if (recoveryFirmwareMode) {
-    // Skip normal home/reader routing: jump straight into the SD firmware picker.
-    activityManager.replaceActivity(
-        std::make_unique<SdFirmwareUpdateActivity>(renderer, mappedInputManager, /*recoveryMode=*/true));
-  } else if (rebootedFromPanic) {
-    // If we rebooted from a panic, go to crash report screen to show the panic info
-    activityManager.goToCrashReport();
-  } else if (resume == BootResume::Network) {
-    bool launched = false;
-    switch (static_cast<NetworkBootTarget>(snapshotTarget)) {
-      case NetworkBootTarget::OTA: {
-        auto otaActivity = makeUniqueNoThrow<OtaUpdateActivity>(renderer, mappedInputManager);
-        if (otaActivity) {
-          activityManager.replaceActivity(std::move(otaActivity));
-          launched = true;
-        } else {
-          LOG_ERR("MAIN", "OOM: OTA activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                  ESP.getMaxAllocHeap());
-        }
-        break;
-      }
-      case NetworkBootTarget::OPDS:
-        launched = activityManager.goToOpdsServer(snapshotPayload, true);
-        break;
-      case NetworkBootTarget::PLUGINS:
-        launched = activityManager.goToPlugins(true);
-        break;
-      case NetworkBootTarget::KOREADER_SYNC:
-        launched = startGlobalSyncProgress(true, decodeKOReaderSyncOrientation(snapshotPayload));
-        break;
-      case NetworkBootTarget::BOOKORBIT_SYNC:
-        launched = startGlobalBookOrbitSync(true, snapshotPayload);
-        break;
-      case NetworkBootTarget::BOOKORBIT_SLEEP_SYNC:
-        launched = startBookOrbitSleepSync(snapshotPayload);
-        break;
-      case NetworkBootTarget::BOOKORBIT_DOWNLOAD:
-        launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true, /*resumeDownload=*/true);
-        break;
-      case NetworkBootTarget::BOOKORBIT_CATALOG:
-        launched = activityManager.goToBookOrbitCatalog(/*networkBootReady=*/true);
-        break;
-      case NetworkBootTarget::BOOKORBIT_HOME_REFRESH: {
-        if ((snapshotPayload & BOOKORBIT_HOME_REFRESH_PAYLOAD_LIBRARY_CURRENT) != 0) {
-          library::restoreLibraryIndexAfterSleep();
-        }
-        auto refresh = makeUniqueNoThrow<BookOrbitHomeRefreshActivity>(renderer, mappedInputManager);
-        if (refresh) {
-          activityManager.replaceActivity(std::move(refresh));
-          launched = true;
-        } else {
-          LOG_ERR("MAIN", "OOM: BookOrbit Home refresh after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                  ESP.getMaxAllocHeap());
-        }
-        break;
-      }
-      case NetworkBootTarget::KOREADER_AUTH: {
-        const auto mode =
-            snapshotPayload == 1 ? KOReaderAuthActivity::Mode::SIGN_UP : KOReaderAuthActivity::Mode::AUTHENTICATE;
-        auto authActivity = makeUniqueNoThrow<KOReaderAuthActivity>(renderer, mappedInputManager, mode);
-        if (authActivity) {
-          activityManager.replaceActivity(std::move(authActivity));
-          launched = true;
-        } else {
-          LOG_ERR("MAIN", "OOM: KOReader auth activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                  ESP.getMaxAllocHeap());
-        }
-        break;
-      }
-      case NetworkBootTarget::FILE_TRANSFER:
-        launched = activityManager.resumeFileTransferFromNetworkBoot(snapshotPayload);
-        break;
-      case NetworkBootTarget::DOWNLOAD_ASSETS: {
-        if (!AssetDownloadActivity::validBootPayload(snapshotPayload)) break;
-        auto assets = makeUniqueNoThrow<AssetDownloadActivity>(renderer, mappedInputManager, snapshotPayload);
-        if (assets) {
-          activityManager.replaceActivity(std::move(assets));
-          launched = true;
-        } else {
-          LOG_ERR("MAIN", "OOM: asset downloads after minimal boot");
-        }
-        break;
-      }
-      case NetworkBootTarget::MANAGE_FONTS: {
-        auto fontsActivity = makeUniqueNoThrow<FontDownloadActivity>(renderer, mappedInputManager);
-        if (fontsActivity) {
-          activityManager.replaceActivity(std::move(fontsActivity));
-          launched = true;
-        } else {
-          LOG_ERR("MAIN", "OOM: Manage Fonts activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                  ESP.getMaxAllocHeap());
-        }
-        break;
-      }
-    }
-    if (!launched && sleepSyncBoot) {
-      // Nothing could be synced after all: complete the sleep it was postponing.
-      LOG_ERR("MAIN", "BookOrbit sleep sync could not start; sleeping");
-      completeSleepAfterSleepSync();
-    } else if (!launched) {
-      LOG_ERR("MAIN", "Minimal network boot target failed; returning home");
-      silentRestart();
-    }
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
-             snapshotPayload == static_cast<uint32_t>(SilentLanding::Library)) {
-    activityManager.goToLibraryTab();
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
-             snapshotPayload == static_cast<uint32_t>(SilentLanding::Settings)) {
-    activityManager.goToSettings();
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
-             snapshotPayload == static_cast<uint32_t>(SilentLanding::BookOrbit)) {
-    activityManager.goToBookOrbitHub();
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
-             APP_STATE.pendingOverlayResume.returnsToBookList()) {
-    if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
-      activityManager.goToLibrary();
-    } else {
-      activityManager.goToFileBrowser(APP_STATE.pendingOverlayResume.fileBrowserPath);
-    }
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_READER &&
-             !APP_STATE.openEpubPath.empty()) {
-    activityManager.goToReader(APP_STATE.openEpubPath, false, false, cleanImageBaseOnEntry);
-  } else if (resume == BootResume::Silent) {
-    // target == home (or reader with no open book): land on home — don't fall
-    // through to the sleep-wake "resume reader" logic, which fires on stale
-    // openEpubPath + lastSleepFromReader from a prior session.
-    // HALF refresh: the same single-pass clean transition used by network screens.
-    activityManager.goHome(HomeMenuItem::NONE, HalDisplay::HALF_REFRESH);
-  } else if (APP_STATE.openEpubPath.empty() || !APP_STATE.lastSleepFromReader ||
-             mappedInputManager.isPressed(MappedInputManager::Button::Back) || APP_STATE.readerActivityLoadCount > 0) {
-    // Boot to home screen if no book is open, last sleep was not from reader, back button is held, or reader activity
-    // crashed (indicated by readerActivityLoadCount > 0)
-    // After the boot logo, Home's first paint is a clean refresh: a fast one left the logo's
-    // grays printed through the dark reading card (beta.3 A4 report D3).
-    activityManager.goHome(HomeMenuItem::NONE,
-                           resume == BootResume::Splash ? HalDisplay::HALF_REFRESH : HalDisplay::FAST_REFRESH);
-  } else {
-    // Clear app state to avoid getting into a boot loop if the epub doesn't load
-    const auto path = APP_STATE.openEpubPath;
-    APP_STATE.openEpubPath = "";
-    APP_STATE.readerActivityLoadCount++;
-    APP_STATE.saveToFile();
-    activityManager.goToReader(path, false, allowFastInitialReaderRefresh, false, quickResumeFrameVisible);
-  }
+  routeFirstScreen(recoveryFirmwareMode, rebootedFromPanic, resume, snapshotTarget, snapshotPayload,
+                   cleanImageBaseOnEntry, allowFastInitialReaderRefresh, quickResumeFrameVisible);
 
   // The sleep sync paints nothing: the sleep screen stays on the panel.
   if ((resume == BootResume::Silent || resume == BootResume::Network) && !sleepSyncBoot) {

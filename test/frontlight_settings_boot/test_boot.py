@@ -31,7 +31,8 @@ def harness():
     actions = re.search(r'enum TWO_FINGER_SWIPE_ACTION\s*\{.*?\};', header, re.S).group()
     validation_start = settings.index('  if (normalizeTwoFingerSwipeActions(*this))')
     validation = settings[validation_start:settings.index('\n\n', validation_start)]
-    startup = (ROOT / 'src/main.cpp').read_text().split('void setup() {', 1)[1].split('void loop()', 1)[0]
+    # setup() and its boot phases, which main.cpp defines just above it in the order it calls them.
+    startup = (ROOT / 'src/main.cpp').read_text().split('static void beginSerialLog() {', 1)[1].split('void loop()', 1)[0]
     # The early USB wake branch returns to sleep before a normal settings boot.
     startup = re.sub(r'case HalGPIO::WakeupReason::AfterUSBPower:.*?(?=case HalGPIO::WakeupReason::)',
                      '', startup, count=1, flags=re.S)

@@ -30,7 +30,8 @@ def run(cxx):
             for fitted in ('fitted', 'absent'):
                 subprocess.run([binary, uid, fitted], check=True)
     # Keep the application startup/sleep ordering contract under regression.
-    startup = (ROOT / 'src/main.cpp').read_text().split('void setup() {', 1)[1]
+    # setup() and its boot phases, which main.cpp defines just above it in the order it calls them.
+    startup = (ROOT / 'src/main.cpp').read_text().split('static void beginSerialLog() {', 1)[1]
     assert startup.index('Frontlight.initializeHardware();') < startup.index('SETTINGS.loadFromFile();')
     power = (ROOT / 'lib/hal/HalPowerManager.cpp').read_text().split('void HalPowerManager::startDeepSleep', 1)[1]
     assert power.index('Frontlight.setOn(false);') < power.index('gpio.prepareForDeepSleep()')

@@ -25,8 +25,9 @@ def function(source, signature):
 route = function(manager, "bool ActivityManager::goToPlugins(")
 exit_method = function(plugins, "void PluginCatalogActivity::onExit()")
 asset_exit = function(assets, "void AssetDownloadActivity::onExit()")
-case_start = boot.index("      case NetworkBootTarget::PLUGINS:")
-case_end = boot.index("        break;", case_start) + len("        break;")
+# The network boot dispatch (launchNetworkBootTarget, a boot phase of setup()).
+case_start = boot.index("case NetworkBootTarget::PLUGINS:")
+case_end = boot.index("break;", case_start) + len("break;")
 
 harness = r'''
 #include <cassert>
