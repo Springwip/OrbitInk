@@ -1,55 +1,50 @@
+English · [Français](README.fr.md)
+
 <p align="center">
   <img src="assets/branding/orbitink-banner.svg" alt="OrbitInk — Your reading. In sync." width="100%">
 </p>
 
-This is where I work on the next version of OrbitInk, my personal E-Ink firmware built around [BookOrbit](https://github.com/bookorbit/bookorbit).
+I built **OrbitInk** for my **EEGO Reader A4** so I could put down my reader, open the same book in [BookOrbit](https://github.com/bookorbit/bookorbit) on the web and pick up where I left off. With your own BookOrbit server, you can sync your reading position, highlights and bookmarks in both directions.
 
-I want reading to feel the same whether I'm on my EEGO Reader A4 or another device connected to my library. That means keeping progress and annotations in sync, making books easy to find, and keeping the reader fast and simple.
+This is my personal E-Ink firmware. I share it with the community without a commitment to provide support.
 
-## What's new
+**[Download for EEGO Reader A4](https://github.com/Springwip/OrbitInk/releases) · [Installation guide](docs/installation.md) · [User guide](docs/user-guide.md)**
 
-The current development version brings a new interface, a bilingual web portal, better BookOrbit integration, reading statistics and diagnostics. Firmware updates now include settings backups and a way to return to the previous version.
+> **Before installing**, back up your SD card and choose the A4 file for your exact device. Check whether the release is a pre-release. Test builds may contain bugs. Use a version that verifies server certificates before connecting over an untrusted network.
 
-I've also made room for future improvements by removing unused features and reducing the size of the firmware, without changing the partition layout.
-
-- **EEGO Reader A4:** `2.1.0-beta.4`, published on 20 December 2026, is the current test build. It brings the new interface, book details, a new Library, and finished, abandoned and ratings shared with BookOrbit.
-- **Metalio E-Ink 4 Plus:** experimental; physical testing still to come.
-
-Beta.4 was the last beta with new features. Beta.5 is about measurement, targeted fixes, more reliable tests and the first steps to simplify the code, with no new features. Betas 6 and 7 continue that work on the reader and the startup code, and beta.8 is kept for the rendering core if it is needed. The release candidate and the stable `2.1.0` come only after that, once quality, performance and reliability are proven. See the [project plan](docs/project/IMPLEMENTATION.md) and [changelog](CHANGELOG.md).
-
-## Screenshots
+## From your library to the page
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/screenshots/home.png" alt="Home"><br>Home</td>
-    <td align="center" width="33%"><img src="docs/images/screenshots/library.png" alt="Library"><br>Library</td>
-    <td align="center" width="33%"><img src="docs/images/screenshots/book.png" alt="Book details"><br>Book details</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/library.png" alt="Library" width="100%"><br><strong>Library</strong><br>Browse by cover or group books by series.</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/book.png" alt="Book details" width="100%"><br><strong>Book details</strong><br>Read the synopsis and jump back to your chapter.</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/reader.png" alt="Reading" width="100%"><br><strong>Reading</strong><br>Adjust fonts and margins to fit the page to your eyes.</td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/images/screenshots/reader.png" alt="Reader"><br>Reader</td>
-    <td align="center" width="33%"><img src="docs/images/screenshots/reader_menu.png" alt="Reading menu"><br>Reading menu</td>
-    <td align="center" width="33%"><img src="docs/images/screenshots/catalog.png" alt="BookOrbit"><br>BookOrbit</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/reader_menu.png" alt="Reading menu" width="100%"><br><strong>Reading menu</strong><br>Find a bookmark or revisit an annotation without leaving the book.</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/catalog.png" alt="BookOrbit" width="100%"><br><strong>BookOrbit</strong><br>Check your progress and sync with your server.</td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/stats.png" alt="Statistics" width="100%"><br><strong>Statistics</strong><br>See your reading time and daily activity at a glance.</td>
   </tr>
 </table>
 
-*`2.1.0-beta.4` interface, captured in the EEGO Reader A4 simulator with invented books. Not a physical-device test.*
+*EEGO Reader A4 simulator screenshots with sample books. The interface may vary by release.*
 
-[Statistics](docs/images/screenshots/stats.png) · [Settings](docs/images/screenshots/settings.png) · [Dictionary](docs/images/screenshots/dictionary.png) · [Web portal](docs/images/screenshots/portal.png)
+## Read offline, sync when connected
 
-## Testing and releases
+You can read books from your SD card without a server. To sync, use the **same EPUB file** on both sides and connect OrbitInk with the KOReader sync credentials generated by your BookOrbit server. Your regular web password won’t work here.
 
-Beta, release candidate and stable builds all come from `develop`. A stable release is the code of a release candidate that has passed physical testing and final validation.
+[Set up BookOrbit](docs/bookorbit-integration.md#setting-up-your-bookorbit-account) · [Sync highlights and bookmarks](docs/bookorbit-integration.md#syncing-highlights-and-bookmarks)
 
-Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** update channel. They may contain bugs. Back up your SD card first.
+## Other devices
 
-Since beta.3, network connections verify the server certificate (see the [changelog](CHANGELOG.md)); beta.2 and earlier did not, so avoid them on untrusted networks. Do not flash the experimental Metalio firmware before hardware validation.
+**Metalio E-Ink 4 Plus** is experimental. I haven’t validated it on physical hardware yet. Please don’t install it on this device.
 
-## Project notes
+## More information
 
-[User guide](docs/user-guide.md) · [Build instructions](docs/development/getting-started.md) · [Design reference](docs/interface-concept/README.md) · [Development cycle](docs/cycle-de-developpement.md)
+[Release notes](CHANGELOG.md) · [Troubleshooting](docs/troubleshooting.md) · [Build from source on `develop`](docs/development/getting-started.md)
 
-The [project handbook](docs/project/README.md) is the single entry point for product requirements, architecture, decisions, implementation and previous evidence. Earlier development notes remain [in the Git history](https://github.com/Springwip/OrbitInk/blob/a6eb251ad344635b12055890c92cb3fec3f1ad46/README.md).
+## Credits
 
-This is a personal project, shared as-is without support or a release schedule. It builds on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), [CrossInk](https://github.com/uxjulia/CrossInk), [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) and [BookOrbit](https://github.com/bookorbit/bookorbit).
+OrbitInk builds on [CrossPoint Reader](https://github.com/crosspoint-reader/crosspoint-reader), [CrossInk](https://github.com/uxjulia/CrossInk), [CrossInk BookOrbit](https://github.com/agosez/CrossInk-Bookorbit) and [BookOrbit](https://github.com/bookorbit/bookorbit).
 
 [MIT license](LICENSE) · [Credits and third-party licenses](NOTICE.md)

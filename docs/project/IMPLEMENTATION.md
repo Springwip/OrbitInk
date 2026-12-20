@@ -2,7 +2,7 @@
 
 Status: working reference, 18 December 2026. The [development cycle](../cycle-de-developpement.md) governs release authorisation. The [product design](DESIGN.md) defines requirements P-01…P-09; the [technical dossier](ARCHITECTURE.md) defines boundaries. This plan orders delivery without duplicating the detailed [beta.5 work plan and metrics](beta5-plan.md).
 
-The branch reference when this plan was introduced is [fa719ec8a132](https://github.com/Springwip/OrbitInk/tree/fa719ec8a132184548f5fadd819b06b560422607). The first beta.4 test on the A4 has produced usability feedback. The local interface patches and font trial must be reconciled with the committed tree before claiming a complete implementation. The stable branch is not a work area.
+The branch reference when this plan was introduced is [fa719ec8a132](https://github.com/Springwip/OrbitInk/tree/fa719ec8a132184548f5fadd819b06b560422607). The first beta.4 test on the A4 has produced usability feedback. The local interface patches and font trial must be reconciled with the committed tree before claiming a complete implementation. The current release process uses `develop` and version tags under [ADR-0007](adr/0007-single-branch.md).
 
 ## Work packages and gates
 

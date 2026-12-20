@@ -1,8 +1,8 @@
 # BookOrbit Home
 
-The **BookOrbit** theme turns the Home screen into pages of tiles, modeled on BookOrbit's
-own dashboard. It has two fixed pages: **Home** and **Statistics**. The
-pages cannot be customised.
+Home lets you resume your current book and find other books in progress.
+Turn on **Track Reading Stats** to see the Statistics page too.
+Both work offline. The layout is fixed.
 
 - [Turning it on](#turning-it-on)
 - [Getting around](#getting-around)

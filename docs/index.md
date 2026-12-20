@@ -7,10 +7,12 @@ nav_order: 1
 
 *Your reading. In sync.*
 
-Documentation for OrbitInk, a personal E-Ink firmware for the EEGO Reader A4 and the
-Metalio E-Ink 4 Plus, connected to a self-hosted BookOrbit server.
+Start with the [EEGO Reader A4 installation guide](installation.md) and the
+[user guide](user-guide.md). Read offline or [connect your BookOrbit server](bookorbit-integration.md#setting-up-your-bookorbit-account)
+to sync progress, highlights and bookmarks. Metalio E-Ink 4 Plus support is experimental.
+Please wait for hardware validation before installing it.
 
-[Project overview](../README.md) · [Changelog](../CHANGELOG.md) · [View on GitHub](https://github.com/Springwip/OrbitInk)
+[English](../README.md) · [Français](../README.fr.md) · [Releases](https://github.com/Springwip/OrbitInk/releases) · [Changelog](../CHANGELOG.md) · [Build instructions](development/getting-started.md)
 
 ## User Docs
 

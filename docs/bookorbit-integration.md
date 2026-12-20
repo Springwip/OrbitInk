@@ -8,14 +8,9 @@ This guide documents OrbitInk's BookOrbit features. A compatible BookOrbit serve
 
 ## The BookOrbit Home theme
 
-Home is two pages of tiles modeled on BookOrbit's own dashboard:
-
-- **Home** — the current book with its chapter, progress and time left (Confirm resumes it), your streak, this week's reading, your yearly goal, the BookOrbit tile that refreshes everything, and the other books you are reading, on this device or another one.
-- **Statistics** — a year of reading, one square a day, when you will finish the current book, the times and days you read, your all-time totals, the next badge and a highlight of the day.
-
-Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account the theme runs on your own numbers.
-
-The [BookOrbit Home guide](./bookorbit-home.md) describes the pages and where their data comes from.
+You can resume a book from Home without a network connection. With a BookOrbit
+account, sync brings reading activity from your other devices to the reader.
+See the [Home guide](./bookorbit-home.md) for navigation and the optional Statistics page.
 
 ---
 

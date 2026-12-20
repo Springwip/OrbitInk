@@ -43,6 +43,9 @@ Older material has been removed from the working tree and remains accessible at 
 
 | Archive | Contents |
 | --- | --- |
+| [R3 simulator captures](https://github.com/Springwip/OrbitInk/tree/f59a5b48183172b20b9975cb2652769aa5a53cb4/docs/interface-concept/evidence/r3) | Reference images for visual comparisons |
+| [Metalio software test report](https://github.com/Springwip/OrbitInk/blob/f59a5b48183172b20b9975cb2652769aa5a53cb4/docs/metalio-4plus/rapport-de-tests.md) | Software results before hardware validation |
+| [CrossPoint BookOrbit history](https://github.com/Springwip/OrbitInk/blob/f59a5b48183172b20b9975cb2652769aa5a53cb4/docs/history/crosspoint-bookorbit-changelog.md) | Changes before OrbitInk |
 | [Pre-cleanup interface archive](https://github.com/Springwip/OrbitInk/tree/62d0a3a4116b28b6a520b0bcb22b1330da834f11/docs/interface-concept) | Superseded R3 Home, Library, Catalog, Statistics, Reader and Settings drawings/layouts; deferred audio study; earlier icon-size exports and screen index. Retained technical screens remain in the current design reference. |
 | [OrbitInk Next reports and evidence](https://github.com/Springwip/OrbitInk/tree/592c741a77fb8aa7218e678c5c8a9267b09cb8d7/docs/orbitink-next) | Original roadmap, lot 1–5 reports, native tests, flash studies, R2/R3 conformance and differences, earlier simulator captures |
 | [Previous technical roadmap](https://github.com/Springwip/OrbitInk/blob/592c741a77fb8aa7218e678c5c8a9267b09cb8d7/docs/orbitink-next/feuille-de-route.md) | Earlier pending work, TLS/storage/series requirements and inherited features to review; not the active release plan |

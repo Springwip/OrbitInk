@@ -21,14 +21,14 @@ separately from the product contract. Avoid duplicating a subsystem guide or rep
 
 ## READMEs
 
-The repository has one permanent branch, `develop`
-([development cycle](../cycle-de-developpement.md)). Its README describes the work in
-progress and, when a stable version is built from a validated release candidate, exactly
-what that release contains.
+The [development cycle](../cycle-de-developpement.md) defines `develop` as the only
+permanent development branch. Keep the two reader-facing pages in sync and link them
+to each other. Keep schedules in the [implementation plan](../project/IMPLEMENTATION.md)
+and version-specific changes in the [changelog](../../CHANGELOG.md).
 
 | README | What it covers |
 | --- | --- |
-| `README.md` | The branch and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
+| `README.md` and `README.fr.md` | Personal project, BookOrbit sync, supported and experimental devices, illustrated features, installation precautions, downloads, developer links and credits. |
 | `tools/metalio-probe/README.md` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
 | `docs/interface-concept/` | The current interface contract and retained technical screen references: design only, no implementation claim. |
 | A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
@@ -64,20 +64,19 @@ Never present an experimental feature as available in the reference version.
 
 ## Merges and synchronizations
 
-- Before a stable version is built from a release candidate, check that the README and the
-  CHANGELOG describe exactly what the release contains, and nothing still in progress.
+- Before a stable version is built from a release candidate, verify the features shown in both
+  READMEs against the release and check the full release notes in the changelog.
 - Historical documents keep the branch names and commits they were written with.
 
 ## Consistency
 
-Keep these consistent with each other: `README.md`, `CHANGELOG.md`, the
+Keep both READMEs consistent with `CHANGELOG.md`, the
 technical documentation, roadmaps, test reports, screenshots and release notes.
-The README stays short and readable; technical detail goes in dedicated
-documents linked from it.
+Keep technical detail in dedicated guides linked from both pages.
 
 ## Presentation
 
-- Every README is written in English and follows the OrbitInk identity.
+- Use English for the main README and French for its translation. Keep the same layout and screenshots.
 - Always keep: the strictly personal nature of the project, the absence of
   support and community commitments, the acknowledgements to the projects
   OrbitInk comes from, and the license and attribution obligations.

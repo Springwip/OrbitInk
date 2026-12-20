@@ -182,16 +182,19 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 
 ## 12. Documentation tenue à jour
 
-Un seul README, en anglais, qui présente le rôle des deux branches et le cycle de
-publication ; feuille de route, changelog, périmètre fonctionnel, documentation technique,
-matrice de compatibilité matérielle, registre de veille externe, licences et attributions,
-rapports de tests et d'audit, captures authentiques des simulateurs, référentiel graphique
-(`docs/interface-concept/`). Chaque fonction est qualifiée sans ambiguïté : prévue,
-développée, testée, validée physiquement, publiée. Les références historiques (branches,
-commits) des documents passés restent telles quelles.
+La page d’accueil de `develop`, seule branche permanente de développement, est
+[en anglais](../README.md) avec une [version française](../README.fr.md).
+Les deux pages se renvoient l’une à l’autre. Elles présentent le projet personnel,
+les appareils, les usages, les précautions et les liens vers les versions publiées.
+Le calendrier reste dans le [plan d’implémentation](project/IMPLEMENTATION.md).
 
-Les notes de version de chaque publication (alpha, bêta, RC, finale) sont toujours
-rédigées en anglais, comme le README et le dépôt.
+Tenir à jour le journal des modifications, le périmètre fonctionnel, la documentation
+technique, la compatibilité matérielle, la veille externe, les licences, les attributions,
+les rapports de tests et d’audit, les captures du simulateur et le référentiel graphique.
+Distinguer les fonctionnalités prévues, développées, testées, validées sur appareil et
+publiées. Conserver les références historiques aux branches et aux commits.
+
+Les notes de version de chaque publication restent en anglais.
 
 ## 13. Séquence jusqu'à la version stable 2.1.0
 
