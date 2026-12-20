@@ -12,10 +12,10 @@ The current development version brings a new interface, a bilingual web portal, 
 
 I've also made room for future improvements by removing unused features and reducing the size of the firmware, without changing the partition layout.
 
-- **EEGO Reader A4:** `2.1.0-beta.3` is the published test build; the beta.4 interface is undergoing device testing separately.
+- **EEGO Reader A4:** `2.1.0-beta.4`, published on 20 December 2026, is the current test build. It brings the new interface, book details, a new Library, and finished, abandoned and ratings shared with BookOrbit.
 - **Metalio E-Ink 4 Plus:** experimental; physical testing still to come.
 
-The next beta is focused on choosing and resuming books: consistent menus, book details and synopsis, several current reads and a more useful BookOrbit catalogue. These are the approved beta.4 targets, not published features. The following beta is reserved for audit, optimisation and hardening. See the [project plan](docs/project/IMPLEMENTATION.md) and [changelog](CHANGELOG.md).
+Beta.4 was the last beta with new features. Beta.5 is about measurement, targeted fixes, more reliable tests and the first steps to simplify the code, with no new features. Betas 6 and 7 continue that work on the reader and the startup code, and beta.8 is kept for the rendering core if it is needed. The release candidate and the stable `2.1.0` come only after that, once quality, performance and reliability are proven. See the [project plan](docs/project/IMPLEMENTATION.md) and [changelog](CHANGELOG.md).
 
 ## Screenshots
 
