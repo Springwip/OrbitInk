@@ -546,7 +546,7 @@ jobs:
                       wolfssl_buffer_growth wolfssl_buffer_patch wolfssl_debug_patch wolfssl_rsa_fallback \
                       reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
                       silent_restart_frontlight web_rename_state web_rename_content_keyed \
-                      reader_restart_stats reader_stats_latency reader_stats_session reader_progress_keeper usb_drive_storage image_probe_framebuffer \
+                      reader_restart_stats reader_stats_latency reader_stats_session reader_progress_keeper chapter_group_estimate usb_drive_storage image_probe_framebuffer \
                       tls_fragment_config webdav_get web_diagnostics_bundle web_nav; do
             echo "::group::$test"
             python3 "scripts/test_$test.py"

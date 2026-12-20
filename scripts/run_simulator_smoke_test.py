@@ -324,6 +324,10 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["ORBITINK_SIMULATOR_SMOKE_DICTIONARY_HINTS"] = "1"
         if args.unicode_spaces:
             env["ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES"] = "1"
+        if args.reader_status_bars:
+            # T-BAR: the reader's status bars over a settings matrix, captured as PGM files.
+            env["ORBITINK_SIMULATOR_SMOKE_READER_STATUS_BARS"] = "1"
+            env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.reader_status_bars).resolve())
         factory_flash = None
         if args.factory_flash:
             factory_flash = temp_root / "language-flash.bin"
@@ -693,6 +697,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sleep-screen-captures", help="Directory for Page Overlay display-color captures (PGM)")
     parser.add_argument("--custom-sleep-images", action="store_true", help="Check custom BMP Fit/Crop, orientation and cached redraws; captures via --about-captures")
     parser.add_argument("--dictionary-hints", action="store_true", help="Check dictionary hints preserve surrounding book pixels and clear old labels")
+    parser.add_argument("--reader-status-bars", metavar="DIR",
+                        help="Capture the EPUB reader's status bars over a settings matrix into DIR (T-BAR)")
     parser.add_argument("--unicode-spaces", action="store_true", help="Check native Unicode spacing metrics and blank normal, rotated and scaled rendering")
     parser.add_argument("--factory-flash", action="store_true",
                         help="Use the reported 80 KiB factory partition; verify it remains unchanged (S3 profiles)")

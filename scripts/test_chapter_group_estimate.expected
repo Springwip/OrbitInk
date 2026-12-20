@@ -1,0 +1,23 @@
+cache not valid                    resolved=0 page=7/9 progress=0.250000 estimated=0
+cache for another spine item       resolved=0 page=7/9 progress=0.250000 estimated=0
+no sibling known                   resolved=1 page=5/20 progress=0.200000 estimated=0
+preceding sibling known            resolved=1 page=19/34 progress=0.529412 estimated=0
+following siblings unknown         resolved=1 page=19/68 progress=0.264706 estimated=1
+tiny unknown sibling before        resolved=1 page=53/68 progress=0.764706 estimated=1
+image pages                        resolved=1 page=55/76 progress=0.710526 estimated=1
+first page                         resolved=1 page=51/76 progress=0.657895 estimated=1
+past the estimate                  resolved=1 page=76/76 progress=0.986842 estimated=1
+all siblings known                 resolved=1 page=21/42 progress=0.476190 estimated=0
+sibling estimate used              resolved=1 page=21/42 progress=0.476190 estimated=1
+current section building           resolved=1 page=21/42 progress=0.476190 estimated=1
+current section partial            resolved=1 page=21/42 progress=0.476190 estimated=1
+unknown count without bytes        resolved=1 page=21/42 progress=0.476190 estimated=1
+one unknown sibling                resolved=1 page=21/42 progress=0.476190 estimated=1
+unknown bytes without a count      resolved=1 page=21/42 progress=0.476190 estimated=0
+less than one page in all          resolved=1 page=1/1 progress=0.000000 estimated=0
+first page, nothing before         resolved=1 page=1/10 progress=0.000000 estimated=0
+no units at all                    resolved=0 page=7/9 progress=0.250000 estimated=0
+empty current item, no known bytes resolved=0 page=7/9 progress=0.250000 estimated=0
+first spine item                   resolved=1 page=21/34 progress=0.588235 estimated=0
+huge unknown group (clamped)       resolved=1 page=21/60000 progress=0.000333 estimated=1
+no section                         resolved=0 page=7/9 progress=0.250000 estimated=0

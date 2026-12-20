@@ -184,6 +184,109 @@ static bool smokeLoadSettings() { return SETTINGS.loadFromFile(); }
 // Use a detached reader so these boundary checks cannot race its render task.
 struct EpubReaderCompletionSmokeTest {
   static std::optional<uint32_t> statusAnchor;
+  // T-BAR: the reader's own status bars, drawn by EpubReaderActivity::renderStatusBar() over a
+  // blank screen, for a matrix of bar settings at a series of reading positions (first pages,
+  // further pages, the next chapters, and back). Every capture is a full-screen PGM; two
+  // builds that compute the bars the same way produce byte-identical files.
+  // Clock and Date are left out: they follow the wall clock.
+  static bool statusBarCharacterization(EpubReaderActivity& reader, void (*capture)(const char*)) {
+    using Item = ReaderStatusBarItem;
+    using C = ReaderStatusBarConfig;
+    struct Bars {
+      const char* name;
+      ReaderStatusBarConfig top;
+      ReaderStatusBarConfig bottom;
+    };
+    std::vector<Bars> matrix;
+    {
+      Bars bars{"default", SETTINGS.topReaderStatusBar, SETTINGS.bottomReaderStatusBar};
+      matrix.push_back(bars);
+    }
+    {
+      Bars bars{"all-items", {}, {}};
+      bars.top.slots[C::LEFT_FIRST] = Item::ChapterPageCount;
+      bars.top.slots[C::LEFT_SECOND] = Item::StablePageNumber;
+      bars.top.slots[C::CENTER] = Item::TitleChapter;
+      bars.top.slots[C::RIGHT_FIRST] = Item::BookProgressPercentage;
+      bars.top.slots[C::RIGHT_SECOND] = Item::ChapterProgressPercentage;
+      bars.top.progressBar = CrossPointSettings::CHAPTER_PROGRESS;
+      bars.bottom.slots[C::LEFT_FIRST] = Item::TimeLeftChapter;
+      bars.bottom.slots[C::CENTER] = Item::TitleBook;
+      bars.bottom.slots[C::RIGHT_FIRST] = Item::TimeLeftBook;
+      bars.bottom.slots[C::RIGHT_SECOND] = Item::Battery;
+      bars.bottom.progressBar = CrossPointSettings::BOOK_PROGRESS;
+      matrix.push_back(bars);
+    }
+    {
+      Bars bars{"centered-decimals", {}, {}};
+      bars.top.slots[C::LEFT_FIRST] = Item::TitleBook;
+      bars.top.slots[C::CENTER] = Item::ChapterProgressPercentage;
+      bars.top.slots[C::RIGHT_FIRST] = Item::BookProgressPercentage;
+      bars.top.centered = true;
+      bars.top.separator = ReaderStatusBarSeparator::Pipe;
+      bars.top.percentageFormat = CrossPointSettings::BOOK_PERCENTAGE_TWO_DECIMALS;
+      bars.top.progressBar = CrossPointSettings::HIDE_PROGRESS;
+      bars.bottom.slots[C::LEFT_FIRST] = Item::Battery;
+      bars.bottom.slots[C::CENTER] = Item::ChapterPageCount;
+      bars.bottom.slots[C::RIGHT_FIRST] = Item::StablePageNumber;
+      bars.bottom.centered = true;
+      bars.bottom.percentageFormat = CrossPointSettings::BOOK_PERCENTAGE_ONE_DECIMAL;
+      bars.bottom.batteryStyle = ReaderStatusBarBatteryStyle::PercentOnly;
+      bars.bottom.progressBar = CrossPointSettings::BOOK_PROGRESS;
+      bars.bottom.progressBarThickness = CrossPointSettings::PROGRESS_BAR_THICK;
+      matrix.push_back(bars);
+    }
+    const auto savedTop = SETTINGS.topReaderStatusBar;
+    const auto savedBottom = SETTINGS.bottomReaderStatusBar;
+    int captured = 0;
+    const auto captureAll = [&](const std::string& position) {
+      RenderLock lock;
+      if (!reader.section) return false;
+      for (const auto& bars : matrix) {
+        SETTINGS.topReaderStatusBar = bars.top;
+        SETTINGS.bottomReaderStatusBar = bars.bottom;
+        renderer.clearScreen();
+        reader.renderStatusBar();
+        LOG_INF("SMOKE", "T-BAR %s %s: spine=%d page=%d/%d building=%d partial=%d", position.c_str(), bars.name,
+                reader.currentSpineIndex, reader.section->currentPage, reader.section->pageCount,
+                reader.section->isBuilding() ? 1 : 0, reader.section->isPartial() ? 1 : 0);
+        capture(("tbar-" + position + "-" + bars.name).c_str());
+        ++captured;
+      }
+      SETTINGS.topReaderStatusBar = savedTop;
+      SETTINGS.bottomReaderStatusBar = savedBottom;
+      return true;
+    };
+    const auto turn = [&](const bool forward) {
+      reader.pageTurn(forward, "status_bar_characterization");
+      activityManager.requestUpdateAndWait();
+    };
+    if (!captureAll("open")) return false;
+    int step = 0;
+    for (const int page : {1, 2, 5}) {
+      while (step < page) {
+        turn(true);
+        ++step;
+      }
+      if (!captureAll("page-" + std::to_string(page))) return false;
+    }
+    // On into the next two chapters: their first page, then one more.
+    for (int chapter = 1; chapter <= 2; ++chapter) {
+      const int spine = reader.currentSpineIndex;
+      for (int guard = 0; guard < 400 && reader.currentSpineIndex == spine; ++guard) turn(true);
+      if (reader.currentSpineIndex == spine) break;
+      if (!captureAll("chapter-" + std::to_string(chapter) + "-first")) return false;
+      turn(true);
+      if (!captureAll("chapter-" + std::to_string(chapter) + "-second")) return false;
+    }
+    // Back across the chapter boundary: the previous chapter's last page.
+    const int spine = reader.currentSpineIndex;
+    for (int guard = 0; guard < 400 && reader.currentSpineIndex == spine; ++guard) turn(false);
+    if (!captureAll("back-previous-chapter")) return false;
+    activityManager.requestUpdateAndWait();
+    LOG_INF("SMOKE", "T-BAR: %d status bar captures", captured);
+    return captured > 0;
+  }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;
     const int fontId = sdFontSystem.resolveFontId(family, SETTINGS.readerFontPointSize);
@@ -12435,6 +12538,14 @@ class SimulatorSmokeTest {
           std::_Exit(0);
         }
         if (!activityManager.isCurrentActivityNamed("EpubReader")) fail("Completion test requires EPUB reader");
+        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_STATUS_BARS")) {
+          if (!EpubReaderCompletionSmokeTest::statusBarCharacterization(
+                  *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity()),
+                  captureStatusBarScreen))
+            fail("Reader status bar characterization failed");
+          LOG_INF("SMOKE", "Simulator smoke test passed: reader status bars");
+          std::_Exit(0);
+        }
         if (std::getenv("ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
           RenderLock lock;
           captureStatusBarScreen("unicode-spaces-reader");
