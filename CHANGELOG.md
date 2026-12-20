@@ -181,6 +181,10 @@ Work in progress on `develop`.
 - The BookOrbit tab lists the newest server books not on the reader right after a sync, not
   only after a visit to the catalog, and says why the list is empty: no account, no list
   until the next sync, or every new book already on the reader.
+- Turning back a page keeps the neighbouring EPUB page ready when memory allows, as turning
+  forward already did. SD fonts use less memory per page of glyphs, the Library reads folder
+  lengths in batches, and idle settings screens let the processor rest.
+- A long series shows one more volume above "Continue the series" when it fits.
 
 #### Removed
 
