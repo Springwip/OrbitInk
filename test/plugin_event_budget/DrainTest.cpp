@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "CrossPointSettings.h"
 #include "WifiCredentialStore.h"
 #include "util/PluginEventOutbox.h"
 #include "util/PluginEvents.h"
@@ -18,7 +19,14 @@ void delay(uint32_t ms) { freeink::fakeNow += ms; }
 
 namespace PluginLocations {
 std::vector<Entry> entries;
-std::vector<Entry> scanPlugins() { return entries; }
+// What the next scan reports: false = a root or folder listing failed.
+bool scanComplete = true;
+size_t scans = 0;
+bool scanPlugins(std::vector<Entry>& out) {
+  ++scans;
+  out = entries;
+  return scanComplete;
+}
 std::string findPluginDir(const char*) { return {}; }
 }  // namespace PluginLocations
 
@@ -66,7 +74,9 @@ void add(const std::string& name, const std::string& deviceJson, const std::stri
 class PluginSleepBudget : public testing::Test {
   void SetUp() override {
     Storage.files.clear();
+    Storage.failReads.clear();
     PluginLocations::entries.clear();
+    PluginLocations::scanComplete = true;
     freeink::fakeNow = 0;
     SecureHttpClient::sends = 0;
     SecureHttpClient::sent.clear();
@@ -77,6 +87,12 @@ class PluginSleepBudget : public testing::Test {
     SecureHttpClient::replies.assign(8, {200, "", 1});
     WiFi = {};
     WIFI_STORE = {};
+    SETTINGS = {};
+    // Every case starts from a complete, empty table so retry state never
+    // leaks from one case into the next (tests run in any order).
+    pluginevents::refreshSubscriptions();
+    Storage.reads = 0;
+    PluginLocations::scans = 0;
   }
 };
 
@@ -185,5 +201,149 @@ TEST_F(PluginSleepBudget, FailedJoinDoesNotSpendBudgetOrRemoveQueuedEvent) {
   EXPECT_EQ(freeink::fakeNow, 10000u);
   EXPECT_EQ(SecureHttpClient::sends, 0u);
   EXPECT_EQ(Storage.files[queuePath("a")], oneSleep);
+}
+
+// --- Subscription table completeness (beta.5 O-01) -------------------------
+
+void addPlain(const std::string& name) {
+  PluginLocations::entries.push_back({name, "/plugins/" + name, true, false, true});
+}
+
+// Runs the main loop's pollOnline() for `ms` of fake time, one call per 20 ms
+// idle wake, the way an A4 without a touch IRQ does.
+void runLoop(uint32_t ms) {
+  for (uint32_t t = 0; t < ms; t += 20) {
+    pluginevents::pollOnline();
+    freeink::fakeNow += 20;
+  }
+}
+
+class PluginSubscriptionTable : public PluginSleepBudget {};
+
+TEST_F(PluginSubscriptionTable, SixteenPluginsEightSubscribersAreReadOnceThenNeverRescanned) {
+  for (int i = 0; i < 16; ++i) {
+    const std::string name = "p" + std::to_string(i);
+    if (i % 2 == 0) {
+      add(name, manifest, nonConnect);
+    } else {
+      addPlain(name);
+    }
+  }
+  pluginevents::refreshSubscriptions();
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+  EXPECT_EQ(PluginLocations::scans, 1u);
+  EXPECT_EQ(Storage.reads, 8u);  // one device.json per subscriber, none for the others
+  EXPECT_TRUE(pluginevents::anySubscriber(pluginevents::Event::ReaderOpen));
+
+  // Ten minutes of idle loop, offline: nothing is scanned or read again.
+  WiFi.connected = false;
+  runLoop(10 * 60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 1u);
+  EXPECT_EQ(Storage.reads, 8u);
+
+  // Online, every subscriber still gets its event delivered.
+  WiFi.connected = true;
+  pluginevents::drain(nullptr, 16);
+  EXPECT_EQ(SecureHttpClient::sends, 8u);
+  EXPECT_EQ(PluginLocations::scans, 1u);
+}
+
+TEST_F(PluginSubscriptionTable, NinthSubscriberIsAKnownBoundNotARetry) {
+  for (int i = 0; i < 9; ++i) add("s" + std::to_string(i), manifest, "");
+  pluginevents::refreshSubscriptions();
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+  runLoop(60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 1u);
+}
+
+TEST_F(PluginSubscriptionTable, BootDoesNotScanTwice) {
+  add("a", manifest, "");
+  pluginevents::refreshSubscriptions();  // main.cpp boot refresh
+  runLoop(60 * 1000);                    // first loops, online
+  EXPECT_EQ(PluginLocations::scans, 1u);
+}
+
+TEST_F(PluginSubscriptionTable, AbsentManifestIsCompleteAndNotRetried) {
+  // A plugin listed with device.json that is gone by the time it is read.
+  PluginLocations::entries.push_back({"gone", "/plugins/gone", false, true, false});
+  pluginevents::refreshSubscriptions();
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+  EXPECT_FALSE(pluginevents::anySubscriber(pluginevents::Event::ReaderOpen));
+  runLoop(10 * 60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 1u);
+}
+
+TEST_F(PluginSubscriptionTable, InvalidManifestIsCompleteAndNotRetried) {
+  add("broken", "{\"events\": {", "");
+  add("huge", "{\"events\":{}, \"pad\":\"" + std::string(64 * 1024, 'x') + "\"}", "");
+  add("ok", manifest, "");
+  pluginevents::refreshSubscriptions();
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+  EXPECT_TRUE(pluginevents::anySubscriber(pluginevents::Event::ReaderOpen));
+  runLoop(10 * 60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 1u);
+}
+
+TEST_F(PluginSubscriptionTable, UnreadableManifestKeepsOthersAndRetriesOffline) {
+  add("a", manifest, "");
+  add("b", manifest, "");
+  Storage.failReads.insert("/plugins/a/device.json");
+  WiFi.connected = false;  // a boot with the card slow to answer, no network
+  pluginevents::refreshSubscriptions();
+  EXPECT_FALSE(pluginevents::subscriptionsComplete());
+  EXPECT_TRUE(pluginevents::anySubscriber(pluginevents::Event::ReaderOpen));  // b
+
+  runLoop(1000);
+  EXPECT_EQ(PluginLocations::scans, 1u);  // not on every loop
+  Storage.failReads.clear();              // the card answers again
+  runLoop(1100);                          // first retry 2 s after the failure
+  EXPECT_EQ(PluginLocations::scans, 2u);
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+  runLoop(10 * 60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 2u);
+}
+
+TEST_F(PluginSubscriptionTable, PartialScanIsNeverACompleteTable) {
+  add("a", manifest, "");
+  PluginLocations::scanComplete = false;  // a root or folder listing failed
+  pluginevents::refreshSubscriptions();
+  EXPECT_FALSE(pluginevents::subscriptionsComplete());
+  EXPECT_TRUE(pluginevents::anySubscriber(pluginevents::Event::ReaderOpen));  // what was seen is kept
+
+  // The same refresh through the picker's shared scan.
+  std::vector<PluginLocations::Entry> seen;
+  const bool complete = PluginLocations::scanPlugins(seen);
+  pluginevents::refreshSubscriptions(seen, complete);
+  EXPECT_FALSE(pluginevents::subscriptionsComplete());
+
+  // A second failure in a row backs off: retried 10 s later, not 2 s.
+  PluginLocations::scanComplete = true;
+  runLoop(9000);
+  EXPECT_FALSE(pluginevents::subscriptionsComplete());
+  runLoop(1100);
+  EXPECT_TRUE(pluginevents::subscriptionsComplete());
+}
+
+TEST_F(PluginSubscriptionTable, PersistentStorageErrorBacksOff) {
+  add("a", manifest, "");
+  Storage.failReads.insert("/plugins/a/device.json");
+  WiFi.connected = false;
+  pluginevents::refreshSubscriptions();
+  // Retries at +2 s, +10 s, +60 s, then every 5 min: over 20 minutes that is
+  // 6 retries (t = 2, 12, 72, 372, 672 and 972 s; the next is at 1272 s).
+  runLoop(20 * 60 * 1000);
+  EXPECT_EQ(PluginLocations::scans, 1u + 6u);
+  EXPECT_FALSE(pluginevents::subscriptionsComplete());
+}
+
+TEST_F(PluginSubscriptionTable, DisablingAndReenablingPluginsRefreshesOnce) {
+  add("a", manifest, "");
+  pluginevents::refreshSubscriptions();
+  SETTINGS.pluginsEnabled = false;
+  runLoop(1000);
+  EXPECT_EQ(PluginLocations::scans, 2u);
+  SETTINGS.pluginsEnabled = true;
+  runLoop(1000);
+  EXPECT_EQ(PluginLocations::scans, 3u);
 }
 }  // namespace

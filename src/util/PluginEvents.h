@@ -68,10 +68,21 @@ struct Var {
 void refreshSubscriptions();
 
 // Same, reusing a scan the caller already made (the plugin picker's discovery
-// pass) so the SD plugin roots are walked once per screen entry.
+// pass) so the SD plugin roots are walked once per screen entry. `scanComplete`
+// is what PluginLocations::scanPlugins(out) returned for that scan.
 void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered);
+void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered, bool scanComplete);
 
-// Main-loop, throttled online delivery; caller holds RenderLock.
+// False until a refresh has read every installed plugin's subscriptions: after
+// a storage error (root, folder listing or manifest unreadable, or no memory to
+// parse one), the table holds what could be read and pollOnline() reads it
+// again 2 s, 10 s, 60 s, then every 5 min until it is complete. An absent
+// manifest or an invalid one is a complete answer and is not retried.
+bool subscriptionsComplete();
+
+// Main loop, caller holds RenderLock: completes an incomplete subscription
+// table (see subscriptionsComplete), and delivers one queued event every 30 s
+// while online.
 void pollOnline();
 // Capture reader context before exit. Delivery may wait for a saved Wi-Fi network.
 void queueSleep(const char* book, int percent);

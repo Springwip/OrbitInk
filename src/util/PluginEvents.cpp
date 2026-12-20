@@ -88,12 +88,65 @@ bool writeOutbox(const std::string& path, const char* bytes, size_t size) {
 
 namespace pluginevents {
 
-void refreshSubscriptions() { refreshSubscriptions(PluginLocations::scanPlugins()); }
+namespace {
+// Whether the table reflects every installed plugin. A plugin that is absent,
+// or whose manifest is invalid, is known; one that could not be read is not,
+// and a table missing it must be read again, online or not. Each retry is
+// spaced further apart so a card that stays unreadable is not read on every
+// loop. Guarded by outboxMutex.
+bool tableComplete = false;
+uint8_t retryStep = 0;
+uint32_t retryAt = 0;
+constexpr uint32_t RETRY_DELAYS_MS[] = {2000, 10000, 60000, 300000};
+constexpr uint8_t RETRY_STEPS = sizeof(RETRY_DELAYS_MS) / sizeof(RETRY_DELAYS_MS[0]);
+// SETTINGS.pluginsEnabled at the last refresh; -1 before the first one.
+int refreshedEnabled = -1;
+
+void noteRefresh(const bool complete) {
+  if (complete) {
+    retryStep = 0;
+  } else {
+    // First failure after a complete table: retry soon. Later ones back off.
+    if (tableComplete || refreshedEnabled < 0) retryStep = 0;
+    retryAt = millis() + RETRY_DELAYS_MS[retryStep];
+    if (retryStep + 1 < RETRY_STEPS) ++retryStep;
+  }
+  tableComplete = complete;
+  refreshedEnabled = SETTINGS.pluginsEnabled ? 1 : 0;
+}
+
+enum class ManifestRead : uint8_t { Ok, Absent, Invalid, StorageError };
+
+// Reads a subscriber's device.json. Absent and Invalid are answers (the plugin
+// has no subscriptions); StorageError means the answer is not known yet.
+ManifestRead readManifest(const std::string& path, std::string& raw) {
+  if (Storage.readFileToString("PEVT", path, MAX_MANIFEST_SIZE, raw)) return ManifestRead::Ok;
+  if (!Storage.exists(path.c_str())) return ManifestRead::Absent;
+  HalFile file;
+  if (Storage.openFileForRead("PEVT", path, file)) {
+    const size_t size = file.fileSize();
+    file.close();
+    if (size > MAX_MANIFEST_SIZE) return ManifestRead::Invalid;
+  }
+  return ManifestRead::StorageError;
+}
+}  // namespace
+
+void refreshSubscriptions() {
+  std::vector<PluginLocations::Entry> discovered;
+  const bool complete = PluginLocations::scanPlugins(discovered);
+  refreshSubscriptions(discovered, complete);
+}
 
 void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered) {
+  refreshSubscriptions(discovered, true);
+}
+
+void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered, const bool scanComplete) {
   std::lock_guard<std::mutex> guard(outboxMutex);
   for (auto& sub : subscribers) sub = Subscriber{};
 
+  bool complete = scanComplete;
   size_t slot = 0;
   for (const auto& entry : discovered) {
     if (!entry.hasDevice) continue;
@@ -108,13 +161,29 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
       continue;
     }
     std::string raw;
-    if (!Storage.readFileToString("PEVT", entry.dir + "/device.json", MAX_MANIFEST_SIZE, raw)) continue;
+    const ManifestRead read = readManifest(entry.dir + "/device.json", raw);
+    if (read == ManifestRead::StorageError) {
+      LOG_ERR("PEVT", "%s: manifest unreadable; subscriptions will be read again", entry.name.c_str());
+      complete = false;
+      continue;
+    }
+    if (read != ManifestRead::Ok) continue;
     // Filtered parse: only the events section, so a big manifest costs a few
     // hundred bytes here instead of a full document.
     JsonDocument filter;
     filter["events"] = true;
     JsonDocument doc;
-    if (deserializeJson(doc, raw, DeserializationOption::Filter(filter)) != DeserializationError::Ok) continue;
+    const DeserializationError parsed = deserializeJson(doc, raw, DeserializationOption::Filter(filter));
+    if (parsed == DeserializationError::NoMemory) {
+      // Not the manifest's fault: try again once memory is back.
+      LOG_ERR("PEVT", "%s: no memory to parse the manifest", entry.name.c_str());
+      complete = false;
+      continue;
+    }
+    if (parsed != DeserializationError::Ok) {
+      LOG_ERR("PEVT", "%s: invalid manifest ignored", entry.name.c_str());
+      continue;
+    }
     uint8_t mask = 0;
     uint8_t connectMask = 0;
     for (JsonPairConst kv : doc["events"].as<JsonObjectConst>()) {
@@ -139,6 +208,12 @@ void refreshSubscriptions(const std::vector<PluginLocations::Entry>& discovered)
     sub.connectMask = connectMask;
     LOG_DBG("PEVT", "%s subscribes mask=0x%02x", sub.name, sub.mask);
   }
+  noteRefresh(complete);
+}
+
+bool subscriptionsComplete() {
+  std::lock_guard<std::mutex> guard(outboxMutex);
+  return tableComplete;
 }
 
 bool anySubscriber(const Event e) {
@@ -546,15 +621,20 @@ void drain(GfxRenderer* renderer, size_t maxEvents) { drainQueued(renderer, maxE
 
 void pollOnline() {
   static uint32_t last = 0;
-  static int lastEnabled = -1;
-  if (lastEnabled != SETTINGS.pluginsEnabled) {
-    lastEnabled = SETTINGS.pluginsEnabled;
-    refreshSubscriptions();
+  bool refresh = false;
+  {
+    std::lock_guard<std::mutex> guard(outboxMutex);
+    // The table is read at boot and by every path that installs, removes or
+    // re-enables plugins (picker, web session, bundle install, setting). It is
+    // read again here only when the setting changed under it, or when the last
+    // read was incomplete: then on a backoff schedule, with or without Wi-Fi.
+    refresh = refreshedEnabled != (SETTINGS.pluginsEnabled ? 1 : 0) ||
+              (!tableComplete && static_cast<int32_t>(millis() - retryAt) >= 0);
   }
+  if (refresh) refreshSubscriptions();
   if (!SETTINGS.pluginsEnabled || WiFi.status() != WL_CONNECTED || millis() - last < 30000) return;
   last = millis();
   trustedtime::startSync();
-  refreshSubscriptions();
   drain(nullptr, 1);
 }
 void queueSleep(const char* book, int progress) {

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 struct HalFile {
   std::string* data = nullptr;
   bool isOpen() const { return data != nullptr; }
@@ -29,7 +30,12 @@ struct HalFile {
 };
 struct StorageStub {
   std::unordered_map<std::string, std::string> files;
+  // Paths whose reads fail although the file exists (an SD read error).
+  std::unordered_set<std::string> failReads;
+  size_t reads = 0;
   bool readFileToString(const char*, const std::string& path, size_t cap, std::string& out) {
+    ++reads;
+    if (failReads.count(path) != 0) return false;
     const auto it = files.find(path);
     if (it == files.end() || it->second.size() > cap) return false;
     out = it->second;
@@ -38,6 +44,12 @@ struct StorageStub {
   bool openFileForWrite(const char*, const std::string& path, HalFile& f) {
     files[path].clear();
     f.data = &files[path];
+    return true;
+  }
+  bool openFileForRead(const char*, const std::string& path, HalFile& f) {
+    const auto it = files.find(path);
+    if (it == files.end() || failReads.count(path) != 0) return false;
+    f.data = &it->second;
     return true;
   }
   bool openFileForWrite(const char* t, const char* p, HalFile& f) { return openFileForWrite(t, std::string(p), f); }

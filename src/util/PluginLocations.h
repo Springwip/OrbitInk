@@ -100,11 +100,18 @@ struct Entry {
 // Returns installed plugins only while the global Plugin System is enabled.
 // The physical scan still uses root priority and direct child folders only.
 std::vector<Entry> scanPlugins();
+// Same, and says whether the scan saw every root completely. False when the
+// card is not ready, a root that exists could not be opened, or reading a
+// root's entries failed: `out` then holds only what was read. A missing root
+// is not an error, and neither are the scan bounds (MAX_PLUGINS, 128 entries),
+// which a retry would hit again.
+bool scanPlugins(std::vector<Entry>& out);
 
 // Raw on-disk probes used only for migration/bootstrap UI. These ignore the
 // global Plugin System switch and installation quarantine so recovery can still
 // detect pre-existing or interrupted plugin directories.
 std::vector<Entry> scanPluginsOnDisk();
+bool scanPluginsOnDisk(std::vector<Entry>& out);
 bool anyPluginInstalledOnDisk();
 std::string findPluginDirOnDisk(const char* name);
 bool isPluginQuarantined(const std::string& dir);

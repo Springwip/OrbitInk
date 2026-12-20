@@ -10,14 +10,26 @@
 
 namespace PluginLocations {
 
-std::vector<Entry> scanPluginsOnDisk() {
-  std::vector<Entry> plugins;
+bool scanPluginsOnDisk(std::vector<Entry>& plugins) {
+  plugins.clear();
+  if (!Storage.ready()) {
+    LOG_ERR("PLUG", "Plugin scan skipped: card not ready");
+    return false;
+  }
   plugins.reserve(MAX_PLUGINS);
+  bool complete = true;
   unsigned scanned = 0;
   for (size_t r = 0; r < ROOT_COUNT; r++) {
     HalFile root = Storage.open(ROOTS[r]);
     if (!root || !root.isDirectory()) {
+      const bool opened = static_cast<bool>(root);
       root.close();
+      // A missing root is the usual case; one that exists but cannot be opened is a
+      // storage error, and the plugins under it are unknown rather than absent.
+      if (!opened && Storage.exists(ROOTS[r])) {
+        LOG_ERR("PLUG", "Plugin root could not be opened: %s", ROOTS[r]);
+        complete = false;
+      }
       continue;
     }
     for (HalFile entry = root.openNextFile(); entry; entry = root.openNextFile()) {
@@ -40,12 +52,21 @@ std::vector<Entry> scanPluginsOnDisk() {
     }
     const bool failed = FsHelpers::directoryIterationFailed(root);
     root.close();
-    if (failed) LOG_ERR("PLUG", "Plugin directory read failed");
+    if (failed) {
+      LOG_ERR("PLUG", "Plugin directory read failed: %s", ROOTS[r]);
+      complete = false;
+    }
     if (plugins.size() >= MAX_PLUGINS || scanned > 128) {
       LOG_INF("PLUG", "Plugin scan limit reached");
       break;
     }
   }
+  return complete;
+}
+
+std::vector<Entry> scanPluginsOnDisk() {
+  std::vector<Entry> plugins;
+  scanPluginsOnDisk(plugins);
   return plugins;
 }
 
@@ -62,15 +83,21 @@ std::string findPluginDirOnDisk(const char* name) {
 }
 
 bool isPluginQuarantined(const std::string& dir) { return Storage.exists((dir + "/" + INSTALL_MARKER).c_str()); }
-std::vector<Entry> scanPlugins() {
-  if (!SETTINGS.pluginsEnabled) return {};
-  auto plugins = scanPluginsOnDisk();
+bool scanPlugins(std::vector<Entry>& plugins) {
+  plugins.clear();
+  if (!SETTINGS.pluginsEnabled) return true;
+  const bool complete = scanPluginsOnDisk(plugins);
   plugins.erase(std::remove_if(plugins.begin(), plugins.end(),
                                [](const Entry& e) {
                                  return !isDiscoverableEntry(isPluginQuarantined(e.dir), e.hasPluginJs, e.hasDevice,
                                                              e.hasManifest);
                                }),
                 plugins.end());
+  return complete;
+}
+std::vector<Entry> scanPlugins() {
+  std::vector<Entry> plugins;
+  scanPlugins(plugins);
   return plugins;
 }
 bool anyPluginInstalledOnDisk() { return !scanPluginsOnDisk().empty(); }

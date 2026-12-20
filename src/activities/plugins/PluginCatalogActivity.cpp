@@ -527,8 +527,9 @@ void PluginCatalogActivity::downloadItem(int index) {
 void PluginCatalogActivity::enterPluginPicker() {
   // One walk of the SD plugin roots feeds both the event-subscription table and the
   // picker list, which therefore also describe the same state of the card.
-  const std::vector<PluginLocations::Entry> entries = PluginLocations::scanPlugins();
-  pluginevents::refreshSubscriptions(entries);
+  std::vector<PluginLocations::Entry> entries;
+  const bool scanComplete = PluginLocations::scanPlugins(entries);
+  pluginevents::refreshSubscriptions(entries, scanComplete);
   Storage.remove(BROWSE_TMP_PATH);
   pendingWork = Work::None;
   closeRouting();
