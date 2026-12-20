@@ -39,6 +39,7 @@ struct Card {
   long long cardFreeBytes = -1;  // -1: unlimited
   long powerCutAfter = -1;       // -1: never
   size_t opens = 0, reads = 0, writes = 0, renames = 0, removes = 0;
+  std::vector<std::string> writeOpens;  // every path opened for writing, in order
 
   // A mutating step: false once the power is "cut".
   bool step() {
@@ -184,6 +185,7 @@ class HalStorage {
   bool openFileForWrite(const char*, const std::string& path, HalFile& file) {
     auto& c = fault_storage::card();
     ++c.opens;
+    c.writeOpens.push_back(path);
     if (c.failOpenWrite.count(path) || !c.step()) return false;
     auto data = std::make_shared<fault_storage::Data>();
     c.files[path] = data;
@@ -192,6 +194,20 @@ class HalStorage {
   }
   bool openFileForWrite(const char* tag, const char* path, HalFile& file) {
     return openFileForWrite(tag, std::string(path), file);
+  }
+
+  bool readFileToString(const char* tag, const std::string& path, const size_t cap, std::string& out) {
+    HalFile file;
+    if (!openFileForRead(tag, path, file)) return false;
+    if (file.size() > cap) {
+      file.close();
+      return false;
+    }
+    out.assign(file.size(), '\0');
+    const bool read = out.empty() || file.read(&out[0], out.size()) == static_cast<int>(out.size());
+    file.close();
+    if (!read) out.clear();
+    return read;
   }
 
   // Test helpers.
