@@ -11,9 +11,42 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 2.1.0-beta.4
+### 2.1.0-beta.5 (2026-12-20)
 
-Work in progress on `develop`.
+The reliability beta: no feature added or removed. Every fix below has an automated test that
+failed before it; none has been checked on a reader yet.
+
+#### Added
+
+- **Diagnostics counters** (Settings > System > Diagnostics, and the exported report): memory
+  refusals and fallbacks, open files and their peak, read-ahead pages used or thrown away, and
+  silent restarts since the last power-on.
+
+#### Fixed
+
+- **BookOrbit book recognition** (the device scan): a book that cannot be read no longer
+  stops the scan or gets skipped for good after one failure; it is tried again on the next
+  passes. The list of books BookOrbit did not recognise is saved atomically, and an error
+  while reading it no longer shortens it.
+- **Highlights and bookmarks synced with BookOrbit**: the positions kept for them are saved
+  atomically, and a file the card fails to read is no longer replaced. Before, a full card, a
+  power cut during a save or a read error could lose them, and the highlights came back twice
+  on the server.
+- **Download index**: when the card fails to read it, the next download no longer replaces it
+  with that single book.
+- **Settings, language, state, recent books and Wi-Fi files from older versions**: a damaged
+  or unreadable file is refused instead of half applied, a corrupted length can no longer
+  crash the reader at start-up, and an old file is archived only once its replacement is saved.
+- **Reading statistics**: a refused write to the BookOrbit stats queue no longer loses or
+  duplicates reading events.
+- **Plugins**: an unreadable card is no longer taken for a card without plugins.
+- **Last chapters of a book**: the reading position is no longer rewritten on every page
+  while those chapters are being laid out.
+- **Per-book settings**: a damaged file keeps the global dictionary font.
+- The web portal and the idle font preparation no longer abort or mix up pages when memory or
+  addresses are reused.
+
+### 2.1.0-beta.4 (2026-12-20)
 
 #### Added
 
