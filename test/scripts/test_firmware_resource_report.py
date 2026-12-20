@@ -103,6 +103,15 @@ class FirmwareResourceReportTest(unittest.TestCase):
         self.assertIn("| dram_bss | 100 (-20) |", text)
         self.assertIn("| 1048 (+48) | `big` |", text)
 
+    def test_riscv_prologues(self):
+        # Bytes copied from the Metalio (ESP32-S31) build.
+        large = bytes.fromhex("fd72feb8938202f4856716919387070e")  # c.lui t0; cm.push; addi t0; c.lui; c.add sp, t0
+        self.assertEqual(frr.riscv_frame(large), 4400)
+        self.assertEqual(frr.riscv_frame(bytes.fromhex("4ab8")), 48)  # cm.push {ra}, -48 (16 + 2 x 16)
+        self.assertEqual(frr.riscv_frame((0xFE010113).to_bytes(4, "little")), 32)  # addi sp, sp, -32
+        self.assertEqual(frr.riscv_frame((0x7139).to_bytes(2, "little")), 64)  # c.addi16sp sp, -64
+        self.assertIsNone(frr.riscv_frame(bytes.fromhex("05458280")))  # c.li a0, 1; ret: no frame
+
     def test_rejects_a_non_elf_file(self):
         bad = os.path.join(self.tmp.name, "bad.elf")
         with open(bad, "wb") as handle:

@@ -36,10 +36,10 @@ Two more structure checks need no extra package:
 ```sh
 python3 scripts/include_graph_report.py                      # lib/ -> src/ includes, module and file cycles
 python3 scripts/firmware_resource_report.py .pio/build/eego_a4/firmware.elf --json after.json \
-    --compare before.json --sizeof EpubReaderActivity         # regions, stack frames, sizeof (via the Xtensa GDB)
+    --compare before.json --sizeof EpubReaderActivity         # regions, stack frames, sizeof (via the toolchain GDB)
 ```
 
-CI fails when a library gains an include into `src/`. A stack frame is the cost of one function: the margin a task really keeps is only known from its high-water mark on the device.
+CI fails when a library gains an include into `src/`. Frames are read from the `entry` instruction on the A4 (Xtensa) and from the prologue that lowers sp on the Metalio (RISC-V, including `cm.push`). A stack frame is the cost of one function: the margin a task really keeps is only known from its high-water mark on the device.
 
 ## Flash and monitor
 
