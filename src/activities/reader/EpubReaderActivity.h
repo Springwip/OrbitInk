@@ -226,7 +226,9 @@ class EpubReaderActivity final : public Activity {
   // One fixed ~2 KiB job replaces retaining deserialized pages across loop ticks.
   FontCacheManager::IdleScalableJob idleTtfJob;
   std::atomic<bool> idleTtfReady{false};
-  const Section* idleTtfSection = nullptr;
+  // Section::instanceId() of the presented page, 0 = none. An id, not the Section's
+  // address: a new Section can be allocated where a freed one lived.
+  uint32_t idleTtfSectionId = 0;
   // Which pages to prepare next: ahead of the visible one, or behind it after a backward turn.
   IdleTtfLookahead idleTtfLookahead;
   int idleTtfFont = 0;

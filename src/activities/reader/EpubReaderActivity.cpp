@@ -3428,7 +3428,7 @@ bool idleFontInputWakePending() {
 void EpubReaderActivity::idlePrewarmTtf(const int fontId, FontCacheManager& manager) {
   // Called with RenderLock held after foreground input handling. No font/page
   // pointers in the job are borrowed across ticks; every render starts a new job.
-  if (!idleTtfReady.load(std::memory_order_relaxed) || !section || section.get() != idleTtfSection ||
+  if (!idleTtfReady.load(std::memory_order_relaxed) || !section || section->instanceId() != idleTtfSectionId ||
       !idleTtfLookahead.matches(currentSpineIndex, section->currentPage) || fontId != idleTtfFont ||
       section->isBuilding() || activeFootnotePreview || automaticPageTurnActive || !renderer.hasFrameBuffer() ||
       pageBufferStale.load(std::memory_order_relaxed))
@@ -8100,7 +8100,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     panelPageSectionId = section->instanceId();
     panelPage = section->currentPage;
     if (!activeFootnotePreview) {
-      idleTtfSection = section.get();
+      idleTtfSectionId = section->instanceId();
       idleTtfLookahead.presented(currentSpineIndex, section->currentPage, section->pageCount);
       idleTtfFont = renderFontId;
       idleTtfReady.store(true, std::memory_order_relaxed);

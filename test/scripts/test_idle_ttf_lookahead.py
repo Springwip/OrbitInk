@@ -95,7 +95,7 @@ struct Section {
 struct EpubReaderActivity {
   std::unique_ptr<Section> section = std::make_unique<Section>();
   std::atomic<bool> idleTtfReady{true}, pageBufferStale{false};
-  const Section* idleTtfSection = section.get();
+  uint32_t idleTtfSectionId = section->instanceId();
   int currentSpineIndex = 0, idleTtfFont = 1;
   IdleTtfLookahead idleTtfLookahead;
   EpubReaderActivity() { idleTtfLookahead.presented(0, 0, section->pageCount); }
@@ -124,7 +124,9 @@ int main() {
     if (r.section) assert(r.section->loads == 0);
   };
   blocked([](auto& r) { r.section.reset(); });
-  blocked([](auto& r) { r.idleTtfSection = nullptr; });
+  blocked([](auto& r) { r.idleTtfSectionId = 0; });
+  // A new Section (even one allocated where the presented one lived) has a new id.
+  blocked([](auto& r) { r.section->id = 2; });
   blocked([](auto& r) { r.currentSpineIndex = 1; });
   blocked([](auto& r) { r.section->currentPage = 1; });
   blocked([](auto& r) { r.idleTtfFont = 2; });
