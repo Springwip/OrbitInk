@@ -1,0 +1,4 @@
+add_executable(DiagnosticsMetricsTest MetricsTest.cpp ${REPO_ROOT}/lib/DiagnosticsMetrics/DiagnosticsMetrics.cpp)
+target_include_directories(DiagnosticsMetricsTest PRIVATE ${REPO_ROOT}/lib/DiagnosticsMetrics)
+target_link_libraries(DiagnosticsMetricsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(DiagnosticsMetricsTest)
