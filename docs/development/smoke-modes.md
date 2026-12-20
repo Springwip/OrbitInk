@@ -65,6 +65,28 @@ main smoke and these modes:
 | `settings-back` | Metalio | Same OrbitInk-theme failure as on the A4, and the check's header sizes (81 and 80 px) are the A4's: the Classic, Lyra and Minimal headers are taller on the Metalio. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |
 | `asset-snapshot`, `filename-font-*`, `*-captures` | both | Capture and fixture options, not checks of their own. |
+| `pagination-fingerprint` | both | Writes page hashes and judges nothing; `scripts/pagination_fingerprint.py` runs it over a corpus and compares two commits (see below). |
+
+## Pagination fingerprints (beta.5)
+
+Before a change to the HTML/CSS parser, the layout, hyphenation or the fonts, record the
+pages of the corpus with the simulator of each commit and compare them:
+
+```sh
+pio run -e eego-a4-simulator                                  # commit A
+python3 scripts/pagination_fingerprint.py run --out /tmp/fp-a
+pio run -e eego-a4-simulator                                  # commit B
+python3 scripts/pagination_fingerprint.py run --out /tmp/fp-b
+python3 scripts/pagination_fingerprint.py compare /tmp/fp-a /tmp/fp-b
+```
+
+The corpus is `test/epubs/*.epub` (or EPUB paths given to `run`). Each page is laid out with
+the two built-in reader families at 12 and 16 pt, in portrait and landscape, and gives one
+line: the section's page count, a hash of the laid-out page (`Page::serialize`: elements,
+positions, text, styles) and a hash of its rendered pixels. `compare` lists changed page
+counts, pages whose layout changed, and pages whose pixels alone changed; it exits 1 when
+anything differs. Two runs of the same build are identical. SD and TTF fonts are not covered
+yet. This is simulator evidence only: it says nothing about the A4 panel or its timings.
 
 ## Screens compared twice
 

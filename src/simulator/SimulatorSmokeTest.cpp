@@ -7184,6 +7184,88 @@ class SimulatorSmokeTest {
             pages);
   }
 
+  // Pagination fingerprint (beta.5 O-09): for every page of the --book EPUB, with each
+  // built-in reader family at two sizes and in two orientations, one line with a hash of the
+  // laid-out page (Page::serialize: elements, positions, text, styles) and a hash of the
+  // rendered framebuffer. Nothing is judged here: scripts/compare_pagination.py compares the
+  // files of two commits, so a change of layout or of pixels is found before it ships.
+  class HashPrint final : public Print {
+   public:
+    uint64_t hash = 1469598103934665603ULL;
+    size_t write(const uint8_t byte) override {
+      hash = (hash ^ byte) * 1099511628211ULL;
+      return 1;
+    }
+  };
+
+  static uint64_t fnv1a(const uint8_t* data, const size_t size) {
+    uint64_t hash = 1469598103934665603ULL;
+    for (size_t i = 0; i < size; ++i) hash = (hash ^ data[i]) * 1099511628211ULL;
+    return hash;
+  }
+
+  void tickPaginationFingerprint() {
+    if (!activityManager.isCurrentActivityNamed("Home")) {
+      if (++traceWaitTicks > 600) fail("Home did not open");
+      return;
+    }
+    const char* outputPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_PAGINATION_FINGERPRINT");
+    FILE* output = std::fopen(outputPath, "w");
+    if (!output) fail("Cannot write the pagination fingerprint to %s", outputPath);
+    RenderLock lock;
+    Epub book(std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK"), ORBITINK_DATA_DIR);
+    if (!book.load()) fail("Cannot load the fingerprint book");
+    std::fprintf(output, "family\tpoints\torientation\tspine\tpage\tpages\telements\tlayout\tpixels\n");
+    const uint8_t savedFamily = SETTINGS.fontFamily;
+    const uint8_t savedPoints = SETTINGS.readerFontPointSize;
+    unsigned pages = 0;
+    for (uint8_t family = 0; family < CrossPointSettings::BUILTIN_FONT_COUNT; ++family) {
+      for (const uint8_t points : {uint8_t{12}, uint8_t{16}}) {
+        SETTINGS.fontFamily = family;
+        SETTINGS.readerFontPointSize = points;
+        sdFontSystem.ensureLoaded(renderer);
+        const int fontId = SETTINGS.getReaderFontId();
+        for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise}) {
+          renderer.setOrientation(orientation);
+          auto spec = SETTINGS.readerRenderSpec(renderer.getScreenWidth() - 40, renderer.getScreenHeight() - 40);
+          spec.fontId = fontId;
+          char suffix[32];
+          std::snprintf(suffix, sizeof(suffix), "-fp-%u-%u-%u", unsigned(family), unsigned(points),
+                        unsigned(orientation));
+          for (int spine = 0; spine < book.getSpineItemsCount(); ++spine) {
+            Section section(book, spine, renderer, suffix);
+            // Always lay out afresh: a cached section from another build must never be compared.
+            if (!section.createSectionFile(spec) || !section.loadSectionFile(spec))
+              fail("Fingerprint section failed: family %u, %u pt, spine %d", unsigned(family), unsigned(points), spine);
+            for (uint16_t index = 0; index < section.pageCount; ++index) {
+              section.currentPage = index;
+              auto page = section.loadPageFromSectionFile();
+              if (!page) fail("Fingerprint page failed: spine %d page %u", spine, unsigned(index));
+              HashPrint layout;
+              if (!page->serialize(layout))
+                fail("Fingerprint page did not serialize: spine %d page %u", spine, unsigned(index));
+              renderer.setRenderMode(GfxRenderer::BW);
+              renderer.clearScreen();
+              page->render(renderer, fontId, 20, 20);
+              const uint64_t pixels = fnv1a(renderer.getFrameBuffer(), renderer.getBufferSize());
+              std::fprintf(output, "%u\t%u\t%u\t%d\t%u\t%u\t%u\t%016llx\t%016llx\n", unsigned(family), unsigned(points),
+                           unsigned(orientation), spine, unsigned(index), unsigned(section.pageCount),
+                           unsigned(page->elements.size()), static_cast<unsigned long long>(layout.hash),
+                           static_cast<unsigned long long>(pixels));
+              ++pages;
+            }
+          }
+        }
+      }
+    }
+    SETTINGS.fontFamily = savedFamily;
+    SETTINGS.readerFontPointSize = savedPoints;
+    renderer.setOrientation(GfxRenderer::Portrait);
+    std::fclose(output);
+    LOG_INF("SMOKE", "Simulator smoke test passed: pagination fingerprint of %u pages", pages);
+    std::_Exit(0);
+  }
+
   void verifyCpfontHeadingSizes(const char* family) {
     RenderLock lock;
     const std::string cssPath = "/cpfont-headings.css";
@@ -10595,6 +10677,10 @@ class SimulatorSmokeTest {
     }
     if (std::getenv("ORBITINK_SIMULATOR_SMOKE_WIFI_LIST_FOCUS")) {
       tickWifiListFocus();
+      return;
+    }
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_PAGINATION_FINGERPRINT")) {
+      tickPaginationFingerprint();
       return;
     }
     if (std::getenv("ORBITINK_SIMULATOR_SMOKE_TIME_ZONE")) {
