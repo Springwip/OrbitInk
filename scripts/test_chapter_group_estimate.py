@@ -3,8 +3,9 @@
 
 When a chapter of the contents spans several spine items, the status bar, the reader menu and
 the drawer show one page count for the whole chapter. The reader method that computes it
-(EpubReaderActivity::resolveChapterGroupPageProgress) and its cache are compiled with a fake
-book (spine item sizes) and a fake section (page units, page, build state); a table of
+(EpubReaderActivity::resolveChapterGroupPageProgress) and the ChapterGroupEstimate it hands the
+arithmetic to are compiled with a fake book (spine item sizes) and a fake section (page units,
+page, build state); a table of
 scenarios prints each result. The output must match scripts/test_chapter_group_estimate.expected
 byte for byte: moving the estimate out of the reader must not change one page it shows.
 
@@ -12,14 +13,13 @@ Run with --update to rewrite the expected output after an intended behaviour cha
 """
 from pathlib import Path
 import argparse
-import re
 import subprocess
 import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 READER = ROOT / "src/activities/reader/EpubReaderActivity.cpp"
-READER_HEADER = ROOT / "src/activities/reader/EpubReaderActivity.h"
+ESTIMATE = ROOT / "src/activities/reader/ChapterGroupEstimate.cpp"
 EXPECTED = Path(__file__).with_suffix(".expected")
 
 
@@ -34,9 +34,9 @@ def method(source, signature):
 
 
 def production():
-    header = READER_HEADER.read_text()
-    cache = re.search(r"  struct ChapterGroupEstimateCache \{.*?\} chapterGroupEstimate;\n", header, re.S).group(0)
-    text = "struct EpubReaderActivity {\n" + cache + READER_STATE + "};\n"
+    estimate = "".join(line + "\n" for line in ESTIMATE.read_text().splitlines() if not line.startswith("#include"))
+    text = '#include "ChapterGroupEstimate.h"\n' + estimate
+    text += "struct EpubReaderActivity {\n  ChapterGroupEstimate chapterGroupEstimate;\n" + READER_STATE + "};\n"
     text += method(READER.read_text(), "bool EpubReaderActivity::resolveChapterGroupPageProgress(")
     return text
 
@@ -207,7 +207,7 @@ def build_and_run(work):
     cpp = work / "chapter_group_estimate.cpp"
     cpp.write_text(FIXTURE + production() + SCENARIO)
     binary = work / "chapter_group_estimate"
-    includes = [ROOT / "lib/Epub/Epub"]
+    includes = [ROOT / "lib/Epub/Epub", ROOT / "src/activities/reader"]
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter",
                     *[f"-I{path}" for path in includes], str(cpp), "-o", str(binary)], check=True)
     return subprocess.run([str(binary)], check=True, capture_output=True, text=True).stdout

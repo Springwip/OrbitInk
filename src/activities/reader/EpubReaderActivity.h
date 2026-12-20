@@ -24,6 +24,7 @@
 #include "BookReaderSettingsFile.h"
 #include "BookReadingStats.h"
 #include "BookmarkStore.h"
+#include "ChapterGroupEstimate.h"
 #include "DailyReadingStats.h"
 #include "DeferredGrayscale.h"
 #include "EndOfBookOptions.h"
@@ -138,23 +139,7 @@ class EpubReaderActivity final : public Activity {
   std::optional<uint32_t> statusBarRelayoutOffset;
   int statusBarRelayoutSpine = -1;
   int statusBarRelayoutPage = -1;
-  struct ChapterGroupEstimateCache {
-    int currentSpineIndex = -1;
-    int firstSpineIndex = -1;
-    int lastSpineIndex = -1;
-    uint32_t settingsSignature = 0;
-    uint64_t knownSiblingImageUnits = 0;
-    uint64_t knownSiblingNonImageUnits = 0;
-    uint32_t knownSiblingBytes = 0;
-    uint32_t unknownSiblingBytes = 0;
-    uint64_t precedingKnownImageUnits = 0;
-    uint64_t precedingKnownNonImageUnits = 0;
-    uint32_t precedingUnknownBytes = 0;
-    uint16_t unknownSiblingCount = 0;
-    uint16_t precedingUnknownCount = 0;
-    bool siblingEstimateUsed = false;
-    bool valid = false;
-  } chapterGroupEstimate;
+  ChapterGroupEstimate chapterGroupEstimate;
   bool pendingRelayoutReposition = false;
   uint16_t cachedPageParagraphIndex = UINT16_MAX;
   uint16_t cachedPageParagraphOffset = 0;
