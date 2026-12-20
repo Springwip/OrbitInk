@@ -1,0 +1,10 @@
+# UBSan reports left to their upstream libraries, not to OrbitInk code (beta.5 audit A-19).
+# Each line stays until the library fixes it or the A4 hardware check (real ESP32-S3 with
+# PSRAM) shows a wrong result; then it becomes a bug of ours to handle.
+#
+# JPEGDEC (bitbank2) and AnimatedGIF (bitbank2): deliberate unaligned 16/32/64-bit loads
+# and stores in their optimised readers.
+alignment:jpeg.inl
+alignment:gif.inl
+# JPEGDEC: `cc >> (iBitNum - 5)` with iBitNum < 5 while building short Huffman tables.
+shift-exponent:jpeg.inl

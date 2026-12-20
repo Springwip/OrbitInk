@@ -666,6 +666,55 @@ jobs:
         # (0005 held black, 0006 default certificate trust).
         run: python3 test/scripts/test_sdk_patched_display.py
 
+  native-sanitizers:
+    name: Native tests (ASan + UBSan, shuffled)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+
+      - uses: ./.github/actions/setup-platformio
+        with:
+          cache-scope: native-sanitizers
+
+      - name: Install wolfSSL, OpenSSL and zlib
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          sudo apt-get update
+          sudo apt-get install -y libwolfssl-dev libssl-dev zlib1g-dev pkg-config
+
+      - uses: ./.github/actions/setup-ccache
+        with:
+          key: native-sanitizers
+          save: "true"
+
+      - name: Build the native test suite with AddressSanitizer and UndefinedBehaviorSanitizer
+        # -O1 keeps the run fast enough while ASan still sees every access.
+        run: |
+          flags="-fsanitize=address,undefined -fno-omit-frame-pointer -O1"
+          cmake -S test -B build/sanitizers -DCMAKE_BUILD_TYPE=Debug -DORBITINK_REQUIRE_WOLFSSL=ON \
+            -DCMAKE_C_FLAGS="$flags" -DCMAKE_CXX_FLAGS="$flags -Wno-error=array-bounds" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+          cmake --build build/sanitizers -j"$(nproc)"
+
+      - name: Run the suite under the sanitizers
+        # Any sanitizer report fails the test (halt_on_error); UBSan reports left to their
+        # upstream libraries are listed, with the reason, in test/sanitizers/ubsan.supp.
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/test/sanitizers/ubsan.supp
+        run: ctest --test-dir build/sanitizers -j"$(nproc)" --output-on-failure
+
+      - name: Run every GoogleTest binary whole, its cases shuffled
+        # CTest runs each case in its own process, which hides a case that depends on
+        # another's leftovers. This runs each binary whole with 3 random seeds (printed, so
+        # a failure can be replayed), still under the sanitizers.
+        env:
+          ASAN_OPTIONS: detect_leaks=1:halt_on_error=1:abort_on_error=0
+          UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/test/sanitizers/ubsan.supp
+        run: python3 test/scripts/run_gtest_shuffled.py build/sanitizers --seeds 3
+
   # This job is used as the PR required actions check, allows for changes to other steps in the future without breaking
   # PR requirements.
   test-status:
@@ -676,6 +725,7 @@ jobs:
       - cppcheck
       - integration
       - native-tests
+      - native-sanitizers
       - simulator
       - translations
     if: always()

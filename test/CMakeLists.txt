@@ -288,6 +288,8 @@ add_test(NAME WebDavCredentialsRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_webdav_credentials.py)
 add_test(NAME TlsFragmentConfigRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/test_tls_fragment_config.py)
+# Skipped, not failed, on a machine without the PlatformIO CLI (CI requires it).
+set_tests_properties(TlsFragmentConfigRegression PROPERTIES SKIP_RETURN_CODE 77)
 add_subdirectory(bookorbit_download_index)
 add_subdirectory(synopsis_cache)
 add_subdirectory(bookorbit_home_pages)
