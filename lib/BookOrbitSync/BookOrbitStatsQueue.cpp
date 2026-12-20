@@ -128,6 +128,13 @@ bool rebuildQueue(const std::string& path, const size_t existingCount, const siz
 }  // namespace
 
 bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events) {
+  size_t persisted = 0;
+  return appendBatch(bookCachePath, events, persisted);
+}
+
+bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events,
+                                      size_t& persisted) {
+  persisted = 0;
   if (events.empty()) {
     return true;
   }
@@ -177,7 +184,10 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     if (torn)
       LOG_ERR("BOQ", "Stats queue ends inside a record; rebuilding it from its %u whole events",
               (unsigned)existingCount);
-    return rebuildQueue(path, existingCount, firstKept, events, firstEvent);
+    // The rebuilt queue replaces the old one whole or not at all.
+    if (!rebuildQueue(path, existingCount, firstKept, events, firstEvent)) return false;
+    persisted = events.size();
+    return true;
   }
 
   FsFile file = Storage.open(path.c_str(), O_WRONLY | O_CREAT | O_APPEND);
@@ -194,10 +204,23 @@ bool BookOrbitStatsQueue::appendBatch(const std::string& bookCachePath, const st
     ok = file.write(&events[i], sizeof(BookOrbitStatEvent)) == sizeof(BookOrbitStatEvent);
   }
   const size_t totalBytes = file.fileSize();
-  file.close();
+  ok = file.close() && ok;
   if (!ok) {
-    LOG_ERR("BOQ", "Failed to append stats queue batch");
+    // Count what the card kept rather than what write() reported: only whole records
+    // after the ones the queue already held are this batch's, and a retry starts after
+    // them. A queue whose header did not survive holds none of them.
+    FsFile kept;
+    if (Storage.openFileForRead("BOQ", path.c_str(), kept)) {
+      if (readHeader(kept) == Header::Ok) {
+        const size_t now = recordCount(kept);
+        persisted = now > existingCount ? std::min(now - existingCount, events.size()) : 0;
+      }
+      kept.close();
+    }
+    LOG_ERR("BOQ", "Failed to append stats queue batch; %u of %u event(s) written", (unsigned)persisted,
+            (unsigned)events.size());
   } else {
+    persisted = events.size();
     // INF so field logs show whether a session's events reached the SD queue (and
     // how many the file holds) — key evidence when sessions go missing at sync.
     LOG_INF("BOQ", "Queued %u events (file now holds %u)", (unsigned)events.size(),
@@ -341,4 +364,109 @@ bool BookOrbitStatsQueue::captureNow(uint32_t& outEpochSeconds, bool& outApproxi
   // upload time (see BookOrbitStatsUpload::uploadQueued).
   outApproximate = true;
   return plausible || outEpochSeconds != 0;
+}
+
+namespace {
+// Batches the card refused, oldest first, waiting for a retry. Process-wide so they
+// outlive the reader that recorded them; bounded by MAX_QUEUED_EVENTS events in all.
+struct HeldBatch {
+  std::string bookCachePath;
+  std::vector<BookOrbitStatEvent> events;
+};
+std::vector<HeldBatch> held;
+size_t heldEvents = 0;
+size_t lostEvents = 0;
+
+void hold(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events, const size_t first) {
+  if (first >= events.size()) return;
+  // Merge into the book's own held batch so one book never has two, out of order.
+  HeldBatch* batch = nullptr;
+  for (auto& h : held) {
+    if (h.bookCachePath == bookCachePath) batch = &h;
+  }
+  if (!batch) {
+    held.push_back(HeldBatch{bookCachePath, {}});
+    batch = &held.back();
+  }
+  batch->events.insert(batch->events.end(), events.begin() + static_cast<std::ptrdiff_t>(first), events.end());
+  heldEvents += events.size() - first;
+  // Over the cap the oldest go, as in the queue itself.
+  while (heldEvents > BookOrbitStatsQueue::MAX_QUEUED_EVENTS && !held.empty()) {
+    auto& oldest = held.front().events;
+    const size_t drop = std::min(oldest.size(), heldEvents - BookOrbitStatsQueue::MAX_QUEUED_EVENTS);
+    oldest.erase(oldest.begin(), oldest.begin() + static_cast<std::ptrdiff_t>(drop));
+    heldEvents -= drop;
+    lostEvents += drop;
+    LOG_ERR("BOQ", "Held stats over cap; dropped %u oldest event(s)", (unsigned)drop);
+    if (oldest.empty()) held.erase(held.begin());
+  }
+}
+
+bool isHeld(const std::string& bookCachePath) {
+  for (const auto& h : held) {
+    if (h.bookCachePath == bookCachePath) return true;
+  }
+  return false;
+}
+
+// Retries held batches (all, or one book's). Each keeps only what the card did not take.
+bool retryHeld(const std::string* onlyBook) {
+  for (size_t i = 0; i < held.size();) {
+    HeldBatch& h = held[i];
+    if (onlyBook && h.bookCachePath != *onlyBook) {
+      i++;
+      continue;
+    }
+    size_t persisted = 0;
+    const bool ok = BookOrbitStatsQueue::appendBatch(h.bookCachePath, h.events, persisted);
+    heldEvents -= persisted;
+    if (ok) {
+      LOG_INF("BOQ", "Queued %u held event(s) for %s", (unsigned)persisted, h.bookCachePath.c_str());
+      held.erase(held.begin() + static_cast<std::ptrdiff_t>(i));
+      continue;
+    }
+    h.events.erase(h.events.begin(), h.events.begin() + static_cast<std::ptrdiff_t>(persisted));
+    i++;
+  }
+  if (held.empty()) {
+    held.shrink_to_fit();
+    return true;
+  }
+  return onlyBook && !isHeld(*onlyBook);
+}
+}  // namespace
+
+bool BookOrbitStatsQueue::queueSession(const std::string& bookCachePath,
+                                       const std::vector<BookOrbitStatEvent>& events) {
+  // Older held events first, so a book's queue stays in reading order.
+  const bool heldQueued = retryHeld(nullptr);
+  if (events.empty()) return heldQueued;
+  if (isHeld(bookCachePath)) {
+    // The book's earlier events are still refused: keep the new ones behind them.
+    hold(bookCachePath, events, 0);
+    return false;
+  }
+  size_t persisted = 0;
+  if (appendBatch(bookCachePath, events, persisted)) return heldQueued;
+  hold(bookCachePath, events, persisted);
+  LOG_ERR("BOQ", "Holding %u unqueued event(s) for a later attempt (%u held in all)",
+          (unsigned)(events.size() - persisted), (unsigned)heldEvents);
+  return false;
+}
+
+bool BookOrbitStatsQueue::flushDeferred() { return retryHeld(nullptr); }
+
+bool BookOrbitStatsQueue::flushDeferred(const std::string& bookCachePath) { return retryHeld(&bookCachePath); }
+
+size_t BookOrbitStatsQueue::deferredCount() { return heldEvents; }
+
+size_t BookOrbitStatsQueue::lostEventCount() { return lostEvents; }
+
+void BookOrbitStatsQueue::dropDeferred(const char* reason) {
+  if (heldEvents == 0) return;
+  LOG_ERR("BOQ", "Dropping %u held reading event(s): %s", (unsigned)heldEvents, reason ? reason : "");
+  lostEvents += heldEvents;
+  heldEvents = 0;
+  held.clear();
+  held.shrink_to_fit();
 }

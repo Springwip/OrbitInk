@@ -52,6 +52,34 @@ class BookOrbitStatsQueue {
   // oldest queued events if the cap would be exceeded. Returns false on storage
   // failure. An empty batch is a no-op success.
   static bool appendBatch(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events);
+  // Same, and reports in `persisted` how many events of the batch, from its start, are in
+  // the queue as whole records once the call returns: all of them on success, and on a
+  // failure the ones a cut append did write (counted from the file the card kept), so a
+  // retry of the rest never queues an event twice. A batch that went over the cap counts
+  // the events it dropped as handled.
+  static bool appendBatch(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events,
+                          size_t& persisted);
+
+  // Queues a reading session's events for upload, and keeps whatever the card refused for a
+  // later attempt instead of dropping it: the events outlive the reader that recorded them,
+  // in a process-wide hold of at most MAX_QUEUED_EVENTS events (oldest dropped first). The
+  // hold is retried first by every later call, by flushDeferred() and therefore before an
+  // upload, a deep sleep or a silent restart. RAM only: a power loss, or a card that still
+  // refuses at deep sleep or restart, loses them; each loss is logged and counted
+  // (lostEventCount()). Main task only. Returns true when nothing is left held.
+  static bool queueSession(const std::string& bookCachePath, const std::vector<BookOrbitStatEvent>& events);
+
+  // Retries every held batch, oldest first. Returns true when nothing is left held.
+  static bool flushDeferred();
+  // Same, for one book only (before its queue is uploaded).
+  static bool flushDeferred(const std::string& bookCachePath);
+  // Events held in RAM after a refused append, waiting for a retry.
+  static size_t deferredCount();
+  // Held events dropped since boot: over the hold's cap, or given up on (dropDeferred()).
+  static size_t lostEventCount();
+  // Gives up on every held event (counted as lost); for the last moment before power-off
+  // when flushDeferred() still failed, so the loss is in the log rather than silent.
+  static void dropDeferred(const char* reason);
 
   // Reads every queued event. Returns false, and keeps the file, when the card fails to
   // open it or to return every record it holds; an absent file (or a discarded queue of

@@ -100,6 +100,7 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 
 #include "AppVersion.h"
 #include "BookOrbitCredentialStore.h"
+#include "BookOrbitStatsQueue.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
@@ -584,6 +585,8 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   if (target == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC)) renderer.clearScreen();
   GUI.drawPopup(renderer, tr(STR_LOADING));
   delay(50);
+  // Reading events held after a refused append live in RAM: last attempt before the reset.
+  if (!BookOrbitStatsQueue::flushDeferred()) BookOrbitStatsQueue::dropDeferred("silent restart");
   // Logged before the flush below so the journal says why the next boot is a SW reset.
   LOG_INF("DIAG", "Silent restart to %s (payload 0x%08lx)", silentRestartRouteName(target),
           static_cast<unsigned long>(payload));
@@ -1487,6 +1490,8 @@ static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFra
   std::optional<RenderLock> storageSleepLock;
   if (!RenderLock::heldByCurrentTask()) storageSleepLock.emplace();
   libraryScanSleepToken.save(!library::libraryIndexNeedsRefresh());
+  // Reading events held after a refused append live in RAM: last attempt before power-down.
+  if (!BookOrbitStatsQueue::flushDeferred()) BookOrbitStatsQueue::dropDeferred("deep sleep");
   // Flush and stop SDMMC before cutting rails or isolating the bus pads.
 #if defined(SIMULATOR)
   const bool storageStopped = syncStorageBeforeTransition();

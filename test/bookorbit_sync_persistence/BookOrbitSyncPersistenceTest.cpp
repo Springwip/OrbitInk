@@ -37,8 +37,15 @@ std::vector<uint8_t> bytesOf(const std::string& path) { return *Storage.files.at
 
 class StatsQueue : public ::testing::Test {
  protected:
-  void SetUp() override { Storage.reset(); }
+  void SetUp() override {
+    Storage.reset();
+    BookOrbitStatsQueue::dropDeferred("test reset");  // the hold is process-wide
+  }
 };
+
+bool sameEvent(const BookOrbitStatEvent& a, const BookOrbitStatEvent& b) {
+  return std::memcmp(&a, &b, sizeof(BookOrbitStatEvent)) == 0;
+}
 
 // A record starts after the 4-byte header and is 16 bytes long.
 constexpr size_t recordOffset(const size_t index) { return 4 + index * sizeof(BookOrbitStatEvent); }
@@ -217,6 +224,123 @@ TEST_F(StatsQueue, ATrimAtTheCapIsAtomic) {
   EXPECT_EQ(all.front().page, 5);
   EXPECT_EQ(all.back().startTime, 1'800'000'000u + 4 * 60);
   EXPECT_FALSE(Storage.exists((kQueue + ".bak").c_str()));
+}
+
+// --- F-2: a refused or cut append never loses nor duplicates a session's events ---------
+
+// The case found by the independent review: a cut append wrote the batch's first event
+// whole and 5 bytes of the second. Retrying the WHOLE batch queued its first event twice
+// (6 events instead of 5). Kept as a characterisation of the low-level call: a caller must
+// retry only what `persisted` says is missing.
+TEST_F(StatsQueue, AWholeBatchRetryAfterACutAppendQueuesItsFirstEventTwice) {
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(3)));
+  const auto session = events(2, 1'800'000'000);
+  cardFaults.writeBudget = sizeof(BookOrbitStatEvent) + 5;
+  EXPECT_FALSE(BookOrbitStatsQueue::appendBatch(kDir, session));
+  cardFaults = {};
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 4u);
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, session));
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 6u);
+}
+
+TEST_F(StatsQueue, ACutAppendReportsTheEventsItWroteSoARetryAddsOnlyTheRest) {
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(3)));
+  const auto session = events(2, 1'800'000'000);
+  cardFaults.writeBudget = sizeof(BookOrbitStatEvent) + 5;
+  size_t persisted = 99;
+  EXPECT_FALSE(BookOrbitStatsQueue::appendBatch(kDir, session, persisted));
+  cardFaults = {};
+  EXPECT_EQ(persisted, 1u);
+
+  const std::vector<BookOrbitStatEvent> rest(session.begin() + 1, session.end());
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, rest, persisted));
+  EXPECT_EQ(persisted, 1u);
+  std::vector<BookOrbitStatEvent> all;
+  ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+  ASSERT_EQ(all.size(), 5u);
+  EXPECT_TRUE(sameEvent(all[3], session[0]));
+  EXPECT_TRUE(sameEvent(all[4], session[1]));
+}
+
+TEST_F(StatsQueue, EveryCutPointOfASessionQueuesEachEventExactlyOnce) {
+  const auto session = events(4, 1'800'000'000);
+  const long batchBytes = static_cast<long>(4 * sizeof(BookOrbitStatEvent));
+  for (long budget = 0; budget <= batchBytes; budget++) {
+    SCOPED_TRACE(budget);
+    Storage.reset();
+    ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(3)));
+    cardFaults.writeBudget = budget;
+    BookOrbitStatsQueue::queueSession(kDir, session);  // the reader closes, then goes away
+    cardFaults = {};
+    EXPECT_TRUE(BookOrbitStatsQueue::flushDeferred());
+    EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 0u);
+    std::vector<BookOrbitStatEvent> all;
+    ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+    ASSERT_EQ(all.size(), 7u);
+    for (size_t i = 0; i < 4; i++) EXPECT_TRUE(sameEvent(all[3 + i], session[i])) << i;
+  }
+}
+
+TEST_F(StatsQueue, ARefusedSessionOutlivesItsReaderAndKeepsReadingOrder) {
+  const size_t lostBefore = BookOrbitStatsQueue::lostEventCount();
+  ASSERT_TRUE(BookOrbitStatsQueue::appendBatch(kDir, events(3)));
+  cardFaults.failOpenPath = kQueue;  // the queue will not open
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(kDir, events(2, 1'800'000'000)));
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(kDir, events(2, 1'810'000'000)));  // next session, same card
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 4u);
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 0u);  // unreadable: nothing counted
+  cardFaults = {};
+
+  // Next session: the held ones go first.
+  ASSERT_TRUE(BookOrbitStatsQueue::queueSession(kDir, events(1, 1'820'000'000)));
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 0u);
+  std::vector<BookOrbitStatEvent> all;
+  ASSERT_TRUE(BookOrbitStatsQueue::readAll(kDir, all));
+  ASSERT_EQ(all.size(), 8u);
+  EXPECT_EQ(all[3].startTime, 1'800'000'000u);
+  EXPECT_EQ(all[5].startTime, 1'810'000'000u);
+  EXPECT_EQ(all[7].startTime, 1'820'000'000u);
+  EXPECT_EQ(BookOrbitStatsQueue::lostEventCount(), lostBefore);
+}
+
+TEST_F(StatsQueue, ABookIsRetriedAloneBeforeItsUpload) {
+  const std::string other = "/.orbitink/book_4567";
+  cardFaults.failOpenPath = kQueue;
+  Storage.files[kQueue] = std::make_shared<std::vector<uint8_t>>();  // exists, will not open
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(kDir, events(2)));
+  // The other book's queue opens but its header cannot be read.
+  cardFaults.readErrorPath = other + "/bookorbit_stats.bin";
+  cardFaults.readErrorAt = 0;
+  Storage.files[cardFaults.readErrorPath] = std::make_shared<std::vector<uint8_t>>(4, 'B');
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(other, events(3)));
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 5u);
+
+  cardFaults.failOpenPath.clear();
+  Storage.files.erase(kQueue);
+  EXPECT_TRUE(BookOrbitStatsQueue::flushDeferred(kDir));
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 2u);
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 3u);  // the other book still waits
+  EXPECT_FALSE(BookOrbitStatsQueue::flushDeferred());
+}
+
+TEST_F(StatsQueue, TheHoldIsBoundedAndEveryLossIsCounted) {
+  constexpr size_t kCap = BookOrbitStatsQueue::MAX_QUEUED_EVENTS;
+  cardFaults.failOpenPath = kQueue;
+  Storage.files[kQueue] = std::make_shared<std::vector<uint8_t>>();
+  const size_t lostBefore = BookOrbitStatsQueue::lostEventCount();
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(kDir, events(kCap - 1)));
+  EXPECT_FALSE(BookOrbitStatsQueue::queueSession(kDir, events(3, 1'800'000'000)));
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), kCap);
+  EXPECT_EQ(BookOrbitStatsQueue::lostEventCount() - lostBefore, 2u);  // the two oldest
+
+  BookOrbitStatsQueue::dropDeferred("power-down");
+  EXPECT_EQ(BookOrbitStatsQueue::deferredCount(), 0u);
+  EXPECT_EQ(BookOrbitStatsQueue::lostEventCount() - lostBefore, 2u + kCap);
+
+  cardFaults = {};
+  Storage.files.erase(kQueue);
+  EXPECT_TRUE(BookOrbitStatsQueue::queueSession(kDir, {}));
+  EXPECT_EQ(BookOrbitStatsQueue::queuedCount(kDir), 0u);
 }
 
 namespace {

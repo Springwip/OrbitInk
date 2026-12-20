@@ -2147,7 +2147,8 @@ void EpubReaderActivity::flushBookOrbitReadingEvents() {
   // One batch for the whole session (never once per page turn); drained on the next
   // BookOrbit sync of this book.
   if (!pendingBookOrbitEvents.empty()) {
-    BookOrbitStatsQueue::appendBatch(BookContentId::bookStateDir(epub->getPath()), pendingBookOrbitEvents);
+    // What the card refuses is held beyond this reader and retried, never dropped here.
+    BookOrbitStatsQueue::queueSession(BookContentId::bookStateDir(epub->getPath()), pendingBookOrbitEvents);
     pendingBookOrbitEvents.clear();
   } else if (statsTrackingActive && BOOKORBIT_STORE.hasCredentials()) {
     // A "vanished" session often never produced events at all: page turns only
