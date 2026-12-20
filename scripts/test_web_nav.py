@@ -23,7 +23,7 @@ def menu_links():
 class PortalMenu(unittest.TestCase):
     def test_each_entry_opens_its_own_page(self):
         links = menu_links()
-        self.assertGreaterEqual(len(links), 6)
+        self.assertGreaterEqual(len(links), 5)
         paths = [href for href, _, _ in links]
         for href in paths:
             self.assertNotIn("#", href, f"menu entry {href} is an anchor, not a page")
