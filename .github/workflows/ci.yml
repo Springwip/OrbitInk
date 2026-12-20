@@ -566,7 +566,7 @@ jobs:
         run: |
           python3 test/scripts/test_include_graph_report.py
           python3 test/scripts/test_firmware_resource_report.py
-          python3 scripts/include_graph_report.py --max-lib-to-src 1 --summary "$GITHUB_STEP_SUMMARY"
+          python3 scripts/include_graph_report.py --max-lib-to-src 0 --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Test the translation checker and generators
         run: |

@@ -109,6 +109,13 @@ uint16_t libraryBookLimit();
 bool buildLibraryIndex(const char* rootPath, BuildStats& stats, bool readMetadata = false,
                        const BuildCallbacks* callbacks = nullptr);
 
+// Provided by the application, not by this library: clears the reading cache of
+// a book whose file was replaced (its EPUB cache describes the old bytes) while
+// keeping the reader's own state, such as progress, statistics, sync history and
+// reader settings. The build calls it before reading a replaced EPUB's metadata
+// and fails, keeping the previous index, when it returns false.
+bool clearReplacedBookCache(const std::string& path);
+
 // Starts dirty on cold boots to reconcile external card edits. File-changing
 // activities must invalidate before returning to Library. A successful scan
 // clears only changes known when it started; failures and allocation-starved

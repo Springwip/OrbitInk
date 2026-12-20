@@ -40,6 +40,7 @@ target_include_directories(BookCacheUtilsTest PRIVATE
   ${REPO_ROOT}/test/sync_parked/stubs
   ${REPO_ROOT}/src
   ${REPO_ROOT}/lib/KOReaderSync
+  ${REPO_ROOT}/lib/LibraryIndex
   ${REPO_ROOT}/lib/uzlib/src
 )
 target_compile_definitions(BookCacheUtilsTest PRIVATE SIMULATOR)

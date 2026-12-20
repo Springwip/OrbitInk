@@ -25,8 +25,8 @@ using namespace library;
 std::vector<std::string> preservedCacheClears;
 bool preserveCacheState = true;
 
-bool clearBookCachePreservingUserState(const std::string& path, const bool sourceChanged) {
-  EXPECT_TRUE(sourceChanged);
+// The application's handler for a replaced book (declared in LibraryBuilder.h).
+bool library::clearReplacedBookCache(const std::string& path) {
   preservedCacheClears.push_back(path);
   return preserveCacheState;
 }

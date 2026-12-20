@@ -12,6 +12,7 @@
 #include "Epub.h"
 #include "HalStorage.h"
 #include "KOReaderDocumentId.h"
+#include "LibraryBuilder.h"
 #include "Txt.h"
 
 // Stub only the content hash and completion peek; persistence and sync tracking
@@ -291,6 +292,29 @@ TEST_F(BookCacheUtilsTest, FailedSyncInvalidationAbortsBeforeRemovingDerivedCach
   seedSyncHistory();
   fake::failRenameToPath = cachePath + "/sync.bin";
   EXPECT_FALSE(clearBookCachePreservingUserState("/a.epub", true));
+  EXPECT_TRUE(Storage.exists((cachePath + "/book.bin").c_str()));
+  expectSyncHistoryIntact();
+  expectUserStateIntact();
+}
+
+// The library index reaches the cache clear through the handler it declares.
+TEST_F(BookCacheUtilsTest, LibraryReplacementHandlerKeepsReadingStateAndIdentity) {
+  seedSyncHistory();
+  const auto before = BookSyncFile::documentId("/a.epub");
+  fake::add("/a.epub", "different length");
+  ASSERT_TRUE(library::clearReplacedBookCache("/a.epub"));
+  EXPECT_FALSE(Storage.exists((cachePath + "/book.bin").c_str()));
+  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), before);
+  expectSyncHistoryIntact();
+  expectUserStateIntact();
+}
+
+// Same as FailedSyncInvalidationAbortsBeforeRemovingDerivedCache: the handler
+// takes the replacement path, which invalidates the sync identity first.
+TEST_F(BookCacheUtilsTest, LibraryReplacementHandlerTreatsTheFileAsReplaced) {
+  seedSyncHistory();
+  fake::failRenameToPath = cachePath + "/sync.bin";
+  EXPECT_FALSE(library::clearReplacedBookCache("/a.epub"));
   EXPECT_TRUE(Storage.exists((cachePath + "/book.bin").c_str()));
   expectSyncHistoryIntact();
   expectUserStateIntact();

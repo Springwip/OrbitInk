@@ -2,6 +2,7 @@
 
 #include <Epub.h>
 #include <FsHelpers.h>
+#include <LibraryBuilder.h>
 #include <Logging.h>
 #include <StoragePaths.h>
 #include <Txt.h>
@@ -494,3 +495,8 @@ bool clearBookCacheDirectoryPreservingStats(const std::string& cachePath) {
   return clearCacheDirectoryPreservingFiles(cachePath, CACHE_CLEAR_USER_STATE_FILES,
                                             std::size(CACHE_CLEAR_USER_STATE_FILES), true, "clear_preserve_");
 }
+
+namespace library {
+// Declared by the library index (LibraryBuilder.h), which calls it for a replaced book.
+bool clearReplacedBookCache(const std::string& path) { return clearBookCachePreservingUserState(path, true); }
+}  // namespace library
