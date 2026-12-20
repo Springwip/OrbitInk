@@ -1766,7 +1766,8 @@ the folder holds more than 96.
 
 ## BookOrbit Home shelves in `bookorbit.json`
 
-`bookorbit.json` keeps the Library page's top and bottom shelves as two strings,
+`bookorbit.json` keeps the top and bottom shelves of Home's former Library page (no page
+lists them since 2.1.0-beta.4) as two strings,
 `homeShelfTop` and `homeShelfBottom`, each `kind:id:name`: `kind` is 0 Discover, 1 Recently Added, 2 Want to Read, 3 collection, 4
 SmartScope or 5 Next in series (appended in 2.1.0-beta.4: an older firmware reads it as invalid
 and falls back to its default shelves), and only a collection or SmartScope has an id and a name

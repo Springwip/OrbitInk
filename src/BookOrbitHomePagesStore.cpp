@@ -149,8 +149,8 @@ void resetEntry(PageEntry& entry, const Template origin) {
 // In place: GCC's ESP32 toolchains fail to compile the assignment of a Config{}
 // temporary, which would also take 1 KB of stack.
 void clear(Config& config) {
-  config.pageCount = 3;
-  constexpr Template kDefaults[kMaxPages] = {Template::Home, Template::Library, Template::Stats, Template::Empty,
+  config.pageCount = 2;
+  constexpr Template kDefaults[kMaxPages] = {Template::Home, Template::Stats, Template::Empty, Template::Empty,
                                              Template::Empty};
   for (int i = 0; i < kMaxPages; i++) resetEntry(config.pages[i], kDefaults[i]);
   std::fill(std::begin(config.shelves), std::end(config.shelves), BookOrbitHomeShelfSource{});

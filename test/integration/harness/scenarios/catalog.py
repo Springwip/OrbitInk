@@ -18,7 +18,7 @@ from formats import book_listings, listings_by_key, read_progress_bin, write_pro
 from kosync import BASE_URL, AdminClient, request_json
 from server import (DROP, load_seed, mark_want_to_read, server_cutting_downloads, server_editing_covers, sim_device,
                     stall, unfinish_seeded_books, want_to_read_epubs)
-from sim import (CATALOG_ROOT, HOME_TILE_SYNC, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
+from sim import (CATALOG_ROOT, SIM_DEVICE_ID, DOWNLOAD_STARTED, LIST_FILTER, LIST_SORT, TO_CATALOG,
                  SimFs, presses, run_simulator, sd_card)
 
 
@@ -1054,30 +1054,6 @@ def scenario_catalog_recent_shelf_covers() -> None:
         after = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
         changed = [name for name in before if after.get(name) != before[name]]
         assert not changed, f"the second visit rewrote covers already on the card: {changed}"
-
-
-def scenario_catalog_shelf_shares_home_covers() -> None:
-    """A book on both BookOrbit Home's Recently added shelf and the catalog's: Home's sync
-    fetches its thumbnail under the cover version the catalog uses, so the catalog only
-    decodes it at its own row size, with no thumbnail request of its own."""
-    manifest, _ = load_seed()
-    server = sim_device(manifest)
-    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
-    stem = f"{newest['id']}_{cover_version(newest['updatedAt'])}"
-
-    with sd_card(manifest) as fs:
-        fs.write_settings()
-        run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
-        covers = fs.orbitink / "bookorbit_home"
-        assert (covers / f"{stem}.jpg").is_file(), \
-            f"Home's sync did not keep {stem}.jpg: {sorted(p.name for p in covers.iterdir())}"
-        home_sizes = {p.name for p in covers.glob(f"{stem}_*.bmp")}
-
-        output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
-        assert not THUMBNAIL_GET.findall(output), \
-            f"the catalog fetched thumbnails Home already had: {THUMBNAIL_GET.findall(output)}"
-        added = {p.name for p in covers.glob(f"{stem}_*.bmp")} - home_sizes
-        assert added, f"the catalog drew no cover of its own size from Home's thumbnail ({sorted(home_sizes)})"
 
 
 def scenario_catalog_shelf_coverless_book() -> None:

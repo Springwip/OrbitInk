@@ -399,7 +399,6 @@ For the full controls reference, see [Controls](./controls.md).
 The Home screen is made of pages of tiles (the BookOrbit theme, OrbitInk's only one). Clock, date and battery stay in the status bar, which you configure as usual.
 
 - **Home**: the current book, your reading streak, the week's reading, your yearly goal, and the other books you are reading.
-- **Library** (with a BookOrbit account): the Discover and Recently Added shelves, links into the catalog, and an **On card** tile: the books in the Library (as of its last scan), how many of them came from the catalog, and how full the card is, as a bar with the used and total space beside it. Selecting a book opens it if it is on the card; otherwise it is downloaded, and Home comes back once the download is done or cancelled.
 - **Statistics**: a year of reading, one square a day with its pattern showing how long you read, then a finish forecast for the current book, when you read and your all-time totals. The page is hidden while **Track Reading Stats** is off.
 
 On button devices, **Left** and **Right** turn pages, **Up** and **Down** move between the tiles of the page, **Confirm** opens the selected tile (the current book first, so one press resumes reading), and **Back** opens the menu with everything else, Settings included. On touch devices, tap a tile, swipe left or right to change page, swipe up for the menu and down for Settings.

@@ -131,14 +131,14 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   EXPECT_EQ(widgetCount(empty), 0);
 }
 
-TEST_F(BookOrbitHomePagesTest, TheHomeShowsTheThreeTemplatesOnly) {
+TEST_F(BookOrbitHomePagesTest, TheHomeShowsHomeAndStatsOnly) {
   // The Home cannot be customised: every page shows its template's screen.
   pages::Config config;
   pages::clear(config);
-  EXPECT_EQ(config.pageCount, 3);
+  EXPECT_EQ(config.pageCount, 2);
   const pages::DefaultInputs inputs{true, false, false};
-  const Template origins[] = {Template::Home, Template::Library, Template::Stats};
-  for (int i = 0; i < 3; i++) {
+  const Template origins[] = {Template::Home, Template::Stats};
+  for (int i = 0; i < 2; i++) {
     const pages::Page shown = pages::shownPage(config, i, inputs);
     const pages::Page expected = pages::defaultPage(origins[i], inputs);
     EXPECT_EQ(shown.layout, expected.layout) << "page " << i;

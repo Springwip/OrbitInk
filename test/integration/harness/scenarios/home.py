@@ -1,5 +1,4 @@
-"""The BookOrbit Home theme: the tile's sync and the snapshot the page draws from, the
-Library shelves and the sources they list, a download started from a shelf, and the
+"""The BookOrbit Home theme: the tile's sync and the snapshot the page draws from, and the
 sleep sync's refresh of the snapshot."""
 
 from __future__ import annotations
@@ -7,11 +6,8 @@ from __future__ import annotations
 import json
 import struct
 
-from formats import listings_by_key
-from kosync import request_json
-from server import (FRESH_BOOK, admin_book, load_seed, mark_want_to_read, server_with_failing_progress, sim_device,
-                    want_to_read_epubs)
-from sim import BOOKORBIT_SYNC_FAILED, DOWNLOAD_STARTED, HOME_TILE_SYNC, SimFs, run_simulator, sd_card, sleep_sync
+from server import load_seed, server_with_failing_progress, sim_device
+from sim import BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, run_simulator, sd_card, sleep_sync
 
 # /.orbitink/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46]
@@ -82,24 +78,6 @@ def scenario_home_theme_refresh() -> None:
         undecoded = [stem for stem in kept if not any(name.startswith(stem + "_") for name in decoded)]
         assert not undecoded, f"covers stayed undecoded with Wi-Fi off: {undecoded}"
 
-
-
-def scenario_home_download_returns_home() -> None:
-    """A book downloaded from a BookOrbit Home shelf ends on Home, not on a catalog listing."""
-    manifest, _ = load_seed()
-    with sd_card(manifest) as fs:
-        fs.write_settings()
-        run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
-        assert home_snapshot_header(fs) is not None, "the tile wrote no Home snapshot"
-
-        # Library page, then its first stop: the first Discover cover, not on the card yet.
-        output = run_simulator(fs, input_script="3000:RIGHT:120;4500:CONFIRM:120", choice="none", timeout_s=60)
-        assert DOWNLOAD_STARTED.search(output), "the shelf book did not start a download"
-        downloaded = output.index("Downloading file")
-        after = output[downloaded:]
-        assert "Card space read" in after, "Home did not open after the download"
-        assert "Listing page" not in after, "the download went back to a catalog listing"
-        assert not (fs.orbitink / "bookorbit_download.json").exists(), "the download was left to resume"
 
 
 def scenario_home_also_reading_link() -> None:
@@ -195,44 +173,6 @@ def scenario_home_swap_library_files() -> None:
         assert "Entering activity: Home" in tail, "the nested Library's back arrow did not return Home"
 
 
-def scenario_home_shelf_sources() -> None:
-    """The BookOrbit Home's shelves list their slots' sources: the Library page lists what
-    bookorbit.json chose, a collection and the want-to-read shelf."""
-    manifest, books = load_seed()
-    server = sim_device(manifest)
-    collection = manifest["collection"]
-    mark_want_to_read(server, books)
-
-    def listing_ids(**params) -> set[int]:
-        return {b["id"] for b in server.catalog_page(size=50, format="epub", **params)["items"]}
-
-    collection_ids = listing_ids(collectionId=collection["id"])
-    want_ids = set(want_to_read_epubs(server))
-    assert collection_ids and want_ids, "the seed has no books to shelve"
-
-    with sd_card(manifest) as fs:
-        # Each shelf is "kind:id:name"; only a collection or SmartScope has an id and name.
-        fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['collection']}:{collection['id']}:{collection['name']}",
-                            homeShelfBottom=f"{HOME_SHELF_KIND['want_to_read']}::")
-
-        run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=14)
-        top, bottom = home_snapshot_shelves(fs)
-        assert top["kind"] == HOME_SHELF_KIND["collection"] and top["sourceId"] == str(collection["id"]), \
-            f"the top shelf does not list the collection: {top}"
-        assert top["name"] == collection["name"], f"the collection shelf lost its name: {top}"
-        # Each book keeps its first author, for the small line of Home's rows (version 5).
-        server_authors = {b["id"]: (b.get("authors") or [""])[0]
-                          for b in server.catalog_page(size=50, format="epub", collectionId=collection["id"])["items"]}
-        assert all(top["authors"][i] and server_authors[i].startswith(top["authors"][i]) for i in top["ids"]) and any(top["authors"].values()), \
-            f"the collection shelf's authors {top['authors']} are not the server's"
-        assert set(top["ids"]) <= collection_ids and len(top["ids"]) == min(4, len(collection_ids)), \
-            f"collection shelf {top['ids']} is not the collection's {collection_ids}"
-        assert bottom["kind"] == HOME_SHELF_KIND["want_to_read"], f"the bottom shelf is not Want to read: {bottom}"
-        assert set(bottom["ids"]) <= want_ids and len(bottom["ids"]) == min(4, len(want_ids)), \
-            f"want-to-read shelf {bottom['ids']} is not the server's {want_ids}"
-
-
-
 def scenario_sleep_sync_refreshes_home() -> None:
     """Sync on Sleep also refreshes the Home snapshot."""
     manifest, _ = load_seed()
@@ -258,34 +198,3 @@ def scenario_sleep_sync_failure_keeps_home() -> None:
         assert "Restarting into the BookOrbit sleep sync" in output, "sleep did not hand over to the sleep sync"
         assert "Sleep sync over (state=%d)" % BOOKORBIT_SYNC_FAILED in output, "the sleep sync did not fail"
         assert home_snapshot_header(fs) is None, "a failed sleep sync wrote a Home snapshot"
-
-
-def scenario_home_up_next_in_series_shelf() -> None:
-    """A Home shelf set to "Next in series" lists what BookOrbit's dashboard serves there: the
-    next volume of a series whose previous one is read."""
-    manifest, books = load_seed()
-    server = sim_device(manifest)
-    first, second = books[FRESH_BOOK["series_first_volume"]], books[FRESH_BOOK["series_second_volume"]]
-    admin, first_id = admin_book(manifest, first)
-    _, second_id = admin_book(manifest, second)
-    try:
-        for book_id, index in ((first_id, "1"), (second_id, "2")):
-            request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
-                         {"seriesName": "Orbit Next Test", "seriesIndex": index}, ok=(200,))
-        server.set_read_status(first_id, "read")
-        section = request_json("GET", server.api("/plugin/catalog/dashboard/sections/up-next-in-series"),
-                               server._headers(), ok=(200,))["section"]["books"]
-        assert second_id in [b["id"] for b in section], f"the server does not offer volume 2 next: {section}"
-
-        with sd_card(manifest) as fs:
-            fs.update_bookorbit(homeShelfTop=f"{HOME_SHELF_KIND['recently_added']}::",
-                                homeShelfBottom=f"{HOME_SHELF_KIND['up_next_in_series']}::")
-            run_simulator(fs, input_script=HOME_TILE_SYNC, choice="none", timeout_s=20)
-            _, bottom = home_snapshot_shelves(fs)
-            assert bottom["kind"] == HOME_SHELF_KIND["up_next_in_series"], f"the shelf is not Next in series: {bottom}"
-            assert second_id in bottom["ids"], f"the shelf does not list volume 2: {bottom}"
-    finally:
-        server.set_read_status(first_id, "unread")
-        for book_id in (first_id, second_id):
-            request_json("PATCH", admin.api(f"/books/{book_id}/metadata"), admin._headers(),
-                         {"seriesName": None, "seriesIndex": None}, ok=(200,))

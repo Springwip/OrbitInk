@@ -5,7 +5,7 @@
 #include <cstdint>
 
 /**
- * The BookOrbit Home's pages: Home, Library and Stats, each one of the layouts of its
+ * The BookOrbit Home's pages: Home and Stats, each one of the layouts of its
  * grid of 4 columns by 6 rows with a widget in each of the layout's slots.
  *
  * Each page follows its template's screen (defaultPage()), which adapts to the reading
@@ -117,18 +117,17 @@ struct PageEntry {
 struct Config {
   Config() {
     pages[0].origin = Template::Home;
-    pages[1].origin = Template::Library;
-    pages[2].origin = Template::Stats;
+    pages[1].origin = Template::Stats;
   }
 
-  uint8_t pageCount = 3;
+  uint8_t pageCount = 2;
   PageEntry pages[kMaxPages];
   // Shelves of a page's own: none since the Home cannot be customised.
   BookOrbitHomeShelfSource shelves[kMaxShelves] = {};
   CustomLayout layouts[kMaxCustomLayouts] = {};
 };
 
-// Back to the default three pages, no layout drawn.
+// Back to the two pages, no layout drawn.
 void clear(Config& config);
 
 // A layout's slots, in reading order. None for an unknown layout or a free custom one.

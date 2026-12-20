@@ -281,8 +281,7 @@ MENU = ["3000:BACK:120"]
 def shots() -> list[Shot]:
     return [
         Shot("home", [], 6000),
-        Shot("library", ["5000:RIGHT"], 8000),
-        Shot("stats", ["5000:RIGHT", "6500:RIGHT"], 9500),
+        Shot("stats", ["5000:RIGHT"], 8000),
         Shot("reader", ["9000:TAP:500,400", "11000:TAP:40,400"], 14000, reading=True, settings=READING_TYPE),
         Shot("dictionary", ["9000:TAP:352,226,1500"], 13000, reading=True, settings=READING_TYPE),
         Shot("catalog", [*MENU, "5000:TAP:126,250"], 11000),

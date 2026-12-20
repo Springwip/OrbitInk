@@ -188,6 +188,8 @@ Work in progress on `develop`.
   Home Screen tab are gone. Home always shows its three fixed pages (Home, Library, Statistics);
   pages saved by an earlier build in `/.orbitink/bookorbit_home_pages.bin` are ignored.
   BookOrbit Sync > Home (Refresh lists), which only fed the shelf choices, is gone with it.
+- **Home's Library page**: Home now has two pages, Home and Statistics. The catalog, its
+  shelves and the books on the card stay in the Books and BookOrbit tabs.
 
 #### Fixed
 

@@ -1,12 +1,8 @@
 # BookOrbit Home
 
 The **BookOrbit** theme turns the Home screen into pages of tiles, modeled on BookOrbit's
-own dashboard. It has three fixed pages: **Home**, **Library** and **Statistics**. The
+own dashboard. It has two fixed pages: **Home** and **Statistics**. The
 pages cannot be customised.
-
-![The three default pages (captured on a button reader): Home, Library and Statistics](images/bookorbit-home/overview.png)
-
-_Screenshots taken in the simulator, with invented books, covers and reading data._
 
 - [Turning it on](#turning-it-on)
 - [Getting around](#getting-around)
@@ -44,14 +40,6 @@ the current book, so a single press resumes reading.
   of the other books you are reading, on this device or another one, with **All (N)** to
   list them. Tap the cover, or press **Confirm**, to resume. The figures (week, streak,
   goal) are on the **Statistics** page.
-- **Library** shows:
-  - the catalog's Discover and Recently Added shelves;
-  - links to the catalog, its authors and its series;
-  - what is on the card: how many books, how many came from BookOrbit, and how full the
-    card is.
-
-  A book that is not on the card yet downloads when you select its cover, then Home
-  comes back. The page needs a BookOrbit account and appears after the first sync.
 - **Statistics** shows:
   - a year of reading, one square a day;
   - when you will finish the current book;
@@ -72,7 +60,7 @@ Opening Home never uses the network. It draws from what is on the SD card:
 - a snapshot of your BookOrbit data.
 
 **Sync on Sleep**, or selecting the BookOrbit tile, refreshes the snapshot: the goal, the
-badge, the highlight, the shelves and their covers, and reading from your other devices.
+badge, the highlight, the covers, and reading from your other devices.
 Reading on the device counts straight away. Once a sync has sent it to BookOrbit, the next
 refresh shows the server's own numbers.
 
@@ -80,8 +68,4 @@ A cover the reader has not fetched yet comes with the next sync.
 
 ## Troubleshooting
 
-- **The Library page is missing.** It needs a BookOrbit account and a first sync: select
-  the BookOrbit tile on Home.
 - **The Statistics page is missing.** Turn on **Track Reading Stats**.
-- **A shelf shows no covers.** The shelf has not been fetched yet. Select the BookOrbit
-  tile, or wait for the next Sync on Sleep.

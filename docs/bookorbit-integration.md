@@ -8,19 +8,14 @@ This guide documents OrbitInk's BookOrbit features. A compatible BookOrbit serve
 
 ## The BookOrbit Home theme
 
-![The BookOrbit Home theme's three pages (captured on a button reader; the EEGO A4 lays them out for its larger screen): Home with the current book, streak, week, yearly goal and other books being read; Library with the catalog's Discover and Recently Added shelves and what is on the card; Statistics with a year of reading, a finish date, reading moments, totals and a highlight of the day](./images/bookorbit-home/overview.png)
-
-Home is three pages of tiles modeled on BookOrbit's own dashboard:
+Home is two pages of tiles modeled on BookOrbit's own dashboard:
 
 - **Home** — the current book with its chapter, progress and time left (Confirm resumes it), your streak, this week's reading, your yearly goal, the BookOrbit tile that refreshes everything, and the other books you are reading, on this device or another one.
-- **Library** — the catalog's Discover and Recently Added shelves, links to the catalog, its authors and its series, and what is on the card: how many books, how many came from BookOrbit, and how full the card is. A book that is not on the card yet downloads from its cover, and Home comes back once it is done.
 - **Statistics** — a year of reading, one square a day, when you will finish the current book, the times and days you read, your all-time totals, the next badge and a highlight of the day.
 
 Left and Right turn pages, Up and Down move between tiles; on touch devices, swipe between pages and tap a tile. Opening Home never waits on the network: Sync on Sleep or the BookOrbit tile bring the server's numbers, reading done on the device counts straight away, and without an account the theme runs on your own numbers.
 
 The [BookOrbit Home guide](./bookorbit-home.md) describes the pages and where their data comes from.
-
-_Screenshots taken in the simulator, with invented books, covers and reading data._
 
 ---
 
