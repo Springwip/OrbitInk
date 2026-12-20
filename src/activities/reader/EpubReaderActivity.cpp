@@ -51,7 +51,6 @@
 #include "BookOrbitStatsQueue.h"
 #include "BookStatsActivity.h"
 #include "BookStatsTracking.h"
-#include "ChapterXPathResolver.h"
 #include "ClipSelectionActivity.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -67,7 +66,6 @@
 #include "EpubReaderPercentSelectionActivity.h"
 #include "EpubReaderUtils.h"
 #include "GlobalActions.h"
-#include "HighlightPositionResolver.h"
 #include "HyphenationPackStore.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
@@ -6958,10 +6956,10 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     // returned and released everything they loaded, so the redraw runs on the same heap the
     // regular render just did -- not a smaller one.
     bool pageBufferLent = false;
-    if (currentSpineIndex != annotationBackfillSpine) {
+    if (currentSpineIndex != positionMinter.annotationBackfillSpine) {
       pageBufferLent = backfillAnnotationPositions() || pageBufferLent;
     }
-    if (currentSpineIndex != bookmarkBackfillSpine) {
+    if (currentSpineIndex != positionMinter.bookmarkBackfillSpine) {
       pageBufferLent = backfillBookmarkPositions() || pageBufferLent;
     }
     if (pageBufferLent) {
@@ -7624,7 +7622,7 @@ bool EpubReaderActivity::backfillBookmarkPositions() {
   // Checked before the spine is marked done, so a later page turn retries once memory frees --
   // typically when the chapter's background build completes.
   if (!BOOKORBIT_STORE.hasCredentials() || !epub || !heapAllowsPositionMint()) return false;
-  bookmarkBackfillSpine = currentSpineIndex;
+  positionMinter.bookmarkBackfillSpine = currentSpineIndex;
 
   // One mint per visit: building a position streams the chapter, on the task that also serves
   // input. Reading on converges the rest, chapter by chapter.
@@ -7641,11 +7639,7 @@ bool EpubReaderActivity::backfillBookmarkPositions() {
         uint32_t now = 0;
         if (!WallClock::now(now) || !BOOKMARKS.stampMissingTimestamp(i, now)) continue;
       }
-      const Bookmark& bookmark = bookmarks[i];
-      const bool stamped = std::any_of(records.begin(), records.end(), [&](const BookOrbitBookmarkRecord& record) {
-        return record.timestamp == bookmark.timestamp && record.spineIndex == bookmark.spineIndex;
-      });
-      if (stamped) continue;
+      if (BookOrbitPositionMinter::bookmarkHasPosition(bookmarks[i], records)) continue;
       target = i;
       break;
     }
@@ -7655,7 +7649,7 @@ bool EpubReaderActivity::backfillBookmarkPositions() {
   LOG_INF("BOB", "Backfilling a bookmark position in spine %d (heap free=%u maxAlloc=%u)", currentSpineIndex,
           static_cast<unsigned>(ESP.getFreeHeap()), static_cast<unsigned>(ESP.getMaxAllocHeap()));
   const PositionMint outcome = recordBookmarkPosition(bookmarks[target], /*onRenderTask=*/true);
-  if (outcome == PositionMint::Deferred) bookmarkBackfillSpine = -1;  // a later page turn retries
+  if (outcome == PositionMint::Deferred) positionMinter.bookmarkBackfillSpine = -1;  // a later page turn retries
   return outcome == PositionMint::Done;
 }
 
@@ -7666,7 +7660,7 @@ bool EpubReaderActivity::backfillAnnotationPositions() {
   if (!BOOKORBIT_STORE.hasCredentials() || !epub || !heapAllowsPositionMint() || !CLIPPINGS.hasClippings()) {
     return false;
   }
-  annotationBackfillSpine = currentSpineIndex;
+  positionMinter.annotationBackfillSpine = currentSpineIndex;
 
   // One highlight per visit. Minting a position parses the whole chapter, and this runs on the
   // task that also serves input: two or three in a row would freeze the reader for seconds.
@@ -7680,13 +7674,8 @@ bool EpubReaderActivity::backfillAnnotationPositions() {
     BookOrbitAnnotationStore::readAll(BookContentId::bookStateDir(epub->getPath()), records);
     for (size_t i = 0; i < CLIPPINGS.clippingCount(); i++) {
       const Clipping* clipping = CLIPPINGS.clippingAt(i);
-      if (!clipping || clipping->spineIndex != currentSpineIndex || clipping->timestamp == 0) continue;
-      // An orphaned highlight's chapter changed under it: a position minted now could land anywhere.
-      if (clipping->paragraphIndex == UINT16_MAX || clipping->orphaned) continue;
-      const bool stamped = std::any_of(records.begin(), records.end(), [&](const BookOrbitAnnotationRecord& record) {
-        return record.timestamp == clipping->timestamp;
-      });
-      if (stamped) continue;
+      if (!clipping || !BookOrbitPositionMinter::highlightCanTakePosition(*clipping, currentSpineIndex)) continue;
+      if (BookOrbitPositionMinter::highlightHasPosition(*clipping, records)) continue;
       pending++;
       if (target == SIZE_MAX) target = i;
     }
@@ -7702,7 +7691,7 @@ bool EpubReaderActivity::backfillAnnotationPositions() {
           currentSpineIndex, static_cast<unsigned>(pending), static_cast<unsigned>(ESP.getFreeHeap()),
           static_cast<unsigned>(ESP.getMaxAllocHeap()));
   const PositionMint outcome = recordAnnotationPosition(target, clipping->paragraphIndex, text, /*onRenderTask=*/true);
-  if (outcome == PositionMint::Deferred) annotationBackfillSpine = -1;  // a later page turn retries
+  if (outcome == PositionMint::Deferred) positionMinter.annotationBackfillSpine = -1;  // a later page turn retries
   return outcome == PositionMint::Done;
 }
 
@@ -7744,21 +7733,13 @@ EpubReaderActivity::PositionMint EpubReaderActivity::recordBookmarkPosition(cons
 
   // The bookmarked page's first visible codepoint, the layout-independent coordinate the
   // section cache stores per page. Minted while the section is open and never recomputed: the
-  // server keys the bookmark by a hash of this string. progress was page/pageCount when the
-  // bookmark was made, so the rounding recovers the page exactly under the same layout.
-  const int page = section->pageCount > 0
-                       ? std::min(section->pageCount - 1,
-                                  static_cast<int>(bookmark.progress * static_cast<float>(section->pageCount) + 0.5f))
-                       : 0;
+  // server keys the bookmark by a hash of this string.
+  const int page = BookOrbitPositionMinter::bookmarkPage(bookmark.progress, section->pageCount);
   std::string pos;
   if (!mintPositionWithFrameBufferLent(onRenderTask, [&] {
-        const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page));
-        if (offset) {
-          pos = ChapterXPathResolver::findXPathForVisibleTextOffset(epub, currentSpineIndex, *offset);
-        }
-        if (pos.empty() && bookmark.paragraphIndex != UINT16_MAX) {
-          pos = ChapterXPathResolver::findXPathForParagraph(epub, currentSpineIndex, bookmark.paragraphIndex);
-        }
+        pos = BookOrbitPositionMinter::resolveBookmarkPosition(
+            epub, currentSpineIndex, section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page)),
+            bookmark.paragraphIndex);
       })) {
     return PositionMint::Deferred;  // left unstamped; the backfill mints it once memory frees
   }
@@ -7792,15 +7773,8 @@ EpubReaderActivity::PositionMint EpubReaderActivity::recordAnnotationPosition(co
   BookOrbitAnnotationRecord record;
   std::string sourceText;
   if (!mintPositionWithFrameBufferLent(onRenderTask, [&] {
-        if (!HighlightPositionResolver::findHighlightXPointers(epub, currentSpineIndex, paragraphIndex, highlightText,
-                                                               record.pos0, record.pos1, &sourceText)) {
-          // Falling back to a paragraph-level range, which the server will resolve to nothing and
-          // flag as repaired. Imprecise but visible beats a highlight that never syncs at all.
-          record.pos0 = ChapterXPathResolver::findXPathForParagraph(epub, currentSpineIndex, paragraphIndex);
-          record.pos1 = record.pos0;
-          LOG_ERR("BOA", "No precise position for highlight in spine %d paragraph %u; falling back to the paragraph",
-                  currentSpineIndex, paragraphIndex);
-        }
+        BookOrbitPositionMinter::resolveHighlightPositions(epub, currentSpineIndex, paragraphIndex, highlightText,
+                                                           record.pos0, record.pos1, sourceText);
       })) {
     return PositionMint::Deferred;  // left unstamped; the backfill mints it once memory frees
   }

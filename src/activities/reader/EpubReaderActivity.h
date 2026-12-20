@@ -20,6 +20,7 @@
 
 #include "BackgroundBuildMemoryGuard.h"
 #include "BookLoadingFeedback.h"
+#include "BookOrbitPositionMinter.h"
 #include "BookPageEstimate.h"
 #include "BookReaderSettingsFile.h"
 #include "BookReadingStats.h"
@@ -497,11 +498,9 @@ class EpubReaderActivity final : public Activity {
   void saveRecentPages() const;
   void loadRecentPages();
 
-  // How a position mint went: Skipped when there was nothing to do (or nothing that can be
-  // done), Deferred when the heap was too short and the backfill should try again later, Done
-  // when the chapter was walked -- which on the render task also means the framebuffer was lent
-  // and the caller must recompose the page.
-  enum class PositionMint : uint8_t { Skipped, Deferred, Done };
+  // How a position mint went (see BookOrbitPositionMinter::Outcome).
+  using PositionMint = BookOrbitPositionMinter::Outcome;
+  BookOrbitPositionMinter positionMinter;
 
   // Mints the BookOrbit xpointer for a highlight just added to the clipping store. Done here
   // rather than at sync time because it walks the chapter's HTML structure, which is nearly
@@ -526,12 +525,10 @@ class EpubReaderActivity final : public Activity {
   // short at that moment, in which case a later page turn retries. Returns true when the
   // framebuffer was lent and the page must be recomposed.
   bool backfillAnnotationPositions();
-  int annotationBackfillSpine = -1;
 
   // Same pattern for bookmarks: stamps legacy ones (timestamp 0) and mints missing positions,
   // one per chapter visit.
   bool backfillBookmarkPositions();
-  int bookmarkBackfillSpine = -1;
   void cacheCurrentSectionPosition();
   void pauseReadingPaceTimer(const char* reason = "unknown");
   void resumeReadingPaceTimer(const char* reason = "unknown");
