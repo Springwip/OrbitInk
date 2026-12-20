@@ -21,6 +21,7 @@
 #include "BackgroundBuildMemoryGuard.h"
 #include "BookLoadingFeedback.h"
 #include "BookPageEstimate.h"
+#include "BookReaderSettingsFile.h"
 #include "BookReadingStats.h"
 #include "BookmarkStore.h"
 #include "DailyReadingStats.h"
@@ -71,52 +72,8 @@ class EpubReaderActivity final : public Activity {
   }
   bool usesFullScreenReaderVerticalSwipes() const override { return true; }
 
-  struct ReaderSettingsSnapshot {
-    uint8_t fontFamily = 0;
-    uint8_t readerFontPointSize = 14;
-    uint8_t lineHeightPercent = 100;
-    uint8_t wordSpacing = 0;
-    uint8_t characterSpacing = 5;
-    uint8_t orientation = 0;
-    uint8_t screenMarginVertical = 5;
-    uint8_t screenMarginHorizontal = 5;
-    uint8_t publisherPageNumbers = 0;
-    uint8_t paragraphAlignment = 0;
-    uint8_t embeddedStyle = 1;
-    uint8_t publisherFonts = 0;
-    uint8_t hyphenationEnabled = 0;
-    uint8_t textAntiAliasing = 1;
-    uint8_t textDarkness = 0;
-    uint8_t ruledLines = 0;
-    uint8_t twoToneTextAA = 0;
-    uint8_t imageRendering = 0;
-    uint8_t imageGrayscale = 1;
-    uint8_t extraParagraphSpacing = 1;
-    uint8_t forceParagraphIndents = 0;
-    uint8_t focusReadingEnabled = 0;
-    uint8_t guideReadingEnabled = 0;
-    uint8_t epubRenderMode = 0;
-    uint8_t indexingMethod = CrossPointSettings::INDEXING_FULL_SECTION;
-    char sdFontFamilyName[64] = "";
-  };
-
-  struct BookReaderSettingsData {
-    bool hasAutoPageTurnInterval = false;
-    uint16_t autoPageTurnSeconds = 0;
-    bool hasCustomReaderSettings = false;
-    uint32_t readerSettingsOverrideMask = 0;
-    bool hasSafeModeOverride = false;
-    bool hasRenderModeOverride = false;
-    bool hasDictionaryFontOverride = false;
-    uint8_t renderMode = 0;
-    // Fixed-size per-book state lives inside the already heap-owned reader
-    // activity. It avoids a separate string allocation during dictionary use.
-    char dictionarySdFontFamilyName[64] = "";
-    // Zero follows the reader's current physical point size.
-    uint8_t dictionaryFontPointSize = 0;
-    uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
-    ReaderSettingsSnapshot readerSettings;
-  };
+  using ReaderSettingsSnapshot = BookReaderSettingsFile::ReaderSettingsSnapshot;
+  using BookReaderSettingsData = BookReaderSettingsFile::BookReaderSettingsData;
 
  private:
   ReaderUtils::DeferredGrayscalePlanes deferredGrayscalePlanes;
@@ -840,7 +797,7 @@ class EpubReaderActivity final : public Activity {
   // Returns false if the page cannot be loaded (missing cache / file error).
   static bool drawCurrentPageToBuffer(const std::string& filePath, GfxRenderer& renderer);
   static BookReaderSettingsData readBookReaderSettings(const Epub& epub);
-  enum class BookSettingsReadStatus : uint8_t { Missing, Loaded, Invalid };
+  using BookSettingsReadStatus = BookReaderSettingsFile::ReadStatus;
   // Read only this cache's settings record; no EPUB parsing, migration or history scan.
   static BookReaderSettingsData readBookReaderSettingsForSupport(const std::string& cachePath,
                                                                  BookSettingsReadStatus& status);

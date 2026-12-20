@@ -5,8 +5,8 @@ import subprocess
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = (ROOT / 'src/activities/reader/EpubReaderActivity.cpp').read_text()
-HEADER = (ROOT / 'src/activities/reader/EpubReaderActivity.h').read_text()
+SOURCE = (ROOT / 'src/activities/reader/BookReaderSettingsFile.cpp').read_text()
+HEADER = (ROOT / 'src/activities/reader/BookReaderSettingsFile.h').read_text()
 
 
 def between(source, start, end):
@@ -28,7 +28,9 @@ struct CrossPointSettings {
   static constexpr uint8_t MIN_SCREEN_MARGIN = 5, MAX_WORD_SPACING = 8, MAX_CHARACTER_SPACING = 10;
   enum WordHoldAction : uint8_t { WORD_HOLD_LOOKUP, WORD_HOLD_CLIP, WORD_HOLD_ASK };
   static constexpr uint8_t WORD_HOLD_USE_GLOBAL = 3;
-};
+  char dictionarySdFontFamilyName[64] = "";
+  uint8_t dictionaryFontPointSize = 0;
+} SETTINGS;
 enum class PublisherFonts : uint8_t { Off, Accents, All };
 enum class EpubRenderMode : uint8_t { OrbitInkDefault };
 uint8_t normalizeRenderModeRaw(uint8_t v) { return v < 3 ? v : 0; }
@@ -64,7 +66,7 @@ int main() {
     globalSnapshot.ruledLines = global;
     for (uint8_t book : {0, 1, 2, 3}) {
       Storage.bytes.clear();
-      auto data = loadBookReaderSettingsFile("");
+      auto data = loadBookReaderSettingsFile(SETTINGS, "");
       assert(data.readerSettings.ruledLines == global);
       data.readerSettings.ruledLines = book;
       data.readerSettingsOverrideMask = changedReaderSettingsMask(data.readerSettings, globalSnapshot);
@@ -73,22 +75,22 @@ int main() {
       // (the reader clears the bit when only the line style changes).
       assert(!(data.readerSettingsOverrideMask & READER_LAYOUT_SETTING_OVERRIDES & ~RULED_LINES_OVERRIDE));
       assert(saveBookReaderSettingsFile("", data));
-      assert(loadBookReaderSettingsFile("").readerSettings.ruledLines == book);
+      assert(loadBookReaderSettingsFile(SETTINGS, "").readerSettings.ruledLines == book);
     }
-    auto data = loadBookReaderSettingsFile("");
+    auto data = loadBookReaderSettingsFile(SETTINGS, "");
     data.readerSettings.twoToneTextAA = 1;
     data.readerSettingsOverrideMask = TWO_TONE_TEXT_AA_OVERRIDE;
     assert(saveBookReaderSettingsFile("", data));
     Storage.bytes[0] = 15;
     Storage.bytes.pop_back();
-    const auto old = loadBookReaderSettingsFile("");
+    const auto old = loadBookReaderSettingsFile(SETTINGS, "");
     assert(old.readerSettingsOverrideMask == TWO_TONE_TEXT_AA_OVERRIDE);
     assert(old.readerSettings.ruledLines == global && old.readerSettings.twoToneTextAA == 1);
   }
   for (uint8_t global : {0, 1}) {
     globalSnapshot.twoToneTextAA = global;
     Storage.bytes.clear();
-    auto data = loadBookReaderSettingsFile("");
+    auto data = loadBookReaderSettingsFile(SETTINGS, "");
     assert(data.readerSettings.twoToneTextAA == global);
     data.readerSettings.twoToneTextAA = !global;
     data.readerSettingsOverrideMask = changedReaderSettingsMask(data.readerSettings, globalSnapshot);
@@ -96,7 +98,7 @@ int main() {
     assert(!(data.readerSettingsOverrideMask & READER_LAYOUT_SETTING_OVERRIDES));
     assert(saveBookReaderSettingsFile("", data));
     assert(Storage.bytes[0] == 16);
-    assert(loadBookReaderSettingsFile("").readerSettings.twoToneTextAA == !global);
+    assert(loadBookReaderSettingsFile(SETTINGS, "").readerSettings.twoToneTextAA == !global);
 
     // A v14 book with custom darkness inherits the current AA quality.
     data.readerSettingsOverrideMask = TEXT_DARKNESS_OVERRIDE;
@@ -104,7 +106,7 @@ int main() {
     assert(saveBookReaderSettingsFile("", data));
     Storage.bytes[0] = 14;
     Storage.bytes.resize(Storage.bytes.size() - 2);
-    auto old = loadBookReaderSettingsFile("");
+    auto old = loadBookReaderSettingsFile(SETTINGS, "");
     assert(old.readerSettingsOverrideMask == TEXT_DARKNESS_OVERRIDE);
     assert(old.readerSettings.twoToneTextAA == global);
     assert(old.readerSettings.textDarkness == 2);
@@ -113,13 +115,13 @@ int main() {
     globalSnapshot.textDarkness = global;
     for (uint8_t book : {0, 1, 2}) {
       Storage.bytes.clear();
-      auto data = loadBookReaderSettingsFile("");
+      auto data = loadBookReaderSettingsFile(SETTINGS, "");
       assert(data.readerSettings.textDarkness == global);
       data.readerSettings.textDarkness = book;
       data.readerSettingsOverrideMask = TEXT_DARKNESS_OVERRIDE;
       assert(saveBookReaderSettingsFile("", data));
       assert(Storage.bytes[0] == 16);
-      auto loaded = loadBookReaderSettingsFile("");
+      auto loaded = loadBookReaderSettingsFile(SETTINGS, "");
       assert(loaded.readerSettings.textDarkness == book);
       assert(changedReaderSettingsMask(data.readerSettings, globalSnapshot) ==
              (book == global ? 0 : TEXT_DARKNESS_OVERRIDE));
@@ -129,7 +131,7 @@ int main() {
       Storage.bytes[0] = 13;
       Storage.bytes[155] = 0x20; // bit 21
       Storage.bytes.back() = 2; // publisherFonts = All
-      loaded = loadBookReaderSettingsFile("");
+      loaded = loadBookReaderSettingsFile(SETTINGS, "");
       assert(loaded.readerSettings.publisherFonts == 2);
       assert(loaded.readerSettings.textDarkness == global);
       assert(!(loaded.readerSettingsOverrideMask & TEXT_DARKNESS_OVERRIDE));
@@ -141,20 +143,20 @@ int main() {
   for (uint8_t global : {0, 1}) {
     globalSnapshot.imageGrayscale = global;
     Storage.bytes.clear();
-    assert(loadBookReaderSettingsFile("").readerSettings.imageGrayscale == global);
+    assert(loadBookReaderSettingsFile(SETTINGS, "").readerSettings.imageGrayscale == global);
     for (uint8_t book : {0, 1}) {
-      auto data = loadBookReaderSettingsFile("");
+      auto data = loadBookReaderSettingsFile(SETTINGS, "");
       data.readerSettings.imageGrayscale = book;
       data.readerSettingsOverrideMask = IMAGE_GRAYSCALE_OVERRIDE;
       assert(saveBookReaderSettingsFile("", data));
-      auto loaded = loadBookReaderSettingsFile("");
+      auto loaded = loadBookReaderSettingsFile(SETTINGS, "");
       assert(loaded.readerSettings.imageGrayscale == book);
       assert(loaded.readerSettingsOverrideMask == IMAGE_GRAYSCALE_OVERRIDE);
       assert((loaded.readerSettingsOverrideMask & READER_LAYOUT_SETTING_OVERRIDES) == 0);
       // Removing the override makes the book follow the current global value.
       loaded.readerSettingsOverrideMask = 0;
       assert(saveBookReaderSettingsFile("", loaded));
-      assert(loadBookReaderSettingsFile("").readerSettings.imageGrayscale == global);
+      assert(loadBookReaderSettingsFile(SETTINGS, "").readerSettings.imageGrayscale == global);
     }
     // Independent historical fixture: version 9/10 record with a custom font and margins.
     // The byte positions come from the documented file format, not today's writer.
@@ -172,7 +174,7 @@ int main() {
       Storage.bytes[23] = 1; // indexing method
       std::memcpy(Storage.bytes.data() + 24, "OldFont", 8);
       if (version == 10) Storage.bytes[155] = 4; // bit 18 = historical SD font override
-      auto loaded = loadBookReaderSettingsFile("");
+      auto loaded = loadBookReaderSettingsFile(SETTINGS, "");
       assert(loaded.hasCustomReaderSettings && loaded.hasAutoPageTurnInterval);
       assert(loaded.autoPageTurnSeconds == 30);
       assert(loaded.readerSettings.imageGrayscale == global);
@@ -188,7 +190,7 @@ int main() {
         assert(loaded.readerSettings.screenMarginHorizontal == 20);
       }
       assert(saveBookReaderSettingsFile("", loaded));
-      auto migrated = loadBookReaderSettingsFile("");
+      auto migrated = loadBookReaderSettingsFile(SETTINGS, "");
       assert(migrated.readerSettingsOverrideMask == loaded.readerSettingsOverrideMask);
       assert(migrated.readerSettings.imageGrayscale == global);
       assert(std::strcmp(migrated.readerSettings.sdFontFamilyName, "OldFont") == 0);
@@ -201,16 +203,16 @@ int main() {
   assert(saveBookReaderSettingsFile("", data));
   const auto validBytes = Storage.bytes;
   Storage.bytes.back() = 4; // Reject an out-of-range ruling.
-  assert(!loadBookReaderSettingsFile("").hasCustomReaderSettings);
+  assert(!loadBookReaderSettingsFile(SETTINGS, "").hasCustomReaderSettings);
   Storage.bytes = validBytes;
   Storage.bytes[Storage.bytes.size() - 2] = 2; // Reject an out-of-range two-tone setting.
-  assert(!loadBookReaderSettingsFile("").hasCustomReaderSettings);
+  assert(!loadBookReaderSettingsFile(SETTINGS, "").hasCustomReaderSettings);
   Storage.bytes = validBytes;
   Storage.bytes[Storage.bytes.size() - 3] = 3; // Reject an out-of-range darkness value.
-  assert(!loadBookReaderSettingsFile("").hasCustomReaderSettings);
+  assert(!loadBookReaderSettingsFile(SETTINGS, "").hasCustomReaderSettings);
   Storage.bytes = validBytes;
   Storage.bytes.pop_back(); // Truncated new byte must fall back safely.
-  assert(!loadBookReaderSettingsFile("").hasCustomReaderSettings);
+  assert(!loadBookReaderSettingsFile(SETTINGS, "").hasCustomReaderSettings);
   ReaderSettingsSnapshot current = globalSnapshot;
   current.imageGrayscale = 0;
   assert(changedReaderSettingsMask(current, globalSnapshot) == IMAGE_GRAYSCALE_OVERRIDE);
@@ -219,16 +221,18 @@ int main() {
 
 
 def main():
-    structs = between(HEADER, '  struct ReaderSettingsSnapshot {', '\n private:')
-    constants = between(SOURCE, 'constexpr uint8_t LEGACY_READER_SETTINGS_FILE_VERSION', 'constexpr unsigned long RENDER_MODE_TOAST_MS')
-    io = between(SOURCE, 'bool readExact(', 'void captureReaderSettings(')
-    production = between(SOURCE, 'using ReaderSettingsSnapshot =', 'bool saveBookRenderModeForCache(')
+    file_name = between(HEADER, 'constexpr char READER_SETTINGS_FILE_NAME[]', '\n') + '\n'
+    structs = between(HEADER, 'struct ReaderSettingsSnapshot {', 'inline EpubRenderMode normalizeRenderMode(')
+    masks = between(HEADER, 'constexpr std::array<uint8_t ReaderSettingsSnapshot::*', 'uint16_t clampAutoPageTurnIntervalSeconds(')
+    constants = between(SOURCE, 'constexpr uint8_t LEGACY_READER_SETTINGS_FILE_VERSION', 'bool readExact(')
+    io = between(SOURCE, 'bool readExact(', '}  // namespace\n')
+    production = between(SOURCE, 'uint32_t changedReaderSettingsMask(', 'bool saveBookRenderModeForCache(')
     setup = '''
-EpubReaderActivity::ReaderSettingsSnapshot globalSnapshot;
-struct { char dictionarySdFontFamilyName[64] = ""; uint8_t dictionaryFontPointSize = 0; } SETTINGS;
-void captureReaderSettings(EpubReaderActivity::ReaderSettingsSnapshot& out) { out = globalSnapshot; }
+ReaderSettingsSnapshot globalSnapshot;
+void captureReaderSettings(const CrossPointSettings&, ReaderSettingsSnapshot& out) { out = globalSnapshot; }
+BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings&, const std::string&, ReadStatus* = nullptr);
 '''
-    program = FIXTURE + 'struct EpubReaderActivity {\n' + structs + '\nenum class BookSettingsReadStatus : uint8_t { Missing, Loaded, Invalid };\n};\n' + constants + io + setup + production + CASES
+    program = FIXTURE + file_name + structs + masks + constants + io + setup + production + CASES
     with tempfile.TemporaryDirectory(prefix='orbitink-image-settings-') as directory:
         source = Path(directory) / 'settings.cpp'
         binary = Path(directory) / 'settings'

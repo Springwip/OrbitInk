@@ -20,8 +20,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-READER = ROOT / "src/activities/reader/EpubReaderActivity.cpp"
-READER_H = ROOT / "src/activities/reader/EpubReaderActivity.h"
+MODULE_H = ROOT / "src/activities/reader/BookReaderSettingsFile.h"
+MODULE = ROOT / "src/activities/reader/BookReaderSettingsFile.cpp"
 SETTINGS_H = ROOT / "src/CrossPointSettings.h"
 EXPECTED = Path(__file__).with_suffix(".expected")
 
@@ -34,9 +34,8 @@ SETTINGS_FIELDS = (
 ).split()
 
 
-def block(source, start_marker, end_marker):
-    start = source.index(start_marker)
-    return source[start : source.index(end_marker, start)]
+def without_includes(source):
+    return "\n".join(line for line in source.splitlines() if not line.startswith(("#include", "#pragma once")))
 
 
 def braced(source, marker):
@@ -78,19 +77,9 @@ def enum_count(enum_name):
 
 
 def fixtures():
-    reader = READER.read_text()
-    reader_h = READER_H.read_text()
-    reader_constants = "\n".join(
-        line
-        for line in reader.splitlines()
-        if line.startswith("constexpr") and ("READER_SETTINGS" in line or "AUTO_PAGE_TURN_INTERVAL_S" in line)
-    )
-    snapshot = braced(reader_h, "struct ReaderSettingsSnapshot {")
-    data = braced(reader_h, "struct BookReaderSettingsData {")
     settings_cpp = (ROOT / "src/CrossPointSettings.cpp").read_text()
     font_point = braced(settings_cpp, "uint8_t CrossPointSettings::getReaderFontPointSize(")
     line_height = braced(settings_cpp, "uint8_t CrossPointSettings::clampedLineHeightPercent(")
-    normalize = braced(reader, "EpubRenderMode normalizeRenderMode(") + braced(reader, "uint8_t normalizeRenderModeRaw(")
     return rf'''
 #include <algorithm>
 #include <array>
@@ -168,17 +157,9 @@ struct {{
   bool exists(const char* path) {{ return FILES.count(path) != 0; }}
 }} Storage;
 
-struct EpubReaderActivity {{
-  {snapshot}
-  {data}
-  enum class BookSettingsReadStatus : uint8_t {{ Missing, Loaded, Invalid }};
-}};
-
-{normalize}
-namespace {{
-{reader_constants}
-{block(reader, "uint16_t clampAutoPageTurnIntervalSeconds(", "class ScopedReaderSettingsRestore")}
-}}  // namespace
+{without_includes(MODULE_H.read_text())}
+{without_includes(MODULE.read_text())}
+using namespace BookReaderSettingsFile;
 '''
 
 
@@ -220,13 +201,13 @@ std::string versionFile(const int v, const uint8_t flags, const uint32_t mask) {
   return b.s;
 }
 
-const char* statusName(EpubReaderActivity::BookSettingsReadStatus s) {
-  using S = EpubReaderActivity::BookSettingsReadStatus;
+const char* statusName(ReadStatus s) {
+  using S = ReadStatus;
   return s == S::Missing ? "missing" : s == S::Loaded ? "loaded" : "invalid";
 }
 
-void dump(const char* label, const EpubReaderActivity::BookReaderSettingsData& d,
-          EpubReaderActivity::BookSettingsReadStatus status) {
+void dump(const char* label, const BookReaderSettingsData& d,
+          ReadStatus status) {
   const auto& r = d.readerSettings;
   std::printf("%s: %s auto=%d/%u custom=%d mask=%08x safe=%d render=%d/%u dict=%d/%s/%u hold=%u\n", label,
               statusName(status), d.hasAutoPageTurnInterval, d.autoPageTurnSeconds, d.hasCustomReaderSettings,
@@ -251,10 +232,10 @@ void hex(const char* label, const std::string& s) {
 int main() {
   const std::string cache = "/cache";
   const std::string path = cache + READER_SETTINGS_FILE_NAME;
-  using Status = EpubReaderActivity::BookSettingsReadStatus;
+  using Status = ReadStatus;
   auto load = [&](const char* label) {
     Status status = Status::Loaded;
-    const auto data = loadBookReaderSettingsFile(cache, &status);
+    const auto data = loadBookReaderSettingsFile(SETTINGS, cache, &status);
     dump(label, data, status);
     return data;
   };
@@ -300,7 +281,7 @@ int main() {
   }
 
   // What the current code writes.
-  EpubReaderActivity::BookReaderSettingsData data;
+  BookReaderSettingsData data;
   data.hasAutoPageTurnInterval = true;
   data.autoPageTurnSeconds = 2;  // clamped to the minimum
   data.readerSettingsOverrideMask = (1U << 0) | (1U << 3) | (1U << 19) | (1U << 24) | (1U << 30);
@@ -325,16 +306,16 @@ int main() {
 
   // Render mode and Safe Mode records written by the renderer's fallbacks.
   FILES.clear();
-  assert(saveBookRenderModeForCache(cache, 2));
+  assert(saveBookRenderModeForCache(SETTINGS, cache, 2));
   hex("render mode only", FILES[path]);
   SETTINGS.epubRenderMode = 2;
-  assert(saveSafeModeReaderSettingsForCache(cache));
+  assert(saveSafeModeReaderSettingsForCache(SETTINGS, cache));
   hex("safe mode after render mode", FILES[path]);
   load("reload safe mode");
   SETTINGS.epubRenderMode = 0;
 
   // Capture and apply: clamping, legacy sizes, the SD-family bit position.
-  EpubReaderActivity::ReaderSettingsSnapshot in;
+  ReaderSettingsSnapshot in;
   in.readerFontPointSize = 2;
   in.lineHeightPercent = 250;
   in.wordSpacing = 50;
@@ -342,17 +323,17 @@ int main() {
   in.orientation = 9;
   in.indexingMethod = 9;
   in.publisherFonts = 9;
-  applyReaderSettings(in);
-  EpubReaderActivity::ReaderSettingsSnapshot out;
-  captureReaderSettings(out);
+  applyReaderSettings(SETTINGS, in);
+  ReaderSettingsSnapshot out;
+  captureReaderSettings(SETTINGS, out);
   std::printf("apply legacy built-in size: pt=%u lh=%u ws=%u mv=%u or=%u ix=%u pf=%u\n", out.readerFontPointSize,
               out.lineHeightPercent, out.wordSpacing, out.screenMarginVertical, out.orientation, out.indexingMethod,
               out.publisherFonts);
   std::strcpy(in.sdFontFamilyName, "Literata");
-  applyReaderSettings(in);
-  captureReaderSettings(out);
+  applyReaderSettings(SETTINGS, in);
+  captureReaderSettings(SETTINGS, out);
   std::printf("apply legacy SD size: pt=%u\n", out.readerFontPointSize);
-  EpubReaderActivity::ReaderSettingsSnapshot a, b;
+  ReaderSettingsSnapshot a, b;
   b.ruledLines = 1;
   b.imageGrayscale = 0;
   std::strcpy(b.sdFontFamilyName, "X");

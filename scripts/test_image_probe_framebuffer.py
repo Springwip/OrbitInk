@@ -106,7 +106,7 @@ struct BookReaderSettingsData {
   int dictionaryFontPointSize = 0;
   uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
 };
-BookReaderSettingsData loadBookReaderSettingsFile(const std::string&) { return {}; }
+BookReaderSettingsData loadBookReaderSettingsFile(const CrossPointSettings&, const std::string&) { return {}; }
 struct DictionaryClippingRequest {};
 struct DictionaryHistoryRequest {};
 struct ActivityResult { std::variant<std::monostate, DictionaryClippingRequest, DictionaryHistoryRequest> data; };

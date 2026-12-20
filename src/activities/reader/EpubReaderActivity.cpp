@@ -130,6 +130,9 @@
 #endif
 
 namespace {
+// reader_settings.bin and the per-book settings snapshot live in BookReaderSettingsFile.h.
+using namespace BookReaderSettingsFile;
+
 // The caller owns RenderLock. The main-loop idle hook cannot acquire it while
 // a foreground reader build is running (CrossPoint #4524). Call only between
 // parser/build steps, after their storage locks have been released.
@@ -142,33 +145,7 @@ void idleReaderDisplayDuringBuild() {
 constexpr unsigned long TOUCH_DICTIONARY_LOOKUP_HOLD_MS = 1000;
 // pagesPerRefresh now comes from SETTINGS.getRefreshFrequency()
 constexpr unsigned long longPressMenuMs = 600;
-constexpr uint16_t DEFAULT_AUTO_PAGE_TURN_INTERVAL_S = 30;
-constexpr uint16_t MIN_AUTO_PAGE_TURN_INTERVAL_S = 5;
-constexpr uint16_t MAX_AUTO_PAGE_TURN_INTERVAL_S = 120;
 constexpr int MAX_PAGE_LOAD_RETRIES = 3;
-constexpr uint8_t LEGACY_READER_SETTINGS_FILE_VERSION = 1;
-constexpr uint8_t PRE_WORD_SPACING_READER_SETTINGS_FILE_VERSION = 2;
-constexpr uint8_t PRE_INDEXING_METHOD_READER_SETTINGS_FILE_VERSION = 3;
-constexpr uint8_t PRE_DICTIONARY_FONT_READER_SETTINGS_FILE_VERSION = 4;
-constexpr uint8_t PRE_POINT_SIZE_READER_SETTINGS_FILE_VERSION = 5;
-constexpr uint8_t PRE_DICTIONARY_FONT_SIZE_READER_SETTINGS_FILE_VERSION = 6;
-constexpr uint8_t PRE_SPLIT_SCREEN_MARGIN_READER_SETTINGS_FILE_VERSION = 7;
-constexpr uint8_t PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION = 8;
-constexpr uint8_t PRE_FIELD_OVERRIDES_READER_SETTINGS_FILE_VERSION = 9;
-constexpr uint8_t PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION = 10;
-constexpr uint8_t PRE_CHARACTER_SPACING_READER_SETTINGS_FILE_VERSION = 11;
-constexpr uint8_t PRE_PUBLISHER_FONTS_READER_SETTINGS_FILE_VERSION = 12;
-constexpr uint8_t PRE_TEXT_DARKNESS_READER_SETTINGS_FILE_VERSION = 13;
-constexpr uint8_t PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION = 14;
-constexpr uint8_t PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION = 15;
-constexpr uint8_t PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION = 16;
-constexpr uint8_t READER_SETTINGS_FILE_VERSION = 17;
-constexpr uint8_t READER_SETTINGS_FLAG_CUSTOM = 1 << 0;
-constexpr uint8_t READER_SETTINGS_FLAG_AUTO_PAGE_TURN = 1 << 1;
-constexpr uint8_t READER_SETTINGS_FLAG_RENDER_MODE = 1 << 2;
-constexpr uint8_t READER_SETTINGS_FLAG_DICTIONARY_FONT = 1 << 3;
-constexpr uint8_t READER_SETTINGS_FLAG_SAFE_MODE = 1 << 4;
-constexpr char READER_SETTINGS_FILE_NAME[] = "/reader_settings.bin";
 constexpr unsigned long RENDER_MODE_TOAST_MS = 1500UL;
 constexpr unsigned long MIN_MANUAL_PAGE_TURN_GAP_MS = 200UL;
 // Shared dwell time for the transient bookmark/completed/tilt confirmations.
@@ -236,12 +213,6 @@ uint32_t pagesCentipages(const float pages) {
 std::string confirmationHeading(const StrId actionLabelId) {
   return std::string(tr(STR_CONFIRM)) + tr(STR_LABEL_COLON) + " " + std::string(I18N.get(actionLabelId));
 }
-
-EpubRenderMode normalizeRenderMode(const uint8_t rawMode) {
-  return isValidEpubRenderMode(rawMode) ? static_cast<EpubRenderMode>(rawMode) : EpubRenderMode::OrbitInkDefault;
-}
-
-uint8_t normalizeRenderModeRaw(const uint8_t rawMode) { return static_cast<uint8_t>(normalizeRenderMode(rawMode)); }
 
 void getSyncPageAnchors(const Section& section, const int page, std::optional<uint16_t>& paragraphIndex,
                         std::optional<uint16_t>& listItemIndex) {
@@ -627,475 +598,6 @@ void buildBookmarkSnippet(const Page& page, char* out, const size_t outSize) {
   }
 }
 
-uint16_t clampAutoPageTurnIntervalSeconds(const uint16_t seconds) {
-  return std::clamp(seconds, MIN_AUTO_PAGE_TURN_INTERVAL_S, MAX_AUTO_PAGE_TURN_INTERVAL_S);
-}
-
-bool readExact(FsFile& file, void* data, const size_t size) { return file.read(data, size) == static_cast<int>(size); }
-
-bool writeExact(FsFile& file, const void* data, const size_t size) { return file.write(data, size) == size; }
-
-bool readU8(FsFile& file, uint8_t& value) { return readExact(file, &value, sizeof(value)); }
-
-bool writeU8(FsFile& file, const uint8_t value) { return writeExact(file, &value, sizeof(value)); }
-
-bool readU16(FsFile& file, uint16_t& value) {
-  uint8_t data[2] = {};
-  if (!readExact(file, data, sizeof(data))) return false;
-  value = static_cast<uint16_t>(data[0]) | (static_cast<uint16_t>(data[1]) << 8);
-  return true;
-}
-
-bool writeU16(FsFile& file, const uint16_t value) {
-  const uint8_t data[2] = {static_cast<uint8_t>(value & 0xFF), static_cast<uint8_t>((value >> 8) & 0xFF)};
-  return writeExact(file, data, sizeof(data));
-}
-
-bool readU32(FsFile& file, uint32_t& value) {
-  uint8_t data[4] = {};
-  if (!readExact(file, data, sizeof(data))) return false;
-  value = static_cast<uint32_t>(data[0]) | (static_cast<uint32_t>(data[1]) << 8) |
-          (static_cast<uint32_t>(data[2]) << 16) | (static_cast<uint32_t>(data[3]) << 24);
-  return true;
-}
-
-bool writeU32(FsFile& file, const uint32_t value) {
-  const uint8_t data[4] = {static_cast<uint8_t>(value), static_cast<uint8_t>(value >> 8),
-                           static_cast<uint8_t>(value >> 16), static_cast<uint8_t>(value >> 24)};
-  return writeExact(file, data, sizeof(data));
-}
-
-void captureReaderSettings(EpubReaderActivity::ReaderSettingsSnapshot& out) {
-  out.fontFamily = SETTINGS.fontFamily;
-  out.readerFontPointSize = SETTINGS.readerFontPointSize;
-  out.lineHeightPercent = SETTINGS.lineHeightPercent;
-  out.wordSpacing = SETTINGS.wordSpacing;
-  out.characterSpacing = SETTINGS.characterSpacing;
-  out.orientation = SETTINGS.orientation;
-  out.screenMarginVertical = SETTINGS.screenMarginVertical;
-  out.screenMarginHorizontal = SETTINGS.screenMarginHorizontal;
-  out.publisherPageNumbers = SETTINGS.publisherPageNumbers;
-  out.paragraphAlignment = SETTINGS.paragraphAlignment;
-  out.embeddedStyle = SETTINGS.embeddedStyle;
-  out.publisherFonts = SETTINGS.publisherFonts;
-  out.hyphenationEnabled = SETTINGS.hyphenationEnabled;
-  out.textAntiAliasing = SETTINGS.textAntiAliasing;
-  out.twoToneTextAA = SETTINGS.twoToneTextAA;
-  out.textDarkness = SETTINGS.textDarkness;
-  out.ruledLines = SETTINGS.ruledLines;
-  out.imageRendering = SETTINGS.imageRendering;
-  out.imageGrayscale = SETTINGS.imageGrayscale;
-  out.extraParagraphSpacing = SETTINGS.extraParagraphSpacing;
-  out.forceParagraphIndents = SETTINGS.forceParagraphIndents;
-  out.focusReadingEnabled = SETTINGS.focusReadingEnabled;
-  out.guideReadingEnabled = SETTINGS.guideReadingEnabled;
-  out.epubRenderMode = normalizeRenderModeRaw(SETTINGS.epubRenderMode);
-  out.indexingMethod = SETTINGS.indexingMethod;
-  std::strncpy(out.sdFontFamilyName, SETTINGS.sdFontFamilyName, sizeof(out.sdFontFamilyName) - 1);
-  out.sdFontFamilyName[sizeof(out.sdFontFamilyName) - 1] = '\0';
-}
-
-void applyReaderSettings(const EpubReaderActivity::ReaderSettingsSnapshot& in) {
-  SETTINGS.fontFamily = in.fontFamily < CrossPointSettings::BUILTIN_FONT_COUNT ? in.fontFamily : SETTINGS.fontFamily;
-  std::strncpy(SETTINGS.sdFontFamilyName, in.sdFontFamilyName, sizeof(SETTINGS.sdFontFamilyName) - 1);
-  SETTINGS.sdFontFamilyName[sizeof(SETTINGS.sdFontFamilyName) - 1] = '\0';
-  if (in.readerFontPointSize < CrossPointSettings::MIN_READER_FONT_POINT_SIZE) {
-    if (in.sdFontFamilyName[0] != '\0') {
-      SETTINGS.readerFontPointSize = sdFontSystem.resolveLegacySizeStep(in.sdFontFamilyName, in.readerFontPointSize);
-    } else {
-      SETTINGS.readerFontPointSize = CrossPointSettings::getReaderFontPointSize(
-          static_cast<CrossPointSettings::FONT_SIZE>(in.readerFontPointSize));
-    }
-  } else {
-    SETTINGS.readerFontPointSize = in.readerFontPointSize;
-  }
-  SETTINGS.lineHeightPercent = CrossPointSettings::clampedLineHeightPercent(in.lineHeightPercent);
-  SETTINGS.wordSpacing = std::min<uint8_t>(in.wordSpacing, CrossPointSettings::MAX_WORD_SPACING);
-  SETTINGS.characterSpacing = std::min<uint8_t>(in.characterSpacing, CrossPointSettings::MAX_CHARACTER_SPACING);
-  SETTINGS.orientation = in.orientation < CrossPointSettings::ORIENTATION_COUNT ? in.orientation : SETTINGS.orientation;
-  SETTINGS.screenMarginVertical = std::clamp<uint8_t>(in.screenMarginVertical, CrossPointSettings::MIN_SCREEN_MARGIN,
-                                                      CrossPointSettings::MAX_SCREEN_MARGIN);
-  SETTINGS.screenMarginHorizontal = std::clamp<uint8_t>(
-      in.screenMarginHorizontal, CrossPointSettings::MIN_SCREEN_MARGIN, CrossPointSettings::MAX_SCREEN_MARGIN);
-  SETTINGS.publisherPageNumbers = in.publisherPageNumbers ? 1 : 0;
-  SETTINGS.paragraphAlignment = in.paragraphAlignment < CrossPointSettings::PARAGRAPH_ALIGNMENT_COUNT
-                                    ? in.paragraphAlignment
-                                    : SETTINGS.paragraphAlignment;
-  SETTINGS.embeddedStyle = in.embeddedStyle ? 1 : 0;
-  SETTINGS.publisherFonts = in.publisherFonts <= static_cast<uint8_t>(PublisherFonts::All) ? in.publisherFonts : 0;
-  SETTINGS.hyphenationEnabled = in.hyphenationEnabled ? 1 : 0;
-  SETTINGS.textAntiAliasing = in.textAntiAliasing ? 1 : 0;
-  SETTINGS.twoToneTextAA = in.twoToneTextAA != 0;
-  SETTINGS.textDarkness = in.textDarkness <= 2 ? in.textDarkness : 0;
-  SETTINGS.ruledLines = in.ruledLines <= 3 ? in.ruledLines : 0;
-  SETTINGS.imageRendering =
-      in.imageRendering < CrossPointSettings::IMAGE_RENDERING_COUNT ? in.imageRendering : SETTINGS.imageRendering;
-  SETTINGS.imageGrayscale = in.imageGrayscale ? 1 : 0;
-  SETTINGS.extraParagraphSpacing = in.extraParagraphSpacing ? 1 : 0;
-  SETTINGS.forceParagraphIndents = in.forceParagraphIndents ? 1 : 0;
-  SETTINGS.focusReadingEnabled = in.focusReadingEnabled ? 1 : 0;
-  SETTINGS.guideReadingEnabled = in.guideReadingEnabled ? 1 : 0;
-  SETTINGS.epubRenderMode = normalizeRenderModeRaw(in.epubRenderMode);
-  SETTINGS.indexingMethod = in.indexingMethod < CrossPointSettings::INDEXING_METHOD_COUNT
-                                ? in.indexingMethod
-                                : CrossPointSettings::INDEXING_FULL_SECTION;
-}
-
-using ReaderSettingsSnapshot = EpubReaderActivity::ReaderSettingsSnapshot;
-constexpr std::array<uint8_t ReaderSettingsSnapshot::*, 24> READER_SETTING_FIELDS = {
-    &ReaderSettingsSnapshot::fontFamily,
-    &ReaderSettingsSnapshot::readerFontPointSize,
-    &ReaderSettingsSnapshot::lineHeightPercent,
-    &ReaderSettingsSnapshot::wordSpacing,
-    &ReaderSettingsSnapshot::orientation,
-    &ReaderSettingsSnapshot::screenMarginVertical,
-    &ReaderSettingsSnapshot::screenMarginHorizontal,
-    &ReaderSettingsSnapshot::publisherPageNumbers,
-    &ReaderSettingsSnapshot::paragraphAlignment,
-    &ReaderSettingsSnapshot::embeddedStyle,
-    &ReaderSettingsSnapshot::hyphenationEnabled,
-    &ReaderSettingsSnapshot::textAntiAliasing,
-    &ReaderSettingsSnapshot::imageRendering,
-    &ReaderSettingsSnapshot::extraParagraphSpacing,
-    &ReaderSettingsSnapshot::forceParagraphIndents,
-    &ReaderSettingsSnapshot::focusReadingEnabled,
-    &ReaderSettingsSnapshot::guideReadingEnabled,
-    &ReaderSettingsSnapshot::indexingMethod,
-    &ReaderSettingsSnapshot::imageGrayscale,
-    &ReaderSettingsSnapshot::characterSpacing,
-    &ReaderSettingsSnapshot::publisherFonts,
-    &ReaderSettingsSnapshot::textDarkness,
-    &ReaderSettingsSnapshot::twoToneTextAA,
-    &ReaderSettingsSnapshot::ruledLines,
-};
-// Preserve the existing SD-family bit when appending the new field.
-constexpr uint32_t SD_FONT_FAMILY_OVERRIDE = 1U << 19;
-constexpr uint32_t CHARACTER_SPACING_OVERRIDE = 1U << 20;
-constexpr uint32_t PUBLISHER_FONTS_OVERRIDE = 1U << 21;
-constexpr uint32_t TEXT_DARKNESS_OVERRIDE = 1U << 22;
-constexpr uint32_t TWO_TONE_TEXT_AA_OVERRIDE = 1U << 23;
-constexpr uint32_t RULED_LINES_OVERRIDE = 1U << 24;
-constexpr uint32_t ALL_READER_SETTING_OVERRIDES = (RULED_LINES_OVERRIDE << 1) - 1;
-constexpr uint32_t readerSettingBit(size_t index) { return 1U << (index < 19 ? index : index + 1); }
-constexpr uint32_t READER_FONT_OVERRIDES = (1U << 0) | (1U << 1) | SD_FONT_FAMILY_OVERRIDE;
-constexpr uint32_t IMAGE_GRAYSCALE_OVERRIDE = 1U << 18;
-// Text AA and image grayscale change drawing, not saved line/page layout.
-constexpr uint32_t READER_LAYOUT_SETTING_OVERRIDES =
-    ALL_READER_SETTING_OVERRIDES &
-    ~((1U << 11) | IMAGE_GRAYSCALE_OVERRIDE | TEXT_DARKNESS_OVERRIDE | TWO_TONE_TEXT_AA_OVERRIDE);
-constexpr uint32_t SAFE_MODE_SETTING_OVERRIDES = (1U << 9) | (1U << 15) | (1U << 16);
-
-uint32_t changedReaderSettingsMask(const ReaderSettingsSnapshot& current, const ReaderSettingsSnapshot& global) {
-  uint32_t mask = 0;
-  for (size_t i = 0; i < READER_SETTING_FIELDS.size(); ++i) {
-    const auto field = READER_SETTING_FIELDS[i];
-    if (current.*field != global.*field) mask |= readerSettingBit(i);
-  }
-  if (std::strcmp(current.sdFontFamilyName, global.sdFontFamilyName) != 0) mask |= SD_FONT_FAMILY_OVERRIDE;
-  return mask;
-}
-
-void applyReaderSettingsOverrides(ReaderSettingsSnapshot& target, const ReaderSettingsSnapshot& book,
-                                  const uint32_t mask) {
-  for (size_t i = 0; i < READER_SETTING_FIELDS.size(); ++i) {
-    if (mask & readerSettingBit(i)) {
-      const auto field = READER_SETTING_FIELDS[i];
-      target.*field = book.*field;
-    }
-  }
-  if (mask & SD_FONT_FAMILY_OVERRIDE) {
-    std::memcpy(target.sdFontFamilyName, book.sdFontFamilyName, sizeof(target.sdFontFamilyName));
-  }
-}
-
-using BookReaderSettingsData = EpubReaderActivity::BookReaderSettingsData;
-
-bool readReaderSettingsSnapshot(FsFile& file, EpubReaderActivity::ReaderSettingsSnapshot& out,
-                                const bool includesWordSpacing, const bool includesIndexingMethod,
-                                const bool includesSplitScreenMargins, const bool includesLegacyReaderDarkMode) {
-  if (!(readU8(file, out.fontFamily) && readU8(file, out.readerFontPointSize) && readU8(file, out.lineHeightPercent) &&
-        (!includesWordSpacing || readU8(file, out.wordSpacing)) && readU8(file, out.orientation))) {
-    return false;
-  }
-
-  uint8_t legacyScreenMargin = CrossPointSettings::MIN_SCREEN_MARGIN;
-  const bool marginsRead = includesSplitScreenMargins
-                               ? readU8(file, out.screenMarginVertical) && readU8(file, out.screenMarginHorizontal)
-                               : readU8(file, legacyScreenMargin);
-  if (!includesSplitScreenMargins) {
-    out.screenMarginVertical = legacyScreenMargin;
-    out.screenMarginHorizontal = legacyScreenMargin;
-  }
-  // Versions 2-8 wrote a per-book Dark Mode byte. Consume it to preserve
-  // their remaining reader settings, but never let one book change the
-  // global display inversion setting.
-  uint8_t discardedLegacyReaderDarkMode = 0;
-  if (!(marginsRead && readU8(file, out.publisherPageNumbers) && readU8(file, out.paragraphAlignment) &&
-        readU8(file, out.embeddedStyle) && readU8(file, out.hyphenationEnabled) && readU8(file, out.textAntiAliasing) &&
-        (!includesLegacyReaderDarkMode || readU8(file, discardedLegacyReaderDarkMode)) &&
-        readU8(file, out.imageRendering) && readU8(file, out.extraParagraphSpacing) &&
-        readU8(file, out.forceParagraphIndents) && readU8(file, out.focusReadingEnabled) &&
-        readU8(file, out.guideReadingEnabled))) {
-    return false;
-  }
-  if (!readU8(file, out.epubRenderMode)) {
-    return false;
-  }
-  out.epubRenderMode = normalizeRenderModeRaw(out.epubRenderMode);
-  if (includesIndexingMethod && !readU8(file, out.indexingMethod)) {
-    return false;
-  }
-  return readExact(file, out.sdFontFamilyName, sizeof(out.sdFontFamilyName));
-}
-
-bool writeReaderSettingsSnapshot(FsFile& file, const EpubReaderActivity::ReaderSettingsSnapshot& in) {
-  return writeU8(file, in.fontFamily) && writeU8(file, in.readerFontPointSize) && writeU8(file, in.lineHeightPercent) &&
-         writeU8(file, std::min<uint8_t>(in.wordSpacing, CrossPointSettings::MAX_WORD_SPACING)) &&
-         writeU8(file, in.orientation) && writeU8(file, in.screenMarginVertical) &&
-         writeU8(file, in.screenMarginHorizontal) && writeU8(file, in.publisherPageNumbers) &&
-         writeU8(file, in.paragraphAlignment) && writeU8(file, in.embeddedStyle) &&
-         writeU8(file, in.hyphenationEnabled) && writeU8(file, in.textAntiAliasing) &&
-         writeU8(file, in.imageRendering) && writeU8(file, in.extraParagraphSpacing) &&
-         writeU8(file, in.forceParagraphIndents) && writeU8(file, in.focusReadingEnabled) &&
-         writeU8(file, in.guideReadingEnabled) && writeU8(file, normalizeRenderModeRaw(in.epubRenderMode)) &&
-         writeU8(file, in.indexingMethod < CrossPointSettings::INDEXING_METHOD_COUNT
-                           ? in.indexingMethod
-                           : CrossPointSettings::INDEXING_FULL_SECTION) &&
-         writeExact(file, in.sdFontFamilyName, sizeof(in.sdFontFamilyName));
-}
-
-BookReaderSettingsData loadBookReaderSettingsFile(const std::string& cachePath,
-                                                  EpubReaderActivity::BookSettingsReadStatus* status = nullptr) {
-  using ReadStatus = EpubReaderActivity::BookSettingsReadStatus;
-  if (status) *status = ReadStatus::Invalid;
-  BookReaderSettingsData data;
-  captureReaderSettings(data.readerSettings);
-  std::strncpy(data.dictionarySdFontFamilyName, SETTINGS.dictionarySdFontFamilyName,
-               sizeof(data.dictionarySdFontFamilyName) - 1);
-  data.dictionarySdFontFamilyName[sizeof(data.dictionarySdFontFamilyName) - 1] = '\0';
-  data.dictionaryFontPointSize = SETTINGS.dictionaryFontPointSize;
-
-  FsFile file;
-  if (!Storage.openFileForRead("ERS", cachePath + READER_SETTINGS_FILE_NAME, file)) {
-    if (status && !Storage.exists((cachePath + READER_SETTINGS_FILE_NAME).c_str())) *status = ReadStatus::Missing;
-    return data;
-  }
-
-  uint8_t version = 0;
-  if (!readU8(file, version)) {
-    file.close();
-    LOG_DBG("ERS", "Reader settings missing version, using defaults");
-    return data;
-  }
-
-  if (version == LEGACY_READER_SETTINGS_FILE_VERSION) {
-    uint16_t seconds = 0;
-    const bool valid = readU16(file, seconds);
-    if (valid && seconds != 0) {
-      data.hasAutoPageTurnInterval = true;
-      data.autoPageTurnSeconds = clampAutoPageTurnIntervalSeconds(seconds);
-    }
-    file.close();
-    if (status) *status = valid ? ReadStatus::Loaded : ReadStatus::Invalid;
-    return data;
-  }
-
-  if (version != PRE_WORD_SPACING_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_INDEXING_METHOD_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_DICTIONARY_FONT_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_POINT_SIZE_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_DICTIONARY_FONT_SIZE_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_SPLIT_SCREEN_MARGIN_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_FIELD_OVERRIDES_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_CHARACTER_SPACING_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_PUBLISHER_FONTS_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_TEXT_DARKNESS_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION &&
-      version != PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION && version != READER_SETTINGS_FILE_VERSION) {
-    file.close();
-    LOG_DBG("ERS", "Reader settings version mismatch, using defaults");
-    return data;
-  }
-
-  uint8_t flags = 0;
-  uint16_t seconds = 0;
-  uint8_t renderMode = static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
-  EpubReaderActivity::ReaderSettingsSnapshot snapshot;
-  // Version 2 books inherit the current global indexing method instead of
-  // silently changing modes when their older custom settings are loaded.
-  snapshot.indexingMethod = data.readerSettings.indexingMethod;
-  bool ok = readU8(file, flags) && readU16(file, seconds);
-  if (ok) {
-    ok = readU8(file, renderMode);
-  }
-  if (ok) {
-    ok = readReaderSettingsSnapshot(file, snapshot, version >= PRE_INDEXING_METHOD_READER_SETTINGS_FILE_VERSION,
-                                    version >= PRE_DICTIONARY_FONT_READER_SETTINGS_FILE_VERSION,
-                                    version >= PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION,
-                                    version <= PRE_GLOBAL_DARK_MODE_READER_SETTINGS_FILE_VERSION);
-  }
-  if (ok && version >= PRE_POINT_SIZE_READER_SETTINGS_FILE_VERSION) {
-    ok = readExact(file, data.dictionarySdFontFamilyName, sizeof(data.dictionarySdFontFamilyName));
-  }
-  if (ok && version >= PRE_SPLIT_SCREEN_MARGIN_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, data.dictionaryFontPointSize);
-  }
-  uint32_t overrideMask = 0;
-  if (ok && version >= PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION) {
-    const uint32_t validMask = version == PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION     ? (1U << 19) - 1
-                               : version == PRE_CHARACTER_SPACING_READER_SETTINGS_FILE_VERSION ? (1U << 20) - 1
-                               : version == PRE_PUBLISHER_FONTS_READER_SETTINGS_FILE_VERSION   ? (1U << 21) - 1
-                               : version == PRE_TEXT_DARKNESS_READER_SETTINGS_FILE_VERSION     ? (1U << 22) - 1
-                               : version == PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION       ? (1U << 23) - 1
-                               : version == PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION       ? (1U << 24) - 1
-                                                                                         : ALL_READER_SETTING_OVERRIDES;
-    ok = readU32(file, overrideMask) && (overrideMask & ~validMask) == 0;
-    if (version == PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION) {
-      // Version 10 used bit 18 for the SD font; the added field moves it to bit 19.
-      const bool hasSdFontOverride = (overrideMask & (1U << 18)) != 0;
-      overrideMask &= ~(1U << 18);
-      if (hasSdFontOverride) overrideMask |= SD_FONT_FAMILY_OVERRIDE;
-    }
-  }
-  if (ok && version >= PRE_CHARACTER_SPACING_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.imageGrayscale);
-  }
-  if (ok && version >= PRE_PUBLISHER_FONTS_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.characterSpacing) &&
-         snapshot.characterSpacing <= CrossPointSettings::MAX_CHARACTER_SPACING;
-  }
-  if (ok && version >= PRE_TEXT_DARKNESS_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.publisherFonts) && snapshot.publisherFonts <= static_cast<uint8_t>(PublisherFonts::All);
-  }
-  if (ok && version >= PRE_TWO_TONE_AA_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.textDarkness) && snapshot.textDarkness <= 2;
-  }
-  if (ok && version >= PRE_RULED_LINES_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.twoToneTextAA) && snapshot.twoToneTextAA <= 1;
-  }
-  if (ok && version >= PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, snapshot.ruledLines) && snapshot.ruledLines <= 3;
-  }
-  uint8_t wordHoldAction = CrossPointSettings::WORD_HOLD_USE_GLOBAL;
-  if (ok && version >= READER_SETTINGS_FILE_VERSION) {
-    ok = readU8(file, wordHoldAction);
-  }
-  file.close();
-  if (!ok) {
-    LOG_ERR("ERS", "Reader settings file is truncated, using defaults");
-    return data;
-  }
-
-  if ((flags & READER_SETTINGS_FLAG_AUTO_PAGE_TURN) && seconds != 0) {
-    data.hasAutoPageTurnInterval = true;
-    data.autoPageTurnSeconds = clampAutoPageTurnIntervalSeconds(seconds);
-  }
-  if (flags & READER_SETTINGS_FLAG_CUSTOM) {
-    // Older records owned the entire snapshot. New records only own the fields
-    // the reader actually changed, so unrelated global defaults still apply.
-    data.readerSettingsOverrideMask =
-        version < PRE_IMAGE_GRAYSCALE_READER_SETTINGS_FILE_VERSION
-            ? ALL_READER_SETTING_OVERRIDES &
-                  ~(IMAGE_GRAYSCALE_OVERRIDE | CHARACTER_SPACING_OVERRIDE | PUBLISHER_FONTS_OVERRIDE |
-                    TEXT_DARKNESS_OVERRIDE | TWO_TONE_TEXT_AA_OVERRIDE | RULED_LINES_OVERRIDE)
-            : overrideMask;
-    data.hasCustomReaderSettings = data.readerSettingsOverrideMask != 0;
-    applyReaderSettingsOverrides(data.readerSettings, snapshot, data.readerSettingsOverrideMask);
-  }
-  data.hasSafeModeOverride = (flags & READER_SETTINGS_FLAG_SAFE_MODE) != 0;
-  if (flags & READER_SETTINGS_FLAG_RENDER_MODE) {
-    data.hasRenderModeOverride = true;
-    data.renderMode = normalizeRenderModeRaw(renderMode);
-  }
-  if (flags & READER_SETTINGS_FLAG_DICTIONARY_FONT) {
-    data.dictionarySdFontFamilyName[sizeof(data.dictionarySdFontFamilyName) - 1] = '\0';
-    data.hasDictionaryFontOverride = data.dictionarySdFontFamilyName[0] != '\0';
-  }
-  if (!data.hasDictionaryFontOverride) {
-    std::strncpy(data.dictionarySdFontFamilyName, SETTINGS.dictionarySdFontFamilyName,
-                 sizeof(data.dictionarySdFontFamilyName) - 1);
-    data.dictionarySdFontFamilyName[sizeof(data.dictionarySdFontFamilyName) - 1] = '\0';
-    data.dictionaryFontPointSize = SETTINGS.dictionaryFontPointSize;
-  }
-  if (wordHoldAction <= CrossPointSettings::WORD_HOLD_ASK) data.wordHoldAction = wordHoldAction;
-  if (status) *status = ReadStatus::Loaded;
-  return data;
-}
-
-bool saveBookReaderSettingsFile(const std::string& cachePath, const BookReaderSettingsData& data) {
-  FsFile file;
-  if (!Storage.openFileForWrite("ERS", cachePath + READER_SETTINGS_FILE_NAME, file)) {
-    LOG_ERR("ERS", "Could not open reader settings file for write");
-    return false;
-  }
-
-  uint8_t flags = 0;
-  if (data.readerSettingsOverrideMask != 0) flags |= READER_SETTINGS_FLAG_CUSTOM;
-  if (data.hasSafeModeOverride) flags |= READER_SETTINGS_FLAG_SAFE_MODE;
-  if (data.hasAutoPageTurnInterval) flags |= READER_SETTINGS_FLAG_AUTO_PAGE_TURN;
-  if (data.hasRenderModeOverride) flags |= READER_SETTINGS_FLAG_RENDER_MODE;
-  if (data.hasDictionaryFontOverride && data.dictionarySdFontFamilyName[0] != '\0') {
-    flags |= READER_SETTINGS_FLAG_DICTIONARY_FONT;
-  }
-  const uint16_t clampedSeconds = clampAutoPageTurnIntervalSeconds(data.autoPageTurnSeconds);
-  EpubReaderActivity::ReaderSettingsSnapshot normalizedReaderSettings = data.readerSettings;
-  normalizedReaderSettings.epubRenderMode = normalizeRenderModeRaw(data.renderMode);
-  // Keep version 16 readable by older firmware when the book has no long-press override.
-  const bool hasWordHoldOverride = data.wordHoldAction <= CrossPointSettings::WORD_HOLD_ASK;
-  const uint8_t version =
-      hasWordHoldOverride ? READER_SETTINGS_FILE_VERSION : PRE_WORD_HOLD_ACTION_READER_SETTINGS_FILE_VERSION;
-  const bool ok =
-      writeU8(file, version) && writeU8(file, flags) && writeU16(file, clampedSeconds) &&
-      writeU8(file, normalizeRenderModeRaw(data.renderMode)) &&
-      writeReaderSettingsSnapshot(file, normalizedReaderSettings) &&
-      writeExact(file, data.dictionarySdFontFamilyName, sizeof(data.dictionarySdFontFamilyName)) &&
-      writeU8(file, data.dictionaryFontPointSize) &&
-      writeU32(file, data.readerSettingsOverrideMask & ALL_READER_SETTING_OVERRIDES) &&
-      writeU8(file, normalizedReaderSettings.imageGrayscale ? 1 : 0) &&
-      writeU8(file, std::min<uint8_t>(normalizedReaderSettings.characterSpacing,
-                                      CrossPointSettings::MAX_CHARACTER_SPACING)) &&
-      writeU8(file, normalizedReaderSettings.publisherFonts) &&
-      writeU8(file, normalizedReaderSettings.textDarkness <= 2 ? normalizedReaderSettings.textDarkness : 0) &&
-      writeU8(file, normalizedReaderSettings.twoToneTextAA != 0) &&
-      writeU8(file, normalizedReaderSettings.ruledLines <= 3 ? normalizedReaderSettings.ruledLines : 0) &&
-      (!hasWordHoldOverride || writeU8(file, data.wordHoldAction));
-  file.close();
-  if (!ok) {
-    LOG_ERR("ERS", "Short write saving reader settings");
-  }
-  return ok;
-}
-
-bool saveBookRenderModeForCache(const std::string& cachePath, const uint8_t renderMode) {
-  BookReaderSettingsData data = loadBookReaderSettingsFile(cachePath);
-  data.hasRenderModeOverride = true;
-  data.renderMode = normalizeRenderModeRaw(renderMode);
-  data.readerSettings.epubRenderMode = data.renderMode;
-  return saveBookReaderSettingsFile(cachePath, data);
-}
-
-bool saveSafeModeReaderSettingsForCache(const std::string& cachePath) {
-  BookReaderSettingsData data = loadBookReaderSettingsFile(cachePath);
-  // Safe Mode only owns its reduced layout features. Keep every other field's
-  // existing override mask so inherited fonts and margins can still change.
-  data.hasSafeModeOverride = true;
-  data.hasRenderModeOverride = true;
-  data.renderMode = normalizeRenderModeRaw(SETTINGS.epubRenderMode);
-  return saveBookReaderSettingsFile(cachePath, data);
-}
-
-class ScopedReaderSettingsRestore {
- public:
-  ScopedReaderSettingsRestore() { captureReaderSettings(snapshot); }
-  ~ScopedReaderSettingsRestore() { applyReaderSettings(snapshot); }
-
- private:
-  EpubReaderActivity::ReaderSettingsSnapshot snapshot;
-};
-
 // SD card folder finished books are moved into. Single source of truth for the path.
 constexpr char READ_FOLDER[] = "/Read";
 
@@ -1129,12 +631,12 @@ void moveFinishedBookToReadFolder(const std::string& srcPath, const std::string&
 }  // namespace
 
 EpubReaderActivity::BookReaderSettingsData EpubReaderActivity::readBookReaderSettings(const Epub& epub) {
-  return loadBookReaderSettingsFile(epub.getCachePath());
+  return loadBookReaderSettingsFile(SETTINGS, epub.getCachePath());
 }
 
 EpubReaderActivity::BookReaderSettingsData EpubReaderActivity::readBookReaderSettingsForSupport(
     const std::string& cachePath, BookSettingsReadStatus& status) {
-  return loadBookReaderSettingsFile(cachePath, &status);
+  return loadBookReaderSettingsFile(SETTINGS, cachePath, &status);
 }
 
 uint8_t EpubReaderActivity::loadBookRenderMode(const std::string& filePath) {
@@ -1144,7 +646,7 @@ uint8_t EpubReaderActivity::loadBookRenderMode(const std::string& filePath) {
 }
 
 uint8_t EpubReaderActivity::loadBookRenderMode(const Epub& epub) {
-  const BookReaderSettingsData data = loadBookReaderSettingsFile(epub.getCachePath());
+  const BookReaderSettingsData data = loadBookReaderSettingsFile(SETTINGS, epub.getCachePath());
   return data.hasRenderModeOverride ? normalizeRenderModeRaw(data.renderMode)
                                     : static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
 }
@@ -1152,7 +654,7 @@ uint8_t EpubReaderActivity::loadBookRenderMode(const Epub& epub) {
 bool EpubReaderActivity::saveBookRenderMode(const std::string& filePath, const uint8_t renderMode) {
   Epub epub(filePath, ORBITINK_DATA_DIR);
   epub.setupCacheDir();
-  return saveBookRenderModeForCache(epub.getCachePath(), renderMode);
+  return saveBookRenderModeForCache(SETTINGS, epub.getCachePath(), renderMode);
 }
 
 bool EpubReaderActivity::resetBookReaderSettings(const std::string& filePath) {
@@ -1827,7 +1329,7 @@ void EpubReaderActivity::queueCompletionPromptIfNeeded() {
 }
 
 void EpubReaderActivity::captureGlobalReaderSettings() {
-  captureReaderSettings(globalReaderSettingsBeforeBook);
+  captureReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
   restoreGlobalReaderSettingsOnExit = true;
 }
 
@@ -1838,10 +1340,10 @@ void EpubReaderActivity::restoreGlobalReaderSettings() {
   // Home/sleep can discard the stack without the Settings result callback.
   // SETTINGS already contains the edited globals while the book is suspended.
   if (bookReaderSettingsSuspendedForGlobalEdit) {
-    captureReaderSettings(globalReaderSettingsBeforeBook);
+    captureReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
     bookReaderSettingsSuspendedForGlobalEdit = false;
   }
-  applyReaderSettings(globalReaderSettingsBeforeBook);
+  applyReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
   restoreGlobalReaderSettingsOnExit = false;
 }
 
@@ -1861,14 +1363,14 @@ void EpubReaderActivity::loadBookReaderSettings() {
   lastAutoPageTurnIntervalSeconds =
       data.hasAutoPageTurnInterval ? data.autoPageTurnSeconds : DEFAULT_AUTO_PAGE_TURN_INTERVAL_S;
   if (data.hasCustomReaderSettings) {
-    applyReaderSettings(data.readerSettings);
+    applyReaderSettings(SETTINGS, data.readerSettings);
   }
   if (data.hasSafeModeOverride) {
     applySafeModeReaderSettings();
   }
   SETTINGS.epubRenderMode = data.hasRenderModeOverride ? normalizeRenderModeRaw(data.renderMode)
                                                        : static_cast<uint8_t>(EpubRenderMode::OrbitInkDefault);
-  captureReaderSettings(initialBookReaderSettings.readerSettings);
+  captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
 }
 
 void EpubReaderActivity::saveCurrentBookReaderSettings() {
@@ -1877,7 +1379,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
   }
 
   ReaderSettingsSnapshot currentSettings;
-  captureReaderSettings(currentSettings);
+  captureReaderSettings(SETTINGS, currentSettings);
   const uint32_t editedMask = changedReaderSettingsMask(currentSettings, initialBookReaderSettings.readerSettings);
   const bool renderModeEdited =
       currentSettings.epubRenderMode != initialBookReaderSettings.readerSettings.epubRenderMode;
@@ -1892,7 +1394,7 @@ void EpubReaderActivity::saveCurrentBookReaderSettings() {
     section->releaseBuildFile();
   }
 
-  BookReaderSettingsData data = loadBookReaderSettingsFile(epub->getCachePath());
+  BookReaderSettingsData data = loadBookReaderSettingsFile(SETTINGS, epub->getCachePath());
   const bool keepSafeMode = initialBookReaderSettings.hasSafeModeOverride &&
                             (editedMask & SAFE_MODE_SETTING_OVERRIDES) == 0 && !renderModeEdited;
   const uint32_t priorMask = data.readerSettingsOverrideMask;
@@ -1946,7 +1448,7 @@ void EpubReaderActivity::saveDictionaryFontForBook(const char* familyName, const
     section->releaseBuildFile();
   }
 
-  BookReaderSettingsData data = loadBookReaderSettingsFile(epub->getCachePath());
+  BookReaderSettingsData data = loadBookReaderSettingsFile(SETTINGS, epub->getCachePath());
   if (familyName && familyName[0] != '\0') {
     std::strncpy(data.dictionarySdFontFamilyName, familyName, sizeof(data.dictionarySdFontFamilyName) - 1);
     data.dictionarySdFontFamilyName[sizeof(data.dictionarySdFontFamilyName) - 1] = '\0';
@@ -1978,7 +1480,7 @@ void EpubReaderActivity::persistReaderSdFontSettings() {
   if (mask & READER_FONT_OVERRIDES) {
     saveCurrentBookReaderSettings();
   } else if (globalChanged) {
-    captureReaderSettings(initialBookReaderSettings.readerSettings);
+    captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
   }
 }
 
@@ -1988,10 +1490,10 @@ bool EpubReaderActivity::saveGlobalSettingsPreservingBookOverrides() {
   }
 
   ReaderSettingsSnapshot activeReaderSettings;
-  captureReaderSettings(activeReaderSettings);
-  applyReaderSettings(globalReaderSettingsBeforeBook);
+  captureReaderSettings(SETTINGS, activeReaderSettings);
+  applyReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
   const bool saved = SETTINGS.saveToFile();
-  applyReaderSettings(activeReaderSettings);
+  applyReaderSettings(SETTINGS, activeReaderSettings);
   return saved;
 }
 
@@ -1999,8 +1501,8 @@ bool EpubReaderActivity::beginGlobalSettingsEdit() {
   if (bookReaderSettingsSuspendedForGlobalEdit || !restoreGlobalReaderSettingsOnExit) {
     return false;
   }
-  captureReaderSettings(suspendedBookReaderSettings);
-  applyReaderSettings(globalReaderSettingsBeforeBook);
+  captureReaderSettings(SETTINGS, suspendedBookReaderSettings);
+  applyReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
   bookReaderSettingsSuspendedForGlobalEdit = true;
   return true;
 }
@@ -2013,7 +1515,7 @@ void EpubReaderActivity::endGlobalSettingsEdit() {
     // are suspended. Retain every edited reader default before restoring this
     // book, otherwise the stale snapshot is written back on a later save or
     // when the reader exits.
-    captureReaderSettings(globalReaderSettingsBeforeBook);
+    captureReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
     // Only fields this book actually owns need the pre-edit snapshot restored,
     // so its own look survives an unrelated global edit. A book that just
     // inherits the global font has nothing of its own to protect there, and
@@ -2024,14 +1526,14 @@ void EpubReaderActivity::endGlobalSettingsEdit() {
     ReaderSettingsSnapshot effectiveSettings = globalReaderSettingsBeforeBook;
     applyReaderSettingsOverrides(effectiveSettings, suspendedBookReaderSettings,
                                  initialBookReaderSettings.readerSettingsOverrideMask);
-    applyReaderSettings(effectiveSettings);
+    applyReaderSettings(SETTINGS, effectiveSettings);
     if (initialBookReaderSettings.hasSafeModeOverride) {
       applySafeModeReaderSettings();
     }
     if (bookHasRenderModeOverride) {
       SETTINGS.epubRenderMode = normalizeRenderModeRaw(suspendedBookReaderSettings.epubRenderMode);
     }
-    captureReaderSettings(initialBookReaderSettings.readerSettings);
+    captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
     effectiveChanges = changedReaderSettingsMask(initialBookReaderSettings.readerSettings, suspendedBookReaderSettings);
     if ((initialBookReaderSettings.readerSettings.ruledLines != 0) == (suspendedBookReaderSettings.ruledLines != 0))
       effectiveChanges &= ~RULED_LINES_OVERRIDE;
@@ -2426,7 +1928,7 @@ void EpubReaderActivity::openReaderMenu() {
       chapterTitle = currentChapterTitle();
   }
   pauseReadingPaceTimer("reader_menu");
-  const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(epub->getCachePath());
+  const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(SETTINGS, epub->getCachePath());
   std::unique_ptr<EpubReaderPreviewModel> buttonPreviewModel;
   auto menuActivity = makeUniqueNoThrow<EpubReaderDrawerActivity>(
       renderer, mappedInput, epub, touchReaderPreviewModel.get(), bookProgress, static_cast<uint32_t>(chapterPage),
@@ -2456,7 +1958,7 @@ void EpubReaderActivity::openReaderMenu() {
     auto& reader = *static_cast<EpubReaderActivity*>(context);
     if (reader.section && reader.section->isBuilding()) reader.section->releaseBuildFile();
     const auto& cachePath = reader.epub->getCachePath();
-    auto data = loadBookReaderSettingsFile(cachePath);
+    auto data = loadBookReaderSettingsFile(SETTINGS, cachePath);
     data.wordHoldAction = action;
     return saveBookReaderSettingsFile(cachePath, data);
   });
@@ -3854,7 +3356,7 @@ void EpubReaderActivity::openWordSelect(bool framebufferContainsPage, int initia
   }
 
   pauseReadingPaceTimer("dictionary_lookup");
-  const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(bookCachePath);
+  const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(SETTINGS, bookCachePath);
   // The activity outlives this call, so it must be heap-owned; make the fixed-size
   // object allocation fallible instead of aborting the firmware when memory is tight.
   auto wordSelect = makeUniqueNoThrow<DictionaryWordSelectActivity>(
@@ -4119,7 +3621,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     }
     case EpubReaderMenuAction::LOOKUP_HISTORY: {
       pauseReadingPaceTimer("lookup_history");
-      const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(epub->getCachePath());
+      const BookReaderSettingsData bookSettings = loadBookReaderSettingsFile(SETTINGS, epub->getCachePath());
       startActivityForResult(std::make_unique<LookedUpWordsActivity>(renderer, mappedInput, epub->getCachePath(),
                                                                      bookSettings.dictionarySdFontFamilyName,
                                                                      bookSettings.dictionaryFontPointSize),
@@ -4295,7 +3797,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
             settingsReset = resetBookReaderSettings(epub->getPath());
             if (settingsReset) {
               if (section) prepareCurrentSectionForRelayout();
-              applyReaderSettings(globalReaderSettingsBeforeBook);
+              applyReaderSettings(SETTINGS, globalReaderSettingsBeforeBook);
               initialBookReaderSettings = ActiveBookReaderSettingsData{};
               loadBookReaderSettings();
               if (automaticPageTurnActive) {
@@ -6282,7 +5784,7 @@ void EpubReaderActivity::setAutoPageTurnIntervalSeconds(uint16_t seconds) {
   lastAutoPageTurnIntervalSeconds = seconds;
   bookHasAutoPageTurnInterval = true;
   if (epub) {
-    BookReaderSettingsData data = loadBookReaderSettingsFile(epub->getCachePath());
+    BookReaderSettingsData data = loadBookReaderSettingsFile(SETTINGS, epub->getCachePath());
     data.hasAutoPageTurnInterval = true;
     data.autoPageTurnSeconds = seconds;
     if (saveBookReaderSettingsFile(epub->getCachePath(), data)) {
@@ -7056,10 +6558,10 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         applySafeModeReaderSettings();
         initialBookReaderSettings.hasSafeModeOverride = true;
         bookHasRenderModeOverride = true;
-        if (!saveSafeModeReaderSettingsForCache(epub->getCachePath())) {
+        if (!saveSafeModeReaderSettingsForCache(SETTINGS, epub->getCachePath())) {
           LOG_ERR("ERS", "Failed to save Safe Mode reader settings");
         }
-        captureReaderSettings(initialBookReaderSettings.readerSettings);
+        captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
       }
 
     } else {
@@ -7077,7 +6579,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     if (!buildingFootnotePreview && usedRenderMode != selectedRenderMode && !safeModeBuildSucceeded) {
       SETTINGS.epubRenderMode = static_cast<uint8_t>(usedRenderMode);
       bookHasRenderModeOverride = true;
-      saveBookRenderModeForCache(epub->getCachePath(), SETTINGS.epubRenderMode);
+      saveBookRenderModeForCache(SETTINGS, epub->getCachePath(), SETTINGS.epubRenderMode);
     }
     const bool renderModeChangedDuringLoad = usedRenderMode != selectedRenderMode;
     if (!buildingFootnotePreview && safeModeBuildSucceeded && !safeModeToastShown) {
@@ -7608,14 +7110,14 @@ void EpubReaderActivity::silentIndexNextChapterIfNeeded(const uint16_t viewportW
     applySafeModeReaderSettings();
     initialBookReaderSettings.hasSafeModeOverride = true;
     bookHasRenderModeOverride = true;
-    if (!saveSafeModeReaderSettingsForCache(epub->getCachePath())) {
+    if (!saveSafeModeReaderSettingsForCache(SETTINGS, epub->getCachePath())) {
       LOG_ERR("ERS", "Failed to save Safe Mode reader settings after silent indexing");
     }
-    captureReaderSettings(initialBookReaderSettings.readerSettings);
+    captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
   } else if (usedRenderMode != selectedRenderMode) {
     SETTINGS.epubRenderMode = static_cast<uint8_t>(usedRenderMode);
     bookHasRenderModeOverride = true;
-    if (!saveBookRenderModeForCache(epub->getCachePath(), SETTINGS.epubRenderMode)) {
+    if (!saveBookRenderModeForCache(SETTINGS, epub->getCachePath(), SETTINGS.epubRenderMode)) {
       LOG_ERR("ERS", "Failed to save render mode after silent indexing");
     }
   }
@@ -9441,10 +8943,10 @@ bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gf
   }
   epub->setupCacheDir();
 
-  ScopedReaderSettingsRestore restoreReaderSettings;
+  ScopedReaderSettingsRestore restoreReaderSettings(SETTINGS);
   const auto readerSettings = readBookReaderSettings(*epub);
   if (readerSettings.hasCustomReaderSettings) {
-    applyReaderSettings(readerSettings.readerSettings);
+    applyReaderSettings(SETTINGS, readerSettings.readerSettings);
   }
   if (readerSettings.hasSafeModeOverride) {
     applySafeModeReaderSettings();
@@ -9572,12 +9074,12 @@ bool EpubReaderActivity::drawCurrentPageToBuffer(const std::string& filePath, Gf
   if (sectionRebuilt) {
     if (safeModeBuildSucceeded) {
       applySafeModeReaderSettings();
-      if (!saveSafeModeReaderSettingsForCache(epub->getCachePath())) {
+      if (!saveSafeModeReaderSettingsForCache(SETTINGS, epub->getCachePath())) {
         LOG_ERR("SLP", "EPUB: failed to save Safe Mode reader settings");
       }
     } else if (usedRenderMode != selectedRenderMode) {
       SETTINGS.epubRenderMode = static_cast<uint8_t>(usedRenderMode);
-      saveBookRenderModeForCache(epub->getCachePath(), SETTINGS.epubRenderMode);
+      saveBookRenderModeForCache(SETTINGS, epub->getCachePath(), SETTINGS.epubRenderMode);
     }
     releaseReaderSdFontCachesForLowMemory(renderer, "SLP", "sleep-page section cache rebuild");
     LOG_DBG("SLP", "EPUB: section cache rebuilt for spine %d (pages=%u, font=%d, mode=%u free=%u, maxAlloc=%u)",

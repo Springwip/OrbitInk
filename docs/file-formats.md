@@ -634,6 +634,8 @@ if (parsedSize != fileSize) {
 
 Each EPUB cache directory may contain `reader_settings.bin`. Missing files mean
 the book uses global Reader settings and the default auto-page-turn interval.
+The reader and writer live in `src/activities/reader/BookReaderSettingsFile.cpp`;
+`scripts/test_book_reader_settings_file.py` pins every version below.
 
 Version 1 stored only:
 
