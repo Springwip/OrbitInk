@@ -94,6 +94,10 @@ def is_tracked_source(path: str) -> bool:
     )
 
 
+def short_name(name: str) -> str:
+    return name.rsplit("::", 1)[-1]
+
+
 def git(repo: str, *args: str) -> str:
     return subprocess.run(["git", "-C", repo, *args], check=True, capture_output=True, text=True).stdout
 
@@ -151,6 +155,7 @@ class Report:
     new: list[Function] = dataclasses.field(default_factory=list)
     worse: list[tuple[Function, Function]] = dataclasses.field(default_factory=list)
     moved: list[tuple[Function, Function]] = dataclasses.field(default_factory=list)
+    adapted: list[tuple[Function, Function]] = dataclasses.field(default_factory=list)
     better: list[tuple[Function, Function]] = dataclasses.field(default_factory=list)
     files: list[tuple[str, int, int]] = dataclasses.field(default_factory=list)
     touched: int = 0
@@ -178,6 +183,16 @@ def build_report(repo: str, base: str, head: str | None, t: Thresholds) -> Repor
         for f in funcs:
             by_hash.setdefault(f.body_hash, f)
 
+    # Functions that left their file: a function of the same short name that appears
+    # elsewhere with no metric worse is a move whose body was adapted mechanically
+    # (namespace, template parameters, an injected dependency).
+    removed_by_name: dict[str, Function] = {}
+    for path, funcs in base_funcs.items():
+        kept = {f.signature for f in head_funcs.get(path, [])}
+        for f in funcs:
+            if f.signature not in kept:
+                removed_by_name.setdefault(short_name(f.name), f)
+
     for path, funcs in head_funcs.items():
         same_file = {}
         for f in base_funcs.get(path, []):
@@ -189,6 +204,15 @@ def build_report(repo: str, base: str, head: str | None, t: Thresholds) -> Repor
                 if moved_from is not None and moved_from.path != path:
                     if f.over(t):
                         report.moved.append((moved_from, f))
+                    continue
+                adapted_from = removed_by_name.get(short_name(f.name))
+                if (
+                    adapted_from is not None
+                    and adapted_from.path != path
+                    and all(a <= b for a, b in zip(f.metrics(), adapted_from.metrics()))
+                ):
+                    if f.over(t):
+                        report.adapted.append((adapted_from, f))
                     continue
                 if f.over(t):
                     report.new.append(f)
@@ -230,6 +254,10 @@ def render(report: Report, base: str, t: Thresholds) -> str:
     section(
         "Moved without change (historic complexity, not new)",
         [f"- `{n.name}`: `{o.path}:{o.line}` -> `{n.path}:{n.line}` ({', '.join(n.over(t))})" for o, n in report.moved],
+    )
+    section(
+        "Moved with a mechanical adaptation, no metric worse (historic complexity, not new)",
+        [f"- `{n.name}`: `{o.path}:{o.line}` -> `{n.path}:{n.line}` ({', '.join(n.over(t))})" for o, n in report.adapted],
     )
     section(
         "Functions that got better",

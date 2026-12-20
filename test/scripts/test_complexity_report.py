@@ -84,6 +84,18 @@ class ComplexityReportTest(unittest.TestCase):
         self.assertEqual([n.name for _, n in r.better], ["down"])
         self.assertEqual(r.new, [])
 
+    def test_adapted_move(self):
+        # Moved into a namespace with a renamed dependency: same short name, no metric worse.
+        self.write("src/r.cpp", branchy("locate", 20) + branchy("drifts", 20))
+        base = self.commit()
+        self.write("src/r.cpp", "int keep() { return 0; }\n")
+        adapted = branchy("locate", 20).replace("int locate(", "inline int locate(").replace("return -1", "return -2")
+        self.write("src/n/l.h", "namespace L {\n" + adapted + branchy("drifts", 21) + "}\n")
+        r = self.report(base, self.commit())
+        self.assertEqual([(o.path, n.name) for o, n in r.adapted], [("src/r.cpp", "L::locate")])
+        self.assertEqual([n.name for n in r.new], ["L::drifts"])  # grew while moving: not a plain move
+        self.assertEqual(r.moved, [])
+
     def test_generated_files_are_ignored(self):
         self.write("src/network/html/Page.generated.h", "")
         base = self.commit()
