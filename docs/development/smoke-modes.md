@@ -7,6 +7,13 @@ and why the others do not run there. Status from a sweep of every mode on both s
 
 ## Run by the CI
 
+Each simulator has two parallel jobs with separate working directories.
+The UI job covers the main flow, feature modes and cover failures, plus the
+dictionary prompt on A4. The integration job runs the remaining checks and
+produces the Metalio gallery. Only UI jobs save the compiler cache.
+Migration checks can stop at the first rendered Home frame when PERF is enabled.
+The two journal checks still observe 35 seconds, including the 30-second flush.
+
 Both `ci.yml` (`eego-a4-simulator`) and `metalio.yml` (`metalio-4plus-simulator`) run the
 main smoke and these modes:
 

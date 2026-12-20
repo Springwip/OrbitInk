@@ -312,8 +312,13 @@ jobs:
     # Everything that drives the EEGO A4 simulator without the BookOrbit server: sync
     # contracts against local fixture servers, the smoke modes, the script regression tests.
     # Each step runs even when an earlier one fails, so a red step hides no other result.
-    name: EEGO A4 simulator checks
+    name: EEGO A4 simulator checks (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    # Isolate scripted input, ports and simulated cards on separate runners.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ui, integration]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -366,7 +371,7 @@ jobs:
       - uses: ./.github/actions/setup-ccache
         with:
           key: eego-a4-simulator
-          save: "true"
+          save: ${{ matrix.suite == 'ui' && 'true' || 'false' }}
 
       - name: Build the EEGO A4 simulator
         # Two things platformio.ini leaves to macOS. On Linux the simulator
@@ -386,7 +391,7 @@ jobs:
         run: ccache --show-stats
 
       - name: Run the sync smoke tests
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The four sync contracts, on the simulator built above: KOReader progress, stats and
         # clippings uploads (local fixture servers), KOReader Sync settings, plugin delivery.
         run: |
@@ -404,47 +409,47 @@ jobs:
           python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
 
       - name: Run the What's New smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The notes show once over Home, open again from Settings, and page by touch.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --release-notes
 
       - name: Run the main simulator smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # The broad app-flow tripwire: Home, reader, menus, Files, Library, settings.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build
 
       - name: Run the file selection smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Multi-select in Files: a folder of books moves with its reading data, a hidden
         # file stays out, Delete asks first.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-selection
 
       - name: Run the frontlight time picker smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Keypad entry in 24-hour mode (the default: 2 then 0 is 20, 25 is refused, no AM/PM
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-picker
 
       - name: Run the screen calibration smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Default, legacy, 32 px and asymmetric calibrations on every theme and rotation: ink,
         # headers, back targets, keyboard, time picker and reflow stay inside the calibrated
         # edges, and screens keep their layout inside the renderer's viewport.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --screen-calibration
 
       - name: Run the detailed trace smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Diagnostics detailed trace: input, screen and frame lines, no private text, file
         # rotation, automatic switch-off, nothing written once off.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --detailed-trace
 
       - name: Run the time zone smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-zone
 
       - name: Run the hyphenation pack smoke tests
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Install/remove reboots, then the signed online catalog against a local mock
         # (built-in English and French rows stay inert), and an empty catalog.
         run: |
@@ -453,7 +458,7 @@ jobs:
           python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --asset-downloads --asset-empty-catalog
 
       - name: Run the feature smoke modes
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # Each mode that runs alone with the built-in fixtures. Modes that need
         # font fixtures, and the ones still red, are listed in docs/development/smoke-modes.md.
         run: |
@@ -475,49 +480,49 @@ jobs:
           done
 
       - name: Run the cover and overlay smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # GIF covers and thumbnails, cover overlays, and the Even cover converted before the
         # panel reported its gray levels removed once the tagged copy exists.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env eego-a4-simulator
 
       - name: Run the Home cover failure test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # A book whose cover cannot be converted is not loaded again at every start.
         run: python3 scripts/run_home_cover_failure_test.py --env eego-a4-simulator
 
       - name: Run the dictionary not-found screen test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # The OrbitInk "not found" screen: Change source, Create clipping and back by touch.
         run: python3 scripts/run_dictionary_not_found_test.py --env eego-a4-simulator
 
       - name: Run the drop cap subset font test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # A publisher font without 'H' keeps its drop cap inside its lines (A4 report D2).
         run: python3 scripts/run_drop_cap_subset_font_test.py --env eego-a4-simulator
 
       - name: Run the data folder migration boot test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Older firmwares' card layouts become one /.orbitink at boot (beta.3 n° 1, lot C).
         run: python3 scripts/run_storage_migration_smoke_test.py --env eego-a4-simulator
 
       - name: Test scripted input after a frozen host
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Simulator package step 14 (beta.3 FLK): a frozen process moves the script later
         # and passes; a firmware loop that spins or blocks, or more than 10 s of freezes, fails.
         run: python3 test/scripts/test_sim_input_timing.py --env eego-a4-simulator
 
       - name: Test scripted taps under a wide screen calibration
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Simulator package step 15 (beta.3 n° 41): script taps are viewport pixels.
         run: python3 test/scripts/test_sim_tap_viewport.py --env eego-a4-simulator
 
       - name: Test the USB companion handler
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The shared stats outbox and the refusal of the BookOrbit host on the USB relay.
         run: python3 scripts/test_usb_progress_sync.py --arduinojson .pio/libdeps/eego-a4-simulator/ArduinoJson/src
 
       - name: Install Playwright for the web portal tests
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # test_web_epub_repair.cjs and test_web_feedback.cjs drive the portal pages in
         # headless Chromium. A pinned Playwright, outside the repository, found by NODE_PATH.
         run: |
@@ -526,7 +531,7 @@ jobs:
           echo "NODE_PATH=$RUNNER_TEMP/playwright/node_modules" >> "$GITHUB_ENV"
 
       - name: Run the script regression tests
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Production functions compiled against small fakes (USB transfer, relay, restart
         # and drive storage, per-book settings file and transitions, reader statistics across
         # restarts, framebuffer loans, WebDAV GET, TLS fragment and wolfSSL patches), then checks

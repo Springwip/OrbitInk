@@ -47,31 +47,42 @@ ROOT = Path(__file__).resolve().parents[1]
 DATA, OLD, EXTRA, BACKUPS = ".orbitink", ".crosspoint", ".crossink", ".crossink-stats-backup"
 
 
-def boot(program, card, extra_env=None, settle=3, until="[MIGR]"):
+def boot(program, card, extra_env=None, settle=None, until="[MIGR]"):
     """Starts the simulator on `card`, waits for `until` in its log (the migration's line by
-    default), lets it run `settle` more seconds, stops it."""
+    default), then waits for Home or the full explicit observation window."""
     env = dict(os.environ, SDL_VIDEODRIVER="dummy", **(extra_env or {}))
     env.pop("CROSSPOINT_SIM_SD", None)  # the card is ./fs_ in the working directory
     env["ORBITINK_SIM_FROZEN_UTC"] = "1797325200"  # 15 December 2026 (winter), as the time-zone smoke
     log_path = card / "boot.log"
     with open(log_path, "w") as log:
         process = subprocess.Popen([str(program)], cwd=card, env=env, stdout=log, stderr=subprocess.STDOUT)
-        deadline = time.time() + 60
+        deadline = time.monotonic() + 60
+        observed = None
         try:
-            while time.time() < deadline:
+            while True:
                 text = log_path.read_text(errors="replace")
-                if until in text:
-                    time.sleep(settle)  # let the app load its settings and reach Home
+                now = time.monotonic()
+                if observed is None and until in text:
+                    observed = now
+                    deadline = now + (3 if settle is None else settle)
+                # PERF logs are optional. Keep the original fallback for builds
+                # without them, and never shorten the journal observation windows.
+                if observed is not None and settle is None and "Home first frame:" in text:
+                    break
+                if now >= deadline:
                     break
                 if process.poll() is not None:
+                    if settle is not None:
+                        raise AssertionError(f"simulator exited during observation: {text[-2000:]}")
                     break
-                time.sleep(0.2)
+                time.sleep(min(0.2, deadline - now))
         finally:
             process.terminate()
             try:
                 process.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 process.kill()
+                process.wait()
     text = log_path.read_text(errors="replace")
     assert until in text, f"no {until!r} in the boot log:\n" + text[-4000:]
     lines = [line for line in text.splitlines() if "[MIGR]" in line or "SMOKE" in line]

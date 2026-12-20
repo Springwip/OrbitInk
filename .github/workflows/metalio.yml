@@ -20,8 +20,13 @@ jobs:
   gallery:
     needs: scope
     if: needs.scope.outputs.docs != 'true'
-    name: Metalio 4 Plus screen gallery
+    name: Metalio 4 Plus screen gallery (${{ matrix.suite }})
     runs-on: ubuntu-latest
+    # Isolate scripted input, ports and simulated cards on separate runners.
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [ui, integration]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -65,9 +70,10 @@ jobs:
       - uses: ./.github/actions/setup-ccache
         with:
           key: metalio-4plus-simulator
-          save: "true"
+          save: ${{ matrix.suite == 'ui' && 'true' || 'false' }}
 
       - name: Build the Metalio 4 Plus simulator
+        id: simulator
         # Same Linux link flags as the simulator job in ci.yml.
         env:
           PLATFORMIO_BUILD_FLAGS: -lcrypto -Wl,--allow-multiple-definition
@@ -78,80 +84,97 @@ jobs:
         run: ccache --show-stats
 
       - name: Run the What's New smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Same check as ci.yml, with the Metalio note and its screen.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --release-notes
 
       - name: Run the main simulator smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # The broad app-flow tripwire: Home, reader, menus, Files, Library, settings.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build
 
       - name: Run the file selection smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Multi-select in Files: a folder of books moves with its reading data, a hidden
         # file stays out, Delete asks first.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --file-selection
 
       - name: Run the frontlight time picker smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Keypad entry in 24-hour mode (the default: 2 then 0 is 20, 25 is refused, no AM/PM
         # field) and in 12-hour mode (0 is 12 AM), under the OrbitInk chrome.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --time-picker
 
       - name: Run the detailed trace smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Diagnostics detailed trace: input, screen and frame lines, no private text, file
         # rotation, automatic switch-off, nothing written once off.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --detailed-trace
 
       - name: Run the time zone smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --time-zone
 
       - name: Run the screen calibration smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Wide calibration on the OrbitInk screens: headers, back targets, lists and the
         # reader status bar stay inside a 32 px edge in every rotation (beta.3 n° 9, n° 40).
         run: python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --screen-calibration
 
       - name: Run the touch-only smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The 4 Plus keys only (BOOT, volume, Power, Home): Library, reader, its menus,
         # BookOrbit and Settings by touch; Back, Left and Right refused (beta.3 n° 39).
         run: python3 scripts/run_touch_only_smoke_test.py --env metalio-4plus-simulator
 
       - name: Run the reading sync upload smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Every sync mode against a local server; open-kept-accept checks that the page shown
         # holds the kept text, whatever the layout (beta.3 n° 35, UPL-M-r).
         run: python3 scripts/run_reading_upload_smoke_test.py --program .pio/build/metalio-4plus-simulator/program
 
       - name: Run the cover and overlay smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Same check as ci.yml on the Metalio screen.
         run: python3 scripts/run_upstream_feature_smoke_test.py --env metalio-4plus-simulator
 
       - name: Run the Home cover failure test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # A book whose cover cannot be converted is not loaded again at every start.
         run: python3 scripts/run_home_cover_failure_test.py --env metalio-4plus-simulator
 
       - name: Run the dictionary not-found screen test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The OrbitInk "not found" screen: Change source, Create clipping and back by touch.
         run: python3 scripts/run_dictionary_not_found_test.py --env metalio-4plus-simulator
 
       - name: Run the drop cap subset font test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # A publisher font without 'H' keeps its drop cap inside its lines (A4 report D2).
         # On failure the page capture goes to the gallery artifact.
         run: DROP_CAP_FAILED_PAGE=gallery/drop-cap-failed-page.png python3 scripts/run_drop_cap_subset_font_test.py --env metalio-4plus-simulator
 
       - name: Run the data folder migration boot test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Same checks as ci.yml on the Metalio simulator.
         run: python3 scripts/run_storage_migration_smoke_test.py --env metalio-4plus-simulator
 
       - name: Run the touch controller presence test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # A touch controller that does not answer at boot: second detection, then a clear
         # "touch screen not detected" notice, never an SD error (beta.3 n° 25).
         run: python3 scripts/run_touch_presence_smoke_test.py --env metalio-4plus-simulator
 
       - name: Run the hyphenation pack smoke tests
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Same checks as ci.yml on the Metalio screen.
         run: |
           python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --hyphenation
           python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --asset-downloads
 
       - name: Run the feature smoke modes
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
         # Each mode that runs alone with the built-in fixtures on the Metalio screen. Modes that need
         # font fixtures, and the ones still red, are listed in docs/development/smoke-modes.md.
         run: |
@@ -174,10 +197,11 @@ jobs:
           done
 
       - name: Render the gallery
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         run: python3 scripts/simulator_gallery.py --env metalio-4plus-simulator --out gallery
 
       - name: Upload the gallery
-        if: always()
+        if: ${{ always() && matrix.suite == 'integration' }}
         uses: actions/upload-artifact@v7
         with:
           name: metalio-4plus-gallery-${{ github.sha }}
