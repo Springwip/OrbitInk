@@ -10,7 +10,7 @@ Je prépare le portage d'OrbitInk sur la Metalio, en complément de mon EEGO A4.
 - [Compatibilité matérielle](compatibilite-materielle.md)
 - [Tests et limites](rapport-de-tests.md) / [limites connues](limites-connues.md)
 - [Contrôles à réception](controles-a-reception.md)
-- [Feuille de route](feuille-de-route.md)
+- [Travaux prévus](https://github.com/users/Springwip/projects/1) : fiches « Metalio » du projet GitHub (privé)
 
 ## Compilation
 

@@ -32,7 +32,7 @@
   mais le firmware ne les utilise pas encore.
 - **Réveil par le bouton d'alimentation** : ce bouton passe par l'expandeur I²C et non par une broche directe. Le
   réveil depuis la veille profonde reste à concevoir.
-- **Lecture audio** : hors périmètre de cette bêta (voir la feuille de route).
+- **Lecture audio** : hors périmètre de cette bêta (voir les fiches « Metalio » du [projet GitHub](https://github.com/users/Springwip/projects/1)).
 - **Carte SD en 1 bit à 20 MHz** : choisi avant le premier essai (patch SDK 0002), car les écritures en 4 bits
   ont échoué sur ce modèle chez CrossMux (projet sous licence MIT). Le débit sera plus bas qu'en 4 bits ; il sera
   mesuré à réception.

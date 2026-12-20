@@ -189,6 +189,11 @@ ergonomie, capacités de chaque liseuse, maintenance).
 et renseigner le commit d'intégration quand un changement est porté. Un portage cite son
 commit d'origine et sa licence dans son message de commit.
 
+Avant tout import : vérifier la révision exacte de la source, la fonction déjà présente chez
+nous, les dépendances, la mémoire, la liseuse visée, les tests et la licence. Garder
+l'attribution d'origine et noter ici pourquoi le changement est retenu ou écarté. La licence MIT
+d'un dépôt ne couvre pas forcément toutes ses dépendances ni le firmware assemblé.
+
 Le relevé couvre aussi les dépendances que CrossPoint patche (`scripts/sdfat_patches/`,
 `scripts/patch_*.py`) et les correctifs de stabilité des forks suivis (Matcha Reader,
 EchoPoint) : le correctif SdFat #4150 a été manqué parce que seul le code applicatif était
