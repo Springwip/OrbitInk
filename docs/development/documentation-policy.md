@@ -33,6 +33,10 @@ and version-specific changes in the [changelog](../../CHANGELOG.md).
 | `docs/interface-concept/` | The current interface contract and retained technical screen references: design only, no implementation claim. |
 | A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
 
+## Reader guides and tracking
+
+Maintain the [reader guides](https://github.com/Springwip/OrbitInk/wiki/Home) in the GitHub Wiki. Keep the bilingual README, installation, release inputs, engineering references, decisions and acceptance criteria in Git. Track work and verification evidence in the private OrbitInk development project. Never expose private project links as required reading in public guides.
+
 ## When to update
 
 Update the documentation with every significant change:

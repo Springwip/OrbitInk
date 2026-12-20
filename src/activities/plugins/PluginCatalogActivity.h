@@ -34,7 +34,7 @@ struct PluginRef {
 std::vector<PluginRef> discoverPlugins(const std::vector<PluginLocations::Entry>& discovered);
 
 // Manifest-driven picker, catalog, download, and sign-in screens.
-// See docs/sd-plugins.md for the device.json schema.
+// See docs/development/plugin-development.md for the device.json schema.
 class PluginCatalogActivity final : public CatalogActivity {
  public:
   // Out-of-line construction/destruction needs the complete SecureHttpClient type.

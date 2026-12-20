@@ -7,7 +7,7 @@ nav_order: 5
 # Plugin Development Guide
 
 This guide is for plugin authors. For installation and everyday use, see the
-[Plugins user guide](../sd-plugins.md).
+[Plugins user guide](https://github.com/Springwip/OrbitInk/wiki/Sd-plugins).
 
 OrbitInk can load plugin interfaces in its web portal and browse declarative
 plugin catalogs on the reader. JavaScript runs in the connected browser;

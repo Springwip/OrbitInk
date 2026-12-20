@@ -1,6 +1,6 @@
 # Dictionary Development Guide
 
-This guide describes the dictionary implementation currently shipped on this branch. For installation and use, see [dictionary.md](dictionary.md).
+This guide describes the dictionary implementation currently shipped on this branch. For installation and use, see [the dictionary guide](https://github.com/Springwip/OrbitInk/wiki/Dictionary).
 
 ## Supported StarDict Files
 

@@ -18,4 +18,4 @@ Keep local reading independent of the network. Preserve the existing `/.orbitink
 
 The UI must honestly distinguish absent, stale, pending and confirmed state. Cache cleaning must not delete durable user data, metadata loss must not invent values, and retries must not double-count. Test missing/full/slow/corrupt storage, interrupted writes, retry and restart. No cache format change merely for code style.
 
-Sources: [data inventory](../../data-cache.md), [safe writes](../../development/safe-writes.md), [file formats](../../file-formats.md), [scope](../../../SCOPE.md).
+Sources: [data inventory](https://github.com/Springwip/OrbitInk/wiki/Data-cache), [safe writes](../../development/safe-writes.md), [file formats](../../file-formats.md), [scope](../../../SCOPE.md).

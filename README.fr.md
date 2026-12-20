@@ -8,7 +8,7 @@ J’ai créé **OrbitInk** pour mon **EEGO Reader A4** afin de pouvoir poser ma 
 
 OrbitInk est mon projet personnel de firmware pour liseuse E-Ink. Je le partage avec la communauté sans engagement de support.
 
-**[Télécharger pour l’EEGO Reader A4](https://github.com/Springwip/OrbitInk/releases) · [Guide d’installation](docs/installation.md) · [Guide d’utilisation](docs/user-guide.md)**
+**[Wiki](https://github.com/Springwip/OrbitInk/wiki/Accueil) · [Télécharger pour l’EEGO Reader A4](https://github.com/Springwip/OrbitInk/releases) · [Guide d’installation](docs/installation.md) · [Guide d’utilisation](https://github.com/Springwip/OrbitInk/wiki/User-guide)**
 
 > **Avant l’installation**, sauvegarde ta carte SD et choisis le fichier A4 correspondant exactement à ton appareil. Vérifie si la version est marquée comme préversion. Les versions de test peuvent contenir des bugs. Sur un réseau non fiable, utilise une version qui vérifie les certificats des serveurs.
 
@@ -33,7 +33,7 @@ OrbitInk est mon projet personnel de firmware pour liseuse E-Ink. Je le partage 
 
 Tu peux lire les livres de ta carte SD sans serveur. Pour synchroniser ta lecture, utilise **le même fichier EPUB** des deux côtés. Connecte OrbitInk avec les identifiants de synchronisation KOReader générés par ton serveur BookOrbit. Ton mot de passe habituel pour le site ne fonctionne pas ici.
 
-[Configurer BookOrbit](docs/bookorbit-integration.md#setting-up-your-bookorbit-account) · [Synchroniser les surlignages et les signets](docs/bookorbit-integration.md#syncing-highlights-and-bookmarks)
+[Configurer BookOrbit](https://github.com/Springwip/OrbitInk/wiki/Bookorbit-integration#setting-up-your-bookorbit-account) · [Synchroniser les surlignages et les signets](https://github.com/Springwip/OrbitInk/wiki/Bookorbit-integration#syncing-highlights-and-bookmarks)
 
 ## Autres appareils
 
@@ -41,7 +41,7 @@ La **Metalio E-Ink 4 Plus** reste expérimentale. Je n’ai pas encore validé l
 
 ## Pour aller plus loin
 
-[Notes de version](CHANGELOG.md) · [Dépannage](docs/troubleshooting.md) · [Compiler depuis `develop`](docs/development/getting-started.md)
+[Notes de version](CHANGELOG.md) · [Dépannage](https://github.com/Springwip/OrbitInk/wiki/Troubleshooting) · [Compiler depuis `develop`](docs/development/getting-started.md)
 
 Les guides liés à cette page sont en anglais.
 

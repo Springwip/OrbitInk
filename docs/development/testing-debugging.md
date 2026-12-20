@@ -111,5 +111,5 @@ appear in the counters. Simulator compilation cannot verify hardware timing.
 
 ## Common troubleshooting references
 
-- [Common Issues](../troubleshooting.md)
+- [Common Issues](https://github.com/Springwip/OrbitInk/wiki/Troubleshooting)
 - [Simulator smoke modes](smoke-modes.md): which modes the CI runs, and why the others do not

@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 
-// beta.3 n° 1, lot B of the /.orbitink/ migration (layout: docs/data-cache.md).
+// beta.3 n° 1, lot B of the /.orbitink/ migration (layout: https://github.com/Springwip/OrbitInk/wiki/Data-cache).
 //
 // Moves the folders of the CrossPoint/CrossInk layout into one /.orbitink/ folder by
 // RENAMING them (a directory entry changes, no data is copied), and back again before an

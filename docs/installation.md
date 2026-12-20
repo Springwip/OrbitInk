@@ -108,7 +108,7 @@ removed.
 
 If an update leaves the reader unable to start normally, put a working firmware file on
 the root of the SD card and use the recovery mode described in the
-[user guide](./user-guide.md#7-troubleshooting-issues--escaping-bootloop).
+[user guide](https://github.com/Springwip/OrbitInk/wiki/User-guide#7-troubleshooting-issues--escaping-bootloop).
 
 ## Flashing over USB
 

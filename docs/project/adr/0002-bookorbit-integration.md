@@ -18,4 +18,4 @@ Treat BookOrbit as the primary connected ecosystem. Preserve verified API semant
 
 Test retries, interruption, duplicate delivery, conflict resolution, incompatible or unavailable server and legacy data. Do not require external TTS or invent audio position conversion. Keep existing optional connectivity routes where supported; change interoperability only through a justified proposal. TLS and credential safeguards must not be weakened.
 
-Sources: [scope](../../../SCOPE.md), [integration guide](../../bookorbit-integration.md), [stats sync](../../reading-stats-sync.md), [target architecture](https://github.com/Springwip/OrbitInk/blob/592c741a77fb8aa7218e678c5c8a9267b09cb8d7/docs/vision/architecture.md).
+Sources: [scope](../../../SCOPE.md), [integration guide](https://github.com/Springwip/OrbitInk/wiki/Bookorbit-integration), [stats sync](https://github.com/Springwip/OrbitInk/wiki/Reading-stats-sync), [target architecture](https://github.com/Springwip/OrbitInk/blob/592c741a77fb8aa7218e678c5c8a9267b09cb8d7/docs/vision/architecture.md).

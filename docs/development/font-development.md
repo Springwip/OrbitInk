@@ -6,7 +6,7 @@ nav_order: 7
 
 # Font Development and Conversion
 
-For installing fonts, see [SD Card Fonts](../sd-card-fonts.md).
+For installing fonts, see [SD Card Fonts](https://github.com/Springwip/OrbitInk/wiki/Sd-card-fonts).
 Run the commands below from the firmware repository root.
 
 ### Generating dictionary font families (Advanced)
