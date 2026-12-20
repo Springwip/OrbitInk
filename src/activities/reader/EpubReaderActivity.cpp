@@ -3454,6 +3454,67 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     publishContentsContext();
   }
   switch (action) {
+    case EpubReaderMenuAction::STATUS_BAR_SETTINGS:
+    case EpubReaderMenuAction::REFRESH_SCREEN:
+    case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
+    case EpubReaderMenuAction::AUTO_PAGE_TURN:
+    case EpubReaderMenuAction::CONTROLS_OPTIONS:
+    case EpubReaderMenuAction::ROTATE_SCREEN:
+    case EpubReaderMenuAction::READER_OPTIONS:
+      onReaderMenuSettingsAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::SELECT_CHAPTER:
+    case EpubReaderMenuAction::FOOTNOTES:
+    case EpubReaderMenuAction::GO_TO_PERCENT:
+    case EpubReaderMenuAction::GO_TO_STABLE_PAGE:
+    case EpubReaderMenuAction::GO_HOME:
+    case EpubReaderMenuAction::RECENT_PAGES:
+    case EpubReaderMenuAction::SWITCH_BOOK:
+      onReaderMenuNavigationAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::SEND_NEARBY_BOOK:
+    case EpubReaderMenuAction::DISPLAY_QR:
+    case EpubReaderMenuAction::SCREENSHOT:
+      onReaderMenuShareAction(action, returnToReaderMenu, replacementResume);
+      return;
+    case EpubReaderMenuAction::SAVE_CLIPPING:
+    case EpubReaderMenuAction::LOOKUP:
+    case EpubReaderMenuAction::LOOKUP_HISTORY:
+    case EpubReaderMenuAction::SET_BOOK_DICTIONARY:
+    case EpubReaderMenuAction::VIEW_CLIPPINGS:
+      onReaderMenuWordsAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::DELETE_STATS:
+    case EpubReaderMenuAction::DELETE_CACHE:
+      onReaderMenuDeleteAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::RESET_READING_PACE:
+    case EpubReaderMenuAction::RESET_BOOK_READER_SETTINGS:
+      onReaderMenuResetAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::READING_STATS:
+    case EpubReaderMenuAction::TOGGLE_BOOK_STATS_TRACKING:
+    case EpubReaderMenuAction::TOGGLE_COMPLETED:
+      onReaderMenuBookStatusAction(action, returnToReaderMenu);
+      return;
+    case EpubReaderMenuAction::SYNC:
+    case EpubReaderMenuAction::NEARBY_POSITION_SYNC:
+      onReaderMenuSyncAction(action, returnToReaderMenu, replacementResume);
+      return;
+    case EpubReaderMenuAction::BOOKORBIT_SYNC:
+      onReaderMenuBookOrbitSyncAction(action, returnToReaderMenu, replacementResume);
+      return;
+    case EpubReaderMenuAction::BOOKMARK_TOGGLE:
+    case EpubReaderMenuAction::VIEW_BOOKMARKS:
+    case EpubReaderMenuAction::DELETE_BOOKMARKS:
+      onReaderMenuBookmarkAction(action, returnToReaderMenu);
+      return;
+  }
+}
+
+// Reader settings and display: status bar, controls, page turn, refresh, light.
+void EpubReaderActivity::onReaderMenuSettingsAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::STATUS_BAR_SETTINGS: {
       auto statusBar = makeUniqueNoThrow<StatusBarSettingsActivity>(renderer, mappedInput, true,
                                                                     epub && epub->getReferencePageCount() > 0);
@@ -3473,22 +3534,46 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
-    case EpubReaderMenuAction::SEND_NEARBY_BOOK: {
-      if (!epub) break;
-      const int page = section ? section->currentPage : nextPageNumber;
-      const int pageCount = section ? section->estimatedTotalPages() : cachedChapterTotalPageCount;
-      if (!saveProgress(currentSpineIndex, page, pageCount)) {
-        LOG_ERR("NBOOK", "Could not save EPUB progress before transfer");
-        drawToast(renderer, tr(STR_SAVE_PROGRESS_FAILED));
-        delay(1200);
+    case EpubReaderMenuAction::REFRESH_SCREEN:
+      // As the long-press menu's Refresh screen does.
+      prepareManualRefresh();
+      requestUpdate();
+      return;
+    case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
+      activityManager.openFrontlightPanelOver(*this);
+      return;
+    case EpubReaderMenuAction::AUTO_PAGE_TURN:
+      openAutoPageTurnIntervalPicker(false, returnToReaderMenu);
+      break;
+    case EpubReaderMenuAction::CONTROLS_OPTIONS: {
+      auto controls = makeUniqueNoThrow<ControlsOptionsActivity>(renderer, mappedInput);
+      if (!controls) {
+        LOG_ERR("ERS", "Could not allocate controls settings");
         requestUpdate();
         break;
       }
-      if (activityManager.goToNearbyBookSend(epub->getPath(), true) && replacementResume) {
-        APP_STATE.setPendingOverlayResume(*replacementResume);
-      }
-      return;
+      beginGlobalSettingsEdit();
+      startActivityForResult(std::move(controls), [this, returnToReaderMenu](const ActivityResult&) {
+        endGlobalSettingsEdit();
+        if (returnToReaderMenu)
+          openReaderMenu();
+        else
+          requestUpdate();
+      });
+      break;
     }
+    case EpubReaderMenuAction::ROTATE_SCREEN:
+    case EpubReaderMenuAction::READER_OPTIONS:
+      break;
+    default:
+      break;
+  }
+}
+
+// Moving through the book or leaving it: contents, footnotes, go to, recent pages, switch book, home.
+void EpubReaderActivity::onReaderMenuNavigationAction(const EpubReaderMenuAction action,
+                                                      const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::SELECT_CHAPTER: {
       int tocIndex = epub->getTocIndexForSpineIndex(currentSpineIndex);
       {
@@ -3587,6 +3672,60 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
+    case EpubReaderMenuAction::GO_HOME: {
+      onGoHome();
+      return;
+    }
+    case EpubReaderMenuAction::RECENT_PAGES:
+      openRecentPages(returnToReaderMenu);
+      break;
+    case EpubReaderMenuAction::SWITCH_BOOK: {
+      // In progress over the page. The position is saved first; the session ends once, in
+      // onExit(), when another book replaces this reader. Back returns to the same page.
+      {
+        RenderLock lock(*this);
+        if (section) section->releaseBuildFile();
+        if (!saveReadingProgress()) LOG_ERR("READER", "Failed to save progress before switching books");
+      }
+      auto picker =
+          makeUniqueNoThrow<InProgressActivity>(renderer, mappedInput, epub ? epub->getPath() : std::string{});
+      if (!picker) {
+        LOG_ERR("READER", "Cannot allocate In progress");
+        requestUpdate();
+        return;
+      }
+      pauseReadingPaceTimer("switch_book");
+      startActivityForResult(std::move(picker), [this](const ActivityResult&) {
+        resumeReadingPaceTimer("switch_book_return");
+        requestUpdate();
+      });
+      return;
+    }
+    default:
+      break;
+  }
+}
+
+// Sending the book or the page elsewhere: nearby transfer, QR code, screenshot.
+void EpubReaderActivity::onReaderMenuShareAction(const EpubReaderMenuAction action, const bool returnToReaderMenu,
+                                                 const PendingOverlayResume* replacementResume) {
+  switch (action) {
+    case EpubReaderMenuAction::SEND_NEARBY_BOOK: {
+      if (!epub) break;
+      const int page = section ? section->currentPage : nextPageNumber;
+      const int pageCount = section ? section->estimatedTotalPages() : cachedChapterTotalPageCount;
+      if (!saveProgress(currentSpineIndex, page, pageCount)) {
+        LOG_ERR("NBOOK", "Could not save EPUB progress before transfer");
+        drawToast(renderer, tr(STR_SAVE_PROGRESS_FAILED));
+        delay(1200);
+        requestUpdate();
+        break;
+      }
+      if (activityManager.goToNearbyBookSend(epub->getPath(), true) && replacementResume) {
+        APP_STATE.setPendingOverlayResume(*replacementResume);
+      }
+      return;
+    }
     case EpubReaderMenuAction::DISPLAY_QR: {
       if (section && section->currentPage >= 0 && section->currentPage < section->pageCount) {
         auto p = section->loadPage(section->currentPage);
@@ -3621,6 +3760,22 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       requestUpdate();
       break;
     }
+    case EpubReaderMenuAction::SCREENSHOT: {
+      {
+        RenderLock lock(*this);
+        pendingScreenshot = true;
+      }
+      requestUpdate();
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// Words and passages: clippings, dictionary lookup and history, book dictionary.
+void EpubReaderActivity::onReaderMenuWordsAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::SAVE_CLIPPING: {
       startClipSelection();
       break;
@@ -3656,43 +3811,33 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
                              });
       break;
     }
-    case EpubReaderMenuAction::GO_HOME: {
-      onGoHome();
-      return;
-    }
-    case EpubReaderMenuAction::REFRESH_SCREEN:
-      // As the long-press menu's Refresh screen does.
-      prepareManualRefresh();
-      requestUpdate();
-      return;
-    case EpubReaderMenuAction::OPEN_LIGHT_PANEL:
-      activityManager.openFrontlightPanelOver(*this);
-      return;
-    case EpubReaderMenuAction::RECENT_PAGES:
-      openRecentPages(returnToReaderMenu);
+    case EpubReaderMenuAction::VIEW_CLIPPINGS: {
+      pauseReadingPaceTimer("clipping_list");
+      startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),
+                             [this, returnToReaderMenu](const ActivityResult& result) {
+                               if (handleAnnotationsNav(result, returnToReaderMenu)) return;
+                               if (!result.isCancelled) {
+                                 const auto& clipping = std::get<ClippingJumpResult>(result.data);
+                                 handleClippingJump(clipping);
+                               } else {
+                                 resumeReadingPaceTimer("clipping_list_cancel");
+                                 if (returnToReaderMenu) {
+                                   openReaderMenu();
+                                   return;
+                                 }
+                               }
+                               requestUpdate();
+                             });
       break;
-    case EpubReaderMenuAction::SWITCH_BOOK: {
-      // In progress over the page. The position is saved first; the session ends once, in
-      // onExit(), when another book replaces this reader. Back returns to the same page.
-      {
-        RenderLock lock(*this);
-        if (section) section->releaseBuildFile();
-        if (!saveReadingProgress()) LOG_ERR("READER", "Failed to save progress before switching books");
-      }
-      auto picker =
-          makeUniqueNoThrow<InProgressActivity>(renderer, mappedInput, epub ? epub->getPath() : std::string{});
-      if (!picker) {
-        LOG_ERR("READER", "Cannot allocate In progress");
-        requestUpdate();
-        return;
-      }
-      pauseReadingPaceTimer("switch_book");
-      startActivityForResult(std::move(picker), [this](const ActivityResult&) {
-        resumeReadingPaceTimer("switch_book_return");
-        requestUpdate();
-      });
-      return;
     }
+    default:
+      break;
+  }
+}
+
+// Deleting what the device keeps about this book: statistics, cache.
+void EpubReaderActivity::onReaderMenuDeleteAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::DELETE_STATS: {
       if (!statsTrackingActive) break;
       pauseReadingPaceTimer("delete_stats_confirm");
@@ -3769,6 +3914,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
           });
       break;
     }
+    default:
+      break;
+  }
+}
+
+// Resetting this book's reading pace or its own reader settings.
+void EpubReaderActivity::onReaderMenuResetAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::RESET_READING_PACE: {
       resetReadingPaceData();
       drawToast(renderer, tr(STR_READING_PACE_RESET));
@@ -3837,14 +3990,15 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
-    case EpubReaderMenuAction::SCREENSHOT: {
-      {
-        RenderLock lock(*this);
-        pendingScreenshot = true;
-      }
-      requestUpdate();
+    default:
       break;
-    }
+  }
+}
+
+// This book's statistics and status: statistics screen, tracking, finished.
+void EpubReaderActivity::onReaderMenuBookStatusAction(const EpubReaderMenuAction action,
+                                                      const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::READING_STATS: {
       if (!statsTrackingActive) break;
       // Include elapsed time from the current session in the display stats.
@@ -3900,6 +4054,15 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       requestUpdate();
       break;
     }
+    default:
+      break;
+  }
+}
+
+// Position sync with KOReader or a nearby device.
+void EpubReaderActivity::onReaderMenuSyncAction(const EpubReaderMenuAction action, const bool returnToReaderMenu,
+                                                const PendingOverlayResume* replacementResume) {
+  switch (action) {
     case EpubReaderMenuAction::SYNC: {
       if (KOREADER_STORE.sharesReservedServer()) {
         // KOReader Sync points at the BookOrbit server, already served by BookOrbit Sync:
@@ -3951,6 +4114,89 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
       break;
     }
+    case EpubReaderMenuAction::NEARBY_POSITION_SYNC: {
+      const int currentPage = section ? section->currentPage : nextPageNumber;
+      const int totalPages = section ? section->estimatedTotalPages() : std::max(1, cachedChapterTotalPageCount);
+      std::optional<uint16_t> paragraphIndex;
+      std::optional<uint16_t> listItemIndex;
+      if (section) {
+        getSyncPageAnchors(*section, currentPage, paragraphIndex, listItemIndex);
+      }
+
+      CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPages};
+      localPos.totalPagesExact = sectionTotalIsExact();
+      if (section && currentPage >= 0 && currentPage < section->pageCount) {
+        if (const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage))) {
+          localPos.visibleTextOffset = *offset;
+          localPos.hasVisibleTextOffset = true;
+        }
+      }
+      if (paragraphIndex.has_value()) {
+        localPos.paragraphIndex = *paragraphIndex;
+        localPos.hasParagraphIndex = true;
+      }
+      if (listItemIndex.has_value()) {
+        localPos.liIndex = *listItemIndex;
+        localPos.hasLiIndex = true;
+      }
+      const DocumentMatchMethod matchMethod = KOREADER_STORE.getMatchMethod();
+      const PositionCoordinateSpace coordinateSpace = matchMethod == DocumentMatchMethod::FILENAME
+                                                          ? PositionCoordinateSpace::SourceDocument
+                                                          : PositionCoordinateSpace::CurrentDocument;
+      KOReaderPosition localKoPos = ProgressMapper::toKOReader(epub, localPos, coordinateSpace);
+      if (!localKoPos.valid) {
+        LOG_ERR("NBPS", "Cannot resolve nearby sync position (needs re-optimization=%d)",
+                localKoPos.needsReoptimization);
+        drawToast(renderer,
+                  localKoPos.needsReoptimization ? tr(STR_SYNC_REOPTIMIZE_REQUIRED) : tr(STR_SYNC_FAILED_MSG));
+        delay(1200);
+        requestUpdate();
+        break;
+      }
+      const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
+      std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
+      const std::string savedEpubPath = epub->getPath();
+
+      if (!saveProgress(currentSpineIndex, currentPage, totalPages)) {
+        LOG_ERR("NBPS", "Aborting nearby position sync because current progress could not be saved");
+        pendingSyncSaveError = true;
+        requestUpdate();
+        return;
+      }
+
+      LOG_DBG("NBPS", "Releasing section for nearby position sync (heap before: %u)", (unsigned)ESP.getFreeHeap());
+      {
+        RenderLock lock(*this);
+        if (section) {
+          nextPageNumber = section->currentPage;
+        }
+        section.reset();
+      }
+      LOG_DBG("NBPS", "Section released for nearby position sync (heap after: %u)", (unsigned)ESP.getFreeHeap());
+
+      auto syncActivity = makeUniqueNoThrow<NearbyBookPositionSyncActivity>(
+          renderer, mappedInput, epub, savedEpubPath, currentSpineIndex, currentPage, totalPages, std::move(localKoPos),
+          std::move(localChapterName), matchMethod, paragraphIndex, listItemIndex);
+      if (!syncActivity) {
+        LOG_ERR("NBPS", "OOM opening nearby position sync");
+        requestUpdate();
+        break;
+      }
+      if (replacementResume) APP_STATE.setPendingOverlayResume(*replacementResume);
+      pauseReadingPaceTimer("nearby_position_sync");
+      activityManager.replaceActivity(std::move(syncActivity));
+      break;
+    }
+    default:
+      break;
+  }
+}
+
+// Position sync with BookOrbit.
+void EpubReaderActivity::onReaderMenuBookOrbitSyncAction(const EpubReaderMenuAction action,
+                                                         const bool returnToReaderMenu,
+                                                         const PendingOverlayResume* replacementResume) {
+  switch (action) {
     case EpubReaderMenuAction::BOOKORBIT_SYNC: {
       if (activeFootnotePreview) {
         requestUpdate();
@@ -4038,79 +4284,14 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       }
       break;
     }
-    case EpubReaderMenuAction::NEARBY_POSITION_SYNC: {
-      const int currentPage = section ? section->currentPage : nextPageNumber;
-      const int totalPages = section ? section->estimatedTotalPages() : std::max(1, cachedChapterTotalPageCount);
-      std::optional<uint16_t> paragraphIndex;
-      std::optional<uint16_t> listItemIndex;
-      if (section) {
-        getSyncPageAnchors(*section, currentPage, paragraphIndex, listItemIndex);
-      }
-
-      CrossPointPosition localPos = {currentSpineIndex, currentPage, totalPages};
-      localPos.totalPagesExact = sectionTotalIsExact();
-      if (section && currentPage >= 0 && currentPage < section->pageCount) {
-        if (const auto offset = section->getVisibleTextOffsetForPage(static_cast<uint16_t>(currentPage))) {
-          localPos.visibleTextOffset = *offset;
-          localPos.hasVisibleTextOffset = true;
-        }
-      }
-      if (paragraphIndex.has_value()) {
-        localPos.paragraphIndex = *paragraphIndex;
-        localPos.hasParagraphIndex = true;
-      }
-      if (listItemIndex.has_value()) {
-        localPos.liIndex = *listItemIndex;
-        localPos.hasLiIndex = true;
-      }
-      const DocumentMatchMethod matchMethod = KOREADER_STORE.getMatchMethod();
-      const PositionCoordinateSpace coordinateSpace = matchMethod == DocumentMatchMethod::FILENAME
-                                                          ? PositionCoordinateSpace::SourceDocument
-                                                          : PositionCoordinateSpace::CurrentDocument;
-      KOReaderPosition localKoPos = ProgressMapper::toKOReader(epub, localPos, coordinateSpace);
-      if (!localKoPos.valid) {
-        LOG_ERR("NBPS", "Cannot resolve nearby sync position (needs re-optimization=%d)",
-                localKoPos.needsReoptimization);
-        drawToast(renderer,
-                  localKoPos.needsReoptimization ? tr(STR_SYNC_REOPTIMIZE_REQUIRED) : tr(STR_SYNC_FAILED_MSG));
-        delay(1200);
-        requestUpdate();
-        break;
-      }
-      const int tocIdx = epub->getTocIndexForSpineIndex(currentSpineIndex);
-      std::string localChapterName = (tocIdx >= 0) ? epub->getTocItem(tocIdx).title : "";
-      const std::string savedEpubPath = epub->getPath();
-
-      if (!saveProgress(currentSpineIndex, currentPage, totalPages)) {
-        LOG_ERR("NBPS", "Aborting nearby position sync because current progress could not be saved");
-        pendingSyncSaveError = true;
-        requestUpdate();
-        return;
-      }
-
-      LOG_DBG("NBPS", "Releasing section for nearby position sync (heap before: %u)", (unsigned)ESP.getFreeHeap());
-      {
-        RenderLock lock(*this);
-        if (section) {
-          nextPageNumber = section->currentPage;
-        }
-        section.reset();
-      }
-      LOG_DBG("NBPS", "Section released for nearby position sync (heap after: %u)", (unsigned)ESP.getFreeHeap());
-
-      auto syncActivity = makeUniqueNoThrow<NearbyBookPositionSyncActivity>(
-          renderer, mappedInput, epub, savedEpubPath, currentSpineIndex, currentPage, totalPages, std::move(localKoPos),
-          std::move(localChapterName), matchMethod, paragraphIndex, listItemIndex);
-      if (!syncActivity) {
-        LOG_ERR("NBPS", "OOM opening nearby position sync");
-        requestUpdate();
-        break;
-      }
-      if (replacementResume) APP_STATE.setPendingOverlayResume(*replacementResume);
-      pauseReadingPaceTimer("nearby_position_sync");
-      activityManager.replaceActivity(std::move(syncActivity));
+    default:
       break;
-    }
+  }
+}
+
+// Bookmarks: toggle, list, delete.
+void EpubReaderActivity::onReaderMenuBookmarkAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
+  switch (action) {
     case EpubReaderMenuAction::BOOKMARK_TOGGLE: {
       const int bookmarkPageCount = section ? section->estimatedTotalPages() : 0;
       if (activeFootnotePreview || !section || bookmarkPageCount == 0 || section->pageCount == 0) break;
@@ -4201,25 +4382,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
       });
       break;
     }
-    case EpubReaderMenuAction::VIEW_CLIPPINGS: {
-      pauseReadingPaceTimer("clipping_list");
-      startActivityForResult(std::make_unique<EpubReaderClippingListActivity>(renderer, mappedInput),
-                             [this, returnToReaderMenu](const ActivityResult& result) {
-                               if (handleAnnotationsNav(result, returnToReaderMenu)) return;
-                               if (!result.isCancelled) {
-                                 const auto& clipping = std::get<ClippingJumpResult>(result.data);
-                                 handleClippingJump(clipping);
-                               } else {
-                                 resumeReadingPaceTimer("clipping_list_cancel");
-                                 if (returnToReaderMenu) {
-                                   openReaderMenu();
-                                   return;
-                                 }
-                               }
-                               requestUpdate();
-                             });
-      break;
-    }
     case EpubReaderMenuAction::DELETE_BOOKMARKS: {
       pauseReadingPaceTimer("delete_bookmarks_confirm");
       startActivityForResult(
@@ -4238,28 +4400,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
           });
       break;
     }
-    case EpubReaderMenuAction::AUTO_PAGE_TURN:
-      openAutoPageTurnIntervalPicker(false, returnToReaderMenu);
-      break;
-    case EpubReaderMenuAction::CONTROLS_OPTIONS: {
-      auto controls = makeUniqueNoThrow<ControlsOptionsActivity>(renderer, mappedInput);
-      if (!controls) {
-        LOG_ERR("ERS", "Could not allocate controls settings");
-        requestUpdate();
-        break;
-      }
-      beginGlobalSettingsEdit();
-      startActivityForResult(std::move(controls), [this, returnToReaderMenu](const ActivityResult&) {
-        endGlobalSettingsEdit();
-        if (returnToReaderMenu)
-          openReaderMenu();
-        else
-          requestUpdate();
-      });
-      break;
-    }
-    case EpubReaderMenuAction::ROTATE_SCREEN:
-    case EpubReaderMenuAction::READER_OPTIONS:
+    default:
       break;
   }
 }

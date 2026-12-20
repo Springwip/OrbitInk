@@ -647,6 +647,20 @@ class EpubReaderActivity final : public Activity {
   void publishContentsContext();
   void onReaderMenuConfirm(EpubReaderMenuAction action, bool returnToReaderMenu = false,
                            const PendingOverlayResume* replacementResume = nullptr);
+  // onReaderMenuConfirm() hands each action to its family.
+  void onReaderMenuSettingsAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuNavigationAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuShareAction(EpubReaderMenuAction action, bool returnToReaderMenu,
+                               const PendingOverlayResume* replacementResume);
+  void onReaderMenuWordsAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuDeleteAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuResetAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuBookStatusAction(EpubReaderMenuAction action, bool returnToReaderMenu);
+  void onReaderMenuSyncAction(EpubReaderMenuAction action, bool returnToReaderMenu,
+                              const PendingOverlayResume* replacementResume);
+  void onReaderMenuBookOrbitSyncAction(EpubReaderMenuAction action, bool returnToReaderMenu,
+                                       const PendingOverlayResume* replacementResume);
+  void onReaderMenuBookmarkAction(EpubReaderMenuAction action, bool returnToReaderMenu);
   // Opens the reader menu for the current position (short-press Confirm)
   void openReaderMenu();
   void applyOrientation(uint8_t orientation);
