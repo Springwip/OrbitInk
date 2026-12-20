@@ -3,6 +3,7 @@
 #include <AppVersion.h>
 #include <Arduino.h>
 #include <BoardConfig.h>
+#include <DiagnosticsMetrics.h>
 #include <DiagnosticsText.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
@@ -22,6 +23,7 @@
 #include <ctime>
 
 #include "BookOrbitCredentialStore.h"
+#include "BookOrbitStatsQueue.h"
 #include "CrossPointSettings.h"
 #include "Trace.h"
 #include "sync/SyncCheck.h"
@@ -619,6 +621,25 @@ ExportResult exportReport() {
          static_cast<unsigned long>(h.internalMinimum), static_cast<unsigned long>(h.internalLargest));
   w.line("psram_total=%lu psram_free=%lu psram_largest=%lu", static_cast<unsigned long>(h.psramTotal),
          static_cast<unsigned long>(h.psramFree), static_cast<unsigned long>(h.psramLargest));
+  w.line("");
+  // Counters since power-on (lib/Diagnostics/DiagnosticsMetrics). Open files are counted by
+  // the device HAL only: always 0 on the simulator.
+  w.line("[metrics]");
+  w.line("alloc_failures=%lu largest_refused_bytes=%lu largest_refused_caps=0x%lx memory_fallbacks=%lu",
+         static_cast<unsigned long>(metrics::value(metrics::Counter::AllocFailures)),
+         static_cast<unsigned long>(metrics::largestAllocFailure()),
+         static_cast<unsigned long>(metrics::largestAllocFailureCaps()),
+         static_cast<unsigned long>(metrics::value(metrics::Counter::MemoryFallbacks)));
+  w.line("files_open=%lu files_open_peak=%lu files_opened=%lu simulated=%d",
+         static_cast<unsigned long>(metrics::filesOpen()), static_cast<unsigned long>(metrics::filesOpenPeak()),
+         static_cast<unsigned long>(metrics::value(metrics::Counter::FilesOpened)), h.simulated ? 1 : 0);
+  w.line("lookahead_used=%lu lookahead_discarded=%lu silent_restarts=%lu",
+         static_cast<unsigned long>(metrics::value(metrics::Counter::LookaheadUsed)),
+         static_cast<unsigned long>(metrics::value(metrics::Counter::LookaheadDiscarded)),
+         static_cast<unsigned long>(metrics::value(metrics::Counter::SilentRestarts)));
+  w.line("bookorbit_events_held=%lu bookorbit_events_lost=%lu",
+         static_cast<unsigned long>(BookOrbitStatsQueue::deferredCount()),
+         static_cast<unsigned long>(BookOrbitStatsQueue::lostEventCount()));
   w.line("");
   w.line("[storage]");
   w.line("sd_ready=%d transport=%s total_bytes=%llu used_bytes=%s", h.sdReady ? 1 : 0, h.sdmmc ? "SDMMC" : "SPI",

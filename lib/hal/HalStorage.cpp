@@ -2,6 +2,7 @@
 #include "HalStorage.h"
 
 #include <Arduino.h>
+#include <DiagnosticsMetrics.h>
 #include <FS.h>  // need to be included before SdFat.h for compatibility with FS.h's File class
 #include <HalClock.h>
 #include <Logging.h>
@@ -319,9 +320,11 @@ void HalStorage::installDateTimeCallback(const uint8_t* utcOffsetQuarterHoursBia
 class HalFile::Impl {
  public:
   Impl(FsFile&& fsFile, const bool anchorFirstWrite = false)
-      : file(std::move(fsFile)),
-        firstWriteAnchorPending(anchorFirstWrite),
-        growthCheckpointsEnabled(anchorFirstWrite) {}
+      : file(std::move(fsFile)), firstWriteAnchorPending(anchorFirstWrite), growthCheckpointsEnabled(anchorFirstWrite) {
+    // One wrapper per open card handle (file or folder): Diagnostics counts them.
+    metrics::fileOpened();
+  }
+  ~Impl() { metrics::fileClosed(); }
   FsFile file;
   // Persist the first allocation before a bulk writer can extend the chain.
   bool firstWriteAnchorPending = false;

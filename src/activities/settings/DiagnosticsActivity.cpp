@@ -1,5 +1,6 @@
 #include "DiagnosticsActivity.h"
 
+#include <DiagnosticsMetrics.h>
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <Logging.h>
@@ -27,6 +28,10 @@ enum Row {
   Journal,
   Ram,
   Psram,
+  MemoryEvents,
+  OpenFiles,
+  ReadAhead,
+  SilentRestarts,
   FirmwareSpace,
   SdCard,
   Vcom,
@@ -39,10 +44,22 @@ enum Row {
   LastBench,
   RowCount
 };
-constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,   StrId::STR_DIAG_RAM,         StrId::STR_DIAG_PSRAM,
-                            StrId::STR_DIAG_FIRMWARE,  StrId::STR_DIAG_SD,          StrId::STR_DIAG_VCOM,
-                            StrId::STR_BATTERY,        StrId::STR_DIAG_BATTERY_USE, StrId::STR_BOOKORBIT_SYNC,
-                            StrId::STR_DIAG_SERVER,    StrId::STR_DIAG_LAST_SYNC,   StrId::STR_DIAG_LAST_START,
+constexpr StrId labels[] = {StrId::STR_DIAG_JOURNAL,
+                            StrId::STR_DIAG_RAM,
+                            StrId::STR_DIAG_PSRAM,
+                            StrId::STR_DIAG_MEMORY_EVENTS,
+                            StrId::STR_DIAG_OPEN_FILES,
+                            StrId::STR_DIAG_READ_AHEAD,
+                            StrId::STR_DIAG_SILENT_RESTARTS,
+                            StrId::STR_DIAG_FIRMWARE,
+                            StrId::STR_DIAG_SD,
+                            StrId::STR_DIAG_VCOM,
+                            StrId::STR_BATTERY,
+                            StrId::STR_DIAG_BATTERY_USE,
+                            StrId::STR_BOOKORBIT_SYNC,
+                            StrId::STR_DIAG_SERVER,
+                            StrId::STR_DIAG_LAST_SYNC,
+                            StrId::STR_DIAG_LAST_START,
                             StrId::STR_DIAG_LAST_BENCH};
 static_assert(sizeof(labels) / sizeof(labels[0]) == RowCount);
 
@@ -413,6 +430,34 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
           item.subtitle = buf;
           break;
       }
+      break;
+    // Counters since power-on (lib/Diagnostics/DiagnosticsMetrics): read live, never stored.
+    case MemoryEvents:
+      snprintf(buf, size, tr(STR_DIAG_MEMORY_EVENTS_FORMAT),
+               static_cast<unsigned long>(metrics::value(metrics::Counter::AllocFailures)),
+               static_cast<unsigned long>(metrics::largestAllocFailure()),
+               static_cast<unsigned long>(metrics::value(metrics::Counter::MemoryFallbacks)));
+      item.subtitle = buf;
+      break;
+    case OpenFiles:
+      if (h.simulated) {
+        item.subtitle = tr(STR_ABOUT_SIMULATED);  // the simulator's card is not the HAL's
+      } else {
+        snprintf(buf, size, tr(STR_DIAG_OPEN_FILES_FORMAT), static_cast<unsigned long>(metrics::filesOpen()),
+                 static_cast<unsigned long>(metrics::filesOpenPeak()),
+                 static_cast<unsigned long>(metrics::value(metrics::Counter::FilesOpened)));
+        item.subtitle = buf;
+      }
+      break;
+    case ReadAhead:
+      snprintf(buf, size, tr(STR_DIAG_READ_AHEAD_FORMAT),
+               static_cast<unsigned long>(metrics::value(metrics::Counter::LookaheadUsed)),
+               static_cast<unsigned long>(metrics::value(metrics::Counter::LookaheadDiscarded)));
+      item.subtitle = buf;
+      break;
+    case SilentRestarts:
+      snprintf(buf, size, "%lu", static_cast<unsigned long>(metrics::value(metrics::Counter::SilentRestarts)));
+      item.subtitle = buf;
       break;
     case LastSync:
       item.subtitle = s.lastSync[0] ? s.lastSync : tr(STR_DIAG_NONE);

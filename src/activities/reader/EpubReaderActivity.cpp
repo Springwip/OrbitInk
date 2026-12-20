@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <BidiUtils.h>
 #include <BookKey.h>
+#include <DiagnosticsMetrics.h>
 #include <Epub/Page.h>
 #include <Epub/PageCountEstimator.h>
 #include <Epub/SpineSizeLookup.h>
@@ -2308,9 +2309,11 @@ void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const i
     // the idle heap margins still hold after loading and scanning its text.
     if (!MemoryBudget::hasHeap(MemoryBudget::snapshot(), IDLE_SD_FONT_PREWARM_MIN_FREE,
                                IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)) {
+      metrics::add(metrics::Counter::MemoryFallbacks);
       return;
     }
   }
+  if (lookaheadPage.page) metrics::add(metrics::Counter::LookaheadDiscarded);  // replaced unused
   lookaheadPage.page = std::move(page);
   lookaheadPage.sectionId = section->instanceId();
   lookaheadPage.pageIndex = pageIndex;
@@ -2320,14 +2323,21 @@ void EpubReaderActivity::retainLookaheadPage(std::unique_ptr<Page> page, const i
 
 std::unique_ptr<Page> EpubReaderActivity::takeLookaheadPage(const int pageIndex) {
   std::unique_ptr<Page> page;
-  if (lookaheadPageMatches(pageIndex)) page = std::move(lookaheadPage.page);
+  if (lookaheadPageMatches(pageIndex)) {
+    page = std::move(lookaheadPage.page);
+    metrics::add(metrics::Counter::LookaheadUsed);
+  }
   // Empty the slot either way: a miss (direction change, jump, relayout) must not keep
   // the page while the next one is read.
   dropLookaheadPage();
   return page;
 }
 
-void EpubReaderActivity::dropLookaheadPage() { lookaheadPage = {}; }
+void EpubReaderActivity::dropLookaheadPage() {
+  // A page still in the slot was read ahead for nothing (Diagnostics counts it).
+  if (lookaheadPage.page) metrics::add(metrics::Counter::LookaheadDiscarded);
+  lookaheadPage = {};
+}
 
 // One dismissal rule for every transient reader confirmation: it clears when its
 // dwell time elapses or the reader presses a navigation button.

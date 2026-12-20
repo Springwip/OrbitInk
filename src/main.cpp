@@ -1,6 +1,7 @@
 #include <Arduino.h>
 #include <BitmapHelpers.h>
 #include <BoardConfig.h>
+#include <DiagnosticsMetrics.h>
 #include <FilePublication.h>
 #include <FontCacheManager.h>
 #include <FontDecompressor.h>
@@ -82,6 +83,7 @@ enum : int {
 inline esp_reset_reason_t esp_reset_reason() { return ESP_RST_UNKNOWN; }
 inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_WAKEUP_UNDEFINED; }
 #else
+#include <esp_heap_caps.h>
 #include <esp_sleep.h>
 #include <esp_system.h>
 #endif
@@ -512,6 +514,32 @@ RTC_NOINIT_ATTR uint32_t silentReaderPageBuildMagic;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildBookHash;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildPackedTarget;
 RTC_NOINIT_ATTR uint32_t silentReaderPageBuildFlags;
+// Silent restarts since the last cold boot (Diagnostics), valid while the magic matches.
+static constexpr uint32_t SILENT_RESTART_COUNT_MAGIC = 0x53524331;  // "SRC1"
+RTC_NOINIT_ATTR uint32_t silentRestartCountMagic;
+RTC_NOINIT_ATTR uint32_t silentRestartCount;
+
+#ifndef SIMULATOR
+// Counts every allocation the heap refuses, whoever asked. Runs in the failing caller's
+// context: one atomic add, no log, no allocation.
+static void countFailedAllocation(const size_t size, const uint32_t caps, const char*) {
+  metrics::noteAllocFailure(size, caps);
+}
+#endif
+
+// Diagnostics counters that start at boot: heap refusals from now on, and the silent
+// restarts since the last power-on. RTC memory is garbage after a power-on, so the count
+// restarts there; it survives software restarts and deep sleep.
+static void startDiagnosticsCounters(const esp_reset_reason_t resetReason) {
+#ifndef SIMULATOR
+  heap_caps_register_failed_alloc_callback(countFailedAllocation);
+#endif
+  if (resetReason == ESP_RST_POWERON || silentRestartCountMagic != SILENT_RESTART_COUNT_MAGIC) {
+    silentRestartCountMagic = SILENT_RESTART_COUNT_MAGIC;
+    silentRestartCount = 0;
+  }
+  metrics::add(metrics::Counter::SilentRestarts, silentRestartCount);
+}
 constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
 constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
@@ -614,6 +642,8 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
 #ifdef SIMULATOR
   SimulatorLifecycle::setSilentRebootToken(silentRebootMagic, silentRebootTarget, silentRebootPayload);
 #endif
+  // Counted only once the restart can no longer be cancelled (Diagnostics > silent restarts).
+  if (silentRestartCountMagic == SILENT_RESTART_COUNT_MAGIC) ++silentRestartCount;
   if (restoreUsbSerial) handoffUsbOtgToSerialJtag();
   ESP.restart();
   return true;
@@ -1738,6 +1768,7 @@ void setup() {
   BoardConfig::holdPowerRails();
 
   const esp_reset_reason_t rawResetReason = esp_reset_reason();
+  startDiagnosticsCounters(rawResetReason);
   if (rawResetReason != ESP_RST_DEEPSLEEP &&
       !(rawResetReason == ESP_RST_SW && silentRebootMagic == SILENT_REBOOT_MAGIC)) {
     ProgressBookIterator::resetLegacyLookups();

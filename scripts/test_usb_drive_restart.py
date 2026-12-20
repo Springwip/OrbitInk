@@ -41,6 +41,8 @@ uint32_t silentRebootMagic = 0, silentRebootTarget = 0, silentRebootPayload = 0;
 uint32_t silentReaderPageBuildMagic = 1, silentReaderPageBuildBookHash = 1;
 uint32_t silentReaderPageBuildPackedTarget = 1, silentReaderPageBuildFlags = 1;
 constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
+constexpr uint32_t SILENT_RESTART_COUNT_MAGIC = 0x53524331;
+uint32_t silentRestartCountMagic = SILENT_RESTART_COUNT_MAGIC, silentRestartCount = 0;
 constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
 constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_VALID = 1U << 31;
 constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_ON = 1U << 30;
@@ -97,6 +99,8 @@ int main() {
   assert(saveAlertQueued && silentRebootMagic == 0 && silentRebootTarget == 0);
   events.clear();
   storageSyncOk = true;
+  // Two restarts per loop turn reached ESP.restart(); the cancelled one is not counted.
+  assert(silentRestartCount == 4);
   // Reading events still held in RAM are written before the storage sync; if the card
   // refuses them they are dropped (counted as lost) rather than kept past the reset.
   assert(heldEventsDropped == 0);

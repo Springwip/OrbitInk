@@ -40,6 +40,11 @@ code = lookahead.replace("#pragma once", "") + r'''
 #include <cstdint>
 #include <memory>
 #define LOG_DBG(...) ((void)0)
+namespace metrics {
+enum class Counter { MemoryFallbacks, LookaheadUsed, LookaheadDiscarded };
+inline int counted[3] = {};
+inline void add(Counter c) { ++counted[static_cast<int>(c)]; }
+}  // namespace metrics
 unsigned long millis() { return 100; }
 bool edge = false;
 bool idleFontInputWakePending() { return edge; }
@@ -174,14 +179,25 @@ int main() {
   checkInvalidation([](Section& s) { s.building = true; });
   EpubReaderActivity guarded;
   guarded.present(4);
+  const auto counted = [](metrics::Counter c) { return metrics::counted[static_cast<int>(c)]; };
+  const int fallbacks = counted(metrics::Counter::MemoryFallbacks);
+  const int used = counted(metrics::Counter::LookaheadUsed);
+  const int discarded = counted(metrics::Counter::LookaheadDiscarded);
   MemoryBudget::heap = false;
   guarded.retainLookaheadPage(std::make_unique<Page>(), 3);
   assert(!guarded.lookaheadPage.page);
+  assert(counted(metrics::Counter::MemoryFallbacks) == fallbacks + 1);  // Diagnostics counts the refusal
   MemoryBudget::heap = true;
   guarded.retainLookaheadPage(std::make_unique<Page>(), 2);
   assert(!guarded.lookaheadPage.page);
   guarded.retainLookaheadPage(std::make_unique<Page>(), 3);
   assert(!guarded.takeLookaheadPage(5) && !guarded.lookaheadPage.page);
+  // A page read ahead and thrown away counts as discarded; one shown counts as used.
+  assert(counted(metrics::Counter::LookaheadDiscarded) == discarded + 1);
+  guarded.retainLookaheadPage(std::make_unique<Page>(), 3);
+  assert(guarded.takeLookaheadPage(3));
+  assert(counted(metrics::Counter::LookaheadUsed) == used + 1);
+  assert(counted(metrics::Counter::LookaheadDiscarded) == discarded + 1);
   EpubReaderActivity sd;
   sd.present(7);
   sd.idleTtfLookahead.noteTurn(false, 0, 6); sd.present(6);
