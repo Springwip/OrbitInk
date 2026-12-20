@@ -43,7 +43,7 @@ SDK.
 
 ### Target Selection
 
-- `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target on `main`.
+- `eego_a4` / `eego_a4-debug`: EEGO Reader A4, ESP32-S3 N16R8, touch, two page buttons, dedicated HSPI SD card, PSRAM framebuffer, USB Drive, RTC. `eego_a4-debug` adds performance traces and debug logs. The only firmware target published so far.
 - Metalio E-Ink 4 Plus: ESP32-S31 with a 1216x684 parallel panel; developed in its own environment (`metalio_eink4plus`). Not validated on hardware before the device arrives.
 - `eego-a4-simulator`: the native EEGO A4 profile that the host tests and integration scenarios run on. A simulator run is not a hardware validation.
 - Code for the Xteink and other dropped readers is removed; the FreeInk SDK still carries their board profiles, which OrbitInk does not build.
@@ -167,7 +167,7 @@ SDK.
 
 - Check `git status --short` before edits and before reporting results. Preserve unrelated user changes.
 - Changes from other e-reader projects are ported selectively, only when they serve the two devices, the reading engine, BookOrbit, security or stability. Read the source pull request before porting, keep the original author in the commit, and state the reason when a change is rejected.
-- Branches: `develop` (all development; alpha, beta and release-candidate builds) and `main` (stable releases only). No other branch is created without Springwip's approval. Nothing is merged into `main` and no stable release is published without it. Process: [development cycle](../cycle-de-developpement.md).
+- Branch: `develop` is the only permanent branch (all development; beta, release-candidate and stable builds). No other branch is created without Springwip's approval, and no stable release is published without it. Process: [development cycle](../cycle-de-developpement.md).
 - Commits are authored as Springwip.
 - Before staging, ensure ignored/generated/local files such as `.pio/`, `*.generated.h`, `compile_commands.json`, and `platformio.local.ini` are not included.
 - Branch names should use repo-style prefixes such as `feat/`, `fix/`, `docs/`, `refactor/`, `test/`, or `chore/`.

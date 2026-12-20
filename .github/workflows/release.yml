@@ -4,14 +4,17 @@ name: Compile Release
 # draft GitHub release for the maintainer to review and publish (docs/cycle-de-developpement.md):
 # - betas and release candidates in CrossPoint's numbering (2.1.0-beta.3, 2.1.0-rc.1) and
 #   the tags of the earlier numbering (0.1.0-beta.2): from develop, as a pre-release;
-# - final (2.1.0 and later X.Y.Z with X >= 1): from main, after the maintainer's approval.
+# - final (2.1.0 and later X.Y.Z with X >= 1): from develop too, after the maintainer's
+#   approval, on the commit of a published release candidate vX.Y.Z-rc.N or on a later
+#   commit that only changes Markdown files (version notes, changelog, README);
+# - an urgent fix of a stable version: its candidates and final from hotfix/X.Y.Z.
 # The tag v<version> is created on the exact commit built here when the draft is published,
 # and the binaries, SHA-256 sums and debug files attached to it all come from that commit.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version without v: X.Y.Z-beta.N or X.Y.Z-rc.N from develop; X.Y.Z with X >= 1 from main"
+        description: "Version without v: X.Y.Z-beta.N, X.Y.Z-rc.N or X.Y.Z (after a published X.Y.Z-rc.N), from develop"
         required: true
         type: string
 
@@ -39,13 +42,11 @@ jobs:
             echo "::error::Version '$VERSION' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N"
             exit 1
           fi
-          # Pre-releases and every 0.Y.Z version (earlier numbering) are built from develop.
-          case "$VERSION" in
-            *-* | 0.*) expected=develop ;;
-            *) expected=main ;;
-          esac
-          if [ "$GITHUB_REF_NAME" != "$expected" ]; then
-            echo "::error::$VERSION is built from $expected, not from $GITHUB_REF_NAME"
+          # Every version is built from develop, the only permanent branch. The one exception
+          # is an urgent fix of a stable version (docs/cycle-de-developpement.md, section 7):
+          # its candidates and its final are built from the temporary branch hotfix/X.Y.Z.
+          if [ "$GITHUB_REF_NAME" != develop ] && [ "$GITHUB_REF_NAME" != "hotfix/${VERSION%%-*}" ]; then
+            echo "::error::$VERSION is built from develop, not from $GITHUB_REF_NAME"
             exit 1
           fi
           # A tag is never reused for another binary.
@@ -53,6 +54,36 @@ jobs:
             echo "::error::Tag v$VERSION already exists"
             exit 1
           fi
+          # A final X.Y.Z (X >= 1) ships the code of a published release candidate: the run
+          # commit is that candidate's commit, or a later one changing only Markdown files.
+          # A candidate's tag exists only once its release is published.
+          case "$VERSION" in
+            *-* | 0.*) ;;
+            *)
+              HEAD_SHA="$(git rev-parse HEAD)"
+              candidate=""
+              while read -r sha ref; do
+                case "$ref" in
+                  "refs/tags/v$VERSION-rc."*) ;;
+                  *) continue ;;
+                esac
+                ref="${ref%^\{\}}"
+                printf '%s' "${ref#refs/tags/v$VERSION-rc.}" | grep -Eq '^[0-9]+$' || continue
+                git cat-file -e "$sha^{commit}" 2>/dev/null || continue
+                commit="$(git rev-parse "$sha^{commit}")"
+                git merge-base --is-ancestor "$commit" "$HEAD_SHA" || continue
+                if git diff --name-only "$commit" "$HEAD_SHA" | grep -qv '\.md$'; then
+                  continue
+                fi
+                candidate="${ref#refs/tags/}"
+              done < <(git ls-remote --tags origin)
+              if [ -z "$candidate" ]; then
+                echo "::error::$VERSION needs a published release candidate v$VERSION-rc.N on this commit (only Markdown changes allowed since)"
+                exit 1
+              fi
+              echo "$VERSION ships the code of release candidate $candidate"
+              ;;
+          esac
 
       - name: Resolve release version
         id: version

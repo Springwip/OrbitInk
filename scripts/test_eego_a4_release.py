@@ -109,8 +109,8 @@ class EegoA4ReleaseTest(unittest.TestCase):
     def test_workflows_build_and_publish_a4(self):
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertRegex(ci, r'environment: \[[^\n]*\beego_a4, eego_a4-debug\b[^\n]*\]')
-        # Releases (alpha, beta, rc and final) are all built by release.yml from develop or
-        # main. This fork names release assets after ASSET_VERSION, the version with any
+        # Releases (alpha, beta, rc and final) are all built by release.yml from develop (or a
+        # hotfix/X.Y.Z branch). This fork names release assets after ASSET_VERSION, the version with any
         # character outside [A-Za-z0-9._-] replaced by "-", and leaves out upstream's signed
         # release catalog, so each A4 file is listed once in the GitHub release files.
         workflows = ROOT / '.github/workflows'

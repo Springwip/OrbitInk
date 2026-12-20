@@ -59,8 +59,8 @@ migration and a restore path.
 
 ## Branches and releases
 
-- `develop`: all development; alpha, beta and release-candidate builds.
-- `main`: stable firmware only.
+- `develop`: the only permanent branch: all development, and every build, from betas and
+  release candidates to the stable version (built on the code of the validated candidate).
 
 Phases are tags and GitHub releases (`vX.Y.Z-alpha.N`, `-beta.N`, `-rc.N`, `vX.Y.Z`). No
 branch is created and no stable release is published without Springwip's explicit

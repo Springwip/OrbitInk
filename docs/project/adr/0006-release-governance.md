@@ -1,6 +1,6 @@
 # ADR-0006 — Release workflow and quality gates
 
-Status: Accepted (recorded 18 December 2026 from the current development cycle). Requirements: P-01…P-09.
+Status: Accepted (recorded 18 December 2026 from the current development cycle); branch model superseded by [ADR-0007](0007-single-branch.md) on 20 December 2026, release gates unchanged. Requirements: P-01…P-09.
 
 ## Context
 

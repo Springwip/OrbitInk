@@ -19,9 +19,9 @@ The branch reference when this plan was introduced is [fa719ec8a132](https://git
 | B5-03: hardening and optimisation | Reversible fixes in priority order: data integrity, stability, sync, stats, reading, responsiveness, battery, size, maintainability | B5-02 finding-driven | Before/after measures using the same protocol, regression/failure tests, no unexplained loss |
 | B5-04: robustness and cleanup | Fault-injection campaign, dependency/SDK/build audit, repository/docs/assets hygiene | B5-03 | All blocking findings closed with evidence, nonblocking limitations accepted, CI and target reports complete |
 | RC: independent qualification | Audit final candidate, fix defects only, rerun full tests and affected physical checks | Owner accepts beta phase for each applicable device | Independent review with evidence and disposition of findings, final owner validation |
-| Stable | Release only the validated target(s), from `main` after authorised merge | RC accepted | Maintainer-approved merge/release and exact artifact/source mapping |
+| Stable | Release only the validated target(s), from `develop` on the accepted RC's code | RC accepted | Maintainer-approved release and exact artifact/source mapping |
 
-Work packages are not new branches. Use the existing `develop`/ `main` workflow. The owner retains final eligibility and release approvals; a test result alone cannot move a gate. Metalio qualification is independent and must be recorded as pending until hardware is available. Do not block a qualified A4 release solely because the other device is not qualified if experimental components are isolated and the release rules permit it.
+Work packages are not new branches. Use the existing single-branch `develop` workflow ([ADR-0007](adr/0007-single-branch.md)). The owner retains final eligibility and release approvals; a test result alone cannot move a gate. Metalio qualification is independent and must be recorded as pending until hardware is available. Do not block a qualified A4 release solely because the other device is not qualified if experimental components are isolated and the release rules permit it.
 
 ## Scope control
 
@@ -57,7 +57,7 @@ The beta.4 RFC enumerates the initial device feedback and its acceptance. The be
 
 ## Definition of done
 
-A package is done only when its tests pass for the relevant builds, documented evidence establishes the acceptance criteria, the implementation preserves unrelated behaviour, and any exception is explicitly accounted for. The beta.4 owner test is not sign-off for beta.5 or RC; changes affecting tested behaviour require retesting. Publication, merging into `main` and new branches remain owner decisions.
+A package is done only when its tests pass for the relevant builds, documented evidence establishes the acceptance criteria, the implementation preserves unrelated behaviour, and any exception is explicitly accounted for. The beta.4 owner test is not sign-off for beta.5 or RC; changes affecting tested behaviour require retesting. Publication of any release, including the stable, and new branches remain owner decisions.
 
 ## Reconcile earlier open work
 

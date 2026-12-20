@@ -30,7 +30,7 @@ performances, autonomie, interface, capacités de l'appareil, maintenance.
 - Synchronisation BookOrbit et statistiques validées sur l'appareil.
 - Lecture sur plusieurs jours sans incident.
 - Correctifs du SDK proposés en amont ou intégrés au sous-module.
-- Fusion dans `main` uniquement avec l'accord du mainteneur.
+- Version stable du 4 Plus uniquement avec l'accord du mainteneur.
 
 ## Plus tard
 

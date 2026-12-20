@@ -9,7 +9,8 @@ This register records durable decisions and their consequences. It includes prod
 | [0003](0003-offline-first.md) | Accepted | Offline reading and durable local data |
 | [0004](0004-interface-contract.md) | Accepted direction | Editorial interface and coherent navigation |
 | [0005](0005-interface-rendering.md) | Accepted for trial | Improve 1-bit UI rendering; defer interface grayscale |
-| [0006](0006-release-governance.md) | Accepted | Two permanent development branches and evidence-based release gates |
+| [0006](0006-release-governance.md) | Accepted, branch model superseded by 0007 | Two permanent development branches and evidence-based release gates |
+| [0007](0007-single-branch.md) | Accepted | `develop` as the only permanent branch; the stable is built on the validated RC's code |
 
 ## Procedure
 

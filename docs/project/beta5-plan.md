@@ -11,7 +11,7 @@ working notes (in French) are kept outside the repository; this page is the shor
 | `2.1.0-beta.4` (beta.4) | The last functional additions before 2.1.0. Also the measurement baseline |
 | `2.1.0-beta.5` (beta.5) | Full audit, optimisation, hardening and repository clean-up. **Features are frozen** |
 | `2.1.0-rc.N` | Final validation and an independent audit. `develop` is frozen; fixes only |
-| `2.1.0` | Stable release on `main`, only after the maintainer's explicit approval |
+| `2.1.0` | Stable release from `develop` on the validated RC's code, only after the maintainer's explicit approval |
 
 Numbering set by the maintainer on 17 December 2026: OrbitInk takes the numbers of CrossPoint,
 which it is based on, and this cycle is aligned on CrossPoint 2.1.0 (it replaces the 0.Y.Z /

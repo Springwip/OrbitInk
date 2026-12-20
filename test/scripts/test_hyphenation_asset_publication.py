@@ -210,41 +210,60 @@ class ReleaseWorkflowTest(unittest.TestCase):
             origin, work = root / 'origin.git', root / 'work'
             git = ['git', '-c', 'user.name=Release test', '-c',
                    'user.email=release-test@example.invalid', '-c', 'commit.gpgsign=false']
+
+            def run(*args):
+                subprocess.run(git + ['-C', str(work), *args], check=True, capture_output=True)
+
+            def commit(name, message):
+                (work / name).write_text(message)
+                run('add', name)
+                run('commit', '-qm', message)
+
             subprocess.run(['git', 'init', '-q', '--bare', str(origin)], check=True)
             subprocess.run(['git', 'init', '-q', str(work)], check=True)
-            subprocess.run(git + ['-C', str(work), 'commit', '--allow-empty', '-qm', 'source'],
-                           check=True)
-            subprocess.run(['git', '-C', str(work), 'remote', 'add', 'origin', str(origin)],
-                           check=True)
-            subprocess.run(git + ['-C', str(work), 'tag', 'v0.1.0-beta.1'], check=True)
-            subprocess.run(['git', '-C', str(work), 'push', '-q', 'origin', '--tags'], check=True,
-                           capture_output=True)
+            run('remote', 'add', 'origin', str(origin))
+            commit('src.cpp', 'source')
+            run('tag', 'v0.1.0-beta.1')
+            # 2.1.0-rc.1 published (annotated tag), then a later code change: 2.1.0 is no
+            # longer the candidate's code. 2.2.0-rc.1 (lightweight tag) is followed only by
+            # Markdown: 2.2.0 still ships the candidate's code.
+            run('tag', '-a', '-m', 'rc', 'v2.1.0-rc.1')
+            commit('src.cpp', 'fix after the candidate')
+            run('tag', 'v2.2.0-rc.1')
+            commit('CHANGELOG.md', 'notes')
+            commit('README.md', 'readme')
+            run('push', '-q', 'origin', '--tags')
             cases = (
                 ('0.1.0-alpha.2', 'develop', True, ''),
                 ('v0.1.0-beta.2', 'develop', True, ''),
                 ('0.1.0-rc.1', 'develop', True, ''),
-                # Numbering decided by the maintainer on 16/12/2026: betas are 0.Y.Z (built
-                # from develop, prereleases), candidates 1.0.0-rc.N (develop), finals from
-                # 1.0.0 on (main). Replaced on 17/12 by CrossPoint's numbers: betas
-                # 2.1.0-beta.N and candidates 2.1.0-rc.N (develop), the stable 2.1.0 (main).
+                # Numbering decided by the maintainer on 17/12/2026 (CrossPoint's numbers):
+                # betas 2.1.0-beta.N and candidates 2.1.0-rc.N. Since 20/12/2026 develop is
+                # the only branch: the stable is built from develop too, on the code of a
+                # published candidate.
                 ('2.1.0-beta.3', 'develop', True, ''),
-                ('2.1.0-rc.1', 'develop', True, ''),
-                ('2.1.0', 'main', True, ''),
+                ('2.1.0-rc.2', 'develop', True, ''),
+                ('2.2.0', 'develop', True, 'ships the code of release candidate v2.2.0-rc.1'),
+                ('v2.2.0', 'develop', True, 'ships the code of release candidate v2.2.0-rc.1'),
+                ('2.1.0', 'develop', False, 'needs a published release candidate'),
+                ('2.3.0', 'develop', False, 'needs a published release candidate'),
                 ('2.1.0-beta.3', 'main', False, 'built from develop'),
-                ('2.1.0', 'develop', False, '2.1.0 is built from main'),
+                ('2.2.0', 'main', False, 'built from develop'),
                 ('0.3.0', 'develop', True, ''),
                 ('v0.3.1', 'develop', True, ''),
                 ('1.0.0-rc.1', 'develop', True, ''),
-                ('1.0.0', 'main', True, ''),
-                ('1.2.3', 'main', True, ''),
+                ('1.0.0', 'develop', False, 'needs a published release candidate'),
                 ('0.1.0-beta.2', 'main', False, 'built from develop'),
-                ('0.3.0', 'main', False, '0.3.0 is built from develop'),
-                ('1.0.0-rc.1', 'main', False, 'built from develop'),
-                ('1.0.0', 'develop', False, '1.0.0 is built from main'),
+                # Urgent fix of a stable version: only from its own hotfix/X.Y.Z branch.
+                ('2.1.1-rc.1', 'hotfix/2.1.1', True, ''),
+                ('2.2.0', 'hotfix/2.2.0', True, 'ships the code of release candidate v2.2.0-rc.1'),
+                ('2.1.1-rc.1', 'hotfix/2.1.2', False, 'built from develop'),
+                ('2.1.1-rc.1', 'feature/x', False, 'built from develop'),
                 ('0.1.0-beta.1', 'develop', False, 'already exists'),
+                ('2.1.0-rc.1', 'develop', False, 'already exists'),
                 ('0.1.0-rc1', 'develop', False, 'is not X.Y.Z'),
-                ('0.1.0+bookorbit.1', 'main', False, 'is not X.Y.Z'),
-                ('0.1', 'main', False, 'is not X.Y.Z'),
+                ('0.1.0+bookorbit.1', 'develop', False, 'is not X.Y.Z'),
+                ('0.1', 'develop', False, 'is not X.Y.Z'),
             )
             for version, branch, ok, message in cases:
                 with self.subTest(version=version, branch=branch):

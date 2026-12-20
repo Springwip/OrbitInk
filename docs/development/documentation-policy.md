@@ -21,14 +21,14 @@ separately from the product contract. Avoid duplicating a subsystem guide or rep
 
 ## READMEs
 
-The repository has two permanent branches, `develop` and `main`
-([development cycle](../cycle-de-developpement.md)). One README serves both: on `develop`
-it describes the work in progress, and `main` receives it when a validated release
-candidate is merged, so at that point it must describe exactly what the release contains.
+The repository has one permanent branch, `develop`
+([development cycle](../cycle-de-developpement.md)). Its README describes the work in
+progress and, when a stable version is built from a validated release candidate, exactly
+what that release contains.
 
 | README | What it covers |
 | --- | --- |
-| `README.md` | The role of the two branches and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
+| `README.md` | The branch and the release cycle, the program's progress, results, performance and next steps, with every feature's state (below). |
 | `tools/metalio-probe/README.md` | The temporary tool: what it does, how to use it, precautions, and when it will be removed. |
 | `docs/interface-concept/` | The current interface contract and retained technical screen references: design only, no implementation claim. |
 | A temporary branch (only with the owner's approval) | Goal, scope, progress and validation criteria. |
@@ -43,7 +43,7 @@ Update the documentation with every significant change:
 - a technical or hardware validation is completed;
 - the architecture changes;
 - the roadmap changes;
-- a release is built, or `develop` is merged into `main`;
+- a release is built;
 - the version changes;
 - a new limitation is found.
 
@@ -57,14 +57,14 @@ Always say which of these states a feature is in:
 - validated by automated tests;
 - validated on the simulator;
 - validated on a physical device;
-- integrated into `main`;
+- in a validated release candidate;
 - published in a release.
 
 Never present an experimental feature as available in the reference version.
 
 ## Merges and synchronizations
 
-- Before a release candidate is merged into `main`, check that the README and the
+- Before a stable version is built from a release candidate, check that the README and the
   CHANGELOG describe exactly what the release contains, and nothing still in progress.
 - Historical documents keep the branch names and commits they were written with.
 

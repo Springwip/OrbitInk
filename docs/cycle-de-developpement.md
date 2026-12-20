@@ -9,23 +9,25 @@ petits correctifs » (sections 4, 5 et 8), puis remplacée par lui le 17 décemb
 01:38 UTC : « Vu que OrbitInk se base sur crosspoint, il est logique de reprendre la
 numérotation des builds » ; le cycle en cours est aligné sur CrossPoint 2.1.0. Il s'applique à toutes les sessions de développement,
 présentes et futures. En cas de conflit avec un autre document du dépôt, celui-ci prévaut ;
-seule une nouvelle décision du mainteneur peut le modifier.
+seule une nouvelle décision du mainteneur peut le modifier. Le 20 décembre 2026, le
+mainteneur a supprimé `main` : `develop` est la seule branche permanente
+([ADR-0007](project/adr/0007-single-branch.md)).
 
-## 1. Branches permanentes
+## 1. Branche permanente
 
 | Branche | Rôle | Releases construites depuis la branche |
 | --- | --- | --- |
-| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique | `vX.Y.Z-beta.N` (bêtas), `vX.Y.Z-rc.N` (candidates) : préversions |
-| `main` | Versions stables entièrement validées, et rien d'autre. Branche par défaut du dépôt. | `vX.Y.Z` |
+| `develop` | Tout le développement : fonctions, corrections, optimisations, travaux graphiques, documentation, audits, reprises de projets externes, versions de test physique. Branche par défaut du dépôt. | `vX.Y.Z-beta.N` (bêtas), `vX.Y.Z-rc.N` (candidates) : préversions ; `vX.Y.Z` (stable), sur le code de la candidate validée |
 
-- Aucun développement direct dans `main` : elle ne reçoit que des fusions de `develop`
-  (ou d'un correctif d'urgence, section 7), avec l'accord explicite du mainteneur.
+- La branche `gh-pages` n'est pas une branche de développement : elle publie les paquets de
+  césure signés (section 8).
 - **Aucune nouvelle branche sans l'autorisation explicite du mainteneur.** Le travail est
   organisé en commits, lots, tickets et tags. Une règle GitHub interdit la création de
   branches à tout autre que le mainteneur.
 - Les anciennes branches `beta`, `develop/orbitink-next`, `design/orbitink-interface`,
   `docs/orbitink-vision-roadmap` et `tools/metalio-probe` ont été réconciliées dans `develop`
-  le 13 décembre 2026 ; leurs têtes sont conservées par les tags `archive/*` (section 8).
+  le 13 décembre 2026 ; `main` a été supprimée le 20 décembre 2026. Leurs têtes sont
+  conservées par les tags `archive/*` (section 8).
 
 ## 2. Ce qui revient au mainteneur
 
@@ -33,7 +35,7 @@ Le travail technique est conduit en autonomie. Sont réservés au mainteneur :
 
 1. La validation des essais physiques d'une bêta (condition pour passer en phase RC).
 2. La validation finale de la version candidate.
-3. L'autorisation de fusionner dans `main`.
+3. L'autorisation de construire la version stable.
 4. La publication d'une release (préversion ou stable).
 5. La création de toute nouvelle branche.
 
@@ -81,13 +83,14 @@ simulateur n'est jamais présenté comme tel.
   validé sur appareil exige de nouveaux essais physiques.
 - Rapport final détaillé, puis attente de la validation finale du mainteneur.
 
-## 6. Finale — `vX.Y.Z` depuis `main`
+## 6. Finale — `vX.Y.Z` depuis `develop`
 
-- Après autorisation : fusion `--no-ff` dans `main` du commit de `develop` portant la RC
-  validée. Le code est identique à la RC ; seules diffèrent la version inscrite et, si
-  nécessaire, la documentation.
-- Dernières vérifications (compilation, tests, intégrité), puis construction de `vX.Y.Z`
-  depuis `main` et publication après autorisation explicite.
+- Après autorisation : construction de `vX.Y.Z` depuis `develop`, sur le commit portant la
+  RC validée ou sur un commit ultérieur qui ne change que des fichiers Markdown (notes de
+  version, changelog, README). Le code est identique à la RC ; seules diffèrent la version
+  inscrite et, si nécessaire, la documentation. `release.yml` le vérifie et refuse sinon.
+- Dernières vérifications (compilation, tests, intégrité), puis publication après
+  autorisation explicite.
 
 ## 7. Correctif d'urgence d'une version stable
 
@@ -95,8 +98,8 @@ Cas rare. Avant la première version stable, préférer le retour à la version 
 précédent) suivi d'une RC normale depuis `develop`. Si un correctif stable est
 indispensable alors que `develop` contient du travail non validé : avec l'autorisation du
 mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
-`vX.Y.(Z+1)-rc.1`, validation, fusion dans `main` puis dans `develop`, suppression de la
-branche.
+`vX.Y.(Z+1)-rc.1` et `vX.Y.(Z+1)` construites depuis cette branche, validation, fusion dans
+`develop`, suppression de la branche.
 
 ## 8. Tags, releases et traçabilité
 
@@ -114,9 +117,10 @@ branche.
   test natif `test/firmware_version`).
 - Un tag existant n'est jamais réutilisé ni déplacé.
 - **Les releases sont construites par la CI** (workflow « Compile Release »,
-  `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions)
-  ou `main` (finale) avec le numéro de version. Le workflow refuse une version mal formée,
-  la mauvaise branche ou un tag existant, construit les binaires, leurs `.sha256` et
+  `.github/workflows/release.yml`) : le mainteneur le lance depuis `develop` (préversions
+  et finale) ou `hotfix/X.Y.Z` (correctif d'urgence) avec le numéro de version. Le workflow
+  refuse une version mal formée, la mauvaise branche, un tag existant ou une finale sans
+  candidate publiée sur ce code, construit les binaires, leurs `.sha256` et
   l'archive debug (ELF + carte) depuis ce commit exact, et crée un brouillon de release.
   Le mainteneur remplace le texte par les notes de version et publie ; le tag est alors
   créé sur ce commit. Aucun job ne peut viser un autre commit que celui du lancement
@@ -126,7 +130,8 @@ branche.
   servie par le canal OTA stable.
 - Tags d'archive (sans release) : `archive/beta` (b22ec18), `archive/design-orbitink-interface`
   (e08d8d7), `archive/docs-orbitink-vision-roadmap` (efdf9de), `archive/tools-metalio-probe`
-  (a7d285d). `develop/orbitink-next` a été renommée `develop` (même historique).
+  (a7d285d), `archive/main` (fb0f6b4). `develop/orbitink-next` a été renommée `develop`
+  (même historique).
 
 ## 9. Mises à jour OTA
 
@@ -156,7 +161,7 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 
 ## 11. CI
 
-- `ci.yml` : à chaque push sur `develop` et `main` et sur les pull requests : build des deux
+- `ci.yml` : à chaque push sur `develop` et sur les pull requests : build des deux
   appareils, suite native, tests de fumée de synchronisation, intégration BookOrbit,
   traductions, format, analyse statique.
   Le firmware Metalio n'y est compilé qu'une fois, avec le contrôle de l'image factory de
@@ -198,7 +203,7 @@ Fixée par le mainteneur le 13 décembre 2026, complétée le 16 décembre 2026,
 | bêta.4 (`2.1.0-beta.4`) | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
 | bêta.5 (`2.1.0-beta.5`) | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
 | RC (`2.1.0-rc.N`) | Validation finale et audit indépendant ; `develop` gelée (section 5) |
-| `2.1.0` | Version stable sur `main`, après validation explicite du mainteneur |
+| `2.1.0` | Version stable construite depuis `develop` sur le code de la RC validée, après validation explicite du mainteneur |
 
 Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
 positif. Détail dans le [plan d’implémentation](project/IMPLEMENTATION.md) et le [plan de la bêta.5](project/beta5-plan.md). Les anciens rapports et feuilles de route restent accessibles depuis le [dossier projet](project/README.md).

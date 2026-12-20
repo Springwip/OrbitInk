@@ -27,7 +27,7 @@ Beta.4 was the last beta with new features. Beta.5 is about measurement, targete
 
 ## Testing and releases
 
-Alpha, beta and release candidate builds come from `develop`. Once a version has passed physical testing and final validation, it moves to [`main`](https://github.com/Springwip/OrbitInk/tree/main) for a stable release.
+Beta, release candidate and stable builds all come from `develop`. A stable release is the code of a release candidate that has passed physical testing and final validation.
 
 Test builds are available on the [Releases page](https://github.com/Springwip/OrbitInk/releases) and through the **Beta** update channel. They may contain bugs. Back up your SD card first.
 

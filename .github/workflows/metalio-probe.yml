@@ -4,7 +4,7 @@ name: metalio-probe
 # Python tool that no firmware build uses. Runs only when the tool changes.
 on:
   push:
-    branches: [develop, main]
+    branches: [develop]
     paths: ["tools/metalio-probe/**", ".github/workflows/metalio-probe.yml"]
   pull_request:
     paths: ["tools/metalio-probe/**", ".github/workflows/metalio-probe.yml"]
