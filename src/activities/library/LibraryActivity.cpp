@@ -65,6 +65,8 @@ constexpr int sortRowRef = 194;
 // row's rule and its 64 px button 39 px under that (120 px in all).
 constexpr int kSeriesRowsRef = 244;
 constexpr int kSeriesContinueGapRef = 17;
+// The gap above "Continue the series" shrinks to this when it lets one more volume fit.
+constexpr int kSeriesContinueMinGapRef = 9;
 constexpr int kSeriesContinueButtonRef = 39;
 constexpr int kSeriesContinueRef = 120;
 // beta.4 library tile, in reference px from the tile's top: height, cover (108 x 132 inside
@@ -571,7 +573,9 @@ int LibraryActivity::listRows() const {
   // the Metalio.
   int room = contentBottom() - OrbitInkTokens::r3(gridTop()) - gridBottomGap();
   // An open series keeps room under its rows for "Continue the series".
-  if (seriesOpen) room -= OrbitInkTokens::r3Span(kSeriesRowsRef, kSeriesContinueRef);
+  if (seriesOpen)
+    room -=
+        OrbitInkTokens::r3Span(kSeriesRowsRef, kSeriesContinueRef - kSeriesContinueGapRef + kSeriesContinueMinGapRef);
   return std::max(1, room / OrbitInkTokens::kBookRow);
 }
 
@@ -2648,7 +2652,13 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
     // volume is never skipped silently: the order is the one the series index holds).
     const int next = seriesContinueRow();
     if (next >= 0) {
-      const int sectionTop = top + visible * kBookRow + r3Span(kSeriesRowsRef, kSeriesContinueGapRef);
+      // Reference gap when it fits, otherwise what is left above the bottom margin (never
+      // less than the minimum listRows() reserved).
+      const int rowsEnd = top + visible * kBookRow;
+      const int sectionHeight = r3Span(500, kSeriesContinueRef - kSeriesContinueGapRef);
+      const int fits = contentBottom() - gridBottomGap() - sectionHeight - rowsEnd;
+      const int sectionTop = rowsEnd + std::max(r3Span(kSeriesRowsRef, kSeriesContinueMinGapRef),
+                                                std::min(r3Span(kSeriesRowsRef, kSeriesContinueGapRef), fits));
       const int width = renderer.getScreenWidth() - 2 * kMargin;
       OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, sectionTop, width, r3Span(500, 34)},
                            sectionTop + r3(523) - r3(500), tr(STR_LIBRARY_CONTINUE_SERIES), OrbitInkUi::Align::Start,
