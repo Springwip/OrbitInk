@@ -63,7 +63,10 @@ struct IntervalSink {
     storage();checkpointed=accepted;++rev;return true;
   }
 };
-struct Book {std::string getPath()const{return "/book";}std::string getCachePath()const{return "/cache";}};
+struct Book {
+  std::string path="/book",cachePath="/cache";
+  const std::string& getPath()const{return path;}const std::string& getCachePath()const{return cachePath;}
+};
 bool statsLocked=false;
 int statsLockAcquires=0;
 namespace DailyReadingStats {bool checkpointIfDue(){assert(statsLocked);return true;}}
@@ -78,18 +81,34 @@ struct RenderLock {
   ~RenderLock(){if(owns)statsLocked=false;}
   static bool heldByCurrentTask(){return statsLocked;}
 };
+// ReaderStatsSession with interval sinks in place of the daily and journal stores; its
+// storage methods are pasted from production below.
+struct ReaderStatsSession {
+  uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0;
+  IntervalSink dailyReadingSession,readingSessionJournal;
+  ReadingSessionDates readingSessionDates;
+  DeferredReadingStatsInterval deferredReadingStats;
+  ReadingStatsSaveDelay statsSaveDelay;
+  bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }
+  void deferSave(const uint32_t now) { statsSaveDelay.defer(now); }
+  bool saveDue(const uint32_t now) const { return statsSaveDelay.ready(now); }
+  void startInterval(const ReadingStatsDateTime& local, uint8_t utcOffset);
+  void acceptPageInterval(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds);
+  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
+                     const std::string* cachePath, bool allowCheckpoint);
+  void checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
+  void checkpointJournalWhenDue();
+  void checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global,
+                          const std::string* cachePath);
+};
 struct Reader {
   std::atomic<bool> idleTtfReady{false};std::optional<int> idleTtfJob;
   Book book;Book* epub=&book;Book* xtc=&book;
   BookReadingStats stats;GlobalReadingStats globalStats;
-  ReadingSessionDates readingSessionDates;
-  DeferredReadingStatsInterval deferredReadingStats;
-  ReadingStatsSaveDelay statsSaveDelay;
+  ReaderStatsSession statsSession;
   Input mappedInput;
   Queue pendingManualPageTurns;
   bool shortcutPageTurnPending=false,shortcutPreviousPagePending=false;
-  IntervalSink dailyReadingSession,readingSessionJournal;
-  uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0;
   unsigned long pageShownAtMs=1000;
   int panelPage=-1;  // reset by the EPUB render prologue
   bool activeFootnotePreview=false,acceptTime=true;
@@ -112,10 +131,10 @@ int main(){
   halClock.second=0;r.startDailyReadingInterval();
   nowMs=11000;halClock.second=10;
   r.recordCurrentPageReadingTime("touch",true);
-  assert(storageCalls==0 && r.sessionReadingSeconds==10 && r.pageEvents==1);
+  assert(storageCalls==0 && r.statsSession.sessionReadingSeconds==10 && r.pageEvents==1);
   r.render();
-  assert(panelCalls==1 && r.dailyReadingSession.accepted==10 && storageCalls==0);
-  assert(r.readingSessionJournal.lastEnd.second==10 && r.dailyReadingSession.begin.second==10);
+  assert(panelCalls==1 && r.statsSession.dailyReadingSession.accepted==10 && storageCalls==0);
+  assert(r.statsSession.readingSessionJournal.lastEnd.second==10 && r.statsSession.dailyReadingSession.begin.second==10);
   // Touch/button held or queued input keeps even an overdue checkpoint waiting.
   r.mappedInput.pending=true;nowMs=13000;r.checkpointReadingStatsWhenIdle();
   assert(storageCalls==0);
@@ -123,7 +142,7 @@ int main(){
   assert(storageCalls==0);
   // A second accepted turn coalesces without storage, preserving all seconds.
   nowMs=14000;halClock.second=13;r.recordCurrentPageReadingTime("side",true);r.render();
-  assert(storageCalls==0 && r.dailyReadingSession.accepted==13);
+  assert(storageCalls==0 && r.statsSession.dailyReadingSession.accepted==13);
   r.pendingManualPageTurns.pending=true;r.shortcutPageTurnPending=true;
   nowMs=16000;r.checkpointReadingStatsWhenIdle();assert(storageCalls==0);
   r.pendingManualPageTurns.pending=false;r.shortcutPageTurnPending=false;
@@ -132,37 +151,37 @@ int main(){
   nowMs=17000;{RenderLock lock(r);r.checkpointReadingStatsWhenIdle();}assert(storageCalls==0);
   inputAfterWrite=&r.mappedInput.pending;
   nowMs=18000;r.checkpointReadingStatsWhenIdle();
-  assert(storageCalls==1 && r.statsCheckpointRevision==0);
+  assert(storageCalls==1 && r.statsSession.statsCheckpointRevision==0);
   inputAfterWrite=nullptr;r.mappedInput.pending=false;
   nowMs+=999;r.checkpointReadingStatsWhenIdle();assert(storageCalls==1);
   nowMs+=1;r.checkpointReadingStatsWhenIdle();
-  assert(storageCalls==3 && r.statsCheckpointRevision==1);
+  assert(storageCalls==3 && r.statsSession.statsCheckpointRevision==1);
   const int written=storageCalls;
   r.checkpointReadingStatsWhenIdle();assert(storageCalls==written);
   // Error/end-screen paths accept the interval, but defer the periodic write.
   nowMs=1000;halClock.second=0;storageCalls=0;
   Reader error;error.startDailyReadingInterval();nowMs=11000;halClock.second=10;
   error.recordCurrentPageReadingTime("front",true);error.render(true);
-  assert(error.deferredReadingStats.seconds==0 && error.dailyReadingSession.accepted==10 && storageCalls==0);
+  assert(error.statsSession.deferredReadingStats.seconds==0 && error.statsSession.dailyReadingSession.accepted==10 && storageCalls==0);
   nowMs=12000;error.checkpointReadingStatsWhenIdle();assert(storageCalls==3);
   // Restart/exit drains before render and bypasses the quiet window.
   nowMs=1000;halClock.second=0;storageCalls=0;
   Reader exit;exit.startDailyReadingInterval();nowMs=11000;halClock.second=10;
   exit.recordCurrentPageReadingTime("side",true);exit.mappedInput.pending=true;
   exit.recordCurrentPageReadingTime("restart_checkpoint");
-  assert(exit.dailyReadingSession.accepted==10 && storageCalls==4);
+  assert(exit.statsSession.dailyReadingSession.accepted==10 && storageCalls==4);
   exit.recordCurrentPageReadingTime("session_commit");assert(storageCalls==4);
   // Preserve captured timezone and leave failed book/global snapshots retryable.
   nowMs=1000;halClock.second=0;storageCalls=0;
   Reader failed;failed.startDailyReadingInterval();nowMs=11000;halClock.second=10;
   failed.recordCurrentPageReadingTime("touch",true);SETTINGS.clockUtcOffsetQ=52;
-  failed.render(true);assert(failed.dailyReadingSession.lastOffset==48);SETTINGS.clockUtcOffsetQ=48;
+  failed.render(true);assert(failed.statsSession.dailyReadingSession.lastOffset==48);SETTINGS.clockUtcOffsetQ=48;
   failCheckpoint=true;nowMs=12000;failed.checkpointReadingStatsWhenIdle();
-  assert(failed.statsCheckpointRevision==0);failCheckpoint=false;
-  nowMs+=1000;failed.checkpointReadingStatsWhenIdle();assert(failed.statsCheckpointRevision==1);
+  assert(failed.statsSession.statsCheckpointRevision==0);failCheckpoint=false;
+  nowMs+=1000;failed.checkpointReadingStatsWhenIdle();assert(failed.statsSession.statsCheckpointRevision==1);
   Reader idle;idle.acceptTime=false;storageCalls=0;
   idle.recordCurrentPageReadingTime("front",true);idle.render(true);
-  assert(storageCalls==0 && idle.sessionReadingSeconds==0);
+  assert(storageCalls==0 && idle.statsSession.sessionReadingSeconds==0);
   ReadingStatsSaveDelay wrap;wrap.defer(UINT32_MAX-499);
   assert(!wrap.ready(499));assert(wrap.ready(500));
   std::cout<<"quiet-window reading stats checks passed\n";
@@ -174,6 +193,15 @@ for kind in ('Epub',):
     methods = ''.join(method(source, f'void {kind}ReaderActivity::{name}(')
                       for name in ('recordCurrentPageReadingTime', 'flushDeferredReadingStats',
                                    'startDailyReadingInterval', 'checkpointReadingStatsWhenIdle'))
+    session = (ROOT / 'src/activities/reader/ReaderStatsSession.cpp').read_text()
+    methods += ''.join(method(session, f'void ReaderStatsSession::{name}(')
+                       for name in ('startInterval', 'acceptPageInterval', 'flushDeferred', 'checkpointBook',
+                                    'checkpointJournalWhenDue', 'checkpointWhenIdle'))
+    header = (ROOT / 'src/activities/reader/ReaderStatsSession.h').read_text()
+    for inline in ('bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }',
+                   'void deferSave(const uint32_t now) { statsSaveDelay.defer(now); }',
+                   'bool saveDue(const uint32_t now) const { return statsSaveDelay.ready(now); }'):
+        assert inline in header, inline
     render = method(source, f'void {kind}ReaderActivity::render(')
     # Execute the production early-return guard around a fake display operation.
     guard = render[render.index('{')+1:render.index('  } flushStats{*this};')+len('  } flushStats{*this};')]

@@ -76,7 +76,7 @@ def production():
     text = constants + "".join(method(source, signature) for signature in METHODS)
     # Book open: what onEnter() sets up for the statistics, in production order.
     opening = between(source, "  // Load reading stats and record session start time.\n",
-                      "  readingSessionDates.reset();\n")
+                      "  statsSession.resetCounters();\n")
     globals_load = "  globalStats = GlobalReadingStats::load();\n"
     assert globals_load in source
     text += "void EpubReaderActivity::openStats() {\n" + opening + globals_load + "}\n"
@@ -120,6 +120,7 @@ FIXTURE = r'''
 #include "harness_support.h"
 #include "BookStatsTracking.h"
 #include "ReadingPace.h"
+#include "ReaderStatsSession.h"
 #include <Logging.h>
 #include <atomic>
 
@@ -134,8 +135,10 @@ void advance(uint32_t seconds) {
 }
 
 struct Book {
-  std::string getPath() const { return "/books/Example.epub"; }
-  std::string getCachePath() const { return "/.orbitink/epub_1234"; }
+  std::string path = "/books/Example.epub";
+  std::string cachePath = "/.orbitink/epub_1234";
+  const std::string& getPath() const { return path; }
+  const std::string& getCachePath() const { return cachePath; }
   std::string getTitle() const { return "Example"; }
   void setupCacheDir() const { Storage.mkdir("/.orbitink"); Storage.mkdir("/.orbitink/epub_1234"); }
   float calculateSizeProgress(int spine, float chapter) const { return (spine + chapter) / 4.0f; }
@@ -176,28 +179,13 @@ class EpubReaderActivity {
   std::optional<int> idleTtfJob;
   int panelPage = -1;
   // The statistics state, as EpubReaderActivity.h declares it.
-  bool paceSampleWarmupPending = true;
-  uint32_t sessionStartPaceMillis = 0;
-  uint16_t sessionStartPaceSampleCount = 0;
-  uint32_t sessionPaceSampleSeconds = 0;
-  uint16_t sessionPaceSampleCount = 0;
-  uint32_t sessionReadingSeconds = 0;
-  uint32_t summarySeconds = 0;
-  uint32_t summaryStartPages = 0;
-  int16_t summaryStartPercentX10 = -1;
-  DailyReadingStats::Session dailyReadingSession;
-  ReadingSessionDates readingSessionDates;
-  DeferredReadingStatsInterval deferredReadingStats;
-  ReadingStatsSaveDelay statsSaveDelay;
-  ReadingSessionJournal::Session readingSessionJournal;
-  uint32_t statsCheckpointRevision = 0;
+  ReaderStatsSession statsSession;
   BookReadingStats stats;
   GlobalReadingStats globalStats;
   bool bookStatsEnabled = true;
   bool statsTrackingActive = true;
   bool paceDirty = false;
   bool pendingStatsCommit = false;
-  std::vector<BookOrbitStatEvent> pendingBookOrbitEvents;
 
   void pauseReadingPaceTimer(const char* reason);
   void commitReadingStatsSession();
@@ -232,18 +220,31 @@ class EpubReaderActivity {
 '''
 
 SCENARIO = r'''
+struct ReaderStatsSessionProbe {
+  static const ReaderStatsSession& of(const EpubReaderActivity& r) { return r.statsSession; }
+  static uint32_t deferred(const EpubReaderActivity& r) { return of(r).deferredReadingStats.seconds; }
+  static uint32_t checkpointRevision(const EpubReaderActivity& r) { return of(r).statsCheckpointRevision; }
+  static uint32_t journalRevision(const EpubReaderActivity& r) { return of(r).readingSessionJournal.revision(); }
+  static size_t events(const EpubReaderActivity& r) { return of(r).pendingBookOrbitEvents.size(); }
+  static uint32_t sessionPaceSeconds(const EpubReaderActivity& r) { return of(r).sessionPaceSampleSeconds; }
+  static unsigned sessionPaceCount(const EpubReaderActivity& r) { return of(r).sessionPaceSampleCount; }
+  static uint32_t startPaceMillis(const EpubReaderActivity& r) { return of(r).sessionStartPaceMillis; }
+  static unsigned startPaceCount(const EpubReaderActivity& r) { return of(r).sessionStartPaceSampleCount; }
+};
+using Probe = ReaderStatsSessionProbe;
+
 void state(const char* step, EpubReaderActivity& r) {
   std::printf("[%s] tracking=%d session=%" PRIu32 " summary=%" PRIu32 " pages=%" PRIu32 " reading=%" PRIu32
               " avgMs=%" PRIu32 " samples=%u estimate=%" PRIu32 " paceDirty=%d pendingCommit=%d events=%zu"
               " deferred=%" PRIu32 " checkpointRev=%" PRIu32 " journalRev=%" PRIu32 " globalPages=%" PRIu32
               " globalReading=%" PRIu32 " sessionPace=%" PRIu32 "/%u startPace=%" PRIu32 "/%u warmup=%d\n",
-              step, r.statsTrackingActive, r.sessionReadingSeconds, r.summarySeconds, r.stats.totalPagesTurned,
-              r.stats.totalReadingSeconds, r.stats.averageForwardPageMillis(), r.stats.paceSampleCount,
-              r.stats.estimatedTimeLeftSeconds, r.paceDirty, r.pendingStatsCommit, r.pendingBookOrbitEvents.size(),
-              r.deferredReadingStats.seconds, r.statsCheckpointRevision, r.readingSessionJournal.revision(),
-              r.globalStats.totalPagesTurned, r.globalStats.totalReadingSeconds, r.sessionPaceSampleSeconds,
-              r.sessionPaceSampleCount, r.sessionStartPaceMillis, r.sessionStartPaceSampleCount,
-              r.paceSampleWarmupPending);
+              step, r.statsTrackingActive, r.statsSession.sessionSeconds(), r.statsSession.summarySeconds(),
+              r.stats.totalPagesTurned, r.stats.totalReadingSeconds, r.stats.averageForwardPageMillis(),
+              r.stats.paceSampleCount, r.stats.estimatedTimeLeftSeconds, r.paceDirty, r.pendingStatsCommit,
+              Probe::events(r), Probe::deferred(r), Probe::checkpointRevision(r), Probe::journalRevision(r),
+              r.globalStats.totalPagesTurned, r.globalStats.totalReadingSeconds, Probe::sessionPaceSeconds(r),
+              Probe::sessionPaceCount(r), Probe::startPaceMillis(r), Probe::startPaceCount(r),
+              r.statsSession.paceWarmupPending());
 }
 
 // The statistics lines of pageTurn(), in production order (checked above).
@@ -383,7 +384,8 @@ def build_and_run(work):
                "src/activities/reader/BookReadingStats.cpp", "src/activities/reader/DailyReadingStats.cpp",
                "src/activities/reader/ReadingSessionJournal.cpp", "src/activities/reader/ReadingStatsUtils.cpp",
                "src/activities/reader/ReadingSessionStats.cpp", "src/sync/SyncFiles.cpp",
-               "src/activities/reader/BookStatsTracking.cpp"]
+               "src/activities/reader/BookStatsTracking.cpp",
+               "src/activities/reader/ReaderStatsSession.cpp"]
     objects = []
     checksums = work / "uzlib_checksums.o"
     subprocess.run(["cc", "-c", str(ROOT / "lib/uzlib/src/uzlib_checksums.c"), "-o", str(checksums)], check=True)

@@ -45,7 +45,10 @@ struct RenderLock {
   template<class T> explicit RenderLock(T&){assert(!lockHeld);lockHeld=true;}
   ~RenderLock(){lockHeld=false;}
 };
-struct Book {std::string getPath()const{return "/book.epub";} std::string getCachePath()const{return "/cache";}};
+struct Book {
+  std::string path="/book.epub",cachePath="/cache";
+  const std::string& getPath()const{return path;} const std::string& getCachePath()const{return cachePath;}
+};
 int steps=0, buildFileReleaseStep=0, statsCheckpointStep=0;
 struct Journal {bool checkpoint(){assert(lockHeld);statsCheckpointStep=++steps;return !journalFails;}};
 // A chapter still being indexed: its files must be closed before the first checkpoint write.
@@ -57,16 +60,26 @@ struct Manager {
 } activityManager;
 void armSilentRestartReaderPageBuild(const std::string&,uint16_t,uint16_t,bool){++armed;}
 bool silentRestartToReader(){if(restartFails)return false;++restarts;return true;}
+// ReaderStatsSession with the journal fake; checkpointBeforeRestart() is pasted from production.
+struct ReaderStatsSession {
+  uint32_t sessionReadingSeconds=60;
+  ReadingSessionDates readingSessionDates;
+  Journal readingSessionJournal;
+  bool checkpointBeforeRestart(const BookReadingStats& book, const GlobalReadingStats& global,
+                               const std::string* cachePath);
+};
 struct Reader {
+  ReaderStatsSession statsSession;
+  // The session counters the cases drive, as the reader held them before the extraction.
+  uint32_t& sessionReadingSeconds=statsSession.sessionReadingSeconds;
+  ReadingSessionDates& readingSessionDates=statsSession.readingSessionDates;
   Book book; Book* epub=&book; Book* xtc=&book;
   BookReadingStats stats; GlobalReadingStats globalStats;
   bool statsTrackingActive=true,pendingStatsCommit=false;
-  ReadingSessionDates readingSessionDates;
   ReadingStatsDateTime pageStartLocalDateTime;
-  uint32_t sessionReadingSeconds=60,currentPageSeconds=5;
+  uint32_t currentPageSeconds=5;
   bool progressFails=false,linksFail=false,lowMemoryPartialRestartAttempted=false,automaticPageTurnActive=false;
   int currentSpineIndex=0,resumes=0,updates=0;
-  Journal readingSessionJournal;
   BuildingSection building; BuildingSection* section=&building;
   Reader(){setReadingInterval({{2026,10,23},12,0,0},60);}
   void setReadingInterval(ReadingStatsDateTime start,uint32_t seconds){
@@ -226,6 +239,8 @@ def main():
                 methods += f"{result} {reader}::network{index}() {{ switch(0){{case 0:\n"
                 methods += source[start:end] + "}}\n"
                 index += 1
+    session = (ROOT / "src/activities/reader/ReaderStatsSession.cpp").read_text()
+    methods += method(session, "bool ReaderStatsSession::checkpointBeforeRestart(")
     global_stats = (ROOT / "src/activities/reader/GlobalReadingStats.cpp").read_text()
     methods += method(global_stats, "bool GlobalReadingStats::save()")
     with tempfile.TemporaryDirectory(prefix="crossink-restart-stats-") as directory:

@@ -177,8 +177,9 @@ struct Book {
   bool hasChapters() const { return chapters; }
   uint32_t getChapterCount() const { return chapters ? 3 : 0; }
   uint32_t getPageCount() const { return 6; }
-  std::string getCachePath() const { return "/book"; }
-  std::string getPath() const { return "/book.epub"; }
+  std::string cachePath = "/book", path = "/book.epub";
+  const std::string& getCachePath() const { return cachePath; }
+  const std::string& getPath() const { return path; }
 } book;
 
 struct Input {
@@ -203,21 +204,41 @@ namespace ReadingDailyMinutes {
 uint32_t recordedSeconds = 0;
 void recordSession(uint32_t seconds) { recordedSeconds += seconds; }
 }  // namespace ReadingDailyMinutes
+// ReaderStatsSession with the observers above; its methods are pasted from production.
+struct ReaderStatsSession {
+  uint32_t summarySecondsTotal = 0;
+  ReadingSessionDates readingSessionDates;
+  DeferredReadingStatsInterval deferredReadingStats;
+  ReadingSessionJournalStub readingSessionJournal;
+  uint32_t statsCheckpointRevision = 0;
+  uint32_t sessionReadingSeconds = 111;
+  DailySession dailyReadingSession;
+  bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }
+  void resetCounters();
+  void commit(BookReadingStats& book, GlobalReadingStats& global);
+  void startInterval(const ReadingStatsDateTime& local, uint8_t utcOffset);
+  void acceptPageInterval(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds);
+  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
+                     const std::string* cachePath, bool allowCheckpoint);
+  void checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
+};
 struct ReaderState {
   PendingSync pendingSync;
-  uint32_t summarySeconds = 0;
+  ReaderStatsSession statsSession;
+  // The session counters the cases drive, as the reader held them before the extraction.
+  uint32_t& summarySeconds = statsSession.summarySecondsTotal;
+  ReadingSessionDates& readingSessionDates = statsSession.readingSessionDates;
+  DeferredReadingStatsInterval& deferredReadingStats = statsSession.deferredReadingStats;
+  ReadingSessionJournalStub& readingSessionJournal = statsSession.readingSessionJournal;
+  uint32_t& statsCheckpointRevision = statsSession.statsCheckpointRevision;
+  uint32_t& sessionReadingSeconds = statsSession.sessionReadingSeconds;
+  DailySession& dailyReadingSession = statsSession.dailyReadingSession;
   Book* epub = &book;
   Book* xtc = &book;
   bool section = true, activeFootnotePreview = false;
   bool bookStatsEnabled = true, statsTrackingActive = true;
   bool pendingStatsCommit = false, paceDirty = false;
-  ReadingSessionDates readingSessionDates;
-  DeferredReadingStatsInterval deferredReadingStats;
-  ReadingSessionJournalStub readingSessionJournal;
-  uint32_t statsCheckpointRevision = 0;
   unsigned long pageShownAtMs = 1000;
-  uint32_t sessionReadingSeconds = 111;
-  DailySession dailyReadingSession;
   Stats stats, globalStats;
   uint32_t globalStatsResetRevisionAtPanelOpen = 0;
   int updates = 0;
@@ -513,6 +534,12 @@ def main():
             methods += method(path, f"{result} {reader}::{name}(")
         methods += method(path, "void EpubReaderActivity::commitReadingStatsSession()")
         methods += method(path, "void EpubReaderActivity::onFrontlightPanelOpened()")
+    stats_session = "src/activities/reader/ReaderStatsSession.cpp"
+    for name in ("resetCounters", "commit", "startInterval", "acceptPageInterval", "flushDeferred",
+                 "checkpointBook"):
+        methods += method(stats_session, f"void ReaderStatsSession::{name}(")
+    assert ("bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }"
+            in (ROOT / "src/activities/reader/ReaderStatsSession.h").read_text())
     with tempfile.TemporaryDirectory(prefix="crossink-reader-transitions-") as directory:
         source = Path(directory) / "transitions.cpp"
         binary = Path(directory) / "transitions"

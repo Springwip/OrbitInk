@@ -155,7 +155,7 @@ constexpr unsigned long IDLE_SD_FONT_PREWARM_DELAY_MS = 400UL;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_FREE = 64U * 1024U;
 constexpr uint32_t IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC = 40U * 1024U;
 constexpr unsigned long MIN_READING_STATS_PAGE_MS = 2000UL;
-constexpr uint32_t MIN_READING_PACE_SAMPLE_SECONDS = 2;
+constexpr uint32_t MIN_READING_PACE_SAMPLE_SECONDS = ReaderStatsSession::MIN_PACE_SAMPLE_SECONDS;
 constexpr uint16_t FOOTNOTE_PREVIEW_MAX_PAGES = 3;
 constexpr int TOUCH_FOOTNOTE_TARGET_SIZE = 48;
 constexpr uint8_t PUBLISHER_PAGE_NUMBER_LEFT_MARGIN_MIN = 15;
@@ -724,19 +724,13 @@ void EpubReaderActivity::pauseReadingPaceTimer(const char* reason) {
     recordCurrentPageReadingTime(reason);
   }
   pageShownAtMs = 0UL;
-  paceSampleWarmupPending = true;
+  statsSession.armPaceWarmup();
 }
 
 void EpubReaderActivity::commitReadingStatsSession() {
   if (!statsTrackingActive) return;
   recordCurrentPageReadingTime("session_commit");
-  readingSessionJournal.flush();
-  commitReadingSession(stats, globalStats, sessionReadingSeconds, &readingSessionDates);
-  ReadingDailyMinutes::recordSession(sessionReadingSeconds);
-  summarySeconds += sessionReadingSeconds;
-  sessionReadingSeconds = 0;
-  readingSessionDates.reset();
-  statsCheckpointRevision = 0;
+  statsSession.commit(stats, globalStats);
 }
 
 void EpubReaderActivity::finalizeReadingStatsOnExit() {
@@ -762,10 +756,12 @@ void EpubReaderActivity::offerSessionSummary() {
   if (!epub || !statsTrackingActive || !SETTINGS.sessionSummary) return;
   SessionSummary::Data data;
   snprintf(data.title, sizeof(data.title), "%s", epub->getTitle().c_str());
-  data.seconds = summarySeconds;
-  data.pages = stats.totalPagesTurned > summaryStartPages ? stats.totalPagesTurned - summaryStartPages : 0;
-  data.startPercentX10 = summaryStartPercentX10;
-  data.endPercentX10 = section ? SessionSummary::percentX10(getCurrentBookProgressPercent()) : summaryStartPercentX10;
+  data.seconds = statsSession.summarySeconds();
+  const uint32_t startPages = statsSession.summaryStartPages();
+  data.pages = stats.totalPagesTurned > startPages ? stats.totalPagesTurned - startPages : 0;
+  data.startPercentX10 = statsSession.summaryStartPercentX10();
+  data.endPercentX10 =
+      section ? SessionSummary::percentX10(getCurrentBookProgressPercent()) : statsSession.summaryStartPercentX10();
   data.timeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
   data.finished = stats.isCompleted;
   SessionSummary::offer(data);
@@ -782,10 +778,7 @@ void EpubReaderActivity::syncStatsTrackingState() {
     }
   }
   statsTrackingActive = enabled;
-  sessionReadingSeconds = 0;
-  statsCheckpointRevision = 0;
-  dailyReadingSession.reset();
-  readingSessionDates.reset();
+  statsSession.resetCounters();
   pageShownAtMs = section && !activeFootnotePreview ? millis() : 0UL;
   startDailyReadingInterval();
   armReadingPaceWarmup("stats_toggle");
@@ -858,7 +851,7 @@ bool EpubReaderActivity::handleQuickLockUnlock(const QuickLockTrigger trigger) {
   return false;
 }
 
-void EpubReaderActivity::armReadingPaceWarmup(const char*) { paceSampleWarmupPending = true; }
+void EpubReaderActivity::armReadingPaceWarmup(const char*) { statsSession.armPaceWarmup(); }
 
 bool EpubReaderActivity::forwardPageReadElapsed(uint32_t& seconds, const char*) const {
   seconds = 0;
@@ -897,40 +890,11 @@ void EpubReaderActivity::capturePageStatEvent(const uint32_t dwellSeconds, const
   if (dwellSeconds == 0 || !epub || !section || section->pageCount <= 0) {
     return;
   }
-  if (!BOOKORBIT_STORE.hasCredentials()) {
-    return;
-  }
-  // Hard bound on session RAM (16 bytes per event); the SD queue applies the same
-  // cap with drop-oldest on flush.
-  if (pendingBookOrbitEvents.size() >= BookOrbitStatsQueue::MAX_QUEUED_EVENTS) {
-    return;
-  }
-
-  uint32_t nowEpoch = 0;
-  bool approximate = true;
-  BookOrbitStatsQueue::captureNow(nowEpoch, approximate);
-  if (nowEpoch == 0) {
-    return;  // no usable clock at all; same-era correction has nothing to anchor on
-  }
-
   // Overall book position at the end of the page just finished, in basis points.
   const float chapterProgress = static_cast<float>(section->currentPage + 1) / static_cast<float>(section->pageCount);
   float overall = epub->calculateSizeProgress(currentSpineIndex, chapterProgress);
   overall = std::min(1.0f, std::max(0.0f, overall));
-
-  BookOrbitStatEvent event;
-  event.startTime = bookOrbitPageStart(nowEpoch, std::max(shownSeconds, dwellSeconds));
-  event.durationSeconds = std::min<uint32_t>(dwellSeconds, BOOKORBIT_PAGE_MAX_SECONDS);
-  event.page = static_cast<uint16_t>(overall * BookOrbitStatsQueue::PROGRESS_SCALE + 0.5f);
-  event.totalPages = BookOrbitStatsQueue::PROGRESS_SCALE;
-  event.era = static_cast<uint16_t>(WallClock::era());
-  event.flags = approximate ? BookOrbitStatEvent::FLAG_CLOCK_APPROXIMATE : 0;
-
-  // Reserve in chunks so a long session doesn't realloc on every page turn.
-  if (pendingBookOrbitEvents.size() == pendingBookOrbitEvents.capacity()) {
-    pendingBookOrbitEvents.reserve(pendingBookOrbitEvents.size() + 64);
-  }
-  pendingBookOrbitEvents.push_back(event);
+  statsSession.captureBookOrbitPageEvent(dwellSeconds, shownSeconds, overall);
 }
 
 void EpubReaderActivity::flushBookOrbitReadingEvents() {
@@ -938,17 +902,7 @@ void EpubReaderActivity::flushBookOrbitReadingEvents() {
   // With the statistics off nothing recorded the visible page on the way out.
   captureCurrentPageStatEvent();
   pageShownAtMs = 0UL;
-  // One batch for the whole session (never once per page turn); drained on the next
-  // BookOrbit sync of this book.
-  if (!pendingBookOrbitEvents.empty()) {
-    // What the card refuses is held beyond this reader and retried, never dropped here.
-    BookOrbitStatsQueue::queueSession(BookContentId::bookStateDir(epub->getPath()), pendingBookOrbitEvents);
-    pendingBookOrbitEvents.clear();
-  } else if (statsTrackingActive && BOOKORBIT_STORE.hasCredentials()) {
-    // A "vanished" session often never produced events at all: page turns only
-    // qualify with real dwell time, like the reading-pace stats.
-    LOG_INF("BookOrbit", "No qualifying page events to queue for this session");
-  }
+  statsSession.queueBookOrbitEvents(epub->getPath(), statsTrackingActive);
 }
 
 void EpubReaderActivity::recordCurrentPageReadingTime(const char* source, const bool deferStorage) {
@@ -966,11 +920,9 @@ void EpubReaderActivity::recordCurrentPageReadingTime(const char* source, const 
   captureCurrentPageStatEvent();
   uint32_t seconds = 0;
   if (currentPageReadingSecondsForStats(seconds, source)) {
-    sessionReadingSeconds = sessionReadingSeconds > UINT32_MAX - seconds ? UINT32_MAX : sessionReadingSeconds + seconds;
     ReadingStatsDateTime end;
     getCurrentLocalDailyReadingDateTime(end);
-    readingSessionDates.accept(end, SETTINGS.clockUtcOffsetQ, seconds);
-    deferredReadingStats = {end, seconds, SETTINGS.clockUtcOffsetQ};
+    statsSession.acceptPageInterval(end, SETTINGS.clockUtcOffsetQ, seconds);
     if (!deferStorage) flushDeferredReadingStats();
   }
   pageShownAtMs = 0UL;
@@ -980,83 +932,38 @@ void EpubReaderActivity::checkpointReadingStatsWhenIdle() {
   const uint32_t now = millis();
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock() || mappedInput.hasPendingActivity() || pendingManualPageTurns.hasPending() ||
-      deferredReadingStats.seconds != 0) {
-    statsSaveDelay.defer(now);
+      statsSession.hasDeferredInterval()) {
+    statsSession.deferSave(now);
     return;
   }
-  if (!statsSaveDelay.ready(now) || (pageShownAtMs != 0 && uint32_t(now - pageShownAtMs) < 1000)) return;
-  statsSaveDelay.defer(now);  // Failed writes retry at most once per quiet second.
-  if (!readingSessionJournal.checkpointIfDue()) LOG_ERR("SessionStats", "Reading session checkpoint deferred");
+  if (!statsSession.saveDue(now) || (pageShownAtMs != 0 && uint32_t(now - pageShownAtMs) < 1000)) return;
+  statsSession.deferSave(now);  // Failed writes retry at most once per quiet second.
+  statsSession.checkpointJournalWhenDue();
   // A captured press during the journal write gets priority over the next file.
   if (mappedInput.hasPendingActivity()) {
-    statsSaveDelay.defer(millis());
+    statsSession.deferSave(millis());
     return;
   }
-  if (epub && readingSessionJournal.revision() != statsCheckpointRevision &&
-      saveReadingSessionCheckpoint(stats, globalStats, sessionReadingSeconds, &readingSessionDates,
-                                   epub->getCachePath())) {
-    statsCheckpointRevision = readingSessionJournal.revision();
-  }
-  if (!DailyReadingStats::checkpointIfDue()) LOG_ERR("DailyStats", "Reading counters checkpoint deferred");
+  statsSession.checkpointWhenIdle(stats, globalStats, epub ? &epub->getCachePath() : nullptr);
 }
 
 void EpubReaderActivity::flushDeferredReadingStats(const bool allowCheckpoint) {
-  if (deferredReadingStats.seconds == 0) return;
-  const auto interval = deferredReadingStats;
-  deferredReadingStats = {};
+  if (!statsSession.hasDeferredInterval()) return;
   const unsigned long startedAt = millis();
-  if (epub && !readingSessionJournal.accept(epub->getPath().c_str(), interval.end, interval.utcOffset, interval.seconds,
-                                            allowCheckpoint)) {
-    LOG_ERR("SessionStats", "Reading session checkpoint deferred");
-  }
-  if (allowCheckpoint && epub && readingSessionJournal.revision() != statsCheckpointRevision &&
-      saveReadingSessionCheckpoint(stats, globalStats, sessionReadingSeconds, &readingSessionDates,
-                                   epub->getCachePath())) {
-    statsCheckpointRevision = readingSessionJournal.revision();
-  }
-  if (!dailyReadingSession.accept(interval.end, interval.utcOffset, interval.seconds, sessionReadingSeconds,
-                                  allowCheckpoint)) {
-    LOG_ERR("DailyStats", "Cannot record accepted reading interval");
-  }
+  statsSession.flushDeferred(stats, globalStats, epub ? epub->getPath().c_str() : nullptr,
+                             epub ? &epub->getCachePath() : nullptr, allowCheckpoint);
   const unsigned long duration = millis() - startedAt;
   if (duration >= 20) LOG_DBG("SessionStats", "Reading stats storage took %lu ms", duration);
 }
 
 void EpubReaderActivity::recordForwardPagePaceSample(uint32_t seconds, const char* source) {
-  if (paceSampleWarmupPending) {
-    paceSampleWarmupPending = false;
-    return;
+  if (statsSession.recordForwardPageSample(stats, seconds, SETTINGS.getReadingIdleTimeThresholdSeconds())) {
+    paceDirty = true;
   }
-
-  if (seconds < MIN_READING_PACE_SAMPLE_SECONDS) {
-    return;
-  }
-
-  const uint32_t maxReadingPaceSampleSeconds = SETTINGS.getReadingIdleTimeThresholdSeconds();
-  if (seconds > maxReadingPaceSampleSeconds) {
-    return;
-  }
-
-  if (sessionPaceSampleCount < UINT16_MAX && sessionPaceSampleSeconds <= UINT32_MAX - static_cast<uint32_t>(seconds)) {
-    sessionPaceSampleSeconds += seconds;
-    sessionPaceSampleCount++;
-  }
-
-  stats.recordForwardPageRead(seconds);
-  const uint32_t paceMillis = ReadingPace::estimateMillis(sessionStartPaceMillis, sessionStartPaceSampleCount,
-                                                          sessionPaceSampleSeconds, sessionPaceSampleCount);
-  // Persist the same gradual estimate the status bar uses, including short sessions.
-  if (paceMillis > 0) stats.setAverageForwardPageMillis(paceMillis);
-  paceDirty = true;
 }
 
 bool EpubReaderActivity::getTimeLeftPaceSeconds(float& avgSeconds, const char*& source, uint16_t& sampleCount) const {
-  const uint32_t millis = ReadingPace::estimateMillis(sessionStartPaceMillis, sessionStartPaceSampleCount,
-                                                      sessionPaceSampleSeconds, sessionPaceSampleCount);
-  avgSeconds = static_cast<float>(millis) / 1000.0f;
-  sampleCount = sessionPaceSampleCount > 0 ? sessionPaceSampleCount : sessionStartPaceSampleCount;
-  source = millis == 0 ? "none" : sessionPaceSampleCount == 0 ? "stored_pace" : "blended_session_pace";
-  return millis > 0;
+  return statsSession.timeLeftPace(avgSeconds, source, sampleCount);
 }
 
 void EpubReaderActivity::refreshBookPageEstimate() {
@@ -1748,12 +1655,8 @@ void EpubReaderActivity::onEnter() {
   // turned off, once thresholds are met.
   stats = BookReadingStats::load(epub->getCachePath());
   SessionSummary::clear();
-  summarySeconds = 0;
-  summaryStartPages = stats.totalPagesTurned;
-  summaryStartPercentX10 = -1;
+  statsSession.open(stats);
   lastBookTimeLeftSeconds = stats.isCompleted ? 0 : stats.estimatedTimeLeftSeconds;
-  sessionStartPaceMillis = stats.averageForwardPageMillis();
-  sessionStartPaceSampleCount = stats.paceSampleCount;
   bookStatsEnabled = BookStatsTracking::isBookEnabled(epub->getCachePath());
   statsTrackingActive = SETTINGS.shouldTrackReadingStats() && bookStatsEnabled;
   paceDirty = false;
@@ -1767,10 +1670,7 @@ void EpubReaderActivity::onEnter() {
           stats.avgSecondsPerForwardPage, stats.paceSampleCount, static_cast<unsigned long>(cumulativeAvgSeconds));
 #endif
   armReadingPaceWarmup("reader_open");
-  sessionReadingSeconds = 0;
-  statsCheckpointRevision = 0;
-  dailyReadingSession.reset();
-  readingSessionDates.reset();
+  statsSession.resetCounters();
 #if defined(ENABLE_SERIAL_LOG) && LOG_LEVEL >= 2
   if (BOOKORBIT_STORE.hasCredentials() && epub) {
     // Diagnostic breadcrumb: shows whether previously queued sessions survived to
@@ -2516,7 +2416,7 @@ void EpubReaderActivity::loop() {
     RenderLock lock(RenderLock::Mode::Try);
     if (lock.ownsLock()) flushDeferredEntryStorage();
   }
-  if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSaveDelay.defer(millis());
+  if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSession.deferSave(millis());
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   flushPendingSyncMark();
   if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
@@ -4005,9 +3905,9 @@ void EpubReaderActivity::onReaderMenuBookStatusAction(const EpubReaderMenuAction
       BookReadingStats displayStats = stats;
       if (statsTrackingActive) {
         uint32_t currentPageSeconds = 0;
-        displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - sessionReadingSeconds
+        displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - statsSession.sessionSeconds()
                                                ? UINT32_MAX
-                                               : displayStats.totalReadingSeconds + sessionReadingSeconds;
+                                               : displayStats.totalReadingSeconds + statsSession.sessionSeconds();
         if (currentPageReadingSecondsForStats(currentPageSeconds, "book_stats_preview")) {
           displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - currentPageSeconds
                                                  ? UINT32_MAX
@@ -4411,9 +4311,9 @@ std::unique_ptr<Activity> EpubReaderActivity::createFrontlightReadingStatsActivi
 
   BookReadingStats displayStats = stats;
   if (statsTrackingActive) {
-    displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - sessionReadingSeconds
+    displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - statsSession.sessionSeconds()
                                            ? UINT32_MAX
-                                           : displayStats.totalReadingSeconds + sessionReadingSeconds;
+                                           : displayStats.totalReadingSeconds + statsSession.sessionSeconds();
     uint32_t currentPageSeconds = 0;
     if (currentPageReadingSecondsForStats(currentPageSeconds, "frontlight_stats_preview")) {
       displayStats.totalReadingSeconds = displayStats.totalReadingSeconds > UINT32_MAX - currentPageSeconds
@@ -5018,10 +4918,7 @@ void EpubReaderActivity::resetReadingPaceData() {
   stats.setAverageForwardPageMillis(0);
   stats.paceSampleCount = 0;
   stats.estimatedTimeLeftSeconds = 0;
-  sessionPaceSampleSeconds = 0;
-  sessionPaceSampleCount = 0;
-  sessionStartPaceMillis = 0;
-  sessionStartPaceSampleCount = 0;
+  statsSession.resetPaceSamples();
   armReadingPaceWarmup("reading_pace_reset");
   if (epub) {
     epub->setupCacheDir();
@@ -5035,22 +4932,14 @@ void EpubReaderActivity::resetReadingPaceData() {
 }
 
 void EpubReaderActivity::resetCurrentBookStatsAfterDelete() {
-  readingSessionJournal.flush();
+  statsSession.flushJournal();
   // remove() already published the new counter identity with the empty snapshot.
   stats = epub ? BookReadingStats::load(epub->getCachePath()) : BookReadingStats{};
   stableReadingPace = {};
   lastBookTimeLeftSeconds = 0;
   pendingStableReadSeconds = 0;
-  sessionReadingSeconds = 0;
-  statsCheckpointRevision = 0;
-  dailyReadingSession.reset();
-  sessionPaceSampleSeconds = 0;
-  sessionPaceSampleCount = 0;
-  sessionStartPaceMillis = 0;
-  sessionStartPaceSampleCount = 0;
+  statsSession.discardAfterDelete();
   pendingReadFolderMove = false;
-  readingSessionDates.reset();
-  pendingBookOrbitEvents.clear();
   armReadingPaceWarmup("book_stats_delete");
   initializeCompletionPromptTrigger();
 }
@@ -6093,7 +5982,7 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     const bool hadStablePosition =
         hasStableTextPosition && stableTextSpine == currentSpineIndex && stableTextPage == section->currentPage;
     const double stableStart = stableTextPosition;
-    const bool paceWarmup = paceSampleWarmupPending;
+    const bool paceWarmup = statsSession.paceWarmupPending();
     uint32_t forwardReadSeconds = 0;
     const bool shouldRecordForwardRead = forwardPageReadElapsed(forwardReadSeconds, source);
     // Also captures the BookOrbit page-stat event for the page being finished, using the
@@ -7059,7 +6948,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     if (!activeFootnotePreview) {
       const float progress = getCurrentBookProgressPercent();
       pluginEvents.rendered(static_cast<int>(progress * 100));
-      if (summaryStartPercentX10 < 0) summaryStartPercentX10 = SessionSummary::percentX10(progress);
+      statsSession.noteShownProgress(progress);
     }
     pageShownAtMs = activeFootnotePreview ? 0UL : millis();
     startDailyReadingInterval();
@@ -9306,19 +9195,13 @@ void EpubReaderActivity::startDailyReadingInterval() {
   // Capture the new page clock before storage, but drain with the old start
   // time before replacing it. Storage time is spent reading the visible page.
   flushDeferredReadingStats(false);
-  dailyReadingSession.start(local, SETTINGS.clockUtcOffsetQ);
-  readingSessionDates.start(local, SETTINGS.clockUtcOffsetQ);
-  readingSessionJournal.start(local, SETTINGS.clockUtcOffsetQ);
+  statsSession.startInterval(local, SETTINGS.clockUtcOffsetQ);
 }
 
 bool EpubReaderActivity::checkpointReadingStatsBeforeRestart() {
   recordCurrentPageReadingTime("restart_checkpoint");
-  bool saved = readingSessionJournal.checkpoint();
-  if (epub && (statsTrackingActive || pendingStatsCommit) &&
-      !saveReadingSessionCheckpoint(stats, globalStats, sessionReadingSeconds, &readingSessionDates,
-                                    epub->getCachePath())) {
-    saved = false;
-  }
+  const bool saved = statsSession.checkpointBeforeRestart(
+      stats, globalStats, epub && (statsTrackingActive || pendingStatsCommit) ? &epub->getCachePath() : nullptr);
   if (!saved) LOG_ERR("READER", "Cannot save reading stats before restart; retaining the live session");
   return saved;
 }

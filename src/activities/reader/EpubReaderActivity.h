@@ -36,6 +36,7 @@
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
+#include "ReaderStatsSession.h"
 #include "ReadingSessionJournal.h"
 #include "ReadingSessionStats.h"
 #include "StableReadingPace.h"
@@ -210,11 +211,6 @@ class EpubReaderActivity final : public Activity {
   int idlePrewarmSpine = -1;
   int idlePrewarmPage = -1;
   int idlePrewarmFontId = 0;
-  bool paceSampleWarmupPending = true;
-  uint32_t sessionStartPaceMillis = 0;
-  uint16_t sessionStartPaceSampleCount = 0;
-  uint32_t sessionPaceSampleSeconds = 0;
-  uint16_t sessionPaceSampleCount = 0;
   BookPageEstimate bookPageEstimate;
   StableReadingPace stableReadingPace;
   // A display fallback while fresh text pace or chapter density is unavailable.
@@ -239,19 +235,10 @@ class EpubReaderActivity final : public Activity {
   };
   ShownPageTextOffsets shownPageTextOffsets;
   std::optional<uint32_t> visibleTextOffsetForPage(uint16_t page) const;
-  uint32_t sessionReadingSeconds = 0;
-  // Session summary (lot 4): reading time committed since the book opened, forward pages
-  // read before it, and the progress of the first page shown, in tenths of a percent.
-  uint32_t summarySeconds = 0;
-  uint32_t summaryStartPages = 0;
-  int16_t summaryStartPercentX10 = -1;
+  // The session's reading time, pace samples, summary and BookOrbit page events.
+  ReaderStatsSession statsSession;
+  // Leaves the session summary (reading time, pages, progress) for Home.
   void offerSessionSummary();
-  DailyReadingStats::Session dailyReadingSession;
-  ReadingSessionDates readingSessionDates;
-  DeferredReadingStatsInterval deferredReadingStats;
-  ReadingStatsSaveDelay statsSaveDelay;
-  ReadingSessionJournal::Session readingSessionJournal;
-  uint32_t statsCheckpointRevision = 0;
   void startDailyReadingInterval();
   uint16_t lastAutoPageTurnIntervalSeconds = 0;
   bool bookHasCustomReaderSettings = false;
@@ -267,11 +254,8 @@ class EpubReaderActivity final : public Activity {
   bool statsTrackingActive = true;
   bool paceDirty = false;
   bool pendingStatsCommit = false;
-  // Per-page reading events buffered in RAM during the session and flushed to the
-  // book's BookOrbit stats queue on exit (never written once per page turn).
-  std::vector<BookOrbitStatEvent> pendingBookOrbitEvents;
-  // Appends them to the queue and empties the buffer. Called on exit, and before the
-  // restarts that skip onExit().
+  // Appends the session's BookOrbit page events to the book's queue. Called on exit, and
+  // before the restarts that skip onExit().
   void flushBookOrbitReadingEvents();
   void syncStatsTrackingState();
   void commitReadingStatsSession();

@@ -261,15 +261,15 @@ struct EpubReaderCompletionSmokeTest {
     for (const uint32_t sample : {20U, 40U}) {
       reader.stats.setAverageForwardPageMillis(30000);
       reader.stats.paceSampleCount = 100;
-      reader.sessionStartPaceMillis = 30000;
-      reader.sessionStartPaceSampleCount = 100;
-      reader.sessionPaceSampleSeconds = 0;
-      reader.sessionPaceSampleCount = 0;
-      reader.paceSampleWarmupPending = true;
+      reader.statsSession.sessionStartPaceMillis = 30000;
+      reader.statsSession.sessionStartPaceSampleCount = 100;
+      reader.statsSession.sessionPaceSampleSeconds = 0;
+      reader.statsSession.sessionPaceSampleCount = 0;
+      reader.statsSession.paceSampleWarmupPending = true;
       reader.recordForwardPagePaceSample(sample, "pace_smoke_warmup");
       reader.recordForwardPagePaceSample(1, "pace_smoke_fast");
       reader.recordForwardPagePaceSample(SETTINGS.getReadingIdleTimeThresholdSeconds() + 1, "pace_smoke_idle");
-      if (reader.sessionPaceSampleCount != 0 || reader.stats.paceSampleCount != 100) return false;
+      if (reader.statsSession.sessionPaceSampleCount != 0 || reader.stats.paceSampleCount != 100) return false;
       for (uint16_t count = 1; count <= 12; ++count) {
         reader.recordForwardPagePaceSample(sample, "pace_smoke");
         const uint32_t expected = count < 10 ? 30000 + (static_cast<int>(sample) - 30) * 100 * count : sample * 1000;
@@ -470,7 +470,7 @@ struct EpubReaderCompletionSmokeTest {
       };
       captureEstimate("book-time-left-warmup");
       const double start = reader->stableTextPosition;
-      reader->paceSampleWarmupPending = false;
+      reader->statsSession.paceSampleWarmupPending = false;
       for (int page = 1; page <= 3; ++page) {
         reader->pageShownAtMs = millis() - 10000UL;
         reader->pageTurn(true, "stable_eta_smoke");
