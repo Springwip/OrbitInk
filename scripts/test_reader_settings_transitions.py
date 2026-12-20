@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Exercise production settings-result and stats-transition methods on the host.
 
-Like test_clipping_page_matcher.py, compile actual method bodies with small
+Compile actual method bodies, extracted between named boundaries, with small
 fixtures so activity lifecycle transitions can run without hardware or a UI.
 """
 

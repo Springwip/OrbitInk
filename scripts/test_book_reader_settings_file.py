@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pin the per-book reader settings file (reader_settings.bin) before it leaves the reader.
 
-Like test_clipping_page_matcher.py, this compiles the production code of the EPUB
+This compiles the production code of the EPUB
 reader -- the reader_settings.bin reader and writer, the per-field override masks
 and the settings capture/apply helpers -- against small host fixtures: an in-memory
 SD card and a settings object whose fields are copied from src/CrossPointSettings.h.
