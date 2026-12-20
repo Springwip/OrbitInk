@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
 """Run the EPUB clipping matcher with small host page/storage fixtures.
 
-Compile the actual reader helpers, extracted between named function boundaries,
-so the regression exercises traversal and neighbor verification without requiring
-an entire firmware activity, renderer, or SD card.
+Compile the actual clipping helpers (src/clippings/ClippingPageLocator.h) with small
+page and section fakes, so the regression exercises traversal and neighbor verification
+without requiring an entire firmware activity, renderer, or SD card.
 
-It also pins the behaviour the reader relies on before these helpers move out of
-the activity: stored and source ranges, the loose matcher, jump-page resolution,
-and the writes cacheClippingSourceRangeOnPage() makes to the clipping store
-(a recording fake stands in for CLIPPINGS).
+It also pins the behaviour the reader relies on: stored and source ranges, the loose
+matcher, jump-page resolution, and the writes cacheClippingSourceRangeOnPage() makes to
+the clipping store it is given (a recording fake here).
 """
 
 from pathlib import Path
@@ -29,14 +28,7 @@ FIXTURES = r'''
 #include <string_view>
 #include <type_traits>
 #include <vector>
-#include "clippings/ClippingTextMatcher.h"
-#include "clippings/ClippingMatchTracker.h"
-#include "clippings/ClippingHighlightGeometry.h"
-#include "Memory.h"
-#define LOG_ERR(...) ((void)0)
-#define LOG_DBG(...) ((void)0)
-struct { unsigned getMaxAllocHeap() const { return 1U << 20; } } ESP;
-struct TableFragmentRow { static constexpr uint8_t MAX_SERIALIZED_CELLS = 8; };
+#include "ClippingStore.h"
 struct TextBlock {
   struct SourceRange {
     uint32_t start = UINT32_MAX;
@@ -78,25 +70,6 @@ struct Section {
     return it->second;
   }
 };
-struct Clipping {
-  uint16_t startPage = 0;
-  uint16_t endPage = 0;
-  uint16_t pageCount = 1;
-  uint16_t startWordIndex = 0;
-  uint16_t endWordIndex = 0;
-  uint16_t wordCount = 0;
-  uint16_t paragraphIndex = UINT16_MAX;
-  uint32_t sourceStart = UINT32_MAX;
-  uint32_t sourceEnd = UINT32_MAX;
-  uint16_t tableSelection = UINT16_MAX;
-};
-// Same definitions as src/ClippingStore.h.
-inline bool clippingSourceRangeBlocked(const Clipping& clipping) {
-  return clipping.sourceStart == UINT32_MAX && clipping.sourceEnd == 0;
-}
-inline bool clippingHasSourceRange(const Clipping& clipping) {
-  return clipping.sourceStart < clipping.sourceEnd && clipping.sourceEnd != UINT32_MAX;
-}
 // Records what the reader asks of the clipping store.
 struct FakeClippingStore {
   struct CacheCall { size_t index; uint32_t start; uint32_t end; };
@@ -118,7 +91,9 @@ struct FakeClippingStore {
     return true;
   }
 };
-FakeClippingStore CLIPPINGS;
+FakeClippingStore fakeStore;
+#include "clippings/ClippingPageLocator.h"
+using namespace ClippingPageLocator;
 '''
 
 CASES = r'''
@@ -208,8 +183,8 @@ int main() {
     assert(!findClippingTextOnPageLoose(page, "unknown text", m));
   }
 
-  // ---- cacheClippingSourceRangeOnPage(): the writes to the clipping store.
-  auto resetStore = [] { CLIPPINGS = FakeClippingStore{}; };
+  // ---- cacheClippingSourceRangeOnPage(fakeStore, ): the writes to the clipping store.
+  auto resetStore = [] { fakeStore = FakeClippingStore{}; };
   const Page sourced{{{"\xE2\x80\x83one", "cor-", "rect", "skip"}, {{0, 5}, {6, 10}, {10, 14}, {5, 5}}}};
   ClippingPageMatch range;
   range.startWord = 0; range.endWord = 3;
@@ -217,11 +192,11 @@ int main() {
     // Whole clipping on this page, edges agree: the start and end bytes are stored.
     resetStore();
     Clipping clip;
-    cacheClippingSourceRangeOnPage(sourced, 7, clip, 0, range);
-    assert(CLIPPINGS.edgeReads == 1);
-    assert(CLIPPINGS.prefix == "one" && CLIPPINGS.suffix == "rect");  // em space and inserted hyphen dropped
-    assert(CLIPPINGS.cached.size() == 1);
-    assert(CLIPPINGS.cached[0].index == 7 && CLIPPINGS.cached[0].start == 0 && CLIPPINGS.cached[0].end == 14);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 7, clip, 0, range);
+    assert(fakeStore.edgeReads == 1);
+    assert(fakeStore.prefix == "one" && fakeStore.suffix == "rect");  // em space and inserted hyphen dropped
+    assert(fakeStore.cached.size() == 1);
+    assert(fakeStore.cached[0].index == 7 && fakeStore.cached[0].start == 0 && fakeStore.cached[0].end == 14);
   }
   {
     // A clipping ending on a word split by layout: the inserted hyphen is not part of its text.
@@ -229,55 +204,55 @@ int main() {
     ClippingPageMatch firstTwo;
     firstTwo.startWord = 0; firstTwo.endWord = 1;
     Clipping clip;
-    cacheClippingSourceRangeOnPage(sourced, 2, clip, 0, firstTwo);
-    assert(CLIPPINGS.suffix == "cor");
-    assert(CLIPPINGS.cached.size() == 1 && CLIPPINGS.cached[0].start == 0 && CLIPPINGS.cached[0].end == 10);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 2, clip, 0, firstTwo);
+    assert(fakeStore.suffix == "cor");
+    assert(fakeStore.cached.size() == 1 && fakeStore.cached[0].start == 0 && fakeStore.cached[0].end == 10);
   }
   {
     // Edges disagree: the clipping is marked as having no usable source range.
     resetStore();
-    CLIPPINGS.edgesMatch = false;
+    fakeStore.edgesMatch = false;
     Clipping clip;
-    cacheClippingSourceRangeOnPage(sourced, 3, clip, 0, range);
-    assert(CLIPPINGS.cached.size() == 1);
-    assert(CLIPPINGS.cached[0].start == UINT32_MAX && CLIPPINGS.cached[0].end == 0);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 3, clip, 0, range);
+    assert(fakeStore.cached.size() == 1);
+    assert(fakeStore.cached[0].start == UINT32_MAX && fakeStore.cached[0].end == 0);
   }
   {
     // Store text unreadable: nothing is written.
     resetStore();
-    CLIPPINGS.edgesReadOk = false;
+    fakeStore.edgesReadOk = false;
     Clipping clip;
-    cacheClippingSourceRangeOnPage(sourced, 3, clip, 0, range);
-    assert(CLIPPINGS.edgeReads == 1 && CLIPPINGS.cached.empty());
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 3, clip, 0, range);
+    assert(fakeStore.edgeReads == 1 && fakeStore.cached.empty());
   }
   {
     // First page of a two-page clipping: only the start is known here.
     resetStore();
     Clipping clip;
     clip.startPage = 0; clip.endPage = 1; clip.pageCount = 2;
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 0, range);
-    assert(CLIPPINGS.prefix == "one" && CLIPPINGS.suffix.empty());
-    assert(CLIPPINGS.cached.size() == 1 && CLIPPINGS.cached[0].start == 0 && CLIPPINGS.cached[0].end == UINT32_MAX);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 0, range);
+    assert(fakeStore.prefix == "one" && fakeStore.suffix.empty());
+    assert(fakeStore.cached.size() == 1 && fakeStore.cached[0].start == 0 && fakeStore.cached[0].end == UINT32_MAX);
     // Last page of it: only the end.
     resetStore();
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 1, range);
-    assert(CLIPPINGS.prefix.empty() && CLIPPINGS.suffix == "rect");
-    assert(CLIPPINGS.cached.size() == 1 && CLIPPINGS.cached[0].start == UINT32_MAX && CLIPPINGS.cached[0].end == 14);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 1, range);
+    assert(fakeStore.prefix.empty() && fakeStore.suffix == "rect");
+    assert(fakeStore.cached.size() == 1 && fakeStore.cached[0].start == UINT32_MAX && fakeStore.cached[0].end == 14);
     // A middle page writes nothing and reads nothing.
     clip.endPage = 2; clip.pageCount = 3;
     resetStore();
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 1, range);
-    assert(CLIPPINGS.edgeReads == 0 && CLIPPINGS.cached.empty());
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 1, range);
+    assert(fakeStore.edgeReads == 0 && fakeStore.cached.empty());
   }
   {
     // Already resolved, or already blocked: no read, no write.
     resetStore();
     Clipping clip;
     clip.sourceStart = 1; clip.sourceEnd = 2;
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 0, range);
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 0, range);
     clip.sourceStart = UINT32_MAX; clip.sourceEnd = 0;
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 0, range);
-    assert(CLIPPINGS.edgeReads == 0 && CLIPPINGS.cached.empty());
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 0, range);
+    assert(fakeStore.edgeReads == 0 && fakeStore.cached.empty());
   }
   {
     // A word without source position (older cache) leaves the range unknown: nothing happens.
@@ -286,8 +261,8 @@ int main() {
     ClippingPageMatch both;
     both.startWord = 0; both.endWord = 1;
     Clipping clip;
-    cacheClippingSourceRangeOnPage(partial, 1, clip, 0, both);
-    assert(CLIPPINGS.edgeReads == 0 && CLIPPINGS.cached.empty());
+    cacheClippingSourceRangeOnPage(fakeStore, partial, 1, clip, 0, both);
+    assert(fakeStore.edgeReads == 0 && fakeStore.cached.empty());
   }
   {
     // A table cell selection that does not match the line: no word counts, nothing happens.
@@ -295,8 +270,8 @@ int main() {
     ClippingPageMatch cell = range;
     cell.tableSelection = 3;
     Clipping clip;
-    cacheClippingSourceRangeOnPage(sourced, 1, clip, 0, cell);
-    assert(CLIPPINGS.edgeReads == 0 && CLIPPINGS.cached.empty());
+    cacheClippingSourceRangeOnPage(fakeStore, sourced, 1, clip, 0, cell);
+    assert(fakeStore.edgeReads == 0 && fakeStore.cached.empty());
   }
 
   // ---- Jump page after a relayout.
@@ -351,14 +326,12 @@ int main() {
 
 
 def main():
-    source = (ROOT / "src/activities/reader/EpubReaderActivity.cpp").read_text()
-    start = source.index("bool hasEmSpacePrefix(const char*")
-    end = source.index("ToastRect computeToastRect(", start)
-    with tempfile.TemporaryDirectory(prefix="crossink-clipping-matcher-") as directory:
+    with tempfile.TemporaryDirectory(prefix="orbitink-clipping-matcher-") as directory:
         source_path = Path(directory) / "matcher.cpp"
         binary = Path(directory) / "matcher"
-        source_path.write_text(FIXTURES + source[start:end] + CASES)
-        subprocess.run(["c++", "-std=c++20", "-I" + str(ROOT / "src"), "-I" + str(ROOT / "lib/Memory"),
+        source_path.write_text(FIXTURES + CASES)
+        includes = ["test/clipping_store/stubs", "src", "lib", "lib/Memory", "lib/Serialization", "lib/Utf8", "lib/StoragePaths"]
+        subprocess.run(["c++", "-std=c++20", *("-I" + str(ROOT / path) for path in includes),
                         str(source_path), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
     print("PASS: clipping page boundaries, reflow, short clips, failed neighbor reads, stored and source ranges,"
