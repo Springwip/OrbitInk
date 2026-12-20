@@ -513,7 +513,7 @@ jobs:
       - name: Run the script regression tests
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         # Production functions compiled against small fakes (USB transfer, relay, restart
-        # and drive storage, clipping matcher, per-book settings, reader statistics across
+        # and drive storage, clipping matcher, per-book settings file and transitions, reader statistics across
         # restarts, framebuffer loans, WebDAV GET, TLS fragment and wolfSSL patches), then checks
         # that drive the simulator built above (OPDS folders, shortcuts, Quick Lock,
         # silent restart light, web rename), then the web portal scripts under Node.
@@ -521,7 +521,7 @@ jobs:
           AJ=.pio/libdeps/eego-a4-simulator/ArduinoJson/src
           python3 scripts/test_usb_progress_framing.py --arduinojson "$AJ"
           python3 scripts/test_usb_sync_relay.py --arduinojson "$AJ"
-          for test in usb_serial_transfer usb_drive_restart clipping_page_matcher \
+          for test in usb_serial_transfer usb_drive_restart clipping_page_matcher book_reader_settings_file \
                       image_grayscale_settings reader_settings_transitions web_i18n web_minify \
                       wolfssl_buffer_growth wolfssl_buffer_patch wolfssl_debug_patch wolfssl_rsa_fallback \
                       reader_control_settings chapter_shortcuts quick_lock_resume opds_download_folders \
