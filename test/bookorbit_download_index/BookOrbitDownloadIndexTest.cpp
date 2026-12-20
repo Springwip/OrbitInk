@@ -108,7 +108,11 @@ class BookOrbitDownloadIndexTest : public testing::Test {
  protected:
   void SetUp() override {
     Storage.reset();
-    BOOKORBIT_STORE.serverUrl = "https://books.example.test";
+    // The index caches its record count per revision (server URL CRC + rewrites since
+    // boot), which outlives a test's card. A server of its own per test makes every
+    // case start uncached, whatever ran before it.
+    static int testServer = 0;
+    BOOKORBIT_STORE.serverUrl = "https://books" + std::to_string(++testServer) + ".example.test";
   }
 };
 

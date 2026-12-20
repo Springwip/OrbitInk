@@ -20,7 +20,9 @@ class DictionaryLookup : public ::testing::Test {
     files.clear();
     readers.clear();
     bytesRead.clear();
-    failRead = false;
+    // Every card fault of the shared stub, not only reads: DictZipTest cases set the
+    // others, and a case must not inherit them from whatever ran before it.
+    failRead = failWrite = failSync = false;
     duplicateOpens = 0;
     Dictionary::setLookupDictPathOverride("/test");
   }

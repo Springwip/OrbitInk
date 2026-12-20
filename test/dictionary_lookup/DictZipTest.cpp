@@ -100,6 +100,7 @@ class DictZipTest : public ::testing::Test {
     Dictionary::setLookupDictPathOverride("/test");
   }
   void TearDown() override {
+    failRead = failWrite = failSync = false;  // never leave a card fault to the next case
     failAllocationAfter = -1;
     largestAllowedAllocation = SIZE_MAX;
     Dictionary::clearLookupDictPathOverride();
