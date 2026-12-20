@@ -32,6 +32,26 @@ void operator delete(void* allocation) noexcept { std::free(allocation); }
 
 void operator delete(void* allocation, size_t) noexcept { std::free(allocation); }
 
+// Every other form too, so all of them allocate and free with malloc/free. Under ASan,
+// one left to the runtime allocates as new[] or nothrow new while the replaced delete
+// frees with free(): an alloc-dealloc mismatch that ended these cases.
+void* operator new[](const size_t size) { return operator new(size); }
+
+void* operator new(const size_t size, const std::nothrow_t&) noexcept {
+  if (countHeapAllocations) heapAllocationCount++;
+  return std::malloc(size);
+}
+
+void* operator new[](const size_t size, const std::nothrow_t& tag) noexcept { return operator new(size, tag); }
+
+void operator delete[](void* allocation) noexcept { std::free(allocation); }
+
+void operator delete[](void* allocation, size_t) noexcept { std::free(allocation); }
+
+void operator delete(void* allocation, const std::nothrow_t&) noexcept { std::free(allocation); }
+
+void operator delete[](void* allocation, const std::nothrow_t&) noexcept { std::free(allocation); }
+
 TEST(FontCacheManagerTest, PrewarmScopeBatchesEachFontAndResolvedStyleSeparately) {
   SdCardFont readerFont;
   SdCardFont fallbackFont;

@@ -9,6 +9,8 @@ extern "C" {
 extern int hl_fail_allocation;
 extern int hl_allocations;
 extern int hl_live;
+void heap_caps_free(void* ptr);
+void hl_free(void* ptr);
 }
 
 TEST(MetalioHlInit, ARefusedAllocationGivesAnEmptyStateAndFreesTheRest) {
@@ -35,4 +37,13 @@ TEST(MetalioHlInit, ARefusedAllocationGivesAnEmptyStateAndFreesTheRest) {
   EXPECT_NE(state.dirty_lines, nullptr);
   EXPECT_NE(state.dirty_columns, nullptr);
   EXPECT_EQ(hl_live, 5);
+
+  // The firmware keeps this state for its lifetime; the test hands it back so a leak
+  // checker (ASan) sees nothing left, and so the count proves every buffer was counted.
+  heap_caps_free(state.back_fb);
+  heap_caps_free(state.front_fb);
+  heap_caps_free(state.difference_fb);
+  hl_free(state.dirty_lines);
+  heap_caps_free(state.dirty_columns);
+  EXPECT_EQ(hl_live, 0);
 }
