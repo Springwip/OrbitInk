@@ -25,28 +25,29 @@ ergonomie, capacités de chaque liseuse, maintenance).
 
 | Source | Dépôt, branche | Dernière analyse | Point analysé |
 | --- | --- | --- | --- |
-| CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branche `feat-metalio-eink4plus` et branches `perf/*`) | 15/12/2026 | **2.1.0 stable** (67cd59b, 15/12), 175 commits depuis 2.0.0 ; analyse : `orbitink-next/amont/crosspoint-2.1.md` (fichiers du projet) |
-| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 15/12/2026 | jusqu'à f588436 (14/12, épinglé par CrossPoint 2.1) ; OrbitInk épingle f588436 depuis la bêta.3 (patch 0003 retiré) |
-| CrossInk | uxjulia/CrossInk, `main` et `development` | 15/12/2026 | `main` à v2.0.0 ; `development` jusqu'à bc78230 (14/12), 2.1.0 RC en préparation |
-| CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` + branches `release/*` | 15/12/2026 | v2.0.0+bookorbit.2 intégré ; `release/2.0.0-bookorbit.3` jusqu'à 120c037 (07/12) |
-| Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 15/12/2026 | v3.12.0 ; `main` jusqu'à 3b29527 (15/12) |
-| EchoPoint | hva-org/echopoint | 15/12/2026 | 2.4.0-echo.1, rien depuis le 09/12 (dépôt et SDK hva-org) ; étude phase 6 faite |
-| Matcha Reader | eszter007/matcha-reader | 15/12/2026 | `develop` jusqu'à 3b9891ca (14/12) + branche `fix/last-page-progress` (da00a1cc) ; étude phase 6 faite |
-| Firmware Metalio officiel | CloudZao/Metalio-E-INK4-Plus | 15/12/2026 | v2.0.90 (11/12), rien depuis |
-| CrossMux (MIT ; seul projet ouvert qui livre l'A4 et la 4 Plus, essayé sur matériel réel) | 0x1abin/crossmux, `main` + branches `codex/metalio-*`, et son SDK 0x1abin/freeink-sdk | 17/12/2026 | c2d4ad1f (09/12), rien depuis ; SDK 240e699 ; analyse `orbitink-next/amont/crossmux-2026-12-17.md` (étude initiale : `orbitink-next/amont/rickyos.md`) |
+| CrossPoint Reader | crosspoint-reader/crosspoint-reader, `develop` (+ branches `perf/*`) | 20/12/2026 | `develop` 5b97986 (20/12) ; relevés `upstream-watch/2026-12-18.md` et `2026-12-20.md` (fichiers du projet) |
+| CrossPoint Reader, portage Metalio 4 Plus (ajouté 20/12) | crosspoint-reader/crosspoint-reader, `feat-metalio-eink4plus` | 20/12/2026 | 071ca83 (19/12), 84 commits hors `develop` : partitions OTA agrandies, rails d'alimentation gardés 30 s, bords gris en rafraîchissement partiel, mode nuit après reprise rapide ; source de référence du lot Metalio à réception, avec crossink-xray et le SDK amont |
+| FreeInk SDK | Free-Ink/freeink-sdk, `main` (+ `feat/metalio-eink4-plus-s31`) | 20/12/2026 | `main` 3b5b9b6 (18/12 : T5 S3, PaperS3, IT8951, hors périmètre) ; 564922d (17/12) a fusionné la Metalio 4 Plus ; `feat/metalio-eink4-plus-s31` 9419883 ; OrbitInk épingle f588436 + patchs 0001, 0002, 0004, 0005, 0006 |
+| CrossInk | uxjulia/CrossInk, `main`, `development`, `release/2.1.0` | 20/12/2026 | v2.1.0-rc-2 (4eefdc6, 17/12), rien depuis ; les 17 rétroportages de 3674323 sont classés |
+| CrossInk BookOrbit | agosez/CrossInk-Bookorbit, `main` + branches `release/*` | 20/12/2026 | v2.0.0+bookorbit.2 intégré ; `release/2.0.0-bookorbit.3` jusqu'à 120c037 (07/12), rien depuis |
+| Serveur BookOrbit | bookorbit/bookorbit, `main` et releases | 20/12/2026 | **v3.13.0** (16/12) ; `main` f60904b (20/12) : lot sécurité et relectures non publiés |
+| EchoPoint | hva-org/echopoint | 20/12/2026 | 2.4.0-echo.1, rien depuis le 09/12 (dépôt et SDK hva-org) ; étude phase 6 faite |
+| Matcha Reader | eszter007/matcha-reader | 20/12/2026 | `develop` dede69d (20/12), rebasé sur CrossPoint 2.1 ; surtout des refactorisations et des livres verticaux |
+| Firmware Metalio officiel | CloudZao/Metalio-E-INK4-Plus | 20/12/2026 | v2.0.94 (8c3359f, 19/12) ; source complète MIT depuis v2.0.93 |
+| CrossMux (MIT ; seul projet ouvert qui livre l'A4 et la 4 Plus, essayé sur matériel réel) | 0x1abin/crossmux, `main` + branches `codex/metalio-*`, et son SDK 0x1abin/freeink-sdk | 20/12/2026 | c2d4ad1f (09/12), rien depuis ; SDK 240e699 ; analyse `orbitink-next/amont/crossmux-2026-12-17.md` (étude initiale : `orbitink-next/amont/rickyos.md`) |
 | RickyOS (veille d'idées, code fermé depuis 1.2 : rien n'est repris) | site RickyOS, r/RickyOS, nouvelles branches du dépôt public | 15/12/2026 | `main` ecfc977e (10/10), branche `codex/metalio-eink4-1.2.11` 016b5138 (15/11), site 1.2 ; relecture mensuelle |
 | Doceink (source secondaire : firmware Metalio E-Ink 4 dérivé du firmware officiel, binaires seulement) | Faga250885/Doceink, `main` | 15/12/2026 | 0c2b7f4 (11/12), firmware 0.75.289 ; relecture mensuelle des notes de version ; étude : `orbitink-next/amont/doceink.md` |
 | KOReader (référence de lecture, idées seulement : AGPL-3.0) | koreader/koreader, notes de version | 15/12/2026 | Relecture trimestrielle limitée à la mise en page, au module statistiques et à la synchro ; prochaine : mars 2027 |
 | Libri (idées et code MIT) | Sadsnake1/libri | 15/12/2026 | Relecture trimestrielle de sa mise en page ; étude : `orbitink-next/amont/libri.md` |
-| crossink-xray (proposé 17/12, amont secondaire Metalio) | glaucon1984/crossink-xray, `feat/metalio-eink4plus` + SDK glaucon1984/freeink-sdk `xray/metalio-plus-power-hold` | 17/12/2026 | 0628f75 (14/12) ; analyse `orbitink-next/amont/crossink-xray.md` |
+| crossink-xray (proposé 17/12, amont secondaire Metalio) | glaucon1984/crossink-xray, `feat/metalio-eink4plus` + SDK glaucon1984/freeink-sdk `xray/metalio-plus-power-hold` | 20/12/2026 | 6ede630 (17/12, tag eink4plus.22), rien depuis ; analyse `orbitink-next/amont/crossink-xray.md` |
 | EPDiy, ESP-IDF, Arduino-ESP32, pioarduino | — | 14/12/2026 | EPDiy 2.1.3 ; ESP-IDF v6.2-beta1 ; Arduino-ESP32 4.0.0 ; pioarduino 61.04.00 ; aucun avis de sécurité |
 
 ## 1 bis. Veille d'idées et sources ignorées (17/12/2026)
 
 | Source | Statut | Dernier point | Raison |
 | --- | --- | --- | --- |
-| Kaft (maxvoltar/kaft-crosspoint, MIT) | Veille mensuelle d'idées | 7533c62 (15/12) | Interface et performance 4 Plus ; base CrossPoint plus ancienne que la nôtre |
-| Monoleaf (dochoithuvi/Monoleaf, GPL-3.0) | Veille mensuelle d'idées, jamais de code | feat/atelier-1.0 7153791 (17/12) | Base CloudZao ; qualification et mesures 4 Plus |
+| Kaft (maxvoltar/kaft-crosspoint, MIT) | Veille mensuelle d'idées | 1.1.0 2fea890 (18/12) | Interface et performance 4 Plus ; base CrossPoint plus ancienne que la nôtre |
+| Monoleaf (dochoithuvi/Monoleaf, GPL-3.0) | Veille mensuelle d'idées, jamais de code | v1.5.4 88fbc0c (20/12) | Base CloudZao ; qualification et mesures 4 Plus ; idées 20/12 : tramage 16 gris, réduction d'image par moyenne de zone |
 | CrossPink (binaires ttakashinn/crosspink-releases) | Ignoré, guides d'installation une fois par trimestre | 9.12.21 (16/12) | Source non publiée, pas d'A4 |
 | Inx Pro (obijuankenobiii/inx-pro, MIT) | Ignoré | 690c575 (03/12) | Ni A4 ni 4 Plus, plus de lien avec l'amont |
 | DuoReader (duoreader.pages.dev) | Ignoré | 2.0.7 | ROM fermée, TTS et assistant IA hors périmètre |
@@ -90,14 +91,28 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | cc1cfd5, ed708b3, 6f31fc1 (branche `perf/psram-page-lookahead`) | Deux pages suivantes déjà dessinées en PSRAM | les deux | 0.1.0-beta.4 (optimisation), à mesurer avec la trace détaillée |
 | CrossPoint | f446f5e (#4734) | Couvertures PNG sans somme Adler-32 | les deux | 0.1.0-beta.4 |
 | Diptyx (idée) | — | Veille légère entre deux pages | A4 | 0.1.0-beta.4, mesure d'abord ; interdite sur la 4 Plus (PSRAM) |
-| Kaft | `loadChapterMarks` (branche theme) | Barre de progression du livre découpée par chapitres | les deux | 0.1.0-beta.4 |
-| Kaft | audit performance n° 8 | Index de bibliothèque en PSRAM | les deux | 0.1.0-beta.4, mesuré avant/après |
-| crossink-xray | d08df9b, 02158ac, 877fa1e | Pré-rendu de la page suivante en PSRAM (530 → 50 ms mesurés), méthode `Turn ms` | les deux (préparation pilote : Metalio) | 0.1.0-beta.4, source de référence du pick pré-rendu |
-| Monoleaf (idée, GPL) | a2ff8dd | Garde-fou de performance natif contre le tag précédent | les deux | 0.1.0-beta.4 (idée seulement) |
+| Kaft | `loadChapterMarks` (branche theme) | Barre de progression du livre découpée par chapitres | les deux | Après la v1 (fonctionnalité ; la bêta.4 est réservée à la RFC-0001) |
+| Kaft | audit performance n° 8 | Index de bibliothèque en PSRAM | les deux | B5-03 si un finding de performance le justifie, mesuré avant/après |
+| crossink-xray | d08df9b, 02158ac, 877fa1e | Pré-rendu de la page suivante en PSRAM (530 → 50 ms mesurés), méthode `Turn ms` | les deux (préparation pilote : Metalio) | Après la v1 (changement d'architecture), avec le correctif xray 6ede630 |
+| Monoleaf (idée, GPL) | a2ff8dd | Garde-fou de performance natif contre le tag précédent | les deux | B5-01, outillage de mesure (idée seulement) |
 | Matcha (MIT) | 0cb19714, f35a6fea | Dictionnaires installés par Wi-Fi depuis un catalogue | les deux | Après la v1, avec le catalogue signé d'OrbitInk |
 | CrossMux (MIT) | 34327c7e | Zones tactiles du lecteur réglables (grille 3 × 3, coins, appui long) | les deux | Après la v1 |
 | CrossPoint 2.1 | 0528c2f, 522b4f0, 4b6fdec, f7e5e65, 92e8714, 1f64131, 5b0c7c6 | Moteur : text-transform, ponctuation après tiret cadratin, pas de césure des titres, TOC sans tirets conditionnels, encadrés grisés, crénage en double | les deux | Bêta suivant la bêta.3, groupé avec un changement de version du cache |
 | CrossPoint 2.1 | aaf50e4, 86bde44, 19a36ed, 7050511, dd86a5e, a317833 (+ 10b96e6) | Dictionnaire : mot resélectionné, liens, boutons latéraux, balayage, interligne, noms longs | les deux | Bêta suivant la bêta.3 |
+| FreeInk SDK | 564922d (#262, 42c8cb9, 7e06fa0, 54e6408) | Metalio 4 Plus native dans le SDK amont ; tampon d'ombre asynchrone en PSRAM | les deux | **B5-04**, RFC à rédiger (changement de dépendance) : remplace nos patchs 0001, 0002, 0004 et `lib/EpdiyMetalio` (relevé 18/12, V18-1/2) |
+| CrossPoint, CrossInk | 665c2ec, e0f8fa1 (db892fb, 1f29c19) | Première connexion Wi-Fi automatique avec 15 s ; scan refusé redemandé | les deux | **B5-03** (`WifiSelectionActivity.cpp:904`, `:412`) |
+| Kaft (MIT) | 3b1d53a | wolfSSL en PSRAM : TLS ne prive plus la radio de mémoire interne | les deux | **B5-03**, mesuré sur l'A4 ; Metalio avant son premier test réel |
+| CrossInk | 3674323 (f1a4da8, 8e6ef5c) | Validation des dictionnaires différée au réveil ; police de secours à la demande | les deux | **B5-03**, mesuré (`main.cpp:1955`, `:1706`) |
+| CrossInk | 4eefdc6 | Liste Recents lue avec bornes et arrêt sur enregistrement tronqué | les deux | **B5-02** finding intégrité (`RecentBooksStore.cpp:230-266`) |
+| CrossInk | 3674323 (3fa0b19) | USB Drive de l'A4 : déconnexion manuelle d'une session bloquée | A4 | **B5-02** si reproduit ; ajoute un bouton, accord de Joel requis |
+| CrossInk | 3674323 (af6cf64) | Le tiroir Éclairage ne se rouvre plus après une synchro lancée depuis l'Accueil | les deux | **B5-02** finding de parcours : même code chez nous pour KOReader et BookOrbit (`Activity.cpp:59-65`, `setPendingOverlayResume`) |
+| CrossInk | 3674323 (86197ff) | « Chargement » affiché quand l'ouverture d'un EPUB déjà en cache est lente | les deux | **B5-03**, si la mesure d'ouverture de la bêta.5 montre un écran figé (absent : pas de `showCachedEpubLoading` dans `BookLoadingFeedback`) |
+| CrossInk | 3674323 (83c1b22) | Délai de grâce avant de repasser le processeur en basse fréquence entre deux étapes (`deferPowerSaving`) | les deux | **B5-03**, mesuré (absent de `HalPowerManager`) ; utile seulement si l'indexation montre des allers-retours de fréquence |
+| CrossInk | 3674323 (691f1b5) | OPDS : un lien de recherche dans une entrée n'est plus pris pour le lien de la section | les deux | **B5-02** finding mineur, 2 lignes (`OpdsParser.cpp:269`, même défaut) |
+| CrossInk | 3674323 (04462fb) | L'en-tête d'une note de bas de page ramène à la lecture au tactile | Metalio | **B5-02**, à traiter avec le lot tactile de la 4 Plus (absent : pas de `handleFootnoteBackTap`) |
+| CrossInk | 3674323 (556ce60) | Ordre des boutons − / + de l'espacement des caractères en paysage | A4 | **B5-02** finding mineur d'interface, à vérifier sur l'A4 en paysage (absent : pas de `frontSliderIncreaseButton`) |
+| CrossPoint | 5532bb7 (#4860) | Raccourcis du bouton d'alimentation inertes derrière le menu de fin de livre | les deux | **Bêta.5, P0/P2 selon la feuille de route** (relevé 20/12) : défaut reproduit au simulateur sur develop ce77f1a (un signet posé derrière le menu par un raccourci). Correctif proposé : coupure, recherche de mot, notes et signet inertes derrière le menu, quel que soit le bouton ; en attente de la feuille de route validée |
+| CrossPoint | 7afd544 (#4471) | « My Clippings.txt » et « crash_report.txt » hors de la bibliothèque, de la grille et des suggestions | les deux | Bibliothèque et Récents déjà couverts (6cf2979, `FsHelpers::isFirmwareWrittenFile`). Suggestions de fin de livre : défaut reproduit au simulateur sur develop ce77f1a (`NextBookFinder.cpp` propose « My Clippings.txt » après un livre à la racine) ; correctif proposé pour la bêta.5, en attente de la feuille de route validée |
 
 ## 3. À étudier ou à surveiller
 
@@ -128,6 +143,15 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | Kaft | performance-audit.md | Attentes et flashs de la 4 Plus, chaleur auto de l'éclairage, graisse du texte | Lot Metalio / après la v1 |
 | Inx Pro | 891eddf | Plancher TLS calculé sur le tas interne réel | Mesurer la consommation wolfSSL en bêta.4 |
 | Monoleaf (idée) | f188059 | Lectures conservées après déplacement d'un livre par USB | Avec la clé de cache e652cc2, après `/.orbitink/` |
+| Serveur BookOrbit | v3.13.0 (000ee3a, b3fc81b) | « Le plus récent gagne » selon l'heure serveur ; sessions des lectures finies | Compatible à la lecture du code ; lancer la suite d'intégration contre v3.13.0 en B5-04 avant la mise à jour du serveur de Joel |
+| CrossInk | 3674323 (f5468565) | Cause d'un échec de synchro affichée | Interface : après la v1 |
+| Firmware Metalio | v2.0.93 (MIT) | Source officielle : charge, SOC, VCOM TPS65185, partitions | Référence du lot Metalio à réception ; confirme le plafond d'éclairage à 10 % déjà dans notre patch 0002 |
+| Matcha | 580959e | Calendrier des statistiques compact | Idée d'interface, après la v1 |
+| Serveur BookOrbit | f60904b (`main`, non publié) | Une relecture ne s'ouvre qu'après une session de 5 min commencée à 5 % au plus ; un ancien signet rejoué ne recrée plus de lecture | « Relire » d'OrbitInk : la 2e lecture n'apparaîtra côté serveur qu'après 5 min de lecture. Suite d'intégration contre la version qui le publie (B5-04) |
+| Serveur BookOrbit | 08cb767, 18c7653, c2b62e4, 7c409c6, 0c57183 (`main`, non publiés) | Lot sécurité (requêtes sortantes, archives, portée des clés, OIDC, image Node) | Mettre à jour le serveur dès la version publiée, après la suite d'intégration |
+| CrossPoint | 53d6f89, 5b97986 | Code et chaînes retirés par carte | Idée de gain de flash : B5-03, mesuré sur l'A4 |
+| CrossPoint | 5454800 | Balayage de bord pour l'éclairage et sa chaleur | 4 Plus (tactile) : après la v1 |
+| CrossPoint `feat-metalio-eink4plus` | 880c5ac, 8b4929c | Verrou de rendu à la fermeture de la barre d'outils ; échelle d'interface par tâche | Vérifier en B5-02 si le défaut existe chez nous |
 
 ## 4. Écartés
 
@@ -150,6 +174,14 @@ ergonomie, capacités de chaque liseuse, maintenance).
 | CrossPoint | 7532ddd (`fix/session-clock-rtc`) | Heure de l'appareil envoyée avec les sessions | Propre au serveur CrossPoint ; OrbitInk se recale déjà sur la puce RTC (`TrustedTime.h`) |
 | InkPoint X, AvesO3, Marginalia OS, EchoPoint, KOReader, Readest, Foliate | — | FB2/PDF, AO3, magasin d'applications, jeux, Bluetooth HID, vocabulaire, traduction, TTS | Hors vocation ou hors périmètre |
 | Divers | — | Xteink, ESP32-C3, Picco, Sticky, X4 Pro, Waveshare, OPDS, CJK vertical, manga, lettrine | Hors périmètre matériel ou fonctionnel |
+| CrossPoint | 57c17e4, 36156d4, 1946892, ebccd99 | 100 % en fin de livre, notes au tactile, veille pendant le tour auto, OTA dev vers finale | Déjà présents (d596d8fe/037b8562 ; `EpubReaderFootnoteSelectActivity.cpp:62` ; `EpubReaderActivity.h:760` ; `FirmwareVersion.cpp`) |
+| CrossPoint, Matcha, CrossInk | b22ca4a, e57387a, 9ce8cbe, f33d463 | Lettrines, clés de langue par carte, calibration VCOM A4 | Pas de lettrines ni de packs SD chez nous ; calibration déjà sous Diagnostics |
+| CrossInk | 3674323 (a5e6c29, 73db4ad) | Préparation des livres récents pendant la charge, couvertures de veille en gris pendant l'indexation | Pas d'indexation en charge chez nous (pas de `ChargingBookPreparation`) |
+| CrossInk | 3674323 (b20f465, f5e3736) | Plugin Hub sur liseuses à peu de mémoire ; tiroir du lecteur X4 Pro | Hors périmètre (C3, X4 Pro) |
+| CrossInk | 3674323 (bcda91c) | Chiffre 8 redressé dans la petite police d'interface (Inter 8 pt) | Notre `inter_8_regular.h` est régénéré par la chaîne de la bêta.4 et diffère déjà de l'amont ; à regarder dans la RFC-0001 seulement si le 8 paraît penché sur l'A4 |
+| Matcha | de759df | Session de livre comptée seulement après une page tournée ou 1 min | Déjà plus strict chez nous : une session compte à partir de 60 s de lecture active (`ReadingSessionStats.cpp:33`, test `ReadingSessionCheckpointTest`) |
+| Matcha | ef8b8f4 | Réponse KOSync vide `{}` lue comme 0 % | Synchro KOReader générique seulement ; à revoir si un serveur KOSync tiers est utilisé |
+| FreeInk SDK, firmware Metalio officiel, Kaft | 3b5b9b6, v2.0.94, 1.1.0 | Autres liseuses ; assistant de premier démarrage ; en-tête de bibliothèque | Rien pour l'A4 ni la 4 Plus |
 
 ## Mise à jour
 
@@ -170,3 +202,7 @@ Ses retenus et ses écartés sont reportés plus haut.
 Le 17/12/2026, une étude de sept autres projets (`orbitink-next/amont/synthese-sept-projets-2026-12-17.md`)
 a proposé crossink-xray comme amont secondaire pour la Metalio et mis Kaft et Monoleaf en veille
 d'idées (section 1 bis) ; ses retenus sont reportés plus haut.
+
+Le 20/12/2026, le relevé `upstream-watch/2026-12-20.md` a ajouté la branche Metalio de
+CrossPoint (`feat-metalio-eink4plus`) aux sources suivies et reporté ici les décisions du
+18/12, jusque-là seulement dans la copie du registre tenue dans les fichiers du projet.
