@@ -16,6 +16,8 @@ constexpr char WIFI_FILE_BIN[] = ORBITINK_DATA_DIR "/wifi.bin";
 constexpr char WIFI_FILE_BAK[] = ORBITINK_DATA_DIR "/wifi.bin.bak";
 constexpr uint8_t LEGACY_OBFUSCATION_KEY[] = {0x43, 0x72, 0x6F, 0x73, 0x73, 0x50, 0x6F, 0x69, 0x6E, 0x74};
 constexpr size_t LEGACY_KEY_LENGTH = sizeof(LEGACY_OBFUSCATION_KEY);
+// Longest SSID read from an old wifi.bin (802.11 allows 32 bytes; a damaged length is refused).
+constexpr size_t LEGACY_SSID_MAX = 32;
 
 void legacyDeobfuscate(std::string& data) {
   for (size_t i = 0; i < data.size(); i++) {
@@ -135,35 +137,39 @@ void WifiCredentialStore::ensureLoaded() const {
 bool WifiCredentialStore::loadFromBinaryFile() {
   HalFile file;
   if (!Storage.openFileForRead("WCS", WIFI_FILE_BIN, file)) {
+    LOG_ERR("WCS", "Cannot open wifi.bin");
     return false;
   }
-
-  uint8_t version;
-  serialization::readPod(file, version);
-  if (version > WIFI_FILE_VERSION) {
+  // Every network is read before the list is replaced: a file cut short or unreadable leaves
+  // the saved networks as they were and stays for the next boot.
+  uint8_t version = 0;
+  std::string lastSsid;
+  uint8_t count = 0;
+  std::vector<WifiCredential> read;
+  bool ok = serialization::tryReadPod(file, version);
+  if (ok && version > WIFI_FILE_VERSION) {
+    file.close();
     LOG_DBG("WCS", "Unknown file version: %u", version);
     return false;
   }
-
-  if (version >= 2) {
-    serialization::readString(file, lastConnectedSsid);
-  } else {
-    lastConnectedSsid.clear();
-  }
-
-  uint8_t count;
-  serialization::readPod(file, count);
-
-  credentials.clear();
-  credentials.reserve(std::min<size_t>(count, MAX_NETWORKS));
-  for (uint8_t i = 0; i < count && i < MAX_NETWORKS; i++) {
+  if (version >= 2) ok = ok && serialization::tryReadString(file, lastSsid, LEGACY_SSID_MAX);
+  ok = ok && serialization::tryReadPod(file, count);
+  if (ok) read.reserve(std::min<size_t>(count, MAX_NETWORKS));
+  for (uint8_t i = 0; ok && i < count && i < MAX_NETWORKS; i++) {
     WifiCredential cred;
-    serialization::readString(file, cred.ssid);
-    serialization::readString(file, cred.password);
+    ok = serialization::tryReadString(file, cred.ssid, LEGACY_SSID_MAX) &&
+         serialization::tryReadString(file, cred.password, MAX_PASSWORD_LENGTH);
+    if (!ok) break;
     legacyDeobfuscate(cred.password);
-    credentials.push_back(std::move(cred));
+    read.push_back(std::move(cred));
   }
-
+  file.close();
+  if (!ok) {
+    LOG_ERR("WCS", "wifi.bin is truncated or unreadable; kept for the next boot");
+    return false;
+  }
+  lastConnectedSsid = std::move(lastSsid);
+  credentials = std::move(read);
   return true;
 }
 

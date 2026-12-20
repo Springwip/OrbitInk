@@ -52,6 +52,19 @@ static bool tryWriteString(FsFile& file, const std::string& s) {
   return tryWritePod(file, len) && (len == 0 || file.write(reinterpret_cast<const uint8_t*>(s.data()), len) == len);
 }
 
+// For old binary files: a length-prefixed string no longer than maxLen nor than what is left
+// in the file, so a damaged length cannot ask for a huge allocation (which aborts on the reader).
+// A template so that test files without available() can still include this header.
+template <typename File>
+static bool tryReadString(File& file, std::string& s, const size_t maxLen) {
+  uint32_t len = 0;
+  if (!tryReadPod(file, len)) return false;
+  const int left = file.available();
+  if (len > maxLen || left < 0 || len > static_cast<uint32_t>(left)) return false;
+  s.resize(len);
+  return len == 0 || file.read(&s[0], static_cast<int>(len)) == static_cast<int>(len);
+}
+
 static void readString(std::istream& is, std::string& s) {
   uint32_t len;
   readPod(is, len);

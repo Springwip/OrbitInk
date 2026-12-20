@@ -15,6 +15,8 @@ namespace {
 constexpr uint8_t RECENT_BOOKS_FILE_VERSION = 3;
 constexpr char RECENT_BOOKS_FILE_BIN[] = ORBITINK_DATA_DIR "/recent.bin";
 constexpr char RECENT_BOOKS_FILE_BAK[] = ORBITINK_DATA_DIR "/recent.bin.bak";
+// Longest path, title or author read from an old recent.bin (a damaged length is refused).
+constexpr size_t LEGACY_TEXT_MAX = 1024;
 
 void refreshEpubCoverPath(RecentBook& book) {
   if (!book.coverBmpPath.empty() && FsHelpers::hasEpubExtension(book.path)) {
@@ -216,8 +218,14 @@ bool RecentBooksStore::loadFromFile() {
 
   if (Storage.exists(RECENT_BOOKS_FILE_BIN)) {
     if (loadFromBinaryFile()) {
-      saveToFile();
-      Storage.rename(RECENT_BOOKS_FILE_BIN, RECENT_BOOKS_FILE_BAK);
+      // recent.bin is archived only once its books are saved in recent.json.
+      if (!saveToFile()) {
+        LOG_ERR("RBS", "Failed to save migrated recent books; recent.bin kept");
+        return true;
+      }
+      if (!Storage.rename(RECENT_BOOKS_FILE_BIN, RECENT_BOOKS_FILE_BAK)) {
+        LOG_ERR("RBS", "Cannot archive recent.bin");
+      }
       LOG_DBG("RBS", "Migrated recent.bin to recent.json");
       return true;
     }
@@ -229,67 +237,71 @@ bool RecentBooksStore::loadFromFile() {
 bool RecentBooksStore::loadFromBinaryFile() {
   HalFile inputFile;
   if (!Storage.openFileForRead("RBS", RECENT_BOOKS_FILE_BIN, inputFile)) {
+    LOG_ERR("RBS", "Cannot open recent.bin");
     return false;
   }
-
-  uint8_t version;
-  serialization::readPod(inputFile, version);
-  if (version == 1 || version == 2) {
-    // Old version, just read paths
-    uint8_t count;
-    serialization::readPod(inputFile, count);
-    recentBooks.clear();
-    recentBooks.reserve(count);
-    for (uint8_t i = 0; i < count; i++) {
-      std::string path;
-      serialization::readString(inputFile, path);
-
-      // load book to get missing data
-      RecentBook book = getDataFromBook(path);
-      if (book.title.empty() && book.author.empty() && version == 2) {
-        // Fall back to loading what we can from the store
-        std::string title, author;
-        serialization::readString(inputFile, title);
-        serialization::readString(inputFile, author);
-        recentBooks.push_back({path, title, author, ""});
-      } else {
-        recentBooks.push_back(book);
-      }
-    }
-  } else if (version == RECENT_BOOKS_FILE_VERSION) {
-    uint8_t count;
-    serialization::readPod(inputFile, count);
-
-    recentBooks.clear();
-    recentBooks.reserve(count);
-    uint8_t omitted = 0;
-
-    for (uint8_t i = 0; i < count; i++) {
-      std::string path, title, author, coverBmpPath;
-      serialization::readString(inputFile, path);
-      serialization::readString(inputFile, title);
-      serialization::readString(inputFile, author);
-      serialization::readString(inputFile, coverBmpPath);
-
-      // Omit books with missing title (e.g. saved before metadata was available)
-      if (title.empty()) {
-        omitted++;
-        continue;
-      }
-
-      RecentBook book{path, title, author, coverBmpPath};
-      refreshEpubCoverPath(book);
-      recentBooks.push_back(std::move(book));
-    }
-
-    if (omitted > 0) {
-      LOG_DBG("RBS", "Omitted %u recent book(s) with missing title", omitted);
-      return true;
-    }
-  } else {
+  // Every record is read before the list is replaced: a file cut short or unreadable leaves
+  // the recent books as they were and stays for the next boot.
+  struct Stored {
+    std::string path, title, author, coverBmpPath;
+  };
+  std::vector<Stored> stored;
+  uint8_t version = 0;
+  uint8_t count = 0;
+  bool ok = serialization::tryReadPod(inputFile, version);
+  if (ok && version != 1 && version != 2 && version != RECENT_BOOKS_FILE_VERSION) {
+    inputFile.close();
     LOG_ERR("RBS", "Deserialization failed: Unknown version %u", version);
     return false;
   }
+  ok = ok && serialization::tryReadPod(inputFile, count);
+  if (ok) stored.reserve(count);
+  for (uint8_t i = 0; ok && i < count; i++) {
+    Stored book;
+    ok = serialization::tryReadString(inputFile, book.path, LEGACY_TEXT_MAX);
+    if (ok && version == 2) {
+      // Version 2 wrote a title and author after every path. They used to be read only when
+      // the book gave none, which left them in the stream to be read as the next path.
+      ok = serialization::tryReadString(inputFile, book.title, LEGACY_TEXT_MAX) &&
+           serialization::tryReadString(inputFile, book.author, LEGACY_TEXT_MAX);
+    } else if (ok && version == RECENT_BOOKS_FILE_VERSION) {
+      ok = serialization::tryReadString(inputFile, book.title, LEGACY_TEXT_MAX) &&
+           serialization::tryReadString(inputFile, book.author, LEGACY_TEXT_MAX) &&
+           serialization::tryReadString(inputFile, book.coverBmpPath, LEGACY_TEXT_MAX);
+    }
+    if (ok) stored.push_back(std::move(book));
+  }
+  inputFile.close();
+  if (!ok) {
+    LOG_ERR("RBS", "recent.bin is truncated or unreadable; kept for the next boot");
+    return false;
+  }
 
+  std::vector<RecentBook> books;
+  books.reserve(stored.size());
+  uint8_t omitted = 0;
+  for (auto& book : stored) {
+    if (version != RECENT_BOOKS_FILE_VERSION) {
+      // Old versions: paths only; the book itself gives the rest.
+      RecentBook fromBook = getDataFromBook(book.path);
+      if (fromBook.title.empty() && fromBook.author.empty() && version == 2) {
+        // Fall back to what the store kept
+        books.push_back({book.path, book.title, book.author, ""});
+      } else {
+        books.push_back(std::move(fromBook));
+      }
+      continue;
+    }
+    // Omit books with missing title (e.g. saved before metadata was available)
+    if (book.title.empty()) {
+      omitted++;
+      continue;
+    }
+    RecentBook recent{book.path, book.title, book.author, book.coverBmpPath};
+    refreshEpubCoverPath(recent);
+    books.push_back(std::move(recent));
+  }
+  if (omitted > 0) LOG_DBG("RBS", "Omitted %u recent book(s) with missing title", omitted);
+  recentBooks = std::move(books);
   return true;
 }

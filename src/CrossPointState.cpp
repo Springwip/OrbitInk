@@ -15,6 +15,8 @@ constexpr uint8_t STATE_FILE_VERSION = 5;
 constexpr char STATE_FILE_BIN[] = ORBITINK_DATA_DIR "/state.bin";
 constexpr char STATE_FILE_JSON[] = ORBITINK_DATA_DIR "/state.json";
 constexpr char STATE_FILE_BAK[] = ORBITINK_DATA_DIR "/state.bin.bak";
+// Longest book path read from an old state.bin (a damaged length is refused, not allocated).
+constexpr size_t LEGACY_PATH_MAX = 1024;
 
 // Hash the existing JSON snapshot without retaining another serialized copy.
 class StateCrcWriter {
@@ -216,47 +218,45 @@ bool CrossPointState::fromJson(JsonVariantConst doc) {
 bool CrossPointState::loadFromBinaryFile() {
   HalFile inputFile;
   if (!Storage.openFileForRead("CPS", STATE_FILE_BIN, inputFile)) {
+    LOG_ERR("CPS", "Cannot open %s", STATE_FILE_BIN);
     return false;
   }
-  std::lock_guard<std::mutex> lock(_mutex);
-
-  uint8_t version;
-  serialization::readPod(inputFile, version);
-  if (version > STATE_FILE_VERSION) {
+  // Read into locals first: a file cut short or unreadable leaves the state as it was.
+  uint8_t version = 0;
+  std::string path;
+  uint8_t legacyLastSleep = UINT8_MAX;
+  uint8_t loadCount = readerActivityLoadCount;
+  uint8_t fromReader = 0;
+  uint16_t bookmarkSpine = UINT16_MAX;
+  float bookmarkProgress = -1.0f;
+  bool ok = serialization::tryReadPod(inputFile, version);
+  if (ok && version > STATE_FILE_VERSION) {
+    inputFile.close();
     LOG_ERR("CPS", "Deserialization failed: Unknown version %u", version);
     return false;
   }
-
-  serialization::readString(inputFile, openEpubPath);
-  if (version >= 2) {
-    uint8_t legacyLastSleep = UINT8_MAX;
-    serialization::readPod(inputFile, legacyLastSleep);
-    if (legacyLastSleep != UINT8_MAX) {
-      pushRecentSleep(static_cast<uint16_t>(legacyLastSleep));
-    }
-  }
-
-  if (version >= 3) {
-    serialization::readPod(inputFile, readerActivityLoadCount);
-  }
-
-  if (version >= 4) {
-    serialization::readPod(inputFile, lastSleepFromReader);
-  } else {
-    lastSleepFromReader = false;
-  }
-
+  ok = ok && serialization::tryReadString(inputFile, path, LEGACY_PATH_MAX);
+  if (version >= 2) ok = ok && serialization::tryReadPod(inputFile, legacyLastSleep);
+  if (version >= 3) ok = ok && serialization::tryReadPod(inputFile, loadCount);
+  if (version >= 4) ok = ok && serialization::tryReadPod(inputFile, fromReader);
   if (version >= 5) {
-    serialization::readPod(inputFile, pendingBookmarkSpine);
-    serialization::readPod(inputFile, pendingBookmarkProgress);
-    pendingBookmarkParagraphIndex = UINT16_MAX;
-    pendingClippingIndex = UINT16_MAX;
-  } else {
-    pendingBookmarkSpine = UINT16_MAX;
-    pendingBookmarkProgress = -1.0f;
-    pendingBookmarkParagraphIndex = UINT16_MAX;
-    pendingClippingIndex = UINT16_MAX;
+    ok = ok && serialization::tryReadPod(inputFile, bookmarkSpine) &&
+         serialization::tryReadPod(inputFile, bookmarkProgress);
+  }
+  inputFile.close();
+  if (!ok) {
+    LOG_ERR("CPS", "%s is truncated or unreadable; kept for the next boot", STATE_FILE_BIN);
+    return false;
   }
 
+  std::lock_guard<std::mutex> lock(_mutex);
+  openEpubPath = std::move(path);
+  if (legacyLastSleep != UINT8_MAX) pushRecentSleep(static_cast<uint16_t>(legacyLastSleep));
+  readerActivityLoadCount = loadCount;
+  lastSleepFromReader = fromReader != 0;
+  pendingBookmarkSpine = bookmarkSpine;
+  pendingBookmarkProgress = bookmarkProgress;
+  pendingBookmarkParagraphIndex = UINT16_MAX;
+  pendingClippingIndex = UINT16_MAX;
   return true;
 }
