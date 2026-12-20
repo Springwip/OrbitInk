@@ -8,3 +8,11 @@ alignment:jpeg.inl
 alignment:gif.inl
 # JPEGDEC: `cc >> (iBitNum - 5)` with iBitNum < 5 while building short Huffman tables.
 shift-exponent:jpeg.inl
+# wolfSSL 5.7.2 as the firmware builds it (TlsTrustDeviceTest, SecureClientDeviceTest): its
+# portable single-precision and Curve25519 field code shifts signed limbs left on purpose
+# (two's-complement arithmetic, as GCC compiles it on the ESP32-S3). The system wolfSSL of the
+# host tests is not instrumented.
+shift-base:sp_c32.c
+shift-exponent:sp_c32.c
+shift-base:fe_operations.c
+shift-exponent:fe_operations.c
