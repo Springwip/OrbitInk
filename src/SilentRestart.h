@@ -122,6 +122,41 @@ void wakeFromSleepSync();
 // was pressed meanwhile). The sleep screen is still on the panel and is left as is.
 void completeSleepAfterSleepSync();
 
+// The token a silent restart leaves in RTC memory for the next boot (SilentRestart.cpp).
+// Only the restart paths and setup() in main.cpp arm or read it.
+constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
+constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
+// SILENT_REBOOT_TARGET_READER payload: rebuild the reader's clean image base on entry.
+constexpr uint32_t SILENT_REBOOT_READER_CLEAN_IMAGE_BASE = 1U << 0;
+// Restart: a silent restart to the target. SleepSyncWake: Power was pressed during the
+// BookOrbit sleep sync, so the next boot is the power-button wake it stands for.
+enum class SilentRebootKind : uint8_t { Restart, SleepSyncWake };
+// What setup() learns from the token. target and payload are 0 unless the boot is a
+// silent restart to a valid target.
+struct SilentRebootToken {
+  bool isSilentReboot = false;
+  bool isSleepSyncWake = false;
+  bool hasRestartFrontlight = false;
+  bool restartFrontlightOn = false;
+  bool isValidTarget = false;
+  uint32_t target = 0;
+  uint32_t payload = 0;
+};
+void armSilentRebootToken(SilentRebootKind kind, uint32_t target, uint32_t payload, bool frontlightOn);
+void clearSilentRebootToken();
+// True while a silent-restart token is armed (not a sleep-sync wake).
+bool silentRebootTokenArmed();
+// Reads and clears the token, so a panic later in setup() cannot loop into a silent reboot.
+SilentRebootToken takeSilentRebootToken();
+#ifdef SIMULATOR
+void restoreSilentRebootTokenAfterSimulatorRestart();
+#endif
+// Silent restarts since the last cold boot (Diagnostics). startSilentRestartCount() runs
+// once at boot and returns the count so far; countSilentRestart() adds one restart.
+uint32_t startSilentRestartCount(bool coldBoot);
+void countSilentRestart();
+
+void clearSilentRestartReaderPageBuild();
 void armSilentRestartReaderPageBuild(const std::string& bookPath, uint16_t spineIndex, uint16_t targetPage,
                                      bool autoPageTurnActive);
 bool consumeSilentRestartReaderPageBuild(const std::string& bookPath, uint16_t& spineIndex, uint16_t& targetPage,

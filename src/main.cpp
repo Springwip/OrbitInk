@@ -184,19 +184,6 @@ static void logBootHeap(const char* stage) {
 // RTC memory.
 RTC_NOINIT_ATTR library::ScanSleepToken libraryScanSleepToken;
 
-// Definitions for SilentRestart.h. RTC_NOINIT survives ESP.restart() but not power loss.
-RTC_NOINIT_ATTR uint32_t silentRebootMagic;
-RTC_NOINIT_ATTR uint32_t silentRebootTarget;
-RTC_NOINIT_ATTR uint32_t silentRebootPayload;
-RTC_NOINIT_ATTR uint32_t silentReaderPageBuildMagic;
-RTC_NOINIT_ATTR uint32_t silentReaderPageBuildBookHash;
-RTC_NOINIT_ATTR uint32_t silentReaderPageBuildPackedTarget;
-RTC_NOINIT_ATTR uint32_t silentReaderPageBuildFlags;
-// Silent restarts since the last cold boot (Diagnostics), valid while the magic matches.
-static constexpr uint32_t SILENT_RESTART_COUNT_MAGIC = 0x53524331;  // "SRC1"
-RTC_NOINIT_ATTR uint32_t silentRestartCountMagic;
-RTC_NOINIT_ATTR uint32_t silentRestartCount;
-
 #ifndef SIMULATOR
 // Counts every allocation the heap refuses, whoever asked. Runs in the failing caller's
 // context: one atomic add, no log, no allocation.
@@ -212,24 +199,8 @@ static void startDiagnosticsCounters(const esp_reset_reason_t resetReason) {
 #ifndef SIMULATOR
   heap_caps_register_failed_alloc_callback(countFailedAllocation);
 #endif
-  if (resetReason == ESP_RST_POWERON || silentRestartCountMagic != SILENT_RESTART_COUNT_MAGIC) {
-    silentRestartCountMagic = SILENT_RESTART_COUNT_MAGIC;
-    silentRestartCount = 0;
-  }
-  metrics::add(metrics::Counter::SilentRestarts, silentRestartCount);
+  metrics::add(metrics::Counter::SilentRestarts, startSilentRestartCount(resetReason == ESP_RST_POWERON));
 }
-constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
-constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
-constexpr uint32_t SILENT_REBOOT_TARGET_READER = 1;
-// Common restart flags share the target word so destination payloads stay intact.
-constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_VALID = 1U << 31;
-constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_ON = 1U << 30;
-constexpr uint32_t SILENT_REBOOT_READER_CLEAN_IMAGE_BASE = 1U << 0;
-// Written in place of SILENT_REBOOT_MAGIC by wakeFromSleepSync(): the next boot is the
-// power-button wake the sleep sync gave way to, not a silent restart.
-constexpr uint32_t SLEEP_SYNC_WAKE_MAGIC = 0xC1EAB027;
-constexpr uint32_t SILENT_READER_PAGE_BUILD_MAGIC = 0xC1EAB017;
-constexpr uint32_t SILENT_READER_PAGE_BUILD_AUTO_TURN = 1U << 0;
 constexpr uint32_t NETWORK_RENDER_TASK_STACK_BYTES = 8192;
 // FreeType's anti-aliased rasterizer reserves a 16 KiB scratch pool on its
 // caller's stack. Scalable fonts are S3-only, so leave C3's constrained reader
@@ -260,7 +231,6 @@ static void powerDownForDeepSleep(bool monochromeSleepFrame);
 static bool shouldSyncBookOrbitBeforeSleep();
 static void restartIntoSleepSync(bool powerHeldAtSleep, bool isQuickResumeSleep);
 
-static void clearSilentRestartReaderPageBuild();
 static std::atomic<bool> storageTransitionAborted{false};
 
 static void queueStorageSaveAlert() {
@@ -300,9 +270,7 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   // quiescent; a successfully detached USB volume must never be reopened here.
   DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
-    silentRebootMagic = 0;
-    silentRebootTarget = 0;
-    silentRebootPayload = 0;
+    clearSilentRebootToken();
     clearSilentRestartReaderPageBuild();
     queueStorageSaveAlert();
     return false;
@@ -313,29 +281,12 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   // Carry the Library index's freshness across the restart, like deep sleep does.
   // A storage handoff (USB Drive) let a host rewrite the card: always rescan then.
   libraryScanSleepToken.save(!restoreUsbSerial && !library::libraryIndexNeedsRefresh());
-  silentRebootTarget = target | SILENT_REBOOT_FRONTLIGHT_VALID;
-  if (Frontlight.isOn()) silentRebootTarget |= SILENT_REBOOT_FRONTLIGHT_ON;
-  silentRebootPayload = payload;
-  silentRebootMagic = SILENT_REBOOT_MAGIC;
-#ifdef SIMULATOR
-  SimulatorLifecycle::setSilentRebootToken(silentRebootMagic, silentRebootTarget, silentRebootPayload);
-#endif
+  armSilentRebootToken(SilentRebootKind::Restart, target, payload, Frontlight.isOn());
   // Counted only once the restart can no longer be cancelled (Diagnostics > silent restarts).
-  if (silentRestartCountMagic == SILENT_RESTART_COUNT_MAGIC) ++silentRestartCount;
+  countSilentRestart();
   if (restoreUsbSerial) handoffUsbOtgToSerialJtag();
   ESP.restart();
   return true;
-}
-
-static uint32_t silentRestartBookHash(const std::string& bookPath) {
-  return uzlib_crc32(bookPath.data(), static_cast<unsigned int>(bookPath.size()), 0);
-}
-
-static void clearSilentRestartReaderPageBuild() {
-  silentReaderPageBuildMagic = 0;
-  silentReaderPageBuildBookHash = 0;
-  silentReaderPageBuildPackedTarget = 0;
-  silentReaderPageBuildFlags = 0;
 }
 
 static bool silentRestartToHome(const uint32_t payload, const char* const description,
@@ -353,32 +304,6 @@ bool silentRestartToLanding(const SilentLanding landing) {
 }
 
 bool restartToHomeAfterStorageHandoff() { return silentRestartToHome(0, "target=home after storage handoff", true); }
-
-void armSilentRestartReaderPageBuild(const std::string& bookPath, const uint16_t spineIndex, const uint16_t targetPage,
-                                     const bool autoPageTurnActive) {
-  silentReaderPageBuildBookHash = silentRestartBookHash(bookPath);
-  silentReaderPageBuildPackedTarget = (static_cast<uint32_t>(spineIndex) << 16) | targetPage;
-  silentReaderPageBuildFlags = autoPageTurnActive ? SILENT_READER_PAGE_BUILD_AUTO_TURN : 0;
-  silentReaderPageBuildMagic = SILENT_READER_PAGE_BUILD_MAGIC;
-}
-
-bool consumeSilentRestartReaderPageBuild(const std::string& bookPath, uint16_t& spineIndex, uint16_t& targetPage,
-                                         bool& autoPageTurnActive) {
-  const bool matches = silentReaderPageBuildMagic == SILENT_READER_PAGE_BUILD_MAGIC &&
-                       silentReaderPageBuildBookHash == silentRestartBookHash(bookPath);
-  const uint32_t packedTarget = silentReaderPageBuildPackedTarget;
-  const uint32_t flags = silentReaderPageBuildFlags;
-  clearSilentRestartReaderPageBuild();
-  if (!matches) {
-    autoPageTurnActive = false;
-    return false;
-  }
-
-  spineIndex = static_cast<uint16_t>(packedTarget >> 16);
-  targetPage = static_cast<uint16_t>(packedTarget & 0xFFFFU);
-  autoPageTurnActive = (flags & SILENT_READER_PAGE_BUILD_AUTO_TURN) != 0;
-  return true;
-}
 
 bool silentRestartToReader(const bool cleanImageBaseOnEntry) {
   LOG_DBG("MAIN", "Silent restart (target=reader cleanImageBase=%d)", cleanImageBaseOnEntry ? 1 : 0);
@@ -1261,25 +1186,20 @@ static bool shouldSyncBookOrbitBeforeSleep() {
 
 // The sleep sync's restarts, into it and out of it as a wake, happen inside a sleep and
 // behind its screen: restartWithSilentToken() refuses during a sleep and draws a popup.
-// The caller sets the token. requireFlush: give up, clearing the token, when the SD card
-// cannot be flushed first, as restartWithSilentToken() does.
-static bool restartForSleepSync(const bool requireFlush) {
+// requireFlush: give up, clearing the token, when the SD card cannot be flushed first, as
+// restartWithSilentToken() does.
+static bool restartForSleepSync(const SilentRebootKind kind, const uint32_t target, const uint32_t payload,
+                                const bool requireFlush) {
   // Keep the lines that explain this restart: the journal is otherwise lost with RAM.
   DiagnosticsLog::flush();
   if (!syncStorageBeforeTransition()) {
     LOG_ERR("SLP", "SD card not flushed before the BookOrbit sleep sync restart");
     if (requireFlush) {
-      silentRebootMagic = 0;
-      silentRebootTarget = 0;
-      silentRebootPayload = 0;
+      clearSilentRebootToken();
       return false;
     }
   }
-  silentRebootTarget |= SILENT_REBOOT_FRONTLIGHT_VALID;
-  if (Frontlight.isOn()) silentRebootTarget |= SILENT_REBOOT_FRONTLIGHT_ON;
-#ifdef SIMULATOR
-  SimulatorLifecycle::setSilentRebootToken(silentRebootMagic, silentRebootTarget, silentRebootPayload);
-#endif
+  armSilentRebootToken(kind, target, payload, Frontlight.isOn());
   ESP.restart();
   return true;
 }
@@ -1297,12 +1217,11 @@ static void restartIntoSleepSync(const bool powerHeldAtSleep, const bool isQuick
   // The light goes out with the sleep screen, not once the sync is over.
   Frontlight.setOn(false);
   clearSilentRestartReaderPageBuild();
-  silentRebootTarget = static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC);
-  silentRebootPayload = (powerHeldAtSleep ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_POWER_HELD : 0) |
-                        (isQuickResumeSleep ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_QUICK_RESUME : 0) |
-                        (library::libraryIndexNeedsRefresh() ? 0 : BOOKORBIT_SLEEP_SYNC_PAYLOAD_LIBRARY_CURRENT);
-  silentRebootMagic = SILENT_REBOOT_MAGIC;
-  restartForSleepSync(true);
+  const uint32_t payload = (powerHeldAtSleep ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_POWER_HELD : 0) |
+                           (isQuickResumeSleep ? BOOKORBIT_SLEEP_SYNC_PAYLOAD_QUICK_RESUME : 0) |
+                           (library::libraryIndexNeedsRefresh() ? 0 : BOOKORBIT_SLEEP_SYNC_PAYLOAD_LIBRARY_CURRENT);
+  restartForSleepSync(SilentRebootKind::Restart, static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC),
+                      payload, true);
 }
 
 static bool startBookOrbitSleepSync(const uint32_t payload) {
@@ -1333,11 +1252,8 @@ void wakeFromSleepSync() {
           "power-button wake",
           pressedAt != 0 ? millis() - pressedAt : 0UL);
   clearSilentRestartReaderPageBuild();
-  silentRebootTarget = 0;
-  silentRebootPayload = 0;
-  silentRebootMagic = SLEEP_SYNC_WAKE_MAGIC;
   // A wake the user asked for: restart even if the card would not flush.
-  restartForSleepSync(false);
+  restartForSleepSync(SilentRebootKind::SleepSyncWake, 0, 0, false);
 }
 
 // The sleep screen loses contrast while the sync runs behind it: draw it again over the
@@ -1434,19 +1350,18 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
 
 void setup() {
 #ifdef SIMULATOR
-  SimulatorLifecycle::restoreSilentRebootToken(silentRebootMagic, silentRebootTarget, silentRebootPayload);
+  restoreSilentRebootTokenAfterSimulatorRestart();
 #endif
   BoardConfig::holdPowerRails();
 
   const esp_reset_reason_t rawResetReason = esp_reset_reason();
   startDiagnosticsCounters(rawResetReason);
-  if (rawResetReason != ESP_RST_DEEPSLEEP &&
-      !(rawResetReason == ESP_RST_SW && silentRebootMagic == SILENT_REBOOT_MAGIC)) {
+  if (rawResetReason != ESP_RST_DEEPSLEEP && !(rawResetReason == ESP_RST_SW && silentRebootTokenArmed())) {
     ProgressBookIterator::resetLegacyLookups();
   }
   const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
   if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
-                                    (rawResetReason == ESP_RST_SW && silentRebootMagic == SILENT_REBOOT_MAGIC))) {
+                                    (rawResetReason == ESP_RST_SW && silentRebootTokenArmed()))) {
     library::restoreLibraryIndexAfterSleep();
   }
 
@@ -1485,16 +1400,15 @@ void setup() {
 
   // Read-and-clear so a panic later in setup() doesn't loop into silent reboot.
   // Validate the target too — RTC_NOINIT memory is uninitialized on cold boot.
-  const bool isSilentReboot = (silentRebootMagic == SILENT_REBOOT_MAGIC);
+  const SilentRebootToken token = takeSilentRebootToken();
+  const bool isSilentReboot = token.isSilentReboot;
   // Power was pressed during the BookOrbit sleep sync: this boot is the wake it stands for.
-  const bool isSleepSyncWake = (silentRebootMagic == SLEEP_SYNC_WAKE_MAGIC);
-  const bool hasRestartFrontlight = (silentRebootTarget & SILENT_REBOOT_FRONTLIGHT_VALID) != 0;
-  const bool restartFrontlightOn = (silentRebootTarget & SILENT_REBOOT_FRONTLIGHT_ON) != 0;
-  silentRebootTarget &= ~(SILENT_REBOOT_FRONTLIGHT_VALID | SILENT_REBOOT_FRONTLIGHT_ON);
-  const bool isValidSilentTarget =
-      silentRebootTarget <= SILENT_REBOOT_TARGET_READER || isNetworkBootTargetValue(silentRebootTarget);
-  const uint32_t snapshotTarget = (isSilentReboot && isValidSilentTarget) ? silentRebootTarget : 0;
-  const uint32_t snapshotPayload = (isSilentReboot && isValidSilentTarget) ? silentRebootPayload : 0;
+  const bool isSleepSyncWake = token.isSleepSyncWake;
+  const bool hasRestartFrontlight = token.hasRestartFrontlight;
+  const bool restartFrontlightOn = token.restartFrontlightOn;
+  const bool isValidSilentTarget = token.isValidTarget;
+  const uint32_t snapshotTarget = token.target;
+  const uint32_t snapshotPayload = token.payload;
   const bool cleanImageBaseOnEntry =
       snapshotTarget == SILENT_REBOOT_TARGET_READER && (snapshotPayload & SILENT_REBOOT_READER_CLEAN_IMAGE_BASE) != 0;
   const bool isNetworkResume = snapshotTarget >= static_cast<uint32_t>(NetworkBootTarget::OTA);
@@ -1503,9 +1417,6 @@ void setup() {
   // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
   // network stack to preserve internal RAM.
   const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3;
-  silentRebootMagic = 0;
-  silentRebootTarget = 0;
-  silentRebootPayload = 0;
   if (!isSilentReboot || snapshotTarget != SILENT_REBOOT_TARGET_READER) {
     clearSilentRestartReaderPageBuild();
   }

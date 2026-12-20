@@ -24,7 +24,6 @@ def main():
     source = (ROOT / "src/main.cpp").read_text()
     production = "\n".join(function(source, signature) for signature in (
         "static bool restartWithSilentToken(",
-        "static void clearSilentRestartReaderPageBuild() {",
         "static bool silentRestartToHome(",
         "bool silentRestart()",
         "bool restartToHomeAfterStorageHandoff()",
@@ -35,17 +34,10 @@ def main():
 #include <optional>
 #include <vector>
 
+#include "SilentRestart.h"
+
 enum Event { Popup, Delay, HeldEvents, Flush, Sync, Handoff, Restart };
 std::vector<Event> events;
-uint32_t silentRebootMagic = 0, silentRebootTarget = 0, silentRebootPayload = 0;
-uint32_t silentReaderPageBuildMagic = 1, silentReaderPageBuildBookHash = 1;
-uint32_t silentReaderPageBuildPackedTarget = 1, silentReaderPageBuildFlags = 1;
-constexpr uint32_t SILENT_REBOOT_MAGIC = 0xC1EAB007;
-constexpr uint32_t SILENT_RESTART_COUNT_MAGIC = 0x53524331;
-uint32_t silentRestartCountMagic = SILENT_RESTART_COUNT_MAGIC, silentRestartCount = 0;
-constexpr uint32_t SILENT_REBOOT_TARGET_HOME = 0;
-constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_VALID = 1U << 31;
-constexpr uint32_t SILENT_REBOOT_FRONTLIGHT_ON = 1U << 30;
 bool deepSleepInProgress = false;
 struct Light { bool on = false; bool isOn() const { return on; } } Frontlight;
 struct Gui { template <typename R> void drawPopup(R&, int) { events.push_back(Popup); } } GUI;
@@ -54,8 +46,6 @@ int tr(int value) { return value; }
 template <typename... Args> void logStub(Args...) {}
 #define LOG_DBG(...) logStub(__VA_ARGS__)
 #define LOG_INF(...) logStub(__VA_ARGS__)
-static void clearSilentRestartReaderPageBuild();
-enum class NetworkBootTarget : uint32_t { KOREADER_SYNC = 2 };
 const char* silentRestartRouteName(uint32_t) { return "home"; }
 struct RenderLock { static bool heldByCurrentTask() { return false; } };
 namespace DiagnosticsLog { void flush() { events.push_back(Flush); } }
@@ -77,7 +67,9 @@ struct Esp { void restart() { events.push_back(Restart); } } ESP;
 '''
     checks = r'''
 int main() {
+  (void)startSilentRestartCount(true);
   for (bool lightOn : {false, true}) {
+    armSilentRestartReaderPageBuild("/books/A.epub", 1, 2, false);
     Frontlight.on = lightOn;
     assert(silentRestart());
     assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync, Restart}));
@@ -86,21 +78,24 @@ int main() {
     assert(restartToHomeAfterStorageHandoff());
     assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync, Handoff, Restart}));
     assert(!scanTokenFresh);  // The host may have rewritten the card: rescan.
-    assert(silentRebootMagic == SILENT_REBOOT_MAGIC);
-    assert(silentRebootTarget == (SILENT_REBOOT_FRONTLIGHT_VALID |
-                                 (lightOn ? SILENT_REBOOT_FRONTLIGHT_ON : 0)));
-    assert(silentRebootPayload == 0 && silentReaderPageBuildMagic == 0);
+    const SilentRebootToken token = takeSilentRebootToken();
+    assert(token.isSilentReboot && token.target == SILENT_REBOOT_TARGET_HOME);
+    assert(token.hasRestartFrontlight && token.restartFrontlightOn == lightOn);
+    assert(token.payload == 0);
+    uint16_t spine = 0, page = 0;
+    bool autoTurn = false;
+    assert(!consumeSilentRestartReaderPageBuild("/books/A.epub", spine, page, autoTurn));
     events.clear();
   }
   // A failed storage flush must cancel the restart and its token.
   storageSyncOk = false;
   assert(!restartToHomeAfterStorageHandoff());
   assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync}));
-  assert(saveAlertQueued && silentRebootMagic == 0 && silentRebootTarget == 0);
+  assert(saveAlertQueued && !silentRebootTokenArmed() && !takeSilentRebootToken().hasRestartFrontlight);
   events.clear();
   storageSyncOk = true;
   // Two restarts per loop turn reached ESP.restart(); the cancelled one is not counted.
-  assert(silentRestartCount == 4);
+  assert(startSilentRestartCount(false) == 4);
   // Reading events still held in RAM are written before the storage sync; if the card
   // refuses them they are dropped (counted as lost) rather than kept past the reset.
   assert(heldEventsDropped == 0);
@@ -120,8 +115,13 @@ int main() {
         cpp = work / "restart.cpp"
         cpp.write_text(harness + production + checks)
         program = work / "restart"
+        checksums = work / "uzlib_checksums.o"
+        subprocess.run(["cc", "-c", str(ROOT / "lib/uzlib/src/uzlib_checksums.c"), "-o", str(checksums)],
+                       check=True)
         subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
-                        str(cpp), "-o", str(program)], check=True)
+                        "-I", str(ROOT / "src"), "-I", str(ROOT / "lib/uzlib/src"),
+                        str(cpp), str(ROOT / "src/SilentRestart.cpp"), str(checksums),
+                        "-o", str(program)], check=True)
         subprocess.run([str(program)], check=True)
     print("USB restart order, held reading events, ordinary restart, light-state retention, storage-flush failure and sleep guard passed")
 
