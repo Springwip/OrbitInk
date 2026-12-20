@@ -72,7 +72,8 @@ jobs:
                 git cat-file -e "$sha^{commit}" 2>/dev/null || continue
                 commit="$(git rev-parse "$sha^{commit}")"
                 git merge-base --is-ancestor "$commit" "$HEAD_SHA" || continue
-                if git diff --name-only "$commit" "$HEAD_SHA" | grep -qv '\.md$'; then
+                # Count the removed source as a code change even when the destination is Markdown.
+                if ! git diff --quiet --no-renames --ignore-submodules=none "$commit" "$HEAD_SHA" -- ':(exclude)*.md'; then
                   continue
                 fi
                 candidate="${ref#refs/tags/}"
@@ -113,7 +114,7 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: $/.github/actions/setup-platformio
+      - uses: ./.github/actions/setup-platformio
         with:
           cache-scope: ${{ matrix.environment }}
 

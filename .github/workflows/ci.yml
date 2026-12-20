@@ -50,7 +50,7 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: $/.github/actions/setup-platformio
+      - uses: ./.github/actions/setup-platformio
         with:
           cache-scope: cppcheck
 
@@ -94,7 +94,7 @@ jobs:
         with:
           submodules: recursive
 
-      - uses: $/.github/actions/setup-platformio
+      - uses: ./.github/actions/setup-platformio
         with:
           cache-scope: ${{ matrix.environment }}
           # The Metalio's ESP32-S31 platform needs pioarduino 6.2 or newer.
@@ -418,13 +418,13 @@ jobs:
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --screen-calibration
 
       - name: Run the detailed trace smoke test
-        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         # Diagnostics detailed trace: input, screen and frame lines, no private text, file
         # rotation, automatic switch-off, nothing written once off.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --detailed-trace
 
       - name: Run the time zone smoke test
-        if: ${{ !cancelled() && (success() || steps.scenarios.outcome == 'failure') }}
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' }}
         # A beta.2 UTC+1 offset becomes Central Europe; summer time changes on the right night.
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --time-zone
 

@@ -273,6 +273,15 @@ class ReleaseWorkflowTest(unittest.TestCase):
                     self.assertEqual(result.returncode == 0, ok, result.stdout + result.stderr)
                     self.assertIn(message, result.stdout)
 
+            # A rename to Markdown also removes a source file from the candidate.
+            run('mv', 'src.cpp', 'archived.md')
+            run('commit', '-qm', 'move a source file to Markdown')
+            env = dict(os.environ, VERSION_INPUT='2.2.0', GITHUB_REF_NAME='develop')
+            result = subprocess.run(['bash', '-e', '-c', script], cwd=work, env=env,
+                                    capture_output=True, text=True)
+            self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertIn('needs a published release candidate', result.stdout)
+
     def test_zero_versions_are_prereleases_never_latest(self):
         # A 0.Y.Z beta must never become the latest (stable) release: stable OTA reads
         # /releases/latest.
