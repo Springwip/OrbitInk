@@ -138,6 +138,12 @@ jobs:
             grep -E "RAM:\s|Flash:\s" pio-${{ matrix.environment }}.log | while read -r line; do echo "- ${line}"; done
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Report the firmware memory regions and stack frames
+        # Informative: IRAM, DRAM, flash and PSRAM regions and the largest stack frames, read
+        # from the ELF. A frame is one function's cost; task margins are read on the device.
+        continue-on-error: true
+        run: python3 scripts/firmware_resource_report.py ".pio/build/${{ matrix.environment }}/firmware.elf" --summary "$GITHUB_STEP_SUMMARY"
+
       - name: Collect the Metalio test firmware
         # The only Metalio firmware build of a push (metalio.yml keeps the gallery).
         if: matrix.environment == 'metalio_eink4plus'
@@ -553,6 +559,14 @@ jobs:
       - name: Check that SD folders come from lib/StoragePaths
         # /.orbitink/ migration, lot A: no code spells a data folder itself.
         run: python3 scripts/check_storage_paths.py
+
+      - name: Check that libraries include no more application code
+        # The 4 known includes from lib/ into src/ merge 30 modules into one dependency cycle;
+        # they are being removed (D1a, D1b). No new one may appear: lower the limit as they go.
+        run: |
+          python3 test/scripts/test_include_graph_report.py
+          python3 test/scripts/test_firmware_resource_report.py
+          python3 scripts/include_graph_report.py --max-lib-to-src 4 --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Test the translation checker and generators
         run: |

@@ -31,6 +31,16 @@ python3 scripts/complexity_report.py --base origin/develop
 
 It lists new or worse functions above CCN 15, 100 lines, nesting 4 or 6 parameters, functions moved to another file without change (historic complexity, not new), and files above 1,500 lines that grow.
 
+Two more structure checks need no extra package:
+
+```sh
+python3 scripts/include_graph_report.py                      # lib/ -> src/ includes, module and file cycles
+python3 scripts/firmware_resource_report.py .pio/build/eego_a4/firmware.elf --json after.json \
+    --compare before.json --sizeof EpubReaderActivity         # regions, stack frames, sizeof (via the Xtensa GDB)
+```
+
+CI fails when a library gains an include into `src/`. A stack frame is the cost of one function: the margin a task really keeps is only known from its high-water mark on the device.
+
 ## Flash and monitor
 
 Flash firmware:
