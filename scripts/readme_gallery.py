@@ -151,7 +151,7 @@ class HomeHead(ctypes.LittleEndianStructure):
 LOCAL_FINISHED = 19  # completedBooks in this device's own stats
 HOME_MAGIC = 0x484F4242
 DAY_ZERO = dt.date(2000, 1, 1)  # readingStatsDayIndex() counts days from here
-HOME_VERSION = 4
+HOME_VERSION = 5
 HIGHLIGHT = ("Every lighthouse is a promise kept to strangers: someone is watching, "
              "someone will keep watch tomorrow.")
 
@@ -273,19 +273,24 @@ class Shot:
 
 READING_TYPE = {"fontSize": 11}  # points: a page closer to a printed book than the 14-point default
 
-# The Home's Back key opens its menu of tiles: Library, Browse Files, BookOrbit, Stats, File
-# Transfer, then Settings across the last row.
-MENU = ["3000:BACK:120"]
+# The navigation bar at the foot of every main screen: Home, Books, BookOrbit, Settings.
+NAV_Y = 728
+BOOKS = f"3000:TAP:213,{NAV_Y}"
+BOOKORBIT = f"3000:TAP:339,{NAV_Y}"
+SETTINGS = f"3000:TAP:465,{NAV_Y}"
 
 
 def shots() -> list[Shot]:
     return [
         Shot("home", [], 6000),
         Shot("stats", ["5000:RIGHT"], 8000),
+        Shot("book", ["4000:TAP:496,315"], 8000),
+        Shot("library", [BOOKS], 8000),
+        Shot("catalog", [BOOKORBIT], 20000),
+        Shot("settings", [SETTINGS], 7000),
         Shot("reader", ["9000:TAP:500,400", "11000:TAP:40,400"], 14000, reading=True, settings=READING_TYPE),
+        Shot("reader_menu", ["9000:CONFIRM"], 12000, reading=True, settings=READING_TYPE),
         Shot("dictionary", ["9000:TAP:352,226,1500"], 13000, reading=True, settings=READING_TYPE),
-        Shot("catalog", [*MENU, "5000:TAP:126,250"], 11000),
-        Shot("settings", [*MENU, "5000:TAP:276,497"], 9000),
     ]
 
 

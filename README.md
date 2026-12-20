@@ -19,11 +19,22 @@ Beta.4 was the last beta with new features. Beta.5 is about measurement, targete
 
 ## Screenshots
 
-<img src="docs/interface-concept/evidence/r3/gallery-a4-en.png" alt="OrbitInk interface on the EEGO Reader A4 simulator" width="100%">
+<table>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/screenshots/home.png" alt="Home"><br>Home</td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/library.png" alt="Library"><br>Library</td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/book.png" alt="Book details"><br>Book details</td>
+  </tr>
+  <tr>
+    <td align="center" width="33%"><img src="docs/images/screenshots/reader.png" alt="Reader"><br>Reader</td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/reader_menu.png" alt="Reading menu"><br>Reading menu</td>
+    <td align="center" width="33%"><img src="docs/images/screenshots/catalog.png" alt="BookOrbit"><br>BookOrbit</td>
+  </tr>
+</table>
 
-*R3 interface baseline, captured in the simulator before the beta.4 redesign. Not a physical-device test.*
+*`2.1.0-beta.4` interface, captured in the EEGO Reader A4 simulator with invented books. Not a physical-device test.*
 
-[French interface](docs/interface-concept/evidence/r3/gallery-a4-fr.png) · [Metalio](docs/interface-concept/evidence/r3/gallery-metalio-en.png) · [Web portal](docs/interface-concept/evidence/r3/14-portal-i18n-desktop.png)
+[Statistics](docs/images/screenshots/stats.png) · [Settings](docs/images/screenshots/settings.png) · [Dictionary](docs/images/screenshots/dictionary.png) · [Web portal](docs/images/screenshots/portal.png)
 
 ## Testing and releases
 

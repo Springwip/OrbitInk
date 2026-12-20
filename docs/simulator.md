@@ -55,7 +55,7 @@ The mouse drives the touchscreen.
 
 ## README Gallery
 
-The screenshots in the README's Interface section (`docs/images/screenshots/`) come from this
+The screenshots in the README's Screenshots section (`docs/images/screenshots/`) come from this
 profile. To regenerate them after a UI change:
 
 ```sh

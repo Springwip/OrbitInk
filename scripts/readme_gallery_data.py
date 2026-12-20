@@ -29,6 +29,7 @@ class Book:
     dark: bool = False
     series: str = ""
     chapters: list[tuple[str, str]] = field(default_factory=list)
+    summary: str = ""  # the OPF description, shown as the synopsis in Book details
 
 
 # The book open on the reader. Its first chapter is what the reader capture shows.
@@ -46,7 +47,10 @@ The inventory arrived in a brown envelope with the harbour office seal: a list o
 
 BOOKS = [
     Book("lighthouse-keepers-almanac", "The Lighthouse Keeper's Almanac", "Mara Ellison", "rings", True,
-         "The Keeper's Log", ALMANAC_CHAPTERS),
+         "The Keeper's Log", ALMANAC_CHAPTERS,
+         "For sixty-one years the lamp at Carrow Point has never missed a night. Ines Albarran means "
+         "to keep it that way, one logbook entry at a time, while the harbour below her changes "
+         "with every tide."),
     Book("salt-and-starlight", "Salt and Starlight", "Theo Marchetti", "waves"),
     Book("a-garden-in-winter", "A Garden in Winter", "Ilse Brandt", "sun", True),
     Book("the-cartographers-daughter", "The Cartographer's Daughter", "Noor Haddad", "stripes"),
@@ -203,11 +207,12 @@ def write_epub(book: Book, index: int, dest: Path) -> None:
         series = (f'<meta property="belongs-to-collection" id="series">{escape(book.series)}</meta>'
                   '<meta refines="#series" property="collection-type">series</meta>'
                   f'<meta name="calibre:series" content="{escape(book.series)}"/>')
+    description = f"<dc:description>{escape(book.summary)}</dc:description>" if book.summary else ""
     opf = f"""<?xml version="1.0" encoding="utf-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="uid">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="uid">{uid}</dc:identifier><dc:title>{escape(book.title)}</dc:title>
-<dc:creator>{escape(book.author)}</dc:creator><dc:language>en</dc:language>
+<dc:creator>{escape(book.author)}</dc:creator><dc:language>en</dc:language>{description}
 <meta property="dcterms:modified">2026-01-01T00:00:00Z</meta><meta name="cover" content="cover"/>{series}
 </metadata>
 <manifest>{''.join(manifest)}</manifest>
