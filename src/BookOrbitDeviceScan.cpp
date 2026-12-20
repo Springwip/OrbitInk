@@ -1,6 +1,7 @@
 #include "BookOrbitDeviceScan.h"
 
 #include <Arduino.h>
+#include <AtomicFile.h>
 #include <BookOrbitCredentialStore.h>
 #include <BookOrbitSyncClient.h>
 #include <Epub.h>
@@ -34,6 +35,8 @@ constexpr char WORK_PATH[] = ORBITINK_DATA_DIR "/bookorbit_scan.bin";
 // files the server did not recognise.
 constexpr char STATE_PATH[] = ORBITINK_DATA_DIR "/bookorbit_recognition.bin";
 constexpr char STATE_TMP_PATH[] = ORBITINK_DATA_DIR "/bookorbit_recognition.tmp";
+// The previous state while a new one is published (atomic_file): restored if a pass stops there.
+constexpr char STATE_BAK_PATH[] = ORBITINK_DATA_DIR "/bookorbit_recognition.bin.bak";
 constexpr char WORK_MAGIC[4] = {'B', 'O', 'S', '2'};
 constexpr char STATE_MAGIC[4] = {'B', 'O', 'R', '1'};
 constexpr char READ_FOLDER[] = "/Read";
@@ -46,6 +49,11 @@ constexpr size_t BATCH = 12;
 // time, one pass over it each (see BookOrbitDownloadIndex).
 constexpr size_t CANDIDATES = 32;
 constexpr uint16_t FIRST_SEEN_SATURATED = 0xFFFE;  // the Library's arrival counter stops there
+// A book that could not be read (index record, path, hash, title) holds the watermark at its
+// arrival so the next pass tries it again; after this many passes held at the same arrival it
+// is taken as unreadable for good and the watermark moves on (logged), so one damaged file
+// cannot make every pass read the card again.
+constexpr uint16_t MAX_HELD_PASSES = 3;
 
 // Books hashed per pass, which bounds the time a sync spends on a card full of new books;
 // the next pass carries on. Files remembered as unrecognised, at 8 bytes of RAM each while
@@ -56,15 +64,15 @@ size_t maxRemembered() { return psramHeapAvailable() ? 8192 : 1024; }
 #pragma pack(push, 1)
 struct WorkHeader {
   char magic[4];
-  uint16_t watermark;  // the state's watermark once every record has been handled
-  uint16_t reserved;
+  uint16_t watermark;      // the state's watermark once every record has been handled
+  uint16_t heldByFailure;  // 1: the watermark stays on a book that could not be read (was reserved, 0)
   uint32_t count;
 };
 struct StateHeader {
   char magic[4];
   uint32_t serverCrc;
-  uint16_t watermark;  // Library arrival number below which every book has been handled
-  uint16_t reserved;
+  uint16_t watermark;             // Library arrival number below which every book has been handled
+  uint16_t heldPasses;            // passes the watermark stayed here for an unreadable book (was reserved, 0)
   char libraryVersion[HASH_LEN];  // the server's token when the remembered files were last asked about
   uint32_t count;
 };
@@ -85,34 +93,74 @@ uint32_t serverCrc() {
   return uzlib_crc32(url.data(), static_cast<unsigned int>(url.size()), 0);
 }
 
-// Opens the state and leaves it positioned on its first record. A missing file, or one
-// written for another server, reads as a fresh state.
-bool openState(FsFile& file, StateHeader& header) {
+// How a read of the state or the work file went. A file that is shorter than its records say,
+// or holds an impossible record, is Damaged: what was read before stays usable. A read that
+// fails while the bytes are there is an I/O error: the card may answer on the next pass, so
+// nothing read from that file may replace it now.
+enum class ReadResult : uint8_t { Ok, Damaged, IoError };
+
+ReadResult readExact(FsFile& file, void* data, const size_t size) {
+  if (size == 0) return ReadResult::Ok;
+  const size_t at = file.position();
+  const size_t total = file.fileSize();
+  if (file.read(data, size) == static_cast<int>(size)) return ReadResult::Ok;
+  return at + size > total ? ReadResult::Damaged : ReadResult::IoError;
+}
+
+const atomic_file::Operations STATE_FILE_OPS{
+    nullptr,
+    [](void*, const char* path) { return Storage.exists(path); },
+    [](void*, const char* path) { return Storage.remove(path); },
+    [](void*, const char* from, const char* to) { return Storage.rename(from, to); },
+};
+
+// Finishes or undoes a publication a pass did not complete (power cut, reset): the backup of
+// the previous state is restored, and a temporary state never published is dropped.
+bool recoverState() {
+  if (!atomic_file::recover(STATE_FILE_OPS, STATE_PATH, STATE_BAK_PATH)) {
+    LOG_ERR("BookOrbit", "Device scan cannot restore %s", STATE_BAK_PATH);
+    return false;
+  }
+  if (Storage.exists(STATE_TMP_PATH) && !Storage.remove(STATE_TMP_PATH)) {
+    LOG_ERR("BookOrbit", "Device scan cannot remove %s", STATE_TMP_PATH);
+  }
+  return true;
+}
+
+// Opens the state and leaves it positioned on its first record. A missing or damaged file, or
+// one written for another server, reads as a fresh state (Ok with a zero header and no file).
+// IoError: the state is there but could not be read; the caller must not replace it.
+ReadResult openState(FsFile& file, StateHeader& header) {
   header = StateHeader{};
-  if (!Storage.openFileForRead("BookOrbit", STATE_PATH, file)) return false;
-  if (file.read(&header, sizeof(header)) == static_cast<int>(sizeof(header)) &&
-      memcmp(header.magic, STATE_MAGIC, sizeof(STATE_MAGIC)) == 0 && header.serverCrc == serverCrc()) {
-    return true;
+  if (!Storage.exists(STATE_PATH)) return ReadResult::Ok;
+  if (!Storage.openFileForRead("BookOrbit", STATE_PATH, file)) {
+    LOG_ERR("BookOrbit", "Device scan cannot open %s", STATE_PATH);
+    return ReadResult::IoError;
+  }
+  const ReadResult read = readExact(file, &header, sizeof(header));
+  if (read == ReadResult::Ok && memcmp(header.magic, STATE_MAGIC, sizeof(STATE_MAGIC)) == 0 &&
+      header.serverCrc == serverCrc()) {
+    return ReadResult::Ok;
   }
   file.close();
   header = StateHeader{};
-  return false;
+  if (read == ReadResult::IoError) LOG_ERR("BookOrbit", "Device scan cannot read %s", STATE_PATH);
+  return read == ReadResult::IoError ? ReadResult::IoError : ReadResult::Ok;
 }
 
-bool readRecord(FsFile& file, Record& record, std::string& path, std::string* title, std::string* author) {
-  if (file.read(&record, sizeof(record)) != static_cast<int>(sizeof(record)) || record.pathLen == 0 ||
-      record.pathLen > PATH_MAX_LEN) {
-    return false;
-  }
+ReadResult readRecord(FsFile& file, Record& record, std::string& path, std::string* title, std::string* author) {
+  ReadResult read = readExact(file, &record, sizeof(record));
+  if (read != ReadResult::Ok) return read;
+  if (record.pathLen == 0 || record.pathLen > PATH_MAX_LEN) return ReadResult::Damaged;
   path.resize(record.pathLen);
-  if (file.read(&path[0], record.pathLen) != static_cast<int>(record.pathLen)) return false;
+  if ((read = readExact(file, &path[0], record.pathLen)) != ReadResult::Ok) return read;
   std::string ignored;
   std::string& t = title != nullptr ? *title : ignored;
   std::string& a = author != nullptr ? *author : ignored;
   t.resize(record.titleLen);
   a.resize(record.authorLen);
-  return (record.titleLen == 0 || file.read(&t[0], record.titleLen) == static_cast<int>(record.titleLen)) &&
-         (record.authorLen == 0 || file.read(&a[0], record.authorLen) == static_cast<int>(record.authorLen));
+  if ((read = readExact(file, record.titleLen == 0 ? nullptr : &t[0], record.titleLen)) != ReadResult::Ok) return read;
+  return readExact(file, record.authorLen == 0 ? nullptr : &a[0], record.authorLen);
 }
 
 // Up to 255 bytes, cut on a UTF-8 character boundary.
@@ -135,12 +183,18 @@ bool writeRecord(FsFile& file, Record record, const std::string& path, const std
          file.write(author.data(), record.authorLen) == record.authorLen;
 }
 
-uint32_t fileSizeOf(const std::string& path) {
+enum class FileCheck : uint8_t { Same, ChangedOrGone, Unknown };
+
+// Whether a remembered file is still the one asked about. A file that is there but cannot be
+// opened now is Unknown, not gone: it stays remembered.
+FileCheck checkRememberedFile(const std::string& path, const uint32_t size) {
   FsFile f;
-  if (!Storage.openFileForRead("BookOrbit", path, f)) return 0;
-  const uint32_t size = static_cast<uint32_t>(f.fileSize());
+  if (!Storage.openFileForRead("BookOrbit", path, f)) {
+    return Storage.exists(path.c_str()) ? FileCheck::Unknown : FileCheck::ChangedOrGone;
+  }
+  const uint32_t actual = static_cast<uint32_t>(f.fileSize());
   f.close();
-  return size;
+  return actual == size ? FileCheck::Same : FileCheck::ChangedOrGone;
 }
 
 bool (*buildCancelledBy)() = nullptr;
@@ -195,13 +249,15 @@ bool openLibraryIndex(library::LibraryIndexFile& index, bool (*cancelled)(),
 void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress) {
   Storage.remove(WORK_PATH);
   if (!BOOKORBIT_STORE.hasCredentials()) return;
+  if (!recoverState()) return;
   const unsigned long startMs = millis();
   library::LibraryIndexFile index;
   if (!openLibraryIndex(index, cancelled, progress)) return;
 
   FsFile stateFile;
   StateHeader state;
-  const bool haveState = openState(stateFile, state);
+  if (openState(stateFile, state) == ReadResult::IoError) return;  // the next pass tries again
+  const bool haveState = static_cast<bool>(stateFile);
   const uint16_t next = index.header().nextFirstSeen;
   if (state.watermark == next && next < FIRST_SEEN_SATURATED) {
     if (haveState) stateFile.close();
@@ -216,10 +272,14 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
   if (haveState) {
     Record record;
     std::string path;
-    while (known && knownCount < knownCap && readRecord(stateFile, record, path, nullptr, nullptr)) {
+    ReadResult read = ReadResult::Ok;
+    while (known && knownCount < knownCap &&
+           (read = readRecord(stateFile, record, path, nullptr, nullptr)) == ReadResult::Ok) {
       known[knownCount++] = Known{record.pathHash, record.size};
     }
     stateFile.close();
+    // Without the whole list, files already asked about would be hashed and asked again.
+    if (read == ReadResult::IoError) return;
   }
 
   FsFile work;
@@ -257,6 +317,21 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
   if (!ok) LOG_ERR("BookOrbit", "Device scan out of memory");
 
   uint16_t watermark = next;  // lowered to the first arrival left for the next pass
+  // A book that could not be read is left for the next pass, unless the watermark already
+  // stayed on it for MAX_HELD_PASSES passes: then it is skipped for good.
+  const bool giveUpHeld = state.heldPasses >= MAX_HELD_PASSES;
+  bool held = false;
+  const auto holdFor = [&](const uint16_t firstSeen, const char* what) {
+    if (giveUpHeld && firstSeen <= state.watermark) {
+      LOG_ERR("BookOrbit", "Device scan gives up on arrival %u (%s) after %u passes", static_cast<unsigned>(firstSeen),
+              what, static_cast<unsigned>(state.heldPasses));
+      return;
+    }
+    LOG_ERR("BookOrbit", "Device scan could not read arrival %u (%s); kept for the next pass",
+            static_cast<unsigned>(firstSeen), what);
+    if (firstSeen < watermark) watermark = firstSeen;
+    held = true;
+  };
   std::string title;
   std::string author;
   library::ClixRecord entry;
@@ -270,11 +345,18 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
         break;
       }
       std::string& path = batch->paths[batch->count];
-      if (!index.readRecord(i, entry) || entry.firstSeen < state.watermark) continue;
-      if (!index.readPath(entry, path, checkpoints.get(), stride) || path.size() > PATH_MAX_LEN ||
-          !FsHelpers::hasEpubExtension(path)) {
+      if (!index.readRecord(i, entry)) {
+        // Its arrival is unknown: everything since the last pass is gone through again (the
+        // books already filed or remembered are skipped without being hashed).
+        holdFor(state.watermark, "index record");
         continue;
       }
+      if (entry.firstSeen < state.watermark) continue;
+      if (!index.readPath(entry, path, checkpoints.get(), stride)) {
+        holdFor(entry.firstSeen, "path");
+        continue;
+      }
+      if (path.size() > PATH_MAX_LEN || !FsHelpers::hasEpubExtension(path)) continue;
       const uint32_t pathHash = BookOrbitDownloadIndex::pathHash(path);
       bool asked = false;
       for (size_t k = 0; k < knownCount && !asked; k++) {
@@ -307,7 +389,7 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
       const std::string hash = KOReaderDocumentId::calculate(path);
       if (hash.size() != HASH_LEN || !index.readRecord(candidate.ordinal, entry) ||
           !index.readDisplayText(entry, title, author)) {
-        LOG_ERR("BookOrbit", "Device scan could not read %s", path.c_str());
+        holdFor(candidate.firstSeen, path.c_str());
         continue;
       }
       Record record{};
@@ -320,6 +402,7 @@ void BookOrbitDeviceScan::prepare(bool (*cancelled)(), const Progress* progress)
     }
   }
   header.watermark = watermark;
+  header.heldByFailure = held ? 1 : 0;
   ok = ok && work.seek(0) && work.write(&header, sizeof(header)) == sizeof(header);
   work.close();
   if (!ok) {
@@ -363,6 +446,9 @@ struct Run {
   uint32_t remembered = 0;
   char version[BookOrbitSyncClient::LIBRARY_VERSION_SIZE] = {};
   bool failed = false;  // cancelled, the server could not be asked, or a file could not be written
+  // The new state must not be published: a record of it was not written, or the old state
+  // could not be read to the end (its remaining records would be lost).
+  bool incomplete = false;
   size_t asked = 0;
   size_t matched = 0;
   size_t moved = 0;
@@ -380,7 +466,9 @@ struct Run {
 void remember(Run& run, const Item& item) {
   if (run.remembered >= maxRemembered()) return;
   if (!writeRecord(run.state, item.record, item.path, std::string(), std::string())) {
+    LOG_ERR("BookOrbit", "Device scan cannot write %s", STATE_TMP_PATH);
     run.failed = true;
+    run.incomplete = true;
     return;
   }
   run.remembered++;
@@ -571,12 +659,15 @@ bool readBatch(Run& run, FsFile& file, uint32_t& left, const bool fresh, const b
   run.count = 0;
   while (run.count < BATCH && left > 0) {
     Item& item = run.items[run.count];
-    if (!readRecord(file, item.record, item.path, &item.title, &item.author)) {
-      LOG_ERR("BookOrbit", "Device scan record unreadable");
+    const ReadResult read = readRecord(file, item.record, item.path, &item.title, &item.author);
+    if (read != ReadResult::Ok) {
+      LOG_ERR("BookOrbit", "Device scan record unreadable (%s)", read == ReadResult::IoError ? "I/O" : "damaged");
+      // A damaged file ends here, as before; an I/O error keeps the old state as it is.
+      if (read == ReadResult::IoError) run.incomplete = true;
       return false;
     }
     left--;
-    if (!fresh && asking && fileSizeOf(item.path) != item.record.size) continue;
+    if (!fresh && asking && checkRememberedFile(item.path, item.record.size) == FileCheck::ChangedOrGone) continue;
     memcpy(item.hash, item.record.hash, HASH_LEN);
     item.hash[HASH_LEN] = '\0';
     item.bookId = 0;
@@ -607,6 +698,7 @@ bool checkFile(Run& run, FsFile& file, uint32_t left, const bool fresh, bool ask
 bool rememberedMayResolve(Run& run, FsFile& file, const StateHeader& state) {
   uint32_t left = state.count;
   if (!readBatch(run, file, left, false, true) || run.count == 0 || !ask(run)) return false;
+  run.incomplete = false;  // a probe only: nothing of it is written
   for (size_t i = 0; i < run.count; i++) {
     if (run.items[i].bookId != 0) return true;
   }
@@ -617,10 +709,12 @@ bool rememberedMayResolve(Run& run, FsFile& file, const StateHeader& state) {
 
 BookOrbitDeviceScan::Summary BookOrbitDeviceScan::run(bool (*cancelled)(), const Progress* progress) {
   const unsigned long startMs = millis();
+  if (!recoverState()) return {};
   StateHeader state;
   {
     FsFile header;  // only the header for now: each phase below opens the file it reads
-    if (openState(header, state)) header.close();
+    if (openState(header, state) == ReadResult::IoError) return {};  // kept for the next pass
+    if (header) header.close();
   }
   FsFile work;
   WorkHeader workHeader{};
@@ -642,7 +736,8 @@ BookOrbitDeviceScan::Summary BookOrbitDeviceScan::run(bool (*cancelled)(), const
   if (!haveWork) {
     // The usual case once the card is known: nothing new, so nothing is written.
     FsFile remembered;
-    const bool worthIt = openState(remembered, state) && rememberedMayResolve(*run, remembered, state);
+    const bool worthIt =
+        openState(remembered, state) == ReadResult::Ok && remembered && rememberedMayResolve(*run, remembered, state);
     if (remembered) remembered.close();
     if (!worthIt) return {};
   }
@@ -672,7 +767,10 @@ BookOrbitDeviceScan::Summary BookOrbitDeviceScan::run(bool (*cancelled)(), const
   bool rememberedDone = true;
   if (state.count > 0) {
     FsFile remembered;
-    if (openState(remembered, state)) {
+    const ReadResult opened = openState(remembered, state);
+    if (opened == ReadResult::IoError || (opened == ReadResult::Ok && !remembered)) {
+      run->incomplete = true;  // the remembered files could not be read again: keep them
+    } else {
       if (reask) {
         run->progressDone = 0;
         run->progressTotal = state.count;
@@ -685,18 +783,27 @@ BookOrbitDeviceScan::Summary BookOrbitDeviceScan::run(bool (*cancelled)(), const
 
   if (run->moved > 0 || run->duplicates > 0) library::invalidateLibraryIndex();
 
-  if (workDone) next.watermark = workHeader.watermark;
+  if (workDone) {
+    next.watermark = workHeader.watermark;
+    next.heldPasses = workHeader.heldByFailure == 0 ? 0
+                      : workHeader.watermark != state.watermark
+                          ? 1
+                          : static_cast<uint16_t>(std::min<uint32_t>(state.heldPasses + 1u, 0xFFFF));
+  }
   // A cut-short re-ask keeps the old token, so the next pass asks again.
   if (run->version[0] != '\0' && (!reask || rememberedDone)) memcpy(next.libraryVersion, run->version, HASH_LEN);
   next.count = run->remembered;
-  const bool saved = run->state.seek(0) && run->state.write(&next, sizeof(next)) == sizeof(next);
-  run->state.close();
-  if (saved) {
-    Storage.remove(STATE_PATH);
-    Storage.rename(STATE_TMP_PATH, STATE_PATH);
-  } else {
-    LOG_ERR("BookOrbit", "Device scan cannot write %s", STATE_PATH);
+  const bool written = !run->incomplete && run->state.seek(0) &&
+                       run->state.write(&next, sizeof(next)) == sizeof(next) && run->state.sync();
+  const bool closed = run->state.close();
+  // The previous state stays (as the backup) until the new one is in place.
+  const bool saved =
+      written && closed && atomic_file::publish(STATE_FILE_OPS, STATE_PATH, STATE_TMP_PATH, STATE_BAK_PATH);
+  if (!saved) {
+    LOG_ERR("BookOrbit", "Device scan kept the previous %s (%s)", STATE_PATH,
+            run->incomplete ? "incomplete pass" : "write failed");
     Storage.remove(STATE_TMP_PATH);
+    recoverState();
   }
   Storage.remove(WORK_PATH);
   LOG_INF("BookOrbit", "Device scan: asked=%u matched=%u moved=%u duplicates=%u remembered=%u%s (%lu ms)",
