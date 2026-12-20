@@ -5,10 +5,14 @@
 #include <AppVersion.h>
 #include <ArduinoJson.h>
 #include <Bitmap.h>
+#include <BookOrbitAnnotationStore.h>
+#include <BookOrbitBookmarkStore.h>
 #include <BookOrbitCredentialStore.h>
 #include <DiagnosticsLog.h>
 #include <Epub.h>
+#include <Epub/Page.h>
 #include <Epub/WordSpacing.h>
+#include <Epub/blocks/TextBlock.h>
 #include <Epub/hyphenation/Hyphenator.h>
 #include <Epub/parsers/ChapterHtmlSlimParser.h>
 #include <HalScalableFont.h>
@@ -44,6 +48,7 @@
 #include "AssetDownloadSmokeTest.h"
 #include "BookFontSystem.h"
 #include "BookmarkListSmokeTest.h"
+#include "BookmarkStore.h"
 #include "ClippingSelectionSmokeTest.h"
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
@@ -151,6 +156,7 @@
 #include "sync/SyncParked.h"
 #include "sync/SyncPending.h"
 #include "sync/SyncState.h"
+#include "util/BookContentId.h"
 #include "util/ButtonShortcutController.h"
 #include "util/Dictionary.h"
 #include "util/DictionaryRegistry.h"
@@ -286,6 +292,179 @@ struct EpubReaderCompletionSmokeTest {
     activityManager.requestUpdateAndWait();
     LOG_INF("SMOKE", "T-BAR: %d status bar captures", captured);
     return captured > 0;
+  }
+  // T-POS: BookOrbit positions minted by the reader for bookmarks and highlights -- directly,
+  // as when one is added off the render task, and through the per-chapter backfills that run
+  // from render() -- and the page recomposed after each framebuffer loan. The positions and
+  // the clipping texts go to a text file; the page before and after each mint is captured.
+  // Two builds that mint the same way produce identical files. identityEpoch follows the
+  // wall clock, so only whether it is set is written.
+  static bool positionCharacterization(EpubReaderActivity& reader, void (*capture)(const char*), const char* dumpPath) {
+    constexpr uint32_t BASE_TIMESTAMP = 1767225600U;  // 2026-01-01, a plausible creation date
+    BOOKORBIT_STORE.setServerUrl("http://127.0.0.1:9");
+    BOOKORBIT_STORE.setCredentials("tpos", "tpos");
+    const auto turn = [&](const bool forward) {
+      reader.pageTurn(forward, "position_characterization");
+      activityManager.requestUpdateAndWait();
+    };
+    const auto capturePage = [&](const std::string& name) {
+      RenderLock lock;
+      capture(("tpos-" + name).c_str());
+    };
+    struct PageText {
+      int spine = -1;
+      int page = 0;
+      int pageCount = 0;
+      uint16_t paragraph = UINT16_MAX;
+      std::string words;
+      std::string chapterTitle;
+    };
+    // The first words of the current page's first text line, as a clipping would hold them.
+    const auto currentPageText = [&](const size_t maxWords) {
+      PageText text;
+      RenderLock lock;
+      if (!reader.section) return text;
+      text.spine = reader.currentSpineIndex;
+      text.page = reader.section->currentPage;
+      text.pageCount = reader.section->pageCount;
+      if (const auto paragraph = reader.section->getParagraphIndexForPage(static_cast<uint16_t>(text.page))) {
+        text.paragraph = *paragraph;
+      }
+      if (auto page = reader.section->loadPage(text.page)) {
+        size_t words = 0;
+        for (const auto& element : page->elements) {
+          if (element->getTag() != TAG_PageLine) continue;
+          const auto& line = static_cast<const PageLine&>(*element);
+          if (!line.getBlock()) continue;
+          const auto& block = *line.getBlock();
+          for (uint16_t i = 0; i < block.wordCount() && words < maxWords; ++i) {
+            const char* word = block.wordText(i);
+            if (!word || !*word || *word == ' ') continue;
+            if (!text.words.empty()) text.words += ' ';
+            text.words += word;
+            ++words;
+          }
+          if (words > 0) break;
+        }
+      }
+      const int tocIndex = reader.epub->getTocIndexForSpineIndex(text.spine);
+      if (tocIndex != -1) text.chapterTitle = reader.epub->getTocItem(tocIndex).title;
+      return text;
+    };
+    const auto addBookmark = [&](const PageText& at, const float progress, const uint32_t timestamp) {
+      return BOOKMARKS.addBookmark(static_cast<uint16_t>(at.spine), progress, at.pageCount, at.chapterTitle.c_str(),
+                                   at.paragraph, at.words.c_str(), timestamp) == BookmarkStore::AddResult::Added;
+    };
+    const auto addClipping = [&](const PageText& at, const uint16_t paragraph, const std::string& text,
+                                 const uint32_t timestamp) {
+      return CLIPPINGS.addClipping(static_cast<uint16_t>(at.spine), static_cast<uint16_t>(at.page),
+                                   static_cast<uint16_t>(at.page), static_cast<uint16_t>(at.pageCount), 0, 0, 0,
+                                   at.chapterTitle.c_str(), paragraph, text, UINT16_MAX, 0, UINT32_MAX, UINT32_MAX,
+                                   timestamp) == ClippingStore::AddResult::Added;
+    };
+    const auto mintName = [](const EpubReaderActivity::PositionMint mint) {
+      return mint == EpubReaderActivity::PositionMint::Done       ? "done"
+             : mint == EpubReaderActivity::PositionMint::Deferred ? "deferred"
+                                                                  : "skipped";
+    };
+    std::string log;
+    char line[256];
+
+    // Direct mints, off the render task, on the chapter's second page.
+    turn(true);
+    const PageText here = currentPageText(6);
+    if (here.spine < 0 || here.words.empty()) return false;
+    std::snprintf(line, sizeof(line), "page spine=%d page=%d/%d paragraph=%u words=%s\n", here.spine, here.page,
+                  here.pageCount, static_cast<unsigned>(here.paragraph), here.words.c_str());
+    log += line;
+    capturePage("direct-before");
+    const float progress = static_cast<float>(here.page) / static_cast<float>(here.pageCount);
+    if (!addBookmark(here, progress, BASE_TIMESTAMP + 1)) return false;
+    log += std::string("direct bookmark: ") + mintName(reader.recordBookmarkPosition(BOOKMARKS.getBookmarks().back())) +
+           "\n";
+    capturePage("direct-bookmark");
+    struct Highlight {
+      const char* name;
+      uint16_t paragraph;
+      std::string text;
+      uint32_t timestamp;
+    };
+    const std::vector<Highlight> highlights = {
+        {"matching", here.paragraph, here.words, BASE_TIMESTAMP + 2},
+        {"unmatched", here.paragraph, "zzqx tpos nomatch", BASE_TIMESTAMP + 3},
+        {"no-paragraph", UINT16_MAX, here.words, BASE_TIMESTAMP + 4},
+    };
+    for (const auto& highlight : highlights) {
+      const size_t index = CLIPPINGS.clippingCount();
+      if (!addClipping(here, highlight.paragraph, highlight.text, highlight.timestamp)) return false;
+      log += std::string("direct highlight ") + highlight.name + ": " +
+             mintName(reader.recordAnnotationPosition(index, highlight.paragraph, highlight.text)) + "\n";
+      capturePage(std::string("direct-") + highlight.name);
+    }
+
+    // Backfills: marks with no position in the next chapter, minted one per chapter visit.
+    const int firstSpine = reader.currentSpineIndex;
+    for (int guard = 0; guard < 400 && reader.currentSpineIndex == firstSpine; ++guard) turn(true);
+    if (reader.currentSpineIndex == firstSpine) return false;
+    const int nextSpine = reader.currentSpineIndex;
+    const PageText next = currentPageText(5);
+    std::snprintf(line, sizeof(line), "next spine=%d page=%d/%d paragraph=%u words=%s\n", next.spine, next.page,
+                  next.pageCount, static_cast<unsigned>(next.paragraph), next.words.c_str());
+    log += line;
+    capturePage("backfill-before");
+    if (!addBookmark(next, 0.0f, BASE_TIMESTAMP + 11)) return false;
+    if (next.pageCount > 2 && !addBookmark(next, 2.0f / static_cast<float>(next.pageCount), BASE_TIMESTAMP + 12)) {
+      return false;
+    }
+    if (!addClipping(next, next.paragraph, next.words, BASE_TIMESTAMP + 13)) return false;
+    if (!addClipping(next, next.paragraph, "zzqx tpos backfill", BASE_TIMESTAMP + 14)) return false;
+    for (int visit = 1; visit <= 3; ++visit) {
+      // Leave the chapter and come back: each return is a new visit, so the backfills run again.
+      for (int guard = 0; guard < 400 && reader.currentSpineIndex == nextSpine; ++guard) turn(false);
+      for (int guard = 0; guard < 400 && reader.currentSpineIndex != nextSpine; ++guard) turn(true);
+      if (reader.currentSpineIndex != nextSpine) return false;
+      capturePage("backfill-visit-" + std::to_string(visit));
+    }
+
+    // What the stores hold now.
+    std::vector<BookOrbitBookmarkRecord> bookmarks;
+    std::vector<BookOrbitAnnotationRecord> annotations;
+    const std::string dir = BookContentId::bookStateDir(reader.epub->getPath());
+    BookOrbitBookmarkStore::readAll(dir, bookmarks);
+    BookOrbitAnnotationStore::readAll(dir, annotations);
+    std::sort(bookmarks.begin(), bookmarks.end(),
+              [](const auto& a, const auto& b) { return a.timestamp < b.timestamp; });
+    std::sort(annotations.begin(), annotations.end(),
+              [](const auto& a, const auto& b) { return a.timestamp < b.timestamp; });
+    for (const auto& record : bookmarks) {
+      std::snprintf(line, sizeof(line), "bookmark ts=+%u spine=%u epoch=%s pos=", record.timestamp - BASE_TIMESTAMP,
+                    static_cast<unsigned>(record.spineIndex),
+                    record.identityEpoch == record.timestamp ? "timestamp" : (record.identityEpoch ? "set" : "0"));
+      log += line + record.pos + "\n";
+    }
+    for (const auto& record : annotations) {
+      std::snprintf(line, sizeof(line),
+                    "annotation ts=+%u spine=%u paragraph=%u epoch=%s pos0=", record.timestamp - BASE_TIMESTAMP,
+                    static_cast<unsigned>(record.spineIndex), static_cast<unsigned>(record.paragraphIndex),
+                    record.identityEpoch ? "set" : "0");
+      log += line + record.pos0 + " pos1=" + record.pos1 + "\n";
+    }
+    for (size_t i = 0; i < CLIPPINGS.clippingCount(); ++i) {
+      const Clipping* clipping = CLIPPINGS.clippingAt(i);
+      std::string text;
+      if (!clipping || !CLIPPINGS.readClippingText(i, text)) continue;
+      std::snprintf(line, sizeof(line),
+                    "clipping ts=+%u spine=%u paragraph=%u text=", clipping->timestamp - BASE_TIMESTAMP,
+                    static_cast<unsigned>(clipping->spineIndex), static_cast<unsigned>(clipping->paragraphIndex));
+      log += line + text + "\n";
+    }
+    FILE* out = std::fopen(dumpPath, "wb");
+    if (!out) return false;
+    std::fwrite(log.data(), 1, log.size(), out);
+    std::fclose(out);
+    LOG_INF("SMOKE", "T-POS: %u bookmark and %u highlight positions", static_cast<unsigned>(bookmarks.size()),
+            static_cast<unsigned>(annotations.size()));
+    return !bookmarks.empty() && !annotations.empty();
   }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;
@@ -12544,6 +12723,14 @@ class SimulatorSmokeTest {
                   captureStatusBarScreen))
             fail("Reader status bar characterization failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: reader status bars");
+          std::_Exit(0);
+        }
+        if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_POSITIONS")) {
+          if (!EpubReaderCompletionSmokeTest::positionCharacterization(
+                  *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity()), captureStatusBarScreen,
+                  dump))
+            fail("Reader position characterization failed");
+          LOG_INF("SMOKE", "Simulator smoke test passed: reader positions");
           std::_Exit(0);
         }
         if (std::getenv("ORBITINK_SIMULATOR_SMOKE_UNICODE_SPACES")) {
