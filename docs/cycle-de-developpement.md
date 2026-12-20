@@ -174,9 +174,9 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
   Le firmware Metalio n'y est compilé qu'une fois, avec le contrôle de l'image factory de
   l'ESP32-S31 et l'envoi du binaire de test. Les firmwares sont compilés sur tous les cœurs
   du runner (`-j$(nproc)`) ; `release.yml` garde `-j1` jusqu'à une version de test compilée
-  en parallèle et validée. Les scénarios BookOrbit tournent en trois jobs parallèles
-  (`run_scenarios.py --shard K/3`), chacun avec son propre serveur fraîchement rempli ; les
-  tests au simulateur qui n'ont pas besoin du serveur forment un job à part (« EEGO A4
+  en parallèle et validée. Les scénarios BookOrbit tournent en cinq jobs parallèles
+  (`run_scenarios.py --shard K/5`), chacun avec son propre serveur fraîchement rempli ; les
+  tests au simulateur qui n'ont pas besoin du serveur se répartissent sur deux jobs indépendants (« EEGO A4
   simulator checks »).
   Les compilations natives (simulateurs, tests natifs) passent par ccache
   (`.github/actions/setup-ccache`) : seuls les fichiers modifiés sont recompilés, à

@@ -199,15 +199,15 @@ jobs:
   integration:
     needs: scope
     if: needs.scope.outputs.docs != 'true'
-    # The 75 BookOrbit scenarios in three shards of about 12 minutes, each against its own
+    # BookOrbit scenarios in five time-balanced shards, each against its own
     # freshly seeded server (run_scenarios.py --shard; test_scenario_shards.py checks that the
     # shards together run every scenario once).
-    name: BookOrbit scenarios (${{ matrix.shard }}/3)
+    name: BookOrbit scenarios (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4, 5]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -296,7 +296,7 @@ jobs:
         run: python3 test/integration/ci/test_scenario_shards.py
 
       - name: Run the scenarios
-        run: python3 test/integration/harness/run_scenarios.py --shard ${{ matrix.shard }}/3
+        run: python3 test/integration/harness/run_scenarios.py --shard ${{ matrix.shard }}/${{ strategy.job-total }}
 
       - name: Dump server logs on failure
         if: failure()
