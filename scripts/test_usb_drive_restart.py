@@ -35,7 +35,7 @@ def main():
 #include <optional>
 #include <vector>
 
-enum Event { Popup, Delay, Flush, Sync, Handoff, Restart };
+enum Event { Popup, Delay, HeldEvents, Flush, Sync, Handoff, Restart };
 std::vector<Event> events;
 uint32_t silentRebootMagic = 0, silentRebootTarget = 0, silentRebootPayload = 0;
 uint32_t silentReaderPageBuildMagic = 1, silentReaderPageBuildBookHash = 1;
@@ -57,6 +57,12 @@ enum class NetworkBootTarget : uint32_t { KOREADER_SYNC = 2 };
 const char* silentRestartRouteName(uint32_t) { return "home"; }
 struct RenderLock { static bool heldByCurrentTask() { return false; } };
 namespace DiagnosticsLog { void flush() { events.push_back(Flush); } }
+bool heldEventsWritten = true;
+int heldEventsDropped = 0;
+namespace BookOrbitStatsQueue {
+bool flushDeferred() { events.push_back(HeldEvents); return heldEventsWritten; }
+void dropDeferred(const char*) { ++heldEventsDropped; }
+}
 bool storageSyncOk = true, saveAlertQueued = false, libraryFresh = true, scanTokenFresh = false;
 bool syncStorageBeforeTransition() { events.push_back(Sync); return storageSyncOk; }
 void queueStorageSaveAlert() { saveAlertQueued = true; }
@@ -72,11 +78,11 @@ int main() {
   for (bool lightOn : {false, true}) {
     Frontlight.on = lightOn;
     assert(silentRestart());
-    assert((events == std::vector<Event>{Popup, Delay, Flush, Sync, Restart}));
+    assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync, Restart}));
     assert(scanTokenFresh);  // An ordinary restart keeps the Library index.
     events.clear();
     assert(restartToHomeAfterStorageHandoff());
-    assert((events == std::vector<Event>{Popup, Delay, Flush, Sync, Handoff, Restart}));
+    assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync, Handoff, Restart}));
     assert(!scanTokenFresh);  // The host may have rewritten the card: rescan.
     assert(silentRebootMagic == SILENT_REBOOT_MAGIC);
     assert(silentRebootTarget == (SILENT_REBOOT_FRONTLIGHT_VALID |
@@ -87,10 +93,19 @@ int main() {
   // A failed storage flush must cancel the restart and its token.
   storageSyncOk = false;
   assert(!restartToHomeAfterStorageHandoff());
-  assert((events == std::vector<Event>{Popup, Delay, Flush, Sync}));
+  assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync}));
   assert(saveAlertQueued && silentRebootMagic == 0 && silentRebootTarget == 0);
   events.clear();
   storageSyncOk = true;
+  // Reading events still held in RAM are written before the storage sync; if the card
+  // refuses them they are dropped (counted as lost) rather than kept past the reset.
+  assert(heldEventsDropped == 0);
+  heldEventsWritten = false;
+  assert(silentRestart());
+  assert((events == std::vector<Event>{Popup, Delay, HeldEvents, Flush, Sync, Restart}));
+  assert(heldEventsDropped == 1);
+  events.clear();
+  heldEventsWritten = true;
   deepSleepInProgress = true;
   assert(!restartToHomeAfterStorageHandoff());
   assert(events.empty());
@@ -104,7 +119,7 @@ int main() {
         subprocess.run(["c++", "-std=c++17", "-Wall", "-Wextra", "-Werror",
                         str(cpp), "-o", str(program)], check=True)
         subprocess.run([str(program)], check=True)
-    print("USB restart order, ordinary restart, light-state retention, storage-flush failure and sleep guard passed")
+    print("USB restart order, held reading events, ordinary restart, light-state retention, storage-flush failure and sleep guard passed")
 
 
 if __name__ == "__main__":
