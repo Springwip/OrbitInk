@@ -12,7 +12,6 @@
 #include <OrbitInkHalFrontlight.h>
 #include <PersistableStore.h>
 #include <ScalableBuiltins.h>
-#include <Serialization.h>
 #include <StoragePaths.h>
 #include <WifiTransmitPower.h>
 
@@ -35,13 +34,30 @@
 #include "util/ReaderStatusBarJson.h"
 #include "util/TwoFingerSwipe.h"
 
-void readAndValidate(FsFile& file, uint8_t& member, const uint8_t maxValue) {
-  uint8_t tempValue;
-  serialization::readPod(file, tempValue);
-  if (tempValue < maxValue) {
-    member = tempValue;
+namespace {
+// The fields of a settings.bin, read whole before any of them is taken (one byte each).
+struct BinaryFields {
+  const uint8_t* next;
+  uint8_t take() { return *next++; }
+};
+
+void readAndValidate(BinaryFields& fields, uint8_t& member, const uint8_t maxValue) {
+  const uint8_t value = fields.take();
+  if (value < maxValue) {
+    member = value;
   }
 }
+
+// Reads exactly size bytes. A file shorter than that is damaged; a short read with the bytes
+// there is an I/O error (the card may answer on the next boot).
+bool readLegacyBytes(FsFile& file, uint8_t* data, const size_t size, bool& ioError) {
+  const size_t at = file.position();
+  const size_t total = file.fileSize();
+  if (file.read(data, size) == static_cast<int>(size)) return true;
+  ioError = at + size <= total;
+  return false;
+}
+}  // namespace
 
 namespace {
 // A saved interface language code: a letter, then letters, digits, '-' or '_' (31 at most).
@@ -1271,8 +1287,12 @@ bool CrossPointSettings::loadFromFile() {
         std::lock_guard<std::mutex> settingsLock(_mutex);
         if (restoreLegacyRtcDateSyncState(*this)) resave = true;
       }
-      if (result && (resave || migrateToCurrentPath)) {
-        if (saveToFile()) {
+      // A language.bin left by older firmware is taken over the file's language, in the same save.
+      const LegacyFileRead language = result ? readLanguageBinaryFile() : LegacyFileRead::Absent;
+      bool saved = false;
+      if (result && (resave || migrateToCurrentPath || language == LegacyFileRead::Read)) {
+        saved = saveToFile();
+        if (saved) {
           LOG_DBG("CPS", migrateToCurrentPath ? "Migrated legacy settings.json to crossink-settings.json"
                                               : "Resaved settings to update format");
         } else {
@@ -1280,7 +1300,9 @@ bool CrossPointSettings::loadFromFile() {
                                               : "Failed to resave settings after format update");
         }
       }
-      migrateLanguageBinaryFile();
+      if ((language == LegacyFileRead::Read && saved) || language == LegacyFileRead::Damaged) {
+        archiveLegacyFile(LANG_FILE_BIN, LANG_FILE_BAK);
+      }
       if (result && retiredThemeCleanupPending) removeRetiredThemeCaches();
       return result ? JsonLoadStatus::Loaded : JsonLoadStatus::Failed;
     }
@@ -1301,74 +1323,109 @@ bool CrossPointSettings::loadFromFile() {
   jsonStatus = loadJsonSettings(LEGACY_SETTINGS_FILE_JSON, true);
   if (jsonStatus != JsonLoadStatus::MissingOrEmpty) return jsonStatus == JsonLoadStatus::Loaded;
 
-  // Fall back to binary migration
-  if (Storage.exists(SETTINGS_FILE_BIN)) {
-    if (loadFromBinaryFile()) {
-      applyLegacyStatusBarSettings(*this);
-      if (retiredThemeCleanupPending) removeRetiredThemeCaches();
-      bottomReaderStatusBar = migrateBottomStatusBar(
-          {statusBarChapterPageCount != 0, stablePageNumbers != 0, statusBarBookProgressPercentage != 0, statusBarTitle,
-           statusBarTimeLeft, statusBarBattery != 0, statusBarBookPercentageFormat, statusBarProgressBar,
-           statusBarProgressBarThickness});
-      topReaderStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, false);
-      bottomReaderStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, false);
-      displayStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, true);
-      migrateLanguageBinaryFile();
-      if (saveToFile()) {
-        Storage.rename(SETTINGS_FILE_BIN, SETTINGS_FILE_BAK);
-        LOG_DBG("CPS", "Migrated settings.bin to crossink-settings.json");
-        return true;
-      } else {
-        LOG_ERR("CPS", "Failed to save migrated settings to JSON");
-        return false;
-      }
+  // Fall back to binary migration. Its files are archived only once their content is saved.
+  const LegacyFileRead binary = loadFromBinaryFile();
+  if (binary == LegacyFileRead::IoError) return false;  // settings.bin stays for the next boot
+  if (binary == LegacyFileRead::Read) {
+    applyLegacyStatusBarSettings(*this);
+    if (retiredThemeCleanupPending) removeRetiredThemeCaches();
+    bottomReaderStatusBar = migrateBottomStatusBar(
+        {statusBarChapterPageCount != 0, stablePageNumbers != 0, statusBarBookProgressPercentage != 0, statusBarTitle,
+         statusBarTimeLeft, statusBarBattery != 0, statusBarBookPercentageFormat, statusBarProgressBar,
+         statusBarProgressBarThickness});
+    topReaderStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, false);
+    bottomReaderStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, false);
+    displayStatusBar.batteryStyle = legacyBatteryStyle(hideBatteryPercentage, true);
+    const LegacyFileRead language = readLanguageBinaryFile();
+    if (language == LegacyFileRead::IoError) return true;  // settings taken; both files stay for the next boot
+    if (!saveToFile()) {
+      LOG_ERR("CPS", "Failed to save migrated settings to JSON");
+      return false;
     }
+    archiveLegacyFile(SETTINGS_FILE_BIN, SETTINGS_FILE_BAK);
+    if (language != LegacyFileRead::Absent) archiveLegacyFile(LANG_FILE_BIN, LANG_FILE_BAK);
+    LOG_DBG("CPS", "Migrated settings.bin to crossink-settings.json");
+    return true;
   }
 
-  // No settings files at all -- check for standalone language.bin
-  return migrateLanguageBinaryFile();
-}
-
-bool CrossPointSettings::migrateLanguageBinaryFile() {
-  // V1_LANGUAGES / V1_LANGUAGE_COUNT are emitted by gen_i18n.py with the
-  // frozen enum order from 2f969a9.
-  if (!Storage.exists(LANG_FILE_BIN)) return false;
-
-  FsFile f;
-  if (Storage.openFileForRead("CPS", LANG_FILE_BIN, f)) {
-    uint8_t version;
-    serialization::readPod(f, version);
-    if (version == 1) {
-      uint8_t oldIndex;
-      serialization::readPod(f, oldIndex);
-      if (oldIndex < V1_LANGUAGE_COUNT) {
-        std::strcpy(languageCode, LANGUAGE_CODES[static_cast<uint8_t>(V1_LANGUAGES[oldIndex])]);
-      }
-    }
+  // No settings to read (a damaged settings.bin never loads) -- check for a standalone language.bin
+  const LegacyFileRead language = readLanguageBinaryFile();
+  if (language == LegacyFileRead::Damaged) archiveLegacyFile(LANG_FILE_BIN, LANG_FILE_BAK);
+  if (language != LegacyFileRead::Read) return false;
+  if (!saveToFile()) {
+    LOG_ERR("CPS", "Failed to save the language from language.bin");
+    return false;
   }
-  f.close();
-  Storage.rename(LANG_FILE_BIN, LANG_FILE_BAK);
-  saveToFile();
+  archiveLegacyFile(LANG_FILE_BIN, LANG_FILE_BAK);
   LOG_DBG("CPS", "Migrated language.bin into crossink-settings.json");
   return true;
 }
 
-bool CrossPointSettings::loadFromBinaryFile() {
-  FsFile inputFile;
-  if (!Storage.openFileForRead("CPS", SETTINGS_FILE_BIN, inputFile)) {
-    return false;
+void CrossPointSettings::archiveLegacyFile(const char* path, const char* backup) {
+  if (Storage.exists(backup) && !Storage.remove(backup)) {
+    LOG_ERR("CPS", "Cannot replace %s", backup);
+    return;
+  }
+  if (!Storage.rename(path, backup)) LOG_ERR("CPS", "Cannot archive %s", path);
+}
+
+CrossPointSettings::LegacyFileRead CrossPointSettings::readLanguageBinaryFile() {
+  // V1_LANGUAGES / V1_LANGUAGE_COUNT are emitted by gen_i18n.py with the
+  // frozen enum order from 2f969a9.
+  if (!Storage.exists(LANG_FILE_BIN)) return LegacyFileRead::Absent;
+  FsFile f;
+  if (!Storage.openFileForRead("CPS", LANG_FILE_BIN, f)) {
+    LOG_ERR("CPS", "Cannot open %s", LANG_FILE_BIN);
+    return LegacyFileRead::IoError;
+  }
+  uint8_t record[2] = {};  // version, then the language's index in the version-1 order
+  bool ioError = false;
+  const bool read = readLegacyBytes(f, record, sizeof(record), ioError);
+  f.close();
+  if (!read) {
+    LOG_ERR("CPS", "%s %s", LANG_FILE_BIN, ioError ? "could not be read" : "is truncated");
+    return ioError ? LegacyFileRead::IoError : LegacyFileRead::Damaged;
+  }
+  if (record[0] != 1 || record[1] >= V1_LANGUAGE_COUNT) {
+    LOG_ERR("CPS", "%s holds no known language (v%u, %u)", LANG_FILE_BIN, record[0], record[1]);
+    return LegacyFileRead::Damaged;
+  }
+  std::strcpy(languageCode, LANGUAGE_CODES[static_cast<uint8_t>(V1_LANGUAGES[record[1]])]);
+  return LegacyFileRead::Read;
+}
+
+CrossPointSettings::LegacyFileRead CrossPointSettings::loadFromBinaryFile() {
+  if (!Storage.exists(SETTINGS_FILE_BIN)) return LegacyFileRead::Absent;
+  // Every field is one byte. The whole record is read before any field is taken, so a file
+  // that is cut short or cannot be read leaves the settings as they were.
+  constexpr size_t KNOWN_FIELDS = 27;
+  uint8_t header[2] = {};  // version, number of fields
+  uint8_t record[KNOWN_FIELDS] = {};
+  {
+    FsFile inputFile;
+    if (!Storage.openFileForRead("CPS", SETTINGS_FILE_BIN, inputFile)) {
+      LOG_ERR("CPS", "Cannot open %s", SETTINGS_FILE_BIN);
+      return LegacyFileRead::IoError;
+    }
+    bool ioError = false;
+    bool read = readLegacyBytes(inputFile, header, sizeof(header), ioError);
+    if (read && header[0] != SETTINGS_FILE_VERSION) {
+      inputFile.close();
+      LOG_ERR("CPS", "Deserialization failed: Unknown version %u", header[0]);
+      return LegacyFileRead::Damaged;
+    }
+    // At least one field was always read, as before; fields past the known ones are ignored.
+    const size_t fields = std::min<size_t>(std::max<uint8_t>(header[1], 1), KNOWN_FIELDS);
+    read = read && readLegacyBytes(inputFile, record, fields, ioError);
+    inputFile.close();
+    if (!read) {
+      LOG_ERR("CPS", "%s %s", SETTINGS_FILE_BIN, ioError ? "could not be read" : "is truncated");
+      return ioError ? LegacyFileRead::IoError : LegacyFileRead::Damaged;
+    }
   }
   std::lock_guard<std::mutex> lock(_mutex);
-
-  uint8_t version;
-  serialization::readPod(inputFile, version);
-  if (version != SETTINGS_FILE_VERSION) {
-    LOG_ERR("CPS", "Deserialization failed: Unknown version %u", version);
-    return false;
-  }
-
-  uint8_t fileSettingsCount = 0;
-  serialization::readPod(inputFile, fileSettingsCount);
+  BinaryFields inputFile{record};
+  const uint8_t fileSettingsCount = header[1];
 
   uint8_t settingsRead = 0;
   bool frontButtonMappingRead = false;
@@ -1377,7 +1434,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, storedSleepScreen, SLEEP_SCREEN_STORAGE_ORDER_COUNT);
     sleepScreen = sleepScreenStorageToMode(storedSleepScreen);
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, extraParagraphSpacing);
+    extraParagraphSpacing = inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, shortPwrBtn, SHORT_PWRBTN_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
@@ -1390,8 +1447,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, sideButtonLayout, SIDE_BUTTON_LAYOUT_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     {
-      uint8_t legacyFontFamily;
-      serialization::readPod(inputFile, legacyFontFamily);
+      const uint8_t legacyFontFamily = inputFile.take();
       if (legacyFontFamily < BUILTIN_FONT_COUNT) {
         fontFamily = legacyFontFamily;
       }
@@ -1411,28 +1467,26 @@ bool CrossPointSettings::loadFromBinaryFile() {
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, refreshFrequency, REFRESH_FREQUENCY_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
-    uint8_t legacyScreenMargin = MIN_SCREEN_MARGIN;
-    serialization::readPod(inputFile, legacyScreenMargin);
+    const uint8_t legacyScreenMargin = inputFile.take();
     screenMarginVertical = std::clamp(legacyScreenMargin, MIN_SCREEN_MARGIN, MAX_SCREEN_MARGIN);
     screenMarginHorizontal = screenMarginVertical;
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, sleepScreenCoverMode, SLEEP_SCREEN_COVER_MODE_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, textAntiAliasing);
+    textAntiAliasing = inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, hideBatteryPercentage, HIDE_BATTERY_PERCENTAGE_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, longPressButtonBehavior, LONG_PRESS_BUTTON_BEHAVIOR_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, hyphenationEnabled);
+    hyphenationEnabled = inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, sleepScreenCoverFilter, SLEEP_SCREEN_COVER_FILTER_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
     {
       // Older builds wrote uiTheme via raw readPod, so any byte may be on disk.
       // OrbitInk is the only theme: every value loads as OrbitInk.
-      uint8_t rawTheme = BOOKORBIT;
-      serialization::readPod(inputFile, rawTheme);
+      const uint8_t rawTheme = inputFile.take();
       if (rawTheme != BOOKORBIT) {
         LOG_INF("CPS", "Theme %u replaced by the OrbitInk theme", static_cast<unsigned>(rawTheme));
       }
@@ -1448,12 +1502,9 @@ bool CrossPointSettings::loadFromBinaryFile() {
     readAndValidate(inputFile, frontButtonRight, FRONT_BUTTON_HARDWARE_COUNT);
     frontButtonMappingRead = true;
     if (++settingsRead >= fileSettingsCount) break;
-    {
-      uint8_t retiredFadingFix;  // Xteink-only sunlight fix: read to keep later fields aligned
-      serialization::readPod(inputFile, retiredFadingFix);
-    }
+    inputFile.take();  // retired Xteink-only sunlight fix: skipped to keep later fields aligned
     if (++settingsRead >= fileSettingsCount) break;
-    serialization::readPod(inputFile, embeddedStyle);
+    embeddedStyle = inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
   } while (false);
 
@@ -1509,7 +1560,7 @@ bool CrossPointSettings::loadFromBinaryFile() {
 
   lineHeightPercent = legacyLineSpacingToPercent(lineSpacing, fontFamily, sdFontFamilyName[0] != '\0');
 
-  return true;
+  return LegacyFileRead::Read;
 }
 
 ReaderStatusBarConfig CrossPointSettings::readerStatusBar(const ReaderStatusBarPosition position) const {

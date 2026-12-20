@@ -955,8 +955,15 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
 #endif
 
  private:
-  bool loadFromBinaryFile();
-  bool migrateLanguageBinaryFile();
+  // How an old binary file (settings.bin, language.bin) was read. Damaged: truncated, impossible
+  // or of an unknown version, so it will never load; IoError: the card did not answer, so the
+  // file is kept untouched for the next boot.
+  enum class LegacyFileRead : uint8_t { Absent, Read, Damaged, IoError };
+  LegacyFileRead loadFromBinaryFile();
+  // Reads language.bin and takes its language, without saving or archiving it.
+  LegacyFileRead readLanguageBinaryFile();
+  // Renames a legacy file to its .bak once what it held is saved (or it can never be read).
+  static void archiveLegacyFile(const char* path, const char* backup);
 
  public:
   float getReaderLineCompression() const;

@@ -61,10 +61,11 @@ def harness():
 #include <cstdio>
 #include <cstring>
 #define LOG_INF(...) ((void)0)
-struct File {{ const uint8_t* p; }};
-namespace serialization {{
-template <typename T> void readPod(File& f, T& v) {{ std::memcpy(&v, f.p, sizeof(v)); f.p += sizeof(v); }}
-}}
+// settings.bin is read whole first, then its one-byte fields are taken in order.
+struct Fields {{
+  const uint8_t* p;
+  uint8_t take() {{ return *p++; }}
+}};
 bool retiredThemeCleanupPending = false;
 struct S {{
   {theme_enum}
@@ -80,11 +81,9 @@ struct S {{
     return needsResave;
   }}
   uint8_t binary(const uint8_t* bytes) {{
-    File inputFile{{bytes}};
+    Fields inputFile{{bytes}};
     {binary_theme}
-    uint8_t next = 0;
-    serialization::readPod(inputFile, next);
-    return next;
+    return inputFile.take();
   }}
 }};
 int main(int argc, char** argv) {{
