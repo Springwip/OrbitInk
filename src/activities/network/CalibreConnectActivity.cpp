@@ -4,6 +4,7 @@
 #include <GfxRenderer.h>
 #include <I18n.h>
 #include <LibraryBuilder.h>
+#include <Memory.h>
 #include <WiFi.h>
 #include <esp_task_wdt.h>
 
@@ -92,11 +93,11 @@ void CalibreConnectActivity::startWebServer() {
     LOG_DBG("CAL", "mDNS started: http://%s.local/", HOSTNAME);
   }
 
-  webServer.reset(new CrossPointWebServer());
-  webServer->begin();
+  webServer = makeUniqueNoThrow<CrossPointWebServer>();
+  if (webServer) webServer->begin();
 
   RenderLock lock;
-  if (webServer->isRunning()) {
+  if (webServer && webServer->isRunning()) {
     state = CalibreConnectState::SERVER_RUNNING;
     requestUpdate();
   } else {

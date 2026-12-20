@@ -549,16 +549,28 @@ void CrossPointWebServer::begin() {
   const char* davHeaders[] = {"Depth",   "Destination",   "Overwrite", "If",    "Lock-Token",
                               "Timeout", "If-None-Match", "Host",      "Cookie"};
   server->collectHeaders(davHeaders, 9);
-  server->addHandler(new WebDAVHandler());  // Note: WebDAVHandler will be deleted by WebServer when server is stopped
+  // The WebServer takes ownership of the handler and deletes it when it stops. Without
+  // memory for it the portal still runs, without WebDAV, instead of aborting.
+  if (auto* dav = new (std::nothrow) WebDAVHandler()) {
+    server->addHandler(dav);
+  } else {
+    LOG_ERR("WEB", "OOM: WebDAV handler; WebDAV is off for this session");
+  }
 
   server->begin();
 
   // Start WebSocket server for fast binary uploads
-  wsServer.reset(new WebSocketsServer(wsPort));
+  // Without memory for it, uploads lose their WebSocket path for this session rather than
+  // the device aborting; resumeTransferServices() tries again.
+  wsServer = makeUniqueNoThrow<WebSocketsServer>(wsPort);
   wsInstance = const_cast<CrossPointWebServer*>(this);
   std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
-  wsServer->begin();
-  wsServer->onEvent(wsEventCallback);
+  if (wsServer) {
+    wsServer->begin();
+    wsServer->onEvent(wsEventCallback);
+  } else {
+    LOG_ERR("WEB", "OOM: WebSocket server");
+  }
 
   openDiscoverySocket();
   LOG_DBG("WEB", "Discovery UDP %s on port %d", discoverySocket >= 0 ? "enabled" : "failed", LOCAL_UDP_PORT);
