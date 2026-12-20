@@ -1,0 +1,131 @@
+[open] tracking=1 session=0 summary=0 pages=0 reading=0 avgMs=0 samples=0 estimate=0 paceDirty=0 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=0 globalPages=0 globalReading=0 sessionPace=0/0 startPace=0/0 warmup=1
+[forward] tracking=1 session=30 summary=0 pages=1 reading=0 avgMs=0 samples=0 estimate=0 paceDirty=0 pendingCommit=0 events=1 deferred=0 checkpointRev=0 journalRev=0 globalPages=1 globalReading=0 sessionPace=0/0 startPace=0/0 warmup=0
+[forward] tracking=1 session=76 summary=0 pages=2 reading=0 avgMs=46000 samples=1 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=2 globalReading=0 sessionPace=46/1 startPace=0/0 warmup=0
+[forward] tracking=1 session=80 summary=0 pages=3 reading=0 avgMs=25000 samples=2 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=3 globalReading=0 sessionPace=50/2 startPace=0/0 warmup=0
+[forward] tracking=1 session=83 summary=0 pages=4 reading=0 avgMs=17667 samples=3 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=4 globalReading=0 sessionPace=53/3 startPace=0/0 warmup=0
+[forward] tracking=1 session=85 summary=0 pages=5 reading=0 avgMs=13750 samples=4 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=5 globalReading=0 sessionPace=55/4 startPace=0/0 warmup=0
+[forward] tracking=1 session=86 summary=0 pages=5 reading=0 avgMs=13750 samples=4 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=5 globalReading=0 sessionPace=55/4 startPace=0/0 warmup=0
+[forward] tracking=1 session=148 summary=0 pages=6 reading=0 avgMs=23400 samples=5 estimate=0 paceDirty=1 pendingCommit=0 events=3 deferred=0 checkpointRev=0 journalRev=0 globalPages=6 globalReading=0 sessionPace=117/5 startPace=0/0 warmup=0
+[forward] tracking=1 session=148 summary=0 pages=7 reading=0 avgMs=23400 samples=5 estimate=0 paceDirty=1 pendingCommit=0 events=4 deferred=0 checkpointRev=0 journalRev=0 globalPages=7 globalReading=0 sessionPace=117/5 startPace=0/0 warmup=0
+[forward] tracking=1 session=201 summary=0 pages=8 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=5 deferred=0 checkpointRev=0 journalRev=1 globalPages=8 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
+[forward] tracking=1 session=240 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=6 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
+[back] tracking=1 session=261 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=7 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
+[menu] tracking=1 session=286 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=8 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
+[checkpoint] tracking=1 session=328 summary=0 pages=10 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=9 deferred=0 checkpointRev=2 journalRev=2 globalPages=10 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
+pace 1 28.333 blended_session_pace 6
+daily minutes record 330 s
+[tracking off] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=9 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+[forward untracked] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=10 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+[tracking on] tracking=1 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=10 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+restart checkpoint 1
+[restart] tracking=1 session=43 summary=330 pages=11 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=12 deferred=0 checkpointRev=3 journalRev=4 globalPages=11 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+daily minutes record 108 s
+sync pending mark /books/Example.epub bit=2
+session summary title=Example seconds=438 pages=12 start=-1 end=340 left=612 finished=0
+BookOrbit queue /.orbitink/state/books/Example.epub: 14 events
+  start=1797000100 duration=30 page=2750/10000 era=3 flags=0
+  start=1797000130 duration=46 page=3000/10000 era=3 flags=0
+  start=1797000186 duration=62 page=4250/10000 era=3 flags=0
+  start=1797000248 duration=120 page=4500/10000 era=3 flags=0
+  start=1797000649 duration=53 page=4750/10000 era=3 flags=0
+  start=1797000702 duration=39 page=5000/10000 era=3 flags=0
+  start=1797000741 duration=21 page=5000/10000 era=3 flags=0
+  start=1797000762 duration=25 page=4750/10000 era=3 flags=0
+  start=1797000877 duration=42 page=4750/10000 era=3 flags=0
+  start=1797000921 duration=35 page=5000/10000 era=3 flags=0
+  start=1797000956 duration=33 page=5000/10000 era=3 flags=0
+  start=1797000989 duration=10 page=5000/10000 era=3 flags=0
+  start=1797000999 duration=50 page=5000/10000 era=3 flags=0
+  start=1797001049 duration=15 page=5000/10000 era=3 flags=0
+[exit] tracking=1 session=0 summary=438 pages=12 reading=438 avgMs=28333 samples=6 estimate=612 paceDirty=1 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=5 globalPages=12 globalReading=438 sessionPace=170/6 startPace=0/0 warmup=1
+[reopen] tracking=1 session=0 summary=0 pages=12 reading=438 avgMs=28333 samples=6 estimate=612 paceDirty=0 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=0 globalPages=12 globalReading=438 sessionPace=0/0 startPace=28333/6 warmup=1
+[pace reset] tracking=1 session=59 summary=0 pages=14 reading=438 avgMs=0 samples=0 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=0 journalRev=0 globalPages=14 globalReading=438 sessionPace=0/0 startPace=0/0 warmup=1
+[stats deleted] tracking=1 session=0 summary=0 pages=14 reading=438 avgMs=0 samples=0 estimate=0 paceDirty=1 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=1 globalPages=15 globalReading=438 sessionPace=0/0 startPace=0/0 warmup=1
+daily minutes record 49 s
+sync pending mark /books/Example.epub bit=2
+session summary title=Example seconds=49 pages=3 start=-1 end=290 left=615 finished=0
+BookOrbit queue /.orbitink/state/books/Example.epub: 2 events
+  start=1797004752 duration=44 page=3500/10000 era=3 flags=0
+  start=1797004796 duration=5 page=3750/10000 era=3 flags=0
+[exit 2] tracking=1 session=0 summary=49 pages=15 reading=487 avgMs=0 samples=0 estimate=615 paceDirty=1 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=2 globalPages=16 globalReading=487 sessionPace=0/0 startPace=0/0 warmup=0
+dir  /.orbitink
+dir  /.orbitink/daily_reading_crossink-000102030405
+file /.orbitink/daily_reading_crossink-000102030405/2026-12.a.bin 264 bytes
+  0244520067260000090000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000b6010000000000008900000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000b91415f9
+file /.orbitink/daily_reading_crossink-000102030405/2026-12.b.bin 264 bytes
+  0244520067260000080000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000b6010000000000008400000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000f1c3824f
+file /.orbitink/daily_reading_crossink-000102030405/counter_id.bin 21 bytes
+  01194e0f8e3ec2439ebc568a26d2f2e1e7e630625e
+dir  /.orbitink/epub_1234
+file /.orbitink/epub_1234/stats_v7_crossink-000102030405.bin 99 bytes
+  070200e70100000f000000000000000000ea070c140000000000000000000000
+  0000000000bb0100000500000000000000000000000000000000000000000000
+  00b60100006702000000003bb624e1ab749a8bacb3e16426461700090000007b
+  6b6dd2
+file /.orbitink/epub_1234/stats_v7_crossink-000102030405.bin.bak 99 bytes
+  070200e70100000f000000000000000000ea070c140000000000000000000000
+  0000000000bb0100000500000000000000000000000000000000000000000000
+  00b60100000000000000003bb624e1ab749a8bacb3e1642646170008000000f7
+  867b69
+file /.orbitink/global_stats_crossink-000102030405.bin 183 bytes
+  0402000000b60100000c00000000000000000000000000000000000000b60100
+  00000000000000000000000000000000000000000000000000b60100007a2600
+  0001000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000000000000000000000000000000000000000000000000000000100af
+  bbadf22351d7fe1a50948a711a751205000000b53788ac
+file /.orbitink/global_stats_crossink-000102030405.bin.bak 183 bytes
+  0402000000e70100001000000000000000000000000000000000000000bb0100
+  00050000000000000000000000000000000000000000000000b60100007b2600
+  0003000000000000000000000000000000000000000000000000000000000000
+  0000000000000000000000000000000000000000000000000000000000000000
+  00000000000000000000000000000000000000000000000000000000000200af
+  bbadf22351d7fe1a50948a711a751206000000e4742181
+dir  /.orbitink/reading_sessions_crossink-000102030405
+file /.orbitink/reading_sessions_crossink-000102030405/00a30b2b590d22c857dfd02216a31f2f.bin 91 bytes
+  0130306133306232623539306432326338353764666430323231366133316632
+  6630313233343536373839616263646566303132333435363738396162636465
+  665c5f286b00000000b45f286b00000000580000003c000e499efb
+file /.orbitink/reading_sessions_crossink-000102030405/8d219e6f6368023906cd666eea1e9eae.bin 91 bytes
+  0138643231396536663633363830323339303663643636366565613165396561
+  6530313233343536373839616263646566303132333435363738396162636465
+  66e050286b000000004c51286b000000006c0000003c003cc29a79
+file /.orbitink/reading_sessions_crossink-000102030405/8d219e6f6368023906cd666eea1e9eae.bin.bak 91 bytes
+  0138643231396536663633363830323339303663643636366565613165396561
+  6530313233343536373839616263646566303132333435363738396162636465
+  66e050286b000000000b51286b000000002b0000003c00d9a5b34f
+file /.orbitink/reading_sessions_crossink-000102030405/96573f6c46ea719113d2ea5d9db4cf31.bin 91 bytes
+  0139363537336636633436656137313931313364326561356439646234636633
+  3130313233343536373839616263646566303132333435363738396162636465
+  66884d286b000000001c4e286b00000000940000003c00cff906ff
+file /.orbitink/reading_sessions_crossink-000102030405/dd9e740c70e04de352de38ed2db9938c.bin 91 bytes
+  0164643965373430633730653034646533353264653338656432646239393338
+  6330313233343536373839616263646566303132333435363738396162636465
+  66b45f286b00000000e55f286b00000000310000003c008a06b14d
+file /.orbitink/reading_sessions_crossink-000102030405/eec01fef4a8ca75112bbe422a9cdf49d.bin 91 bytes
+  0165656330316665663461386361373531313262626534323261396364663439
+  6430313233343536373839616263646566303132333435363738396162636465
+  66ad4f286b000000003750286b000000008a0000003c00dbaf1f2c
+file /.orbitink/reading_sessions_crossink-000102030405/fc95b9723cc0494f88dfc4db78d703d9.bin 91 bytes
+  0166633935623937323363633034393466383864666334646237386437303364
+  3930313233343536373839616263646566303132333435363738396162636465
+  669150286b00000000bd50286b000000002c0000003c0098689f64
+file /.orbitink/stats_origin.bin 37 bytes
+  0163726f7373696e6b2d30303031303230333034303500000000000000000000
+  00ca562af7
