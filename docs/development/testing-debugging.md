@@ -22,6 +22,15 @@ pio run -e eego_a4
 
 `pio run` without `-e` builds the default environments listed in `platformio.ini`. Use it for a comprehensive build check, but prefer explicit environments while iterating.
 
+To see how a change moves the complexity of the C/C++ files it touches (the CI "Complexity report" job shows the same, for information only):
+
+```sh
+python3 -m pip install lizard==1.26.2
+python3 scripts/complexity_report.py --base origin/develop
+```
+
+It lists new or worse functions above CCN 15, 100 lines, nesting 4 or 6 parameters, functions moved to another file without change (historic complexity, not new), and files above 1,500 lines that grow.
+
 ## Flash and monitor
 
 Flash firmware:

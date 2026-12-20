@@ -715,6 +715,39 @@ jobs:
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1:suppressions=${{ github.workspace }}/test/sanitizers/ubsan.supp
         run: python3 test/scripts/run_gtest_shuffled.py build/sanitizers --seeds 3
 
+  # Informative: how the change moves the complexity of the C/C++ files it touches (new or
+  # worse functions above CCN 15 / 100 lines / nesting 4 / 6 parameters, code moved without
+  # change, large files that grow). Never blocks: it is left out of Test Status.
+  complexity:
+    name: Complexity report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+
+      - name: Install Lizard
+        run: python3 -m pip install lizard==1.26.2
+
+      - name: Test the report script
+        run: python3 test/scripts/test_complexity_report.py
+
+      - name: Report the touched files
+        continue-on-error: true
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BASE: ${{ github.event.before }}
+        run: |
+          base="${PR_BASE:-$PUSH_BASE}"
+          if [ -z "$base" ] || ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+            base="$(git rev-parse HEAD~1)"
+          fi
+          python3 scripts/complexity_report.py --base "$base" --head HEAD --summary "$GITHUB_STEP_SUMMARY"
+
   # This job is used as the PR required actions check, allows for changes to other steps in the future without breaking
   # PR requirements.
   test-status:
