@@ -125,6 +125,30 @@ def changed_files(repo: str, base: str, head: str | None) -> list[str]:
 _WS = re.compile(r"\s+")
 
 
+def count_params(long_name: str) -> int:
+    """Parameters in a signature, counted here: lizard's own count drops to 0 in
+    some files (after a member-pointer template argument), which would make every
+    later function look worse in the head revision."""
+    start = long_name.find("(")
+    if start < 0:
+        return 0
+    depth, count, current = 0, 0, ""
+    for ch in long_name[start + 1 :]:
+        if ch in "(<[{":
+            depth += 1
+        elif ch in ")>]}":
+            if depth == 0:
+                break
+            depth -= 1
+        elif ch == "," and depth == 0:
+            count += 1
+            current = ""
+            continue
+        current += ch
+    params = count + (1 if current.strip() else 0)
+    return 0 if params == 1 and current.strip() == "void" and count == 0 else params
+
+
 def analyze(path: str, code: str) -> list[Function]:
     analyzer = lizard.FileAnalyzer(lizard.get_extensions(["NS"]))
     result = analyzer.analyze_source_code(path, code)
@@ -138,12 +162,12 @@ def analyze(path: str, code: str) -> list[Function]:
             Function(
                 path=path,
                 name=f.name,
-                signature=f.long_name,
+                signature="".join(f.long_name.split()),  # lizard spaces tokens differently from run to run
                 line=f.start_line,
                 ccn=f.cyclomatic_complexity,
                 length=f.length,
                 nesting=getattr(f, "max_nested_structures", 0),
-                params=f.parameter_count,
+                params=count_params(f.long_name),
                 body_hash=digest,
             )
         )
@@ -184,8 +208,8 @@ def build_report(repo: str, base: str, head: str | None, t: Thresholds) -> Repor
             by_hash.setdefault(f.body_hash, f)
 
     # Functions that left their file: a function of the same short name that appears
-    # elsewhere with no metric worse is a move whose body was adapted mechanically
-    # (namespace, template parameters, an injected dependency).
+    # elsewhere with no CCN, length or nesting worse is a move whose body was adapted
+    # mechanically (namespace, template parameters, an injected dependency).
     removed_by_name: dict[str, Function] = {}
     for path, funcs in base_funcs.items():
         kept = {f.signature for f in head_funcs.get(path, [])}
@@ -209,7 +233,8 @@ def build_report(repo: str, base: str, head: str | None, t: Thresholds) -> Repor
                 if (
                     adapted_from is not None
                     and adapted_from.path != path
-                    and all(a <= b for a, b in zip(f.metrics(), adapted_from.metrics()))
+                    # An injected dependency may add a parameter; the logic itself must not grow.
+                    and all(a <= b for a, b in zip(f.metrics()[:3], adapted_from.metrics()[:3]))
                 ):
                     if f.over(t):
                         report.adapted.append((adapted_from, f))
@@ -256,8 +281,12 @@ def render(report: Report, base: str, t: Thresholds) -> str:
         [f"- `{n.name}`: `{o.path}:{o.line}` -> `{n.path}:{n.line}` ({', '.join(n.over(t))})" for o, n in report.moved],
     )
     section(
-        "Moved with a mechanical adaptation, no metric worse (historic complexity, not new)",
-        [f"- `{n.name}`: `{o.path}:{o.line}` -> `{n.path}:{n.line}` ({', '.join(n.over(t))})" for o, n in report.adapted],
+        "Moved with a mechanical adaptation, CCN, length and nesting not worse (historic complexity, not new)",
+        [
+            f"- `{n.name}`: `{o.path}:{o.line}` -> `{n.path}:{n.line}` ({', '.join(n.over(t))})"
+            + (f", params {o.params} -> {n.params}" if n.params != o.params else "")
+            for o, n in report.adapted
+        ],
     )
     section(
         "Functions that got better",
