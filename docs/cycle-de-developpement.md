@@ -161,7 +161,14 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 
 ## 11. CI
 
-- `ci.yml` : à chaque push sur `develop` et sur les pull requests : build des deux
+- `ci-scope.yml` vérifie les liens locaux des documents modifiés pour un push
+  documentaire simple sur `develop` si les deux workflows du parent ont réussi.
+  Seuls les README racine, CHANGELOG, SCOPE et les fichiers Markdown de `docs/` sont
+  éligibles. Les suppressions et `docs/languages.md` déclenchent la suite complète.
+  Une base inconnue, plusieurs commits, une pull request ou un lancement manuel
+  déclenchent aussi la validation complète. Avant publication, vérifier les deux
+  workflows complets sur le commit retenu, en les lançant manuellement si nécessaire.
+- `ci.yml` en validation complète : build des deux
   appareils, suite native, tests de fumée de synchronisation, intégration BookOrbit,
   traductions, format, analyse statique.
   Le firmware Metalio n'y est compilé qu'une fois, avec le contrôle de l'image factory de
@@ -174,8 +181,8 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
   Les compilations natives (simulateurs, tests natifs) passent par ccache
   (`.github/actions/setup-ccache`) : seuls les fichiers modifiés sont recompilés, à
   l'identique d'une compilation complète.
-- `metalio.yml` : galerie du simulateur Metalio et tests de fumée sur son écran, à chaque
-  push sur `develop`.
+- `metalio.yml` : galerie du simulateur Metalio et tests de fumée sur son écran pour les
+  validations complètes sur `develop` et sur demande.
 - `metalio-probe.yml` : tests de l'outil `tools/metalio-probe/`, seulement s'il change.
 - `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
   quand la clé de signature existe), `build-firmware.yml` (build de test manuel, A4 ou Metalio avec son image factory).

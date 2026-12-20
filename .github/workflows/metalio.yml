@@ -3,7 +3,7 @@ name: Metalio 4 Plus gallery
 # Renders the Metalio E-Ink 4 Plus screen gallery from the simulator (the real renderer at
 # 1216x684) and runs the simulator checks on that screen. The Metalio firmware itself, with
 # the check of its factory image layout (ESP32-S31 bootloader at 0x2000), is built once per
-# push by ci.yml. Nothing is released from here.
+# full validation by ci.yml. Nothing is released from here.
 on:
   push:
     branches: [develop]
@@ -11,13 +11,15 @@ on:
 
 permissions:
   contents: read
-
-concurrency:
-  group: metalio-${{ github.ref }}
-  cancel-in-progress: true
+  actions: read
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-scope.yml
+
   gallery:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Metalio 4 Plus screen gallery
     runs-on: ubuntu-latest
     steps:

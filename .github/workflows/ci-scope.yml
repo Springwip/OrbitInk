@@ -1,0 +1,27 @@
+name: Validation scope
+on:
+  workflow_call:
+    outputs:
+      docs:
+        description: Only standalone documentation changed on a validated commit
+        value: ${{ jobs.scope.outputs.docs }}
+permissions:
+  contents: read
+  actions: read
+jobs:
+  scope:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs: ${{ steps.check.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - run: python3 test/scripts/test_ci_scope.py
+      - id: check
+        env:
+          BEFORE: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/ci_scope.py

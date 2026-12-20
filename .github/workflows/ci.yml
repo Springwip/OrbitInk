@@ -6,6 +6,7 @@ on:
     # builds, tests) must hold before any release is built from it.
     branches: [develop]
   pull_request:
+  workflow_dispatch:
 
 # A newer commit supersedes older PR validation; keep develop pushes independent.
 concurrency:
@@ -14,9 +15,15 @@ concurrency:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
+  scope:
+    uses: ./.github/workflows/ci-scope.yml
+
   clang-format:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -44,6 +51,8 @@ jobs:
           git diff --exit-code || (echo "Please run 'bin/clang-format-fix' to fix formatting issues" && exit 1)
 
   cppcheck:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
@@ -83,6 +92,8 @@ jobs:
           PY
 
   build:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -186,6 +197,8 @@ jobs:
           retention-days: 30
 
   integration:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     # The 75 BookOrbit scenarios in three shards of about 12 minutes, each against its own
     # freshly seeded server (run_scenarios.py --shard; test_scenario_shards.py checks that the
     # shards together run every scenario once).
@@ -294,6 +307,8 @@ jobs:
         run: docker compose -f test/integration/docker-compose.yml down -v
 
   simulator:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     # Everything that drives the EEGO A4 simulator without the BookOrbit server: sync
     # contracts against local fixture servers, the smoke modes, the script regression tests.
     # Each step runs even when an earlier one fails, so a red step hides no other result.
@@ -541,6 +556,8 @@ jobs:
   # contracts, encoding, residual English, CrossInk mentions, text drawn without tr(),
   # built-in size limits, then the built-in language and generator tests.
   translations:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Translations
     runs-on: ubuntu-latest
     steps:
@@ -588,6 +605,8 @@ jobs:
           ctest --test-dir build/language-cache --output-on-failure
 
   native-tests:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Native tests
     runs-on: ubuntu-latest
     steps:
@@ -684,6 +703,8 @@ jobs:
         run: python3 test/scripts/test_sdk_patched_display.py
 
   native-sanitizers:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Native tests (ASan + UBSan, shuffled)
     runs-on: ubuntu-latest
     steps:
@@ -736,6 +757,8 @@ jobs:
   # worse functions above CCN 15 / 100 lines / nesting 4 / 6 parameters, code moved without
   # change, large files that grow). Never blocks: it is left out of Test Status.
   complexity:
+    needs: scope
+    if: needs.scope.outputs.docs != 'true'
     name: Complexity report
     runs-on: ubuntu-latest
     steps:
@@ -770,6 +793,7 @@ jobs:
   test-status:
     name: Test Status
     needs:
+      - scope
       - build
       - clang-format
       - cppcheck
@@ -781,9 +805,18 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Fail because needed jobs failed
-        # Fail if any job failed or was cancelled (skipped jobs are ok)
-        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
-        run: exit 1
-      - name: Success
-        run: exit 0
+      - name: Require every expected result
+        env:
+          DOCS: ${{ needs.scope.outputs.docs }}
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          python3 - <<'PY'
+          import json, os
+          docs = os.environ['DOCS']
+          if docs not in ('true', 'false'):
+              raise SystemExit('Scope unavailable')
+          for job, state in json.loads(os.environ['RESULTS']).items():
+              expected = 'skipped' if docs == 'true' and job != 'scope' else 'success'
+              if state['result'] != expected:
+                  raise SystemExit(f"{job}: expected {expected}, got {state['result']}")
+          PY
