@@ -6971,8 +6971,8 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     const int totalPages = section->estimatedTotalPages();
     // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
     // the same progress.bin write unless the rendered position or estimated total changed.
-    if (progressSaveRequiredAfterRelayout || currentSpineIndex != lastSavedSpineIndex ||
-        section->currentPage != lastSavedPage || totalPages != lastSavedPageCount) {
+    if (progressSaveRequiredAfterRelayout ||
+        progressKeeper.differsFromSaved(currentSpineIndex, section->currentPage, totalPages)) {
       if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
         pendingSyncSaveError = true;
       } else if (progressSaveRequiredAfterRelayout) {
@@ -7344,18 +7344,10 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
       section && spineIndex == currentSpineIndex && sectionTotalIsExact());
   const bool saved = EpubReaderUtils::saveProgress(*epub, spineIndex, currentPage, pageCount, visibleTextOffset);
   if (saved) {
-    lastSavedSpineIndex = spineIndex;
-    lastSavedPage = currentPage;
-    lastSavedPageCount = pageCount;
     // Home reads this lightweight value instead of opening the EPUB, so keep it
     // in sync with the position file written above.
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
-    const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
-    progressSaveDebouncer.markPersisted(positionKey, observedPageCount);
-    if (!progressSaveDebouncer.hasPending()) {
-      idleProgressSaveDue.store(false, std::memory_order_relaxed);
-      progressSaveDeferredRenders = 0;
-    }
+    progressKeeper.markSaved(spineIndex, currentPage, pageCount, observedPageCount);
     pendingSyncDue.store(true, std::memory_order_relaxed);
   }
   return saved;
@@ -7365,8 +7357,9 @@ bool EpubReaderActivity::saveReadingProgress() {
   // Every exit, sleep and restart path flushes progress through here.
   flushDeferredEntryStorage();
   const bool preview = activeFootnotePreview || !pendingFootnotePreviewAnchor.empty();
-  const auto progress = EpubLinkReturnState::readingProgress(
-      savedPositions, footnoteDepth, preview, progressSaveDebouncer, lastSavedSpineIndex, lastSavedPageCount);
+  const auto progress =
+      EpubLinkReturnState::readingProgress(savedPositions, footnoteDepth, preview, progressKeeper.saveDebouncer(),
+                                           progressKeeper.savedSpineIndex(), progressKeeper.savedPageCount());
   if (!progress) return true;
   return saveProgress(progress->spineIndex, progress->pageNumber, progress->pageCount,
                       /*allowDuringFootnotePreview=*/preview);
@@ -7583,26 +7576,22 @@ bool EpubReaderActivity::queueProgressSave(const int spineIndex, const int curre
   if (activeFootnotePreview) {
     return true;
   }
-  const uint32_t positionKey = (static_cast<uint32_t>(spineIndex) << 16) | static_cast<uint16_t>(currentPage);
-  if (!progressSaveDebouncer.observe(positionKey, static_cast<uint32_t>(pageCount)) && !forceSave) {
-    return true;
-  }
-  if (!forceSave && psramHeapAvailable() && progressSaveDeferredRenders < MAX_DEFERRED_PROGRESS_SAVE_RENDERS) {
-    ++progressSaveDeferredRenders;
-    idleProgressSaveDue.store(true, std::memory_order_relaxed);
-    return true;
+  switch (progressKeeper.queue(spineIndex, currentPage, pageCount, forceSave, psramHeapAvailable())) {
+    case ReaderProgressKeeper::Decision::Skip:
+    case ReaderProgressKeeper::Decision::DeferToIdle:
+      return true;
+    case ReaderProgressKeeper::Decision::SaveNow:
+      break;
   }
   return saveProgress(spineIndex, currentPage, pageCount);
 }
 
 void EpubReaderActivity::saveDueProgressWhenIdle() {
-  if (!idleProgressSaveDue.load(std::memory_order_relaxed)) return;
+  if (!progressKeeper.idleSavePending()) return;
   RenderLock lock(RenderLock::Mode::Try);
   if (!lock.ownsLock() || mappedInput.hasPendingActivity() || pendingManualPageTurns.hasPending()) return;
   // Someone flipping through pages keeps the lock free; save in the first pause.
-  if (lastRenderCompleteMs != 0 && millis() - lastRenderCompleteMs < IDLE_PROGRESS_SAVE_QUIET_MS) return;
-  idleProgressSaveDue.store(false, std::memory_order_relaxed);
-  progressSaveDeferredRenders = 0;
+  if (!progressKeeper.takeIdleSave(lastRenderCompleteMs, millis())) return;
   // The debouncer's pending position, exactly what a flush on exit would write.
   if (!saveReadingProgress()) {
     LOG_ERR("ERS", "Failed to save debounced reader progress while idle");

@@ -2,7 +2,7 @@
 """T-PROG: replay page turns through the EPUB reader's production progress-save code.
 
 The reader's progress methods (render()'s save check, queueProgressSave, saveProgress,
-saveReadingProgress, saveDueProgressWhenIdle) are compiled with the real save debouncer and
+saveReadingProgress, saveDueProgressWhenIdle) are compiled with the real ReaderProgressKeeper, save debouncer and
 footnote return state, a fake clock and a fake position file. A scripted session (turns,
 re-renders, a relayout, PSRAM idle deferral, input during the quiet window, a footnote
 preview, a failed write, the five-minute timer, the last chapter's estimated total, exit)
@@ -72,6 +72,7 @@ unsigned long millis() { return nowMs; }
 
 #include "EpubLinkReturnState.h"
 #include "ProgressRecord.h"
+#include "ReaderProgressKeeper.h"
 
 namespace ProgressMapper { constexpr int MAX_TRAILING_EMPTY_ITEMS = 3; }
 bool psram = false;
@@ -127,13 +128,8 @@ class EpubReaderActivity {
   std::atomic<bool> pendingSyncDue{false};
   bool exactTotal = true;
   // The progress state, as EpubReaderActivity.h declares it.
-  int lastSavedSpineIndex = -1;
-  int lastSavedPage = -1;
-  int lastSavedPageCount = -1;
-  ReaderProgressSaveDebouncer progressSaveDebouncer;
-  std::atomic<bool> idleProgressSaveDue{false};
-  uint8_t progressSaveDeferredRenders = 0;
-@CONSTANTS@  bool progressSaveRequiredAfterRelayout = false;
+  ReaderProgressKeeper progressKeeper;
+  bool progressSaveRequiredAfterRelayout = false;
 
   bool saveProgress(int spineIndex, int currentPage, int pageCount, bool allowDuringFootnotePreview = false);
   bool queueProgressSave(int spineIndex, int currentPage, int pageCount, bool forceSave = false);
@@ -152,11 +148,12 @@ SCENARIO = r'''
 void state(const char* step, EpubReaderActivity& r) {
   std::printf("[%s] at=%d/%d lastSaved=%d/%d/%d pending=%d observed=%u/%u idleDue=%d deferred=%u relayout=%d"
               " syncDue=%d saveError=%d\n",
-              step, r.currentSpineIndex, r.section ? r.section->currentPage : -1, r.lastSavedSpineIndex,
-              r.lastSavedPage, r.lastSavedPageCount, r.progressSaveDebouncer.hasPending(),
-              static_cast<unsigned>(r.progressSaveDebouncer.lastObservedPosition()),
-              static_cast<unsigned>(r.progressSaveDebouncer.lastObservedMetadata()),
-              r.idleProgressSaveDue.load(), static_cast<unsigned>(r.progressSaveDeferredRenders),
+              step, r.currentSpineIndex, r.section ? r.section->currentPage : -1, r.progressKeeper.savedSpineIndex(),
+              r.progressKeeper.savedPage(), r.progressKeeper.savedPageCount(),
+              r.progressKeeper.saveDebouncer().hasPending(),
+              static_cast<unsigned>(r.progressKeeper.saveDebouncer().lastObservedPosition()),
+              static_cast<unsigned>(r.progressKeeper.saveDebouncer().lastObservedMetadata()),
+              r.progressKeeper.idleSavePending(), static_cast<unsigned>(r.progressKeeper.deferredRenderCount()),
               r.progressSaveRequiredAfterRelayout, r.pendingSyncDue.exchange(false), r.pendingSyncSaveError);
   r.pendingSyncSaveError = false;
 }
@@ -261,20 +258,9 @@ int main() {
 '''
 
 
-def fixture():
-    # The save policy's limits, as EpubReaderActivity.h declares them.
-    header = (ROOT / "src/activities/reader/EpubReaderActivity.h").read_text()
-    constants = ""
-    for name in ("MAX_DEFERRED_PROGRESS_SAVE_RENDERS", "IDLE_PROGRESS_SAVE_QUIET_MS"):
-        start = header.rindex("\n", 0, header.index(name)) + 1
-        constants += header[start:header.index("\n", start) + 1]
-        assert "static constexpr" in constants
-    return FIXTURE.replace("@CONSTANTS@", constants)
-
-
 def build_and_run(work):
     cpp = work / "progress_keeper.cpp"
-    cpp.write_text(fixture() + production() + SCENARIO)
+    cpp.write_text(FIXTURE + production() + SCENARIO)
     binary = work / "progress_keeper"
     includes = [ROOT / "test/reader_progress_keeper/stubs", ROOT / "src/activities/reader"]
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter",

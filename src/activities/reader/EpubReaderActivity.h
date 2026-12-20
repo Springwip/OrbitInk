@@ -35,7 +35,7 @@
 #include "ManualPageTurnQueue.h"
 #include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
-#include "ReaderProgressSaveDebouncer.h"
+#include "ReaderProgressKeeper.h"
 #include "ReaderStatsSession.h"
 #include "ReadingSessionJournal.h"
 #include "ReadingSessionStats.h"
@@ -382,22 +382,12 @@ class EpubReaderActivity final : public Activity {
   std::atomic<bool> sectionBuildCancelRequested{false};
   std::atomic<bool> goHomeAfterBuildCancel{false};
 
-  // Last position successfully persisted by saveProgress, used to skip redundant
-  // writeAtomic calls on no-op re-renders.
-  int lastSavedSpineIndex = -1;
-  int lastSavedPage = -1;
-  int lastSavedPageCount = -1;
-  ReaderProgressSaveDebouncer progressSaveDebouncer;
-  // PSRAM boards: a debounced save that comes due inside render() is handed to the
-  // next idle loop, so its SD writes do not hold RenderLock against the following
-  // page turn. The debouncer stays pending meanwhile, which is what every
-  // synchronous flush (exit, sleep, restart, sync) saves from.
-  std::atomic<bool> idleProgressSaveDue{false};
-  // Renders that handed their due save to the idle loop since the last save.
-  // Past the limit the save runs in render() again, as it does without PSRAM.
-  uint8_t progressSaveDeferredRenders = 0;
-  static constexpr uint8_t MAX_DEFERRED_PROGRESS_SAVE_RENDERS = 3;
-  static constexpr unsigned long IDLE_PROGRESS_SAVE_QUIET_MS = 400;
+  // Last position written, save debouncer and idle hand-off. PSRAM boards: a debounced
+  // save that comes due inside render() is handed to the next idle loop, so its SD writes
+  // do not hold RenderLock against the following page turn. The debouncer stays pending
+  // meanwhile, which is what every synchronous flush (exit, sleep, restart, sync) saves
+  // from. Past MAX_DEFERRED_SAVE_RENDERS the save runs in render() again, as without PSRAM.
+  ReaderProgressKeeper progressKeeper;
   void saveDueProgressWhenIdle();
   // Records this book on the sync pending-push list once per reading session.
   // saveProgress() can run on the render task (low-heap restart), so it only
