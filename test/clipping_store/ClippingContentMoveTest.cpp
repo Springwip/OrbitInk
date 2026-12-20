@@ -5,7 +5,7 @@
 #include <vector>
 
 #include "ClippingStore.h"
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 
 bool ReadingStatsDate::isValid() const { return false; }
 uint32_t readingStatsDayIndex(const ReadingStatsDate&) { return 0; }

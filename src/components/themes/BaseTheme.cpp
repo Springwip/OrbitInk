@@ -22,7 +22,6 @@
 #include "DeviceCapabilities.h"
 #include "I18n.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
 #include "components/HeaderDate.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
@@ -31,6 +30,7 @@
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
 #include "util/BatteryLevel.h"
 #include "util/BookPercentDisplay.h"
 

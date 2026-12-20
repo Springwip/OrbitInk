@@ -21,9 +21,7 @@
 #include <string>
 #include <vector>
 
-#include "../reader/BookReadingStats.h"
 #include "../reader/BookStatsActivity.h"
-#include "../reader/BookStatsTracking.h"
 #include "../reader/EpubReaderUtils.h"
 #include "BookActions.h"
 #include "BookOrbitBookStates.h"
@@ -53,6 +51,8 @@
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
+#include "reading/BookStatsTracking.h"
 #include "util/RecentBookData.h"
 
 namespace {

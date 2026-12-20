@@ -14,7 +14,7 @@
 #include <cstring>
 
 #include "BookOrbitDownloadIndex.h"
-#include "activities/reader/BookReadingStats.h"
+#include "reading/BookReadingStats.h"
 
 namespace {
 

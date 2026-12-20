@@ -10,7 +10,7 @@
 
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
-#include "activities/reader/GlobalReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 
 class NearbyStatsSyncActivity final : public Activity {
  public:

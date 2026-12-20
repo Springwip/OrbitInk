@@ -15,7 +15,7 @@ add_executable(BookOrbitPositionMinterTest
 target_include_directories(BookOrbitPositionMinterTest PRIVATE
   ${REPO_ROOT}/test/koreader_xpath_resolver/stubs
   ${REPO_ROOT}/src
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/lib/BookOrbitSync
   ${REPO_ROOT}/lib/EpubPosition
   ${REPO_ROOT}/lib/KOReaderSync

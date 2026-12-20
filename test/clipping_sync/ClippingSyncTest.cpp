@@ -9,9 +9,9 @@
 
 #include "ArrayHeap.h"
 #include "ClippingStore.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "clippings/ClippingIdentity.h"
 #include "network/ClippingsUpload.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace {
 constexpr const char* BOOK = "/books/test.epub";

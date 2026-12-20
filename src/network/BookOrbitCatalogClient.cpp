@@ -19,7 +19,7 @@
 #include "BookOrbitJsonFilter.h"
 #include "BookOrbitSyncClient.h"
 #include "DaysFromCivil.h"
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 #include "util/SynopsisText.h"
 
 bool BookOrbitCatalogClient::lastFetchBadResponse = false;

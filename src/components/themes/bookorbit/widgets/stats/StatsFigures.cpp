@@ -6,12 +6,12 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "components/OrbitInkFormat.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "fontIds.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace BookOrbitHomeStatsFigures {
 namespace {

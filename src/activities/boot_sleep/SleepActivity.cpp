@@ -25,7 +25,6 @@
 #include <string_view>
 
 #include "../home/RecentBookProgress.h"
-#include "../reader/BookStatsTracking.h"
 #include "../reader/BookStatsView.h"
 #include "../reader/EpubReaderActivity.h"
 #include "../reader/EpubReaderUtils.h"
@@ -38,7 +37,6 @@
 #include "RecentBooksStore.h"
 #include "SleepCoverAssets.h"
 #include "activities/reader/ReaderUtils.h"
-#include "activities/reader/SessionSummary.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -48,6 +46,8 @@
 #include "fontIds.h"
 #include "images/Logo120.h"
 #include "images/MoonIcon.h"
+#include "reading/BookStatsTracking.h"
+#include "reading/SessionSummary.h"
 
 namespace {
 

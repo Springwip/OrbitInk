@@ -17,10 +17,10 @@
 
 #include "BookOrbitStatsQueue.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogListCache.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingDailyMinutes.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "network/BookOrbitCatalogClient.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingDailyMinutes.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace BookOrbitHomeStore {
 namespace {

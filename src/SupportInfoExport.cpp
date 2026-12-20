@@ -10,8 +10,8 @@
 
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
-#include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/EpubReaderActivity.h"
+#include "reading/BookStatsTracking.h"
 
 namespace {
 // Keep the tested support normalizer aligned with applyReaderSettings' constraints.

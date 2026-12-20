@@ -517,11 +517,11 @@ def main():
     ttf = "src/activities/settings/TtfRenderOptionsActivity.cpp"
     methods += method(ttf, "void TtfRenderOptionsActivity::onExit()")
     methods += method(ttf, "void TtfRenderOptionsActivity::finishWithResult()")
-    session = "src/activities/reader/ReadingSessionStats.cpp"
+    session = "src/reading/ReadingSessionStats.cpp"
     methods += method(session, "void commitReadingSession(")
     methods += method(session, "void importBookStatsEdits(")
     methods += method(session, "void refreshGlobalStatsAfterOverlay(")
-    methods += method("src/activities/reader/ReadingStatsUtils.cpp", "bool readingStatsIntervalSeconds(")
+    methods += method("src/reading/ReadingStatsUtils.cpp", "bool readingStatsIntervalSeconds(")
     for reader in ("EpubReaderActivity",):
         path = f"src/activities/reader/{reader}.cpp"
         for name, result in (("syncStatsTrackingState", "void"),

@@ -11,7 +11,7 @@
 #include "BookOrbitHomeReadingData.h"
 #include "BookOrbitHomeStore.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 
 struct BookReadingStats;
 struct GlobalReadingStats;

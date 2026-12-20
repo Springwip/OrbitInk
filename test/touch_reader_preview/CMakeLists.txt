@@ -6,7 +6,7 @@ add_executable(TouchReaderPreviewModelTest
 
 target_include_directories(TouchReaderPreviewModelTest PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/include
   ${REPO_ROOT}/lib/Epub
 )

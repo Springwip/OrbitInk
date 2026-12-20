@@ -29,7 +29,6 @@
 #include "activities/home/BookSheetActivity.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/library/LibrarySettingsActivity.h"
-#include "activities/reader/BookReadingStats.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
@@ -41,6 +40,7 @@
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
+#include "reading/BookReadingStats.h"
 #include "util/NextBookFinder.h"
 
 namespace fui = freeink::ui;

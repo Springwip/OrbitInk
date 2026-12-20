@@ -4,7 +4,7 @@ add_executable(ChapterGroupEstimateTest
 )
 
 target_include_directories(ChapterGroupEstimateTest PRIVATE
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/lib/Epub
 )
 

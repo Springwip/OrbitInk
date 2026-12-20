@@ -23,7 +23,7 @@ gtest_discover_tests(LibraryBuilderTest)
 add_executable(BookCacheUtilsTest
   BookCacheUtilsTest.cpp
   ${REPO_ROOT}/src/util/BookCacheUtils.cpp
-  ${REPO_ROOT}/src/activities/reader/BookStatsTracking.cpp
+  ${REPO_ROOT}/src/reading/BookStatsTracking.cpp
   ${REPO_ROOT}/src/sync/BookSyncFile.cpp
   ${REPO_ROOT}/src/sync/SyncFiles.cpp
   ${REPO_ROOT}/src/sync/SyncIds.cpp

@@ -377,14 +377,14 @@ def build_and_run(work):
     includes = [stubs, ROOT / "test/stats_storage/stubs", ROOT / "test/reading_session_journal/stubs",
                 ROOT / "test/book_reading_stats_atomic/stubs", ROOT / "test/daily_reading_stats/stubs",
                 ROOT / "test/sync_files/stubs", ROOT / "lib/uzlib/src", ROOT / "lib/Memory", ROOT / "src",
-                ROOT / "src/activities/reader", ROOT / "lib/StoragePaths", ROOT / "lib/BookOrbitSync", ROOT,
+                ROOT / "src/activities/reader", ROOT / "src/reading", ROOT / "lib/StoragePaths", ROOT / "lib/BookOrbitSync", ROOT,
                 ROOT / "lib", ROOT / "lib/MemoryBudget"]
-    sources = ["src/activities/reader/GlobalReadingStats.cpp", "src/activities/reader/StatsBackup.cpp",
-               "src/util/StatsStorage.cpp", "src/activities/reader/StatsCounterId.cpp",
-               "src/activities/reader/BookReadingStats.cpp", "src/activities/reader/DailyReadingStats.cpp",
-               "src/activities/reader/ReadingSessionJournal.cpp", "src/activities/reader/ReadingStatsUtils.cpp",
-               "src/activities/reader/ReadingSessionStats.cpp", "src/sync/SyncFiles.cpp",
-               "src/activities/reader/BookStatsTracking.cpp",
+    sources = ["src/reading/GlobalReadingStats.cpp", "src/reading/StatsBackup.cpp",
+               "src/util/StatsStorage.cpp", "src/reading/StatsCounterId.cpp",
+               "src/reading/BookReadingStats.cpp", "src/reading/DailyReadingStats.cpp",
+               "src/reading/ReadingSessionJournal.cpp", "src/reading/ReadingStatsUtils.cpp",
+               "src/reading/ReadingSessionStats.cpp", "src/sync/SyncFiles.cpp",
+               "src/reading/BookStatsTracking.cpp",
                "src/activities/reader/ReaderStatsSession.cpp"]
     objects = []
     checksums = work / "uzlib_checksums.o"

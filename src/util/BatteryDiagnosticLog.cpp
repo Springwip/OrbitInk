@@ -12,7 +12,7 @@
 #include <cstring>
 
 #include "AppVersion.h"
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace BatteryDiagnosticLog {
 namespace {

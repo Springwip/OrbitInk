@@ -9,7 +9,7 @@
 #include "CrossPointState.h"
 #include "SilentRestart.h"
 #include "WifiCredentialStore.h"
-#include "activities/reader/bookorbit/BookOrbitSyncMarkerFile.h"
+#include "reading/BookOrbitSyncMarkerFile.h"
 #include "util/BookContentId.h"
 
 bool BookOrbitOpenCheck::start(const std::string& bookPath) {

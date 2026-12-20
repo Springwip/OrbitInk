@@ -6,7 +6,7 @@ target_include_directories(ProgressFaultsTest BEFORE PRIVATE
   ${REPO_ROOT}/test/progress_slots/stubs
   ${REPO_ROOT}/test/book_reading_stats_atomic/stubs
   ${REPO_ROOT}/src
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
 )
 target_link_libraries(ProgressFaultsTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(ProgressFaultsTest)

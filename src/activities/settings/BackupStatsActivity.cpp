@@ -9,12 +9,12 @@
 #include <string>
 
 #include "MappedInputManager.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/StatsBackup.h"
 #include "components/TouchActionButtons.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/StatsBackup.h"
 
 namespace {
 TouchActionButtons::Layout backupActions(const GfxRenderer& renderer, const ThemeMetrics& metrics) {

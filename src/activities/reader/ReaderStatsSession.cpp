@@ -6,10 +6,10 @@
 #include <algorithm>
 
 #include "BookOrbitCredentialStore.h"
-#include "ReadingDailyMinutes.h"
-#include "ReadingPace.h"
-#include "ReadingStatsUtils.h"
-#include "SessionSummary.h"
+#include "reading/ReadingDailyMinutes.h"
+#include "reading/ReadingPace.h"
+#include "reading/ReadingStatsUtils.h"
+#include "reading/SessionSummary.h"
 #include "util/BookContentId.h"
 
 void ReaderStatsSession::open(const BookReadingStats& book) {

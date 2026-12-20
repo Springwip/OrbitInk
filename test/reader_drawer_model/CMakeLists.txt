@@ -4,7 +4,7 @@ add_executable(ReaderDrawerModelTest
 
 target_include_directories(ReaderDrawerModelTest PRIVATE
   ${REPO_ROOT}/src
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/src/activities/util
 )
 

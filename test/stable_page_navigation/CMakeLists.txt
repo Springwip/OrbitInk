@@ -4,7 +4,7 @@ add_executable(StablePageNavigationTest
 
 target_include_directories(StablePageNavigationTest PRIVATE
   ${REPO_ROOT}/lib/Epub
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
 )
 
 target_link_libraries(StablePageNavigationTest PRIVATE

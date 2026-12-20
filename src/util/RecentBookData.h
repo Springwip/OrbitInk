@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "activities/reader/BookReadingStats.h"
+#include "reading/BookReadingStats.h"
 
 struct RecentBook;
 

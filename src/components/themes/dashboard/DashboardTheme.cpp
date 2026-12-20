@@ -19,10 +19,6 @@
 
 #include "CrossPointSettings.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
-#include "activities/reader/BookStatsTracking.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
@@ -34,6 +30,10 @@
 #include "components/icons/streak.h"
 #include "components/themes/minimal/CalibratedThemeLayout.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
+#include "reading/BookStatsTracking.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace {
 constexpr int kContentInsetX4 = 20;

@@ -13,7 +13,7 @@
 #include "SyncFiles.h"
 #include "SyncIds.h"
 #include "SyncPending.h"
-#include "activities/reader/BookReadingStats.h"
+#include "reading/BookReadingStats.h"
 
 namespace {
 // Version 2 adds walkStamp and idsGeneration after the version 1 fields.

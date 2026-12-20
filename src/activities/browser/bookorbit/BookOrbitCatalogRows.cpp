@@ -11,8 +11,8 @@
 #include <utility>
 
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
 #include "components/HeaderDate.h"
+#include "reading/BookReadingStats.h"
 
 namespace BookOrbitCatalogRows {
 namespace {

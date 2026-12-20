@@ -14,10 +14,10 @@
 #include "QuickActions.h"
 #include "activities/Activity.h"
 #include "activities/home/BookActionFlow.h"
-#include "activities/reader/BookReadingStats.h"
-#include "activities/reader/GlobalReadingStats.h"
 #include "components/OptionPopup.h"
 #include "components/themes/bookorbit/BookOrbitHomeUi.h"
+#include "reading/BookReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 #include "util/ButtonNavigator.h"
 
 struct RecentBook;

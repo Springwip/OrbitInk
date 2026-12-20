@@ -20,7 +20,7 @@
 #include <string>
 
 #include "CrossPointSettings.h"
-#include "activities/reader/GlobalReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 
 int StatsUploadClient::lastHttpCode = 0;
 

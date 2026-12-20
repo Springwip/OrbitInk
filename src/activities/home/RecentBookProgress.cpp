@@ -18,8 +18,8 @@
 
 #include "BookOrbitBookStates.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
 #include "activities/reader/EpubReaderUtils.h"
+#include "reading/BookReadingStats.h"
 #include "util/FileContentEquals.h"
 
 namespace {

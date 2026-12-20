@@ -8,8 +8,6 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -19,6 +17,8 @@
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingStatsUtils.h"
 #include "util/StatsPeriod.h"
 
 namespace {

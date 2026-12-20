@@ -8,8 +8,8 @@
 
 #include "PendingOverlayResume.h"
 #include "activities/Activity.h"
-#include "activities/reader/StatsUploadPayload.h"
 #include "network/ReadingSyncUpload.h"
+#include "reading/StatsUploadPayload.h"
 #include "sync/ProgressBookIterator.h"
 #include "sync/SyncPending.h"
 #include "sync/SyncState.h"

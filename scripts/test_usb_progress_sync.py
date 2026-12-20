@@ -20,7 +20,7 @@ STUBS = r'''
 #include <optional>
 #include <string>
 #include <vector>
-#include "activities/reader/ProgressRecord.h"
+#include "reading/ProgressRecord.h"
 #define LOG_ERR(...) ((void)0)
 #include <ArduinoJson.h>
 class StatsUploadClient {

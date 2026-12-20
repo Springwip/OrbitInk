@@ -6,11 +6,11 @@
 #include <string>
 #include <vector>
 
-#include "BookReadingStats.h"
-#include "DailyReadingStats.h"
-#include "GlobalReadingStats.h"
-#include "ReadingSessionJournal.h"
-#include "ReadingSessionStats.h"
+#include "reading/BookReadingStats.h"
+#include "reading/DailyReadingStats.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingSessionJournal.h"
+#include "reading/ReadingSessionStats.h"
 
 // What one reading session of a book accumulates before it reaches the book's statistics:
 // the reading time, its dated intervals, the session's pace samples, the summary Home

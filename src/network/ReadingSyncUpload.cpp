@@ -16,11 +16,11 @@
 
 #include "ClippingsUpload.h"
 #include "CrossPointSettings.h"
-#include "activities/reader/BookStatsTracking.h"
-#include "activities/reader/DailyReadingStats.h"
 #include "activities/reader/EpubReaderUtils.h"
-#include "activities/reader/ReadingSessionJournal.h"
-#include "activities/reader/StatsUploadPayload.h"
+#include "reading/BookStatsTracking.h"
+#include "reading/DailyReadingStats.h"
+#include "reading/ReadingSessionJournal.h"
+#include "reading/StatsUploadPayload.h"
 #include "sync/BookSyncFile.h"
 #include "sync/PreparedProgress.h"
 

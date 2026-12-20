@@ -2,7 +2,7 @@ add_executable(EpubGrayscaleTest EpubGrayscaleTest.cpp
   ${REPO_ROOT}/src/activities/reader/EpubGrayscale.cpp)
 target_include_directories(EpubGrayscaleTest PRIVATE stubs ../memory_policy/stubs
   ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/MemoryBudget
-  ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/src/activities/reader)
+  ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading)
 target_compile_definitions(EpubGrayscaleTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1)
 target_link_libraries(EpubGrayscaleTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(EpubGrayscaleTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
@@ -32,7 +32,7 @@ add_executable(EpubTextGrayscaleTest EpubTextGrayscaleTest.cpp FontRenderingTest
   ${REPO_ROOT}/lib/uzlib/src/uzlib_checksums.c
   ${REPO_ROOT}/lib/ScalableFont/HalScalableFont.cpp ${EPUB_TEXT_FONT_SDK_SOURCES})
 target_include_directories(EpubTextGrayscaleTest PRIVATE raster_stubs
-  ${REPO_ROOT}/include ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/include ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/freeink-sdk/libs/display/FreeInkDisplay/include
   ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/ScreenCalibration ../memory_policy/stubs
   ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/EpdFont ${REPO_ROOT}/lib/Memory
@@ -51,14 +51,14 @@ add_executable(RetainedPxcCacheTest RetainedPxcCacheTest.cpp
   ${REPO_ROOT}/src/activities/reader/EpubGrayscale.cpp)
 target_include_directories(RetainedPxcCacheTest PRIVATE stubs ../memory_policy/stubs
   ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/lib/MemoryBudget
-  ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/src/activities/reader)
+  ${REPO_ROOT}/lib/Serialization ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading)
 target_compile_definitions(RetainedPxcCacheTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1)
 target_link_libraries(RetainedPxcCacheTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(RetainedPxcCacheTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")
 
 add_executable(DeferredGrayscaleTest DeferredGrayscaleTest.cpp)
 target_include_directories(DeferredGrayscaleTest PRIVATE stubs ../memory_policy/stubs
-  ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/src/activities/reader)
+  ${REPO_ROOT}/lib/Memory ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading)
 target_compile_definitions(DeferredGrayscaleTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1)
 target_link_libraries(DeferredGrayscaleTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(DeferredGrayscaleTest)

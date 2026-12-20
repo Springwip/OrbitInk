@@ -87,8 +87,6 @@
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
-#include "activities/reader/ReadingStatsUtils.h"
-#include "activities/reader/StatsBackup.h"
 #include "activities/reader/bookorbit/BookOrbitSyncActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/BookOrbitSettingsActivity.h"
@@ -105,6 +103,8 @@
 #include "network/UsbSerialFileTransfer.h"
 #include "platform/BootDiagnostics.h"
 #include "platform/UsbSerialJtagHandoff.h"
+#include "reading/ReadingStatsUtils.h"
+#include "reading/StatsBackup.h"
 #include "util/PluginBundle.h"
 #include "util/SleepTimer.h"
 #ifdef SIMULATOR

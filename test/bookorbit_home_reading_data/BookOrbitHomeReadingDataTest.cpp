@@ -13,10 +13,10 @@
 #include <cstdio>
 
 #include "BookOrbitHomeStore.h"
-#include "activities/reader/BookReadingStats.h"
-#include "activities/reader/GlobalReadingStats.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeReadingData.h"
+#include "reading/BookReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 
 // What compute() asks of the rest of the firmware: no server snapshot, no current book.
 namespace BookOrbitHomeStore {

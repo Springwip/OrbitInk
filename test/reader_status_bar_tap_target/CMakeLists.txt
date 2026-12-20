@@ -3,7 +3,7 @@ add_executable(ReaderStatusBarTapTargetTest
 )
 
 target_include_directories(ReaderStatusBarTapTargetTest PRIVATE
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
 )
 
 target_link_libraries(ReaderStatusBarTapTargetTest PRIVATE

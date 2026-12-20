@@ -15,12 +15,12 @@
 
 #include "DeviceCapabilities.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
 #include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
 #include "components/icons/readingStatsIcons.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
 
 // Internal constants
 namespace {

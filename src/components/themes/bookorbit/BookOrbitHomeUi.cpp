@@ -16,7 +16,6 @@
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "activities/home/StatisticsActivity.h"
-#include "activities/reader/GlobalReadingStats.h"
 #include "components/CoverRegionCache.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -28,6 +27,7 @@
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "reading/GlobalReadingStats.h"
 
 namespace {
 using BookOrbitHomeLayout::kMargin;

@@ -3,15 +3,15 @@
 add_executable(BookOrbitHomeReadingDataTest
   BookOrbitHomeReadingDataTest.cpp
   ${REPO_ROOT}/src/components/themes/bookorbit/BookOrbitHomeReadingData.cpp
-  ${REPO_ROOT}/src/activities/reader/ReadingDailyMinutes.cpp
-  ${REPO_ROOT}/src/activities/reader/ReadingStatsUtils.cpp
+  ${REPO_ROOT}/src/reading/ReadingDailyMinutes.cpp
+  ${REPO_ROOT}/src/reading/ReadingStatsUtils.cpp
 )
 
 target_include_directories(BookOrbitHomeReadingDataTest PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/stubs
   ${REPO_ROOT}/test/reading_daily_minutes/stubs
   ${REPO_ROOT}/src
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
   ${REPO_ROOT}/lib/BookOrbitSync
   ${REPO_ROOT}/lib/Memory
   ${REPO_ROOT}/freeink-sdk/libs/assets/Icons/include

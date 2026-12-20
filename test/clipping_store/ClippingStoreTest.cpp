@@ -6,7 +6,7 @@
 #include <new>
 
 #include "ClippingStore.h"
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace {
 bool failArray = false;

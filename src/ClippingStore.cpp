@@ -17,9 +17,9 @@
 #include <functional>
 #include <string_view>
 
-#include "activities/reader/ReadingStatsUtils.h"
 #include "clippings/ClippingIdentity.h"
 #include "clippings/ClippingPreview.h"
+#include "reading/ReadingStatsUtils.h"
 #include "sync/SyncFiles.h"
 #include "util/BookContentId.h"
 

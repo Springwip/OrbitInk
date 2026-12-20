@@ -8,7 +8,7 @@
 #include <cstring>
 #include <optional>
 
-#include "../../components/OrbitInkFormat.h"
+#include "../components/OrbitInkFormat.h"
 #include "TwoSlotFile.h"
 #include "util/StatsStorage.h"
 

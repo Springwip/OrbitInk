@@ -7,13 +7,13 @@
 #include <cstdio>
 
 #include "AppCapabilities.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "components/OrbitInkFormat.h"
 #include "components/themes/bookorbit/BookOrbitHomeModel.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace {
 using Size = BookOrbitHomeSize;

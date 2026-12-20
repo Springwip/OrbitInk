@@ -11,7 +11,7 @@ def function(path, signature):
     start = text.index(signature)
     return text[start:text.index('\n}', start) + 2] + '\n'
 
-parts = [function('src/activities/reader/StatsBackup.cpp', signature) for signature in (
+parts = [function('src/reading/StatsBackup.cpp', signature) for signature in (
     'bool isStatsBackupFileName(', 'bool copyString(', 'int pruneBackups(')]
 parts += [function('src/activities/library/LibraryActivity.cpp', 'void LibraryActivity::loadGridPageCovers(')]
 parts += [function('src/activities/home/RecentBookProgress.cpp', signature) for signature in (

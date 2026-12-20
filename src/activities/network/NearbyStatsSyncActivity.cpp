@@ -83,10 +83,10 @@ void NearbyStatsSyncActivity::setState(const State state) {
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
 #include "SdCardFontSystem.h"
-#include "activities/reader/GlobalReadingStats.h"
 #include "components/TouchActionButtons.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "reading/GlobalReadingStats.h"
 
 namespace {
 

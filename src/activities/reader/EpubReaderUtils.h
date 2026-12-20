@@ -8,7 +8,7 @@
 #include <optional>
 #include <string>
 
-#include "ProgressRecord.h"
+#include "reading/ProgressRecord.h"
 #include "sync/ProgressBookIterator.h"
 #include "util/BookContentId.h"
 #include "util/InPlaceFileWrite.h"

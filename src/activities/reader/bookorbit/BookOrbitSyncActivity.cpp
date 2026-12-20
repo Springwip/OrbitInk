@@ -27,13 +27,11 @@
 #include "BookOrbitLibrarySync.h"
 #include "BookOrbitRemotePosition.h"
 #include "BookOrbitStatsUpload.h"
-#include "BookOrbitSyncMarkerFile.h"
 #include "BookOrbitSyncScreens.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "KOReaderDocumentId.h"
 #include "MappedInputManager.h"
-#include "ReadingResetFile.h"
 #include "SdCardFontSystem.h"
 #include "SilentRestart.h"
 #include "activities/ActivityManager.h"
@@ -49,6 +47,8 @@
 #include "components/themes/bookorbit/BookOrbitHomeCovers.h"
 #include "fontIds.h"
 #include "network/SavedWifiConnect.h"
+#include "reading/BookOrbitSyncMarkerFile.h"
+#include "reading/ReadingResetFile.h"
 #include "util/BookContentId.h"
 
 // This file mirrors src/activities/reader/KOReaderSyncActivity.cpp; see that file's

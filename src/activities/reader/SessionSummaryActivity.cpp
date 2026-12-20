@@ -6,11 +6,11 @@
 #include <algorithm>
 #include <cstdio>
 
-#include "BookReadingStats.h"
 #include "MappedInputManager.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
 
 void SessionSummaryActivity::onEnter() {
   Activity::onEnter();

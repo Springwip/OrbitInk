@@ -22,9 +22,9 @@
 #include "RecentBooksStore.h"
 #include "activities/reader/EpubReaderUtils.h"
 #include "activities/reader/bookorbit/BookOrbitStatsUpload.h"
-#include "activities/reader/bookorbit/BookOrbitSyncMarkerFile.h"
 #include "activities/reader/bookorbit/BookOrbitSyncReporter.h"
-#include "activities/reader/bookorbit/ReadingResetFile.h"
+#include "reading/BookOrbitSyncMarkerFile.h"
+#include "reading/ReadingResetFile.h"
 #include "util/BookContentId.h"
 #include "util/BookOrbitLibraryRules.h"
 

@@ -3,7 +3,7 @@ add_executable(ManualPageTurnQueueTest
 )
 
 target_include_directories(ManualPageTurnQueueTest PRIVATE
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
 )
 
 target_link_libraries(ManualPageTurnQueueTest PRIVATE

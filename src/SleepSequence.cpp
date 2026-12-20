@@ -35,9 +35,9 @@
 #include "activities/ActivityManager.h"
 #include "activities/RenderLock.h"
 #include "activities/boot_sleep/SleepActivity.h"
-#include "activities/reader/ReadingStatsUtils.h"
-#include "activities/reader/StatsBackup.h"
 #include "diagnostics/Diagnostics.h"
+#include "reading/ReadingStatsUtils.h"
+#include "reading/StatsBackup.h"
 #include "util/BatteryLevel.h"
 #include "util/PowerButtonWakeWatcher.h"
 

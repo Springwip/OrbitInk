@@ -1,7 +1,7 @@
 #pragma once
 
-#include "SessionSummary.h"
 #include "activities/Activity.h"
+#include "reading/SessionSummary.h"
 
 // The summary of the reading session that just ended, shown once over Home: reading
 // time, pages read, progress, time left in the book. Any button or a tap closes it.

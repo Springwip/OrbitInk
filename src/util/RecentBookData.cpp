@@ -11,8 +11,8 @@
 
 #include "RecentBooksStore.h"
 #include "activities/home/RecentBookProgress.h"
-#include "activities/reader/BookStatsTracking.h"
 #include "activities/reader/EpubReaderUtils.h"
+#include "reading/BookStatsTracking.h"
 
 namespace RecentBookData {
 

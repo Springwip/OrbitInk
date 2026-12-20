@@ -3,7 +3,7 @@
 #include <array>
 #include <cstdint>
 
-#include "activities/reader/ReadingStatsUtils.h"
+#include "reading/ReadingStatsUtils.h"
 
 struct BookOrbitHomeSnapshot;
 struct BookOrbitHomeSource;

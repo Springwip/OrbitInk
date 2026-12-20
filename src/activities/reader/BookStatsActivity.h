@@ -5,9 +5,9 @@
 #include <string>
 
 #include "../Activity.h"
-#include "BookReadingStats.h"
 #include "BookStatsView.h"
-#include "GlobalReadingStats.h"
+#include "reading/BookReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 
 class BookStatsActivity final : public Activity {
   enum class Page : uint8_t { PerBook, ThisDevice, AllDevices, EditDates };

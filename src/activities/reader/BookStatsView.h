@@ -2,9 +2,9 @@
 
 #include <string>
 
-#include "BookReadingStats.h"
-#include "DailyReadingStats.h"
-#include "GlobalReadingStats.h"
+#include "reading/BookReadingStats.h"
+#include "reading/DailyReadingStats.h"
+#include "reading/GlobalReadingStats.h"
 
 class GfxRenderer;
 class MappedInputManager;

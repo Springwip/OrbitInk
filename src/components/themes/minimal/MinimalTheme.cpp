@@ -21,9 +21,6 @@
 #include "CalibratedThemeLayout.h"
 #include "InputFocus.h"
 #include "RecentBooksStore.h"
-#include "activities/reader/BookReadingStats.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingStatsUtils.h"
 #include "components/OrbitNavBar.h"
 #include "components/TouchRegistry.h"
 #include "components/UIScale.h"
@@ -33,6 +30,9 @@
 #include "components/icons/bookOrbitIcons.h"
 #include "components/themes/bookorbit/BookOrbitHomeLayout.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace {
 struct MinimalQuote {

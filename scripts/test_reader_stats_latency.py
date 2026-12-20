@@ -226,11 +226,11 @@ for kind in ('Epub',):
         cpp.write_text(FIXTURE + methods + TESTS)
         exe = Path(tmp) / 'test'
         includes = ['test/daily_reading_stats/stubs', 'test/sync_files/stubs', 'lib/Memory',
-                    'src/activities/reader', 'lib']
+                    'src/activities/reader', 'src/reading', 'lib']
         subprocess.run(['c++', '-std=c++20', '-Wall', '-Wextra', '-Wno-unused-parameter',
                         *[f'-I{ROOT / p}' for p in includes], str(cpp),
-                        str(ROOT / 'src/activities/reader/ReadingSessionStats.cpp'),
-                        str(ROOT / 'src/activities/reader/ReadingStatsUtils.cpp'), '-o', str(exe)], check=True)
+                        str(ROOT / 'src/reading/ReadingSessionStats.cpp'),
+                        str(ROOT / 'src/reading/ReadingStatsUtils.cpp'), '-o', str(exe)], check=True)
         subprocess.run([str(exe)], check=True)
     print(f'{kind}: production page-turn persistence order passed')
 

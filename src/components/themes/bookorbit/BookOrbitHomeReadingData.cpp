@@ -4,9 +4,9 @@
 
 #include "BookOrbitHomeModel.h"
 #include "BookOrbitHomeStore.h"
-#include "activities/reader/BookReadingStats.h"
-#include "activities/reader/GlobalReadingStats.h"
-#include "activities/reader/ReadingDailyMinutes.h"
+#include "reading/BookReadingStats.h"
+#include "reading/GlobalReadingStats.h"
+#include "reading/ReadingDailyMinutes.h"
 
 namespace {
 constexpr uint16_t kYearLevelSomeMinutes = 20;

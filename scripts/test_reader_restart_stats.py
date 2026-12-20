@@ -241,16 +241,16 @@ def main():
                 index += 1
     session = (ROOT / "src/activities/reader/ReaderStatsSession.cpp").read_text()
     methods += method(session, "bool ReaderStatsSession::checkpointBeforeRestart(")
-    global_stats = (ROOT / "src/activities/reader/GlobalReadingStats.cpp").read_text()
+    global_stats = (ROOT / "src/reading/GlobalReadingStats.cpp").read_text()
     methods += method(global_stats, "bool GlobalReadingStats::save()")
     with tempfile.TemporaryDirectory(prefix="crossink-restart-stats-") as directory:
         source = Path(directory) / "restart.cpp"
         binary = Path(directory) / "restart"
         source.write_text(FIXTURE + methods + CASES)
-        subprocess.run(["c++", "-std=c++20", "-I" + str(ROOT / "src/activities/reader"),
+        subprocess.run(["c++", "-std=c++20", "-I" + str(ROOT / "src/activities/reader"), "-I" + str(ROOT / "src/reading"),
                         "-I" + str(ROOT / "test/daily_reading_stats/stubs"), "-I" + str(ROOT / "lib/Memory"),
-                        str(source), str(ROOT / "src/activities/reader/ReadingSessionStats.cpp"),
-                        str(ROOT / "src/activities/reader/ReadingStatsUtils.cpp"), "-o", str(binary)], check=True)
+                        str(source), str(ROOT / "src/reading/ReadingSessionStats.cpp"),
+                        str(ROOT / "src/reading/ReadingStatsUtils.cpp"), "-o", str(binary)], check=True)
         subprocess.run([str(binary)], check=True)
 
 

@@ -2,8 +2,8 @@
 
 #include <string>
 
-#include "../../src/activities/reader/BookReadingStats.h"
-#include "../../src/activities/reader/BookStatsTracking.h"
+#include "../../src/reading/BookReadingStats.h"
+#include "../../src/reading/BookStatsTracking.h"
 #include "../../src/sync/BookSyncFile.h"
 #include "../../src/sync/SyncIds.h"
 #include "../../src/sync/SyncPending.h"

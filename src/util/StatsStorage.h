@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "activities/reader/StatsCounterId.h"
+#include "reading/StatsCounterId.h"
 
 // Device-qualified paths keep copied counters and pending uploads with their
 // original reader. Empty means identity/migration failed; never use the legacy

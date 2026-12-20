@@ -262,7 +262,7 @@ def build_and_run(work):
     cpp = work / "progress_keeper.cpp"
     cpp.write_text(FIXTURE + production() + SCENARIO)
     binary = work / "progress_keeper"
-    includes = [ROOT / "test/reader_progress_keeper/stubs", ROOT / "src/activities/reader"]
+    includes = [ROOT / "test/reader_progress_keeper/stubs", ROOT / "src/activities/reader", ROOT / "src/reading"]
     subprocess.run(["c++", "-std=c++20", "-Wall", "-Wextra", "-Wno-unused-parameter",
                     *[f"-I{path}" for path in includes], str(cpp), "-o", str(binary)], check=True)
     return subprocess.run([str(binary)], check=True, capture_output=True, text=True).stdout

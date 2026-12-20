@@ -3,7 +3,7 @@ add_executable(DictionaryWordPartsTest
 )
 
 target_include_directories(DictionaryWordPartsTest PRIVATE
-  ${REPO_ROOT}/src/activities/reader
+  ${REPO_ROOT}/src/activities/reader ${REPO_ROOT}/src/reading
 )
 
 target_link_libraries(DictionaryWordPartsTest PRIVATE

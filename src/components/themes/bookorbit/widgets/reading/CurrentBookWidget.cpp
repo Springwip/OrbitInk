@@ -9,7 +9,6 @@
 #include <cstring>
 
 #include "AppCapabilities.h"
-#include "activities/reader/BookReadingStats.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
@@ -19,6 +18,7 @@
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidget.h"
 #include "components/themes/bookorbit/widgets/BookOrbitHomeWidgetRegistry.h"
 #include "fontIds.h"
+#include "reading/BookReadingStats.h"
 
 namespace {
 using Action = BookOrbitHomeStops::Action;
