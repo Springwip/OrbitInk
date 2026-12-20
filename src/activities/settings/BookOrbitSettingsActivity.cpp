@@ -25,18 +25,19 @@
 namespace fui = freeink::ui;
 
 namespace {
-constexpr int MENU_ITEMS = 10;
 // The folder row reuses the OPDS strings: "Download Folder" and "SD Root" are
 // generic and already translated in every language file.
-const StrId menuNames[MENU_ITEMS] = {StrId::STR_USERNAME,
-                                     StrId::STR_PASSWORD,
-                                     StrId::STR_BOOKORBIT_SERVER_URL,
-                                     StrId::STR_AUTHENTICATE,
-                                     StrId::STR_BOOKORBIT_CATALOG,
-                                     StrId::STR_OPDS_DOWNLOAD_FOLDER,
-                                     StrId::STR_SYNC_BEHAVIOR,
-                                     StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
-                                     StrId::STR_BOOKORBIT_CHECK_ON_OPEN};
+constexpr StrId menuNames[] = {StrId::STR_USERNAME,
+                               StrId::STR_PASSWORD,
+                               StrId::STR_BOOKORBIT_SERVER_URL,
+                               StrId::STR_AUTHENTICATE,
+                               StrId::STR_BOOKORBIT_CATALOG,
+                               StrId::STR_OPDS_DOWNLOAD_FOLDER,
+                               StrId::STR_SYNC_BEHAVIOR,
+                               StrId::STR_BOOKORBIT_SYNC_ON_SLEEP,
+                               StrId::STR_BOOKORBIT_CHECK_ON_OPEN};
+// Counted from the names, so a row taken out of the list leaves no unnamed row behind.
+constexpr int MENU_ITEMS = static_cast<int>(sizeof(menuNames) / sizeof(menuNames[0]));
 constexpr int SYNC_ON_SLEEP_ROW = 7;
 constexpr int CHECK_ON_OPEN_ROW = 8;
 constexpr fui::ActionId ACTION_ROW = 1;
