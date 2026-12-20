@@ -5,8 +5,12 @@
 #include <Serialization.h>
 
 #include <algorithm>
+#include <cstring>
 
+#include "BookOrbitRecordFile.h"
 #include "BookOrbitSidecarState.h"
+
+using bookorbit_record_file::Read;
 
 namespace {
 constexpr char STORE_FILENAME[] = "/bookorbit_bookmarks.bin";
@@ -21,39 +25,51 @@ constexpr size_t POS_MAX = 512;
 
 std::string storePath(const std::string& bookCachePath) { return bookCachePath + STORE_FILENAME; }
 
-// outLegacy is left false when the file is missing or unreadable: the next write starts it anew.
-bool readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookOrbitBookmarkRecord>& out,
+// outLegacy is left false unless the store reads (Ok): the next write then starts it anew.
+// `out` is left empty unless the store reads.
+Read readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookOrbitBookmarkRecord>& out,
               bool& outLegacy) {
   outWatermark = 0;
   outLegacy = false;
   out.clear();
 
   FsFile f;
-  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("BOB", path, f)) return false;  // none yet: quiet
+  const Read opened = bookorbit_record_file::openForRead("BOB", path, f);
+  if (opened != Read::Ok) return opened;
 
   char magic[sizeof(STORE_MAGIC)] = {};
-  const bool magicRead = f.read(magic, sizeof(magic)) == static_cast<int>(sizeof(magic));
-  const bool legacy = magicRead && memcmp(magic, LEGACY_STORE_MAGIC, sizeof(magic)) == 0;
-  if (!magicRead || (!legacy && memcmp(magic, STORE_MAGIC, sizeof(magic)) != 0) ||
-      !serialization::tryReadPod(f, outWatermark)) {
+  if (f.read(magic, sizeof(magic)) != static_cast<int>(sizeof(magic)) || !serialization::tryReadPod(f, outWatermark)) {
+    const bool failed = bookorbit_record_file::shortReadWasError(f);
     f.close();
-    LOG_ERR("BOB", "Discarding unreadable bookmark store: %s", path.c_str());
     outWatermark = 0;
-    return false;
+    LOG_ERR("BOB", "%s bookmark store header: %s", failed ? "Unreadable" : "Truncated", path.c_str());
+    return failed ? Read::Failed : Read::Damaged;
   }
-  outLegacy = legacy;
+  const bool legacy = memcmp(magic, LEGACY_STORE_MAGIC, sizeof(magic)) == 0;
+  if (!legacy && memcmp(magic, STORE_MAGIC, sizeof(magic)) != 0) {
+    f.close();
+    outWatermark = 0;
+    LOG_ERR("BOB", "Discarding unreadable bookmark store: %s", path.c_str());
+    return Read::Damaged;
+  }
 
-  while (out.size() < BookOrbitBookmarkStore::MAX_RECORDS) {
+  bool failed = false;
+  while (out.size() < BookOrbitBookmarkStore::MAX_RECORDS && f.available() > 0) {
     BookOrbitBookmarkRecord record;
     uint16_t posLength = 0;
-    if (!serialization::tryReadPod(f, record.timestamp)) break;  // clean end of file
-    if (!serialization::tryReadPod(f, record.identityEpoch) || !serialization::tryReadPod(f, record.spineIndex) ||
-        !serialization::tryReadPod(f, posLength) || posLength == 0 || posLength > POS_MAX) {
+    if (!serialization::tryReadPod(f, record.timestamp) || !serialization::tryReadPod(f, record.identityEpoch) ||
+        !serialization::tryReadPod(f, record.spineIndex) || !serialization::tryReadPod(f, posLength)) {
+      failed = bookorbit_record_file::shortReadWasError(f);
       LOG_ERR("BOB", "Bookmark store truncated at record %u: %s", (unsigned)out.size(), path.c_str());
+      break;
+    }
+    if (posLength == 0 || posLength > POS_MAX) {
+      LOG_ERR("BOB", "Bookmark store damaged at record %u: %s", (unsigned)out.size(), path.c_str());
       break;
     }
     record.pos.resize(posLength);
     if (f.read(&record.pos[0], posLength) != static_cast<int>(posLength)) {
+      failed = bookorbit_record_file::shortReadWasError(f);
       LOG_ERR("BOB", "Bookmark store truncated in record %u: %s", (unsigned)out.size(), path.c_str());
       break;
     }
@@ -61,16 +77,22 @@ bool readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookO
   }
 
   f.close();
-  return true;
+  if (failed) {
+    // The records past this point exist but did not read: a partial set would read as the
+    // store, and the next save would write the rest away.
+    LOG_ERR("BOB", "Read error in bookmark store, left untouched: %s", path.c_str());
+    out.clear();
+    outWatermark = 0;
+    return Read::Failed;
+  }
+  outLegacy = legacy;
+  return Read::Ok;
 }
 
 bool writeFile(const std::string& path, const uint32_t watermark, const std::vector<BookOrbitBookmarkRecord>& records,
                const bool legacy) {
   FsFile f;
-  if (!Storage.openFileForWrite("BOB", path, f)) {
-    LOG_ERR("BOB", "Failed to open bookmark store for write: %s", path.c_str());
-    return false;
-  }
+  if (!bookorbit_record_file::beginWrite("BOB", path, f)) return false;
 
   const char* magic = legacy ? LEGACY_STORE_MAGIC : STORE_MAGIC;
   bool ok = f.write(magic, sizeof(STORE_MAGIC)) == static_cast<int>(sizeof(STORE_MAGIC)) &&
@@ -84,9 +106,7 @@ bool writeFile(const std::string& path, const uint32_t watermark, const std::vec
          f.write(record.pos.data(), posLength) == static_cast<int>(posLength);
   }
 
-  f.close();
-  if (!ok) LOG_ERR("BOB", "Failed to write bookmark store: %s", path.c_str());
-  return ok;
+  return bookorbit_record_file::finishWrite("BOB", path, f, ok);
 }
 }  // namespace
 
@@ -104,7 +124,8 @@ bool BookOrbitBookmarkStore::put(const std::string& bookCachePath, const BookOrb
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  readFile(path, watermark, records, legacy);  // a missing or corrupt file simply starts a new one
+  // A missing or damaged file simply starts a new one; one the card fails to give back is kept.
+  if (readFile(path, watermark, records, legacy) == Read::Failed) return false;
 
   const auto existing = std::find_if(records.begin(), records.end(), [&](const BookOrbitBookmarkRecord& r) {
     return r.timestamp == record.timestamp && r.spineIndex == record.spineIndex;
@@ -125,7 +146,7 @@ bool BookOrbitBookmarkStore::put(const std::string& bookCachePath, const BookOrb
 bool BookOrbitBookmarkStore::readAll(const std::string& bookCachePath, std::vector<BookOrbitBookmarkRecord>& out) {
   uint32_t watermark = 0;
   bool legacy = false;
-  return readFile(storePath(bookCachePath), watermark, out, legacy);
+  return readFile(storePath(bookCachePath), watermark, out, legacy) == Read::Ok;
 }
 
 uint32_t BookOrbitBookmarkStore::readWatermark(const std::string& bookCachePath) {
@@ -141,7 +162,7 @@ bool BookOrbitBookmarkStore::advanceWatermark(const std::string& bookCachePath, 
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  if (!readFile(path, watermark, records, legacy)) return false;
+  if (readFile(path, watermark, records, legacy) != Read::Ok) return false;
   if (timestamp <= watermark) return true;
   return writeFile(path, timestamp, records, legacy);
 }
@@ -155,7 +176,9 @@ bool BookOrbitBookmarkStore::rewindWatermark(const std::string& bookCachePath) {
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  if (!readFile(path, watermark, records, legacy)) return true;  // nothing was ever sent from it
+  const Read read = readFile(path, watermark, records, legacy);
+  if (read == Read::Failed) return false;
+  if (read != Read::Ok) return true;  // nothing was ever sent from it
   if (watermark <= BOOKORBIT_EXCHANGED_WATERMARK) return true;
   return writeFile(path, BOOKORBIT_EXCHANGED_WATERMARK, records, legacy);
 }
@@ -164,7 +187,7 @@ bool BookOrbitBookmarkStore::isFirstVersion(const std::string& bookCachePath) {
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  return readFile(storePath(bookCachePath), watermark, records, legacy) && legacy;
+  return readFile(storePath(bookCachePath), watermark, records, legacy) == Read::Ok && legacy;
 }
 
 bool BookOrbitBookmarkStore::moveToCurrentVersion(const std::string& bookCachePath) {
@@ -172,7 +195,9 @@ bool BookOrbitBookmarkStore::moveToCurrentVersion(const std::string& bookCachePa
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  if (!readFile(path, watermark, records, legacy) || !legacy) return true;
+  const Read read = readFile(path, watermark, records, legacy);
+  if (read == Read::Failed) return false;
+  if (read != Read::Ok || !legacy) return true;
   return writeFile(path, watermark, records, /*legacy=*/false);
 }
 
@@ -181,7 +206,7 @@ bool BookOrbitBookmarkStore::retain(const std::string& bookCachePath, const std:
   uint32_t watermark = 0;
   bool legacy = false;
   std::vector<BookOrbitBookmarkRecord> records;
-  if (!readFile(path, watermark, records, legacy)) return false;
+  if (readFile(path, watermark, records, legacy) != Read::Ok) return false;
 
   std::vector<BookOrbitBookmarkRecord> kept;
   kept.reserve(records.size());

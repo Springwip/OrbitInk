@@ -1218,6 +1218,13 @@ cache directory; the first sync or position mint after the update moves them ove
 file holds what BookOrbit needs to identify each highlight: the KOReader xpointer the
 server keys on, plus the upload watermark.
 
+Like `bookorbit_bookmarks.bin`, it is saved to `<name>.tmp`, synced and closed, then swapped
+in through `<name>.bak`; a read first restores a `.bak` left by an interrupted swap. A file
+that is present but does not read back (refused open, read error before its end) is left
+untouched and not used, never taken for a missing or shorter one: a lost record would be
+re-minted with a new datetime and appear twice on the server. A file that ends inside a
+record keeps its whole records.
+
 The xpointers are minted when the highlight is created, not when it is synced. Building
 them streams and parses the whole chapter (`ChapterXPathResolver`), which is nearly free
 while the reader already has that chapter open but would mean parsing every affected

@@ -5,8 +5,12 @@
 #include <Serialization.h>
 
 #include <algorithm>
+#include <cstring>
 
+#include "BookOrbitRecordFile.h"
 #include "BookOrbitSidecarState.h"
+
+using bookorbit_record_file::Read;
 
 namespace {
 constexpr char STORE_FILENAME[] = "/bookorbit_annotations.bin";
@@ -36,41 +40,54 @@ size_t countRecords(FsFile& f) {
   return count;
 }
 
-// `spare`: room for that many more records, taken in the same allocation.
-bool readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookOrbitAnnotationRecord>& out,
+// `spare`: room for that many more records, taken in the same allocation. `out` is left empty
+// unless the store reads (Ok).
+Read readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookOrbitAnnotationRecord>& out,
               const size_t spare = 0) {
   outWatermark = 0;
   out.clear();
 
   FsFile f;
-  if (!Storage.exists(path.c_str()) || !Storage.openFileForRead("BOA", path, f)) return false;  // none yet: quiet
+  const Read opened = bookorbit_record_file::openForRead("BOA", path, f);
+  if (opened != Read::Ok) return opened;
 
   char magic[sizeof(STORE_MAGIC)] = {};
-  if (f.read(magic, sizeof(magic)) != static_cast<int>(sizeof(magic)) ||
-      memcmp(magic, STORE_MAGIC, sizeof(magic)) != 0 || !serialization::tryReadPod(f, outWatermark)) {
+  if (f.read(magic, sizeof(magic)) != static_cast<int>(sizeof(magic)) || !serialization::tryReadPod(f, outWatermark)) {
+    const bool failed = bookorbit_record_file::shortReadWasError(f);
     f.close();
-    LOG_ERR("BOA", "Discarding unreadable annotation store: %s", path.c_str());
     outWatermark = 0;
-    return false;
+    LOG_ERR("BOA", "%s annotation store header: %s", failed ? "Unreadable" : "Truncated", path.c_str());
+    return failed ? Read::Failed : Read::Damaged;
+  }
+  if (memcmp(magic, STORE_MAGIC, sizeof(magic)) != 0) {
+    f.close();
+    outWatermark = 0;
+    LOG_ERR("BOA", "Discarding unreadable annotation store: %s", path.c_str());
+    return Read::Damaged;
   }
 
   out.reserve(countRecords(f) + spare);
-  while (out.size() < BookOrbitAnnotationStore::MAX_RECORDS) {
+  bool failed = false;
+  while (out.size() < BookOrbitAnnotationStore::MAX_RECORDS && f.available() > 0) {
     BookOrbitAnnotationRecord record;
     uint16_t pos0Length = 0;
     uint16_t pos1Length = 0;
-    if (!serialization::tryReadPod(f, record.timestamp)) break;  // clean end of file
-    if (!serialization::tryReadPod(f, record.identityEpoch) || !serialization::tryReadPod(f, record.spineIndex) ||
-        !serialization::tryReadPod(f, record.paragraphIndex) || !serialization::tryReadPod(f, pos0Length) ||
-        !serialization::tryReadPod(f, pos1Length) || pos0Length == 0 || pos0Length > POS_MAX || pos1Length == 0 ||
-        pos1Length > POS_MAX) {
+    if (!serialization::tryReadPod(f, record.timestamp) || !serialization::tryReadPod(f, record.identityEpoch) ||
+        !serialization::tryReadPod(f, record.spineIndex) || !serialization::tryReadPod(f, record.paragraphIndex) ||
+        !serialization::tryReadPod(f, pos0Length) || !serialization::tryReadPod(f, pos1Length)) {
+      failed = bookorbit_record_file::shortReadWasError(f);
       LOG_ERR("BOA", "Annotation store truncated at record %u: %s", (unsigned)out.size(), path.c_str());
+      break;
+    }
+    if (pos0Length == 0 || pos0Length > POS_MAX || pos1Length == 0 || pos1Length > POS_MAX) {
+      LOG_ERR("BOA", "Annotation store damaged at record %u: %s", (unsigned)out.size(), path.c_str());
       break;
     }
     record.pos0.resize(pos0Length);
     record.pos1.resize(pos1Length);
     if (f.read(&record.pos0[0], pos0Length) != static_cast<int>(pos0Length) ||
         f.read(&record.pos1[0], pos1Length) != static_cast<int>(pos1Length)) {
+      failed = bookorbit_record_file::shortReadWasError(f);
       LOG_ERR("BOA", "Annotation store truncated in record %u: %s", (unsigned)out.size(), path.c_str());
       break;
     }
@@ -78,16 +95,21 @@ bool readFile(const std::string& path, uint32_t& outWatermark, std::vector<BookO
   }
 
   f.close();
-  return true;
+  if (failed) {
+    // The records past this point exist but did not read: a partial set would read as the
+    // store, and the next save would write the rest away.
+    LOG_ERR("BOA", "Read error in annotation store, left untouched: %s", path.c_str());
+    out.clear();
+    outWatermark = 0;
+    return Read::Failed;
+  }
+  return Read::Ok;
 }
 
 bool writeFile(const std::string& path, const uint32_t watermark,
                const std::vector<BookOrbitAnnotationRecord>& records) {
   FsFile f;
-  if (!Storage.openFileForWrite("BOA", path, f)) {
-    LOG_ERR("BOA", "Failed to open annotation store for write: %s", path.c_str());
-    return false;
-  }
+  if (!bookorbit_record_file::beginWrite("BOA", path, f)) return false;
 
   bool ok = f.write(STORE_MAGIC, sizeof(STORE_MAGIC)) == static_cast<int>(sizeof(STORE_MAGIC)) &&
             serialization::tryWritePod(f, watermark);
@@ -102,10 +124,7 @@ bool writeFile(const std::string& path, const uint32_t watermark,
          f.write(record.pos0.data(), pos0Length) == static_cast<int>(pos0Length) &&
          f.write(record.pos1.data(), pos1Length) == static_cast<int>(pos1Length);
   }
-
-  f.close();
-  if (!ok) LOG_ERR("BOA", "Failed to write annotation store: %s", path.c_str());
-  return ok;
+  return bookorbit_record_file::finishWrite("BOA", path, f, ok);
 }
 }  // namespace
 
@@ -123,7 +142,8 @@ bool BookOrbitAnnotationStore::putAll(const std::string& bookCachePath,
   const std::string path = storePath(bookCachePath);
   uint32_t watermark = 0;
   std::vector<BookOrbitAnnotationRecord> records;
-  readFile(path, watermark, records, added.size());  // a missing or corrupt file simply starts a new one
+  // A missing or damaged file simply starts a new one; one the card fails to give back is kept.
+  if (readFile(path, watermark, records, added.size()) == Read::Failed) return false;
 
   bool allStored = true;
   bool changed = false;
@@ -156,7 +176,7 @@ bool BookOrbitAnnotationStore::putAll(const std::string& bookCachePath,
 bool BookOrbitAnnotationStore::readAll(const std::string& bookCachePath, std::vector<BookOrbitAnnotationRecord>& out,
                                        uint32_t* outWatermark) {
   uint32_t watermark = 0;
-  const bool ok = readFile(storePath(bookCachePath), watermark, out);
+  const bool ok = readFile(storePath(bookCachePath), watermark, out) == Read::Ok;
   if (outWatermark) *outWatermark = watermark;
   return ok;
 }
@@ -172,7 +192,7 @@ bool BookOrbitAnnotationStore::advanceWatermark(const std::string& bookCachePath
   const std::string path = storePath(bookCachePath);
   uint32_t watermark = 0;
   std::vector<BookOrbitAnnotationRecord> records;
-  if (!readFile(path, watermark, records)) return false;
+  if (readFile(path, watermark, records) != Read::Ok) return false;
   if (timestamp <= watermark) return true;
   return writeFile(path, timestamp, records);
 }
@@ -185,7 +205,9 @@ bool BookOrbitAnnotationStore::rewindWatermark(const std::string& bookCachePath)
   const std::string path = storePath(bookCachePath);
   uint32_t watermark = 0;
   std::vector<BookOrbitAnnotationRecord> records;
-  if (!readFile(path, watermark, records)) return true;  // nothing was ever sent from it
+  const Read read = readFile(path, watermark, records);
+  if (read == Read::Failed) return false;
+  if (read != Read::Ok) return true;  // nothing was ever sent from it
   if (watermark <= BOOKORBIT_EXCHANGED_WATERMARK) return true;
   return writeFile(path, BOOKORBIT_EXCHANGED_WATERMARK, records);
 }
