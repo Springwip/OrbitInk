@@ -177,6 +177,7 @@ void SdFirmwareUpdateActivity::onConfirmationResult(const ActivityResult& result
     state = State::UPDATING;
     writtenBytes = 0;
     lastRenderedPercent = 101;
+    progressPacer.reset();
   }
   requestUpdateAndWait();
   performUpdate();
@@ -191,7 +192,10 @@ void SdFirmwareUpdateActivity::performUpdate() {
     self->firmwareSize = total;
     // immediate=true: wake the render task directly. We're in a tight sync
     // loop so the main loop won't drain the requestedUpdate flag for us.
-    self->requestUpdate(true);
+    // One frame per 2 s at most (ProgressFramePacer), as the over-the-air update:
+    // a frame per percent re-drove the unchanged black of this screen about a
+    // hundred times in a row, which left it printed in the next pictures (A4).
+    if (self->progressPacer.due(written, total, millis())) self->requestUpdate(true);
   };
 
   // Re-validate at flash time (TOCTOU): SD is removable, so don't trust the
@@ -306,5 +310,7 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
     }
   }
 
-  renderer.displayBuffer();
+  // A new state (the progress screen, then success or failure) takes a complete
+  // refresh; progress frames within it stay fast.
+  renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
 }

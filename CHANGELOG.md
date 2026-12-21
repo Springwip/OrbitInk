@@ -45,6 +45,11 @@ The development line that preceded OrbitInk is archived in
   and "crash_report.txt" are no longer offered as the next book to read.
 - **Series in the Library**: "Continue the series" offers "Start volume N" when that volume has
   never been opened, instead of "Resume volume N".
+- **Firmware update from the SD card on the EEGO A4**: the update screen no longer leaves a
+  temporary mark on the panel, visible in the next pictures shown in gray until the reader has
+  slept a few minutes. Its progress bar is now redrawn at most every 2 seconds, as during an
+  update over Wi-Fi, instead of at every percent, and the screen gets a complete refresh when it
+  changes. Not yet checked on a reader.
 - **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a
   chapter's first 1,024 ids, now opens the right page instead of the chapter start.
 - **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and

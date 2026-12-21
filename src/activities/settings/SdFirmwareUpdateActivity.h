@@ -3,7 +3,9 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "activities/ScreenTransitionRefresh.h"
 #include "network/FirmwareFlasher.h"
+#include "util/ProgressFramePacer.h"
 
 /**
  * SD-card based firmware update activity.
@@ -46,6 +48,8 @@ class SdFirmwareUpdateActivity : public Activity {
   size_t firmwareSize = 0;
   size_t writtenBytes = 0;
   unsigned int lastRenderedPercent = 101;
+  ProgressFramePacer progressPacer;  // flashing task only
+  ScreenTransitionRefresh screenTransitionRefresh;
   std::string errorMessage;
   firmware_flash::Result errorResult = firmware_flash::Result::OK;
 
