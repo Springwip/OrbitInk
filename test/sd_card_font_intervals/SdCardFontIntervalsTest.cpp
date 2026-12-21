@@ -264,6 +264,24 @@ void streamingChecks(const std::string& path) {
     f.freeAll();
     clean(f);
   }
+  // Sparse page: classes 4, 41, 201 and 255 only. The mini tables renumber
+  // them 1..4 by rank and keep each pair's value from the full matrix.
+  {
+    SdCardFont f;
+    assert(f.load(path.c_str()));
+    const uint32_t picks[] = {3, 40, 200, 254};
+    std::string text;
+    for (const uint32_t p : picks) text += kernText(0x100 + p, 1);
+    assert(f.prewarm(text.c_str(), 1, false, true) == 0);
+    auto& st = f.styles_[0];
+    assert(st.miniKernBuilt && st.miniKernLeftClassCount == 4 && st.miniKernRightClassCount == 4);
+    for (uint8_t i = 0; i < 4; ++i) assert(st.miniKernLeftClasses[i].classId == i + 1);
+    for (const uint32_t l : picks)
+      for (const uint32_t rr : picks)
+        assert(f.getEpdFont()->getKerning(0x100 + l, 0x100 + rr) == int((l + rr) % 11) - 5);
+    f.freeAll();
+    clean(f);
+  }
   // Fail each allocation and read during a kern top-up, then retry. Ligatures
   // have already loaded through the dictionary path and must always survive.
   int allocations = 0, reads = 0;

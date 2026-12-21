@@ -491,6 +491,28 @@ bool readKernClasses(HalFile& file, const uint32_t offset, const uint16_t entryC
   }
   return true;
 }
+
+// 256-bit set of kern class IDs (bit 0, class "none", is never set).
+using KernClassMask = uint32_t[8];
+
+void markKernClass(KernClassMask& mask, const uint8_t id) { mask[id >> 5] |= 1u << (id & 31u); }
+
+bool hasKernClass(const KernClassMask& mask, const uint16_t id) { return (mask[id >> 5] >> (id & 31u)) & 1u; }
+
+uint16_t kernClassCount(const KernClassMask& mask) {
+  uint16_t n = 0;
+  for (const uint32_t word : mask) n += static_cast<uint16_t>(__builtin_popcount(word));
+  return n;
+}
+
+// 1-based rank of a class present in the mask: its ID in the page's mini tables.
+uint8_t kernClassRank(const KernClassMask& mask, const uint8_t id) {
+  uint16_t rank = 0;
+  for (uint8_t w = 0; w < (id >> 5); w++) rank += static_cast<uint16_t>(__builtin_popcount(mask[w]));
+  const uint32_t below = mask[id >> 5] & ((1u << (id & 31u)) - 1u);
+  return static_cast<uint8_t>(rank + __builtin_popcount(below) + 1);
+}
+
 }  // namespace
 
 // Build a small per-page kern matrix containing ONLY the (leftClass, rightClass)
@@ -558,40 +580,27 @@ bool SdCardFont::buildMiniKernMatrix(PerStyle& s, const uint32_t* codepoints, ui
   s.kernBlockIndexReady = s.kernBlockIndex != nullptr;
 
   // Step 1: mark used left/right classes and count the page's kerned codepoints.
-  bool usedLeft[256] = {};
-  bool usedRight[256] = {};
+  // Class sets are 256-bit masks (64 bytes in all) rather than bool and renumber
+  // tables (1.5 KB): this runs on the render task's stack. A class's new ID is its
+  // rank in the mask (1-based), computed on demand by kernClassRank().
+  KernClassMask usedLeft{};
+  KernClassMask usedRight{};
   uint16_t miniLeftCount = 0;
   uint16_t miniRightCount = 0;
   for (uint32_t i = 0; i < cpCount; i++) {
     if (leftClasses[i]) {
-      usedLeft[leftClasses[i]] = true;
+      markKernClass(usedLeft, leftClasses[i]);
       miniLeftCount++;
     }
     if (rightClasses[i]) {
-      usedRight[rightClasses[i]] = true;
+      markKernClass(usedRight, rightClasses[i]);
       miniRightCount++;
     }
   }
 
-  // Step 2: build renumber maps (oldClassId -> newClassId, 1-based) and
-  // reverse maps (newClassId -> oldClassId) for the SD read step.
-  uint8_t leftRenumber[256] = {};
-  uint8_t rightRenumber[256] = {};
-  uint8_t newToOldLeft[256] = {};
-  uint8_t newToOldRight[256] = {};
-  uint16_t numLeft = 0, numRight = 0;  // up to 255: a uint8_t loop counter would never end
-  for (int i = 1; i < 256; i++) {
-    if (usedLeft[i]) {
-      numLeft++;
-      leftRenumber[i] = static_cast<uint8_t>(numLeft);
-      newToOldLeft[numLeft] = static_cast<uint8_t>(i);
-    }
-    if (usedRight[i]) {
-      numRight++;
-      rightRenumber[i] = static_cast<uint8_t>(numRight);
-      newToOldRight[numRight] = static_cast<uint8_t>(i);
-    }
-  }
+  // Step 2: count the used classes; their new IDs are their ranks in the masks.
+  const uint16_t numLeft = kernClassCount(usedLeft);  // up to 255
+  const uint16_t numRight = kernClassCount(usedRight);
   if (numLeft == 0 || numRight == 0) {
     resetMiniKernCounts();
     return true;  // no kern pairs applicable on this page
@@ -618,12 +627,12 @@ bool SdCardFont::buildMiniKernMatrix(PerStyle& s, const uint32_t* codepoints, ui
     const auto cp = static_cast<uint16_t>(codepoints[i]);  // classes are only set for BMP codepoints
     if (leftClasses[i]) {
       s.miniKernLeftClasses[lIdx].codepoint = cp;
-      s.miniKernLeftClasses[lIdx].classId = leftRenumber[leftClasses[i]];
+      s.miniKernLeftClasses[lIdx].classId = kernClassRank(usedLeft, leftClasses[i]);
       lIdx++;
     }
     if (rightClasses[i]) {
       s.miniKernRightClasses[rIdx].codepoint = cp;
-      s.miniKernRightClasses[rIdx].classId = rightRenumber[rightClasses[i]];
+      s.miniKernRightClasses[rIdx].classId = kernClassRank(usedRight, rightClasses[i]);
       rIdx++;
     }
   }
@@ -632,8 +641,9 @@ bool SdCardFont::buildMiniKernMatrix(PerStyle& s, const uint32_t* codepoints, ui
   // columns for used right classes. One SD seek + one read per used left class;
   // a row is kernRightClassCount bytes (~200 for Literata).
   const auto* row = reinterpret_cast<const int8_t*>(io);
-  for (uint16_t newL = 1; newL <= numLeft; newL++) {
-    const uint8_t oldL = newToOldLeft[newL];
+  uint16_t newL = 0;
+  for (uint16_t oldL = 1; oldL < 256; oldL++) {
+    if (!hasKernClass(usedLeft, oldL)) continue;
     const uint32_t rowFileOff = s.kernMatrixFileOffset + (oldL - 1u) * s.header.kernRightClassCount;
     if (!file.seekSet(rowFileOff)) {
       LOG_ERR("SDCF", "Failed to seek to kern row %u", oldL);
@@ -645,10 +655,12 @@ bool SdCardFont::buildMiniKernMatrix(PerStyle& s, const uint32_t* codepoints, ui
       freeStyleMiniKern(s);
       return false;
     }
-    int8_t* miniRow = s.miniKernMatrix + (newL - 1u) * numRight;
-    for (uint16_t newR = 1; newR <= numRight; newR++) {
-      miniRow[newR - 1] = row[newToOldRight[newR] - 1u];
+    int8_t* miniRow = s.miniKernMatrix + static_cast<uint32_t>(newL) * numRight;
+    uint16_t newR = 0;
+    for (uint16_t oldR = 1; oldR < 256; oldR++) {
+      if (hasKernClass(usedRight, oldR)) miniRow[newR++] = row[oldR - 1u];
     }
+    newL++;
   }
 
   s.miniKernLeftEntryCount = lIdx;
