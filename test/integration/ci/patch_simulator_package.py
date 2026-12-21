@@ -15,6 +15,7 @@ Run `pio pkg install -e <env>` first so the package exists.
 
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 
@@ -532,6 +533,21 @@ def patch_env(env: str) -> None:
             "const char *resultName(Result r) {",
             FIRMWARE_FLASH_STUBS + "const char *resultName(Result r) {", 1)):
         changed.append("firmware_flash stubs")
+    # 3b. The flasher reads the written slot back before the boot switch: the
+    #     validated image's digest now travels from validateOpenImageFile() to
+    #     flashValidatedFile(), and resultName() is defined inline in
+    #     network/FirmwareImageCheck.h (host tests use it), so the package's own
+    #     definition would be a second one.
+    if patch(src / "simulator_firmware.cpp", "const ImageDigest &", lambda t: re.sub(
+            r"const char \*resultName\(Result r\) \{\n.*?\n\}\n(?=\} // namespace firmware_flash)", "",
+            replace_all(t, (
+                ("Result validateOpenImageFile(HalFile &, size_t) {",
+                 "Result validateOpenImageFile(HalFile &, size_t, ImageDigest *) {"),
+                ("Result flashValidatedFile(HalFile &, ProgressCb onProgress, void *ctx) {",
+                 "Result flashValidatedFile(HalFile &, const ImageDigest &, ProgressCb onProgress,\n"
+                 "                          void *ctx) {"),
+            )), count=1, flags=re.S)):
+        changed.append("firmware_flash read-back signatures")
 
     # 4. The firmware starts Wi-Fi scans asynchronously and treats anything but
     #    WIFI_SCAN_RUNNING (-1) as a failed start; the results are then read
