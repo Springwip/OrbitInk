@@ -584,6 +584,119 @@ struct EpubReaderCompletionSmokeTest {
     std::fclose(out);
     return true;
   }
+  // T-ANCHOR: links to an id in another chapter, opened as a full jump (no note preview).
+  // The fixture's chapter 2 ends with a paragraph id (ORBITPNOTE) and a <span> id
+  // (ORBITSPANNOTE) a few pages in. Each case writes the page the jump lands on and
+  // whether the target word is on it; the runner keeps the reader's [ERS] log lines.
+  static bool anchorCharacterization(EpubReaderActivity& reader, void (*capture)(const char*), const char* dumpPath) {
+    LOG_INF("SMOKE", "T-ANCHOR start");
+    std::string log;
+    char line[256];
+    const auto waitForBuild = [&]() {
+      for (int i = 0; i < 2000; ++i) {
+        {
+          RenderLock lock;
+          if (!reader.section || !reader.section->isBuilding()) return;
+        }
+        reader.loop();
+      }
+    };
+    const auto settle = [&]() {
+      activityManager.requestUpdateAndWait();
+      waitForBuild();
+    };
+    // Returns whether the shown page holds the marker word.
+    const auto record = [&](const char* name, const char* marker) {
+      settle();
+      RenderLock lock;
+      bool found = false;
+      int page = -1;
+      if (reader.section) {
+        page = reader.section->currentPage;
+        if (const auto shown = reader.section->loadPage(page)) {
+          std::string words;
+          shown->forEachTextLine(
+              [](const PageTextLine& line, void* raw) {
+                auto& out = *static_cast<std::string*>(raw);
+                for (uint16_t i = 0; i < line.block->wordCount(); ++i) {
+                  out += ' ';
+                  out += line.block->wordText(i);
+                }
+                return true;
+              },
+              &words);
+          found = words.find(marker) != std::string::npos;
+        }
+      }
+      std::snprintf(line, sizeof(line), "%s: spine=%d page=%d/%d marker=%d\n", name, reader.currentSpineIndex, page,
+                    reader.section ? static_cast<int>(reader.section->pageCount) : -1, found ? 1 : 0);
+      log += line;
+      LOG_INF("SMOKE", "T-ANCHOR %s", line);
+      capture(("tanchor-" + std::string(name)).c_str());
+      return found;
+    };
+    const auto open = [&](const int spine, const bool clearCache) {
+      {
+        RenderLock lock;
+        reader.section.reset();
+        reader.currentSpineIndex = spine;
+        reader.nextPageNumber = 0;
+        reader.pendingPageJump.reset();
+        reader.requestUpdate();
+      }
+      settle();
+      if (clearCache) {
+        RenderLock lock;
+        if (reader.section) reader.section->clearCache();
+        reader.section.reset();
+      }
+    };
+    // From chapter 1, a full jump to an id of chapter 2 (spine 1).
+    const auto jump = [&](const char* id, const bool clearTargetCache) {
+      if (clearTargetCache) open(1, true);
+      open(0, false);
+      reader.navigateToHref(std::string("chapter2.xhtml#") + id, false, false);
+    };
+    const uint8_t savedIndexing = SETTINGS.indexingMethod;
+    SETTINGS.indexingMethod = CrossPointSettings::INDEXING_INCREMENTAL;
+    jump("orbit-p-note", true);
+    const bool paragraphCold = record("p-cold", "ORBITPNOTE");
+    jump("orbit-p-note", false);
+    const bool paragraphCached = record("p-cached", "ORBITPNOTE");
+    jump("orbit-span-note", true);
+    const bool spanCold = record("span-cold", "ORBITSPANNOTE");
+    // Chapter 2 left half built by an ordinary opening, which knows nothing of the span.
+    open(1, true);
+    open(1, false);
+    jump("orbit-span-note", false);
+    const bool spanPartial = record("span-partial", "ORBITSPANNOTE");
+    jump("orbit-span-note", false);
+    const bool spanPartialAgain = record("span-partial-again", "ORBITSPANNOTE");
+    jump("no-such-id", false);
+    record("missing", "ORBITPNOTE");
+    jump("no-such-id", false);
+    record("missing-again", "ORBITPNOTE");
+    // With full-section indexing, reading chapter 1 builds chapter 2 in the background:
+    // a finished cache made before any link asked for the span.
+    SETTINGS.indexingMethod = CrossPointSettings::INDEXING_FULL_SECTION;
+    jump("orbit-span-note", true);
+    const bool spanPrefetched = record("span-prefetched", "ORBITSPANNOTE");
+    jump("orbit-span-note", false);
+    const bool spanPrefetchedAgain = record("span-prefetched-again", "ORBITSPANNOTE");
+    SETTINGS.indexingMethod = savedIndexing;
+
+    FILE* out = std::fopen(dumpPath, "wb");
+    if (!out) return false;
+    std::fwrite(log.data(), 1, log.size(), out);
+    std::fclose(out);
+    // Span jumps are recorded, not required: today they land on the chapter's first page.
+    (void)spanCold;
+    (void)spanPartial;
+    (void)spanPartialAgain;
+    (void)spanPrefetched;
+    (void)spanPrefetchedAgain;
+    return paragraphCold && paragraphCached;
+  }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;
     const int fontId = sdFontSystem.resolveFontId(family, SETTINGS.readerFontPointSize);
@@ -12849,6 +12962,14 @@ class SimulatorSmokeTest {
                   dump))
             fail("Reader opening characterization failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: reader opening");
+          std::_Exit(0);
+        }
+        if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_ANCHORS")) {
+          if (!EpubReaderCompletionSmokeTest::anchorCharacterization(
+                  *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity()), captureStatusBarScreen,
+                  dump))
+            fail("Reader anchor characterization failed");
+          LOG_INF("SMOKE", "Simulator smoke test passed: reader anchors");
           std::_Exit(0);
         }
         if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_POSITIONS")) {

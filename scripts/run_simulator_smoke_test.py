@@ -263,8 +263,31 @@ def sign_asset_mock(mock: Path, temp_root: Path) -> str:
     return public_key_hex(key)
 
 
+def make_anchor_fixture(source: Path, out_dir: Path) -> Path:
+    """T-ANCHOR fixture: chapter 2 of the source book gains a few pages of text, then a
+    paragraph id and a <span> id as link targets."""
+    import zipfile
+    out_dir.mkdir(parents=True, exist_ok=True)
+    target = out_dir / "anchors.epub"
+    filler = "".join(
+        f"<p>Filler paragraph {n} keeps the link targets a few pages into the chapter, so a jump that "
+        "misses them lands on an earlier page with different words on it.</p>\n" for n in range(1, 25))
+    targets = ('<p id="orbit-p-note">ORBITPNOTE paragraph target.</p>\n'
+               '<p>Text before the span. <span id="orbit-span-note">ORBITSPANNOTE</span> span target.</p>\n')
+    with zipfile.ZipFile(source) as src, zipfile.ZipFile(target, "w") as dst:
+        for info in src.infolist():
+            data = src.read(info.filename)
+            if info.filename.endswith("chapter2.xhtml"):
+                data = data.replace(b"</body>", (filler + targets + "</body>").encode())
+            dst.writestr(info, data, compress_type=zipfile.ZIP_STORED if info.filename == "mimetype"
+                         else zipfile.ZIP_DEFLATED)
+    return target
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
+    if args.reader_anchors:
+        book = make_anchor_fixture(book, Path(args.reader_anchors).resolve())
     if not book.exists():
         print(f"Smoke test book not found: {book}", file=sys.stderr)
         return 2
@@ -333,6 +356,11 @@ def run_smoke(args: argparse.Namespace) -> int:
             out = Path(args.reader_opening).resolve()
             out.mkdir(parents=True, exist_ok=True)
             env["ORBITINK_SIMULATOR_SMOKE_READER_OPENING"] = str(out / "opening.txt")
+            env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(out)
+        if args.reader_anchors:
+            # T-ANCHOR: full jumps to paragraph and <span> ids, plus captures.
+            out = Path(args.reader_anchors).resolve()
+            env["ORBITINK_SIMULATOR_SMOKE_READER_ANCHORS"] = str(out / "anchors.txt")
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(out)
         if args.reader_positions:
             # T-POS: BookOrbit positions minted for bookmarks and highlights, plus page captures.
@@ -713,6 +741,8 @@ def parse_args() -> argparse.Namespace:
                         help="Capture the EPUB reader's status bars over a settings matrix into DIR (T-BAR)")
     parser.add_argument("--reader-opening", metavar="DIR",
                         help="Open chapters cold, cached, deep, full-section and cancelled; write the states and captures into DIR (T-OPEN)")
+    parser.add_argument("--reader-anchors", metavar="DIR",
+                        help="Jump to paragraph and <span> ids of another chapter, cold, half built and prefetched; write the pages and captures into DIR (T-ANCHOR)")
     parser.add_argument("--reader-positions", metavar="DIR",
                         help="Mint BookOrbit positions for bookmarks and highlights; write them and page captures into DIR (T-POS)")
     parser.add_argument("--unicode-spaces", action="store_true", help="Check native Unicode spacing metrics and blank normal, rotated and scaled rendering")
