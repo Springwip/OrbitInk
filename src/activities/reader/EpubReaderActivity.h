@@ -51,6 +51,9 @@
 #include "util/RecentPages.h"
 
 struct Clipping;
+namespace ReaderUtils {
+struct TouchPageTurn;
+}
 
 struct ToastRect {
   int x = 0;
@@ -448,6 +451,11 @@ class EpubReaderActivity final : public Activity {
   bool drawLoadedPage(std::unique_ptr<Page> loadedPage, int marginTop, int marginRight, int marginBottom,
                       int marginLeft);
   void recordShownPage(uint16_t viewportWidth, uint16_t viewportHeight);
+  // loop() phases; each returns false when loop() must stop this pass.
+  bool advanceBackgroundSectionBuild();
+  bool serviceQueuedFeedback();
+  bool runReaderButtonShortcuts();
+  void handlePageTurnInput(const ReaderUtils::TouchPageTurn& touch);
   void silentIndexNextChapterIfNeeded(uint16_t viewportWidth, uint16_t viewportHeight);
   void cancelSilentPrefetchForInput();
   bool restoreCurrentPageBufferAfterSilentIndex();

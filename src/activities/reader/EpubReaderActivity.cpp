@@ -2404,6 +2404,293 @@ void EpubReaderActivity::flushPendingSyncMark() {
                    SyncPending::PROGRESS_BIT | (statsTrackingActive ? SyncPending::STATS_BIT : uint8_t{0}));
 }
 
+// loop() phase: resumes a partial chapter build near its watermark and drives the background
+// build one tick. False when loop() must stop this pass (build failed or suspended).
+bool EpubReaderActivity::advanceBackgroundSectionBuild() {
+  // Lazily resume a partial's extension build once the reader nears its watermark. Far from it the
+  // rebuild is all cost (whole-chapter re-layout from page 0) and no benefit this session.
+  {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
+        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && section && !section->isBuilding() &&
+        section->isPartial() && buildViewportWidth > 0 && !partialRebuildStartFailed &&
+        !partialRebuildAbortedForLowMemory &&
+        section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
+      releaseGrayscaleStripScratch();
+      if (backgroundSectionBuildHasHeap()) {
+        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
+        const uint32_t loansBefore = renderer.frameBufferLoanCount();
+        const bool started = section->startBuild(
+            readerRenderSpecForProfile(renderFontId, buildViewportWidth, buildViewportHeight, profile));
+        invalidatePageBufferAfterBuild(loansBefore);
+        if (!started) {
+          partialRebuildStartFailed = true;
+          LOG_ERR("ERS", "Failed to start deferred partial extension build");
+        } else {
+          LOG_DBG("ERS", "Reader near partial watermark (%d/%d), resuming extension build", section->currentPage,
+                  section->pageCount);
+        }
+      }
+    }
+  }
+
+  // Drive any in-progress incremental section build forward, off the page-turn critical path,
+  // but only within a small window ahead of the reader: an unbounded build monopolized the
+  // RenderLock and locked out page turns. The build follows the reader instead, and instant
+  // reopen comes from suspendBuild() persisting the laid-out pages as a partial on exit.
+  // Try the render mutex before inspecting section state; skip optional work
+  // while rendering so input can be polled again without waiting for the lock.
+  // While extending a partial, pageCount is pinned at the partial watermark until the rebuild
+  // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
+  // the window check below would compare against the pinned watermark and stall the catch-up.
+  // Once the extension has caught up, the window applies again: without that, a resumed partial
+  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
+  // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
+  // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
+  {
+    RenderLock lock(*this, RenderLock::Mode::Try);
+    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
+        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
+        (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
+      releaseGrayscaleStripScratch();
+      if (backgroundSectionBuildHasHeap()) {
+        const uint32_t loansBefore = renderer.frameBufferLoanCount();
+        // Keep two ready pages ahead before spending a tick on optional font work.
+        const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
+                               static_cast<int>(section->pageCount) > section->currentPage + 2 &&
+                               section->prewarmSomeMore();
+        const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
+        invalidatePageBufferAfterBuild(loansBefore);
+        if (!built) {
+          LOG_ERR("ERS", "Background section build failed");
+          if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
+            partialRebuildAbortedForLowMemory = true;
+            LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
+            return false;
+          }
+          section.reset();
+          requestUpdate();
+          return false;
+        }
+        if (section->isBuildComplete()) {
+          const bool repositioned = applyDeferredReposition();
+          if (repositioned || progressSaveRequiredAfterRelayout) {
+            requestUpdate();
+          }
+        }
+      }
+    }
+  }
+  return true;
+}
+
+// loop() phase: opens a queued completion prompt and expires the transient bookmark, completion,
+// tilt and render-mode feedback. False when loop() must stop this pass.
+bool EpubReaderActivity::serviceQueuedFeedback() {
+  if (completionPromptQueued) {
+    completionPromptQueued = false;
+    completionPromptShown = true;
+    pauseReadingPaceTimer("completion_prompt");
+    startActivityForResult(
+        std::make_unique<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_MARK_FINISHED)) + "?",
+                                               tr(STR_MARK_FINISHED_PROMPT_BODY)),
+        [this](const ActivityResult& result) {
+          resumeReadingPaceTimer("completion_prompt_return");
+          if (!result.isCancelled) {
+            setBookCompleted(true);
+            showCompletedFeedback(true);
+          }
+          requestUpdate();
+        });
+    return false;
+  }
+
+  if (pendingBookmarkFeedback && transientFeedbackDismissed(bookmarkFeedbackShowTime)) {
+    pendingBookmarkFeedback = false;
+    requestUpdate();
+    return false;
+  }
+
+  if (pendingCompletedFeedback && transientFeedbackDismissed(completedFeedbackShowTime)) {
+    pendingCompletedFeedback = false;
+    requestUpdate();
+    return false;
+  }
+  if (pendingTiltPageTurnFeedback && transientFeedbackDismissed(tiltPageTurnFeedbackShowTime)) {
+    pendingTiltPageTurnFeedback = false;
+    homeButtonInReaderFeedback = false;
+    requestUpdate();
+    return false;
+  }
+  if ((pendingRenderModeToast || pendingSafeModeToast || pendingFontDamagedToast) &&
+      (millis() - renderModeToastShowTime) >= RENDER_MODE_TOAST_MS) {
+    bool toastRegionRestored = false;
+    if (renderModeToastRegionSaved) {
+      if (RenderLock::peek()) {
+        return false;
+      }
+      RenderLock lock(*this);
+      toastRegionRestored = restoreRenderModeToastRegion();
+    }
+    pendingRenderModeToast = false;
+    pendingSafeModeToast = false;
+    pendingFontDamagedToast = false;
+    if (!toastRegionRestored) {
+      requestUpdate();
+    }
+    return false;
+  }
+  return true;
+}
+
+// loop() phase: the configurable side/front button shortcuts. False when they consumed the input.
+bool EpubReaderActivity::runReaderButtonShortcuts() {
+  const auto side = readerButtonShortcuts.update(mappedInput, mappedInput.buttonSampleTime());
+  if (ReaderButtonShortcuts::shouldConsume(side, mappedInput)) {
+    if (side.triggered) {
+      if (side.longPress) {
+        if (side.front)
+          mappedInput.suppressNextFrontRelease(side.up ? MappedInputManager::Button::Left
+                                                       : MappedInputManager::Button::Right);
+        else
+          mappedInput.suppressNextSideRelease(side.up ? MappedInputManager::Button::Up
+                                                      : MappedInputManager::Button::Down);
+      }
+      switch (side.action) {
+        case CrossPointSettings::SIDE_PREVIOUS_CHAPTER:
+        case CrossPointSettings::SIDE_NEXT_CHAPTER: {
+          const bool next = side.action == CrossPointSettings::SIDE_NEXT_CHAPTER;
+          if (handleEndOfBookPageTurn(next)) break;
+          clearPendingManualPageTurns();
+          if (!next && isAtBookStart()) break;
+          if (!side.front && !next && section && section->currentPage > 0) {
+            section->currentPage = 0;
+          } else {
+            RenderLock lock(*this);
+            nextPageNumber = 0;
+            if (next)
+              currentSpineIndex++;
+            else if (currentSpineIndex > 0)
+              currentSpineIndex--;
+            section.reset();
+          }
+          requestUpdate();
+          break;
+        }
+        case CrossPointSettings::SIDE_INCREASE_FONT:
+        case CrossPointSettings::SIDE_DECREASE_FONT:
+          if (ReaderUtils::changeReaderFontSizeWithFeedback(renderer,
+                                                            side.action == CrossPointSettings::SIDE_INCREASE_FONT))
+            reindexCurrentSection();
+          break;
+        case CrossPointSettings::SIDE_ROTATE_COUNTERCLOCKWISE:
+        case CrossPointSettings::SIDE_ROTATE_CLOCKWISE:
+          applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation,
+                                                           side.action == CrossPointSettings::SIDE_ROTATE_CLOCKWISE));
+          requestUpdate();
+          break;
+        case CrossPointSettings::SIDE_ROTATE_FLIP:
+          applyOrientation(ReaderUtils::flippedOrientation(SETTINGS.orientation));
+          requestUpdate();
+          break;
+        case CrossPointSettings::IGNORE:
+          break;
+        default: {
+          const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(side.action);
+          if (action == CrossPointSettings::QUICK_LOCK)
+            handleGlobalPowerButtonAction(action, ReaderButtonShortcuts::quickLockTrigger(side));
+          else if (!handleShortcutAction(action))
+            handleGlobalPowerButtonAction(action);
+          break;
+        }
+      }
+    }
+    if (!side.triggered) drainPendingManualPageTurn();
+    return false;
+  }
+  return true;
+}
+
+// loop() phase, last: power-button actions, then page turns from buttons, touch, tilt and the
+// power button; when idle, the due progress save, stats checkpoint and next-page prewarm.
+void EpubReaderActivity::handlePageTurnInput(const ReaderUtils::TouchPageTurn& touch) {
+  if (consumeLongPowerButtonRelease()) {
+    return;
+  }
+  if (executeShortPowerButtonAction()) {
+    return;
+  }
+  if (executeLongPowerButtonAction()) {
+    // Reader long-press actions execute while Power is still held. Consume its
+    // later release so the app-wide shortcut dispatcher cannot run it again.
+    mappedInput.suppressNextPowerRelease();
+    return;
+  }
+
+  auto [prevTriggered, nextTriggered, fromSideBtn, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
+  prevTriggered = prevTriggered || touch.prev;
+  nextTriggered = nextTriggered || touch.next;
+  const bool powerReleased = mappedInput.wasReleased(MappedInputManager::Button::Power);
+  const bool shortPowerTurn = SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && powerReleased &&
+                              mappedInput.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
+  const bool shortPowerPrevious = SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE &&
+                                  powerReleased &&
+                                  mappedInput.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
+  const bool releasedLongPowerTurn = SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN &&
+                                     powerReleased &&
+                                     mappedInput.getHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
+  const bool releasedLongPowerPrevious = SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE &&
+                                         powerReleased &&
+                                         mappedInput.getHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
+  bool heldLongPowerTurn = false;
+  if (SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && consumeLongPowerButtonHold()) {
+    nextTriggered = true;
+    fromSideBtn = false;
+    fromTilt = false;
+    heldLongPowerTurn = true;
+  }
+  if (SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE && consumeLongPowerButtonHold()) {
+    prevTriggered = true;
+    fromSideBtn = false;
+    fromTilt = false;
+    heldLongPowerTurn = true;
+  }
+  prevTriggered = prevTriggered || shortPowerPrevious || releasedLongPowerPrevious;
+  if (!prevTriggered && !nextTriggered) {
+    if (drainPendingManualPageTurn()) {
+      return;
+    }
+    saveDueProgressWhenIdle();
+    checkpointReadingStatsWhenIdle();
+    idlePrewarmNextPage();
+    return;
+  }
+
+  if (nextTriggered) {
+    // Tilt page turns do not produce a raw button or touch edge, but should
+    // still win over optional next-chapter indexing.
+    cancelSilentPrefetchForInput();
+  }
+
+  if (handleEndOfBookPageTurn(nextTriggered)) return;
+
+  const bool fromTouch = touch.prev || touch.next;
+
+  // No current section, attempt to rerender the book
+  if (!section) {
+    clearPendingManualPageTurns();
+    requestUpdate();
+    return;
+  }
+
+  const char* pageTurnSource = fromTouch ? "touch" : (fromTilt ? "tilt" : (fromSideBtn ? "side" : "front"));
+  if (shortPowerTurn || shortPowerPrevious || releasedLongPowerTurn || releasedLongPowerPrevious || heldLongPowerTurn) {
+    pageTurnSource = "power";
+  }
+  requestManualPageTurn(!prevTriggered, pageTurnSource);
+}
+
 void EpubReaderActivity::loop() {
   if (entryStoragePending.load(std::memory_order_relaxed) && entryRenderFinished.load(std::memory_order_relaxed)) {
     // Before this loop acts on input (open a child screen, leave, restart), and
@@ -2524,133 +2811,11 @@ void EpubReaderActivity::loop() {
     return;
   }
 
-  // Lazily resume a partial's extension build once the reader nears its watermark. Far from it the
-  // rebuild is all cost (whole-chapter re-layout from page 0) and no benefit this session.
-  {
-    RenderLock lock(*this, RenderLock::Mode::Try);
-    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
-        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && section && !section->isBuilding() &&
-        section->isPartial() && buildViewportWidth > 0 && !partialRebuildStartFailed &&
-        !partialRebuildAbortedForLowMemory &&
-        section->currentPage + PARTIAL_REBUILD_START_MARGIN >= static_cast<int>(section->pageCount)) {
-      releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
-        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
-        const uint32_t loansBefore = renderer.frameBufferLoanCount();
-        const bool started = section->startBuild(
-            readerRenderSpecForProfile(renderFontId, buildViewportWidth, buildViewportHeight, profile));
-        invalidatePageBufferAfterBuild(loansBefore);
-        if (!started) {
-          partialRebuildStartFailed = true;
-          LOG_ERR("ERS", "Failed to start deferred partial extension build");
-        } else {
-          LOG_DBG("ERS", "Reader near partial watermark (%d/%d), resuming extension build", section->currentPage,
-                  section->pageCount);
-        }
-      }
-    }
-  }
-
-  // Drive any in-progress incremental section build forward, off the page-turn critical path,
-  // but only within a small window ahead of the reader: an unbounded build monopolized the
-  // RenderLock and locked out page turns. The build follows the reader instead, and instant
-  // reopen comes from suspendBuild() persisting the laid-out pages as a partial on exit.
-  // Try the render mutex before inspecting section state; skip optional work
-  // while rendering so input can be polled again without waiting for the lock.
-  // While extending a partial, pageCount is pinned at the partial watermark until the rebuild
-  // catches up, so keep ticking it even before activeBuildHasCaughtReadablePages() turns true;
-  // the window check below would compare against the pinned watermark and stall the catch-up.
-  // Once the extension has caught up, the window applies again: without that, a resumed partial
-  // rebuilt its whole chapter in one hot-loop burst instead of following the reader.
-  // sectionBuildWantsTick() holds the catch-up/window logic and is shared with
-  // skipLoopDelay(), so the loop only runs hot while a tick can actually happen.
-  {
-    RenderLock lock(*this, RenderLock::Mode::Try);
-    if (lock.ownsLock() && backgroundBuildCanUsePageBuffer() &&
-        !backgroundBuildYieldForInput.load(std::memory_order_relaxed) && sectionBuildWantsTick() &&
-        (section->isPartial() || section->activeBuildHasCaughtReadablePages())) {
-      releaseGrayscaleStripScratch();
-      if (backgroundSectionBuildHasHeap()) {
-        const uint32_t loansBefore = renderer.frameBufferLoanCount();
-        // Keep two ready pages ahead before spending a tick on optional font work.
-        const bool prewarmed = section->activeBuildHasCaughtReadablePages() &&
-                               static_cast<int>(section->pageCount) > section->currentPage + 2 &&
-                               section->prewarmSomeMore();
-        const bool built = prewarmed || section->buildSomeMore(BACKGROUND_BUILD_PAGES_PER_TICK);
-        invalidatePageBufferAfterBuild(loansBefore);
-        if (!built) {
-          LOG_ERR("ERS", "Background section build failed");
-          if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
-            partialRebuildAbortedForLowMemory = true;
-            LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
-            return;
-          }
-          section.reset();
-          requestUpdate();
-          return;
-        }
-        if (section->isBuildComplete()) {
-          const bool repositioned = applyDeferredReposition();
-          if (repositioned || progressSaveRequiredAfterRelayout) {
-            requestUpdate();
-          }
-        }
-      }
-    }
-  }
-
-  if (completionPromptQueued) {
-    completionPromptQueued = false;
-    completionPromptShown = true;
-    pauseReadingPaceTimer("completion_prompt");
-    startActivityForResult(
-        std::make_unique<ConfirmationActivity>(renderer, mappedInput, std::string(tr(STR_MARK_FINISHED)) + "?",
-                                               tr(STR_MARK_FINISHED_PROMPT_BODY)),
-        [this](const ActivityResult& result) {
-          resumeReadingPaceTimer("completion_prompt_return");
-          if (!result.isCancelled) {
-            setBookCompleted(true);
-            showCompletedFeedback(true);
-          }
-          requestUpdate();
-        });
+  if (!advanceBackgroundSectionBuild()) {
     return;
   }
 
-  if (pendingBookmarkFeedback && transientFeedbackDismissed(bookmarkFeedbackShowTime)) {
-    pendingBookmarkFeedback = false;
-    requestUpdate();
-    return;
-  }
-
-  if (pendingCompletedFeedback && transientFeedbackDismissed(completedFeedbackShowTime)) {
-    pendingCompletedFeedback = false;
-    requestUpdate();
-    return;
-  }
-  if (pendingTiltPageTurnFeedback && transientFeedbackDismissed(tiltPageTurnFeedbackShowTime)) {
-    pendingTiltPageTurnFeedback = false;
-    homeButtonInReaderFeedback = false;
-    requestUpdate();
-    return;
-  }
-  if ((pendingRenderModeToast || pendingSafeModeToast || pendingFontDamagedToast) &&
-      (millis() - renderModeToastShowTime) >= RENDER_MODE_TOAST_MS) {
-    bool toastRegionRestored = false;
-    if (renderModeToastRegionSaved) {
-      if (RenderLock::peek()) {
-        return;
-      }
-      RenderLock lock(*this);
-      toastRegionRestored = restoreRenderModeToastRegion();
-    }
-    pendingRenderModeToast = false;
-    pendingSafeModeToast = false;
-    pendingFontDamagedToast = false;
-    if (!toastRegionRestored) {
-      requestUpdate();
-    }
+  if (!serviceQueuedFeedback()) {
     return;
   }
 
@@ -2839,144 +3004,11 @@ void EpubReaderActivity::loop() {
     return;
   }
 
-  const auto side = readerButtonShortcuts.update(mappedInput, mappedInput.buttonSampleTime());
-  if (ReaderButtonShortcuts::shouldConsume(side, mappedInput)) {
-    if (side.triggered) {
-      if (side.longPress) {
-        if (side.front)
-          mappedInput.suppressNextFrontRelease(side.up ? MappedInputManager::Button::Left
-                                                       : MappedInputManager::Button::Right);
-        else
-          mappedInput.suppressNextSideRelease(side.up ? MappedInputManager::Button::Up
-                                                      : MappedInputManager::Button::Down);
-      }
-      switch (side.action) {
-        case CrossPointSettings::SIDE_PREVIOUS_CHAPTER:
-        case CrossPointSettings::SIDE_NEXT_CHAPTER: {
-          const bool next = side.action == CrossPointSettings::SIDE_NEXT_CHAPTER;
-          if (handleEndOfBookPageTurn(next)) break;
-          clearPendingManualPageTurns();
-          if (!next && isAtBookStart()) break;
-          if (!side.front && !next && section && section->currentPage > 0) {
-            section->currentPage = 0;
-          } else {
-            RenderLock lock(*this);
-            nextPageNumber = 0;
-            if (next)
-              currentSpineIndex++;
-            else if (currentSpineIndex > 0)
-              currentSpineIndex--;
-            section.reset();
-          }
-          requestUpdate();
-          break;
-        }
-        case CrossPointSettings::SIDE_INCREASE_FONT:
-        case CrossPointSettings::SIDE_DECREASE_FONT:
-          if (ReaderUtils::changeReaderFontSizeWithFeedback(renderer,
-                                                            side.action == CrossPointSettings::SIDE_INCREASE_FONT))
-            reindexCurrentSection();
-          break;
-        case CrossPointSettings::SIDE_ROTATE_COUNTERCLOCKWISE:
-        case CrossPointSettings::SIDE_ROTATE_CLOCKWISE:
-          applyOrientation(ReaderUtils::rotatedOrientation(SETTINGS.orientation,
-                                                           side.action == CrossPointSettings::SIDE_ROTATE_CLOCKWISE));
-          requestUpdate();
-          break;
-        case CrossPointSettings::SIDE_ROTATE_FLIP:
-          applyOrientation(ReaderUtils::flippedOrientation(SETTINGS.orientation));
-          requestUpdate();
-          break;
-        case CrossPointSettings::IGNORE:
-          break;
-        default: {
-          const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(side.action);
-          if (action == CrossPointSettings::QUICK_LOCK)
-            handleGlobalPowerButtonAction(action, ReaderButtonShortcuts::quickLockTrigger(side));
-          else if (!handleShortcutAction(action))
-            handleGlobalPowerButtonAction(action);
-          break;
-        }
-      }
-    }
-    if (!side.triggered) drainPendingManualPageTurn();
+  if (!runReaderButtonShortcuts()) {
     return;
   }
 
-  if (consumeLongPowerButtonRelease()) {
-    return;
-  }
-  if (executeShortPowerButtonAction()) {
-    return;
-  }
-  if (executeLongPowerButtonAction()) {
-    // Reader long-press actions execute while Power is still held. Consume its
-    // later release so the app-wide shortcut dispatcher cannot run it again.
-    mappedInput.suppressNextPowerRelease();
-    return;
-  }
-
-  auto [prevTriggered, nextTriggered, fromSideBtn, fromTilt] = ReaderUtils::detectPageTurn(mappedInput);
-  prevTriggered = prevTriggered || touch.prev;
-  nextTriggered = nextTriggered || touch.next;
-  const bool powerReleased = mappedInput.wasReleased(MappedInputManager::Button::Power);
-  const bool shortPowerTurn = SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && powerReleased &&
-                              mappedInput.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
-  const bool shortPowerPrevious = SETTINGS.shortPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE &&
-                                  powerReleased &&
-                                  mappedInput.getHeldTime() < SETTINGS.getPowerButtonLongPressDuration();
-  const bool releasedLongPowerTurn = SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN &&
-                                     powerReleased &&
-                                     mappedInput.getHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
-  const bool releasedLongPowerPrevious = SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE &&
-                                         powerReleased &&
-                                         mappedInput.getHeldTime() >= SETTINGS.getPowerButtonLongPressDuration();
-  bool heldLongPowerTurn = false;
-  if (SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PAGE_TURN && consumeLongPowerButtonHold()) {
-    nextTriggered = true;
-    fromSideBtn = false;
-    fromTilt = false;
-    heldLongPowerTurn = true;
-  }
-  if (SETTINGS.longPwrBtn == CrossPointSettings::SHORT_PWRBTN::PREVIOUS_PAGE && consumeLongPowerButtonHold()) {
-    prevTriggered = true;
-    fromSideBtn = false;
-    fromTilt = false;
-    heldLongPowerTurn = true;
-  }
-  prevTriggered = prevTriggered || shortPowerPrevious || releasedLongPowerPrevious;
-  if (!prevTriggered && !nextTriggered) {
-    if (drainPendingManualPageTurn()) {
-      return;
-    }
-    saveDueProgressWhenIdle();
-    checkpointReadingStatsWhenIdle();
-    idlePrewarmNextPage();
-    return;
-  }
-
-  if (nextTriggered) {
-    // Tilt page turns do not produce a raw button or touch edge, but should
-    // still win over optional next-chapter indexing.
-    cancelSilentPrefetchForInput();
-  }
-
-  if (handleEndOfBookPageTurn(nextTriggered)) return;
-
-  const bool fromTouch = touch.prev || touch.next;
-
-  // No current section, attempt to rerender the book
-  if (!section) {
-    clearPendingManualPageTurns();
-    requestUpdate();
-    return;
-  }
-
-  const char* pageTurnSource = fromTouch ? "touch" : (fromTilt ? "tilt" : (fromSideBtn ? "side" : "front"));
-  if (shortPowerTurn || shortPowerPrevious || releasedLongPowerTurn || releasedLongPowerPrevious || heldLongPowerTurn) {
-    pageTurnSource = "power";
-  }
-  requestManualPageTurn(!prevTriggered, pageTurnSource);
+  handlePageTurnInput(touch);
 }
 
 // Virtual overrides pin their bodies through the vtable even when
