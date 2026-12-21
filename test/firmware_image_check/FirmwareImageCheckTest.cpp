@@ -85,6 +85,17 @@ Result verify(std::vector<uint8_t> written, const ImageDigest& validated, size_t
   return firmware_flash::verifyWrittenImage(slot, kSlot, kChipId, validated);
 }
 
+// Newt audit n° 2: on a factory table the slot an update would write is 5 MiB. The
+// published 2.1.0-beta.5 image (5,706,096 bytes) is refused on its size, before any read,
+// so before the flasher could erase anything.
+TEST(FirmwareImageCheck, RefusesTheBeta5ImageOnAFactorySlotBeforeReadingIt) {
+  FaultySource beta5{std::vector<uint8_t>(5'706'096, 0xFF), /*failAt=*/0};
+  beta5.bytes[0] = firmware_flash::ESP_IMAGE_MAGIC;
+  EXPECT_EQ(firmware_flash::validateImage(beta5, 5 * 1024 * 1024, kChipId), Result::TOO_LARGE);
+  EXPECT_EQ(beta5.position, 0u);
+  EXPECT_NE(firmware_flash::validateImage(beta5, kSlot, kChipId), Result::TOO_LARGE);
+}
+
 TEST(FirmwareImageCheck, ValidationNamesTheWholeImage) {
   const auto image = makeImage(1);
   const ImageDigest digest = validatedDigest(image);

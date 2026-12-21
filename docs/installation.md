@@ -23,7 +23,63 @@ or from a local build of the `eego_a4` environment (see the
 [development guide](./development/getting-started.md)). The
 [performance notes](./eego-a4-performance.md) describe the debug build.
 
-## First install over CrossPoint BookOrbit
+## Choose your installation path
+
+What decides whether OrbitInk can be installed is the reader's **partition table**, not
+its name or chip. EEGO A4 readers leave the factory with two 5 MiB firmware slots;
+OrbitInk, like the CrossPoint and CrossInk A4 builds it comes from, uses two 6.25 MiB
+slots (`partitions.csv`):
+
+| | Factory table | OrbitInk table |
+| --- | ---: | ---: |
+| First slot | `0x10000` | `0x10000` |
+| Second slot | `0x510000` | `0x650000` |
+| Slot size | 5,242,880 bytes | 6,553,600 bytes |
+| After the slots | factory fonts at `0xa10000` | data from `0xc90000` |
+
+An OrbitInk image does not fit a factory slot (2.1.0-beta.5 is 5,706,096 bytes, 463,216
+over), and OrbitInk's second slot would cover the factory fonts: changing the table
+changes data already on the reader. No OrbitInk procedure rewrites a table.
+
+### Check the reader first (read-only)
+
+With the reader connected by USB in download mode, from a checkout:
+
+```sh
+python3 scripts/a4_install_check.py --port <serial port> orbitink-eego_a4-v<version>.bin
+```
+
+It reads the partition table and the update selector only (two small reads, nothing is
+written, no personal data), then prints the table it recognises, the active slot, the
+capacity of the slot an update would write and the size the image needs. Exit status 0
+means a qualified path; 1 means refused; 2 means the reader could not be read.
+
+| The check says | The reader runs | Path |
+| --- | --- | --- |
+| `orbitink` | OrbitInk | [Updates or SD Card Firmware Update](#over-the-air-updates): qualified |
+| `orbitink` | CrossPoint BookOrbit, or another CrossPoint/CrossInk build on the same table | [First install from the SD card](#first-install-over-crosspoint-bookorbit-or-another-derivative): qualified |
+| `eego-factory` | the EEGO factory firmware, or a firmware that kept its table (Newt, for example) | **Not qualified.** Refused; do not flash |
+| `not recognised` | anything else | **Refused**; do not flash |
+
+The reader's own updaters check the real slot too: an SD Card Firmware Update or an
+over-the-air update refuses an image larger than the slot it would write, before erasing
+anything ("Firmware too large for partition").
+
+### Private backup
+
+Before any USB flash, keep a full copy of the flash, read-only:
+
+```sh
+python3 -m esptool --chip esp32s3 --port <serial port> read_flash 0 0x1000000 a4-backup.bin
+```
+
+**Never publish this file** or attach it to an issue: it holds the reader's identity
+secret, its Wi-Fi settings and its screen calibration. Restoring it has not been tested on
+a spare reader, so treat a restore as a last resort. After any USB flash, check
+`Settings > System > Diagnostics`: the VCOM calibration line must not read "Not measured
+yet" on a reader that had been calibrated.
+
+## First install over CrossPoint BookOrbit or another derivative
 
 A reader that runs CrossPoint BookOrbit (2.0.0.x) does not see OrbitInk over the air:
 it looks for updates in its own repository, and its version compares as newer than
@@ -116,3 +172,7 @@ The EEGO A4 can also be flashed from a computer with `esptool`. Writing the imag
 `0x10000` always fills the first firmware slot and does not change which slot boots, so
 prefer the SD Card Firmware Update unless the reader cannot start at all. A
 `pio run -e eego_a4 -t upload` from a local checkout writes the boot selector too.
+
+Run the [read-only check](#check-the-reader-first-read-only) first. On a factory table,
+do not flash OrbitInk over USB: a `pio run -t upload` or a factory image also writes
+OrbitInk's partition table, whose second slot covers the factory fonts.

@@ -13,6 +13,14 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.6 (not yet released)
 
+#### Added
+
+- **Installation check** (`scripts/a4_install_check.py`): before a first install, it reads
+  the reader's partition table and update selector over USB, without writing, and says
+  whether OrbitInk can be installed. The installation guide now separates the paths from
+  the EEGO factory firmware (not supported: its 5 MiB slots are too small), from CrossPoint
+  BookOrbit or another build on the same table, and from OrbitInk.
+
 #### Changed
 
 - **Page turns on the EEGO A4**: while the screen finishes a text page, the reader prepares the
@@ -28,7 +36,7 @@ The development line that preceded OrbitInk is archived in
   its backup; only a truncated file is rebuilt.
 - **Firmware updates (card and over the air)**: after writing the new firmware, the reader
   reads it back and checks it is exactly the file that passed the checks before writing. If
-  not, the update stops with "write failed" and the reader keeps starting on the current
+  not, the update stops with "Firmware write failed" and the reader keeps starting on the current
   version, with its data untouched. Before, the new firmware was selected right after the
   last write.
 - **Release builds**: an EEGO A4 release image that leaves less than the 300,000-byte update
