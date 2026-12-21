@@ -434,6 +434,15 @@ class EpubReaderActivity final : public Activity {
   bool shouldUseFootnotePreview(int targetSpineIndex, const std::string& anchor) const;
   std::string footnotePreviewCacheSuffix(EpubRenderMode renderMode, const std::string& anchor) const;
   void clearFootnotePreviewState();
+  // render() helpers: feedback screens, the Back cancel check and the low-memory restart of
+  // a chapter build. Called on the render task, under its lock.
+  void showPendingSyncSaveError();
+  void queueLowMemoryLayoutAlert(bool goHomeOnBack);
+  void showLowMemoryLayoutError();
+  void showBuildError();
+  void showIndexingPopup();
+  bool cancelBuildForBack(bool& buildCancelledForBack);
+  bool restartForLowMemoryLayout(int targetPage, int savedPage, int pageCount, const char* stage);
   void silentIndexNextChapterIfNeeded(uint16_t viewportWidth, uint16_t viewportHeight);
   void cancelSilentPrefetchForInput();
   bool restoreCurrentPageBufferAfterSilentIndex();

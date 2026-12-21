@@ -6078,6 +6078,82 @@ bool EpubReaderActivity::renderBackdropForOverlay(RenderLock&) {
   return true;
 }
 
+void EpubReaderActivity::showPendingSyncSaveError() {
+  if (!pendingSyncSaveError) return;
+  pendingSyncSaveError = false;
+  GUI.drawPopup(renderer, tr(STR_SAVE_PROGRESS_FAILED));
+}
+
+void EpubReaderActivity::queueLowMemoryLayoutAlert(const bool goHomeOnBack) {
+  snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_EPUB_LAYOUT_MEMORY_TITLE));
+  snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", tr(STR_EPUB_LAYOUT_MEMORY_BODY));
+  APP_STATE.pendingAlertGoHomeOnBack.store(goHomeOnBack, std::memory_order_relaxed);
+  APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
+}
+
+void EpubReaderActivity::showLowMemoryLayoutError() {
+  openingFeedback.finish();
+  queueLowMemoryLayoutAlert(true);
+  GUI.drawPopup(renderer, tr(STR_EPUB_LAYOUT_MEMORY_TITLE));
+}
+
+// A section build failure (e.g. an invalid/corrupt EPUB that fails XML parsing) leaves the
+// "Indexing" popup on screen with no way forward. Surface an explicit error instead of hanging.
+// clearScreen first so the error popup doesn't overlay the stale "Indexing" popup.
+void EpubReaderActivity::showBuildError() {
+  openingFeedback.finish();
+  renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+  GUI.drawPopup(renderer, tr(STR_INDEX_FAILED));
+  pageBufferStale.store(false, std::memory_order_relaxed);
+  automaticPageTurnActive = false;
+}
+
+void EpubReaderActivity::showIndexingPopup() {
+  // drawPopup() already refreshes the panel with a FAST waveform. A second
+  // refresh of the identical frame cost ~0.55-0.7 s before every index build.
+  openingFeedback.showIndexing(renderer);
+  pagesUntilFullRefresh = 1;
+}
+
+bool EpubReaderActivity::cancelBuildForBack(bool& buildCancelledForBack) {
+  if (!sectionBuildCancelRequested.load(std::memory_order_relaxed)) {
+    return false;
+  }
+  if (section && section->isBuilding()) {
+    section->suspendBuild();
+  }
+  buildCancelledForBack = true;
+  automaticPageTurnActive = false;
+  LOG_DBG("ERS", "EPUB section build cancelled by Back");
+  return true;
+}
+
+// A freshly restarted reader has a less fragmented heap than one that has just
+// built and displayed several pages. Try that once before changing layout modes;
+// the RTC token marks the resumed attempt so it proceeds through the fallbacks.
+bool EpubReaderActivity::restartForLowMemoryLayout(const int targetPage, const int savedPage, const int pageCount,
+                                                   const char* stage) {
+  if (lowMemoryPartialRestartAttempted || targetPage < 0 || targetPage >= std::numeric_limits<uint16_t>::max() ||
+      currentSpineIndex < 0 || currentSpineIndex > std::numeric_limits<uint16_t>::max()) {
+    return false;
+  }
+  LOG_ERR("ERS", "Low heap during %s; silent restarting to retry page %d (spine=%d)", stage, targetPage,
+          currentSpineIndex);
+  if (!saveProgress(currentSpineIndex, std::max(0, savedPage), std::max(0, pageCount))) {
+    LOG_ERR("ERS", "Skipping silent restart because progress save failed");
+    return false;
+  }
+  if (!checkpointReadingStatsBeforeRestart()) {
+    LOG_ERR("ERS", "Skipping silent restart because reading stats could not be saved");
+    return false;
+  }
+  flushDeferredEntryStorage();  // The restart resumes the book named in the saved app state.
+  armSilentRestartReaderPageBuild(epub->getPath(), static_cast<uint16_t>(currentSpineIndex),
+                                  static_cast<uint16_t>(targetPage), automaticPageTurnActive);
+  lowMemoryPartialRestartAttempted = true;
+  return silentRestartToReader();
+}
+
 void EpubReaderActivity::render(RenderLock&& lock) {
   idleTtfReady.store(false, std::memory_order_relaxed);
   idleTtfJob.reset();
@@ -6124,82 +6200,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     return;
   }
 
-  const auto showPendingSyncSaveError = [this]() {
-    if (!pendingSyncSaveError) return;
-    pendingSyncSaveError = false;
-    GUI.drawPopup(renderer, tr(STR_SAVE_PROGRESS_FAILED));
-  };
-
-  const auto queueLowMemoryLayoutAlert = [this](const bool goHomeOnBack) {
-    snprintf(APP_STATE.pendingAlertTitle, sizeof(APP_STATE.pendingAlertTitle), "%s", tr(STR_EPUB_LAYOUT_MEMORY_TITLE));
-    snprintf(APP_STATE.pendingAlertBody, sizeof(APP_STATE.pendingAlertBody), "%s", tr(STR_EPUB_LAYOUT_MEMORY_BODY));
-    APP_STATE.pendingAlertGoHomeOnBack.store(goHomeOnBack, std::memory_order_relaxed);
-    APP_STATE.hasPendingAlert.store(true, std::memory_order_release);
-  };
-
-  const auto showLowMemoryLayoutError = [this, &queueLowMemoryLayoutAlert]() {
-    openingFeedback.finish();
-    queueLowMemoryLayoutAlert(true);
-    GUI.drawPopup(renderer, tr(STR_EPUB_LAYOUT_MEMORY_TITLE));
-  };
-
-  // A section build failure (e.g. an invalid/corrupt EPUB that fails XML parsing) leaves the
-  // "Indexing" popup on screen with no way forward. Surface an explicit error instead of hanging.
-  // clearScreen first so the error popup doesn't overlay the stale "Indexing" popup.
-  const auto showBuildError = [this]() {
-    openingFeedback.finish();
-    renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-    GUI.drawPopup(renderer, tr(STR_INDEX_FAILED));
-    pageBufferStale.store(false, std::memory_order_relaxed);
-    automaticPageTurnActive = false;
-  };
-
-  const auto showIndexingPopup = [this]() {
-    // drawPopup() already refreshes the panel with a FAST waveform. A second
-    // refresh of the identical frame cost ~0.55-0.7 s before every index build.
-    openingFeedback.showIndexing(renderer);
-    pagesUntilFullRefresh = 1;
-  };
-
   bool buildCancelledForBack = false;
-  const auto cancelBuildForBack = [this, &buildCancelledForBack]() {
-    if (!sectionBuildCancelRequested.load(std::memory_order_relaxed)) {
-      return false;
-    }
-    if (section && section->isBuilding()) {
-      section->suspendBuild();
-    }
-    buildCancelledForBack = true;
-    automaticPageTurnActive = false;
-    LOG_DBG("ERS", "EPUB section build cancelled by Back");
-    return true;
-  };
-
-  // A freshly restarted reader has a less fragmented heap than one that has just
-  // built and displayed several pages. Try that once before changing layout modes;
-  // the RTC token marks the resumed attempt so it proceeds through the fallbacks.
-  const auto restartForLowMemoryLayout = [this](const int targetPage, const int savedPage, const int pageCount,
-                                                const char* stage) {
-    if (lowMemoryPartialRestartAttempted || targetPage < 0 || targetPage >= std::numeric_limits<uint16_t>::max() ||
-        currentSpineIndex < 0 || currentSpineIndex > std::numeric_limits<uint16_t>::max()) {
-      return false;
-    }
-    LOG_ERR("ERS", "Low heap during %s; silent restarting to retry page %d (spine=%d)", stage, targetPage,
-            currentSpineIndex);
-    if (!saveProgress(currentSpineIndex, std::max(0, savedPage), std::max(0, pageCount))) {
-      LOG_ERR("ERS", "Skipping silent restart because progress save failed");
-      return false;
-    }
-    if (!checkpointReadingStatsBeforeRestart()) {
-      LOG_ERR("ERS", "Skipping silent restart because reading stats could not be saved");
-      return false;
-    }
-    flushDeferredEntryStorage();  // The restart resumes the book named in the saved app state.
-    armSilentRestartReaderPageBuild(epub->getPath(), static_cast<uint16_t>(currentSpineIndex),
-                                    static_cast<uint16_t>(targetPage), automaticPageTurnActive);
-    lowMemoryPartialRestartAttempted = true;
-    return silentRestartToReader();
-  };
 
   // edge case handling for sub-zero spine index
   if (currentSpineIndex < 0) {
@@ -6419,7 +6420,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
                      (anchorJump                  ? !anchorPageReady()
                       : pendingRelayoutReposition ? !isRelayoutCatchUpComplete()
                                                   : static_cast<int>(section->pageCount) <= target)) {
-                if (cancelBuildForBack()) {
+                if (cancelBuildForBack(buildCancelledForBack)) {
                   break;
                 }
                 if (buildPopupPending && millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) {
@@ -6755,7 +6756,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
         }
       }
       while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
-        if (cancelBuildForBack()) {
+        if (cancelBuildForBack(buildCancelledForBack)) {
           catchUpCancelled = true;
           return;
         }
@@ -6770,7 +6771,7 @@ void EpubReaderActivity::render(RenderLock&& lock) {
 
     if (section->isBuilding()) {
       while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
-        if (cancelBuildForBack()) {
+        if (cancelBuildForBack(buildCancelledForBack)) {
           catchUpCancelled = true;
           return;
         }

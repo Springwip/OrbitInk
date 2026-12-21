@@ -221,7 +221,7 @@ def main():
         for name in ("checkpointReadingStatsBeforeRestart", "saveProgressBeforeRestart"):
             methods += method(source, f"bool {reader}::{name}(")
     epub = sources["EpubReaderActivity"]
-    low_memory = method(epub, "  const auto restartForLowMemoryLayout = [this](")
+    low_memory = method(epub, "bool EpubReaderActivity::restartForLowMemoryLayout(")
     methods += "bool EpubReaderActivity::retryLayout(int targetPage,int savedPage,int pageCount,const char* stage) "
     methods += low_memory[low_memory.index("{"):]
     for reader, source in sources.items():
