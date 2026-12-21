@@ -6236,6 +6236,90 @@ bool EpubReaderActivity::restartForLowMemoryLayout(const int targetPage, const i
   return silentRestartToReader();
 }
 
+// openSectionForRender(), once the section is open: applies the pending target (page or
+// clipping jump, next page, anchor, percent or stable-page jump) and clears it.
+void EpubReaderActivity::placeSectionOnPendingTarget() {
+  if (pendingPageJump.has_value()) {
+    section->currentPage = *pendingPageJump;
+    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
+      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      std::string clippingText;
+      clippingText.reserve(CLIPPING_TEXT_MAX);
+      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
+      section->currentPage =
+          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
+      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
+    } else if (pendingParagraphIndex != UINT16_MAX) {
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
+      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
+    }
+    pendingClippingIndex = UINT16_MAX;
+    pendingParagraphIndex = UINT16_MAX;
+    pendingPageJump.reset();
+  } else {
+    section->currentPage = nextPageNumber;
+    if (section->currentPage < 0) {
+      section->currentPage = 0;
+    }
+  }
+
+  if (!pendingAnchor.empty()) {
+    // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
+    const auto page = section->findAnchor(pendingAnchor);
+    if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
+      section->currentPage = *page;
+      LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
+    } else if (page) {
+      LOG_DBG("ERS", "Anchor '%s' resolved to unavailable page %d in section %d (pages=%u)", pendingAnchor.c_str(),
+              *page, currentSpineIndex, section->pageCount);
+    } else {
+      LOG_DBG("ERS", "Anchor '%s' not found in section %d", pendingAnchor.c_str(), currentSpineIndex);
+    }
+    pendingAnchor.clear();
+    pendingFootnotePreviewAnchor.clear();
+  }
+
+  if (pendingPercentJump && section->pageCount > 0) {
+    // Apply the pending percent jump now that we know the new section's page count.
+    int newPage = pendingResolvedReferencePage
+                      ? static_cast<int>(*pendingResolvedReferencePage)
+                      : static_cast<int>(pendingSpineProgress * static_cast<float>(section->pageCount));
+    if (newPage >= section->pageCount) {
+      newPage = section->pageCount - 1;
+    }
+    section->currentPage = newPage;
+    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
+      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      std::string clippingText;
+      clippingText.reserve(CLIPPING_TEXT_MAX);
+      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
+      section->currentPage =
+          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
+      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
+    } else if (pendingParagraphIndex != UINT16_MAX) {
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
+      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
+    }
+    pendingClippingIndex = UINT16_MAX;
+    pendingParagraphIndex = UINT16_MAX;
+    pendingPercentJump = false;
+    pendingReferenceUnitOffset.reset();
+    pendingReferenceUnitCount = 0;
+    pendingReferenceUnitsAreCharacters = false;
+    pendingResolvedReferencePage.reset();
+  }
+
+  // Keep negative page numbers in bounds now. Upper-bound clamping waits until after
+  // lazy build catch-up because pageCount may still be only a partial-build watermark.
+  if (section->currentPage < 0) {
+    section->currentPage = 0;
+  }
+}
+
 // Opens the current chapter for render(): from its cache, or by building it -- blocking up to
 // the requested page, through the render-mode fallbacks -- and places the section on that page.
 // False when render() must stop: an error or the low-memory alert is up, the build was
@@ -6630,85 +6714,7 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
     return false;
   }
 
-  if (pendingPageJump.has_value()) {
-    section->currentPage = *pendingPageJump;
-    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
-      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
-      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-      std::string clippingText;
-      clippingText.reserve(CLIPPING_TEXT_MAX);
-      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
-      section->currentPage =
-          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
-      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
-    } else if (pendingParagraphIndex != UINT16_MAX) {
-      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
-      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
-    }
-    pendingClippingIndex = UINT16_MAX;
-    pendingParagraphIndex = UINT16_MAX;
-    pendingPageJump.reset();
-  } else {
-    section->currentPage = nextPageNumber;
-    if (section->currentPage < 0) {
-      section->currentPage = 0;
-    }
-  }
-
-  if (!pendingAnchor.empty()) {
-    // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
-    const auto page = section->findAnchor(pendingAnchor);
-    if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
-      section->currentPage = *page;
-      LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
-    } else if (page) {
-      LOG_DBG("ERS", "Anchor '%s' resolved to unavailable page %d in section %d (pages=%u)", pendingAnchor.c_str(),
-              *page, currentSpineIndex, section->pageCount);
-    } else {
-      LOG_DBG("ERS", "Anchor '%s' not found in section %d", pendingAnchor.c_str(), currentSpineIndex);
-    }
-    pendingAnchor.clear();
-    pendingFootnotePreviewAnchor.clear();
-  }
-
-  if (pendingPercentJump && section->pageCount > 0) {
-    // Apply the pending percent jump now that we know the new section's page count.
-    int newPage = pendingResolvedReferencePage
-                      ? static_cast<int>(*pendingResolvedReferencePage)
-                      : static_cast<int>(pendingSpineProgress * static_cast<float>(section->pageCount));
-    if (newPage >= section->pageCount) {
-      newPage = section->pageCount - 1;
-    }
-    section->currentPage = newPage;
-    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
-      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
-      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-      std::string clippingText;
-      clippingText.reserve(CLIPPING_TEXT_MAX);
-      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
-      section->currentPage =
-          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
-      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
-    } else if (pendingParagraphIndex != UINT16_MAX) {
-      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
-      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
-    }
-    pendingClippingIndex = UINT16_MAX;
-    pendingParagraphIndex = UINT16_MAX;
-    pendingPercentJump = false;
-    pendingReferenceUnitOffset.reset();
-    pendingReferenceUnitCount = 0;
-    pendingReferenceUnitsAreCharacters = false;
-    pendingResolvedReferencePage.reset();
-  }
-
-  // Keep negative page numbers in bounds now. Upper-bound clamping waits until after
-  // lazy build catch-up because pageCount may still be only a partial-build watermark.
-  if (section->currentPage < 0) {
-    section->currentPage = 0;
-  }
+  placeSectionOnPendingTarget();
   return true;
 }
 

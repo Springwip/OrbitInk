@@ -446,6 +446,7 @@ class EpubReaderActivity final : public Activity {
   void showIndexingPopup();
   bool cancelBuildForBack(bool& buildCancelledForBack);
   bool restartForLowMemoryLayout(int targetPage, int savedPage, int pageCount, const char* stage);
+  void placeSectionOnPendingTarget();
   bool openSectionForRender(uint16_t viewportWidth, uint16_t viewportHeight, bool& buildCancelledForBack);
   bool catchUpRequestedPage(uint16_t viewportWidth, uint16_t viewportHeight, bool& buildCancelledForBack);
   bool drawLoadedPage(std::unique_ptr<Page> loadedPage, int marginTop, int marginRight, int marginBottom,
