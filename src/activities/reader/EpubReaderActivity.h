@@ -443,6 +443,8 @@ class EpubReaderActivity final : public Activity {
   void showIndexingPopup();
   bool cancelBuildForBack(bool& buildCancelledForBack);
   bool restartForLowMemoryLayout(int targetPage, int savedPage, int pageCount, const char* stage);
+  bool openSectionForRender(uint16_t viewportWidth, uint16_t viewportHeight, bool& buildCancelledForBack);
+  bool catchUpRequestedPage(uint16_t viewportWidth, uint16_t viewportHeight, bool& buildCancelledForBack);
   void silentIndexNextChapterIfNeeded(uint16_t viewportWidth, uint16_t viewportHeight);
   void cancelSilentPrefetchForInput();
   bool restoreCurrentPageBufferAfterSilentIndex();

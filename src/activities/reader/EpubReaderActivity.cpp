@@ -6154,6 +6154,595 @@ bool EpubReaderActivity::restartForLowMemoryLayout(const int targetPage, const i
   return silentRestartToReader();
 }
 
+// Opens the current chapter for render(): from its cache, or by building it -- blocking up to
+// the requested page, through the render-mode fallbacks -- and places the section on that page.
+// False when render() must stop: an error or the low-memory alert is up, the build was
+// cancelled, or the reader is restarting.
+bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, const uint16_t viewportHeight,
+                                              bool& buildCancelledForBack) {
+  preparedNextSpineIndex = -1;
+  // Section loading/indexing can need a large contiguous block. Return the
+  // render-only strip before starting that work.
+  releaseGrayscaleStripScratch();
+  const auto filepath = epub->getSpineItem(currentSpineIndex).href;
+  LOG_DBG("ERS", "Loading file: %s, index: %d (free=%u, maxAlloc=%u)", filepath.c_str(), currentSpineIndex,
+          ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+  const int readerFontId = SETTINGS.getReaderFontId();
+  const EpubRenderMode selectedRenderMode = normalizeRenderMode(SETTINGS.epubRenderMode);
+  const bool fullSectionIndexing = SETTINGS.indexingMethod == CrossPointSettings::INDEXING_FULL_SECTION;
+  EpubRenderMode usedRenderMode = selectedRenderMode;
+  const bool buildingFootnotePreview = !pendingFootnotePreviewAnchor.empty();
+  bool loadedSection = false;
+  bool safeModeBuildSucceeded = false;
+  partialRebuildStartFailed = false;
+  partialRebuildAbortedForLowMemory = false;
+  auto loadSectionWithFont = [&](const int fontId, const EpubRenderMode renderMode) {
+    const std::string cacheSuffix = buildingFootnotePreview
+                                        ? footnotePreviewCacheSuffix(renderMode, pendingFootnotePreviewAnchor)
+                                        : std::string(sectionCacheSuffixForRenderMode(renderMode));
+    section = makeUniqueNoThrow<Section>(epub, currentSpineIndex, renderer, cacheSuffix.c_str());
+    if (!section) {
+      LOG_ERR("ERS", "Failed to allocate section for spine %d (font=%d, free=%u, maxAlloc=%u)", currentSpineIndex,
+              fontId, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+      return false;
+    }
+    const ReaderRenderSpec spec =
+        readerRenderSpecForProfile(fontId, viewportWidth, viewportHeight, buildProfileForRenderMode(renderMode));
+    if (!section->loadSectionFile(spec)) {
+      section.reset();
+      return false;
+    }
+    activeSectionFontId = fontId;
+    usedRenderMode = renderMode;
+    return true;
+  };
+
+  loadedSection = loadSectionWithFont(readerFontId, selectedRenderMode);
+  showOpeningFeedback();
+  if (loadedSection && pendingReferenceUnitOffset) {
+    // A finalized cache knows where rendered pages start, but it does not retain
+    // the source-unit mapping needed to resolve an exact stable-page target.
+    // Rebuild this section with the reference target attached instead of treating
+    // the source fraction as a rendered-page fraction.
+    LOG_DBG("ERS", "Rebuilding cached section %d to resolve stable-page target", currentSpineIndex);
+    section.reset();
+    loadedSection = false;
+  }
+  if (loadedSection && !pendingRelayoutReposition) {
+    cachedChapterTotalPageCount = 0;
+  }
+  const bool partialCacheLoaded = loadedSection && section && section->isPartial();
+
+  if (!loadedSection || partialCacheLoaded) {
+    if (!loadedSection) {
+      // Font selection previews can leave glyph and advance-table caches resident.
+      // Drop them before allocating a replacement layout after a render-spec mismatch.
+      releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "uncached section build");
+    }
+    if (partialCacheLoaded) {
+      LOG_DBG("ERS", "Partial cache found (%u pages), resuming build... (free=%u, maxAlloc=%u)", section->pageCount,
+              ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    } else {
+      LOG_DBG("ERS", "Cache not found, building... (free=%u, maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    }
+
+    const auto popupFn = [this]() {
+      if (renderer.hasFrameBuffer()) {
+        openingFeedback.showIndexing(renderer);
+      }
+    };
+
+    bool layoutAbortedForLowMemory = false;
+    bool fallbackBuildSucceeded = false;
+    bool usedReadablePartialFallback = false;
+    EpubRenderMode lastAttemptedRenderMode = selectedRenderMode;
+    bool lastAttemptUsedSafeMode = false;
+    std::unique_ptr<Section> readablePartialFallback;
+    if (fullSectionIndexing && partialCacheLoaded) {
+      // Keep the known-readable partial alive until its full replacement has
+      // been built and atomically promoted. A failed full build must not turn
+      // a mode change or reopen into an invalid-book dead end.
+      readablePartialFallback = std::move(section);
+    }
+    auto buildSectionWithProfile = [&](const int fontId, const SectionBuildProfile& profile) {
+      lastAttemptedRenderMode = profile.renderMode;
+      lastAttemptUsedSafeMode = profile.safeMode;
+      const std::string cacheSuffix = buildingFootnotePreview
+                                          ? footnotePreviewCacheSuffix(profile.renderMode, pendingFootnotePreviewAnchor)
+                                          : std::string(sectionCacheSuffixForRenderMode(profile.renderMode));
+      const bool reuseLoadedPartial = !fullSectionIndexing && section && section->isPartial() &&
+                                      fontId == activeSectionFontId && profile.renderMode == usedRenderMode;
+      if (!reuseLoadedPartial) {
+        section.reset();
+        section = makeUniqueNoThrow<Section>(epub, currentSpineIndex, renderer, cacheSuffix.c_str());
+        if (!section) {
+          LOG_ERR("ERS", "Failed to allocate %s section builder for spine %d (free=%u, maxAlloc=%u)", profile.label,
+                  currentSpineIndex, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+          layoutAbortedForLowMemory = true;
+          return false;
+        }
+      }
+
+      bool attemptLayoutAbortedForLowMemory = false;
+      uint16_t resolvedReferencePage = 0;
+      SectionBuildOptions buildOptions{buildingFootnotePreview ? pendingFootnotePreviewAnchor.c_str() : nullptr,
+                                       static_cast<uint16_t>(buildingFootnotePreview ? FOOTNOTE_PREVIEW_MAX_PAGES : 0)};
+#if FREEINK_DEVICE_EEGO_A4
+      buildOptions.onBuildCheckpoint = idleReaderDisplayDuringBuild;
+#endif
+      if (pendingReferenceUnitOffset) {
+        buildOptions.referenceUnitOffset = *pendingReferenceUnitOffset;
+        buildOptions.referenceUnitCount = pendingReferenceUnitCount;
+        buildOptions.referenceUnitsAreCharacters = pendingReferenceUnitsAreCharacters;
+        buildOptions.resolvedReferencePage = &resolvedReferencePage;
+      }
+      const ReaderRenderSpec spec = readerRenderSpecForProfile(fontId, viewportWidth, viewportHeight, profile);
+      const bool needsFullBuild = fullSectionIndexing || buildingFootnotePreview || pendingPercentJump ||
+                                  pendingClippingIndex != UINT16_MAX || pendingParagraphIndex != UINT16_MAX;
+      bool buildSucceeded = false;
+      if (needsFullBuild) {
+        showIndexingPopup();
+        {
+          GfxRenderer::FrameBufferLoan loan(renderer);
+          buildSucceeded =
+              section->createSectionFile(spec, popupFn, nullptr, &attemptLayoutAbortedForLowMemory, buildOptions);
+          if (buildSucceeded && pendingReferenceUnitOffset) {
+            pendingResolvedReferencePage = resolvedReferencePage;
+          }
+        }
+      } else {
+        const int target = pendingPageJump.has_value() ? *pendingPageJump : (nextPageNumber < 0 ? 0 : nextPageNumber);
+        const size_t spineBytes = epub->getCumulativeSpineItemSize(currentSpineIndex) -
+                                  (currentSpineIndex > 0 ? epub->getCumulativeSpineItemSize(currentSpineIndex - 1) : 0);
+        const bool willInflate = !section->hasHtmlCache();
+        const bool anchorJump = !pendingAnchor.empty();
+        const auto anchorPageReady = [&]() {
+          const auto page = section->findAnchor(pendingAnchor);
+          return page.has_value() &&
+                 (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
+        };
+        const bool deferPartialBuild = section->isPartial() && (anchorJump ? anchorPageReady()
+                                                                           : target + PARTIAL_REBUILD_START_MARGIN <
+                                                                                 static_cast<int>(section->pageCount));
+        if (deferPartialBuild) {
+          LOG_DBG("ERS", "Partial covers target %d of %d; deferring extension build", target, section->pageCount);
+          buildSucceeded = true;
+        } else {
+          bool showPopup = false;
+          if (anchorJump) {
+            showPopup = !anchorPageReady() && spineBytes > BUILD_POPUP_BYTE_THRESHOLD;
+          } else {
+            const bool targetAvailable = target < static_cast<int>(section->pageCount);
+            showPopup = !targetAvailable && ((spineBytes > BUILD_POPUP_BYTE_THRESHOLD && willInflate) ||
+                                             target > BUILD_POPUP_PAGE_THRESHOLD);
+          }
+          if (showPopup) {
+            showIndexingPopup();
+          }
+          buildPopupPending = !showPopup;
+          buildOptions.deferAdvancePrewarm = !anchorJump && !pendingRelayoutReposition &&
+                                             target != std::numeric_limits<uint16_t>::max() &&
+                                             !buildOptions.isPreview();
+          const unsigned long buildStartMs = millis();
+          bool started;
+          {
+            GfxRenderer::FrameBufferLoan loan(renderer);
+            started = section->startBuild(spec, buildOptions, [this] { showBuildPopup(); });
+          }
+          if (started) {
+            bool buildFailed = false;
+            while (!section->isBuildComplete() &&
+                   (anchorJump                  ? !anchorPageReady()
+                    : pendingRelayoutReposition ? !isRelayoutCatchUpComplete()
+                                                : static_cast<int>(section->pageCount) <= target)) {
+              if (cancelBuildForBack(buildCancelledForBack)) {
+                break;
+              }
+              if (buildPopupPending && millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) {
+                showBuildPopup();
+              }
+              idleReaderDisplayDuringBuild();
+              if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
+                LOG_ERR("ERS", "Failed during incremental section build");
+                buildFailed = true;
+                break;
+              }
+            }
+            if (!buildFailed && pendingRelayoutReposition && section->isBuilding() && isRelayoutCatchUpComplete()) {
+              LOG_DBG("ERS", "Incremental relayout reached reading position: pages=%u target=%d", section->pageCount,
+                      cachedChapterPageNumber);
+            }
+            attemptLayoutAbortedForLowMemory =
+                attemptLayoutAbortedForLowMemory || section->lastBuildLayoutAbortedForLowMemory();
+            const bool requestedPageAvailable = anchorJump ? anchorPageReady()
+                                                : pendingRelayoutReposition
+                                                    ? isRelayoutCatchUpComplete()
+                                                    : target >= 0 && target < static_cast<int>(section->pageCount);
+            if (buildCancelledForBack) {
+              buildFailed = false;
+            }
+            if (buildFailed && attemptLayoutAbortedForLowMemory && requestedPageAvailable) {
+              LOG_ERR("ERS", "Incremental section build paused for low heap after reaching requested page");
+              attemptLayoutAbortedForLowMemory = false;
+              buildFailed = false;
+            }
+            buildSucceeded =
+                buildCancelledForBack || (!buildFailed && (section->pageCount > 0 || section->isBuildComplete()));
+          } else {
+            attemptLayoutAbortedForLowMemory =
+                attemptLayoutAbortedForLowMemory || section->lastBuildLayoutAbortedForLowMemory();
+          }
+          buildPopupPending = false;
+        }
+      }
+      layoutAbortedForLowMemory = attemptLayoutAbortedForLowMemory;
+      if (buildSucceeded) {
+        activeSectionFontId = fontId;
+        usedRenderMode = profile.renderMode;
+        safeModeBuildSucceeded = profile.safeMode;
+        LOG_DBG("ERS",
+                "%s section cache built: spine=%d font=%d mode=%u embedded=%u focus=%u guide=%u pages=%u free=%u "
+                "maxAlloc=%u building=%u",
+                profile.label, currentSpineIndex, fontId, static_cast<unsigned>(profile.renderMode),
+                static_cast<unsigned>(profile.embeddedStyle), static_cast<unsigned>(profile.focusReadingEnabled),
+                static_cast<unsigned>(profile.guideReadingEnabled), section->pageCount, ESP.getFreeHeap(),
+                ESP.getMaxAllocHeap(), section->isBuilding() ? 1U : 0U);
+      }
+      return buildSucceeded;
+    };
+
+    auto buildWithFallback = [&](const SectionBuildProfile& profile) {
+      layoutAbortedForLowMemory = false;
+      const bool succeeded = buildSectionWithProfile(readerFontId, profile);
+      return SectionBuildAttempt{succeeded, layoutAbortedForLowMemory};
+    };
+    auto beforeFallbackRetry = [&](const SectionBuildProfile& profile) {
+      if (profile.safeMode) {
+        LOG_ERR("ERS", "EPUB section layout aborted for low heap; retrying Safe Mode");
+        releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "safe mode section rebuild");
+        return;
+      }
+      LOG_ERR("ERS", "EPUB section layout aborted for low heap; retrying mode %u",
+              static_cast<unsigned>(profile.renderMode));
+      releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "fallback section rebuild");
+    };
+    const SectionBuildAttempt initialAttempt = buildWithFallback(buildProfileForRenderMode(selectedRenderMode));
+    const bool canRestartInitialLayout = !buildingFootnotePreview && !pendingPercentJump && pendingAnchor.empty() &&
+                                         pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX;
+    if (!initialAttempt.succeeded && initialAttempt.lowMemory && canRestartInitialLayout) {
+      const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
+      const int savedPage =
+          section && section->pageCount > 0 ? std::min(target, static_cast<int>(section->pageCount) - 1) : target;
+      const int estimatedPages = section ? section->estimatedTotalPages() : 0;
+      if (restartForLowMemoryLayout(target, savedPage, estimatedPages, "initial EPUB layout")) {
+        return false;
+      }
+    }
+    const SectionFallbackResult fallbackResult = runSectionBuildFallbacks(
+        selectedRenderMode, shouldAttemptSafeModeFallback(), buildWithFallback, beforeFallbackRetry, &initialAttempt);
+    fallbackBuildSucceeded = fallbackResult.succeeded;
+    layoutAbortedForLowMemory = fallbackResult.lastAttemptLowMemory;
+
+    if (buildCancelledForBack) {
+      return false;
+    }
+
+    if (!fallbackBuildSucceeded && readablePartialFallback && !buildingFootnotePreview && !pendingPercentJump &&
+        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
+      const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
+      bool targetAvailable = target < static_cast<int>(readablePartialFallback->pageCount);
+      if (!pendingAnchor.empty()) {
+        const auto anchorPage = readablePartialFallback->findAnchor(pendingAnchor);
+        targetAvailable = anchorPage.has_value() && *anchorPage < readablePartialFallback->pageCount;
+      }
+      if (targetAvailable) {
+        LOG_ERR("ERS", "Full-section build failed; retaining readable partial cache (%u pages)",
+                readablePartialFallback->pageCount);
+        section.reset();
+        section = std::move(readablePartialFallback);
+        fallbackBuildSucceeded = true;
+        usedReadablePartialFallback = true;
+        layoutAbortedForLowMemory = false;
+      }
+    }
+
+    if (!fallbackBuildSucceeded && layoutAbortedForLowMemory && section && section->isPartial() &&
+        section->pageCount > 0 && !buildingFootnotePreview && !pendingPercentJump && pendingAnchor.empty() &&
+        pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
+      LOG_ERR("ERS", "Incremental build stopped for low heap; retaining readable partial cache (%u pages)",
+              section->pageCount);
+      fallbackBuildSucceeded = true;
+      usedReadablePartialFallback = true;
+      partialRebuildAbortedForLowMemory = true;
+      activeSectionFontId = readerFontId;
+      usedRenderMode = lastAttemptedRenderMode;
+      safeModeBuildSucceeded = lastAttemptUsedSafeMode;
+      queueLowMemoryLayoutAlert(false);
+    }
+
+    if (!fallbackBuildSucceeded) {
+      if (layoutAbortedForLowMemory) {
+        LOG_ERR("ERS", "EPUB section layout aborted for low heap; chapter exceeds safe layout memory");
+      }
+      if (!layoutAbortedForLowMemory) {
+        LOG_ERR("ERS", "Failed to persist page data to SD");
+      }
+      const bool shouldRestoreFootnoteOrigin = buildingFootnotePreview && footnoteDepth > 0;
+      section.reset();
+      if (buildingFootnotePreview) {
+        pendingFootnotePreviewAnchor.clear();
+        activeFootnotePreview = false;
+        invalidateChapterTitle();
+        dropLookaheadPage();
+      }
+      if (shouldRestoreFootnoteOrigin) {
+        const int depth = footnoteDepth.load(std::memory_order_relaxed) - 1;
+        const SavedPosition& origin = savedPositions[depth];
+        footnoteDepth.store(depth, std::memory_order_relaxed);
+        LOG_ERR("ERS", "Footnote preview build failed; restoring origin spine %d page %d", origin.spineIndex,
+                origin.pageNumber);
+        pendingAnchor.clear();
+        pendingPageJump.reset();
+        currentSpineIndex = origin.spineIndex;
+        nextPageNumber = origin.pageNumber;
+        armReadingPaceWarmup("footnote_preview_failed_restore");
+        requestUpdate();
+        return false;
+      }
+      if (layoutAbortedForLowMemory) {
+        showLowMemoryLayoutError();
+      } else {
+        showBuildError();
+      }
+      return false;
+    }
+    if (!section->isBuilding()) {
+      releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "section cache build");
+    }
+    if (usedReadablePartialFallback) {
+      LOG_DBG("ERS", "Continuing from readable partial cache after failed build: pages=%u free=%u maxAlloc=%u",
+              section->pageCount, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    } else {
+      LOG_DBG("ERS", "Cache build complete: pages=%u font=%d mode=%u free=%u maxAlloc=%u", section->pageCount,
+              activeSectionFontId, static_cast<unsigned>(usedRenderMode), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
+    }
+
+    if (!buildingFootnotePreview && safeModeBuildSucceeded) {
+      applySafeModeReaderSettings();
+      initialBookReaderSettings.hasSafeModeOverride = true;
+      bookHasRenderModeOverride = true;
+      if (!saveSafeModeReaderSettingsForCache(SETTINGS, epub->getCachePath())) {
+        LOG_ERR("ERS", "Failed to save Safe Mode reader settings");
+      }
+      captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
+    }
+
+  } else {
+    LOG_DBG("ERS", "Cache found, skipping build... (pages=%u, font=%d mode=%u free=%u, maxAlloc=%u)",
+            section->pageCount, activeSectionFontId, static_cast<unsigned>(usedRenderMode), ESP.getFreeHeap(),
+            ESP.getMaxAllocHeap());
+  }
+
+  if (activeFootnotePreview != buildingFootnotePreview) {
+    invalidateChapterTitle();
+    dropLookaheadPage();
+  }
+  activeFootnotePreview = buildingFootnotePreview;
+
+  if (!buildingFootnotePreview && usedRenderMode != selectedRenderMode && !safeModeBuildSucceeded) {
+    SETTINGS.epubRenderMode = static_cast<uint8_t>(usedRenderMode);
+    bookHasRenderModeOverride = true;
+    saveBookRenderModeForCache(SETTINGS, epub->getCachePath(), SETTINGS.epubRenderMode);
+  }
+  const bool renderModeChangedDuringLoad = usedRenderMode != selectedRenderMode;
+  if (!buildingFootnotePreview && safeModeBuildSucceeded && !safeModeToastShown) {
+    showSafeModeToast();
+  } else if (!buildingFootnotePreview && renderModeChangedDuringLoad &&
+             usedRenderMode != EpubRenderMode::OrbitInkDefault && !renderModeToastShown) {
+    showRenderModeToast(static_cast<uint8_t>(usedRenderMode));
+  }
+
+  if (!section) {
+    LOG_ERR("ERS", "Section load/build did not produce a section");
+    showPendingSyncSaveError();
+    return false;
+  }
+
+  if (pendingPageJump.has_value()) {
+    section->currentPage = *pendingPageJump;
+    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
+      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      std::string clippingText;
+      clippingText.reserve(CLIPPING_TEXT_MAX);
+      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
+      section->currentPage =
+          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
+      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
+    } else if (pendingParagraphIndex != UINT16_MAX) {
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
+      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
+    }
+    pendingClippingIndex = UINT16_MAX;
+    pendingParagraphIndex = UINT16_MAX;
+    pendingPageJump.reset();
+  } else {
+    section->currentPage = nextPageNumber;
+    if (section->currentPage < 0) {
+      section->currentPage = 0;
+    }
+  }
+
+  if (!pendingAnchor.empty()) {
+    // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
+    const auto page = section->findAnchor(pendingAnchor);
+    if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
+      section->currentPage = *page;
+      LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
+    } else if (page) {
+      LOG_DBG("ERS", "Anchor '%s' resolved to unavailable page %d in section %d (pages=%u)", pendingAnchor.c_str(),
+              *page, currentSpineIndex, section->pageCount);
+    } else {
+      LOG_DBG("ERS", "Anchor '%s' not found in section %d", pendingAnchor.c_str(), currentSpineIndex);
+    }
+    pendingAnchor.clear();
+    pendingFootnotePreviewAnchor.clear();
+  }
+
+  if (pendingPercentJump && section->pageCount > 0) {
+    // Apply the pending percent jump now that we know the new section's page count.
+    int newPage = pendingResolvedReferencePage
+                      ? static_cast<int>(*pendingResolvedReferencePage)
+                      : static_cast<int>(pendingSpineProgress * static_cast<float>(section->pageCount));
+    if (newPage >= section->pageCount) {
+      newPage = section->pageCount - 1;
+    }
+    section->currentPage = newPage;
+    if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
+      const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      std::string clippingText;
+      clippingText.reserve(CLIPPING_TEXT_MAX);
+      if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
+      section->currentPage =
+          clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
+      LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
+    } else if (pendingParagraphIndex != UINT16_MAX) {
+      const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
+      section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
+      LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
+    }
+    pendingClippingIndex = UINT16_MAX;
+    pendingParagraphIndex = UINT16_MAX;
+    pendingPercentJump = false;
+    pendingReferenceUnitOffset.reset();
+    pendingReferenceUnitCount = 0;
+    pendingReferenceUnitsAreCharacters = false;
+    pendingResolvedReferencePage.reset();
+  }
+
+  // Keep negative page numbers in bounds now. Upper-bound clamping waits until after
+  // lazy build catch-up because pageCount may still be only a partial-build watermark.
+  if (section->currentPage < 0) {
+    section->currentPage = 0;
+  }
+  return true;
+}
+
+// Builds on until the requested page exists, when it is past the pages built so far, then
+// clamps a past-the-end target. False when render() must stop (cancelled, error, restart).
+bool EpubReaderActivity::catchUpRequestedPage(const uint16_t viewportWidth, const uint16_t viewportHeight,
+                                              bool& buildCancelledForBack) {
+  // Extend the build to the requested page if needed. This covers a partial cache that is
+  // already loaded but not actively building; pages already available do no work here.
+  const int requestedPageBeforeCatchUp = section->currentPage;
+  if (!activeFootnotePreview && partialRebuildAbortedForLowMemory && section->pageCount > 0 &&
+      section->currentPage >= static_cast<int>(section->pageCount)) {
+    const bool shouldSilentRestartForPartialLowMemory =
+        !lowMemoryPartialRestartAttempted && section->lastBuildLayoutAbortedForLowMemory() &&
+        section->currentPage == static_cast<int>(section->pageCount) &&
+        section->pageCount < std::numeric_limits<uint16_t>::max() && currentSpineIndex >= 0 &&
+        currentSpineIndex <= std::numeric_limits<uint16_t>::max();
+    if (shouldSilentRestartForPartialLowMemory) {
+      const uint16_t lastReadablePage = section->pageCount - 1;
+      const uint16_t targetPage = section->pageCount;
+      const int estimatedPages = section->estimatedTotalPages();
+      if (restartForLowMemoryLayout(targetPage, lastReadablePage, estimatedPages, "partial EPUB layout")) {
+        return false;
+      }
+    }
+    LOG_ERR("ERS", "Requested page %d exceeds low-memory partial watermark %u; showing last readable page",
+            section->currentPage, section->pageCount);
+    section->currentPage = section->pageCount - 1;
+  }
+  if (!activeFootnotePreview && section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
+    showIndexingPopup();
+  }
+  const bool needsBlockingCatchUp = section->currentPage >= static_cast<int>(section->pageCount) &&
+                                    ((!activeFootnotePreview && section->isPartial()) || section->isBuilding());
+  bool catchUpCancelled = false;
+  bool catchUpFailed = false;
+  const auto runBlockingCatchUp = [&]() {
+    while (!activeFootnotePreview && section->isPartial() &&
+           section->currentPage >= static_cast<int>(section->pageCount)) {
+      if (!section->isBuilding()) {
+        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
+        if (!section->startBuild(readerRenderSpecForProfile(renderFontId, viewportWidth, viewportHeight, profile))) {
+          LOG_ERR("ERS", "Failed to start partial extension build");
+          catchUpFailed = true;
+          return;
+        }
+      }
+      while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
+        if (cancelBuildForBack(buildCancelledForBack)) {
+          catchUpCancelled = true;
+          return;
+        }
+        idleReaderDisplayDuringBuild();
+        if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
+          LOG_ERR("ERS", "Failed during incremental section build");
+          catchUpFailed = true;
+          return;
+        }
+      }
+    }
+
+    if (section->isBuilding()) {
+      while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
+        if (cancelBuildForBack(buildCancelledForBack)) {
+          catchUpCancelled = true;
+          return;
+        }
+        idleReaderDisplayDuringBuild();
+        if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
+          LOG_ERR("ERS", "Failed during incremental section build");
+          catchUpFailed = true;
+          return;
+        }
+      }
+    }
+  };
+
+  if (needsBlockingCatchUp) {
+    // The panel keeps its current image, and the page below is redrawn from
+    // scratch. Let miniz use the framebuffer while this catch-up blocks.
+    releaseGrayscaleStripScratch();
+    GfxRenderer::FrameBufferLoan loan(renderer);
+    runBlockingCatchUp();
+  }
+  if (catchUpCancelled) {
+    return false;
+  }
+  if (catchUpFailed) {
+    if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
+      partialRebuildAbortedForLowMemory = true;
+      const int partialWatermark = static_cast<int>(section->pageCount);
+      if (requestedPageBeforeCatchUp == partialWatermark &&
+          restartForLowMemoryLayout(partialWatermark, partialWatermark - 1, section->estimatedTotalPages(),
+                                    "partial EPUB catch-up")) {
+        return false;
+      }
+      section->currentPage = std::min(section->currentPage, static_cast<int>(section->pageCount) - 1);
+      LOG_ERR("ERS", "Blocking build stopped for low heap; retaining %u readable partial pages", section->pageCount);
+      queueLowMemoryLayoutAlert(false);
+    } else {
+      section.reset();
+      showBuildError();
+      return false;
+    }
+  }
+
+  // The requested page is now as built as it will get. Clamp any past-the-end target
+  // against the final count, including the UINT16_MAX "last page" sentinel.
+  if (!section->isBuilding() && section->pageCount > 0 &&
+      section->currentPage >= static_cast<int>(section->pageCount)) {
+    section->currentPage = section->pageCount - 1;
+  }
+  return true;
+}
+
 void EpubReaderActivity::render(RenderLock&& lock) {
   idleTtfReady.store(false, std::memory_order_relaxed);
   idleTtfJob.reset();
@@ -6241,584 +6830,12 @@ void EpubReaderActivity::render(RenderLock&& lock) {
   buildViewportWidth = viewportWidth;
   buildViewportHeight = viewportHeight;
 
-  if (!section) {
-    preparedNextSpineIndex = -1;
-    // Section loading/indexing can need a large contiguous block. Return the
-    // render-only strip before starting that work.
-    releaseGrayscaleStripScratch();
-    const auto filepath = epub->getSpineItem(currentSpineIndex).href;
-    LOG_DBG("ERS", "Loading file: %s, index: %d (free=%u, maxAlloc=%u)", filepath.c_str(), currentSpineIndex,
-            ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    const int readerFontId = SETTINGS.getReaderFontId();
-    const EpubRenderMode selectedRenderMode = normalizeRenderMode(SETTINGS.epubRenderMode);
-    const bool fullSectionIndexing = SETTINGS.indexingMethod == CrossPointSettings::INDEXING_FULL_SECTION;
-    EpubRenderMode usedRenderMode = selectedRenderMode;
-    const bool buildingFootnotePreview = !pendingFootnotePreviewAnchor.empty();
-    bool loadedSection = false;
-    bool safeModeBuildSucceeded = false;
-    partialRebuildStartFailed = false;
-    partialRebuildAbortedForLowMemory = false;
-    auto loadSectionWithFont = [&](const int fontId, const EpubRenderMode renderMode) {
-      const std::string cacheSuffix = buildingFootnotePreview
-                                          ? footnotePreviewCacheSuffix(renderMode, pendingFootnotePreviewAnchor)
-                                          : std::string(sectionCacheSuffixForRenderMode(renderMode));
-      section = makeUniqueNoThrow<Section>(epub, currentSpineIndex, renderer, cacheSuffix.c_str());
-      if (!section) {
-        LOG_ERR("ERS", "Failed to allocate section for spine %d (font=%d, free=%u, maxAlloc=%u)", currentSpineIndex,
-                fontId, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-        return false;
-      }
-      const ReaderRenderSpec spec =
-          readerRenderSpecForProfile(fontId, viewportWidth, viewportHeight, buildProfileForRenderMode(renderMode));
-      if (!section->loadSectionFile(spec)) {
-        section.reset();
-        return false;
-      }
-      activeSectionFontId = fontId;
-      usedRenderMode = renderMode;
-      return true;
-    };
-
-    loadedSection = loadSectionWithFont(readerFontId, selectedRenderMode);
-    showOpeningFeedback();
-    if (loadedSection && pendingReferenceUnitOffset) {
-      // A finalized cache knows where rendered pages start, but it does not retain
-      // the source-unit mapping needed to resolve an exact stable-page target.
-      // Rebuild this section with the reference target attached instead of treating
-      // the source fraction as a rendered-page fraction.
-      LOG_DBG("ERS", "Rebuilding cached section %d to resolve stable-page target", currentSpineIndex);
-      section.reset();
-      loadedSection = false;
-    }
-    if (loadedSection && !pendingRelayoutReposition) {
-      cachedChapterTotalPageCount = 0;
-    }
-    const bool partialCacheLoaded = loadedSection && section && section->isPartial();
-
-    if (!loadedSection || partialCacheLoaded) {
-      if (!loadedSection) {
-        // Font selection previews can leave glyph and advance-table caches resident.
-        // Drop them before allocating a replacement layout after a render-spec mismatch.
-        releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "uncached section build");
-      }
-      if (partialCacheLoaded) {
-        LOG_DBG("ERS", "Partial cache found (%u pages), resuming build... (free=%u, maxAlloc=%u)", section->pageCount,
-                ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-      } else {
-        LOG_DBG("ERS", "Cache not found, building... (free=%u, maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-      }
-
-      const auto popupFn = [this]() {
-        if (renderer.hasFrameBuffer()) {
-          openingFeedback.showIndexing(renderer);
-        }
-      };
-
-      bool layoutAbortedForLowMemory = false;
-      bool fallbackBuildSucceeded = false;
-      bool usedReadablePartialFallback = false;
-      EpubRenderMode lastAttemptedRenderMode = selectedRenderMode;
-      bool lastAttemptUsedSafeMode = false;
-      std::unique_ptr<Section> readablePartialFallback;
-      if (fullSectionIndexing && partialCacheLoaded) {
-        // Keep the known-readable partial alive until its full replacement has
-        // been built and atomically promoted. A failed full build must not turn
-        // a mode change or reopen into an invalid-book dead end.
-        readablePartialFallback = std::move(section);
-      }
-      auto buildSectionWithProfile = [&](const int fontId, const SectionBuildProfile& profile) {
-        lastAttemptedRenderMode = profile.renderMode;
-        lastAttemptUsedSafeMode = profile.safeMode;
-        const std::string cacheSuffix =
-            buildingFootnotePreview ? footnotePreviewCacheSuffix(profile.renderMode, pendingFootnotePreviewAnchor)
-                                    : std::string(sectionCacheSuffixForRenderMode(profile.renderMode));
-        const bool reuseLoadedPartial = !fullSectionIndexing && section && section->isPartial() &&
-                                        fontId == activeSectionFontId && profile.renderMode == usedRenderMode;
-        if (!reuseLoadedPartial) {
-          section.reset();
-          section = makeUniqueNoThrow<Section>(epub, currentSpineIndex, renderer, cacheSuffix.c_str());
-          if (!section) {
-            LOG_ERR("ERS", "Failed to allocate %s section builder for spine %d (free=%u, maxAlloc=%u)", profile.label,
-                    currentSpineIndex, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-            layoutAbortedForLowMemory = true;
-            return false;
-          }
-        }
-
-        bool attemptLayoutAbortedForLowMemory = false;
-        uint16_t resolvedReferencePage = 0;
-        SectionBuildOptions buildOptions{
-            buildingFootnotePreview ? pendingFootnotePreviewAnchor.c_str() : nullptr,
-            static_cast<uint16_t>(buildingFootnotePreview ? FOOTNOTE_PREVIEW_MAX_PAGES : 0)};
-#if FREEINK_DEVICE_EEGO_A4
-        buildOptions.onBuildCheckpoint = idleReaderDisplayDuringBuild;
-#endif
-        if (pendingReferenceUnitOffset) {
-          buildOptions.referenceUnitOffset = *pendingReferenceUnitOffset;
-          buildOptions.referenceUnitCount = pendingReferenceUnitCount;
-          buildOptions.referenceUnitsAreCharacters = pendingReferenceUnitsAreCharacters;
-          buildOptions.resolvedReferencePage = &resolvedReferencePage;
-        }
-        const ReaderRenderSpec spec = readerRenderSpecForProfile(fontId, viewportWidth, viewportHeight, profile);
-        const bool needsFullBuild = fullSectionIndexing || buildingFootnotePreview || pendingPercentJump ||
-                                    pendingClippingIndex != UINT16_MAX || pendingParagraphIndex != UINT16_MAX;
-        bool buildSucceeded = false;
-        if (needsFullBuild) {
-          showIndexingPopup();
-          {
-            GfxRenderer::FrameBufferLoan loan(renderer);
-            buildSucceeded =
-                section->createSectionFile(spec, popupFn, nullptr, &attemptLayoutAbortedForLowMemory, buildOptions);
-            if (buildSucceeded && pendingReferenceUnitOffset) {
-              pendingResolvedReferencePage = resolvedReferencePage;
-            }
-          }
-        } else {
-          const int target = pendingPageJump.has_value() ? *pendingPageJump : (nextPageNumber < 0 ? 0 : nextPageNumber);
-          const size_t spineBytes =
-              epub->getCumulativeSpineItemSize(currentSpineIndex) -
-              (currentSpineIndex > 0 ? epub->getCumulativeSpineItemSize(currentSpineIndex - 1) : 0);
-          const bool willInflate = !section->hasHtmlCache();
-          const bool anchorJump = !pendingAnchor.empty();
-          const auto anchorPageReady = [&]() {
-            const auto page = section->findAnchor(pendingAnchor);
-            return page.has_value() &&
-                   (static_cast<int>(*page) < static_cast<int>(section->pageCount) || section->isBuildComplete());
-          };
-          const bool deferPartialBuild =
-              section->isPartial() &&
-              (anchorJump ? anchorPageReady()
-                          : target + PARTIAL_REBUILD_START_MARGIN < static_cast<int>(section->pageCount));
-          if (deferPartialBuild) {
-            LOG_DBG("ERS", "Partial covers target %d of %d; deferring extension build", target, section->pageCount);
-            buildSucceeded = true;
-          } else {
-            bool showPopup = false;
-            if (anchorJump) {
-              showPopup = !anchorPageReady() && spineBytes > BUILD_POPUP_BYTE_THRESHOLD;
-            } else {
-              const bool targetAvailable = target < static_cast<int>(section->pageCount);
-              showPopup = !targetAvailable && ((spineBytes > BUILD_POPUP_BYTE_THRESHOLD && willInflate) ||
-                                               target > BUILD_POPUP_PAGE_THRESHOLD);
-            }
-            if (showPopup) {
-              showIndexingPopup();
-            }
-            buildPopupPending = !showPopup;
-            buildOptions.deferAdvancePrewarm = !anchorJump && !pendingRelayoutReposition &&
-                                               target != std::numeric_limits<uint16_t>::max() &&
-                                               !buildOptions.isPreview();
-            const unsigned long buildStartMs = millis();
-            bool started;
-            {
-              GfxRenderer::FrameBufferLoan loan(renderer);
-              started = section->startBuild(spec, buildOptions, [this] { showBuildPopup(); });
-            }
-            if (started) {
-              bool buildFailed = false;
-              while (!section->isBuildComplete() &&
-                     (anchorJump                  ? !anchorPageReady()
-                      : pendingRelayoutReposition ? !isRelayoutCatchUpComplete()
-                                                  : static_cast<int>(section->pageCount) <= target)) {
-                if (cancelBuildForBack(buildCancelledForBack)) {
-                  break;
-                }
-                if (buildPopupPending && millis() - buildStartMs >= BUILD_POPUP_DEADLINE_MS) {
-                  showBuildPopup();
-                }
-                idleReaderDisplayDuringBuild();
-                if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
-                  LOG_ERR("ERS", "Failed during incremental section build");
-                  buildFailed = true;
-                  break;
-                }
-              }
-              if (!buildFailed && pendingRelayoutReposition && section->isBuilding() && isRelayoutCatchUpComplete()) {
-                LOG_DBG("ERS", "Incremental relayout reached reading position: pages=%u target=%d", section->pageCount,
-                        cachedChapterPageNumber);
-              }
-              attemptLayoutAbortedForLowMemory =
-                  attemptLayoutAbortedForLowMemory || section->lastBuildLayoutAbortedForLowMemory();
-              const bool requestedPageAvailable = anchorJump ? anchorPageReady()
-                                                  : pendingRelayoutReposition
-                                                      ? isRelayoutCatchUpComplete()
-                                                      : target >= 0 && target < static_cast<int>(section->pageCount);
-              if (buildCancelledForBack) {
-                buildFailed = false;
-              }
-              if (buildFailed && attemptLayoutAbortedForLowMemory && requestedPageAvailable) {
-                LOG_ERR("ERS", "Incremental section build paused for low heap after reaching requested page");
-                attemptLayoutAbortedForLowMemory = false;
-                buildFailed = false;
-              }
-              buildSucceeded =
-                  buildCancelledForBack || (!buildFailed && (section->pageCount > 0 || section->isBuildComplete()));
-            } else {
-              attemptLayoutAbortedForLowMemory =
-                  attemptLayoutAbortedForLowMemory || section->lastBuildLayoutAbortedForLowMemory();
-            }
-            buildPopupPending = false;
-          }
-        }
-        layoutAbortedForLowMemory = attemptLayoutAbortedForLowMemory;
-        if (buildSucceeded) {
-          activeSectionFontId = fontId;
-          usedRenderMode = profile.renderMode;
-          safeModeBuildSucceeded = profile.safeMode;
-          LOG_DBG("ERS",
-                  "%s section cache built: spine=%d font=%d mode=%u embedded=%u focus=%u guide=%u pages=%u free=%u "
-                  "maxAlloc=%u building=%u",
-                  profile.label, currentSpineIndex, fontId, static_cast<unsigned>(profile.renderMode),
-                  static_cast<unsigned>(profile.embeddedStyle), static_cast<unsigned>(profile.focusReadingEnabled),
-                  static_cast<unsigned>(profile.guideReadingEnabled), section->pageCount, ESP.getFreeHeap(),
-                  ESP.getMaxAllocHeap(), section->isBuilding() ? 1U : 0U);
-        }
-        return buildSucceeded;
-      };
-
-      auto buildWithFallback = [&](const SectionBuildProfile& profile) {
-        layoutAbortedForLowMemory = false;
-        const bool succeeded = buildSectionWithProfile(readerFontId, profile);
-        return SectionBuildAttempt{succeeded, layoutAbortedForLowMemory};
-      };
-      auto beforeFallbackRetry = [&](const SectionBuildProfile& profile) {
-        if (profile.safeMode) {
-          LOG_ERR("ERS", "EPUB section layout aborted for low heap; retrying Safe Mode");
-          releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "safe mode section rebuild");
-          return;
-        }
-        LOG_ERR("ERS", "EPUB section layout aborted for low heap; retrying mode %u",
-                static_cast<unsigned>(profile.renderMode));
-        releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "fallback section rebuild");
-      };
-      const SectionBuildAttempt initialAttempt = buildWithFallback(buildProfileForRenderMode(selectedRenderMode));
-      const bool canRestartInitialLayout = !buildingFootnotePreview && !pendingPercentJump && pendingAnchor.empty() &&
-                                           pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX;
-      if (!initialAttempt.succeeded && initialAttempt.lowMemory && canRestartInitialLayout) {
-        const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
-        const int savedPage =
-            section && section->pageCount > 0 ? std::min(target, static_cast<int>(section->pageCount) - 1) : target;
-        const int estimatedPages = section ? section->estimatedTotalPages() : 0;
-        if (restartForLowMemoryLayout(target, savedPage, estimatedPages, "initial EPUB layout")) {
-          return;
-        }
-      }
-      const SectionFallbackResult fallbackResult = runSectionBuildFallbacks(
-          selectedRenderMode, shouldAttemptSafeModeFallback(), buildWithFallback, beforeFallbackRetry, &initialAttempt);
-      fallbackBuildSucceeded = fallbackResult.succeeded;
-      layoutAbortedForLowMemory = fallbackResult.lastAttemptLowMemory;
-
-      if (buildCancelledForBack) {
-        return;
-      }
-
-      if (!fallbackBuildSucceeded && readablePartialFallback && !buildingFootnotePreview && !pendingPercentJump &&
-          pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
-        const int target = pendingPageJump.has_value() ? *pendingPageJump : std::max(0, nextPageNumber);
-        bool targetAvailable = target < static_cast<int>(readablePartialFallback->pageCount);
-        if (!pendingAnchor.empty()) {
-          const auto anchorPage = readablePartialFallback->findAnchor(pendingAnchor);
-          targetAvailable = anchorPage.has_value() && *anchorPage < readablePartialFallback->pageCount;
-        }
-        if (targetAvailable) {
-          LOG_ERR("ERS", "Full-section build failed; retaining readable partial cache (%u pages)",
-                  readablePartialFallback->pageCount);
-          section.reset();
-          section = std::move(readablePartialFallback);
-          fallbackBuildSucceeded = true;
-          usedReadablePartialFallback = true;
-          layoutAbortedForLowMemory = false;
-        }
-      }
-
-      if (!fallbackBuildSucceeded && layoutAbortedForLowMemory && section && section->isPartial() &&
-          section->pageCount > 0 && !buildingFootnotePreview && !pendingPercentJump && pendingAnchor.empty() &&
-          pendingClippingIndex == UINT16_MAX && pendingParagraphIndex == UINT16_MAX && !pendingRelayoutReposition) {
-        LOG_ERR("ERS", "Incremental build stopped for low heap; retaining readable partial cache (%u pages)",
-                section->pageCount);
-        fallbackBuildSucceeded = true;
-        usedReadablePartialFallback = true;
-        partialRebuildAbortedForLowMemory = true;
-        activeSectionFontId = readerFontId;
-        usedRenderMode = lastAttemptedRenderMode;
-        safeModeBuildSucceeded = lastAttemptUsedSafeMode;
-        queueLowMemoryLayoutAlert(false);
-      }
-
-      if (!fallbackBuildSucceeded) {
-        if (layoutAbortedForLowMemory) {
-          LOG_ERR("ERS", "EPUB section layout aborted for low heap; chapter exceeds safe layout memory");
-        }
-        if (!layoutAbortedForLowMemory) {
-          LOG_ERR("ERS", "Failed to persist page data to SD");
-        }
-        const bool shouldRestoreFootnoteOrigin = buildingFootnotePreview && footnoteDepth > 0;
-        section.reset();
-        if (buildingFootnotePreview) {
-          pendingFootnotePreviewAnchor.clear();
-          activeFootnotePreview = false;
-          invalidateChapterTitle();
-          dropLookaheadPage();
-        }
-        if (shouldRestoreFootnoteOrigin) {
-          const int depth = footnoteDepth.load(std::memory_order_relaxed) - 1;
-          const SavedPosition& origin = savedPositions[depth];
-          footnoteDepth.store(depth, std::memory_order_relaxed);
-          LOG_ERR("ERS", "Footnote preview build failed; restoring origin spine %d page %d", origin.spineIndex,
-                  origin.pageNumber);
-          pendingAnchor.clear();
-          pendingPageJump.reset();
-          currentSpineIndex = origin.spineIndex;
-          nextPageNumber = origin.pageNumber;
-          armReadingPaceWarmup("footnote_preview_failed_restore");
-          requestUpdate();
-          return;
-        }
-        if (layoutAbortedForLowMemory) {
-          showLowMemoryLayoutError();
-        } else {
-          showBuildError();
-        }
-        return;
-      }
-      if (!section->isBuilding()) {
-        releaseReaderSdFontCachesForLowMemory(renderer, "ERS", "section cache build");
-      }
-      if (usedReadablePartialFallback) {
-        LOG_DBG("ERS", "Continuing from readable partial cache after failed build: pages=%u free=%u maxAlloc=%u",
-                section->pageCount, ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-      } else {
-        LOG_DBG("ERS", "Cache build complete: pages=%u font=%d mode=%u free=%u maxAlloc=%u", section->pageCount,
-                activeSectionFontId, static_cast<unsigned>(usedRenderMode), ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-      }
-
-      if (!buildingFootnotePreview && safeModeBuildSucceeded) {
-        applySafeModeReaderSettings();
-        initialBookReaderSettings.hasSafeModeOverride = true;
-        bookHasRenderModeOverride = true;
-        if (!saveSafeModeReaderSettingsForCache(SETTINGS, epub->getCachePath())) {
-          LOG_ERR("ERS", "Failed to save Safe Mode reader settings");
-        }
-        captureReaderSettings(SETTINGS, initialBookReaderSettings.readerSettings);
-      }
-
-    } else {
-      LOG_DBG("ERS", "Cache found, skipping build... (pages=%u, font=%d mode=%u free=%u, maxAlloc=%u)",
-              section->pageCount, activeSectionFontId, static_cast<unsigned>(usedRenderMode), ESP.getFreeHeap(),
-              ESP.getMaxAllocHeap());
-    }
-
-    if (activeFootnotePreview != buildingFootnotePreview) {
-      invalidateChapterTitle();
-      dropLookaheadPage();
-    }
-    activeFootnotePreview = buildingFootnotePreview;
-
-    if (!buildingFootnotePreview && usedRenderMode != selectedRenderMode && !safeModeBuildSucceeded) {
-      SETTINGS.epubRenderMode = static_cast<uint8_t>(usedRenderMode);
-      bookHasRenderModeOverride = true;
-      saveBookRenderModeForCache(SETTINGS, epub->getCachePath(), SETTINGS.epubRenderMode);
-    }
-    const bool renderModeChangedDuringLoad = usedRenderMode != selectedRenderMode;
-    if (!buildingFootnotePreview && safeModeBuildSucceeded && !safeModeToastShown) {
-      showSafeModeToast();
-    } else if (!buildingFootnotePreview && renderModeChangedDuringLoad &&
-               usedRenderMode != EpubRenderMode::OrbitInkDefault && !renderModeToastShown) {
-      showRenderModeToast(static_cast<uint8_t>(usedRenderMode));
-    }
-
-    if (!section) {
-      LOG_ERR("ERS", "Section load/build did not produce a section");
-      showPendingSyncSaveError();
-      return;
-    }
-
-    if (pendingPageJump.has_value()) {
-      section->currentPage = *pendingPageJump;
-      if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
-        const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
-        const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-        std::string clippingText;
-        clippingText.reserve(CLIPPING_TEXT_MAX);
-        if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
-        section->currentPage =
-            clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
-        LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
-      } else if (pendingParagraphIndex != UINT16_MAX) {
-        const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-        section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
-        LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
-      }
-      pendingClippingIndex = UINT16_MAX;
-      pendingParagraphIndex = UINT16_MAX;
-      pendingPageJump.reset();
-    } else {
-      section->currentPage = nextPageNumber;
-      if (section->currentPage < 0) {
-        section->currentPage = 0;
-      }
-    }
-
-    if (!pendingAnchor.empty()) {
-      // Resolve from the pages laid out so far and/or the on-disk map (finalized or partial).
-      const auto page = section->findAnchor(pendingAnchor);
-      if (page && static_cast<int>(*page) < static_cast<int>(section->pageCount)) {
-        section->currentPage = *page;
-        LOG_DBG("ERS", "Resolved anchor '%s' to page %d", pendingAnchor.c_str(), *page);
-      } else if (page) {
-        LOG_DBG("ERS", "Anchor '%s' resolved to unavailable page %d in section %d (pages=%u)", pendingAnchor.c_str(),
-                *page, currentSpineIndex, section->pageCount);
-      } else {
-        LOG_DBG("ERS", "Anchor '%s' not found in section %d", pendingAnchor.c_str(), currentSpineIndex);
-      }
-      pendingAnchor.clear();
-      pendingFootnotePreviewAnchor.clear();
-    }
-
-    if (pendingPercentJump && section->pageCount > 0) {
-      // Apply the pending percent jump now that we know the new section's page count.
-      int newPage = pendingResolvedReferencePage
-                        ? static_cast<int>(*pendingResolvedReferencePage)
-                        : static_cast<int>(pendingSpineProgress * static_cast<float>(section->pageCount));
-      if (newPage >= section->pageCount) {
-        newPage = section->pageCount - 1;
-      }
-      section->currentPage = newPage;
-      if (pendingClippingIndex != UINT16_MAX && pendingClippingIndex < CLIPPINGS.clippingCount()) {
-        const Clipping* clipping = CLIPPINGS.clippingAt(pendingClippingIndex);
-        const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-        std::string clippingText;
-        clippingText.reserve(CLIPPING_TEXT_MAX);
-        if (clipping) CLIPPINGS.readClippingText(*clipping, clippingText);
-        section->currentPage =
-            clipping ? resolveClippingJumpPage(*section, *clipping, clippingText, fallbackPage) : fallbackPage;
-        LOG_DBG("ERS", "Resolved clipping %u to page %d", pendingClippingIndex, section->currentPage);
-      } else if (pendingParagraphIndex != UINT16_MAX) {
-        const uint16_t fallbackPage = static_cast<uint16_t>(std::max(0, section->currentPage));
-        section->currentPage = resolveParagraphJumpPage(*section, pendingParagraphIndex, fallbackPage);
-        LOG_DBG("ERS", "Resolved paragraph %u to page %d", pendingParagraphIndex, section->currentPage);
-      }
-      pendingClippingIndex = UINT16_MAX;
-      pendingParagraphIndex = UINT16_MAX;
-      pendingPercentJump = false;
-      pendingReferenceUnitOffset.reset();
-      pendingReferenceUnitCount = 0;
-      pendingReferenceUnitsAreCharacters = false;
-      pendingResolvedReferencePage.reset();
-    }
-
-    // Keep negative page numbers in bounds now. Upper-bound clamping waits until after
-    // lazy build catch-up because pageCount may still be only a partial-build watermark.
-    if (section->currentPage < 0) {
-      section->currentPage = 0;
-    }
-  }
-
-  // Extend the build to the requested page if needed. This covers a partial cache that is
-  // already loaded but not actively building; pages already available do no work here.
-  const int requestedPageBeforeCatchUp = section->currentPage;
-  if (!activeFootnotePreview && partialRebuildAbortedForLowMemory && section->pageCount > 0 &&
-      section->currentPage >= static_cast<int>(section->pageCount)) {
-    const bool shouldSilentRestartForPartialLowMemory =
-        !lowMemoryPartialRestartAttempted && section->lastBuildLayoutAbortedForLowMemory() &&
-        section->currentPage == static_cast<int>(section->pageCount) &&
-        section->pageCount < std::numeric_limits<uint16_t>::max() && currentSpineIndex >= 0 &&
-        currentSpineIndex <= std::numeric_limits<uint16_t>::max();
-    if (shouldSilentRestartForPartialLowMemory) {
-      const uint16_t lastReadablePage = section->pageCount - 1;
-      const uint16_t targetPage = section->pageCount;
-      const int estimatedPages = section->estimatedTotalPages();
-      if (restartForLowMemoryLayout(targetPage, lastReadablePage, estimatedPages, "partial EPUB layout")) {
-        return;
-      }
-    }
-    LOG_ERR("ERS", "Requested page %d exceeds low-memory partial watermark %u; showing last readable page",
-            section->currentPage, section->pageCount);
-    section->currentPage = section->pageCount - 1;
-  }
-  if (!activeFootnotePreview && section->isPartial() && section->currentPage >= static_cast<int>(section->pageCount)) {
-    showIndexingPopup();
-  }
-  const bool needsBlockingCatchUp = section->currentPage >= static_cast<int>(section->pageCount) &&
-                                    ((!activeFootnotePreview && section->isPartial()) || section->isBuilding());
-  bool catchUpCancelled = false;
-  bool catchUpFailed = false;
-  const auto runBlockingCatchUp = [&]() {
-    while (!activeFootnotePreview && section->isPartial() &&
-           section->currentPage >= static_cast<int>(section->pageCount)) {
-      if (!section->isBuilding()) {
-        const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-        const SectionBuildProfile profile = buildProfileForRenderMode(normalizeRenderMode(SETTINGS.epubRenderMode));
-        if (!section->startBuild(readerRenderSpecForProfile(renderFontId, viewportWidth, viewportHeight, profile))) {
-          LOG_ERR("ERS", "Failed to start partial extension build");
-          catchUpFailed = true;
-          return;
-        }
-      }
-      while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
-        if (cancelBuildForBack(buildCancelledForBack)) {
-          catchUpCancelled = true;
-          return;
-        }
-        idleReaderDisplayDuringBuild();
-        if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
-          LOG_ERR("ERS", "Failed during incremental section build");
-          catchUpFailed = true;
-          return;
-        }
-      }
-    }
-
-    if (section->isBuilding()) {
-      while (!section->isBuildComplete() && section->currentPage >= static_cast<int>(section->pageCount)) {
-        if (cancelBuildForBack(buildCancelledForBack)) {
-          catchUpCancelled = true;
-          return;
-        }
-        idleReaderDisplayDuringBuild();
-        if (!section->buildSomeMore(INTERACTIVE_BUILD_PAGES_PER_CHUNK)) {
-          LOG_ERR("ERS", "Failed during incremental section build");
-          catchUpFailed = true;
-          return;
-        }
-      }
-    }
-  };
-
-  if (needsBlockingCatchUp) {
-    // The panel keeps its current image, and the page below is redrawn from
-    // scratch. Let miniz use the framebuffer while this catch-up blocks.
-    releaseGrayscaleStripScratch();
-    GfxRenderer::FrameBufferLoan loan(renderer);
-    runBlockingCatchUp();
-  }
-  if (catchUpCancelled) {
+  if (!section && !openSectionForRender(viewportWidth, viewportHeight, buildCancelledForBack)) {
     return;
   }
-  if (catchUpFailed) {
-    if (section->lastBuildLayoutAbortedForLowMemory() && section->pageCount > 0) {
-      partialRebuildAbortedForLowMemory = true;
-      const int partialWatermark = static_cast<int>(section->pageCount);
-      if (requestedPageBeforeCatchUp == partialWatermark &&
-          restartForLowMemoryLayout(partialWatermark, partialWatermark - 1, section->estimatedTotalPages(),
-                                    "partial EPUB catch-up")) {
-        return;
-      }
-      section->currentPage = std::min(section->currentPage, static_cast<int>(section->pageCount) - 1);
-      LOG_ERR("ERS", "Blocking build stopped for low heap; retaining %u readable partial pages", section->pageCount);
-      queueLowMemoryLayoutAlert(false);
-    } else {
-      section.reset();
-      showBuildError();
-      return;
-    }
-  }
 
-  // The requested page is now as built as it will get. Clamp any past-the-end target
-  // against the final count, including the UINT16_MAX "last page" sentinel.
-  if (!section->isBuilding() && section->pageCount > 0 &&
-      section->currentPage >= static_cast<int>(section->pageCount)) {
-    section->currentPage = section->pageCount - 1;
+  if (!catchUpRequestedPage(viewportWidth, viewportHeight, buildCancelledForBack)) {
+    return;
   }
 
   applyDeferredReposition();
