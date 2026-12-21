@@ -587,6 +587,9 @@ class GfxRenderer {
   void copyGrayscaleLsbBuffers() const;
   void copyGrayscaleMsbBuffers() const;
   void displayGrayBuffer(bool turnOffScreen = false) const;
+  // idleWork: see HalDisplay::displayGrayBuffer(). The simulator has no waveform
+  // and runs it right after the refresh. Returns whether it ran.
+  bool displayGrayBuffer(void (*idleWork)(void* ctx), void* ctx) const;
   void writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const;
   bool shouldSkipImageBlanking() const;
   bool supportsStripGrayscale() const;

@@ -404,6 +404,63 @@ TEST_F(EpubGrayscaleTest, RetainedEegoPlaneReusesStorageAndPreservesPixelsWithou
   }
 }
 
+TEST_F(EpubGrayscaleTest, PrerenderedTextPlanesReplaceTheStripsAndIdleWorkRunsDuringTheGrayRefresh) {
+  fakeheap::reset(true);
+  size_t size = 0;
+  bool inPsram = false;
+  auto scratch = EpubGrayscale::allocateScratch(96, 552, size, inPsram);
+  ASSERT_TRUE(scratch);
+  std::vector<uint8_t> low(size, 0x3C), high(size, 0xC3);
+  for (const bool planes : {false, true}) {
+    for (const bool idle : {false, true}) {
+      GfxRenderer r(768, 552);
+      Page page;
+      int idleRuns = 0;
+      ReaderUtils::GrayPassExtras extras;
+      if (planes) {
+        extras.lsb = low.data();
+        extras.msb = high.data();
+      }
+      if (idle) {
+        extras.idleWork = [](void* ctx) { ++*static_cast<int*>(ctx); };
+        extras.idleContext = &idleRuns;
+      }
+      ASSERT_TRUE(EpubGrayscale::runTiledGrayscalePass(r, page, 1, 0, 0, true, true, false, scratch.get(), size, false,
+                                                       nullptr, &extras));
+      EXPECT_EQ(page.allVisits, planes ? 0 : 2);
+      EXPECT_EQ(extras.usedPlanes, planes);
+      EXPECT_EQ(extras.idleWorkRan, idle);
+      EXPECT_EQ(idleRuns, idle ? 1 : 0);
+      std::vector<std::string> expected{"lsb", "msb", "gray"};
+      if (idle) expected.push_back("idle");
+      expected.push_back("cleanup");
+      EXPECT_EQ(r.events, expected);
+      if (planes) {
+        EXPECT_EQ(r.lsb, low);
+        EXPECT_EQ(r.msb, high);
+      }
+    }
+  }
+}
+
+TEST_F(EpubGrayscaleTest, PrerenderedTextPlanesAreIgnoredWhenImagesNeedGrayscale) {
+  fakeheap::reset(true);
+  size_t size = 0;
+  bool inPsram = false;
+  auto scratch = EpubGrayscale::allocateScratch(96, 552, size, inPsram);
+  ASSERT_TRUE(scratch);
+  std::vector<uint8_t> low(size, 0x3C), high(size, 0xC3);
+  GfxRenderer r(768, 552);
+  Page page;
+  ReaderUtils::GrayPassExtras extras;
+  extras.lsb = low.data();
+  extras.msb = high.data();
+  ASSERT_TRUE(EpubGrayscale::runTiledGrayscalePass(r, page, 1, 0, 0, true, true, true, scratch.get(), size, false,
+                                                   nullptr, &extras));
+  EXPECT_FALSE(extras.usedPlanes);
+  EXPECT_EQ(page.allVisits, 2);
+}
+
 TEST_F(EpubGrayscaleTest, DisabledImageGrayscaleNeverVisitsImagesWithTextAaOrWithoutIt) {
   for (bool text : {false, true}) {
     for (int path = 0; path < 4; ++path) {

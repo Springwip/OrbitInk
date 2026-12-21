@@ -3,6 +3,7 @@
 #include <Logging.h>
 #include <Memory.h>
 
+#include "GrayPassExtras.h"
 #include "GrayscalePlanes.h"
 
 namespace ReaderUtils {
@@ -45,9 +46,10 @@ inline bool allocateDeferredGrayscalePlanes(const GfxRenderer& renderer, Deferre
 // returns false on failure, which drops the gray pass. Returns false, with
 // nothing displayed, on cleanup turns or when the panel/PSRAM cannot use this path:
 // the caller takes its blocking path.
+// extras (optional): planes to send instead of rendering, and idle work for the gray refresh.
 template <typename PlaneFn>
 bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh, DeferredGrayscalePlanes& planes,
-                              PlaneFn&& renderPlane) {
+                              PlaneFn&& renderPlane, GrayPassExtras* extras = nullptr) {
   if (pagesUntilFullRefresh <= 1) return false;
   const bool combined = renderer.combinesGrayscaleBase();
   if (!combined && !renderer.supportsDeferredGrayscaleBase()) return false;
@@ -62,12 +64,22 @@ bool displayDeferredGrayscale(GfxRenderer& renderer, int& pagesUntilFullRefresh,
     renderer.displayGrayscaleBaseAsync(HalDisplay::FAST_REFRESH);
   }
   pagesUntilFullRefresh--;
-  bool ok = renderGrayscalePlanes(renderer, lsb.get(), msb.get(), renderPlane);
+  const bool prerendered = extras && extras->lsb && extras->msb;
+  bool ok = prerendered || renderGrayscalePlanes(renderer, lsb.get(), msb.get(), renderPlane);
   renderer.setRenderMode(GfxRenderer::BW);
   if (!combined) renderer.waitRefreshComplete();
   if (ok) {
-    renderer.copyGrayscalePlanes(lsb.get(), msb.get());
-    renderer.displayGrayBuffer();
+    if (prerendered) {
+      renderer.copyGrayscalePlanes(extras->lsb, extras->msb);
+      extras->usedPlanes = true;
+    } else {
+      renderer.copyGrayscalePlanes(lsb.get(), msb.get());
+    }
+    if (extras && extras->idleWork) {
+      extras->idleWorkRan = renderer.displayGrayBuffer(extras->idleWork, extras->idleContext);
+    } else {
+      renderer.displayGrayBuffer();
+    }
   }
   renderer.cleanupGrayscaleWithFrameBuffer();
   return true;

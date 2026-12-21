@@ -162,3 +162,41 @@ TEST_F(DeferredGrayscaleTest, CombinedCleanupTurnsAndMissingPsramKeepExistingFal
   EXPECT_TRUE(renderer.events.empty());
   EXPECT_EQ(cadence, 5);
 }
+
+TEST_F(DeferredGrayscaleTest, CombinedPassSendsPrerenderedPlanesAndRunsIdleWorkDuringTheGrayRefresh) {
+  for (const bool prerendered : {false, true}) {
+    GfxRenderer renderer(800, 480);
+    renderer.deferredSupported = false;
+    renderer.combinedBase = true;
+    ReaderUtils::DeferredGrayscalePlanes planes;
+    int cadence = 5;
+    int idleRuns = 0;
+    std::vector<uint8_t> low(48000, 0x11), high(48000, 0x22);
+    ReaderUtils::GrayPassExtras extras;
+    if (prerendered) {
+      extras.lsb = low.data();
+      extras.msb = high.data();
+    }
+    extras.idleWork = [](void* ctx) { ++*static_cast<int*>(ctx); };
+    extras.idleContext = &idleRuns;
+    auto render = [&] {
+      renderer.events.push_back("render");
+      renderer.clearScreen(renderer.mode == GfxRenderer::GRAYSCALE_LSB ? 0x35 : 0xA9);
+      return true;
+    };
+    ASSERT_TRUE(ReaderUtils::displayDeferredGrayscale(renderer, cadence, planes, render, &extras));
+    if (prerendered) {
+      EXPECT_EQ(renderer.events, (std::vector<std::string>{"combined-base", "copy", "gray", "idle", "cleanup"}));
+      EXPECT_EQ(renderer.lsb, low);
+      EXPECT_EQ(renderer.msb, high);
+    } else {
+      EXPECT_EQ(renderer.events,
+                (std::vector<std::string>{"combined-base", "render", "render", "copy", "gray", "idle", "cleanup"}));
+      EXPECT_EQ(renderer.lsb, std::vector<uint8_t>(48000, 0x35));
+    }
+    EXPECT_EQ(extras.usedPlanes, prerendered);
+    EXPECT_TRUE(extras.idleWorkRan);
+    EXPECT_EQ(idleRuns, 1);
+    EXPECT_EQ(cadence, 4);
+  }
+}

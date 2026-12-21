@@ -150,6 +150,11 @@ class HalDisplay {
   void cleanupGrayscaleBuffers(const uint8_t* bwBuffer);
 
   void displayGrayBuffer(bool turnOffScreen = false);
+  // Same refresh, and idleWork runs at most once while its waveform drives the
+  // panel (FreeInkDisplay::setRefreshIdleHook). Drivers without that hook never
+  // run it; returns whether it ran. idleWork must not touch the display or the
+  // frame buffer and runs with the caller's locks held.
+  bool displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ctx), void* ctx);
 
   // Tiled grayscale: stream one band of a plane (lsbPlane selects LSB/MSB RAM)
   // straight to the controller; supportsStripGrayscale() gates the path. See

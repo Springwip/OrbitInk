@@ -6133,6 +6133,9 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
   }
   // A backward turn makes the idle lookahead prepare the pages before the new one.
   idleTtfLookahead.noteTurn(isForwardTurn, currentSpineIndex, section ? section->currentPage : -1);
+#if ORBITINK_READER_PRERENDER
+  pendingTurnDirection = isForwardTurn ? 1 : -1;
+#endif
   lastPageTurnTime = millis();
   requestUpdate();
 }
@@ -8023,6 +8026,16 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
                                         const int orientedMarginRight, const int orientedMarginBottom,
                                         const int orientedMarginLeft, const bool updatePanel) {
   const GfxRenderer::TextDarknessScope darkness(renderer, SETTINGS.textDarkness);
+#if ORBITINK_READER_PRERENDER
+  // A page turn may land on the page drawn during the previous page's gray refresh
+  // (PagePrerender); every other repaint drops it. Logged once the page is shown.
+  PrerenderPageTimer prerenderTiming(*this);
+  const int turnDirection = updatePanel ? std::exchange(pendingTurnDirection, 0) : 0;
+  const bool prerenderHit =
+      updatePanel && takePrerenderedPage(*page, turnDirection, fontId, orientedMarginTop, orientedMarginRight,
+                                         orientedMarginBottom, orientedMarginLeft);
+  prerenderTiming.hit = prerenderHit;
+#endif
 #if ORBITINK_READER_RENDER_TIMING
   // Log after presentation so serial output does not delay the first pixels.
   // The final stage includes AA rendering, upload, panel waits and history.
@@ -8091,6 +8104,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
 
 #if ORBITINK_READER_RENDER_TIMING
   timing.fontsDone = millis();
+#endif
+#if ORBITINK_READER_PRERENDER
+  prerenderTiming.prewarmDone = millis();
 #endif
   buildFootnoteTouchTargets(*page, fontId, orientedMarginTop, orientedMarginLeft);
 
@@ -8192,7 +8208,16 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     loan.end();
     renderer.clearScreen(ReaderUtils::readerBackgroundColor());
   }
+#if ORBITINK_READER_PRERENDER
+  if (prerenderHit) {
+    // The cleared page with its text and ruled lines, drawn as composePageBuffer() would.
+    memcpy(renderer.getFrameBuffer(), pagePrerender.bw.get(), pagePrerender.planeBytes);
+  } else {
+    composePageBuffer();
+  }
+#else
   composePageBuffer();
+#endif
   renderStatusBar();
 #if ORBITINK_READER_RENDER_TIMING
   timing.bwDone = millis();
@@ -8252,6 +8277,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (!updatePanel) {
     return true;
   }
+#if ORBITINK_READER_PRERENDER
+  prerenderTiming.composed = millis();
+#endif
   const auto displayMonochromePage = [&]() {
     renderer.setRenderMode(GfxRenderer::BW);
     // An optimizer Gray hit may never have extracted the original. Let ZIP
@@ -8306,11 +8334,26 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     LOG_ERR("ERS", "Absolute image grayscale unavailable; using overlay");
   }
   const bool needsAnyGrayscale = needsTextGrayscale || needsImageGrayscale;
+  ReaderUtils::GrayPassExtras* grayExtras = nullptr;
+#if ORBITINK_READER_PRERENDER
+  // Text-only gray passes: the planes the page was prerendered with replace drawing
+  // them, and the gray waveform's time draws the page a turn is most likely to show.
+  ReaderUtils::GrayPassExtras prerenderExtras;
+  if (needsTextGrayscale && !needsImageGrayscale) {
+    grayExtras = preparePrerenderPass(prerenderExtras, *page, prerenderHit,
+                                      {fontId, orientedMarginTop, orientedMarginRight, orientedMarginBottom,
+                                       orientedMarginLeft, foregroundBlack, turnDirection});
+    prerenderTiming.extras = grayExtras;
+  }
+#endif
   if (needsAnyGrayscale && !pageHasImages &&
-      ReaderUtils::displayDeferredGrayscale(renderer, pagesUntilFullRefresh, deferredGrayscalePlanes, [&]() {
-        composeGrayscaleBuffer();
-        return true;
-      }))
+      ReaderUtils::displayDeferredGrayscale(
+          renderer, pagesUntilFullRefresh, deferredGrayscalePlanes,
+          [&]() {
+            composeGrayscaleBuffer();
+            return true;
+          },
+          grayExtras))
     return true;
   const bool tiledGrayscale = needsAnyGrayscale && renderer.supportsStripGrayscale();
   const bool overlapRefresh =
@@ -8389,7 +8432,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   if (EpubGrayscale::runTiledGrayscalePass(renderer, *page, fontId, orientedMarginLeft, orientedMarginTop,
                                            foregroundBlack, needsTextGrayscale, needsImageGrayscale,
                                            grayscaleStripScratch.get(), grayscaleStripScratchSize, overlapRefresh,
-                                           &imageReplayFailed)) {
+                                           &imageReplayFailed, grayExtras)) {
     return true;
   }
   if (imageReplayFailed) return displayMonochromePage();
@@ -8441,6 +8484,215 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   }
   return true;
 }
+
+#if ORBITINK_READER_PRERENDER
+EpubReaderActivity::PagePrerender::Key EpubReaderActivity::prerenderKey(const int spine, const int page,
+                                                                        const int fontId, const int marginTop,
+                                                                        const int marginRight, const int marginBottom,
+                                                                        const int marginLeft,
+                                                                        const bool foregroundBlack) const {
+  PagePrerender::Key key;
+  key.sectionId = section ? section->instanceId() : 0;
+  key.spine = spine;
+  key.page = page;
+  key.layoutSignature = section ? section->layoutSignature() : 0;
+  key.fontId = fontId;
+  key.marginTop = marginTop;
+  key.marginRight = marginRight;
+  key.marginBottom = marginBottom;
+  key.marginLeft = marginLeft;
+  key.orientation = static_cast<uint8_t>(renderer.getOrientation());
+  key.foregroundBlack = foregroundBlack;
+  key.textDarkness = SETTINGS.textDarkness;
+  key.ruledLines = SETTINGS.ruledLines;
+  key.lineHeightPercent = SETTINGS.lineHeightPercent;
+  key.publisherPageNumbers = SETTINGS.publisherPageNumbers;
+  key.clippingsRevision = ClippingStore::revision();
+  return key;
+}
+
+EpubReaderActivity::PrerenderPageTimer::~PrerenderPageTimer() {
+  if (!extras) return;  // not a text-only gray pass
+  self.notePrerenderPage(page, hit, extras->usedPlanes, extras->idleWorkRan, prewarmDone - started, composed - started,
+                         millis() - started);
+}
+
+ReaderUtils::GrayPassExtras* EpubReaderActivity::preparePrerenderPass(ReaderUtils::GrayPassExtras& extras,
+                                                                      const Page& page, const bool hit,
+                                                                      const PrerenderRequest& request) {
+  if (activeFootnotePreview || !canPrerenderPage(page)) return nullptr;
+  if (hit) {
+    extras.lsb = pagePrerender.lsb.get();
+    extras.msb = pagePrerender.msb.get();
+  }
+  pagePrerender.request = request;
+  pagePrerender.request.direction = request.direction < 0 ? -1 : 1;  // a repaint looks ahead
+  extras.idleWork = [](void* ctx) {
+    auto* self = static_cast<EpubReaderActivity*>(ctx);
+    const auto& r = self->pagePrerender.request;
+    self->prerenderAdjacentPage(r.fontId, r.marginTop, r.marginRight, r.marginBottom, r.marginLeft, r.foregroundBlack,
+                                r.direction);
+  };
+  extras.idleContext = this;
+  return &extras;
+}
+
+bool EpubReaderActivity::takePrerenderedPage(const Page& page, const int turnDirection, const int fontId,
+                                             const int marginTop, const int marginRight, const int marginBottom,
+                                             const int marginLeft) {
+  auto& pre = pagePrerender;
+  const bool valid = pre.valid;
+  pre.valid = false;  // used once at most
+  if (!valid || turnDirection == 0 || !section || activeFootnotePreview || !canPrerenderPage(page)) return false;
+  if (pre.planeBytes != renderer.getBufferSize()) return false;
+  const auto key = prerenderKey(currentSpineIndex, section->currentPage, fontId, marginTop, marginRight, marginBottom,
+                                marginLeft, ReaderUtils::readerForegroundBlack());
+  return pre.key == key && !spineHasClippings(currentSpineIndex);
+}
+
+bool EpubReaderActivity::spineHasClippings(const int spine) const {
+  if (!CLIPPINGS.hasClippings()) return false;
+  const auto& clippings = CLIPPINGS.getClippings();
+  for (size_t i = 0; i < clippings.size(); ++i) {
+    if (clippings[i].spineIndex == static_cast<uint16_t>(spine)) return true;
+  }
+  return false;
+}
+
+bool EpubReaderActivity::canPrerenderPage(const Page& page) {
+  return !page.hasImages() && (!SETTINGS.publisherPageNumbers || page.publisherPageMarkers.empty());
+}
+
+bool EpubReaderActivity::ensurePrerenderBuffers(const size_t planeBytes) {
+  auto& pre = pagePrerender;
+  if (pre.bw && pre.lsb && pre.msb && pre.planeBytes == planeBytes) return true;
+  pre.bw.reset();
+  pre.lsb.reset();
+  pre.msb.reset();
+  pre.planeBytes = 0;
+#ifdef SIMULATOR
+  // No PSRAM pool on the host: the smoke checks still need the planes.
+  const auto allocate = [](const size_t bytes) { return makeHeapByteBufferNoThrow(bytes); };
+#else
+  if (!psramHeapAvailable()) return false;
+  // Same reserve as the reader's other PSRAM planes (DeferredGrayscale.h).
+  constexpr size_t PSRAM_RESERVE = 128 * 1024;
+  const auto psram = byteHeapSnapshot(MemoryPool::Psram);
+  if (psram.free < 3 * planeBytes + PSRAM_RESERVE || psram.largest < planeBytes) return false;
+  const auto allocate = [](const size_t bytes) { return makePsramByteBufferNoThrow(bytes); };
+#endif
+  pre.bw = allocate(planeBytes);
+  if (pre.bw) pre.lsb = allocate(planeBytes);
+  if (pre.lsb) pre.msb = allocate(planeBytes);
+  if (!pre.msb) {
+    LOG_ERR("PRE", "OOM: prerender planes (3 x %u bytes)", static_cast<unsigned>(planeBytes));
+    pre.bw.reset();
+    pre.lsb.reset();
+    return false;
+  }
+  pre.planeBytes = planeBytes;
+  return true;
+}
+
+// Runs while the gray waveform of the page just shown drives the panel (GrayPassExtras),
+// on the render task with its RenderLock held. Draws only into the prerender planes, so
+// the frame buffer the gray pass cleans up with stays untouched.
+void EpubReaderActivity::prerenderAdjacentPage(const int fontId, const int marginTop, const int marginRight,
+                                               const int marginBottom, const int marginLeft, const bool foregroundBlack,
+                                               const int direction) {
+  auto& pre = pagePrerender;
+  pre.valid = false;
+  const auto started = millis();
+  const auto skip = [&](const char* reason) {
+    ++pre.skipped;
+    LOG_DBG("PRE", "No prerender: %s", reason);
+  };
+  // A section still building serves its laid-out pages as render() does: build steps run
+  // from loop() under the RenderLock this refresh holds, so none runs meanwhile.
+  if (!section || activeFootnotePreview) return skip("section");
+  const int target = section->currentPage + direction;
+  if (target < 0 || target >= static_cast<int>(section->pageCount)) return skip("chapter edge");
+  if (spineHasClippings(currentSpineIndex)) return skip("highlights");
+  if (ESP.getFreeHeap() < IDLE_SD_FONT_PREWARM_MIN_FREE || ESP.getMaxAllocHeap() < IDLE_SD_FONT_PREWARM_MIN_MAX_ALLOC)
+    return skip("heap");
+  auto* fcm = renderer.getFontCacheManager();
+  if (!fcm) return skip("font cache");
+  const auto page = section->loadPage(target);
+  if (!page || !canPrerenderPage(*page)) return skip("page");
+  const size_t planeBytes = renderer.getBufferSize();
+  if (!ensurePrerenderBuffers(planeBytes)) return skip("memory");
+  const int height = renderer.getDisplayHeight();
+  {
+    // Ends with the planes drawn: its glyph cache is this page's only.
+    FontCacheManager::PrewarmScope scope(*fcm, FontCacheManager::PreparationPolicy::Normal);
+    renderer.setRenderMode(GfxRenderer::BW);
+    renderer.beginStripTarget(pre.bw.get(), 0, height);
+    page->renderText(renderer, fontId, marginLeft, marginTop);  // scan pass
+    const bool prewarmed = scope.endScanAndPrewarm();
+    if (!prewarmed) {
+      renderer.endStripTarget();
+      return skip("prewarm");
+    }
+    // As renderContents() composes a text page without highlights: drawTextAndRules().
+    const int contentBottom = renderer.getScreenHeight() - marginBottom;
+    const ReaderRuling ruling{SETTINGS.ruledLines, marginLeft, renderer.getScreenWidth() - marginLeft - marginRight,
+                              contentBottom, SETTINGS.lineHeightPercent};
+    renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+    page->renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+    ruling.drawPage(renderer, *page, fontId, marginTop);
+    renderer.endStripTarget();
+    // As both gray passes draw a text page (composeGrayscaleBuffer(), tiled strips).
+    for (const auto mode : {GfxRenderer::GRAYSCALE_LSB, GfxRenderer::GRAYSCALE_MSB}) {
+      renderer.setRenderMode(mode);
+      renderer.beginStripTarget(mode == GfxRenderer::GRAYSCALE_LSB ? pre.lsb.get() : pre.msb.get(), 0, height);
+      renderer.clearScreen(0x00);
+      page->renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+      renderer.endStripTarget();
+    }
+    renderer.setRenderMode(GfxRenderer::BW);
+  }
+  pre.key = prerenderKey(currentSpineIndex, target, fontId, marginTop, marginRight, marginBottom, marginLeft,
+                         foregroundBlack);
+  pre.valid = true;
+  const uint32_t elapsed = millis() - started;
+  ++pre.prerendered;
+  pre.prerenderMs += elapsed;
+  pre.prerenderMaxMs = std::max(pre.prerenderMaxMs, elapsed);
+  LOG_DBG("PRE", "Prerendered page %d in %lums", target, static_cast<unsigned long>(elapsed));
+}
+
+void EpubReaderActivity::notePrerenderPage(const int page, const bool hit, const bool usedPlanes, const bool idleRan,
+                                           const unsigned long prewarmMs, const unsigned long composeMs,
+                                           const unsigned long totalMs) {
+  auto& pre = pagePrerender;
+  ++pre.pages;
+  if (hit) {
+    ++pre.hits;
+    pre.hitPrewarmMs += prewarmMs;
+    pre.hitComposeMs += composeMs;
+    pre.hitTotalMs += totalMs;
+  } else {
+    pre.missPrewarmMs += prewarmMs;
+    pre.missComposeMs += composeMs;
+    pre.missTotalMs += totalMs;
+  }
+  if (!idleRan) ++pre.idleMissed;
+  LOG_DBG("PRE", "Page %d %s: prewarm=%lums compose=%lums total=%lums planes=%d next=%s", page,
+          hit ? "prerendered" : "drawn", prewarmMs, composeMs, totalMs, usedPlanes ? 1 : 0,
+          !idleRan ? "no-idle" : (pre.valid ? "ready" : "skipped"));
+  if (pre.pages % PRERENDER_STATS_EVERY != 0) return;
+  const auto avg = [](const uint32_t sum, const uint32_t n) { return n ? static_cast<unsigned long>(sum / n) : 0UL; };
+  const uint32_t misses = pre.pages - pre.hits;
+  LOG_INF("PRE",
+          "Stats: pages=%u hits=%u prerendered=%u skipped=%u no_idle=%u | hit avg prewarm=%lu compose=%lu "
+          "total=%lu | drawn avg prewarm=%lu compose=%lu total=%lu | prerender avg=%lu max=%lu ms",
+          static_cast<unsigned>(pre.pages), static_cast<unsigned>(pre.hits), static_cast<unsigned>(pre.prerendered),
+          static_cast<unsigned>(pre.skipped), static_cast<unsigned>(pre.idleMissed), avg(pre.hitPrewarmMs, pre.hits),
+          avg(pre.hitComposeMs, pre.hits), avg(pre.hitTotalMs, pre.hits), avg(pre.missPrewarmMs, misses),
+          avg(pre.missComposeMs, misses), avg(pre.missTotalMs, misses), avg(pre.prerenderMs, pre.prerendered),
+          static_cast<unsigned long>(pre.prerenderMaxMs));
+}
+#endif
 
 void EpubReaderActivity::buildFootnoteTouchTargets(const Page& page, const int fontId, const int orientedMarginTop,
                                                    const int orientedMarginLeft) {

@@ -73,6 +73,11 @@ class HalDisplay {
   void copyGrayscaleLsbBuffers(const uint8_t*) {}
   void copyGrayscaleMsbBuffers(const uint8_t*) {}
   void displayGrayBuffer(bool) { refreshHints.push_back(readerRefresh); }
+  bool displayGrayBuffer(bool turnOff, void (*idleWork)(void*), void* ctx) {
+    displayGrayBuffer(turnOff);
+    idleWork(ctx);
+    return true;
+  }
   void writeGrayscalePlaneStrip(bool, const uint8_t*, uint16_t, uint16_t) {}
   bool shouldSkipImageBlanking() const { return false; }
   bool supportsStripGrayscale() const { return true; }

@@ -85,6 +85,7 @@ class GfxRenderer {
     origin = rows = 0;
   }
   void clearScreen(uint8_t c = 0xff) { memset(getWriteTarget(), c, size_t(stride) * getWriteRows()); }
+  bool runIdleWork = true;
   bool combinesGrayscaleBase() const { return combinedBase && !inverted; }
   void displayGrayscaleBase(int) { events.push_back("combined-base"); }
   bool supportsDeferredGrayscaleBase() const { return deferredSupported && !inverted; }
@@ -104,6 +105,13 @@ class GfxRenderer {
     assert(!active);
     events.push_back("gray");
     absolute = false;
+  }
+  bool displayGrayBuffer(void (*idleWork)(void*), void* ctx) {
+    displayGrayBuffer();
+    if (!runIdleWork) return false;
+    events.push_back("idle");
+    idleWork(ctx);
+    return true;
   }
   void cleanupGrayscaleWithFrameBuffer() {
     assert(mode == BW && !active);

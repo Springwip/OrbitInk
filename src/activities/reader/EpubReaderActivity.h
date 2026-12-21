@@ -50,6 +50,16 @@
 #include "sync/SyncPending.h"
 #include "util/RecentPages.h"
 
+// Optional page prerender during the page-turn waveform (EEGO A4 only; the simulator runs
+// it after the refresh). Build with -DORBITINK_READER_PRERENDER=0 for A/B measurements.
+#ifndef ORBITINK_READER_PRERENDER
+#if FREEINK_DEVICE_EEGO_A4 && !ORBITINK_DEVICE_METALIO_EINK4PLUS
+#define ORBITINK_READER_PRERENDER 1
+#else
+#define ORBITINK_READER_PRERENDER 0
+#endif
+#endif
+
 struct Clipping;
 namespace ReaderUtils {
 struct TouchPageTurn;
@@ -402,6 +412,89 @@ class EpubReaderActivity final : public Activity {
 
   bool renderContents(std::unique_ptr<Page> page, int fontId, int orientedMarginTop, int orientedMarginRight,
                       int orientedMarginBottom, int orientedMarginLeft, bool updatePanel);
+
+#if ORBITINK_READER_PRERENDER
+  // Adapted from CrossPoint 1ecda60 (MIT): the page a turn is most likely to land on,
+  // drawn into PSRAM while the panel runs the current page's gray waveform (EEGO A4).
+  // A render uses it only when everything it was drawn from still holds (Key), and only
+  // once. Text pages without highlights only.
+  struct PagePrerender {
+    struct Key {
+      uint32_t sectionId = 0;
+      int spine = -1;
+      int page = -1;
+      uint32_t layoutSignature = 0;
+      int fontId = 0;
+      int marginTop = 0, marginRight = 0, marginBottom = 0, marginLeft = 0;
+      uint8_t orientation = 0;
+      bool foregroundBlack = true;
+      uint8_t textDarkness = 0, ruledLines = 0, lineHeightPercent = 0, publisherPageNumbers = 0;
+      uint32_t clippingsRevision = 0;
+      bool operator==(const Key& o) const {
+        return sectionId == o.sectionId && spine == o.spine && page == o.page && layoutSignature == o.layoutSignature &&
+               fontId == o.fontId && marginTop == o.marginTop && marginRight == o.marginRight &&
+               marginBottom == o.marginBottom && marginLeft == o.marginLeft && orientation == o.orientation &&
+               foregroundBlack == o.foregroundBlack && textDarkness == o.textDarkness && ruledLines == o.ruledLines &&
+               lineHeightPercent == o.lineHeightPercent && publisherPageNumbers == o.publisherPageNumbers &&
+               clippingsRevision == o.clippingsRevision;
+      }
+    };
+    // What the idle work of the current gray pass draws: one page on from the page shown.
+    struct Request {
+      int fontId = 0;
+      int marginTop = 0, marginRight = 0, marginBottom = 0, marginLeft = 0;
+      bool foregroundBlack = true;
+      int direction = 1;
+    };
+    HeapByteBuffer bw, lsb, msb;
+    size_t planeBytes = 0;
+    Request request;
+    bool valid = false;
+    Key key;
+    // Field measurements, logged every PRERENDER_STATS_EVERY text pages.
+    uint32_t pages = 0, hits = 0, prerendered = 0, idleMissed = 0, skipped = 0;
+    uint32_t hitPrewarmMs = 0, hitComposeMs = 0, hitTotalMs = 0;
+    uint32_t missPrewarmMs = 0, missComposeMs = 0, missTotalMs = 0;
+    uint32_t prerenderMs = 0, prerenderMaxMs = 0;
+  };
+  static constexpr uint32_t PRERENDER_STATS_EVERY = 20;
+  PagePrerender pagePrerender;
+  // +1/-1 for the page turn the next render shows, 0 for any other repaint.
+  int8_t pendingTurnDirection = 0;
+  PagePrerender::Key prerenderKey(int spine, int page, int fontId, int marginTop, int marginRight, int marginBottom,
+                                  int marginLeft, bool foregroundBlack) const;
+  bool spineHasClippings(int spine) const;
+  using PrerenderRequest = PagePrerender::Request;
+  // Times one text page render and hands it to notePrerenderPage() when it ends.
+  struct PrerenderPageTimer {
+    EpubReaderActivity& self;
+    int page;
+    bool hit = false;
+    unsigned long started = millis();
+    unsigned long prewarmDone = 0;
+    unsigned long composed = 0;
+    const ReaderUtils::GrayPassExtras* extras = nullptr;
+    explicit PrerenderPageTimer(EpubReaderActivity& owner)
+        : self(owner), page(owner.section ? owner.section->currentPage : -1) {}
+    PrerenderPageTimer(const PrerenderPageTimer&) = delete;
+    PrerenderPageTimer& operator=(const PrerenderPageTimer&) = delete;
+    ~PrerenderPageTimer();
+  };
+  // The gray pass inputs for a text page: stored planes on a hit, and the idle work.
+  // Null when the page cannot be prerendered.
+  ReaderUtils::GrayPassExtras* preparePrerenderPass(ReaderUtils::GrayPassExtras& extras, const Page& page, bool hit,
+                                                    const PrerenderRequest& request);
+  // Whether this render may show the prerendered page; drops it either way.
+  bool takePrerenderedPage(const Page& page, int turnDirection, int fontId, int marginTop, int marginRight,
+                           int marginBottom, int marginLeft);
+  // Text pages only: images, publisher page numbers and highlights draw differently per pass.
+  static bool canPrerenderPage(const Page& page);
+  void notePrerenderPage(int page, bool hit, bool usedPlanes, bool idleRan, unsigned long prewarmMs,
+                         unsigned long composeMs, unsigned long totalMs);
+  bool ensurePrerenderBuffers(size_t planeBytes);
+  void prerenderAdjacentPage(int fontId, int marginTop, int marginRight, int marginBottom, int marginLeft,
+                             bool foregroundBlack, int direction);
+#endif
   bool ensureGrayscaleStripScratch();
   void releaseGrayscaleStripScratch(bool force = false);
   void drawClippingHighlights(const Page& page, int fontId, int orientedMarginTop, int orientedMarginLeft) const;

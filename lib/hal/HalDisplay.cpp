@@ -340,6 +340,25 @@ void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }
 
+bool HalDisplay::displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ctx), void* ctx) {
+  struct IdleWork {
+    void (*run)(void* ctx);
+    void* ctx;
+    bool ran;
+  } work{idleWork, ctx, false};
+  HalSpiBus::Lock spiLock;
+  // FreeInkDisplay clears the hook when this call returns, whichever way it returns.
+  einkDisplay.setRefreshIdleHook(
+      [](void* p) {
+        auto* w = static_cast<IdleWork*>(p);
+        w->ran = true;
+        w->run(w->ctx);
+      },
+      &work);
+  einkDisplay.displayGrayBuffer(turnOffScreen);
+  return work.ran;
+}
+
 void HalDisplay::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* rows, uint16_t yStart, uint16_t numRows) {
   HalSpiBus::Lock spiLock;
   einkDisplay.writeGrayscalePlaneStrip(lsbPlane ? EInkDisplay::GRAY_PLANE_LSB : EInkDisplay::GRAY_PLANE_MSB, rows,

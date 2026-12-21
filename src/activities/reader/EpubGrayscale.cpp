@@ -89,7 +89,8 @@ bool runAbsoluteImageGrayscalePass(GfxRenderer& renderer, const Page& page, cons
 bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fontId, const int marginLeft,
                            const int marginTop, const bool foregroundBlack, const bool needsTextGrayscale,
                            const bool needsImageGrayscale, uint8_t* scratch, const size_t scratchSize,
-                           const bool asyncRefreshPending, bool* imageReplayFailed) {
+                           const bool asyncRefreshPending, bool* imageReplayFailed,
+                           ReaderUtils::GrayPassExtras* extras) {
   if (imageReplayFailed) *imageReplayFailed = false;
   const auto failedImageReplay = [&]() {
     if (asyncRefreshPending) renderer.waitRefreshComplete();
@@ -190,36 +191,48 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
     return false;
   }
 
-  // Use all available scratch rows: a retained PSRAM plane visits the page
-  // once per mask instead of once per 80-row band. The live BW framebuffer
-  // and the display/cleanup sequence remain unchanged.
-  const int scratchRows =
-      static_cast<int>(std::min(scratchSize / displayWidthBytes, static_cast<size_t>(displayHeight)));
-  // Capture complete line bounds on the first strip; later strips skip all
-  // word shaping, font lookups and decorations for lines they cannot touch.
-  const GfxRenderer::TextCullingScope textCulling(renderer, scratchRows < displayHeight);
-  const auto renderPlane = [&](const GfxRenderer::RenderMode mode, const bool lsbPlane) {
-    renderer.setRenderMode(mode);
-    for (int y = 0; y < displayHeight; y += scratchRows) {
-      const int rows = std::min(scratchRows, displayHeight - y);
-      renderer.beginStripTarget(scratch, y, rows);
-      renderer.clearScreen(0x00);
-      if (needsTextGrayscale) {
-        page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+  if (extras && extras->lsb && extras->msb && needsTextGrayscale && !needsImageGrayscale) {
+    // Text planes this page already has, drawn exactly as the strips below would be.
+    renderer.writeGrayscalePlaneStrip(true, extras->lsb, 0, displayHeight);
+    renderer.writeGrayscalePlaneStrip(false, extras->msb, 0, displayHeight);
+    extras->usedPlanes = true;
+  } else {
+    // Use all available scratch rows: a retained PSRAM plane visits the page
+    // once per mask instead of once per 80-row band. The live BW framebuffer
+    // and the display/cleanup sequence remain unchanged.
+    const int scratchRows =
+        static_cast<int>(std::min(scratchSize / displayWidthBytes, static_cast<size_t>(displayHeight)));
+    // Capture complete line bounds on the first strip; later strips skip all
+    // word shaping, font lookups and decorations for lines they cannot touch.
+    // Scoped to these strips: idle work during the refresh draws another page.
+    const GfxRenderer::TextCullingScope textCulling(renderer, scratchRows < displayHeight);
+    const auto renderPlane = [&](const GfxRenderer::RenderMode mode, const bool lsbPlane) {
+      renderer.setRenderMode(mode);
+      for (int y = 0; y < displayHeight; y += scratchRows) {
+        const int rows = std::min(scratchRows, displayHeight - y);
+        renderer.beginStripTarget(scratch, y, rows);
+        renderer.clearScreen(0x00);
+        if (needsTextGrayscale) {
+          page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
+        }
+        const bool ok = !needsImageGrayscale || page.renderImages(renderer, fontId, marginLeft, marginTop);
+        renderer.endStripTarget();
+        if (!ok) return false;
+        renderer.writeGrayscalePlaneStrip(lsbPlane, scratch, y, rows);
       }
-      const bool ok = !needsImageGrayscale || page.renderImages(renderer, fontId, marginLeft, marginTop);
-      renderer.endStripTarget();
-      if (!ok) return false;
-      renderer.writeGrayscalePlaneStrip(lsbPlane, scratch, y, rows);
-    }
-    return true;
-  };
+      return true;
+    };
 
-  if (!renderPlane(GfxRenderer::GRAYSCALE_LSB, true) || !renderPlane(GfxRenderer::GRAYSCALE_MSB, false))
-    return failedImageReplay();
+    if (!renderPlane(GfxRenderer::GRAYSCALE_LSB, true) || !renderPlane(GfxRenderer::GRAYSCALE_MSB, false))
+      return failedImageReplay();
+  }
 
   renderer.setRenderMode(GfxRenderer::BW);
-  renderer.displayGrayBuffer();
+  if (extras && extras->idleWork) {
+    extras->idleWorkRan = renderer.displayGrayBuffer(extras->idleWork, extras->idleContext);
+  } else {
+    renderer.displayGrayBuffer();
+  }
   renderer.cleanupGrayscaleWithFrameBuffer();
   return true;
 }

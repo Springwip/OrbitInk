@@ -3545,6 +3545,19 @@ void GfxRenderer::displayGrayBuffer(const bool turnOffScreen) const {
   absoluteGrayPlanes = false;
 }
 
+bool GfxRenderer::displayGrayBuffer(void (*idleWork)(void* ctx), void* ctx) const {
+#ifdef SIMULATOR
+  display.displayGrayBuffer(false);
+  absoluteGrayPlanes = false;
+  idleWork(ctx);
+  return true;
+#else
+  const bool ran = display.displayGrayBuffer(false, idleWork, ctx);
+  absoluteGrayPlanes = false;
+  return ran;
+#endif
+}
+
 void GfxRenderer::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const {
   // Guard the uint16_t casts below: a negative would wrap to a huge length.
   assert(yStart >= 0 && numRows > 0 && yStart <= static_cast<int>(panelHeight) - numRows);
