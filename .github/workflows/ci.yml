@@ -721,6 +721,15 @@ jobs:
         # (0005 held black, 0006 default certificate trust).
         run: python3 test/scripts/test_sdk_patched_display.py
 
+      - name: Test A4 display sequences and SD power variants
+        # Newt audit n° 5: whole A4 driver sequences (wake, text, gray, menu, four-gray,
+        # idle power-off, stuck BUSY, sleep) with nine faults injected that must all be
+        # caught; then the SDK's SD host tests, including the A4 GPIO6 variants (gauge
+        # present, silent at first boot, NVS SD-switch profile).
+        run: |
+          python3 test/scripts/test_a4_display_sequence.py
+          sh freeink-sdk/libs/hardware/SDCardManager/test/host/run.sh
+
   native-sanitizers:
     needs: scope
     if: needs.scope.outputs.docs != 'true'
