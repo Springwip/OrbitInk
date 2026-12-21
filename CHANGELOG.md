@@ -36,6 +36,11 @@ The development line that preceded OrbitInk is archived in
   earlier version are prepared again once. Covers on Home and in the Library are unchanged.
   Not yet checked on a reader.
 
+- **Illustrated pages on the EEGO A4**: a page with pictures no longer goes through a blank
+  screen, nor shows the same black and white image twice, before its gray levels. That is one
+  or two screen refreshes fewer per page. The cleaning refresh is kept. Not yet checked on a
+  reader.
+
 #### Fixed
 
 - **End-of-book menu**: a power, side-button or chord shortcut set to clipping, word lookup,
