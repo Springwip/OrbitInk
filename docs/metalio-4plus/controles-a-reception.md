@@ -30,7 +30,7 @@ Garder le moniteur série ouvert (`pio device monitor -b 115200`) et relever les
 | Contrôle | Attendu |
 | --- | --- |
 | Démarrage | journaux sans `abort` ni redémarrage en boucle |
-| Écran | journal `EPDiy DRAM base` puis `ready native=1216x684` ; journal `VCOM ... mV` égal à la valeur relevée ; aucune erreur `EPD` ; image nette, sans bandes ni fantômes |
+| Écran | journal `VCOM -… mV (measured)` proche de la valeur relevée ; aucune erreur `epdiy_drv` ; image nette, sans bandes ni fantômes |
 | Bus I²C | aucune erreur I²C pendant qu'on touche l'écran et qu'on tourne les pages (alimentation de l'écran et tactile se partagent le bus) |
 | Rafraîchissement | complet et partiel sans artefacts ; noter la durée de chacun |
 | Orientation | portrait et paysage cohérents avec le tactile |
@@ -40,7 +40,7 @@ Garder le moniteur série ouvert (`pio device monitor -b 115200`) et relever les
 | Lecture | 50 pages tournées sans erreur ; progression conservée après redémarrage |
 | Éclairage | froid et chaud réglables séparément |
 | Batterie | pourcentage plausible ; évolution sur une heure de lecture |
-| Veille | entrée et sortie de veille ; consommation mesurée sur une nuit |
+| Veille | l'appareil s'éteint sur l'écran de veille, avec et sans USB, et repart d'un appui sur le bouton d'alimentation ; journal sans `Power switch did not answer` ; consommation mesurée sur une nuit |
 | Wi-Fi | connexion au réseau domestique |
 | BookOrbit | connexion au serveur, synchronisation de la progression et des statistiques avec l'application iOS |
 | Mémoire | `ESP.getFreeHeap()`, plus gros bloc libre et PSRAM libre relevés au repos et en lecture |
@@ -60,7 +60,7 @@ les deux premiers en logiciel ; seul l'appareil dit si le matériel est sain.
 | RAM interne pendant le Wi-Fi | pendant une synchro BookOrbit complète, relever `internal free` et `largest` dans les journaux `[ACT] Network screen …` et `logMemoryStats`. Doceink est tombé à 5 Ko libres sur la Metalio 4, avec un échec d'allocation de la carte SD à la clé. Attendu : jamais sous 20 Ko, aucune erreur SD pendant le Wi-Fi. |
 | Module Bluetooth (porte le VCOM) | le VCOM relevé avant l'installation est toujours lu à l'identique par `metalio-probe` après restauration du firmware d'origine. OrbitInk n'envoie aucune commande à ce module. |
 | Reprise de la charge | charger à 100 %, laisser branché une heure, débrancher, lire jusqu'à 90 %, rebrancher : la charge doit reprendre. Elle ne doit pas reprendre sans alimentation branchée. |
-| Carte SD en 1 bit à 20 MHz | copie d'un dossier de 50 livres par le portail puis ouverture de chacun : aucun fichier abîmé. Noter le débit de copie. Le mode 4 bits n'est pas utilisé : les écritures en 4 bits ont échoué sur ce modèle chez CrossMux |
+| **Carte SD en 4 bits (prioritaire)** | copie d'un dossier de 50 livres par le portail puis ouverture de chacun : aucun fichier abîmé. Noter le débit de copie. Les écritures en 4 bits avaient échoué sur ce modèle chez CrossMux ; le SDK FreeInk les indique vérifiées. En cas de fichier abîmé, revenir au mode 1 bit |
 | Wi-Fi (b/g/n, 15 dBm, économie modem coupée) | journal `Metalio 4 Plus station policy: b/g/n ok, power save off ok, 15 dBm ok` ; synchro BookOrbit complète réussie. En cas de connexions lentes ou ratées, refaire l'essai à 5 dBm (build de test) et noter les deux résultats |
 | Consommation sans économie modem | pendant une synchro BookOrbit complète, mesurer le courant (ou la baisse de batterie) : l'économie modem est coupée sur la 4 Plus. Comparer avec la même synchro sur le firmware d'origine si possible |
 | Plafond de l'éclairage (10 %) | la valeur vient de CrossMux ; la relire dans `plus_hal.cc` du fabricant. À 100 % sur le curseur, l'éclairage doit rester lisible et l'appareil ne pas chauffer. Si 10 % est trop faible au regard du firmware d'origine, comparer les deux éclairages au maximum |

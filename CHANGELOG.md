@@ -18,6 +18,14 @@ The development line that preceded OrbitInk is archived in
 - **Illustrated pages on the EEGO A4**: the gray levels of a page with pictures are drawn while
   the screen runs its cleaning refresh, instead of after it, so the finished page comes sooner.
   The screen receives the same refreshes as before. The gain is not measured on a reader yet.
+- **FreeInk SDK updated** (f588436 to dae6a49). The EEGO A4's screen driver is the same in both
+  versions, so this update does not change its display. In the interface, a long value beside
+  a setting is shortened instead of running over its name.
+- **Metalio E-Ink 4 Plus (never tried on the device)**: the screen, touch and board support now
+  come from the SDK, which reports them checked on a real unit with CrossPoint, instead of
+  OrbitInk's own port. The panel's VCOM is measured at each start and the SD card runs in
+  4-bit mode. Pages stay in black and white until grays have been tried on the device. Sleep
+  now cuts the power, and the power button starts the reader again, also with USB plugged in.
 
 #### Fixed
 

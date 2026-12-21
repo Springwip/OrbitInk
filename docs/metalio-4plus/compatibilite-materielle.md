@@ -9,7 +9,7 @@ Légende : ✅ fait et vérifié en logiciel · 🟡 en cours ou provisoire · �
 | --- | --- | --- | --- |
 | SoC ESP32-S31 | RISC-V 2×320 MHz, 512 Ko SRAM, PSRAM octale | ✅ compile et lie | build `metalio_eink4plus` |
 | Chaîne de build | pioarduino 61.04.00, Arduino-ESP32 4.0, ESP-IDF 6.1, mbedTLS 4 | ✅ | build complet |
-| Dalle 1216×684 (4,7", 297 ppi ; « E0470A14-AF » selon le fabricant) | bus parallèle 8 bits GPIO8–15, EPDiy | 🟡 pilote EPDiy compilé et lié, noir et blanc, jamais essayé | build |
+| Dalle 1216×684 (4,7", 297 ppi ; « E0470A14-AF » selon le fabricant) | bus parallèle 8 bits GPIO8–15, EPDiy | 🟡 pilote EPDiy du SDK FreeInk compilé et lié, noir et blanc, gris éteints, jamais essayé avec OrbitInk | build |
 | PMIC TPS65185 | derrière l'expandeur TCA9555, bus I²C partagé | 🟡 compilé (code du fabricant) | build |
 | Interface à 1216×684 | polices, marges, icônes, listes, menus | ✅ au simulateur | galerie (9 écrans) |
 | Images de livres > 64 Ko de framebuffer | | ✅ corrigé (index 32 bits) | simulateur, comparaison avec un profil de référence |
@@ -22,7 +22,7 @@ Légende : ✅ fait et vérifié en logiciel · 🟡 en cours ou provisoire · �
 | Vibreur | TCA9555 P0.3 | 🟡 commande prête, non utilisée | — |
 | Boutons | BOOT GPIO61 = valider ; volume +/− (P1.0/P1.1) = haut/bas ; POWER P1.7 | 🟡 dans le profil | build |
 | Wi-Fi | intégré à l'S31 | ✅ compile | build |
-| Veille profonde | pas de maintien individuel des broches sur l'S31 | 🟡 isolation de remplacement compilée | — |
+| Veille | alimentation coupée par l'expandeur (P1.3), veille profonde en repli | 🟡 compilée | — |
 | USB haute vitesse (clé USB) | OTG HS UTMI, GPIO36 sélectionne le chemin | ⬜ désactivé | — |
 | Audio | — | ➖ (lecteur de livres audio prévu plus tard) | — |
 

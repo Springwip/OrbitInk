@@ -45,8 +45,8 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
      sauvegarde de l'étape 3 ne le contient donc pas.
    - L'outil `metalio-probe` (dossier `tools/metalio-probe/`) le demande au firmware d'origine par la requête de
      lecture `@VCOM panel.get`. Notez la valeur en mV et l'identifiant de dalle.
-   - Si le firmware livré ne répond pas à cette requête, notez-le : OrbitInk utilisera alors la valeur générique du
-     fabricant, 1200 mV.
+   - Si le firmware livré ne répond pas à cette requête, notez-le. OrbitInk mesure de toute façon le VCOM à chaque
+     démarrage ; cette valeur sert à vérifier sa mesure.
 
 ## 2. Installation de la bêta OrbitInk
 
@@ -78,14 +78,9 @@ façon fiable de revenir en arrière est donc une copie complète de la flash, f
    ci-dessus. Une mise à jour par la carte SD ou par le Wi-Fi n'écrit que l'application : elle ne change jamais la
    table, et une application prévue pour une autre table peut ne pas démarrer (constats de CrossPink et CrossMux).
    Les notes de version disent quand c'est le cas.
-3. Si un VCOM calibré a été relevé, compilez avec cette valeur plutôt que d'utiliser l'artefact de la CI :
-
-   ```sh
-   PLATFORMIO_BUILD_FLAGS="-DORBITINK_METALIO_VCOM_MV=<valeur en mV>" pio run -e metalio_eink4plus
-   ```
-
-   La valeur doit être comprise entre 1000 et 3000 mV. Au démarrage, le journal `VCOM ... mV` indique la valeur
-   appliquée. Un VCOM faux ne fait pas de dégât connu, mais il donne un contraste médiocre et plus de fantômes.
+3. Au premier démarrage, comparez la ligne `VCOM -… mV (measured)` du journal avec le VCOM relevé plus haut. Un
+   écart important est à signaler avant d'aller plus loin : un VCOM faux ne fait pas de dégât connu, mais il donne
+   un contraste médiocre et plus de fantômes.
 4. Préparez la carte microSD comme pour l'EEGO A4 (dossier `/books`). Les données OrbitInk vivent dans
    `.orbitink/` sur la carte.
 
