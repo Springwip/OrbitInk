@@ -485,6 +485,12 @@ jobs:
         # prefetched chapter caches all open the target page (T-ANCHOR).
         run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --reader-anchors "$RUNNER_TEMP/reader-anchors"
 
+      - name: Run the reader prerender smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
+        # Pages shown from the page prerendered during the previous gray refresh equal the
+        # same pages drawn by an ordinary repaint: content and both gray planes (T-PRE).
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --reader-prerender "$RUNNER_TEMP/reader-prerender"
+
       - name: Run the cover and overlay smoke test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # GIF covers and thumbnails, cover overlays, and the Even cover converted before the

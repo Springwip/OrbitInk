@@ -288,6 +288,9 @@ def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
     if args.reader_anchors:
         book = make_anchor_fixture(book, Path(args.reader_anchors).resolve())
+    if args.reader_prerender:
+        # The same long text-only chapter 2 as T-ANCHOR.
+        book = make_anchor_fixture(book, Path(args.reader_prerender).resolve())
     if not book.exists():
         print(f"Smoke test book not found: {book}", file=sys.stderr)
         return 2
@@ -362,6 +365,10 @@ def run_smoke(args: argparse.Namespace) -> int:
             out = Path(args.reader_anchors).resolve()
             env["ORBITINK_SIMULATOR_SMOKE_READER_ANCHORS"] = str(out / "anchors.txt")
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(out)
+        if args.reader_prerender:
+            # T-PRE: pages shown from the prerender equal pages drawn by a repaint.
+            out = Path(args.reader_prerender).resolve()
+            env["ORBITINK_SIMULATOR_SMOKE_READER_PRERENDER"] = str(out / "prerender.txt")
         if args.reader_positions:
             # T-POS: BookOrbit positions minted for bookmarks and highlights, plus page captures.
             out = Path(args.reader_positions).resolve()
@@ -743,6 +750,8 @@ def parse_args() -> argparse.Namespace:
                         help="Open chapters cold, cached, deep, full-section and cancelled; write the states and captures into DIR (T-OPEN)")
     parser.add_argument("--reader-anchors", metavar="DIR",
                         help="Jump to paragraph and <span> ids of another chapter, cold, half built and prefetched; write the pages and captures into DIR (T-ANCHOR)")
+    parser.add_argument("--reader-prerender", metavar="DIR",
+                        help="Turn pages shown from the page prerendered during the previous refresh and compare them with ordinary repaints; write the results into DIR (T-PRE)")
     parser.add_argument("--reader-positions", metavar="DIR",
                         help="Mint BookOrbit positions for bookmarks and highlights; write them and page captures into DIR (T-POS)")
     parser.add_argument("--unicode-spaces", action="store_true", help="Check native Unicode spacing metrics and blank normal, rotated and scaled rendering")

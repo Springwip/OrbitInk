@@ -590,6 +590,10 @@ class GfxRenderer {
   // idleWork: see HalDisplay::displayGrayBuffer(). The simulator has no waveform
   // and runs it right after the refresh. Returns whether it ran.
   bool displayGrayBuffer(void (*idleWork)(void* ctx), void* ctx) const;
+#ifdef SIMULATOR
+  // Smoke checks: copies of the LSB [0] and MSB [1] gray planes last sent to the panel.
+  mutable std::vector<uint8_t> simulatorSentGrayPlanes[2];
+#endif
   void writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch, int yStart, int numRows) const;
   bool shouldSkipImageBlanking() const;
   bool supportsStripGrayscale() const;

@@ -3562,6 +3562,12 @@ void GfxRenderer::writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* scratch
   // Guard the uint16_t casts below: a negative would wrap to a huge length.
   assert(yStart >= 0 && numRows > 0 && yStart <= static_cast<int>(panelHeight) - numRows);
   display.writeGrayscalePlaneStrip(lsbPlane, scratch, static_cast<uint16_t>(yStart), static_cast<uint16_t>(numRows));
+#ifdef SIMULATOR
+  auto& sent = simulatorSentGrayPlanes[lsbPlane ? 0 : 1];
+  sent.resize(frameBufferSize);
+  memcpy(sent.data() + static_cast<size_t>(yStart) * panelWidthBytes, scratch,
+         static_cast<size_t>(numRows) * panelWidthBytes);
+#endif
 }
 
 bool GfxRenderer::shouldSkipImageBlanking() const {
@@ -3787,4 +3793,8 @@ bool GfxRenderer::displayGrayscaleBaseAsync(HalDisplay::RefreshMode fallback) co
 
 void GfxRenderer::copyGrayscalePlanes(const uint8_t* lsb, const uint8_t* msb) const {
   display.copyGrayscaleBuffers(lsb, msb);
+#ifdef SIMULATOR
+  simulatorSentGrayPlanes[0].assign(lsb, lsb + frameBufferSize);
+  simulatorSentGrayPlanes[1].assign(msb, msb + frameBufferSize);
+#endif
 }

@@ -693,6 +693,103 @@ struct EpubReaderCompletionSmokeTest {
     return paragraphCold && paragraphCached && spanCold && spanPartial && spanPartialAgain && spanPrefetched &&
            spanPrefetchedAgain;
   }
+  // T-PRE: a page shown by a page turn from the page prerendered during the previous turn's
+  // gray refresh must equal the same page drawn by an ordinary repaint: frame buffer content
+  // area and both gray planes sent to the panel. Turns forward and back, inside one chapter.
+  static bool prerenderEquivalence(EpubReaderActivity& reader, const char* dumpPath) {
+    std::string log;
+    char line[256];
+#if !ORBITINK_READER_PRERENDER
+    (void)reader;
+    log = "prerender not built\n";
+    const bool passed = true;
+#else
+    LOG_INF("SMOKE", "T-PRE start");
+    const auto settle = [&]() {
+      activityManager.requestUpdateAndWait();
+      for (int i = 0; i < 2000; ++i) {
+        {
+          RenderLock lock;
+          if (!reader.section || !reader.section->isBuilding()) return;
+        }
+        reader.loop();
+      }
+    };
+    struct Shown {
+      int page = -1;
+      bool hit = false;
+      std::vector<uint8_t> content, lsb, msb;
+    };
+    const auto snapshot = [&](Shown& out) {
+      RenderLock lock;
+      out.page = reader.section ? reader.section->currentPage : -1;
+      const int top = reader.pagePrerender.key.marginTop;
+      const int bottom = renderer.getScreenHeight() - reader.pagePrerender.key.marginBottom;
+      out.content.clear();
+      for (int y = top; y < bottom; ++y) {
+        for (int x = 0; x < renderer.getScreenWidth(); ++x) out.content.push_back(renderer.isPixelBlack(x, y) ? 1 : 0);
+      }
+      out.lsb = renderer.simulatorSentGrayPlanes[0];
+      out.msb = renderer.simulatorSentGrayPlanes[1];
+    };
+    {
+      RenderLock lock;
+      SETTINGS.textAntiAliasing = 1;
+      reader.section.reset();
+      reader.currentSpineIndex = 1;
+      reader.nextPageNumber = 0;
+      reader.pendingPageJump.reset();
+      reader.requestUpdate();
+    }
+    settle();
+    settle();
+    std::vector<Shown> shown;
+    int hits = 0;
+    for (const bool forward : {true, true, true, true, false, false, false, true, true}) {
+      const uint32_t hitsBefore = reader.pagePrerender.hits;
+      reader.pageTurn(forward, "prerender_equivalence");
+      settle();
+      Shown s;
+      snapshot(s);
+      s.hit = reader.pagePrerender.hits != hitsBefore;
+      hits += s.hit ? 1 : 0;
+      shown.push_back(std::move(s));
+    }
+    bool same = true;
+    for (const auto& turned : shown) {
+      {
+        RenderLock lock;
+        reader.section->currentPage = turned.page;
+        reader.requestUpdate();
+      }
+      settle();
+      Shown drawn;
+      snapshot(drawn);
+      const bool contentSame = drawn.page == turned.page && drawn.content == turned.content;
+      const bool planesSame = drawn.lsb == turned.lsb && drawn.msb == turned.msb && !drawn.lsb.empty();
+      size_t inked = 0;
+      for (const uint8_t b : drawn.lsb) inked += b != 0;
+      same = same && contentSame && planesSame && inked > 0;
+      std::snprintf(line, sizeof(line), "page=%d hit=%d content_same=%d planes_same=%d gray_bytes=%u\n", turned.page,
+                    turned.hit ? 1 : 0, contentSame ? 1 : 0, planesSame ? 1 : 0, static_cast<unsigned>(inked));
+      log += line;
+      LOG_INF("SMOKE", "T-PRE %s", line);
+    }
+    std::snprintf(line, sizeof(line), "hits=%d of %u turns, prerendered=%u skipped=%u no_idle=%u\n", hits,
+                  static_cast<unsigned>(shown.size()), static_cast<unsigned>(reader.pagePrerender.prerendered),
+                  static_cast<unsigned>(reader.pagePrerender.skipped),
+                  static_cast<unsigned>(reader.pagePrerender.idleMissed));
+    log += line;
+    LOG_INF("SMOKE", "T-PRE %s", line);
+    // Forward after forward and back after back land on the prerendered page: 6 of the 9 turns.
+    const bool passed = same && hits >= 6;
+#endif
+    FILE* out = std::fopen(dumpPath, "wb");
+    if (!out) return false;
+    std::fwrite(log.data(), 1, log.size(), out);
+    std::fclose(out);
+    return passed;
+  }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;
     const int fontId = sdFontSystem.resolveFontId(family, SETTINGS.readerFontPointSize);
@@ -12958,6 +13055,13 @@ class SimulatorSmokeTest {
                   dump))
             fail("Reader opening characterization failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: reader opening");
+          std::_Exit(0);
+        }
+        if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_PRERENDER")) {
+          if (!EpubReaderCompletionSmokeTest::prerenderEquivalence(
+                  *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity()), dump))
+            fail("Reader prerender equivalence failed");
+          LOG_INF("SMOKE", "Simulator smoke test passed: reader prerender");
           std::_Exit(0);
         }
         if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_ANCHORS")) {

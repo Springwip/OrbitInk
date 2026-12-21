@@ -66,6 +66,10 @@ main smoke and these modes:
 - `reader-anchors DIR` (T-ANCHOR) on the A4: full jumps to a paragraph id and a `<span>`
   id of another chapter land on the page holding them, whether that chapter's cache is cold,
   half built or finished by a background prefetch; an unknown id opens the chapter start.
+- `reader-prerender DIR` (T-PRE) on the A4: nine page turns forward and back in one chapter;
+  each page shown from the page prerendered during the previous gray refresh has the same
+  content area and the same two gray planes as an ordinary repaint of it, and at least six
+  turns use a prerendered page. The simulator runs the idle work right after the refresh.
 
 ## Not run by the CI
 
