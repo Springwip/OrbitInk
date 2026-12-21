@@ -155,6 +155,36 @@ TEST_F(SectionPersistenceTest, FullCommitReopensAndResolvesMetadataAcrossAChunkB
   EXPECT_NE(reopened.loadPage(64), nullptr);
 }
 
+TEST_F(SectionPersistenceTest, ReadErrorKeepsTheCacheButATruncatedHeaderClearsIt) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(3);
+  ASSERT_TRUE(harness.commit(kFullVersion));
+  harness.finishSuccessfulCommit();
+  const std::string path = "/cache/layout/0/0.bin";
+  ASSERT_TRUE(Storage.exists(path.c_str()));
+  const std::vector<uint8_t> committed = Storage.bytes(path);
+
+  // The card fails after the magic and version: the file is whole, so it stays.
+  Storage.failReadsAfter(path, 2);
+  Section unreadable(harness.epub, 0, harness.renderer);
+  EXPECT_FALSE(unreadable.loadSectionFile(harness.spec));
+  ASSERT_TRUE(Storage.exists(path.c_str()));
+  EXPECT_EQ(Storage.bytes(path), committed);
+
+  // The card reads again: the kept cache opens as before.
+  Storage.failReadsAfter(path, std::numeric_limits<size_t>::max());
+  Section recovered(harness.epub, 0, harness.renderer);
+  ASSERT_TRUE(recovered.loadSectionFile(harness.spec));
+  EXPECT_EQ(recovered.pageCount, 3);
+
+  // A file cut inside its header is a bad cache and is cleared.
+  Storage.put(path, std::vector<uint8_t>(committed.begin(), committed.begin() + 8));
+  Section truncated(harness.epub, 0, harness.renderer);
+  EXPECT_FALSE(truncated.loadSectionFile(harness.spec));
+  EXPECT_FALSE(Storage.exists(path.c_str()));
+}
+
 TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyondTheLivePrefix) {
   SectionHarness harness;
   harness.begin({{"chapter", 0}, {"boundary", 64}, {"future", 65}});

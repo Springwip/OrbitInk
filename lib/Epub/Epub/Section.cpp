@@ -345,6 +345,16 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
   if (!Storage.openFileForRead("SCT", filePath, file)) {
     return false;
   }
+  // A read that fails inside a header the file is long enough to hold is a card error, not a
+  // bad cache: keep the file (and its backup) for the next attempt instead of deleting them.
+  const size_t fileSize = file.size();
+  const auto clearIfTruncated = [this, fileSize](const size_t neededBytes) {
+    if (fileSize < neededBytes) {
+      clearCache();
+    } else {
+      LOG_ERR("SCT", "Section cache read failed; keeping the file");
+    }
+  };
 
   // Match parameters
   bool filePartial = false;
@@ -353,7 +363,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     if (!serialization::tryReadPod(file, magic)) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: could not read cache magic");
-      clearCache();
+      clearIfTruncated(HEADER_SIZE);
       return false;
     }
     if (magic != SECTION_CACHE_MAGIC) {
@@ -367,7 +377,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     if (!serialization::tryReadPod(file, version)) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: could not read version");
-      clearCache();
+      clearIfTruncated(HEADER_SIZE);
       return false;
     }
     if (version != SECTION_FILE_VERSION && version != SECTION_FILE_PARTIAL_VERSION) {
@@ -412,7 +422,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
         !serialization::tryReadPod(file, filePublisherFontSignature)) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: truncated section header");
-      clearCache();
+      clearIfTruncated(HEADER_SIZE);
       return false;
     }
 
@@ -453,13 +463,13 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
   if (!serialization::tryReadPod(file, pageCount)) {
     file.close();
     LOG_ERR("SCT", "Deserialization failed: missing page count");
-    clearCache();
+    clearIfTruncated(HEADER_SIZE);
     return false;
   }
   if (!serialization::tryReadPod(file, partialProtectedImageUnits_)) {
     file.close();
     LOG_ERR("SCT", "Deserialization failed: missing protected image units");
-    clearCache();
+    clearIfTruncated(HEADER_SIZE);
     pageCount = 0;
     return false;
   }
@@ -471,7 +481,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
     if (!file.seek(HEADER_SIZE - sizeof(uint32_t)) || !serialization::tryReadPod(file, visibleTextLutOffset)) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: missing partial trailer offset");
-      clearCache();
+      clearIfTruncated(HEADER_SIZE);
       pageCount = 0;
       return false;
     }
@@ -490,7 +500,7 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
         !serialization::tryReadPod(file, partialTotalBytes_)) {
       file.close();
       LOG_ERR("SCT", "Deserialization failed: truncated partial trailer");
-      clearCache();
+      clearIfTruncated(static_cast<size_t>(trailerOffset + 2 * sizeof(uint32_t)));
       pageCount = 0;
       return false;
     }

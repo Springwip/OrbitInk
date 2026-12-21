@@ -22,6 +22,8 @@ struct HostFileData {
   size_t reads = 0;
   size_t seeks = 0;
   size_t failAt = std::numeric_limits<size_t>::max();
+  // Reads after this many return nothing, as a card read error would.
+  size_t failReadsAfter = std::numeric_limits<size_t>::max();
 };
 
 class HalFile : public Print {
@@ -41,6 +43,7 @@ class HalFile : public Print {
 
   int read(void* output, const size_t length) {
     if (!data_) return 0;
+    if (data_->reads >= data_->failReadsAfter) return -1;
     ++data_->reads;
     const size_t readable = std::min(length, data_->bytes.size() - std::min(cursor_, data_->bytes.size()));
     if (readable > 0) std::copy_n(data_->bytes.data() + cursor_, readable, static_cast<uint8_t*>(output));
@@ -151,6 +154,7 @@ class HalStorage {
   }
 
   void failWritesAt(const std::string& path, size_t offset) { files_.at(path)->failAt = offset; }
+  void failReadsAfter(const std::string& path, size_t reads) { files_.at(path)->failReadsAfter = reads; }
   const std::vector<uint8_t>& bytes(const std::string& path) const { return files_.at(path)->bytes; }
   void put(const std::string& path, std::vector<uint8_t> bytes) {
     auto data = std::make_shared<HostFileData>();
