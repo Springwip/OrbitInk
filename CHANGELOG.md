@@ -26,6 +26,9 @@ The development line that preceded OrbitInk is archived in
   chapter's first 1,024 ids, now opens the right page instead of the chapter start.
 - **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and
   its backup; only a truncated file is rebuilt.
+- **Release builds**: an EEGO A4 release image that leaves less than the 300,000-byte update
+  reserve in its slot now fails the build, and the published file is checked again before
+  release. Before, only an image larger than the slot was refused.
 
 ### 2.1.0-beta.5 (2026-12-20)
 

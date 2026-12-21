@@ -150,6 +150,8 @@ jobs:
           set -euo pipefail
           mkdir -p out
           cp "$BUILD/$ASSET.bin" out/
+          # The file published, not only firmware.bin: it must keep the A4 OTA reserve.
+          python3 scripts/check_firmware_size.py --pio-env "${{ matrix.environment }}" "out/$ASSET.bin"
           (cd out && sha256sum "$ASSET.bin" > "$ASSET.bin.sha256")
           cp "$BUILD/firmware.elf" "out/$ASSET.elf"
           cp "$BUILD/firmware.map" "out/$ASSET.map"
