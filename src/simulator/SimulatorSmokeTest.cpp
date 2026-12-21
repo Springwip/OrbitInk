@@ -588,6 +588,7 @@ struct EpubReaderCompletionSmokeTest {
   // The fixture's chapter 2 ends with a paragraph id (ORBITPNOTE) and a <span> id
   // (ORBITSPANNOTE) a few pages in. Each case writes the page the jump lands on and
   // whether the target word is on it; the runner keeps the reader's [ERS] log lines.
+  // Every jump must reach its target; a missing id stays on the chapter's first page.
   static bool anchorCharacterization(EpubReaderActivity& reader, void (*capture)(const char*), const char* dumpPath) {
     LOG_INF("SMOKE", "T-ANCHOR start");
     std::string log;
@@ -689,13 +690,8 @@ struct EpubReaderCompletionSmokeTest {
     if (!out) return false;
     std::fwrite(log.data(), 1, log.size(), out);
     std::fclose(out);
-    // Span jumps are recorded, not required: today they land on the chapter's first page.
-    (void)spanCold;
-    (void)spanPartial;
-    (void)spanPartialAgain;
-    (void)spanPrefetched;
-    (void)spanPrefetchedAgain;
-    return paragraphCold && paragraphCached;
+    return paragraphCold && paragraphCached && spanCold && spanPartial && spanPartialAgain && spanPrefetched &&
+           spanPrefetchedAgain;
   }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;

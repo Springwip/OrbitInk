@@ -236,6 +236,12 @@ uint64_t hashFootnotePreviewAnchor(const std::string& anchor) {
   return hash;
 }
 
+// Chapter and id of a cached section rebuilt to index a link target; never 0.
+uint32_t anchorRebuildKey(const int spineIndex, const std::string& anchor) {
+  const uint64_t hash = hashFootnotePreviewAnchor(anchor) ^ (static_cast<uint64_t>(spineIndex) * 0x9E3779B97F4A7C15ULL);
+  return static_cast<uint32_t>(hash ^ (hash >> 32)) | 1U;
+}
+
 const char* labelForRenderModeToast(const EpubRenderMode renderMode) {
   switch (renderMode) {
     case EpubRenderMode::Balanced:
@@ -6374,6 +6380,20 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
     section.reset();
     loadedSection = false;
   }
+  if (loadedSection && !buildingFootnotePreview && !pendingAnchor.empty() && !section->isPartial() &&
+      !section->findAnchor(pendingAnchor)) {
+    // A cache laid out before this link was followed leaves out ids on <span> elements (and
+    // ids past the per-chapter cap). Rebuild it with the id requested, so its map records it
+    // from now on; once per chapter and id, so a link to an id that does not exist costs one
+    // rebuild per session, not one per tap.
+    const uint32_t key = anchorRebuildKey(currentSpineIndex, pendingAnchor);
+    if (key != lastAnchorRebuildKey) {
+      LOG_DBG("ERS", "Rebuilding cached section %d to index anchor '%s'", currentSpineIndex, pendingAnchor.c_str());
+      lastAnchorRebuildKey = key;
+      section.reset();
+      loadedSection = false;
+    }
+  }
   if (loadedSection && !pendingRelayoutReposition) {
     cachedChapterTotalPageCount = 0;
   }
@@ -6436,6 +6456,9 @@ bool EpubReaderActivity::openSectionForRender(const uint16_t viewportWidth, cons
 #if FREEINK_DEVICE_EEGO_A4
       buildOptions.onBuildCheckpoint = idleReaderDisplayDuringBuild;
 #endif
+      if (!buildingFootnotePreview && !pendingAnchor.empty()) {
+        buildOptions.requestedAnchor = pendingAnchor.c_str();
+      }
       if (pendingReferenceUnitOffset) {
         buildOptions.referenceUnitOffset = *pendingReferenceUnitOffset;
         buildOptions.referenceUnitCount = pendingReferenceUnitCount;

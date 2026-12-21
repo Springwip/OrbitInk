@@ -255,6 +255,8 @@ bool parseListValue(const char* value, int32_t& parsed) {
   return true;
 }
 
+// IDs on these elements stay out of the anchor map unless a link asks for one
+// (ChapterHtmlSlimParser::requestedAnchor).
 bool isNonNavigableInlineElement(const char* name) { return strcmp(name, "span") == 0; }
 
 bool isInternalEpubLink(const char* href) {
@@ -2457,7 +2459,11 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
     const char* idValue = attrValue;
     const bool isTocAnchor =
         std::find(self->tocAnchors.begin(), self->tocAnchors.end(), idValue) != self->tocAnchors.end();
-    if (isTocAnchor || (!isNonNavigableInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
+    // The id a link is waiting for is kept whatever carries it: spans are left out
+    // of the map only to bound memory, and one requested id cannot exhaust it.
+    const bool isRequestedAnchor = !self->requestedAnchor.empty() && self->requestedAnchor == idValue;
+    if (isTocAnchor || isRequestedAnchor ||
+        (!isNonNavigableInlineElement(name) && self->anchorData.size() < MAX_ANCHORS_PER_CHAPTER)) {
       // Flush displaced block anchors before overwriting. Keep dense inline <a id>
       // runs coalesced so converter-generated anchors do not churn heap in link-heavy chapters.
       const bool previousAnchorShouldBeRecorded = !self->pendingAnchorFromInlineA;
@@ -2465,7 +2471,7 @@ void XMLCALL ChapterHtmlSlimParser::startElement(void* userData, const XML_Char*
         self->flushPendingAnchor();
       }
       self->pendingAnchorId = idValue;
-      self->pendingAnchorFromInlineA = !isTocAnchor && strcmp(name, "a") == 0;
+      self->pendingAnchorFromInlineA = !isTocAnchor && !isRequestedAnchor && strcmp(name, "a") == 0;
 
       // A chapter's TOC target is sometimes an empty inline <a id> tucked *inside* an
       // already-open heading, ahead of the chapter-number/ornament/title runs

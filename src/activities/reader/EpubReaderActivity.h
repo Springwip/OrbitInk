@@ -260,6 +260,8 @@ class EpubReaderActivity final : public Activity {
   float pendingSpineProgress = 0.0f;
   std::optional<uint32_t> pendingReferenceUnitOffset;
   uint32_t pendingReferenceUnitCount = 0;
+  // Last cached section rebuilt to index a link target (chapter + id), so it happens once.
+  uint32_t lastAnchorRebuildKey = 0;
   bool pendingReferenceUnitsAreCharacters = false;
   std::optional<uint16_t> pendingResolvedReferencePage;
   uint16_t pendingParagraphIndex = UINT16_MAX;

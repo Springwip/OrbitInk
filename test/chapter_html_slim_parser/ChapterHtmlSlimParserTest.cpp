@@ -2605,6 +2605,49 @@ TEST_F(ChapterHtmlSlimParserTest, ChunkedAnchorsRetainOrderPagesAndReferencesAcr
   }
 }
 
+TEST_F(ChapterHtmlSlimParserTest, SpanIdsStayOutOfTheAnchorMapUnlessALinkRequestsThem) {
+  const XML_Char* unrequested[] = {"id", "converter-1", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "span", unrequested);
+  EXPECT_TRUE(parser.pendingAnchorId.empty());
+  ChapterHtmlSlimParser::endElement(&parser, "span");
+
+  parser.setRequestedAnchor("note-7");
+  const XML_Char* requested[] = {"id", "note-7", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "span", requested);
+  EXPECT_EQ(parser.pendingAnchorId, "note-7");
+  EXPECT_FALSE(parser.pendingAnchorFromInlineA);
+  ChapterHtmlSlimParser::characterData(&parser, "Note", 4);
+  ChapterHtmlSlimParser::endElement(&parser, "span");
+  parser.flushPendingAnchor();
+  ASSERT_EQ(parser.anchorData.size(), 1u);
+  EXPECT_EQ(parser.anchorData[0].first, "note-7");
+
+  // Other spans of the same chapter still stay out.
+  ChapterHtmlSlimParser::startElement(&parser, "span", unrequested);
+  EXPECT_TRUE(parser.pendingAnchorId.empty());
+}
+
+TEST_F(ChapterHtmlSlimParserTest, RequestedAnchorIsRecordedPastThePerChapterCap) {
+  for (int i = 0; i < 1024; ++i) {
+    parser.pendingAnchorId = "anchor-" + std::to_string(i);
+    parser.flushPendingAnchor();
+  }
+  ASSERT_EQ(parser.anchorData.size(), 1024u);
+  const XML_Char* late[] = {"id", "late", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "p", late);
+  EXPECT_TRUE(parser.pendingAnchorId.empty());
+  ChapterHtmlSlimParser::endElement(&parser, "p");
+
+  parser.setRequestedAnchor("wanted");
+  const XML_Char* wanted[] = {"id", "wanted", nullptr};
+  ChapterHtmlSlimParser::startElement(&parser, "a", wanted);
+  EXPECT_EQ(parser.pendingAnchorId, "wanted");
+  // An inline <a id> is normally coalesced with the next one; the requested id is not.
+  EXPECT_FALSE(parser.pendingAnchorFromInlineA);
+  parser.flushPendingAnchor();
+  EXPECT_EQ(parser.anchorData.back().first, "wanted");
+}
+
 TEST(ImageDimsProbe, GifSignaturesAndLittleEndianDimensions) {
   for (const char version : {'7', '9'}) {
     ImageDimsProbe probe;

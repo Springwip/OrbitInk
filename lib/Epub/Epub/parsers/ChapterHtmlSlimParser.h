@@ -132,6 +132,8 @@ class ChapterHtmlSlimParser {
   bool attemptedTextLayoutFontCacheRelease = false;
   EpubRenderMode renderMode = EpubRenderMode::OrbitInkDefault;
   std::string previewAnchor;
+  // An id a link is waiting for: recorded even on a <span> or past MAX_ANCHORS_PER_CHAPTER.
+  std::string requestedAnchor;
   uint16_t previewMaxPages = 0;
   bool previewAnchorFound = false;
   bool previewStopRequested = false;
@@ -446,6 +448,8 @@ class ChapterHtmlSlimParser {
         tocAnchors(std::move(tocAnchors)) {}
 
   ~ChapterHtmlSlimParser();
+  // A link target the reader is about to jump to; see requestedAnchor.
+  void setRequestedAnchor(const char* anchor) { requestedAnchor = anchor ? anchor : ""; }
   uint32_t getVisibleTextLength() const { return visibleTextOffset; }
   uint32_t getReferenceTextLength() const { return referenceTextOffset; }
   bool parseAndBuildPages();

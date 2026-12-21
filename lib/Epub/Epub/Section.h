@@ -19,6 +19,9 @@ class CssParser;
 struct SectionBuildOptions {
   const char* previewAnchor = nullptr;
   uint16_t previewMaxPages = 0;
+  // An id a link is waiting for: the anchor map records it even on a <span>.
+  // Copied by the parser, so it need only outlive the call that starts the build.
+  const char* requestedAnchor = nullptr;
   // Full-section callers can stop between parser chunks without creating a
   // readable partial cache. The callback must remain valid for the build.
   bool (*shouldCancel)(void* context) = nullptr;

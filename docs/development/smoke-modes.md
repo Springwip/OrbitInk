@@ -63,6 +63,9 @@ main smoke and these modes:
   series name, case folded, and a near name finds nothing. Volume 3 is missing and volume 4
   has two editions (one beside volume 2, one in another folder): the end of volume 2 offers
   both editions, each naming the missing volume 3, and no book twice (EOB-t).
+- `reader-anchors DIR` (T-ANCHOR) on the A4: full jumps to a paragraph id and a `<span>`
+  id of another chapter land on the page holding them, whether that chapter's cache is cold,
+  half built or finished by a background prefetch; an unknown id opens the chapter start.
 
 ## Not run by the CI
 

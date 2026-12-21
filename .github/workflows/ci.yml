@@ -479,6 +479,12 @@ jobs:
               --context-menu-sync-return $route
           done
 
+      - name: Run the reader anchor smoke test
+        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'ui' }}
+        # Links to paragraph and <span> ids of another chapter: cold, half-built and
+        # prefetched chapter caches all open the target page (T-ANCHOR).
+        run: python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --reader-anchors "$RUNNER_TEMP/reader-anchors"
+
       - name: Run the cover and overlay smoke test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # GIF covers and thumbnails, cover overlays, and the Even cover converted before the
