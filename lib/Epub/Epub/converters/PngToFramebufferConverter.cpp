@@ -14,8 +14,9 @@
 
 #include "DirectPixelWriter.h"
 #include "DitherUtils.h"
+#include "ImageToneMapping.h"
+#include "MappedImageRow.h"
 #include "PixelCache.h"
-#include "PngToneMapperPolicy.h"
 
 namespace {
 
@@ -171,7 +172,7 @@ void convertLineToGray(const uint8_t* pPixels, uint8_t* grayLine, int width, int
             uint8_t* p = &palette[idx * 3];
             uint8_t gray = (uint8_t)((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
             uint8_t alpha = palette[768 + idx];
-            grayLine[x] = PngToneMapperPolicy::blendWhite(gray, alpha);
+            grayLine[x] = ImageToneMapping::blendWhite(gray, alpha);
           }
         } else {
           for (int x = 0; x < width; x++) {
@@ -191,7 +192,7 @@ void convertLineToGray(const uint8_t* pPixels, uint8_t* grayLine, int width, int
       for (int x = 0; x < width; x++) {
         uint8_t gray = pPixels[x * 2];
         uint8_t alpha = pPixels[x * 2 + 1];
-        grayLine[x] = PngToneMapperPolicy::blendWhite(gray, alpha);
+        grayLine[x] = ImageToneMapping::blendWhite(gray, alpha);
       }
       break;
 
@@ -200,7 +201,7 @@ void convertLineToGray(const uint8_t* pPixels, uint8_t* grayLine, int width, int
         const uint8_t* p = &pPixels[x * 4];
         uint8_t gray = (uint8_t)((p[0] * 77 + p[1] * 150 + p[2] * 29) >> 8);
         uint8_t alpha = p[3];
-        grayLine[x] = PngToneMapperPolicy::blendWhite(gray, alpha);
+        grayLine[x] = ImageToneMapping::blendWhite(gray, alpha);
       }
       break;
 
@@ -210,32 +211,10 @@ void convertLineToGray(const uint8_t* pPixels, uint8_t* grayLine, int width, int
   }
 }
 
-// Both the live framebuffer and PXC receive the exact same four levels. The
-// mapper owns its row buffers; this sink never allocates or re-dithers output.
 void mappedPngRow(void* user, int dstY, const uint8_t* levels, int width) {
   auto* ctx = static_cast<PngContext*>(user);
-  const int outY = ctx->config->y + dstY;
-  DirectPixelWriter pw;
-  pw.init(*ctx->renderer, ctx->config->useGrayscale, ctx->config->finalMonochrome);
-  pw.beginRow(outY);
-  DirectCacheWriter cw;
-  if (ctx->caching) {
-    if (!ctx->cache.advanceTo(dstY)) {
-      ctx->caching = false;
-    } else {
-      cw.init(ctx->cache.buffer, ctx->cache.bytesPerRow, ctx->cache.bandRows, ctx->cache.originX);
-      cw.beginRow(outY, ctx->config->y + ctx->cache.bandStart);
-    }
-  }
-  for (int x = 0; x < width; ++x) {
-    const int outX = ctx->config->x + x;
-    const uint8_t value = ctx->config->finalMonochrome ? levels[x] * 3 : levels[x];
-    if (outX >= 0 && outX < ctx->screenWidth && outY >= 0 && outY < ctx->screenHeight) {
-      pw.writePixel(outX, value);
-    }
-    // Cache all image pixels even when the live framebuffer clips the row.
-    if (ctx->caching) cw.writePixel(outX, value);
-  }
+  ImageToneMapping::writeRow(*ctx->renderer, *ctx->config, ctx->screenWidth, ctx->screenHeight, ctx->cache,
+                             ctx->caching, dstY, levels, width);
 }
 
 int pngDrawCallback(PNGDRAW* pDraw) {
@@ -510,11 +489,11 @@ bool PngToFramebufferConverter::decodeToFramebuffer(const std::string& imagePath
   // The SDK owns/frees its fallible row allocations, including partial OOM.
   freeink::ImageToneMapper toneMapper;
   const auto heap = MemoryBudget::snapshot();
-  if (PngToneMapperPolicy::mayMap(config.useDithering, renderer.getRenderMode() == GfxRenderer::BW, ctx.caching) &&
-      PngToneMapperPolicy::admits(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, heap.freeHeap,
-                                  heap.maxAllocHeap)) {
-    if (toneMapper.begin(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, config.finalMonochrome ? 2 : 4,
-                         mappedPngRow, &ctx)) {
+  if (ImageToneMapping::mayMap(config.useDithering, renderer.getRenderMode() == GfxRenderer::BW, ctx.caching) &&
+      ImageToneMapping::admits(ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight, heap.freeHeap,
+                               heap.maxAllocHeap)) {
+    if (ImageToneMapping::begin(toneMapper, ctx.srcWidth, ctx.srcHeight, ctx.dstWidth, ctx.dstHeight,
+                                config.finalMonochrome, config.panelLevels, mappedPngRow, &ctx)) {
       ctx.toneMapper = &toneMapper;
     } else {
       LOG_ERR("PNG", "Tone mapper OOM; using nearest-neighbor scaling");

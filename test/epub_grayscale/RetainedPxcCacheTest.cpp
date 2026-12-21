@@ -200,23 +200,23 @@ TEST_F(RetainedPxcCacheTest, RetentionLeavesPsramForTheNextJpegDecoder) {
 TEST_F(RetainedPxcCacheTest, RegeneratingTheSamePathInvalidatesRetainedPixels) {
   constexpr int width = 200;
   constexpr int height = 120;
-  Storage.put("image_gray_v4.pxc", cache(width, height, 0));
+  Storage.put(grayCachePath("image", GRAY_PXC_REVISION, ""), cache(width, height, 0));
   GfxRenderer renderer(800, 480);
   renderer.orientation = GfxRenderer::LandscapeCounterClockwise;
-  render(renderer, "image_gray_v4.pxc", width, height);
+  render(renderer, grayCachePath("image", GRAY_PXC_REVISION, ""), width, height);
   const auto stalePixels = renderer.bw;
 
-  Storage.remove("image_gray_v4.pxc");
+  Storage.remove(grayCachePath("image", GRAY_PXC_REVISION, "").c_str());
   SeedContext seed{.bytes = cache(width, height, 1)};
   ImageBlock::setExtractor(&seed, nullptr, seedCache);
   ImageBlock image("image.jpg", "source.jpg", width, height);
   image.prepareCache(true);
   ASSERT_EQ(seed.calls, 1);
 
-  const size_t bytesBeforeReload = Storage.data("image_gray_v4.pxc").readBytes;
-  render(renderer, "image_gray_v4.pxc", width, height);
+  const size_t bytesBeforeReload = Storage.data(grayCachePath("image", GRAY_PXC_REVISION, "")).readBytes;
+  render(renderer, grayCachePath("image", GRAY_PXC_REVISION, ""), width, height);
   EXPECT_NE(renderer.bw, stalePixels);
-  EXPECT_EQ(Storage.data("image_gray_v4.pxc").readBytes - bytesBeforeReload,
+  EXPECT_EQ(Storage.data(grayCachePath("image", GRAY_PXC_REVISION, "")).readBytes - bytesBeforeReload,
             4u + static_cast<size_t>((width + 3) / 4) * height);
 }
 
@@ -227,7 +227,7 @@ TEST_F(RetainedPxcCacheTest, MonochromePreflightNeverSeedsGrayOptimizerPixels) {
   image.prepareCache(false);
   EXPECT_EQ(seed.calls, 0);
   EXPECT_TRUE(image.needsDecode(false));
-  EXPECT_FALSE(Storage.exists("image_mono_v1.pxc"));
+  EXPECT_FALSE(Storage.exists(monoCachePath("image", MONO_PXC_REVISION).c_str()));
   image.prepareCache(true);
   EXPECT_EQ(seed.calls, 1);
   EXPECT_FALSE(image.needsDecode(true));
@@ -346,6 +346,7 @@ struct ConfigDecoder : ImageToFramebufferDecoder {
     ++calls;
     levels = config.panelLevels;
     cachePath = config.cachePath;
+    Storage.put(cachePath, cache(20, 20));  // a finished decode leaves its cache
     return true;
   }
   bool getDimensions(const std::string&, ImageDimensions&) const override { return false; }
@@ -363,19 +364,27 @@ TEST_F(RetainedPxcCacheTest, BookImagesDitherToThePanelsMeasuredLevels) {
 
   setPanelGrayLevels(a4);
   Storage.put("panel_gray_v4.pxc", cache(20, 20));  // written by beta.2 (IMG-C)
+  const std::string previous = grayCachePath("panel", GRAY_PXC_REVISION - 1, "_lv0057a8ff");
+  const std::string otherReader = grayCachePath("panel", GRAY_PXC_REVISION, "");
+  Storage.put(previous, cache(20, 20));
+  Storage.put(otherReader, cache(20, 20));  // even levels, another reader on the card
   ImageBlock gray("panel.jpg", "chapter/panel.jpg", 20, 20);
   gray.render(renderer, 0, 0, true);
-  EXPECT_FALSE(Storage.exists("panel_gray_v4.pxc"));  // superseded copy removed
+  EXPECT_FALSE(Storage.exists("panel_gray_v4.pxc"));  // superseded copies removed
+  EXPECT_FALSE(Storage.exists(previous.c_str()));
+  EXPECT_TRUE(Storage.exists(otherReader.c_str()));
   ASSERT_EQ(decoder.calls, 1);
   ASSERT_NE(decoder.levels, nullptr);
   EXPECT_EQ((*decoder.levels)[1], 87);
   EXPECT_EQ((*decoder.levels)[2], 168);
-  EXPECT_EQ(decoder.cachePath, "panel_gray_v4_lv0057a8ff.pxc");
+  EXPECT_EQ(decoder.cachePath, grayCachePath("panel", GRAY_PXC_REVISION, "_lv0057a8ff"));
 
   ImageBlock mono("mono.jpg", "chapter/mono.jpg", 20, 20);
+  Storage.put(monoCachePath("mono", MONO_PXC_REVISION - 1), cache(20, 20));
   mono.render(renderer, 0, 0, true, false);  // black and white: endpoints only
+  EXPECT_FALSE(Storage.exists(monoCachePath("mono", MONO_PXC_REVISION - 1).c_str()));
   EXPECT_EQ(decoder.levels, nullptr);
-  EXPECT_EQ(decoder.cachePath, "mono_mono_v1.pxc");
+  EXPECT_EQ(decoder.cachePath, monoCachePath("mono", MONO_PXC_REVISION));
 
   setPanelGrayLevels(even);  // evenly spaced (simulator, other panels): unchanged
   ImageBlock plain("plain.jpg", "chapter/plain.jpg", 20, 20);
@@ -383,6 +392,6 @@ TEST_F(RetainedPxcCacheTest, BookImagesDitherToThePanelsMeasuredLevels) {
   plain.render(renderer, 0, 0, true);
   EXPECT_TRUE(Storage.exists("other_gray_v4.pxc"));
   EXPECT_EQ(decoder.levels, nullptr);
-  EXPECT_EQ(decoder.cachePath, "plain_gray_v4.pxc");
+  EXPECT_EQ(decoder.cachePath, grayCachePath("plain", GRAY_PXC_REVISION, ""));
   testDecoder = nullptr;
 }

@@ -4,7 +4,7 @@
 #include <new>
 #include <vector>
 
-#include "lib/Epub/Epub/converters/PngToneMapperPolicy.h"
+#include "lib/Epub/Epub/converters/ImageToneMapping.h"
 #include "lib/GfxRenderer/BitmapHelpers.h"
 
 namespace {
@@ -25,12 +25,14 @@ void* operator new[](std::size_t size, const std::nothrow_t&) noexcept {
 }
 
 TEST(PngToneMapper, AdmissionPreservesHeadroomAndLargestBlock) {
-  using PngToneMapperPolicy::admits;
+  using ImageToneMapping::admits;
   const uint32_t total = 2 * 800 + 17 * 400 + 16;
   EXPECT_TRUE(admits(800, 600, 400, 300, total + 16384 + 512, 4 * 402 + 512));
   EXPECT_FALSE(admits(800, 600, 400, 300, total + 16384 + 511, 100000));
   EXPECT_FALSE(admits(800, 600, 400, 300, 100000, 4 * 402 + 511));
-  EXPECT_FALSE(admits(800, 600, 800, 600, 100000, 100000));
+  // Same size: no averaging, but error diffusion still replaces ordered dithering.
+  EXPECT_TRUE(admits(800, 600, 800, 600, 100000, 100000));
+  EXPECT_FALSE(admits(800, 600, 801, 600, 100000, 100000));
   EXPECT_FALSE(admits(800, 600, 900, 300, 100000, 100000));
   EXPECT_FALSE(admits(800, 600, 400, 0, 100000, 100000));
   EXPECT_FALSE(admits(2048, 3072, 1, 1, 100000, 100000));
@@ -87,15 +89,15 @@ TEST(PngToneMapper, NonIntegerBinsAndLastRowAreFullyAveraged) {
 }
 
 TEST(PngToneMapper, AlphaIsCompositedBeforeAveragingAndPlanesPreserveLevels) {
-  EXPECT_EQ(PngToneMapperPolicy::blendWhite(0, 0), 255);
-  EXPECT_EQ(PngToneMapperPolicy::blendWhite(0, 255), 0);
-  EXPECT_EQ(PngToneMapperPolicy::blendWhite(0, 170), 85);
+  EXPECT_EQ(ImageToneMapping::blendWhite(0, 0), 255);
+  EXPECT_EQ(ImageToneMapping::blendWhite(0, 255), 0);
+  EXPECT_EQ(ImageToneMapping::blendWhite(0, 170), 85);
   freeink::ImageToneMapper mapper;
   Output output;
   output.levels.reserve(4);
   ASSERT_TRUE(mapper.begin(8, 2, 4, 1, 4, Output::sink, &output));
   uint8_t row[8];
-  for (int x = 0; x < 8; ++x) row[x] = PngToneMapperPolicy::blendWhite(0, 255 - (x / 2) * 85);
+  for (int x = 0; x < 8; ++x) row[x] = ImageToneMapping::blendWhite(0, 255 - (x / 2) * 85);
   mapper.addSourceRow(row);
   mapper.addSourceRow(row);
   mapper.finish();
@@ -120,8 +122,23 @@ TEST(PngToneMapper, ReplayCannotChangeQuantizersWhenHeapAdmissionChanges) {
   for (bool dithering : {false, true})
     for (bool bw : {false, true})
       for (bool caching : {false, true})
-        EXPECT_EQ(PngToneMapperPolicy::mayMap(dithering, bw, caching), dithering && bw && caching);
+        EXPECT_EQ(ImageToneMapping::mayMap(dithering, bw, caching), dithering && bw && caching);
   // A standalone viewer has no PXC; neither its BW base nor either selector
   // can opt into optional mapping, regardless of subsequent allocation state.
-  for (bool bw : {false, true}) EXPECT_FALSE(PngToneMapperPolicy::mayMap(true, bw, false));
+  for (bool bw : {false, true}) EXPECT_FALSE(ImageToneMapping::mayMap(true, bw, false));
+}
+
+TEST(PngToneMapper, BookImagesQuantiseToThePanelLevelsWithPaperSnap) {
+  const uint8_t a4[4] = {0, 87, 168, 255};
+  const auto gray = ImageToneMapping::options(false, &a4);
+  EXPECT_EQ(gray.levels, a4);
+  EXPECT_EQ(gray.diffusion, freeink::ImageToneMapper::Diffusion::SierraLite);
+  EXPECT_TRUE(gray.serpentine);
+  EXPECT_EQ(gray.errorShare, 256);
+  EXPECT_EQ(gray.paperSnap, PAPER_SNAP);
+  EXPECT_EQ(ImageToneMapping::levelCount(false), 4);
+  // Even levels when the panel reports none; black and white pages use two.
+  EXPECT_EQ(ImageToneMapping::options(false, nullptr).levels, nullptr);
+  EXPECT_EQ(ImageToneMapping::options(true, &a4).levels, nullptr);
+  EXPECT_EQ(ImageToneMapping::levelCount(true), 2);
 }

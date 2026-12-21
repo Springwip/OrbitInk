@@ -12,6 +12,7 @@
 
 #include <cstdio>
 #include <cstdlib>
+#include <cstring>
 #include <filesystem>
 
 #include "CrossPointSettings.h"
@@ -176,12 +177,16 @@ struct UpstreamFeatureSmokeTest {
           for (int shift = 0; shift < 8; shift += 2) white += ((byte >> shift) & 3) == 3;
         return white;
       };
+      // beta.6 images: PNG goes through the tone mapper (error diffusion to the
+      // same levels), which keeps the 215 average with either set of levels:
+      // 54 % white on the panel's, 53 % on even ones (170 and 255).
       for (const char* image : {"/light.gif", "/light.png", "/light.jpg"}) {
+        const bool mapped = strcmp(image, "/light.png") == 0;
         const int panel = whiteCells(image, "/n12-panel.pxc", &a4);
         const int even = whiteCells(image, "/n12-even.pxc", nullptr);
         LOG_INF("PORTTEST", "%s: %d white of 256 on panel levels, %d with the even quantizer", image, panel, even);
         require(panel >= 128 && panel <= 160, "in-book image not dithered to the panel's gray levels");
-        require(even >= 176, "even quantizer reference changed");
+        require(mapped ? even >= 120 && even <= 150 : even >= 176, "even quantizer reference changed");
       }
       Storage.remove("/n12-panel.pxc");
       Storage.remove("/n12-even.pxc");

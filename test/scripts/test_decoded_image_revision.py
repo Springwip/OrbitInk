@@ -34,7 +34,14 @@ parts += [function("lib/Epub/Epub.cpp", signature) for signature in (
     "std::string Epub::getThumbBmpPath(int width, int height) const",
     "std::string Epub::getAdaptiveThumbBmpPath(",
 )]
-parts += [function("lib/Epub/Epub/blocks/ImageBlock.cpp", "std::string getCachePath(")]
+IMAGE_BLOCK_SOURCE = (ROOT / "lib/Epub/Epub/blocks/ImageBlock.cpp").read_text()
+parts += [line for line in IMAGE_BLOCK_SOURCE.splitlines() if line.startswith("constexpr int ") and "_PXC_REVISION =" in line]
+parts += [function("lib/Epub/Epub/blocks/ImageBlock.cpp", signature) for signature in (
+    "std::string cacheStem(",
+    "std::string grayCachePath(",
+    "std::string monoCachePath(",
+    "std::string getCachePath(",
+)]
 parts += [function("src/RecentBooksStore.cpp", "void refreshEpubCoverPath(")]
 parts += [function("src/components/UITheme.cpp", "std::string UITheme::getCoverThumbPath(const std::string& coverBmpPath, int width")]
 

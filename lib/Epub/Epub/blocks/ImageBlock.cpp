@@ -46,20 +46,58 @@ const uint8_t (*panelDitherLevels())[4] {
   return panelGrayLevelsTag(ImageToneProfile::Even)[0] != '\0' ? &g_panelTonePalette.levels : nullptr;
 }
 
-std::string untaggedGrayCachePath(const std::string& imagePath) {
+// PXC revisions: a new one whenever the pixels made for the same image change, so
+// an older cache is decoded again rather than replayed. Gray 4 = panel levels
+// (beta.3); gray 5 / mono 2 = PNG through the panel-level tone mapper (beta.6).
+// Gray 4 was the first one to carry the "_lv" levels tag.
+constexpr int GRAY_PXC_REVISION = 5;
+constexpr int MONO_PXC_REVISION = 2;
+constexpr int FIRST_SUPERSEDED_GRAY_REVISION = 4;
+constexpr int FIRST_SUPERSEDED_MONO_REVISION = 1;
+
+std::string cacheStem(const std::string& imagePath) {
   const size_t dotPos = imagePath.rfind('.');
-  return (dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath) + "_gray_v4.pxc";
+  return dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath;
+}
+
+std::string grayCachePath(const std::string& stem, const int revision, const char* levelsTag) {
+  return stem + "_gray_v" + std::to_string(revision) + levelsTag + ".pxc";
+}
+
+std::string monoCachePath(const std::string& stem, const int revision) {
+  return stem + "_mono_v" + std::to_string(revision) + ".pxc";
 }
 
 std::string getCachePath(const std::string& imagePath, const bool grayscale) {
-  // Never resize or reinterpret already-quantized pixels. Gray revision 4
-  // invalidates old resized optimizer pixels; mono stores only 0/3 endpoints.
-  // Pixels dithered to the panel's measured levels carry them in the name
-  // ("_lv" tag), so a cache made for other levels is never replayed.
-  const size_t dotPos = imagePath.rfind('.');
-  std::string path = dotPos != std::string::npos ? imagePath.substr(0, dotPos) : imagePath;
-  if (!grayscale) return path + "_mono_v1.pxc";
-  return path + "_gray_v4" + panelGrayLevelsTag(ImageToneProfile::Even) + ".pxc";
+  // Never resize or reinterpret already-quantized pixels. Mono stores only 0/3
+  // endpoints. Pixels dithered to the panel's measured levels carry them in the
+  // name ("_lv" tag), so a cache made for other levels is never replayed: two
+  // readers sharing a card keep their own files.
+  const std::string stem = cacheStem(imagePath);
+  if (!grayscale) return monoCachePath(stem, MONO_PXC_REVISION);
+  return grayCachePath(stem, GRAY_PXC_REVISION, panelGrayLevelsTag(ImageToneProfile::Even));
+}
+
+// Once the current cache of an image is written, its older revisions would only
+// take card space: remove them, for this panel's levels and, on a panel with
+// measured levels, the untagged even-level files (replaced since beta.3). The
+// current revision made for other levels (another reader sharing the card)
+// stays.
+void removeSupersededCaches(const std::string& imagePath, const bool grayscale) {
+  const std::string stem = cacheStem(imagePath);
+  const auto drop = [](const std::string& path) {
+    if (Storage.exists(path.c_str())) Storage.remove(path.c_str());
+  };
+  if (!grayscale) {
+    for (int revision = FIRST_SUPERSEDED_MONO_REVISION; revision < MONO_PXC_REVISION; ++revision)
+      drop(monoCachePath(stem, revision));
+    return;
+  }
+  const char* tag = panelGrayLevelsTag(ImageToneProfile::Even);
+  for (int revision = FIRST_SUPERSEDED_GRAY_REVISION; revision < GRAY_PXC_REVISION; ++revision) {
+    drop(grayCachePath(stem, revision, tag));
+    if (tag[0] != '\0') drop(grayCachePath(stem, revision, ""));
+  }
 }
 
 // Half-open image-local bounds shared by retained and streamed PXC rendering.
@@ -626,11 +664,9 @@ bool ImageBlock::render(GfxRenderer& renderer, const int x, const int y, const b
     return true;
   }
 
-  // The panel-level cache now stands for this image: the even-level one an
-  // earlier release wrote beside it would only take card space (IMG-C).
-  if (grayscale && !config.cachePath.empty() && panelDitherLevels() != nullptr) {
-    const std::string superseded = untaggedGrayCachePath(imagePath);
-    if (Storage.exists(superseded.c_str())) Storage.remove(superseded.c_str());
+  // The cache just written now stands for this image (IMG-C).
+  if (!config.cachePath.empty() && Storage.exists(config.cachePath.c_str())) {
+    removeSupersededCaches(imagePath, grayscale);
   }
 
   renderer.preserveImagePolarity(x, y, width, height);
