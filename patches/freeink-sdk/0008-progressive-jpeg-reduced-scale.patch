@@ -1,0 +1,500 @@
+OrbitInk 2.1.0-beta.6 (image quality, step 1): progressive JPEGs decoded at the scale the
+target needs instead of always 1/8.
+
+JPEGDEC decodes a progressive JPEG from its DC coefficients only, so a book image or a cover
+always came from a 1/8 image, then was enlarged: a 668x1000 title page drawn 480 pixels wide
+was an 84x125 picture stretched almost six times (blurred text). ProgressiveJpeg (pinned SDK,
+unused until now) decodes the full image but stores every luma coefficient (128 B per 8x8
+block, about 2 B per pixel). begin() now takes a scale of 1, 2, 4 or 8: the store keeps only
+the N x N lowest frequencies of each block (N = 8 / scale) plus a 64-bit mask of the zigzag
+positions already nonzero, which is all the refinement scans need for the dropped ones (40,
+16 or 10 B per block). Rows come out of an N-point inverse DCT whose basis is the box average
+of the 8-point one (factor sin(g u pi/16) / (g sin(u pi/16)), g = 8 / N), so a reduced row is
+the area average of the full decode, not a point sample. probe() reads the frame header only
+(size and sampling, no allocation) so a caller can pick the scale under its memory budget;
+outWidth()/outHeight() give the emitted size.
+
+The eight Huffman tables (about 3.7 KB) moved from parse()'s stack to the heap: decodes run
+on render tasks.
+
+Tested by test/host/run.py (generated progressive files, restart intervals, odd sizes,
+truncation; full scale against djpeg's luma, reduced scales against the box average of
+djpeg's full decode) and, in OrbitInk, by test/progressive_jpeg (committed fixtures).
+
+diff --git a/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h b/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
+index bcaf476e..2ed25676 100644
+--- a/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
++++ b/libs/assets/ProgressiveJpeg/include/ProgressiveJpeg.h
+@@ -8,6 +8,12 @@
+ // ESP32 the store is allocated from PSRAM only, so boards without PSRAM get
+ // OutOfMemory from begin() and can fall back to a smaller decode. Chroma is
+ // parsed to keep the bitstream in sync but not stored: output is luma only.
++//
++// A reduced scale (1/2, 1/4 or 1/8) keeps only the N x N lowest frequencies of
++// each block (N = 8 / scale) plus a 64-bit "already nonzero" mask, which is all
++// the refinement scans need for the dropped ones, and emits each block with an
++// N-point inverse DCT. The store then takes 40, 16 or 10 bytes per block
++// instead of 128, and the rows are the image at that scale (rounded up).
+ 
+ #include <stddef.h>
+ #include <stdint.h>
+@@ -29,12 +35,20 @@ class ProgressiveJpeg {
+   ProgressiveJpeg& operator=(const ProgressiveJpeg&) = delete;
+ 
+   // Reads the stream up to its frame header and allocates the coefficient
+-  // store. Unsupported for anything but a progressive Huffman JPEG.
+-  Status begin(ReadFn read, void* ctx);
++  // store. Unsupported for anything but a progressive Huffman JPEG, or for a
++  // scale other than 1, 2, 4 or 8.
++  Status begin(ReadFn read, void* ctx, uint8_t scaleDenom = 1);
++  // Source size (from the frame header).
+   uint16_t width() const { return _width; }
+   uint16_t height() const { return _height; }
++  // Size of the emitted rows: the source divided by the scale, rounded up.
++  uint16_t outWidth() const { return scaled(_width, _keep); }
++  uint16_t outHeight() const { return scaled(_height, _keep); }
+   // Bytes begin() needs for the coefficient store of a w x h image.
+-  static size_t storeBytes(uint16_t w, uint16_t h, uint8_t hmax = 2, uint8_t vmax = 2);
++  static size_t storeBytes(uint16_t w, uint16_t h, uint8_t hmax = 2, uint8_t vmax = 2, uint8_t scaleDenom = 1);
++  // Reads only the frame header: source size and sampling of a progressive
++  // JPEG, without allocating. Unsupported for any other JPEG.
++  static Status probe(ReadFn read, void* ctx, uint16_t* w, uint16_t* h, uint8_t* hmax, uint8_t* vmax);
+ 
+   // Decodes the whole stream from its first byte (rewind the source after
+   // begin()), then emits rows 0..height-1 in order.
+@@ -50,12 +64,20 @@ class ProgressiveJpeg {
+             uint16_t mcusX, uint16_t mcusY);
+   Status emit(RowFn rowFn, void* user);
+   void release();
++  static uint16_t scaled(uint16_t v, uint8_t keep) { return static_cast<uint16_t>((v * keep + 7) / 8); }
++  size_t blockCount() const { return static_cast<size_t>(_blocksW) * _blocksH; }
+ 
+   uint16_t _width = 0;
+   uint16_t _height = 0;
+   uint16_t _blocksW = 0;  // luma blocks per row in the store (MCU-padded)
+   uint16_t _blocksH = 0;
+-  int16_t* _coef = nullptr;
++  int16_t* _coef = nullptr;     // _keep * _keep coefficients per block
++  uint64_t* _nonzero = nullptr;  // reduced scales: zigzag positions ever nonzero
++  uint8_t _keep = 8;             // frequencies kept per axis: 8 / scale
++  int8_t _keptAt[64] = {};       // zigzag position -> index in the block's store, -1 if dropped
++  uint8_t _zigzagOf[64] = {};     // store index -> zigzag position (quantizer lookup)
++  bool _probeOnly = false;        // probe(): parse the frame header, allocate nothing
++  uint8_t _probeHmax = 1, _probeVmax = 1;
+   uint16_t _qt[4][64] = {};  // quantizers in zigzag order
+   uint8_t _lumaTq = 0;
+ };
+diff --git a/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp b/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
+index 60d31544..3d23ddef 100644
+--- a/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
++++ b/libs/assets/ProgressiveJpeg/src/ProgressiveJpeg.cpp
+@@ -4,6 +4,8 @@
+ #include <stdlib.h>
+ #include <string.h>
+ 
++#include <new>
++
+ #if __has_include(<esp_heap_caps.h>)
+ #include <esp_heap_caps.h>
+ #define FREEINK_PJ_HEAP_CAPS 1
+@@ -69,6 +71,50 @@ void idctBlock(const int16_t* coef, const uint16_t* qt, uint8_t* out, uint32_t s
+     }
+ }
+ 
++// Reduced inverse DCT: the keep x keep lowest frequencies give the mean of
++// each (8 / keep)-pixel square of the block. A cosine of frequency u averaged
++// over g = 8 / keep pixels is its value at the square's centre times
++// sin(g*u*pi/16) / (g*sin(u*pi/16)), so the table folds that factor into the
++// basis: the kept frequencies come out exactly box-averaged, and only the
++// dropped ones (which the store no longer has) are missing. keep < 8.
++const float* reducedTable(uint8_t keep) {
++  static float tables[3][16];  // keep 1, 2, 4: t[x * keep + u]
++  static bool ready[3] = {false, false, false};
++  const int slot = keep == 1 ? 0 : keep == 2 ? 1 : 2;
++  float* t = tables[slot];
++  if (!ready[slot]) {
++    const double pi = 3.14159265358979323846;
++    const int g = 8 / keep;
++    for (int x = 0; x < keep; ++x)
++      for (int u = 0; u < keep; ++u) {
++        const double box = u == 0 ? 1.0 : sin(g * u * pi / 16) / (g * sin(u * pi / 16));
++        t[x * keep + u] = static_cast<float>((u == 0 ? 0.5 / sqrt(2.0) : 0.5) * box * cos((2 * x + 1) * u * pi / (2 * keep)));
++      }
++    ready[slot] = true;
++  }
++  return t;
++}
++
++void idctReduced(const int16_t* coef, const uint8_t* zigzagOf, const uint16_t* qt, uint8_t keep, uint8_t* out,
++                 uint32_t stride) {
++  const float* t = reducedTable(keep);
++  float f[16], tmp[16];
++  const int n = keep * keep;
++  for (int i = 0; i < n; ++i) f[i] = static_cast<float>(coef[i]) * qt[zigzagOf[i]];
++  for (int v = 0; v < keep; ++v)
++    for (int x = 0; x < keep; ++x) {
++      float s = 0;
++      for (int u = 0; u < keep; ++u) s += f[v * keep + u] * t[x * keep + u];
++      tmp[v * keep + x] = s;
++    }
++  for (int y = 0; y < keep; ++y)
++    for (int x = 0; x < keep; ++x) {
++      float s = 128.5f;
++      for (int v = 0; v < keep; ++v) s += tmp[v * keep + x] * t[y * keep + v];
++      out[y * stride + x] = s <= 0 ? 0 : s >= 255 ? 255 : static_cast<uint8_t>(s);
++    }
++}
++
+ }  // namespace
+ 
+ struct ProgressiveJpeg::Huff {
+@@ -238,27 +284,70 @@ struct ProgressiveJpeg::Reader {
+ ProgressiveJpeg::~ProgressiveJpeg() { release(); }
+ 
+ void ProgressiveJpeg::release() {
+-  if (_coef) freeStore(_coef);
++  // One allocation: the nonzero masks (8-byte aligned) first when there are any.
++  if (_nonzero) {
++    freeStore(_nonzero);
++  } else if (_coef) {
++    freeStore(_coef);
++  }
+   _coef = nullptr;
++  _nonzero = nullptr;
++}
++
++namespace {
++bool keepFor(uint8_t scaleDenom, uint8_t* keep) {
++  switch (scaleDenom) {
++    case 1: *keep = 8; return true;
++    case 2: *keep = 4; return true;
++    case 4: *keep = 2; return true;
++    case 8: *keep = 1; return true;
++    default: return false;
++  }
+ }
+ 
+-size_t ProgressiveJpeg::storeBytes(uint16_t w, uint16_t h, uint8_t hmax, uint8_t vmax) {
++uint64_t bytesPerBlock(uint8_t keep) { return keep * keep * sizeof(int16_t) + (keep < 8 ? sizeof(uint64_t) : 0); }
++}  // namespace
++
++size_t ProgressiveJpeg::storeBytes(uint16_t w, uint16_t h, uint8_t hmax, uint8_t vmax, uint8_t scaleDenom) {
++  uint8_t keep = 8;
++  if (!keepFor(scaleDenom, &keep) || hmax < 1 || vmax < 1) return 0;
+   const uint64_t bw = (static_cast<uint64_t>(w) + 8 * hmax - 1) / (8 * hmax) * hmax;
+   const uint64_t bh = (static_cast<uint64_t>(h) + 8 * vmax - 1) / (8 * vmax) * vmax;
+-  const uint64_t bytes = bw * bh * 64 * sizeof(int16_t);
++  const uint64_t bytes = bw * bh * bytesPerBlock(keep);
+   return bytes > kMaxStoreBytes ? 0 : static_cast<size_t>(bytes);
+ }
+ 
+-ProgressiveJpeg::Status ProgressiveJpeg::begin(ReadFn read, void* ctx) {
++ProgressiveJpeg::Status ProgressiveJpeg::begin(ReadFn read, void* ctx, uint8_t scaleDenom) {
+   release();
+   _width = _height = 0;
++  if (!keepFor(scaleDenom, &_keep)) return Status::Unsupported;
++  for (int k = 0; k < 64; ++k) {
++    const uint8_t u = kNatural[k] % 8, v = kNatural[k] / 8;
++    _keptAt[k] = (u < _keep && v < _keep) ? static_cast<int8_t>(v * _keep + u) : -1;
++    if (_keptAt[k] >= 0) _zigzagOf[_keptAt[k]] = static_cast<uint8_t>(k);
++  }
+   Reader r(read, ctx);
+   return parse(r, true);
+ }
+ 
++ProgressiveJpeg::Status ProgressiveJpeg::probe(ReadFn read, void* ctx, uint16_t* w, uint16_t* h, uint8_t* hmax,
++                                               uint8_t* vmax) {
++  ProgressiveJpeg pj;
++  pj._probeOnly = true;
++  Reader r(read, ctx);
++  const Status status = pj.parse(r, true);
++  if (status != Status::Ok) return status;
++  if (w) *w = pj._width;
++  if (h) *h = pj._height;
++  if (hmax) *hmax = pj._probeHmax;
++  if (vmax) *vmax = pj._probeVmax;
++  return Status::Ok;
++}
++
+ ProgressiveJpeg::Status ProgressiveJpeg::decode(ReadFn read, void* ctx, RowFn rowFn, void* user) {
+   if (!_coef) return Status::Unsupported;
+-  memset(_coef, 0, static_cast<size_t>(_blocksW) * _blocksH * 64 * sizeof(int16_t));
++  memset(_coef, 0, blockCount() * _keep * _keep * sizeof(int16_t));
++  if (_nonzero) memset(_nonzero, 0, blockCount() * sizeof(uint64_t));
+   Reader r(read, ctx);
+   const Status status = parse(r, false);
+   return status == Status::Ok ? emit(rowFn, user) : status;
+@@ -268,7 +357,15 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
+   uint8_t soi[2];
+   if (!r.bytes(soi, 2) || soi[0] != 0xFF || soi[1] != 0xD8) return r.ioError ? Status::IoError : Status::ParseError;
+ 
+-  Huff dc[4], ac[4];
++  // The eight Huffman tables (about 3.7 KB) live on the heap: decodes run on
++  // render tasks whose stacks are sized for drawing, not for parsing.
++  struct Tables {
++    Huff* t = new (std::nothrow) Huff[8];
++    ~Tables() { delete[] t; }
++  } tables;
++  if (!tables.t) return Status::OutOfMemory;
++  Huff* const dc = tables.t;
++  Huff* const ac = tables.t + 4;
+   Comp comps[4];
+   uint8_t ncomp = 0, hmax = 1, vmax = 1;
+   uint16_t mcusX = 0, mcusY = 0, restartInterval = 0;
+@@ -351,14 +448,28 @@ ProgressiveJpeg::Status ProgressiveJpeg::parse(Reader& r, bool headerOnly) {
+       mcusX = static_cast<uint16_t>((w + 8 * hmax - 1) / (8 * hmax));
+       mcusY = static_cast<uint16_t>((h + 8 * vmax - 1) / (8 * vmax));
+       if (headerOnly) {
+-        const size_t bytes = storeBytes(w, h, hmax, vmax);
++        if (_probeOnly) {
++          _width = w;
++          _height = h;
++          _probeHmax = hmax;
++          _probeVmax = vmax;
++          return Status::Ok;
++        }
++        const uint8_t denom = static_cast<uint8_t>(8 / _keep);
++        const size_t bytes = storeBytes(w, h, hmax, vmax, denom);
+         if (!bytes) return Status::OutOfMemory;
+-        _coef = static_cast<int16_t*>(allocStore(bytes));
+-        if (!_coef) return Status::OutOfMemory;
+-        _width = w;
+-        _height = h;
++        void* store = allocStore(bytes);
++        if (!store) return Status::OutOfMemory;
+         _blocksW = static_cast<uint16_t>(mcusX * hmax);
+         _blocksH = static_cast<uint16_t>(mcusY * vmax);
++        if (_keep < 8) {
++          _nonzero = static_cast<uint64_t*>(store);
++          _coef = reinterpret_cast<int16_t*>(_nonzero + blockCount());
++        } else {
++          _coef = static_cast<int16_t*>(store);
++        }
++        _width = w;
++        _height = h;
+         return Status::Ok;
+       }
+       if (w != _width || h != _height || mcusX * hmax != _blocksW || mcusY * vmax != _blocksH)
+@@ -430,10 +541,40 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
+             int16_t scratch[64];
+             scratch[0] = 0;
+             int16_t* blk = scratch;
++            // Reduced scale, luma AC scan: the band is expanded into scratch
++            // (kept values, 1 for a dropped coefficient already nonzero) and
++            // folded back when this block is done, whatever way it ends.
++            struct Fold {
++              const ProgressiveJpeg* pj = nullptr;
++              int16_t* stored = nullptr;
++              uint64_t* mask = nullptr;
++              const int16_t* band = nullptr;
++              uint8_t ss = 0, se = 0;
++              ~Fold() {
++                if (!stored) return;
++                for (int k = ss; k <= se; ++k) {
++                  if (band[k]) *mask |= 1ull << k;
++                  if (pj->_keptAt[k] >= 0) stored[pj->_keptAt[k]] = band[k];
++                }
++              }
++            } fold;
+             if (idx[i] == 0) {
+               const uint32_t col = interleaved ? ux * c.h + bx : ux;
+               const uint32_t row = interleaved ? uy * c.v + by : uy;
+-              blk = _coef + (static_cast<size_t>(row) * _blocksW + col) * 64;
++              const size_t block = static_cast<size_t>(row) * _blocksW + col;
++              blk = _coef + block * _keep * _keep;  // DC is store index 0 at every scale
++              if (_keep < 8 && lumaAc) {
++                uint64_t* mask = _nonzero + block;
++                for (int k = ss; k <= se; ++k)
++                  scratch[k] = _keptAt[k] >= 0 ? blk[_keptAt[k]] : static_cast<int16_t>((*mask >> k) & 1u);
++                fold.pj = this;
++                fold.stored = blk;
++                fold.mask = mask;
++                fold.band = scratch;
++                fold.ss = ss;
++                fold.se = se;
++                blk = scratch;
++              }
+             }
+             if (!lumaAc) {
+               if (ah == 0) {
+@@ -519,16 +660,24 @@ void ProgressiveJpeg::scan(Reader& r, const Comp* comps, uint8_t ns, const uint8
+ }
+ 
+ ProgressiveJpeg::Status ProgressiveJpeg::emit(RowFn rowFn, void* user) {
+-  const uint32_t stride = static_cast<uint32_t>(_blocksW) * 8;
+-  uint8_t* strip = static_cast<uint8_t*>(malloc(stride * 8));
++  const uint32_t n = _keep;
++  const uint32_t stride = static_cast<uint32_t>(_blocksW) * n;
++  const uint32_t outW = outWidth(), outH = outHeight();
++  uint8_t* strip = static_cast<uint8_t*>(malloc(stride * n));
+   if (!strip) return Status::OutOfMemory;
+   Status status = Status::Ok;
+   const uint16_t* qt = _qt[_lumaTq];
+-  for (uint32_t by = 0; by * 8 < _height && status == Status::Ok; ++by) {
+-    for (uint32_t bx = 0; bx < _blocksW; ++bx)
+-      idctBlock(_coef + (static_cast<size_t>(by) * _blocksW + bx) * 64, qt, strip + bx * 8, stride);
+-    for (uint32_t y = 0; y < 8 && by * 8 + y < _height; ++y) {
+-      if (!rowFn(user, static_cast<uint16_t>(by * 8 + y), strip + y * stride, _width)) {
++  for (uint32_t by = 0; by * n < outH && status == Status::Ok; ++by) {
++    for (uint32_t bx = 0; bx < _blocksW; ++bx) {
++      const int16_t* coef = _coef + (static_cast<size_t>(by) * _blocksW + bx) * n * n;
++      if (n == 8) {
++        idctBlock(coef, qt, strip + bx * 8, stride);
++      } else {
++        idctReduced(coef, _zigzagOf, qt, static_cast<uint8_t>(n), strip + bx * n, stride);
++      }
++    }
++    for (uint32_t y = 0; y < n && by * n + y < outH; ++y) {
++      if (!rowFn(user, static_cast<uint16_t>(by * n + y), strip + y * stride, static_cast<uint16_t>(outW))) {
+         status = Status::Stopped;
+         break;
+       }
+diff --git a/libs/assets/ProgressiveJpeg/test/host/pjdecode.cpp b/libs/assets/ProgressiveJpeg/test/host/pjdecode.cpp
+index 5242acb8..dd9a6d6e 100644
+--- a/libs/assets/ProgressiveJpeg/test/host/pjdecode.cpp
++++ b/libs/assets/ProgressiveJpeg/test/host/pjdecode.cpp
+@@ -1,6 +1,7 @@
+-// pjdecode <in.jpg> <out.pgm>: decodes with ProgressiveJpeg and writes the luma
++// pjdecode <in.jpg> <out.pgm> [scale]: decodes (at 1/scale) with ProgressiveJpeg and writes the luma
+ // as a binary PGM. Exit 2 = begin() status, 3 = decode() status (printed).
+ #include <cstdio>
++#include <cstdlib>
+ 
+ #include "ProgressiveJpeg.h"
+ 
+@@ -17,18 +18,19 @@ static bool writeRow(void* user, uint16_t y, const uint8_t* row, uint16_t width)
+ }
+ 
+ int main(int argc, char** argv) {
+-  if (argc != 3) return 1;
++  if (argc != 3 && argc != 4) return 1;
++  const int scale = argc == 4 ? atoi(argv[3]) : 1;
+   FILE* in = fopen(argv[1], "rb");
+   if (!in) return 1;
+   ProgressiveJpeg pj;
+-  ProgressiveJpeg::Status s = pj.begin(readFile, in);
++  ProgressiveJpeg::Status s = pj.begin(readFile, in, static_cast<uint8_t>(scale));
+   if (s != ProgressiveJpeg::Status::Ok) {
+     printf("begin %d\n", static_cast<int>(s));
+     return 2;
+   }
+   rewind(in);
+   FILE* out = fopen(argv[2], "wb");
+-  fprintf(out, "P5\n%u %u\n255\n", pj.width(), pj.height());
++  fprintf(out, "P5\n%u %u\n255\n", pj.outWidth(), pj.outHeight());
+   s = pj.decode(readFile, in, writeRow, out);
+   fclose(out);
+   fclose(in);
+diff --git a/libs/assets/ProgressiveJpeg/test/host/run.py b/libs/assets/ProgressiveJpeg/test/host/run.py
+index 89c9eae4..0d0c1ea2 100644
+--- a/libs/assets/ProgressiveJpeg/test/host/run.py
++++ b/libs/assets/ProgressiveJpeg/test/host/run.py
+@@ -3,6 +3,7 @@
+ 4:2:2, 4:4:4, grayscale, restart intervals, odd sizes, truncation) and checks
+ the luma against djpeg's grayscale decode. Needs Pillow, cjpeg and djpeg.
+ Set PJ_EXTRA_JPEGS=a.jpg:b.jpg to also check real-world files."""
++import math
+ import os
+ import random
+ import subprocess
+@@ -40,15 +41,45 @@ def scene(w, h, seed):
+ def read_pgm(path):
+     with open(path, "rb") as f:
+         data = f.read()
+-    parts = data.split(maxsplit=4)
+-    assert parts[0] == b"P5", path
+-    w, h = int(parts[1]), int(parts[2])
+-    return w, h, parts[4][-w * h:]
+-
+-
+-def check(name, jpg, expect_ok=True, max_mean=1.0, max_peak=24):
++    # Header "P5 <w> <h> <max>" then one whitespace byte; pixel bytes may
++    # themselves look like whitespace, so split the header token by token.
++    fields, pos = [], 0
++    while len(fields) < 4:
++        while data[pos:pos + 1].isspace():
++            pos += 1
++        end = pos
++        while not data[end:end + 1].isspace():
++            end += 1
++        fields.append(data[pos:end])
++        pos = end
++    assert fields[0] == b"P5", path
++    w, h = int(fields[1]), int(fields[2])
++    pixels = data[pos + 1:pos + 1 + w * h]
++    assert len(pixels) == w * h, f"{path}: short PGM"
++    return w, h, pixels
++
++
++def box_average(w, h, data, s):
++    """Mean of each s x s square of the full-resolution luma (edges replicated):
++    what a reduced-scale decode should approximate."""
++    ow, oh = (w + s - 1) // s, (h + s - 1) // s
++    out = bytearray(ow * oh)
++    for oy in range(oh):
++        for ox in range(ow):
++            total = 0
++            for dy in range(s):
++                y = min(oy * s + dy, h - 1)
++                for dx in range(s):
++                    total += data[y * w + min(ox * s + dx, w - 1)]
++            out[oy * ow + ox] = (total + s * s // 2) // (s * s)
++    return ow, oh, bytes(out)
++
++
++def check(name, jpg, expect_ok=True, max_mean=1.0, max_peak=24, scale=1):
++    if scale != 1:
++        name = f"{name}-1/{scale}".replace("/", "_")
+     out = os.path.join(tmp, name + ".pgm")
+-    r = subprocess.run([tool, jpg, out], capture_output=True, text=True)
++    r = subprocess.run([tool, jpg, out, str(scale)], capture_output=True, text=True)
+     if not expect_ok:
+         assert r.returncode == 2, f"{name}: expected begin() to refuse, got {r.returncode} {r.stdout}"
+         print(f"  {name}: refused as expected ({r.stdout.strip()})")
+@@ -62,6 +93,8 @@ def check(name, jpg, expect_ok=True, max_mean=1.0, max_peak=24):
+         subprocess.check_call(["djpeg", "-grayscale", "-dct", "float", "-pnm", jpg], stdout=f)
+     w, h, got = read_pgm(out)
+     rw, rh, want = read_pgm(ref)
++    if scale != 1:
++        rw, rh, want = box_average(rw, rh, want, scale)
+     assert (w, h) == (rw, rh), f"{name}: size {w}x{h} vs {rw}x{rh}"
+     diffs = [abs(a - b) for a, b in zip(got, want)]
+     mean, peak = sum(diffs) / len(diffs), max(diffs)
+@@ -96,6 +129,27 @@ tiny = os.path.join(tmp, "tiny.jpg")
+ scene(9, 5, 2).save(tiny, "JPEG", progressive=True)
+ check("tiny-9x5", tiny)
+ 
++# Reduced scales keep only the low frequencies of each block (40, 16 or 10
++# bytes per block instead of 128) and are checked against the box average of
++# the full decode. 1/8 is exact (block means); at 1/2 and 1/4 the dropped
++# frequencies are missing, which the synthetic scene (1-pixel lines, hard
++# rectangle edges) shows most; the smooth scene stays close.
++smooth = Image.new("RGB", (333, 517))
++spx = smooth.load()
++for y in range(517):
++    for x in range(333):
++        spx[x, y] = (128 + int(100 * math.sin(x / 23.0) * math.cos(y / 31.0)), (x + y) % 256, 255 - (y * 255) // 517)
++smooth_jpg = os.path.join(tmp, "smooth.jpg")
++smooth.save(smooth_jpg, "JPEG", quality=90, progressive=True, subsampling=2)
++for scale, scene_mean, scene_peak, smooth_mean in ((2, 3.0, 90, 0.8), (4, 3.0, 90, 0.8), (8, 1.0, 2, 1.0)):
++    check("pillow-420", pil, scale=scale, max_mean=scene_mean, max_peak=scene_peak)
++    check("cjpeg-422-restart-blocks", os.path.join(tmp, "c422.jpg"), scale=scale, max_mean=scene_mean,
++          max_peak=scene_peak)
++    check("cjpeg-gray", os.path.join(tmp, "cgray.jpg"), scale=scale, max_mean=scene_mean, max_peak=scene_peak)
++    check("smooth-420", smooth_jpg, scale=scale, max_mean=smooth_mean, max_peak=24)
++    # 9x5: mostly encoder padding at these scales; checks the rounded-up size.
++    check("tiny-9x5", tiny, scale=scale, max_mean=255, max_peak=255)
++
+ base = os.path.join(tmp, "base.jpg")
+ im.save(base, "JPEG", quality=85)
+ check("baseline", base, expect_ok=False)
+@@ -111,6 +165,8 @@ assert r.returncode == 0, f"truncated: rc {r.returncode} {r.stdout}"
+ print("  truncated: decoded partial stream")
+ 
+ for i, extra in enumerate(p for p in os.environ.get("PJ_EXTRA_JPEGS", "").split(":") if p):
+-    check(f"extra-{i}-{os.path.basename(extra)}", extra)
++    for scale in (1, 2, 4, 8):
++        check(f"extra-{i}-{os.path.basename(extra)}", extra, scale=scale, max_mean=1.0 if scale == 1 else 2.0,
++              max_peak=24 if scale == 1 else 255)
+ 
+ print("ProgressiveJpeg: decodes match djpeg luma")

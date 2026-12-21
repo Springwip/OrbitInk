@@ -17,6 +17,9 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
 - both: SecureClient verifies server certificates by default, against the trust the
   application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp).
 
+- both and the simulator: progressive JPEGs decoded at the scale the target needs (0008,
+  beta.6 images). Native tests compile a patched copy instead (scripts/sdk_patched_copy.py).
+
 Each patch is applied once and skipped when it is already there. That check reverses each
 patch alone, so two patches must never change the same lines: extend the older patch
 instead of adding one over it. Patches for another

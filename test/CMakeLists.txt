@@ -39,6 +39,24 @@ target_compile_options(crosspoint_test_common INTERFACE
 enable_testing()
 include(GoogleTest)
 
+# SDK libraries the firmware builds with patches/freeink-sdk applied (scripts/apply_sdk_patches.py):
+# native tests compile a patched copy in the build folder, never the submodule as checked out.
+find_package(Python3 REQUIRED COMPONENTS Interpreter)
+set(ORBITINK_PATCHED_SDK "${CMAKE_BINARY_DIR}/patched-sdk")
+set(ORBITINK_PATCHED_SDK_LIBS libs/assets/ProgressiveJpeg)
+set(ORBITINK_PATCHED_SDK_PATCHES 0008-progressive-jpeg-reduced-scale.patch)
+execute_process(
+  COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/sdk_patched_copy.py ${ORBITINK_PATCHED_SDK}
+          --libs ${ORBITINK_PATCHED_SDK_LIBS} --patches ${ORBITINK_PATCHED_SDK_PATCHES}
+  RESULT_VARIABLE patched_sdk_result)
+if(NOT patched_sdk_result EQUAL 0)
+  message(FATAL_ERROR "Could not prepare the patched SDK copy for native tests")
+endif()
+foreach(patch ${ORBITINK_PATCHED_SDK_PATCHES})
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${REPO_ROOT}/patches/freeink-sdk/${patch})
+endforeach()
+set(SDK_PROGRESSIVE_JPEG_DIR ${ORBITINK_PATCHED_SDK}/libs/assets/ProgressiveJpeg)
+
 # lib/StoragePaths names the SD folders for firmware code compiled by every test.
 include_directories(${REPO_ROOT}/lib/StoragePaths)
 
@@ -137,6 +155,7 @@ add_subdirectory(ota_release_choice)
 add_subdirectory(metalio_hl_init)
 add_subdirectory(bookorbit_sidecar_state)
 add_subdirectory(jpeg_decoder)
+add_subdirectory(progressive_jpeg)
 add_subdirectory(pxc_v2)
 add_subdirectory(memory_policy)
 add_subdirectory(epub_grayscale)

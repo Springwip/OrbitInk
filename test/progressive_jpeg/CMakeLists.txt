@@ -1,0 +1,5 @@
+add_executable(ProgressiveJpegTest ProgressiveJpegTest.cpp ${SDK_PROGRESSIVE_JPEG_DIR}/src/ProgressiveJpeg.cpp)
+target_include_directories(ProgressiveJpegTest PRIVATE ${SDK_PROGRESSIVE_JPEG_DIR}/include)
+target_compile_definitions(ProgressiveJpegTest PRIVATE PJ_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+target_link_libraries(ProgressiveJpegTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(ProgressiveJpegTest)
