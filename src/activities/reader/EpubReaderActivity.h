@@ -451,6 +451,15 @@ class EpubReaderActivity final : public Activity {
   bool drawLoadedPage(std::unique_ptr<Page> loadedPage, int marginTop, int marginRight, int marginBottom,
                       int marginLeft);
   void recordShownPage(uint16_t viewportWidth, uint16_t viewportHeight);
+  // The first Back release read in a loop() pass. wasReleased() consumes a suppression,
+  // so every phase of the pass shares this one result.
+  struct BackReleaseLatch {
+    std::optional<bool> released;
+    bool read(MappedInputManager& input) {
+      if (!released) released = input.wasReleased(MappedInputManager::Button::Back);
+      return *released;
+    }
+  };
   // loop() phases; each returns false when loop() must stop this pass.
   bool advanceBackgroundSectionBuild();
   bool serviceQueuedFeedback();
@@ -458,6 +467,13 @@ class EpubReaderActivity final : public Activity {
   bool updateEndOfBookState();
   bool runReaderButtonShortcuts();
   void handlePageTurnInput(const ReaderUtils::TouchPageTurn& touch);
+  bool runPendingBackActions(const ReaderUtils::TouchPageTurn& touch, BackReleaseLatch& backRelease);
+  bool runEndOfBookMenu(bool endOfBookMenuOpen);
+  bool runAutomaticPageTurn(const ReaderUtils::TouchPageTurn& touch, bool confirmReleased, bool endOfBookMenuOpen,
+                            BackReleaseLatch& backRelease);
+  bool runConfirmInput(const ReaderUtils::TouchPageTurn& touch, bool confirmReleased, bool atEndOfBook,
+                       bool endOfBookMenuOpen);
+  bool runBackInput(const ReaderUtils::TouchPageTurn& touch, BackReleaseLatch& backRelease);
   void silentIndexNextChapterIfNeeded(uint16_t viewportWidth, uint16_t viewportHeight);
   void cancelSilentPrefetchForInput();
   bool restoreCurrentPageBufferAfterSilentIndex();

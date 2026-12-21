@@ -2751,6 +2751,200 @@ bool EpubReaderActivity::updateEndOfBookState() {
   return atEndOfBook;
 }
 
+// loop() phase: Back after a cancelled build, a deferred note return, Back while a build holds
+// the render lock, and the note preview header. False when one of them took the input.
+bool EpubReaderActivity::runPendingBackActions(const ReaderUtils::TouchPageTurn& touch, BackReleaseLatch& backRelease) {
+  const auto wasBackReleased = [&] { return backRelease.read(mappedInput); };
+  if (goHomeAfterBuildCancel.load(std::memory_order_relaxed) && !RenderLock::peek()) {
+    goHomeAfterBuildCancel.store(false, std::memory_order_relaxed);
+    sectionBuildCancelRequested.store(false, std::memory_order_relaxed);
+    onGoHome();
+    return false;
+  }
+
+  if (deferredFootnoteBackDepth > 0) {
+    // A new explicit long Back shortcut keeps its ordinary priority.
+    if (mappedInput.isPressed(MappedInputManager::Button::Back) &&
+        mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
+      deferredFootnoteBackDepth = 0;
+    } else {
+      if (restoreSavedPosition(deferredFootnoteBackDepth)) deferredFootnoteBackDepth = 0;
+      return false;
+    }
+  }
+
+  if (RenderLock::peek() && !touch.prev && !touch.next && wasBackReleased() &&
+      mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
+    const int depth = footnoteDepth.load(std::memory_order_relaxed);
+    if (depth > 0 && !longPressBackHandled) {
+      // The lock can be held by a redraw (e.g. after closing the drawer), not
+      // just indexing. A note return should never turn into an exit to Home.
+      deferredFootnoteBackDepth = depth;
+      automaticPageTurnActive = false;
+      return false;
+    }
+    sectionBuildCancelRequested.store(true, std::memory_order_relaxed);
+    goHomeAfterBuildCancel.store(true, std::memory_order_relaxed);
+    automaticPageTurnActive = false;
+    LOG_DBG("ERS", "Back requested while EPUB indexing is busy; cancelling build");
+    return false;
+  }
+
+  if (activeFootnotePreview && touch.tapped && !RenderLock::peek() &&
+      TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
+    restoreSavedPosition();
+    return false;
+  }
+  return true;
+}
+
+// loop() phase: the end-of-book suggestion menu owns the input while it is open.
+bool EpubReaderActivity::runEndOfBookMenu(const bool endOfBookMenuOpen) {
+  if (endOfBookMenuOpen) {
+    longPressMenuHandled = false;
+    lastPageTurnTime = millis();
+    std::string openPath;
+    switch (endOfBookOptions->handleMenuInput(mappedInput, &openPath)) {
+      case EndOfBookOptions::Action::OpenBook:
+        activityManager.goToReader(openPath);
+        return false;
+      case EndOfBookOptions::Action::GoHome:
+        onGoHome();
+        return false;
+      case EndOfBookOptions::Action::LastPage:
+        currentSpineIndex = std::max(epub->getSpineItemsCount() - 1, 0);
+        nextPageNumber = 0;
+        pendingPageJump = std::numeric_limits<uint16_t>::max();
+        requestUpdate();
+        return false;
+      case EndOfBookOptions::Action::Redraw:
+        requestUpdate();
+        return false;
+      case EndOfBookOptions::Action::None:
+        break;
+    }
+  }
+  return true;
+}
+
+// loop() phase: automatic page turning, stopped by Confirm, Back or the menu gesture.
+bool EpubReaderActivity::runAutomaticPageTurn(const ReaderUtils::TouchPageTurn& touch, const bool confirmReleased,
+                                              const bool endOfBookMenuOpen, BackReleaseLatch& backRelease) {
+  const auto wasBackReleased = [&] { return backRelease.read(mappedInput); };
+  if (automaticPageTurnActive && !endOfBookMenuOpen) {
+    if (confirmReleased || (!touch.prev && !touch.next && wasBackReleased()) || touch.menu ||
+        ReaderUtils::isTouchMenuGesture(mappedInput)) {
+      automaticPageTurnActive = false;
+      // updates chapter title space to indicate page turn disabled
+      requestUpdate();
+      return false;
+    }
+
+    if (!section) {
+      requestUpdate();
+      return false;
+    }
+
+    // Skips page turn if renderingMutex is busy
+    if (RenderLock::peek()) {
+      lastPageTurnTime = millis();
+      return false;
+    }
+
+    if ((millis() - lastPageTurnTime) >= pageTurnDuration) {
+      pageTurn(true, "auto");
+      return false;
+    }
+  }
+  return true;
+}
+
+// loop() phase: note links, long-press Confirm actions, the reader menu and touch dictionary
+// lookup. False when one of them took the input.
+bool EpubReaderActivity::runConfirmInput(const ReaderUtils::TouchPageTurn& touch, const bool confirmReleased,
+                                         const bool atEndOfBook, const bool endOfBookMenuOpen) {
+  if (!atEndOfBook && touch.tapped && handleTouchFootnoteLink(touch.x, touch.y)) {
+    return false;
+  }
+
+  // Long-press Confirm: execute the configured reader action without opening the menu.
+  // The end-of-book menu receives the same input first and keeps this shortcut inert.
+  if (!endOfBookMenuOpen && longPressMenuHandled) {
+    if (confirmReleased || !mappedInput.isPressed(MappedInputManager::Button::Confirm)) {
+      longPressMenuHandled = false;
+    }
+    return false;
+  }
+
+  if (!endOfBookMenuOpen && confirmReleased) {
+    if (SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_OFF &&
+        mappedInput.getHeldTime() >= longPressMenuMs) {
+      const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressMenuAction);
+      if (action == CrossPointSettings::LONG_MENU_LIBRARY || ReaderUtils::isNavigationLongPressAction(action))
+        mappedInput.suppressNextConfirmRelease();
+      executeReaderQuickAction(action);
+      return false;
+    }
+  }
+
+  if (!endOfBookMenuOpen && SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_OFF &&
+      mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= longPressMenuMs) {
+    longPressMenuHandled = true;
+    const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressMenuAction);
+    if (action == CrossPointSettings::LONG_MENU_LIBRARY || ReaderUtils::isNavigationLongPressAction(action))
+      mappedInput.suppressNextConfirmRelease();
+    executeReaderQuickAction(action);
+    return false;
+  }
+
+  // Enter reader menu activity.
+  if (!endOfBookMenuOpen && (confirmReleased || touch.menu || ReaderUtils::isTouchMenuGesture(mappedInput))) {
+    openReaderMenu();
+    if (touch.menu) return false;
+  }
+
+  if (!endOfBookMenuOpen && handleTouchDictionaryLookup()) {
+    return false;
+  }
+  return true;
+}
+
+// loop() phase: long-press Back actions and short Back (note return or Home).
+bool EpubReaderActivity::runBackInput(const ReaderUtils::TouchPageTurn& touch, BackReleaseLatch& backRelease) {
+  const auto wasBackReleased = [&] { return backRelease.read(mappedInput); };
+  if (longPressBackHandled) {
+    if (wasBackReleased() || !mappedInput.isPressed(MappedInputManager::Button::Back)) {
+      longPressBackHandled = false;
+    }
+    return false;
+  }
+
+  if (!longPressBackHandled && mappedInput.isPressed(MappedInputManager::Button::Back) &&
+      mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
+    longPressBackHandled = true;
+    const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressBackAction);
+    if (action == CrossPointSettings::LONG_MENU_CREATE_CLIPPING) {
+      startClipSelection(nullptr, /*ignoreInitialBackRelease=*/true);
+    } else {
+      mappedInput.suppressNextBackRelease();
+      executeReaderQuickAction(action, true, QuickLockTrigger::LongBack);
+    }
+    return false;
+  }
+
+  // Short press BACK goes directly to home (or restores position if viewing footnote)
+  if (!touch.prev && !touch.next && wasBackReleased() && mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
+    const int depth = footnoteDepth.load(std::memory_order_relaxed);
+    if (depth > 0) {
+      if (!restoreSavedPosition(depth)) deferredFootnoteBackDepth = depth;
+      return false;
+    }
+    onGoHome();
+    return false;
+  }
+  return true;
+}
+
 void EpubReaderActivity::loop() {
   if (entryStoragePending.load(std::memory_order_relaxed) && entryRenderFinished.load(std::memory_order_relaxed)) {
     // Before this loop acts on input (open a child screen, leave, restart), and
@@ -2818,11 +3012,7 @@ void EpubReaderActivity::loop() {
   // Returning from status settings suppresses its Back release. Background
   // indexing and normal navigation can both inspect it in this loop, so keep
   // the first result instead of consuming the suppression twice.
-  std::optional<bool> backRelease;
-  const auto wasBackReleased = [&] {
-    if (!backRelease) backRelease = mappedInput.wasReleased(MappedInputManager::Button::Back);
-    return *backRelease;
-  };
+  BackReleaseLatch backRelease;
   const bool userInputPending = rawReaderInput || touch.tapped || touch.prev || touch.next;
   if (userInputPending) {
     // Do not tear down the parser: suspending here would write a partial cache and
@@ -2830,44 +3020,7 @@ void EpubReaderActivity::loop() {
     backgroundBuildYieldForInput.store(true, std::memory_order_relaxed);
   }
 
-  if (goHomeAfterBuildCancel.load(std::memory_order_relaxed) && !RenderLock::peek()) {
-    goHomeAfterBuildCancel.store(false, std::memory_order_relaxed);
-    sectionBuildCancelRequested.store(false, std::memory_order_relaxed);
-    onGoHome();
-    return;
-  }
-
-  if (deferredFootnoteBackDepth > 0) {
-    // A new explicit long Back shortcut keeps its ordinary priority.
-    if (mappedInput.isPressed(MappedInputManager::Button::Back) &&
-        mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
-      deferredFootnoteBackDepth = 0;
-    } else {
-      if (restoreSavedPosition(deferredFootnoteBackDepth)) deferredFootnoteBackDepth = 0;
-      return;
-    }
-  }
-
-  if (RenderLock::peek() && !touch.prev && !touch.next && wasBackReleased() &&
-      mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
-    const int depth = footnoteDepth.load(std::memory_order_relaxed);
-    if (depth > 0 && !longPressBackHandled) {
-      // The lock can be held by a redraw (e.g. after closing the drawer), not
-      // just indexing. A note return should never turn into an exit to Home.
-      deferredFootnoteBackDepth = depth;
-      automaticPageTurnActive = false;
-      return;
-    }
-    sectionBuildCancelRequested.store(true, std::memory_order_relaxed);
-    goHomeAfterBuildCancel.store(true, std::memory_order_relaxed);
-    automaticPageTurnActive = false;
-    LOG_DBG("ERS", "Back requested while EPUB indexing is busy; cancelling build");
-    return;
-  }
-
-  if (activeFootnotePreview && touch.tapped && !RenderLock::peek() &&
-      TouchHeaderBackButton::wasTapped(mappedInput, renderer)) {
-    restoreSavedPosition();
+  if (!runPendingBackActions(touch, backRelease)) {
     return;
   }
 
@@ -2885,129 +3038,19 @@ void EpubReaderActivity::loop() {
   // turning and reader shortcuts. This keeps a hold from placing a bookmark
   // or opening dictionary selection behind the menu.
   const bool endOfBookMenuOpen = atEndOfBook && endOfBookOptions && endOfBookOptions->menuActive();
-  if (endOfBookMenuOpen) {
-    longPressMenuHandled = false;
-    lastPageTurnTime = millis();
-    std::string openPath;
-    switch (endOfBookOptions->handleMenuInput(mappedInput, &openPath)) {
-      case EndOfBookOptions::Action::OpenBook:
-        activityManager.goToReader(openPath);
-        return;
-      case EndOfBookOptions::Action::GoHome:
-        onGoHome();
-        return;
-      case EndOfBookOptions::Action::LastPage:
-        currentSpineIndex = std::max(epub->getSpineItemsCount() - 1, 0);
-        nextPageNumber = 0;
-        pendingPageJump = std::numeric_limits<uint16_t>::max();
-        requestUpdate();
-        return;
-      case EndOfBookOptions::Action::Redraw:
-        requestUpdate();
-        return;
-      case EndOfBookOptions::Action::None:
-        break;
-    }
-  }
-
-  if (automaticPageTurnActive && !endOfBookMenuOpen) {
-    if (confirmReleased || (!touch.prev && !touch.next && wasBackReleased()) || touch.menu ||
-        ReaderUtils::isTouchMenuGesture(mappedInput)) {
-      automaticPageTurnActive = false;
-      // updates chapter title space to indicate page turn disabled
-      requestUpdate();
-      return;
-    }
-
-    if (!section) {
-      requestUpdate();
-      return;
-    }
-
-    // Skips page turn if renderingMutex is busy
-    if (RenderLock::peek()) {
-      lastPageTurnTime = millis();
-      return;
-    }
-
-    if ((millis() - lastPageTurnTime) >= pageTurnDuration) {
-      pageTurn(true, "auto");
-      return;
-    }
-  }
-
-  if (!atEndOfBook && touch.tapped && handleTouchFootnoteLink(touch.x, touch.y)) {
+  if (!runEndOfBookMenu(endOfBookMenuOpen)) {
     return;
   }
 
-  // Long-press Confirm: execute the configured reader action without opening the menu.
-  // The end-of-book menu receives the same input first and keeps this shortcut inert.
-  if (!endOfBookMenuOpen && longPressMenuHandled) {
-    if (confirmReleased || !mappedInput.isPressed(MappedInputManager::Button::Confirm)) {
-      longPressMenuHandled = false;
-    }
+  if (!runAutomaticPageTurn(touch, confirmReleased, endOfBookMenuOpen, backRelease)) {
     return;
   }
 
-  if (!endOfBookMenuOpen && confirmReleased) {
-    if (SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_OFF &&
-        mappedInput.getHeldTime() >= longPressMenuMs) {
-      const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressMenuAction);
-      if (action == CrossPointSettings::LONG_MENU_LIBRARY || ReaderUtils::isNavigationLongPressAction(action))
-        mappedInput.suppressNextConfirmRelease();
-      executeReaderQuickAction(action);
-      return;
-    }
-  }
-
-  if (!endOfBookMenuOpen && SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_OFF &&
-      mappedInput.isPressed(MappedInputManager::Button::Confirm) && mappedInput.getHeldTime() >= longPressMenuMs) {
-    longPressMenuHandled = true;
-    const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressMenuAction);
-    if (action == CrossPointSettings::LONG_MENU_LIBRARY || ReaderUtils::isNavigationLongPressAction(action))
-      mappedInput.suppressNextConfirmRelease();
-    executeReaderQuickAction(action);
+  if (!runConfirmInput(touch, confirmReleased, atEndOfBook, endOfBookMenuOpen)) {
     return;
   }
 
-  // Enter reader menu activity.
-  if (!endOfBookMenuOpen && (confirmReleased || touch.menu || ReaderUtils::isTouchMenuGesture(mappedInput))) {
-    openReaderMenu();
-    if (touch.menu) return;
-  }
-
-  if (!endOfBookMenuOpen && handleTouchDictionaryLookup()) {
-    return;
-  }
-
-  if (longPressBackHandled) {
-    if (wasBackReleased() || !mappedInput.isPressed(MappedInputManager::Button::Back)) {
-      longPressBackHandled = false;
-    }
-    return;
-  }
-
-  if (!longPressBackHandled && mappedInput.isPressed(MappedInputManager::Button::Back) &&
-      mappedInput.getHeldTime() >= ReaderUtils::GO_HOME_MS) {
-    longPressBackHandled = true;
-    const auto action = static_cast<CrossPointSettings::LONG_PRESS_MENU_ACTION>(SETTINGS.longPressBackAction);
-    if (action == CrossPointSettings::LONG_MENU_CREATE_CLIPPING) {
-      startClipSelection(nullptr, /*ignoreInitialBackRelease=*/true);
-    } else {
-      mappedInput.suppressNextBackRelease();
-      executeReaderQuickAction(action, true, QuickLockTrigger::LongBack);
-    }
-    return;
-  }
-
-  // Short press BACK goes directly to home (or restores position if viewing footnote)
-  if (!touch.prev && !touch.next && wasBackReleased() && mappedInput.getHeldTime() < ReaderUtils::GO_HOME_MS) {
-    const int depth = footnoteDepth.load(std::memory_order_relaxed);
-    if (depth > 0) {
-      if (!restoreSavedPosition(depth)) deferredFootnoteBackDepth = depth;
-      return;
-    }
-    onGoHome();
+  if (!runBackInput(touch, backRelease)) {
     return;
   }
 
