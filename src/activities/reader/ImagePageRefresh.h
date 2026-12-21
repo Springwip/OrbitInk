@@ -8,9 +8,10 @@
 namespace ImagePageRefresh {
 
 struct Request {
-  bool gray = false;          // a gray pass follows (images or text)
-  bool cleanPending = false;  // a full clean was asked for: first image after other UI, manual refresh
-  bool directBase = false;    // the panel goes straight to the image base (UC8179)
+  bool gray = false;               // a gray pass follows (images or text)
+  bool cleanPending = false;       // a full clean was asked for: first image after other UI, manual refresh
+  bool directBase = false;         // the panel goes straight to the image base (UC8179)
+  bool cleanCoversImages = false;  // a clean refresh flashes every pixel (EEGO A4)
   HalDisplay::RefreshMode cleanMode = HalDisplay::HALF_REFRESH;
 };
 
@@ -18,6 +19,14 @@ struct Request {
 // overlay() adds what must stay on top of the images.
 template <typename Renderer, typename Blank, typename Compose, typename Overlay>
 void showBase(Renderer& renderer, const Request& request, Blank&& blank, Compose&& compose, Overlay&& overlay) {
+  // One clean refresh of the finished page. The gray pass takes that frame as its base:
+  // without it, the A4 driver shows the base itself with the same complete waveform, so
+  // blanking first only added refreshes that this one flashes away.
+  if (request.cleanCoversImages && (request.gray || request.cleanPending)) {
+    overlay();
+    renderer.displayBuffer(request.cleanMode);
+    return;
+  }
   const bool blankImage = !request.directBase || request.cleanPending;
   if (blankImage) blank();
   // One refresh shows the blank area: a clean one when asked for, else a fast one. A fast

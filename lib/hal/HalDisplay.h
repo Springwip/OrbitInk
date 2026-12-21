@@ -167,6 +167,9 @@ class HalDisplay {
   void writeGrayscalePlaneStrip(bool lsbPlane, const uint8_t* rows, uint16_t yStart, uint16_t numRows);
   // Firmware policy for the reader's extra white-image refresh.
   bool shouldSkipImageBlanking() const;
+  // True when a HALF or FULL refresh flashes every pixel, changed or not, so that it
+  // shows an image page cleanly with no blank refresh before it.
+  bool cleanRefreshCoversImages() const;
   bool supportsStripGrayscale() const;
 
   // Runtime geometry passthrough

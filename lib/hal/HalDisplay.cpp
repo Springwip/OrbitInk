@@ -384,6 +384,11 @@ bool HalDisplay::shouldSkipImageBlanking() const {
          einkDisplay.supportsAsyncRefresh();
 }
 
+bool HalDisplay::cleanRefreshCoversImages() const {
+  // Uc8279cA4Driver::displayBw() sends old plane = new plane with the complete waveform.
+  return BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279C;
+}
+
 bool HalDisplay::supportsStripGrayscale() const { return einkDisplay.supportsStripGrayscale(); }
 
 const char* HalDisplay::getControllerName() const { return einkDisplay.getControllerName(); }

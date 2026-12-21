@@ -177,7 +177,9 @@ int main(int, char**) {
 
   ImagePageRefresh::Request gray;
   gray.gray = true;
+  gray.cleanCoversImages = true;
   ImagePageRefresh::Request bw;
+  bw.cleanCoversImages = true;
   auto cleanGray = gray, cleanBw = bw;
   cleanGray.cleanPending = cleanBw.cleanPending = true;
 
@@ -193,16 +195,31 @@ int main(int, char**) {
   const auto nightClean = record(panel, "image page in B/W, manual refresh", [&] { panel.image(image1, cleanBw); });
 
   CHECK(after.kinds == "GGG");
-  CHECK(warm.kinds == "FCGL");
-  CHECK(cold.kinds == "FFCGL");
-  CHECK(next.kinds == "FCGL");
-  CHECK(cleaned.kinds == "CCGL");
+  CHECK(warm.kinds == "CGL");
+  CHECK(cold.kinds == "FCGL");
+  CHECK(next.kinds == "CGL");
+  CHECK(cleaned.kinds == "CGL");
   CHECK(night.kinds == "FF");
-  CHECK(nightClean.kinds == "CF");
+  CHECK(nightClean.kinds == "C");
+
+  // What is left is exactly how the longer sequence ended: same base refresh, same gray
+  // passes, same planes. Only the refreshes before it are gone.
+  auto blankFirst = gray;
+  blankFirst.cleanCoversImages = false;
+  panel.text(text2, HALF);
+  const auto before = record(panel, "  (blank first, as before)", [&] { panel.image(image1, blankFirst); });
+  panel.text(text2, HALF);
+  const auto now = record(panel, "  (now, same start)", [&] { panel.image(image1, gray); });
+  CHECK(before.kinds == "FCGL" && now.kinds == "CGL");
+  for (size_t i = 0; before.refreshes.size() == 4 && now.refreshes.size() == 3 && i < 3; ++i) {
+    CHECK(now.refreshes[i].vcom == before.refreshes[i + 1].vcom);
+    CHECK(now.refreshes[i].oldPlane == before.refreshes[i + 1].oldPlane);
+    CHECK(now.refreshes[i].newPlane == before.refreshes[i + 1].newPlane);
+  }
 
   // No refresh repeats the frame the one before it left on the panel. (A complete refresh
   // flashes every pixel, so it is never a repeat; nor is a gray one after its base.)
-  for (const auto* trace : {&warm, &next, &cleaned, &night, &nightClean}) {
+  for (const auto* trace : {&warm, &cold, &next, &cleaned, &night, &nightClean}) {
     for (size_t i = 1; i < trace->refreshes.size(); ++i) {
       if (trace->kinds[i] == 'F') CHECK(trace->refreshes[i].newPlane != trace->refreshes[i - 1].newPlane);
     }

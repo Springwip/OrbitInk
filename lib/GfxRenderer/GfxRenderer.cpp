@@ -3587,6 +3587,14 @@ bool GfxRenderer::shouldSkipImageBlanking() const {
 #endif
 }
 
+bool GfxRenderer::cleanRefreshCoversImages() const {
+#ifdef SIMULATOR
+  return false;
+#else
+  return display.cleanRefreshCoversImages();
+#endif
+}
+
 bool GfxRenderer::supportsStripGrayscale() const { return display.supportsStripGrayscale(); }
 
 void GfxRenderer::freeBwBufferChunks() {

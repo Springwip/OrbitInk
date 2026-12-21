@@ -8382,6 +8382,7 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
       request.gray = needsAnyGrayscale;
       request.cleanPending = cleanImageBasePending;
       request.directBase = renderer.shouldSkipImageBlanking();
+      request.cleanCoversImages = renderer.cleanRefreshCoversImages();
       if (pagesUntilFullRefresh < 0) request.cleanMode = manualScreenRefreshMode();
       ImagePageRefresh::showBase(
           renderer, request,
