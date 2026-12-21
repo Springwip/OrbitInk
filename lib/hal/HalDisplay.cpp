@@ -148,7 +148,16 @@ void HalDisplay::waitRefreshComplete() {
 
 bool HalDisplay::supportsAsyncRefresh() const { return einkDisplay.supportsAsyncRefresh(); }
 
+// The Metalio E-Ink 4 Plus grays stay off until OrbitInk has run on the device: the reader
+// draws in black and white, as before the SDK drove this panel. Set to 1 to try them.
+#ifndef ORBITINK_METALIO_GRAYSCALE
+#define ORBITINK_METALIO_GRAYSCALE 0
+#endif
+
 HalDisplay::GrayscaleCapabilities HalDisplay::grayscaleCapabilities(GrayscaleMode mode) const {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS && !ORBITINK_METALIO_GRAYSCALE
+  if (BoardConfig::isMetalioEInk4Plus()) return {};
+#endif
   return einkDisplay.grayscaleCapabilities(mode);
 }
 
@@ -404,7 +413,7 @@ bool HalDisplay::cleanRefreshCoversImages() const {
   return BoardConfig::ACTIVE.displayController == BoardConfig::DisplayController::UC8279C;
 }
 
-bool HalDisplay::supportsStripGrayscale() const { return einkDisplay.supportsStripGrayscale(); }
+bool HalDisplay::supportsStripGrayscale() const { return grayscaleCapabilities().stripUploads; }
 
 const char* HalDisplay::getControllerName() const { return einkDisplay.getControllerName(); }
 

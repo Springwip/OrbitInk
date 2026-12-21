@@ -1,11 +1,14 @@
 OrbitInk beta.3 n° 25 (b): run the touch detection again when the controller did not
 answer during begin(), and read the FT6336U chip ID for the boot log. Field report on a
 Metalio E-Ink 4: the touch chip stopped answering on the I2C bus, then came back.
+On the E-Ink4-Plus the SDK polls whether the chip answered or not, so its chip ID decides.
 Adds API only; no board changes behaviour unless the app calls retryTouch().
 
+diff --git a/libs/hardware/InputManager/include/InputManager.h b/libs/hardware/InputManager/include/InputManager.h
+index 2a1ce4a..90658b4 100644
 --- a/libs/hardware/InputManager/include/InputManager.h
 +++ b/libs/hardware/InputManager/include/InputManager.h
-@@ -117,6 +117,13 @@
+@@ -130,6 +130,13 @@ class InputManager {
  
    // True if this board has a touch controller configured.
    bool hasTouch() const;
@@ -19,7 +22,7 @@ Adds API only; no board changes behaviour unless the app calls retryTouch().
    // True while a GT911 or GSLX680 controller is present, or when the Picco
    // TMA525C's GET_SYSINFO confirms multiple contacts. Other touch
    // controllers retain their existing single-contact contract.
-@@ -478,6 +485,7 @@
+@@ -534,6 +541,7 @@ class InputManager {
  #endif
  
    bool touchDataEnabled = false;         // I2C up, controller present
@@ -27,18 +30,22 @@ Adds API only; no board changes behaviour unless the app calls retryTouch().
    bool touchWakeIrqUsable = false;       // INT held in a level mode (touchWakeIrqPin)
  #if FREEINK_TOUCH_TMA525C
    uint8_t piccoMaxContacts = 1;  // GET_SYSINFO-confirmed panel capability
+diff --git a/libs/hardware/InputManager/src/InputManager.cpp b/libs/hardware/InputManager/src/InputManager.cpp
+index 8ccb65f..9a9ccde 100644
 --- a/libs/hardware/InputManager/src/InputManager.cpp
 +++ b/libs/hardware/InputManager/src/InputManager.cpp
-@@ -781,6 +781,17 @@
+@@ -967,6 +967,19 @@ bool InputManager::hasTouch() const {
  #endif
  }
  
 +bool InputManager::retryTouch() {
 +#if FREEINK_CAP_TOUCH
 +  if (BoardConfig::ACTIVE.touch.controller == BoardConfig::TouchController::None) return false;
-+  if (hasTouch()) return true;
++  // The E-Ink4-Plus polls whether its controller answered or not: judge by the chip ID.
++  const auto answered = [this] { return hasTouch() && (!BoardConfig::isMetalioEInk4Plus() || touchChipId_ != 0); };
++  if (answered()) return true;
 +  beginTouch();
-+  return hasTouch();
++  return answered();
 +#else
 +  return false;
 +#endif
@@ -47,20 +54,16 @@ Adds API only; no board changes behaviour unless the app calls retryTouch().
  int8_t InputManager::touchWakeIrqPin() const {
  #if FREEINK_TOUCH_GT911 && FREEINK_GT911_INT_WAKE
    return touchWakeIrqUsable && !gt911StatusFault ? BoardConfig::ACTIVE.touch.irq : static_cast<int8_t>(-1);
-@@ -3045,6 +3056,16 @@
-     Wire.beginTransmission(t.i2cAddress);
-     touchDataEnabled = (Wire.endTransmission() == 0);
-   }
-+  // Chip ID (0xA3), for the boot log only: a failed read leaves 0 and changes nothing.
-+  touchChipId_ = 0;
-+  if (touchDataEnabled) {
-+    Wire.beginTransmission(t.i2cAddress);
-+    Wire.write(static_cast<uint8_t>(0xA3));
-+    if (Wire.endTransmission(false) == 0 && Wire.requestFrom(t.i2cAddress, static_cast<uint8_t>(1)) == 1) {
-+      touchChipId_ = Wire.read();
-+    }
-+    while (Wire.available()) Wire.read();
+@@ -2029,7 +2042,11 @@ void InputManager::beginCst816s() {
+   Wire.setTimeOut(10);
+ #if FREEINK_DEVICE_METALIO_EINK4_PLUS
+   // FT6336U polling mode (as the vendor firmware): INT stays low while touched.
+-  if (BoardConfig::isMetalioEInk4Plus()) ft5x06WriteReg(0xA4, 0x00);
++  if (BoardConfig::isMetalioEInk4Plus()) {
++    ft5x06WriteReg(0xA4, 0x00);
++    // Chip ID (0xA3), for retryTouch() and the boot log: a failed read leaves 0.
++    if (!ft5x06ReadReg(0xA3, &touchChipId_, 1)) touchChipId_ = 0;
 +  }
  #endif
- }
- 
+   cstVirtualButtons = 0;
+   cstInterrupt = false;

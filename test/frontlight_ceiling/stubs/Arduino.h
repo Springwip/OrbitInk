@@ -16,3 +16,6 @@ constexpr int HIGH = 1, LOW = 0, OUTPUT = 3;
 inline int Serial = 0;
 inline void pinMode(int, int) {}
 inline void digitalWrite(int, int) {}
+constexpr int INPUT_PULLUP = 5;
+inline int digitalRead(int) { return HIGH; }
+[[noreturn]] inline void esp_restart() { __builtin_abort(); }

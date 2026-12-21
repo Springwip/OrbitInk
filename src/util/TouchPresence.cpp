@@ -27,9 +27,10 @@ bool secondDetection() {
   return missing && missing[0] == 'r';
 }
 unsigned chipId() { return 0x64; }
-#elif !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4PLUS
+#elif !defined(SIMULATOR) && FREEINK_DEVICE_METALIO_EINK4_PLUS
 constexpr bool kApplies = true;
-bool firstDetection() { return gpio.hasTouch(); }
+// The SDK polls the controller whether it answered or not: the chip ID tells.
+bool firstDetection() { return gpio.hasTouch() && gpio.touchChipId() != 0; }
 bool secondDetection() { return gpio.retryTouch(); }
 unsigned chipId() { return gpio.touchChipId(); }
 #else

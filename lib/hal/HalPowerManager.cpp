@@ -11,6 +11,10 @@
 
 #include "HalGPIO.h"
 
+#if FREEINK_DRIVER_EPDIY
+#include "HalDisplay.h"
+#endif
+
 #if FREEINK_DEVICE_EEGO_A4
 #include <HalFrontlight.h>
 #endif
@@ -41,6 +45,13 @@ void HalPowerManager::begin() {
   if (BoardConfig::ACTIVE.batteryAdc >= 0) {
     pinMode(BoardConfig::ACTIVE.batteryAdc, INPUT);
   }
+#if FREEINK_MCU_S31
+  // The S31 boots at 240 MHz, too slow to feed the EPDiy panel stream (SDK
+  // docs/metalio-eink4-plus-support.md). Runs before the display starts.
+  constexpr uint32_t PANEL_CPU_MHZ = 320;
+  if (!setCpuFrequencyMhz(PANEL_CPU_MHZ))
+    LOG_ERR("PWR", "CPU stays at %lu MHz", static_cast<unsigned long>(getCpuFrequencyMhz()));
+#endif
   normalFreq = getCpuFrequencyMhz();
   modeMutex = xSemaphoreCreateMutex();
   assert(modeMutex != nullptr);
@@ -59,6 +70,11 @@ void HalPowerManager::setPowerSaving(bool enabled) {
   const bool throttle = enabled && lockCount == 0 && WiFi.getMode() == WIFI_MODE_NULL;
   if (throttle && !isLowPower) {
     LOG_DBG("PWR", "Going to low-power mode");
+#if FREEINK_DRIVER_EPDIY
+    // The CPU feeds this panel line by line: a refresh still running on its worker task
+    // would fail at the low clock. No render can start meanwhile (it needs modeMutex).
+    display.waitRefreshComplete();
+#endif
     if (!setCpuFrequencyMhz(LOW_POWER_FREQ)) {
       LOG_DBG("PWR", "Failed to set CPU frequency = %d MHz", LOW_POWER_FREQ);
       if (modeMutex != nullptr) {
@@ -96,6 +112,17 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool keepPowerLatched)
   LOG_INF("PWR", "Deep sleep: power latch %s", keepPowerLatched ? "kept (clock keeps running)" : "released");
   disableWiFiBeforeDeepSleep();
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The power key sits on the I/O expander. Cut the power as the maker does (the clock chip
+  // keeps the time); the next press is then a cold start. Order and fallback from the SDK
+  // (docs/metalio-eink4-plus-support.md, "Startup and power").
+#ifdef ENABLE_SERIAL_LOG
+  logSerial.flush();
+#endif
+  freeink::metalioplus::powerOff();
+  LOG_ERR("PWR", "Power switch did not answer, deep sleep instead");
+#endif
+
 #ifdef ENABLE_SERIAL_LOG
   // Tear down HWCDC so the host sees a clean disconnect and the peripheral
   // doesn't hold power domains that interfere with USB-powered GPIO wake.
@@ -106,6 +133,12 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool keepPowerLatched)
   logSerial.end();
 #endif
 
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // The power cut above failed: sleep until the I/O expander reports a key.
+  if (!freeink::metalioplus::prepareKeyWake()) freeink::metalioplus::waitForPowerKeyThenRestart();
+  freeink::PowerManager::armWakeOnPins(1ULL << freeink::metalioplus::EXPANDER_INT_GPIO, /*wakeLow=*/true);
+  freeink::PowerManager::deepSleep();
+#else
 #if !SOC_PM_SUPPORT_EXT1_WAKEUP
   // Release every configured battery latch. BoardConfig owns the pin mapping;
   // the collision guard prevents a stale/mismatched profile from driving a
@@ -159,10 +192,9 @@ void HalPowerManager::startDeepSleep(HalGPIO& gpio, const bool keepPowerLatched)
   freeink::PowerManager::waitForPowerButtonRelease();
   esp_sleep_config_gpio_isolate();
   freeink::PowerManager::armPowerButtonWakeup();
-#if !SOC_GPIO_SUPPORT_HOLD_SINGLE_IO_IN_DSLP  // the S31 holds pins one by one (gpio_hold_en)
   gpio_deep_sleep_hold_en();
-#endif
   esp_deep_sleep_start();
+#endif
 }
 
 uint16_t HalPowerManager::getBatteryPercentage() const {

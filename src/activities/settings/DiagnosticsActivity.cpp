@@ -364,10 +364,8 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
           snprintf(buf, size, tr(STR_DIAG_VCOM_MEASURED_FORMAT), s.vcom.value, s.vcom.readings);
           item.subtitle = buf;
           break;
-        case Diagnostics::VcomState::Fixed:
-          snprintf(buf, size, s.vcom.fromBuild ? tr(STR_DIAG_VCOM_BUILD_FORMAT) : tr(STR_DIAG_VCOM_DEFAULT_FORMAT),
-                   s.vcom.millivolts);
-          item.subtitle = buf;
+        case Diagnostics::VcomState::EachStart:
+          item.subtitle = tr(STR_DIAG_VCOM_EACH_START);
           break;
         case Diagnostics::VcomState::NotApplicable:
           item.subtitle = tr(STR_NOT_SUPPORTED);
@@ -770,9 +768,9 @@ void DiagnosticsActivity::renderR3() {
     case Diagnostics::VcomState::Partial:
       snprintf(vcom, sizeof(vcom), "%u / 3", s.vcom.readings);
       break;
-    case Diagnostics::VcomState::Fixed:
+    case Diagnostics::VcomState::EachStart:
       vcomIcon = &ORBITINK_ICON(check);
-      snprintf(vcom, sizeof(vcom), "%u mV", s.vcom.millivolts);
+      snprintf(vcom, sizeof(vcom), "%s", tr(STR_DIAG_VCOM_EACH_START));
       break;
     case Diagnostics::VcomState::Failed:
       vcomIcon = &ORBITINK_ICON(warning);

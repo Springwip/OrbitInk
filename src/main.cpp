@@ -171,7 +171,7 @@ constexpr uint32_t NETWORK_RENDER_TASK_STACK_BYTES = 8192;
 // FreeType's anti-aliased rasterizer reserves a 16 KiB scratch pool on its
 // caller's stack. Scalable fonts are S3-only, so leave C3's constrained reader
 // stack unchanged and give S3 reader renders room for their normal call frames.
-constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = FREEINK_MCU_S3 ? 24576 : 16384;
+constexpr uint32_t READER_RENDER_TASK_STACK_BYTES = FREEINK_MCU_S3 || FREEINK_MCU_S31 ? 24576 : 16384;
 
 // How the device is coming back to life, resolved once at boot. Both resume
 // flows suppress the splash and leave the panel holding its pre-boot frame; a
@@ -530,16 +530,17 @@ static void adoptBootClock([[maybe_unused]] const esp_reset_reason_t rawResetRea
 }
 
 // Whether this wake goes on booting: a wake on USB power goes back to sleep, except on
-// the A4.
+// the A4 and the Metalio 4 Plus.
 static bool continueAfterWakeRoute(const HalGPIO::WakeupReason wakeupReason) {
   switch (wakeupReason) {
     case HalGPIO::WakeupReason::PowerButton:
       break;
     case HalGPIO::WakeupReason::AfterUSBPower:
-#if FREEINK_DEVICE_EEGO_A4
+#if FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_METALIO_EINK4_PLUS
       // Native-USB resets after flashing can report POWERON. Keep A4 awake
       // so a flash or USB Drive exit cannot immediately send it back to sleep.
-      LOG_INF("BOOT", "AfterUSBPower route: continuing EEGO A4 boot");
+      // The Metalio 4 Plus never starts on USB alone: its power key was pressed.
+      LOG_INF("BOOT", "AfterUSBPower route: continuing boot");
       break;
 #endif
       LOG_INF("BOOT", "AfterUSBPower route: returning to sleep");
@@ -914,7 +915,7 @@ void setup() {
   // Network screens need the reader-sized render stack on S3, including OTA
   // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
   // network stack to preserve internal RAM.
-  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3;
+  const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3 || FREEINK_MCU_S31;
   if (!isSilentReboot || snapshotTarget != SILENT_REBOOT_TARGET_READER) {
     clearSilentRestartReaderPageBuild();
   }

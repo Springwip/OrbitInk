@@ -157,13 +157,8 @@ void readVcom(Vcom& out) {
 #elif FREEINK_DEVICE_EEGO_A4
   readEegoVcom(out);
 #elif ORBITINK_DEVICE_METALIO_EINK4PLUS
-#ifndef ORBITINK_METALIO_VCOM_MV
-#define ORBITINK_METALIO_VCOM_MV 0
-#endif
-  // Same rule as src/platform/metalio/EpdiyPanelDriver.cpp: 0 keeps the maker's 1200 mV.
-  out.state = VcomState::Fixed;
-  out.fromBuild = ORBITINK_METALIO_VCOM_MV != 0;
-  out.millivolts = ORBITINK_METALIO_VCOM_MV != 0 ? ORBITINK_METALIO_VCOM_MV : 1200;
+  // The SDK driver measures it while the display starts and only logs the value.
+  out.state = VcomState::EachStart;
 #else
   out.state = VcomState::NotApplicable;
 #endif
@@ -306,8 +301,8 @@ const char* vcomStateName(VcomState state) {
       return "partially measured";
     case VcomState::Calibrated:
       return "measured";
-    case VcomState::Fixed:
-      return "fixed value";
+    case VcomState::EachStart:
+      return "measured at each start (value in the log)";
   }
   return "unknown";
 }
@@ -320,9 +315,6 @@ void describeVcom(const Vcom& vcom, char* out, const size_t capacity) {
     case VcomState::Calibrated:
       snprintf(out, capacity, "%s, 0x%02X (%u/3 readings, %u attempts)", vcomStateName(vcom.state), vcom.value,
                vcom.readings, vcom.attempts);
-      return;
-    case VcomState::Fixed:
-      snprintf(out, capacity, "%u mV (%s)", vcom.millivolts, vcom.fromBuild ? "build setting" : "maker default");
       return;
     default:
       snprintf(out, capacity, "%s", vcomStateName(vcom.state));
@@ -647,8 +639,8 @@ ExportResult exportReport() {
   if (s.sdUsedKnown) w.line("used=%llu", static_cast<unsigned long long>(s.sdUsedBytes));
   w.line("");
   w.line("[display_vcom]");
-  w.line("state=%s readings=%u attempts=%u value=0x%02X millivolts=%u from_build=%d", vcomStateName(s.vcom.state),
-         s.vcom.readings, s.vcom.attempts, s.vcom.value, s.vcom.millivolts, s.vcom.fromBuild ? 1 : 0);
+  w.line("state=%s readings=%u attempts=%u value=0x%02X", vcomStateName(s.vcom.state), s.vcom.readings, s.vcom.attempts,
+         s.vcom.value);
   w.line("");
   w.line("[battery]");
   w.line("known=%d percent=%u millivolts=%u charging=%s", s.batteryKnown ? 1 : 0, s.batteryPercent, s.batteryMillivolts,

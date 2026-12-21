@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory(prefix="crossink-webdav-") as directory:
     source.write_text(FIXTURE + method((ROOT / "src/network/WebDAVHandler.cpp").read_text(),
                                       "void WebDAVHandler::handleGet(WebServer& s)") + TESTS)
     binary = Path(directory) / "test"
-    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror",
+    subprocess.run([os.environ.get("CXX", "c++"), "-std=c++20", "-Wall", "-Wextra", "-Werror", "-Wno-type-limits",
                     "-fsanitize=address,undefined", "-fno-omit-frame-pointer",
                     "-I" + str(SDK / "test/host/stubs"), "-I" + str(SDK / "include"),
                     str(source), str(SDK / "src/SDCardManager.cpp"), "-o", str(binary)], check=True)

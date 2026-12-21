@@ -98,7 +98,7 @@ class HalGPIO {
   unsigned long getHeldTime() const;
   unsigned long getPowerButtonHeldTime() const;
   bool hasTouch() const;
-#if FREEINK_DEVICE_METALIO_EINK4PLUS
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
   // beta.3 n° 25 (b), SDK patch 0004 (Metalio 4 Plus builds only): second touch detection
   // and the chip ID read by the last one that succeeded.
   bool retryTouch() { return inputMgr.retryTouch(); }

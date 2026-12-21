@@ -52,9 +52,9 @@ EpdRect epd_full_screen() {
 }
 enum EpdDrawError epd_draw_base(EpdRect area, const uint8_t* data, EpdRect crop_to, enum EpdDrawMode mode,
                                 int temperature, const bool* drawn_lines, const uint8_t* drawn_columns,
-                                const EpdWaveform* waveform) {
+                                const EpdWaveform* waveform, const EpdRect* scan_window) {
   (void)area, (void)data, (void)crop_to, (void)mode, (void)temperature, (void)drawn_lines, (void)drawn_columns,
-      (void)waveform;
+      (void)waveform, (void)scan_window;
   return EPD_DRAW_SUCCESS;
 }
 EpdRect epd_difference_image_cropped(const uint8_t* to, const uint8_t* from, EpdRect crop_to, uint8_t* interlaced,
@@ -62,3 +62,4 @@ EpdRect epd_difference_image_cropped(const uint8_t* to, const uint8_t* from, Epd
   (void)to, (void)from, (void)interlaced, (void)dirty_lines, (void)col_dirtiness;
   return crop_to;
 }
+void epd_leading_skip_discard(void) {}

@@ -14,7 +14,7 @@
 
 #include "InputWake.h"
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 #include <soc/usb_serial_jtag_reg.h>
 #endif
 
@@ -242,6 +242,11 @@ bool HalGPIO::hasEdgeSideButtons() const {
 }
 
 bool HalGPIO::verifyPowerButtonWakeup(const bool shortPressWakes, const uint16_t longHoldMs) {
+#if FREEINK_DEVICE_METALIO_EINK4_PLUS
+  // Any key or the clock can end the fallback deep sleep (HalPowerManager::startDeepSleep):
+  // only the power key, still down, starts the reader.
+  if (BoardConfig::isMetalioEInk4Plus()) return inputMgr.isPowerButtonPhysicallyPressed();
+#endif
   // M5Paper v1.1 reaches setup after a normal wheel click has already been
   // released. Its hardware pull-ups make this ghost-wake debounce unnecessary.
   if (BoardConfig::isPaperMono() || BoardConfig::isM5PaperV11() || BoardConfig::ACTIVE.input.power < 0) {
@@ -272,7 +277,7 @@ bool HalGPIO::verifyPowerButtonWakeup(const bool shortPressWakes, const uint16_t
 
 bool HalGPIO::isPowerButtonPhysicallyPressed() const { return inputMgr.isPowerButtonPhysicallyPressed(); }
 
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
 // USB host presence via the USB-Serial-JTAG peripheral's SOF frame counter: a
 // connected host clocks 1 kHz start-of-frame packets, so the counter advancing
 // between polls means a data-capable host is attached. Held for a short window
@@ -308,7 +313,7 @@ bool HalGPIO::isUsbConnected() const {
   if (BoardConfig::ACTIVE.usbDetect >= 0) {
     return digitalRead(BoardConfig::ACTIVE.usbDetect) == HIGH;
   }
-#if FREEINK_MCU_S3
+#if FREEINK_MCU_S3 || FREEINK_MCU_S31
   // Native-USB host traffic is cheap to sample; charging is the fallback for
   // power-only adapters on boards without input-rail telemetry.
   if (usbHostSofActive()) return true;

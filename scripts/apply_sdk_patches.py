@@ -4,14 +4,14 @@ The SDK is maintained upstream; changes OrbitInk needs before upstream ships the
 before OrbitInk moves its SDK pin) live in patches/freeink-sdk/. Each environment names
 the patches it takes in `custom_sdk_patches` (file names, space or newline separated):
 
-- metalio_eink4plus: the ESP32-S31 / ESP-IDF 6 port and the E-Ink 4 Plus board (0001, 0002;
-  0002 also carries the picks made before its first flash: 1-bit SD at 20 MHz, I2C at
-  100 kHz, board bring-up retried, frontlight ceiling), and a second touch detection when
-  the controller did not answer at boot (0004).
+- metalio_eink4plus: a second touch detection when the controller did not answer at boot
+  (0004), and a display whose framebuffers are refused reported as not ready (0011, which
+  also changes the SDK's nested submodule libs/display/epdiy). The SDK has driven this board
+  itself since dae6a49: patches 0001 and 0002 are gone (do not reuse those numbers).
 
 - eego_a4: menu and screen changes drive unchanged black again, as before freeink-sdk
-  cdc110f; only progress windows hold it (0005, beta.3 physical report D1/D3). The pin
-  f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
+  cdc110f; only progress windows hold it (0005, beta.3 physical report D1/D3). The SDK
+  since f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
   that number).
   0012 lets the application draw during the black and white refresh of display(), as it
   already could during a gray one. 0011 is kept for a pending patch.
@@ -57,7 +57,8 @@ for name in wanted:
         raise RuntimeError(
             f"Cannot apply {patch.name} to freeink-sdk: {result.stderr.decode().strip()}\n"
             "If the SDK holds an older version of an OrbitInk patch (it changed since this checkout "
-            "last built), reset it and build again: git -C freeink-sdk checkout . && git -C freeink-sdk clean -fd"
+            "last built), reset it and build again: git -C freeink-sdk checkout . && git -C freeink-sdk clean -fd "
+            "&& git -C freeink-sdk/libs/display/epdiy checkout ."
         )
     # A positive check: git apply can succeed and change nothing (run inside another
     # repository, it skips the paths outside its folder). The patch must now be reversible.

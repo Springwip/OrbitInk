@@ -1,4 +1,4 @@
-// The Metalio display's EPDiy state (lib/EpdiyMetalio/src/highlevel.c): five buffers, four
+// The Metalio display's EPDiy state (highlevel.c of the SDK's EPDiy, with SDK patch 0011): five buffers, four
 // of them in PSRAM. A refused allocation must give an empty state with nothing left
 // allocated, never a half-built one, whether or not assertions are compiled in.
 
