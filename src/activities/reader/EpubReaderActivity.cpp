@@ -6743,6 +6743,124 @@ bool EpubReaderActivity::catchUpRequestedPage(const uint16_t viewportWidth, cons
   return true;
 }
 
+// render(): shows the loaded page, or the page-load error after the retries, and records what is
+// on the panel. False when render() must stop (cache cleared for a retry, or an error shown).
+bool EpubReaderActivity::drawLoadedPage(std::unique_ptr<Page> loadedPage, const int marginTop, const int marginRight,
+                                        const int marginBottom, const int marginLeft) {
+  // Unified page read (above): the in-progress build's in-RAM table if it has reached the
+  // page, otherwise the on-disk file (finalized section, or a partial from a previous session).
+  auto p = std::move(loadedPage);
+  if (!p) {
+    pageLoadRetryCount++;
+    if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
+      LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
+      section->abandonBuild();
+      section->clearCache();
+      section.reset();
+      requestUpdate();
+      automaticPageTurnActive = false;
+      showPendingSyncSaveError();
+      return false;
+    }
+
+    LOG_ERR("ERS", "Failed to load page from SD after %d retries", pageLoadRetryCount);
+    pageLoadRetryCount = 0;
+    renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+    openingFeedback.finish();
+    renderer.drawCenteredText(UI_12_FONT_ID, ReaderUtils::messageCenterY(renderer), tr(STR_PAGE_LOAD_ERROR),
+                              ReaderUtils::readerForegroundBlack(), EpdFontFamily::BOLD);
+    renderStatusBar();
+    renderer.displayBuffer();
+    pageBufferStale.store(false, std::memory_order_relaxed);
+    automaticPageTurnActive = false;
+    showPendingSyncSaveError();
+    return false;
+  }
+  pageLoadRetryCount = 0;
+  if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+
+  // Preview pages are transient note windows, not full chapter pages with reusable footnote metadata.
+  if (activeFootnotePreview) {
+    currentPageFootnotes.clear();
+  } else {
+    currentPageFootnotes = std::move(p->footnotes);
+  }
+
+  const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
+  if (!renderContents(std::move(p), renderFontId, marginTop, marginRight, marginBottom, marginLeft,
+                      /*updatePanel=*/true)) {
+    currentPageFootnotes.clear();
+    currentPageFootnoteTouchTargets.fill({});
+    renderer.clearScreen(ReaderUtils::readerBackgroundColor());
+    openingFeedback.finish();
+    GUI.drawPopup(renderer, renderer.isSdCardFont(renderFontId) ? tr(STR_MEMORY_ERROR) : tr(STR_PAGE_LOAD_ERROR));
+    pageBufferStale.store(false, std::memory_order_relaxed);
+    automaticPageTurnActive = false;
+    showPendingSyncSaveError();
+    return false;
+  }
+  pageBufferStale.store(false, std::memory_order_relaxed);
+  lastRenderCompleteMs = millis();
+  panelPageSectionId = section->instanceId();
+  panelPage = section->currentPage;
+  if (!activeFootnotePreview) {
+    idleTtfSectionId = section->instanceId();
+    idleTtfLookahead.presented(currentSpineIndex, section->currentPage, section->pageCount);
+    idleTtfFont = renderFontId;
+    idleTtfReady.store(true, std::memory_order_relaxed);
+  }
+  const uint8_t heapShapeRedrawStages = pendingHeapShapeReaderRedrawStages.exchange(0, std::memory_order_relaxed);
+  if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_CLIP) {
+    MemoryBudget::logHeapShape("clip.reader_redrawn");
+  }
+  if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_DICT) {
+    MemoryBudget::logHeapShape("dict.reader_redrawn");
+  }
+  if (!activeFootnotePreview) {
+    const float progress = getCurrentBookProgressPercent();
+    pluginEvents.rendered(static_cast<int>(progress * 100));
+    statsSession.noteShownProgress(progress);
+  }
+  pageShownAtMs = activeFootnotePreview ? 0UL : millis();
+  startDailyReadingInterval();
+  return true;
+}
+
+// render(), once the page is on the panel: position backfills, the debounced progress save,
+// recent-page history, next-chapter silent indexing and the completion prompt.
+void EpubReaderActivity::recordShownPage(const uint16_t viewportWidth, const uint16_t viewportHeight) {
+  if (!activeFootnotePreview) {
+    // The page is already on the panel, so the chapter parse this may do costs nothing visible.
+    // A mint lends the framebuffer; the page is recomposed here, after the backfills have
+    // returned and released everything they loaded, so the redraw runs on the same heap the
+    // regular render just did -- not a smaller one.
+    bool pageBufferLent = false;
+    if (currentSpineIndex != positionMinter.annotationBackfillSpine) {
+      pageBufferLent = backfillAnnotationPositions() || pageBufferLent;
+    }
+    if (currentSpineIndex != positionMinter.bookmarkBackfillSpine) {
+      pageBufferLent = backfillBookmarkPositions() || pageBufferLent;
+    }
+    if (pageBufferLent) {
+      restoreCurrentPageBufferAfterSilentIndex();
+    }
+    const int totalPages = section->estimatedTotalPages();
+    // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
+    // the same progress.bin write unless the rendered position or estimated total changed.
+    if (progressSaveRequiredAfterRelayout ||
+        progressKeeper.differsFromSaved(currentSpineIndex, section->currentPage, totalPages)) {
+      if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
+        pendingSyncSaveError = true;
+      } else if (progressSaveRequiredAfterRelayout) {
+        progressSaveRequiredAfterRelayout = false;
+      }
+    }
+    noteRecentPage(currentSpineIndex, section->currentPage, totalPages);
+    silentIndexNextChapterIfNeeded(viewportWidth, viewportHeight);
+    queueCompletionPromptIfNeeded();
+  }
+}
+
 void EpubReaderActivity::render(RenderLock&& lock) {
   idleTtfReady.store(false, std::memory_order_relaxed);
   idleTtfJob.reset();
@@ -6890,114 +7008,11 @@ void EpubReaderActivity::render(RenderLock&& lock) {
     return;
   }
 
-  {
-    // Unified page read (above): the in-progress build's in-RAM table if it has reached the
-    // page, otherwise the on-disk file (finalized section, or a partial from a previous session).
-    auto p = std::move(loadedPage);
-    if (!p) {
-      pageLoadRetryCount++;
-      if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
-        LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
-        section->abandonBuild();
-        section->clearCache();
-        section.reset();
-        requestUpdate();
-        automaticPageTurnActive = false;
-        showPendingSyncSaveError();
-        return;
-      }
-
-      LOG_ERR("ERS", "Failed to load page from SD after %d retries", pageLoadRetryCount);
-      pageLoadRetryCount = 0;
-      renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-      openingFeedback.finish();
-      renderer.drawCenteredText(UI_12_FONT_ID, ReaderUtils::messageCenterY(renderer), tr(STR_PAGE_LOAD_ERROR),
-                                ReaderUtils::readerForegroundBlack(), EpdFontFamily::BOLD);
-      renderStatusBar();
-      renderer.displayBuffer();
-      pageBufferStale.store(false, std::memory_order_relaxed);
-      automaticPageTurnActive = false;
-      showPendingSyncSaveError();
-      return;
-    }
-    pageLoadRetryCount = 0;
-    if (showOpeningFeedback()) renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-
-    // Preview pages are transient note windows, not full chapter pages with reusable footnote metadata.
-    if (activeFootnotePreview) {
-      currentPageFootnotes.clear();
-    } else {
-      currentPageFootnotes = std::move(p->footnotes);
-    }
-
-    const int renderFontId = activeSectionFontId != 0 ? activeSectionFontId : SETTINGS.getReaderFontId();
-    if (!renderContents(std::move(p), renderFontId, layout.marginTop, layout.marginRight, layout.marginBottom,
-                        layout.marginLeft, /*updatePanel=*/true)) {
-      currentPageFootnotes.clear();
-      currentPageFootnoteTouchTargets.fill({});
-      renderer.clearScreen(ReaderUtils::readerBackgroundColor());
-      openingFeedback.finish();
-      GUI.drawPopup(renderer, renderer.isSdCardFont(renderFontId) ? tr(STR_MEMORY_ERROR) : tr(STR_PAGE_LOAD_ERROR));
-      pageBufferStale.store(false, std::memory_order_relaxed);
-      automaticPageTurnActive = false;
-      showPendingSyncSaveError();
-      return;
-    }
-    pageBufferStale.store(false, std::memory_order_relaxed);
-    lastRenderCompleteMs = millis();
-    panelPageSectionId = section->instanceId();
-    panelPage = section->currentPage;
-    if (!activeFootnotePreview) {
-      idleTtfSectionId = section->instanceId();
-      idleTtfLookahead.presented(currentSpineIndex, section->currentPage, section->pageCount);
-      idleTtfFont = renderFontId;
-      idleTtfReady.store(true, std::memory_order_relaxed);
-    }
-    const uint8_t heapShapeRedrawStages = pendingHeapShapeReaderRedrawStages.exchange(0, std::memory_order_relaxed);
-    if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_CLIP) {
-      MemoryBudget::logHeapShape("clip.reader_redrawn");
-    }
-    if (heapShapeRedrawStages & HEAP_SHAPE_REDRAW_DICT) {
-      MemoryBudget::logHeapShape("dict.reader_redrawn");
-    }
-    if (!activeFootnotePreview) {
-      const float progress = getCurrentBookProgressPercent();
-      pluginEvents.rendered(static_cast<int>(progress * 100));
-      statsSession.noteShownProgress(progress);
-    }
-    pageShownAtMs = activeFootnotePreview ? 0UL : millis();
-    startDailyReadingInterval();
+  if (!drawLoadedPage(std::move(loadedPage), layout.marginTop, layout.marginRight, layout.marginBottom,
+                      layout.marginLeft)) {
+    return;
   }
-  if (!activeFootnotePreview) {
-    // The page is already on the panel, so the chapter parse this may do costs nothing visible.
-    // A mint lends the framebuffer; the page is recomposed here, after the backfills have
-    // returned and released everything they loaded, so the redraw runs on the same heap the
-    // regular render just did -- not a smaller one.
-    bool pageBufferLent = false;
-    if (currentSpineIndex != positionMinter.annotationBackfillSpine) {
-      pageBufferLent = backfillAnnotationPositions() || pageBufferLent;
-    }
-    if (currentSpineIndex != positionMinter.bookmarkBackfillSpine) {
-      pageBufferLent = backfillBookmarkPositions() || pageBufferLent;
-    }
-    if (pageBufferLent) {
-      restoreCurrentPageBufferAfterSilentIndex();
-    }
-    const int totalPages = section->estimatedTotalPages();
-    // render() also runs on menu/bookmark/screenshot re-renders. Avoid repeating
-    // the same progress.bin write unless the rendered position or estimated total changed.
-    if (progressSaveRequiredAfterRelayout ||
-        progressKeeper.differsFromSaved(currentSpineIndex, section->currentPage, totalPages)) {
-      if (!queueProgressSave(currentSpineIndex, section->currentPage, totalPages, progressSaveRequiredAfterRelayout)) {
-        pendingSyncSaveError = true;
-      } else if (progressSaveRequiredAfterRelayout) {
-        progressSaveRequiredAfterRelayout = false;
-      }
-    }
-    noteRecentPage(currentSpineIndex, section->currentPage, totalPages);
-    silentIndexNextChapterIfNeeded(viewportWidth, viewportHeight);
-    queueCompletionPromptIfNeeded();
-  }
+  recordShownPage(viewportWidth, viewportHeight);
 
   showPendingSyncSaveError();
   if (renderQuickActionsPopup()) return;

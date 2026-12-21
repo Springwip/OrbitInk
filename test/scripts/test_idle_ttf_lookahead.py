@@ -26,9 +26,12 @@ functions = "\n".join(method(signature) for signature in (
     "std::unique_ptr<Page> EpubReaderActivity::takeLookaheadPage(",
     "void EpubReaderActivity::dropLookaheadPage(",
 ))
-# Every repaint and failed render must invalidate the previous successful page.
-render = source[source.index("void EpubReaderActivity::render(RenderLock&& lock)"):]
-assert render.index("idleTtfReady.store(false") < render.index("idleTtfReady.store(true")
+# Every repaint and failed render must invalidate the previous successful page: render()
+# clears the flag before it draws, and only a page drawn by drawLoadedPage() sets it again.
+render = method("void EpubReaderActivity::render(RenderLock&& lock)")
+assert render.index("idleTtfReady.store(false") < render.index("drawLoadedPage(")
+assert "idleTtfReady.store(true" not in render
+assert "idleTtfReady.store(true" in method("bool EpubReaderActivity::drawLoadedPage(")
 header = (root / "src/activities/reader/EpubReaderActivity.h").read_text()
 request = header[header.index("void requestUpdate(bool immediate"):]
 assert request.index("idleTtfReady.store(false") < request.index("Activity::requestUpdate(immediate)")

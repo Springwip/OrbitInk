@@ -44,8 +44,8 @@ def method(source, signature):
 def production():
     source = READER.read_text()
     text = "".join(method(source, signature) for signature in METHODS)
-    # render(): the progress save after a page is shown.
-    render = method(source, "void EpubReaderActivity::render(")
+    # recordShownPage(), called by render(): the progress save after a page is shown.
+    render = method(source, "void EpubReaderActivity::recordShownPage(")
     first = "    const int totalPages = section->estimatedTotalPages();\n"
     last = "    noteRecentPage(currentSpineIndex, section->currentPage, totalPages);\n"
     start = render.index(first)
