@@ -30,6 +30,11 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
+- **End-of-book menu**: a power, side-button or chord shortcut set to clipping, word lookup,
+  footnotes or bookmark no longer acts on the last page hidden behind the menu of next books.
+  The same shortcut works again once the menu is gone.
+- **Next books at the end of a book**: for a book at the root of the card, "My Clippings.txt"
+  and "crash_report.txt" are no longer offered as the next book to read.
 - **Series in the Library**: "Continue the series" offers "Start volume N" when that volume has
   never been opened, instead of "Resume volume N".
 - **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a

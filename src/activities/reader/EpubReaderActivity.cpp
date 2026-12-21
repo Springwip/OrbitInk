@@ -5033,6 +5033,12 @@ void EpubReaderActivity::executeReaderQuickAction(CrossPointSettings::LONG_PRESS
                                                   const bool dictionaryLookupFramebufferContainsPage,
                                                   const QuickLockTrigger quickLockTrigger) {
   clearPendingManualPageTurns();
+  // Power, side-button and chord shortcuts reach here without passing the end-of-book
+  // menu, which only owns Confirm, Back and the page buttons.
+  if (endOfBookMenuShown() && ReaderUtils::actsOnCoveredPage(action)) {
+    LOG_DBG("ERS", "Shortcut %u ignored behind the end-of-book menu", static_cast<unsigned>(action));
+    return;
+  }
   if (ReaderUtils::dispatchNavigationLongPressAction(action)) return;
   switch (action) {
     case CrossPointSettings::LONG_MENU_SLEEP:
@@ -5488,6 +5494,10 @@ void EpubReaderActivity::openFootnoteSelect(const bool returnToReaderMenu) {
 
 void EpubReaderActivity::executeFootnoteQuickAction(const bool suppressInitialPowerRelease) {
   clearPendingManualPageTurns();
+  if (endOfBookMenuShown()) {
+    LOG_DBG("ERS", "Footnote shortcut ignored behind the end-of-book menu");
+    return;
+  }
   if (footnoteDepth > 0 && SETTINGS.pwrBtnFootnoteBack) {
     restoreSavedPosition();
     return;
@@ -5930,13 +5940,15 @@ void EpubReaderActivity::setAutoPageTurnIntervalSeconds(uint16_t seconds) {
   }
 }
 
+bool EpubReaderActivity::endOfBookMenuShown() const { return endOfBookOptions && endOfBookOptions->menuActive(); }
+
 bool EpubReaderActivity::handleEndOfBookPageTurn(const bool isForwardTurn) {
   if (!epub || currentSpineIndex <= 0 || currentSpineIndex < epub->getSpineItemsCount()) return false;
 
   RenderLock lock(*this);
   clearPendingManualPageTurns();
   // The suggestion menu owns navigation until it is dismissed.
-  if (endOfBookOptions && endOfBookOptions->menuActive()) return true;
+  if (endOfBookMenuShown()) return true;
 
   if (isForwardTurn) {
     onGoHome();

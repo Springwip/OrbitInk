@@ -35,6 +35,15 @@ inline bool isNavigationLongPressAction(const uint8_t action) {
          action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES;
 }
 
+// Reader actions that work on the text of the current page: clipping and word
+// selection, footnotes, the page bookmark. The end-of-book menu covers that page,
+// so none of them may run behind it (CrossPoint #4860 for clipping and footnotes).
+inline bool actsOnCoveredPage(const uint8_t longPressAction) {
+  return longPressAction == CrossPointSettings::LONG_MENU_CREATE_CLIPPING ||
+         longPressAction == CrossPointSettings::LONG_MENU_LOOKUP_WORD ||
+         longPressAction == CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK;
+}
+
 inline bool dispatchNavigationLongPressAction(const uint8_t action) {
   if (action == CrossPointSettings::LONG_MENU_TOGGLE_PAGE_TURN_GESTURES)
     return dispatchShortcutAction(CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES);

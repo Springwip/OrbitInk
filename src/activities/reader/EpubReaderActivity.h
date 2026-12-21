@@ -717,6 +717,8 @@ class EpubReaderActivity final : public Activity {
                                 QuickLockTrigger quickLockTrigger = QuickLockTrigger::LongMenu);
   void openQuickActionsPopup();
   void executeFootnoteQuickAction(bool suppressInitialPowerRelease = false);
+  // True while the end-of-book suggestion menu covers the last page.
+  bool endOfBookMenuShown() const;
   void openFootnoteSelect(bool returnToReaderMenu);
   bool handlePinchFontResize();
   void resetPinchFontGesture();

@@ -15,6 +15,7 @@
 #include <Epub/blocks/TextBlock.h>
 #include <Epub/hyphenation/Hyphenator.h>
 #include <Epub/parsers/ChapterHtmlSlimParser.h>
+#include <FsHelpers.h>
 #include <HalScalableFont.h>
 #include <HalScreenCalibration.h>
 #include <HalStorage.h>
@@ -162,6 +163,7 @@
 #include "util/DictionaryRegistry.h"
 #include "util/ImageDisplayMode.h"
 #include "util/LocalTime.h"
+#include "util/NextBookFinder.h"
 #include "util/WordSelectNavigator.h"
 
 extern ActivityManager activityManager;
@@ -1017,6 +1019,98 @@ struct EpubReaderCompletionSmokeTest {
             checked);
     return true;
   }
+  // CrossPoint #4860 (watch 20/12): power, side and chord shortcuts reach the reader
+  // without passing the end-of-book menu. The ones that work on the covered page stay
+  // inert while the menu shows; the same shortcut works again once it is gone.
+  static bool endOfBookShortcuts(EpubReaderActivity& active) {
+    for (const auto action : {CrossPointSettings::LONG_MENU_CREATE_CLIPPING, CrossPointSettings::LONG_MENU_LOOKUP_WORD,
+                              CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK}) {
+      if (!ReaderUtils::actsOnCoveredPage(action)) return false;
+    }
+    for (const auto action : {CrossPointSettings::LONG_MENU_SLEEP, CrossPointSettings::LONG_MENU_LIBRARY,
+                              CrossPointSettings::LONG_MENU_SYNC_PROGRESS, CrossPointSettings::LONG_MENU_HOME_READER}) {
+      if (ReaderUtils::actsOnCoveredPage(action)) return false;
+    }
+    std::filesystem::create_directories("fs_/eob-shortcuts");
+    for (const char* name : {"a.epub", "b.epub"}) {
+      FILE* file = std::fopen((std::filesystem::path("fs_/eob-shortcuts") / name).c_str(), "wb");
+      if (!file) return false;
+      std::fclose(file);
+    }
+    auto reader = std::make_unique<EpubReaderActivity>(renderer, mappedInputManager, nullptr,
+                                                       EpubReaderActivity::BookReaderSettingsData{}, 1);
+    reader->epub = active.epub;
+    const int last = reader->epub->getSpineItemsCount() - 1;
+    if (last < 0) return false;
+    reader->currentSpineIndex = last;
+    reader->section = std::make_unique<Section>(reader->epub, last, renderer, "_eob_shortcuts");
+    reader->section->clearCache();
+    if (!reader->section->startBuild(SETTINGS.readerRenderSpec(160, 200, EpubRenderMode::OrbitInkDefault)))
+      return false;
+    int guard = 0;
+    while (!reader->section->isBuildComplete() && guard++ < 10000) {
+      if (!reader->section->buildSomeMore(8)) return false;
+    }
+    if (reader->section->pageCount < 1) return false;
+    reader->section->currentPage = reader->section->pageCount - 1;
+    const size_t before = BOOKMARKS.getBookmarks().size();
+    reader->endOfBookOptions = std::make_unique<EndOfBookOptions>(renderer);
+    reader->endOfBookOptions->loadOnce("/eob-shortcuts/a.epub");
+    if (!reader->endOfBookMenuShown()) {
+      LOG_ERR("SMOKE", "End-of-book shortcuts: the fixture shows no menu");
+      return false;
+    }
+    reader->executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
+    if (BOOKMARKS.getBookmarks().size() != before) {
+      LOG_ERR("SMOKE", "End-of-book shortcuts: a bookmark was placed behind the menu");
+      return false;
+    }
+    reader->endOfBookOptions.reset();
+    reader->executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
+    const size_t placed = BOOKMARKS.getBookmarks().size();
+    reader->executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
+    reader->section->clearCache();
+    if (placed != before + 1 || BOOKMARKS.getBookmarks().size() != before) {
+      LOG_ERR("SMOKE", "End-of-book shortcuts: the bookmark shortcut did not work without the menu (%zu, %zu, %zu)",
+              before, placed, BOOKMARKS.getBookmarks().size());
+      return false;
+    }
+
+    // CrossPoint #4471: the firmware's own root text files are never a "next book".
+    bool created[2] = {false, false};
+    const char* firmwareFiles[2] = {"fs_/My Clippings.txt", "fs_/crash_report.txt"};
+    for (size_t i = 0; i < 2; ++i) {
+      if (std::filesystem::exists(firmwareFiles[i])) continue;
+      FILE* file = std::fopen(firmwareFiles[i], "wb");
+      if (!file) return false;
+      std::fclose(file);
+      created[i] = true;
+    }
+    for (const char* name : {"fs_/0eob-a.txt", "fs_/0eob-b.txt"}) {
+      FILE* file = std::fopen(name, "wb");
+      if (!file) return false;
+      std::fclose(file);
+    }
+    const auto next = NextBookFinder::findNextBooks("/0eob-a.txt", EndOfBookOptions::MAX_SUGGESTIONS);
+    bool offered = false;
+    bool firmwareOffered = false;
+    for (const auto& name : next) {
+      offered = offered || name == "0eob-b.txt";
+      firmwareOffered = firmwareOffered || FsHelpers::isFirmwareWrittenFile("/" + name);
+    }
+    for (size_t i = 0; i < 2; ++i) {
+      if (created[i]) std::filesystem::remove(firmwareFiles[i]);
+    }
+    std::filesystem::remove("fs_/0eob-a.txt");
+    std::filesystem::remove("fs_/0eob-b.txt");
+    if (!offered || firmwareOffered) {
+      LOG_ERR("SMOKE", "End-of-book suggestions: next root book %s, firmware file %s", offered ? "offered" : "missing",
+              firmwareOffered ? "offered" : "left out");
+      return false;
+    }
+    LOG_INF("SMOKE", "End-of-book menu keeps page shortcuts inert and never offers the firmware's own files");
+    return true;
+  }
   static bool run(EpubReaderActivity& active, void (*capture)(const char*)) {
     if (!remotePageRoundTrip(active)) {
       LOG_ERR("SMOKE", "Remote page round trip failed");
@@ -1024,6 +1118,10 @@ struct EpubReaderCompletionSmokeTest {
     }
     if (!bookEndTotals(active)) {
       LOG_ERR("SMOKE", "Book end totals failed");
+      return false;
+    }
+    if (!endOfBookShortcuts(active)) {
+      LOG_ERR("SMOKE", "End-of-book shortcuts failed");
       return false;
     }
     auto reader = std::make_unique<EpubReaderActivity>(renderer, mappedInputManager, nullptr,

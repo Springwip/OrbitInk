@@ -69,6 +69,11 @@ std::vector<std::string> NextBookFinder::findNextBooks(const std::string& curren
       continue;
     }
     std::string name{nameBuffer.get()};
+    // "My Clippings.txt" and "crash_report.txt" sit at the card root as text files but
+    // are the firmware's own, as in the Library and Recents (CrossPoint #4471).
+    if (folder == "/" && FsHelpers::isFirmwareWrittenFile("/" + name)) {
+      continue;
+    }
     // Keep only files ordering strictly after the current one; equal names (the book
     // itself, or a case-variant of it) compare "not less" both ways and drop out here.
     if (!FsHelpers::naturalLess(currentName, name)) {
