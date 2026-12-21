@@ -454,6 +454,8 @@ class EpubReaderActivity final : public Activity {
   // loop() phases; each returns false when loop() must stop this pass.
   bool advanceBackgroundSectionBuild();
   bool serviceQueuedFeedback();
+  // Not a stop phase: returns whether the end-of-book screen is reached.
+  bool updateEndOfBookState();
   bool runReaderButtonShortcuts();
   void handlePageTurnInput(const ReaderUtils::TouchPageTurn& touch);
   void silentIndexNextChapterIfNeeded(uint16_t viewportWidth, uint16_t viewportHeight);

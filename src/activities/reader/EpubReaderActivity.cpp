@@ -2691,6 +2691,66 @@ void EpubReaderActivity::handlePageTurnInput(const ReaderUtils::TouchPageTurn& t
   requestManualPageTurn(!prevTriggered, pageTurnSource);
 }
 
+// loop() phase: end-of-book bookkeeping (pending turns, the end screen options and suggestions,
+// Recent Books removal, the /Read/ move). Returns whether the reader is on the end screen.
+bool EpubReaderActivity::updateEndOfBookState() {
+  // End-of-Book screen reached (currentSpineIndex == spine count) means the book is
+  // finished. Two independent finished-book features key off this same condition.
+  const bool atEndOfBook = currentSpineIndex > 0 && currentSpineIndex >= epub->getSpineItemsCount();
+  if (atEndOfBook) {
+    clearPendingManualPageTurns();
+  }
+
+  // Paged back into the book: release the end screen app and its theme tokens.
+  if (!atEndOfBook && endOfBookOptions) {
+    RenderLock lock(*this);
+    endOfBookOptions.reset();
+    endOfBookMenuActive.store(false, std::memory_order_relaxed);
+  }
+
+  // The render task is asynchronous. Prepare suggestions before an input can
+  // leave the reader and move this EPUB into /Read/, while still allocating
+  // this UI state only when the end screen is reached.
+  if (atEndOfBook) {
+    RenderLock lock(*this);
+    // The entry's own Recent Books update must precede the removal below.
+    flushDeferredEntryStorage();
+    if (!endOfBookOptions) {
+      endOfBookOptions = makeUniqueNoThrow<EndOfBookOptions>(renderer);
+      if (!endOfBookOptions) {
+        LOG_ERR("ERS", "OOM: EndOfBookOptions (%u bytes)", static_cast<unsigned>(sizeof(EndOfBookOptions)));
+      }
+    }
+    if (endOfBookOptions) {
+      endOfBookOptions->loadOnce(epub->getPath());
+      endOfBookMenuActive.store(endOfBookOptions->menuActive(), std::memory_order_relaxed);
+      mappedInput.setMenuMode(endOfBookOptions->menuActive());
+    }
+  }
+
+  // Drop this book from the Recent Books list; if the reader then pages back into the book,
+  // re-add it. So removal only sticks if the reader leaves while still on the End-of-Book
+  // screen. Acts only on the transition (guarded by recentsEntryRemoved), no per-frame writes.
+  if (SETTINGS.removeReadBooksFromRecents) {
+    if (atEndOfBook && !recentsEntryRemoved) {
+      recentsEntryRemoved = RECENT_BOOKS.removeByPath(epub->getPath());
+    } else if (!atEndOfBook && recentsEntryRemoved) {
+      RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), epub->getThumbBmpPath());
+      recentsEntryRemoved = false;
+    }
+  }
+
+  // Arm the move here so any exit path relocates the book into /Read/.
+  // setBookCompleted() also arms this when the user marks a book finished before
+  // the End-of-Book screen.
+  if (atEndOfBook) {
+    pendingReadFolderMove = SETTINGS.moveFinishedToReadFolder && !isInReadFolder(epub->getPath());
+  } else if (!stats.isCompleted) {
+    pendingReadFolderMove = false;
+  }
+  return atEndOfBook;
+}
+
 void EpubReaderActivity::loop() {
   if (entryStoragePending.load(std::memory_order_relaxed) && entryRenderFinished.load(std::memory_order_relaxed)) {
     // Before this loop acts on input (open a child screen, leave, restart), and
@@ -2819,60 +2879,7 @@ void EpubReaderActivity::loop() {
     return;
   }
 
-  // End-of-Book screen reached (currentSpineIndex == spine count) means the book is
-  // finished. Two independent finished-book features key off this same condition.
-  const bool atEndOfBook = currentSpineIndex > 0 && currentSpineIndex >= epub->getSpineItemsCount();
-  if (atEndOfBook) {
-    clearPendingManualPageTurns();
-  }
-
-  // Paged back into the book: release the end screen app and its theme tokens.
-  if (!atEndOfBook && endOfBookOptions) {
-    RenderLock lock(*this);
-    endOfBookOptions.reset();
-    endOfBookMenuActive.store(false, std::memory_order_relaxed);
-  }
-
-  // The render task is asynchronous. Prepare suggestions before an input can
-  // leave the reader and move this EPUB into /Read/, while still allocating
-  // this UI state only when the end screen is reached.
-  if (atEndOfBook) {
-    RenderLock lock(*this);
-    // The entry's own Recent Books update must precede the removal below.
-    flushDeferredEntryStorage();
-    if (!endOfBookOptions) {
-      endOfBookOptions = makeUniqueNoThrow<EndOfBookOptions>(renderer);
-      if (!endOfBookOptions) {
-        LOG_ERR("ERS", "OOM: EndOfBookOptions (%u bytes)", static_cast<unsigned>(sizeof(EndOfBookOptions)));
-      }
-    }
-    if (endOfBookOptions) {
-      endOfBookOptions->loadOnce(epub->getPath());
-      endOfBookMenuActive.store(endOfBookOptions->menuActive(), std::memory_order_relaxed);
-      mappedInput.setMenuMode(endOfBookOptions->menuActive());
-    }
-  }
-
-  // Drop this book from the Recent Books list; if the reader then pages back into the book,
-  // re-add it. So removal only sticks if the reader leaves while still on the End-of-Book
-  // screen. Acts only on the transition (guarded by recentsEntryRemoved), no per-frame writes.
-  if (SETTINGS.removeReadBooksFromRecents) {
-    if (atEndOfBook && !recentsEntryRemoved) {
-      recentsEntryRemoved = RECENT_BOOKS.removeByPath(epub->getPath());
-    } else if (!atEndOfBook && recentsEntryRemoved) {
-      RECENT_BOOKS.addOrUpdateBook(epub->getPath(), epub->getTitle(), epub->getAuthor(), epub->getThumbBmpPath());
-      recentsEntryRemoved = false;
-    }
-  }
-
-  // Arm the move here so any exit path relocates the book into /Read/.
-  // setBookCompleted() also arms this when the user marks a book finished before
-  // the End-of-Book screen.
-  if (atEndOfBook) {
-    pendingReadFolderMove = SETTINGS.moveFinishedToReadFolder && !isInReadFolder(epub->getPath());
-  } else if (!stats.isCompleted) {
-    pendingReadFolderMove = false;
-  }
+  const bool atEndOfBook = updateEndOfBookState();
 
   // The suggestion menu owns Confirm/Back/navigation before automatic page
   // turning and reader shortcuts. This keeps a hold from placing a bookmark
