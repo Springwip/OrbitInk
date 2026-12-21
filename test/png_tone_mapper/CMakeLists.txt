@@ -1,6 +1,9 @@
-add_executable(PngToneMapperTest PngToneMapperTest.cpp
-  ${REPO_ROOT}/freeink-sdk/libs/assets/ImageToneMapper/src/ImageToneMapper.cpp)
-target_include_directories(PngToneMapperTest PRIVATE
-  ${REPO_ROOT}/freeink-sdk/libs/assets/ImageToneMapper/include)
+add_executable(PngToneMapperTest PngToneMapperTest.cpp ${SDK_IMAGE_TONE_MAPPER_DIR}/src/ImageToneMapper.cpp)
+target_include_directories(PngToneMapperTest PRIVATE ${SDK_IMAGE_TONE_MAPPER_DIR}/include)
 target_link_libraries(PngToneMapperTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(PngToneMapperTest)
+
+add_executable(ToneMapperOptionsTest ToneMapperOptionsTest.cpp ${SDK_IMAGE_TONE_MAPPER_DIR}/src/ImageToneMapper.cpp)
+target_include_directories(ToneMapperOptionsTest PRIVATE ${SDK_IMAGE_TONE_MAPPER_DIR}/include)
+target_link_libraries(ToneMapperOptionsTest PRIVATE crosspoint_test_common GTest::gtest_main)
+gtest_discover_tests(ToneMapperOptionsTest)

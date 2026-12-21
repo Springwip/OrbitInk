@@ -1,0 +1,217 @@
+OrbitInk 2.1.0-beta.6 (image quality, step 1): the tone mapper quantises to a panel's own
+gray levels, with Sierra Lite serpentine diffusion, a share of the error and paper snapping.
+
+ImageToneMapper (area-average downscale + error diffusion, used for PNG book images) only
+knew evenly spaced levels and left-to-right Floyd-Steinberg. An Options overload of begin()
+adds, all optional and off by default (the original begin() behaves as before):
+
+- levels: the luminance each output level shows (black..white, up to 16), e.g. the A4's
+  measured 0/87/168/255. Quantisation picks the nearest level through a 256-entry table and
+  diffuses the error against that luminance, so an area's average on the panel is its
+  source gray. Evenly spaced levels are now rounded (8 levels end at 255, not 252).
+- Sierra Lite (1/2 ahead, 1/4 below-behind, 1/4 below) and serpentine rows: in the
+  OrbitInk image bench it gave the same tone error as Floyd-Steinberg with fewer worms.
+- errorShare (out of 256): passing only part of the error gives calmer dots ("light"
+  dithering, the 16-gray target of the Metalio E-Ink 4 Plus).
+- paperSnap: averaged grays within this distance of the darkest or lightest level print
+  as that level with no error, so paper backgrounds and solid ink carry no stray dots.
+
+Memory per row is unchanged (the level table and lookup add 272 bytes to the object).
+Tested in OrbitInk by test/png_tone_mapper (ImageToneMapperOptions).
+
+diff --git a/libs/assets/ImageToneMapper/include/ImageToneMapper.h b/libs/assets/ImageToneMapper/include/ImageToneMapper.h
+index f9e0dc42..5bce2537 100644
+--- a/libs/assets/ImageToneMapper/include/ImageToneMapper.h
++++ b/libs/assets/ImageToneMapper/include/ImageToneMapper.h
+@@ -44,6 +44,30 @@ public:
+   using RowSink = void (*)(void *ctx, int dstY, const uint8_t *levels,
+                            int dstWidth);
+ 
++  // How finalizeRow() quantises. The defaults reproduce the original mapper:
++  // evenly spaced levels and plain left-to-right Floyd-Steinberg.
++  enum class Diffusion : uint8_t {
++    FloydSteinberg, // 7/16 right, 3/16 5/16 1/16 below
++    SierraLite,     // 1/2 right, 1/4 1/4 below: tighter dots, less worming
++  };
++  struct Options {
++    // Displayed luminance of each output level, black..white, strictly
++    // increasing, numLevels entries (e.g. a panel's measured grays). Null:
++    // evenly spaced levels 0..255. Output values stay level indices.
++    const uint8_t *levels = nullptr;
++    Diffusion diffusion = Diffusion::FloydSteinberg;
++    // Odd rows run right to left (mirrored kernel), which breaks the diagonal
++    // streaks raster-order diffusion leaves in flat areas.
++    bool serpentine = false;
++    // Share of each pixel's error passed on, out of 256. Below 256 the dots
++    // get calmer at the cost of some tone accuracy ("light" dithering).
++    uint16_t errorShare = 256;
++    // Averaged grays within this distance of the darkest or lightest level
++    // print as that level with no error carried: paper and solid ink stay
++    // free of isolated dots. 0 disables it.
++    uint8_t paperSnap = 0;
++  };
++
+   ImageToneMapper() = default;
+   ~ImageToneMapper();
+ 
+@@ -62,6 +86,11 @@ public:
+   // successful begin().
+   bool begin(int srcWidth, int srcHeight, int dstWidth, int dstHeight,
+              int numLevels, RowSink sink, void *sinkCtx);
++  // Same, quantising as `options` says. Returns false as well when the levels
++  // are not strictly increasing or errorShare is above 256.
++  bool begin(int srcWidth, int srcHeight, int dstWidth, int dstHeight,
++             int numLevels, RowSink sink, void *sinkCtx,
++             const Options &options);
+ 
+   // Feed one source row of exactly srcWidth 8-bit grayscale samples. Must be
+   // called srcHeight times, in top-to-bottom order.
+@@ -80,7 +109,13 @@ private:
+   int dstWidth_ = 0;
+   int dstHeight_ = 0;
+   int numLevels_ = 4;
+-  int step_ = 85; // 255 / (numLevels - 1), the spacing between output levels
++  uint8_t levels_[16] = {};  // displayed luminance per output level
++  uint8_t nearest_[256] = {}; // gray -> nearest output level
++  Diffusion diffusion_ = Diffusion::FloydSteinberg;
++  bool serpentine_ = false;
++  uint16_t errorShare_ = 256;
++  uint8_t paperSnap_ = 0;
++  int rowsDone_ = 0; // finalized rows: odd ones run backwards when serpentine
+ 
+   RowSink sink_ = nullptr;
+   void *sinkCtx_ = nullptr;
+@@ -103,8 +138,8 @@ private:
+   uint8_t *outLevels_ =
+       nullptr; // [dstWidth] quantised levels handed to the sink
+ 
+-  // Floyd-Steinberg error carried between rows. Sized dstWidth+2 and accessed
+-  // via a +1 offset so x-1..x+1 are always valid at the row edges.
++  // Diffusion error carried between rows. Sized dstWidth+2 and accessed via a
++  // +1 offset so x-1..x+1 are always valid at the row edges.
+   int32_t *errCur_ = nullptr;  // error to add to the row being drawn
+   int32_t *errNext_ = nullptr; // error accumulating for the next row
+ };
+diff --git a/libs/assets/ImageToneMapper/src/ImageToneMapper.cpp b/libs/assets/ImageToneMapper/src/ImageToneMapper.cpp
+index fc5beedc..d539d360 100644
+--- a/libs/assets/ImageToneMapper/src/ImageToneMapper.cpp
++++ b/libs/assets/ImageToneMapper/src/ImageToneMapper.cpp
+@@ -31,19 +31,47 @@ void ImageToneMapper::reset() {
+ bool ImageToneMapper::begin(int srcWidth, int srcHeight, int dstWidth,
+                             int dstHeight, int numLevels, RowSink sink,
+                             void *sinkCtx) {
++  return begin(srcWidth, srcHeight, dstWidth, dstHeight, numLevels, sink,
++               sinkCtx, Options{});
++}
++
++bool ImageToneMapper::begin(int srcWidth, int srcHeight, int dstWidth,
++                            int dstHeight, int numLevels, RowSink sink,
++                            void *sinkCtx, const Options &options) {
+   reset();
+ 
+   if (srcWidth <= 0 || srcHeight <= 0 || dstWidth <= 0 || dstHeight <= 0 ||
+-      numLevels < 2 || numLevels > 16 || !sink) {
++      numLevels < 2 || numLevels > 16 || !sink || options.errorShare > 256) {
+     return false;
+   }
++  for (int i = 0; i < numLevels; ++i) {
++    // Evenly spaced by default, rounded so the last level is exactly 255.
++    levels_[i] = options.levels
++                     ? options.levels[i]
++                     : static_cast<uint8_t>((i * 255 + (numLevels - 1) / 2) /
++                                            (numLevels - 1));
++    if (i > 0 && levels_[i] <= levels_[i - 1]) {
++      return false;
++    }
++  }
++  // Nearest level for every gray (ties go to the lighter level).
++  for (int v = 0, q = 0; v < 256; ++v) {
++    while (q + 1 < numLevels && 2 * v >= levels_[q] + levels_[q + 1]) {
++      ++q;
++    }
++    nearest_[v] = static_cast<uint8_t>(q);
++  }
++  diffusion_ = options.diffusion;
++  serpentine_ = options.serpentine;
++  errorShare_ = options.errorShare;
++  paperSnap_ = options.paperSnap;
++  rowsDone_ = 0;
+ 
+   srcWidth_ = srcWidth;
+   srcHeight_ = srcHeight;
+   dstWidth_ = dstWidth;
+   dstHeight_ = dstHeight;
+   numLevels_ = numLevels;
+-  step_ = 255 / (numLevels - 1);
+   sink_ = sink;
+   sinkCtx_ = sinkCtx;
+   curSrcY_ = 0;
+@@ -143,31 +171,52 @@ void ImageToneMapper::finalizeRow(int dstY) {
+     memcpy(gray8_, lastGray8_, dstWidth_);
+   }
+ 
+-  // 2. Floyd-Steinberg across the row, left to right. errCur_/errNext_ use a +1
+-  //    index offset so the x-1 and x+1 spills at the edges stay in bounds.
++  // 2. Error diffusion across the row (right to left on odd rows when
++  //    serpentine). errCur_/errNext_ use a +1 index offset so the x-1 and x+1
++  //    spills at the edges stay in bounds.
+   const int maxLevel = numLevels_ - 1;
+-  for (int dx = 0; dx < dstWidth_; ++dx) {
+-    int v = gray8_[dx] + errCur_[dx + 1];
++  const bool backwards = serpentine_ && (rowsDone_ & 1);
++  const int dir = backwards ? -1 : 1;
++  const int darkSnap = paperSnap_ ? levels_[0] + paperSnap_ : -1;
++  const int lightSnap = paperSnap_ ? levels_[maxLevel] - paperSnap_ : 256;
++  for (int i = 0; i < dstWidth_; ++i) {
++    const int dx = backwards ? dstWidth_ - 1 - i : i;
++    const int gray = gray8_[dx];
++    if (gray <= darkSnap || gray >= lightSnap) {
++      // Paper or solid ink: print the end level, carry no error.
++      outLevels_[dx] = static_cast<uint8_t>(gray <= darkSnap ? 0 : maxLevel);
++      continue;
++    }
++    int v = gray + errCur_[dx + 1];
+     if (v < 0)
+       v = 0;
+     if (v > 255)
+       v = 255;
+ 
+-    int q = (v + step_ / 2) / step_;
+-    if (q < 0)
+-      q = 0;
+-    if (q > maxLevel)
+-      q = maxLevel;
++    const int q = nearest_[v];
+     outLevels_[dx] = static_cast<uint8_t>(q);
+ 
+-    const int err = v - q * step_;
+-    // Standard Floyd-Steinberg weights: 7/16 right, 3/16 down-left, 5/16 down,
+-    // 1/16 down-right.
+-    errCur_[dx + 2] += err * 7 / 16;
+-    errNext_[dx] += err * 3 / 16;
+-    errNext_[dx + 1] += err * 5 / 16;
+-    errNext_[dx + 2] += err * 1 / 16;
++    int err = v - levels_[q];
++    if (errorShare_ != 256)
++      err = err * errorShare_ / 256;
++    const int ahead = dx + 1 + dir; // next pixel in scan order
++    const int behind = dx + 1 - dir;
++    if (diffusion_ == Diffusion::SierraLite) {
++      // 2/4 ahead, 1/4 below-behind, 1/4 below.
++      const int half = err / 2, quarter = err / 4;
++      errCur_[ahead] += half;
++      errNext_[behind] += quarter;
++      errNext_[dx + 1] += err - half - quarter;
++    } else {
++      // Floyd-Steinberg: 7/16 ahead, 3/16 below-behind, 5/16 below,
++      // 1/16 below-ahead.
++      errCur_[ahead] += err * 7 / 16;
++      errNext_[behind] += err * 3 / 16;
++      errNext_[dx + 1] += err * 5 / 16;
++      errNext_[ahead] += err * 1 / 16;
++    }
+   }
++  ++rowsDone_;
+ 
+   sink_(sinkCtx_, dstY, outLevels_, dstWidth_);
+ 

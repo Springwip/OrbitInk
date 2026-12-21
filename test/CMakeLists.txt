@@ -43,8 +43,8 @@ include(GoogleTest)
 # native tests compile a patched copy in the build folder, never the submodule as checked out.
 find_package(Python3 REQUIRED COMPONENTS Interpreter)
 set(ORBITINK_PATCHED_SDK "${CMAKE_BINARY_DIR}/patched-sdk")
-set(ORBITINK_PATCHED_SDK_LIBS libs/assets/ProgressiveJpeg)
-set(ORBITINK_PATCHED_SDK_PATCHES 0008-progressive-jpeg-reduced-scale.patch)
+set(ORBITINK_PATCHED_SDK_LIBS libs/assets/ProgressiveJpeg libs/assets/ImageToneMapper)
+set(ORBITINK_PATCHED_SDK_PATCHES 0008-progressive-jpeg-reduced-scale.patch 0009-tone-mapper-panel-levels.patch)
 execute_process(
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/scripts/sdk_patched_copy.py ${ORBITINK_PATCHED_SDK}
           --libs ${ORBITINK_PATCHED_SDK_LIBS} --patches ${ORBITINK_PATCHED_SDK_PATCHES}
@@ -56,6 +56,7 @@ foreach(patch ${ORBITINK_PATCHED_SDK_PATCHES})
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${REPO_ROOT}/patches/freeink-sdk/${patch})
 endforeach()
 set(SDK_PROGRESSIVE_JPEG_DIR ${ORBITINK_PATCHED_SDK}/libs/assets/ProgressiveJpeg)
+set(SDK_IMAGE_TONE_MAPPER_DIR ${ORBITINK_PATCHED_SDK}/libs/assets/ImageToneMapper)
 
 # lib/StoragePaths names the SD folders for firmware code compiled by every test.
 include_directories(${REPO_ROOT}/lib/StoragePaths)
