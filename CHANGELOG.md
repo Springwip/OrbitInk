@@ -13,6 +13,13 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.6 (not yet released)
 
+#### Changed
+
+- **Page turns on the EEGO A4**: while the screen finishes a text page, the reader prepares the
+  next page in the direction of reading, so the following turn can skip drawing it. Pages with
+  images, publisher page numbers or highlights, and footnote previews, are drawn as before. The
+  gain has not been measured on the reader yet.
+
 #### Fixed
 
 - **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a
