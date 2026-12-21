@@ -30,6 +30,8 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
+- **Series in the Library**: "Continue the series" offers "Start volume N" when that volume has
+  never been opened, instead of "Resume volume N".
 - **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a
   chapter's first 1,024 ids, now opens the right page instead of the chapter start.
 - **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and

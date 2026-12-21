@@ -29,6 +29,7 @@
 #include "activities/home/BookSheetActivity.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/library/LibrarySettingsActivity.h"
+#include "activities/library/SeriesContinueLabel.h"
 #include "activities/util/KeyboardEntryActivity.h"
 #include "components/OrbitInkFormat.h"
 #include "components/OrbitInkTokens.h"
@@ -2665,10 +2666,12 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
                            EpdFontFamily::BOLD);
       char number[16];
       char label[96];
-      if (volumeNumber(next, number, sizeof(number)))
-        snprintf(label, sizeof(label), tr(STR_LIBRARY_RESUME_VOLUME_FORMAT), number);
+      const bool hasNumber = volumeNumber(next, number, sizeof(number));
+      const StrId text = library::seriesContinueLabel(hasNumber, seriesRowStarted(next));
+      if (hasNumber)
+        snprintf(label, sizeof(label), I18N.get(text), number);
       else
-        snprintf(label, sizeof(label), "%s", tr(STR_HOME_RESUME));
+        snprintf(label, sizeof(label), "%s", I18N.get(text));
       const Rect button{kMargin, sectionTop + r3Span(500, kSeriesContinueButtonRef), width, r3Span(539, 64)};
       OrbitInkUi::drawButton(renderer, button, label, true, false);
       screen.frame().hit(toUi(button), ACTION_RESUME, static_cast<int16_t>(next), fui::InputTouch);
@@ -2678,6 +2681,18 @@ void LibraryActivity::buildR3List(UiApp::ScreenType& screen) {
   fui::drawListScrollIndicator(screen.frame().target(), screen.body(), static_cast<uint32_t>(rowCount()),
                                static_cast<uint32_t>(rows), static_cast<uint32_t>(gridPageStart), theme.listScrollWidth,
                                theme.listScrollSide, theme.listScrollInset);
+}
+
+bool LibraryActivity::seriesRowStarted(const int row) {
+  // A visible row already holds its progress; otherwise read its small progress record.
+  const int slot = row - gridPageStart;
+  if (gridPercentPage == gridPageStart && slot >= 0 && slot < std::min(gridPageSize(), GRID_PAGE_MAX))
+    return RecentBookProgress::hasPercent(gridPercents[slot]);
+  RecentBook book;
+  if (!readBook(row, book)) return false;
+  const float percent = FsHelpers::hasEpubExtension(book.path) ? RecentBookProgress::loadCachedEpubPercent(book)
+                                                               : RecentBookProgress::loadPercent(book);
+  return RecentBookProgress::hasPercent(percent);
 }
 
 int LibraryActivity::seriesContinueRow() {

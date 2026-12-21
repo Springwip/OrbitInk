@@ -253,6 +253,8 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   bool paged() const;
   // An open series: the first volume, in reading order, not finished (-1 when all are).
   int seriesContinueRow();
+  // Whether a row's book has a reading position (Resume) or has never been opened (Start).
+  bool seriesRowStarted(int row);
   // Opens a row's book directly, without its detail (Resume).
   void resumeRow(int row);
   static void onResumeEvent(const freeink::ui::ActionEvent& event, void* user);
