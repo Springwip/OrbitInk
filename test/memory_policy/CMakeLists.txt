@@ -6,10 +6,13 @@ gtest_discover_tests(MemoryPoolPolicyTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=
 
 add_executable(JpegDecoderPolicyTest JpegDecoderPolicyTest.cpp
   ${REPO_ROOT}/lib/Epub/Epub/converters/JpegToFramebufferConverter.cpp
-  ${REPO_ROOT}/lib/Epub/Epub/converters/ImageToFramebufferDecoder.cpp)
+  ${REPO_ROOT}/lib/Epub/Epub/converters/ImageToFramebufferDecoder.cpp
+  ${SDK_PROGRESSIVE_JPEG_DIR}/src/ProgressiveJpeg.cpp
+  ${SDK_IMAGE_TONE_MAPPER_DIR}/src/ImageToneMapper.cpp)
 target_include_directories(JpegDecoderPolicyTest PRIVATE jpeg_decoder_stubs stubs
   ${REPO_ROOT}/lib/Epub/Epub/converters ${REPO_ROOT}/lib/Epub ${REPO_ROOT}/lib/Memory
-  ${REPO_ROOT}/lib/MemoryBudget ${REPO_ROOT}/lib/GfxRenderer)
+  ${REPO_ROOT}/lib/MemoryBudget ${REPO_ROOT}/lib/GfxRenderer
+  ${SDK_PROGRESSIVE_JPEG_DIR}/include ${SDK_IMAGE_TONE_MAPPER_DIR}/include)
 target_compile_definitions(JpegDecoderPolicyTest PRIVATE ARDUINO_ARCH_ESP32=1 ORBITINK_MEMORY_TEST=1)
 target_link_libraries(JpegDecoderPolicyTest PRIVATE crosspoint_test_common GTest::gtest_main)
 gtest_discover_tests(JpegDecoderPolicyTest PROPERTIES ENVIRONMENT "UBSAN_OPTIONS=halt_on_error=1")

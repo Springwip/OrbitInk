@@ -857,6 +857,21 @@ def patch_env(env: str) -> None:
     ))):
         changed.append("Metalio 4 Plus keys (ORBITINK_SIM_DEVICE_KEYS)")
 
+    # 17. heap_caps_calloc (beta.6 images): the FreeInk SDK progressive JPEG decoder
+    #     allocates its zeroed coefficient store with it. Same pools and accounting
+    #     as heap_caps_malloc; an overflowing count * size fails like on the device.
+    if patch(src / "esp_heap_caps.h", "heap_caps_calloc", lambda t: t.replace(
+            "inline void heap_caps_free(void *pointer) { simulator_heap::release(pointer); }\n",
+            "inline void heap_caps_free(void *pointer) { simulator_heap::release(pointer); }\n"
+            "inline void *heap_caps_calloc(const size_t count, const size_t bytes,\n"
+            "                              const uint32_t caps) {\n"
+            "  if (bytes != 0 && count > static_cast<size_t>(-1) / bytes) return nullptr;\n"
+            "  void *pointer = simulator_heap::allocate(count * bytes, caps);\n"
+            "  if (pointer != nullptr) std::memset(pointer, 0, count * bytes);\n"
+            "  return pointer;\n"
+            "}\n", 1)):
+        changed.append("heap_caps_calloc")
+
     if changed:
         print(f"[{env}] patched: {', '.join(changed)}")
     else:

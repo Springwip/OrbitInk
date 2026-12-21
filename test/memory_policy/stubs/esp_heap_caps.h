@@ -79,3 +79,11 @@ inline void* heap_caps_aligned_alloc(size_t alignment, size_t bytes, uint32_t ca
   assert(alignment <= alignof(std::max_align_t));
   return heap_caps_malloc(bytes, caps);
 }
+
+// The SDK's progressive JPEG decoder takes its coefficient store zeroed.
+inline void* heap_caps_calloc(size_t count, size_t bytes, uint32_t caps) {
+  if (bytes != 0 && count > SIZE_MAX / bytes) return nullptr;
+  void* p = heap_caps_malloc(count * bytes, caps);
+  if (p) std::fill_n(static_cast<unsigned char*>(p), count * bytes, 0);
+  return p;
+}

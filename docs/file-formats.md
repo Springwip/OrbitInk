@@ -1855,8 +1855,8 @@ one rebuild automatically.
 
 ## Inline EPUB image pixel cache (`.pxc`)
 
-Inline images use separate target-sized Gray (`_gray_v5.pxc`) and monochrome
-(`_mono_v2.pxc`) cache identities. Both use the existing 2-bit packed rows;
+Inline images use separate target-sized Gray (`_gray_v6.pxc`) and monochrome
+(`_mono_v3.pxc`) cache identities. Both use the existing 2-bit packed rows;
 monochrome stores only black (0) and white (3), including in Night Mode. Older
 pixel-cache names are ignored and can be regenerated without invalidating
 chapter layout or reading progress. Optimizer sidecars are only usable for Gray
@@ -1864,13 +1864,16 @@ and at their exact dimensions; mismatches fall back to the source EPUB image.
 
 When the panel reports measured gray levels that are not evenly spaced (EEGO A4:
 0/87/168/255), Gray pixels are quantised to those levels and the cache name
-carries them (`_gray_v5_lv0057a8ff.pxc`); optimizer sidecars, quantized for even
+carries them (`_gray_v6_lv0057a8ff.pxc`); optimizer sidecars, quantized for even
 levels, are then not used. Two readers sharing a card therefore keep their own
 files. Grays within 8 of black or white print solid.
 
 Revisions: gray 4 / mono 1 (beta.3) dithered every image with a 4x4 Bayer
 matrix. Gray 5 / mono 2 (2.1.0-beta.6) pass PNG images through the SDK tone
-mapper (area average, Sierra Lite error diffusion to the panel's levels). Once
+mapper (area average, Sierra Lite error diffusion to the panel's levels). Gray
+6 / mono 3 (2.1.0-beta.6) do the same for JPEG images, decoded at the smallest
+scale that keeps two source pixels per output pixel (progressive files through
+the SDK decoder when PSRAM holds its coefficients, else at 1/8). Once
 the current cache of an image is written, its older revisions for the same
 levels, and the untagged even-level ones on a panel with measured levels, are
 removed; the current revision made for other levels stays.

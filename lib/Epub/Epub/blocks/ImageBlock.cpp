@@ -48,10 +48,11 @@ const uint8_t (*panelDitherLevels())[4] {
 
 // PXC revisions: a new one whenever the pixels made for the same image change, so
 // an older cache is decoded again rather than replayed. Gray 4 = panel levels
-// (beta.3); gray 5 / mono 2 = PNG through the panel-level tone mapper (beta.6).
+// (beta.3); gray 5 / mono 2 = PNG through the panel-level tone mapper (beta.6);
+// gray 6 / mono 3 = JPEG too, decoded at the scale its size needs (beta.6).
 // Gray 4 was the first one to carry the "_lv" levels tag.
-constexpr int GRAY_PXC_REVISION = 5;
-constexpr int MONO_PXC_REVISION = 2;
+constexpr int GRAY_PXC_REVISION = 6;
+constexpr int MONO_PXC_REVISION = 3;
 constexpr int FIRST_SUPERSEDED_GRAY_REVISION = 4;
 constexpr int FIRST_SUPERSEDED_MONO_REVISION = 1;
 
