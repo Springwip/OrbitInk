@@ -45,6 +45,11 @@ The development line that preceded OrbitInk is archived in
   and "crash_report.txt" are no longer offered as the next book to read.
 - **Series in the Library**: "Continue the series" offers "Start volume N" when that volume has
   never been opened, instead of "Resume volume N".
+- **Pictures in gray on the EEGO A4**: the menu, Home or Settings screen shown after a book
+  picture no longer keeps the picture's light areas faintly printed. That screen now takes a
+  complete refresh, with a short flash, instead of a fast one; book pages are unchanged. With
+  two-tone text anti-aliasing on, leaving any book page for a menu also takes it. Not yet
+  checked on a reader.
 - **Firmware update from the SD card on the EEGO A4**: the update screen no longer leaves a
   temporary mark on the panel, visible in the next pictures shown in gray until the reader has
   slept a few minutes. Its progress bar is now redrawn at most every 2 seconds, as during an

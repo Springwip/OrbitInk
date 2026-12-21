@@ -1,0 +1,104 @@
+OrbitInk 2.1.0-beta.6, A4 physical report (21/12): after a gray picture (1984's cover in the
+book), the next menu kept the picture's light areas faintly printed. The B/W screen that leaves
+a picture now takes stock's complete waveform (the cleanup refresh, OLD = NEW) instead of the
+fast one: after an absolute four-gray paint, and after a Gray3 page with both gray levels when
+the next screen is not a book page (book pages keep the reader's cadence). The screen after it
+is fast again. Stock waveforms only. The same idea is in Newt, the independent Rust firmware
+for the A4 (MIT): a complete refresh when leaving a gray picture for a menu.
+
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+@@ -349,7 +349,13 @@
+   // pixels turning black for longer, with no flash.
+   const bool pageAfterUi = _readerRefresh && _uiShown;
+   _uiShown = !_readerRefresh;
+-  const bool fast = mode == RefreshMode::Fast && !_firstRefreshPending;
++  // Leaving a gray picture, stock's complete waveform clears it: the fast one, even
++  // re-driving every pixel, left its light areas printed in the next screen. A book
++  // page after a Gray3 picture keeps the reader's own cleanup cadence.
++  const bool leavesPicture = _afterFourGray || (_afterGrayPicture && !_readerRefresh);
++  const bool fast = mode == RefreshMode::Fast && !_firstRefreshPending && !leavesPicture;
++  _afterFourGray = false;
++  _afterGrayPicture = false;
+   const uint8_t interval = fast ? 0xd7 : 0x97;
+   bus.cmdData(CMD_VCOM_DATA_INTERVAL, &interval, 1);
+   if (fast) {
+@@ -695,6 +701,8 @@
+     // drawn, and the page came out with lighter text than an ordinary page
+     // turn on hardware. One more pass re-drives the black with the paper held.
+     if (cleanup) showGray3(bus, /*inverted=*/false, twoGrays);
++    // Both gray levels: a picture page (or two-tone text). Its exit to a menu is complete.
++    _afterGrayPicture = twoGrays;
+     _basePending = false;
+     _cleanupPage = false;
+     return;
+@@ -737,6 +745,7 @@
+   bus.waitActiveLow(" A4 power-off", POWER_GUARD_MS, POWER_TIMEOUT_MS);
+   _screenOn = false;
+   _redriveAfterGray = true;
++  _afterFourGray = true;
+ }
+ 
+ void Uc8279cA4Driver::cleanupGrayscaleBuffers(EpdBus& bus, const uint8_t* bw) {
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+@@ -132,6 +132,10 @@
+   bool _overlayPass = true;
+   bool _basePending = false;   // a stashed base has not reached the panel yet
+   bool _cleanupPage = false;   // the stashed base asked for a cleanup (non-FAST) refresh
++  // OrbitInk (beta.6 A4 report): the B/W paint that leaves a gray picture is a complete
++  // refresh. Its fast waveform left the picture's light areas faintly printed in the next menu.
++  bool _afterFourGray = false;     // the panel shows an absolute four-gray picture
++  bool _afterGrayPicture = false;  // the panel shows a Gray3 page with both gray levels
+   // Gray3 frame currently on the panel, as white / gray masks (bit 1 = that
+   // level); black is neither. Invalid after any other refresh.
+   uint8_t* _gray3White = nullptr;
+diff --git a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+--- a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+@@ -205,6 +205,18 @@
+     }
+   }
+ 
++  // The B/W screen after a four-gray picture is a complete refresh (OrbitInk beta.6 A4
++  // report: the fast one left the picture's light areas printed in the next menu); the
++  // one after it is fast again.
++  {
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.interval == 0x97 && bus.oldAtRefresh == bus.newAtRefresh &&
++           "the screen after a four-gray picture must take the complete waveform");
++    bw[1] ^= 1;
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.interval == 0xd7 && "only the first screen after the picture is complete");
++  }
++
+   // Gray3 (anti-aliased pages, stock's reader path). Byte 0 of row 0, bits 7..0:
+   // white, black, dark (drawn black), gray, then white x4. Codes (DTM1, DTM2):
+   // 10 black, 01 gray, 11 white-clear, 00 hold.
+@@ -324,6 +336,24 @@
+     assert(bus.refreshes == before + 3 && "cleanup page must show the inverted page, then the page twice");
+   }
+   {
++    // Leaving a Gray3 page with both gray levels (a picture): a book page keeps
++    // the fast waveform, a menu takes the complete one (OrbitInk beta.6 A4 report).
++    driver.setOverlayFullTone(true);
++    gray3Page(page.data(), RefreshMode::Fast);
++    driver.setReaderRefresh(true);
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.interval == 0xd7 && "a book page after a gray picture stays fast");
++    gray3Page(page.data(), RefreshMode::Fast);
++    driver.setReaderRefresh(false);
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.interval == 0x97 && bus.oldAtRefresh == bus.newAtRefresh &&
++           "a menu after a gray picture must take the complete waveform");
++    driver.setOverlayFullTone(false);
++    gray3Page(page.data(), RefreshMode::Fast);
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
++    assert(bus.interval == 0xd7 && "a menu after a one-gray text page stays fast");
++  }
++  {
+     // A stashed base whose gray pass never runs still reaches the panel.
+     driver.beginGrayscale(bus, page.data(), GrayscaleMode::Overlay, RefreshMode::Fast, false);
+     const auto before = bus.refreshes;
