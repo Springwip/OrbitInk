@@ -27,6 +27,14 @@ The development line that preceded OrbitInk is archived in
   next page in the direction of reading, so the following turn can skip drawing it. Pages with
   images, publisher page numbers or highlights, and footnote previews, are drawn as before. The
   gain has not been measured on the reader yet.
+- **Pictures in books**: JPEG and PNG illustrations are reduced by averaging every source pixel
+  they cover, then spread over the screen's gray levels with a light error diffusion (Sierra
+  Lite) instead of a fixed pattern. Large JPEGs are decoded at the scale their size on the page
+  needs (1/2, 1/4 or 1/8) rather than always in full or at 1/8, and progressive JPEGs, until
+  now always shown from their 1/8 preview and therefore blurred, are decoded at that scale too
+  when the memory allows it. Near-white paper stays white. Pictures already prepared by an
+  earlier version are prepared again once. Covers on Home and in the Library are unchanged.
+  Not yet checked on a reader.
 
 #### Fixed
 
