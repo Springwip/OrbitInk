@@ -466,6 +466,124 @@ struct EpubReaderCompletionSmokeTest {
             static_cast<unsigned>(annotations.size()));
     return !bookmarks.empty() && !annotations.empty();
   }
+  // T-OPEN: how the reader opens a chapter -- from scratch with incremental and full-section
+  // indexing, from its cache, deep inside a chapter that is not built yet, with a build
+  // cancelled by Back, and at the end of the book. Each case writes the section state the
+  // render leaves (spine, page, page count, partial, building, the page's text offset) to a
+  // text file and captures the screen; the runner keeps the reader's [ERS] log lines. Two
+  // builds that open chapters the same way produce identical files. The simulator has heap to
+  // spare, so the low-memory fallbacks and the silent restart are not reached here.
+  static bool openingCharacterization(EpubReaderActivity& reader, void (*capture)(const char*), const char* dumpPath) {
+    LOG_INF("SMOKE", "T-OPEN start");
+    std::string log;
+    char line[256];
+    // The background build advances in the reader's loop(), as it does between page turns.
+    const auto waitForBuild = [&]() {
+      for (int i = 0; i < 2000; ++i) {
+        {
+          RenderLock lock;
+          if (!reader.section || !reader.section->isBuilding()) return;
+        }
+        reader.loop();
+      }
+    };
+    const auto record = [&](const char* name) {
+      activityManager.requestUpdateAndWait();
+      waitForBuild();
+      RenderLock lock;
+      if (!reader.section) {
+        std::snprintf(line, sizeof(line), "%s: spine=%d no section cancel=%d\n", name, reader.currentSpineIndex,
+                      reader.sectionBuildCancelRequested.load() ? 1 : 0);
+      } else {
+        const auto offset = reader.section->getVisibleTextOffsetForPage(
+            static_cast<uint16_t>(std::max(0, reader.section->currentPage)));
+        std::snprintf(line, sizeof(line), "%s: spine=%d page=%d/%d partial=%d building=%d offset=%ld\n", name,
+                      reader.currentSpineIndex, reader.section->currentPage, reader.section->pageCount,
+                      reader.section->isPartial() ? 1 : 0, reader.section->isBuilding() ? 1 : 0,
+                      offset ? static_cast<long>(*offset) : -1L);
+      }
+      log += line;
+      LOG_INF("SMOKE", "T-OPEN %s", line);
+      capture(("topen-" + std::string(name)).c_str());
+    };
+    // Opens spine at page through a fresh section, as a chapter change does.
+    const auto open = [&](const int spine, const int page, const bool clearCache) {
+      RenderLock lock;
+      if (clearCache && reader.section && reader.currentSpineIndex == spine) reader.section->clearCache();
+      reader.section.reset();
+      reader.currentSpineIndex = spine;
+      reader.nextPageNumber = page;
+      reader.pendingPageJump.reset();
+      reader.requestUpdate();
+    };
+    const uint8_t savedIndexing = SETTINGS.indexingMethod;
+    int spines = 0;
+    {
+      RenderLock lock;
+      spines = reader.epub->getSpineItemsCount();
+    }
+    if (spines < 4) return false;
+    const int deepSpine = spines > 4 ? 4 : spines - 1;
+
+    SETTINGS.indexingMethod = CrossPointSettings::INDEXING_INCREMENTAL;
+    open(1, 0, false);
+    record("incremental-first");
+    open(1, 0, true);
+    record("incremental-cold");
+    open(1, 0, false);
+    record("incremental-cached");
+    open(2, 0, false);
+    activityManager.requestUpdateAndWait();
+    waitForBuild();
+    open(2, 6, true);
+    record("incremental-cold-deep");
+    {
+      RenderLock lock;
+      reader.pendingPageJump = static_cast<uint16_t>(UINT16_MAX);
+      reader.section.reset();
+      reader.currentSpineIndex = 2;
+      reader.requestUpdate();
+    }
+    record("incremental-last-page");
+
+    SETTINGS.indexingMethod = CrossPointSettings::INDEXING_FULL_SECTION;
+    open(3, 0, false);
+    activityManager.requestUpdateAndWait();
+    waitForBuild();
+    open(3, 0, true);
+    record("full-cold");
+    open(3, 2, false);
+    record("full-cached-page");
+
+    // A Back during the build: the build stops where it is and the page is not drawn.
+    SETTINGS.indexingMethod = CrossPointSettings::INDEXING_INCREMENTAL;
+    open(deepSpine, 0, false);
+    activityManager.requestUpdateAndWait();
+    waitForBuild();
+    open(deepSpine, 0, true);
+    reader.sectionBuildCancelRequested.store(true);
+    record("cancelled-by-back");
+    reader.sectionBuildCancelRequested.store(false);
+    open(deepSpine, 0, false);
+    record("after-cancel");
+
+    {
+      RenderLock lock;
+      reader.section.reset();
+      reader.currentSpineIndex = spines;
+      reader.requestUpdate();
+    }
+    record("end-of-book");
+    open(0, 0, false);
+    record("back-to-start");
+    SETTINGS.indexingMethod = savedIndexing;
+
+    FILE* out = std::fopen(dumpPath, "wb");
+    if (!out) return false;
+    std::fwrite(log.data(), 1, log.size(), out);
+    std::fclose(out);
+    return true;
+  }
   static bool fontBrowserReturn(EpubReaderActivity& reader, const char* family) {
     RenderLock lock;
     const int fontId = sdFontSystem.resolveFontId(family, SETTINGS.readerFontPointSize);
@@ -12723,6 +12841,14 @@ class SimulatorSmokeTest {
                   captureStatusBarScreen))
             fail("Reader status bar characterization failed");
           LOG_INF("SMOKE", "Simulator smoke test passed: reader status bars");
+          std::_Exit(0);
+        }
+        if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_OPENING")) {
+          if (!EpubReaderCompletionSmokeTest::openingCharacterization(
+                  *static_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity()), captureStatusBarScreen,
+                  dump))
+            fail("Reader opening characterization failed");
+          LOG_INF("SMOKE", "Simulator smoke test passed: reader opening");
           std::_Exit(0);
         }
         if (const char* dump = std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_POSITIONS")) {

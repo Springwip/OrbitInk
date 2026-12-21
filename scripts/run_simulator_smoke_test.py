@@ -328,6 +328,12 @@ def run_smoke(args: argparse.Namespace) -> int:
             # T-BAR: the reader's status bars over a settings matrix, captured as PGM files.
             env["ORBITINK_SIMULATOR_SMOKE_READER_STATUS_BARS"] = "1"
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.reader_status_bars).resolve())
+        if args.reader_opening:
+            # T-OPEN: chapter openings (cold, cached, deep, full-section, cancelled), plus captures.
+            out = Path(args.reader_opening).resolve()
+            out.mkdir(parents=True, exist_ok=True)
+            env["ORBITINK_SIMULATOR_SMOKE_READER_OPENING"] = str(out / "opening.txt")
+            env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(out)
         if args.reader_positions:
             # T-POS: BookOrbit positions minted for bookmarks and highlights, plus page captures.
             out = Path(args.reader_positions).resolve()
@@ -705,6 +711,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dictionary-hints", action="store_true", help="Check dictionary hints preserve surrounding book pixels and clear old labels")
     parser.add_argument("--reader-status-bars", metavar="DIR",
                         help="Capture the EPUB reader's status bars over a settings matrix into DIR (T-BAR)")
+    parser.add_argument("--reader-opening", metavar="DIR",
+                        help="Open chapters cold, cached, deep, full-section and cancelled; write the states and captures into DIR (T-OPEN)")
     parser.add_argument("--reader-positions", metavar="DIR",
                         help="Mint BookOrbit positions for bookmarks and highlights; write them and page captures into DIR (T-POS)")
     parser.add_argument("--unicode-spaces", action="store_true", help="Check native Unicode spacing metrics and blank normal, rotated and scaled rendering")
