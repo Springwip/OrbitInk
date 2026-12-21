@@ -48,6 +48,38 @@ TEST(OtaStagingGuard, ValidatesBoardTaggedImageBeforeFlashCanStart) {
   EXPECT_LT(sharedValidation, sharedFlash);
 }
 
+// Newt audit n° 3: the written slot is read back and compared with the validated image
+// before switchBootImage() can prepare data folders or change otadata; a refusal returns
+// first, so the running image stays selected.
+TEST(OtaStagingGuard, WrittenImageIsReadBackBeforeTheBootSwitch) {
+  const std::string flasher = sourceFile(FIRMWARE_FLASHER_SOURCE_PATH);
+  const std::string updater = sourceFile(OTA_UPDATER_SOURCE_PATH);
+  ASSERT_FALSE(flasher.empty());
+  const size_t begin = flasher.find("Result flashValidatedFile(HalFile& file, const ImageDigest& validated");
+  const size_t end = flasher.find("Result flashFromSdPath(");
+  ASSERT_NE(begin, std::string::npos);
+  ASSERT_NE(end, std::string::npos);
+  const std::string body = flasher.substr(begin, end - begin);
+  const size_t lastWrite = body.rfind("esp_partition_write(");
+  const size_t verify = body.find("verifyWrittenImage(written, dest->size, runningPartitionChipId(), validated)");
+  const size_t refuse = body.find("if (verified != Result::OK) return verified;");
+  const size_t switchBoot = body.find("switchBootImage(");
+  ASSERT_NE(lastWrite, std::string::npos);
+  ASSERT_NE(verify, std::string::npos);
+  ASSERT_NE(refuse, std::string::npos);
+  ASSERT_NE(switchBoot, std::string::npos);
+  EXPECT_LT(lastWrite, verify);
+  EXPECT_LT(verify, refuse);
+  EXPECT_LT(refuse, switchBoot);
+  EXPECT_EQ(body.find("switchBootImage(", switchBoot + 1), std::string::npos);
+
+  // Both install paths hand the digest of their validation pass to the flasher.
+  EXPECT_NE(flasher.find("validateOpenImageFile(file, dest->size, &validated)"), std::string::npos);
+  EXPECT_NE(flasher.find("flashValidatedFile(file, validated, onProgress, ctx)"), std::string::npos);
+  EXPECT_NE(updater.find("validateOpenImageFile(stagedFile, updatePartition->size, &validated)"), std::string::npos);
+  EXPECT_NE(updater.find("stagedFile, validated,"), std::string::npos);
+}
+
 // beta.3 REV-w: every installed image goes through switchBootImage, whose steps are the
 // data-folder functions in BootImageSwitch.h's order (test/boot_image_switch drives that
 // order): a cancelled install of an older image must bring the data folder back.

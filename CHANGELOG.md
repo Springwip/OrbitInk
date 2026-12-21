@@ -26,6 +26,11 @@ The development line that preceded OrbitInk is archived in
   chapter's first 1,024 ids, now opens the right page instead of the chapter start.
 - **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and
   its backup; only a truncated file is rebuilt.
+- **Firmware updates (card and over the air)**: after writing the new firmware, the reader
+  reads it back and checks it is exactly the file that passed the checks before writing. If
+  not, the update stops with "write failed" and the reader keeps starting on the current
+  version, with its data untouched. Before, the new firmware was selected right after the
+  last write.
 - **Release builds**: an EEGO A4 release image that leaves less than the 300,000-byte update
   reserve in its slot now fails the build, and the published file is checked again before
   release. Before, only an image larger than the slot was refused.

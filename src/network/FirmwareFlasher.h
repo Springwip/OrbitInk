@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "FirmwareImageCheck.h"
+
 class HalFile;
 
 // Flash a firmware image from an SD-card path into the next OTA app
@@ -18,33 +20,13 @@ class HalFile;
 
 namespace firmware_flash {
 
-enum class Result {
-  OK,
-  OPEN_FAIL,
-  TOO_SMALL,
-  TOO_LARGE,
-  BAD_MAGIC,
-  BAD_SEGMENTS,  // segment table malformed or runs past EOF
-  BAD_CHECKSUM,  // ESP image XOR checksum mismatch
-  BAD_SHA,       // SHA256 trailer mismatch (hash_appended images)
-  BAD_CHIP,      // image chip_id doesn't match the running MCU family
-  WRONG_BOARD,   // image carries a board tag naming a different board
-  BAD_SIZE,      // body+pad+sha length doesn't match file size
-  NO_PARTITION,
-  OOM,
-  READ_FAIL,
-  ERASE_FAIL,
-  WRITE_FAIL,
-  OTADATA_FAIL,
-  DATA_LAYOUT_FAIL,  // an older image needs the old data layout, which could not be restored
-};
-
 // Progress callback: called after every chunk write. `written`/`total` are bytes.
 using ProgressCb = void (*)(size_t written, size_t total, void* ctx);
 
 // Open `sdPath`, validate it looks like an ESP32 image, then stream it into the
-// next OTA app partition with interleaved 64 KiB erase + sector writes. On
-// success switches otadata via ota_boot::switchTo. Caller is responsible for
+// next OTA app partition with interleaved 64 KiB erase + sector writes. The slot is
+// then read back and must hold the validated image (verifyWrittenImage) before
+// otadata switches via ota_boot::switchTo. Caller is responsible for
 // ESP.restart() afterwards.
 //
 // This pathname-based entry point opens one file object, validates it, then
@@ -66,12 +48,15 @@ Result validateImageFile(const char* sdPath, size_t partitionSize);
 
 // Validate an already-open image and rewind it on success. The caller keeps
 // ownership of `file`, allowing the OTA path to validate and flash the same
-// file object without a pathname re-open window.
-Result validateOpenImageFile(HalFile& file, size_t partitionSize);
+// file object without a pathname re-open window. `digest` receives the length
+// and SHA-256 of the image accepted, for flashValidatedFile().
+Result validateOpenImageFile(HalFile& file, size_t partitionSize, ImageDigest* digest = nullptr);
 
-// Flash a file that validateOpenImageFile() has just accepted. This function
-// never reopens `file`; the caller must keep it open until this returns.
-Result flashValidatedFile(HalFile& file, ProgressCb onProgress, void* ctx);
+// Flash a file that validateOpenImageFile() has just accepted with `validated`.
+// This function never reopens `file`; the caller must keep it open until this
+// returns. The written slot must read back as `validated`, else VERIFY_FAIL and
+// the boot selection and data folders stay as they are.
+Result flashValidatedFile(HalFile& file, const ImageDigest& validated, ProgressCb onProgress, void* ctx);
 
 // The OTA app slot the reader is not running from (the version before the last update,
 // or the newer one after a switch back), or nullptr when there is none.
