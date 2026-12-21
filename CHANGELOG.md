@@ -11,6 +11,15 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.6 (not yet released)
+
+#### Fixed
+
+- **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a
+  chapter's first 1,024 ids, now opens the right page instead of the chapter start.
+- **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and
+  its backup; only a truncated file is rebuilt.
+
 ### 2.1.0-beta.5 (2026-12-20)
 
 The reliability beta: no feature added or removed. Every fix below has an automated test that
