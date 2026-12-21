@@ -1,0 +1,39 @@
+#pragma once
+
+#include <HalDisplay.h>
+
+// The B/W refreshes that bring a page with images to the panel, before its gray pass.
+// Kept apart from the reader so test/a4_image_page_refresh can run the same decisions
+// against the SDK's real A4 driver.
+namespace ImagePageRefresh {
+
+struct Request {
+  bool gray = false;          // a gray pass follows (images or text)
+  bool cleanPending = false;  // a full clean was asked for: first image after other UI, manual refresh
+  bool directBase = false;    // the panel goes straight to the image base (UC8179)
+  HalDisplay::RefreshMode cleanMode = HalDisplay::HALF_REFRESH;
+};
+
+// blank() whites out the image area of the composed page, compose() draws it back and
+// overlay() adds what must stay on top of the images.
+template <typename Renderer, typename Blank, typename Compose, typename Overlay>
+void showBase(Renderer& renderer, const Request& request, Blank&& blank, Compose&& compose, Overlay&& overlay) {
+  const bool blankImage = !request.directBase || request.cleanPending;
+  if (blankImage) blank();
+  // One refresh shows the blank area: a clean one when asked for, else a fast one. A fast
+  // refresh after the clean one would send the frame the panel already shows.
+  if (request.cleanPending) {
+    renderer.displayBuffer(request.cleanMode);
+  } else if (!request.directBase) {
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+  if (blankImage) compose();
+  overlay();
+  if (request.gray) {
+    renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
+  } else {
+    renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+  }
+}
+
+}  // namespace ImagePageRefresh

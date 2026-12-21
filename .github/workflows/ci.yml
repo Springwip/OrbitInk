@@ -728,6 +728,7 @@ jobs:
         # present, silent at first boot, NVS SD-switch profile).
         run: |
           python3 test/scripts/test_a4_display_sequence.py
+          python3 test/scripts/test_a4_image_page_refresh.py
           sh freeink-sdk/libs/hardware/SDCardManager/test/host/run.sh
 
   native-sanitizers:

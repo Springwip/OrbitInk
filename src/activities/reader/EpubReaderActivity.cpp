@@ -66,6 +66,7 @@
 #include "EpubReaderUtils.h"
 #include "GlobalActions.h"
 #include "HyphenationPackStore.h"
+#include "ImagePageRefresh.h"
 #include "KOReaderCredentialStore.h"
 #include "KOReaderSyncActivity.h"
 #include "LookedUpWordsActivity.h"
@@ -8375,33 +8376,21 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     // directly to the complete image base.
     int16_t imgX, imgY, imgW, imgH;
     if (page->getImageBoundingBox(imgX, imgY, imgW, imgH)) {
-      const bool directImageBase = renderer.shouldSkipImageBlanking();
       // UC8179's base waveform transitions directly from the displayed page.
       // Keep blanking for other controllers and for a pending strong cleanup.
-      const bool blankImage = !directImageBase || cleanImageBasePending;
-      if (blankImage) {
-        renderer.fillRect(imgX + orientedMarginLeft, imgY + orientedMarginTop, imgW, imgH, false);
-      }
-      if (cleanImageBasePending) {
-        renderer.displayBuffer(pagesUntilFullRefresh < 0 ? manualScreenRefreshMode() : HalDisplay::HALF_REFRESH);
-        cleanImageBasePending = false;
-      }
-      if (!directImageBase) {
-        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      }
-      if (blankImage) {
-        // Restore the composed image after legacy blanking or strong cleanup.
-        composePageBuffer();
-      }
-      if (pendingFontDamagedToast) drawRenderModeToastBuffer(tr(STR_FONT_DAMAGED));
-      // The restored image frame becomes the base for the grayscale image
-      // planes below. On X3, use the same grayscale-aware base waveform as
-      // text-only grayscale turns; other panels keep the FAST fallback behavior.
-      if (needsAnyGrayscale) {
-        renderer.displayGrayscaleBase(HalDisplay::FAST_REFRESH);
-      } else {
-        renderer.displayBuffer(HalDisplay::FAST_REFRESH);
-      }
+      ImagePageRefresh::Request request;
+      request.gray = needsAnyGrayscale;
+      request.cleanPending = cleanImageBasePending;
+      request.directBase = renderer.shouldSkipImageBlanking();
+      if (pagesUntilFullRefresh < 0) request.cleanMode = manualScreenRefreshMode();
+      ImagePageRefresh::showBase(
+          renderer, request,
+          [&]() { renderer.fillRect(imgX + orientedMarginLeft, imgY + orientedMarginTop, imgW, imgH, false); },
+          composePageBuffer,
+          [&]() {
+            if (pendingFontDamagedToast) drawRenderModeToastBuffer(tr(STR_FONT_DAMAGED));
+          });
+      cleanImageBasePending = false;
     } else {
       if (pendingFontDamagedToast) drawRenderModeToastBuffer(tr(STR_FONT_DAMAGED));
       renderer.displayBuffer(pagesUntilFullRefresh < 0 ? manualScreenRefreshMode() : HalDisplay::HALF_REFRESH);
@@ -8412,6 +8401,9 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
     // next ordinary page onto the HALF ghost-cleanup path.
     if (needsAnyGrayscale) {
       pagesUntilFullRefresh = 1;
+    } else if (pagesUntilFullRefresh < 0) {
+      // The manual refresh was done on this page: the next one must not repeat it.
+      pagesUntilFullRefresh = SETTINGS.getRefreshFrequency();
     }
   } else if (needsAnyGrayscale) {
     if (renderer.combinesGrayscaleBase()) {
