@@ -61,6 +61,7 @@ class HalDisplay {
   void drawImage(const uint8_t*, int, int, int, int) {}
   void displayBuffer(RefreshMode, bool) { refreshHints.push_back(readerRefresh); }
   void displayBufferAsync(RefreshMode) {}
+  void displayProgressFrame() {}
   void waitRefreshComplete() {}
   bool supportsAsyncRefresh() const { return true; }
   bool supportsDeferredGrayscaleBase() const { return false; }

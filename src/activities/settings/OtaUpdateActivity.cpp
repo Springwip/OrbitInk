@@ -256,7 +256,13 @@ void OtaUpdateActivity::render(RenderLock&&) {
     UITheme::drawCenteredWrappedText(renderer, hintBounds, UI_10_FONT_ID, hintY, tr(STR_POWER_ON_HINT), 3);
   }
 
-  renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+  // Progress frames only move the bar: keep the unchanged title from being re-driven (A4).
+  const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
+  if (state == UPDATE_IN_PROGRESS && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
 }
 
 void OtaUpdateActivity::runUpdateInstall() {

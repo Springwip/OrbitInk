@@ -2647,6 +2647,14 @@ void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const
   display.displayBuffer(refreshMode, turnOffScreen);
 }
 
+void GfxRenderer::displayProgressFrame() const {
+#ifdef SIMULATOR
+  display.displayBuffer(HalDisplay::FAST_REFRESH);
+#else
+  display.displayProgressFrame();
+#endif
+}
+
 size_t GfxRenderer::readFramebufferRegion(uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint8_t* dst,
                                           size_t dstCapacity) const {
   if (frameBuffer == nullptr || dst == nullptr || w == 0 || h == 0) return 0;

@@ -311,6 +311,12 @@ void SdFirmwareUpdateActivity::render(RenderLock&&) {
   }
 
   // A new state (the progress screen, then success or failure) takes a complete
-  // refresh; progress frames within it stay fast.
-  renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
+  // refresh. Progress frames within it only move the bar: a progress frame keeps the
+  // unchanged title from being re-driven at each one (A4).
+  const auto mode = screenTransitionRefresh.modeFor(static_cast<uint8_t>(state));
+  if (state == State::UPDATING && mode == HalDisplay::FAST_REFRESH) {
+    renderer.displayProgressFrame();
+  } else {
+    renderer.displayBuffer(mode);
+  }
 }

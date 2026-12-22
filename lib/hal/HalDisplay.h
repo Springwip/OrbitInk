@@ -56,6 +56,11 @@ class HalDisplay {
                             bool fromProgmem = false) const;
 
   void displayBuffer(RefreshMode mode = RefreshMode::FAST_REFRESH, bool turnOffScreen = false);
+  // A frame of a progress screen whose other content does not change. On the EEGO A4
+  // it goes out as a window paint, which holds unchanged black instead of re-driving
+  // it: dozens of full fast refreshes left the screen's black title printed on the
+  // panel. Elsewhere it is a fast refresh.
+  void displayProgressFrame();
   // Persistently invert panel output while leaving framebuffer drawing in its
   // normal logical colors.
   void setInverted(bool inverted);

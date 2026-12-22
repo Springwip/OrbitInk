@@ -112,6 +112,17 @@ void HalDisplay::displayBuffer(HalDisplay::RefreshMode mode, bool turnOffScreen)
   einkDisplay.displayBuffer(convertRefreshMode(mode), turnOffScreen);
 }
 
+void HalDisplay::displayProgressFrame() {
+#if !defined(SIMULATOR) && FREEINK_DEVICE_EEGO_A4
+  trace::Span traceSpan(trace::Phase::Refresh);
+  HalSpiBus::Lock spiLock;
+  // The whole panel: the A4 driver sends the complete frame either way.
+  einkDisplay.displayWindow(0, 0, DISPLAY_WIDTH, DISPLAY_HEIGHT);
+#else
+  displayBuffer(RefreshMode::FAST_REFRESH);
+#endif
+}
+
 void HalDisplay::setInverted(bool inverted) {
   HalSpiBus::Lock spiLock;
   einkDisplay.setInverted(inverted);
