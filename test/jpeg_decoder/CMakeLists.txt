@@ -31,11 +31,15 @@ target_compile_definitions(JpegDecoderTest PRIVATE JPEG_FIXTURE_DIR="${CMAKE_CUR
 target_link_libraries(JpegDecoderTest PRIVATE crosspoint_test_common GTest::gtest_main jpegdec_host)
 gtest_discover_tests(JpegDecoderTest)
 
+# Progressive covers go through the patched SDK decoder only with PSRAM, which the host
+# has not: the 1/8 path runs here (test/jpeg_mapped_decode covers the SDK path).
 add_executable(JpegThumbnailTest JpegThumbnailTest.cpp
   ${REPO_ROOT}/lib/JpegToBmpConverter/JpegToBmpConverter.cpp
-  ${REPO_ROOT}/lib/GfxRenderer/BitmapHelpers.cpp)
+  ${REPO_ROOT}/lib/GfxRenderer/BitmapHelpers.cpp
+  ${SDK_PROGRESSIVE_JPEG_DIR}/src/ProgressiveJpeg.cpp)
 target_include_directories(JpegThumbnailTest PRIVATE ../pxc_v2/stubs ../gif_support/stubs
-  ${REPO_ROOT}/lib/JpegToBmpConverter ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/Memory)
+  ${REPO_ROOT}/lib/JpegToBmpConverter ${REPO_ROOT}/lib/GfxRenderer ${REPO_ROOT}/lib/Memory
+  ${SDK_PROGRESSIVE_JPEG_DIR}/include)
 target_compile_definitions(JpegThumbnailTest PRIVATE JPEG_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 target_link_libraries(JpegThumbnailTest PRIVATE crosspoint_test_common GTest::gtest_main jpegdec_host)
 gtest_discover_tests(JpegThumbnailTest)

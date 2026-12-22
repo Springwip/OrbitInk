@@ -7,6 +7,7 @@
 #include <JPEGDEC.h>
 #include <Logging.h>
 #include <Memory.h>
+#include <ProgressiveJpeg.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -735,6 +736,104 @@ bool finishOutput(BmpConvertCtx& ctx) {
   }
   return true;
 }
+// The smallest scale that keeps two source pixels per output pixel on both axes (1, 2, 4
+// or 8), as the book images do (JpegToFramebufferConverter mappedDecodeScale).
+int thumbDecodeScale(const int srcWidth, const int srcHeight, const int outWidth, const int outHeight) {
+  for (const int denom : {8, 4, 2}) {
+    if (static_cast<int64_t>(srcWidth) >= int64_t{2} * outWidth * denom &&
+        static_cast<int64_t>(srcHeight) >= int64_t{2} * outHeight * denom) {
+      return denom;
+    }
+  }
+  return 1;
+}
+
+int32_t thumbFileRead(void* file, uint8_t* dst, uint32_t n) {
+  const int got = static_cast<FsFile*>(file)->read(dst, n);
+  return got < 0 ? -1 : got;
+}
+
+struct ThumbRows {
+  BmpConvertCtx* ctx;
+  static bool row(void* user, uint16_t y, const uint8_t* row, uint16_t /*width*/) {
+    BmpConvertCtx* ctx = static_cast<ThumbRows*>(user)->ctx;
+    processSourceRow(ctx, row, y);
+    if (ctx->second) processSourceRow(ctx->second, row, y);
+    return !ctx->error && (!ctx->second || !ctx->second->error);
+  }
+};
+
+enum class ProgressiveThumb : uint8_t { NotTried, Done, Failed };
+
+// A progressive cover thumbnail through the SDK decoder at a reduced scale (its coefficient
+// store in PSRAM), instead of JPEGDEC's 1/8 picture enlarged to the thumbnail: Home's
+// current book (132 x 164) and the Library grid (108 x 132) come from 2 to 4 times more
+// source pixels, area averaged, then the same 1-bit dithering. NotTried leaves the 1/8 path
+// to the caller: no PSRAM, not enough of it, or 1/8 is enough anyway. Nothing is written to
+// an output before the decoder has accepted the file.
+ProgressiveThumb decodeProgressiveThumb(FsFile& jpegFile, Print& bmpOut, const int targetWidth, const int targetHeight,
+                                        const bool crop, const bool adaptiveContain,
+                                        const JpegThumbnailTarget* second) {
+  if (!psramHeapAvailable() || !jpegFile.seek(0)) return ProgressiveThumb::NotTried;
+  uint16_t srcWidth = 0, srcHeight = 0;
+  uint8_t hmax = 1, vmax = 1;
+  if (freeink::ProgressiveJpeg::probe(thumbFileRead, &jpegFile, &srcWidth, &srcHeight, &hmax, &vmax) !=
+      freeink::ProgressiveJpeg::Status::Ok) {
+    return ProgressiveThumb::NotTried;
+  }
+  const int needWidth = second ? std::max(targetWidth, second->width) : targetWidth;
+  const int needHeight = second ? std::max(targetHeight, second->height) : targetHeight;
+  int denom = thumbDecodeScale(srcWidth, srcHeight, needWidth, needHeight);
+  size_t store = freeink::ProgressiveJpeg::storeBytes(srcWidth, srcHeight, hmax, vmax, denom);
+  while (denom < 8 && (store == 0 || !MemoryBudget::canAllocatePsram(store))) {
+    denom *= 2;
+    store = freeink::ProgressiveJpeg::storeBytes(srcWidth, srcHeight, hmax, vmax, denom);
+  }
+  if (denom >= 8) return ProgressiveThumb::NotTried;
+
+  [[maybe_unused]] const uint32_t started = millis();
+  const auto decoder = makeUniqueNoThrow<freeink::ProgressiveJpeg>();
+  if (!decoder || !jpegFile.seek(0)) return ProgressiveThumb::NotTried;
+  const auto begun = decoder->begin(thumbFileRead, &jpegFile, static_cast<uint8_t>(denom));
+  if (begun != freeink::ProgressiveJpeg::Status::Ok) {
+    LOG_ERR("JPG", "Progressive thumbnail refused at 1/%d (status %d); using 1/8", denom, static_cast<int>(begun));
+    return ProgressiveThumb::NotTried;
+  }
+  const int scaledWidth = decoder->outWidth();
+  const int scaledHeight = decoder->outHeight();
+
+  Arena scratch;
+  BmpConvertCtx ctx{};
+  if (!initializeOutput(ctx, scratch, bmpOut, targetWidth, targetHeight, scaledWidth, scaledHeight, true, true, crop,
+                        adaptiveContain, ImageToneProfile::Legacy, false)) {
+    return ProgressiveThumb::Failed;
+  }
+  struct SecondOutput {
+    Arena scratch;
+    BmpConvertCtx ctx{};
+  };
+  std::unique_ptr<SecondOutput> other;
+  if (second) {
+    other = makeUniqueNoThrow<SecondOutput>();
+    if (!other ||
+        !initializeOutput(other->ctx, other->scratch, second->output, second->width, second->height, scaledWidth,
+                          scaledHeight, true, true, true, false, ImageToneProfile::Legacy, false)) {
+      LOG_ERR("JPG", "OOM: second progressive thumbnail output");
+      return ProgressiveThumb::Failed;
+    }
+    ctx.second = &other->ctx;
+  }
+  ThumbRows rows{&ctx};
+  const auto status = jpegFile.seek(0) ? decoder->decode(thumbFileRead, &jpegFile, ThumbRows::row, &rows)
+                                       : freeink::ProgressiveJpeg::Status::IoError;
+  if (status != freeink::ProgressiveJpeg::Status::Ok || !finishOutput(ctx) || (other && !finishOutput(other->ctx))) {
+    LOG_ERR("JPG", "Progressive thumbnail decode at 1/%d failed (status %d)", denom, static_cast<int>(status));
+    return ProgressiveThumb::Failed;
+  }
+  LOG_INF("JPG", "Thumbnail %dx%d from progressive %ux%u at 1/%d (store %u B) in %u ms", ctx.outWidth, ctx.outHeight,
+          srcWidth, srcHeight, denom, static_cast<unsigned>(store), static_cast<unsigned>(millis() - started));
+  return ProgressiveThumb::Done;
+}
 }  // namespace
 
 // Internal implementation with configurable target size and bit depth
@@ -750,6 +849,19 @@ bool JpegToBmpConverter::jpegFileToBmpStreamInternal(FsFile& jpegFile, Print& bm
   // Progressive JPEGs (SOF2) must use JPEG_SCALE_EIGHTH — the only mode safe with the MCU_SKIP patch.
   // The 1/8-scale output is then passed through the custom scaler to reach the target dimensions.
   const bool progressive = isProgressiveJpeg(jpegFile);
+  // 1-bit thumbnails (Home, Library) of a progressive cover: decoded at a reduced scale
+  // when PSRAM allows it, else JPEGDEC's 1/8 below.
+  if (oneBit && progressive) {
+    switch (decodeProgressiveThumb(jpegFile, bmpOut, targetWidth, targetHeight, crop, adaptiveContain, second)) {
+      case ProgressiveThumb::Done:
+        return true;
+      case ProgressiveThumb::Failed:
+        return false;
+      case ProgressiveThumb::NotTried:
+        if (!jpegFile.seek(0)) return false;
+        break;
+    }
+  }
 
   s_jpegFile = &jpegFile;
 
