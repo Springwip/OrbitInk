@@ -13,6 +13,12 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.7 (not yet released)
 
+#### Changed
+
+- **Illustrated pages on the EEGO A4**: the gray levels of a page with pictures are drawn while
+  the screen runs its cleaning refresh, instead of after it, so the finished page comes sooner.
+  The screen receives the same refreshes as before. The gain is not measured on a reader yet.
+
 #### Fixed
 
 - **A book marked finished from its sheet reaches BookOrbit at 100 %**: a book marked finished
