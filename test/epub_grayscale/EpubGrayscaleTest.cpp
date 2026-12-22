@@ -357,6 +357,62 @@ TEST_F(EpubGrayscaleTest, PlanePathsProduceIdenticalBytesAndRestoreBw) {
     }
 }
 
+TEST_F(EpubGrayscaleTest, PlanesDrawnDuringTheBaseRefreshReplaceTheStripsByteForByte) {
+  for (int orientation = 0; orientation < 4; ++orientation)
+    for (bool text : {false, true}) {
+      std::vector<uint8_t> expectedLsb, expectedMsb;
+      for (bool ahead : {false, true}) {
+        ImageBlock::releaseSessionPixelCache();
+        fakeheap::reset(true);
+        GfxRenderer r;
+        r.orientation = GfxRenderer::Orientation(orientation);
+        const int w = r.getScreenWidth() - 7, h = r.getScreenHeight() - 11;
+        Storage.put(grayCachePath("one", GRAY_PXC_REVISION, ""), cache(w, h));
+        ImageBlock one("one.jpg", "", w, h);
+        Page page;
+        page.images = {{&one, -3, 2}};
+        const auto live = r.bw;
+        std::vector<uint8_t> scratch(r.stride * 80), low(live.size(), 0xA5), high(live.size(), 0xA5);
+        EpubGrayscale::PlaneJob job{r, page, 1, 0, 0, true, text, true, low.data(), high.data()};
+        if (ahead) {
+          EpubGrayscale::PlaneJob::draw(&job);
+          EXPECT_TRUE(r.events.empty()) << "nothing may reach the display";
+          EXPECT_EQ(r.bw, live);
+          EXPECT_EQ(r.mode, GfxRenderer::BW);
+          EXPECT_FALSE(r.active);
+          EXPECT_EQ(page.imageVisits, 2);
+        }
+        ASSERT_TRUE(EpubGrayscale::runTiledGrayscalePass(r, page, 1, 0, 0, true, text, true, scratch.data(),
+                                                         scratch.size(), false, nullptr, &job.extras));
+        EXPECT_EQ(job.extras.usedPlanes, ahead);
+        if (!ahead) {
+          expectedLsb = r.lsb;
+          expectedMsb = r.msb;
+          continue;
+        }
+        EXPECT_EQ(page.imageVisits, 2);
+        EXPECT_EQ(r.lsb, expectedLsb);
+        EXPECT_EQ(r.msb, expectedMsb);
+        EXPECT_EQ(r.events, (std::vector<std::string>{"lsb", "msb", "gray", "cleanup"}));
+      }
+    }
+}
+
+TEST_F(EpubGrayscaleTest, UnreadableImageDuringTheBaseRefreshLeavesThePassToDrawThePlanes) {
+  for (int fail : {1, 2}) {
+    GfxRenderer r(32, 32);
+    Page page;
+    page.failImageVisit = fail;
+    std::vector<uint8_t> low(r.bw.size()), high(r.bw.size());
+    EpubGrayscale::PlaneJob job{r, page, 1, 0, 0, true, true, true, low.data(), high.data()};
+    EpubGrayscale::PlaneJob::draw(&job);
+    EXPECT_EQ(job.extras.lsb, nullptr);
+    EXPECT_EQ(job.extras.msb, nullptr);
+    EXPECT_FALSE(r.active);
+    EXPECT_EQ(r.mode, GfxRenderer::BW);
+  }
+}
+
 TEST_F(EpubGrayscaleTest, ScratchAllocationKeepsFullPlanesInPsramAndFallsBackToSmallStrips) {
   constexpr size_t planeBytes = 96 * 552;
   constexpr size_t stripBytes = 96 * 80;

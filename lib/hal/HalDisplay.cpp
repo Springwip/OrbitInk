@@ -351,22 +351,37 @@ void HalDisplay::displayGrayBuffer(bool turnOffScreen) {
   einkDisplay.displayGrayBuffer(turnOffScreen);
 }
 
+namespace {
+// Host work for one display call. It lives on that call's stack: clear the hook before leaving.
+struct IdleWork {
+  void (*run)(void* ctx);
+  void* ctx;
+  bool ran = false;
+
+  static void hook(void* self) {
+    auto* work = static_cast<IdleWork*>(self);
+    work->ran = true;
+    work->run(work->ctx);
+  }
+};
+}  // namespace
+
 bool HalDisplay::displayGrayBuffer(bool turnOffScreen, void (*idleWork)(void* ctx), void* ctx) {
-  struct IdleWork {
-    void (*run)(void* ctx);
-    void* ctx;
-    bool ran;
-  } work{idleWork, ctx, false};
+  IdleWork work{idleWork, ctx};
   HalSpiBus::Lock spiLock;
   // FreeInkDisplay clears the hook when this call returns, whichever way it returns.
-  einkDisplay.setRefreshIdleHook(
-      [](void* p) {
-        auto* w = static_cast<IdleWork*>(p);
-        w->ran = true;
-        w->run(w->ctx);
-      },
-      &work);
+  einkDisplay.setRefreshIdleHook(IdleWork::hook, &work);
   einkDisplay.displayGrayBuffer(turnOffScreen);
+  return work.ran;
+}
+
+bool HalDisplay::displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx) {
+  trace::Span traceSpan(trace::Phase::Refresh);
+  IdleWork work{idleWork, ctx};
+  HalSpiBus::Lock spiLock;
+  einkDisplay.setRefreshIdleHook(IdleWork::hook, &work);
+  einkDisplay.displayBuffer(convertRefreshMode(mode), false);
+  einkDisplay.setRefreshIdleHook(nullptr, nullptr);
   return work.ran;
 }
 

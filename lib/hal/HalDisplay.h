@@ -56,6 +56,8 @@ class HalDisplay {
                             bool fromProgmem = false) const;
 
   void displayBuffer(RefreshMode mode = RefreshMode::FAST_REFRESH, bool turnOffScreen = false);
+  // Same refresh, with idleWork as in displayGrayBuffer() below.
+  bool displayBuffer(RefreshMode mode, void (*idleWork)(void* ctx), void* ctx);
   // A frame of a progress screen whose other content does not change. On the EEGO A4
   // it goes out as a window paint, which holds unchanged black instead of re-driving
   // it: dozens of full fast refreshes left the screen's black title printed on the

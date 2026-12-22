@@ -24,6 +24,26 @@ bool runAbsoluteImageGrayscalePass(GfxRenderer& renderer, const Page& page, int 
                                    void (*renderOverlays)(void*) = nullptr, void* context = nullptr,
                                    bool needsTextGrayscale = false, bool foregroundBlack = true);
 
+// The two gray planes of a page, drawn as runTiledGrayscalePass() would draw them. Meant for
+// the time a refresh of the page's B/W base takes: draw(this) touches neither the display nor
+// the frame buffer, and fills `extras` only once both planes are complete. If it never runs,
+// or an image cannot be read, the pass that takes `extras` draws the planes itself.
+struct PlaneJob {
+  GfxRenderer& renderer;
+  const Page& page;
+  int fontId;
+  int marginLeft;
+  int marginTop;
+  bool foregroundBlack;
+  bool needsTextGrayscale;
+  bool needsImageGrayscale;
+  uint8_t* lsb;  // both: display width bytes x display height, owned by the caller
+  uint8_t* msb;
+  ReaderUtils::GrayPassExtras extras{};
+
+  static void draw(void* job);
+};
+
 // Preserves the live BW buffer and existing controller synchronization. False
 // leaves the caller responsible for its existing BW-snapshot fallback.
 bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, int fontId, int marginLeft, int marginTop,

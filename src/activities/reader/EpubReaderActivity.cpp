@@ -8379,6 +8379,17 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
   const bool tiledGrayscale = needsAnyGrayscale && renderer.supportsStripGrayscale();
   const bool overlapRefresh =
       tiledGrayscale && !pageHasImages && pagesUntilFullRefresh > 1 && renderer.supportsAsyncGrayscaleBase();
+  // A clean refresh of the base leaves the CPU waiting: draw the gray planes meanwhile.
+  EpubGrayscale::PlaneJob imagePlanes{renderer,
+                                      *page,
+                                      fontId,
+                                      orientedMarginLeft,
+                                      orientedMarginTop,
+                                      foregroundBlack,
+                                      needsTextGrayscale,
+                                      needsImageGrayscale,
+                                      nullptr,
+                                      nullptr};
   if (pageHasImages && !deferImageLoading) {
     // Keep the legacy blank/base sequence unless the controller can transition
     // directly to the complete image base.
@@ -8392,6 +8403,14 @@ bool EpubReaderActivity::renderContents(std::unique_ptr<Page> page, const int fo
       request.directBase = renderer.shouldSkipImageBlanking();
       request.cleanCoversImages = renderer.cleanRefreshCoversImages();
       if (pagesUntilFullRefresh < 0) request.cleanMode = manualScreenRefreshMode();
+      if (request.cleanCoversImages && tiledGrayscale &&
+          ReaderUtils::allocateDeferredGrayscalePlanes(renderer, deferredGrayscalePlanes)) {
+        imagePlanes.lsb = deferredGrayscalePlanes.lsb.get();
+        imagePlanes.msb = deferredGrayscalePlanes.msb.get();
+        request.grayWork = EpubGrayscale::PlaneJob::draw;
+        request.grayContext = &imagePlanes;
+        grayExtras = &imagePlanes.extras;
+      }
       ImagePageRefresh::showBase(
           renderer, request,
           [&]() { renderer.fillRect(imgX + orientedMarginLeft, imgY + orientedMarginTop, imgW, imgH, false); },

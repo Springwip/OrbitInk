@@ -73,6 +73,11 @@ struct Panel {
                                          : (m == HalDisplay::HALF_REFRESH ? RefreshMode::Half : RefreshMode::Full);
   }
   void displayBuffer(const HalDisplay::RefreshMode m) { driver.display(bus, fb.data(), nullptr, mode(m), false); }
+  bool displayBuffer(const HalDisplay::RefreshMode m, void (*work)(void*), void* ctx) {
+    driver.setRefreshIdleHook(work, ctx);
+    displayBuffer(m);
+    return true;
+  }
   void displayGrayscaleBase(const HalDisplay::RefreshMode m) {
     driver.beginGrayscale(bus, fb.data(), GrayscaleMode::Overlay, mode(m), false);
   }
@@ -215,6 +220,32 @@ int main(int, char**) {
     CHECK(now.refreshes[i].vcom == before.refreshes[i + 1].vcom);
     CHECK(now.refreshes[i].oldPlane == before.refreshes[i + 1].oldPlane);
     CHECK(now.refreshes[i].newPlane == before.refreshes[i + 1].newPlane);
+  }
+
+  // Drawing the gray planes during the base refresh changes nothing the panel receives. The
+  // work runs once, while the complete refresh is running and before any gray one.
+  struct Work {
+    const EpdBus* bus;
+    unsigned runs = 0;
+    size_t refreshesAtRun = 0;
+  } work{&panel.bus};
+  auto overlapped = gray;
+  overlapped.grayContext = &work;
+  overlapped.grayWork = [](void* ctx) {
+    auto* w = static_cast<Work*>(ctx);
+    ++w->runs;
+    w->refreshesAtRun = w->bus->log.size();
+  };
+  panel.text(text2, HALF);
+  panel.bus.busyPollsPerRefresh = 1000;
+  const auto overlap = record(panel, "  (gray planes drawn meanwhile)", [&] { panel.image(image1, overlapped); });
+  panel.bus.busyPollsPerRefresh = 0;
+  CHECK(work.runs == 1 && work.refreshesAtRun == 1);
+  CHECK(overlap.kinds == now.kinds && overlap.bytes == now.bytes);
+  for (size_t i = 0; overlap.refreshes.size() == now.refreshes.size() && i < now.refreshes.size(); ++i) {
+    CHECK(overlap.refreshes[i].vcom == now.refreshes[i].vcom);
+    CHECK(overlap.refreshes[i].oldPlane == now.refreshes[i].oldPlane);
+    CHECK(overlap.refreshes[i].newPlane == now.refreshes[i].newPlane);
   }
 
   // No refresh repeats the frame the one before it left on the panel. (A complete refresh

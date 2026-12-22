@@ -2647,6 +2647,17 @@ void GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, const
   display.displayBuffer(refreshMode, turnOffScreen);
 }
 
+bool GfxRenderer::displayBuffer(const HalDisplay::RefreshMode refreshMode, void (*idleWork)(void* ctx),
+                                void* ctx) const {
+#ifdef SIMULATOR
+  display.displayBuffer(refreshMode);
+  idleWork(ctx);
+  return true;
+#else
+  return display.displayBuffer(refreshMode, idleWork, ctx);
+#endif
+}
+
 void GfxRenderer::displayProgressFrame() const {
 #ifdef SIMULATOR
   display.displayBuffer(HalDisplay::FAST_REFRESH);

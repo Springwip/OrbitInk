@@ -13,6 +13,46 @@
 #include "GrayscalePlanes.h"
 
 namespace EpubGrayscale {
+namespace {
+
+struct PlaneContent {
+  GfxRenderer& renderer;
+  const Page& page;
+  int fontId;
+  int marginLeft;
+  int marginTop;
+  bool foregroundBlack;
+  bool needsTextGrayscale;
+  bool needsImageGrayscale;
+};
+
+// One whole plane. The target is separate from the live BW framebuffer, just like an
+// 80-row strip, and needs only one page traversal. Leaves the gray render mode set.
+bool renderPlane(const PlaneContent& c, const GfxRenderer::RenderMode mode, uint8_t* buffer) {
+  c.renderer.setRenderMode(mode);
+  c.renderer.beginStripTarget(buffer, 0, c.renderer.getDisplayHeight());
+  c.renderer.clearScreen(0x00);
+  if (c.needsTextGrayscale) c.page.renderText(c.renderer, c.fontId, c.marginLeft, c.marginTop, c.foregroundBlack);
+  const bool ok = !c.needsImageGrayscale || c.page.renderImages(c.renderer, c.fontId, c.marginLeft, c.marginTop);
+  c.renderer.endStripTarget();
+  return ok;
+}
+
+}  // namespace
+
+void PlaneJob::draw(void* job) {
+  auto& j = *static_cast<PlaneJob*>(job);
+  const PlaneContent content{
+      j.renderer,           j.page, j.fontId, j.marginLeft, j.marginTop, j.foregroundBlack, j.needsTextGrayscale,
+      j.needsImageGrayscale};
+  const bool ok = renderPlane(content, GfxRenderer::GRAYSCALE_LSB, j.lsb) &&
+                  renderPlane(content, GfxRenderer::GRAYSCALE_MSB, j.msb);
+  j.renderer.setRenderMode(GfxRenderer::BW);
+  if (!ok) return;
+  j.extras.lsb = j.lsb;
+  j.extras.msb = j.msb;
+  j.extras.planesHoldImages = j.needsImageGrayscale;
+}
 
 HeapByteBuffer allocateScratch(const int widthBytes, const int height, size_t& size, bool& inPsram) {
   size = 0;
@@ -106,18 +146,10 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
   const int displayWidthBytes = renderer.getDisplayWidthBytes();
   const size_t planeBytes = static_cast<size_t>(displayWidthBytes) * displayHeight;
 
+  const PlaneContent content{
+      renderer, page, fontId, marginLeft, marginTop, foregroundBlack, needsTextGrayscale, needsImageGrayscale};
   const auto renderPlaneToBuffer = [&](const GfxRenderer::RenderMode mode, uint8_t* buffer) {
-    renderer.setRenderMode(mode);
-    // A complete scratch plane needs only one page traversal. The target is
-    // separate from the live BW framebuffer, just like an 80-row strip.
-    renderer.beginStripTarget(buffer, 0, displayHeight);
-    renderer.clearScreen(0x00);
-    if (needsTextGrayscale) {
-      page.renderText(renderer, fontId, marginLeft, marginTop, foregroundBlack);
-    }
-    const bool ok = !needsImageGrayscale || page.renderImages(renderer, fontId, marginLeft, marginTop);
-    renderer.endStripTarget();
-    return ok;
+    return renderPlane(content, mode, buffer);
   };
 
   // Async overlap uses up to two additional whole-plane buffers (~48 KB each).
@@ -191,8 +223,8 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
     return false;
   }
 
-  if (extras && extras->lsb && extras->msb && needsTextGrayscale && !needsImageGrayscale) {
-    // Text planes this page already has, drawn exactly as the strips below would be.
+  if (extras && extras->lsb && extras->msb && extras->planesHoldImages == needsImageGrayscale) {
+    // Planes this page already has, drawn exactly as the strips below would be.
     renderer.writeGrayscalePlaneStrip(true, extras->lsb, 0, displayHeight);
     renderer.writeGrayscalePlaneStrip(false, extras->msb, 0, displayHeight);
     extras->usedPlanes = true;
@@ -206,7 +238,7 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
     // word shaping, font lookups and decorations for lines they cannot touch.
     // Scoped to these strips: idle work during the refresh draws another page.
     const GfxRenderer::TextCullingScope textCulling(renderer, scratchRows < displayHeight);
-    const auto renderPlane = [&](const GfxRenderer::RenderMode mode, const bool lsbPlane) {
+    const auto renderStrips = [&](const GfxRenderer::RenderMode mode, const bool lsbPlane) {
       renderer.setRenderMode(mode);
       for (int y = 0; y < displayHeight; y += scratchRows) {
         const int rows = std::min(scratchRows, displayHeight - y);
@@ -223,7 +255,7 @@ bool runTiledGrayscalePass(GfxRenderer& renderer, const Page& page, const int fo
       return true;
     };
 
-    if (!renderPlane(GfxRenderer::GRAYSCALE_LSB, true) || !renderPlane(GfxRenderer::GRAYSCALE_MSB, false))
+    if (!renderStrips(GfxRenderer::GRAYSCALE_LSB, true) || !renderStrips(GfxRenderer::GRAYSCALE_MSB, false))
       return failedImageReplay();
   }
 

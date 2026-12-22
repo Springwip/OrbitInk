@@ -60,6 +60,11 @@ class HalDisplay {
   void returnFrameBufferStorage() {}
   void drawImage(const uint8_t*, int, int, int, int) {}
   void displayBuffer(RefreshMode, bool) { refreshHints.push_back(readerRefresh); }
+  bool displayBuffer(RefreshMode mode, void (*idleWork)(void*), void* ctx) {
+    displayBuffer(mode, false);
+    idleWork(ctx);
+    return true;
+  }
   void displayBufferAsync(RefreshMode) {}
   void displayProgressFrame() {}
   void waitRefreshComplete() {}

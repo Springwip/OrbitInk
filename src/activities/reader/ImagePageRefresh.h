@@ -13,6 +13,9 @@ struct Request {
   bool directBase = false;         // the panel goes straight to the image base (UC8179)
   bool cleanCoversImages = false;  // a clean refresh flashes every pixel (EEGO A4)
   HalDisplay::RefreshMode cleanMode = HalDisplay::HALF_REFRESH;
+  // Optional: draws the page's gray planes while the clean refresh runs. It may not run.
+  void (*grayWork)(void* ctx) = nullptr;
+  void* grayContext = nullptr;
 };
 
 // blank() whites out the image area of the composed page, compose() draws it back and
@@ -24,7 +27,11 @@ void showBase(Renderer& renderer, const Request& request, Blank&& blank, Compose
   // blanking first only added refreshes that this one flashes away.
   if (request.cleanCoversImages && (request.gray || request.cleanPending)) {
     overlay();
-    renderer.displayBuffer(request.cleanMode);
+    if (request.gray && request.grayWork) {
+      renderer.displayBuffer(request.cleanMode, request.grayWork, request.grayContext);
+    } else {
+      renderer.displayBuffer(request.cleanMode);
+    }
     return;
   }
   const bool blankImage = !request.directBase || request.cleanPending;
