@@ -4,6 +4,7 @@
 #include <ProgressiveJpeg.h>
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
