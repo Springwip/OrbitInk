@@ -55,6 +55,7 @@
  "library_sync_sends_other_books": 7.1,
  "open_check_pulls_before_reading": 10.5,
  "outdated_copy_holds_changes": 8.1,
+ "outdated_copy_reset_settles": 9.0,
  "progress_after_reader_rename": 3.9,
  "progress_put_ignores_client_clock": 0.1,
  "removed_theme_boots_orbitink": 54.7,

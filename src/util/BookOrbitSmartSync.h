@@ -144,10 +144,23 @@ enum class PushCheck : uint8_t {
 
 // readBack: the GET after the push answered with a position. Without a device id of its
 // own (no credentials yet) the position alone has to tell.
+// A copy of the book the server cannot place positions in (an older file or another
+// edition: "progressCompatible" false in koreader.service.ts) is served without its
+// position, as a bare percentage. There only this device's id and the percentage it sent
+// can tell its push is the one shared; without an id of its own, nothing can.
+constexpr float PUSH_PERCENTAGE_TOLERANCE = 0.00001f;
+
 constexpr PushCheck checkPush(const bool readBack, const std::string_view keptDeviceId,
                               const std::string_view keptProgress, const std::string_view ownDeviceId,
-                              const std::string_view sentProgress) {
+                              const std::string_view sentProgress, const float keptPercentage,
+                              const float sentPercentage) {
   if (!readBack) return PushCheck::Unknown;
+  if (keptProgress.empty() && !sentProgress.empty()) {
+    if (ownDeviceId.empty() || keptDeviceId != ownDeviceId) return PushCheck::Other;
+    const float difference = keptPercentage - sentPercentage;
+    return (difference <= PUSH_PERCENTAGE_TOLERANCE && difference >= -PUSH_PERCENTAGE_TOLERANCE) ? PushCheck::Kept
+                                                                                                 : PushCheck::Other;
+  }
   if (keptProgress != sentProgress) return PushCheck::Other;
   if (!ownDeviceId.empty() && keptDeviceId != ownDeviceId) return PushCheck::Other;
   return PushCheck::Kept;

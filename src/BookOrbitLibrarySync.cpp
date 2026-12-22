@@ -237,8 +237,8 @@ bool sendPosition(const Book& book, BookOrbitLibrarySync::Summary& summary) {
   KOReaderProgress kept{};
   error = BookOrbitSyncClient::getProgress(book.hash, kept);
   if (BookOrbitSmartSync::checkPush(error == BookOrbitSyncClient::OK, kept.deviceId, kept.progress,
-                                    BookOrbitSyncClient::deviceId(),
-                                    book.xpath) != BookOrbitSmartSync::PushCheck::Kept) {
+                                    BookOrbitSyncClient::deviceId(), book.xpath, kept.percentage,
+                                    book.percentage) != BookOrbitSmartSync::PushCheck::Kept) {
     LOG_ERR("BookOrbit", "Library sync: the server did not keep the position of %s (now %.4f from %s)",
             book.hash.c_str(), kept.percentage, kept.device.c_str());
     summary.positionsLeft++;

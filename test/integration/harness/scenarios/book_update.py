@@ -15,8 +15,8 @@ from pathlib import Path
 from formats import (local_highlight, read_boa_store, read_bob_store, read_clipping_store, write_bob_store,
                      write_bookmark_store)
 from kosync import partial_md5
-from server import FRESH_BOOK, annotation_adds, load_seed, rewrite_book_file, verify_device
-from sim import LIBRARY, POWER_PRESS, run_simulator, sd_card, sync
+from server import FRESH_BOOK, annotation_adds, load_seed, peer_device, rewrite_book_file, verify_device
+from sim import LIBRARY, POWER_PRESS, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
 
 
 def rewritten_on_server(manifest: dict, book: dict, tag: str) -> bool:
@@ -183,3 +183,41 @@ def scenario_book_update_offer() -> None:
 
     texts = {a["text"] for a in annotation_adds(verify_device(manifest, "updoffer2"), new_hash)}
     assert text in texts, f"the highlight was not sent after the update: {texts}"
+
+
+def scenario_outdated_copy_reset_settles() -> None:
+    """Reset reading on a copy BookOrbit has since rewritten (A4 logs, 21-22/12: 1984).
+    The server records this copy's pushes as a bare percentage and serves them back with
+    "progress": null. The sleep sync's read-back must still count the push as kept: before,
+    every sync uploaded the start again, logged "Upload not kept: the server holds 0.0000
+    from <this device>" and ended in "Sleep sync failed", and the reset record never went."""
+    manifest, books = load_seed()
+    book = books[FRESH_BOOK["outdated_copy_reset"]]
+    if not rewritten_on_server(manifest, book, "outdatedreset"):
+        return
+    book_hash = book["hash"]
+    peer = peer_device(manifest)
+    # Another reader further on: the reset has a position to replace.
+    peer.put_progress(book_hash, "/body/DocFragment[3]/body/p[1]/text().0", 0.4)
+    served = peer.get_progress(book_hash)
+    assert served.get("progress") in (None, ""), f"the server serves this copy's position: {served}"
+
+    with sd_card(manifest) as fs:
+        fs.enable_sync_on_sleep()
+        fs.open_book(book, progress=(0, 0, 1))
+        planted = int(time.time()) + 3600
+        fs.write_sync_marker(book_hash, planted, position=(2, 0, 1))
+        fs.write_reading_reset(book_hash, int(time.time()) + 60)
+        output = sleep_sync(fs)
+        assert "Progress decision: upload local (reading reset on this device)" in output, output[-2000:]
+        assert "Upload not kept" not in output, output[-2000:]
+        assert "Upload kept by the server" in output, output[-2000:]
+        assert "Sleep sync failed" not in output, output[-2000:]
+        assert not fs.reading_reset_pending(book_hash), "the reset record outlived a kept upload"
+        marker = fs.read_sync_marker(book_hash)
+        assert marker and marker["timestamp"] != planted and marker["position"] == (0, 0, 1), \
+            f"the sync history was not moved to the kept upload: {marker}"
+
+    remote = peer.get_progress(book_hash)
+    assert remote.get("device_id") == SIM_DEVICE_ID, f"the start of the book was not sent: {remote}"
+    assert float(remote.get("percentage", 1)) < 0.1, f"the server kept the old position: {remote}"

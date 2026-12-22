@@ -272,14 +272,36 @@ TEST(BookOrbitSmartSyncPush, OnlyThisDevicesPositionReadBackCountsAsKept) {
   using BookOrbitSmartSync::checkPush;
   using BookOrbitSmartSync::PushCheck;
   constexpr const char* sent = "/body/DocFragment[4]/body/p[12]/text().0";
-  EXPECT_EQ(checkPush(true, "a4", sent, "a4", sent), PushCheck::Kept);
+  constexpr float pct = 0.4f;
+  EXPECT_EQ(checkPush(true, "a4", sent, "a4", sent, pct, pct), PushCheck::Kept);
   // Recorded but not shared: an older date than the server's, or a reset still waiting.
-  EXPECT_EQ(checkPush(true, "boox", "/body/DocFragment[9]/body/p[1]/text().0", "a4", sent), PushCheck::Other);
-  EXPECT_EQ(checkPush(true, "bookorbit-web", "/body/DocFragment[1]/body", "a4", sent), PushCheck::Other);
+  EXPECT_EQ(checkPush(true, "boox", "/body/DocFragment[9]/body/p[1]/text().0", "a4", sent, 0.6f, pct),
+            PushCheck::Other);
+  EXPECT_EQ(checkPush(true, "bookorbit-web", "/body/DocFragment[1]/body", "a4", sent, 0.0f, pct), PushCheck::Other);
   // Another device at the very same place is not this push.
-  EXPECT_EQ(checkPush(true, "boox", sent, "a4", sent), PushCheck::Other);
+  EXPECT_EQ(checkPush(true, "boox", sent, "a4", sent, pct, pct), PushCheck::Other);
   // Without a device id of its own, the position alone tells.
-  EXPECT_EQ(checkPush(true, "boox", sent, "", sent), PushCheck::Kept);
+  EXPECT_EQ(checkPush(true, "boox", sent, "", sent, pct, pct), PushCheck::Kept);
   // Nothing read back: the push cannot be judged either way.
-  EXPECT_EQ(checkPush(false, "", "", "a4", sent), PushCheck::Unknown);
+  EXPECT_EQ(checkPush(false, "", "", "a4", sent, 0.0f, pct), PushCheck::Unknown);
+}
+
+// A4 logs, 21-22/12: a copy of 1984 the server holds as another file is served without
+// its position ("progress": null). Every push was read back as not kept, so the reading
+// reset on the device never settled and each sleep sync ended in "Sleep sync failed".
+TEST(BookOrbitSmartSyncPush, APercentageOnlyCopyIsKeptByThisDeviceAndItsPercentage) {
+  using BookOrbitSmartSync::checkPush;
+  using BookOrbitSmartSync::PushCheck;
+  constexpr const char* sent = "/body/DocFragment[2]/body";
+  EXPECT_EQ(checkPush(true, "a4", "", "a4", sent, 0.0009f, 0.0009f), PushCheck::Kept);
+  EXPECT_EQ(checkPush(true, "a4", "", "a4", "/body/DocFragment[1]/body", 0.0f, 0.0f), PushCheck::Kept);
+  // The server's float4 round trip: a few ulps off is still this push.
+  EXPECT_EQ(checkPush(true, "a4", "", "a4", sent, 0.00090000004f, 0.0009f), PushCheck::Kept);
+  // Another percentage is an older push of this device, kept over this one.
+  EXPECT_EQ(checkPush(true, "a4", "", "a4", sent, 0.0019f, 0.0009f), PushCheck::Other);
+  // Another device, or the reset the server is still waiting on, is not this push.
+  EXPECT_EQ(checkPush(true, "boox", "", "a4", sent, 0.0009f, 0.0009f), PushCheck::Other);
+  EXPECT_EQ(checkPush(true, "bookorbit-web", "", "a4", sent, 0.0f, 0.0f), PushCheck::Other);
+  // Without a device id of its own, a bare percentage proves nothing.
+  EXPECT_EQ(checkPush(true, "a4", "", "", sent, 0.0009f, 0.0009f), PushCheck::Other);
 }

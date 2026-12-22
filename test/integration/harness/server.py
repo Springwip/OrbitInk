@@ -56,6 +56,7 @@ FRESH_BOOK = {
     "states_pushed_book": 57,
     "series_first_volume": 58,
     "series_second_volume": 59,
+    "outdated_copy_reset": 60,
 }
 
 

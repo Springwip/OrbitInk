@@ -805,7 +805,7 @@ void BookOrbitSyncActivity::performUpload() {
 
   int64_t markerTimestamp = progress.timestamp;
   switch (BookOrbitSmartSync::checkPush(readBack, kept.deviceId, kept.progress, BookOrbitSyncClient::deviceId(),
-                                        progress.progress)) {
+                                        progress.progress, kept.percentage, progress.percentage)) {
     case BookOrbitSmartSync::PushCheck::Kept:
       // The server's own date of the position: the next comparison is against what it holds.
       if (kept.timestamp > 0) markerTimestamp = kept.timestamp;

@@ -42,6 +42,11 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
+- **Sync of a book BookOrbit holds as another copy**: when the file on the reader is an older
+  or different copy of the server's (BookOrbit then keeps only its percentage), every upload
+  of that book was read back as refused. After "Reset reading" the sync tried again at each
+  sleep and ended in "Sleep sync failed" without refreshing Home. The upload now counts as
+  kept when the server serves this reader's own percentage back.
 - **End-of-book menu**: a power, side-button or chord shortcut set to clipping, word lookup,
   footnotes or bookmark no longer acts on the last page hidden behind the menu of next books.
   The same shortcut works again once the menu is gone.

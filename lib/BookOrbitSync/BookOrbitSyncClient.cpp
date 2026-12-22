@@ -673,7 +673,9 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::s
     }
 
     outProgress.document = documentHash;
-    outProgress.progress = doc["progress"].as<std::string>();
+    // null for a copy of the book the server cannot place positions in (another edition or
+    // an older file): a percentage-only record, as KOReaderSyncClient reads it, not "null".
+    outProgress.progress = doc["progress"] | "";
     outProgress.percentage = doc["percentage"].as<float>();
     outProgress.device = doc["device"].as<std::string>();
     outProgress.deviceId = doc["device_id"].as<std::string>();
@@ -709,7 +711,9 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::s
     }
 
     outProgress.document = documentHash;
-    outProgress.progress = doc["progress"].as<std::string>();
+    // null for a copy of the book the server cannot place positions in (another edition or
+    // an older file): a percentage-only record, as KOReaderSyncClient reads it, not "null".
+    outProgress.progress = doc["progress"] | "";
     outProgress.percentage = doc["percentage"].as<float>();
     outProgress.device = doc["device"].as<std::string>();
     outProgress.deviceId = doc["device_id"].as<std::string>();
