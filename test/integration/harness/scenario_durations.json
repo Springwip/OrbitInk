@@ -69,6 +69,7 @@
  "sleep_sync_push": 7,
  "sleep_sync_refreshes_home": 6.9,
  "states_abandoned_and_rated_here_reach_bookorbit": 60.4,
+ "states_finished_from_sheet_sends_the_end": 191.6,
  "states_read_in_bookorbit_finishes_here": 120.5,
  "sync_after_data_folder_migration": 8,
  "sync_after_read_again_starts_a_reread": 8.4,

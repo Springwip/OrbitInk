@@ -57,6 +57,7 @@ FRESH_BOOK = {
     "series_first_volume": 58,
     "series_second_volume": 59,
     "outdated_copy_reset": 60,
+    "states_finished_from_sheet": 62,
 }
 
 

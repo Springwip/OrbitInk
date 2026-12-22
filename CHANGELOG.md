@@ -11,6 +11,16 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.7 (not yet released)
+
+#### Fixed
+
+- **A book marked finished from its sheet reaches BookOrbit at 100 %**: a book marked finished
+  without being opened (from its sheet or the Library) was marked read in BookOrbit, but kept
+  the position it had there. The next BookOrbit sync now also sends the end of the book, over a
+  position another reader sent before the finish. The book keeps its page on the reader, so
+  "Resume" opens where reading stopped.
+
 ### 2.1.0-beta.6 (2026-12-22)
 
 The pictures beta: illustrations and covers are sharper, illustrated pages need fewer screen

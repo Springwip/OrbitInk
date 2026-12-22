@@ -95,6 +95,25 @@ TEST(BookOrbitLibrarySync, LeavesAResetMadeOnThisReader) {
   EXPECT_EQ(decide(Remote{}, marker, kSelf, true), ProgressStep::Leave);
 }
 
+TEST(BookOrbitLibrarySync, SendsTheEndOfABookFinishedHereAfterTheServerPosition) {
+  // Marked finished here (from its sheet, never synced) after another reader's position: the
+  // book's end goes to BookOrbit (maintainer, 22/12: a finished book counts as 100 %).
+  EXPECT_EQ(decide(serverAt(kLastSync), Marker{}, kSelf, false, kLastSync + 60), ProgressStep::Upload);
+  const Marker marker = makeMarker(kLastSync - 600, {3, 2, 10});
+  EXPECT_EQ(decide(serverAt(kLastSync), marker, kSelf, false, kLastSync + 60), ProgressStep::Upload);
+}
+
+TEST(BookOrbitLibrarySync, LeavesAPositionSentAfterTheBookWasFinishedHere) {
+  // Another reader moved the book after it was finished here (a second read there): its
+  // position stays. A reset waiting, or one made in BookOrbit, are still settled first.
+  EXPECT_EQ(decide(serverAt(kLastSync + 60), Marker{}, kSelf, false, kLastSync), ProgressStep::Leave);
+  EXPECT_EQ(decide(serverAt(kLastSync), Marker{}, kSelf, true, kLastSync + 60), ProgressStep::Leave);
+  const Remote reset = serverAt(kLastSync, "bookorbit-web", "/body/DocFragment[1]/body", 0.0f);
+  EXPECT_EQ(decide(reset, Marker{}, kSelf, false, kLastSync + 60), ProgressStep::Leave);
+  // An unknown finish date changes nothing.
+  EXPECT_EQ(decide(serverAt(kLastSync), Marker{}, kSelf, false, 0), ProgressStep::Leave);
+}
+
 TEST(BookOrbitLibrarySync, AnUnknownOwnIdNeverMatchesAnEmptyServerId) {
   const Marker marker = makeMarker(kLastSync, {3, 2, 10});
   EXPECT_EQ(decide(serverAt(kLastSync + 60, ""), marker, "", false), ProgressStep::Leave);

@@ -48,9 +48,11 @@ struct Remote {
 };
 
 // ownDeviceId: BookOrbitSyncClient::deviceId(). resetPending: a "Reset reading" made on
-// this device waits for the book's sync (ReadingResetFile).
+// this device waits for the book's sync (ReadingResetFile). finishedAt: when the book was
+// marked finished here and BookOrbit has not been told yet (BookOrbitBookStates), 0 otherwise.
 constexpr ProgressStep decide(const Remote& remote, const BookOrbitSmartSync::Marker& marker,
-                              const std::string_view ownDeviceId, const bool resetPending) {
+                              const std::string_view ownDeviceId, const bool resetPending,
+                              const int64_t finishedAt = 0) {
   // A reset is settled with the book's own position rules (ReadingReset::decide).
   if (resetPending) return ProgressStep::Leave;
   if (!remote.found) return ProgressStep::Upload;
@@ -58,6 +60,9 @@ constexpr ProgressStep decide(const Remote& remote, const BookOrbitSmartSync::Ma
   if (BookOrbitSmartSync::isServerReset(remote.deviceId, remote.progress, remote.percentage)) {
     return ProgressStep::Leave;
   }
+  // A book finished here after the server's position was sent: finished is the book's end, the
+  // later word on it, whichever reader sent that position (maintainer, 22/12).
+  if (finishedAt > 0 && remote.timestamp > 0 && remote.timestamp < finishedAt) return ProgressStep::Upload;
   // The last position the server took is this device's own: nobody read elsewhere since.
   if (!ownDeviceId.empty() && remote.deviceId == ownDeviceId) return ProgressStep::Upload;
   // The server still holds what the last sync of the book saw there.

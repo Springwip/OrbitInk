@@ -16,6 +16,7 @@
 #include <memory>
 #include <vector>
 
+#include "BookOrbitBookStates.h"
 #include "BookOrbitDownloadIndex.h"
 #include "BookOrbitStatusSync.h"
 #include "CrossPointSettings.h"
@@ -40,6 +41,7 @@ struct Book {
   BookOrbitSmartSync::Position local;  // the saved position the XPointer was mapped from
   std::string xpath;
   float percentage = 0.0f;
+  int64_t finishedAt = 0;  // when the book was finished here, BookOrbit not told yet; 0 otherwise
 };
 
 // Between the two halves, which run in the same boot. Small: a hash per book with queued
@@ -99,11 +101,32 @@ void findQueuedStats(bool (*cancelled)()) {
   root.close();
 }
 
+// The position a book finished here sends: its saved one when it is the last page of the book,
+// else the end of the last chapter with content. A finished book counts as 100 % (maintainer,
+// 22/12), also when it was marked from its sheet without being opened. Its saved position is
+// left as it is: "Resume" still opens where reading stopped. False when the end is unknown.
+bool endOfBook(const std::shared_ptr<Epub>& epub, const EpubReaderUtils::Progress& saved, const bool hasSaved,
+               CrossPointPosition& out) {
+  const int lastContentSpine = ProgressMapper::lastContentSpineIndex(epub);
+  if (lastContentSpine < 0) return false;
+  if (hasSaved && saved.spineIndex >= lastContentSpine && saved.spineIndex < epub->getSpineItemsCount() &&
+      saved.pageNumber + 1 >= saved.pageCount) {
+    out = CrossPointPosition{saved.spineIndex, saved.pageNumber, saved.pageCount};
+  } else {
+    out = CrossPointPosition{lastContentSpine, 0, 1};
+  }
+  out.totalPagesExact = true;
+  return true;
+}
+
 // Maps the saved position of a recent book into the XPointer the server takes, when it moved
-// since the book's last sync. False when the book has nothing to send.
-bool preparePosition(const std::string& path, Book& out) {
+// since the book's last sync; for a book finished here since BookOrbit was last told
+// (finishedAt), the end of the book. False when the book has nothing to send.
+bool preparePosition(const std::string& path, Book& out, const int64_t finishedAt = 0) {
   const std::string hash = BookContentId::contentHash(path);
   if (hash.empty()) return false;
+  // A finished book prepared first keeps its end.
+  if (const Book* known = findBook(hash); known != nullptr && known->position) return false;
   const std::string stateDir = BookContentId::stateDirNameForHash(hash);
   if (!Storage.exists(stateDir.c_str())) return false;
   const BookOrbitSmartSync::Marker marker = BookOrbitSyncMarkerFile::read(stateDir);
@@ -118,21 +141,33 @@ bool preparePosition(const std::string& path, Book& out) {
     return false;
   }
   EpubReaderUtils::Progress saved;
-  if (!EpubReaderUtils::loadProgress(*epub, saved, "BookOrbit") || !saved.hasPageCount || saved.pageCount < 1 ||
-      saved.pageNumber < 0 || saved.pageNumber >= saved.pageCount || saved.spineIndex < 0) {
-    return false;
+  const bool hasSaved = EpubReaderUtils::loadProgress(*epub, saved, "BookOrbit") && saved.hasPageCount &&
+                        saved.pageCount >= 1 && saved.pageNumber >= 0 && saved.pageNumber < saved.pageCount &&
+                        saved.spineIndex >= 0;
+  const bool finished = finishedAt > 0;
+  if (!hasSaved && !finished) return false;
+  CrossPointPosition position{saved.spineIndex, saved.pageNumber, saved.pageCount};
+  if (!finished) {
+    const BookOrbitSmartSync::Position local{saved.spineIndex, saved.pageNumber, saved.pageCount};
+    if (!BookOrbitLibraryRules::movedSinceSync(local, marker)) return false;
   }
-  const BookOrbitSmartSync::Position local{saved.spineIndex, saved.pageNumber, saved.pageCount};
-  if (!BookOrbitLibraryRules::movedSinceSync(local, marker)) return false;
   if (!epub->load(true, true, Epub::XLocationLoadMode::Immediate, true) ||
-      saved.spineIndex >= epub->getSpineItemsCount()) {
+      (!finished && saved.spineIndex >= epub->getSpineItemsCount())) {
     LOG_ERR("BookOrbit", "Library sync: cannot load %s", path.c_str());
     return false;
   }
-  CrossPointPosition position{saved.spineIndex, saved.pageNumber, saved.pageCount};
-  position.totalPagesExact = true;  // a saved total is exact at the end of the book
-  position.visibleTextOffset = saved.visibleTextOffset;
-  position.hasVisibleTextOffset = saved.hasVisibleTextOffset;
+  if (finished) {
+    if (!endOfBook(epub, saved, hasSaved, position)) {
+      LOG_ERR("BookOrbit", "Library sync: no end of the book found for %s", path.c_str());
+      return false;
+    }
+    const BookOrbitSmartSync::Position end{position.spineIndex, position.pageNumber, position.totalPages};
+    if (!BookOrbitLibraryRules::movedSinceSync(end, marker)) return false;
+  } else {
+    position.totalPagesExact = true;  // a saved total is exact at the end of the book
+    position.visibleTextOffset = saved.visibleTextOffset;
+    position.hasVisibleTextOffset = saved.hasVisibleTextOffset;
+  }
   const KOReaderPosition mapped = ProgressMapper::toKOReader(epub, position);
   if (!mapped.valid || mapped.xpath.empty() || !std::isfinite(mapped.percentage) || mapped.percentage < 0.0f ||
       mapped.percentage > 1.0f) {
@@ -141,10 +176,47 @@ bool preparePosition(const std::string& path, Book& out) {
   }
   out.hash = hash;
   out.position = true;
-  out.local = local;
+  out.local = BookOrbitSmartSync::Position{position.spineIndex, position.pageNumber, position.totalPages};
   out.xpath = mapped.xpath;
   out.percentage = mapped.percentage;
+  out.finishedAt = finishedAt;
   return true;
+}
+
+// The BookOrbit books finished here since BookOrbit last agreed on their status (from their
+// sheet, the Library, or the reader): their end goes with the status. Before the recent books,
+// so a finished recent book sends its end, not its saved page. The open book (skipPath) is
+// left to its own sync, which sends its end when it was finished in the reader.
+void findFinishedBooks(bool (*cancelled)(), const std::string& skipPath) {
+  std::vector<BookOrbitBookStates::Record> records;
+  if (!BookOrbitBookStates::load(records)) return;
+  size_t prepared = 0;
+  for (const BookOrbitBookStates::Record& record : records) {
+    if (prepared >= BookOrbitLibraryRules::MAX_PROGRESS_BOOKS) break;
+    if (cancelled != nullptr && cancelled()) return;
+    // statusAt is set when the finished mark changes here; an agreed Complete was told already.
+    if (record.statusAt <= 0 || record.abandoned ||
+        (record.agreedKnown && record.agreedStatus == BookOrbitBookStateRules::Status::Complete)) {
+      continue;
+    }
+    std::string path;
+    if (!BookOrbitDownloadIndex::lookup(record.bookId, path) || path == skipPath ||
+        !FsHelpers::hasEpubExtension(path)) {
+      continue;
+    }
+    if (BookOrbitBookStates::deviceStatus(path, record) != BookOrbitBookStateRules::Status::Complete) continue;
+    Book candidate;
+    if (!preparePosition(path, candidate, record.statusAt)) continue;
+    LOG_INF("BookOrbit", "Library sync: %s finished here, its end goes to BookOrbit (%.4f)", path.c_str(),
+            candidate.percentage);
+    if (Book* known = findBook(candidate.hash)) {
+      candidate.stats = known->stats;
+      *known = std::move(candidate);
+    } else {
+      work.push_back(std::move(candidate));
+    }
+    prepared++;
+  }
 }
 
 void findMovedPositions(bool (*cancelled)(), const BookOrbitLibrarySync::Progress* progress,
@@ -211,8 +283,8 @@ bool sendPosition(const Book& book, BookOrbitLibrarySync::Summary& summary) {
   rule.progress = remote.progress;
   rule.percentage = remote.percentage;
   if (BookOrbitLibraryRules::decide(rule, marker, BookOrbitSyncClient::deviceId(),
-                                    ReadingResetFile::read(stateDir).present) ==
-      BookOrbitLibraryRules::ProgressStep::Leave) {
+                                    ReadingResetFile::read(stateDir).present,
+                                    book.finishedAt) == BookOrbitLibraryRules::ProgressStep::Leave) {
     LOG_INF("BookOrbit", "Library sync: %s left to its own sync (server %.4f from %s, ts %lld, last sync ts %lld)",
             book.hash.c_str(), remote.percentage, remote.device.c_str(), static_cast<long long>(remote.timestamp),
             static_cast<long long>(marker.timestamp));
@@ -257,6 +329,7 @@ void BookOrbitLibrarySync::prepare(bool (*cancelled)(), const Progress* progress
   const unsigned long startMs = millis();
   std::vector<Book>().swap(work);
   findQueuedStats(cancelled);
+  findFinishedBooks(cancelled, skipPath);
   findMovedPositions(cancelled, progress, skipPath);
   BookOrbitStatusSync::prepare(cancelled);
   size_t positions = 0;
