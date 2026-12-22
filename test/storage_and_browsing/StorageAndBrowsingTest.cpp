@@ -105,6 +105,13 @@ struct Progress {
 bool loadProgressPath(const std::string&, Progress&, const char*) { return true; }
 bool loadProgress(Epub&, Progress&, const char*) { return true; }
 }  // namespace EpubReaderUtils
+bool completedBook = false;
+struct BookReadingStats {
+  static bool peekCompleted(const std::string&) { return completedBook; }
+};
+namespace RecentBookProgress {
+inline float shownBookPercent(const float percent, const bool completed) { return completed ? 100.0f : percent; }
+}  // namespace RecentBookProgress
 #include "Production.inc"
 
 void putBackup(const std::string& name) { Storage.files[std::string(BACKUP_DIR) + '/' + name] = 1; }
@@ -112,6 +119,9 @@ bool hasBackup(const std::string& name) { return Storage.exists((std::string(BAC
 int main() {
   assert(loadEpubSizeProgressPercentFromCachePath("/cache") == 12.5f);
   assert(loadEpubProgressPercent(RecentBook{}) == 12.5f);
+  completedBook = true;  // a finished book reads as its end
+  assert(loadEpubProgressPercent(RecentBook{}) == 100.0f);
+  completedBook = false;
   assert(percentWrites == 0);
 
   Storage = {};

@@ -41,4 +41,8 @@ inline int shownPercent(const float progress) {
   const int rounded = static_cast<int>(clamped + 0.5f);
   return rounded >= 100 && clamped < 100.0f ? 99 : rounded;
 }
+// The percent a book's progress shows outside the reader: a book marked finished counts as
+// 100 % (maintainer, 22/12), wherever its last position was. Its position is kept: "Resume"
+// opens where reading stopped, and "Read again" or "Reset reading" start over.
+inline float shownBookPercent(const float percent, const bool completed) { return completed ? 100.0f : percent; }
 }  // namespace RecentBookProgress

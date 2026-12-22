@@ -52,6 +52,11 @@ covered by automated tests.
 
 #### Fixed
 
+- **A finished book counts as 100 %**: the end-of-book prompt comes at 99 % of the book, and
+  accepting it left the book at 99 % in the reader, on Home, in the Library and in BookOrbit.
+  Marking a book finished in the reader now moves it to its last page, which sync sends as the
+  book's end, and a finished book shows 100 % wherever a percentage is shown. "Read again" and
+  "Reset reading" still start over from the beginning.
 - **Sync of a book BookOrbit holds as another copy**: when the file on the reader is an older
   or different copy of the server's (BookOrbit then keeps only its percentage), every upload
   of that book was read back as refused. After "Reset reading" the sync tried again at each

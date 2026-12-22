@@ -1,4 +1,5 @@
 {
+ "marked_finished_sends_the_end": 25.0,
  "book_update_carries_state": 9.3,
  "book_update_offer": 84.8,
  "bookmark_delete_all_propagates": 17,

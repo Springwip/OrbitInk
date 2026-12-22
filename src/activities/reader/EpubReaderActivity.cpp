@@ -5771,6 +5771,14 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
     }
     globalStats.save();
   }
+  // A finished book is at its end (maintainer, 22/12): the end-of-book prompt comes at 99 %,
+  // and the page it leaves the reader on was saved, shown on Home and in the Library and sent
+  // to BookOrbit as 99 %. Its last page is what every one of them reads as 100 % (and sync as
+  // the book's end); "Read again" and "Reset reading" still start over from the beginning.
+  if (isCompleted && getCurrentBookProgressPercent() < 100.0f) {
+    LOG_INF("ERS", "Marked finished: moving to the end of the book");
+    jumpToPercent(100.0f);
+  }
 }
 
 void EpubReaderActivity::showCompletedFeedback(bool isCompleted) {

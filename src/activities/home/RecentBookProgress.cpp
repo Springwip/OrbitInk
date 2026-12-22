@@ -144,7 +144,7 @@ float loadEpubProgressPercent(const RecentBook& book) {
   const float progressPercent =
       clampProgressPercent(epub.calculateProgress(progress.spineIndex, chapterProgress) * 100.0f);
   // Leave percentage-cache writes to the reader.
-  return progressPercent;
+  return RecentBookProgress::shownBookPercent(progressPercent, BookReadingStats::peekCompleted(epub.getCachePath()));
 }
 
 float loadTxtProgressPercent(const RecentBook& book) {
@@ -240,6 +240,7 @@ float RecentBookProgress::loadCachedEpubPercent(const RecentBook& book) {
   }
   const std::string cachePath =
       book.cachePath.empty() ? Epub::resolveCachePathForFilePath(book.path, ORBITINK_DATA_DIR) : book.cachePath;
+  if (BookReadingStats::peekCompleted(cachePath)) return shownBookPercent(-1.0f, true);
   const float cachedProgress = loadCachedEpubPercentFromCachePath(cachePath);
   if (cachedProgress >= 0.0f) {
     return cachedProgress;

@@ -7,7 +7,7 @@ import time
 
 from formats import read_progress_bin, write_progress_bin
 from server import FRESH_BOOK, admin_book, device, load_seed, open_in_web_reader, peer_device, web_session
-from sim import LIBRARY, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
+from sim import LIBRARY, SHORT_PWRBTN_BOOKORBIT_SYNC, SIM_DEVICE_ID, run_simulator, sd_card, sleep_sync, sync
 
 
 def scenario_sync_progress_pull() -> None:
@@ -623,3 +623,40 @@ def scenario_open_check_pulls_before_reading() -> None:
         assert "Updating progress" not in output, "the open check sent the start of the book back"
         progress = read_progress_bin(fs.progress_file(sim_path))
         assert progress is not None and progress["spine"] > 0, f"the remote position was not applied: {progress}"
+
+
+SHORT_PWRBTN_MARK_FINISHED = 9  # CrossPointSettings::SHORT_PWRBTN::MARK_FINISHED
+
+
+def scenario_marked_finished_sends_the_end() -> None:
+    """A book marked finished counts as 100 % (maintainer, 22/12). The end-of-book prompt
+    comes at 99 % of the book, and accepting it left the reader, Home, the Library and
+    BookOrbit at the page it came on. Marking a book finished in the reader (here from a
+    shortcut, mid-book) moves it to its last page, and the next sync sends the book's end."""
+    manifest, _ = load_seed()
+    seeded = manifest["progress"][2]
+    book_hash = seeded["hash"]
+    peer = peer_device(manifest)
+    peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])
+    try:
+        with sd_card(manifest) as fs:
+            sim_path = fs.open_book(seeded, progress=(1, 0, 1))
+            fs.set_asleep_in_book(sim_path)
+            fs.write_settings(shortPwrBtn=SHORT_PWRBTN_MARK_FINISHED)
+            # This device synced after the peer: only its own side moves, so the sync uploads.
+            fs.write_sync_marker(book_hash, int(time.time()) + 3600, position=(1, 0, 1))
+            output = run_simulator(fs, "5000:POWER:120;8000:BACK;11000:QUIT", choice="none", timeout_s=40,
+                                   wake_into_reader=True)
+            assert "Marked finished: moving to the end of the book" in output, output[-2000:]
+            progress = read_progress_bin(fs.progress_file(sim_path))
+            assert progress is not None and progress["spine"] == 4, f"the book did not move to its end: {progress}"
+
+            fs.update_settings(shortPwrBtn=SHORT_PWRBTN_BOOKORBIT_SYNC)
+            fs.set_open_book(sim_path)
+            sync(fs, "upload")
+
+        remote = peer.get_progress(book_hash)
+        assert remote.get("device_id") == SIM_DEVICE_ID, f"the end of the book was not sent: {remote}"
+        assert float(remote.get("percentage", 0)) >= 0.999, f"the server does not hold the book's end: {remote}"
+    finally:
+        peer.put_progress(book_hash, seeded["progress"], seeded["percentage"])

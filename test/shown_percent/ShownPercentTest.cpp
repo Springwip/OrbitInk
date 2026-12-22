@@ -20,3 +20,13 @@ TEST(ShownPercentTest, ClampsOutOfRangeValues) {
   EXPECT_EQ(RecentBookProgress::shownPercent(-3.0f), 0);
   EXPECT_EQ(RecentBookProgress::shownPercent(140.0f), 100);
 }
+
+// Maintainer, 22/12: a book marked finished counts as 100 %, and only a finished one does.
+TEST(ShownPercentTest, AFinishedBookShowsItsEnd) {
+  EXPECT_EQ(RecentBookProgress::shownBookPercent(99.2f, true), 100.0f);
+  EXPECT_EQ(RecentBookProgress::shownPercent(RecentBookProgress::shownBookPercent(99.2f, true)), 100);
+  EXPECT_EQ(RecentBookProgress::shownBookPercent(-1.0f, true), 100.0f);
+  EXPECT_EQ(RecentBookProgress::shownBookPercent(99.2f, false), 99.2f);
+  EXPECT_EQ(RecentBookProgress::shownPercent(RecentBookProgress::shownBookPercent(99.2f, false)), 99);
+  EXPECT_EQ(RecentBookProgress::shownBookPercent(-1.0f, false), -1.0f);
+}
