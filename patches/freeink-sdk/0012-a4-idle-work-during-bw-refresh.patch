@@ -1,0 +1,105 @@
+A4: run the host's idle work during a B/W refresh of display() too.
+
+The driver already offers the time of a Gray3 waveform (setRefreshIdleHook), where the CPU
+only polls BUSY. display() now does the same, so a picture page can draw its gray planes
+while its black and white base is being refreshed. Nothing sent to the panel changes: same
+commands, planes and waveforms, in the same order. The base that displayGray() shows by
+itself still leaves the hook to the Gray3 refresh after it.
+
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+index eb458c34..7f54968c 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.cpp
+@@ -294,6 +294,7 @@ void Uc8279cA4Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* pre
+   (void)prev;
+   (void)turnOff;  // the panel stays powered after refresh(), as on stock
+   _overlayPass = true;  // a B/W paint ends an announced absolute pass
++  _bwRunsIdleHook = true;
+   // In a changed dither cell, retained dots look different from fresh ones.
+   // Drive all eight pixels to their targets. Leave unchanged bytes alone,
+   // including static headers, and keep progress windows strictly differential.
+@@ -312,7 +313,7 @@ void Uc8279cA4Driver::display(EpdBus& bus, const uint8_t* fb, const uint8_t* pre
+     if (changed) writeFrame(bus, CMD_DTM1, _grayBase);
+   }
+   displayBw(bus, fb, mode, !_readerRefresh);
+-  // A B/W refresh never runs the idle hook; it must not outlive this call.
++  // Whether it ran or not, the idle hook must not outlive this call.
+   clearIdleHook();
+ }
+ 
+@@ -394,7 +395,7 @@ void Uc8279cA4Driver::displayBw(EpdBus& bus, const uint8_t* fb, const RefreshMod
+     _firstRefreshPending = false;
+   }
+   writeFrame(bus, CMD_DTM2, fb);
+-  refresh(bus, fb);
++  refresh(bus, fb, _bwRunsIdleHook);
+   // The displayed B/W frame is the base any following overlay gray pass folds
+   // onto, however the caller started that pass.
+   if (!_grayBase) _grayBase = allocateGrayBuffer();
+diff --git a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+index 20400d62..a138da8a 100644
+--- a/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
++++ b/libs/display/FreeInkDisplay/src/driver/Uc8279cA4Driver.h
+@@ -57,8 +57,9 @@ class Uc8279cA4Driver : public PanelDriver {
+   void setReaderRefresh(bool reading) override { _readerRefresh = reading; }
+   void setOverlayFullTone(bool fullTone) override { _fullTone = fullTone; }
+   void setBackgroundHint(bool darkBackground) override { _darkBackground = darkBackground; }
+-  // Runs during a Gray3 page-turn waveform, where the CPU otherwise only
+-  // polls BUSY for about 0.6 s. Cleared by every display() and displayGray().
++  // Runs during a Gray3 page-turn waveform (about 0.5 s) or the B/W waveform of
++  // display() (0.7-0.8 s), where the CPU otherwise only polls BUSY. Cleared by every
++  // display() and displayGray().
+   void setRefreshIdleHook(void (*hook)(void* ctx), void* ctx) override {
+     _idleHook = hook;
+     _idleHookCtx = ctx;
+@@ -93,6 +94,7 @@ class Uc8279cA4Driver : public PanelDriver {
+   void clearIdleHook() {
+     _idleHook = nullptr;
+     _idleHookCtx = nullptr;
++    _bwRunsIdleHook = false;
+   }
+   uint8_t* allocateGrayBuffer();
+   bool allocateGray3();
+@@ -150,6 +152,9 @@ class Uc8279cA4Driver : public PanelDriver {
+   bool _gray3Session = false;  // controller is already set up and powered for Gray3
+   void (*_idleHook)(void* ctx) = nullptr;
+   void* _idleHookCtx = nullptr;
++  // display() offers its refresh to the hook. The B/W base shown inside displayGray() does
++  // not: that call keeps its hook for the Gray3 refresh.
++  bool _bwRunsIdleHook = false;
+ };
+ 
+ Uc8279cA4Driver& uc8279cA4Driver();
+diff --git a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+index 3037ae77..0c57b94a 100644
+--- a/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
++++ b/libs/display/FreeInkDisplay/test/host/test_uc8279c_a4.cpp
+@@ -448,13 +448,23 @@ int main(int argc, char** argv) {
+     gray3Page(page.data(), RefreshMode::Fast);
+     assert(calls.count == 2 && bus.busyWaits == waits + 2 && "a hook whose waveform never started must not run");
+ 
+-    // The hook lasts for one display call. A B/W refresh never runs it and
+-    // still ends it, so it cannot fire on a later page turn.
++    // The hook lasts for one display call. A B/W refresh runs it once its own waveform is
++    // running and ends it, so it cannot fire on a later page turn.
++    before = bus.refreshes;
+     driver.setRefreshIdleHook(hook, &calls);
+-    driver.display(bus, bw.data(), nullptr, RefreshMode::Fast, false);
+-    assert(calls.count == 2 && "the hook must not run during a B/W refresh");
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Half, false);
++    assert(calls.count == 3 && calls.refreshesAtCall == before + 1 && bus.refreshes == before + 1 &&
++           "the hook runs during a B/W refresh");
+     gray3Page(page.data(), RefreshMode::Fast);
+-    assert(calls.count == 2 && "a hook set before a B/W refresh must not survive it");
++    assert(calls.count == 3 && "a hook set before a B/W refresh must not survive it");
++    calls.count = 2;
++    // BUSY never asserts on a B/W refresh: the hook is dropped, and does not run later.
++    bus.busyPollsPerRefresh = 0;
++    driver.setRefreshIdleHook(hook, &calls);
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Half, false);
++    bus.busyPollsPerRefresh = 1000;
++    driver.display(bus, bw.data(), nullptr, RefreshMode::Half, false);
++    assert(calls.count == 2 && "a hook whose B/W waveform never started must not run");
+ 
+     // Nor does a four-gray image.
+     {

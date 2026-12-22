@@ -13,6 +13,8 @@ the patches it takes in `custom_sdk_patches` (file names, space or newline separ
   cdc110f; only progress windows hold it (0005, beta.3 physical report D1/D3). The pin
   f588436 carries the bounded display BUSY waits that patch 0003 backported (do not reuse
   that number).
+  0012 lets the application draw during the black and white refresh of display(), as it
+  already could during a gray one. 0011 is kept for a pending patch.
 
 - both: SecureClient verifies server certificates by default, against the trust the
   application sets (0006, beta.3 n° 2; src/network/ServerTrust.cpp).
