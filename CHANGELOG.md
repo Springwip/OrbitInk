@@ -34,12 +34,11 @@ The development line that preceded OrbitInk is archived in
   now always shown from their 1/8 preview and therefore blurred, are decoded at that scale too
   when the memory allows it. Near-white paper stays white. Pictures already prepared by an
   earlier version are prepared again once. Covers on Home and in the Library are unchanged.
-  Not yet checked on a reader.
+  Checked on the EEGO A4.
 
 - **Illustrated pages on the EEGO A4**: a page with pictures no longer goes through a blank
   screen, nor shows the same black and white image twice, before its gray levels. That is one
-  or two screen refreshes fewer per page. The cleaning refresh is kept. Not yet checked on a
-  reader.
+  or two screen refreshes fewer per page. The cleaning refresh is kept. Checked on the EEGO A4.
 
 #### Fixed
 
@@ -53,13 +52,13 @@ The development line that preceded OrbitInk is archived in
 - **Pictures in gray on the EEGO A4**: the menu, Home or Settings screen shown after a book
   picture no longer keeps the picture's light areas faintly printed. That screen now takes a
   complete refresh, with a short flash, instead of a fast one; book pages are unchanged. With
-  two-tone text anti-aliasing on, leaving any book page for a menu also takes it. Not yet
-  checked on a reader.
+  two-tone text anti-aliasing on, leaving any book page for a menu also takes it. Checked on
+  the EEGO A4.
 - **Firmware updates on the EEGO A4 (SD card and Wi-Fi)**: the update screen no longer leaves its
   title printed on the panel, visible in the next pictures shown in gray. Its progress bar is now
   redrawn at most every 2 seconds instead of at every percent, and each progress frame holds the
   unchanged black of the screen instead of driving it again. The screen still gets a complete
-  refresh when it changes. Not yet checked on a reader.
+  refresh when it changes. Checked on the EEGO A4.
 - **Footnotes and other links**: a link to an id carried by a `<span>`, or to an id past a
   chapter's first 1,024 ids, now opens the right page instead of the chapter start.
 - **Chapter layout cache**: a card read error no longer deletes a chapter's layout cache and
