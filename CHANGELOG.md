@@ -40,6 +40,12 @@ The development line that preceded OrbitInk is archived in
   screen, nor shows the same black and white image twice, before its gray levels. That is one
   or two screen refreshes fewer per page. The cleaning refresh is kept. Checked on the EEGO A4.
 
+- **Covers on Home and in the Library**: a cover saved as a progressive JPEG, until now
+  enlarged from its 1/8 preview and therefore blurred (titles hard to read), is decoded at the
+  scale the cover's size needs when the memory allows it. Covers stay in black and white and
+  are shown in a single refresh, as before. Small covers are prepared again once. Checked on
+  the EEGO A4.
+
 #### Fixed
 
 - **Sync of a book BookOrbit holds as another copy**: when the file on the reader is an older
