@@ -240,11 +240,13 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
           after.freeHeap, before.maxAllocHeap, after.maxAllocHeap);
 }
 
-// Thumbnails revision 3 (2.1.0-beta.4): dithered with the whole error passed on
-// (Mono1BitDitherer). The revision is in the name, so a revision 2 thumbnail is never
-// drawn again; removeSupersededThumb() deletes it once its successor is written.
-constexpr char kThumbRevision[] = "_v3.bmp";
-constexpr char kSupersededThumbRevision[] = "_v2.bmp";
+// Thumbnails revision 4 (2.1.0-beta.6): a progressive JPEG cover is decoded at a reduced
+// scale by the SDK decoder instead of JPEGDEC's 1/8 picture (JpegToBmpConverter). Revision 3
+// (2.1.0-beta.4) passed the whole error on (Mono1BitDitherer). The revision is in the name,
+// so an older thumbnail is never drawn again; removeSupersededThumb() deletes it once its
+// successor is written.
+constexpr char kThumbRevision[] = "_v4.bmp";
+constexpr const char* kSupersededThumbRevisions[] = {"_v3.bmp", "_v2.bmp"};
 
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
   return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + kThumbRevision;
@@ -254,7 +256,7 @@ std::string getAdaptiveThumbBmpPathForDimensions(const std::string& cachePath, i
   return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + "_fit" + kThumbRevision;
 }
 
-// The revision 2 file of the same size and fit, which nothing reads any more: one small
+// The older files of the same size and fit, which nothing reads any more: one small
 // BMP per size and book, removed when the new one is in place rather than all at once
 // (a card can hold hundreds of book caches).
 void removeSupersededThumb(const std::string& thumbPath) {
@@ -263,9 +265,12 @@ void removeSupersededThumb(const std::string& thumbPath) {
       thumbPath.compare(thumbPath.size() - kRevisionLength, kRevisionLength, kThumbRevision) != 0) {
     return;
   }
-  const std::string superseded = thumbPath.substr(0, thumbPath.size() - kRevisionLength) + kSupersededThumbRevision;
-  if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
-    LOG_ERR("EBP", "Could not remove superseded thumbnail %s", superseded.c_str());
+  const std::string stem = thumbPath.substr(0, thumbPath.size() - kRevisionLength);
+  for (const char* revision : kSupersededThumbRevisions) {
+    const std::string superseded = stem + revision;
+    if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
+      LOG_ERR("EBP", "Could not remove superseded thumbnail %s", superseded.c_str());
+    }
   }
 }
 

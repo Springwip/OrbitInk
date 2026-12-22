@@ -279,7 +279,7 @@ def run(program: Path) -> None:
                                  if book["path"] == new)
                     # RecentBooksStore points an EPUB at its current thumbnail template
                     # (Epub::getThumbBmpPath); other formats keep their cached file name.
-                    thumb = "thumb_[WIDTH]x[HEIGHT]_v3.bmp" if kind == "epub" else "thumb.bmp"
+                    thumb = "thumb_[WIDTH]x[HEIGHT]_v4.bmp" if kind == "epub" else "thumb.bmp"
                     assert entry["coverBmpPath"] == "/" + str(new_cache.relative_to(sd) / thumb), (entry, new_cache)
                     assert entry["title"] == TITLE and entry["author"] == AUTHOR
                     assert global_stats.read_bytes() == b"Global reading history stays intact."

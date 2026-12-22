@@ -3030,6 +3030,20 @@ Mixed-case selectors now use the same comparison when merging and matching
 rules. Revision 24 rebuilds the rules and chapter layouts on book reopen so
 cached pages pick up the corrected styling. The binary format is unchanged.
 
+## Cover thumbnails revision 4 (2.1.0-beta.6)
+
+A progressive JPEG cover (SOF2) is decoded for its 1-bit thumbnails by the SDK
+`ProgressiveJpeg` decoder at the smallest scale that keeps two source pixels per output
+pixel (1, 1/2 or 1/4), when PSRAM holds its coefficient store; otherwise, or when 1/8 is
+enough, by JPEGDEC at 1/8 as before. JPEGDEC's 1/8 picture was smaller than Home's current
+book (132 x 164) and the Library grid (108 x 132) for most covers and was enlarged. The
+area average and the dithering (`Mono1BitDitherer`) are unchanged, and so is the BMP layout.
+
+EPUB cache thumbnails end in `_v4.bmp` (`thumb_<w>x<h>_v4.bmp`, adaptive
+`thumb_<w>x<h>_fit_v4.bmp`). Each is converted again the first time it is shown at a size,
+and the revision 3 and 2 files of that size are removed once it is written. BookOrbit
+catalog covers (`_m3.bmp`) keep their names: new ones take the same decode.
+
 ## Cover thumbnails revision 3 (2.1.0-beta.4)
 
 Small covers (Home, In progress, Library, book details, the agenda sleep screen) are 1-bit

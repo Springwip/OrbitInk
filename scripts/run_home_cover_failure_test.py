@@ -104,7 +104,7 @@ class Card:
         return list((self.sd / '.orbitink').glob('epub_*/thumb_*.bmp.failed'))
 
     def thumbs(self) -> list[Path]:
-        return list((self.sd / '.orbitink').glob('epub_*/thumb_*_fit_v3.bmp'))
+        return list((self.sd / '.orbitink').glob('epub_*/thumb_*_fit_v4.bmp'))
 
 
 def check_corrupt(work: Path, kind: str) -> None:

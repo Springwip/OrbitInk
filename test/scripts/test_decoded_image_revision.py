@@ -22,7 +22,7 @@ def function(path, signature):
 
 EPUB_SOURCE = (ROOT / "lib/Epub/Epub.cpp").read_text()
 # The thumbnail revision constants sit beside the path builders, outside any function.
-parts = [line for line in EPUB_SOURCE.splitlines() if line.startswith("constexpr char k") and "ThumbRevision" in line]
+parts = [line for line in EPUB_SOURCE.splitlines() if line.startswith("constexpr ") and "ThumbRevision" in line]
 assert len(parts) == 2, parts
 parts += [function("lib/Epub/Epub.cpp", signature) for signature in (
     "void normalizeThumbDimensions(",
@@ -124,23 +124,24 @@ int main() {
   book.coverBmpPath = current;
   assert(Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, 120, 180, true).c_str()));
 
-  // Thumbnails revision 3 (2.1.0-beta.4, whole-error dithering): a revision 2 file of the
-  // same size is never drawn, and goes once its successor is written; nothing else does.
-  Storage.files = {"/cache/thumb_120x180_v2.bmp", "/cache/thumb_120x180_fit_v2.bmp",
-                   "/cache/thumb_47x66_v2.bmp", "/cache/cover_v2.bmp"};
-  assert(epub.getThumbBmpPath(120, 180) == "/cache/thumb_120x180_v3.bmp");
-  assert(epub.getAdaptiveThumbBmpPath(120, 180) == "/cache/thumb_120x180_fit_v3.bmp");
-  assert(epub.getThumbBmpPath().ends_with("_v3.bmp"));
+  // Thumbnails revision 4 (2.1.0-beta.6, progressive covers at a reduced scale): an older
+  // file of the same size is never drawn, and goes once its successor is written; nothing
+  // else does.
+  Storage.files = {"/cache/thumb_120x180_v3.bmp", "/cache/thumb_120x180_v2.bmp", "/cache/thumb_120x180_fit_v3.bmp",
+                   "/cache/thumb_47x66_v3.bmp", "/cache/cover_v2.bmp"};
+  assert(epub.getThumbBmpPath(120, 180) == "/cache/thumb_120x180_v4.bmp");
+  assert(epub.getAdaptiveThumbBmpPath(120, 180) == "/cache/thumb_120x180_fit_v4.bmp");
+  assert(epub.getThumbBmpPath().ends_with("_v4.bmp"));
   assert(!Storage.exists(UITheme::getCoverThumbPath(epub.getThumbBmpPath(), 120, 180, true).c_str()));
   removeSupersededThumb(epub.getThumbBmpPath(120, 180));
-  assert(!Storage.exists("/cache/thumb_120x180_v2.bmp"));
-  assert(Storage.exists("/cache/thumb_120x180_fit_v2.bmp"));
+  assert(!Storage.exists("/cache/thumb_120x180_v3.bmp") && !Storage.exists("/cache/thumb_120x180_v2.bmp"));
+  assert(Storage.exists("/cache/thumb_120x180_fit_v3.bmp"));
   removeSupersededThumb(epub.getAdaptiveThumbBmpPath(120, 180));
-  assert(!Storage.exists("/cache/thumb_120x180_fit_v2.bmp"));
-  // Only a revision 3 name is ever rewritten to its predecessor.
+  assert(!Storage.exists("/cache/thumb_120x180_fit_v3.bmp"));
+  // Only a revision 4 name is ever rewritten to its predecessors.
   removeSupersededThumb("/cache/cover_v2.bmp");
-  removeSupersededThumb("/cache/thumb_47x66_v3.bmp.tmp");
-  assert(Storage.exists("/cache/cover_v2.bmp") && Storage.exists("/cache/thumb_47x66_v2.bmp"));
+  removeSupersededThumb("/cache/thumb_47x66_v4.bmp.tmp");
+  assert(Storage.exists("/cache/cover_v2.bmp") && Storage.exists("/cache/thumb_47x66_v3.bmp"));
 }
 ''')
     executable = directory / "test"
@@ -148,4 +149,4 @@ int main() {
                     "-fsanitize=address,undefined", "-I" + str(ROOT),
                     str(directory / "test.cpp"), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
-print("PASS: stale artwork bypass, thumbnail producer/consumer agreement, recent-book upgrade, revision 3 cleanup")
+print("PASS: stale artwork bypass, thumbnail producer/consumer agreement, recent-book upgrade, revision 4 cleanup")
