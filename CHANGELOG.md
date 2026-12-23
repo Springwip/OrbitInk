@@ -25,6 +25,10 @@ The development line that preceded OrbitInk is archived in
   is asked again up to three times, on the Wi-Fi screen and in the background sync, instead of
   showing an empty list or skipping the sync. The refusals come from EEGO A4 logs; the fix is
   covered by automated tests, not tried on a reader yet.
+- **Bookmarks and page QR code while a page is being drawn**: adding or removing a bookmark and
+  showing the QR code of a page now wait until the reader has finished with the chapter. Before,
+  they could read a chapter being replaced or written. Found by reading the code and covered by
+  an automated test, never seen on a reader.
 
 ### 2.1.0-beta.7 (2026-12-23)
 

@@ -3713,10 +3713,15 @@ void EpubReaderActivity::onReaderMenuShareAction(const EpubReaderMenuAction acti
       return;
     }
     case EpubReaderMenuAction::DISPLAY_QR: {
-      if (section && section->currentPage >= 0 && section->currentPage < section->pageCount) {
-        auto p = section->loadPage(section->currentPage);
+      std::string fullText;
+      {
+        // The render task can replace the chapter, or be writing its pages, while one is read here.
+        RenderLock lock(*this);
+        std::unique_ptr<Page> p;
+        if (section && section->currentPage >= 0 && section->currentPage < section->pageCount) {
+          p = section->loadPage(section->currentPage);
+        }
         if (p) {
-          std::string fullText;
           for (const auto& el : p->elements) {
             if (el->getTag() == TAG_PageLine) {
               const auto& line = static_cast<const PageLine&>(*el);
@@ -3729,18 +3734,18 @@ void EpubReaderActivity::onReaderMenuShareAction(const EpubReaderMenuAction acti
               }
             }
           }
-          if (!fullText.empty()) {
-            pauseReadingPaceTimer("qr_display");
-            startActivityForResult(std::make_unique<QrDisplayActivity>(renderer, mappedInput, fullText),
-                                   [this, returnToReaderMenu](const ActivityResult&) {
-                                     if (returnToReaderMenu)
-                                       openReaderMenu();
-                                     else
-                                       requestUpdate();
-                                   });
-            break;
-          }
         }
+      }
+      if (!fullText.empty()) {
+        pauseReadingPaceTimer("qr_display");
+        startActivityForResult(std::make_unique<QrDisplayActivity>(renderer, mappedInput, fullText),
+                               [this, returnToReaderMenu](const ActivityResult&) {
+                                 if (returnToReaderMenu)
+                                   openReaderMenu();
+                                 else
+                                   requestUpdate();
+                               });
+        break;
       }
       // If no text or page loading failed, just close menu
       requestUpdate();
@@ -4279,6 +4284,8 @@ void EpubReaderActivity::onReaderMenuBookOrbitSyncAction(const EpubReaderMenuAct
 void EpubReaderActivity::onReaderMenuBookmarkAction(const EpubReaderMenuAction action, const bool returnToReaderMenu) {
   switch (action) {
     case EpubReaderMenuAction::BOOKMARK_TOGGLE: {
+      // The render task can replace the chapter, or be writing its pages, while one is read here.
+      RenderLock lock(*this);
       const int bookmarkPageCount = section ? section->estimatedTotalPages() : 0;
       if (activeFootnotePreview || !section || bookmarkPageCount == 0 || section->pageCount == 0) break;
       const uint16_t spine = static_cast<uint16_t>(currentSpineIndex);
@@ -4305,6 +4312,7 @@ void EpubReaderActivity::onReaderMenuBookmarkAction(const EpubReaderMenuAction a
         }
         const auto addResult =
             BOOKMARKS.addBookmark(spine, progress, bookmarkPageCount, chapterTitle, paragraphIndex, snippet);
+        lock.unlock();  // recordBookmarkPosition() takes the lock itself.
         if (addResult == BookmarkStore::AddResult::Added) {
           recordBookmarkPosition(BOOKMARKS.getBookmarks().back());
         }
@@ -7902,9 +7910,11 @@ EpubReaderActivity::PositionMint EpubReaderActivity::recordBookmarkPosition(cons
   // The bookmarked page's first visible codepoint, the layout-independent coordinate the
   // section cache stores per page. Minted while the section is open and never recomputed: the
   // server keys the bookmark by a hash of this string.
-  const int page = BookOrbitPositionMinter::bookmarkPage(bookmark.progress, section->pageCount);
   std::string pos;
   if (!mintPositionWithFrameBufferLent(onRenderTask, [&] {
+        // Off the render task, the chapter can have been dropped before the lock was taken.
+        if (!section) return;
+        const int page = BookOrbitPositionMinter::bookmarkPage(bookmark.progress, section->pageCount);
         pos = BookOrbitPositionMinter::resolveBookmarkPosition(
             epub, currentSpineIndex, section->getVisibleTextOffsetForPage(static_cast<uint16_t>(page)),
             bookmark.paragraphIndex);
