@@ -48,11 +48,13 @@ main smoke and these modes:
   `font-recovery`, `reader-top-drawer`, `frontlight-sync`, `frontlight-layout`,
   `support-export`, `bookmarks`, `clipping-metadata`, `about`, `interval-layout`,
   `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
-  `file-browser-sync-return` on its three routes: the reader drawer (no option, an EPUB
-  never opened) and `--context-menu-sync-return file-browser` and `library`. Both menu
-  routes open the book menu with a real finger held on the row (`addListRowLongPress`,
-  row rectangles from `src/simulator/SimulatorRowRects.h`), then check the menu is open,
-  the focus ring hidden and the pressed row still selected.
+  `file-browser-sync-return` on its four routes: the reader drawer (no option, an EPUB
+  never opened) and `--context-menu-sync-return file-browser`, `library` and `home-drawer`.
+  The two menu routes open the book menu with a real finger held on the row
+  (`addListRowLongPress`, row rectangles from `src/simulator/SimulatorRowRects.h`), then
+  check the menu is open, the focus ring hidden and the pressed row still selected.
+  `home-drawer` syncs from the drawer on Home, closes the book the sync opened, and checks
+  that Home comes back without the drawer.
 - `clipping-selection`, `dictionary-dictzip`, `status-bar-feature`,
   `touch-availability`, `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,

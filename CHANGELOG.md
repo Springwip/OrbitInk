@@ -33,6 +33,9 @@ The development line that preceded OrbitInk is archived in
   already prepared, which made the reader lay the chapter out again. A page that cannot be read
   is asked for once more before its chapter is prepared again, and the book stays on the page
   being read. Covered by automated tests with simulated read errors, not tried on a reader yet.
+- **Lighting drawer after a sync from Home**: closing the book after a sync started from the
+  drawer on Home no longer opens the drawer again. Reproduced and checked on the simulator, not
+  on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 

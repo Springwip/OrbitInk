@@ -8120,6 +8120,7 @@ class SimulatorSmokeTest {
   void tickFileBrowserSyncReturn() {
     const char* contextMenu = std::getenv("ORBITINK_SIMULATOR_SMOKE_CONTEXT_MENU_SYNC_RETURN");
     const bool fromLibrary = contextMenu && std::string_view(contextMenu) == "library";
+    const bool fromHomeDrawer = contextMenu && std::string_view(contextMenu) == "home-drawer";
     const char* phase = std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE");
     if (!phase) {
       const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
@@ -8142,9 +8143,22 @@ class SimulatorSmokeTest {
         }
         if (!RECENT_BOOKS.saveToFile()) fail("Cannot save Library sync fixture");
         activityManager.goToLibrary();
+      } else if (fromHomeDrawer) {
+        // The drawer syncs the last opened book: open it once, as a reader would have.
+        RECENT_BOOKS.addOrUpdateBook(bookPath, "Sync EPUB", "", "");
+        activityManager.goToReader(bookPath);
       } else {
         activityManager.goToFileBrowser(bookPath);
       }
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", fromHomeDrawer ? "warm-book" : "launch", 1);
+      settleFrames = 4;
+      return;
+    }
+    if (std::string_view(phase) == "warm-book") {
+      if (!activityManager.isCurrentActivityNamed("EpubReader") ||
+          activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
+        fail("Cannot open the book before the Home drawer sync");
+      activityManager.goHome();
       setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "launch", 1);
       settleFrames = 4;
       return;
@@ -8192,15 +8206,20 @@ class SimulatorSmokeTest {
       return;
     }
     if (std::string_view(phase) == "launch") {
-      auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-      if (!browser || browser->simulatorFolderPath() != "/books" || browser->simulatorSelectedIndex() == 0)
-        fail("Expected a selected book inside its folder before sync");
-      const std::string selection = std::to_string(browser->simulatorSelectedIndex());
-      const std::string scroll = std::to_string(browser->simulatorTopIndex());
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
+      if (fromHomeDrawer) {
+        if (!activityManager.isCurrentActivityNamed("Home")) fail("Expected Home before the drawer sync");
+      } else {
+        auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
+        if (!browser || browser->simulatorFolderPath() != "/books" || browser->simulatorSelectedIndex() == 0)
+          fail("Expected a selected book inside its folder before sync");
+        const std::string selection = std::to_string(browser->simulatorSelectedIndex());
+        const std::string scroll = std::to_string(browser->simulatorTopIndex());
+        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
+        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
+      }
       setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
-      if (contextMenu) {
+      if (contextMenu && !fromHomeDrawer) {
+        auto* browser = static_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
         // A Confirm press first shows the focused entry (and scrolls it into view); then a real
         // long press on that entry opens its menu (no direct menu call) and hides the focus ring.
         inputScript.clear();
@@ -8220,9 +8239,9 @@ class SimulatorSmokeTest {
       inputScript = {touchDown(width / 2, 8),
                      touchMove(width / 2, height / 4),
                      touchRelease(width / 2, height / 4),
-                     render("Browser sync drawer opened", 4),
+                     render("Sync drawer opened", 4),
                      {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0},
-                     render("Browser sync choices opened", 4)};
+                     render("Sync choices opened", 4)};
       // BookOrbit Sync leads the list; the KOReader credentials above serve Sync Book, next.
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       inputScript.push_back(press(MappedInputManager::Button::Confirm));
@@ -8243,9 +8262,9 @@ class SimulatorSmokeTest {
         fail("Expected Wi-Fi selection after reboot");
       }
       const auto expectedOrigin = fromLibrary ? PendingOverlayOrigin::Library : PendingOverlayOrigin::FileBrowser;
-      if (APP_STATE.pendingOverlayResume.origin != expectedOrigin ||
-          (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
-          (fromLibrary && APP_STATE.pendingOverlayResume.libraryQuery != "Sync"))
+      if (!fromHomeDrawer && (APP_STATE.pendingOverlayResume.origin != expectedOrigin ||
+                              (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
+                              (fromLibrary && APP_STATE.pendingOverlayResume.libraryQuery != "Sync")))
         fail("Book list return route was lost across network reboot");
       setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "returned", 1);
       inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back)};
@@ -8254,9 +8273,26 @@ class SimulatorSmokeTest {
     }
     // The Back input exits Wi-Fi selection and sync, then performs the cleanup
     // reboot. Until that happens, keep feeding the real activity input loop.
-    if (!inputScript.empty()) {
-      if (scriptIndex < inputScript.size()) runReaderInputScript();
+    if (std::string_view(phase) == "returned" && fromHomeDrawer && inputScript.empty()) {
+      if (!activityManager.isCurrentActivityNamed("EpubReader")) fail("Drawer sync did not return to the book");
+      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "closed-book", 1);
+      inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back),
+                     render("Closed the synced book", 4)};
+      scriptIndex = 0;
       return;
+    }
+    if (!inputScript.empty()) {
+      if (scriptIndex < inputScript.size()) {
+        runReaderInputScript();
+        return;
+      }
+      if (std::string_view(phase) != "closed-book") return;
+    }
+    if (fromHomeDrawer) {
+      if (!activityManager.isCurrentActivityNamed("Home") || APP_STATE.pendingOverlayResume.valid())
+        fail("Lighting drawer reopened on Home after closing the synced book");
+      LOG_INF("SMOKE", "Simulator smoke test passed: a sync from the Home drawer leaves it closed");
+      std::_Exit(0);
     }
     if (fromLibrary) {
       auto* library = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());

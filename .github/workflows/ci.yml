@@ -476,7 +476,7 @@ jobs:
           done
           # Drawer route: Sync Book on an EPUB never opened builds its metadata before Wi-Fi.
           python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-browser-sync-return
-          for route in file-browser library; do
+          for route in file-browser library home-drawer; do
             python3 scripts/run_simulator_smoke_test.py --env eego-a4-simulator --no-build --file-browser-sync-return \
               --context-menu-sync-return $route
           done

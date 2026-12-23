@@ -1,11 +1,9 @@
 #include "Activity.h"
 
 #include "ActivityManager.h"
-#include "BookOrbitCredentialStore.h"
 #include "CrossPointState.h"
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
-#include "KOReaderCredentialStore.h"
 #include "reader/EpubReaderMenuModel.h"
 
 void Activity::onEnter() {
@@ -47,6 +45,11 @@ bool Activity::handleFrontlightPanelResult(const FrontlightPanelResult& result) 
     return false;
   }
 
+  // Book syncs restart into the synced book. Reopening the drawer from there would wait for
+  // the next visit to Home, long after the sync.
+  if (result.action == FrontlightPanelAction::SyncProgress) return startGlobalSyncProgress();
+  if (result.action == FrontlightPanelAction::BookOrbitSync) return startGlobalBookOrbitSync();
+
   // Home restores its drawer; File Browser captures its list return route
   // in its override. Other screens use the external-book reader flow.
   const bool restoreHomeDrawer = isHomeActivity();
@@ -56,14 +59,6 @@ bool Activity::handleFrontlightPanelResult(const FrontlightPanelResult& result) 
   resume.selectedIndex = result.state.selectedAction;
   resume.bookPath = result.bookPath;
   resume.returnHomeAfterReaderFlow = result.action == FrontlightPanelAction::NearbyPositionSync;
-  if (result.action == FrontlightPanelAction::SyncProgress) {
-    if (restoreHomeDrawer && KOREADER_STORE.hasCredentials()) APP_STATE.setPendingOverlayResume(resume);
-    return startGlobalSyncProgress();
-  }
-  if (result.action == FrontlightPanelAction::BookOrbitSync) {
-    if (restoreHomeDrawer && BOOKORBIT_STORE.hasCredentials()) APP_STATE.setPendingOverlayResume(resume);
-    return startGlobalBookOrbitSync();
-  }
   if (result.action == FrontlightPanelAction::NearbyPositionSync) {
     activityManager.goToReaderAndRunMenuAction(result.bookPath,
                                                static_cast<uint8_t>(EpubReaderMenuAction::NEARBY_POSITION_SYNC));
