@@ -86,6 +86,11 @@ jobs:
               ;;
           esac
 
+      - name: Check that the built-in release notes describe this version
+        env:
+          VERSION_INPUT: ${{ inputs.version }}
+        run: python3 scripts/check_release_notes.py --release "${VERSION_INPUT#v}"
+
       - name: Resolve release version
         id: version
         run: |

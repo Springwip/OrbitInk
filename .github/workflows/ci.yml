@@ -589,6 +589,11 @@ jobs:
       - name: Check translations
         run: python3 scripts/check_translations.py
 
+      - name: Check that the built-in release notes are not older than the version
+        run: |
+          python3 scripts/check_release_notes.py
+          python3 test/scripts/test_check_release_notes.py
+
       - name: Check simulator capabilities against the devices
         run: python3 scripts/check_simulator_caps.py
 

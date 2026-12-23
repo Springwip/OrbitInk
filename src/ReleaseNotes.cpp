@@ -15,11 +15,13 @@ constexpr uint8_t THIS_DEVICE = RELEASE_NOTE_EEGO_A4;
 #endif
 }  // namespace
 
-// What's New for 0.1.0-beta.2: what changed since beta.1, in line with its release notes.
+// What's New for RELEASE_NOTES_VERSION. It also covers 2.1.0-beta.6, whose own screen still held the
+// notes of 0.1.0-beta.2.
 const ReleaseNoteItem RELEASE_NOTES[] = {
-    {StrId::STR_NOTES_LIBRARY_TITLE, StrId::STR_NOTES_LIBRARY_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
-    {StrId::STR_NOTES_LOOK_TITLE, StrId::STR_NOTES_LOOK_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
-    {StrId::STR_NOTES_STATS_TITLE, StrId::STR_NOTES_STATS_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
+    {StrId::STR_NOTES_FINISHED_TITLE, StrId::STR_NOTES_FINISHED_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
+    {StrId::STR_NOTES_PICTURES_TITLE, StrId::STR_NOTES_PICTURES_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
+    {StrId::STR_NOTES_PAGES_TITLE, StrId::STR_NOTES_PAGES_BODY, nullptr, 0, nullptr, RELEASE_NOTE_EEGO_A4},
+    {StrId::STR_NOTES_UPDATES_TITLE, StrId::STR_NOTES_UPDATES_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
     {StrId::STR_NOTES_SYNC_TITLE, StrId::STR_NOTES_SYNC_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
     {StrId::STR_NOTES_FIXES_TITLE, StrId::STR_NOTES_FIXES_BODY, nullptr, 0, nullptr, RELEASE_NOTE_ALL_DEVICES},
     {StrId::STR_NOTES_METALIO_TITLE, StrId::STR_NOTES_METALIO_BODY, nullptr, 0, nullptr, RELEASE_NOTE_METALIO_4PLUS},

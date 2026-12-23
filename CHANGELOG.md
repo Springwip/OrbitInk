@@ -37,6 +37,9 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
+- **Release notes on the reader**: the notes built into the firmware describe this version. They
+  had stayed those of 0.1.0-beta.2 under each new version number, and "What's New" no longer
+  opened after an update. A release whose notes were not rewritten is now refused.
 - **A book marked finished from its sheet reaches BookOrbit at 100 %**: a book marked finished
   without being opened (from its sheet or the Library) was marked read in BookOrbit, but kept
   the position it had there. The next BookOrbit sync now also sends the end of the book, over a
