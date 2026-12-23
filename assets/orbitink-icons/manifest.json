@@ -454,7 +454,7 @@
     "update": {
       "en": "Firmware update",
       "fr": "Mise à jour",
-      "path": "M20 8A8 8 0 1 0 20 16M20 3V8H15M12 17V8M9 11L12 8L15 11",
+      "path": "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 17V7M8 11L12 7L16 11",
       "stroke": 1.7,
       "files": [
         "16/update.svg",
@@ -467,7 +467,7 @@
     "rollback": {
       "en": "Previous firmware",
       "fr": "Version précédente",
-      "path": "M3 10A9 9 0 1 1 5 19M3 4V10H9M12 7V12L16 14",
+      "path": "M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 7V17M8 13L12 17L16 13",
       "stroke": 1.7,
       "files": [
         "16/rollback.svg",

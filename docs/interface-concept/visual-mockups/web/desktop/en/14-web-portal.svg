@@ -22,7 +22,7 @@
 <text id="sidebar-text4" x="60" y="382.28" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#fff">Fonts &amp; languages</text>
 <g id="sidebar-icon5" transform="translate(25 423) scale(1)"><path d="M3 4H21V20H3ZM5 12H9L11 7L14 16L16 12H19" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text id="sidebar-text5" x="60" y="440.28" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#fff">Diagnostics</text>
-<g id="sidebar-icon6" transform="translate(25 481) scale(1)"><path d="M20 8A8 8 0 1 0 20 16M20 3V8H15M12 17V8M9 11L12 8L15 11" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
+<g id="sidebar-icon6" transform="translate(25 481) scale(1)"><path d="M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM12 17V7M8 11L12 7L16 11" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text id="sidebar-text6" x="60" y="498.28" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#fff">Updates</text>
 <g id="sidebar-icon7" transform="translate(25 539) scale(1)"><path d="M10 3H14L15 6L18 7L21 9L20 13L21 16L18 19L15 18L14 21H10L9 18L6 19L3 16L4 13L3 9L6 7L9 6ZM15 12A3 3 0 1 1 9 12A3 3 0 1 1 15 12Z" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></g>
 <text id="sidebar-text7" x="60" y="556.28" font-family="Inter, Arial, sans-serif" font-size="16" font-weight="400" fill="#fff">Settings</text>
