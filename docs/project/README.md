@@ -32,7 +32,7 @@ This handbook was introduced on 18 December 2026 against `develop` commit [fa719
 
 ## Design and engineering references
 
-- [Interface reference](../interface-concept/README.md): R3 for unaffected screens, with the accepted beta.4 delta in RFC-0001; [simulator captures](../interface-concept/evidence/r3/) are the R3 baseline, not the new beta.4 interface.
+- [Interface reference](../interface-concept/README.md): R3 for unaffected screens, with the accepted beta.4 delta in RFC-0001; [simulator captures](https://github.com/Springwip/OrbitInk/tree/f59a5b48183172b20b9975cb2652769aa5a53cb4/docs/interface-concept/evidence/r3) are the R3 baseline, not the new beta.4 interface.
 - [Beta.5 audit and measurement protocol](beta5-plan.md).
 - [Upstream watch register](upstream-register.md): the ongoing record of upstream candidates and their dispositions.
 - [Metalio hardware dossier](../metalio-4plus/README.md) and [development guides](../development/README.md).
