@@ -10393,11 +10393,21 @@ class SimulatorSmokeTest {
         if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::ReleaseNotes ||
             settings.back().action != SettingAction::About)
           fail("Release Notes row is not directly above About");
-        // The R3 Settings root no longer walks rows with the menu buttons: open the notes the way the
-        // Release Notes row does, on top of Settings.
-        activityManager.pushActivity(makeUniqueNoThrow<ReleaseNotesActivity>(renderer, mappedInputManager,
-                                                                             ReleaseNotesActivity::Mode::FromSettings));
-        inputScript.push_back(render("Release Notes opened from Settings", 4));
+        // On the Updates screen, a tap on the installed version opens its notes.
+        auto* settingsScreen = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+        if (!settingsScreen) fail("Settings missing before Release Notes");
+        settingsScreen->simulatorOpenUpdates();
+        if (!settingsScreen->simulatorUpdatesShown()) fail("The Update row did not open the Updates screen");
+        const int x = renderer.getScreenWidth() / 2;
+        int y = 0;
+        while (y < renderer.getScreenHeight() && UpdatesR3::hitTest(renderer, x, y, false) != UpdatesR3::Hit::Installed)
+          y++;
+        if (y == renderer.getScreenHeight()) fail("The Updates screen has no installed version row");
+        y += 20;  // inside the row, clear of its edge
+        inputScript.push_back(render("Updates opened from Settings", 4));
+        inputScript.push_back(touchDown(x, y));
+        inputScript.push_back(touchRelease(x, y));
+        inputScript.push_back(render("Release Notes opened from the installed version", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
         releaseNotesPhase = 4;
         break;
@@ -10411,6 +10421,9 @@ class SimulatorSmokeTest {
         releaseNotesPhase = 5;
         break;
       case 5:
+        if (const auto* settingsScreen = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
+            !settingsScreen || !settingsScreen->simulatorUpdatesShown())
+          fail("Release Notes did not close to the Updates screen");
         if (APP_STATE.releaseNotesSeen != 0) fail("Leaving Release Notes from Settings changed the seen revision");
         activityManager.goHome();
         queueStep("Home before What's New OK", SmokeStep::Start, 4);

@@ -213,6 +213,13 @@ int SettingsActivity::r3RowForTab(const int tab) {
 }
 
 namespace {
+// The entries of the Updates screen the physical buttons walk, top to bottom; the focus starts
+// on Check for update, which Confirm runs.
+constexpr UpdatesR3::Hit kUpdatesEntries[] = {UpdatesR3::Hit::Installed, UpdatesR3::Hit::Channel, UpdatesR3::Hit::Check,
+                                              UpdatesR3::Hit::SdInstall, UpdatesR3::Hit::Rollback};
+constexpr int kUpdatesEntryCount = sizeof(kUpdatesEntries) / sizeof(kUpdatesEntries[0]);
+constexpr int kUpdatesFirstFocus = 2;
+
 // The System list each family row opens straight into (None: a category or its own screen).
 SettingAction submenuForRow(const int row) {
   switch (row) {
@@ -291,8 +298,7 @@ void SettingsActivity::openR3Row(const int row) {
   r3RootShown = false;
   enterCategory(tabForRow(row));
   if (row == RowUpdates) {
-    // The R3 updates page; its header button shows the same entries as a list.
-    r3UpdatesList = false;
+    r3UpdatesFocus = kUpdatesFirstFocus;
     openSubmenu(SettingAction::SystemFirmware);
   } else if (submenuForRow(row) != SettingAction::None) {
     openSubmenu(submenuForRow(row));
@@ -539,16 +545,11 @@ bool SettingsActivity::handleR3RootInput() {
 }
 
 bool SettingsActivity::r3UpdatesShown() const {
-  return r3Layout && !r3RootShown && !r3UpdatesList && r3OpenRow == RowUpdates &&
-         activeSubmenu == SettingAction::SystemFirmware && parentSubmenu == SettingAction::None;
+  return r3Layout && !r3RootShown && r3OpenRow == RowUpdates && activeSubmenu == SettingAction::SystemFirmware &&
+         parentSubmenu == SettingAction::None;
 }
 
 bool SettingsActivity::r3StepBack() {
-  if (r3Layout && r3UpdatesList && r3OpenRow == RowUpdates && activeSubmenu == SettingAction::SystemFirmware) {
-    r3UpdatesList = false;
-    requestUpdate();
-    return true;
-  }
   if (!r3BackReturnsToRoot()) return false;
   showR3Root();
   return true;
@@ -567,40 +568,46 @@ void SettingsActivity::runFirmwareEntry(const StrId nameId) {
   LOG_ERR("SET", "Firmware entry %d missing", static_cast<int>(nameId));
 }
 
+#ifdef SIMULATOR
+void SettingsActivity::simulatorOpenUpdates() { openR3Row(RowUpdates); }
+#endif
+
+UpdatesR3::Hit SettingsActivity::r3UpdatesFocusShown() const {
+  return r3FocusVisible ? kUpdatesEntries[r3UpdatesFocus] : UpdatesR3::Hit::None;
+}
+
+void SettingsActivity::openR3UpdatesEntry(const UpdatesR3::Hit entry) {
+  switch (entry) {
+    case UpdatesR3::Hit::Back:
+      showR3Root();
+      break;
+    case UpdatesR3::Hit::Installed:
+      runFirmwareEntry(StrId::STR_RELEASE_NOTES);
+      break;
+    case UpdatesR3::Hit::Channel:
+      runFirmwareEntry(StrId::STR_UPDATE_CHANNEL);
+      break;
+    case UpdatesR3::Hit::Check:
+      runFirmwareEntry(StrId::STR_CHECK_UPDATES);
+      break;
+    case UpdatesR3::Hit::SdInstall:
+      runFirmwareEntry(StrId::STR_SD_FIRMWARE_UPDATE);
+      break;
+    case UpdatesR3::Hit::Rollback:
+      runFirmwareEntry(StrId::STR_FIRMWARE_ROLLBACK);
+      break;
+    default:
+      break;
+  }
+}
+
 bool SettingsActivity::handleR3UpdatesInput() {
   if (!r3UpdatesShown()) return false;
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
-    switch (UpdatesR3::hitTest(renderer, x, y, false, true)) {
-      case UpdatesR3::Hit::Back:
-        showR3Root();
-        break;
-      case UpdatesR3::Hit::More:
-        r3UpdatesList = true;
-        selectedSettingIndex = 0;
-        showSettingSelection = false;
-        topIndex = 0;
-        requestUpdate();
-        break;
-      case UpdatesR3::Hit::Installed:
-        runFirmwareEntry(StrId::STR_RELEASE_NOTES);
-        break;
-      case UpdatesR3::Hit::Channel:
-        runFirmwareEntry(StrId::STR_UPDATE_CHANNEL);
-        break;
-      case UpdatesR3::Hit::Rollback:
-        runFirmwareEntry(StrId::STR_FIRMWARE_ROLLBACK);
-        break;
-      case UpdatesR3::Hit::Check:
-        runFirmwareEntry(StrId::STR_CHECK_UPDATES);
-        break;
-      case UpdatesR3::Hit::SdInstall:
-        runFirmwareEntry(StrId::STR_SD_FIRMWARE_UPDATE);
-        break;
-      default:
-        break;
-    }
+    r3FocusVisible = false;
+    openR3UpdatesEntry(UpdatesR3::hitTest(renderer, x, y, false));
     return true;
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {
@@ -608,15 +615,24 @@ bool SettingsActivity::handleR3UpdatesInput() {
     return true;
   }
   if (mappedInput.wasReleased(MappedInputManager::Button::Confirm)) {
-    runFirmwareEntry(StrId::STR_CHECK_UPDATES);
+    r3FocusVisible = true;
+    openR3UpdatesEntry(kUpdatesEntries[r3UpdatesFocus]);
     return true;
   }
-  // Down shows the full firmware list (SD card update, release notes).
+  // As on the root rows: the first press shows the focus, the next ones move it.
+  const bool classicNavigation = SETTINGS.menuNavigation == CrossPointSettings::MENU_NAV_CLASSIC;
+  const auto up = mappedInput.menuButton(MappedInputManager::Button::Up);
   const auto down = mappedInput.menuButton(MappedInputManager::Button::Down);
-  buttonNavigator.onRelease({down, down}, [this] {
-    r3UpdatesList = true;
-    selectedSettingIndex = 1;
-    showSettingSelection = true;
+  const auto previousButtons = classicNavigation ? ButtonNavigator::getPreviousButtons() : std::array{up, up};
+  const auto nextButtons = classicNavigation ? ButtonNavigator::getNextButtons() : std::array{down, down};
+  buttonNavigator.onRelease(nextButtons, [this] {
+    if (r3FocusVisible) r3UpdatesFocus = ButtonNavigator::nextIndex(r3UpdatesFocus, kUpdatesEntryCount);
+    r3FocusVisible = true;
+    requestUpdate();
+  });
+  buttonNavigator.onRelease(previousButtons, [this] {
+    if (r3FocusVisible) r3UpdatesFocus = ButtonNavigator::previousIndex(r3UpdatesFocus, kUpdatesEntryCount);
+    r3FocusVisible = true;
     requestUpdate();
   });
   return true;

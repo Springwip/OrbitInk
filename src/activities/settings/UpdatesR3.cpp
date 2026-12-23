@@ -108,19 +108,12 @@ bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput)
          renderer.getOrientation() == GfxRenderer::Orientation::Portrait;
 }
 
-void draw(const GfxRenderer& renderer, const char* channel, const char* error, const bool withMore) {
+void draw(const GfxRenderer& renderer, const char* channel, const char* error, const Hit focus) {
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID,
-                       Rect{r3(104), kTitleTop, width - r3(104) - kMargin - kAction, kTitleHeight}, r3(91),
-                       tr(STR_UPDATES_R3_TITLE), Align::Start, EpdFontFamily::BOLD);
-  if (withMore) {
-    const Rect action = OrbitInkUi::headingActionRect(renderer);
-    // Every firmware setting, as a list: the sliders the Files screen uses for its options.
-    const auto& icon = ORBITINK_ICON(controls);
-    drawLucideIcon(renderer, icon, action.x + (action.width - icon.w) / 2, action.y + (action.height - icon.h) / 2);
-  }
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
+                       r3(91), tr(STR_UPDATES_R3_TITLE), Align::Start, EpdFontFamily::BOLD);
 
   char installed[48];
   snprintf(installed, sizeof(installed), "OrbitInk · %s", AppVersion::gitSha());
@@ -144,11 +137,30 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
   OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID,
                           Rect{kMargin, r3(kNoteTop), width - 2 * kMargin, r3Span(kNoteTop, 84)}, r3(653), r3(26),
                           tr(STR_UPDATES_R3_NOTE), 3);
+
+  switch (focus) {
+    case Hit::Installed:
+      OrbitInkUi::drawFocus(renderer, rowRect(renderer, 0));
+      break;
+    case Hit::Channel:
+      OrbitInkUi::drawFocus(renderer, rowRect(renderer, 1));
+      break;
+    case Hit::Check:
+      OrbitInkUi::drawFocus(renderer, buttonRect(renderer, kCheckTop), true);
+      break;
+    case Hit::SdInstall:
+      OrbitInkUi::drawFocus(renderer, buttonRect(renderer, kSdTop));
+      break;
+    case Hit::Rollback:
+      OrbitInkUi::drawFocus(renderer, buttonRect(renderer, kRollbackTop));
+      break;
+    default:
+      break;
+  }
 }
 
-Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool error, const bool withMore) {
+Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool error) {
   if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
-  if (withMore && inside(OrbitInkUi::headingActionRect(renderer), x, y)) return Hit::More;
   if (!error && inside(rowRect(renderer, 0), x, y)) return Hit::Installed;
   if (inside(rowRect(renderer, 1), x, y)) return Hit::Channel;
   if (error) return inside(buttonRect(renderer, kRetryTop), x, y) ? Hit::Retry : Hit::None;

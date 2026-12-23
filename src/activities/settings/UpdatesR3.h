@@ -11,11 +11,11 @@ class MappedInputManager;
 // failed check or install, the failure and Retry check. Drawn by Settings (R3 About) and by
 // the online update screen's failure state.
 namespace UpdatesR3 {
-enum class Hit { None, Back, More, Installed, Channel, Check, SdInstall, Rollback, Retry };
+enum class Hit { None, Back, Installed, Channel, Check, SdInstall, Rollback, Retry };
 
 bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput);
-// `error` is the failure text, or nullptr for the normal screen; `withMore` adds the header
-// action that opens the full firmware list (SD card update, release notes, About).
-void draw(const GfxRenderer& renderer, const char* channel, const char* error, bool withMore);
-Hit hitTest(const GfxRenderer& renderer, int x, int y, bool error, bool withMore);
+// `error` is the failure text, or nullptr for the normal screen; `focus` is the entry the
+// physical buttons stand on (None: no focus shown).
+void draw(const GfxRenderer& renderer, const char* channel, const char* error, Hit focus = Hit::None);
+Hit hitTest(const GfxRenderer& renderer, int x, int y, bool error);
 }  // namespace UpdatesR3

@@ -12,6 +12,7 @@
 
 #include "CrossPointSettings.h"
 #include "FilenameFontSystem.h"
+#include "UpdatesR3.h"
 #include "activities/Activity.h"
 #include "components/MenuNavigationNote.h"
 #include "components/OptionPopup.h"
@@ -403,12 +404,14 @@ class SettingsActivity final : public Activity {
   // Whether Back (or the header) on the current view goes back to the category rows.
   bool r3BackReturnsToRoot() const;
   const char* headerTitle() const;
-  // R3 About opens the Updates screen (11-firmware); its header action shows the full list.
-  bool r3UpdatesList = false;
+  // The R3 Update row opens the Updates screen (11-firmware): every firmware action is on it.
+  int r3UpdatesFocus = 0;  // the entry the physical buttons stand on
+  UpdatesR3::Hit r3UpdatesFocusShown() const;
+  void openR3UpdatesEntry(UpdatesR3::Hit entry);
   bool r3UpdatesShown() const;
   bool handleR3UpdatesInput();
   void runFirmwareEntry(StrId nameId);
-  // Back, the header arrow or Home on an R3 view: Updates list -> Updates, category -> rows.
+  // Back, the header arrow or Home on an R3 category: back to the rows.
   bool r3StepBack();
 
  public:
@@ -423,6 +426,8 @@ class SettingsActivity final : public Activity {
   bool simulatorOptionPopupActive() const { return optionPopup.isActive(); }
   const std::vector<FilenameFontSystem::Family>& simulatorFilenameFontNames() const { return filenameFontNames; }
   freeink::ui::Rect simulatorSafeRect() const { return app.device().safeRect(); }
+  void simulatorOpenUpdates();
+  bool simulatorUpdatesShown() const { return r3UpdatesShown(); }
   SettingAction simulatorActiveSubmenu() const { return activeSubmenu; }
 #endif
   void onEnter() override;

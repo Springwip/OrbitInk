@@ -2116,7 +2116,7 @@ void SettingsActivity::render(RenderLock&&) {
     for (const auto& setting : systemFirmwareSettings) {
       if (setting.nameId == StrId::STR_UPDATE_CHANNEL) channel = settingValueText(setting);
     }
-    UpdatesR3::draw(renderer, channel.c_str(), nullptr, true);
+    UpdatesR3::draw(renderer, channel.c_str(), nullptr, r3UpdatesFocusShown());
     renderer.displayBuffer();
     return;
   }

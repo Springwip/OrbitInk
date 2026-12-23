@@ -160,7 +160,7 @@ void OtaUpdateActivity::render(RenderLock&&) {
     char error[160];
     snprintf(error, sizeof(error), "%s. %s", I18n::getInstance().get(failureMessage),
              tr(STR_UPDATES_R3_NOTHING_INSTALLED));
-    UpdatesR3::draw(renderer, channel, error, false);
+    UpdatesR3::draw(renderer, channel, error);
     renderer.displayBuffer(screenTransitionRefresh.modeFor(static_cast<uint8_t>(state)));
     return;
   }
@@ -364,7 +364,7 @@ void OtaUpdateActivity::loop() {
     int x = 0;
     int y = 0;
     if (mappedInput.wasScreenTapped(x, y)) {
-      const auto hit = UpdatesR3::hitTest(renderer, x, y, true, false);
+      const auto hit = UpdatesR3::hitTest(renderer, x, y, true);
       if (hit == UpdatesR3::Hit::Retry) {
         onWifiSelectionComplete(hasActiveWifiConnection());
       } else if (hit == UpdatesR3::Hit::Back) {

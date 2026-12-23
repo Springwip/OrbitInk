@@ -31,6 +31,9 @@ The development line that preceded OrbitInk is archived in
   OrbitInk's own port. The panel's VCOM is measured at each start and the SD card runs in
   4-bit mode. Pages stay in black and white until grays have been tried on the device. Sleep
   now cuts the power, and the power button starts the reader again, also with USB plugged in.
+- **One Updates screen**: the button at the top right of Settings > Update, which opened a
+  second list with the same actions and another "Update" row, is gone. Every action is on the
+  screen itself, and the physical buttons now move from one to the next.
 
 #### Fixed
 
