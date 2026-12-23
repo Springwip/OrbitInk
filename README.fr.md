@@ -8,6 +8,10 @@ J’ai créé **OrbitInk** pour mon **EEGO Reader A4** afin de pouvoir poser ma 
 
 OrbitInk est mon projet personnel de firmware pour liseuse E-Ink. Je le partage avec la communauté sans engagement de support.
 
+<p align="center">
+  <img src="docs/images/screenshots/home.png" alt="Accueil d’OrbitInk, avec la lecture en cours, sa progression et la dernière synchronisation" width="340">
+</p>
+
 **[Wiki](https://github.com/Springwip/OrbitInk/wiki/Accueil) · [Télécharger pour l’EEGO Reader A4](https://github.com/Springwip/OrbitInk/releases) · [Guide d’installation](docs/installation.md) · [Guide d’utilisation](https://github.com/Springwip/OrbitInk/wiki/User-guide)**
 
 > **Avant l’installation**, sauvegarde ta carte SD et choisis le fichier A4 correspondant exactement à ton appareil. Vérifie si la version est marquée comme préversion. Les versions de test peuvent contenir des bugs. Sur un réseau non fiable, utilise une version qui vérifie les certificats des serveurs.
