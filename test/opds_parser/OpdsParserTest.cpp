@@ -274,6 +274,26 @@ TEST(OpdsParserTest, LongDescriptionsDoNotInflateFollowingBookMetadata) {
   }
 }
 
+TEST(OpdsParserTest, EntrySearchLinksNeverBecomeNavigationTargets) {
+  constexpr char feed[] =
+      "<feed><link rel=\"search\" type=\"application/atom+xml\" href=\"/catalog?q={searchTerms}\"/>"
+      "<entry><title>Books</title>"
+      "<link type=\"application/atom+xml\" href=\"/books\"/>"
+      "<link rel=\"search\" type=\"application/atom+xml\" href=\"/books/search\"/></entry>"
+      "<entry><title>Authors</title>"
+      "<link rel=\"search\" type=\"application/atom+xml\" href=\"/authors/search\"/>"
+      "<link rel=\"subsection\" type=\"application/atom+xml\" href=\"/authors\"/></entry>"
+      "<entry><title>Search only</title>"
+      "<link rel=\"search\" type=\"application/atom+xml\" href=\"/only/search\"/></entry></feed>";
+  OpdsEntry entries[4];
+  OpdsParser parser(entries);
+  ASSERT_TRUE(parser.parse(feed, sizeof(feed) - 1));
+  ASSERT_EQ(parser.getEntryCount(), 2u);
+  EXPECT_EQ(entries[0].href, "/books");
+  EXPECT_EQ(entries[1].href, "/authors");
+  EXPECT_EQ(parser.getSearchTemplate(), "/catalog?q={searchTerms}");
+}
+
 TEST(OpdsParserTest, RejectsChunkImmediatelyOnXmlErrorAndCanRetry) {
   OpdsEntry entries[1];
   OpdsParser parser(entries);

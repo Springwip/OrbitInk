@@ -18,6 +18,8 @@ The development line that preceded OrbitInk is archived in
 - **PNG covers**: a PNG cover cut at the top and bottom to fill its place (Home, Library, sleep
   screen set to crop) no longer shows a scrambled band at the top. EPUB covers are prepared
   again the first time they are shown. Seen and checked on the simulator, not on a reader yet.
+- **OPDS catalogs**: a catalog section that also offers its own search opens the section, not the
+  search. Covered by an automated test, not tried on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 
