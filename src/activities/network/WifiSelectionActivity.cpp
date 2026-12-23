@@ -389,15 +389,20 @@ void WifiSelectionActivity::startWifiScan(const bool autoScan) {
     showWifiScanFailure();
     return;
   }
+  scanRetriesLeft = SCAN_RETRIES;
+  requestScan();
+}
+
+void WifiSelectionActivity::requestScan() {
   WiFi.disconnect();
   delay(100);
 
-  // Start async scan
+  // Start async scan. A refusal reads as a failed scan in processWifiScanResults().
+  scanRequestedAt = millis();
   const int scanStartResult = WiFi.scanNetworks(true);  // true = async scan
   LOG_INF("WIFI", "WiFi scan requested (result=%d)", scanStartResult);
   if (scanStartResult != WIFI_SCAN_RUNNING) {
     LOG_ERR("WIFI", "WiFi scan did not start (result=%d)", scanStartResult);
-    showWifiScanFailure();
   }
 }
 
@@ -410,6 +415,14 @@ void WifiSelectionActivity::processWifiScanResults() {
   }
 
   if (scanResult == WIFI_SCAN_FAILED) {
+    const unsigned long sinceRequest = millis() - scanRequestedAt;
+    if (scanRetriesLeft > 0 && sinceRequest < SCAN_REFUSED_WITHIN_MS) {
+      if (sinceRequest < SCAN_RETRY_DELAY_MS) return;
+      scanRetriesLeft--;
+      LOG_INF("WIFI", "Scan refused; asking again (%u left)", static_cast<unsigned>(scanRetriesLeft));
+      requestScan();
+      return;
+    }
     LOG_INF("WIFI", "WiFi scan failed");
     showWifiScanFailure();
     return;
@@ -900,8 +913,10 @@ void WifiSelectionActivity::checkConnectionStatus() {
   }
 #endif
 
-  // Check for timeout
-  const unsigned long timeoutMs = autoConnecting ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
+  // The first automatic attempt gets the time a manual one gets: some networks need more
+  // than 7 s to join. Later ones time out sooner, so the next saved network is tried quickly.
+  const bool laterAutoAttempt = autoConnecting && autoAttemptedSsids.size() > 1;
+  const unsigned long timeoutMs = laterAutoAttempt ? AUTO_CONNECTION_TIMEOUT_MS : CONNECTION_TIMEOUT_MS;
   if (millis() - connectionStartTime > timeoutMs) {
     WiFi.disconnect();
     connectionError = tr(STR_ERROR_CONNECTION_TIMEOUT);

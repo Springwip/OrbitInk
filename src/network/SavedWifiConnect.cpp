@@ -13,11 +13,15 @@
 #include "WifiCredentialStore.h"
 
 namespace {
-// WifiSelectionActivity's own figures: its auto-connect timeout, and the heap below
-// which bringing the Wi-Fi driver up panics inside the SDK.
+// Shorter than WifiSelectionActivity's first attempt (15 s): this wait holds back sleep or
+// the opening of a book.
 constexpr unsigned long JOIN_TIMEOUT_MS = 7000;
+// WifiSelectionActivity's own figures: the heap below which bringing the Wi-Fi driver up
+// panics inside the SDK, and how a scan the radio refuses after a failed join is asked again.
 constexpr uint32_t MIN_FREE_HEAP_TO_START_WIFI = 60U * 1024U;
 constexpr uint32_t MIN_MAX_ALLOC_TO_START_WIFI = 24U * 1024U;
+constexpr int SCAN_RETRIES = 3;
+constexpr unsigned long SCAN_RETRY_DELAY_MS = 500;
 constexpr unsigned long SCAN_TIMEOUT_MS = 10000;
 constexpr unsigned long POLL_MS = 50;
 
@@ -72,15 +76,25 @@ struct VisibleNetwork {
   int32_t rssi;
 };
 
+bool startScan(const SavedWifiConnect::StopCheck shouldStop) {
+  for (int retriesLeft = SCAN_RETRIES;; --retriesLeft) {
+    WiFi.disconnect();
+    delay(100);
+    if (WiFi.scanNetworks(true) == WIFI_SCAN_RUNNING) return true;
+    LOG_ERR("WIFI", "Background scan did not start (%d retries left)", retriesLeft);
+    if (retriesLeft == 0) return false;
+    const unsigned long refusedAt = millis();
+    while (millis() - refusedAt < SCAN_RETRY_DELAY_MS) {
+      if (shouldStop()) return false;
+      delay(POLL_MS);
+    }
+  }
+}
+
 // Saved networks the scan can see, strongest first, leaving out `skipSsid`.
 bool scanSavedNetworks(const std::string& skipSsid, const SavedWifiConnect::StopCheck shouldStop,
                        std::vector<VisibleNetwork>& out) {
-  WiFi.disconnect();
-  delay(100);
-  if (WiFi.scanNetworks(true) != WIFI_SCAN_RUNNING) {
-    LOG_ERR("WIFI", "Background scan did not start");
-    return false;
-  }
+  if (!startScan(shouldStop)) return false;
   const unsigned long start = millis();
   int found = WiFi.scanComplete();
   while (found == WIFI_SCAN_RUNNING) {

@@ -123,6 +123,14 @@ class WifiSelectionActivity final : public Activity {
   unsigned long lastConnectionStatusLogTime = 0;
   int lastLoggedWifiStatus = -1;
 
+  // The radio can refuse a scan right after a join that failed: ask again this many
+  // times before showing the list without it. A scan that ran and failed is not repeated.
+  static constexpr uint8_t SCAN_RETRIES = 3;
+  static constexpr unsigned long SCAN_RETRY_DELAY_MS = 500;
+  static constexpr unsigned long SCAN_REFUSED_WITHIN_MS = 5000;
+  uint8_t scanRetriesLeft = 0;
+  unsigned long scanRequestedAt = 0;
+
   // FreeInkApp hosts the network list (themed rows, touch routing); every
   // other state keeps its legacy centered-text rendering.
   using UiApp = freeink::ui::FreeInkApp<20, 4>;
@@ -149,6 +157,7 @@ class WifiSelectionActivity final : public Activity {
   void renderForgetPrompt(const Rect* screen, const ThemeMetrics* metrics) const;
 
   void startWifiScan(bool autoScan = false);
+  void requestScan();
   void releaseWifiForNetworkList();
   void showWifiScanFailure();
   void processWifiScanResults();

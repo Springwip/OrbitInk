@@ -20,6 +20,11 @@ The development line that preceded OrbitInk is archived in
   again the first time they are shown. Seen and checked on the simulator, not on a reader yet.
 - **OPDS catalogs**: a catalog section that also offers its own search opens the section, not the
   search. Covered by an automated test, not tried on a reader yet.
+- **Wi-Fi on the first try**: the first automatic connection to a saved network waits up to 15 s,
+  as a manual one does, instead of 7 s. A scan the radio refuses right after a failed connection
+  is asked again up to three times, on the Wi-Fi screen and in the background sync, instead of
+  showing an empty list or skipping the sync. The refusals come from EEGO A4 logs; the fix is
+  covered by automated tests, not tried on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 
