@@ -141,7 +141,7 @@ def draw_art(draw, art: str, box: tuple[int, int, int, int], ink: int, paper: in
                 draw.ellipse((x - r, y - r, x + r, y + r), fill=ink)
 
 
-def cover_png(book: Book, index: int, size: tuple[int, int] = (600, 900)) -> bytes:
+def cover_jpeg(book: Book, index: int, size: tuple[int, int] = (600, 900)) -> bytes:
     from PIL import Image, ImageDraw
     width, height = size
     paper, ink = (20, 235) if book.dark else (245, 25)
@@ -158,14 +158,14 @@ def cover_png(book: Book, index: int, size: tuple[int, int] = (600, 900)) -> byt
         else:
             line = candidate
     lines.append(line)
-    y = 50
+    y = 90  # below what Home crops from a 2:3 cover
     for text in lines:
         draw.text((45, y), text, font=title_font, fill=ink)
         y += 66
     draw.text((45, y + 10), book.author, font=author_font, fill=ink)
     draw_art(draw, book.art, (40, y + 90, width - 40, height - 40), ink, paper, index)
     out = io.BytesIO()
-    image.convert("RGB").save(out, "PNG", optimize=True)
+    image.convert("RGB").save(out, "JPEG", quality=85)
     return out.getvalue()
 
 
@@ -196,7 +196,7 @@ def write_epub(book: Book, index: int, dest: Path) -> None:
     uid = f"orbitink-gallery-{book.slug}"
     manifest = ['<item id="css" href="style.css" media-type="text/css"/>',
                 '<item id="nav" href="nav.xhtml" media-type="application/xhtml+xml" properties="nav"/>',
-                '<item id="cover" href="cover.png" media-type="image/png" properties="cover-image"/>']
+                '<item id="cover" href="cover.jpg" media-type="image/jpeg" properties="cover-image"/>']
     spine, nav = [], []
     for i, (title, _) in enumerate(chapters, 1):
         manifest.append(f'<item id="c{i}" href="c{i}.xhtml" media-type="application/xhtml+xml"/>')
@@ -232,7 +232,7 @@ def write_epub(book: Book, index: int, dest: Path) -> None:
 <body><nav epub:type="toc"><ol>{''.join(nav)}</ol></nav></body></html>""", compress_type=zipfile.ZIP_DEFLATED)
         for i, (title, text) in enumerate(chapters, 1):
             out.writestr(f"OEBPS/c{i}.xhtml", paragraphs_xhtml(title, text), compress_type=zipfile.ZIP_DEFLATED)
-        out.writestr("OEBPS/cover.png", cover_png(book, index), compress_type=zipfile.ZIP_STORED)
+        out.writestr("OEBPS/cover.jpg", cover_jpeg(book, index), compress_type=zipfile.ZIP_STORED)
 
 
 def write_dictionary(folder: Path) -> None:
