@@ -3030,6 +3030,18 @@ Mixed-case selectors now use the same comparison when merging and matching
 rules. Revision 24 rebuilds the rules and chapter layouts on book reopen so
 cached pages pick up the corrected styling. The binary format is unchanged.
 
+## Cover thumbnails revision 5 (after 2.1.0-beta.7)
+
+A PNG cover cropped in height was decoded with a wrong previous row at the first row kept, which
+left a scrambled band at the top. The decoding is corrected; the BMP layout is unchanged.
+
+EPUB cache thumbnails end in `_v5.bmp` (`thumb_<w>x<h>_v5.bmp`, adaptive
+`thumb_<w>x<h>_fit_v5.bmp`), and full-screen covers cropped for the sleep screen in `_v3.bmp`
+(`cover_crop*_v3.bmp`). The name does not tell the picture's format, so every EPUB cover is
+converted again the first time it is shown at a size; its older files of that size are then
+removed. Whole full-screen covers (`cover*_v2.bmp`), inline pictures and BookOrbit catalog covers
+(JPEG only, `_m3.bmp`) are not affected and keep their files.
+
 ## Cover thumbnails revision 4 (2.1.0-beta.6)
 
 A progressive JPEG cover (SOF2) is decoded for its 1-bit thumbnails by the SDK

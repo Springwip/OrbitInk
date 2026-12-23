@@ -11,6 +11,14 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.8 (not yet released)
+
+#### Fixed
+
+- **PNG covers**: a PNG cover cut at the top and bottom to fill its place (Home, Library, sleep
+  screen set to crop) no longer shows a scrambled band at the top. EPUB covers are prepared
+  again the first time they are shown. Seen and checked on the simulator, not on a reader yet.
+
 ### 2.1.0-beta.7 (2026-12-23)
 
 The first beta that is its own test: pages with pictures come sooner on the EEGO A4, a book marked

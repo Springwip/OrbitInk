@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <utility>
 
 #include "BitmapHelpers.h"
 #include "Memory.h"
@@ -772,6 +773,8 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
 
     // Batch-convert entire scanline to grayscale (one branch, tight loop)
     convertScanlineToGray(ctx, grayRow);
+    // The next row's filter reads this one, even when it is above the crop and not drawn.
+    std::swap(ctx.previousRow, ctx.currentRow);
 
     if (!needsScaling) {
       // Direct output (no scaling)
@@ -903,11 +906,6 @@ bool PngToBmpConverter::pngFileToBmpStreamInternal(FsFile& pngFile, Print& bmpOu
         memset(rowCount.get(), 0, outWidth * sizeof(uint32_t));
       }
     }
-
-    // Swap current/previous row buffers
-    uint8_t* temp = ctx.previousRow;
-    ctx.previousRow = ctx.currentRow;
-    ctx.currentRow = temp;
   }
 
   if (success) {

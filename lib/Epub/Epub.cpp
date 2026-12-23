@@ -240,13 +240,13 @@ void releaseReaderSdFontCachesBeforeCoverDecode(const GfxRenderer* renderer, con
           after.freeHeap, before.maxAllocHeap, after.maxAllocHeap);
 }
 
-// Thumbnails revision 4 (2.1.0-beta.6): a progressive JPEG cover is decoded at a reduced
-// scale by the SDK decoder instead of JPEGDEC's 1/8 picture (JpegToBmpConverter). Revision 3
-// (2.1.0-beta.4) passed the whole error on (Mono1BitDitherer). The revision is in the name,
+// Thumbnails revision 5 (after 2.1.0-beta.7): a PNG cover cropped in height no longer has a
+// scrambled band at the top (PngToBmpConverter). Revision 4 (2.1.0-beta.6) decoded progressive
+// JPEG covers at a reduced scale with the SDK decoder. The revision is in the name,
 // so an older thumbnail is never drawn again; removeSupersededThumb() deletes it once its
 // successor is written.
-constexpr char kThumbRevision[] = "_v4.bmp";
-constexpr const char* kSupersededThumbRevisions[] = {"_v3.bmp", "_v2.bmp"};
+constexpr char kThumbRevision[] = "_v5.bmp";
+constexpr const char* kSupersededThumbRevisions[] = {"_v4.bmp", "_v3.bmp", "_v2.bmp"};
 
 std::string getThumbBmpPathForDimensions(const std::string& cachePath, int width, int height) {
   return cachePath + "/thumb_" + std::to_string(width) + "x" + std::to_string(height) + kThumbRevision;
@@ -270,6 +270,23 @@ void removeSupersededThumb(const std::string& thumbPath) {
     const std::string superseded = stem + revision;
     if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
       LOG_ERR("EBP", "Could not remove superseded thumbnail %s", superseded.c_str());
+    }
+  }
+}
+
+// Full-screen covers nothing reads any more: an older revision, or the copy converted before
+// the panel reported its gray levels (name without the levels tag). Dropped instead of leaving
+// one full-screen BMP per book.
+void removeSupersededCovers(const std::string& cachePath, const bool cropped, const ImageToneProfile toneProfile,
+                            const std::string& currentPath) {
+  const std::string stem = cachePath + "/cover" + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile);
+  for (const char* levelsTag : {"", panelGrayLevelsTag(toneProfile)}) {
+    for (const char* revision : {"_v2.bmp", "_v3.bmp"}) {
+      const std::string superseded = stem + levelsTag + revision;
+      if (superseded == currentPath) continue;
+      if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
+        LOG_ERR("EBP", "Could not remove superseded cover %s", superseded.c_str());
+      }
     }
   }
 }
@@ -1258,7 +1275,8 @@ bool Epub::hasCoverImage() const {
 std::string Epub::getCoverBmpPath(bool cropped, ImageToneProfile toneProfile) const {
   const auto coverFileName =
       std::string("cover") + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile) + panelGrayLevelsTag(toneProfile);
-  return cachePath + "/" + coverFileName + "_v2.bmp";
+  // Revision 3 of the cropped cover: same PNG correction as thumbnails revision 5.
+  return cachePath + "/" + coverFileName + (cropped ? "_v3.bmp" : "_v2.bmp");
 }
 
 namespace {
@@ -1345,15 +1363,7 @@ bool Epub::generateCoverBmp(bool cropped, const GfxRenderer* renderer, const int
   if (Storage.exists(getCoverBmpPath(cropped, toneProfile).c_str())) {
     return true;
   }
-  // The copy converted before the panel reported its gray levels (name without the levels
-  // tag) is never read again: drop it instead of leaving one full-screen BMP per book.
-  if (toneProfile == ImageToneProfile::Even && panelGrayLevelsTag(toneProfile)[0] != '\0') {
-    const std::string superseded =
-        cachePath + "/cover" + (cropped ? "_crop" : "") + coverToneSuffix(toneProfile) + "_v2.bmp";
-    if (Storage.exists(superseded.c_str()) && !Storage.remove(superseded.c_str())) {
-      LOG_ERR("EBP", "Could not remove superseded cover %s", superseded.c_str());
-    }
-  }
+  removeSupersededCovers(cachePath, cropped, toneProfile, getCoverBmpPath(cropped, toneProfile));
 
   if (!bookMetadataCache || !bookMetadataCache->isLoaded()) {
     LOG_ERR("EBP", "Cannot generate cover BMP, cache not loaded");

@@ -27,6 +27,7 @@ assert len(parts) == 2, parts
 parts += [function("lib/Epub/Epub.cpp", signature) for signature in (
     "void normalizeThumbDimensions(",
     "void removeSupersededThumb(",
+    "void removeSupersededCovers(",
     "std::string getThumbBmpPathForDimensions(",
     "std::string getAdaptiveThumbBmpPathForDimensions(",
     "std::string Epub::getCoverBmpPath(",
@@ -51,6 +52,7 @@ with tempfile.TemporaryDirectory(prefix="crossink-image-revision-") as directory
     (directory / "test.cpp").write_text(r'''
 #include <cassert>
 #include <cstdint>
+#include <cstdio>
 #include <set>
 #include <string>
 #include "lib/GfxRenderer/ImageToneProfile.h"
@@ -124,24 +126,42 @@ int main() {
   book.coverBmpPath = current;
   assert(Storage.exists(UITheme::getCoverThumbPath(book.coverBmpPath, 120, 180, true).c_str()));
 
-  // Thumbnails revision 4 (2.1.0-beta.6, progressive covers at a reduced scale): an older
+  // Thumbnails revision 5 (after 2.1.0-beta.7, PNG covers cropped in height): an older
   // file of the same size is never drawn, and goes once its successor is written; nothing
   // else does.
-  Storage.files = {"/cache/thumb_120x180_v3.bmp", "/cache/thumb_120x180_v2.bmp", "/cache/thumb_120x180_fit_v3.bmp",
+  Storage.files = {"/cache/thumb_120x180_v4.bmp", "/cache/thumb_120x180_v3.bmp", "/cache/thumb_120x180_v2.bmp", "/cache/thumb_120x180_fit_v3.bmp",
                    "/cache/thumb_47x66_v3.bmp", "/cache/cover_v2.bmp"};
-  assert(epub.getThumbBmpPath(120, 180) == "/cache/thumb_120x180_v4.bmp");
-  assert(epub.getAdaptiveThumbBmpPath(120, 180) == "/cache/thumb_120x180_fit_v4.bmp");
-  assert(epub.getThumbBmpPath().ends_with("_v4.bmp"));
+  assert(epub.getThumbBmpPath(120, 180) == "/cache/thumb_120x180_v5.bmp");
+  assert(epub.getAdaptiveThumbBmpPath(120, 180) == "/cache/thumb_120x180_fit_v5.bmp");
+  assert(epub.getThumbBmpPath().ends_with("_v5.bmp"));
   assert(!Storage.exists(UITheme::getCoverThumbPath(epub.getThumbBmpPath(), 120, 180, true).c_str()));
   removeSupersededThumb(epub.getThumbBmpPath(120, 180));
+  assert(!Storage.exists("/cache/thumb_120x180_v4.bmp"));
   assert(!Storage.exists("/cache/thumb_120x180_v3.bmp") && !Storage.exists("/cache/thumb_120x180_v2.bmp"));
   assert(Storage.exists("/cache/thumb_120x180_fit_v3.bmp"));
   removeSupersededThumb(epub.getAdaptiveThumbBmpPath(120, 180));
   assert(!Storage.exists("/cache/thumb_120x180_fit_v3.bmp"));
-  // Only a revision 4 name is ever rewritten to its predecessors.
+  // Only a revision 5 name is ever rewritten to its predecessors.
   removeSupersededThumb("/cache/cover_v2.bmp");
-  removeSupersededThumb("/cache/thumb_47x66_v4.bmp.tmp");
+  removeSupersededThumb("/cache/thumb_47x66_v5.bmp.tmp");
   assert(Storage.exists("/cache/cover_v2.bmp") && Storage.exists("/cache/thumb_47x66_v3.bmp"));
+
+  // Full-screen covers: the cropped one has a new revision, the whole one keeps its file.
+  assert(epub.getCoverBmpPath(false, ImageToneProfile::Even) == "/cache/cover_absolute_v2.bmp");
+  assert(epub.getCoverBmpPath(true, ImageToneProfile::Even) == "/cache/cover_crop_absolute_v3.bmp");
+  snprintf(g_panelGrayLevelsTag, sizeof(g_panelGrayLevelsTag), "_lv0057a8ff");
+  const std::set<std::string> kept = {"/cache/cover_v2.bmp", "/cache/cover_crop_v2.bmp",
+                                      "/cache/cover_absolute_lv0057a8ff_v2.bmp",
+                                      "/cache/cover_crop_absolute_lv0057a8ff_v3.bmp"};
+  Storage.files = kept;
+  Storage.files.insert({"/cache/cover_absolute_v2.bmp", "/cache/cover_crop_absolute_v2.bmp",
+                        "/cache/cover_crop_absolute_v3.bmp", "/cache/cover_crop_absolute_lv0057a8ff_v2.bmp"});
+  for (const bool crop : {false, true}) {
+    removeSupersededCovers("/cache", crop, ImageToneProfile::Even, epub.getCoverBmpPath(crop, ImageToneProfile::Even));
+  }
+  assert(Storage.files == kept);
+  removeSupersededCovers("/cache", true, ImageToneProfile::Legacy, epub.getCoverBmpPath(true, ImageToneProfile::Legacy));
+  assert(!Storage.exists("/cache/cover_crop_v2.bmp") && Storage.exists("/cache/cover_v2.bmp"));
 }
 ''')
     executable = directory / "test"
@@ -149,4 +169,4 @@ int main() {
                     "-fsanitize=address,undefined", "-I" + str(ROOT),
                     str(directory / "test.cpp"), "-o", str(executable)], check=True)
     subprocess.run([str(executable)], check=True)
-print("PASS: stale artwork bypass, thumbnail producer/consumer agreement, recent-book upgrade, revision 4 cleanup")
+print("PASS: stale artwork bypass, thumbnail producer/consumer agreement, recent-book upgrade, revision 5 cleanup")
