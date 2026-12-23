@@ -18,8 +18,10 @@ Steps:
      headless browser (Node Playwright).
 
 Usage:
-  python3 scripts/readme_gallery.py                 # all shots into docs/images/screenshots
+  python3 scripts/readme_gallery.py                 # the images README.md shows, into docs/images/screenshots
   python3 scripts/readme_gallery.py --reuse-card --only reader   # one shot from the last reference card
+  python3 scripts/readme_gallery.py --only settings --language FR --out /tmp/shots   # work captures, elsewhere
+  python3 scripts/readme_gallery.py --check         # READMEs, shots and folder agree (no simulator, used by CI)
   python3 scripts/readme_gallery.py --down          # stop and delete the gallery server
 
 Needs: docker, xvfb-run, Pillow, Node with Playwright, and
@@ -32,6 +34,7 @@ import argparse
 import ctypes
 import datetime as dt
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -56,6 +59,7 @@ WORK = ROOT / ".pio" / "readme-gallery"
 OUT = ROOT / "docs" / "images" / "screenshots"
 COMPOSE_FILE = INTEGRATION / "docker-compose.yml"
 PROJECT = "orbitink-gallery"
+READMES = ("README.md", "README.fr.md")
 
 USER = {"username": "camille", "name": "Camille", "email": "camille@example.test", "password": "Gallery-Only-1"}
 KOSYNC = {"username": "camille-sync", "password": "GallerySync1"}
@@ -294,6 +298,51 @@ def shots() -> list[Shot]:
     ]
 
 
+def shot_names() -> set[str]:
+    return {shot.name for shot in shots()} | {"portal"}
+
+
+def readme_images(readme: str) -> set[str]:
+    """The gallery images a README shows, by file name."""
+    text = (ROOT / readme).read_text(encoding="utf-8")
+    return set(re.findall(r"docs/images/screenshots/([\w.-]+)", text))
+
+
+def check_images() -> list[str]:
+    """What disagrees between the READMEs, the shots and docs/images/screenshots."""
+    english, french = (readme_images(name) for name in READMES)
+    available = {f"{name}.png" for name in shot_names()}
+    stored = {path.name for path in OUT.iterdir()}
+    problems = []
+    if not english:
+        problems.append(f"{READMES[0]} shows no gallery image")
+    if english != french:
+        problems.append(f"only one README shows: {', '.join(sorted(english ^ french))}")
+    shown = english | french
+    for text, names in (("no shot produces", shown - available),
+                        ("missing from docs/images/screenshots", shown - stored),
+                        ("stored but shown by no README", stored - shown)):
+        if names:
+            problems.append(f"{text}: {', '.join(sorted(names))}")
+    return problems
+
+
+def select_shots(only: list[str], language: str, out: Path) -> set[str]:
+    """The shots to take. docs/images/screenshots only receives the English images the
+    README shows; any other capture needs --out."""
+    unknown = set(only) - shot_names()
+    if unknown:
+        raise ValueError(f"unknown shot: {', '.join(sorted(unknown))}")
+    shown = {Path(name).stem for name in readme_images(READMES[0])}
+    if out.resolve() == OUT.resolve():
+        extra = set(only) - shown
+        if extra:
+            raise ValueError(f"not shown by the README, use --out: {', '.join(sorted(extra))}")
+        if language:
+            raise ValueError("--language is for work captures, use --out")
+    return set(only) or shown
+
+
 def to_png(bmp: Path, png: Path) -> None:
     from PIL import Image
 
@@ -370,11 +419,21 @@ def main() -> int:
     parser.add_argument("--reuse-card", action="store_true", help="keep the last reference card")
     parser.add_argument("--down", action="store_true", help="stop and delete the gallery server")
     parser.add_argument("--language", default="", help="interface language of the shots, such as FR (design reviews)")
+    parser.add_argument("--check", action="store_true", help="compare the READMEs, the shots and the stored images")
     args = parser.parse_args()
 
+    if args.check:
+        problems = check_images()
+        for problem in problems:
+            print(f"README gallery: {problem}", file=sys.stderr)
+        return 1 if problems else 0
     if args.down:
         compose("down", "-v", check=False)
         return 0
+    try:
+        wanted = select_shots(args.only, args.language, args.out)
+    except ValueError as error:
+        parser.error(str(error))
     if not PROGRAM.is_file():
         sys.exit(f"{PROGRAM} missing: build eego-a4-simulator first")
     args.out.mkdir(parents=True, exist_ok=True)
@@ -385,10 +444,10 @@ def main() -> int:
         seed_server(files)
         build_card(files, reference)
     for shot in shots():
-        if not args.only or shot.name in args.only:
+        if shot.name in wanted:
             run_shot(reference, shot, args.out, args.language)
             print(f"ok {shot.name}")
-    if not args.only or "portal" in args.only:
+    if "portal" in wanted:
         portal_shot(reference, args.out)
         print("ok portal")
     return 0

@@ -20,6 +20,9 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
       - run: python3 test/scripts/test_ci_scope.py
+      # Here and not in ci.yml: a README-only push skips the other jobs.
+      - name: Check the README gallery images
+        run: python3 scripts/readme_gallery.py --check
       - id: check
         env:
           BEFORE: ${{ github.event.before }}

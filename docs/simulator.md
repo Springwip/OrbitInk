@@ -60,7 +60,7 @@ profile. To regenerate them after a UI change:
 
 ```sh
 pio run -e eego-a4-simulator   # after test/integration/ci/patch_simulator_package.py eego-a4-simulator
-python3 scripts/readme_gallery.py
+python3 scripts/readme_gallery.py          # only the images README.md shows
 python3 scripts/readme_gallery.py --down   # remove the throwaway BookOrbit server
 ```
 
@@ -70,6 +70,11 @@ project `orbitink-gallery`, port 3999), seeds it with the invented books of
 figures a fresh server lacks, then plays one input script per screen under `xvfb-run`. The web
 portal is captured with Node Playwright. `--reuse-card --only <shot>` retakes one screen from the
 last reference card. Everything shown is fictional and drawn by the firmware itself.
+
+`docs/images/screenshots/` holds only the images both READMEs show. The other screens and
+`--language` captures are work captures: they need `--out` with a folder outside the repository.
+CI runs `python3 scripts/readme_gallery.py --check`, which compares the two READMEs, the shots and
+the folder without a simulator.
 
 ## Cache Note
 
