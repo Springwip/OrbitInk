@@ -11,7 +11,13 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 2.1.0-beta.7 (not yet released)
+### 2.1.0-beta.7 (2026-12-23)
+
+The first beta that is its own test: pages with pictures come sooner on the EEGO A4, a book marked
+finished from its sheet reaches BookOrbit at 100 %, the Updates screen is simpler and the notes
+built into the reader describe this version again. The FreeInk SDK moves to dae6a49. No entry
+was tried on a reader before publication: every entry is covered by automated tests, and this
+beta is the device test.
 
 #### Added
 
@@ -34,6 +40,9 @@ The development line that preceded OrbitInk is archived in
 - **One Updates screen**: the button at the top right of Settings > Update, which opened a
   second list with the same actions and another "Update" row, is gone. Every action is on the
   screen itself, and the physical buttons now move from one to the next.
+- **Update icons**: the update icon (Settings > Update, the channel row and the check button)
+  and the icon of the button that goes back to the previous version are now matching circled up
+  and down arrows.
 
 #### Fixed
 
