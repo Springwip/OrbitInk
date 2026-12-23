@@ -10,7 +10,7 @@ Start with [Getting started](getting-started.md) to build OrbitInk locally. [Arc
 
 ## Reference
 
-- [Project handbook](../project/README.md) — product contracts, architecture dossier, work packages, RFCs and decisions.
+- [Project handbook](../project/README.md) — product contracts, architecture dossier, delivery rules, RFCs and decisions.
 - [Icons](icons.md) and [fonts](font-development.md)
 - [Dictionaries](../dictionary-development.md) and [plugins](plugin-development.md)
 - [File formats](../file-formats.md), [safe writes on the SD card](safe-writes.md) and [web server endpoints](../webserver-endpoints.md)
@@ -23,4 +23,4 @@ Check the compile workflow and its asset preparation before publishing a draft. 
 
 The [previous release asset procedure](https://github.com/Springwip/OrbitInk/blob/0ff18b60c19b5d8dc694f5247e804cfeb3e85d1d/docs/development/README.md) describes the inherited language and hyphenation publishing workflow in detail. Check the current workflow before using those instructions.
 
-See also the [development cycle](../cycle-de-developpement.md) for the current two-branch release process.
+See also the [development cycle](../cycle-de-developpement.md) for the release process.

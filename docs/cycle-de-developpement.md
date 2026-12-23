@@ -137,18 +137,19 @@ mainteneur, branche temporaire `hotfix/X.Y.Z` depuis le tag stable, correctif,
 
 Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'OrbitInk.
 
-- Canal **Versions stables** : la release « latest » (jamais une préversion).
-- Canal **Versions candidates** : les 5 releases les plus récentes, préversions comprises,
-  au niveau bêta ou au-dessus ; **Alpha** à partir du niveau alpha. **Manuel** : carte SD.
+- Canal **Stable** : la release « latest » (jamais une préversion).
+- Canal **Bêta** : les 10 releases les plus récentes, préversions comprises, au niveau bêta ou
+  au-dessus (bêtas, candidates, finales).
+- L'installation depuis la carte SD est une action séparée, pas un canal.
 - Sélection du binaire propre à l'appareil (`orbitink-<appareil>-v<version>.bin`),
   vérification SHA-256 et de l'appareil visé avant écriture, deux slots et retour à la
   version précédente, sauvegardes des réglages.
 - Une release ne porte que les binaires validés à son niveau pour chaque appareil. Une
   release sans le binaire de l'appareil est ignorée par la liste OTA : l'appareil retient
   la plus récente de celles qui le contiennent (`ReleaseJsonParser`, test
-  `testReleaseListVisitsEachReleaseWithFirmware`). Limite : seules les 5 dernières releases
+  `testReleaseListVisitsEachReleaseWithFirmware`). Limite : seules les 10 dernières releases
   sont lues ; si aucune d'elles ne contient le binaire d'un appareil, il ne voit pas de mise
-  à jour candidate et reste sur sa version (le canal stable ou la carte SD restent possibles).
+  à jour bêta et reste sur sa version (le canal stable ou la carte SD restent possibles).
 
 ## 10. Appareils validés indépendamment
 
@@ -187,36 +188,27 @@ Le mécanisme OTA ne dépend d'aucune branche : il lit les releases GitHub d'Orb
 - `release.yml` (section 8, publie aussi les paquets de césure signés sur gh-pages
   quand la clé de signature existe), `build-firmware.yml` (build de test manuel, A4 ou Metalio avec son image factory).
 
-## 12. Documentation tenue à jour
+## 12. Documentation
 
-La page d’accueil de `develop`, seule branche permanente de développement, est
-[en anglais](../README.md) avec une [version française](../README.fr.md).
-Les deux pages se renvoient l’une à l’autre. Elles présentent le projet personnel,
-les appareils, les usages, les précautions et les liens vers les versions publiées.
-Le calendrier reste dans le [plan d’implémentation](project/IMPLEMENTATION.md).
+- **Dépôt** : README [anglais](../README.md) et [français](../README.fr.md), installation,
+  journal des modifications, références techniques durables, architecture et décisions,
+  licences et attributions.
+- **Wiki** : guides utilisateur, illustrations et registre de veille.
+- **GitHub Projects** : pilotage, anomalies, optimisations, mesures, essais sur liseuse et
+  versions.
+- **Hors du dépôt** : audits, rapports, plans de travail, galeries et captures de travail.
 
-Tenir à jour le journal des modifications, le périmètre fonctionnel, la documentation
-technique, la compatibilité matérielle, la veille externe, les licences, les attributions,
-les rapports de tests et d’audit, les captures du simulateur et le référentiel graphique.
-Distinguer les fonctionnalités prévues, développées, testées, validées sur appareil et
-publiées. Conserver les références historiques aux branches et aux commits.
-
-Les notes de version de chaque publication restent en anglais.
+Aucun nouveau fichier dans `docs/` sans l'accord du mainteneur. Le détail est dans la
+[politique documentaire](development/documentation-policy.md). Les notes de version de chaque
+publication restent en anglais.
 
 ## 13. Séquence jusqu'à la version stable 2.1.0
 
-Fixée par le mainteneur le 13 décembre 2026, complétée le 16 décembre 2026, numéros repris de CrossPoint le 17 décembre 2026 :
-
-| Version | Contenu |
-| --- | --- |
-| bêta.3 (`2.1.0-beta.3`) | Fonctions, corrections et améliorations déjà identifiées (migration vers `/.orbitink/`, TLS, séries et continuité de lecture, thème unique, tests absents de la CI, retouches des essais de la bêta.2…) |
-| bêta.4 (`2.1.0-beta.4`) | Derniers ajouts fonctionnels ; référence des mesures de la bêta.5 |
-| bêta.5 (`2.1.0-beta.5`) | Audit intégral, optimisation, fiabilisation, nettoyage du dépôt. **Gel fonctionnel** : aucune fonction nouvelle à partir de cette bêta, aucune suppression sans accord du mainteneur |
-| RC (`2.1.0-rc.N`) | Validation finale et audit indépendant ; `develop` gelée (section 5) |
-| `2.1.0` | Version stable construite depuis `develop` sur le code de la RC validée, après validation explicite du mainteneur |
-
-Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
-positif. Détail dans le [plan d’implémentation](project/IMPLEMENTATION.md). Les anciens rapports et feuilles de route restent accessibles depuis le [dossier projet](project/README.md).
+Bêtas `2.1.0-beta.N`, puis candidates `2.1.0-rc.N`, puis `2.1.0`. Le périmètre fonctionnel est
+gelé depuis la bêta.5 : aucune fonction nouvelle ni suppression sans accord du mainteneur. Le
+passage en RC demande sa validation explicite de la phase bêta (section 4) ; la version stable
+est construite sur le code de la RC validée (section 6). Le contenu et l'avancement de chaque
+version sont suivis dans GitHub Projects.
 
 ## 14. Priorités
 
