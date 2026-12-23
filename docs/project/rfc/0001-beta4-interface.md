@@ -116,4 +116,4 @@ Reject a visually attractive but functionally incomplete redesign, an all-networ
 - Build both targets and run native, simulator and BookOrbit integration suites. Compare heap/PSRAM, largest free block, flash/OTA reserve, navigation/reading latency, SD/network activity and affected refresh/power using matched fixtures. Label unavailable measurements. Record exact captures and build IDs; repeat actual A4 tests in day/frontlight. Qualify Metalio physically when available.
 - Update existing affected editable screen specifications and evidence, marking older R3 layouts superseded where they conflict; no separate roadmap or invented screenshots. Confirm full route coverage and user-data compatibility. The maintainer accepts actual A4 results and dispositions; no release, main merge or new branch authorised by this RFC.
 
-Engineering sequence and gates: [implementation plan](../IMPLEMENTATION.md). Beta.5 is frozen against the accepted and measured beta.4, not against a mockup.
+Delivery rules: [implementation](../IMPLEMENTATION.md). Beta.5 is frozen against the accepted and measured beta.4, not against a mockup.

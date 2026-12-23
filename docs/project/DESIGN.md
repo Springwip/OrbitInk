@@ -23,7 +23,7 @@ Priorities, in the order established in the scope: stability, reliable and exact
 | P-05 | Provide reading tools, configurable typography, dictionary, bookmarks/annotations and existing actions without hiding or deleting functionality. | Reading menu/action inventory, empty states and book-level setting persistence |
 | P-06 | Expose operational settings, connectivity, updates, diagnostics and recovery with meaningful categories and target-specific availability. | Settings map, migration and update/rollback tests |
 | P-07 | Make the UI legible and consistent at native resolution, with clear focus, selection, status and errors. Each action has an entry point and return path. | Screen/action/state matrix, simulator and physical usability review |
-| P-08 | Constrain flash, memory, refresh, power and network activity. Improvements must be measured against a pinned baseline. | Resource and performance report under the [beta.5 protocol](beta5-plan.md) |
+| P-08 | Constrain flash, memory, refresh, power and network activity. Improvements must be measured against a pinned baseline. | Resource and performance report under the [beta.5 protocol](rfc/0002-beta5-quality.md#measurement-protocol) |
 | P-09 | Keep device builds, UI controls and resources within their verified capability contracts; maintain EN/FR and international book metadata. | Build and target negative checks, localization tests and independent device qualification |
 
 ## Experience map

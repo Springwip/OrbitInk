@@ -6,11 +6,10 @@ Je prépare le portage d'OrbitInk sur la Metalio, en complément de mon EEGO A4.
 
 ## Documents utiles
 
-- [Installation et restauration](installation-restauration.md)
+- [Installation et restauration](installation-restauration.md), avec les dix étapes à suivre avant toute installation
 - [Compatibilité matérielle](compatibilite-materielle.md)
-- [Tests et limites](rapport-de-tests.md) / [limites connues](limites-connues.md)
-- [Contrôles à réception](controles-a-reception.md)
-- [Travaux prévus](https://github.com/users/Springwip/projects/1) : fiches « Metalio » du projet GitHub (privé)
+- [Limites connues](limites-connues.md)
+- [Travaux prévus](https://github.com/users/Springwip/projects/1) : fiches « Metalio » du projet GitHub (privé), dont les contrôles à réception
 
 ## Compilation
 

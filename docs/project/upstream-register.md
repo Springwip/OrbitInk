@@ -13,7 +13,7 @@ d'un changement se vérifie dans le code, pas au titre du commit.
 **Règle permanente (mainteneur, 15/12/2026)** : chaque mise à jour d'un projet suivi est
 comparée à OrbitInk. Ce qui est meilleur que notre code est incorporé, pas seulement
 signalé : chaque pick retenu reçoit une version cible (bêta en cours ou suivante) et est
-transmis à la production de cette version. Le [gel fonctionnel de la bêta.5](beta5-plan.md) prévaut : seuls les correctifs et améliorations qui préservent le périmètre validé entrent dans cette bêta ; les fonctions nouvelles attendent le cycle suivant. « À surveiller » ne sert que pour ce qu'on ne
+transmis à la production de cette version. Le [gel fonctionnel de la bêta.5](rfc/0002-beta5-quality.md) prévaut : seuls les correctifs et améliorations qui préservent le périmètre validé entrent dans cette bêta ; les fonctions nouvelles attendent le cycle suivant. « À surveiller » ne sert que pour ce qu'on ne
 peut pas encore juger (matériel absent, mesure à faire, gros portage à planifier).
 
 Critères de tri : ne retenir que ce qui sert l'EEGO A4, la Metalio E-Ink 4 Plus, le

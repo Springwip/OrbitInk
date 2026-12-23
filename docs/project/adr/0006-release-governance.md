@@ -20,4 +20,4 @@ Beta.4 completes the current functional scope and becomes the baseline. Beta.5 i
 
 Use tracked requirements, findings and gates rather than creating a branch for each task. Changes to validated behaviour require retesting; no weakening of tests or unmeasured claims. Documentation evolves alongside the code. A4 and Metalio have separate qualification status; do not treat a passing simulation or one device's approval as proof for the other.
 
-Sources: [development cycle](../../cycle-de-developpement.md), [beta.5 plan](../beta5-plan.md), [engineering plan](../IMPLEMENTATION.md).
+Sources: [development cycle](../../cycle-de-developpement.md), [beta.5 quality cycle](../rfc/0002-beta5-quality.md), [delivery rules](../IMPLEMENTATION.md).

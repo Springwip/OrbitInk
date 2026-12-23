@@ -115,4 +115,4 @@ Before beta.5 establishes a baseline, reconcile local beta.4 patches with the co
 
 ## Verification and traceability
 
-Every change records its affected product requirements, applicable decisions, target(s), failure modes, verification and rollback path. For high-risk changes, make native failure tests and BookOrbit integration scenarios part of the change. Follow the [implementation plan](IMPLEMENTATION.md) and [beta.5 measurement protocol](beta5-plan.md). A green simulator checks logic and marks screen geometry; it cannot prove panel contrast, touch responsiveness, recovery or autonomy.
+Every change records its affected product requirements, applicable decisions, target(s), failure modes, verification and rollback path. For high-risk changes, make native failure tests and BookOrbit integration scenarios part of the change. Follow the [delivery rules](IMPLEMENTATION.md) and [beta.5 measurement protocol](rfc/0002-beta5-quality.md#measurement-protocol). A green simulator checks logic and marks screen geometry; it cannot prove panel contrast, touch responsiveness, recovery or autonomy.

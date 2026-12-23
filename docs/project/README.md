@@ -6,7 +6,7 @@ OrbitInk is a personal reading firmware, not a collection of unrelated experimen
 | --- | --- |
 | [Product design](DESIGN.md) | What the firmware must do, for whom, and how it should behave |
 | [Technical architecture](ARCHITECTURE.md) | How the actual system is organised, its boundaries and invariants |
-| [Implementation plan](IMPLEMENTATION.md) | Work order, scope, evidence and release gates |
+| [Delivery rules](IMPLEMENTATION.md) | Scope control, evidence and definition of done |
 | [RFC register](rfc/index.md) | Proposals and bounded changes that require a design review |
 | [Architecture decisions](adr/index.md) | Decisions that remain in force until explicitly superseded |
 
@@ -33,7 +33,7 @@ This handbook was introduced on 18 December 2026 against `develop` commit [fa719
 ## Design and engineering references
 
 - [Interface reference](../interface-concept/README.md): R3 for unaffected screens, with the accepted beta.4 delta in RFC-0001; [simulator captures](https://github.com/Springwip/OrbitInk/tree/f59a5b48183172b20b9975cb2652769aa5a53cb4/docs/interface-concept/evidence/r3) are the R3 baseline, not the new beta.4 interface.
-- [Beta.5 audit and measurement protocol](beta5-plan.md).
+- [Beta.5 measurement protocol](rfc/0002-beta5-quality.md#measurement-protocol).
 - [Upstream watch register](upstream-register.md): the ongoing record of upstream candidates and their dispositions.
 - [Metalio hardware dossier](../metalio-4plus/README.md) and [development guides](../development/README.md).
 

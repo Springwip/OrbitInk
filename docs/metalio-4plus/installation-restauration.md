@@ -3,6 +3,29 @@
 > La bêta n'a jamais tourné sur un 4 Plus. Le premier essai ne se fait qu'**après** la sauvegarde intégrale
 > ci-dessous et sa restauration testée une fois.
 
+## Avant toute installation
+
+À dérouler dans l'ordre. Ne passez pas à une étape tant que la précédente n'est pas validée.
+
+1. Allumer l'appareil sur son firmware d'origine. Noter la version affichée et prendre en photo l'écran d'accueil.
+2. Vérifier que la recharge USB-C fonctionne et que la batterie se charge.
+3. Identifier la révision matérielle (1.2, 1.3 ou 1.4), par exemple sur la carte ou dans l'écran « À propos » du
+   firmware d'origine. Le profil OrbitInk suit la 1.4.
+4. Brancher en USB sur le Mac et relever le nom du port série (`ls /dev/cu.usbmodem*`).
+5. Trouver la combinaison du mode téléchargement : BOOT maintenu à la mise sous tension, à confirmer.
+6. **Faire la sauvegarde intégrale de la flash** ([procédure](#1-sauvegarde-intégrale-du-firmware-dorigine-obligatoire))
+   et vérifier sa somme SHA-256.
+7. Lire l'identité de la puce : `esptool --chip esp32s31 flash-id`. Noter la taille de flash (16 Mo attendus) et la
+   présence de la PSRAM.
+8. Relever le VCOM calibré et l'identifiant de dalle avec `metalio-probe`
+   ([procédure](#1-sauvegarde-intégrale-du-firmware-dorigine-obligatoire), étape 5).
+   Il n'est pas dans la sauvegarde de la flash.
+9. Sauvegarder aussi la NVS seule : lire la table des partitions d'origine
+   (`esptool --chip esp32s31 --port … read-flash 0x8000 0xC00 table-origine.bin`, puis
+   `python -m esptool.gen_esp32part table-origine.bin` ou `gen_esp32part.py`), puis la partition `nvs` à son
+   adresse et sa taille. Un ancien essai de CrossMux a abîmé les métadonnées NVS ; avec ce fichier, on la remet seule.
+10. Tester une fois la restauration (réécrire la sauvegarde puis `verify-flash`), avant même d'installer OrbitInk.
+
 ## 1. Sauvegarde intégrale du firmware d'origine (obligatoire)
 
 Le fabricant ne publie ni binaire ni procédure de restauration. Sa mémoire flash de 16 Mo contient aussi des

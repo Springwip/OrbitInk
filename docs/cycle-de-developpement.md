@@ -216,7 +216,7 @@ Fixée par le mainteneur le 13 décembre 2026, complétée le 16 décembre 2026,
 | `2.1.0` | Version stable construite depuis `develop` sur le code de la RC validée, après validation explicite du mainteneur |
 
 Ensuite seulement, une phase d'intégration de ce que les autres projets suivis apportent de
-positif. Détail dans le [plan d’implémentation](project/IMPLEMENTATION.md) et le [plan de la bêta.5](project/beta5-plan.md). Les anciens rapports et feuilles de route restent accessibles depuis le [dossier projet](project/README.md).
+positif. Détail dans le [plan d’implémentation](project/IMPLEMENTATION.md). Les anciens rapports et feuilles de route restent accessibles depuis le [dossier projet](project/README.md).
 
 ## 14. Priorités
 
