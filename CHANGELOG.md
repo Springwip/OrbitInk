@@ -29,6 +29,10 @@ The development line that preceded OrbitInk is archived in
   showing the QR code of a page now wait until the reader has finished with the chapter. Before,
   they could read a chapter being replaced or written. Found by reading the code and covered by
   an automated test, never seen on a reader.
+- **Chapter layout after an SD card read error**: one failed read no longer erases the pages
+  already prepared, which made the reader lay the chapter out again. A page that cannot be read
+  is asked for once more before its chapter is prepared again, and the book stays on the page
+  being read. Covered by automated tests with simulated read errors, not tried on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 

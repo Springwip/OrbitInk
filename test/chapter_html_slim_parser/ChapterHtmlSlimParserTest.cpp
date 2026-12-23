@@ -2796,13 +2796,23 @@ TEST_F(ChapterHtmlSlimParserTest, BodyFontScanStopsOnSdReadError) {
   ASSERT_NE(parser.activeParser, nullptr);
   stubFailReadCall = stubReadCalls;
   EXPECT_FALSE(parser.detectBodyFont());
+  EXPECT_TRUE(parser.wasInputReadFailure());
+}
+
+TEST_F(ChapterHtmlSlimParserTest, MissingChapterFileIsAReadFailure) {
+  Storage.files.erase(filepath);
+  EXPECT_FALSE(parser.beginParse());
+  EXPECT_TRUE(parser.wasInputReadFailure());
+  EXPECT_FALSE(parser.wasLowMemoryAbortTriggered());
 }
 
 TEST_F(ChapterHtmlSlimParserTest, ParseStepReportsSdReadError) {
   Storage.files[filepath] = "<html><body><p>" + std::string(4096, 'a') + "</p></body></html>";
   ASSERT_TRUE(parser.beginParse());
+  EXPECT_FALSE(parser.wasInputReadFailure());
   stubFailReadCall = stubReadCalls;
   EXPECT_EQ(parser.parseStep(), ChapterHtmlSlimParser::ParseStatus::Error);
+  EXPECT_TRUE(parser.wasInputReadFailure());
   parser.abortParse();
 }
 

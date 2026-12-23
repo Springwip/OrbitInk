@@ -84,6 +84,7 @@ class Section {
   bool buildComplete_ = false;
   bool lastImagesWereSuppressed_ = false;
   bool lastLayoutAbortedForLowMemory_ = false;
+  bool lastBuildStoppedByReadError_ = false;
   uint16_t imageEstimateViewportHeight_ = 0;
   uint16_t imageEstimateViewportWidth_ = 0;
   uint32_t protectedImageUnits_ = 0;
@@ -166,6 +167,7 @@ class Section {
   uint32_t publisherBodyFontFamily();
   bool lastBuildImagesWereSuppressed() const { return lastImagesWereSuppressed_; }
   bool lastBuildLayoutAbortedForLowMemory() const { return lastLayoutAbortedForLowMemory_; }
+  bool lastBuildStoppedByReadError() const { return lastBuildStoppedByReadError_; }
   bool isBuilding() const { return static_cast<bool>(build_); }
   bool isBuildComplete() const { return buildComplete_; }
   bool activeBuildHasCaughtReadablePages() const { return !build_ || builtPageCount_ >= pageCount; }

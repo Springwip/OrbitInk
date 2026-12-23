@@ -35,8 +35,16 @@ void Hyphenator::setPreferredLanguage(const std::string&) {}
 
 ChapterHtmlSlimParser::~ChapterHtmlSlimParser() = default;
 bool ChapterHtmlSlimParser::prewarmSectionAdvanceStep() { return false; }
-bool ChapterHtmlSlimParser::beginParse() { return false; }
-ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() { return ParseStatus::Error; }
+// What the stubbed parser reports when it stops: a chapter file it could not read, or bad content.
+bool testParserReadFails = false;
+bool ChapterHtmlSlimParser::beginParse() {
+  inputReadFailed = testParserReadFails;
+  return false;
+}
+ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
+  inputReadFailed = testParserReadFails;
+  return ParseStatus::Error;
+}
 bool ChapterHtmlSlimParser::finishParse() { return true; }
 void ChapterHtmlSlimParser::abortParse() {}
 void ChapterHtmlSlimParser::releaseInputFile() {}

@@ -116,7 +116,7 @@ class ChapterHtmlSlimParser {
   uint32_t bodyFontFamily = 0;
   bool detectBodyFont();
   static bool scanBodyFont(XML_Parser parser, FsFile& file, const CssParser& css, uint32_t& family,
-                           bool preferParagraph);
+                           bool preferParagraph, bool& readFailed);
   uint8_t imageRendering;
   std::string contentBase;
   std::string imageBasePath;
@@ -129,6 +129,7 @@ class ChapterHtmlSlimParser {
   uint16_t nextInlineImageId = 1;
   bool lowMemoryImageFallback = false;
   bool lowMemoryAbort = false;
+  bool inputReadFailed = false;
   bool attemptedTextLayoutFontCacheRelease = false;
   EpubRenderMode renderMode = EpubRenderMode::OrbitInkDefault;
   std::string previewAnchor;
@@ -468,6 +469,8 @@ class ChapterHtmlSlimParser {
   const std::deque<std::pair<std::string, uint16_t>>& getAnchors() const { return anchorData; }
   bool wasLowMemoryFallbackTriggered() const { return lowMemoryImageFallback; }
   bool wasLowMemoryAbortTriggered() const { return lowMemoryAbort; }
+  // The parse stopped because the chapter file could not be read, not because of its content.
+  bool wasInputReadFailure() const { return inputReadFailed; }
 
   // Byte progress of the in-flight parse, used to estimate a still-building section's total page
   // count (a giant single-spine book never fully lays out, so its real count is unknown). Valid

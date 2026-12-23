@@ -4668,7 +4668,7 @@ void ChapterHtmlSlimParser::releaseInputFile() {
 }
 
 bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const CssParser& css, uint32_t& family,
-                                         const bool preferParagraph) {
+                                         const bool preferParagraph, bool& readFailed) {
   // The bounded ancestor/usage tables exceed the task's small stack budget.
   auto probe = makeUniqueNoThrow<BodyFontProbe>(css, preferParagraph);
   if (!probe) {
@@ -4687,6 +4687,7 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
     const int length = file.read(buffer, PARSE_BUFFER_SIZE);
     if (length <= 0) {
       LOG_ERR("EHP", "Body font scan read failed");
+      readFailed = true;
       return false;
     }
     consumed += static_cast<size_t>(length);
@@ -4703,9 +4704,10 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
 }
 
 bool ChapterHtmlSlimParser::detectBodyFont() {
-  if (!scanBodyFont(activeParser, parseFile_, *cssParser, bodyFontFamily, false)) return false;
+  if (!scanBodyFont(activeParser, parseFile_, *cssParser, bodyFontFamily, false, inputReadFailed)) return false;
   if (!XML_ParserReset(activeParser, nullptr) || !parseFile_.seek(0)) {
     LOG_ERR("EHP", "Failed to rewind after body font scan");
+    inputReadFailed = true;
     return false;
   }
   return true;
@@ -4721,7 +4723,8 @@ uint32_t ChapterHtmlSlimParser::publisherBodyFontFamily(const std::string& path,
     return 0;
   }
   uint32_t family = 0;
-  const bool ok = scanBodyFont(parser, file, css, family, true);
+  bool readFailed = false;
+  const bool ok = scanBodyFont(parser, file, css, family, true, readFailed);
   destroyXmlParser(parser);
   file.close();
   return ok ? family : 0;
@@ -4732,6 +4735,7 @@ bool ChapterHtmlSlimParser::beginParse() {
   pendingInlineImages.clear();
   nextInlineImageId = 1;
   malformedMarkupTruncated = false;
+  inputReadFailed = false;
   htmlEnded_ = false;
   parseFileOffset_ = 0;
   parseFileSize_ = 0;
@@ -4797,6 +4801,7 @@ bool ChapterHtmlSlimParser::beginParse() {
   XML_SetDefaultHandlerExpand(activeParser, defaultHandlerExpand);
 
   if (!Storage.openFileForRead("EHP", filepath, parseFile_)) {
+    inputReadFailed = true;
     destroyXmlParser(activeParser);
     activeParser = nullptr;
     parseArena_.release();
@@ -4835,6 +4840,7 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
   }
   if (!ensureInputFileOpen()) {
     LOG_ERR("EHP", "Failed to reopen parser input");
+    inputReadFailed = true;
     return ParseStatus::Error;
   }
 
@@ -4849,6 +4855,7 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
   parseFileOffset_ = parseFile_.position();
   if (len < 0 || (len == 0 && parseFile_.available() > 0)) {
     LOG_ERR("EHP", "File read error");
+    inputReadFailed = true;
     return ParseStatus::Error;
   }
 

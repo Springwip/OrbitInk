@@ -20,6 +20,7 @@
 #include <GfxRenderer.h>
 
 extern uint32_t testHyphenationIdentity;
+extern bool testParserReadFails;
 extern std::vector<BookMetadataCache::TocEntry> testTocEntries;
 
 namespace {
@@ -115,6 +116,7 @@ class SectionPersistenceTest : public testing::Test {
     Storage.reset();
     testTocEntries.clear();
     testHyphenationIdentity = 1;
+    testParserReadFails = false;
   }
 };
 
@@ -183,6 +185,83 @@ TEST_F(SectionPersistenceTest, ReadErrorKeepsTheCacheButATruncatedHeaderClearsIt
   Section truncated(harness.epub, 0, harness.renderer);
   EXPECT_FALSE(truncated.loadSectionFile(harness.spec));
   EXPECT_FALSE(Storage.exists(path.c_str()));
+}
+
+TEST_F(SectionPersistenceTest, FontStateReadErrorKeepsTheCache) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(3);
+  ASSERT_TRUE(harness.commit(kFullVersion));
+  harness.finishSuccessfulCommit();
+  const std::string path = harness.section.filePath;
+  const std::vector<uint8_t> committed = Storage.bytes(path);
+  Section reference(harness.epub, 0, harness.renderer);
+  ASSERT_TRUE(reference.loadSectionFile(harness.spec));
+
+  // Whichever read of the header fails, the file is whole and stays.
+  for (size_t reads = 0; reads < 40; ++reads) {
+    Storage.put(path, committed);
+    Storage.failReadsAfter(path, reads);
+    Section unreadable(harness.epub, 0, harness.renderer);
+    unreadable.loadSectionFile(harness.spec);
+    ASSERT_TRUE(Storage.exists(path.c_str())) << "read " << reads;
+    EXPECT_EQ(Storage.bytes(path), committed);
+  }
+
+  // Fonts the renderer cannot give back still clear the cache.
+  Storage.put(path, committed);
+  harness.renderer.publisherSignature = 5678;
+  Section otherFonts(harness.epub, 0, harness.renderer);
+  EXPECT_FALSE(otherFonts.loadSectionFile(harness.spec));
+  EXPECT_FALSE(Storage.exists(path.c_str()));
+}
+
+TEST_F(SectionPersistenceTest, BuildStoppedByAReadErrorKeepsThePagesLaidOut) {
+  testParserReadFails = true;
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(5);
+  EXPECT_FALSE(harness.section.buildSomeMore(1));
+  EXPECT_TRUE(harness.section.lastBuildStoppedByReadError());
+  EXPECT_FALSE(harness.section.isBuilding());
+  EXPECT_TRUE(harness.section.isPartial());
+  EXPECT_EQ(harness.section.pageCount, 5);
+  EXPECT_NE(harness.section.loadPage(4), nullptr);
+
+  // A replay over that partial which fails before its first page keeps it too.
+  const std::vector<uint8_t> partial = Storage.bytes(harness.section.filePath);
+  SectionHarness replay;
+  ASSERT_TRUE(replay.section.loadSectionFile(replay.spec));
+  replay.begin();
+  EXPECT_FALSE(replay.section.buildSomeMore(1));
+  EXPECT_EQ(replay.section.pageCount, 5);
+  EXPECT_EQ(Storage.bytes(replay.section.filePath), partial);
+
+  // So does a rebuild whose chapter file does not open.
+  Storage.put("/cache/content/0/0.html", {1});
+  SectionHarness rebuild;
+  ASSERT_TRUE(rebuild.section.loadSectionFile(rebuild.spec));
+  EXPECT_FALSE(rebuild.section.startBuild(rebuild.spec));
+  EXPECT_TRUE(rebuild.section.lastBuildStoppedByReadError());
+  EXPECT_EQ(rebuild.section.pageCount, 5);
+  ASSERT_TRUE(Storage.exists(rebuild.section.filePath.c_str()));
+  EXPECT_EQ(Storage.bytes(rebuild.section.filePath), partial);
+}
+
+TEST_F(SectionPersistenceTest, BuildStoppedByItsContentStillDropsThePartial) {
+  SectionHarness harness;
+  harness.begin({{"chapter", 0}});
+  harness.appendPages(5);
+  ASSERT_TRUE(harness.commit(kPartialVersion, 10, 100));
+  harness.finishSuccessfulCommit();
+
+  SectionHarness replay;
+  ASSERT_TRUE(replay.section.loadSectionFile(replay.spec));
+  replay.begin();
+  EXPECT_FALSE(replay.section.buildSomeMore(1));
+  EXPECT_FALSE(replay.section.lastBuildStoppedByReadError());
+  EXPECT_EQ(replay.section.pageCount, 0);
+  EXPECT_FALSE(Storage.exists(replay.section.filePath.c_str()));
 }
 
 TEST_F(SectionPersistenceTest, PartialCommitFiltersFutureAnchorsAndFallsBackBeyondTheLivePrefix) {

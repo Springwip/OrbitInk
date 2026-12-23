@@ -353,7 +353,8 @@ class EpubReaderActivity final : public Activity {
   // builds with identical layout parameters to the pages already rendered.
   uint16_t buildViewportWidth = 0;
   uint16_t buildViewportHeight = 0;
-  // Set when the lazy extension start failed, so loop() does not retry every tick.
+  // Set when the lazy extension failed to start or met an SD read error, so loop() does not
+  // retry every tick.
   bool partialRebuildStartFailed = false;
   // Set when a background extension build aborted for low heap. startBuild() still succeeds in
   // that state -- it is the layout inside buildSomeMore() that runs out of memory -- so without

@@ -2476,6 +2476,12 @@ bool EpubReaderActivity::advanceBackgroundSectionBuild() {
             LOG_ERR("ERS", "Background section build suspended for low heap; not retrying for this section");
             return false;
           }
+          if (section->lastBuildStoppedByReadError() && section->pageCount > 0) {
+            // The pages laid out so far stay readable. render() tries again when the reader
+            // reaches the last of them.
+            partialRebuildStartFailed = true;
+            return false;
+          }
           section.reset();
           requestUpdate();
           return false;
@@ -6896,9 +6902,17 @@ bool EpubReaderActivity::drawLoadedPage(std::unique_ptr<Page> loadedPage, const 
   if (!p) {
     pageLoadRetryCount++;
     if (pageLoadRetryCount <= MAX_PAGE_LOAD_RETRIES) {
-      LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
-      section->abandonBuild();
-      section->clearCache();
+      // A first failure can be a passing SD error: open the same cache again before laying the
+      // whole chapter out anew.
+      if (pageLoadRetryCount == 1) {
+        LOG_ERR("ERS", "Failed to load page from SD - opening the section cache again");
+      } else {
+        LOG_ERR("ERS", "Failed to load page from SD (retry %d) - clearing section cache", pageLoadRetryCount);
+        section->abandonBuild();
+        section->clearCache();
+      }
+      // Come back to the page being read, not to the one the chapter was opened on.
+      if (!activeFootnotePreview) nextPageNumber = section->currentPage;
       section.reset();
       requestUpdate();
       automaticPageTurnActive = false;

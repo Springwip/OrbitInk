@@ -447,8 +447,13 @@ bool Section::loadSectionFile(const ReaderRenderSpec& spec) {
 
   uint32_t requiredFaces = 0, faceSignature = 0, loadedFaces = 0;
   if (!serialization::tryReadPod(file, requiredFaces) || !serialization::tryReadPod(file, faceSignature) ||
-      !serialization::tryReadPod(file, loadedFaces) ||
-      !renderer.restoreBookFonts(requiredFaces, loadedFaces, faceSignature)) {
+      !serialization::tryReadPod(file, loadedFaces)) {
+    file.close();
+    LOG_ERR("SCT", "Deserialization failed: missing publisher font state");
+    clearIfTruncated(HEADER_SIZE);
+    return false;
+  }
+  if (!renderer.restoreBookFonts(requiredFaces, loadedFaces, faceSignature)) {
     file.close();
     LOG_ERR("SCT", "Publisher font availability changed");
     clearCache();
@@ -954,6 +959,7 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   buildComplete_ = false;
   lastImagesWereSuppressed_ = false;
   lastLayoutAbortedForLowMemory_ = false;
+  lastBuildStoppedByReadError_ = false;
 
   if (Storage.exists(tmpSectionPath.c_str())) {
     Storage.remove(tmpSectionPath.c_str());
@@ -1133,7 +1139,8 @@ bool Section::startBuild(const ReaderRenderSpec& spec, const SectionBuildOptions
   if (!build_->parser->beginParse()) {
     LOG_ERR("SCT", "Failed to begin incremental section parse");
     lastLayoutAbortedForLowMemory_ = build_->parser->wasLowMemoryAbortTriggered();
-    if (lastLayoutAbortedForLowMemory_ && partial_) {
+    lastBuildStoppedByReadError_ = build_->parser->wasInputReadFailure();
+    if ((lastLayoutAbortedForLowMemory_ || lastBuildStoppedByReadError_) && partial_) {
       suspendBuild();
     } else {
       abandonBuild();
@@ -1161,9 +1168,11 @@ bool Section::buildSomeMore(const int maxPages) {
     lastLayoutAbortedForLowMemory_ = lastLayoutAbortedForLowMemory_ || build_->parser->wasLowMemoryAbortTriggered();
     if (build_->pageCompletionFailed || status == ChapterHtmlSlimParser::ParseStatus::Error) {
       LOG_ERR("SCT", "Failed during incremental section build");
-      // A low-memory replay over an existing partial may fail before rebuilding page 0.
-      // Suspend in that case too so suspendBuild() keeps the older readable partial.
-      if (lastLayoutAbortedForLowMemory_ && (builtPageCount_ > 0 || partial_)) {
+      lastBuildStoppedByReadError_ = build_->parser->wasInputReadFailure();
+      // Low memory or an SD read error says nothing against the pages already laid out: keep
+      // them. A replay over an existing partial may fail before rebuilding page 0; suspend in
+      // that case too so suspendBuild() keeps the older readable partial.
+      if ((lastLayoutAbortedForLowMemory_ || lastBuildStoppedByReadError_) && (builtPageCount_ > 0 || partial_)) {
         suspendBuild();
       } else {
         abandonBuild();
