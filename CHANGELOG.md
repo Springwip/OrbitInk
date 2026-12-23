@@ -13,6 +13,11 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.7 (not yet released)
 
+#### Added
+
+- **Release notes from the installed version**: in Settings > Update, a tap on the installed
+  version opens its release notes.
+
 #### Changed
 
 - **Illustrated pages on the EEGO A4**: the gray levels of a page with pictures are drawn while

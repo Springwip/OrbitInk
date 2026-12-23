@@ -583,6 +583,9 @@ bool SettingsActivity::handleR3UpdatesInput() {
         topIndex = 0;
         requestUpdate();
         break;
+      case UpdatesR3::Hit::Installed:
+        runFirmwareEntry(StrId::STR_RELEASE_NOTES);
+        break;
       case UpdatesR3::Hit::Channel:
         runFirmwareEntry(StrId::STR_UPDATE_CHANNEL);
         break;

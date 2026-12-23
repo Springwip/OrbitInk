@@ -63,7 +63,7 @@ Rect buttonRect(const GfxRenderer& renderer, const int top) {
 }
 
 void drawRow(const GfxRenderer& renderer, const int row, const freeink::Icon& icon, const char* title,
-             const char* subtitle, const char* value) {
+             const char* subtitle, const char* value, const bool opens) {
   const int width = renderer.getScreenWidth();
   const int ref = kRowTop[row];
   const int top = r3(ref);
@@ -73,7 +73,13 @@ void drawRow(const GfxRenderer& renderer, const int row, const freeink::Icon& ic
                        Align::Start, EpdFontFamily::BOLD);
   // The value keeps the right column and may reach left over the subtitle's end: the
   // subtitle then stops short of it instead of running under it.
-  const int valueRight = width - kMargin;
+  // A row that opens something ends with the chevron of the Settings rows.
+  int valueRight = width - kMargin;
+  if (opens) {
+    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
+    drawLucideIcon(renderer, chevron, valueRight - chevron.w, at(ref + 40) - chevron.h / 2);
+    valueRight -= chevron.w + r3(8);
+  }
   const int valueWidth = std::min(r3(200), renderer.getTextWidth(UI_10_FONT_ID, value, EpdFontFamily::BOLD));
   const int subtitleWidth = std::max(r3(80), std::min(r3(330), valueRight - valueWidth - r3(12) - r3(70)));
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(70), at(ref + 35), subtitleWidth, r3Span(ref + 35, 45)},
@@ -120,8 +126,8 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
   snprintf(installed, sizeof(installed), "OrbitInk · %s", AppVersion::gitSha());
   char version[40];
   displayVersion(version, sizeof(version));
-  drawRow(renderer, 0, ORBITINK_ICON(info), tr(STR_UPDATES_R3_INSTALLED), installed, version);
-  drawRow(renderer, 1, ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHANNEL), channelHint(), channel);
+  drawRow(renderer, 0, ORBITINK_ICON(info), tr(STR_UPDATES_R3_INSTALLED), installed, version, !error);
+  drawRow(renderer, 1, ORBITINK_ICON(update), tr(STR_UPDATES_R3_CHANNEL), channelHint(), channel, !error);
 
   if (error) {
     OrbitInkUi::drawWrapped(renderer, UI_12_FONT_ID,
@@ -143,6 +149,7 @@ void draw(const GfxRenderer& renderer, const char* channel, const char* error, c
 Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const bool error, const bool withMore) {
   if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
   if (withMore && inside(OrbitInkUi::headingActionRect(renderer), x, y)) return Hit::More;
+  if (!error && inside(rowRect(renderer, 0), x, y)) return Hit::Installed;
   if (inside(rowRect(renderer, 1), x, y)) return Hit::Channel;
   if (error) return inside(buttonRect(renderer, kRetryTop), x, y) ? Hit::Retry : Hit::None;
   if (inside(buttonRect(renderer, kCheckTop), x, y)) return Hit::Check;
