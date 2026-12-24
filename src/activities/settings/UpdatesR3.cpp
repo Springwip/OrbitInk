@@ -68,8 +68,8 @@ void drawRow(const GfxRenderer& renderer, const int row, const freeink::Icon& ic
   const int ref = kRowTop[row];
   const int top = r3(ref);
   const auto at = [top, ref](const int reference) { return top + r3(reference) - r3(ref); };
-  drawLucideIcon(renderer, icon, r3(28), at(ref + 27));
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(70), top, r3(330), r3Span(ref, 33)}, at(ref + 24), title,
+  drawLucideIcon(renderer, icon, kMargin, at(ref + 27));
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(63), top, r3(330), r3Span(ref, 33)}, at(ref + 24), title,
                        Align::Start, EpdFontFamily::BOLD);
   // The value keeps the right column and may reach left over the subtitle's end: the
   // subtitle then stops short of it instead of running under it.
@@ -81,8 +81,8 @@ void drawRow(const GfxRenderer& renderer, const int row, const freeink::Icon& ic
     valueRight -= chevron.w + r3(8);
   }
   const int valueWidth = std::min(r3(200), renderer.getTextWidth(UI_10_FONT_ID, value, EpdFontFamily::BOLD));
-  const int subtitleWidth = std::max(r3(80), std::min(r3(330), valueRight - valueWidth - r3(12) - r3(70)));
-  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(70), at(ref + 35), subtitleWidth, r3Span(ref + 35, 45)},
+  const int subtitleWidth = std::max(r3(80), std::min(r3(330), valueRight - valueWidth - r3(12) - r3(63)));
+  OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{r3(63), at(ref + 35), subtitleWidth, r3Span(ref + 35, 45)},
                        at(ref + 61), subtitle);
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{valueRight - r3(200), top, r3(200), r3Span(ref, 80)}, at(ref + 46),
                        value, Align::End, EpdFontFamily::BOLD);
@@ -111,9 +111,7 @@ bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput)
 void draw(const GfxRenderer& renderer, const char* channel, const char* error, const Hit focus) {
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
-  drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), tr(STR_UPDATES_R3_TITLE), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawHeader(renderer, tr(STR_UPDATES_R3_TITLE), true);
 
   char installed[48];
   snprintf(installed, sizeof(installed), "OrbitInk · %s", AppVersion::gitSha());

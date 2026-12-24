@@ -67,6 +67,13 @@ class FrontlightPanelActivity final : public Activity {
   void buildPanelScreen(UiApp::ScreenType& screen);
   void addStepSlider(UiApp::ScreenType& screen, const freeink::ui::Rect& row, uint8_t value,
                      freeink::ui::ActionId sliderAction, freeink::ui::ActionId stepAction);
+  // The OrbitInk panel (portrait on a touch reader): labelled buttons in place of icons.
+  bool r3Applies() const;
+  int r3LightTop() const;
+  int r3ActionsTop() const;
+  void buildR3Panel(UiApp::ScreenType& screen);
+  void addR3Slider(UiApp::ScreenType& screen, int y, uint8_t value, freeink::ui::ActionId sliderAction,
+                   freeink::ui::ActionId stepAction);
   Rect homeButtonRect() const;
   // Height of the drop-down, derived from the content it holds (header +
   // sliders + toggle). Same layout math as buildPanelScreen so the frame,

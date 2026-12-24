@@ -30,6 +30,7 @@
 #include "components/icons/readingStatsIcons.h"
 #include "components/icons/tablerIcons.h"
 #include "components/icons/touchscreenStateIcons.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "util/ReaderBookProgress.h"
 
 namespace fui = freeink::ui;
@@ -54,6 +55,27 @@ uint8_t percentFromPermille(const int16_t permille) {
   if (value < 0) value = 0;
   if (value > 100) value = 100;
   return static_cast<uint8_t>(value);
+}
+
+// The OrbitInk panel (portrait), A4 reference px from the top of its content: the light's
+// label and switch, its slider between two 72 px step buttons, the same for the warmth, a
+// rule, then the quick actions two by two.
+constexpr int kR3Top = 113;
+constexpr int kR3ChapterHeight = 26;
+constexpr int kR3ProgressHeight = 32;
+constexpr int kR3Button = 72;
+constexpr int kR3SliderTop = 79;
+constexpr int kR3WarmthLabel = 164;
+constexpr int kR3WarmthSlider = 197;
+constexpr int kR3RuleGap = 13;  // after the last slider, and again before the actions
+constexpr int kR3ActionStep = 80;
+constexpr int kR3ActionWidth = 248;
+constexpr int kR3SecondColumn = 280;
+constexpr int kR3Foot = 8;
+
+fui::Rect toUi(const Rect& rect) {
+  return fui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y), static_cast<int16_t>(rect.width),
+                   static_cast<int16_t>(rect.height)};
 }
 
 fui::SheetProps frontlightSheetProps() {
@@ -381,7 +403,28 @@ void FrontlightPanelActivity::loop() {
                                        [this] { adjustBrightness(BRIGHTNESS_STEP); });
 }
 
+bool FrontlightPanelActivity::r3Applies() const {
+  const auto orientation = renderer.getOrientation();
+  return OrbitInkUi::chromeApplies() && !context.showReaderDetails &&
+         (orientation == GfxRenderer::Orientation::Portrait ||
+          orientation == GfxRenderer::Orientation::PortraitInverted);
+}
+
+// Under the open book's chapter and progress lines, when there is one.
+int FrontlightPanelActivity::r3LightTop() const {
+  using namespace OrbitInkTokens;
+  if (!showsBookProgress()) return r3(kR3Top);
+  return r3(kR3Top + kR3ProgressHeight + (showChapterLine ? kR3ChapterHeight : 0));
+}
+
+int FrontlightPanelActivity::r3ActionsTop() const {
+  using namespace OrbitInkTokens;
+  return r3LightTop() +
+         r3((Frontlight.hasColorTemperature() ? kR3WarmthSlider : kR3SliderTop) + kR3Button + 2 * kR3RuleGap);
+}
+
 Rect FrontlightPanelActivity::homeButtonRect() const {
+  if (r3Applies()) return OrbitInkUi::headingActionRect(renderer);
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   return Rect{header.x + header.width - HEADER_BUTTON_WIDTH, header.y, HEADER_BUTTON_WIDTH, header.height};
 }
@@ -393,6 +436,11 @@ int FrontlightPanelActivity::computePanelBottom() {
   const int16_t lh = uiTarget.lineHeight(tokens.bodyText.font);
   int y = TouchHeaderBackButton::contentTop(renderer, mappedInput);
   showChapterLine = showsBookProgress() && !context.bookDetails.chapter.empty();
+  if (r3Applies()) {
+    // Four actions and Done under them, or five actions with Done as the sixth.
+    return r3ActionsTop() + OrbitInkTokens::r3(3 * kR3ActionStep) + OrbitInkTokens::r3(kR3Foot) +
+           DrawerHandle::bandHeight(frontlightSheetProps());
+  }
   if (context.showReaderDetails) {
     const int16_t titleLh = uiTarget.lineHeight(tokens.titleText.font);
     y += tokens.spaceLg * 2;
@@ -503,6 +551,11 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
       fui::Insets{static_cast<int16_t>(TouchHeaderBackButton::contentTop(renderer, mappedInput) + bookSummaryHeight()),
                   0, bottomInset, 0});
 
+  if (r3Applies()) {
+    buildR3Panel(screen);
+    return;
+  }
+
   const fui::Rect actionBar = screen.takeBottom(ACTION_BAR_HEIGHT);
 #ifdef SIMULATOR
   simulatorActionBarTop = actionBar.y;
@@ -604,7 +657,115 @@ void FrontlightPanelActivity::buildPanelScreen(UiApp::ScreenType& screen) {
 #endif
 }
 
+void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
+  using namespace OrbitInkTokens;
+  using OrbitInkUi::Align;
+  const int width = renderer.getScreenWidth();
+  const int top = r3LightTop();
+  screen.frame().hit(toUi(OrbitInkUi::headingBackRect()), ACTION_DISMISS, 0, fui::InputTouch);
+
+  char percent[16];
+  char line[64];
+  const auto label = [&](const int y, const char* name, const uint8_t value) {
+    BookOrbitHomeText::formatPercent(value, percent, sizeof(percent));
+    snprintf(line, sizeof(line), "%s · %s", name, percent);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, y, r3Span(24, 380), r3(32)}, y + r3(24), line,
+                         Align::Start, EpdFontFamily::BOLD);
+  };
+
+  const bool on = Frontlight.isOn();
+  label(top + r3(20), tr(STR_FRONTLIGHT), brightness);
+  const int switchWidth = r3(124);
+  const Rect lightSwitch{width - kMargin - switchWidth, top, switchWidth, r3(kR3Button)};
+  OrbitInkUi::drawButton(renderer, lightSwitch, on ? tr(STR_LIGHT_STATE_ON) : tr(STR_LIGHT_STATE_OFF), false, false,
+                         &ORBITINK_ICON(light));
+  if (on) {
+    // A solid switch with the small label: the primary button's font is too wide here.
+    renderer.invertRect(lightSwitch.x + 1, lightSwitch.y + 1, lightSwitch.width - 2, lightSwitch.height - 2);
+  }
+  screen.frame().hit(toUi(lightSwitch), ACTION_TOGGLE, 0, fui::InputTouch);
+  addR3Slider(screen, top + r3(kR3SliderTop), brightness, ACTION_BRIGHTNESS, ACTION_BRIGHTNESS_STEP);
+  if (Frontlight.hasColorTemperature()) {
+    label(top + r3(kR3WarmthLabel), tr(STR_WARMTH), warmth);
+    addR3Slider(screen, top + r3(kR3WarmthSlider), warmth, ACTION_WARMTH, ACTION_WARMTH_STEP);
+  }
+
+  const int actionsTop = r3ActionsTop();
+  OrbitInkUi::drawRule(renderer, kMargin, actionsTop - r3(kR3RuleGap), width - 2 * kMargin);
+#ifdef SIMULATOR
+  simulatorContentBottom = actionsTop - r3(kR3RuleGap);
+  simulatorActionBarTop = actionsTop;
+#endif
+
+  // The quick actions two by two; a mode that is on shows as a solid button. Done takes the
+  // free sixth place, or a row of its own under four actions.
+  struct Item {
+    StrId label;
+    const freeink::Icon& icon;
+    bool active;
+  };
+  const Item items[] = {
+      {StrId::STR_HOME_READING_STATS, ORBITINK_ICON(stats), false},
+      {StrId::STR_QUICK_SYNC_TRANSFER, ORBITINK_ICON(sync), false},
+      {StrId::STR_NIGHT_MODE, ORBITINK_ICON(display), SETTINGS.screenInverted != 0},
+      {StrId::STR_SETTINGS_TITLE, ORBITINK_ICON(controls), false},
+      {StrId::STR_TOUCH_LOCK, ORBITINK_ICON(touch), SETTINGS.disableReaderTouchscreen != 0},
+  };
+  const auto cell = [&](const int slot) {
+    const int y = actionsTop + r3(slot / 2 * kR3ActionStep);
+    const int x = slot % 2 == 0 ? kMargin : r3(kR3SecondColumn);
+    return Rect{x, y, r3Span(24, kR3ActionWidth), r3(kR3Button)};
+  };
+  const int firstItem = context.showReadingStatsAction ? 0 : 1;
+  int slot = 0;
+  for (int i = firstItem; i < 5; i++, slot++) {
+    const Rect rect = cell(slot);
+    OrbitInkUi::drawButton(renderer, rect, I18N.get(items[i].label), false, false, &items[i].icon);
+    if (items[i].active) renderer.invertRect(rect.x + 1, rect.y + 1, rect.width - 2, rect.height - 2);
+    screen.frame().hit(toUi(rect), ACTION_QUICK, static_cast<int16_t>(i));
+  }
+  Rect done = cell(slot);
+  if (slot % 2 == 0) done.width = width - 2 * kMargin;
+  OrbitInkUi::drawButton(renderer, done, tr(STR_TEXT_DONE), true);
+  screen.frame().hit(toUi(done), ACTION_DISMISS, 0, fui::InputTouch);
+}
+
+// A slider between its two step buttons: a 7 px track and a white knob over it.
+void FrontlightPanelActivity::addR3Slider(UiApp::ScreenType& screen, const int y, const uint8_t value,
+                                          const fui::ActionId sliderAction, const fui::ActionId stepAction) {
+  using namespace OrbitInkTokens;
+  const int size = r3(kR3Button);
+  const int middle = y + size / 2;
+  const Rect minus{kMargin, y, size, size};
+  const Rect plus{renderer.getScreenWidth() - kMargin - size, y, size, size};
+  const int sign = r3(16);
+  const int stroke = r3(2);
+  for (const Rect& button : {minus, plus}) {
+    OrbitInkUi::drawCard(renderer, button);
+    renderer.fillRect(button.x + (size - sign) / 2, middle - stroke / 2, sign, stroke);
+  }
+  renderer.fillRect(plus.x + (size - stroke) / 2, middle - sign / 2, stroke, sign);
+  screen.frame().hit(toUi(minus), stepAction, -1, fui::InputTouch);
+  screen.frame().hit(toUi(plus), stepAction, +1, fui::InputTouch);
+
+  const int left = minus.x + size + r3(27);
+  const Rect track{left, middle - kTrack / 2, plus.x - r3(27) - left, kTrack};
+  OrbitInkUi::drawProgress(renderer, track, value * 10);
+  const int knobWidth = r3(15);
+  const int knobHeight = r3(24);
+  const int knobX = left + (track.width - knobWidth) * value / 100;
+  renderer.fillRect(knobX, middle - knobHeight / 2, knobWidth, knobHeight, false);
+  renderer.drawRect(knobX, middle - knobHeight / 2, knobWidth, knobHeight, 2, true);
+  screen.frame().hit(toUi(Rect{track.x, y, track.width, size}), sliderAction, 0, fui::InputTouch | fui::InputDrag);
+}
+
 void FrontlightPanelActivity::drawHeader() {
+  if (r3Applies()) {
+    OrbitInkUi::drawStatusBand(renderer);
+    OrbitInkUi::drawHeader(renderer, tr(STR_QUICK_SETTINGS), true,
+                           context.activeReaderBook ? &ORBITINK_ICON(home) : nullptr);
+    return;
+  }
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
 
   char date[32] = {};
@@ -687,6 +848,21 @@ void FrontlightPanelActivity::drawBookProgress() {
   formatReaderBookProgress(progress, sizeof(progress), context.bookDetails.chapterPage,
                            context.bookDetails.chapterPageCount, context.bookDetails.chapterPageCountEstimated,
                            context.bookDetails.progressPercent);
+  if (r3Applies()) {
+    using namespace OrbitInkTokens;
+    int lineTop = r3(kR3Top);
+    const int width = renderer.getScreenWidth() - 2 * kMargin;
+    if (showChapterLine) {
+      // "Title · Chapter": the heading names the panel.
+      const std::string book = context.bookDetails.title + " · " + context.bookDetails.chapter;
+      OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID),
+                           Rect{kMargin, lineTop, width, r3(kR3ChapterHeight)}, lineTop + r3(18), book.c_str());
+      lineTop += r3(kR3ChapterHeight);
+    }
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, lineTop, width, r3(kR3ProgressHeight)},
+                         lineTop + r3(16), progress);
+    return;
+  }
   const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
   ReaderBookSummary::draw(renderer, Rect{safe.x, y, safe.width, 0}, bookSummaryChapter(), progress);
 }

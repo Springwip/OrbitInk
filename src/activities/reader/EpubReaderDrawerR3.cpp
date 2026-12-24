@@ -262,11 +262,16 @@ void EpubReaderDrawerActivity::buildR3Panel(UiApp::ScreenType& screen) {
 
 // ---- The Text pane (beta.4 "Typographie" mockup) ----
 // A4 reference px: the bar over the page (0-100, "Texte" in the serif), the live page under
-// it, then rows of 50 (size, line spacing, side margins, text darkness, the typeface weight
-// for a scalable font, font, justification) and Done (64) above a 12 px foot.
+// it, then rows of 54 (size, line spacing, side margins, text darkness, the typeface weight
+// for a scalable font, font, justification) with outlined step buttons, and a last row with
+// Text options (every other setting) beside Done.
 namespace {
-constexpr int kTextRow = 50;
+constexpr int kTextRow = 54;
+constexpr int kTextStepWidth = 54;
+constexpr int kTextStepHeight = 46;
 constexpr int kTextDoneRow = 64;
+constexpr int kTextDoneHeight = 56;
+constexpr int kTextOptionsWidth = 301;
 constexpr int kTextFoot = 12;
 constexpr int kTextLineStep = 10;  // line spacing moves by 0.1
 }  // namespace
@@ -448,6 +453,11 @@ void EpubReaderDrawerActivity::stepR3Text(const R3TextRow row, const int directi
 }
 
 void EpubReaderDrawerActivity::onR3TextControl(const R3TextRow row, const R3TextControl control) {
+  if (row == R3TextRow::Done && control == R3TextControl::Minus) {
+    showR3Panel(false);
+    changeTab(ReaderDrawerTab::Font);
+    return;
+  }
   if (row == R3TextRow::Done) {
     closeAndReturn(true);  // the drawer commits the draft whichever way it closes
     return;
@@ -566,8 +576,10 @@ void EpubReaderDrawerActivity::buildR3TextPane(UiApp::ScreenType& screen) {
     if (i > 0) renderer.fillRect(kMargin, y, lineWidth, 1);
     OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{kMargin, y, controlsLeft - kMargin, rowHeight}, baseline,
                          I18N.get(labels[static_cast<int>(row)]));
-    const Rect minus{controlsLeft, y, r3(56), rowHeight};
-    const Rect plus{width - kMargin - r3(56), y, r3(56), rowHeight};
+    const int stepWidth = r3(kTextStepWidth);
+    const int stepHeight = r3(kTextStepHeight);
+    const Rect minus{controlsLeft, y, stepWidth, rowHeight};
+    const Rect plus{width - kMargin - stepWidth, y, stepWidth, rowHeight};
     const Rect value{minus.x + minus.width, y, plus.x - minus.x - minus.width, rowHeight};
     if (row == R3TextRow::Justify) {
       // The switch: a black pill with a white knob at its right when on, an outline otherwise.
@@ -590,6 +602,8 @@ void EpubReaderDrawerActivity::buildR3TextPane(UiApp::ScreenType& screen) {
       OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{controlsLeft, y, controlsWidth, rowHeight}, baseline,
                            r3TextValue(row, buffer, sizeof(buffer)), OrbitInkUi::Align::End);
     } else {
+      OrbitInkUi::drawCard(renderer, Rect{minus.x, middle - stepHeight / 2, stepWidth, stepHeight});
+      OrbitInkUi::drawCard(renderer, Rect{plus.x, middle - stepHeight / 2, stepWidth, stepHeight});
       if (row == R3TextRow::Size || row == R3TextRow::Line || row == R3TextRow::Margins) {
         renderer.fillRect(minus.x + (minus.width - signSize) / 2, middle - signStroke / 2, signSize, signStroke);
         renderer.fillRect(plus.x + (plus.width - signSize) / 2, middle - signStroke / 2, signSize, signStroke);
@@ -612,14 +626,15 @@ void EpubReaderDrawerActivity::buildR3TextPane(UiApp::ScreenType& screen) {
     }
   }
 
-  // Done: a rule, then the bold label across the panel.
+  // Text options opens the tabs with every other text setting; Done closes the drawer.
   const int doneTop = top + (rowCount - 1) * rowHeight;
   renderer.fillRect(kMargin, doneTop, lineWidth, rule);
-  const Rect done{kMargin, doneTop + rule, lineWidth, r3(kTextDoneRow) - rule};
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, done, done.y + done.height / 2 + ascender * 2 / 5, tr(STR_TEXT_DONE),
-                       OrbitInkUi::Align::Center, EpdFontFamily::BOLD);
+  const int doneY = doneTop + r3(kTextDoneRow - kTextDoneHeight);
+  const Rect options{kMargin, doneY, r3Span(24, kTextOptionsWidth), r3(kTextDoneHeight)};
+  const int doneX = options.x + options.width + r3(8);
+  const Rect done{doneX, doneY, width - kMargin - doneX, options.height};
+  OrbitInkUi::drawButton(renderer, options, tr(STR_TEXT_OPTIONS), false);
+  hit(options, R3TextRow::Done, R3TextControl::Minus);
+  OrbitInkUi::drawButton(renderer, done, tr(STR_TEXT_DONE), true, r3TextFocus == rowCount - 1);
   hit(done, R3TextRow::Done, R3TextControl::Tap);
-  if (r3TextFocus == rowCount - 1) {
-    renderer.drawRoundedRect(done.x + 2, done.y + 2, done.width - 4, done.height - 4, 3, kButtonRadius, true);
-  }
 }

@@ -638,7 +638,8 @@ int r3MenuVisibleRows(const GfxRenderer& renderer) {
 
 Rect r3MenuRowRect(const GfxRenderer& renderer, const int row) {
   using namespace OrbitInkTokens;
-  return Rect{kMargin, r3MenuRowTop(row) - r3(5), renderer.getScreenWidth() - 2 * kMargin, r3(kR3MenuRowStep)};
+  return Rect{OrbitInkTokens::kMargin, r3MenuRowTop(row) - r3(5),
+              renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin, r3(kR3MenuRowStep)};
 }
 
 void drawR3Menu(const GfxRenderer& renderer, const int buttonCount, const int selectedIndex,
@@ -656,8 +657,8 @@ void drawR3Menu(const GfxRenderer& renderer, const int buttonCount, const int se
     const int top = r3MenuRowTop(row);
     const auto at = [top](const int reference) { return top + r3(reference) - r3(kR3MenuFirstRowTop); };
     const R3MenuRow spec = r3MenuRow(rowIcon != nullptr ? rowIcon(i) : UIIcon::Folder);
-    drawLucideIcon(renderer, *spec.icon, r3(28), at(169));
-    const int textX = r3(70);
+    drawLucideIcon(renderer, *spec.icon, OrbitInkTokens::kMargin, at(169));
+    const int textX = r3(63);
     const int textWidth = r3(480) - textX;
     const char* label = buttonLabel != nullptr ? buttonLabel(i) : "";
     if (spec.subtitle != StrId::STR_NONE_OPT) {
@@ -669,8 +670,8 @@ void drawR3Menu(const GfxRenderer& renderer, const int buttonCount, const int se
       OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, at(149), textWidth, r3Span(149, 66)}, at(190), label,
                            Align::Start, EpdFontFamily::BOLD);
     }
-    drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), at(169));
-    OrbitInkUi::drawRule(renderer, kMargin, at(218), width - 2 * kMargin);
+    drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(502), at(169));
+    OrbitInkUi::drawRule(renderer, OrbitInkTokens::kMargin, at(218), width - 2 * OrbitInkTokens::kMargin);
     const Rect band = r3MenuRowRect(renderer, row);
     TouchRegistry::getInstance().add(band, i, TouchRegistry::Item);
     if (i == selectedIndex && InputFocus::focusVisible(gpio.hasTouch())) {

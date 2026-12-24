@@ -256,6 +256,7 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
     }
     add(allCategoriesRect(renderer), R3Action::AllCategories, 0);
   }
+  add(OrbitInkUi::headingBackRect(), R3Action::Back, 0);
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
     add(OrbitNavBar::cell(renderer, i), R3Action::Nav, i);
   }
@@ -277,8 +278,8 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
   const int focus = std::clamp(r3Focus, 0, std::max(0, focusable - 1));
 
   OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawHeading(renderer, "BookOrbit", tr(STR_BOOKORBIT_TAGLINE),
-                          state == BrowserState::ERROR ? nullptr : &ORBITINK_ICON(download));
+  OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true,
+                         state == BrowserState::ERROR ? nullptr : &ORBITINK_ICON(download));
 
   // Search field (catalog-search-bg): the outline, the icon and the hint in UI 12 bold.
   const Rect search = searchRect(renderer);
@@ -457,6 +458,9 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
       }
       showLoadingBeforeFetch();
       loadRoot(/*allowNetwork=*/true);
+      return;
+    case R3Action::Back:
+      leaveToHub();
       return;
     case R3Action::Nav:
       break;

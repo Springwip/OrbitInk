@@ -205,9 +205,9 @@ void SyncHistoryActivity::render(RenderLock&&) {
   renderer.clearScreen();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware())
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_SYNC_HISTORY), false);
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_HUB_HISTORY), false);
   else
-    GUI.drawHeader(renderer, header, tr(STR_SYNC_HISTORY));
+    GUI.drawHeader(renderer, header, tr(STR_HUB_HISTORY));
   renderUiApp(app, uiTarget);
   const auto labels =
       mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", tr(STR_DIR_UP), tr(STR_DIR_DOWN));
