@@ -188,24 +188,20 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
   }
 }
 
-// The book-first Home's other books (beta4.json `other`, from the separator at 356):
-// "Other reading" and "View all ›" on one section line, then one 80 px book row each
-// (OrbitInkUi::drawBookRow): the cover, title, author, progress, and a play button that
-// resumes a book on the card, one the server lists included (download for one only on the
-// server).
+// The book-first Home's other books: "Other readings" and "View all" on one section line,
+// then one book row each (OrbitInkUi::drawBookRow), with a play button that resumes a book on
+// the card, one the server lists included (download for one only on the server).
 Rect focusLinkRect(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
   const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352));
-  return Rect{x, tile.y, tile.x + tile.width - x, r3(399) - r3(356)};
+  return Rect{x, tile.y, tile.x + tile.width - x, r3(BookOrbitHomeLayout::kFocusShelfLabel)};
 }
 
 void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& tile, const bool list) {
   using OrbitInkTokens::r3;
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeModel& model = context.model;
-  char link[48];
-  snprintf(link, sizeof(link), "%s \xE2\x80\xBA", tr(STR_HOME_SEE_ALL));
-  OrbitInkUi::drawSectionLine(renderer, tile.y + r3(361) - r3(356), tr(STR_HOME_ALSO_READING), link);
+  OrbitInkUi::drawSectionLine(renderer, tile.y + r3(3), tr(STR_HOME_ALSO_READING), tr(STR_HOME_SEE_ALL));
   const int shown = std::min(model.rowCount, BookOrbitHomeLayout::focusShelfCount(list));
   for (int i = 0; i < shown; i++) {
     const Rect item = BookOrbitHomeLayout::focusShelfItemRect(tile, i, list);
@@ -213,13 +209,8 @@ void drawAlsoReadingFocus(const BookOrbitHomePageContext& context, const Rect& t
     const BookOrbitHomeModel::Row& book = model.rows[static_cast<size_t>(i)];
     drawBookRowCover(context, book, BookOrbitHomeLayout::focusShelfCoverRect(tile, i, list));
     char percent[8] = "";
-    int permille = -1;
-    if (book.progress >= 0.0f) {
-      formatPercent(book.progress, percent, sizeof(percent));
-      permille = static_cast<int>(book.progress * 10.0f + 0.5f);
-    }
-    const char* author = book.author();
-    OrbitInkUi::drawBookRow(renderer, item.y, rowTitle(book), author, permille, percent,
+    if (book.progress >= 0.0f) formatPercent(book.progress, percent, sizeof(percent));
+    OrbitInkUi::drawBookRow(renderer, item.y, rowTitle(book), book.author(), percent,
                             book.opensFromCard() ? &ORBITINK_ICON(play) : &ORBITINK_ICON(download));
   }
 }

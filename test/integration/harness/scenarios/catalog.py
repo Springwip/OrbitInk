@@ -89,8 +89,8 @@ def scenario_catalog_without_account_opens_setup() -> None:
 
     with sd_card(manifest) as fs:
         fs.update_bookorbit(username="", password_obf="", serverUrl="")
-        # drawEmptyState()'s button: 76 px tall, 456 px down on the A4.
-        script = ";".join([*TO_CATALOG, "11000:TAP:275,494", "14000:QUIT"])
+        # drawEmptyState()'s button: 60 px tall, 424 px down on the A4.
+        script = ";".join([*TO_CATALOG, "11000:TAP:275,455", "14000:QUIT"])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
 
         assert "No account: opening the BookOrbit settings" in output, \
@@ -109,7 +109,7 @@ def scenario_catalog_account_set_up_returns_to_listing() -> None:
     with sd_card(manifest) as fs:
         fs.update_bookorbit(username="", password_obf="")
         # A4 BookOrbit settings: Username row at y171, Password at y229, back arrow 55,84.
-        script = ";".join([*TO_CATALOG, "11000:TAP:275,494",
+        script = ";".join([*TO_CATALOG, "11000:TAP:275,455",
                            "13000:TAP:270,171", f"15000:TEXT:{creds['username']}",
                            "17000:TAP:270,229", f"19000:TEXT:{creds['password']}",
                            "21000:TAP:55,84",

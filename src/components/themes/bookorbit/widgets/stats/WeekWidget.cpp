@@ -53,30 +53,34 @@ void drawWeekCard(const BookOrbitHomePageContext& context, const Rect& card) {
   }
 }
 
-// The book-first Home's "Reading stats" line (beta4.json `stats` / `week`, from 566): the
-// label in bodyBold at the left, the calendar week's reading time in the small role at the
-// right with its chevron, both on baseline 595, and the rule at 612.
+// The book-first Home's reading figures, from 547: the section line and its "Details" link,
+// then the calendar week's reading time and the finished books, a thin rule between them.
 void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
-  using OrbitInkUi::Align;
   const GfxRenderer& renderer = context.renderer;
+  const auto at = [&band](const int reference) { return band.y + r3(reference) - r3(547); };
+  OrbitInkUi::drawSectionLine(renderer, at(547), tr(STR_HOME_READING_STATS), tr(STR_HOME_DETAILS));
   uint32_t weekTotal = 0;
   for (const uint16_t minutes : context.model.reading.calendarWeekMinutes) weekTotal += minutes;
+  const GlobalReadingStats* stats = context.model.data.stats;
+  const uint32_t finished = stats != nullptr ? stats->completedBooks : 0;
   char duration[16];
+  char books[12];
   OrbitInkUi::formatDuration(weekTotal, duration, sizeof(duration));
-  char week[48];
-  snprintf(week, sizeof(week), tr(STR_HOME_WEEK_TIME_FORMAT), duration);
-  const int top = band.y + r3(570) - r3(566);
-  const int baseline = band.y + r3(595) - r3(566);
-  const int height = r3Span(570, 36);
-  const int labelWidth = r3Span(24, 210);
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{band.x, top, labelWidth, height}, baseline,
-                       tr(STR_HOME_READING_STATS), Align::Start, EpdFontFamily::BOLD);
-  const int weekX = band.x + labelWidth + r3(3);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{weekX, top, band.x + band.width - weekX, height}, baseline, week,
-                       Align::End);
-  OrbitInkUi::drawRule(renderer, band.x, band.y + r3(612) - r3(566), band.width);
+  snprintf(books, sizeof(books), "%lu", static_cast<unsigned long>(finished));
+  const char* values[] = {duration, books};
+  const char* labels[] = {tr(STR_HOME_THIS_WEEK),
+                          I18N.isSingular(finished) ? tr(STR_HOME_FINISHED_BOOK) : tr(STR_HOME_FINISHED_BOOKS)};
+  const int half = band.width / 2;
+  for (int i = 0; i < 2; i++) {
+    const int x = band.x + i * (half + r3(14));
+    const int width = half - r3(14);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, at(581), width, r3Span(581, 28)}, at(603), values[i],
+                         OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, at(609), width, r3Span(609, 22)}, at(626), labels[i]);
+  }
+  renderer.fillRect(band.x + half, at(583), OrbitInkTokens::kRule, r3Span(583, 46));
 }
 
 class WeekWidget final : public BookOrbitHomeWidget {

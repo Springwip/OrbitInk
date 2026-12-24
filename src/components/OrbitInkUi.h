@@ -49,10 +49,15 @@ void drawFocus(const GfxRenderer& renderer, const Rect& rect, bool onDark = fals
 // A progress track: 1 px black outline, white inside, black fill for the known share
 // (inverted with `onDark`). Never grey; omit it when the progress is unknown.
 void drawProgress(const GfxRenderer& renderer, const Rect& track, int permille, bool onDark = false);
-// Primary (solid black, white label) or secondary (1 px outline) button, 5/6 px radius, in
-// the button role; an optional icon is centred with the label as one group.
+// Primary (solid black, white label in bodyBold) or secondary (1 px outline, small bold label)
+// button, 5/6 px radius; an optional icon, before the label or after it (`trailing`), is
+// centred with it as one group.
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, bool primary, bool selected = false,
-                const freeink::Icon* icon = nullptr);
+                const freeink::Icon* icon = nullptr, bool trailing = false);
+// Text tabs in equal cells across `bar`: the active one in bold over a 3 px marker, the rule
+// under them all. tabRect() is one cell, for hit tests.
+Rect tabRect(const Rect& bar, int index, int count);
+void drawTabs(const GfxRenderer& renderer, const Rect& bar, const char* const* labels, int count, int active);
 // The outline of an action this reader or this book cannot take (R3 "disable"): dotted, so it
 // reads as unavailable without a grey. The caller draws the label or icon inside.
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
@@ -80,10 +85,10 @@ int valueFont(const GfxRenderer& renderer, int preferred, const char* text, int 
 // R3 durations: "45 min", "5 h 28", "3 h", "0 h".
 void formatDuration(uint32_t minutes, char* out, size_t size);
 
-// The book row (beta4.json Home "other", In progress, series, BookOrbit recent): 80 px from
-// `top`, a 47 x 66 cover framed by a rule, the title in bodyBold, the author in the small
-// role, the progress track and its percentage, a 76 x 66 secondary action at the right and
-// the rule closing the row. The caller paints the cover into `cover` first.
+// The book row (Home, In progress, Library list, series): 75 px from `top`, a 47 x 66 cover
+// framed by a rule, the title in bodyBold, the author in the small role, the progress or
+// status at the right, a 72 px square secondary action and the rule closing the row. The
+// caller paints the cover into `cover` first.
 struct BookRowRects {
   Rect cover;
   Rect action;  // the play / download button
@@ -95,12 +100,12 @@ BookRowRects bookRowRects(const GfxRenderer& renderer, int top);
 // white band inside its frame. A missing cover's placeholder takes the whole slot.
 void drawCoverFrame(const GfxRenderer& renderer, const Rect& drawn, bool black = true);
 void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover);
-// `permille` < 0 leaves the track out and shows `percent`, when given, as a status word in
-// its place ("Finished"); `action` null leaves the button out.
-void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, int permille,
-                 const char* percent, const freeink::Icon* action, bool selectedAction = false);
-// A section line (beta4.json `section` role): the label at the left and, optionally, a link
-// in the link role at the right ("Tout voir ›"), in a 34 px box from `top`.
+// `state` is the percentage or a status word ("Finished"); without an `action` the row ends
+// with a chevron: all of it opens.
+void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, const char* state,
+                 const freeink::Icon* action, bool selectedAction = false);
+// A section line: the label in the book-title role at the left and, optionally, a small bold
+// link with its chevron at the right, in a 34 px box from `top`.
 void drawSectionLine(const GfxRenderer& renderer, int top, const char* label, const char* link = nullptr);
 
 // The screen header (beta4.json): the heading role (ChareInk7 Bold 19/24 pt) in the box at
@@ -116,11 +121,14 @@ void drawHeading(const GfxRenderer& renderer, const char* title, const char* sub
 Rect headingActionRect(const GfxRenderer& renderer);        // rightmost action box
 Rect headingSecondActionRect(const GfxRenderer& renderer);  // the action box left of it
 Rect headingBackRect();
+// Where a header action's icon is drawn in its box: against the margin side.
+void drawHeaderActionIcon(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon);
 
 // Where drawEmptyState() puts its primary button for a symbol at `top` (for hit tests).
 Rect emptyStateButtonRect(const GfxRenderer& renderer, int top);
 // The common empty / offline / error template (beta4.json `empty`): symbol, title, at most
-// two lines of explanation, a primary action and an optional secondary one. Returns the
+// two lines of explanation, a primary action and an optional secondary one, all from the left
+// margin. Returns the
 // primary action's rectangle (empty when there is none); `secondaryRect` gets the other.
 Rect drawEmptyState(const GfxRenderer& renderer, int top, const freeink::Icon& icon, const char* heading,
                     const char* explanation, const char* action, const char* secondary = nullptr,

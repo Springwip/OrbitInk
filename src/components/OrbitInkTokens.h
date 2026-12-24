@@ -61,21 +61,24 @@ constexpr int kSubtitleTop = r3(106);
 constexpr int kSubtitleHeight = r3Span(106, 25);
 constexpr int kHeaderActionX = r3(452);
 constexpr int kHeaderActionY = r3(44);
-// Header icons: the back arrow at (49, 67), the right action at (477, 67); the back hit box is
-// 76 x 76 from (24, 44) and a title after it starts at x 104.
-constexpr int kHeaderBackIconX = r3(49);
+// Header icons: the back arrow at (34, 67), the right action against the margin at (496, 67);
+// the back hit box is 76 x 76 from (24, 44) and a title after it starts at x 95.
+constexpr int kHeaderBackIconX = r3(34);
 constexpr int kHeaderIconY = r3(67);
-constexpr int kHeaderActionIconX = r3(477);
-constexpr int kTitleAfterBackX = r3(104);
+constexpr int kHeaderActionInset = r3Span(522, 6);  // from the icon's right edge to the margin
+constexpr int kTitleAfterBackX = r3(95);
 // Content starts at y 124 (128 for a first control row); the scroll viewport stops 12 px
 // above the navigation.
 constexpr int kContentTop = r3(124);
-// List rows (beta4.json): normal rows and actions 76, settings rows 72, book rows 80 with a
-// 47 x 66 cover; the progress track is 7 px (9 Metalio) in a 1 px black outline.
+// List rows: normal rows and actions 76, settings rows 72, book rows 75 with a 47 x 66 cover;
+// the progress track is 7 px (9 Metalio) in a 1 px black outline.
 constexpr int kRow = r3(76);
 constexpr int kSettingsRow = r3(72);
-constexpr int kBookRow = r3(80);
+constexpr int kBookRow = r3(75);
 constexpr int kGroupLabelHeight = r3(34);
+// Text tabs: 50 high, the active one bold over a 3 px marker, a rule under them all.
+constexpr int kTabsTop = r3(119);
+constexpr int kTabsHeight = r3Span(119, 50);
 
 // Main navigation (components.md): a rule at the bar's top edge, four 126-wide cells within
 // the margins, the current one marked by a 40 x 3 bar over its icon and a bold label.

@@ -96,7 +96,7 @@ def scenario_home_also_reading_link() -> None:
 
         # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4), then the
         # BookOrbit page's Catalog row, on the bar (636-688).
-        script = ";".join(["3000:TAP:339,728", "3800:TAP:276,662", "14000:QUIT"])
+        script = ";".join(["3000:TAP:339,728", "3800:TAP:150,640", "14000:QUIT"])
         run_simulator(fs, input_script=script, choice="none", timeout_s=40)
 
         caches = fs.list_caches()

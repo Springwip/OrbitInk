@@ -278,7 +278,7 @@ std::string RecentBookProgress::formatPercent(const float progress) {
   if (!hasPercent(progress)) {
     return "";
   }
-  char buffer[8];
-  snprintf(buffer, sizeof(buffer), "%d%%", shownPercent(progress));
+  char buffer[12];
+  snprintf(buffer, sizeof(buffer), "%d\xC2\xA0%%", shownPercent(progress));
   return buffer;
 }

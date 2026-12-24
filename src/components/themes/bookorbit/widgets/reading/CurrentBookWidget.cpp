@@ -223,8 +223,7 @@ int inCardY(const Rect& tile, const int y) { return tile.y + OrbitInkTokens::r3(
 // R3 01-home-empty: an illustration, "No book open", one sentence and one action, open the
 // library (the widget's stop is that button).
 Rect noBookActionRect(const GfxRenderer& renderer, const Rect& tile) {
-  const Rect r = inCard(tile, 76, 358, 400, 76);
-  return Rect{r.x, r.y, renderer.getScreenWidth() - 2 * r.x, r.height};
+  return OrbitInkUi::emptyStateButtonRect(renderer, inCardY(tile, 168));
 }
 
 void drawNoBookEditorial(const BookOrbitHomePageContext& context, const Rect& tile) {
@@ -292,31 +291,33 @@ void drawBookEditorial(const BookOrbitHomePageContext& context, const Rect& tile
   }
 }
 
-// The book-first Home's card (beta4.json `home`, A4 px from the card's top at 124): the
-// section line "Last read", the 132 x 164 cover at (24, 164) framed by a rule, the author in
-// the small role (172, 164) baseline 183, the title in the book-title role over at most two
-// lines (172, 194) baselines 219 and 254, the track (172, 264) 276 x 7 with the percentage
-// in bodyBold right-aligned (454, 251) baseline 272, Resume (172, 286) 280 x 58 and the
-// detail button (464, 286) 64 x 58; the separator at 356 closes the card.
+// The book-first Home's card, in reference px from the date line at 113: the date, the
+// 139 x 208 cover at (24, 146), then beside it (x 176) "Reading", the title in the book-title
+// role over at most two lines, the author under it, the chapter with the percentage, the
+// track, and at the foot Resume and the detail button.
 int cardY(const Rect& tile, const int reference) {
-  return tile.y + OrbitInkTokens::r3(reference) - OrbitInkTokens::r3(124);
+  return tile.y + OrbitInkTokens::r3(reference) - OrbitInkTokens::r3(BookOrbitHomeLayout::kFocusHeroTop);
 }
 int cardRight(const GfxRenderer& renderer, const int reference) {
   return renderer.getScreenWidth() - (OrbitInkTokens::r3(552) - OrbitInkTokens::r3(reference));
 }
+constexpr int kFocusTextX = 176;
+constexpr int kFocusButtonTop = 286;
+constexpr int kFocusButtonHeight = 68;
 
 Rect focusResumeRect(const GfxRenderer& renderer, const Rect& tile) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
-  const int x = r3(172);
-  return Rect{x, cardY(tile, 286), cardRight(renderer, 452) - x, r3Span(286, 58)};
+  const int x = r3(kFocusTextX);
+  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, 456) - x,
+              r3Span(kFocusButtonTop, kFocusButtonHeight)};
 }
 
 Rect focusDetailRect(const GfxRenderer& renderer, const Rect& tile) {
-  using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
   const int x = cardRight(renderer, 464);
-  return Rect{x, cardY(tile, 286), cardRight(renderer, 528) - x, r3Span(286, 58)};
+  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, 528) - x,
+              r3Span(kFocusButtonTop, kFocusButtonHeight)};
 }
 
 void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, const Rect& cover,
@@ -326,52 +327,57 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   using OrbitInkUi::Align;
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeSource& data = context.model.data;
-  OrbitInkUi::drawSectionLine(renderer, tile.y, tr(STR_HOME_LAST_READ));
+  if (context.model.hasToday) {
+    char date[64];
+    BookOrbitHomeText::formatLongDate(context.model.today.date, date, sizeof(date));
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{tile.x, tile.y, tile.width, r3Span(113, 24)}, cardY(tile, 130),
+                         date);
+  }
   // drawCover() frames the picture itself, or outlines a missing one.
   context.tiles.drawCover(book, cover, false);
-  const int x = r3(172);
+  const int x = r3(kFocusTextX);
   const int width = cardRight(renderer, 528) - x;
-  if (!book.author.empty()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 164), width, r3Span(164, 28)}, cardY(tile, 183),
-                         book.author.c_str());
-  }
+  // A finished or abandoned book says so instead of "Reading".
+  const bool finished = data.currentBookStats && data.currentBookStats->isCompleted;
+  const char* state = finished                    ? tr(STR_COMPLETE)
+                      : data.currentBookAbandoned ? tr(STR_BOOK_ABANDONED)
+                                                  : tr(STR_HOME_READING);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 142), width, r3Span(142, 24)}, cardY(tile, 158),
+                       state, Align::Start, EpdFontFamily::BOLD);
   // The book-title role is ChareInk7 (Latin only): a title it cannot set falls back to UI_12.
   const char* title = bookTitle(book);
   const bool serif = display_charset::fits(title);
-  OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
-                          Rect{x, cardY(tile, 194), width, r3Span(194, 70)}, cardY(tile, 219), r3(254) - r3(219), title,
-                          2, Align::Start, EpdFontFamily::BOLD);
-  const bool finished = data.currentBookStats && data.currentBookStats->isCompleted;
-  if (finished || data.currentBookAbandoned) {
-    // A finished or abandoned book shows its status, not a progress bar.
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{x, cardY(tile, 251), width, r3Span(251, 30)}, cardY(tile, 272),
-                         finished ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), Align::Start, EpdFontFamily::BOLD);
-  } else if (data.currentBookProgress >= 0.0f) {
+  const int titleLines = OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
+                                                 Rect{x, cardY(tile, 164), width, r3Span(164, 68)}, cardY(tile, 188),
+                                                 r3(220) - r3(188), title, 2, Align::Start, EpdFontFamily::BOLD);
+  // A one-line title lifts the author; the rest keeps its place.
+  if (!book.author.empty()) {
+    const int top = titleLines > 1 ? 226 : 194;
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, top), width, r3Span(top, 24)},
+                         cardY(tile, top + 17), book.author.c_str());
+  }
+  int chapterWidth = width;
+  if (!finished && !data.currentBookAbandoned && data.currentBookProgress >= 0.0f) {
     char percent[16];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
-    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, 264), cardRight(renderer, 448) - x, r3Span(264, 7)},
+    const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent, EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 248), width, r3Span(248, 24)}, cardY(tile, 265),
+                         percent, Align::End, EpdFontFamily::BOLD);
+    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, 272), width, r3Span(272, 7)},
                              static_cast<int>(data.currentBookProgress * 10.0f + 0.5f));
-    const int pctX = cardRight(renderer, 454);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
-                         Rect{pctX, cardY(tile, 251), cardRight(renderer, 528) - pctX, r3Span(251, 30)},
-                         cardY(tile, 272), percent, Align::End, EpdFontFamily::BOLD);
+    chapterWidth -= percentWidth + r3(12);
   }
-  OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile), tr(STR_HOME_RESUME), true);
+  if (data.chapterTitle != nullptr && !data.chapterTitle->empty()) {
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 248), chapterWidth, r3Span(248, 24)},
+                         cardY(tile, 265), data.chapterTitle->c_str());
+  }
+  OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile), tr(STR_HOME_RESUME), true, false,
+                         &ORBITINK_SMALL_ICON(arrow_right), true);
   OrbitInkUi::drawButton(renderer, focusDetailRect(renderer, tile), nullptr, false, false, &ORBITINK_ICON(info));
-  OrbitInkUi::drawRule(renderer, tile.x, tile.y + tile.height, tile.width);
 }
 
-// Without a book: the R3 empty state, centred in the page.
-int focusEmptyTop(const Rect& tile) {
-  using OrbitInkTokens::r3;
-  return tile.y + std::max(0, (tile.height - (r3(434) - r3(168))) / 2);
-}
-
-Rect focusEmptyActionRect(const GfxRenderer& renderer, const Rect& tile) {
-  using OrbitInkTokens::r3;
-  const int top = focusEmptyTop(tile) + r3(358) - r3(168);
-  return Rect{r3(76), top, renderer.getScreenWidth() - 2 * r3(76), OrbitInkTokens::kAction};
-}
+// Without a book: the empty state, from the top of the page.
+int focusEmptyTop(const Rect& tile) { return cardY(tile, 139); }
 
 Rect coverRect(const BookOrbitHomeTile& at) {
   if (at.focus) return BookOrbitHomeLayout::focusCoverRect(at.rect);
@@ -426,8 +432,8 @@ void CurrentBookWidget::addStops(const BookOrbitHomePageContext& context, const 
   // The current book is what Confirm reopens straight away on the page that shows it first.
   if (at.focus) {
     if (!context.model.hasCurrentBook()) {
-      return stops.add(focusEmptyActionRect(context.renderer, at.rect), OrbitInkTokens::kButtonRadius, kRingOutset,
-                       Action::OpenLibrary);
+      return stops.add(OrbitInkUi::emptyStateButtonRect(context.renderer, focusEmptyTop(at.rect)),
+                       OrbitInkTokens::kButtonRadius, kRingOutset, Action::OpenLibrary);
     }
     // Resume first, so Confirm on a fresh Home still resumes the book; then its detail.
     stops.add(focusResumeRect(context.renderer, at.rect), OrbitInkTokens::kButtonRadius, 0, Action::ResumeBook, 0);

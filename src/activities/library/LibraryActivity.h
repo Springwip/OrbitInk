@@ -247,6 +247,11 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void buildR3Screen(UiApp::ScreenType& screen);
   void buildR3Grid(UiApp::ScreenType& screen);
   void buildR3List(UiApp::ScreenType& screen);
+  // The second line of a grid tile: the author and the book's state (rowScratch, `slot`).
+  void drawTileState(const Rect& line, int baseline, int font, int slot) const;
+  void buildPageRow(UiApp::ScreenType& screen);
+  // Turns the grid or the list by a page; false at either end.
+  bool turnPage(bool nextPage);
   // Whole 80 px rows the list mode shows per page.
   int listRows() const;
   // R3 grid and list, and the legacy grid, move by pages of whole tiles or rows.

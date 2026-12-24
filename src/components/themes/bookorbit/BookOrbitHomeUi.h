@@ -107,7 +107,9 @@ class BookOrbitHomeUi final {
   void drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const char* counter) const;
   bool navBarShown() const;
   void drawNavBar() const;
-  void drawPageDots(int y) const;
+  // The page dots' end of the book-first Home's sync line.
+  Rect focusDotsRect() const;
+  void drawPageDots(int y, bool atRight) const;
   void drawEditorialHeading() const;
   void paintPage(int page);
   void drawTopBar() const;

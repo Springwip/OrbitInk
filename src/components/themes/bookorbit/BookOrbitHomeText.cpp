@@ -9,6 +9,7 @@
 
 #include "RecentBooksStore.h"
 #include "activities/home/RecentBookProgress.h"
+#include "reading/ReadingStatsUtils.h"
 
 namespace BookOrbitHomeText {
 
@@ -43,7 +44,20 @@ void formatCount(const uint32_t value, char* out, const size_t outSize) {
 }
 
 void formatPercent(const float percent, char* out, const size_t outSize) {
-  snprintf(out, outSize, "%d%%", RecentBookProgress::shownPercent(percent));
+  snprintf(out, outSize, "%d\xC2\xA0%%", RecentBookProgress::shownPercent(percent));
+}
+
+void formatLongDate(const ReadingStatsDate& date, char* out, const size_t outSize) {
+  static constexpr StrId kWeekdays[] = {
+      StrId::STR_WEEKDAY_MONDAY, StrId::STR_WEEKDAY_TUESDAY,  StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
+      StrId::STR_WEEKDAY_FRIDAY, StrId::STR_WEEKDAY_SATURDAY, StrId::STR_WEEKDAY_SUNDAY};
+  static constexpr StrId kMonths[] = {StrId::STR_MONTH_JAN, StrId::STR_MONTH_FEB, StrId::STR_MONTH_MAR,
+                                      StrId::STR_MONTH_APR, StrId::STR_MONTH_MAY, StrId::STR_MONTH_JUN,
+                                      StrId::STR_MONTH_JUL, StrId::STR_MONTH_AUG, StrId::STR_MONTH_SEP,
+                                      StrId::STR_MONTH_OCT, StrId::STR_MONTH_NOV, StrId::STR_MONTH_DEC};
+  const uint8_t month = date.month >= 1 && date.month <= 12 ? date.month : 1;
+  snprintf(out, outSize, "%s %u %s", I18N.get(kWeekdays[readingStatsDayOfWeekIndex(date) % 7]),
+           static_cast<unsigned>(date.day), I18N.get(kMonths[month - 1]));
 }
 
 const char* bookTitle(const RecentBook& book) { return book.title.empty() ? book.path.c_str() : book.title.c_str(); }

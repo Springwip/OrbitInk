@@ -8,6 +8,7 @@
 
 #include "BookOrbitHomePagesStore.h"
 
+struct ReadingStatsDate;
 struct RecentBook;
 
 // Text the BookOrbit Home's pages share, cut from translated strings or formatted into
@@ -23,8 +24,11 @@ void copyToken(const char* list, int index, char* out, size_t outSize);
 
 void formatHours(uint32_t hours, char* out, size_t outSize);
 void formatCount(uint32_t value, char* out, size_t outSize);
-// A percentage rounded to the unit, "42%".
+// A percentage rounded to the unit, "42 %" with a no-break space.
 void formatPercent(float percent, char* out, size_t outSize);
+
+// "Wednesday 23 December", as the sleep screen's agenda writes it.
+void formatLongDate(const ReadingStatsDate& date, char* out, size_t outSize);
 
 // The book's title, or its path when it has none.
 const char* bookTitle(const RecentBook& book);

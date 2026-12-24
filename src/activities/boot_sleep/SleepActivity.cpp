@@ -41,6 +41,7 @@
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/UITheme.h"
+#include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/dashboard/DashboardTheme.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
@@ -1185,14 +1186,6 @@ void SleepActivity::renderAgendaSleepScreen() const {
 
   ReadingStatsDateTime now;
   if (getCurrentLocalReadingStatsDateTimeAnyClock(now) && now.date.isValid()) {
-    static constexpr StrId kWeekdays[] = {StrId::STR_WEEKDAY_MONDAY,    StrId::STR_WEEKDAY_TUESDAY,
-                                          StrId::STR_WEEKDAY_WEDNESDAY, StrId::STR_WEEKDAY_THURSDAY,
-                                          StrId::STR_WEEKDAY_FRIDAY,    StrId::STR_WEEKDAY_SATURDAY,
-                                          StrId::STR_WEEKDAY_SUNDAY};
-    static constexpr StrId kMonths[] = {StrId::STR_MONTH_JAN, StrId::STR_MONTH_FEB, StrId::STR_MONTH_MAR,
-                                        StrId::STR_MONTH_APR, StrId::STR_MONTH_MAY, StrId::STR_MONTH_JUN,
-                                        StrId::STR_MONTH_JUL, StrId::STR_MONTH_AUG, StrId::STR_MONTH_SEP,
-                                        StrId::STR_MONTH_OCT, StrId::STR_MONTH_NOV, StrId::STR_MONTH_DEC};
     // The day: ChareInk figures from a digits-only face sized for each screen (~12 KB on
     // the A4, ~23 KB on the 4 Plus); scaled-up text glyphs came out stepped.
     char day[4];
@@ -1201,11 +1194,8 @@ void SleepActivity::renderAgendaSleepScreen() const {
     renderer.drawText(SERIF_DIGITS_FONT_ID, margin - r3(4),
                       dayBaseline - renderer.getFontAscenderSize(SERIF_DIGITS_FONT_ID), day, true);
     y = dayBaseline + r3(10);
-    const uint8_t weekday = readingStatsDayOfWeekIndex(now.date);
-    const uint8_t month = now.date.month >= 1 && now.date.month <= 12 ? now.date.month : 1;
     char date[64];
-    snprintf(date, sizeof(date), "%s %u %s", I18N.get(kWeekdays[weekday % 7]), static_cast<unsigned>(now.date.day),
-             I18N.get(kMonths[month - 1]));
+    BookOrbitHomeText::formatLongDate(now.date, date, sizeof(date));
     const int font = display_charset::fits(date) ? SERIF_FONT_ID : UI_12_FONT_ID;
     OrbitInkUi::drawText(renderer, font, Rect{margin, y, lineWidth, r3(44)}, y + r3(34), date, Align::Start,
                          EpdFontFamily::BOLD);

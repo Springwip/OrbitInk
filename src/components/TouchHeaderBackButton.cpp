@@ -32,7 +32,7 @@ constexpr int defaultRightReserve = 52;
 }
 
 // OrbitInk sub-page headings sit at fixed screen positions (back action at 24, title at
-// 104), like the R3 pages drawn by hand. A header that only starts at the screen's viewable
+// 95), like the R3 pages drawn by hand. A header that only starts at the screen's viewable
 // inset is drawn from the screen edge; a header inside a smaller area keeps its origin.
 // The viewable inset (rounded panel corners) is under 48 reference px on both devices.
 int chromeOriginX(const Rect& header) { return header.x < OrbitInkTokens::r3(48) ? 0 : header.x; }
@@ -47,11 +47,11 @@ int effectiveVerticalOffset(const Layout& layout, const Rect& header, const int 
 Layout layout(const Rect& header) {
   if (OrbitInkUi::chromeApplies()) {
     // OrbitInk sub-page heading (beta4.json): the back action 76 x 76 at (24, 44), the
-    // title from x 104 on the heading's line, under the status band.
+    // title from x 95 on the heading's line, under the status band.
     using namespace OrbitInkTokens;
     const int x0 = chromeOriginX(header);
     const Rect action{x0 + kMargin, kHeaderActionY, kAction, kAction};
-    return {action, Rect{x0, header.y, r3(104), std::max(0, header.height - 1)}, x0 + r3(104)};
+    return {action, Rect{x0, header.y, r3(104), std::max(0, header.height - 1)}, x0 + kTitleAfterBackX};
   }
   const int actionWidth = std::min(actionSize, header.width);
   const int actionHeight = std::min(actionSize, header.height);
@@ -150,7 +150,7 @@ void draw(GfxRenderer& renderer, fui::GfxRendererTarget& target, const Rect& hea
     OrbitInkUi::drawText(renderer, font, Rect{titleX, kTitleTop, titleWidth, kTitleHeight}, kTitleBaseline, title,
                          OrbitInkUi::Align::Start,
                          font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
-    // The shared header geometry (beta4.json): the back arrow at (49, 67).
+    // The shared header geometry (OrbitInkTokens.h): the back arrow at (34, 67).
     if (showBack)
       drawLucideIcon(renderer, ORBITINK_ICON(back), back.iconRect.x - kMargin + kHeaderBackIconX, kHeaderIconY);
     return;

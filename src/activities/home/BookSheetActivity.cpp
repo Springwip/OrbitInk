@@ -753,7 +753,7 @@ void BookSheetActivity::drawNext(const int top) const {
     drawLucideIcon(renderer, icon, rects.cover.x + (rects.cover.width - icon.w) / 2,
                    rects.cover.y + (rects.cover.height - icon.h) / 2);
   }
-  OrbitInkUi::drawBookRow(renderer, rowTop, nextTitle.c_str(), nextVolume.c_str(), -1, nullptr, &ORBITINK_ICON(play),
+  OrbitInkUi::drawBookRow(renderer, rowTop, nextTitle.c_str(), nextVolume.c_str(), nullptr, &ORBITINK_ICON(play),
                           focused(Stop::NextRead));
   if (focused(Stop::NextDetail)) OrbitInkUi::drawFocus(renderer, rects.detail);
 }

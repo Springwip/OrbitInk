@@ -297,7 +297,15 @@ void BookOrbitHomeUi::registerTouchTargets() const {
   if (navBarShown()) {
     // The page dots' strip turns the custom pages: its left half back, its right half on
     // (swipes and the Left/Right buttons still do too).
-    if (stops.pageCount() > 1) {
+    if (stops.pageCount() > 1 && gridFor(stops.pageAt(currentPage)).focus) {
+      // The book-first Home shares the strip with its sync line: the dots' end of it only.
+      const Rect strip = focusDotsRect();
+      const int half = strip.width / 2;
+      TouchRegistry::getInstance().add(Rect{strip.x, strip.y, half, strip.height}, TAP_PREVIOUS_PAGE,
+                                       TouchRegistry::Item);
+      TouchRegistry::getInstance().add(Rect{strip.x + half, strip.y, strip.width - half, strip.height}, TAP_NEXT_PAGE,
+                                       TouchRegistry::Item);
+    } else if (stops.pageCount() > 1) {
       const int stripHeight = OrbitInkTokens::r3(30);
       const int stripTop = OrbitNavBar::top(renderer) - stripHeight;
       const int half = renderer.getScreenWidth() / 2;
@@ -339,13 +347,22 @@ bool BookOrbitHomeUi::navBarShown() const { return !showRing; }
 
 void BookOrbitHomeUi::drawNavBar() const { OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home); }
 
-void BookOrbitHomeUi::drawPageDots(const int y) const {
+Rect BookOrbitHomeUi::focusDotsRect() const {
+  using OrbitInkTokens::r3;
+  const int height = r3(BookOrbitHomeLayout::kFocusAccountHeight);
+  const int left = OrbitInkTokens::kMargin + r3(BookOrbitHomeLayout::kFocusAccountWidth);
+  return Rect{left, OrbitNavBar::top(renderer) - height, renderer.getScreenWidth() - left, height};
+}
+
+void BookOrbitHomeUi::drawPageDots(const int y, const bool atRight) const {
   const int pageCount = stops.pageCount();
   if (pageCount < 2) return;
   const BookOrbitHomeTiles tiles(renderer);
   constexpr int kRadius = ORBITINK_UI_PX(4);
   constexpr int kPitch = ORBITINK_UI_PX(18);
-  int x = (renderer.getScreenWidth() - (pageCount - 1) * kPitch) / 2 - kRadius;
+  const int span = (pageCount - 1) * kPitch;
+  int x = atRight ? renderer.getScreenWidth() - OrbitInkTokens::kMargin - span - 2 * kRadius
+                  : (renderer.getScreenWidth() - span) / 2 - kRadius;
   for (int i = 0; i < pageCount; i++, x += kPitch)
     tiles.drawDot(x, y - kRadius, kRadius, i == stops.currentPageIndex());
 }
@@ -361,7 +378,12 @@ void BookOrbitHomeUi::drawEditorialHeading() const {
 void BookOrbitHomeUi::drawNavigation(const int page) const {
   if (navBarShown()) {
     // Not in R2, which shows one page: the custom pages stay, and these dots say so.
-    drawPageDots(OrbitNavBar::top(renderer) - OrbitInkTokens::r3(10));
+    if (gridFor(page).focus) {
+      const Rect strip = focusDotsRect();
+      drawPageDots(strip.y + strip.height / 2, true);
+    } else {
+      drawPageDots(OrbitNavBar::top(renderer) - OrbitInkTokens::r3(10), false);
+    }
     drawNavBar();
     return;
   }

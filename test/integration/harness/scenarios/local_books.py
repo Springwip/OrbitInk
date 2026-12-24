@@ -265,7 +265,7 @@ def scenario_web_move_keeps_book_state() -> None:
 # The navigation bar's Library cell, then the Library's Series tab (A4).
 TO_LIBRARY = ["5000:TAP:213,728"]
 LIBRARY_SERIES_TAB = (444, 166)
-EMPTY_STATE_BUTTON = (275, 476)  # beta.4: the grid starts at 252, the empty state 44 px higher
+EMPTY_STATE_BUTTON = (275, 447)  # 60 px tall, 417 px down on the A4
 
 
 def scenario_library_empty_series_tab() -> None:

@@ -2760,18 +2760,21 @@ struct ScreenCalibrationSmokeTest {
           }
           if (slot != 1) above = std::max(above, bottom);
         }
-        // The book-first Home (the default, beta4.json `home`): the card ends at the
-        // separator, the other books, "Reading stats" and the sync line follow in that order,
-        // and the sync line ends above the page dots, with the most rows the screen lists.
+        // The book-first Home (the default): the card, the other books, "Reading stats" and
+        // the sync line follow in that order, with the most rows the screen lists. The sync line
+        // sits on the navigation bar, at the left of the page dots.
         const auto focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, true);
         const int* hero = focus.editorialSlots[0];
         const int* stats = focus.editorialSlots[1];
         const int* row = focus.editorialSlots[2];
         const int* sync = focus.editorialSlots[3];
+        const int navTop = renderer.getScreenHeight() - BookOrbitHomeLayout::kNavBarHeight;
+        const int dotsLeft = renderer.getScreenWidth() - OrbitInkTokens::kMargin - r3(40);
         const Rect cover = BookOrbitHomeLayout::focusCoverRect(Rect{hero[0], hero[1], hero[2], hero[3]});
         if (cover.y + cover.height > hero[1] + hero[3] || hero[1] + hero[3] > row[1] || row[1] + row[3] > stats[1] ||
             stats[1] + stats[3] > dotsTop ||
-            (sync[3] > 0 && (stats[1] + stats[3] > sync[1] || sync[1] + sync[3] > dotsTop))) {
+            (sync[3] > 0 &&
+             (stats[1] + stats[3] > sync[1] || sync[1] + sync[3] > navTop || sync[0] + sync[2] > dotsLeft))) {
           LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d rows=%d..%d stats=%d sync=%d dots=%d",
                   index, hero[1] + hero[3], row[1], row[1] + row[3], stats[1], sync[1] + sync[3], dotsTop);
           valid = false;

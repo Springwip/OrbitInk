@@ -168,7 +168,7 @@ void drawProgress(const GfxRenderer& renderer, const Rect& track, const int perm
 }
 
 void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label, const bool primary,
-                const bool selected, const freeink::Icon* icon) {
+                const bool selected, const freeink::Icon* icon, const bool trailing) {
   // Primary: solid black, white label. Secondary: 1 px outline, black label. 5/6 px radius.
   if (primary) {
     renderer.fillRoundedRect(rect.x, rect.y, rect.width, rect.height, kButtonRadius, Color::Black);
@@ -176,25 +176,59 @@ void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label
     renderer.drawRoundedRect(rect.x, rect.y, rect.width, rect.height, kFrame, kButtonRadius, true);
   }
   if (selected) drawFocus(renderer, rect, primary);
-  // The button role: Inter Bold 10/14 pt. The icon and the label are centred as one group.
-  const int font = UI_10_FONT_ID;
+  // The icon and the label are centred as one group. A label too long for its button falls
+  // back to a smaller font before it is cut.
   const int inner = r3(8);
   const int gap = r3(8);
   const bool hasLabel = label && label[0];
   const int iconWidth = icon ? icon->w : 0;
   const int labelRoom = rect.width - 2 * inner - (icon && hasLabel ? iconWidth + gap : iconWidth);
-  int labelWidth = hasLabel ? std::min(labelRoom, renderer.getTextWidth(font, label, EpdFontFamily::BOLD)) : 0;
-  if (labelWidth < 0) labelWidth = 0;
+  int font = primary ? UI_12_FONT_ID : SMALL_FONT_ID;
+  int labelWidth = hasLabel ? renderer.getTextWidth(font, label, EpdFontFamily::BOLD) : 0;
+  if (primary && labelWidth > labelRoom) {
+    font = UI_10_FONT_ID;
+    labelWidth = renderer.getTextWidth(font, label, EpdFontFamily::BOLD);
+  }
+  labelWidth = std::clamp(labelWidth, 0, std::max(0, labelRoom));
   const int group = iconWidth + (icon && hasLabel ? gap : 0) + labelWidth;
-  int x = rect.x + (rect.width - group) / 2;
+  const int left = rect.x + (rect.width - group) / 2;
   if (icon) {
-    drawLucideIcon(renderer, *icon, x, rect.y + (rect.height - icon->h) / 2, !primary);
-    x += iconWidth + (hasLabel ? gap : 0);
+    const int iconX = trailing ? left + group - iconWidth : left;
+    drawLucideIcon(renderer, *icon, iconX, rect.y + (rect.height - icon->h) / 2, !primary);
   }
   if (hasLabel) {
-    drawTextInBox(renderer, font, Rect{x, rect.y, labelWidth, rect.height}, label, Align::Start, EpdFontFamily::BOLD,
-                  !primary);
+    const int labelX = icon && !trailing ? left + iconWidth + gap : left;
+    // Centred on the capitals' height, whatever the button's.
+    const int baseline = rect.y + (rect.height + renderer.getFontAscenderSize(font) * 3 / 4) / 2;
+    drawText(renderer, font, Rect{labelX, rect.y, labelWidth, rect.height}, baseline, label, Align::Start,
+             EpdFontFamily::BOLD, !primary);
   }
+}
+
+Rect tabRect(const Rect& bar, const int index, const int count) {
+  const int left = bar.x + bar.width * index / count;
+  return Rect{left, bar.y, bar.x + bar.width * (index + 1) / count - left, bar.height};
+}
+
+void drawTabs(const GfxRenderer& renderer, const Rect& bar, const char* const* labels, const int count,
+              const int active) {
+  const int baseline = bar.y + r3(152) - r3(119);
+  for (int i = 0; i < count; i++) {
+    const Rect tab = tabRect(bar, i, count);
+    const auto style = i == active ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR;
+    // Every tab keeps one size: the smaller one as soon as a label needs it.
+    int font = UI_12_FONT_ID;
+    for (int j = 0; j < count; j++) {
+      if (renderer.getTextWidth(UI_12_FONT_ID, labels[j], EpdFontFamily::BOLD) > tab.width - r3(8))
+        font = UI_10_FONT_ID;
+    }
+    drawText(renderer, font, Rect{tab.x + r3(4), tab.y, tab.width - 2 * r3(4), tab.height}, baseline, labels[i],
+             Align::Center, style);
+    if (i == active) {
+      renderer.fillRect(tab.x, tab.y + tab.height - kNavMarkerHeight - kRule, tab.width, kNavMarkerHeight);
+    }
+  }
+  drawRule(renderer, bar.x, bar.y + bar.height - kRule, bar.width);
 }
 
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect) {
@@ -333,16 +367,17 @@ namespace {
 int fromRight(const GfxRenderer& renderer, const int reference) {
   return renderer.getScreenWidth() - (r3(552) - r3(reference));
 }
-// A reference offset inside a book row (beta4.json Home other-1 starts at 401).
-int rowY(const int top, const int offset) { return top + r3(401 + offset) - r3(401); }
+// A reference offset inside a book row (measured from the Home's first one, at 392).
+int rowY(const int top, const int offset) { return top + r3(392 + offset) - r3(392); }
 }  // namespace
 
 BookRowRects bookRowRects(const GfxRenderer& renderer, const int top) {
   BookRowRects out;
-  out.cover = Rect{kMargin, rowY(top, 5), r3Span(24, 47), r3Span(406, 66)};
-  const int actionX = fromRight(renderer, 452);
-  out.action = Rect{actionX, rowY(top, 5), fromRight(renderer, 528) - actionX, r3Span(406, 66)};
-  out.detail = Rect{kMargin, top, fromRight(renderer, 440) - kMargin, kBookRow};
+  // The cover keeps its beta.4 size: covers already cached at that size are drawn as they are.
+  out.cover = Rect{kMargin, rowY(top, 4), r3Span(24, 47), r3Span(406, 66)};
+  const int actionX = fromRight(renderer, 456);
+  out.action = Rect{actionX, rowY(top, 1), fromRight(renderer, 528) - actionX, rowY(top, 73) - rowY(top, 1)};
+  out.detail = Rect{kMargin, top, fromRight(renderer, 450) - kMargin, kBookRow};
   return out;
 }
 
@@ -353,52 +388,62 @@ void drawCoverFrame(const GfxRenderer& renderer, const Rect& drawn, const bool b
 
 void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover) { drawCoverFrame(renderer, cover); }
 
-void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, const char* author, const int permille,
-                 const char* percent, const freeink::Icon* action, const bool selectedAction) {
-  // beta4.json other-1 (from the row's top at 401): cover (24, 406) 47 x 66, title box
-  // (83, 404) 355 x 30 baseline 425, author (83, 433) baseline 450, track (83, 461) 271 x 6,
-  // percentage right-aligned in (362, 452) 65 x 23 baseline 468, button (452, 406) 76 x 66,
-  // rule at 480.
+void drawBookRow(const GfxRenderer& renderer, const int top, const char* title, const char* author, const char* state,
+                 const freeink::Icon* action, const bool selectedAction) {
+  // From the row's top: the cover at +4 (47 x 66), the title's baseline at +32, the author's
+  // at +57, the state centred on the row before the action (or the chevron), the rule at +74.
   // The cover slot is the caller's: its drawing frames the picture itself
   // (drawCoverFrame()), a missing one as drawCoverPlaceholderFrame().
   const BookRowRects rects = bookRowRects(renderer, top);
   const int x = r3(83);
-  const int textWidth = fromRight(renderer, 438) - x;
-  drawText(renderer, UI_12_FONT_ID, Rect{x, rowY(top, 3), textWidth, r3Span(404, 30)}, rowY(top, 24),
+  int right = fromRight(renderer, 528);
+  if (action) {
+    drawButton(renderer, rects.action, nullptr, false, selectedAction, action);
+    right = rects.action.x - r3(8);
+  } else {
+    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
+    right -= chevron.w;
+    drawLucideIcon(renderer, chevron, right, top + (kBookRow - chevron.h) / 2);
+    right -= r3(8);
+  }
+  if (state && state[0]) {
+    const int width = renderer.getTextWidth(SMALL_FONT_ID, state);
+    right -= width;
+    drawText(renderer, SMALL_FONT_ID, Rect{right, top, width, kBookRow}, rowY(top, 43), state);
+    right -= r3(12);
+  }
+  const int textWidth = right - x;
+  const bool hasAuthor = author && author[0];
+  drawText(renderer, UI_12_FONT_ID, Rect{x, rowY(top, 11), textWidth, r3Span(404, 30)}, rowY(top, hasAuthor ? 32 : 46),
            title ? title : "", Align::Start, EpdFontFamily::BOLD);
-  if (author && author[0]) {
-    drawText(renderer, SMALL_FONT_ID, Rect{x, rowY(top, 32), textWidth, r3Span(433, 24)}, rowY(top, 49), author);
+  if (hasAuthor) {
+    drawText(renderer, SMALL_FONT_ID, Rect{x, rowY(top, 40), textWidth, r3Span(433, 24)}, rowY(top, 57), author);
   }
-  if (permille >= 0) {
-    drawProgress(renderer, Rect{x, rowY(top, 60), fromRight(renderer, 354) - x, r3Span(461, 6)}, permille);
-    if (percent && percent[0]) {
-      const int pctX = fromRight(renderer, 362);
-      drawText(renderer, SMALL_FONT_ID, Rect{pctX, rowY(top, 51), fromRight(renderer, 427) - pctX, r3Span(452, 23)},
-               rowY(top, 67), percent, Align::End);
-    }
-  } else if (percent && percent[0]) {
-    // A finished or abandoned book: its status, in bold, where the track would be.
-    drawText(renderer, SMALL_FONT_ID, Rect{x, rowY(top, 51), textWidth, r3Span(452, 23)}, rowY(top, 67), percent,
-             Align::Start, EpdFontFamily::BOLD);
-  }
-  if (action) drawButton(renderer, rects.action, nullptr, false, selectedAction, action);
-  drawRule(renderer, kMargin, rowY(top, 79), renderer.getScreenWidth() - 2 * kMargin);
+  drawRule(renderer, kMargin, top + kBookRow - kRule, renderer.getScreenWidth() - 2 * kMargin);
 }
 
 void drawSectionLine(const GfxRenderer& renderer, const int top, const char* label, const char* link) {
-  // beta4.json Home `other` / `all`: the section role in (24, 361) 300 x 34, baseline +23;
-  // the link role right-aligned in (360, 361) 168 x 34.
+  // The label in the book-title role, UI_12 bold when the serif cannot set it; the link in
+  // the small bold role, its chevron against the margin.
   const int baseline = top + r3(384) - r3(361);
   const int height = r3Span(361, 34);
-  int labelWidth = renderer.getScreenWidth() - 2 * kMargin;
+  int right = fromRight(renderer, 528);
   if (link && link[0]) {
-    const int linkX = fromRight(renderer, 360);
-    drawText(renderer, UI_10_FONT_ID, Rect{linkX, top, fromRight(renderer, 528) - linkX, height}, baseline, link,
-             Align::End, EpdFontFamily::BOLD);
-    labelWidth = fromRight(renderer, 324) - kMargin;
+    const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
+    const int width = renderer.getTextWidth(SMALL_FONT_ID, link, EpdFontFamily::BOLD);
+    right -= chevron.w;
+    drawLucideIcon(renderer, chevron, right, baseline - r3(6) - chevron.h / 2);
+    right -= r3(4) + width;
+    drawText(renderer, SMALL_FONT_ID, Rect{right, top, width, height}, baseline, link, Align::Start,
+             EpdFontFamily::BOLD);
+    right -= r3(12);
   }
-  drawText(renderer, UI_12_FONT_ID, Rect{kMargin, top, labelWidth, height}, baseline, label, Align::Start,
-           EpdFontFamily::BOLD);
+  drawText(renderer, display_charset::fits(label) ? TITLE_FONT_ID : UI_12_FONT_ID,
+           Rect{kMargin, top, right - kMargin, height}, baseline, label, Align::Start, EpdFontFamily::BOLD);
+}
+
+void drawHeaderActionIcon(const GfxRenderer& renderer, const Rect& box, const freeink::Icon& icon) {
+  drawLucideIcon(renderer, icon, box.x + box.width - kHeaderActionInset - icon.w, kHeaderIconY);
 }
 
 Rect headingActionRect(const GfxRenderer& renderer) {
@@ -421,9 +466,9 @@ int headingFont(const GfxRenderer& renderer, const char* title, const int width)
 
 void drawHeader(const GfxRenderer& renderer, const char* title, const bool back, const freeink::Icon* action,
                 const freeink::Icon* secondAction) {
-  // beta4.json header: title box y 52, 56 high, baseline 91; back arrow (49, 67) in a 76 x 76
-  // box from (24, 44), the title then from x 104; actions in 76 x 76 boxes from the right
-  // margin, their 26/32 px icons centred (477 and 401 on the A4).
+  // Title box y 52, 56 high, baseline 91; back arrow (34, 67) in a 76 x 76 box from (24, 44),
+  // the title then from x 95; actions in 76 x 76 boxes from the right margin, their 26/32 px
+  // icons against it (496 and 420 on the A4).
   const int screenWidth = renderer.getScreenWidth();
   const int left = back ? kTitleAfterBackX : kMargin;
   int right = screenWidth - kMargin;
@@ -434,14 +479,8 @@ void drawHeader(const GfxRenderer& renderer, const char* title, const bool back,
   drawText(renderer, font, Rect{left, kTitleTop, width, kTitleHeight}, kTitleBaseline, title, Align::Start,
            font == DISPLAY_FONT_ID ? EpdFontFamily::REGULAR : EpdFontFamily::BOLD);
   if (back) drawLucideIcon(renderer, ORBITINK_ICON(back), kHeaderBackIconX, kHeaderIconY);
-  if (action) {
-    const Rect box = headingActionRect(renderer);
-    drawLucideIcon(renderer, *action, box.x + (box.width - action->w) / 2, kHeaderIconY);
-  }
-  if (action && secondAction) {
-    const Rect box = headingSecondActionRect(renderer);
-    drawLucideIcon(renderer, *secondAction, box.x + (box.width - secondAction->w) / 2, kHeaderIconY);
-  }
+  if (action) drawHeaderActionIcon(renderer, headingActionRect(renderer), *action);
+  if (action && secondAction) drawHeaderActionIcon(renderer, headingSecondActionRect(renderer), *secondAction);
 }
 
 void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle, const freeink::Icon* action) {
@@ -456,31 +495,30 @@ void drawHeading(const GfxRenderer& renderer, const char* title, const char* sub
 }
 
 Rect emptyStateButtonRect(const GfxRenderer& renderer, const int top) {
-  return Rect{kMargin, top + r3(428) - r3(230), renderer.getScreenWidth() - 2 * kMargin, r3Span(428, 64)};
+  return Rect{kMargin, top + r3(388) - r3(230), renderer.getScreenWidth() - 2 * kMargin, r3Span(388, 60)};
 }
 
 Rect drawEmptyState(const GfxRenderer& renderer, const int top, const freeink::Icon& icon, const char* heading,
                     const char* explanation, const char* action, const char* secondary, Rect* secondaryRect) {
-  // beta4.json `empty`, from the 48/60 px symbol's top (230 on the A4): title (24, 296,
-  // 504 x 40) baseline 324 in the book-title role; explanation (40, 343, 472 x 66) in the
-  // body role, two lines at most, baseline 365, step 30; primary (24, 428, 504 x 64);
-  // secondary (24, 504, 504 x 58). An absent action closes its gap.
+  // From the 48/60 px symbol's top (230 in the references below), everything on the left
+  // margin: the title in the book-title role, baseline 311; the explanation in the small
+  // role, two lines at most, baselines 343 and 367; the primary action (388, 60 high), the
+  // secondary one (460, 56 high). An absent action closes its gap.
   const int screenWidth = renderer.getScreenWidth();
+  const int width = screenWidth - 2 * kMargin;
   const int ref = r3(230);
   const auto at = [top, ref](const int reference) { return top + r3(reference) - ref; };
-  drawLucideIcon(renderer, icon, (screenWidth - icon.w) / 2, top);
-  const int titleWidth = screenWidth - 2 * kMargin;
+  drawLucideIcon(renderer, icon, kMargin, top);
   const int titleFont = display_charset::fits(heading) ? TITLE_FONT_ID : UI_12_FONT_ID;
-  drawText(renderer, titleFont, Rect{kMargin, at(296), titleWidth, r3Span(296, 40)}, at(324), heading, Align::Center,
+  drawText(renderer, titleFont, Rect{kMargin, at(283), width, r3Span(283, 40)}, at(311), heading, Align::Start,
            EpdFontFamily::BOLD);
-  const Rect box{r3(40), at(343), screenWidth - 2 * r3(40), r3Span(343, 66)};
-  drawWrapped(renderer, UI_12_FONT_ID, box, at(365), r3(30), explanation, 2, Align::Center);
+  drawWrapped(renderer, SMALL_FONT_ID, Rect{kMargin, at(325), width, r3Span(325, 50)}, at(343), r3(24), explanation, 2);
   if (secondaryRect) *secondaryRect = Rect{0, 0, 0, 0};
   if (!action || !action[0]) return Rect{0, 0, 0, 0};
   const Rect button = emptyStateButtonRect(renderer, top);
   drawButton(renderer, button, action, true);
   if (secondary && secondary[0]) {
-    const Rect second{kMargin, at(504), screenWidth - 2 * kMargin, r3Span(504, 58)};
+    const Rect second{kMargin, at(460), width, r3Span(460, 56)};
     drawButton(renderer, second, secondary, false);
     if (secondaryRect) *secondaryRect = second;
   }

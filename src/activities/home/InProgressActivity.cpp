@@ -36,26 +36,24 @@ using OrbitInkTokens::kMargin;
 using OrbitInkTokens::r3;
 using OrbitInkTokens::r3Span;
 
-// beta4.json `in-progress` (A4 px): the filters (24, 128) and (276, 128), 252 x 58; the
-// section line at 194; the first row from 232; the cache line (24, 568) and the offline
-// note (24, 599), both 30 high in the small role, above the navigation bar.
-constexpr int kFilterTop = 128;
-constexpr int kSectionTop = 194;
-constexpr int kRowsTop = 232;
+// The two filter tabs from 113, the rows right under them, then the cache line and the offline
+// note, 30 high in the small role, above the navigation bar.
+constexpr int kFilterTop = 113;
+constexpr int kRowsTop = 166;
 constexpr int kFooterHeight = 30;
-constexpr int kFooterGap = 1;  // between the cache line and the offline note (568 + 30 + 1)
+constexpr int kFooterGap = 1;  // between the cache line and the offline note
 
+Rect filterBar(const GfxRenderer& renderer) {
+  return Rect{kMargin, r3(kFilterTop), renderer.getScreenWidth() - 2 * kMargin, r3Span(kFilterTop, 51)};
+}
 Rect filterRect(const GfxRenderer& renderer, const bool local) {
-  const int half = (renderer.getScreenWidth() - 2 * kMargin) / 2;
-  return Rect{kMargin + (local ? half : 0), r3(kFilterTop), half, r3Span(kFilterTop, 58)};
+  return OrbitInkUi::tabRect(filterBar(renderer), local ? 1 : 0, 2);
 }
 
-// After the last row (568 for four rows ending at 552), the cache line and the offline note,
-// 31 apart; the rows a page holds leave room for both above the navigation bar.
-constexpr int kFooterAfterRows = 568 - 552;
-constexpr int kFooterBlock = 599 + 30 - 568;
-
-int percentPermille(const float progress) { return static_cast<int>(progress * 10.0f + 0.5f); }
+// After the last row, the cache line and the offline note, 31 apart; the rows a page holds
+// leave room for both above the navigation bar.
+constexpr int kFooterAfterRows = 14;
+constexpr int kFooterBlock = 2 * kFooterHeight + kFooterGap;
 
 void formatPercent(const float progress, char* out, const size_t size) {
   // "42 %" with the no-break space of the shared style (RecentBookProgress::shownPercent).
@@ -334,17 +332,16 @@ void InProgressActivity::render(RenderLock&&) {
   renderer.clearScreen();
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeader(renderer, tr(STR_IN_PROGRESS), true);
-  OrbitInkUi::drawButton(renderer, filterRect(renderer, false), tr(STR_FILTER_ALL), !localOnly);
-  OrbitInkUi::drawButton(renderer, filterRect(renderer, true), tr(STR_FILTER_ON_READER), localOnly);
-  OrbitInkUi::drawSectionLine(renderer, r3(kSectionTop), tr(STR_RESUME_A_BOOK));
+  const char* filters[] = {tr(STR_FILTER_ALL), tr(STR_FILTER_ON_READER)};
+  OrbitInkUi::drawTabs(renderer, filterBar(renderer), filters, 2, localOnly ? 1 : 0);
 
   const int perPage = rowsPerPage();
   const int first = page * perPage;
   const int visible = std::max(0, std::min(perPage, shownCount() - first));
   if (shownCount() == 0) {
     OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
-                         Rect{kMargin, listTop(), renderer.getScreenWidth() - 2 * kMargin, r3Span(404, 30)},
-                         listTop() + r3(425) - r3(401), tr(STR_IN_PROGRESS_NONE));
+                         Rect{kMargin, listTop(), renderer.getScreenWidth() - 2 * kMargin, kBookRow},
+                         listTop() + r3(44), tr(STR_IN_PROGRESS_NONE));
   }
   for (int row = 0; row < visible; row++) {
     const Entry& entry = shown(first + row);
@@ -355,11 +352,7 @@ void InProgressActivity::render(RenderLock&&) {
       OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
     }
     char percent[16] = "";
-    int permille = -1;
-    if (RecentBookProgress::hasPercent(entry.progress)) {
-      formatPercent(entry.progress, percent, sizeof(percent));
-      permille = percentPermille(entry.progress);
-    }
+    if (RecentBookProgress::hasPercent(entry.progress)) formatPercent(entry.progress, percent, sizeof(percent));
     char author[96];
     if (entry.path.empty()) {
       snprintf(author, sizeof(author), "%s", tr(STR_BOOKORBIT));
@@ -367,7 +360,7 @@ void InProgressActivity::render(RenderLock&&) {
       snprintf(author, sizeof(author), "%s", entry.author.c_str());
     }
     const bool actionFocused = focus == 2 * row + 1;
-    OrbitInkUi::drawBookRow(renderer, top, entry.title.c_str(), author, permille, percent,
+    OrbitInkUi::drawBookRow(renderer, top, entry.title.c_str(), author, percent,
                             entry.path.empty() ? &ORBITINK_ICON(download) : &ORBITINK_ICON(play), actionFocused);
     if (focus == 2 * row) OrbitInkUi::drawFocus(renderer, rects.detail);
   }

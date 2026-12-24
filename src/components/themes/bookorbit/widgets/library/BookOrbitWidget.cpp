@@ -130,10 +130,9 @@ void drawSyncLine(const BookOrbitHomePageContext& context, const Rect& tile) {
                        dy + r3(655), text);
 }
 
-// The book-first Home's sync line (beta4.json `sync`, from 614): the small status icon at
-// (24, 625), then the line in the small role from x 54 on baseline 642: "Synced at 14:28",
-// the day or the offline state otherwise, or what is missing. It opens the sync history,
-// or BookOrbit to set an account up.
+// The book-first Home's sync line, on the navigation bar: the small status icon and the line
+// in the small role: "Synced at 14:28", the day or the offline state otherwise, or what is
+// missing. It opens the sync history, or BookOrbit to set an account up.
 void drawAccountLine(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
   const GfxRenderer& renderer = context.renderer;
@@ -143,11 +142,10 @@ void drawAccountLine(const BookOrbitHomePageContext& context, const Rect& tile) 
   const freeink::Icon& small = icon == &ORBITINK_ICON(success)    ? ORBITINK_SMALL_ICON(success)
                                : icon == &ORBITINK_ICON(wifi_off) ? ORBITINK_SMALL_ICON(wifi_off)
                                                                   : ORBITINK_SMALL_ICON(info);
-  drawLucideIcon(renderer, small, tile.x, tile.y + r3(625) - r3(614));
+  drawLucideIcon(renderer, small, tile.x, tile.y + (tile.height - small.h) / 2);
   const int x = tile.x + r3(54) - r3(24);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
-                       Rect{x, tile.y + r3(620) - r3(614), tile.x + tile.width - x, OrbitInkTokens::r3Span(620, 32)},
-                       tile.y + r3(642) - r3(614), text);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, tile.y, tile.x + tile.width - x, tile.height},
+                       tile.y + r3(673) - r3(646), text);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {
