@@ -27,7 +27,7 @@ big serif digits and the power symbol use the same method.
 
 The Metalio E-Ink 4 Plus has its own pair: Instrument Sans for the interface (Inter supplies
 the characters it lacks) and Newsreader for the titles and the big figures. Both come from
-variable fonts, instanced by `convert-builtin-fonts.sh`. The italic stays ChareInk7.
+variable fonts, instanced by `convert-builtin-fonts.sh`.
 
 The character coverage is unchanged (checked code point by code point against the previous
 headers). The Hebrew fallback source, IBM Plex Sans Hebrew 1.2, is now kept in the repository
@@ -102,7 +102,7 @@ three of the faces byte for byte; the SHA-256 prefixes identify every generated 
 
 | Generated header | SHA-256 (prefix) |
 | --- | --- |
-| `all_faces.h` | `1f66d23c996a693d` |
+| `all_faces.h` | `485e5ff0c36a07a9` |
 | `display_19_bold.h` | `429329571a1d3e35` |
 | `display_24_bold.h` | `655e6cf4800a5ae1` |
 | `instrument_11_bold.h` | `63fa13f9b8ecfdc9` |
@@ -115,12 +115,14 @@ three of the faces byte for byte; the SHA-256 prefixes identify every generated 
 | `inter_10_regular.h` | `081377d30f64e50c` |
 | `inter_12_bold.h` | `08a53892d5807fe3` |
 | `inter_12_regular.h` | `ecb09d6deaedcca2` |
+| `inter_8_bold.h` | `eb6b73f5c751e615` |
 | `inter_8_regular.h` | `e769a70426373a04` |
-| `serif_12_italic.h` | `4a47d7455a14bd5f` |
-| `serif_16_italic.h` | `cd40adfcf55f9f9d` |
+| `serif_14_bold.h` | `c0868125cbda2875` |
+| `serif_15_regular.h` | `e9d85a4f82c8befc` |
 | `serif_19_bold.h` | `b4f60bab97853e1a` |
 | `serif_26_bold.h` | `8bf4d965bf659217` |
 | `serif_digits_112.h` | `9335bfae4dd24cb9` |
+| `serif_digits_44_bold.h` | `4ef50360f51e36b4` |
 | `serif_digits_80.h` | `f69ab8915160240e` |
 | `title_14_bold.h` | `b8ba878365b33c4d` |
 | `title_18_bold.h` | `fa17ff7f010c57ef` |

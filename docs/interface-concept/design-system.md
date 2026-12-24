@@ -44,10 +44,16 @@ Both readers:
 - **Quick settings** (the drawer pulled from the top): labelled light switch, step buttons beside
   each slider, labelled actions and Done.
 - **Text panel**: outlined step buttons, then Text options and Done.
+- **Menus**: a "…" menu, a choice and a confirmation are full pages (`MenuPage`), with a back
+  arrow, one row per action under small group titles. In a book, "More actions" and its subpages
+  hold every setting of the former tabs, which stay in landscape.
+- **Update** and **Sync history**: one page of rows each, the current value or result at the right.
+- **Series**: its name and reading order, one row per volume, then Continue the series.
 
 | | EEGO A4 | Metalio E-Ink 4 Plus |
 | --- | --- | --- |
-| Typefaces | Inter and ChareInk7 | Instrument Sans (Inter for the characters it lacks) and Newsreader; the italic stays ChareInk7 |
+| Typefaces | Inter and ChareInk7 | Instrument Sans (Inter for the characters it lacks) and Newsreader, also for book titles, the synopsis and My reading's total |
+| Margin | 24 px | 42 px |
 | Sizes that change | none | small 11 pt, body 13 and 15 pt, main title 26 pt |
 | Library grid | 4 books per page | 6 books per page |
 | Settings | three tabs: Reading, Connections, System | one scrolling list, three group titles over a rule |
