@@ -35,9 +35,9 @@ struct StatisticsData {
   float currentPercent = -1.0f;
 };
 
-// "My reading" (beta.4 mockup, after R3 04-statistics): the period menu (this week, month
-// or year), the period's reading time in large figures, its chart on a real scale, its
-// reading days and daily average, the book being read, then the all-time totals. Opened
+// "My reading": the period tabs (this week, month or year), the period's reading time in
+// large figures with its daily average and reading days, its chart, the book being read,
+// then the all-time totals and the yearly goal. Opened
 // from Home's figures with the BookOrbit theme on a touch reader.
 class StatisticsActivity final : public Activity {
  public:
@@ -51,8 +51,12 @@ class StatisticsActivity final : public Activity {
   void render(RenderLock&&) override;
 
  private:
-  void drawChart(int axis, int gridStep, int labelTop) const;
-  void drawCurrentBook(int top) const;
+  void drawPeriod(int extra) const;
+  void drawChart(int axis, int height) const;
+  void drawTotals(int top) const;
+  bool handleNavTap(int x, int y);
+  // Where the current book's row starts.
+  int bookRowTop() const;
   void select(Period next);
 
   StatisticsData data;

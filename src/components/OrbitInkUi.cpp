@@ -183,9 +183,11 @@ void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label
   const bool hasLabel = label && label[0];
   const int iconWidth = icon ? icon->w : 0;
   const int labelRoom = rect.width - 2 * inner - (icon && hasLabel ? iconWidth + gap : iconWidth);
-  int font = primary ? UI_12_FONT_ID : SMALL_FONT_ID;
+  // A full-width secondary button reads as the primary above it.
+  const bool large = primary || rect.width >= r3(400);
+  int font = large ? UI_12_FONT_ID : SMALL_FONT_ID;
   int labelWidth = hasLabel ? renderer.getTextWidth(font, label, EpdFontFamily::BOLD) : 0;
-  if (primary && labelWidth > labelRoom) {
+  if (large && labelWidth > labelRoom) {
     font = UI_10_FONT_ID;
     labelWidth = renderer.getTextWidth(font, label, EpdFontFamily::BOLD);
   }

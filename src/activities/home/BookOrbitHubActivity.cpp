@@ -22,6 +22,7 @@
 #include "activities/browser/bookorbit/BookOrbitCatalogDownload.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogListCache.h"
+#include "activities/home/BookSheetActivity.h"
 #include "activities/home/RecentBookProgress.h"
 #include "activities/settings/SyncHistoryActivity.h"
 #include "components/OrbitInkTokens.h"
@@ -38,22 +39,15 @@ namespace {
 using namespace OrbitInkTokens;
 using OrbitInkUi::Align;
 
-// A4 reference px; the Metalio scales them with r3() and gives its extra height to the
-// books to download. From the top: the heading's rule at 108, the account band to 196,
-// then "To download" (heading 50, rows 84). From the navigation up: "Catalog" and
-// "Synced positions" (52 each), then the progress block (112).
-constexpr int kHeadingRule = 108;
-constexpr int kAccountTop = 116;
-constexpr int kAccountBottom = 196;
-constexpr int kSectionHeading = 50;
-constexpr int kDownloadRow = 84;
-constexpr int kLinkRow = 52;
-constexpr int kProgressBlock = 112;
-// The catalog root's shelf size, so a cover it fetched is drawn here without another file.
-constexpr int kCoverWidth = 54;
-constexpr int kCoverHeight = 76;
-
-int ruleWidth() { return r3(1) > 1 ? 2 : 1; }
+// A4 reference px; the Metalio scales them with r3() and gives its extra height to the books
+// to download. From the top: the account band (119 to 203), the book being read, then
+// "Recently added" and its book rows down to the two buttons above the navigation.
+constexpr int kAccountTop = 119;
+constexpr int kAccountBottom = 203;
+constexpr int kSection = 42;  // a section line and the gap above it
+constexpr int kLinkHeight = 72;
+constexpr int kLinkGap = 8;
+constexpr int kLinksBottom = 12;  // under the buttons
 
 // "14:30" today, "16/12 14:30" another day, in local time.
 void formatMoment(const uint32_t unixTime, char* out, const size_t size) {
@@ -68,14 +62,6 @@ void formatMoment(const uint32_t unixTime, char* out, const size_t size) {
   } else {
     snprintf(out, size, "%02d/%02d %02d:%02d", when.tm_mday, when.tm_mon + 1, when.tm_hour, when.tm_min);
   }
-}
-
-// The serif section heading ("To download", "Progress") with its baseline 38 under `top`.
-void drawSectionHeading(const GfxRenderer& renderer, const int top, const char* text) {
-  const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const int font = display_charset::fits(text) ? SERIF_FONT_ID : UI_12_FONT_ID;
-  OrbitInkUi::drawText(renderer, font, Rect{kMargin, top, width, r3(kSectionHeading)}, top + r3(38), text, Align::Start,
-                       EpdFontFamily::BOLD);
 }
 
 bool drawCoverBmp(const GfxRenderer& renderer, const std::string& path, const Rect& rect) {
@@ -125,8 +111,9 @@ void BookOrbitHubActivity::load() {
       downloadsSavedAt = page.savedAt;
       std::vector<std::string> paths(count);  // once per visit, freed with the page
       BookOrbitCatalogDownload::findOnDevice(page.books, paths.data());
-      const int coverWidth = r3(kCoverWidth);
-      const int coverHeight = r3(kCoverHeight);
+      const Rect cover = OrbitInkUi::bookRowRects(renderer, 0).cover;
+      const int coverWidth = cover.width;
+      const int coverHeight = cover.height;
       for (size_t i = 0; i < count && downloadCount < MAX_DOWNLOADS; i++) {
         if (!paths[i].empty()) continue;
         recentState = RecentState::Listed;
@@ -154,6 +141,7 @@ void BookOrbitHubActivity::load() {
   // The book being read: the most recent one.
   currentPath.clear();
   currentTitle.clear();
+  currentCover.clear();
   currentPercent = -1.0f;
   const auto& recent = RECENT_BOOKS.getBooks();
   if (!recent.empty()) {
@@ -161,16 +149,20 @@ void BookOrbitHubActivity::load() {
     currentPath = book.path;
     currentTitle = book.title;
     currentPercent = RecentBookProgress::loadPercent(book);
+    const Rect cover = OrbitInkUi::bookRowRects(renderer, 0).cover;
+    currentCover = BookSheetActivity::smallCover(renderer, book.path, cover.width, cover.height);
   }
 }
 
+int BookOrbitHubActivity::linksTop() const { return OrbitNavBar::top(renderer) - r3(kLinksBottom) - r3(kLinkHeight); }
+
+int BookOrbitHubActivity::recentTop() const {
+  return r3(kAccountBottom) + (currentPath.empty() ? 0 : r3(kSection) + kBookRow);
+}
+
 int BookOrbitHubActivity::downloadRowsThatFit() const {
-  if (downloadCount == 0) return 0;
-  const int bottom = OrbitNavBar::top(renderer) - 2 * r3(kLinkRow) - ruleWidth();
-  int top = r3(kAccountBottom) + r3(kSectionHeading);
-  if (!currentPath.empty()) top += r3(kProgressBlock) + r3(8);
-  const int rows = (bottom - r3(8) - top) / r3(kDownloadRow);
-  return std::max(0, std::min(rows, downloadCount));
+  const int room = linksTop() - r3(kLinkGap) - recentTop() - r3(kSection);
+  return std::clamp(room / kBookRow, 0, downloadCount);
 }
 
 void BookOrbitHubActivity::render(RenderLock&&) {
@@ -180,38 +172,38 @@ void BookOrbitHubActivity::render(RenderLock&&) {
   const int lineWidth = width - 2 * kMargin;
   OrbitInkUi::drawStatusBand(renderer);
   OrbitInkUi::drawHeading(renderer, tr(STR_BOOKORBIT), nullptr);
-  OrbitInkUi::drawRule(renderer, kMargin, r3(kHeadingRule), lineWidth);
   hitCount = 0;
-  const auto addHit = [this](const int top, const int bottom, const Target target, const int arg = 0) {
+  const auto addHit = [this](const Rect& rect, const Target target, const int arg = 0) {
     if (hitCount >= MAX_HITS) return -1;
-    hits[hitCount] = Hit{static_cast<int16_t>(top), static_cast<int16_t>(bottom), target, static_cast<uint8_t>(arg)};
+    hits[hitCount] = Hit{rect, target, static_cast<uint8_t>(arg)};
     return hitCount++;
   };
   const auto focused = [this](const int index) { return index >= 0 && index == focus; };
-  // The button focus is the same outline ring as the Library and Settings rows.
-  const auto focusRing = [this](const Rect& box) {
-    renderer.drawRoundedRect(box.x, box.y, box.width, box.height, 2, kButtonRadius, true);
-  };
 
-  // The account: the cloud, "Connected" and the last sync, and the Sync button (or the
-  // set-up button while no account is configured).
+  // The account: its state in the book-title role with the last sync under it, and the Sync
+  // button (or the set-up button while no account is configured).
   {
-    const int top = r3(kAccountTop);
-    const int bottom = r3(kAccountBottom) - r3(8);
-    const int middle = (top + bottom) / 2;
-    const int hit = addHit(r3(kHeadingRule), r3(kAccountBottom), Target::Sync);
-    const freeink::Icon& cloud = ORBITINK_ICON(cloud);
-    drawLucideIcon(renderer, cloud, kMargin, middle - cloud.h / 2);
+    const auto at = [](const int reference) { return r3(reference); };
+    const int hit = addHit(Rect{0, at(kAccountTop), width, at(kAccountBottom) - at(kAccountTop)}, Target::Sync);
     const char* label = hasAccount ? tr(STR_SYNC) : tr(STR_HUB_SET_UP);
     const int buttonWidth =
-        std::max(r3(120), renderer.getTextWidth(UI_12_FONT_ID, label, EpdFontFamily::BOLD) + r3(28));
-    const Rect button{right - buttonWidth, middle - r3(23), buttonWidth, r3(46)};
+        std::max(r3(136), renderer.getTextWidth(UI_10_FONT_ID, label, EpdFontFamily::BOLD) + 2 * r3(12));
+    const Rect button{right - buttonWidth, at(122), buttonWidth, r3Span(122, 72)};
     OrbitInkUi::drawButton(renderer, button, label, true, focused(hit));
-    const int textX = kMargin + cloud.w + r3(16);
-    const int textWidth = button.x - r3(12) - textX;
+    const int textWidth = button.x - r3(12) - kMargin;
+    const bool synced = hasAccount && syncedAt != 0;
+    const freeink::Icon& icon = synced ? ORBITINK_ICON(check) : ORBITINK_ICON(cloud);
+    drawLucideIcon(renderer, icon, kMargin, at(147) - icon.h / 2);
+    const char* state = synced       ? tr(STR_HUB_SYNCED)
+                        : hasAccount ? tr(STR_SETTINGS_ROOT_CONNECTED)
+                                     : tr(STR_HUB_NOT_CONNECTED);
+    const int stateX = kMargin + icon.w + r3(8);
+    OrbitInkUi::drawText(renderer, display_charset::fits(state) ? TITLE_FONT_ID : UI_12_FONT_ID,
+                         Rect{stateX, at(131), kMargin + textWidth - stateX, r3Span(131, 34)}, at(155), state,
+                         Align::Start, EpdFontFamily::BOLD);
     char status[80];
     if (!hasAccount) {
-      snprintf(status, sizeof(status), "%s", tr(STR_HOME_ACCOUNT_NONE));
+      snprintf(status, sizeof(status), "%s", tr(STR_HUB_SET_UP_HINT));
     } else if (syncedAt == 0) {
       snprintf(status, sizeof(status), "%s", tr(STR_HOME_NOT_SYNCED));
     } else {
@@ -219,63 +211,49 @@ void BookOrbitHubActivity::render(RenderLock&&) {
       formatMoment(syncedAt, moment, sizeof(moment));
       snprintf(status, sizeof(status), tr(STR_HOME_LAST_SYNC_FORMAT), moment);
     }
-    if (hasAccount) {
-      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, top, textWidth, r3(34)}, middle - r3(6),
-                           tr(STR_SETTINGS_ROOT_CONNECTED), Align::Start, EpdFontFamily::BOLD);
-      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{textX, middle, textWidth, r3(28)}, middle + r3(20), status);
-    } else {
-      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, top - r3(8), textWidth, r3(34)}, top + r3(18),
-                           tr(STR_HUB_NOT_CONNECTED), Align::Start, EpdFontFamily::BOLD);
-      OrbitInkUi::drawWrapped(renderer, SMALL_FONT_ID, Rect{textX, top + r3(24), textWidth, bottom - top}, top + r3(44),
-                              r3(22), tr(STR_BOOKORBIT_SETUP_EXPLAIN), 2);
-    }
-    OrbitInkUi::drawRule(renderer, kMargin, r3(kAccountBottom), lineWidth);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, at(165), textWidth, r3Span(165, 24)}, at(183), status);
+    OrbitInkUi::drawRule(renderer, kMargin, at(kAccountBottom) - kRule, lineWidth);
   }
 
-  // The two links sit on the navigation (scripts and hands find Catalog at one place).
-  // Above them, from the account down: the current book's progress, then "Recently added",
-  // which takes the rest of the page: as many books as fit, or a short note saying why
-  // there are none (A4 physical review: no large empty space, states for every case).
-  const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
-  const int catalogTop = OrbitNavBar::top(renderer) - r3(kLinkRow);
-  const int positionsTop = catalogTop - r3(kLinkRow);
-  const int linksRule = positionsTop - ruleWidth();
-
-  int sectionTop = r3(kAccountBottom);
+  // The book being read: its cover, title and progress; the row resumes it.
   if (!currentPath.empty()) {
-    const int top = sectionTop;  // the account's rule is above
-    drawSectionHeading(renderer, top + ruleWidth(), tr(STR_HUB_PROGRESS));
-    const int blockBottom = top + r3(kProgressBlock);
-    const int hit = addHit(top + r3(kSectionHeading), blockBottom, Target::Progress);
-    const bool selected = false;
-    if (focused(hit))
-      focusRing(Rect{kMargin - r3(6), top + r3(kSectionHeading), lineWidth + 2 * r3(6),
-                     blockBottom - top - r3(kSectionHeading)});
-    const int baseline = top + r3(76);
-    char line[160];
+    const int sectionTop = r3(kAccountBottom);
+    OrbitInkUi::drawSectionLine(renderer, sectionTop + r3(6), tr(STR_HOME_READING));
+    const int top = sectionTop + r3(kSection);
+    const int hit = addHit(Rect{0, top, width, kBookRow}, Target::Progress);
+    if (focused(hit)) OrbitInkUi::drawFocus(renderer, Rect{kMargin, top, lineWidth, kBookRow - kRule});
+    const Rect cover = OrbitInkUi::bookRowRects(renderer, top).cover;
+    if (!BookSheetActivity::drawCoverFile(renderer, currentCover, cover.x, cover.y, cover.width, cover.height))
+      OrbitInkUi::drawCoverPlaceholderFrame(renderer, cover);
+    const freeink::Icon& play = ORBITINK_ICON(play);
+    int textRight = right - play.w;
+    drawLucideIcon(renderer, play, textRight, top + (kBookRow - play.h) / 2);
+    textRight -= r3(12);
     const std::string percent = RecentBookProgress::formatPercent(currentPercent);
-    if (percent.empty()) {
-      snprintf(line, sizeof(line), "%s", currentTitle.c_str());
-    } else {
-      snprintf(line, sizeof(line), "%s · %s", currentTitle.c_str(), percent.c_str());
+    const bool known = !percent.empty();
+    if (known) {
+      const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent.c_str());
+      textRight -= percentWidth;
+      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{textRight, top, percentWidth, kBookRow}, top + r3(43),
+                           percent.c_str());
+      textRight -= r3(16);
     }
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
-                         Rect{kMargin, baseline - r3(28), lineWidth - chevron.w - r3(12), r3(36)}, baseline, line,
-                         Align::Start, EpdFontFamily::REGULAR, !selected);
-    drawLucideIcon(renderer, chevron, right - chevron.w, baseline - r3(8) - chevron.h / 2, !selected);
-    if (RecentBookProgress::hasPercent(currentPercent)) {
-      OrbitInkUi::drawProgress(renderer, Rect{kMargin, top + r3(92), lineWidth, r3(7)},
+    const int textX = cover.x + cover.width + r3(12);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, top, textRight - textX, r3(40)},
+                         top + r3(known ? 38 : 46), currentTitle.c_str(), Align::Start, EpdFontFamily::BOLD);
+    if (known) {
+      OrbitInkUi::drawProgress(renderer, Rect{textX, top + r3(51), textRight - textX, r3(7)},
                                static_cast<int>(currentPercent * 10.0f + 0.5f));
     }
-    sectionTop = blockBottom + r3(8);
-    OrbitInkUi::drawRule(renderer, kMargin, sectionTop, lineWidth);
+    OrbitInkUi::drawRule(renderer, kMargin, top + kBookRow - kRule, lineWidth);
   }
 
-  // Recently added.
+  // Recently added: as many books as fit, or a short note saying why there are none (A4
+  // physical review: states for every case).
   {
-    const int headingTop = sectionTop + ruleWidth();
-    drawSectionHeading(renderer, headingTop, tr(STR_HUB_TO_DOWNLOAD));
-    const int listTop = sectionTop + r3(kSectionHeading);
+    const int headingTop = recentTop() + r3(6);
+    OrbitInkUi::drawSectionLine(renderer, headingTop, tr(STR_HUB_TO_DOWNLOAD));
+    const int listTop = recentTop() + r3(kSection);
     const int rows = downloadRowsThatFit();
     if (rows > 0) {
       // These rows come from the catalog's card cache, not from the server now: say so,
@@ -288,71 +266,39 @@ void BookOrbitHubActivity::render(RenderLock&&) {
       } else {
         snprintf(cacheNote, sizeof(cacheNote), "%s", tr(STR_HUB_CACHED));
       }
-      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, headingTop, lineWidth, r3(kSectionHeading)},
-                           headingTop + r3(36), cacheNote, Align::End);
-      const freeink::Icon& download = ORBITINK_ICON(download);
+      OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{width / 2, headingTop, right - width / 2, r3(34)},
+                           headingTop + r3(23), cacheNote, Align::End);
       for (int k = 0; k < rows; k++) {
         const Download& book = downloads[k];
-        const int top = listTop + k * r3(kDownloadRow);
-        const int bottom = top + r3(kDownloadRow);
-        const int hit = addHit(top, bottom, Target::Download, k);
-        const bool selected = false;  // focus is an outline ring, drawn over the row
-        if (focused(hit)) focusRing(Rect{kMargin - r3(6), top, lineWidth + 2 * r3(6), bottom - top});
-        const int middle = (top + bottom) / 2;
-        const Rect cover{kMargin, middle - r3(kCoverHeight) / 2, r3(kCoverWidth), r3(kCoverHeight)};
-        if (!drawCoverBmp(renderer, book.cover, cover)) {
-          renderer.drawRect(cover.x, cover.y, cover.width, cover.height, !selected);
+        const int top = listTop + k * kBookRow;
+        const int hit = addHit(Rect{0, top, width, kBookRow}, Target::Download, k);
+        const OrbitInkUi::BookRowRects rects = OrbitInkUi::bookRowRects(renderer, top);
+        if (focused(hit)) OrbitInkUi::drawFocus(renderer, rects.detail);
+        if (!drawCoverBmp(renderer, book.cover, rects.cover)) {
+          OrbitInkUi::drawCoverPlaceholderFrame(renderer, rects.cover);
         }
-        const int textX = cover.x + cover.width + r3(18);
-        const int textWidth = right - download.w - r3(16) - textX;
-        OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, top, textWidth, r3(40)}, middle - r3(4),
-                             book.title.c_str(), Align::Start, EpdFontFamily::BOLD, !selected);
-        if (!book.author.empty())
-          OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, middle, textWidth, r3(28)}, middle + r3(22),
-                               book.author.c_str(), Align::Start, EpdFontFamily::REGULAR, !selected);
-        drawLucideIcon(renderer, download, right - download.w, middle - download.h / 2, !selected);
+        OrbitInkUi::drawBookRow(renderer, top, book.title.c_str(), book.author.c_str(), nullptr,
+                                &ORBITINK_ICON(download));
       }
     } else {
-      // Why the list is empty, centred in the room left above the links.
       StrId note = StrId::STR_HUB_RECENT_NO_ACCOUNT;
       if (recentState == RecentState::NoListing) note = StrId::STR_HUB_RECENT_NO_LISTING;
       if (recentState == RecentState::AllOnCard) note = StrId::STR_HUB_RECENT_ALL_ON_CARD;
-      const freeink::Icon& icon = recentState == RecentState::AllOnCard ? ORBITINK_ICON(success) : ORBITINK_ICON(cloud);
-      const int line = r3(26);
-      const int textHeight = 3 * line;
-      const int block = icon.h + r3(14) + textHeight;
-      const int room = linksRule - listTop;
-      if (room >= block) {
-        const int top = listTop + (room - block) / 2;
-        drawLucideIcon(renderer, icon, (renderer.getScreenWidth() - icon.w) / 2, top);
-        const int textTop = top + icon.h + r3(14);
-        OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID,
-                                Rect{kMargin + r3(24), textTop, lineWidth - 2 * r3(24), textHeight}, textTop + r3(20),
-                                line, I18N.get(note), 3, Align::Center);
-      } else if (room >= line + r3(8)) {
-        OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID, Rect{kMargin, listTop, lineWidth, room}, listTop + r3(20),
-                                line, I18N.get(note), std::max(1, room / line), Align::Start);
-      }
+      OrbitInkUi::drawWrapped(renderer, UI_10_FONT_ID, Rect{kMargin, listTop, lineWidth, r3(3 * 26)}, listTop + r3(22),
+                              r3(26), I18N.get(note), 3);
     }
   }
-  OrbitInkUi::drawRule(renderer, kMargin, linksRule, lineWidth);
 
-  const auto drawLink = [&](const int top, const freeink::Icon& icon, const char* label, const Target target,
-                            const bool ruleBelow) {
-    const int hit = addHit(top, top + r3(kLinkRow), target);
-    const bool selected = false;
-    if (focused(hit)) focusRing(Rect{kMargin - r3(6), top + 2, lineWidth + 2 * r3(6), r3(kLinkRow) - 4});
-    const int middle = top + r3(kLinkRow) / 2;
-    drawLucideIcon(renderer, icon, kMargin + r3(4), middle - icon.h / 2, !selected);
-    const int textX = kMargin + r3(4) + icon.w + r3(18);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, top, right - chevron.w - r3(12) - textX, r3(kLinkRow)},
-                         middle + renderer.getFontAscenderSize(UI_12_FONT_ID) * 2 / 5, label, Align::Start,
-                         EpdFontFamily::REGULAR, !selected);
-    drawLucideIcon(renderer, chevron, right - chevron.w, middle - chevron.h / 2, !selected);
-    if (ruleBelow && !selected) renderer.fillRect(kMargin, top + r3(kLinkRow) - 1, lineWidth, 1);
-  };
-  drawLink(positionsTop, ORBITINK_ICON(sync), tr(STR_HUB_SYNC_HISTORY), Target::Positions, true);
-  drawLink(catalogTop, ORBITINK_ICON(catalog), tr(STR_HUB_CATALOG), Target::Catalog, false);
+  // Catalog and sync history, always at one place above the navigation.
+  {
+    const int half = (lineWidth - r3(kLinkGap)) / 2;
+    const Rect catalog{kMargin, linksTop(), half, r3(kLinkHeight)};
+    const Rect history{right - half, linksTop(), half, r3(kLinkHeight)};
+    const int catalogHit = addHit(catalog, Target::Catalog);
+    const int historyHit = addHit(history, Target::Positions);
+    OrbitInkUi::drawButton(renderer, catalog, tr(STR_HUB_CATALOG), false, focused(catalogHit), &ORBITINK_ICON(catalog));
+    OrbitInkUi::drawButton(renderer, history, tr(STR_HUB_HISTORY), false, focused(historyHit), &ORBITINK_ICON(clock));
+  }
 
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
   renderer.displayBuffer();
@@ -430,7 +376,8 @@ void BookOrbitHubActivity::loop() {
       return;
     }
     for (int i = 0; i < hitCount; i++) {
-      if (y >= hits[i].top && y < hits[i].bottom) {
+      const Rect& rect = hits[i].rect;
+      if (x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height) {
         activate(hits[i].target, hits[i].arg);
         return;
       }

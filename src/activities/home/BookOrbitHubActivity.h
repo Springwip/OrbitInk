@@ -4,6 +4,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
 // The BookOrbit tab (beta.4 "Suivre & personnaliser" board): the account and its last sync
@@ -32,15 +33,15 @@ class BookOrbitHubActivity final : public Activity {
     std::string cover;  // the cover BMP on the card, or empty
   };
   struct Hit {
-    int16_t top = 0;
-    int16_t bottom = 0;
+    Rect rect;
     Target target = Target::Sync;
     uint8_t arg = 0;
   };
 
   void load();
   void activate(Target target, int arg);
-  void drawDownloads(int top, int rows) const;
+  int linksTop() const;
+  int recentTop() const;
   int downloadRowsThatFit() const;
 
   // Why "Recently added" lists no book: no account, no cached listing yet (no sync since
@@ -53,6 +54,7 @@ class BookOrbitHubActivity final : public Activity {
   int downloadCount = 0;
   std::string currentPath;
   std::string currentTitle;
+  std::string currentCover;  // its small cover thumbnail
   float currentPercent = -1.0f;
 
   ButtonNavigator buttonNavigator;

@@ -76,7 +76,8 @@ Rect recentRowRect(const GfxRenderer& renderer, const int k) {
 Rect recentDownloadRect(const GfxRenderer& renderer, const int k) {
   return Rect{r3(452) + narrower(renderer), recentTop(k), r3Span(452, 76), r3Span(452, 76)};
 }
-Rect recentCoverRect(const int k) { return Rect{r3(24), recentTop(k), r3Span(24, 54), r3Span(452, 76)}; }
+// The shared book row's cover size, so the BookOrbit tab draws the files fetched here.
+Rect recentCoverRect(const int k) { return Rect{r3(24), recentTop(k) + r3(5), r3Span(24, 47), r3Span(406, 66)}; }
 
 // How many shelf rows fit above "All categories" (one on the A4, three on the Metalio).
 int recentRowsThatFit(const GfxRenderer& renderer, const int books) {
