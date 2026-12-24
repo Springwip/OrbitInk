@@ -987,11 +987,12 @@ def scenario_catalog_sections_and_shelf() -> None:
         script = ";".join([
             *TO_CATALOG,
             "13000:DOWN", "13400:CONFIRM",                # Recently added (next row)
-            "16500:BACK",
-            *presses(18500, "DOWN", 2), "20950:CONFIRM",  # root -> All books (3rd of Books)
-            "24000:BACK",
-            *presses(26000, "DOWN", 3), "28800:CONFIRM",  # root -> Want to Read (4th of Books)
-            "32000:QUIT",
+            # Back returns to the root; its "…" opens the sections list again, without focus.
+            "16500:BACK", "18500:TAP:500,82",
+            *presses(20000, "DOWN", 3), "21500:CONFIRM",  # -> All books (3rd)
+            "25000:BACK", "27000:TAP:500,82",
+            *presses(28500, "DOWN", 4), "30500:CONFIRM",  # -> Want to Read (4th)
+            "34000:QUIT",
         ])
         run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
 

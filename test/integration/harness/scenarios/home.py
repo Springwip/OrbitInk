@@ -7,7 +7,7 @@ import json
 import struct
 
 from server import load_seed, server_with_failing_progress, sim_device
-from sim import BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, run_simulator, sd_card, sleep_sync
+from sim import BOOKORBIT_SYNC_FAILED, HOME_TILE_SYNC, SimFs, presses, run_simulator, sd_card, sleep_sync
 
 # /.orbitink/bookorbit_home.bin, BookOrbitHomeSnapshot.
 # BookOrbitHomeBook: int32 id, uint32 coverVersion, uint8 progress, bool hasCover, char[46]
@@ -166,8 +166,10 @@ def scenario_home_swap_library_files() -> None:
         assert "Entering activity: Settings" in tail, "the Files tab's navigation bar did not open Settings"
     with sd_card(manifest) as fs:
         fs.write_settings(swapLibraryFiles=1)
-        # Back opens the Menu on Library; Confirm opens it; the back arrow (24-100 x 48-124) returns Home.
-        script = ";".join(["4000:BACK:120", "5500:CONFIRM:120", "9000:TAP:60,85", "12000:QUIT"])
+        # Back opens the Menu on In progress; Library is its third row, after My reading; the back
+        # arrow (24-100 x 48-124) returns Home.
+        script = ";".join(["4000:BACK:120", *presses(5500, "DOWN", 2), "6500:CONFIRM:120", "10000:TAP:60,85",
+                           "13000:QUIT"])
         output = run_simulator(fs, input_script=script, choice="none", timeout_s=22)
         tail = output[output.index("Entering activity: Library"):]
         assert "Entering activity: Home" in tail, "the nested Library's back arrow did not return Home"
