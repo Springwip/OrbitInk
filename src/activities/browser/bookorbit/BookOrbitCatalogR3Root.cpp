@@ -1,7 +1,7 @@
-// The R3 catalog root (02 BookOrbit mockup, design reference e08d8d7): the BookOrbit
-// theme's touch layout of the root listing. The rows BookOrbitCatalogRows::appendRoot()
-// built stay the model; this draws them as a search field, four category cards, the
-// recently added books and "All categories", which shows the full root list.
+// The R3 catalog root (interface v10): the OrbitInk theme's touch layout of the root listing.
+// The rows BookOrbitCatalogRows::appendRoot() built stay the model; this draws the recently
+// added books, the search and, behind "...", every section of the root. The download page and
+// the listings' cover grid follow.
 #include <Bitmap.h>
 #include <GfxRenderer.h>
 #include <HalStorage.h>
@@ -23,6 +23,9 @@
 #include "BookOrbitHomeStore.h"
 #include "MappedInputManager.h"
 #include "SilentRestart.h"
+#include "activities/home/BookSheetActivity.h"
+#include "components/MenuPage.h"
+#include "components/OptionPopup.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
@@ -32,59 +35,51 @@
 #include "util/ButtonNavigator.h"
 
 namespace {
+using OrbitInkTokens::kMargin;
 using OrbitInkTokens::r3;
 using OrbitInkTokens::r3Span;
 using EntryType = BookOrbitCatalogEntry::Type;
 
-// The "All categories" button sits on the navigation: 94 px above it on the A4 (594),
-// 107 on the Metalio (1010), as the two mockups place it.
+// The section line, the first book row and the rows' step, as the two mockups place them.
 #if ORBITINK_UI_DENSITY_HIGH
-constexpr int kAllCategoriesFromNav = 107;
+constexpr int kSectionTop = 188, kSectionBase = 220, kRowsTop = 243, kRowStep = 89, kRowText = 93, kRowTitleBase = 280,
+              kRowAuthorBase = 315, kStateTop = 188;
 #else
-constexpr int kAllCategoriesFromNav = 94;
+constexpr int kSectionTop = 126, kSectionBase = 150, kRowsTop = 165, kRowStep = 77, kRowText = 63, kRowTitleBase = 197,
+              kRowAuthorBase = 227, kStateTop = 142;
 #endif
+constexpr int kMaxRootRows = 24;
 
-// How much narrower than the design the screen is (0, or negative when a screen calibration
-// wider than the default narrows the logical screen). Right-hand items move left by it, and
-// full-width items lose it.
-int narrower(const GfxRenderer& renderer) { return std::min(0, renderer.getScreenWidth() - r3(552)); }
+int contentWidth(const GfxRenderer& renderer) { return renderer.getScreenWidth() - 2 * kMargin; }
 
-Rect searchRect(const GfxRenderer& renderer) {
-  return Rect{r3(24), r3(142), r3Span(24, 504) + narrower(renderer), r3Span(142, 76)};
-}
-
-Rect cardRect(const GfxRenderer& renderer, const int card) {
-  const int x = (card % 2) ? 282 : 24;
-  const int y = 230 + 88 * (card / 2);
-  // The two cards of a row share the loss, so they keep their gap.
-  const int half = narrower(renderer) / 2;
-  const int shift = (card % 2) ? half : 0;
-  const int loss = (card % 2) ? narrower(renderer) - half : half;
-  return Rect{r3(x) + shift, r3(y), r3Span(x, 246) + loss, r3Span(y, 76)};
-}
-
-Rect allCategoriesRect(const GfxRenderer& renderer) {
-  const int top = OrbitNavBar::top(renderer) - kAllCategoriesFromNav;
-  return Rect{r3(24), top, r3Span(24, 504) + narrower(renderer), r3Span(594, 76)};
-}
-
-// Recent book k: the row at y 452 + 90 k (Metalio 560 + 112 k), its download square at x 452.
-int recentTop(const int k) { return r3(452) + k * r3Span(452, 90); }
 Rect recentRowRect(const GfxRenderer& renderer, const int k) {
-  return Rect{r3(24), recentTop(k), r3Span(24, 416) + narrower(renderer), r3Span(452, 76)};
-}
-Rect recentDownloadRect(const GfxRenderer& renderer, const int k) {
-  return Rect{r3(452) + narrower(renderer), recentTop(k), r3Span(452, 76), r3Span(452, 76)};
+  return Rect{kMargin, kRowsTop + k * kRowStep, contentWidth(renderer), kRowStep};
 }
 // The shared book row's cover size, so the BookOrbit tab draws the files fetched here.
-Rect recentCoverRect(const int k) { return Rect{r3(24), recentTop(k) + r3(5), r3Span(24, 47), r3Span(406, 66)}; }
+int shelfCoverWidth() { return r3Span(24, 47); }
+int shelfCoverHeight() { return r3Span(406, 66); }
 
-// How many shelf rows fit above "All categories" (one on the A4, three on the Metalio).
+// How many book rows fit above the navigation (six on the A4, nine on the 4 Plus).
 int recentRowsThatFit(const GfxRenderer& renderer, const int books) {
-  const int limit = allCategoriesRect(renderer).y - r3(12);
-  int rows = 0;
-  while (rows < books && rows < 3 && recentTop(rows) + r3Span(452, 76) <= limit) rows++;
-  return rows;
+  return std::clamp((OrbitNavBar::top(renderer) - kRowsTop) / kRowStep, 0, books);
+}
+
+// The running download, under the heading: its title, the book, the bar, the figure, Cancel.
+struct DownloadRects {
+  int titleBase;
+  int bookBase;
+  Rect bar;
+  int percentBase;
+  Rect cancel;
+};
+DownloadRects downloadRects(const GfxRenderer& renderer) {
+  const int width = contentWidth(renderer);
+  return DownloadRects{r3(134), r3(174), Rect{kMargin, r3(191), width, r3(6)}, r3(226),
+                       Rect{kMargin, r3(244), width, r3Span(244, 59)}};
+}
+
+bool contains(const Rect& rect, const int x, const int y) {
+  return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
 }
 
 const freeink::Icon& facetIcon(const std::string& sectionId) {
@@ -92,6 +87,7 @@ const freeink::Icon& facetIcon(const std::string& sectionId) {
   if (sectionId == "series") return ORBITINK_ICON(series);
   if (sectionId == "collections") return ORBITINK_ICON(collections);
   if (sectionId == "smart-scopes") return ORBITINK_ICON(smartscopes);
+  if (sectionId == "recent" || sectionId == "all-books" || sectionId == "continue-reading") return ORBITINK_ICON(book);
   return ORBITINK_ICON(library);
 }
 
@@ -132,7 +128,7 @@ void drawCoverPlaceholder(const GfxRenderer& renderer, const Rect& rect) {
 }  // namespace
 
 bool BookOrbitCatalogBrowserActivity::r3RootShown() const {
-  if (!r3Layout || navLevel != NavLevel::Root || rootAllCategories) return false;
+  if (!r3Layout || navLevel != NavLevel::Root) return false;
   return state == BrowserState::BROWSING || state == BrowserState::ERROR;
 }
 
@@ -153,18 +149,12 @@ void BookOrbitCatalogBrowserActivity::loadRecentShelf(const bool allowNetwork) {
     for (size_t i = 0; i < count; i++) shelf.push_back(std::move(page.books[i]));
   }
   // Which shelf books are already on the card: one pass over the download index, as a
-  // listing page does. At most R3_RECENT_MAX paths, on the stack.
-  uint8_t onDevice = 0;
-  if (!shelf.empty()) {
-    std::string paths[R3_RECENT_MAX];
-    BookOrbitCatalogDownload::findOnDevice(shelf, paths);
-    for (size_t i = 0; i < shelf.size(); i++)
-      if (!paths[i].empty()) onDevice |= static_cast<uint8_t>(1u << i);
-  }
+  // listing page does.
+  std::vector<std::string> paths(shelf.size());
+  if (!shelf.empty()) BookOrbitCatalogDownload::findOnDevice(shelf, paths.data());
   RenderLock lock(*this);  // the render task reads the shelf
   recentShelf = std::move(shelf);
-  recentOnDevice = onDevice;
-  recentCoverReady = 0;
+  recentPaths = std::move(paths);
   recentCoverTried = 0;
   recentCoverRetryAt = 0;
   recentCoverRetries = 0;
@@ -189,8 +179,8 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     if (static_cast<long>(millis() - recentCoverRetryAt) < 0) return false;
     recentCoverRetryAt = 0;
   }
-  const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
-  for (int k = 0; k < rows; k++) {
+  const int covers = std::min(R3_SHELF_COVERS, static_cast<int>(recentShelf.size()));
+  for (int k = 0; k < covers; k++) {
     const uint8_t bit = static_cast<uint8_t>(1u << k);
     if (recentCoverTried & bit) continue;
     const BookOrbitCatalogBook& book = recentShelf[k];
@@ -199,10 +189,10 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
     // (cached by an older release) keeps the frame until the next catalog session.
     const bool online = WiFi.status() == WL_CONNECTED;
     if (book.coverKnown && book.hasCover && !coverTransfersFailed) {
-      const Rect slot = recentCoverRect(k);
       coverInputSeen = false;
-      result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(book.id), book.coverVersion, slot.width,
-                                                      slot.height, online, [this] { return coverFetchInterrupted(); });
+      result = BookOrbitHomeStore::ensureCatalogCover(static_cast<int32_t>(book.id), book.coverVersion,
+                                                      shelfCoverWidth(), shelfCoverHeight(), online,
+                                                      [this] { return coverFetchInterrupted(); });
     }
     if (result == BookOrbitHomeStore::CatalogCover::Later && online) {
       // Input stopped it: asked again once the screen has answered. Short of heap: twice
@@ -215,7 +205,6 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
         return true;
       }
     }
-    RenderLock lock(*this);  // the render task reads the bits
     recentCoverTried |= bit;
     // A failed transfer (no connection, a server error) ends the shelf's covers for this
     // visit: the next would likely wait as long, up to a connection timeout, for nothing.
@@ -223,10 +212,6 @@ bool BookOrbitCatalogBrowserActivity::loadNextRecentCover() {
       recentCoverTried = 0xFF;
       coverTransfersFailed = true;
     }
-    const bool ready = result == BookOrbitHomeStore::CatalogCover::Ready;
-    if (ready) recentCoverReady |= bit;
-    lock.unlock();
-    if (ready) requestUpdate();
     return true;
   }
   return false;
@@ -237,24 +222,14 @@ int BookOrbitCatalogBrowserActivity::r3Targets(R3Target* out, const int max) con
   const auto add = [&](const Rect& rect, const R3Action action, const int value) {
     if (n < max) out[n++] = R3Target{rect, action, static_cast<int16_t>(value)};
   };
-  add(searchRect(renderer), R3Action::Search, 0);
-  // The heading's action: download every book of the library that is not on the card.
-  if (state != BrowserState::ERROR) add(OrbitInkUi::headingActionRect(renderer), R3Action::DownloadMissing, 0);
   if (state == BrowserState::ERROR) {
-    add(OrbitInkUi::emptyStateButtonRect(renderer, r3(266)), R3Action::Retry, 0);
+    add(OrbitInkUi::headingActionRect(renderer), R3Action::Search, 0);
+    add(OrbitInkUi::emptyStateButtonRect(renderer, kStateTop), R3Action::Retry, 0);
   } else {
-    int card = 0;
-    for (int row = window.start(); row < window.end() && card < 4; row++) {
-      const auto* entry = window.at(row);
-      if (!entry || entry->type != EntryType::FACET_SECTION) continue;
-      add(cardRect(renderer, card++), R3Action::Category, row);
-    }
+    add(OrbitInkUi::headingSecondActionRect(renderer), R3Action::Search, 0);
+    add(OrbitInkUi::headingActionRect(renderer), R3Action::More, 0);
     const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
-    for (int k = 0; k < rows; k++) {
-      add(recentRowRect(renderer, k), R3Action::RecentList, k);
-      add(recentDownloadRect(renderer, k), R3Action::RecentDownload, k);
-    }
-    add(allCategoriesRect(renderer), R3Action::AllCategories, 0);
+    for (int k = 0; k < rows; k++) add(recentRowRect(renderer, k), R3Action::RecentBook, k);
   }
   add(OrbitInkUi::headingBackRect(), R3Action::Back, 0);
   for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
@@ -271,6 +246,8 @@ int BookOrbitCatalogBrowserActivity::r3FocusableCount() const {
 
 void BookOrbitCatalogBrowserActivity::renderR3Root() {
   using namespace OrbitInkTokens;
+  // "...": its page covers the root and pushes the frame itself.
+  if (listOptions && listOptions->processRender(renderer, mappedInput)) return;
   R3Target targets[R3_TARGETS_MAX];
   const int count = r3Targets(targets, R3_TARGETS_MAX);
   const int focusable = count - static_cast<int>(OrbitNavBar::Destination::Count);
@@ -278,84 +255,56 @@ void BookOrbitCatalogBrowserActivity::renderR3Root() {
   const int focus = std::clamp(r3Focus, 0, std::max(0, focusable - 1));
 
   OrbitInkUi::drawStatusBand(renderer);
-  OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true,
-                         state == BrowserState::ERROR ? nullptr : &ORBITINK_ICON(download));
-
-  // Search field (catalog-search-bg): the outline, the icon and the hint in UI 12 bold.
-  const Rect search = searchRect(renderer);
-  renderer.drawRoundedRect(search.x, search.y, search.width, search.height, kFrame, kButtonRadius, true);
-  drawLucideIcon(renderer, ORBITINK_ICON(search), r3(38), r3(167));
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
-                       Rect{r3(72), search.y, r3Span(72, 446) + narrower(renderer), search.height}, r3(186),
-                       tr(STR_BOOKORBIT_SEARCH_HINT), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  if (state == BrowserState::ERROR) {
+    OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true, &ORBITINK_ICON(search));
+  } else {
+    OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true, &ORBITINK_ICON(more), &ORBITINK_ICON(search));
+  }
 
   if (state == BrowserState::ERROR && !BOOKORBIT_STORE.hasCredentials()) {
     // No account yet: say so and open the BookOrbit settings, rather than an offline retry.
-    OrbitInkUi::drawEmptyState(renderer, r3(266), ORBITINK_LARGE_ICON(catalog), tr(STR_BOOKORBIT_NOT_SET_UP),
+    OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(catalog), tr(STR_BOOKORBIT_NOT_SET_UP),
                                tr(STR_BOOKORBIT_SETUP_EXPLAIN), tr(STR_BOOKORBIT_SET_UP_ACCOUNT));
   } else if (state == BrowserState::ERROR) {
-    // R3 03-catalog-offline: the failure under the search field, with a retry. A bad reply
+    // The failure, with a retry. A bad reply
     // keeps its own explanation, which says what to check.
     const char* explanation =
         BookOrbitCatalogClient::lastFetchBadResponse ? errorMessage.c_str() : tr(STR_BOOKORBIT_OFFLINE_HINT);
-    OrbitInkUi::drawEmptyState(renderer, r3(266), ORBITINK_LARGE_ICON(wifi_off), tr(STR_BOOKORBIT_OFFLINE), explanation,
-                               tr(STR_RETRY));
+    OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(wifi_off), tr(STR_BOOKORBIT_OFFLINE),
+                               explanation, tr(STR_RETRY));
+  } else if (recentShelf.empty()) {
+    OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(catalog), tr(STR_CATALOG_NO_BOOK),
+                               tr(STR_CATALOG_NO_BOOK_HINT), nullptr);
   } else {
+    const int right = kMargin + contentWidth(renderer);
+    OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{kMargin, kSectionTop, right - kMargin, kRowsTop - kSectionTop},
+                         kSectionBase, tr(STR_HOME_RECENTLY_ADDED), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    const auto& mark = ORBITINK_ICON(book);
+    const auto& chevron = ORBITINK_SMALL_ICON(chevron_right);
+    const int metaFont = MenuPage::valueFont();
     for (int i = 0; i < count; i++) {
-      const auto& target = targets[i];
-      if (target.action != R3Action::Category) continue;
-      const auto* entry = window.at(target.value);
-      if (!entry) continue;
-      // category-card: 246 x 76, 7 px radius; icon at +12/+24, title at +48 (baseline
-      // +28), the count under it (+60, a dash when the server gave none), the chevron.
-      const Rect& card = target.rect;
-      renderer.drawRoundedRect(card.x, card.y, card.width, card.height, kFrame, 7, true);
-      drawLucideIcon(renderer, facetIcon(entry->sectionId), card.x + r3(12), card.y + r3(24));
-      const std::string title = BookOrbitCatalogRows::titleWithoutBadge(*entry);
-      const int textX = card.x + r3(48);
-      OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{textX, card.y, card.x + card.width - textX - r3(10), r3(35)},
-                           card.y + r3(258) - r3(230), title.c_str(), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-      const char* countText = BookOrbitCatalogRows::rootCount(*entry);
-      OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{textX, card.y + r3(40), r3Span(72, 145), r3(29)},
-                           card.y + r3(290) - r3(230), countText ? countText : "-");
-      const auto& chevron = ORBITINK_SMALL_ICON(chevron_right);
-      // From the card's right edge, which a narrowed screen moves (r3(212) at full width).
-      drawLucideIcon(renderer, chevron, card.x + card.width - r3(34), card.y + r3(43));
-    }
-
-    const int rows = recentRowsThatFit(renderer, static_cast<int>(recentShelf.size()));
-    if (rows > 0) {
-      OrbitInkUi::drawText(renderer, TITLE_FONT_ID,
-                           Rect{r3(24), r3(408), r3Span(24, 504) + narrower(renderer), r3Span(408, 40)}, r3(436),
-                           tr(STR_HOME_RECENTLY_ADDED));
-    }
-    for (int k = 0; k < rows; k++) {
-      const auto& book = recentShelf[k];
-      const int top = recentTop(k);
-      const int dy = top - r3(452);
-      const Rect cover = recentCoverRect(k);
-      if (!(recentCoverReady & (1u << k)) || !drawCover(renderer, book, cover)) drawCoverPlaceholder(renderer, cover);
-      const int textWidth = r3Span(91, 343) + narrower(renderer);
-      const int titleFont = renderer.filenameFontId(UI_12_FONT_ID);
-      OrbitInkUi::drawText(renderer, titleFont, Rect{r3(91), top, textWidth, r3(32)}, r3(479) + dy, book.title.c_str(),
+      if (targets[i].action != R3Action::RecentBook) continue;
+      const auto& book = recentShelf[targets[i].value];
+      const Rect& row = targets[i].rect;
+      const int dy = row.y - kRowsTop;
+      drawLucideIcon(renderer, mark, row.x, row.y + (row.height - mark.h) / 2);
+      drawLucideIcon(renderer, chevron, right - chevron.w, row.y + (row.height - chevron.h) / 2);
+      const char* place =
+          recentPaths[targets[i].value].empty() ? tr(STR_CATALOG_TO_DOWNLOAD) : tr(STR_CATALOG_ON_READER);
+      const int placeWidth = renderer.getTextWidth(metaFont, place);
+      const int placeX = right - chevron.w - r3(10) - placeWidth;
+      const int lineHeight = renderer.getLineHeight(metaFont);
+      OrbitInkUi::drawText(renderer, metaFont, Rect{placeX, row.y, placeWidth + 2, row.height},
+                           row.y + (row.height - lineHeight) / 2 + renderer.getFontAscenderSize(metaFont), place);
+      const int textWidth = placeX - r3(12) - kRowText;
+      OrbitInkUi::drawText(renderer, renderer.filenameFontId(UI_12_FONT_ID),
+                           Rect{kRowText, row.y, textWidth, row.height}, kRowTitleBase + dy, book.title.c_str(),
                            OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
       if (!book.author.empty())
-        OrbitInkUi::drawText(renderer, renderer.filenameFontId(UI_10_FONT_ID),
-                             Rect{r3(91), top + r3(38), textWidth, r3(28)}, r3(510) + dy, book.author.c_str());
-      const Rect download = recentDownloadRect(renderer, k);
-      renderer.drawRoundedRect(download.x, download.y, download.width, download.height, kFrame, kButtonRadius, true);
-      // A book already on the card shows a check: its button opens it instead.
-      const auto& icon = (recentOnDevice & (1u << k)) ? ORBITINK_ICON(check) : ORBITINK_ICON(download);
-      drawLucideIcon(renderer, icon, download.x + (download.width - icon.w) / 2,
-                     download.y + (download.height - icon.h) / 2);
+        OrbitInkUi::drawText(renderer, renderer.filenameFontId(metaFont), Rect{kRowText, row.y, textWidth, row.height},
+                             kRowAuthorBase + dy, book.author.c_str());
+      renderer.fillRect(row.x, row.y + row.height - 1, row.width, 1, true);
     }
-
-    const Rect all = allCategoriesRect(renderer);
-    renderer.drawRoundedRect(all.x, all.y, all.width, all.height, kFrame, kButtonRadius, true);
-    drawLucideIcon(renderer, ORBITINK_ICON(list), r3(38), all.y + (all.height - kIcon) / 2);
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(72), all.y, r3Span(72, 446) + narrower(renderer), all.height},
-                         all.y + r3(638) - r3(594), tr(STR_BOOKORBIT_ALL_CATEGORIES), OrbitInkUi::Align::Start,
-                         EpdFontFamily::BOLD);
   }
 
   if (showFocus && focusable > 0) drawFocus(renderer, targets[focus].rect);
@@ -411,46 +360,35 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
     case R3Action::Search:
       launchSearch();
       return;
-    case R3Action::Category:
-      selectorIndex = target.value;
-      activateSelected();
+    case R3Action::More:
+      showRootMenu();
       return;
-    case R3Action::RecentList:
-      openBookListing(BookOrbitCatalogClient::sectionBookQuery("recent"), tr(STR_HOME_RECENTLY_ADDED),
-                      /*fromFacet=*/false);
-      return;
-    case R3Action::RecentDownload: {
+    case R3Action::RecentBook: {
       if (target.value < 0 || target.value >= static_cast<int>(recentShelf.size())) return;
-      // Copies: the download frees the listing, and the shelf with it on a failure path.
-      const int64_t bookId = recentShelf[target.value].id;
-      const std::string title = recentShelf[target.value].title;
-      // As a Home shelf link does: the download returns to the Recently added listing the
-      // shelf shows the start of, on that book, and Back from there to this root.
-      {
-        RenderLock lock(*this);
-        navLevel = NavLevel::Books;
-        bookList.query = BookOrbitCatalogClient::sectionBookQuery("recent");
-        bookList.defaultReadStatus.clear();
-        bookList.title = tr(STR_HOME_RECENTLY_ADDED);
-        bookList.page = 1;
-        bookList.fromFacet = false;
-        bookList.local = false;
-        selectorIndex = target.value;
-        topIndex = 0;
+      // Copies: the detail's fetch and a download may free the shelf.
+      const std::string path = recentPaths[target.value];
+      if (!path.empty()) {
+        auto sheet =
+            makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, path, BookSheetActivity::Origin::Catalog);
+        if (sheet) {
+          startChild(std::move(sheet), [this](const ActivityResult&) { requestUpdate(); });
+        } else {
+          openLocalBook(path);
+        }
+        return;
       }
-      downloadBook(bookId, title, "", /*openExisting=*/true);
+      const BookOrbitCatalogBook& book = recentShelf[target.value];
+      BookOrbitCatalogEntry entry;
+      entry.type = EntryType::BOOK;
+      entry.bookId = book.id;
+      entry.title = book.title;
+      entry.subtitle = book.author;
+      entry.coverVersion = book.coverVersion;
+      entry.hasCover = book.hasCover;
+      entry.coverKnown = book.coverKnown;
+      openRemoteDetail(entry, target.value);
       return;
     }
-    case R3Action::DownloadMissing:
-      // As the listing's sort picker does: the All books listing, then its missing books.
-      openBookListing(BookOrbitCatalogClient::sectionBookQuery("all-books"), tr(STR_BOOKORBIT_SECTION_ALL_BOOKS),
-                      /*fromFacet=*/false);
-      if (state == BrowserState::BROWSING && navLevel == NavLevel::Books) downloadMissingBooks();
-      return;
-    case R3Action::AllCategories:
-      rootAllCategories = true;
-      requestUpdate();
-      return;
     case R3Action::Retry:
       if (!BOOKORBIT_STORE.hasCredentials()) {
         openAccountSetup();
@@ -465,7 +403,11 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
     case R3Action::Nav:
       break;
   }
-  const auto destination = static_cast<OrbitNavBar::Destination>(target.value);
+  leaveToDestination(target.value);
+}
+
+void BookOrbitCatalogBrowserActivity::leaveToDestination(const int value) {
+  const auto destination = static_cast<OrbitNavBar::Destination>(value);
   if (destination == OrbitNavBar::Destination::Catalog) {
     leaveToHub();
     return;
@@ -487,6 +429,149 @@ void BookOrbitCatalogBrowserActivity::activateR3(const R3Target& target) {
   }
 }
 
+void BookOrbitCatalogBrowserActivity::enterRecentListing(const int row) {
+  // As a Home shelf link does: the download returns to the Recently added listing the
+  // shelf shows the start of, on that book, and Back from there to this root.
+  RenderLock lock(*this);
+  navLevel = NavLevel::Books;
+  bookList.query = BookOrbitCatalogClient::sectionBookQuery("recent");
+  bookList.defaultReadStatus.clear();
+  bookList.title = tr(STR_HOME_RECENTLY_ADDED);
+  bookList.page = 1;
+  bookList.fromFacet = false;
+  bookList.local = false;
+  selectorIndex = row;
+  topIndex = 0;
+}
+
+void BookOrbitCatalogBrowserActivity::showRootMenu() {
+  auto popup = makeUniqueNoThrow<OptionPopup>();
+  if (!popup) {
+    LOG_ERR("BookOrbit", "Cannot allocate the catalog's menu");
+    return;
+  }
+  // Every root row but the first (the search, in the heading), in the root's order.
+  std::vector<std::string> labels;
+  std::vector<std::string> values;
+  std::vector<const freeink::Icon*> icons;
+  for (int row = window.start() + 1; row < window.end() && static_cast<int>(labels.size()) < kMaxRootRows; row++) {
+    const Entry* entry = window.at(row);
+    if (!entry) break;
+    const char* count = BookOrbitCatalogRows::rootCount(*entry);
+    labels.push_back(BookOrbitCatalogRows::titleWithoutBadge(*entry));
+    values.emplace_back(count ? count : "");
+    icons.push_back(&facetIcon(entry->sectionId));
+  }
+  labels.emplace_back(tr(STR_BOOKORBIT_DOWNLOAD_MISSING));
+  values.emplace_back();
+  icons.push_back(&ORBITINK_ICON(download));
+  // Only records the pick: opening a section fetches it, which must not run inside the
+  // menu's input handling (it holds the render lock).
+  popup->show(tr(STR_BOOKORBIT_CATALOG), labels, OptionPopup::startAt(0),
+              [this](const int choice) { pendingListChoice = choice; });
+  popup->setIcons(std::move(icons));
+  popup->setRowValues(std::move(values));
+  popup->setDismissOnOutsideTouchDown(true);
+  {
+    RenderLock lock(*this);  // the render task draws the menu
+    rootMenuOpen = true;
+    pendingListChoice = -1;
+    listOptions = std::move(popup);
+  }
+  requestUpdate();
+}
+
+void BookOrbitCatalogBrowserActivity::applyRootMenuChoice(const int choice) {
+  const int row = window.start() + 1 + choice;
+  if (row < window.end() && choice < kMaxRootRows) {
+    selectorIndex = row;
+    activateSelected();
+    return;
+  }
+  // As the listing's sort picker does: the All books listing, then its missing books.
+  openBookListing(BookOrbitCatalogClient::sectionBookQuery("all-books"), tr(STR_BOOKORBIT_SECTION_ALL_BOOKS),
+                  /*fromFacet=*/false);
+  if (state == BrowserState::BROWSING && navLevel == NavLevel::Books) downloadMissingBooks();
+}
+
+void BookOrbitCatalogBrowserActivity::renderR3Download() {
+  const DownloadRects at = downloadRects(renderer);
+  const int width = at.bar.width;
+  const int left = at.bar.x;
+  OrbitInkUi::drawStatusBand(renderer);
+  OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
+  OrbitInkUi::drawText(renderer, TITLE_FONT_ID, Rect{left, at.titleBase - r3(28), width, r3(38)}, at.titleBase,
+                       tr(STR_CATALOG_DOWNLOADING), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  const int metaFont = MenuPage::valueFont();
+  OrbitInkUi::drawText(renderer, renderer.filenameFontId(metaFont), Rect{left, at.bookBase - r3(20), width, r3(28)},
+                       at.bookBase, statusMessage.c_str());
+  char figure[64] = "";
+  if (downloadTotal > 0) {
+    const int permille = static_cast<int>(std::min<uint64_t>(uint64_t{downloadProgress} * 1000 / downloadTotal, 1000));
+    OrbitInkUi::drawProgress(renderer, at.bar, permille);
+    snprintf(figure, sizeof(figure), tr(STR_MENU_PERCENT_FORMAT), permille / 10);
+  }
+  // "Book 3 of 12" while Download missing books runs, at the figure's right.
+  const Rect line{left, at.percentBase - r3(20), width, r3(28)};
+  OrbitInkUi::drawText(renderer, metaFont, line, at.percentBase, figure);
+  if (!batchLabel.empty())
+    OrbitInkUi::drawText(renderer, metaFont, line, at.percentBase, batchLabel.c_str(), OrbitInkUi::Align::End);
+  OrbitInkUi::drawButton(renderer, at.cancel, tr(STR_CANCEL), false);
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
+  renderer.displayBuffer();
+}
+
+bool BookOrbitCatalogBrowserActivity::r3DownloadTapped(const int x, const int y) {
+  if (contains(downloadRects(renderer).cancel, x, y) || contains(OrbitInkUi::headingBackRect(), x, y)) return true;
+  for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+    const auto destination = static_cast<OrbitNavBar::Destination>(i);
+    if (destination == OrbitNavBar::Destination::Catalog || !contains(OrbitNavBar::cell(renderer, i), x, y)) continue;
+    // Another tab stops the transfer, which resumes from there next time, and opens.
+    if (destination == OrbitNavBar::Destination::Library)
+      exitLanding = static_cast<uint32_t>(SilentLanding::Library);
+    else if (destination == OrbitNavBar::Destination::Settings)
+      exitLanding = static_cast<uint32_t>(SilentLanding::Settings);
+    goHomeAfterCancel = true;
+    return true;
+  }
+  return false;
+}
+
+void BookOrbitCatalogBrowserActivity::renderR3DownloadError() {
+  OrbitInkUi::drawStatusBand(renderer);
+  OrbitInkUi::drawHeader(renderer, tr(STR_HUB_CATALOG), true);
+  OrbitInkUi::drawEmptyState(renderer, kStateTop, ORBITINK_LARGE_ICON(error), tr(STR_CATALOG_DOWNLOAD_STOPPED),
+                             tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT), tr(STR_RETRY));
+  OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Catalog);
+  renderer.displayBuffer();
+}
+
+bool BookOrbitCatalogBrowserActivity::handleR3DownloadError() {
+  bool retry = mappedInput.wasReleased(MappedInputManager::Button::Confirm);
+  int x = 0;
+  int y = 0;
+  if (!retry && mappedInput.wasScreenTapped(x, y)) {
+    retry = contains(OrbitInkUi::emptyStateButtonRect(renderer, kStateTop), x, y);
+    for (int i = 0; !retry && i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+      if (!contains(OrbitNavBar::cell(renderer, i), x, y)) continue;
+      retryBookId = 0;
+      leaveToDestination(i);
+      return true;
+    }
+  }
+  if (!retry) return false;
+  // Copies: the download screen clears the retry.
+  const int64_t bookId = retryBookId;
+  const std::string title = downloadTitle;
+  const std::string path = retryPath;
+  openAfterDownload = retryOpens;
+  detailAfterDownload = retryShowsDetail;
+  downloadBook(bookId, title, path);
+  openAfterDownload = false;
+  detailAfterDownload = false;
+  return true;
+}
+
 // --- R3 cover grid ------------------------------------------------------------------
 
 namespace {
@@ -496,7 +581,7 @@ constexpr int kGridMaxLines = 3;
 // One grid book's places on screen.
 struct GridCell {
   Rect cover;
-  Rect text;    // title over author, under the cover
+  Rect text;    // title over author, under the cover and as wide
   Rect button;  // download or open, on the cover's bottom right corner
 };
 
@@ -523,7 +608,7 @@ struct GridLayout {
     const int buttonSize = std::min(r3(48), coverWidth / 2);
     c.button =
         Rect{c.cover.x + coverWidth - buttonSize - r3(6), y + coverHeight - buttonSize - r3(6), buttonSize, buttonSize};
-    c.text = Rect{x, y + coverHeight + r3(6), columnWidth, textHeight};
+    c.text = Rect{c.cover.x, y + coverHeight + r3(6), coverWidth, textHeight};  // inside the focus outline
     return c;
   }
 };
@@ -533,9 +618,9 @@ struct GridLayout {
 GridLayout gridLayout(const GfxRenderer& renderer, const freeink::ui::Rect& body) {
   GridLayout g;
   g.gap = r3(12);
-  g.left = body.x + r3(24);
+  g.left = body.x + kMargin;
   g.top = body.y + r3(8);
-  const int width = std::max(1, body.width - 2 * r3(24));
+  const int width = std::max(1, body.width - 2 * kMargin);
   const int height = std::max(1, body.height - r3(8));
   g.columnWidth = std::max(1, (width - (kGridColumns - 1) * g.gap) / kGridColumns);
   g.lineHeight = renderer.getLineHeight(UI_10_FONT_ID);

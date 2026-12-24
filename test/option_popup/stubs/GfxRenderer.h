@@ -21,6 +21,7 @@ class GfxRenderer {
     return {text};
   }
   void displayBuffer() const {}
+  void fillRect(int, int, int, int, bool = true) const {}
   void drawLine(int, int, int, int) const { ++drawnLines; }
   void fillPolygon(const int*, const int*, int, bool) const { ++drawnTriangles; }
   int lineCount() const { return drawnLines; }

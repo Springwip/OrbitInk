@@ -200,22 +200,23 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
 }  // namespace
 
 void confirmDelete(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, const RecentBook& book) {
-  host.openBookDialog(
-      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_ITEM_CONFIRM), book.title),
-      [&host, path = book.path](const ActivityResult& res) {
-        if (res.isCancelled) return;
-        BookActions::clearFileMetadata(path);
-        if (!Storage.remove(path.c_str())) {
-          LOG_ERR("BKACT", "Failed to delete file: %s", path.c_str());
-          return;
-        }
-        // A deleted book has nothing left to upload or pull.
-        SyncPending::removePath(path);
-        BookSyncFile::onDeleted(path);
-        library::invalidateLibraryIndex();
-        RECENT_BOOKS.removeByPath(path);
-        host.onBookActionDone(path, Outcome::Deleted);
-      });
+  auto question =
+      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_DELETE_FILE_CONFIRM), book.title);
+  if (question) question->setOptionLabels(StrId::STR_CANCEL, StrId::STR_DELETE);
+  host.openBookDialog(std::move(question), [&host, path = book.path](const ActivityResult& res) {
+    if (res.isCancelled) return;
+    BookActions::clearFileMetadata(path);
+    if (!Storage.remove(path.c_str())) {
+      LOG_ERR("BKACT", "Failed to delete file: %s", path.c_str());
+      return;
+    }
+    // A deleted book has nothing left to upload or pull.
+    SyncPending::removePath(path);
+    BookSyncFile::onDeleted(path);
+    library::invalidateLibraryIndex();
+    RECENT_BOOKS.removeByPath(path);
+    host.onBookActionDone(path, Outcome::Deleted);
+  });
 }
 
 RecentBook bookForPath(const std::string& path) {

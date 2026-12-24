@@ -260,6 +260,14 @@ python fontconvert.py inter_8_regular 8 \
   --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
   "${UI_RENDER_ARGS[@]}" > ../builtinFonts/inter_8_regular.h
 
+# Its bold: the labels of buttons and links.
+python fontconvert.py inter_8_bold 8 \
+  ../builtinFonts/source/Inter/Inter-Bold.ttf \
+  ../builtinFonts/source/IBMPlexSansHebrew/IBMPlexSansHebrew-Bold.ttf \
+  ../builtinFonts/source/NotoSansArabic/NotoSansArabic-Bold.ttf \
+  --additional-intervals 0x05D0,0x05EA "${AZERBAIJANI_INTERVALS[@]}" "${ARABIC_INTERVALS[@]}" \
+  "${UI_RENDER_ARGS[@]}" > ../builtinFonts/inter_8_bold.h
+
 # Metalio E-Ink 4 Plus (297 ppi): its own pair of faces, Instrument Sans for the interface
 # and Newsreader for headings, book titles and figures. Both sources are variable fonts:
 # each weight is instanced into a temporary file first. Latin first; Inter follows for the
@@ -274,6 +282,7 @@ instance_font "$INSTRUMENT" instrument_regular wght=500 wdth=100
 instance_font "$INSTRUMENT" instrument_bold wght=700 wdth=100
 instance_font "$NEWSREADER" newsreader_heading wght=680 opsz=48
 instance_font "$NEWSREADER" newsreader_title wght=700 opsz=28
+instance_font "$NEWSREADER" newsreader_text wght=455 opsz=16
 instance_font "$NEWSREADER" newsreader_digits wght=455 opsz=72
 # Without Inter's kerning: with both, the classes pass the 255 a uint8_t holds.
 for style in Regular Bold; do
@@ -318,16 +327,18 @@ python fontconvert.py title_18_bold 18 "$instance_dir/newsreader_title.ttf" "$CH
   "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/title_18_bold.h
 
 # OrbitInk Home serif (beta.4): ChareInk7 (Charter, OFL), the same Latin range as the
-# display fonts. Bold for headings (19 pt on the A4; Newsreader 26 pt on the Metalio),
-# italic for the section headings (12 / 16 pt).
+# display fonts. Bold for headings (19 pt on the A4; Newsreader 26 pt on the Metalio).
 python fontconvert.py serif_19_bold 19 "$CHAREINK_BOLD" "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
   > ../builtinFonts/serif_19_bold.h
 python fontconvert.py serif_26_bold 26 "$instance_dir/newsreader_heading.ttf" "$CHAREINK_BOLD" \
   "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_26_bold.h
-for size in 12 16; do
-  python fontconvert.py serif_${size}_italic $size ../builtinFonts/source/ChareInk7/ChareInk7-Italic.ttf \
-    "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_${size}_italic.h
-done
+# Book titles in the Metalio's lists and covers.
+python fontconvert.py serif_14_bold 14 "$instance_dir/newsreader_title.ttf" "$CHAREINK_BOLD" \
+  "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_14_bold.h
+# The synopsis on the Metalio's book sheet: the regular style of that family.
+python fontconvert.py serif_15_regular 15 "$instance_dir/newsreader_text.ttf" \
+  ../builtinFonts/source/ChareInk7/ChareInk7-Regular.ttf "${LATIN_TITLE_INTERVALS[@]}" "${UI_RENDER_ARGS[@]}" \
+  > ../builtinFonts/serif_15_regular.h
 
 # Big serif day number (Stats and the Agenda sleep screen): digits only, ChareInk7
 # Regular 80 pt on the A4 and Newsreader 112 pt on the Metalio. Keep the size under 128 pt: the font's
@@ -336,6 +347,11 @@ python fontconvert.py serif_digits_80 80 ../builtinFonts/source/ChareInk7/ChareI
   --no-default-intervals --additional-intervals 0x30,0x39 "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_digits_80.h
 python fontconvert.py serif_digits_112 112 "$instance_dir/newsreader_digits.ttf" \
   --no-default-intervals --additional-intervals 0x30,0x39 "${UI_RENDER_ARGS[@]}" > ../builtinFonts/serif_digits_112.h
+# The bold of that family on the Metalio: My reading's total, a duration ("5 h 25", "46 min").
+python fontconvert.py serif_digits_44_bold 44 "$instance_dir/newsreader_heading.ttf" \
+  --no-default-intervals --additional-intervals 0x20,0x20 --additional-intervals 0x30,0x39 \
+  --additional-intervals 0x68,0x69 --additional-intervals 0x6D,0x6E "${UI_RENDER_ARGS[@]}" \
+  > ../builtinFonts/serif_digits_44_bold.h
 rm -rf "$instance_dir"
 
 # Shared fixed-size UI symbols, same 1-bit method as the UI text.

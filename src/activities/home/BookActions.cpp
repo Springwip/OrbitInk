@@ -62,7 +62,7 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
                                                                       const bool includeRemoveFromRecents) {
   std::vector<FileBrowserActionActivity::MenuItem> items;
   items.reserve(includeRemoveFromRecents ? 11 : 10);
-  items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE});
+  items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE_FILE_ACTION});
   if (hasClearableBookCache(fullPath)) {
     items.push_back({FileBrowserAction::DeleteCache, StrId::STR_DELETE_CACHE});
   }
@@ -79,7 +79,7 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
       items.push_back({FileBrowserAction::ToggleBookStatsTracking, StrId::STR_TRACK_READING_STATS,
                        bookEnabled ? StrId::STR_ON : StrId::STR_OFF});
       if (bookEnabled) {
-        items.push_back({FileBrowserAction::ReadingStats, StrId::STR_READING_STATS});
+        items.push_back({FileBrowserAction::ReadingStats, StrId::STR_BOOK_STATISTICS});
         items.push_back({FileBrowserAction::DeleteStats, StrId::STR_DELETE_BOOK_STATS});
       }
     }

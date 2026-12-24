@@ -21,6 +21,7 @@
 #include "TouchReaderPreviewModel.h"
 #include "TtfRenderProfileStore.h"
 #include "activities/Activity.h"
+#include "components/MenuPage.h"
 #include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
 #include "util/ButtonNavigator.h"
@@ -108,6 +109,7 @@ class EpubReaderDrawerActivity final : public Activity {
   // A dirty preview can rebuild the page area itself; after a TTF ID change,
   // an unavailable text snapshot is replaced with a safe blank background.
   bool requiresFreshBackdrop() const override {
+    if (fullPage()) return false;  // nothing of the page shows behind a full-page menu
     return readerDrawerNeedsExternalBackdrop(previewDirty, previewModel && previewModel->valid(),
                                              previewFontMetricsChanged);
   }
@@ -290,16 +292,42 @@ class EpubReaderDrawerActivity final : public Activity {
   bool r3PanelShown = false;
   int8_t r3Focus = -1;           // -1: no button focus yet
   bool r3PaneFromPanel = false;  // a pane opened from the reading panel returns to it
+  // "More actions" and its subpages (EpubReaderDrawerMenu.cpp), in portrait: full-page lists.
+  // state.menuPage is the page under the pane; a pane that only lists choices takes the whole
+  // page too, one with a live preview or a keypad stays a sheet over the book.
+  std::vector<RowId> menuRows;
+  uint32_t menuGroups = 0;
+  std::array<int8_t, READER_MENU_PAGE_COUNT> menuSelected{};  // the row each page was left on
+  bool pageBehindPending = false;  // a sheet replaces a full page: the main loop repaints the book first
+  std::array<uint8_t, ReaderMenuPageCatalog::MAX_GROUPS> menuGroupLabels{};
+  bool menuPagesApply() const;
+  bool menuShown() const { return state.menuPage != ReaderMenuPage::None; }
+  bool tabsShown() const { return !menuShown() && !r3PaneFromPanel; }
+  bool fullPage() const;      // the whole screen: a menu, a list of choices or the Text page
+  bool fullPageList() const;  // the same without the Text page
+  void openMenuPage(ReaderMenuPage page, bool returning = false);
+  bool showMenuFocus();
+  void loadMenuRows();
+  void closeMenuPane();
+  void showPageBehind() { pageBehindPending = true; }
+  MenuPage::List menuList() const;
+  int listCount() const;
+  int listTopIndex() const;
+  void setListTopIndex(int top);
+  void buildMenuPage(UiApp::ScreenType& screen);
+  const char* menuTitle() const;
+  const freeink::Icon* menuIcon(RowId row) const;
   void buildR3Panel(UiApp::ScreenType& screen);
   bool r3ActionAvailable(R3Action action) const;
   void activateR3(R3Action action);
   void showR3Panel(bool shown);
   bool handleR3ButtonInput();
   int r3PanelTop() const;
-  // The Text pane (beta.4 "Typographie" mockup): the live page under a "Texte" bar, then
-  // size, line spacing, margins, weight, font and justification, and Done. Its taps share
-  // ACTION_R3 (the handler table is full): values from kR3TextBase are row * 4 + control.
-  enum class R3TextRow : uint8_t { Size, Line, Margins, Darkness, Weight, Font, Justify, Done, Count };
+  // The Text page (interface v10): a specimen set with the draft settings, then size, line
+  // spacing, margins, darkness and weight with step buttons, the font and the justification,
+  // and Text options beside Done. Its taps share ACTION_R3 (the handler table is full):
+  // values from kR3TextBase are row * 4 + control.
+  enum class R3TextRow : uint8_t { Size, Line, Margins, Darkness, Weight, Font, Justify, Options, Done, Count };
   enum class R3TextControl : uint8_t { Minus = 0, Plus = 1, Tap = 2 };
   static constexpr int16_t kR3TextBase = 32;
   static constexpr int kR3TextRowCount = static_cast<int>(R3TextRow::Count);
@@ -311,10 +339,12 @@ class EpubReaderDrawerActivity final : public Activity {
   void stepR3Text(R3TextRow row, int direction);
   void onR3TextControl(R3TextRow row, R3TextControl control);
   bool handleR3TextButtonInput();
-  int r3TextTop() const;
+  using SpecimenModel = ReaderPreviewModel<256, 32, 2, false>;
+  std::unique_ptr<SpecimenModel> specimen;
+  static Rect specimenRect(const GfxRenderer& renderer);
+  void renderSpecimen(const ReaderSettingsDraft& settings, int fontId);
+  bool previewReady() const;
   const char* r3TextValue(R3TextRow row, char* buffer, size_t size) const;
-  // The rows shown, Done last: the typeface weight only for a scalable SD font.
-  int r3TextRows(R3TextRow* rows) const;
   bool r3TextRowActive(R3TextRow row) const;
   void loadR3TextWeightProfile();
   void drawButtonBookHeader();

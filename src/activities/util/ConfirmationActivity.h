@@ -10,6 +10,8 @@
 class ConfirmationActivity : public Activity {
  private:
   std::string popupTitle;
+  std::string question;  // the page keeps the heading and the body apart
+  std::string detail;
   OptionPopup confirmPopup;
   std::string customCancelLabel, customConfirmLabel;
   bool ignoreConfirmRelease = false;

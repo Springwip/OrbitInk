@@ -635,7 +635,7 @@ struct AssetDownloadSmokeTest {
       require(phase == 0, "empty catalog exit did not return Home");
       captureMatrix("assets-empty-catalog");
       ++phase;
-      tap(Button::Confirm);
+      tapOption(*activity, 0);
       return;
     }
   }

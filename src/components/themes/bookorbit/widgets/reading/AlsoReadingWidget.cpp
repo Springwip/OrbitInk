@@ -193,14 +193,14 @@ void drawAlsoReadingEditorial(const BookOrbitHomePageContext& context, const Rec
 // the card, one the server lists included (download for one only on the server).
 Rect focusLinkRect(const BookOrbitHomePageContext& context, const Rect& tile) {
   using OrbitInkTokens::r3;
-  const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352));
+  const int x = context.renderer.getScreenWidth() - (r3(552) - r3(352)) - OrbitInkTokens::kMarginShift;
   return Rect{x, tile.y, tile.x + tile.width - x, r3(BookOrbitHomeLayout::kFocusShelfLabel)};
 }
 
 // One other book: its button, and the rest of its place, which opens its detail.
 OrbitInkUi::BookRowRects focusItemRects(const GfxRenderer& renderer, const Rect& item) {
 #if ORBITINK_UI_DENSITY_HIGH
-  const int width = OrbitInkTokens::r3(52);
+  constexpr int width = 60;
   const int x = item.x + item.width - width;
   return {Rect{}, Rect{x, item.y, width, item.height}, Rect{item.x, item.y, item.width - width, item.height}};
 #else
@@ -216,15 +216,25 @@ void drawFocusCell(const GfxRenderer& renderer, const Rect& item, const Rect& co
   using OrbitInkTokens::r3;
   const Rect button = focusItemRects(renderer, item).action;
   drawLucideIcon(renderer, action, button.x + (button.width - action.w) / 2, button.y + (button.height - action.h) / 2);
-  const int x = cover.x + cover.width + r3(9);
+  const int x = cover.x + cover.width + r3(7);
   const int width = button.x - x;
-  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
+  const int titleFont = OrbitInkUi::bookTitleFont(renderer, title, UI_10_FONT_ID);
   const int smallFont = renderer.filenameFontId(SMALL_FONT_ID);
-  const int lines = OrbitInkUi::drawWrapped(renderer, titleFont, Rect{x, cover.y, width, r3(44)}, cover.y + r3(16),
-                                            r3(21), title, 2, OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-  const int baseline = cover.y + r3(lines > 1 ? 57 : 37);
-  OrbitInkUi::drawText(renderer, smallFont, Rect{x, baseline - r3(16), width, r3(20)}, baseline, author);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, baseline + r3(3), width, r3(20)}, baseline + r3(20), percent,
+  constexpr int kTitleStep = 27;
+  constexpr int kAuthorStep = 32;
+  constexpr int kPercentStep = 31;
+  // The block is centred on the cover, whatever the title's lines.
+  const int lines =
+      std::clamp(static_cast<int>(renderer.wrappedText(titleFont, title, width, 2, EpdFontFamily::BOLD).size()), 1, 2);
+  const int height = lines * kTitleStep + kAuthorStep + kPercentStep;
+  const int top = cover.y + (cover.height - height) / 2;
+  int baseline = top + 22;
+  OrbitInkUi::drawWrapped(renderer, titleFont, Rect{x, top, width, 2 * kTitleStep}, baseline, kTitleStep, title, 2,
+                          OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  baseline += (lines - 1) * kTitleStep + kAuthorStep;
+  OrbitInkUi::drawText(renderer, smallFont, Rect{x, baseline - 22, width, 28}, baseline, author);
+  baseline += kPercentStep;
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, baseline - 22, width, 28}, baseline, percent,
                        OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
 }
 #endif

@@ -358,8 +358,13 @@ void BookOrbitHomeUi::drawPageDots(const int y, const bool atRight) const {
   const int pageCount = stops.pageCount();
   if (pageCount < 2) return;
   const BookOrbitHomeTiles tiles(renderer);
+#if ORBITINK_UI_DENSITY_HIGH
+  constexpr int kRadius = 4;
+  constexpr int kPitch = 46;
+#else
   constexpr int kRadius = ORBITINK_UI_PX(4);
   constexpr int kPitch = ORBITINK_UI_PX(18);
+#endif
   const int span = (pageCount - 1) * kPitch;
   int x = atRight ? renderer.getScreenWidth() - OrbitInkTokens::kMargin - span - 2 * kRadius
                   : (renderer.getScreenWidth() - span) / 2 - kRadius;
@@ -450,7 +455,21 @@ void BookOrbitHomeUi::paintPage(const int page) {
     // beta4.json `home`: the status band, "Home" on the heading line and "…" at the right
     // (files, transfers and annotations).
     OrbitInkUi::drawStatusBand(renderer);
+#if ORBITINK_UI_DENSITY_HIGH
+    // The Metalio: the firmware's name, the day before the "…".
+    OrbitInkUi::drawHeading(renderer, "OrbitInk", nullptr, &ORBITINK_ICON(more));
+    if (model.hasToday) {
+      char date[24];
+      BookOrbitHomeText::formatShortDate(model.today.date, date, sizeof(date));
+      const int right = OrbitInkUi::headingActionRect(renderer).x + OrbitInkTokens::r3(26);
+      const int width = renderer.getTextWidth(SMALL_FONT_ID, date);
+      OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
+                           Rect{right - width, OrbitInkTokens::kTitleTop, width, OrbitInkTokens::kTitleHeight}, 113,
+                           date);
+    }
+#else
     OrbitInkUi::drawHeading(renderer, tr(STR_HOME), nullptr, &ORBITINK_ICON(more));
+#endif
   } else if (editorial) {
     drawEditorialHeading();
   } else {
@@ -490,6 +509,11 @@ void BookOrbitHomeUi::fillStatistics(StatisticsData& out) const {
     out.weekMinutes = reading.calendarWeekMinutes;
     out.monthMinutes = reading.monthDayMinutes;
     out.yearMinutes = reading.yearMonthMinutes;
+    const int days = std::min<int>(StatisticsData::RECENT_DAYS, reading.yearCellCount);
+    for (int i = 0; i < days; i++) {
+      out.recentLevels[StatisticsData::RECENT_DAYS - 1 - i] = reading.yearLevel(reading.yearCellCount - 1 - i);
+    }
+    out.allReaders = model.snapshot.get() != nullptr;
   }
   if (model.data.stats != nullptr) {
     const GlobalReadingStats& stats = *model.data.stats;

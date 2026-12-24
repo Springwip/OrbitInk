@@ -214,6 +214,9 @@ class ActivityManager {
   void goHome(HomeMenuItem initialMenuItem = HomeMenuItem::NONE,
               HalDisplay::RefreshMode initialRefreshMode = HalDisplay::FAST_REFRESH);
 
+  // Home with this book's sheet open over it.
+  void goToBookSheet(std::string path);
+
   // This will move current activity to stack instead of deleting it
   void pushActivity(std::unique_ptr<Activity>&& activity);
 

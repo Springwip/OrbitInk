@@ -24,7 +24,15 @@ constexpr int r3(const int reference) {
 }
 constexpr int r3Span(const int from, const int length) { return r3(from + length) - r3(from); }
 
-constexpr int kMargin = r3(24);  // outer margin, ~2.56 mm
+// Outer margin: ~2.56 mm on the A4, 42 px (~3.6 mm) on the Metalio. A left-anchored reference x
+// is given for the 24 margin, so it moves by kMarginShift with it: use r3x().
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kMargin = 42;
+#else
+constexpr int kMargin = r3(24);
+#endif
+constexpr int kMarginShift = kMargin - r3(24);
+constexpr int r3x(const int reference) { return r3(reference) + kMarginShift; }
 constexpr int kGap = r3(12);     // main gap between cards
 constexpr int kAction = r3(76);  // minimum normal action, ~8.1 mm
 // beta.4 design system: every separator and outline is one native black pixel on both
@@ -44,41 +52,61 @@ constexpr int kStatusRuleY = r3(44);
 constexpr int kStatusBand = r3(46);
 constexpr int kStatusTextTop = r3(6);
 constexpr int kStatusTextHeight = r3Span(6, 32);
-constexpr int kStatusChargingX = r3(376);
-constexpr int kStatusWifiX = r3(402);
+constexpr int kStatusChargingX = r3(376) - kMarginShift;
+constexpr int kStatusWifiX = r3(402) - kMarginShift;
 constexpr int kStatusSmallIconY = r3(12);
-constexpr int kStatusPercentX = r3(430);
+constexpr int kStatusPercentX = r3(430) - kMarginShift;
 constexpr int kStatusPercentWidth = r3Span(430, 58);
-constexpr int kStatusBatteryX = r3(496);
+constexpr int kStatusBatteryX = r3(496) - kMarginShift;
 constexpr int kStatusBatteryY = r3(12);
 
 // Screen heading: the title's em box from y 52, the subtitle from 106, the action 76 x 76 at
-// the right (452, 48).
+// the right (452, 48). Header icons: the back arrow at (34, 67), the right action against the
+// margin at (496, 67); the back hit box is 76 x 76 from (24, 44) and a title after it starts at
+// x 95. The Metalio's heading is larger and has more air (its own native px, interface v10).
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kTitleTop = 73;
+constexpr int kTitleHeight = 65;
+constexpr int kTitleBaseline = 121;
+constexpr int kSubtitleTop = 138;
+constexpr int kHeaderActionY = 59;
+constexpr int kHeaderBackIconX = 50;
+constexpr int kHeaderIconY = 90;
+constexpr int kTitleAfterBackX = 116;
+#else
 constexpr int kTitleTop = r3(52);
 constexpr int kTitleHeight = r3Span(52, 56);
 constexpr int kTitleBaseline = r3(91);
 constexpr int kSubtitleTop = r3(106);
-constexpr int kSubtitleHeight = r3Span(106, 25);
-constexpr int kHeaderActionX = r3(452);
 constexpr int kHeaderActionY = r3(44);
-// Header icons: the back arrow at (34, 67), the right action against the margin at (496, 67);
-// the back hit box is 76 x 76 from (24, 44) and a title after it starts at x 95.
 constexpr int kHeaderBackIconX = r3(34);
 constexpr int kHeaderIconY = r3(67);
-constexpr int kHeaderActionInset = r3Span(522, 6);  // from the icon's right edge to the margin
 constexpr int kTitleAfterBackX = r3(95);
+#endif
+constexpr int kSubtitleHeight = r3Span(106, 25);
+constexpr int kHeaderActionX = r3(452) - kMarginShift;
+constexpr int kHeaderActionInset = r3Span(522, 6);  // from the icon's right edge to the margin
 // Content starts at y 124 (128 for a first control row); the scroll viewport stops 12 px
 // above the navigation.
-constexpr int kContentTop = r3(124);
 // List rows: normal rows and actions 76, settings rows 72, book rows 75 with a 47 x 66 cover;
 // the progress track is 7 px (9 Metalio) in a 1 px black outline.
-constexpr int kRow = r3(76);
+// Text tabs: 50 high, the active one bold over a 3 px marker, a rule under them all.
+constexpr int kRow = ORBITINK_UI_DENSITY_HIGH ? 78 : 72;
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kContentTop = 164;
+constexpr int kSettingsRow = 80;
+constexpr int kBookRow = 95;
+constexpr int kGroupLabelHeight = 50;
+constexpr int kTabsTop = 164;
+constexpr int kTabsHeight = 64;
+#else
+constexpr int kContentTop = r3(124);
 constexpr int kSettingsRow = r3(72);
 constexpr int kBookRow = r3(75);
 constexpr int kGroupLabelHeight = r3(34);
-// Text tabs: 50 high, the active one bold over a 3 px marker, a rule under them all.
 constexpr int kTabsTop = r3(119);
 constexpr int kTabsHeight = r3Span(119, 50);
+#endif
 
 // Main navigation (components.md): a rule at the bar's top edge, four 126-wide cells within
 // the margins, the current one marked by a 40 x 3 bar over its icon and a bold label.

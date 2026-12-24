@@ -154,9 +154,8 @@ Rect focusCoverRect(const Rect& hero) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
 #if ORBITINK_UI_DENSITY_HIGH
-  // 186 x 279 against the right margin, the text at its left.
-  const int width = r3Span(342, 186);
-  return Rect{hero.x + hero.width - width, hero.y + r3(152) - r3(kFocusHeroTop), width, r3Span(152, 279)};
+  // 199 x 299 native px against the right margin, the text at its left.
+  return Rect{hero.x + hero.width - 199, hero.y + 215 - r3(kFocusHeroTop), 199, 299};
 #else
   // 139 x 208 at (24, 146), as tall as the text and its buttons beside it.
   return Rect{hero.x, hero.y + r3(146) - r3(kFocusHeroTop), r3Span(24, 139), r3Span(146, 208)};
@@ -168,7 +167,7 @@ int focusShelfCount(const bool list) { return list ? kFocusTallRows : kFocusRows
 Rect focusShelfItemRect(const Rect& shelf, const int index, const bool) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
-  const int gap = OrbitInkTokens::kGap * (kFocusShelfColumns - 1);
+  const int gap = (ORBITINK_UI_DENSITY_HIGH ? 38 : OrbitInkTokens::kGap) * (kFocusShelfColumns - 1);
   const int width = (shelf.width - gap) / kFocusShelfColumns;
   return Rect{shelf.x + index % kFocusShelfColumns * (width + gap),
               shelf.y + r3(kFocusShelfLabel) + index / kFocusShelfColumns * r3(kFocusShelfRow), width,
@@ -180,7 +179,7 @@ Rect focusShelfCoverRect(const Rect& shelf, const int index, const bool list) {
   using OrbitInkTokens::r3Span;
   const Rect item = focusShelfItemRect(shelf, index, list);
 #if ORBITINK_UI_DENSITY_HIGH
-  return Rect{item.x, item.y + r3(6), r3Span(24, 52), r3Span(406, 78)};
+  return Rect{item.x, item.y + (item.height - 92) / 2, 61, 92};
 #else
   // OrbitInkUi::bookRowRects()'s cover.
   return Rect{item.x, item.y + r3(396) - r3(392), r3Span(24, 47), r3Span(406, 66)};

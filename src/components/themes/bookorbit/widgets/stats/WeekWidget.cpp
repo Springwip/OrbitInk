@@ -74,20 +74,24 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
                           I18N.isSingular(finished) ? tr(STR_HOME_FINISHED_BOOK) : tr(STR_HOME_FINISHED_BOOKS)};
   const int half = band.width / 2;
 #if ORBITINK_UI_DENSITY_HIGH
-  // The Metalio: the two figures in the number role at both ends, the week's days between them.
-  const int side = r3(150);
+  // The Metalio: the two figures in the number role inside the card's ends, the week's days
+  // between them, the captions under the figures.
+  constexpr int kInset = 19;
+  constexpr int kSide = 190;
+  const int valueBaseline = at(547) + 104;
   for (int i = 0; i < 2; i++) {
-    const int x = i == 0 ? band.x : band.x + band.width - side;
+    const int x = i == 0 ? band.x + kInset : band.x + band.width - kInset - kSide;
     const auto align = i == 0 ? OrbitInkUi::Align::Start : OrbitInkUi::Align::End;
-    OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{x, at(584), side, r3(36)}, at(614), values[i], align,
-                         EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, at(622), side, r3(22)}, at(637), labels[i], align);
+    OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{x, valueBaseline - 36, kSide, 44}, valueBaseline, values[i],
+                         align, EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, valueBaseline + 10, kSide, 28}, valueBaseline + 32, labels[i],
+                         align);
   }
   std::array<uint32_t, 7> days{};
   for (size_t day = 0; day < days.size(); day++) days[day] = context.model.reading.calendarWeekMinutes[day];
   const int today = StatsPeriod::highlightedDay(context.model.hasToday, context.model.dayOfWeek());
-  context.tiles.drawColumnChart(Rect{band.x + half - r3(66), at(586), r3(132), r3(52)}, days.data(), 7, today, nullptr,
-                                r3(14));
+  context.tiles.drawColumnChart(Rect{band.x + half - 76, valueBaseline - 24, 152, 50}, days.data(), 7, today, nullptr,
+                                17);
 #else
   for (int i = 0; i < 2; i++) {
     const int x = band.x + i * (half + r3(14));

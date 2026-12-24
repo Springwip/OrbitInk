@@ -14,9 +14,13 @@
 
 #include "CrossPointSettings.h"
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
+#include "components/OrbitInkTokens.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UiAppHelpers.h"
+#include "fontIds.h"
 #include "util/LocalTime.h"
 
 namespace fui = freeink::ui;
@@ -84,6 +88,15 @@ const char* resultLabel(const SyncLogEntry& entry) {
   if (endsWith(entry.result, "-incomplete")) return I18N.get(StrId::STR_SYNC_HIST_INTERRUPTED);
   return I18N.get(StrId::STR_SYNC_HIST_INVALID);
 }
+
+// Nothing to do is not a failure: "skipped" and "nothing on the server" only inform.
+enum class ResultKind { Done, Neutral, Error };
+ResultKind resultKind(const SyncLogEntry& entry) {
+  if (strcmp(entry.result, "ok") == 0 || strcmp(entry.result, "complete") == 0) return ResultKind::Done;
+  if (strcmp(entry.result, "skipped") == 0 || strcmp(entry.result, "no-remote-progress") == 0)
+    return ResultKind::Neutral;
+  return ResultKind::Error;
+}
 }  // namespace
 
 SyncHistoryActivity::SyncHistoryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -139,6 +152,37 @@ void SyncHistoryActivity::loop() {
   buttonNavigator.onPreviousRelease([&] { scroll(-visibleRows); });
 }
 
+// When it ran, then the server's answer: "Today at 14:28 · HTTP 200".
+void SyncHistoryActivity::formatDetail(const SyncLogEntry& entry, const bool withResult) {
+  char when[48];
+  if (entry.clockKnown()) {
+    // The log is in UTC; show it in the reader's time zone, as the clock does.
+    const time_t local = static_cast<time_t>(entry.utc) + LocalTime::offsetSecondsAt(static_cast<time_t>(entry.utc));
+    const time_t nowUtc = time(nullptr);
+    const time_t now = nowUtc + LocalTime::offsetSecondsAt(nowUtc);
+    constexpr time_t kDay = 24 * 60 * 60;
+    struct tm parts{};
+    gmtime_r(&local, &parts);
+    char clock[8];
+    strftime(clock, sizeof(clock), "%H:%M", &parts);
+    const auto daysAgo = now / kDay - local / kDay;
+    if (daysAgo == 0 || daysAgo == 1) {
+      snprintf(when, sizeof(when), daysAgo == 0 ? tr(STR_HUB_TODAY_AT_FORMAT) : tr(STR_HUB_YESTERDAY_AT_FORMAT), clock);
+    } else {
+      strftime(when, sizeof(when), "%Y-%m-%d %H:%M", &parts);
+    }
+  } else {
+    snprintf(when, sizeof(when), tr(STR_SYNC_HIST_UPTIME_FORMAT), static_cast<unsigned long>(entry.uptimeMs / 1000));
+  }
+  size_t used =
+      std::min<size_t>(snprintf(subtitleBuffer, sizeof(subtitleBuffer), "%s", when), sizeof(subtitleBuffer) - 1);
+  if (withResult)
+    used = std::min<size_t>(
+        used + snprintf(subtitleBuffer + used, sizeof(subtitleBuffer) - used, " \xC2\xB7 %s", resultLabel(entry)),
+        sizeof(subtitleBuffer) - 1);
+  if (entry.http > 0) snprintf(subtitleBuffer + used, sizeof(subtitleBuffer) - used, " \xC2\xB7 HTTP %d", entry.http);
+}
+
 void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& item) {
   auto& self = *static_cast<SyncHistoryActivity*>(user);
   if (self.count == 0) {
@@ -150,21 +194,7 @@ void SyncHistoryActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
   snprintf(self.labelBuffer, sizeof(self.labelBuffer), "%s%s %s", I18N.get(routeLabel(entry)), tr(STR_LABEL_COLON),
            resultLabel(entry));
   item.label = self.labelBuffer;
-  char when[32];
-  if (entry.clockKnown()) {
-    // The log is in UTC; show it in the reader's time zone, as the clock does.
-    const time_t local = static_cast<time_t>(entry.utc) + LocalTime::offsetSecondsAt(static_cast<time_t>(entry.utc));
-    struct tm parts{};
-    gmtime_r(&local, &parts);
-    strftime(when, sizeof(when), "%Y-%m-%d %H:%M", &parts);
-  } else {
-    snprintf(when, sizeof(when), tr(STR_SYNC_HIST_UPTIME_FORMAT), static_cast<unsigned long>(entry.uptimeMs / 1000));
-  }
-  if (entry.http > 0) {
-    snprintf(self.subtitleBuffer, sizeof(self.subtitleBuffer), "%s, HTTP %d", when, entry.http);
-  } else {
-    snprintf(self.subtitleBuffer, sizeof(self.subtitleBuffer), "%s", when);
-  }
+  self.formatDetail(entry, false);
   item.subtitle = self.subtitleBuffer;
 }
 
@@ -203,14 +233,54 @@ void SyncHistoryActivity::screen(UiApp::ScreenType& screen, void* user) {
 
 void SyncHistoryActivity::render(RenderLock&&) {
   renderer.clearScreen();
+  if (MenuPage::applies(renderer)) return renderPage();
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
   if (mappedInput.hasTouchHardware())
-    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_HUB_HISTORY), false);
+    TouchHeaderBackButton::draw(renderer, uiTarget, header, tr(STR_SYNC_HISTORY_TITLE), false);
   else
-    GUI.drawHeader(renderer, header, tr(STR_HUB_HISTORY));
+    GUI.drawHeader(renderer, header, tr(STR_SYNC_HISTORY_TITLE));
   renderUiApp(app, uiTarget);
   const auto labels =
       mappedInput.mapLabels(mappedInput.withBackArrow(tr(STR_BACK)), "", tr(STR_DIR_UP), tr(STR_DIR_DOWN));
   GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4);
+  renderer.displayBuffer(HalDisplay::FAST_REFRESH);
+}
+
+// Interface v10: an icon and a state for the outcome, the request, then when it ran and, when
+// it failed, why.
+void SyncHistoryActivity::renderPage() {
+  MenuPage::drawHeader(renderer, tr(STR_SYNC_HISTORY_TITLE));
+  const int width = renderer.getScreenWidth() - 2 * OrbitInkTokens::kMargin;
+  const int height = MenuPage::detailRowHeight();
+  const int top = MenuPage::contentTop();
+  const int rows = std::max(count, 1);
+  visibleRows = std::max(1, (renderer.getScreenHeight() - OrbitInkTokens::r3(8) - top) / height);
+  topIndex = scrollListBy(topIndex, 0, visibleRows, rows);
+  if (count == 0) {
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{OrbitInkTokens::kMargin, top, width, height},
+                         top + OrbitInkTokens::r3(34), tr(STR_SYNC_HIST_EMPTY));
+  }
+  for (int i = topIndex; i < std::min(count, topIndex + visibleRows); i++) {
+    const SyncLogEntry& entry = entries[i];
+    const ResultKind kind = resultKind(entry);
+    formatDetail(entry, kind != ResultKind::Done);
+    MenuPage::Row row;
+    row.label = I18N.get(routeLabel(entry));
+    row.detail = subtitleBuffer;
+    row.value = kind == ResultKind::Done    ? tr(STR_SYNC_HIST_DONE)
+                : kind == ResultKind::Error ? tr(STR_SYNC_HIST_ERROR)
+                                            : nullptr;
+    row.icon = kind == ResultKind::Done    ? &ORBITINK_ICON(check)
+               : kind == ResultKind::Error ? &ORBITINK_ICON(warning)
+                                           : &ORBITINK_ICON(info);
+    row.strongValue = false;
+    row.chevron = false;
+    MenuPage::drawRow(renderer, Rect{OrbitInkTokens::kMargin, top + (i - topIndex) * height, width, height}, row);
+  }
+  MenuPage::List list;
+  list.count = rows;
+  list.top = top;
+  list.bottom = top + visibleRows * MenuPage::rowHeight();
+  MenuPage::drawRail(renderer, list, topIndex);
   renderer.displayBuffer(HalDisplay::FAST_REFRESH);
 }

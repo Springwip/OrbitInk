@@ -122,7 +122,7 @@ bool DictionaryIndexActivity::backTapped() const {
   int y = 0;
   if (!mappedInput.wasScreenTapped(x, y)) return false;
   // The back arrow (24, 48, 76 x 76) and the Cancel (or Back) button.
-  return inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y) || inside(r3ButtonRect(), x, y);
+  return inside(Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y) || inside(r3ButtonRect(), x, y);
 }
 
 void DictionaryIndexActivity::renderR3() {
@@ -132,8 +132,8 @@ void DictionaryIndexActivity::renderR3() {
   renderer.clearScreen();
   OrbitInkUi::drawStatusBand(renderer);
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), tr(STR_DICTIONARY), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
+                       kTitleBaseline, tr(STR_DICTIONARY), Align::Start, EpdFontFamily::BOLD);
   const Rect line{kMargin, 0, width - 2 * kMargin, 0};
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{line.x, r3(132), line.width, r3Span(132, 35)}, r3(155),
                        name.c_str(), Align::Start, EpdFontFamily::BOLD);

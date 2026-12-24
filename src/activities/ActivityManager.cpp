@@ -1384,6 +1384,17 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
   replaceActivity(std::make_unique<HomeActivity>(renderer, mappedInput, initialMenuItem, initialRefreshMode,
                                                  std::move(initialBookPath)));
 }
+
+void ActivityManager::goToBookSheet(std::string path) {
+  auto home = makeUniqueNoThrow<HomeActivity>(renderer, mappedInput, HomeMenuItem::NONE);
+  if (!home) {
+    LOG_ERR("ACT", "Cannot allocate Home for a book sheet");
+    return;
+  }
+  home->showBookSheetOnEnter(std::move(path));
+  replaceActivity(std::move(home));
+}
+
 void ActivityManager::goToCrashReport() { replaceActivity(std::make_unique<CrashActivity>(renderer, mappedInput)); }
 
 void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {

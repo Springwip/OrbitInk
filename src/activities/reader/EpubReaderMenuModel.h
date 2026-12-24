@@ -40,6 +40,7 @@ enum class EpubReaderMenuAction : uint8_t {
   OPEN_LIGHT_PANEL,  // R3 reading panel: the frontlight panel over the page
   SWITCH_BOOK,       // reading menu: In progress over the reader, to open another book
   RECENT_PAGES,      // the places last read in this book (Matcha Reader)
+  BOOK_SHEET,        // more actions: leave the page for the book's sheet
 };
 
 enum class ReaderDrawerTab : uint8_t { Font = 0, Layout = 1, More = 2, Location = 3, Settings = 4, Count };
@@ -165,6 +166,14 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
   SleepTimer,     // OrbitInk Next: sleep after N minutes or at the end of the chapter
   RecentPages,    // the places last read in this book, newest first
+  // Full-page menus only (ReaderMenuPage): a page of its own, or an action the tabs never had.
+  SavedPage,
+  TextFontPage,
+  PageLayoutPage,
+  MaintenancePage,
+  SyncPage,
+  RefreshPage,
+  BookSheet,
 };
 
 struct ReaderDrawerAvailability {
@@ -183,6 +192,8 @@ struct ReaderDrawerAvailability {
   bool hasBookOrbitSync = false;
   // At least one place read before the page on screen (RecentPages).
   bool hasRecentPages = false;
+  // The reading font is a scalable file: it has rendering options.
+  bool hasScalableFont = false;
 };
 
 struct ReaderDrawerTabCatalog {
@@ -269,6 +280,114 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   return catalog;
 }
 
+// The full-page menus of the OrbitInk reading menu in portrait: "More actions", its five
+// subpages and the Text page. The tabs above hold the same settings and stay for landscape.
+enum class ReaderMenuPage : uint8_t { None = 0, More, Saved, TextFont, PageLayout, Maintenance, Sync, Text, Count };
+constexpr size_t READER_MENU_PAGE_COUNT = static_cast<size_t>(ReaderMenuPage::Count);
+
+struct ReaderMenuPageCatalog {
+  static constexpr size_t MAX_GROUPS = 4;
+  std::array<ReaderDrawerCatalogItem, 24> items{};
+  uint8_t count = 0;
+  // Bit i: item i opens a group. The groups keep their order: place, reading, book, share.
+  uint32_t groups = 0;
+  std::array<uint8_t, MAX_GROUPS> groupLabels{};
+  uint8_t groupCount = 0;
+
+  constexpr void add(const ReaderDrawerCatalogItem item) { items[count++] = item; }
+  constexpr void startGroup(const uint8_t label) {
+    groups |= uint32_t{1} << count;
+    groupLabels[groupCount++] = label;
+  }
+};
+
+constexpr ReaderMenuPageCatalog makeReaderMenuPage(const ReaderMenuPage page,
+                                                   const ReaderDrawerAvailability available) {
+  using Item = ReaderDrawerCatalogItem;
+  ReaderMenuPageCatalog menu{};
+  const bool stats = available.globalStatsEnabled && available.bookStatsEnabled;
+  switch (page) {
+    case ReaderMenuPage::More:
+      menu.startGroup(0);
+      if (available.hasFootnotes) menu.add(Item::Footnotes);
+      if (available.hasRecentPages) menu.add(Item::RecentPages);
+      if (available.hasStablePageNumbers) menu.add(Item::GoToStablePage);
+      if (available.hasDictionary) menu.add(Item::LookupHistory);
+      menu.add(Item::SavedPage);
+      menu.startGroup(1);
+      menu.add(Item::AutoPageTurn);
+      menu.add(Item::Orientation);
+      menu.add(Item::SleepTimer);
+      menu.add(Item::StatusBar);
+      menu.add(Item::Controls);
+      menu.add(Item::RefreshPage);
+      menu.add(Item::TextFontPage);
+      menu.add(Item::PageLayoutPage);
+      menu.startGroup(2);
+      menu.add(Item::BookSheet);
+      if (stats) menu.add(Item::ReadingStats);
+      menu.add(Item::ToggleCompleted);
+      menu.add(Item::RenderMode);
+      menu.add(Item::BookDictionary);
+      menu.add(Item::MaintenancePage);
+      menu.startGroup(3);
+      menu.add(Item::Screenshot);
+      menu.add(Item::DisplayQr);
+      menu.add(Item::SyncPage);
+      break;
+    case ReaderMenuPage::Saved:
+      menu.add(Item::BookmarkToggle);
+      menu.add(Item::ViewBookmarks);
+      if (available.hasBookmarks) menu.add(Item::DeleteBookmarks);
+      menu.add(Item::SaveClipping);
+      menu.add(Item::ViewClippings);
+      break;
+    case ReaderMenuPage::TextFont:
+      if (available.hasScalableFont) menu.add(Item::TtfRendering);
+      menu.add(Item::PublisherFonts);
+      menu.add(Item::DictionaryFont);
+      menu.add(Item::CharacterSpacing);
+      menu.add(Item::Spacing);
+      menu.add(Item::TextAa);
+#if FREEINK_DEVICE_EEGO_A4
+      menu.add(Item::TwoToneTextAa);
+#endif
+      menu.add(Item::Focus);
+      menu.add(Item::GuideDots);
+      menu.add(Item::RuledLines);
+      break;
+    case ReaderMenuPage::PageLayout:
+      menu.add(Item::Margins);
+      menu.add(Item::Hyphenation);
+      menu.add(Item::EmbeddedStyle);
+      menu.add(Item::Images);
+      menu.add(Item::ExtraSpacing);
+      menu.add(Item::ForceIndents);
+      menu.add(Item::PublisherPages);
+      break;
+    case ReaderMenuPage::Maintenance:
+      if (available.showReadingPaceReset) menu.add(Item::ResetReadingPace);
+      menu.add(Item::DeleteCache);
+      if (available.globalStatsEnabled) menu.add(Item::TrackBookStats);
+      if (stats) menu.add(Item::DeleteStats);
+      menu.add(Item::ResetBookReaderSettings);
+      menu.add(Item::IndexingMethod);
+      menu.add(Item::BookWordHoldAction);
+      break;
+    case ReaderMenuPage::Sync:
+      if (available.hasBookOrbitSync) menu.add(Item::BookOrbitSync);
+      if (available.hasKOReaderSync) menu.add(Item::SyncProgress);
+      menu.add(Item::NearbyPositionSync);
+      menu.add(Item::SendNearbyBook);
+      break;
+    case ReaderMenuPage::None:
+    case ReaderMenuPage::Text:
+    case ReaderMenuPage::Count:
+      break;
+  }
+  return menu;
+}
+
 constexpr bool readerDrawerStepChangesSettings(const ReaderDrawerPane pane) {
   return pane == ReaderDrawerPane::CharacterSpacing || pane == ReaderDrawerPane::Spacing ||
          pane == ReaderDrawerPane::Margins || pane == ReaderDrawerPane::AutoPageTurn;
@@ -328,6 +447,10 @@ struct ReaderDrawerState {
   std::array<int16_t, READER_DRAWER_TAB_COUNT> rootTopIndex{};
   int16_t paneTopIndex = 0;
   int16_t pendingFontIndex = -1;
+  // The full-page menu under the pane (None: the panel or the tabs) and where each is scrolled.
+  ReaderMenuPage menuPage = ReaderMenuPage::None;
+  bool textOptionsFromText = false;  // "Text options" goes back to the Text page
+  std::array<int8_t, READER_MENU_PAGE_COUNT> menuTopIndex{};
 };
 
 inline ReaderDrawerState initialReaderDrawerState(const bool hasTouchHardware) {

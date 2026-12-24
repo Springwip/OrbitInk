@@ -86,7 +86,7 @@ void HyphenationManagerActivity::showLanguages() {
       OptionLabels(
           catalog_.get(), catalog_->count,
           [](const void* context, size_t index) { return static_cast<const Catalog*>(context)->rows[index].label; }),
-      selected_,
+      OptionPopup::startAt(selected_),
       [this](int index) {
         selected_ = index;
         pending_ = Pending::Select;
@@ -127,7 +127,7 @@ void HyphenationManagerActivity::select() {
   const char* options[] = {tr(STR_UPDATE), tr(STR_DELETE), tr(STR_CANCEL)};
   const int firstOption = canUpdate ? 0 : 1;
   popup_.show(
-      row->label, options + firstOption, 3 - firstOption, 2 - firstOption,
+      row->label, options + firstOption, 3 - firstOption, OptionPopup::startAt(2 - firstOption),
       [this, firstOption, localOnly](int index) {
         switch (index + firstOption) {
           case 0:

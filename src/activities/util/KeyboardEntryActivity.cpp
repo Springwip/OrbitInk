@@ -615,7 +615,7 @@ void KeyboardEntryActivity::loop() {
 #endif
   if (r3Layout) {
     using namespace OrbitInkTokens;
-    if (mappedInput.wasTapInRect(r3(24), r3(48), r3Span(24, 76), r3Span(48, 76))) {
+    if (mappedInput.wasTapInRect(kMargin, r3(48), r3Span(24, 76), r3Span(48, 76))) {
       onCancel();
       return;
     }
@@ -1242,8 +1242,8 @@ void KeyboardEntryActivity::renderR3Chrome() {
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), title.c_str(), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
+                       kTitleBaseline, title.c_str(), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
 }
 
 void KeyboardEntryActivity::drawR3OkKey(const fui::Interaction* drawn, const size_t count) {

@@ -8246,6 +8246,8 @@ class SimulatorSmokeTest {
                      {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0},
                      render("Sync choices opened", 4)};
       // BookOrbit Sync leads the list; the KOReader credentials above serve Sync Book, next.
+      // Opened by touch: the first key only shows the focus.
+      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
       inputScript.push_back(press(MappedInputManager::Button::Confirm));
       scriptIndex = 0;
@@ -8827,6 +8829,7 @@ class SimulatorSmokeTest {
         }
         // A pack with an SD source installs directly, with no actions menu.
         if (!stage) setenv("ORBITINK_HYPHENATION_SMOKE_STAGE", "1", 1);
+        addTap(MappedInputManager::Button::Confirm);  // the first key only shows the focus
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render(stage ? "Hyphenation actions" : "Install hyphenation from SD", stage ? 4 : 10));
         break;
@@ -10340,7 +10343,9 @@ class SimulatorSmokeTest {
         tapRect(browser->simulatorBatchRect(2), "Delete button");
         inputScript.push_back(render("File selection delete asked again", 4));
         inputScript.push_back(assertActivity("Confirmation"));
-        // Cancel holds the focus; the destructive choice takes a deliberate move first.
+        // Cancel holds the focus, which the first key only shows; the destructive choice takes a
+        // deliberate move first.
+        addTap(MappedInputManager::Button::Up);
         addTap(MappedInputManager::Button::Up);
         inputScript.push_back(render("File selection delete focus on Confirm", 4));
         addTap(MappedInputManager::Button::Confirm);
@@ -10432,21 +10437,21 @@ class SimulatorSmokeTest {
         if (settings.size() < 2 || settings[settings.size() - 2].action != SettingAction::ReleaseNotes ||
             settings.back().action != SettingAction::About)
           fail("Release Notes row is not directly above About");
-        // On the Updates screen, a tap on the installed version opens its notes.
+        // On the Updates screen, a tap on the release notes row opens them.
         auto* settingsScreen = dynamic_cast<SettingsActivity*>(activityManager.simulatorCurrentActivity());
         if (!settingsScreen) fail("Settings missing before Release Notes");
         settingsScreen->simulatorOpenUpdates();
         if (!settingsScreen->simulatorUpdatesShown()) fail("The Update row did not open the Updates screen");
         const int x = renderer.getScreenWidth() / 2;
         int y = 0;
-        while (y < renderer.getScreenHeight() && UpdatesR3::hitTest(renderer, x, y, false) != UpdatesR3::Hit::Installed)
+        while (y < renderer.getScreenHeight() && UpdatesR3::hitTest(renderer, x, y, false) != UpdatesR3::Hit::Notes)
           y++;
-        if (y == renderer.getScreenHeight()) fail("The Updates screen has no installed version row");
+        if (y == renderer.getScreenHeight()) fail("The Updates screen has no release notes row");
         y += 20;  // inside the row, clear of its edge
         inputScript.push_back(render("Updates opened from Settings", 4));
         inputScript.push_back(touchDown(x, y));
         inputScript.push_back(touchRelease(x, y));
-        inputScript.push_back(render("Release Notes opened from the installed version", 4));
+        inputScript.push_back(render("Release Notes opened from the Updates screen", 4));
         inputScript.push_back(assertActivity("ReleaseNotes"));
         releaseNotesPhase = 4;
         break;
@@ -10949,6 +10954,8 @@ class SimulatorSmokeTest {
     inputScript.push_back(assertActivity("Confirmation"));
   }
   void supportConfirmWrite() {
+    // The first key only shows the focus, on Cancel.
+    addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
     addTap(MappedInputManager::Button::Confirm);
     inputScript.push_back(render("Support export result", 4));
@@ -11119,6 +11126,7 @@ class SimulatorSmokeTest {
         RenderLock lock;
         captureStatusBarScreen("support-scope");
       }
+        addTap(MappedInputManager::Button::Confirm);  // the first key only shows the focus
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(render("Support scope cancelled", 3));
         break;

@@ -909,7 +909,7 @@ void FileBrowserActivity::promptDeleteFile(const std::string& fullPath, const st
     if (deleteFileNow(fullPath)) reloadAfterChange();
   };
 
-  const std::string heading = tr(STR_DELETE_ITEM_CONFIRM);
+  const std::string heading = tr(STR_DELETE_FILE_CONFIRM);
   startActivityForResult(std::make_unique<ConfirmationActivity>(renderer, mappedInput, heading, entry), handler);
 }
 

@@ -8,6 +8,9 @@ constexpr StrId STR_SAVE = 3;
 constexpr StrId STR_SELECT = 4;
 constexpr StrId STR_DIR_UP = 5;
 constexpr StrId STR_DIR_DOWN = 6;
+constexpr StrId STR_CONFIRMATION = 7;
+constexpr StrId STR_INFORMATION = 8;
+constexpr StrId STR_OPTION_ACTIVE = 9;
 
 class I18nStub {
  public:

@@ -182,7 +182,7 @@ void AssetDownloadActivity::showError(StrId error, Pending next) {
   const StrId options[] = {decision ? StrId::STR_CANCEL : StrId::STR_OK, retry ? StrId::STR_RETRY : StrId::STR_OK};
   const Pending cancelledNext = Pending::Exit;
   popup_.show(
-      title(), options, decision ? 2 : 1, 0,
+      title(), options, decision ? 2 : 1, -1,
       [this, next, decision, cancelledNext](int index) { pending_ = decision && index == 0 ? cancelledNext : next; },
       OptionPopup::Note(error == StrId::STR_ASSET_CURRENT ? tr(STR_INSTALLED) : tr(STR_DOWNLOAD), I18N.get(error)));
   popup_.setCancelCallback([this, next, decision, cancelledNext] { pending_ = decision ? cancelledNext : next; });
@@ -328,7 +328,7 @@ void AssetDownloadActivity::confirmOverwrite() {
   RenderLock lock(*this);
   const StrId options[] = {StrId::STR_CANCEL, StrId::STR_DOWNLOAD};
   popup_.show(
-      title(), options, 2, 0,
+      title(), options, 2, -1,
       [this](int index) {
         overwriteApproved_ = index == 1;
         pending_ = index == 1 ? Pending::Download : Pending::Exit;

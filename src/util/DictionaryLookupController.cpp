@@ -648,12 +648,12 @@ constexpr int kR3RuleTop = 262;
 constexpr int kR3BodyTop = 326;
 constexpr int kR3ButtonsTop = 668;
 
-Rect r3NotFoundBackRect() { return Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}; }
+Rect r3NotFoundBackRect() { return Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}; }
 
 Rect r3NotFoundButton(const GfxRenderer& renderer, const bool right) {
   const int top = renderer.getScreenHeight() - (r3(768) - r3(kR3ButtonsTop));
-  return right ? Rect{r3(282), top, r3Span(282, 246), r3Span(kR3ButtonsTop, 76)}
-               : Rect{r3(24), top, r3Span(24, 246), r3Span(kR3ButtonsTop, 76)};
+  const int width = (renderer.getScreenWidth() - 2 * kMargin - kGap) / 2;
+  return Rect{right ? kMargin + width + kGap : kMargin, top, width, r3Span(kR3ButtonsTop, 76)};
 }
 
 bool r3Inside(const Rect& r, const int x, const int y) {
@@ -672,7 +672,7 @@ void DictionaryLookupController::renderR3NotFound() {
   OrbitInkUi::drawStatusBand(renderer);
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
   OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID,
-                       Rect{r3(104), kTitleTop, screenWidth - kMargin - r3(104), kTitleHeight}, r3(91),
+                       Rect{r3x(104), kTitleTop, screenWidth - kMargin - r3x(104), kTitleHeight}, kTitleBaseline,
                        tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
 
   // The looked-up word as the headword, in the display font when it fits.

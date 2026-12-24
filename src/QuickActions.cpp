@@ -36,7 +36,7 @@ void showConfiguredPopup(OptionPopup& popup, const std::function<void()>& reques
     actions.push_back(action);
   }
   if (actions.empty()) return;
-  popup.show(StrId::STR_QUICK_ACTIONS, labels, 0,
+  popup.show(StrId::STR_QUICK_ACTIONS, labels, -1,
              [actions = std::move(actions), actionHandler = std::move(actionHandler)](const int selected) {
                if (selected >= 0 && static_cast<size_t>(selected) < actions.size()) {
                  const auto action = static_cast<CrossPointSettings::SHORT_PWRBTN>(actions[selected]);

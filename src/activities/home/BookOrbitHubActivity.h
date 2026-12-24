@@ -4,6 +4,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "components/OptionPopup.h"
 #include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
@@ -24,7 +25,7 @@ class BookOrbitHubActivity final : public Activity {
   static constexpr int MAX_DOWNLOADS = 5;
 
  private:
-  enum class Target : uint8_t { Sync, Download, Progress, Positions, Catalog };
+  enum class Target : uint8_t { Sync, Download, Progress, Positions, Catalog, Menu };
   uint32_t downloadsSavedAt = 0;  // when the cached listing was written (0: unknown)
   struct Download {
     int64_t id = 0;
@@ -40,6 +41,7 @@ class BookOrbitHubActivity final : public Activity {
 
   void load();
   void activate(Target target, int arg);
+  void openMenu();
   int linksTop() const;
   int recentTop() const;
   int downloadRowsThatFit() const;
@@ -57,9 +59,10 @@ class BookOrbitHubActivity final : public Activity {
   std::string currentCover;  // its small cover thumbnail
   float currentPercent = -1.0f;
 
+  OptionPopup menu;  // "Account and sync", from the header
   ButtonNavigator buttonNavigator;
   // The rows the last render laid out, top to bottom; the focus walks them with the buttons.
-  static constexpr int MAX_HITS = 2 + MAX_DOWNLOADS + 2;
+  static constexpr int MAX_HITS = 1 + 2 + MAX_DOWNLOADS + 2;
   Hit hits[MAX_HITS];
   int hitCount = 0;
   int focus = -1;  // index into hits, -1 when nothing is selected (touch use)

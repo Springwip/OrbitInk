@@ -1,5 +1,8 @@
 #include <gtest/gtest.h>
 
+#include <algorithm>
+#include <vector>
+
 #include "EpubReaderMenuModel.h"
 #include "FrontlightPanelModel.h"
 #include "PendingOverlayResume.h"
@@ -363,4 +366,30 @@ TEST(PendingOverlayResume, FileBrowserReturnPreservesLargeListPosition) {
 TEST(ReaderDrawerModelTest, CharacterSpacingUsesSliderInput) {
   EXPECT_TRUE(readerDrawerStepChangesSettings(ReaderDrawerPane::CharacterSpacing));
   EXPECT_TRUE(readerDrawerSliderPreviewsText(ReaderDrawerPane::CharacterSpacing));
+}
+
+// The full-page menus replace the tabs in portrait: whatever a tab holds is on a menu page, on
+// the Text page or on the reading panel, once.
+TEST(ReaderDrawerModelTest, MenuPagesKeepEveryTabItem) {
+  using Item = ReaderDrawerCatalogItem;
+  ReaderDrawerAvailability all;
+  all.hasFootnotes = all.hasDictionary = all.hasBookmarks = all.hasClippings = true;
+  all.showReadingPaceReset = all.hasStablePageNumbers = all.hasBookOrbitSync = true;
+  all.hasRecentPages = all.hasScalableFont = true;
+
+  std::vector<Item> found{
+      // The Text page, then the reading panel.
+      Item::ReaderFont, Item::TextDarkness, Item::Alignment, Item::SelectChapter, Item::GoToPercent, Item::Lookup};
+  for (size_t page = 1; page < READER_MENU_PAGE_COUNT; page++) {
+    const ReaderMenuPageCatalog menu = makeReaderMenuPage(static_cast<ReaderMenuPage>(page), all);
+    for (int i = 0; i < menu.count; i++) {
+      EXPECT_EQ(std::count(found.begin(), found.end(), menu.items[i]), 0) << "page " << page << " item " << i;
+      found.push_back(menu.items[i]);
+    }
+  }
+  for (const auto& tab : makeReaderDrawerCatalog(all)) {
+    for (int i = 0; i < tab.count; i++) {
+      EXPECT_EQ(std::count(found.begin(), found.end(), tab.items[i]), 1) << static_cast<int>(tab.items[i]);
+    }
+  }
 }

@@ -19,7 +19,11 @@
  */
 class BookOrbitSettingsActivity final : public Activity {
  public:
-  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);
+  // `startRow`: a row to open on, shown focused (the hub's menu points at one of them).
+  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, int startRow = 0);
+  static constexpr int kAccountRow = 0;
+  static constexpr int kDownloadFolderRow = 5;
+  static constexpr int kSyncPolicyRow = 6;
 
   void onEnter() override;
   void onExit() override;
@@ -38,6 +42,7 @@ class BookOrbitSettingsActivity final : public Activity {
 
   ButtonNavigator buttonNavigator;
 
+  const int startRow;
   size_t selectedIndex = 0;
   bool focusShown = true;  // false until a button press on a page opened by touch
 

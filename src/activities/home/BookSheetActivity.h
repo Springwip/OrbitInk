@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "activities/Activity.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
 
 // The book's detail (beta4.json `book-local`, "Fiche livre"): choosing a book in the Library,
@@ -65,6 +66,12 @@ class BookSheetActivity final : public Activity {
   void load();
   void measureSummary();
   int cardBottom() const;
+  Rect backRect() const;
+  Rect seriesRect() const;
+  Rect primaryRect() const;
+  Rect downloadOnlyRect() const;
+  const char* primaryLabel() const;
+  void formatState(char* out, size_t size) const;
   void loadSyncLine();
   void layout();
   void finishWith(int action);
@@ -95,6 +102,7 @@ class BookSheetActivity final : public Activity {
   std::string thumbPath;
   std::string seriesName;
   std::string seriesLine;  // "Dune · Volume 1", the series alone, or empty
+  int16_t titleDrop = 0;   // what a second title line adds above the author (Metalio)
   std::string syncLine;    // "Synced · 14:28" from the book's last settled BookOrbit sync, or empty
   std::string nextPath;
   std::string nextTitle;

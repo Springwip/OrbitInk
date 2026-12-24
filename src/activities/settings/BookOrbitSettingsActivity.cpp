@@ -54,8 +54,10 @@ std::string normalizeDownloadFolder(std::string folder) {
 }
 }  // namespace
 
-BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
+BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
+                                                     const int startRow)
     : Activity("BookOrbitSettings", renderer, mappedInput),
+      startRow(startRow),
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
 
@@ -82,11 +84,11 @@ void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
   redrawTouches.reset();
 
-  selectedIndex = 0;
+  selectedIndex = static_cast<size_t>(startRow);
   // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
   // the first button press shows the focus on the first row. Opened with a button (Power,
   // or the Menu steered with the buttons), the focus is already in use and stays shown.
-  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware());
+  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware()) || startRow > 0;
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;

@@ -93,6 +93,7 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   std::vector<RecentBook> recentBooks;
   const HomeMenuItem initialMenuItem;
   std::string initialBookPath;
+  std::string sheetOnEnter;
 
   void onSelectBook(const std::string& path);
   void openBookSheet(const std::string& path);
@@ -147,6 +148,8 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
         initialRefreshMode(initialRefreshModeValue),
         initialMenuItem(initialMenuItemValue),
         initialBookPath(std::move(initialBookPathValue)) {}
+  // Before it is entered: the sheet to open over Home (the reader's "Book details").
+  void showBookSheetOnEnter(std::string path) { sheetOnEnter = std::move(path); }
   void onEnter() override;
   void onExit() override;
   void loop() override;

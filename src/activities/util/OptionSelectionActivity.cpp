@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
 #include "components/UIThemeTokens.h"
@@ -65,7 +66,12 @@ void OptionSelectionActivity::onEnter() {
 }
 
 void OptionSelectionActivity::loop() {
-  if ((showTouchHeaderBackButton_ && TouchHeaderBackButton::wasTapped(mappedInput, renderer)) ||
+  int tapX = 0;
+  int tapY = 0;
+  const Rect back = MenuPage::backRect();
+  const bool pageBack = MenuPage::applies(renderer) && mappedInput.wasScreenTapped(tapX, tapY) && tapX >= back.x &&
+                        tapX < back.x + back.width && tapY >= back.y && tapY < back.y + back.height;
+  if (pageBack || (showTouchHeaderBackButton_ && TouchHeaderBackButton::wasTapped(mappedInput, renderer)) ||
       mappedInput.wasPressed(MappedInputManager::Button::Back)) {
     mappedInput.suppressNextBackRelease();
     cancel();
@@ -94,7 +100,9 @@ void OptionSelectionActivity::loop() {
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleRows_ : -visibleRows_;
-    const int next = scrollListBy(topIndex_, delta, visibleRows_, listSize);
+    const int next = MenuPage::applies(renderer)
+                         ? MenuPage::turnPage(MenuPage::makeList(renderer, listSize), topIndex_, delta > 0)
+                         : scrollListBy(topIndex_, delta, visibleRows_, listSize);
     if (next != topIndex_) {
       topIndex_ = next;
       requestUpdate();
@@ -142,7 +150,32 @@ void OptionSelectionActivity::optionsScreen(UiApp::ScreenType& screen, void* use
   static_cast<OptionSelectionActivity*>(user)->buildOptionsScreen(screen);
 }
 
+// The full-page menu of the OrbitInk chrome: the same rows as every other list of choices.
+void OptionSelectionActivity::buildPage(UiApp::ScreenType& screen) {
+  const auto list = MenuPage::makeList(renderer, static_cast<int>(options_.size()));
+  topIndex_ =
+      initialViewportPending_ ? MenuPage::firstShowing(list, 0, selectedIndex_) : MenuPage::clampFirst(list, topIndex_);
+  initialViewportPending_ = false;
+  visibleRows_ = MenuPage::visibleRows(list, topIndex_);
+  MenuPage::drawHeader(renderer, I18N.get(titleId_));
+  for (int i = topIndex_; i < topIndex_ + visibleRows_; ++i) {
+    MenuPage::Row row;
+    row.label = options_[static_cast<size_t>(i)].c_str();
+    row.value = i == currentIndex_ ? tr(STR_OPTION_ACTIVE) : nullptr;
+    const Rect rect = MenuPage::rowRect(renderer, list, topIndex_, i);
+    MenuPage::drawRow(renderer, rect, row, focus_.isShown() && i == selectedIndex_);
+    screen.frame().hit(fui::Rect{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y),
+                                 static_cast<int16_t>(rect.width), static_cast<int16_t>(rect.height)},
+                       ACTION_ROW, static_cast<int16_t>(i), fui::InputTouch);
+  }
+  MenuPage::drawRail(renderer, list, topIndex_);
+}
+
 void OptionSelectionActivity::buildOptionsScreen(UiApp::ScreenType& screen) {
+  if (MenuPage::applies(renderer)) {
+    buildPage(screen);
+    return;
+  }
   const Rect bounds = optionListRect(renderer, mappedInput, readerMode_);
   setUiContentMargin(screen, renderer,
                      fui::Insets{static_cast<int16_t>(bounds.y),
@@ -186,7 +219,9 @@ void OptionSelectionActivity::render(RenderLock&&) {
   const int contentX = orientation == GfxRenderer::Orientation::LandscapeClockwise ? gutter : 0;
   const Rect header = TouchHeaderBackButton::headerRect(
       renderer, mappedInput, Rect{contentX, 0, renderer.getScreenWidth() - gutter, renderer.getScreenHeight()});
-  if (showTouchHeaderBackButton_ && mappedInput.hasTouchHardware()) {
+  if (MenuPage::applies(renderer)) {
+    // buildPage() draws its own header.
+  } else if (showTouchHeaderBackButton_ && mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, uiTarget_, header, I18N.get(titleId_), readerMode_);
   } else {
     GUI.drawHeader(renderer, header, I18N.get(titleId_), nullptr, readerMode_);

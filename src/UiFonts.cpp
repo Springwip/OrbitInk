@@ -45,7 +45,7 @@ struct UiFontPackFace {
 
 #if ORBITINK_UI_DENSITY_HIGH
 // 297 ppi panel: Instrument Sans and Newsreader, larger (8->11, 10->13, 12->15 pt), under
-// the same font IDs, so the themes keep their roles. The small role has a real bold here.
+// the same font IDs, so the themes keep their roles.
 UI_FONT_PACK_DATA(instrument_11_regular)
 UI_FONT_PACK_DATA(instrument_11_bold)
 UI_FONT_PACK_DATA(instrument_13_regular)
@@ -69,9 +69,13 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 EpdFont displayFont(&display_24_bold);
 EpdFont titleFont(&title_18_bold);
 EpdFont serifFont(&serif_26_bold);
-EpdFont serifItalicFont(&serif_16_italic);
+EpdFont bookTitleFont(&serif_14_bold);
+EpdFont bookTextFont(&serif_15_regular);
+EpdFontFamily bookTitleFontFamily(&bookTextFont, &bookTitleFont);
 // Digits only: the big day number of the Agenda sleep screen.
 EpdFont serifDigitsFont(&serif_digits_112);
+// Its bold: My reading's total, a duration.
+EpdFont serifDigitsBoldFont(&serif_digits_44_bold);
 
 const UiFontPackFace uiFontPackFaces[] = {
     UI_FONT_PACK_FACE(smallFont, instrument_11_regular),       UI_FONT_PACK_FACE(smallBoldFont, instrument_11_bold),
@@ -79,12 +83,14 @@ const UiFontPackFace uiFontPackFaces[] = {
     UI_FONT_PACK_FACE(ui12RegularFont, instrument_15_regular), UI_FONT_PACK_FACE(ui12BoldFont, instrument_15_bold)};
 #else
 UI_FONT_PACK_DATA(inter_8_regular)
+UI_FONT_PACK_DATA(inter_8_bold)
 UI_FONT_PACK_DATA(inter_10_regular)
 UI_FONT_PACK_DATA(inter_10_bold)
 UI_FONT_PACK_DATA(inter_12_regular)
 UI_FONT_PACK_DATA(inter_12_bold)
 EpdFont smallFont(&inter_8_regularPacked);
-EpdFontFamily smallFontFamily(&smallFont);
+EpdFont smallBoldFont(&inter_8_boldPacked);
+EpdFontFamily smallFontFamily(&smallFont, &smallBoldFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_10);
 
@@ -99,24 +105,22 @@ EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, 
 EpdFont displayFont(&display_19_bold);
 EpdFont titleFont(&title_14_bold);
 EpdFont serifFont(&serif_19_bold);
-EpdFont serifItalicFont(&serif_12_italic);
 EpdFont serifDigitsFont(&serif_digits_80);
+EpdFont& serifDigitsBoldFont = serifDigitsFont;
 
 const UiFontPackFace uiFontPackFaces[] = {
-    UI_FONT_PACK_FACE(smallFont, inter_8_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular),
-    UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular),
-    UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
+    UI_FONT_PACK_FACE(smallFont, inter_8_regular),        UI_FONT_PACK_FACE(smallBoldFont, inter_8_bold),
+    UI_FONT_PACK_FACE(ui10RegularFont, inter_10_regular), UI_FONT_PACK_FACE(ui10BoldFont, inter_10_bold),
+    UI_FONT_PACK_FACE(ui12RegularFont, inter_12_regular), UI_FONT_PACK_FACE(ui12BoldFont, inter_12_bold)};
 #endif
 // Design-system roles (docs/interface-concept/design-system.md): DISPLAY is the number role
 // (Inter Bold, tabular figures), TITLE the book-title role (ChareInk7 Bold); both Latin only,
 // the same face for both styles.
 EpdFontFamily displayFontFamily(&displayFont, &displayFont);
 EpdFontFamily titleFontFamily(&titleFont, &titleFont);
-// SERIF is the heading role (ChareInk7 Bold, OFL). The italic face is not a design-system
-// role; it stays only until its last caller is converted. Each face fills every style.
+// SERIF is the heading role (ChareInk7 Bold, OFL). Each face fills every style.
 EpdFontFamily serifFontFamily(&serifFont, &serifFont);
-EpdFontFamily serifItalicFontFamily(&serifItalicFont, &serifItalicFont, &serifItalicFont, &serifItalicFont);
-EpdFontFamily serifDigitsFontFamily(&serifDigitsFont, &serifDigitsFont);
+EpdFontFamily serifDigitsFontFamily(&serifDigitsFont, &serifDigitsBoldFont);
 
 uint32_t uiFontPackHash(const uint8_t* data, const size_t size) {
   uint32_t value = 2166136261u;
@@ -184,6 +188,8 @@ void insertUiFonts(GfxRenderer& renderer) {
   renderer.insertFont(DISPLAY_FONT_ID, displayFontFamily);
   renderer.insertFont(TITLE_FONT_ID, titleFontFamily);
   renderer.insertFont(SERIF_FONT_ID, serifFontFamily);
-  renderer.insertFont(SERIF_ITALIC_FONT_ID, serifItalicFontFamily);
+#if ORBITINK_UI_DENSITY_HIGH
+  renderer.insertFont(BOOK_TITLE_FONT_ID, bookTitleFontFamily);
+#endif
   renderer.insertFont(SERIF_DIGITS_FONT_ID, serifDigitsFontFamily);
 }

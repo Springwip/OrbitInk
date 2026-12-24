@@ -17,6 +17,8 @@ ConfirmationActivity::ConfirmationActivity(GfxRenderer& renderer, MappedInputMan
     popupTitle += ' ';
   }
   popupTitle += body;
+  question = heading.empty() ? body : heading;
+  if (!heading.empty()) detail = body;
 }
 
 void ConfirmationActivity::onEnter() {
@@ -43,6 +45,7 @@ void ConfirmationActivity::onEnter() {
     confirmPopup.setPrimaryOptionIndex(1);
   }
 
+  confirmPopup.setPageText(question, detail);
   requestUpdate(true);
 }
 

@@ -206,7 +206,7 @@ void DiagnosticsActivity::onActions(const fui::ActionEvent&, void* user) {
 }
 
 void DiagnosticsActivity::chooseAction() {
-  actionsPopup.show(StrId::STR_DIAG_ACTIONS, ACTIONS, sizeof(ACTIONS) / sizeof(ACTIONS[0]), 0, [this](int index) {
+  actionsPopup.show(StrId::STR_DIAG_ACTIONS, ACTIONS, sizeof(ACTIONS) / sizeof(ACTIONS[0]), -1, [this](int index) {
     if (index == CancelAction) return;
     // Show the "working" state first; the action runs on the next loop() with the screen up to date.
     status = index == CalibrateAction ? StrId::STR_DIAG_CALIBRATING : StrId::STR_DIAG_WORKING;
@@ -680,8 +680,9 @@ void drawStateRow(const GfxRenderer& renderer, const int referenceTop, const fre
   const auto at = [top, referenceTop](const int reference) { return top + r3(reference) - r3(referenceTop); };
   drawLucideIcon(renderer, icon, r3(28), at(referenceTop + 20));
   const int valueLeft = width - kMargin - r3(128);
-  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(70), top, valueLeft - r3(70) - r3(8), r3Span(referenceTop, 66)},
-                       at(referenceTop + 41), title, Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID,
+                       Rect{r3x(70), top, valueLeft - r3x(70) - r3(8), r3Span(referenceTop, 66)}, at(referenceTop + 41),
+                       title, Align::Start, EpdFontFamily::BOLD);
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID,
                        Rect{valueLeft - r3(60), top, r3(128) + r3(60), r3Span(referenceTop, 66)}, at(referenceTop + 40),
                        value, Align::End, EpdFontFamily::BOLD);
@@ -711,8 +712,8 @@ void DiagnosticsActivity::renderR3() {
   const int width = renderer.getScreenWidth();
   OrbitInkUi::drawStatusBand(renderer);
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), tr(STR_DIAGNOSTICS), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
+                       kTitleBaseline, tr(STR_DIAGNOSTICS), Align::Start, EpdFontFamily::BOLD);
 
   // The summary card: the device summary, a sync failure, or what the last action did.
   const bool failed = r3SyncFailed();
@@ -830,7 +831,7 @@ bool DiagnosticsActivity::handleR3Input() {
   int x = 0;
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
-    if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) {
+    if (inside(Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) {
       finishAfterBackPress();
     } else if (inside(summaryRect(renderer), x, y)) {
       openDetails();

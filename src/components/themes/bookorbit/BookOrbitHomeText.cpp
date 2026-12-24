@@ -60,6 +60,15 @@ void formatLongDate(const ReadingStatsDate& date, char* out, const size_t outSiz
            static_cast<unsigned>(date.day), I18N.get(kMonths[month - 1]));
 }
 
+void formatShortDate(const ReadingStatsDate& date, char* out, const size_t outSize) {
+  static constexpr StrId kMonths[] = {
+      StrId::STR_MONTH_JAN_SHORT, StrId::STR_MONTH_FEB_SHORT, StrId::STR_MONTH_MAR_SHORT, StrId::STR_MONTH_APR_SHORT,
+      StrId::STR_MONTH_MAY_SHORT, StrId::STR_MONTH_JUN_SHORT, StrId::STR_MONTH_JUL_SHORT, StrId::STR_MONTH_AUG_SHORT,
+      StrId::STR_MONTH_SEP_SHORT, StrId::STR_MONTH_OCT_SHORT, StrId::STR_MONTH_NOV_SHORT, StrId::STR_MONTH_DEC_SHORT};
+  const uint8_t month = date.month >= 1 && date.month <= 12 ? date.month : 1;
+  snprintf(out, outSize, "%u %s", static_cast<unsigned>(date.day), I18N.get(kMonths[month - 1]));
+}
+
 const char* bookTitle(const RecentBook& book) { return book.title.empty() ? book.path.c_str() : book.title.c_str(); }
 
 void copyLastSevenInitials(const int todayOfWeek, char* out, const size_t outSize) {

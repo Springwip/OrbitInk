@@ -133,11 +133,13 @@ void BookOrbitCatalogBrowserActivity::onEnter() {
   navLevel = NavLevel::Root;
   r3Layout = mappedInput.hasTouchHardware() && UITheme::hasBookOrbitHome();
   coverTransfersFailed = false;
-  rootAllCategories = false;
+  retryBookId = 0;
+  rootMenuOpen = false;
   r3Focus = 0;
   r3FocusVisible = false;
   exitLanding = 0;
   recentShelf.clear();
+  recentPaths.clear();
   bookList.local = false;
   bookList.onDeviceFiles = false;
   localOnDeviceCount = -1;
@@ -687,11 +689,7 @@ void BookOrbitCatalogBrowserActivity::restoreBookListAfterDownload() {
 }
 
 void BookOrbitCatalogBrowserActivity::navigateBack() {
-  if (navLevel == NavLevel::Root && rootAllCategories) {
-    // Back from the full root list returns to the R3 cards.
-    rootAllCategories = false;
-    requestUpdate();
-  } else if (navLevel == NavLevel::Root) {
+  if (navLevel == NavLevel::Root) {
     leaveToHub();
   } else if (navLevel == NavLevel::Books && bookList.fromFacet) {
     reopenListing(NavLevel::FacetList, facetList.page, facetList.selectorIndex, facetList.topIndex);
@@ -733,7 +731,7 @@ void BookOrbitCatalogBrowserActivity::activateSelected() {
       if (entry.onDevice) {
         openLocalBook(entry.path);
       } else {
-        openRemoteDetail(selectorIndex);
+        openRemoteDetail(entry);
       }
       break;
   }
@@ -915,6 +913,7 @@ void BookOrbitCatalogBrowserActivity::loop() {
 
   switch (state) {
     case BrowserState::ERROR:
+      if (r3DownloadErrorShown() && handleR3DownloadError()) return;
       if (r3RootShown()) {
         handleR3RootInput(backRequested);
         // One shelf cover per pass, after the input: a press still answers between them.
@@ -955,6 +954,7 @@ void BookOrbitCatalogBrowserActivity::loop() {
 }
 
 void BookOrbitCatalogBrowserActivity::handleErrorBack() {
+  retryBookId = 0;
   // Catalog browsing is a secondary feature: errors here just return you to the
   // previous list (or home from the root) rather than offering a retry, matching
   // the "no code beyond what's needed" scope decision for this feature.
@@ -1233,6 +1233,10 @@ bool BookOrbitCatalogBrowserActivity::handleListOptions() {
     listOptions.reset();
   }
   const int choice = std::exchange(pendingListChoice, -1);
+  if (std::exchange(rootMenuOpen, false)) {
+    if (choice >= 0) applyRootMenuChoice(choice);
+    return true;
+  }
   if (choice >= 0) applyListChoice(openListOption, choice);
   return true;
 }
@@ -1358,14 +1362,14 @@ void BookOrbitCatalogBrowserActivity::showDownloadScreen(const std::string& titl
   statusMessage = renderer.truncatedText(UI_10_FONT_ID, title.c_str(), renderer.getScreenWidth() - 40);
   downloadProgress = downloadTotal = 0;
   goHomeAfterCancel = false;
+  retryBookId = 0;
+  downloadTitle = title;
   requestUpdate(true);
 }
 
-void BookOrbitCatalogBrowserActivity::openRemoteDetail(const int row) {
-  const Entry* selected = window.at(row);
-  if (!selected || selected->type != EntryType::BOOK) return;
+void BookOrbitCatalogBrowserActivity::openRemoteDetail(const Entry& selected, const int recentRow) {
   // Copies: the child outlives nothing here, but the listing may be rebuilt under it.
-  const Entry entry = *selected;
+  const Entry entry = selected;
   LOG_INF("BookOrbit", "Opening the details of book %lld", static_cast<long long>(entry.bookId));
   {
     RenderLock lock(*this);
@@ -1416,17 +1420,19 @@ void BookOrbitCatalogBrowserActivity::openRemoteDetail(const int row) {
   auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, std::move(book));
   if (!sheet) {
     LOG_ERR("BookOrbit", "Cannot allocate the book detail; downloading");
+    if (recentRow >= 0) enterRecentListing(recentRow);
     downloadBook(entry.bookId, entry.title, "", /*openExisting=*/true);
     return;
   }
   const int64_t bookId = entry.bookId;
   const std::string title = entry.title;
-  startChild(std::move(sheet), [this, bookId, title](const ActivityResult& result) {
+  startChild(std::move(sheet), [this, bookId, title, recentRow](const ActivityResult& result) {
     const auto* menu = std::get_if<MenuResult>(&result.data);
     if (result.isCancelled || !menu) {
       requestUpdate();
       return;
     }
+    if (recentRow >= 0) enterRecentListing(recentRow);
     if (menu->action == BookSheetActivity::kResultDownloadRead) {
       openAfterDownload = true;
       downloadBook(bookId, title, "", /*openExisting=*/true);
@@ -1589,6 +1595,13 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
   // The rebuild leaves BROWSING state behind, which would swallow the failure
   if (downloadFailed) {
     state = BrowserState::ERROR;
+    // A full card fails again the same way: only its message, no retry.
+    if (result != HttpDownloader::INSUFFICIENT_SPACE) {
+      retryPath = finalPath;
+      retryOpens = openAfter;
+      retryShowsDetail = detailAfter;
+      retryBookId = bookId;
+    }
   }
 
   requestUpdate();
@@ -1754,6 +1767,9 @@ bool BookOrbitCatalogBrowserActivity::cancelRequested() {
       mappedInput.wasReleased(MappedInputManager::Button::Back)) {
     cancel = true;
   }
+  int tapX = 0;
+  int tapY = 0;
+  if (!cancel && r3Layout && mappedInput.wasScreenTapped(tapX, tapY)) cancel = r3DownloadTapped(tapX, tapY);
   return cancel;
 }
 
@@ -1893,6 +1909,15 @@ void BookOrbitCatalogBrowserActivity::render(RenderLock&&) {
   renderer.clearScreen();
   if (r3RootShown()) {
     renderR3Root();
+    return;
+  }
+
+  if (r3Layout && state == BrowserState::DOWNLOADING) {
+    renderR3Download();
+    return;
+  }
+  if (r3DownloadErrorShown()) {
+    renderR3DownloadError();
     return;
   }
 

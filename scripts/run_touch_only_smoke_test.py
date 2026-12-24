@@ -40,7 +40,7 @@ from PIL import Image  # noqa: E402
 # top drawer Home icon, first Settings row and the Settings page back arrow.
 HOME_TAB, LIBRARY_TAB, BOOKORBIT_TAB, SETTINGS_TAB = (108, 1166), (264, 1166), (420, 1166), (576, 1166)
 FIRST_BOOK = (180, 440)
-SHEET_PRIMARY = (342, 705)  # the book detail's primary button ([24,540,504,59], scaled)
+SHEET_PRIMARY = (342, 790)  # the book detail's primary button
 PAGE_RIGHT = (600, 600)
 ABOVE_MENU = (342, 200)
 DRAWER_HOME = (617, 100)

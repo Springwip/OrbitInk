@@ -3462,6 +3462,7 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     case EpubReaderMenuAction::GO_HOME:
     case EpubReaderMenuAction::RECENT_PAGES:
     case EpubReaderMenuAction::SWITCH_BOOK:
+    case EpubReaderMenuAction::BOOK_SHEET:
       onReaderMenuNavigationAction(action, returnToReaderMenu);
       return;
     case EpubReaderMenuAction::SEND_NEARBY_BOOK:
@@ -3671,6 +3672,11 @@ void EpubReaderActivity::onReaderMenuNavigationAction(const EpubReaderMenuAction
     case EpubReaderMenuAction::RECENT_PAGES:
       openRecentPages(returnToReaderMenu);
       break;
+    case EpubReaderMenuAction::BOOK_SHEET:
+      // The sheet reads the book's file: the reading ends first, as Exit book does, and the
+      // sheet opens over Home with the position just saved.
+      activityManager.goToBookSheet(epub ? epub->getPath() : std::string{});
+      return;
     case EpubReaderMenuAction::SWITCH_BOOK: {
       // In progress over the page. The position is saved first; the session ends once, in
       // onExit(), when another book replaces this reader. Back returns to the same page.

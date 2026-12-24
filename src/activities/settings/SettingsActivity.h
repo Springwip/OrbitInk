@@ -399,6 +399,7 @@ class SettingsActivity final : public Activity {
   static int r3RowForTab(int tab);
   void openNetworkSettings();
   bool handleR3RootInput();
+  bool handleR3NavTap(int x, int y);
   void openR3Row(int row);
   void showR3Root();
   // Whether Back (or the header) on the current view goes back to the category rows.

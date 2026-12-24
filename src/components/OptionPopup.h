@@ -10,7 +10,9 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "components/MenuPage.h"
 #include "components/OptionLabels.h"
+#include "components/OrbitInkUi.h"
 #include "components/TouchActionButtons.h"
 #include "components/UIScale.h"
 #include "components/UITheme.h"
@@ -19,6 +21,8 @@
 #include "util/ButtonNavigator.h"
 #include "util/ListFocus.h"
 
+// A list of actions or choices, or a confirmation. With the OrbitInk chrome in portrait it is a
+// full page (MenuPage: back arrow, title, rows); elsewhere a dialog over the current screen.
 class OptionPopup {
  public:
 #ifdef SIMULATOR
@@ -117,6 +121,23 @@ class OptionPopup {
     layoutValid = false;
   }
 
+  // The page's icon for every row, or one for each row in order. Call after show().
+  void setIcon(const freeink::Icon& icon) { rowIcons.assign(1, &icon); }
+  void setIcons(std::vector<const freeink::Icon*> icons) { rowIcons = std::move(icons); }
+  // The page's small value for each row ("On"), in order; empty strings show none. A dialog
+  // has no room for them: its caller puts the value in the label.
+  void setRowValues(std::vector<std::string> values) { rowValues = std::move(values); }
+  // The page's question and the detail under it, for a confirmation whose dialog runs both in
+  // its title; for a list, the detail is the small line under the title.
+  void setPageText(std::string question, std::string detail) {
+    pageQuestion = std::move(question);
+    pageDetail = std::move(detail);
+    layoutValid = false;
+  }
+
+  // For `currentIndex` in show(): the row the focus starts on when none is the current value.
+  static constexpr int startAt(const int index) { return -2 - index; }
+
   void setCancelCallback(std::function<void()> onCancel) { onCancelCallback = std::move(onCancel); }
 
   // Disabled rows stay visible for context but cannot receive touch or button
@@ -186,12 +207,21 @@ class OptionPopup {
   // Call after show(); the next show() forgets it.
   void hideFocusWhenTouchOpened() {
     if (!active || confirmationMode) return;
+    actionMenu = true;
+    layoutValid = false;
     focusManaged = true;
     focusShown = InputFocus::focusVisible(gpio.hasTouch());
   }
 
   bool handleInput(MappedInputManager& input, const std::function<void()>& requestUpdate) {
     if (!active) return false;
+    const bool page = pageApplies(input.getRenderer());
+    if (page && !focusManaged && labels().size() > 1) {
+      // The active value is written on its row: a page opened with a finger shows no focus.
+      // A single button has nothing to choose: any Confirm press takes it.
+      focusManaged = true;
+      focusShown = InputFocus::focusVisible(gpio.hasTouch());
+    }
 
     const int count = static_cast<int>(labels().size());
     if (count <= 0) {
@@ -234,6 +264,10 @@ class OptionPopup {
 
     if (input.wasScreenTapped(tx, ty)) {
       const auto& hitLayout = getLayout(input.getRenderer());
+      if (page && contains(MenuPage::backRect(), tx, ty)) {
+        cancel(input, requestUpdate, false);
+        return true;
+      }
       if (touchDownTarget == TouchTarget::Cancel && contains(hitLayout.cancel, tx, ty)) {
         cancel(input, requestUpdate, false);
         return true;
@@ -274,7 +308,8 @@ class OptionPopup {
       const int visibleCount = static_cast<int>(hitLayout.options.size());
       if (visibleCount < count) {
         const int delta = swipe == MappedInputManager::SwipeDir::Up ? visibleCount : -visibleCount;
-        const int next = std::clamp(hitLayout.firstOptionIndex + delta, 0, count - visibleCount);
+        const int next = page ? MenuPage::turnPage(pageList(input.getRenderer()), hitLayout.firstOptionIndex, delta > 0)
+                              : std::clamp(hitLayout.firstOptionIndex + delta, 0, count - visibleCount);
         if (next != firstOptionIndex) {
           firstOptionIndex = next;
           layoutValid = false;
@@ -363,6 +398,10 @@ class OptionPopup {
     if (!active) return;
     const auto& renderLayout = getLayout(renderer);
     const auto& note = selectedNote();
+    if (pageApplies(renderer)) {
+      renderPage(renderer);
+      return;
+    }
     const int drawnSelection = focusManaged && !focusShown ? -1 : selectedIndex;
     GUI.drawOptionPopup(renderer, title.c_str(), labels(), drawnSelection, confirmationMode, tr(STR_CANCEL),
                         tr(STR_SAVE), footerFocused, primaryOptionIndex, note.boldLabel, note.body,
@@ -409,6 +448,11 @@ class OptionPopup {
   // layout is computed once per show() and cached rather than rebuilt every loop().
   const Layout& getLayout(const GfxRenderer& renderer) const {
     if (layoutValid) return layout;
+    if (pageApplies(renderer)) {
+      layoutPage(renderer);
+      layoutValid = true;
+      return layout;
+    }
 
     const auto& metrics = UITheme::getInstance().getMetrics();
     const auto safe = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
@@ -524,6 +568,118 @@ class OptionPopup {
     return layout;
   }
 
+  // ---- The page (MenuPage) ----
+  static bool pageApplies(const GfxRenderer& renderer) { return MenuPage::applies(renderer); }
+  // A question with one main answer, or a message with a single button.
+  bool pageIsConfirmation() const {
+    return !confirmationMode && (primaryOptionIndex >= 0 || (labels().size() == 1 && !actionMenu));
+  }
+
+  static std::string noteText(const Note& note) {
+    std::string text;
+    for (const char* part : {note.boldLabel, note.body, note.secondBoldLabel, note.secondBody}) {
+      if (!part || !part[0]) continue;
+      if (!text.empty()) text += ' ';
+      text += part;
+    }
+    return text;
+  }
+
+  std::string listNote() const { return pageDetail.empty() ? noteText(selectedNote()) : pageDetail; }
+
+  MenuPage::List pageList(const GfxRenderer& renderer) const {
+    return MenuPage::makeList(renderer, static_cast<int>(labels().size()), 0,
+                              MenuPage::noteLineCount(renderer, listNote()), confirmationMode);
+  }
+
+  // The texts a confirmation page shows; `question` and `detail` own what is not borrowed.
+  MenuPage::Confirmation confirmation(std::string& question, std::string& detail) const {
+    const auto& note = selectedNote();
+    question = pageQuestion.empty() ? title : pageQuestion;
+    detail = pageQuestion.empty() ? noteText(note) : pageDetail;
+    const auto options = labels();
+    const int count = static_cast<int>(options.size());
+    const int main = primaryOptionIndex >= 0 && primaryOptionIndex < count ? primaryOptionIndex : 0;
+    MenuPage::Confirmation content;
+    content.heading = primaryOptionIndex >= 0 ? tr(STR_CONFIRMATION) : tr(STR_INFORMATION);
+    content.question = question.c_str();
+    content.detail = detail.c_str();
+    content.primary = options[main];
+    content.secondary = count > 1 ? options[main == 0 ? 1 : 0] : nullptr;
+    return content;
+  }
+
+  void layoutPage(const GfxRenderer& renderer) const {
+    layout = Layout{};
+    layout.dialog = Rect{0, 0, renderer.getScreenWidth(), renderer.getScreenHeight()};
+    const int count = static_cast<int>(labels().size());
+    if (pageIsConfirmation()) {
+      std::string question;
+      std::string detail;
+      const auto rects = MenuPage::confirmationRects(renderer, confirmation(question, detail));
+      layout.options.resize(count);
+      const int main = primaryOptionIndex >= 0 && primaryOptionIndex < count ? primaryOptionIndex : 0;
+      layout.options[main] = rects.primary;
+      if (count > 1) layout.options[main == 0 ? 1 : 0] = rects.secondary;
+      firstOptionIndex = 0;
+      return;
+    }
+    const auto list = pageList(renderer);
+    const int first = firstOptionIndex < 0 ? MenuPage::firstShowing(list, 0, selectedIndex)
+                                           : MenuPage::clampFirst(list, firstOptionIndex);
+    firstOptionIndex = first;
+    layout.firstOptionIndex = first;
+    const int shown = MenuPage::visibleRows(list, first);
+    layout.options.reserve(shown);
+    for (int i = 0; i < shown; ++i) layout.options.push_back(MenuPage::rowRect(renderer, list, first, first + i));
+    if (confirmationMode) {
+      layout.cancel = MenuPage::footerRect(renderer, 0);
+      layout.save = MenuPage::footerRect(renderer, 1);
+    }
+  }
+
+  const freeink::Icon* rowIcon(const int index) const {
+    if (rowIcons.size() == 1) return rowIcons[0];
+    return index < static_cast<int>(rowIcons.size()) ? rowIcons[index] : nullptr;
+  }
+
+  const char* rowValue(const int index) const {
+    if (index < static_cast<int>(rowValues.size()) && !rowValues[index].empty()) return rowValues[index].c_str();
+    return index == activeIndex ? tr(STR_OPTION_ACTIVE) : nullptr;
+  }
+
+  void renderPage(const GfxRenderer& renderer) const {
+    const auto& pageLayout = getLayout(renderer);
+    renderer.fillRect(0, 0, renderer.getScreenWidth(), renderer.getScreenHeight(), false);
+    const bool focus = focusManaged ? focusShown : InputFocus::focusVisible(gpio.hasTouch());
+    if (pageIsConfirmation()) {
+      std::string question;
+      std::string detail;
+      const auto content = confirmation(question, detail);
+      const bool onPrimary = selectedIndex == std::max(0, primaryOptionIndex);
+      MenuPage::drawConfirmation(renderer, content, !focus ? -1 : onPrimary ? 1 : 0);
+      return;
+    }
+    const auto options = labels();
+    MenuPage::drawHeader(renderer, title.c_str());
+    MenuPage::drawNote(renderer, listNote());
+    for (size_t i = 0; i < pageLayout.options.size(); ++i) {
+      const int index = pageLayout.firstOptionIndex + static_cast<int>(i);
+      MenuPage::Row row;
+      row.label = options[index];
+      row.value = rowValue(index);
+      row.icon = rowIcon(index);
+      row.enabled = !isDisabled(index);
+      row.chevron = row.enabled && !isInert(index);
+      MenuPage::drawRow(renderer, pageLayout.options[i], row, focus && !footerFocused && index == selectedIndex);
+    }
+    MenuPage::drawRail(renderer, pageList(renderer), pageLayout.firstOptionIndex);
+    if (confirmationMode) {
+      OrbitInkUi::drawButton(renderer, pageLayout.cancel, tr(STR_CANCEL), false);
+      OrbitInkUi::drawButton(renderer, pageLayout.save, tr(STR_SAVE), true, focus && footerFocused);
+    }
+  }
+
   static bool contains(const Rect& rect, const int x, const int y) {
     return x >= rect.x && x < rect.x + rect.width && y >= rect.y && y < rect.y + rect.height;
   }
@@ -547,8 +703,14 @@ class OptionPopup {
   }
   std::vector<bool> disabledOptions;
   int selectedIndex = 0;
+  bool actionMenu = false;  // a list even with one row (hideFocusWhenTouchOpened)
   bool focusManaged = false;
   bool focusShown = true;
+  int activeIndex = -1;  // the current value a page marks; none for a list of actions
+  std::vector<const freeink::Icon*> rowIcons;
+  std::vector<std::string> rowValues;
+  std::string pageQuestion;
+  std::string pageDetail;
   mutable int firstOptionIndex = -1;
   int touchDownOptionIndex = -1;
   TouchTarget touchDownTarget = TouchTarget::None;
@@ -574,6 +736,13 @@ class OptionPopup {
   void activate(int currentIndex) {
     inertOptions = 0;
     optionNotes.clear();
+    actionMenu = false;
+    activeIndex = currentIndex;
+    if (currentIndex <= -2) currentIndex = -2 - currentIndex;
+    rowIcons.clear();
+    rowValues.clear();
+    pageQuestion.clear();
+    pageDetail.clear();
     layoutValid = false;
     firstOptionIndex = -1;
     touchDownOptionIndex = -1;

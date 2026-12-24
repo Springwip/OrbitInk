@@ -36,24 +36,31 @@ using OrbitInkTokens::kMargin;
 using OrbitInkTokens::r3;
 using OrbitInkTokens::r3Span;
 
-// The two filter tabs from 113, the rows right under them, then the cache line and the offline
-// note, 30 high in the small role, above the navigation bar.
+// The two filter tabs, the rows right under them, then a note of two lines above the
+// navigation bar.
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kFilterTop = OrbitInkTokens::kTabsTop;
+constexpr int kFilterHeight = 56;
+constexpr int kNoteStep = 31;
+constexpr int kNoteFont = UI_10_FONT_ID;
+#else
 constexpr int kFilterTop = 113;
-constexpr int kRowsTop = 166;
-constexpr int kFooterHeight = 30;
-constexpr int kFooterGap = 1;  // between the cache line and the offline note
+constexpr int kFilterHeight = 51;
+constexpr int kNoteStep = 21;
+constexpr int kNoteFont = SMALL_FONT_ID;
+#endif
+constexpr int kRowsTop = kFilterTop + kFilterHeight;
 
 Rect filterBar(const GfxRenderer& renderer) {
-  return Rect{kMargin, r3(kFilterTop), renderer.getScreenWidth() - 2 * kMargin, r3Span(kFilterTop, 51)};
+  return Rect{kMargin, kFilterTop, renderer.getScreenWidth() - 2 * kMargin, kFilterHeight};
 }
 Rect filterRect(const GfxRenderer& renderer, const bool local) {
   return OrbitInkUi::tabRect(filterBar(renderer), local ? 1 : 0, 2);
 }
 
-// After the last row, the cache line and the offline note, 31 apart; the rows a page holds
-// leave room for both above the navigation bar.
-constexpr int kFooterAfterRows = 14;
-constexpr int kFooterBlock = 2 * kFooterHeight + kFooterGap;
+// The note starts this far under the last row; the rows a page holds leave room for it.
+constexpr int kNoteAfterRows = r3(14);
+constexpr int kNoteHeight = 2 * kNoteStep + r3(8);
 
 void formatPercent(const float progress, char* out, const size_t size) {
   // "42 %" with the no-break space of the shared style (RecentBookProgress::shownPercent).
@@ -130,10 +137,10 @@ const InProgressActivity::Entry& InProgressActivity::shown(const int index) cons
   return entries[static_cast<size_t>(index)];
 }
 
-int InProgressActivity::listTop() const { return r3(kRowsTop); }
+int InProgressActivity::listTop() const { return kRowsTop; }
 
 int InProgressActivity::rowsPerPage() const {
-  const int room = OrbitNavBar::top(renderer) - r3(kFooterAfterRows) - r3(kFooterBlock) - listTop();
+  const int room = OrbitNavBar::top(renderer) - kNoteAfterRows - kNoteHeight - listTop();
   return std::max(1, room / kBookRow);
 }
 
@@ -365,24 +372,21 @@ void InProgressActivity::render(RenderLock&&) {
     if (focus == 2 * row) OrbitInkUi::drawFocus(renderer, rects.detail);
   }
 
-  // The cache's age and the offline promise (beta4.json `cache` / `offline`).
-  const int footer = listTop() + std::max(1, visible) * kBookRow + r3(kFooterAfterRows);
+  // Where the remote rows come from and how old they are; without a cache, the offline promise.
+  const int footer = listTop() + std::max(1, visible) * kBookRow + kNoteAfterRows;
   const int width = renderer.getScreenWidth() - 2 * kMargin;
-  const int height = r3Span(568, kFooterHeight);
-  int line = footer;
+  char note[128];
+  snprintf(note, sizeof(note), "%s", tr(STR_LOCAL_BOOKS_OFFLINE));
   if (hasAccount && cacheTime != 0) {
     const time_t at = static_cast<time_t>(cacheTime) + LocalTime::offsetSecondsAt(static_cast<time_t>(cacheTime));
     struct tm when = {};
     gmtime_r(&at, &when);
     char clock[8];
     snprintf(clock, sizeof(clock), "%02d:%02d", when.tm_hour, when.tm_min);
-    char text[64];
-    snprintf(text, sizeof(text), tr(STR_BOOKORBIT_CACHE_FORMAT), clock);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, line, width, height}, line + r3(589) - r3(568), text);
-    line += height + r3(kFooterGap);
+    snprintf(note, sizeof(note), tr(STR_IN_PROGRESS_CACHE_FORMAT), clock);
   }
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kMargin, line, width, height}, line + r3(589) - r3(568),
-                       tr(STR_LOCAL_BOOKS_OFFLINE));
+  OrbitInkUi::drawWrapped(renderer, kNoteFont, Rect{kMargin, footer, width, kNoteHeight}, footer + kNoteStep, kNoteStep,
+                          note, 2);
 
   OrbitNavBar::draw(renderer, OrbitNavBar::Destination::Home);
   renderer.displayBuffer();

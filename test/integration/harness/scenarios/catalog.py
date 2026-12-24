@@ -89,8 +89,8 @@ def scenario_catalog_without_account_opens_setup() -> None:
 
     with sd_card(manifest) as fs:
         fs.update_bookorbit(username="", password_obf="", serverUrl="")
-        # drawEmptyState()'s button: 60 px tall, 424 px down on the A4.
-        script = ";".join([*TO_CATALOG, "11000:TAP:275,455", "14000:QUIT"])
+        # drawEmptyState()'s button on the A4's catalog root.
+        script = ";".join([TO_CATALOG[0], "11000:TAP:275,329", "14000:QUIT"])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
 
         assert "No account: opening the BookOrbit settings" in output, \
@@ -108,12 +108,12 @@ def scenario_catalog_account_set_up_returns_to_listing() -> None:
 
     with sd_card(manifest) as fs:
         fs.update_bookorbit(username="", password_obf="")
-        # A4 BookOrbit settings: Username row at y171, Password at y229, back arrow 55,84.
-        script = ";".join([*TO_CATALOG, "11000:TAP:275,455",
-                           "13000:TAP:270,171", f"15000:TEXT:{creds['username']}",
-                           "17000:TAP:270,229", f"19000:TEXT:{creds['password']}",
+        # A4 BookOrbit settings: Username row at y187, Password at y259, back arrow 55,84.
+        script = ";".join([TO_CATALOG[0], "11000:TAP:275,329",
+                           "13000:TAP:270,187", f"15000:TEXT:{creds['username']}",
+                           "17000:TAP:270,259", f"19000:TEXT:{creds['password']}",
                            "21000:TAP:55,84",
-                           "25000:TAP:147,323",  # the root's Recently added row
+                           "25000:TAP:500,82", "27000:TAP:147,221",  # "…", Recently added
                            "32000:QUIT"])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=90)
 
@@ -134,7 +134,7 @@ THUMBNAIL_GET = re.compile(r"GET: \S+/catalog/books/(\d+)/thumbnail")
 DOWNLOAD_GET = re.compile(r"GET: \S+/catalog/files/(\d+)/download")
 # The root list's Recently added row, then the grid's first cover and its download
 # button (A4: three covers a line, the button in the cover's bottom right corner).
-TO_RECENT_GRID = [*TO_CATALOG, "11000:TAP:147,370"]  # Recently added (76 px rows)
+TO_RECENT_GRID = [*TO_CATALOG, "11000:TAP:147,221"]  # Recently added (72 px rows)
 GRID_FIRST_COVER = (110, 230)
 GRID_FIRST_BUTTON = (160, 330)
 
@@ -234,10 +234,11 @@ def scenario_catalog_filter_empties_list() -> None:
     with sd_card(manifest) as fs:
         script = ";".join([
             *TO_ALL_BOOKS,
+            # A picker opened by touch: the first key press only shows where the focus is.
             f"16500:{LIST_FILTER}",                                  # filter picker, on All
-            "17000:DOWN", "17400:DOWN", "17800:DOWN", "18200:CONFIRM",  # -> Finished
+            *presses(17000, "DOWN", 4), "18900:CONFIRM",             # -> Finished
             f"22500:{LIST_FILTER}",                                  # still on the list: picker again
-            "23000:UP", "23400:UP", "23800:UP", "24200:CONFIRM",     # -> All
+            *presses(23000, "UP", 4), "24900:CONFIRM",               # -> All
             "29000:QUIT",
         ])
         output = run_simulator(fs, input_script=script, choice="apply", timeout_s=60)
@@ -934,13 +935,14 @@ def scenario_catalog_sort_filter() -> None:
     with sd_card(manifest, download_folder="/Downloads") as fs:
         script = ";".join([
             *TO_ALL_BOOKS,
+            # A picker opened by touch: the first key press only shows where the focus is.
             f"16500:{LIST_SORT}",                         # sort picker, on Title
-            "17000:UP", "17400:CONFIRM",                  # -> Date Added, newest first
+            "17000:UP", "17400:UP", "17800:CONFIRM",                  # -> Date Added, newest first
             f"20500:{LIST_SORT}",                         # sort picker, on Date Added
             # past Download Missing (lot 2a) and List View -> the direction row
-            "21000:UP", "21400:UP", "21800:UP", "22200:CONFIRM",
+            *presses(21000, "UP", 4), "22900:CONFIRM",
             f"24500:{LIST_FILTER}",                       # filter picker, on All
-            "25000:DOWN", "25400:DOWN", "25800:CONFIRM",  # -> Reading
+            "25000:DOWN", "25400:DOWN", "25800:DOWN", "26200:CONFIRM",  # -> Reading
             *download_from_detail(29000),                 # the first book -> its details -> download
             "45000:QUIT",                                 # only reached if no restart dropped it
         ])
@@ -1026,8 +1028,8 @@ TO_CATALOG_ROOT = ";".join([TO_CATALOG[0], "12000:QUIT"])
 
 
 def scenario_catalog_recent_shelf_covers() -> None:
-    """The catalog root's Recently added rows draw the server's covers: a shown book with
-    a cover gets its thumbnail fetched and decoded at the row's size, under the cover
+    """The catalog root keeps the first three Recently added books' covers for the BookOrbit
+    page's rows: a book with a cover gets its thumbnail fetched and decoded at the row's size, under the cover
     version BookOrbit Home names it by (a hash of the book's updatedAt). A second visit,
     with the covers on the card, fetches nothing again."""
     manifest, _ = load_seed()
@@ -1044,8 +1046,9 @@ def scenario_catalog_recent_shelf_covers() -> None:
         assert decoded[0].read_bytes()[:2] == b"BM", f"{decoded[0].name} is not a BMP"
         assert not list(covers.glob("*.part")), "a decode left its temporary file"
         assert (covers / f"{stem}.jpg").is_file(), "the fetched thumbnail was not kept for other sizes"
-        assert THUMBNAIL_GET.findall(output) == [str(newest["id"])], \
-            f"thumbnail requests {THUMBNAIL_GET.findall(output)} != the one shown book"
+        asked = THUMBNAIL_GET.findall(output)
+        assert asked[0] == str(newest["id"]) and len(set(asked)) == len(asked) <= 3, \
+            f"thumbnail requests {asked}: not the first books, once each"
         assert "Catalog cover of book" not in output, f"a shelf cover failed:\n{output[-2000:]}"
 
         before = {p.name: p.stat().st_mtime_ns for p in covers.iterdir()}
@@ -1061,8 +1064,9 @@ def scenario_catalog_shelf_coverless_book() -> None:
     thumbnail request, and the list cache keeps that it has none."""
     manifest, _ = load_seed()
     server = sim_device(manifest)
-    newest = server.catalog_page(page=1, size=1, format="epub", sort="recently_added")["items"][0]
-    with sd_card(manifest) as fs, server_editing_covers({newest["id"]}) as (url, thumbnails):
+    shelf = server.catalog_page(page=1, size=3, format="epub", sort="recently_added")["items"]
+    newest = shelf[0]
+    with sd_card(manifest) as fs, server_editing_covers({book["id"] for book in shelf}) as (url, thumbnails):
         fs.update_bookorbit(serverUrl=url)
         output = run_simulator(fs, input_script=TO_CATALOG_ROOT, choice="apply", timeout_s=60)
         assert "plugin/catalog/root" in output, f"the catalog root never loaded:\n{output[-2000:]}"

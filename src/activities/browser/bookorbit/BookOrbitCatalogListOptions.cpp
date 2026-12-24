@@ -8,6 +8,7 @@
 
 #include "CrossPointSettings.h"
 #include "components/OptionPopup.h"
+#include "components/OrbitInkTokens.h"
 
 namespace BookOrbitCatalogListOptions {
 namespace {
@@ -80,18 +81,24 @@ void show(OptionPopup& popup, const Picker picker, const BookOrbitBookQuery& que
     const std::string listView = std::string(tr(STR_LIBRARY_LIST_VIEW)) + tr(STR_LABEL_COLON) + " " +
                                  (SETTINGS.libraryListExpanded ? tr(STR_LIBRARY_EXPANDED) : tr(STR_COMPACT));
     const char* labels[SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT];
-    labels[SORT_ROW_DIRECTION] = sortsDescending(query) ? "Z-A" : "A-Z";
+    labels[SORT_ROW_DIRECTION] = tr(STR_SORT_ASCENDING);
+    if (sortsDescending(query)) labels[SORT_ROW_DIRECTION] = tr(STR_SORT_DESCENDING);
     labels[SORT_ROW_LIST_VIEW] = listView.c_str();
     labels[SORT_ROW_DOWNLOAD_MISSING] = tr(STR_BOOKORBIT_DOWNLOAD_MISSING);
     for (int i = 0; i < SORT_CHOICE_COUNT; i++) labels[SORT_ROW_FIRST_METHOD + i] = I18N.get(SORT_CHOICES[i].label);
-    popup.show(tr(STR_LIBRARY_SORT_BY), labels, SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT,
+    popup.show(tr(STR_LIBRARY_SORT_TITLE), labels, SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT,
                SORT_ROW_FIRST_METHOD + sortChoiceIndex(query.sort), std::move(onPick));
     popup.setDividerAfterOption(SORT_ROW_FIRST_METHOD - 1);
+    std::vector<const freeink::Icon*> icons(SORT_ROW_FIRST_METHOD + SORT_CHOICE_COUNT, &ORBITINK_ICON(sort));
+    icons[SORT_ROW_LIST_VIEW] = &ORBITINK_ICON(list);
+    icons[SORT_ROW_DOWNLOAD_MISSING] = &ORBITINK_ICON(download);
+    popup.setIcons(std::move(icons));
   } else {
     StrId labels[READ_STATUS_CHOICE_COUNT];
     for (int i = 0; i < READ_STATUS_CHOICE_COUNT; i++) labels[i] = READ_STATUS_CHOICES[i].label;
-    popup.show(StrId::STR_BOOKORBIT_READ_STATUS, labels, READ_STATUS_CHOICE_COUNT,
+    popup.show(StrId::STR_LIBRARY_STATUS_TITLE, labels, READ_STATUS_CHOICE_COUNT,
                readStatusChoiceIndex(query.readStatus), std::move(onPick));
+    popup.setIcon(ORBITINK_ICON(list));
   }
   popup.setDismissOnOutsideTouchDown(true);
 }

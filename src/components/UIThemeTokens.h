@@ -62,7 +62,7 @@ inline uint16_t configureUiList(freeink::ui::ListProps& props, const freeink::ui
   if (props.labelText.maxLines > 1) props.rowHeight = std::max(props.rowHeight, tokens.rowHeight);
   if (props.rowGap < 0) props.rowGap = tokens.listRowGap;
   if (OrbitInkUi::chromeApplies() && gpio.hasTouch()) {
-    // settings-subpage rows: 76 px bands closed by a 1 px rule, no gap between them.
+    // rows are bands of the menu pages' height, closed by a 1 px rule, no gap between them.
     props.rowHeight = std::max<int16_t>(props.rowHeight, static_cast<int16_t>(OrbitInkTokens::kRow));
     props.rowGap = 0;
   }

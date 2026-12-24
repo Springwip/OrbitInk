@@ -62,7 +62,10 @@ void FirmwareRollbackActivity::confirm() {
              version.sameAsRunning ? tr(STR_FIRMWARE_ROLLBACK_SAME_FORMAT) : tr(STR_FIRMWARE_ROLLBACK_BODY_FORMAT),
              version.name);
   }
-  const char* bodyText = version.name[0] ? body : tr(STR_FIRMWARE_ROLLBACK_UNKNOWN_VERSION);
+  // The change of version does not bring the reader's data back with it.
+  std::string bodyText = version.name[0] ? body : tr(STR_FIRMWARE_ROLLBACK_UNKNOWN_VERSION);
+  bodyText += ' ';
+  bodyText += tr(STR_UPDATES_R3_NOTE);
   auto dialog =
       makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_FIRMWARE_ROLLBACK_PROMPT), bodyText);
   if (!dialog) {

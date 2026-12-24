@@ -51,5 +51,6 @@ class OptionSelectionActivity final : public Activity {
 
   static void optionsScreen(UiApp::ScreenType& screen, void* user);
   static void onRowEvent(const freeink::ui::ActionEvent& event, void* user);
+  void buildPage(UiApp::ScreenType& screen);
   void buildOptionsScreen(UiApp::ScreenType& screen);
 };

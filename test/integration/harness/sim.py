@@ -325,10 +325,10 @@ def presses(start_ms: int, key: str, count: int, step_ms: int = 350) -> list[str
 
 
 # The navigation bar's BookOrbit tab (the BookOrbit page) and its Catalog row, on the bar
-# (one step, so TO_CATALOG[0] alone opens the catalog root), then the root's "All
-# categories" (anchored above the bar), from a boot with no open book: the sections list,
-# focus on its first row.
-TO_CATALOG = ["4500:TAP:339,728;5300:TAP:150,640", "8500:TAP:275,630"]
+# (one step, so TO_CATALOG[0] alone opens the catalog root), then the root's "…", from a boot
+# with no open book: the sections list. Opened by touch, it shows its focus, on the first row,
+# at the first key press.
+TO_CATALOG = ["4500:TAP:339,728;5300:TAP:150,640", "8500:TAP:500,82"]
 # The catalog's root, left once built: it counts the books on the card as it builds.
 CATALOG_ROOT = ";".join(TO_CATALOG + ["13000:QUIT"])
 # The Home sync from the BookOrbit page (the navigation bar's BookOrbit tab, then its Sync

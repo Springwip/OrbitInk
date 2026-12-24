@@ -163,7 +163,7 @@ void AboutActivity::onExport(const fui::ActionEvent&, void* user) {
 
 void AboutActivity::chooseExportScope() {
   const StrId choices[] = {StrId::STR_CANCEL, StrId::STR_SUPPORT_DEVICE_ONLY, StrId::STR_SUPPORT_INCLUDE_EPUB};
-  scopePopup.show(StrId::STR_SUPPORT_SCOPE, choices, SupportInfoExport::lastOpenedEpubAvailable() ? 3 : 2, 0,
+  scopePopup.show(StrId::STR_SUPPORT_SCOPE, choices, SupportInfoExport::lastOpenedEpubAvailable() ? 3 : 2, -1,
                   [this](int index) {
                     if (index > 0) confirmExport(index == 2);
                   });

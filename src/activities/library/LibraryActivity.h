@@ -71,7 +71,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
  private:
   enum class Sort : uint8_t { DateAdded, Title, AuthorLast, AuthorFirst, RecentlyRead, Series, Genre };
   // R3 tabs (0.1.0-beta.2): All = series stacks and books without a series, Books = every
-  // book with the chosen sort, Series = one stack per series. Values match
+  // book, both with the chosen sort, Series = one stack per series. Values match
   // SETTINGS.libraryView.
   enum class View : uint8_t { All, Books, Series };
   // Touch header controls precede the book rows; button-only navigation visits books directly.
@@ -94,7 +94,7 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   SimulatorRowRects simRowRects;
 #endif
   View view = View::Books;
-  // The Books tab's sort, kept while a grouped tab reads the index in series order.
+  // The All and Books tabs' sort, kept while a grouped tab reads the index in series order.
   Sort booksSort = Sort::RecentlyRead;
   bool booksDescending = true;
   // A grouped tab's rows: each entry is a run of rows in the filtered series order, its
@@ -109,7 +109,6 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   uint16_t seriesFirst = 0;
   uint16_t seriesLength = 0;
   std::string seriesTitle;
-  std::string seriesAuthor;
   int seriesReturnSelection = 0;
   int seriesReturnTop = 0;
   int seriesReturnPage = 0;
@@ -259,7 +258,11 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   // An open series: the first volume, in reading order, not finished (-1 when all are).
   int seriesContinueRow();
   // Whether a row's book has a reading position (Resume) or has never been opened (Start).
-  bool seriesRowStarted(int row);
+  Rect listCoverRect(int rowTop) const;
+#if ORBITINK_UI_DENSITY_HIGH
+  void drawVolumeRow(const Rect& row, const Rect& cover, const char* title, const char* subtitle,
+                     const char* state) const;
+#endif
   // Opens a row's book directly, without its detail (Resume).
   void resumeRow(int row);
   static void onResumeEvent(const freeink::ui::ActionEvent& event, void* user);
@@ -289,8 +292,9 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   void buildStatusTabs(UiApp::ScreenType& screen);
   // Whether the Library status filter (SETTINGS.libraryStatusFilter) leaves a book out.
   static bool excludedByStatus(ReadingStatus status);
-  const char* sortLabel() const;
-  library::SortOrder indexOrder() const;
+  static const char* sortLabel(Sort sort);
+  void fillSortPlaces(uint16_t* places, uint16_t total);
+  static library::SortOrder indexOrder(Sort sort, bool descending);
   int rowCount() const;
   uint16_t ordinalForRow(int row);
   uint16_t ordinalForBaseRow(int row);

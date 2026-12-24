@@ -303,20 +303,23 @@ int cardRight(const GfxRenderer& renderer, const int reference) {
 }
 #if ORBITINK_UI_DENSITY_HIGH
 // The Metalio: the text at the left of a large cover, the title in the heading role.
-constexpr int kFocusTextX = 24;
-constexpr int kFocusTextRight = 322;
-constexpr int kFocusStateTop = 152;
-constexpr int kFocusTitleTop = 176;
-constexpr int kFocusTitleBaseline = 215;
-constexpr int kFocusTitleStep = 43;
+constexpr int kFocusTextLeft = OrbitInkTokens::kMargin;
+constexpr int kFocusTextWidth = 385;
+constexpr int kFocusProgressWidth = 305;
+constexpr int kFocusStateTop = 154;
+constexpr int kFocusTitleTop = 185;
+constexpr int kFocusTitleBaseline = 220;
+constexpr int kFocusTitleStep = 46;
 constexpr int kFocusTitleFont = SERIF_FONT_ID;
-constexpr int kFocusAuthorTop = 272;  // under two title lines
-constexpr int kFocusProgressTop = 322;
-constexpr int kFocusButtonTop = 364;
-constexpr int kFocusButtonHeight = 67;
+constexpr int kFocusAuthorTop = 286;  // under two title lines
+constexpr int kFocusProgressTop = 328;
+constexpr int kFocusTrackOffset = 28;
+constexpr int kFocusButtonTop = 372;
+constexpr int kFocusButtonHeight = 61;
 #else
-constexpr int kFocusTextX = 176;
+constexpr int kFocusTextLeft = 176;
 constexpr int kFocusTextRight = 528;
+constexpr int kFocusTrackOffset = 24;
 constexpr int kFocusStateTop = 142;
 constexpr int kFocusTitleTop = 164;
 constexpr int kFocusTitleBaseline = 188;
@@ -331,16 +334,24 @@ constexpr int kFocusButtonHeight = 68;
 Rect focusResumeRect(const GfxRenderer& renderer, const Rect& tile) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
-  const int x = r3(kFocusTextX);
-  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, kFocusTextRight - 72) - x,
+#if ORBITINK_UI_DENSITY_HIGH
+  return Rect{kFocusTextLeft, cardY(tile, kFocusButtonTop), 232, r3Span(kFocusButtonTop, kFocusButtonHeight)};
+#else
+  return Rect{kFocusTextLeft, cardY(tile, kFocusButtonTop), cardRight(renderer, kFocusTextRight - 72) - kFocusTextLeft,
               r3Span(kFocusButtonTop, kFocusButtonHeight)};
+#endif
 }
 
+// What opens the book's detail: the info button, or the cover on the Metalio.
 Rect focusDetailRect(const GfxRenderer& renderer, const Rect& tile) {
+#if ORBITINK_UI_DENSITY_HIGH
+  return BookOrbitHomeLayout::focusCoverRect(tile);
+#else
   using OrbitInkTokens::r3Span;
   const int x = cardRight(renderer, kFocusTextRight - 64);
   return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, kFocusTextRight) - x,
               r3Span(kFocusButtonTop, kFocusButtonHeight)};
+#endif
 }
 
 void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, const Rect& cover,
@@ -350,21 +361,34 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   using OrbitInkUi::Align;
   const GfxRenderer& renderer = context.renderer;
   const BookOrbitHomeSource& data = context.model.data;
+#if !ORBITINK_UI_DENSITY_HIGH  // The Metalio sets the date in the heading.
   if (context.model.hasToday) {
     char date[64];
     BookOrbitHomeText::formatLongDate(context.model.today.date, date, sizeof(date));
     OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{tile.x, tile.y, tile.width, r3Span(113, 24)}, cardY(tile, 130),
                          date);
   }
+#endif
   // drawCover() frames the picture itself, or outlines a missing one.
   context.tiles.drawCover(book, cover, false);
-  const int x = r3(kFocusTextX);
+  const int x = kFocusTextLeft;
+#if ORBITINK_UI_DENSITY_HIGH
+  const int width = std::min(kFocusTextWidth, cover.x - r3(12) - x);
+  const int progressWidth = std::min(kFocusProgressWidth, width);
+#else
   const int width = cardRight(renderer, kFocusTextRight) - x;
+  const int progressWidth = width;
+#endif
   // A finished or abandoned book says so instead of "Reading".
   const bool finished = data.currentBookStats && data.currentBookStats->isCompleted;
   const char* state = finished                    ? tr(STR_COMPLETE)
                       : data.currentBookAbandoned ? tr(STR_BOOK_ABANDONED)
                                                   : tr(STR_HOME_READING);
+#if ORBITINK_UI_DENSITY_HIGH
+  char kicker[48];
+  BookOrbitHomeText::copyUppercase(state, kicker, sizeof(kicker));
+  state = kicker;
+#endif
   OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, kFocusStateTop), width, r3Span(kFocusStateTop, 24)},
                        cardY(tile, kFocusStateTop + 16), state, Align::Start, EpdFontFamily::BOLD);
   // The serif roles are Latin only: a title they cannot set falls back to UI_12.
@@ -393,14 +417,16 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
     OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, top), width, r3Span(top, 24)},
                          cardY(tile, top + 17), book.author.c_str());
   }
-  int chapterWidth = width;
+  int chapterWidth = progressWidth;
   if (!finished && !data.currentBookAbandoned && data.currentBookProgress >= 0.0f) {
     char percent[16];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
     const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, kFocusProgressTop), width, r3Span(248, 24)},
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
+                         Rect{x, cardY(tile, kFocusProgressTop), progressWidth, r3Span(248, 24)},
                          cardY(tile, kFocusProgressTop + 17), percent, Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, kFocusProgressTop + 24), width, r3Span(272, 7)},
+    OrbitInkUi::drawProgress(renderer,
+                             Rect{x, cardY(tile, kFocusProgressTop + kFocusTrackOffset), progressWidth, r3Span(272, 7)},
                              static_cast<int>(data.currentBookProgress * 10.0f + 0.5f));
     chapterWidth -= percentWidth + r3(12);
   }
@@ -411,7 +437,9 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   }
   OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile), tr(STR_HOME_RESUME), true, false,
                          &ORBITINK_SMALL_ICON(arrow_right), true);
+#if !ORBITINK_UI_DENSITY_HIGH
   OrbitInkUi::drawButton(renderer, focusDetailRect(renderer, tile), nullptr, false, false, &ORBITINK_ICON(info));
+#endif
 }
 
 // Without a book: the empty state, from the top of the page.

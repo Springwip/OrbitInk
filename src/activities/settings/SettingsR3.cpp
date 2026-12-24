@@ -39,15 +39,13 @@ constexpr bool kTabbed = true;
 #endif
 constexpr int kRowCount = 14;
 constexpr int kSectionCount = 3;
-constexpr int kFirstSectionTop = 124;
-constexpr int kSectionHeight = 34;
-constexpr int kSectionToRow = 38;  // a group label's top to its first row
-constexpr int kSectionGap = 12;    // a group's last row to the next label
-constexpr int kRowStep = kTabbed ? 74 : 65;
-Rect tabBar(const GfxRenderer& renderer) {
-  return Rect{kMargin, kTabsTop, renderer.getScreenWidth() - 2 * kMargin, kTabsHeight};
-}
-constexpr int kTabRowsTop = 169;  // the first row under the tabs
+// The A4's own px with tabs, the Metalio's with the list.
+constexpr int kFirstSectionTop = kTabbed ? 124 : 164;
+constexpr int kSectionHeight = 50;  // a group label's box, down to its first row
+constexpr int kSectionGap = 10;     // a group's last row to the next label
+constexpr int kRowStep = kTabbed ? 74 : 80;
+Rect tabBar(const GfxRenderer& renderer) { return Rect{kMargin, 107, renderer.getScreenWidth() - 2 * kMargin, 57}; }
+constexpr int kTabRowsTop = 164;  // the first row under the tabs
 // Every setting sits in one of 14 categories (RFC-0001 settings hierarchy, no catch-all).
 enum Row : int {
   RowReading = 0,
@@ -109,34 +107,33 @@ int sectionOf(const int row) {
 int refSectionTop(const int section) {
   int top = kFirstSectionTop;
   for (int s = 0; s < section; s++) {
-    top += kSectionToRow + (kSectionFirstRow[s + 1] - kSectionFirstRow[s]) * kRowStep + kSectionGap;
+    top += kSectionHeight + (kSectionFirstRow[s + 1] - kSectionFirstRow[s]) * kRowStep + kSectionGap;
   }
   return top;
 }
 int refRowTop(const int row) {
   const int section = sectionOf(row);
   if (kTabbed) return kTabRowsTop + (row - kSectionFirstRow[section]) * kRowStep;
-  return refSectionTop(section) + kSectionToRow + (row - kSectionFirstRow[section]) * kRowStep;
+  return refSectionTop(section) + kSectionHeight + (row - kSectionFirstRow[section]) * kRowStep;
 }
 
 // Native content-space edges (rounded per edge, so neighbouring rows share their rule).
-int sectionTop(const GfxRenderer&, const int section) { return r3(refSectionTop(section)); }
-int rowTop(const GfxRenderer&, const int row) { return r3(refRowTop(row)); }
-int rowStep(const GfxRenderer&) { return r3(kRowStep); }
+int sectionTop(const GfxRenderer&, const int section) { return refSectionTop(section); }
+int rowTop(const GfxRenderer&, const int row) { return refRowTop(row); }
+int rowStep(const GfxRenderer&) { return kRowStep; }
 
 // The visible band of the list: y 124 to 12 px above the navigation.
-int viewTop() { return r3(kFirstSectionTop); }
+int viewTop() { return kFirstSectionTop; }
 int viewBottom(const GfxRenderer& renderer) { return OrbitNavBar::top(renderer) - r3(12); }
 
 // The position in the root is one number, `scroll`: the pixels the list is scrolled by, or
 // with tabs the group shown. The touch band of a row on the screen for it.
 Rect rowRect(const GfxRenderer& renderer, const int row, const int scroll = 0) {
   const int top = rowTop(renderer, row) - (kTabbed ? 0 : scroll);
-  return Rect{kMargin, top, renderer.getScreenWidth() - 2 * kMargin,
-              r3(refRowTop(row) + kRowStep) - r3(refRowTop(row))};
+  return Rect{kMargin, top, renderer.getScreenWidth() - 2 * kMargin, kRowStep};
 }
 
-int contentBottom(const GfxRenderer& renderer) { return r3(refRowTop(kRowCount - 1) + kRowStep); }
+int contentBottom(const GfxRenderer& renderer) { return refRowTop(kRowCount - 1) + kRowStep; }
 
 // The scroll positions the list stops at: each group label or row top brought to the top of
 // the viewport (whole rows only), up to the one that shows the last row.
@@ -234,10 +231,9 @@ int SettingsActivity::r3RowForTab(const int tab) {
 namespace {
 // The entries of the Updates screen the physical buttons walk, top to bottom; the focus starts
 // on Check for update, which Confirm runs.
-constexpr UpdatesR3::Hit kUpdatesEntries[] = {UpdatesR3::Hit::Installed, UpdatesR3::Hit::Channel, UpdatesR3::Hit::Check,
-                                              UpdatesR3::Hit::SdInstall, UpdatesR3::Hit::Rollback};
-constexpr int kUpdatesEntryCount = sizeof(kUpdatesEntries) / sizeof(kUpdatesEntries[0]);
-constexpr int kUpdatesFirstFocus = 2;
+constexpr const auto& kUpdatesEntries = UpdatesR3::kEntries;
+constexpr int kUpdatesEntryCount = UpdatesR3::kEntryCount;
+constexpr int kUpdatesFirstFocus = kUpdatesEntries[0] == UpdatesR3::Hit::Check ? 0 : 1;
 
 // The System list each family row opens straight into (None: a category or its own screen).
 SettingAction submenuForRow(const int row) {
@@ -417,16 +413,15 @@ void SettingsActivity::renderR3Root() {
   if (kTabbed) {
     const char* labels[kSectionCount];
     for (int i = 0; i < kSectionCount; i++) labels[i] = I18N.get(kTabTitle[i]);
-    OrbitInkUi::drawTabs(renderer, tabBar(renderer), labels, kSectionCount, scroll);
+    OrbitInkUi::drawTabs(renderer, tabBar(renderer), labels, kSectionCount, scroll, true);
   }
   for (int section = 0; !kTabbed && section < kSectionCount; section++) {
-    // The group role (small bold capitals) in its 34 px box, over a rule.
+    // The group role (small bold capitals) in its box, over a rule.
     const int labelTop = sectionTop(renderer, section) - scroll;
-    const int labelHeight = r3(refSectionTop(section) + kSectionHeight) - r3(refSectionTop(section));
     // A label is drawn only with its first row, never alone at the foot of the list.
     if (labelTop < top || !rowVisible(renderer, kSectionFirstRow[section], scroll)) continue;
-    const Rect box{kMargin, labelTop, right - kMargin, labelHeight};
-    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, box, labelTop + (labelHeight * 69 + 50) / 100,
+    const Rect box{kMargin, labelTop, right - kMargin, kSectionHeight};
+    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, box, labelTop + (kSectionHeight * 69 + 50) / 100,
                          I18N.get(kSectionTitle[section]), 1, Align::Start, EpdFontFamily::BOLD);
     OrbitInkUi::drawRule(renderer, kMargin, rowTop(renderer, kSectionFirstRow[section]) - scroll - kRule,
                          right - kMargin);
@@ -436,14 +431,13 @@ void SettingsActivity::renderR3Root() {
     if (!rowVisible(renderer, row, scroll)) continue;
     const Rect band = rowRect(renderer, row, scroll);
     const RowSpec& spec = rowSpec(row);
-    const int ref = refRowTop(row);
-    const auto at = [&](const int y) { return band.y + r3(ref + y) - r3(ref); };
-    drawLucideIcon(renderer, *spec.icon, kMargin, at(23));
+    const auto centred = [&](const freeink::Icon& icon) { return band.y + (band.height - icon.h) / 2; };
+    drawLucideIcon(renderer, *spec.icon, kMargin, centred(*spec.icon));
     // The body role; its baseline at 62 % of the row.
-    const int baseline = at(46);
+    const int baseline = band.y + (band.height * 62 + 50) / 100;
     const char* value = rowValue(row);
     // Right-hand positions follow the viewport's right edge (a wide calibration narrows it).
-    const auto fromRight = [&](const int reference) { return width - (r3(552) - r3(reference)); };
+    const auto fromRight = [&](const int reference) { return width - (r3(552) - r3(reference)) - kMarginShift; };
     int textRight = fromRight(493);
     if (value && value[0]) {
       const int valueWidth = std::min(r3(160), renderer.getTextWidth(SMALL_FONT_ID, value));
@@ -452,9 +446,9 @@ void SettingsActivity::renderR3Root() {
                            baseline, value, Align::End);
       textRight = std::min(textRight, valueRight - valueWidth - r3(12));
     }
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3(63), band.y, textRight - r3(63), band.height}, baseline,
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{r3x(63), band.y, textRight - r3x(63), band.height}, baseline,
                          I18N.get(spec.title), Align::Start, EpdFontFamily::BOLD);
-    drawLucideIcon(renderer, chevron, fromRight(505), at(26));
+    drawLucideIcon(renderer, chevron, fromRight(505), centred(chevron));
     // Every row closes with the same 1 px black rule (no lighter or thicker divider).
     renderer.fillRect(kMargin, band.y + band.height - kRule, width - 2 * kMargin, kRule);
     if (row == r3RootFocus && r3FocusVisible) OrbitInkUi::drawFocus(renderer, band);
@@ -480,6 +474,28 @@ void SettingsActivity::renderR3Root() {
   renderer.displayBuffer();
 }
 
+// The navigation bar under the root and the Update page; Settings itself goes to the root.
+bool SettingsActivity::handleR3NavTap(const int x, const int y) {
+  if (y < OrbitNavBar::top(renderer)) return false;
+  for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
+    if (!inside(OrbitNavBar::cell(renderer, i), x, y)) continue;
+    const auto destination = static_cast<OrbitNavBar::Destination>(i);
+    if (destination == OrbitNavBar::Destination::Settings) {
+      if (!r3RootShown) showR3Root();
+      break;
+    }
+    SETTINGS.saveToFile();
+    if (destination == OrbitNavBar::Destination::Home)
+      onGoHome();
+    else if (destination == OrbitNavBar::Destination::Library)
+      activityManager.goToLibraryTab();
+    else
+      activityManager.goToBookOrbitHub();
+    break;
+  }
+  return true;
+}
+
 bool SettingsActivity::handleR3RootInput() {
   if (!r3RootShown) return false;
 
@@ -487,29 +503,7 @@ bool SettingsActivity::handleR3RootInput() {
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     r3FocusVisible = false;
-    if (y >= OrbitNavBar::top(renderer)) {
-      for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
-        if (!inside(OrbitNavBar::cell(renderer, i), x, y)) continue;
-        switch (static_cast<OrbitNavBar::Destination>(i)) {
-          case OrbitNavBar::Destination::Home:
-            SETTINGS.saveToFile();
-            onGoHome();
-            break;
-          case OrbitNavBar::Destination::Library:
-            SETTINGS.saveToFile();
-            activityManager.goToLibraryTab();
-            break;
-          case OrbitNavBar::Destination::Catalog:
-            SETTINGS.saveToFile();
-            activityManager.goToBookOrbitHub();
-            break;
-          default:
-            break;  // Settings is this screen
-        }
-        return true;
-      }
-      return true;
-    }
+    if (handleR3NavTap(x, y)) return true;
     for (int tab = 0; kTabbed && tab < kSectionCount; tab++) {
       if (!inside(OrbitInkUi::tabRect(tabBar(renderer), tab, kSectionCount), x, y)) continue;
       if (tab != r3RootScroll) {
@@ -619,7 +613,7 @@ void SettingsActivity::openR3UpdatesEntry(const UpdatesR3::Hit entry) {
     case UpdatesR3::Hit::Back:
       showR3Root();
       break;
-    case UpdatesR3::Hit::Installed:
+    case UpdatesR3::Hit::Notes:
       runFirmwareEntry(StrId::STR_RELEASE_NOTES);
       break;
     case UpdatesR3::Hit::Channel:
@@ -645,7 +639,7 @@ bool SettingsActivity::handleR3UpdatesInput() {
   int y = 0;
   if (mappedInput.wasScreenTapped(x, y)) {
     r3FocusVisible = false;
-    openR3UpdatesEntry(UpdatesR3::hitTest(renderer, x, y, false));
+    if (!handleR3NavTap(x, y)) openR3UpdatesEntry(UpdatesR3::hitTest(renderer, x, y, false));
     return true;
   }
   if (mappedInput.wasPressed(MappedInputManager::Button::Back)) {

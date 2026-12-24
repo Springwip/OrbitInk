@@ -103,7 +103,7 @@ void QuickActionsActivity::showOverview() {
     rows.emplace_back(std::to_string(i + 1) + ". " + label);
   }
   popup.showConfirmed(
-      StrId::STR_QUICK_ACTIONS, rows, 0,
+      StrId::STR_QUICK_ACTIONS, rows, -1,
       [this](int selected) {
         if (selected == 0)
           editShortcut();

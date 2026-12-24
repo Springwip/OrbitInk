@@ -47,16 +47,16 @@ int DictionaryDefinitionActivity::r3BodyBottom() const { return r3HistoryRect().
 
 int DictionaryDefinitionActivity::r3HeadwordBaseline() const { return r3(kHeadwordBaseline); }
 
-Rect DictionaryDefinitionActivity::r3BackRect() const { return Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}; }
+Rect DictionaryDefinitionActivity::r3BackRect() const { return Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}; }
 
 Rect DictionaryDefinitionActivity::r3HistoryRect() const {
   const int top = renderer.getScreenHeight() - (r3(768) - r3(kButtonsTop));
-  return Rect{r3(24), top, r3Span(24, 246), r3Span(kButtonsTop, 76)};
+  return Rect{kMargin, top, (renderer.getScreenWidth() - 2 * kMargin - kGap) / 2, r3Span(kButtonsTop, 76)};
 }
 
 Rect DictionaryDefinitionActivity::r3SourceRect() const {
   const Rect history = r3HistoryRect();
-  return Rect{r3(282), history.y, r3Span(282, 246), history.height};
+  return Rect{history.x + history.width + kGap, history.y, history.width, history.height};
 }
 
 Rect DictionaryDefinitionActivity::r3ClippingRect() const {
@@ -71,8 +71,8 @@ void DictionaryDefinitionActivity::drawR3Chrome() const {
   // keeps that action as the heading's right-hand icon.
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
   const int titleRight = hasClippingRequest_ ? kHeaderActionX : screenWidth - kMargin;
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, titleRight - r3(104), kTitleHeight}, r3(91),
-                       tr(STR_DICTIONARY), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, titleRight - r3x(104), kTitleHeight},
+                       kTitleBaseline, tr(STR_DICTIONARY), Align::Start, EpdFontFamily::BOLD);
   if (hasClippingRequest_) {
     const Rect clip = r3ClippingRect();
     drawLucideIcon(renderer, ORBITINK_ICON(highlight), clip.x + (clip.width - kIcon) / 2,

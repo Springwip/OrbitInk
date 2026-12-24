@@ -37,6 +37,8 @@ class SyncHistoryActivity final : public Activity {
   char subtitleBuffer[96]{};
 
   void load();
+  void formatDetail(const SyncLogEntry& entry, bool withResult);
+  void renderPage();
   static void screen(UiApp::ScreenType& screen, void* user);
   static void provideRow(void* user, uint16_t index, freeink::ui::ListItem& item);
 };

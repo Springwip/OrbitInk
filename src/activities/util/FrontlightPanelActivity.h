@@ -69,8 +69,12 @@ class FrontlightPanelActivity final : public Activity {
                      freeink::ui::ActionId sliderAction, freeink::ui::ActionId stepAction);
   // The OrbitInk panel (portrait on a touch reader): labelled buttons in place of icons.
   bool r3Applies() const;
-  int r3LightTop() const;
-  int r3ActionsTop() const;
+  int r3BookShift() const;
+  int r3LowerShift() const;
+  Rect r3DoneRect() const;
+  Rect r3StatsButtonRect() const;
+  void drawR3Action(const Rect& rect, const freeink::Icon& icon, const char* label, bool active);
+  void drawR3Battery(int y);
   void buildR3Panel(UiApp::ScreenType& screen);
   void addR3Slider(UiApp::ScreenType& screen, int y, uint8_t value, freeink::ui::ActionId sliderAction,
                    freeink::ui::ActionId stepAction);

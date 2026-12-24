@@ -5,13 +5,20 @@
 class GfxRenderer;
 class MappedInputManager;
 
-// R3 11-firmware "Updates": the installed version (a tap opens its release notes) and the
-// update channel as rows, then
-// Check for update and Previous version (other OTA slot), or, after a
-// failed check or install, the failure and Retry check. Drawn by Settings (R3 About) and by
+// The Update page: the installed version, then one row for each action (the channel, the online
+// check, the install from the card, the release notes, the previous version in the other OTA
+// slot); or, after a failed check or install, the failure and Retry. Drawn by Settings and by
 // the online update screen's failure state.
 namespace UpdatesR3 {
-enum class Hit { None, Back, Installed, Channel, Check, SdInstall, Rollback, Retry };
+enum class Hit { None, Back, Notes, Channel, Check, SdInstall, Rollback, Retry };
+
+// The rows, top to bottom, which the physical buttons walk too.
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr Hit kEntries[] = {Hit::Check, Hit::Channel, Hit::SdInstall, Hit::Notes, Hit::Rollback};
+#else
+constexpr Hit kEntries[] = {Hit::Channel, Hit::Check, Hit::SdInstall, Hit::Notes, Hit::Rollback};
+#endif
+constexpr int kEntryCount = sizeof(kEntries) / sizeof(kEntries[0]);
 
 bool applies(const GfxRenderer& renderer, const MappedInputManager& mappedInput);
 // `error` is the failure text, or nullptr for the normal screen; `focus` is the entry the

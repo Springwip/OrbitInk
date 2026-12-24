@@ -57,7 +57,8 @@ void drawButton(const GfxRenderer& renderer, const Rect& rect, const char* label
 // Text tabs in equal cells across `bar`: the active one in bold over a 3 px marker, the rule
 // under them all. tabRect() is one cell, for hit tests.
 Rect tabRect(const Rect& bar, int index, int count);
-void drawTabs(const GfxRenderer& renderer, const Rect& bar, const char* const* labels, int count, int active);
+void drawTabs(const GfxRenderer& renderer, const Rect& bar, const char* const* labels, int count, int active,
+              bool small = false);
 // The outline of an action this reader or this book cannot take (R3 "disable"): dotted, so it
 // reads as unavailable without a grey. The caller draws the label or icon inside.
 void drawDottedOutline(const GfxRenderer& renderer, const Rect& rect);
@@ -103,7 +104,7 @@ void drawCoverPlaceholderFrame(const GfxRenderer& renderer, const Rect& cover);
 // `state` is the percentage or a status word ("Finished"); without an `action` the row ends
 // with a chevron: all of it opens.
 void drawBookRow(const GfxRenderer& renderer, int top, const char* title, const char* author, const char* state,
-                 const freeink::Icon* action, bool selectedAction = false);
+                 const freeink::Icon* action, bool selectedAction = false, int titleFont = 0);
 // A section line: the label in the book-title role at the left and, optionally, a small bold
 // link with its chevron at the right, in a 34 px box from `top`.
 void drawSectionLine(const GfxRenderer& renderer, int top, const char* label, const char* link = nullptr);
@@ -115,6 +116,9 @@ void drawHeader(const GfxRenderer& renderer, const char* title, bool back, const
                 const freeink::Icon* secondAction = nullptr);
 // The font the heading is set in for `title`: the serif when it carries every character.
 int headingFont(const GfxRenderer& renderer, const char* title, int width);
+// The font of a book's title in a list or under a cover: the 4 Plus's serif when it carries
+// every character, else `fallback` with the file-name fallbacks.
+int bookTitleFont(const GfxRenderer& renderer, const char* title, int fallback);
 // The header without a back arrow; a subtitle (inherited screens only) in the small role.
 void drawHeading(const GfxRenderer& renderer, const char* title, const char* subtitle,
                  const freeink::Icon* action = nullptr);

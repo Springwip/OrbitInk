@@ -4,6 +4,27 @@
 
 #include "components/OptionPopup.h"
 
+// The page mode (portrait) is drawn by MenuPage.cpp; this stubbed screen is landscape, where a
+// popup stays a dialog, so none of these is reached.
+namespace MenuPage {
+bool applies(const GfxRenderer&) { return false; }
+List makeList(const GfxRenderer&, int, uint32_t, int, bool) { return {}; }
+int visibleRows(const List&, int) { return 0; }
+Rect rowRect(const GfxRenderer&, const List&, int, int) { return {}; }
+int turnPage(const List&, int first, bool) { return first; }
+int firstShowing(const List&, int first, int) { return first; }
+int clampFirst(const List&, int first) { return first; }
+void drawHeader(const GfxRenderer&, const char*) {}
+int noteLineCount(const GfxRenderer&, const std::string&) { return 0; }
+void drawNote(const GfxRenderer&, const std::string&) {}
+void drawRow(const GfxRenderer&, const Rect&, const Row&, bool) {}
+void drawRail(const GfxRenderer&, const List&, int) {}
+Rect footerRect(const GfxRenderer&, int) { return {}; }
+ConfirmationRects confirmationRects(const GfxRenderer&, const Confirmation&) { return {}; }
+void drawConfirmation(const GfxRenderer&, const Confirmation&, int) {}
+Rect backRect() { return {}; }
+}  // namespace MenuPage
+
 namespace {
 
 class PopupTouchHarness {

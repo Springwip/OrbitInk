@@ -36,6 +36,7 @@
 #include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "InProgressActivity.h"
+#include "InputFocus.h"
 #include "MappedInputManager.h"
 #include "RecentBookProgress.h"
 #include "RecentBooksStore.h"
@@ -45,8 +46,11 @@
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/settings/SyncHistoryActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
+#include "components/MenuPage.h"
+#include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/OrbitNavBar.h"
+#include "components/TouchRegistry.h"
 #include "components/UITheme.h"
 #include "components/themes/bookorbit/BookOrbitHomeText.h"
 #include "components/themes/minimal/MinimalTheme.h"
@@ -69,6 +73,8 @@ enum class HomeMenuAction {
   Bookmarks,
   FileTransfer,
   Settings,
+  InProgress,
+  SyncHistory,
 };
 
 struct HomeMenuEntry {
@@ -195,20 +201,20 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
   // Under the OrbitInk chrome the navigation bar already holds Library, BookOrbit and
   // Settings: the Menu lists only what the bar does not reach (0.1.0-beta.1 report).
   if (OrbitInkUi::chromeApplies()) {
+    items.push({tr(STR_IN_PROGRESS), Book, HomeMenuAction::InProgress});
+    // The Statistics page has its own empty state: offer it whenever stats are tracked.
+    if (SETTINGS.shouldTrackReadingStats()) items.push({tr(STR_HOME_MY_READING), Chart, HomeMenuAction::ReadingStats});
+    if (hasBookmarks || hasClippings) items.push({tr(STR_SAVED_ITEMS), BookmarkIcon, HomeMenuAction::Bookmarks});
     // Swap Library/Files puts the file browser on the bar's Library tab: the Menu then
     // holds the Library instead.
     if (SETTINGS.isLibraryFileBrowserSwapped()) {
       items.push({tr(STR_LIBRARY), Library, HomeMenuAction::Library});
     } else {
-      items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
+      items.push({tr(STR_MENU_FILES), Folder, HomeMenuAction::BrowseFiles});
     }
+    items.push({tr(STR_MENU_TRANSFERS), Transfer, HomeMenuAction::FileTransfer});
     if (hasPlugins) items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
-    // The Statistics page has its own empty state: offer it whenever stats are tracked.
-    if (SETTINGS.shouldTrackReadingStats()) items.push({tr(STR_HOME_STATS), Chart, HomeMenuAction::ReadingStats});
-    if (hasBookmarks || hasClippings) {
-      items.push({savedItemsLabel(hasBookmarks, hasClippings), BookmarkIcon, HomeMenuAction::Bookmarks});
-    }
-    items.push({tr(STR_FILE_TRANSFER), Transfer, HomeMenuAction::FileTransfer});
+    items.push({tr(STR_SYNC_HISTORY), Recent, HomeMenuAction::SyncHistory});
     return items;
   }
   if (SETTINGS.isLibraryFileBrowserSwapped()) {
@@ -237,6 +243,47 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
     items.push({tr(STR_SETTINGS_TITLE), Settings, HomeMenuAction::Settings});
   }
   return items;
+}
+
+const freeink::Icon& menuPageIcon(const HomeMenuAction action) {
+  switch (action) {
+    case HomeMenuAction::InProgress:
+      return ORBITINK_ICON(reading);
+    case HomeMenuAction::ReadingStats:
+      return ORBITINK_ICON(stats);
+    case HomeMenuAction::Bookmarks:
+      return ORBITINK_ICON(bookmark);
+    case HomeMenuAction::BrowseFiles:
+      return ORBITINK_ICON(storage);
+    case HomeMenuAction::Library:
+      return ORBITINK_ICON(library);
+    case HomeMenuAction::FileTransfer:
+      return ORBITINK_ICON(transfer);
+    case HomeMenuAction::Plugins:
+      return ORBITINK_ICON(services);
+    case HomeMenuAction::SyncHistory:
+      return ORBITINK_ICON(clock);
+    default:
+      return ORBITINK_ICON(more);
+  }
+}
+
+// The Menu as a page (interface v10): one row for each entry, no navigation bar.
+void drawMenuPage(const GfxRenderer& renderer, const HomeMenuEntries& items, const int selected) {
+  MenuPage::drawHeader(renderer, tr(STR_HOME_MENU));
+  const auto list = MenuPage::makeList(renderer, items.size());
+  const int first = MenuPage::firstShowing(list, 0, selected);
+  const int shown = MenuPage::visibleRows(list, first);
+  const bool focus = InputFocus::focusVisible(gpio.hasTouch());
+  for (int i = first; i < first + shown; ++i) {
+    MenuPage::Row row;
+    row.label = items[i].label;
+    row.icon = &menuPageIcon(items[i].action);
+    const Rect rect = MenuPage::rowRect(renderer, list, first, i);
+    MenuPage::drawRow(renderer, rect, row, focus && i == selected);
+    TouchRegistry::getInstance().add(rect, i, TouchRegistry::Item);
+  }
+  MenuPage::drawRail(renderer, list, first);
 }
 
 HomeMenuEntries buildSelectableHomeMenuItems(bool hasPlugins, bool hasReadingStats, bool hasBookmarks,
@@ -503,6 +550,14 @@ void HomeActivity::onEnter() {
     minimalMenuIndex = findMenuActionIndex(menuItems, HomeMenuAction::Plugins);
   }
 
+  if (!sheetOnEnter.empty()) {
+    const std::string path = std::move(sheetOnEnter);
+    sheetOnEnter.clear();
+    if (BookSheetActivity::supports(path)) {
+      openBookSheet(path);
+      return;
+    }
+  }
   requestUpdate();
 }
 
@@ -1083,6 +1138,14 @@ void HomeActivity::loop() {
         case HomeMenuAction::Settings:
           onSettingsOpen();
           break;
+        case HomeMenuAction::InProgress:
+          minimalMenuOpen = false;
+          openChild(makeUniqueNoThrow<InProgressActivity>(renderer, mappedInput), "in progress");
+          break;
+        case HomeMenuAction::SyncHistory:
+          minimalMenuOpen = false;
+          openChild(makeUniqueNoThrow<SyncHistoryActivity>(renderer, mappedInput), "sync history");
+          break;
         case HomeMenuAction::ContinueReading:
           break;
       }
@@ -1092,7 +1155,8 @@ void HomeActivity::loop() {
     if (mappedInput.wasItemTouchedDown(touchedMenuIndex) && touchedMenuIndex >= 0 && touchedMenuIndex < menuCount) {
       if (minimalMenuIndex != touchedMenuIndex) {
         minimalMenuIndex = touchedMenuIndex;
-        requestUpdate();
+        // The page shows no focus while a finger drives it: nothing to redraw.
+        if (!MenuPage::applies(renderer)) requestUpdate();
       }
       return;
     }
@@ -1104,33 +1168,15 @@ void HomeActivity::loop() {
 
     int touchX = 0;
     int touchY = 0;
-    // OrbitInk Menu: its navigation bar works as on every top-level screen; Home closes
-    // the Menu (0.1.0-beta.1 report).
-    if (OrbitInkUi::chromeApplies() && mappedInput.wasScreenTapped(touchX, touchY) &&
-        touchY >= OrbitNavBar::top(renderer)) {
-      for (int i = 0; i < static_cast<int>(OrbitNavBar::Destination::Count); i++) {
-        if (!containsPoint(OrbitNavBar::cell(renderer, i), touchX, touchY)) continue;
-        switch (static_cast<OrbitNavBar::Destination>(i)) {
-          case OrbitNavBar::Destination::Library:
-            activityManager.goToLibraryTab();
-            return;
-          case OrbitNavBar::Destination::Catalog:
-            activityManager.goToBookOrbitHub();
-            return;
-          case OrbitNavBar::Destination::Settings:
-            onSettingsOpen();
-            return;
-          default:
-            break;
-        }
+    if (MenuPage::applies(renderer)) {
+      if (mappedInput.wasScreenTapped(touchX, touchY)) {
+        if (!containsPoint(MenuPage::backRect(), touchX, touchY)) return;
+        minimalMenuOpen = false;
+        requestUpdate();
+        return;
       }
-      minimalMenuOpen = false;
-      minimalHomeNavIndex = -1;
-      requestUpdate();
-      return;
-    }
-    if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
-        !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
+    } else if (mappedInput.wasScreenTouchDown(touchX, touchY) &&
+               !containsPoint(MinimalTheme::buttonMenuPanelRect(renderer, menuCount), touchX, touchY)) {
       minimalMenuOpen = false;
       minimalHomeNavIndex = -1;
       requestUpdate();
@@ -1340,8 +1386,13 @@ void HomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   if (minimalMenuOpen) {
-    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding), nullptr);
     const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+    if (MenuPage::applies(renderer)) {
+      drawMenuPage(renderer, menuItems, minimalMenuIndex);
+      displayHomeBuffer();
+      return;
+    }
+    GUI.drawHeader(renderer, UITheme::getHeaderRect(renderer, metrics.homeTopPadding), nullptr);
     GUI.drawButtonMenu(
         renderer, Rect{safe.x, homeTop, safe.width, std::max(0, safe.y + safe.height - homeTop)},
         static_cast<int>(menuItems.size()), minimalMenuIndex,

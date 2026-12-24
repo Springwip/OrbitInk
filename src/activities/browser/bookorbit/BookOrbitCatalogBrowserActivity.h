@@ -148,6 +148,12 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   size_t downloadTotal = 0;
   // "Book 3 of 12" while Download missing books runs; empty for a single download.
   std::string batchLabel;
+  // The transfer that failed, for "Try again": 0 when the error is another one.
+  int64_t retryBookId = 0;
+  std::string retryPath;
+  bool retryOpens = false;
+  bool retryShowsDetail = false;
+  std::string downloadTitle;
 
   // --- Listing --------------------------------------------------------------------
   BookOrbitCatalogWindow window;
@@ -183,6 +189,7 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   // One https connection for the visit's listings and covers (beta.4 J3-2).
   std::unique_ptr<BookOrbitCatalogClient::ConnectionScope> connection;
   ListOption openListOption = ListOption::Sort;
+  bool rootMenuOpen = false;   // listOptions holds the root's sections, not a listing's picker
   int pendingListChoice = -1;  // the row picked, applied once the picker has closed
 
   // --- Screen ---------------------------------------------------------------------
@@ -194,43 +201,30 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   RedrawTouchQueue redrawTouches;  // taps during a redraw (main loop only)
   BookOrbitCatalogViewport viewport;
 
-  // --- R3 root (02 BookOrbit mockup): the BookOrbit theme on a touch reader ----------
-  // The root's sections stay the rows above; R3 shows them as a search field, four
-  // category cards, the recently added books and an "All categories" button, which
-  // opens the full root list.
-  enum class R3Action : uint8_t {
-    Search,
-    Back,
-    Category,
-    RecentList,
-    RecentDownload,
-    AllCategories,
-    Retry,
-    Nav,
-    DownloadMissing
-  };
+  // --- R3 root (interface v10): the OrbitInk theme on a touch reader --------------------
+  // The root's sections stay the rows above; R3 shows the recently added books as rows, with
+  // the search and, behind "...", every section in the heading.
+  enum class R3Action : uint8_t { Search, More, Back, RecentBook, Retry, Nav };
   struct R3Target {
     Rect rect;
     R3Action action;
-    int16_t value;  // the row (Category), the recent book (Recent*), the destination (Nav)
+    int16_t value;  // the recent book (RecentBook), the destination (Nav)
   };
-  static constexpr int R3_RECENT_MAX = 3;
-  static constexpr int R3_TARGETS_MAX = 18;  // search, back, download, 4 cards, 3 x 2 shelf, all, 4 nav
+  static constexpr int R3_RECENT_MAX = 9;
+  static constexpr int R3_TARGETS_MAX = 16;  // search, more, back, 9 books, 4 nav
+  // The BookOrbit tab's shelf draws the covers of the first books from the files kept here.
+  static constexpr int R3_SHELF_COVERS = 3;
   bool r3Layout = false;
-  // The full root list is showing ("All categories"), not the R3 cards.
-  bool rootAllCategories = false;
   int r3Focus = 0;
   // A touch reader shows the focus only once the buttons moved it.
   bool r3FocusVisible = false;
   // The first books of the cached Recently added listing, for the R3 shelf.
   std::vector<BookOrbitCatalogBook> recentShelf;
-  // Bit k: recentShelf[k] is already on the card, so its button opens it (a check, not a download).
-  uint8_t recentOnDevice = 0;
-  static_assert(R3_RECENT_MAX <= 8, "recentOnDevice holds one bit per shelf book");
-  // Bit k: recentShelf[k]'s cover is on the card and drawn (else the placeholder);
-  // tried: the loop already asked for it since the shelf was loaded.
-  uint8_t recentCoverReady = 0;
+  // Where recentShelf[k] is on the card; empty when it is still to download.
+  std::vector<std::string> recentPaths;
+  // Bit k: the loop already asked for recentShelf[k]'s cover since the shelf was loaded.
   uint8_t recentCoverTried = 0;
+  static_assert(R3_SHELF_COVERS <= 8, "recentCoverTried holds one bit per shelf cover");
   // A cover that could not be had yet (no heap, or input stopped its transfer) is asked
   // for again after this time (millis); 0: no wait. A heap wait counts, twice at most per shelf.
   unsigned long recentCoverRetryAt = 0;
@@ -258,13 +252,26 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
 
   // The R3 root or its offline state is on screen.
   bool r3RootShown() const;
-  // The R3 root's targets in focus order (search, cards, shelf, All categories, then the
-  // navigation, which buttons do not visit); returns how many it wrote.
+  // The R3 root's targets in focus order (search, more, books, back, then the navigation,
+  // which buttons do not visit); returns how many it wrote.
   int r3Targets(R3Target* out, int max) const;
   int r3FocusableCount() const;
   void renderR3Root();
   void handleR3RootInput(bool backRequested);
   void activateR3(const R3Target& target);
+  void leaveToDestination(int destination);
+  // "...": every section of the root, then the download of the missing books.
+  void showRootMenu();
+  void applyRootMenuChoice(int choice);
+  void renderR3Download();
+  // A touch on the running download: true when it stops it.
+  bool r3DownloadTapped(int x, int y);
+  // The failed download's page, with a retry; handled apart from the other errors.
+  bool r3DownloadErrorShown() const { return r3Layout && state == BrowserState::ERROR && retryBookId != 0; }
+  void renderR3DownloadError();
+  bool handleR3DownloadError();
+  // From here on the recently added listing is the one a download returns to, on this book.
+  void enterRecentListing(int row);
   void loadRecentShelf(bool allowNetwork);
   // Gets one shown shelf book's cover the loop has not asked for yet (fetched while Wi-Fi
   // is up, then decoded). True when it asked for one.
@@ -380,7 +387,8 @@ class BookOrbitCatalogBrowserActivity final : public Activity, private BookOrbit
   void showBookActionMenu(bool ignoreInitialConfirmRelease);
   // A server book's detail (beta4.json `book-remote`): its description and progress from the
   // server, kept for offline use, then Download and read or Download without opening.
-  void openRemoteDetail(int row);
+  // `recentRow`: the book comes from the root's recent rows (-1: from the listing).
+  void openRemoteDetail(const Entry& book, int recentRow = -1);
   void showDownloadedDetail(const std::string& path);
   void promptDeleteBook(int row);
 

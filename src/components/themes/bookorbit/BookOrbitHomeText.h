@@ -29,6 +29,8 @@ void formatPercent(float percent, char* out, size_t outSize);
 
 // "Wednesday 23 December", as the sleep screen's agenda writes it.
 void formatLongDate(const ReadingStatsDate& date, char* out, size_t outSize);
+// "23 Dec".
+void formatShortDate(const ReadingStatsDate& date, char* out, size_t outSize);
 
 // The book's title, or its path when it has none.
 const char* bookTitle(const RecentBook& book);

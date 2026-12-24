@@ -100,7 +100,7 @@ const freeink::Icon* formatSyncLine(const BookOrbitHomePageContext& context, cha
     char moment[32];
     const bool sameDay = when.tm_year == today.tm_year && when.tm_yday == today.tm_yday;
     if (sameDay) {
-      snprintf(moment, sizeof(moment), online ? tr(STR_HOME_TODAY_AT_FORMAT) : "%s", clock);
+      snprintf(moment, sizeof(moment), tr(STR_HOME_TODAY_AT_FORMAT), clock);
     } else {
       char age[24];
       formatSyncAge(*snapshot, age, sizeof(age));
@@ -144,8 +144,12 @@ void drawAccountLine(const BookOrbitHomePageContext& context, const Rect& tile) 
                                                                   : ORBITINK_SMALL_ICON(info);
   drawLucideIcon(renderer, small, tile.x, tile.y + (tile.height - small.h) / 2);
   const int x = tile.x + r3(54) - r3(24);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, tile.y, tile.x + tile.width - x, tile.height},
-                       tile.y + r3(673) - r3(646), text);
+#if ORBITINK_UI_DENSITY_HIGH
+  const int baseline = tile.y + (tile.height + renderer.getFontAscenderSize(SMALL_FONT_ID) * 3 / 4) / 2;
+#else
+  const int baseline = tile.y + r3(673) - r3(646);
+#endif
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, tile.y, tile.x + tile.width - x, tile.height}, baseline, text);
 }
 
 class BookOrbitWidget final : public BookOrbitHomeWidget {

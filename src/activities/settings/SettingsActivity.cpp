@@ -61,6 +61,7 @@
 #include "activities/util/KeyboardEntryActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
 #include "components/CompactHeader.h"
+#include "components/MenuPage.h"
 #include "components/OrbitInkTokens.h"
 #include "components/OrbitInkUi.h"
 #include "components/TouchHeaderBackButton.h"
@@ -658,7 +659,8 @@ void SettingsActivity::closeSubmenu() {
 
 bool SettingsActivity::currentSettingUsesOptionMenu(const SettingInfo& setting) const {
   return setting.nameId != StrId::STR_FONT_FAMILY && setting.type == SettingType::ENUM &&
-         (settingEnumOptionCount(setting) > 2 || setting.valuePtr == &CrossPointSettings::menuNavigation) &&
+         (settingEnumOptionCount(setting) > 2 || setting.valuePtr == &CrossPointSettings::menuNavigation ||
+          setting.nameId == StrId::STR_UPDATE_CHANNEL) &&
          (setting.valuePtr != nullptr || (setting.valueGetter && setting.valueSetter));
 }
 
@@ -686,6 +688,8 @@ void SettingsActivity::openEnumOptionPicker(const SettingInfo& setting) {
     note = {tr(STR_NOTE), tr(STR_WIFI_TRANSMIT_POWER_HELP)};
   } else if (setting.valuePtr == &CrossPointSettings::sideButtonChordAction && mappedInput.hasTouchHardware()) {
     note = {tr(STR_NOTE), tr(STR_TOUCHSCREEN_ESCAPE_HATCH_NOTE)};
+  } else if (setting.nameId == StrId::STR_UPDATE_CHANNEL) {
+    note = {nullptr, tr(STR_UPDATE_CHANNEL_NOTE)};
   }
   optionPopup.show(
       setting.nameId, options, currentIndex,
@@ -1896,9 +1900,9 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
   // The landscape rail has no top rule to share: it starts below the underline,
   // so the list background cannot cut that underline short.
-  // The OrbitInk sub-page starts its first row at 128 (beta4.json settings-subpage).
+  // The OrbitInk sub-page starts its first row where the menu pages do.
   const int tabTop =
-      r3Layout ? OrbitInkTokens::r3(128) : std::max<int>(safe.y, header.y + header.height - (landscapeTouch ? 0 : 1));
+      r3Layout ? MenuPage::contentTop() : std::max<int>(safe.y, header.y + header.height - (landscapeTouch ? 0 : 1));
   setUiContentMargin(
       screen, renderer,
       fui::Insets{static_cast<int16_t>(tabTop), 0, static_cast<int16_t>(UITheme::getButtonHintsReserve(renderer)), 0});
@@ -2001,7 +2005,7 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   }
   if (r3Layout) {
     // R3 category view: the header names the category, there is no tab band (the content
-    // already starts at the first row, 128 in beta4.json settings-subpage).
+    // already starts at the first row).
   } else if (landscapeTouch) {
     // Landscape has width to spare but little vertical room. Keep categories
     // in a left rail so the settings list can use the full remaining height.
@@ -2093,6 +2097,11 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
   // File Browser, reader menus, and the other list-style screens.
   props.labelText = screen.theme().bodyText;
   props.labelText.maxLines = 2;
+  if (r3Layout) {
+    // The labels of the menu pages.
+    props.labelText.font = fui::GfxRendererTarget::FONT_TITLE;
+    props.labelText.bold = true;
+  }
   if (activeSubmenu == SettingAction::ControlsSideButtons) {
     props.headerText = screen.theme().smallText;
     props.headerText.bold = true;

@@ -464,8 +464,8 @@ void DictionarySelectActivity::renderNoneInstalled() {
   OrbitInkUi::drawStatusBand(renderer);
   const int width = renderer.getScreenWidth();
   drawLucideIcon(renderer, ORBITINK_ICON(back), r3(43), r3(72));
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
+                       kTitleBaseline, tr(STR_DICTIONARY), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
   emptyAction =
       OrbitInkUi::drawEmptyState(renderer, r3(220), ORBITINK_LARGE_ICON(dictionary), tr(STR_DICT_NONE_INSTALLED),
                                  tr(STR_DICT_NONE_INSTALLED_HINT), tr(STR_RETURN_TO_BOOK));

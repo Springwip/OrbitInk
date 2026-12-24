@@ -130,10 +130,10 @@ void drawFrame(const GfxRenderer& renderer, const Tab active, const bool withRet
     // The book's title in the heading serif (the display font for a non-Latin title), the
     // three tabs with a bold underlined current one, and the reading position at the foot.
     const char* title = context.title[0] ? context.title : tr(STR_MENU_CONTENTS);
-    const Rect titleBox{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight};
+    const Rect titleBox{r3(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight};
     // Ellipsized in the serif like the other headings; a non-Latin title takes the display font.
     const int font = display_charset::fits(title) ? SERIF_FONT_ID : DISPLAY_FONT_ID;
-    OrbitInkUi::drawText(renderer, font, titleBox, r3(91), title, Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, font, titleBox, kTitleBaseline, title, Align::Start, EpdFontFamily::BOLD);
     const char* tabs[] = {tr(STR_BOOKMARKS), tr(STR_MENU_NOTES), tr(STR_CONTENTS_CHAPTERS)};
     for (int i = 0; i < 3; i++) {
       const Rect box = segmentRect(i);
@@ -146,8 +146,8 @@ void drawFrame(const GfxRenderer& renderer, const Tab active, const bool withRet
     drawReaderFooter(renderer);
     return;
   }
-  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3(104), kTitleTop, width - r3(104) - kMargin, kTitleHeight},
-                       r3(91), tr(STR_ANNOTATIONS), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{r3x(104), kTitleTop, width - r3x(104) - kMargin, kTitleHeight},
+                       kTitleBaseline, tr(STR_ANNOTATIONS), Align::Start, EpdFontFamily::BOLD);
 
   const char* labels[] = {tr(STR_BOOKMARKS), tr(STR_CLIPPINGS)};
   for (int i = 0; i < 2; i++) {
@@ -184,11 +184,11 @@ void drawRow(const GfxRenderer& renderer, const int slot, const freeink::Icon& i
   const int top = rowTop(slot);
   const auto at = [top](const int reference) { return top + r3(reference) - r3(kFirstRowTop); };
   drawLucideIcon(renderer, icon, r3(28), at(261));
-  const Rect text{r3(70), 0, r3(480) - r3(70), 0};
+  const Rect text{r3(70), 0, r3(480) - kMarginShift - r3x(70), 0};
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{text.x, at(231), text.width, r3Span(231, 33)}, at(255), title,
                        Align::Start, EpdFontFamily::BOLD);
   OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{text.x, at(266), text.width, r3Span(266, 51)}, at(297), subtitle);
-  drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496), at(261));
+  drawLucideIcon(renderer, ORBITINK_ICON(chevron_right), width - r3(552) + r3(496) - kMarginShift, at(261));
   OrbitInkUi::drawRule(renderer, kMargin, at(320), width - 2 * kMargin);
   if (focused) {
     const Rect row = rowRect(renderer, slot);
@@ -224,7 +224,7 @@ Rect drawEmpty(const GfxRenderer& renderer, const Tab tab) {
 }
 
 Hit hitTest(const GfxRenderer& renderer, const int x, const int y, const int listed, const bool empty, int& row) {
-  if (inside(Rect{r3(24), r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
+  if (inside(Rect{kMargin, r3(48), r3Span(24, 76), r3Span(48, 76)}, x, y)) return Hit::Back;
   if (inside(segmentRect(0), x, y)) return Hit::Bookmarks;
   if (inside(segmentRect(1), x, y)) return Hit::Clippings;
   if (context.active && inside(segmentRect(2), x, y)) return Hit::Chapters;
