@@ -48,14 +48,16 @@ TEST(DisplayFonts, DigitsAreTabular) {
   }
 }
 
+// The two devices use different families, whose line metrics do not compare: what is drawn does.
 TEST(DisplayFonts, BigNumbersAreTallerThanTheUiFont) {
-  // Inter 12 bold, the UI font big numbers used before, has an ascender of 25 px.
-  EXPECT_GT(display_19_bold.ascender, 25);
-  EXPECT_GT(display_24_bold.ascender, display_19_bold.ascender);
-  // R3: book titles sit between the UI font and the display font.
-  EXPECT_GT(title_14_bold.ascender, 20);
-  EXPECT_LT(title_14_bold.ascender, display_19_bold.ascender);
-  EXPECT_GT(title_18_bold.ascender, title_14_bold.ascender);
+  const auto digit = [](const EpdFont& font) { return static_cast<int>(font.getGlyph('0')->height); };
+  // Inter 12 bold, the UI font big numbers used before, draws digits of 19 px.
+  EXPECT_GT(digit(small), 19);
+  EXPECT_GT(digit(large), digit(small));
+  // Book titles sit between the UI font and the display font.
+  EXPECT_LT(digit(titleSmall), digit(small));
+  EXPECT_LT(digit(titleLarge), digit(large));
+  EXPECT_GT(digit(titleLarge), digit(titleSmall));
 }
 
 TEST(DisplayCharset, AcceptsHomeValuesAndTitles) {

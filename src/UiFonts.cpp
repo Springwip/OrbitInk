@@ -21,7 +21,7 @@
 
 namespace {
 // Fonts
-// Inter UI faces keep their glyph, interval and kerning tables in flash, but
+// The UI faces keep their glyph, interval and kerning tables in flash, but
 // their bitmaps ship deflated (scripts/build_ui_font_pack.py, lossless) and are
 // inflated into PSRAM by inflateUiFonts() before the first draw. withoutBitmap()
 // runs at compile time, so the raw bitmap arrays are never linked, and the
@@ -44,37 +44,39 @@ struct UiFontPackFace {
   UiFontPackFace { &font, face##BitmapDeflate, sizeof(face##BitmapDeflate), face##BitmapBytes, face##BitmapHash, #face }
 
 #if ORBITINK_UI_DENSITY_HIGH
-// 297 ppi panel: every UI font one step up (8->11, 10->14, 12->16 pt) under the
-// same font IDs, so the themes keep their roles and only the glyphs grow.
-UI_FONT_PACK_DATA(inter_11_regular)
-UI_FONT_PACK_DATA(inter_14_regular)
-UI_FONT_PACK_DATA(inter_14_bold)
-UI_FONT_PACK_DATA(inter_16_regular)
-UI_FONT_PACK_DATA(inter_16_bold)
-EpdFont smallFont(&inter_11_regularPacked);
-EpdFontFamily smallFontFamily(&smallFont);
+// 297 ppi panel: Instrument Sans and Newsreader, larger (8->11, 10->13, 12->15 pt), under
+// the same font IDs, so the themes keep their roles. The small role has a real bold here.
+UI_FONT_PACK_DATA(instrument_11_regular)
+UI_FONT_PACK_DATA(instrument_11_bold)
+UI_FONT_PACK_DATA(instrument_13_regular)
+UI_FONT_PACK_DATA(instrument_13_bold)
+UI_FONT_PACK_DATA(instrument_15_regular)
+UI_FONT_PACK_DATA(instrument_15_bold)
+EpdFont smallFont(&instrument_11_regularPacked);
+EpdFont smallBoldFont(&instrument_11_boldPacked);
+EpdFontFamily smallFontFamily(&smallFont, &smallBoldFont);
 
 const EpdFont uiSymbols10Font(&ui_symbols_14);
 
-EpdFont ui10RegularFont(&inter_14_regularPacked);
-EpdFont ui10BoldFont(&inter_14_boldPacked);
+EpdFont ui10RegularFont(&instrument_13_regularPacked);
+EpdFont ui10BoldFont(&instrument_13_boldPacked);
 EpdFontFamily ui10FontFamily(&ui10RegularFont, &ui10BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
-EpdFont ui12RegularFont(&inter_16_regularPacked);
-EpdFont ui12BoldFont(&inter_16_boldPacked);
+EpdFont ui12RegularFont(&instrument_15_regularPacked);
+EpdFont ui12BoldFont(&instrument_15_boldPacked);
 EpdFontFamily ui12FontFamily(&ui12RegularFont, &ui12BoldFont, nullptr, nullptr, &uiSymbols10Font);
 
 EpdFont displayFont(&display_24_bold);
 EpdFont titleFont(&title_18_bold);
-EpdFont serifFont(&serif_24_bold);
+EpdFont serifFont(&serif_26_bold);
 EpdFont serifItalicFont(&serif_16_italic);
 // Digits only: the big day number of the Agenda sleep screen.
 EpdFont serifDigitsFont(&serif_digits_112);
 
 const UiFontPackFace uiFontPackFaces[] = {
-    UI_FONT_PACK_FACE(smallFont, inter_11_regular), UI_FONT_PACK_FACE(ui10RegularFont, inter_14_regular),
-    UI_FONT_PACK_FACE(ui10BoldFont, inter_14_bold), UI_FONT_PACK_FACE(ui12RegularFont, inter_16_regular),
-    UI_FONT_PACK_FACE(ui12BoldFont, inter_16_bold)};
+    UI_FONT_PACK_FACE(smallFont, instrument_11_regular),       UI_FONT_PACK_FACE(smallBoldFont, instrument_11_bold),
+    UI_FONT_PACK_FACE(ui10RegularFont, instrument_13_regular), UI_FONT_PACK_FACE(ui10BoldFont, instrument_13_bold),
+    UI_FONT_PACK_FACE(ui12RegularFont, instrument_15_regular), UI_FONT_PACK_FACE(ui12BoldFont, instrument_15_bold)};
 #else
 UI_FONT_PACK_DATA(inter_8_regular)
 UI_FONT_PACK_DATA(inter_10_regular)

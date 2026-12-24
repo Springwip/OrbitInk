@@ -46,7 +46,7 @@ emit_hash_define UI_12_FONT_ID ./inter_12_regular.h ./inter_12_bold.h ./ui_symbo
 emit_hash_define SMALL_FONT_ID ./inter_8_regular.h
 emit_hash_define DISPLAY_FONT_ID ./display_19_bold.h ./display_24_bold.h
 emit_hash_define TITLE_FONT_ID ./title_14_bold.h ./title_18_bold.h
-emit_hash_define SERIF_FONT_ID ./serif_19_bold.h ./serif_24_bold.h
+emit_hash_define SERIF_FONT_ID ./serif_19_bold.h ./serif_26_bold.h
 emit_hash_define SERIF_ITALIC_FONT_ID ./serif_12_italic.h ./serif_16_italic.h
 emit_hash_define SERIF_DIGITS_FONT_ID ./serif_digits_80.h ./serif_digits_112.h
 

@@ -1,10 +1,10 @@
-"""Deflate the built-in Inter UI font bitmaps (lossless, zlib level 9).
+"""Deflate the built-in UI font bitmaps (lossless, zlib level 9).
 
 The firmware keeps each face's glyph tables, intervals and kerning as they are,
 but stores its bitmap array as a raw deflate stream. src/UiFonts.cpp inflates
 every face into PSRAM once, before the first draw, and checks it against the
 FNV-1a hash written here. Input: the committed lib/EpdFont/builtinFonts/inter_*.h
-faces (made by convert-builtin-fonts.sh). Output: lib/EpdFont/UiFontPack.generated.h.
+and instrument_*.h faces (made by convert-builtin-fonts.sh). Output: lib/EpdFont/UiFontPack.generated.h.
 """
 from pathlib import Path
 import re
@@ -28,7 +28,8 @@ def deflate(data):
 
 
 def generate(root):
-    faces = sorted((root / "lib/EpdFont/builtinFonts").glob("inter_*.h"))
+    folder = root / "lib/EpdFont/builtinFonts"
+    faces = sorted([*folder.glob("inter_*.h"), *folder.glob("instrument_*.h")])
     output = root / "lib/EpdFont/UiFontPack.generated.h"
     lines = ["#pragma once", "#include <cstdint>", ""]
     for face in faces:

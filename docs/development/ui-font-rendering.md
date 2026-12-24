@@ -25,6 +25,10 @@ The 8 pt small font of the EEGO A4 (`inter_8_regular`) is drawn from Inter Mediu
 Regular falls to 1 px stems at that size. Titles (Inter Bold), the ChareInk7 serif faces, the
 big serif digits and the power symbol use the same method.
 
+The Metalio E-Ink 4 Plus has its own pair: Instrument Sans for the interface (Inter supplies
+the characters it lacks) and Newsreader for the titles and the big figures. Both come from
+variable fonts, instanced by `convert-builtin-fonts.sh`. The italic stays ChareInk7.
+
 The character coverage is unchanged (checked code point by code point against the previous
 headers). The Hebrew fallback source, IBM Plex Sans Hebrew 1.2, is now kept in the repository
 so the headers can be rebuilt; its files reproduce the previous headers byte for byte.
@@ -61,7 +65,8 @@ vector source and are already pixel art; they are unchanged.
 
 ## Measured cost
 
-Measured on the generated headers (simulator builds); icons keep the same size.
+Measured on the generated headers (simulator builds) when both devices used Inter; icons keep
+the same size.
 
 | Device | Flash (fonts) | PSRAM (unpacked Inter faces) |
 | --- | --- | --- |
@@ -88,6 +93,8 @@ three of the faces byte for byte; the SHA-256 prefixes identify every generated 
 | `Inter/Inter-Bold.ttf` | `30a5c45ec23a594a` |
 | `Inter/Inter-BoldItalic.ttf` | `faef7d798934e94c` |
 | `Inter/Inter-Regular.ttf` | `3e5f90a0138b38de` |
+| `InstrumentSans/InstrumentSans-Variable.ttf` | `b24f181258481695` |
+| `Newsreader/Newsreader-Variable.ttf` | `8a08d13f8a6c0d51` |
 | `ChareInk7/ChareInk7-Bold.ttf` | `eb15d161bc3a502d` |
 | `ChareInk7/ChareInk7-BoldItalic.ttf` | `46cbd0c18db49cea` |
 | `ChareInk7/ChareInk7-Italic.ttf` | `423907cf74085ba5` |
@@ -95,26 +102,27 @@ three of the faces byte for byte; the SHA-256 prefixes identify every generated 
 
 | Generated header | SHA-256 (prefix) |
 | --- | --- |
-| `all_faces.h` | `228b5f60837fa3a0` |
+| `all_faces.h` | `1f66d23c996a693d` |
 | `display_19_bold.h` | `429329571a1d3e35` |
-| `display_24_bold.h` | `82cece9d300f3a81` |
+| `display_24_bold.h` | `655e6cf4800a5ae1` |
+| `instrument_11_bold.h` | `63fa13f9b8ecfdc9` |
+| `instrument_11_regular.h` | `cba77b204212dbf5` |
+| `instrument_13_bold.h` | `4b6c59c16a7ec9d9` |
+| `instrument_13_regular.h` | `0024ddc8469f29bf` |
+| `instrument_15_bold.h` | `b635a05a4f60d8b2` |
+| `instrument_15_regular.h` | `65d738e52c7b9c21` |
 | `inter_10_bold.h` | `ba3d5f1051498fa2` |
 | `inter_10_regular.h` | `081377d30f64e50c` |
-| `inter_11_regular.h` | `e472be1b5fffb1c1` |
 | `inter_12_bold.h` | `08a53892d5807fe3` |
 | `inter_12_regular.h` | `ecb09d6deaedcca2` |
-| `inter_14_bold.h` | `0b479d47635cc02d` |
-| `inter_14_regular.h` | `456588688c206425` |
-| `inter_16_bold.h` | `e08b71cc52d44d42` |
-| `inter_16_regular.h` | `924f7e2b89092894` |
 | `inter_8_regular.h` | `e769a70426373a04` |
 | `serif_12_italic.h` | `4a47d7455a14bd5f` |
 | `serif_16_italic.h` | `cd40adfcf55f9f9d` |
 | `serif_19_bold.h` | `b4f60bab97853e1a` |
-| `serif_24_bold.h` | `fcdb692f5987bd4a` |
-| `serif_digits_112.h` | `14d4ed4931548085` |
+| `serif_26_bold.h` | `8bf4d965bf659217` |
+| `serif_digits_112.h` | `9335bfae4dd24cb9` |
 | `serif_digits_80.h` | `f69ab8915160240e` |
-| `title_14_bold.h` | `f7df2e886c902fc6` |
-| `title_18_bold.h` | `d731be943661d835` |
+| `title_14_bold.h` | `b8ba878365b33c4d` |
+| `title_18_bold.h` | `fa17ff7f010c57ef` |
 | `ui_symbols_10.h` | `c8ac46577b7a5b74` |
 | `ui_symbols_14.h` | `59cc715c4932f299` |
