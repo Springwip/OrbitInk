@@ -26,6 +26,36 @@
 
 All rule and outline positions are integer edges; fill exact pixel rectangles, no anti-aliased strokes, grays (except the focus band), gradients, shadows or variable opacity. Settings section rules and row separators must have **identical darkness and stroke width**. Hierarchy comes from whitespace, size and weight, never lighter rules or a thicker divider. Only selection/focus marker and actual progress filled segment have a special width. A white-on-black primary button is always solid, not dithered. Cover dithering remains the responsibility of the existing image pipeline. Do not use gray or dithering for text. Do not add decorative border boxes around groups.
 
+## Revision of 24 December 2026 (2.1.0-beta.8)
+
+Accepted by the maintainer, checked on the simulator, not on a reader yet. Where it differs from
+the tables, the specifications or [beta4.json](technical-layouts/beta4.json), this section wins;
+the exact positions are in the code (`OrbitInkUi`, `BookOrbitHomeLayout` and each screen).
+
+Both readers:
+
+- **Controls**: the segments become underlined tabs (Library, In progress, My reading). A
+  secondary button has a small label; a primary or full-width one has the list title size.
+- **Home**: the date under the title, the current book with a larger cover, the other books, the
+  week's reading time and the finished books. The page dots share the sync line above the bar.
+- **Library**: sort, status and grid/list on one line. The pages turn with buttons and a swipe.
+- **BookOrbit**: sync state and button, the current book, recent additions, then Catalog and
+  History side by side.
+- **Quick settings** (the drawer pulled from the top): labelled light switch, step buttons beside
+  each slider, labelled actions and Done.
+- **Text panel**: outlined step buttons, then Text options and Done.
+
+| | EEGO A4 | Metalio E-Ink 4 Plus |
+| --- | --- | --- |
+| Typefaces | Inter and ChareInk7 | Instrument Sans (Inter for the characters it lacks) and Newsreader; the italic stays ChareInk7 |
+| Sizes that change | none | small 11 pt, body 13 and 15 pt, main title 26 pt |
+| Library grid | 4 books per page | 6 books per page |
+| Settings | three tabs: Reading, Connections, System | one scrolling list, three group titles over a rule |
+| Book detail | cover beside the text | large centred cover above the text |
+| Home, other books | one per row | two side by side |
+| Reader menu actions | outlined buttons | rows with a rule |
+| Active destination | marker above the icon | black pill behind the icon |
+
 ## Typography — one semantic font mapping
 
 Use existing font source directory [builtinFonts/source](../../lib/EpdFont/builtinFonts/source/) and generated EpdFont families, never browser fonts, faux bold, mixed inherited theme defaults or font choice per activity. Role sizes are generator **point sizes at 150 ppi**, not physical panel ppi. Native em values are approximately point×150/72; generated glyph metrics govern actual ink.

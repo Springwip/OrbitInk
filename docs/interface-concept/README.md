@@ -1,6 +1,6 @@
 # OrbitInk interface
 
-This folder describes the beta.4 design. See the [reader gallery](../../README.md#from-your-library-to-the-page) for screenshots from the A4 simulator. For affected screens it supersedes R3. Use the [project RFC](../project/rfc/0001-beta4-interface.md) for behaviour, this directory for appearance. Do not invent alternative visual rules.
+This folder describes the beta.4 design and its [revision for beta.8](design-system.md#revision-of-24-december-2026-210-beta8), which takes precedence. See the [reader gallery](../../README.md#from-your-library-to-the-page) for screenshots from the A4 simulator. For affected screens it supersedes R3. Use the [project RFC](../project/rfc/0001-beta4-interface.md) for behaviour, this directory for appearance. Do not invent alternative visual rules.
 
 - [Design system](design-system.md) — all font roles, exact black/white, native stroke widths, spacing and states.
 - [Native geometry (A4 and Metalio, EN/FR)](technical-layouts/beta4.json) — 14 templates per target with integer rectangles, baselines, icon keys, hit actions and scroll rules.

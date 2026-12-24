@@ -13,6 +13,18 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.8 (not yet released)
 
+#### Changed
+
+- **New interface**: Home, Library, In progress, the book sheet, BookOrbit, My reading, Settings,
+  the quick settings drawer and the reader's Text panel are redrawn, with clearer groups, tabs
+  and labelled buttons. No function is removed. Covers are prepared again at their new sizes the
+  first time they are shown. Checked on the simulator, not on a reader yet.
+- **EEGO A4**: Settings has three tabs (Reading, Connections, System) and the Library keeps four
+  books per page.
+- **Metalio E-Ink 4 Plus (never tried on the device)**: its own style, with large covers and two
+  new typefaces (Instrument Sans and Newsreader), six books per Library page and Settings as one
+  scrolling list.
+
 #### Fixed
 
 - **PNG covers**: a PNG cover cut at the top and bottom to fill its place (Home, Library, sleep
