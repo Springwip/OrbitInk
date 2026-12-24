@@ -40,11 +40,11 @@ from PIL import Image  # noqa: E402
 # top drawer Home icon, first Settings row and the Settings page back arrow.
 HOME_TAB, LIBRARY_TAB, BOOKORBIT_TAB, SETTINGS_TAB = (108, 1166), (264, 1166), (420, 1166), (576, 1166)
 FIRST_BOOK = (180, 440)
-SHEET_PRIMARY = (342, 485)  # the book detail's primary button (A4 [24,360,504,64], scaled)
+SHEET_PRIMARY = (342, 705)  # the book detail's primary button ([24,540,504,59], scaled)
 PAGE_RIGHT = (600, 600)
 ABOVE_MENU = (342, 200)
 DRAWER_HOME = (617, 100)
-SETTINGS_DISPLAY = (342, 335)  # the Display row (A4 234-306, scaled)
+SETTINGS_DISPLAY = (342, 335)  # the Display row (group list, scaled)
 SETTINGS_BACK = (68, 100)
 BOOK = "/books/Livre.epub"
 READER_STATUS_BAR = 48  # bottom rows of the panel the reader's status bar draws in

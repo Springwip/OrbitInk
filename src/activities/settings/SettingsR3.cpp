@@ -43,7 +43,7 @@ constexpr int kFirstSectionTop = 124;
 constexpr int kSectionHeight = 34;
 constexpr int kSectionToRow = 38;  // a group label's top to its first row
 constexpr int kSectionGap = 12;    // a group's last row to the next label
-constexpr int kRowStep = 74;
+constexpr int kRowStep = kTabbed ? 74 : 65;
 Rect tabBar(const GfxRenderer& renderer) {
   return Rect{kMargin, kTabsTop, renderer.getScreenWidth() - 2 * kMargin, kTabsHeight};
 }
@@ -420,18 +420,16 @@ void SettingsActivity::renderR3Root() {
     OrbitInkUi::drawTabs(renderer, tabBar(renderer), labels, kSectionCount, scroll);
   }
   for (int section = 0; !kTabbed && section < kSectionCount; section++) {
-    // The group role (Inter Bold capitals, 10/14 pt) in its 34 px box, the rule at x 376
-    // on the label's middle line (beta4.json group0 / group0-rule).
+    // The group role (small bold capitals) in its 34 px box, over a rule.
     const int labelTop = sectionTop(renderer, section) - scroll;
     const int labelHeight = r3(refSectionTop(section) + kSectionHeight) - r3(refSectionTop(section));
     // A label is drawn only with its first row, never alone at the foot of the list.
     if (labelTop < top || !rowVisible(renderer, kSectionFirstRow[section], scroll)) continue;
-    const Rect box{kMargin, labelTop, r3Span(24, 340), labelHeight};
-    OrbitInkUi::drawCaps(renderer, UI_10_FONT_ID, box, labelTop + (labelHeight * 69 + 50) / 100,
-                         I18N.get(kSectionTitle[section]), 0, Align::Start, EpdFontFamily::BOLD);
-    const int ruleX = r3(376);
-    renderer.fillRect(ruleX, labelTop + r3(refSectionTop(section) + 17) - r3(refSectionTop(section)), right - ruleX,
-                      kRule);
+    const Rect box{kMargin, labelTop, right - kMargin, labelHeight};
+    OrbitInkUi::drawCaps(renderer, SMALL_FONT_ID, box, labelTop + (labelHeight * 69 + 50) / 100,
+                         I18N.get(kSectionTitle[section]), 1, Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawRule(renderer, kMargin, rowTop(renderer, kSectionFirstRow[section]) - scroll - kRule,
+                         right - kMargin);
   }
   const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
   for (int row = 0; row < kRowCount; row++) {

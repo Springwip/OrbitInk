@@ -43,25 +43,47 @@ namespace {
 using namespace OrbitInkTokens;
 using OrbitInkUi::Align;
 
-// A4 reference px (the Metalio's own geometry is the same layout through r3()). The card: the
-// cover [24,119,117,176] and the text column from 154, 374 wide, always with room for a
-// two-line title; the primary button [24,308,504,59] and the sync line under it. The flow
-// continues there with the synopsis (section line, 4 body lines, the link when the text is
-// cut), the reading figures and the next volume.
+// A4 reference px (through r3() on the Metalio). The card: the cover, the text with room for
+// a two-line title, the primary button and the sync line under it. On the A4 the cover
+// [24,119,117,176] sits beside a text column 374 wide; the Metalio centres a large cover
+// over its text. The flow continues under the card with the synopsis (section line, 4 body
+// lines, the link when the text is cut), the reading figures and the next volume.
+constexpr int kButtonHeight = 59;
+constexpr int kSeriesHeight = 36;
+#if ORBITINK_UI_DENSITY_HIGH
+constexpr int kCoverX = 198;
+constexpr int kCoverY = 111;
+constexpr int kCoverW = 156;
+constexpr int kCoverH = 234;
+constexpr int kColumnX = 24;
+constexpr int kColumnW = 504;
+constexpr int kTitleBoxTop = 354;
+constexpr int kTitleBaselineRef = 380;
+constexpr int kAuthorTop = 418;  // under two title lines
+constexpr int kSeriesTop = 438;
+constexpr int kStateTop = 470;
+constexpr int kPrimaryTop = 540;
+constexpr Align kCardAlign = Align::Center;
+#else
 constexpr int kCoverX = 24;
 constexpr int kCoverY = 119;
 constexpr int kCoverW = 117;
 constexpr int kCoverH = 176;
 constexpr int kColumnX = 154;
 constexpr int kColumnW = 374;
+constexpr int kTitleBoxTop = 119;
+constexpr int kTitleBaselineRef = 143;
+constexpr int kAuthorTop = 183;  // under two title lines
 constexpr int kSeriesTop = 204;
-constexpr int kSeriesHeight = 36;
+constexpr int kStateTop = 236;
 constexpr int kPrimaryTop = 308;
-constexpr int kDownloadOnlyTop = 374;
-constexpr int kButtonHeight = 59;
-constexpr int kCardBottom = 371;
-constexpr int kSyncLineBottom = 393;
-constexpr int kRemoteBottom = 437;
+constexpr Align kCardAlign = Align::Start;
+#endif
+constexpr int kTitleLineStep = 32;
+constexpr int kDownloadOnlyTop = kPrimaryTop + 66;
+constexpr int kCardBottom = kPrimaryTop + 63;
+constexpr int kSyncLineBottom = kPrimaryTop + 85;
+constexpr int kRemoteBottom = kPrimaryTop + 129;
 constexpr int kSummaryLines = 4;
 constexpr int kSummaryStep = 27;
 constexpr int kSummaryFirstBaseline = 61;
@@ -651,16 +673,17 @@ void BookSheetActivity::drawCard() const {
         cover.y + cover.height / 2 - r3(20), r3(27), title.c_str(), 3, Align::Center, EpdFontFamily::BOLD);
   }
 
-  // The text column: the title (book-title role, 2 lines), the author under it, the series
+  // The text: the title (book-title role, 2 lines), the author under it, the series
   // link, where the book is and its progress, the last three at fixed places.
-  // The book-title role is ChareInk7 (Latin only): a title it cannot set falls back to UI_12.
+  // The book-title role is Latin only: a title it cannot set falls back to UI_12.
   const bool serif = display_charset::fits(title.c_str());
-  const int titleLines =
-      OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID, refRect(kColumnX, 119, kColumnW, 66),
-                              r3(143), r3(175) - r3(143), title.c_str(), 2, Align::Start, EpdFontFamily::BOLD);
+  const int titleLines = OrbitInkUi::drawWrapped(
+      renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID, refRect(kColumnX, kTitleBoxTop, kColumnW, 2 * kTitleLineStep),
+      r3(kTitleBaselineRef), r3(kTitleLineStep), title.c_str(), 2, kCardAlign, EpdFontFamily::BOLD);
   if (!author.empty()) {
-    const int top = titleLines > 1 ? 183 : 151;
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, top, kColumnW, 24), r3(top + 17), author.c_str());
+    const int top = titleLines > 1 ? kAuthorTop : kAuthorTop - kTitleLineStep;
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, top, kColumnW, 24), r3(top + 17), author.c_str(),
+                         kCardAlign);
   }
   if (!seriesLine.empty()) {
     // Without a link for a BookOrbit book (the series' screen is the Library's).
@@ -668,9 +691,11 @@ void BookSheetActivity::drawCard() const {
     const freeink::Icon& chevron = ORBITINK_SMALL_ICON(chevron_right);
     const int room = line.width - (seriesName.empty() ? 0 : r3(6) + chevron.w);
     const int width = std::min(room, renderer.getTextWidth(SMALL_FONT_ID, seriesLine.c_str(), EpdFontFamily::BOLD));
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{line.x, line.y, width, line.height}, r3(227), seriesLine.c_str(),
-                         Align::Start, EpdFontFamily::BOLD);
-    if (!seriesName.empty()) drawLucideIcon(renderer, chevron, line.x + width + r3(6), r3(221) - chevron.h / 2);
+    const int left = kCardAlign == Align::Center ? line.x + (line.width - width - (line.width - room)) / 2 : line.x;
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{left, line.y, width, line.height}, r3(kSeriesTop + 23),
+                         seriesLine.c_str(), Align::Start, EpdFontFamily::BOLD);
+    if (!seriesName.empty())
+      drawLucideIcon(renderer, chevron, left + width + r3(6), r3(kSeriesTop + 17) - chevron.h / 2);
     if (focused(Stop::Series)) OrbitInkUi::drawFocus(renderer, line);
   }
   char available[96];
@@ -682,17 +707,20 @@ void BookSheetActivity::drawCard() const {
     snprintf(number, sizeof(number), tr(STR_SHEET_READ_NUMBER_FORMAT), readNumber);
     snprintf(available + used, sizeof(available) - used, " \xC2\xB7 %s", number);
   }
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 236, kColumnW, 24), r3(253), available);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, kStateTop, kColumnW, 24), r3(kStateTop + 17),
+                       available, kCardAlign);
   if (!remote && (completed || abandoned)) {
     // A finished or abandoned book shows its status, not a progress bar.
-    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, refRect(kColumnX, 263, kColumnW, 32), r3(287),
-                         completed ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, UI_12_FONT_ID, refRect(kColumnX, kStateTop + 27, kColumnW, 32), r3(kStateTop + 51),
+                         completed ? tr(STR_COMPLETE) : tr(STR_BOOK_ABANDONED), kCardAlign, EpdFontFamily::BOLD);
   } else if (hasPercent()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 262, 280, 24), r3(279), tr(STR_HUB_PROGRESS));
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, kStateTop + 26, 280, 24), r3(kStateTop + 43),
+                         tr(STR_HUB_PROGRESS));
     const std::string label = RecentBookProgress::formatPercent(percent);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, 262, kColumnW, 24), r3(279), label.c_str(),
-                         Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawProgress(renderer, refRect(kColumnX, 288, kColumnW, 7), static_cast<int>(percent * 10.0f + 0.5f));
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(kColumnX, kStateTop + 26, kColumnW, 24), r3(kStateTop + 43),
+                         label.c_str(), Align::End, EpdFontFamily::BOLD);
+    OrbitInkUi::drawProgress(renderer, refRect(kColumnX, kStateTop + 52, kColumnW, 7),
+                             static_cast<int>(percent * 10.0f + 0.5f));
   }
 
   const Rect primaryButton = refRect(24, kPrimaryTop, 504, kButtonHeight);
@@ -709,8 +737,8 @@ void BookSheetActivity::drawCard() const {
   OrbitInkUi::drawButton(renderer, primaryButton, primary, true, focused(Stop::Primary),
                          &ORBITINK_SMALL_ICON(arrow_right), true);
   if (!syncLine.empty()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(24, kCardBottom, 504, 24), r3(388), syncLine.c_str(),
-                         Align::Center);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, refRect(24, kCardBottom, 504, 24), r3(kCardBottom + 17),
+                         syncLine.c_str(), Align::Center);
   }
 }
 

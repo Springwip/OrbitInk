@@ -243,7 +243,18 @@ void EpubReaderDrawerActivity::buildR3Panel(UiApp::ScreenType& screen) {
   };
   for (int i = 0; i < 6; i++) {
     const Rect cell = at(i % 2 == 0 ? 24 : kSecondColumnX, kGridTop + (i / 2) * kGridStep, kColumnW, kGridButtonH);
+#if ORBITINK_UI_DENSITY_HIGH
+    // The Metalio lists them as rows: the icon and the label at the left, a rule under them.
+    if (focused(items[i].action)) OrbitInkUi::drawFocus(renderer, cell);
+    drawLucideIcon(renderer, items[i].icon, cell.x, cell.y + (cell.height - items[i].icon.h) / 2);
+    const int labelX = cell.x + items[i].icon.w + r3(12);
+    OrbitInkUi::drawText(renderer, UI_10_FONT_ID, Rect{labelX, cell.y, cell.x + cell.width - labelX, cell.height},
+                         cell.y + cell.height / 2 + renderer.getFontAscenderSize(UI_10_FONT_ID) * 2 / 5,
+                         I18N.get(items[i].label), OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
+    OrbitInkUi::drawRule(renderer, cell.x, cell.y + cell.height, cell.width);
+#else
     OrbitInkUi::drawButton(renderer, cell, I18N.get(items[i].label), false, focused(items[i].action), &items[i].icon);
+#endif
     hit(cell, items[i].action);
   }
 

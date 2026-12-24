@@ -62,8 +62,10 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     const int accountTop = renderer.getScreenHeight() - kNavBarHeight - r3(kFocusAccountHeight);
     const int lines = r3(kFocusBandGap) + r3(kFocusBandHeight);
     int rows = hasBook ? std::clamp(otherRows, 0, focusShelfCount(out.focusList)) : 0;
-    while (rows > 0 && shelfTop + r3(kFocusShelfLabel) + rows * OrbitInkTokens::kBookRow + lines > accountTop) rows--;
-    const int shelfHeight = rows > 0 ? r3(kFocusShelfLabel) + rows * OrbitInkTokens::kBookRow : 0;
+    const auto shelfLines = [](const int books) { return (books + kFocusShelfColumns - 1) / kFocusShelfColumns; };
+    while (rows > 0 && shelfTop + r3(kFocusShelfLabel) + shelfLines(rows) * r3(kFocusShelfRow) + lines > accountTop)
+      rows--;
+    const int shelfHeight = rows > 0 ? r3(kFocusShelfLabel) + shelfLines(rows) * r3(kFocusShelfRow) : 0;
     const int bandTop = hasBook ? shelfTop + shelfHeight + r3(kFocusBandGap) : 0;
     const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
     const int heroHeight = hasBook ? shelfTop - heroTop : bottom - heroTop;
@@ -149,10 +151,16 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
 }
 
 Rect focusCoverRect(const Rect& hero) {
-  // 139 x 208 at (24, 146), as tall as the text and its buttons beside it.
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
+#if ORBITINK_UI_DENSITY_HIGH
+  // 186 x 279 against the right margin, the text at its left.
+  const int width = r3Span(342, 186);
+  return Rect{hero.x + hero.width - width, hero.y + r3(152) - r3(kFocusHeroTop), width, r3Span(152, 279)};
+#else
+  // 139 x 208 at (24, 146), as tall as the text and its buttons beside it.
   return Rect{hero.x, hero.y + r3(146) - r3(kFocusHeroTop), r3Span(24, 139), r3Span(146, 208)};
+#endif
 }
 
 int focusShelfCount(const bool list) { return list ? kFocusTallRows : kFocusRows; }
@@ -160,16 +168,23 @@ int focusShelfCount(const bool list) { return list ? kFocusTallRows : kFocusRows
 Rect focusShelfItemRect(const Rect& shelf, const int index, const bool) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
-  return Rect{shelf.x, shelf.y + r3(kFocusShelfLabel) + index * OrbitInkTokens::kBookRow, shelf.width,
-              OrbitInkTokens::kBookRow};
+  const int gap = OrbitInkTokens::kGap * (kFocusShelfColumns - 1);
+  const int width = (shelf.width - gap) / kFocusShelfColumns;
+  return Rect{shelf.x + index % kFocusShelfColumns * (width + gap),
+              shelf.y + r3(kFocusShelfLabel) + index / kFocusShelfColumns * r3(kFocusShelfRow), width,
+              r3(kFocusShelfRow)};
 }
 
 Rect focusShelfCoverRect(const Rect& shelf, const int index, const bool list) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
   const Rect item = focusShelfItemRect(shelf, index, list);
+#if ORBITINK_UI_DENSITY_HIGH
+  return Rect{item.x, item.y + r3(6), r3Span(24, 52), r3Span(406, 78)};
+#else
   // OrbitInkUi::bookRowRects()'s cover.
   return Rect{item.x, item.y + r3(396) - r3(392), r3Span(24, 47), r3Span(406, 66)};
+#endif
 }
 
 int spanHeight(const Grid& grid, const int rows) { return rows * grid.rowHeight + (rows - 1) * kGap; }

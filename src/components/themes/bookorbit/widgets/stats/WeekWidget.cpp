@@ -73,6 +73,22 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
   const char* labels[] = {tr(STR_HOME_THIS_WEEK),
                           I18N.isSingular(finished) ? tr(STR_HOME_FINISHED_BOOK) : tr(STR_HOME_FINISHED_BOOKS)};
   const int half = band.width / 2;
+#if ORBITINK_UI_DENSITY_HIGH
+  // The Metalio: the two figures in the number role at both ends, the week's days between them.
+  const int side = r3(150);
+  for (int i = 0; i < 2; i++) {
+    const int x = i == 0 ? band.x : band.x + band.width - side;
+    const auto align = i == 0 ? OrbitInkUi::Align::Start : OrbitInkUi::Align::End;
+    OrbitInkUi::drawText(renderer, DISPLAY_FONT_ID, Rect{x, at(584), side, r3(36)}, at(614), values[i], align,
+                         EpdFontFamily::BOLD);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, at(622), side, r3(22)}, at(637), labels[i], align);
+  }
+  std::array<uint32_t, 7> days{};
+  for (size_t day = 0; day < days.size(); day++) days[day] = context.model.reading.calendarWeekMinutes[day];
+  const int today = StatsPeriod::highlightedDay(context.model.hasToday, context.model.dayOfWeek());
+  context.tiles.drawColumnChart(Rect{band.x + half - r3(66), at(586), r3(132), r3(52)}, days.data(), 7, today, nullptr,
+                                r3(14));
+#else
   for (int i = 0; i < 2; i++) {
     const int x = band.x + i * (half + r3(14));
     const int width = half - r3(14);
@@ -81,6 +97,7 @@ void drawFocusBand(const BookOrbitHomePageContext& context, const Rect& band) {
     OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, at(609), width, r3Span(609, 22)}, at(626), labels[i]);
   }
   renderer.fillRect(band.x + half, at(583), OrbitInkTokens::kRule, r3Span(583, 46));
+#endif
 }
 
 class WeekWidget final : public BookOrbitHomeWidget {

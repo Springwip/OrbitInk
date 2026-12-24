@@ -301,22 +301,45 @@ int cardY(const Rect& tile, const int reference) {
 int cardRight(const GfxRenderer& renderer, const int reference) {
   return renderer.getScreenWidth() - (OrbitInkTokens::r3(552) - OrbitInkTokens::r3(reference));
 }
+#if ORBITINK_UI_DENSITY_HIGH
+// The Metalio: the text at the left of a large cover, the title in the heading role.
+constexpr int kFocusTextX = 24;
+constexpr int kFocusTextRight = 322;
+constexpr int kFocusStateTop = 152;
+constexpr int kFocusTitleTop = 176;
+constexpr int kFocusTitleBaseline = 215;
+constexpr int kFocusTitleStep = 43;
+constexpr int kFocusTitleFont = SERIF_FONT_ID;
+constexpr int kFocusAuthorTop = 272;  // under two title lines
+constexpr int kFocusProgressTop = 322;
+constexpr int kFocusButtonTop = 364;
+constexpr int kFocusButtonHeight = 67;
+#else
 constexpr int kFocusTextX = 176;
+constexpr int kFocusTextRight = 528;
+constexpr int kFocusStateTop = 142;
+constexpr int kFocusTitleTop = 164;
+constexpr int kFocusTitleBaseline = 188;
+constexpr int kFocusTitleStep = 32;
+constexpr int kFocusTitleFont = TITLE_FONT_ID;
+constexpr int kFocusAuthorTop = 226;  // under two title lines
+constexpr int kFocusProgressTop = 248;
 constexpr int kFocusButtonTop = 286;
 constexpr int kFocusButtonHeight = 68;
+#endif
 
 Rect focusResumeRect(const GfxRenderer& renderer, const Rect& tile) {
   using OrbitInkTokens::r3;
   using OrbitInkTokens::r3Span;
   const int x = r3(kFocusTextX);
-  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, 456) - x,
+  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, kFocusTextRight - 72) - x,
               r3Span(kFocusButtonTop, kFocusButtonHeight)};
 }
 
 Rect focusDetailRect(const GfxRenderer& renderer, const Rect& tile) {
   using OrbitInkTokens::r3Span;
-  const int x = cardRight(renderer, 464);
-  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, 528) - x,
+  const int x = cardRight(renderer, kFocusTextRight - 64);
+  return Rect{x, cardY(tile, kFocusButtonTop), cardRight(renderer, kFocusTextRight) - x,
               r3Span(kFocusButtonTop, kFocusButtonHeight)};
 }
 
@@ -336,23 +359,37 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
   // drawCover() frames the picture itself, or outlines a missing one.
   context.tiles.drawCover(book, cover, false);
   const int x = r3(kFocusTextX);
-  const int width = cardRight(renderer, 528) - x;
+  const int width = cardRight(renderer, kFocusTextRight) - x;
   // A finished or abandoned book says so instead of "Reading".
   const bool finished = data.currentBookStats && data.currentBookStats->isCompleted;
   const char* state = finished                    ? tr(STR_COMPLETE)
                       : data.currentBookAbandoned ? tr(STR_BOOK_ABANDONED)
                                                   : tr(STR_HOME_READING);
-  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 142), width, r3Span(142, 24)}, cardY(tile, 158),
-                       state, Align::Start, EpdFontFamily::BOLD);
-  // The book-title role is ChareInk7 (Latin only): a title it cannot set falls back to UI_12.
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, kFocusStateTop), width, r3Span(kFocusStateTop, 24)},
+                       cardY(tile, kFocusStateTop + 16), state, Align::Start, EpdFontFamily::BOLD);
+  // The serif roles are Latin only: a title they cannot set falls back to UI_12.
   const char* title = bookTitle(book);
   const bool serif = display_charset::fits(title);
-  const int titleLines = OrbitInkUi::drawWrapped(renderer, serif ? TITLE_FONT_ID : UI_12_FONT_ID,
-                                                 Rect{x, cardY(tile, 164), width, r3Span(164, 68)}, cardY(tile, 188),
-                                                 r3(220) - r3(188), title, 2, Align::Start, EpdFontFamily::BOLD);
+  int titleFont = serif ? kFocusTitleFont : UI_12_FONT_ID;
+  int titleBaseline = kFocusTitleBaseline;
+  int titleStep = kFocusTitleStep;
+  int titleMax = 2;
+#if ORBITINK_UI_DENSITY_HIGH
+  // A title the large role would cut takes three lines of the smaller one, in the same box.
+  if (serif && renderer.wrappedText(titleFont, title, width, 3, EpdFontFamily::BOLD).size() > 2) {
+    titleFont = TITLE_FONT_ID;
+    titleBaseline = kFocusTitleTop + 24;
+    titleStep = 29;
+    titleMax = 3;
+  }
+#endif
+  const int titleLines = OrbitInkUi::drawWrapped(
+      renderer, titleFont, Rect{x, cardY(tile, kFocusTitleTop), width, r3(2 * kFocusTitleStep)},
+      cardY(tile, titleBaseline), r3(titleStep), title, titleMax, Align::Start, EpdFontFamily::BOLD);
   // A one-line title lifts the author; the rest keeps its place.
   if (!book.author.empty()) {
-    const int top = titleLines > 1 ? 226 : 194;
+    int top = titleLines > 1 ? kFocusAuthorTop : kFocusAuthorTop - kFocusTitleStep;
+    if (titleMax > 2) top = titleBaseline + (titleLines - 1) * titleStep + 14;
     OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, top), width, r3Span(top, 24)},
                          cardY(tile, top + 17), book.author.c_str());
   }
@@ -361,15 +398,16 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
     char percent[16];
     formatPercent(data.currentBookProgress, percent, sizeof(percent));
     const int percentWidth = renderer.getTextWidth(SMALL_FONT_ID, percent, EpdFontFamily::BOLD);
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 248), width, r3Span(248, 24)}, cardY(tile, 265),
-                         percent, Align::End, EpdFontFamily::BOLD);
-    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, 272), width, r3Span(272, 7)},
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, kFocusProgressTop), width, r3Span(248, 24)},
+                         cardY(tile, kFocusProgressTop + 17), percent, Align::End, EpdFontFamily::BOLD);
+    OrbitInkUi::drawProgress(renderer, Rect{x, cardY(tile, kFocusProgressTop + 24), width, r3Span(272, 7)},
                              static_cast<int>(data.currentBookProgress * 10.0f + 0.5f));
     chapterWidth -= percentWidth + r3(12);
   }
   if (data.chapterTitle != nullptr && !data.chapterTitle->empty()) {
-    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{x, cardY(tile, 248), chapterWidth, r3Span(248, 24)},
-                         cardY(tile, 265), data.chapterTitle->c_str());
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID,
+                         Rect{x, cardY(tile, kFocusProgressTop), chapterWidth, r3Span(248, 24)},
+                         cardY(tile, kFocusProgressTop + 17), data.chapterTitle->c_str());
   }
   OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile), tr(STR_HOME_RESUME), true, false,
                          &ORBITINK_SMALL_ICON(arrow_right), true);
