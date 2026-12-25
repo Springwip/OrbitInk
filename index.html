@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OrbitInk</title>
+<meta name="description" content="Personal E-Ink firmware for the EEGO Reader A4. Reading position, highlights and bookmarks sync both ways with your own BookOrbit server.">
+<meta property="og:title" content="OrbitInk">
+<meta property="og:description" content="Your reading. In sync.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://springwip.github.io/OrbitInk/">
+<meta property="og:image" content="https://springwip.github.io/OrbitInk/site/img/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="site/img/orbitink-mark-64.png">
+<link rel="stylesheet" href="site/style.css">
+<script>
+// Language: #fr or #en in the address, then the last choice, then the browser.
+{ let l=location.hash.slice(1);
+  if(l!=='fr'&&l!=='en'){l=null;try{l=localStorage.getItem('orbitink-lang')}catch{}}
+  document.documentElement.lang=l==='fr'||l==='en'?l:/^fr/i.test(navigator.language)?'fr':'en'; }
+</script>
+</head>
+<body>
+
+<header class="top night"><div class="in">
+  <a class="brand" href="#top"><img src="site/img/orbitink-mark-color.svg" alt="" width="40" height="40">OrbitInk</a>
+  <nav aria-label="Sections">
+    <a href="#sync"><span lang="fr">Synchro</span><span lang="en">Sync</span></a>
+    <a href="#screens"><span lang="fr">Écrans</span><span lang="en">Screens</span></a>
+    <a href="#devices"><span lang="fr">Appareils</span><span lang="en">Devices</span></a>
+    <a href="#install"><span lang="fr">Installer</span><span lang="en">Install</span></a>
+    <a href="https://github.com/Springwip/OrbitInk">GitHub</a>
+  </nav>
+  <div class="langs"><button id="l-fr" aria-label="Français">FR</button><button id="l-en" aria-label="English">EN</button></div>
+</div></header>
+
+<main id="top">
+<section class="hero night"><div class="in">
+  <div>
+    <h1><span lang="fr">Pose ta liseuse, reprends ta page sur le Web</span><span lang="en">Put down your reader, pick up your page on the web</span></h1>
+    <p class="lead"><span lang="fr">OrbitInk est mon firmware personnel pour l’EEGO Reader A4. Avec ton propre serveur <a href="https://github.com/bookorbit/bookorbit">BookOrbit</a>, ta progression, tes surlignages et tes signets se synchronisent dans les deux sens.</span><span lang="en">OrbitInk is my personal firmware for the EEGO Reader A4. With your own <a href="https://github.com/bookorbit/bookorbit">BookOrbit</a> server, your reading position, highlights and bookmarks sync in both directions.</span></p>
+    <div class="go">
+      <a class="btn" href="https://github.com/Springwip/OrbitInk/releases"><span lang="fr">Télécharger pour l’EEGO A4</span><span lang="en">Download for the EEGO A4</span></a>
+      <a href="#install"><span lang="fr">Vérifier ma liseuse d’abord</span><span lang="en">Check my reader first</span></a>
+    </div>
+    <p class="note"><span lang="fr">Je le partage avec la communauté, sans engagement de support.</span><span lang="en">I share it with the community without a commitment to provide support.</span></p>
+  </div>
+  <div class="sky">
+    <svg viewBox="6 14 246 220" aria-hidden="true"><defs><linearGradient id="orbit" x1="0" y1=".7" x2="1" y2=".15"><stop stop-color="#9185bd"/><stop offset=".28" stop-color="#b99bf7"/><stop offset=".52" stop-color="#d79cde"/><stop offset=".78" stop-color="#f4a1a1"/><stop offset="1" stop-color="#f9b494"/></linearGradient></defs>
+      <path fill="url(#orbit)" d="M46 218C17 192 6 154 17 115 32 53 83 21 143 23c43 1 77 25 96 59l-7 4C209 56 176 43 142 43 92 43 49 73 35 118c-11 36-4 72 20 98Z"/><path fill="#f9b494" d="M246 111c12 41-7 87-41 116 21-24 37-52 38-82 0-13-2-23-3-32Z"/><circle cx="235" cy="92" r="9" fill="#f9b494"/></svg>
+    <div class="device">
+      <img lang="fr" src="site/img/a4-home-fr.png" width="276" height="384" alt="Accueil d’OrbitInk : le livre en cours à 39 %, deux autres lectures et le temps de lecture de la semaine">
+      <img lang="en" src="site/img/a4-home-en.png" width="276" height="384" alt="OrbitInk Home: the current book at 39%, two other books and this week’s reading time">
+    </div>
+  </div>
+</div></section>
+
+<section class="band sync" id="sync"><div class="in">
+  <h2><span lang="fr">Lis hors ligne, synchronise à la connexion</span><span lang="en">Read offline, sync when connected</span></h2>
+  <p class="lead"><span lang="fr">Essaie : tourne quelques pages ou surligne un passage d’un côté, puis synchronise.</span><span lang="en">Try it: turn a few pages or highlight a passage on one side, then sync.</span></p>
+  <div class="demo">
+    <div class="pair">
+      <div class="side"><h3><span lang="fr">Sur la liseuse</span><span lang="en">On the reader</span></h3><div class="sheet" id="pr"></div>
+        <div class="acts"><button id="nr"><span lang="fr">Page suivante</span><span lang="en">Next page</span></button><button id="hr"><span lang="fr">Surligner</span><span lang="en">Highlight</span></button></div></div>
+      <div class="side"><h3><span lang="fr">Dans BookOrbit, sur le Web</span><span lang="en">In BookOrbit, on the web</span></h3><div class="sheet" id="pw"></div>
+        <div class="acts"><button id="nw"><span lang="fr">Page suivante</span><span lang="en">Next page</span></button><button id="hw"><span lang="fr">Surligner</span><span lang="en">Highlight</span></button></div></div>
+    </div>
+    <div class="track" aria-hidden="true"><b id="br"></b><i id="ir"></i><i id="iw"></i><b id="bw"></b></div>
+    <div class="meet"><button class="btn" id="go"><span lang="fr">Synchroniser</span><span lang="en">Sync</span></button><p id="msg" aria-live="polite"></p></div>
+    <p class="note" style="margin-top:18px"><span lang="fr">Démonstration simplifiée avec un livre fictif. Ce n’est pas l’interface de BookOrbit.</span><span lang="en">Simplified demonstration with a sample book. This is not the BookOrbit interface.</span></p>
+  </div>
+  <div class="facts">
+    <div><h3><span lang="fr">Le même EPUB des deux côtés</span><span lang="en">The same EPUB on both sides</span></h3><p><span lang="fr">BookOrbit reconnaît un livre à son fichier. Un livre téléchargé depuis ton catalogue est déjà le bon.</span><span lang="en">BookOrbit recognises a book by its file. A book downloaded from your catalog is already the right one.</span></p></div>
+    <div><h3><span lang="fr">Des identifiants à part</span><span lang="en">Separate credentials</span></h3><p><span lang="fr">Crée les identifiants de synchronisation KOReader sur ton serveur. Ton mot de passe habituel pour le site ne fonctionne pas ici.</span><span lang="en">Create KOReader sync credentials on your server. Your regular web password won’t work here.</span></p></div>
+    <div><h3><span lang="fr">Sans serveur aussi</span><span lang="en">Without a server too</span></h3><p><span lang="fr">Les livres de ta carte SD s’ouvrent sans compte ni connexion. Tes sessions de lecture attendent la prochaine synchronisation.</span><span lang="en">Books on your SD card open without an account or a connection. Your reading sessions wait for the next sync.</span></p></div>
+  </div>
+  <p style="margin-top:36px"><a href="https://github.com/Springwip/OrbitInk/wiki/Bookorbit-integration#setting-up-your-bookorbit-account"><span lang="fr">Configurer BookOrbit (guide en anglais)</span><span lang="en">Set up BookOrbit</span></a></p>
+</div></section>
+
+<section class="band shots" id="screens"><div class="in">
+  <div class="head"><h2><span lang="fr">De la bibliothèque à la lecture</span><span lang="en">From your library to the page</span></h2>
+    <div class="arrows"><button id="prev" aria-label="←">←</button><button id="next" aria-label="→">→</button></div></div>
+  <div class="strip" id="strip" tabindex="0" role="group" aria-label="OrbitInk">
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-library-fr.png" width="276" height="384" alt="Bibliothèque"><img lang="en" loading="lazy" src="site/img/a4-library-en.png" width="276" height="384" alt="Library">
+      <figcaption lang="fr"><strong>Bibliothèque</strong>Parcours les couvertures ou regroupe tes livres par série.</figcaption><figcaption lang="en"><strong>Library</strong>Browse by cover or group books by series.</figcaption></figure>
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-book-fr.png" width="276" height="384" alt="Fiche du livre"><img lang="en" loading="lazy" src="site/img/a4-book-en.png" width="276" height="384" alt="Book details">
+      <figcaption lang="fr"><strong>Fiche du livre</strong>Lis le résumé et retrouve ton chapitre.</figcaption><figcaption lang="en"><strong>Book details</strong>Read the synopsis and jump back to your chapter.</figcaption></figure>
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-reader.png" width="276" height="384" alt="Une page de lecture"><img lang="en" loading="lazy" src="site/img/a4-reader.png" width="276" height="384" alt="A page of a book">
+      <figcaption lang="fr"><strong>Lecture</strong>Ajuste la police et les marges à ton confort.</figcaption><figcaption lang="en"><strong>Reading</strong>Adjust fonts and margins to fit the page to your eyes.</figcaption></figure>
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-menu-fr.png" width="276" height="384" alt="Menu de lecture : sommaire, texte, marque-pages, annotations, dictionnaire"><img lang="en" loading="lazy" src="site/img/a4-menu-en.png" width="276" height="384" alt="Reading menu: contents, text, bookmarks, annotations, dictionary">
+      <figcaption lang="fr"><strong>Menu de lecture</strong>Retrouve un signet ou une annotation sans quitter le livre.</figcaption><figcaption lang="en"><strong>Reading menu</strong>Find a bookmark or revisit an annotation without leaving the book.</figcaption></figure>
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-bookorbit-fr.png" width="276" height="384" alt="Page BookOrbit"><img lang="en" loading="lazy" src="site/img/a4-bookorbit-en.png" width="276" height="384" alt="BookOrbit page">
+      <figcaption lang="fr"><strong>BookOrbit</strong>Vérifie ta progression et lance la synchronisation avec ton serveur.</figcaption><figcaption lang="en"><strong>BookOrbit</strong>Check your progress and sync with your server.</figcaption></figure>
+    <figure><img lang="fr" loading="lazy" src="site/img/a4-my-reading-fr.png" width="276" height="384" alt="Mes lectures : temps de lecture de la semaine et totaux"><img lang="en" loading="lazy" src="site/img/a4-my-reading-en.png" width="276" height="384" alt="My reading: this week’s reading time and all-time totals">
+      <figcaption lang="fr"><strong>Mes lectures</strong>Suis ton temps de lecture par semaine, par mois ou par année.</figcaption><figcaption lang="en"><strong>My reading</strong>See your reading time by week, month or year.</figcaption></figure>
+  </div>
+  <p class="note"><span lang="fr">Captures du simulateur EEGO Reader A4 avec des livres fictifs. L’interface peut varier selon la version.</span><span lang="en">EEGO Reader A4 simulator screenshots with sample books. The interface may vary by release.</span></p>
+</div></section>
+
+<section class="band"><div class="in more">
+  <h2><span lang="fr">Autour du livre</span><span lang="en">Around the book</span></h2>
+  <dl>
+    <div><dt lang="fr">Ton catalogue BookOrbit</dt><dt lang="en">Your BookOrbit catalog</dt><dd lang="fr">Parcours ton serveur par auteur, série ou collection et télécharge un livre directement sur la liseuse. Un téléchargement interrompu reprend où il s’était arrêté.</dd><dd lang="en">Browse your server by author, series or collection and download a book straight to the reader. An interrupted download picks up where it stopped.</dd></div>
+    <div><dt lang="fr">Le dictionnaire</dt><dt lang="en">The dictionary</dt><dd lang="fr">Le Wiktionnaire français se télécharge depuis les réglages. Tu peux aussi copier un dictionnaire StarDict sur la carte SD.</dd><dd lang="en">Copy any StarDict dictionary to the SD card. The French Wiktionnaire downloads from Settings.</dd></div>
+    <div><dt lang="fr">Une mise en page par livre</dt><dt lang="en">A layout for each book</dt><dd lang="fr">Police, taille, interligne et marges se règlent pour toute la liseuse ou pour un seul livre. Tu peux ajouter d’autres polices sur la carte SD.</dd><dd lang="en">Set the font, size, line spacing and margins for the whole reader or for a single book. You can add more fonts on the SD card.</dd></div>
+    <div><dt lang="fr">L’envoi de livres</dt><dt lang="en">Sending books</dt><dd lang="fr">Envoie tes fichiers en Wi-Fi depuis un navigateur ou Calibre, ou branche la liseuse en USB.</dd><dd lang="en">Send files over Wi-Fi from a browser or Calibre, or plug the reader in over USB.</dd></div>
+  </dl>
+</div></section>
+
+<section class="band night" id="devices"><div class="in duo">
+  <div>
+    <h2><span lang="fr">Deux liseuses, une seule prête</span><span lang="en">Two readers, one ready</span></h2>
+    <div class="model"><h3>EEGO Reader A4</h3><span class="state"><span lang="fr">Prise en charge</span><span lang="en">Supported</span></span><p><span lang="fr">C’est la liseuse pour laquelle j’ai créé OrbitInk.</span><span lang="en">This is the reader I built OrbitInk for.</span></p></div>
+    <div class="model"><h3>Metalio E-Ink 4 Plus</h3><span class="state"><span lang="fr">Expérimentale</span><span lang="en">Experimental</span></span><p><span lang="fr">Je n’ai pas encore validé le firmware sur ce matériel. Je déconseille de l’installer sur cet appareil.</span><span lang="en">I haven’t validated the firmware on this hardware yet. I advise against installing it on this device.</span></p></div>
+  </div>
+  <div>
+    <div class="pics">
+      <img lang="fr" loading="lazy" src="site/img/4plus-home-fr.png" width="684" height="1216" alt="Accueil sur le simulateur de la Metalio E-Ink 4 Plus"><img lang="fr" loading="lazy" src="site/img/4plus-library-fr.png" width="684" height="1216" alt="Bibliothèque sur le simulateur de la Metalio E-Ink 4 Plus">
+      <img lang="en" loading="lazy" src="site/img/4plus-home-en.png" width="684" height="1216" alt="Home on the Metalio E-Ink 4 Plus simulator"><img lang="en" loading="lazy" src="site/img/4plus-library-en.png" width="684" height="1216" alt="Library on the Metalio E-Ink 4 Plus simulator">
+    </div>
+    <p class="note" style="margin-top:16px"><span lang="fr">Captures du simulateur Metalio E-Ink 4 Plus avec des livres fictifs.</span><span lang="en">Metalio E-Ink 4 Plus simulator screenshots with sample books.</span></p>
+  </div>
+</div></section>
+
+<section class="band" id="install"><div class="in">
+  <h2><span lang="fr">Avant d’installer, regarde ce que ta liseuse fait tourner</span><span lang="en">Before installing, look at what your reader runs</span></h2>
+  <table class="which">
+    <tr><th scope="row"><span lang="fr">OrbitInk</span><span lang="en">OrbitInk</span></th><td><strong><span lang="fr">Mets à jour depuis la liseuse</span><span lang="en">Update from the reader</span></strong><span lang="fr">Les nouvelles versions se trouvent dans les réglages, en Wi-Fi.</span><span lang="en">New versions show up in Settings, over Wi-Fi.</span></td></tr>
+    <tr><th scope="row"><span lang="fr">CrossPoint BookOrbit, ou une autre version A4 de CrossPoint ou CrossInk</span><span lang="en">CrossPoint BookOrbit, or another A4 build of CrossPoint or CrossInk</span></th><td><strong><span lang="fr">Installe depuis la carte SD</span><span lang="en">Install from the SD card</span></strong><span lang="fr">Si la vérification ci-dessous reconnaît ta liseuse. Tes livres, ta progression et tes réglages restent en place.</span><span lang="en">If the check below recognises your reader. Your books, progress and settings stay in place.</span></td></tr>
+    <tr><th scope="row"><span lang="fr">Le firmware d’usine EEGO, ou un firmware qui a gardé son organisation, comme Newt</span><span lang="en">The EEGO factory firmware, or a firmware that kept its layout, such as Newt</span></th><td><strong><span lang="fr">N’installe pas OrbitInk</span><span lang="en">Don’t install OrbitInk</span></strong><span lang="fr">L’espace réservé au firmware est trop petit, et je n’ai pas de méthode validée pour l’agrandir.</span><span lang="en">The space reserved for the firmware is too small, and I have no validated way to enlarge it.</span></td></tr>
+  </table>
+  <h3><span lang="fr">Première installation depuis la carte SD</span><span lang="en">First install from the SD card</span></h3>
+  <ol class="steps">
+    <li><strong><span lang="fr">Sauvegarde</span><span lang="en">Back up</span></strong><span><span lang="fr">Copie le contenu de ta carte SD sur un ordinateur.</span><span lang="en">Copy the contents of your SD card to a computer.</span></span></li>
+    <li><strong><span lang="fr">Vérifie</span><span lang="en">Check</span></strong><span><span lang="fr">Branche la liseuse et lance <a href="https://github.com/Springwip/OrbitInk/blob/develop/docs/installation.md#check-the-reader-first-read-only">l’outil de vérification</a>. Il lit la liseuse sans rien y écrire.</span><span lang="en">Plug in the reader and run <a href="https://github.com/Springwip/OrbitInk/blob/develop/docs/installation.md#check-the-reader-first-read-only">the check tool</a>. It reads the reader and writes nothing.</span></span></li>
+    <li><strong><span lang="fr">Copie</span><span lang="en">Copy</span></strong><span><span lang="fr">Télécharge le fichier <code>orbitink-eego_a4</code> en <code>.bin</code> et mets-le sur la carte SD.</span><span lang="en">Download the <code>orbitink-eego_a4</code> <code>.bin</code> file and put it on the SD card.</span></span></li>
+    <li><strong><span lang="fr">Installe</span><span lang="en">Install</span></strong><span><span lang="fr">Ouvre <b>Settings &gt; About &gt; SD Card Firmware Update</b>, choisis le fichier et confirme.</span><span lang="en">Open <b>Settings &gt; About &gt; SD Card Firmware Update</b>, choose the file and confirm.</span></span></li>
+  </ol>
+  <p><span lang="fr">Regarde aussi si la version est marquée comme préversion : elle peut contenir des bugs. Le <a href="https://github.com/Springwip/OrbitInk/blob/develop/docs/installation.md">guide d’installation</a> (en anglais) explique chaque étape et le retour à un ancien firmware.</span><span lang="en">Also check whether the release is a pre-release: it may contain bugs. The <a href="https://github.com/Springwip/OrbitInk/blob/develop/docs/installation.md">installation guide</a> explains each step and how to go back to an older firmware.</span></p>
+</div></section>
+</main>
+
+<footer class="band night"><div class="in">
+  <div><a class="brand" href="#top"><img src="site/img/orbitink-mark-color.svg" alt="" width="40" height="40">OrbitInk</a><p>Your reading. In sync.</p>
+    <p class="note"><span lang="fr">Code sous <a href="https://github.com/Springwip/OrbitInk/blob/develop/LICENSE">licence MIT</a>. <a href="https://github.com/Springwip/OrbitInk/blob/develop/NOTICE.md">Crédits et licences tierces</a>. Polices du site : <a href="site/fonts/ChareInk7-OFL.txt">ChareInk7</a> et <a href="site/fonts/Inter-OFL.txt">Inter</a>.</span><span lang="en">Code under the <a href="https://github.com/Springwip/OrbitInk/blob/develop/LICENSE">MIT License</a>. <a href="https://github.com/Springwip/OrbitInk/blob/develop/NOTICE.md">Credits and third-party licenses</a>. Site fonts: <a href="site/fonts/ChareInk7-OFL.txt">ChareInk7</a> and <a href="site/fonts/Inter-OFL.txt">Inter</a>.</span></p></div>
+  <div><h3><span lang="fr">Aide</span><span lang="en">Help</span></h3><ul>
+    <li><a lang="fr" href="https://github.com/Springwip/OrbitInk/wiki/Accueil">Wiki</a><a lang="en" href="https://github.com/Springwip/OrbitInk/wiki/Home">Wiki</a></li>
+    <li><a href="https://github.com/Springwip/OrbitInk/wiki/User-guide"><span lang="fr">Guide d’utilisation</span><span lang="en">User guide</span></a></li>
+    <li><a href="https://github.com/Springwip/OrbitInk/wiki/Troubleshooting"><span lang="fr">Dépannage</span><span lang="en">Troubleshooting</span></a></li>
+    <li><a href="https://github.com/Springwip/OrbitInk/blob/develop/CHANGELOG.md"><span lang="fr">Notes de version</span><span lang="en">Changelog</span></a></li></ul></div>
+  <div><h3><span lang="fr">OrbitInk s’appuie sur</span><span lang="en">OrbitInk builds on</span></h3><ul>
+    <li><a href="https://github.com/crosspoint-reader/crosspoint-reader">CrossPoint Reader</a></li>
+    <li><a href="https://github.com/uxjulia/CrossInk">CrossInk</a></li>
+    <li><a href="https://github.com/agosez/CrossInk-Bookorbit">CrossInk BookOrbit</a></li>
+    <li><a href="https://github.com/bookorbit/bookorbit">BookOrbit</a></li></ul></div>
+</div></footer>
+<script src="site/site.js"></script>
+</body>
+</html>
