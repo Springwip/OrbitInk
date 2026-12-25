@@ -20,6 +20,14 @@ history when Reading Stats sync is enabled for the matching account. It is never
 merged into `global_stats.bin`, uploaded as device history, or exported through
 Nearby. Existing stats/cache versions stay unchanged; no cache reset is needed.
 
+## Settings stores that cannot be read
+
+The JSON stores written by `PersistableStore` (`crossink-settings.json`, `state.json`,
+credentials and the like) keep their format. A store whose file exists but could not be
+read is not saved again until a later read succeeds. A store whose content is damaged, with
+no usable `.bak`, is renamed to `<file>.damaged` before the next save. A document over
+50,000 bytes, the read limit, is refused at writing.
+
 ## Bookmark file safety
 
 Bookmark files under `/.orbitink/bookmarks/` retain their existing binary

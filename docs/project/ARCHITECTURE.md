@@ -1,6 +1,6 @@
 # OrbitInk — Technical architecture dossier
 
-Reference date: 18 December 2026. Code baseline: [fa719ec8a132](https://github.com/Springwip/OrbitInk/tree/fa719ec8a132184548f5fadd819b06b560422607). This is a consolidated architectural map, not a refactor proposal or a claim that unpublished work is implemented. The [engineering guide](../development/engineering-guide.md) provides implementation guidance. This dossier consolidates the former architecture overview and target architecture; earlier diagrams remain in the [archive](README.md#previous-references-and-evidence).
+Reference date: 25 December 2026, [2.1.0-beta.8](https://github.com/Springwip/OrbitInk/releases/tag/v2.1.0-beta.8). This is a consolidated architectural map, not a refactor proposal. The [engineering guide](../development/engineering-guide.md) provides implementation guidance. This dossier consolidates the former architecture overview and target architecture; earlier diagrams remain in the [archive](README.md#previous-references-and-evidence).
 
 ## Context and deployment
 
@@ -60,7 +60,7 @@ For EPUB, locate container/OPF, load metadata and TOC/spine, load or parse CSS, 
 
 ## Local network and web portal
 
-`src/activities/network/CrossPointWebServerActivity.h` controls networking; `src/network/CrossPointWebServer.h` serves the portal. STA joins an existing network, AP provides a hotspot, and Calibre Wireless is a STA upload flow. The established local services include HTTP port 80, WebSocket upload port 81, WebDAV and UDP discovery. File operations use SD storage. See [web server endpoints](../webserver-endpoints.md) for current endpoint contracts; do not expose a new service without a security review.
+`src/activities/network/CrossPointWebServerActivity.h` controls networking; `src/network/CrossPointWebServer.h` serves the portal. STA joins an existing network, AP provides a hotspot, and Calibre Wireless is a STA upload flow. The established local services include HTTP port 80, WebSocket upload port 81, WebDAV and UDP discovery. File operations use SD storage. See [web server endpoints](../webserver-endpoints.md) for current endpoint contracts; do not expose a new service without a security review. The portal has no password and gives no access to pages of other sites (no CORS header).
 
 For browser-only iteration on portal pages use `python3 scripts/preview_web.py` (default port 8000, optional port argument). It serves composed `web/` pages with mock responses, not real firmware; production builds use `scripts/build_web.py`. Keep the generated headers in `src/network/html/`, generated translations from `scripts/gen_i18n.py` and hyphenation tables from `scripts/generate_hyphenation_trie.py` reproducible.
 
@@ -68,7 +68,7 @@ For browser-only iteration on portal pages use `python3 scripts/preview_web.py` 
 
 EPUB input is parsed into metadata, CSS/layout and page models; compatible cached layout is reused from SD. The renderer draws in target coordinates and submits to the HAL, which owns the panel and refresh rules. Changes to layout inputs must invalidate only affected derived data; never discard reading position to regenerate a cache.
 
-The UI uses generated font/icon bitmaps and shared UI components. The reading engine already has grayscale rendering paths; they are not automatically safe for arbitrary interface activity redraws or partial refreshes. The 1-bit typography trial is a bounded generator/asset change, not a new reader render pipeline. See [ADR-0005](adr/0005-interface-rendering.md). Any future grayscale UI proposal must demonstrate correct replay, inverse text, overlays, partial refresh, memory and power on each target.
+The UI uses generated font/icon bitmaps and shared UI components. The reading engine already has grayscale rendering paths; they are not automatically safe for arbitrary interface activity redraws or partial refreshes. On the EEGO A4 the interface stays in 1-bit. On the Metalio 4 Plus it uses the 16 gray levels of the panel driver, checked on the simulator only: replay, inverse text, overlays, partial refresh, memory and power remain to be verified on the device. See [ADR-0005](adr/0005-interface-rendering.md).
 
 Edit source fonts, icons, translations and web assets, not just their generated outputs. Record generation inputs, tool settings and reproducibility; use existing build steps. Do not reduce character coverage silently.
 
@@ -88,9 +88,9 @@ The current SD path is `/.orbitink/` as documented in the [data inventory](https
 
 BookOrbit is the connected ecosystem, and KOReader-compatible interoperability remains required. Use verified APIs, stable book identity and existing progress/annotation/statistics contracts. A successful upload must be distinguished from a queued item or stale cached value. Local figures must be identified as such; remote figures must not be presented as local. Verify conflict and retry handling with deterministic fixtures, including duplicate requests and interrupted sessions.
 
-## Reading-first presentation extension (beta.4 target)
+## Reading-first presentation (delivered from beta.4)
 
-Accepted target architecture, not delivered code. The audited source base is [b0c97c1889ff](https://github.com/Springwip/OrbitInk/tree/b0c97c1889ff243c59a87cab52d0afec53bdc5c4); earlier architecture inventory above retains its own baseline. See RFC-0001 and the existing implementation plan.
+The rules that the book sheet, In progress and the reader switch were built on. See [RFC-0001](rfc/0001-beta4-interface.md).
 
 - Activities render a common book-detail view fed by adapters to LibraryIndex/EPUB metadata, BookOrbitCatalogClient and BookOrbitDownloadIndex. The view is read-only except explicit existing service actions; no new general-purpose library or progress store. Keep distinct identity, availability, reading state, and sync state.
 - Request description in remote detail at demand, validate the deployed API and sanitize any HTML into UTF-8 plain text. Extract local dc:description using the EPUB parser on demand. Bound text before allocation (initial test cap 4–8 KiB per entry, global LRU budget to measure), retain character boundaries and ensure server/account/file identity. Use a separately versioned regenerable detail cache, not durable reading data or a gratuitous full-index rewrite. Explicitly qualify old/new cache compatibility, corruption, eviction and rollback.
@@ -103,7 +103,7 @@ Accepted target architecture, not delivered code. The audited source base is [b0
 
 - Preserve existing TLS verification and credential storage behaviour. Changes to networking, certificate handling, local access, updates or storage require a focused security review; never relax validation simply to pass a test.
 - OTA and SD updates must remain target-specific; follow the release metadata, integrity, two-slot and rollback procedures in the [release cycle](../cycle-de-developpement.md).
-- RAM, PSRAM, stack, flash/OTA and SD use are finite. Preserve the current minimum OTA reserve (300,000 bytes in the beta.5 plan); measure actual release and debug builds separately. No speculative memory budget or new task without measurement.
+- RAM, PSRAM, stack, flash/OTA and SD use are finite. Preserve the current minimum OTA reserve (300,000 bytes, `platformio.ini`); measure actual release and debug builds separately. No speculative memory budget or new task without measurement.
 - Keep power/refresh responsibilities in the platform layer. Do not equate desktop rendering time or simulated refresh with hardware latency or battery consumption.
 - Report failed operations with actionable recovery. Handle unavailable network/SD, corrupt data, low memory and interrupted updates without losing user state. See [testing/debugging](../development/testing-debugging.md).
 
@@ -111,7 +111,7 @@ Accepted target architecture, not delivered code. The audited source base is [b0
 
 The target architecture keeps Core, Reader, Sync and Interface boundaries, with any eventual Metalio audio isolated behind capability and typed position contracts. This is an intended direction, not evidence of delivered audio. Core and Reader must not depend on audio implementations; Sync may define shared typed contracts without bringing decoders or transports into A4. Unknown capabilities default to disabled at build time. A4 must not link decoders, TTS, SMIL playback, audio drivers/profiles, USB DAC host code, resources or audio tasks. Keep reader text position, audiobook time and narration timeline distinct; never infer one from another by percentage. Verify API and edition identity, prevent double-counted concurrent reading/narration, and keep any future audio behind Metalio-specific capability and design review. Target adapters own pins, waveforms, calibration, power and storage; never carry hardware assumptions across boards. Refactors must be small, reversible and justified by an audit finding. No speculative moves in beta.4 or mass directory rewrite in beta.5.
 
-Before beta.5 establishes a baseline, reconcile local beta.4 patches with the committed activities, record the qualified visual specification and identify the exact revision of the generated font/icon assets. Confirm actual build outputs, runtime allocations, current persistent-format versions and SDK pin when taking measurements. Metalio panel behaviour, recovery and other device-specific claims remain pending physical qualification.
+Confirm actual build outputs, runtime allocations, current persistent-format versions and SDK pin when taking measurements. Metalio panel behaviour, recovery and other device-specific claims remain pending physical qualification.
 
 ## Verification and traceability
 

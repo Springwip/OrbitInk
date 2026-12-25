@@ -51,8 +51,8 @@
   seconde fois, puis affiche « Écran tactile non détecté » ; les boutons restent utilisables jusqu'au redémarrage
   suivant. La détection réelle du FT6336U (patch SDK 0004) n'a jamais tourné sur l'appareil.
 - **Deux doigts côte à côte = un seul toucher** : le FT6336U confond deux doigts très proches et les rapporte comme
-  un toucher unique (constat de CrossPink et CrossMux, projet sous licence MIT). OrbitInk n'utilise aucun geste à
-  deux doigts ; un pincement ou deux tapes simultanées ne sont donc pas à attendre de la 4 Plus.
+  un toucher unique (constat de CrossPink et CrossMux, projet sous licence MIT). Les gestes à deux doigts proposés
+  dans les réglages du lecteur peuvent donc être manqués si les doigts sont trop proches. À vérifier à réception.
 
 ## Interface
 
@@ -75,5 +75,6 @@
 
 ## Place en flash
 
-L'application du 4 Plus occupe 92,3 % de sa partition, avec environ 492 Ko de marge. Les polices UI agrandies en
-consomment une partie. À surveiller quand le pilote EPDiy s'ajoutera.
+L'application du 4 Plus, pilote EPDiy compris, occupe 92,0 % de sa partition (6 031 104 octets sur 6 553 600 à la
+bêta 8) : 522 496 octets libres, dont 300 000 réservés aux mises à jour. La marge est plus faible que celle de l'EEGO
+A4 ; c'est donc elle qui limite les ajouts communs.
