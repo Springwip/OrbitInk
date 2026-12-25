@@ -24,6 +24,8 @@ The development line that preceded OrbitInk is archived in
   the page shows.
 - **Status line (EEGO A4)**: the time and the battery sit 4 px lower, away from the edge of the
   screen. The rule and the pages under it do not move.
+- **BookOrbit > Account and sync**: each row opens its own page: account and server, sync policy,
+  download folder. The "BookOrbit hub" row, which only went back, is removed.
 
 #### Fixed
 

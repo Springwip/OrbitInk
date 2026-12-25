@@ -554,11 +554,11 @@ void BookOrbitHubActivity::activate(const Target target, const int arg) {
 }
 
 void BookOrbitHubActivity::openMenu() {
-  static constexpr StrId rows[] = {StrId::STR_HUB_VIEW,    StrId::STR_HUB_CATALOG, StrId::STR_SYNC_HISTORY,
-                                   StrId::STR_HUB_ACCOUNT, StrId::STR_HUB_POLICY,  StrId::STR_HUB_FOLDER};
+  static constexpr StrId rows[] = {StrId::STR_HUB_CATALOG, StrId::STR_SYNC_HISTORY, StrId::STR_HUB_ACCOUNT,
+                                   StrId::STR_HUB_POLICY, StrId::STR_HUB_FOLDER};
   menu.show(StrId::STR_HUB_MENU, rows, static_cast<int>(std::size(rows)), -1, [this](const int index) {
-    const auto openSettings = [this](const int row) {
-      auto settings = makeUniqueNoThrow<BookOrbitSettingsActivity>(renderer, mappedInput, row);
+    const auto openSettings = [this](const BookOrbitSettingsActivity::Page page) {
+      auto settings = makeUniqueNoThrow<BookOrbitSettingsActivity>(renderer, mappedInput, page);
       if (!settings) {
         LOG_ERR("HUB", "OOM: BookOrbit settings");
         return;
@@ -568,14 +568,14 @@ void BookOrbitHubActivity::openMenu() {
         requestUpdate();
       });
     };
-    if (index == 1) activate(Target::Catalog, 0);
-    if (index == 2) activate(Target::Positions, 0);
-    if (index == 3) openSettings(BookOrbitSettingsActivity::kAccountRow);
-    if (index == 4) openSettings(BookOrbitSettingsActivity::kSyncPolicyRow);
-    if (index == 5) openSettings(BookOrbitSettingsActivity::kDownloadFolderRow);
+    if (index == 0) activate(Target::Catalog, 0);
+    if (index == 1) activate(Target::Positions, 0);
+    if (index == 2) openSettings(BookOrbitSettingsActivity::Page::Account);
+    if (index == 3) openSettings(BookOrbitSettingsActivity::Page::Sync);
+    if (index == 4) BookOrbitSettingsActivity::editDownloadFolder(*this, renderer, mappedInput);
   });
-  menu.setIcons({&ORBITINK_ICON(bookorbit), &ORBITINK_ICON(catalog), &ORBITINK_ICON(clock), &ORBITINK_ICON(cloud),
-                 &ORBITINK_ICON(sync), &ORBITINK_ICON(download)});
+  menu.setIcons({&ORBITINK_ICON(catalog), &ORBITINK_ICON(clock), &ORBITINK_ICON(cloud), &ORBITINK_ICON(sync),
+                 &ORBITINK_ICON(download)});
   menu.hideFocusWhenTouchOpened();
   requestUpdate();
 }

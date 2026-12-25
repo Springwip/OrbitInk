@@ -19,11 +19,11 @@
  */
 class BookOrbitSettingsActivity final : public Activity {
  public:
-  // `startRow`: a row to open on, shown focused (the hub's menu points at one of them).
-  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, int startRow = 0);
-  static constexpr int kAccountRow = 0;
-  static constexpr int kDownloadFolderRow = 5;
-  static constexpr int kSyncPolicyRow = 6;
+  // Every setting, or the part one row of the hub's menu opens.
+  enum class Page : uint8_t { All, Account, Sync };
+  explicit BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, Page page = Page::All);
+  // The keyboard for the download folder, opened over `host`.
+  static void editDownloadFolder(Activity& host, GfxRenderer& renderer, MappedInputManager& mappedInput);
 
   void onEnter() override;
   void onExit() override;
@@ -42,7 +42,7 @@ class BookOrbitSettingsActivity final : public Activity {
 
   ButtonNavigator buttonNavigator;
 
-  const int startRow;
+  const Page page;
   size_t selectedIndex = 0;
   bool focusShown = true;  // false until a button press on a page opened by touch
 
@@ -62,4 +62,5 @@ class BookOrbitSettingsActivity final : public Activity {
 
   void handleSelection();
   int rowCount() const;
+  int firstRow() const;
 };

@@ -40,6 +40,14 @@ constexpr StrId menuNames[] = {StrId::STR_USERNAME,
 constexpr int MENU_ITEMS = static_cast<int>(sizeof(menuNames) / sizeof(menuNames[0]));
 constexpr int SYNC_ON_SLEEP_ROW = 7;
 constexpr int CHECK_ON_OPEN_ROW = 8;
+// The rows of `menuNames` each page shows, and its title.
+struct PageRows {
+  int first;
+  int count;
+  StrId title;
+};
+constexpr PageRows pageRows[] = {
+    {0, MENU_ITEMS, StrId::STR_BOOKORBIT_SYNC}, {0, 4, StrId::STR_HUB_ACCOUNT}, {6, 3, StrId::STR_HUB_POLICY}};
 constexpr fui::ActionId ACTION_ROW = 1;
 
 // Mirrors OpdsServerListActivity's normalizeDownloadFolder: "" for the SD root,
@@ -55,13 +63,15 @@ std::string normalizeDownloadFolder(std::string folder) {
 }  // namespace
 
 BookOrbitSettingsActivity::BookOrbitSettingsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput,
-                                                     const int startRow)
+                                                     const Page page)
     : Activity("BookOrbitSettings", renderer, mappedInput),
-      startRow(startRow),
+      page(page),
       uiTarget(makeUiTarget(renderer)),
       app(uiTarget, uiTarget.deviceContext()) {}
 
-int BookOrbitSettingsActivity::rowCount() const { return MENU_ITEMS; }
+int BookOrbitSettingsActivity::rowCount() const { return pageRows[static_cast<int>(page)].count; }
+
+int BookOrbitSettingsActivity::firstRow() const { return pageRows[static_cast<int>(page)].first; }
 
 void BookOrbitSettingsActivity::onRowEvent(const fui::ActionEvent& event, void* user) {
   auto* self = static_cast<BookOrbitSettingsActivity*>(user);
@@ -84,11 +94,11 @@ void BookOrbitSettingsActivity::onEnter() {
   Activity::onEnter();
   redrawTouches.reset();
 
-  selectedIndex = static_cast<size_t>(startRow);
+  selectedIndex = 0;
   // Opened by a tap, the page starts with no highlighted row (0.1.0-beta.2 control C5);
   // the first button press shows the focus on the first row. Opened with a button (Power,
   // or the Menu steered with the buttons), the focus is already in use and stays shown.
-  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware()) || startRow > 0;
+  focusShown = InputFocus::focusVisible(mappedInput.hasTouchHardware());
   uiReady = false;
   visibleRows = 1;
   topIndex = 0;
@@ -178,8 +188,24 @@ void BookOrbitSettingsActivity::loop() {
   });
 }
 
+void BookOrbitSettingsActivity::editDownloadFolder(Activity& host, GfxRenderer& renderer,
+                                                   MappedInputManager& mappedInput) {
+  // Catalog download folder ("" = SD root); created on first download.
+  host.startActivityForResult(
+      std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
+                                              BOOKORBIT_STORE.getDownloadFolder(), 64, InputType::Text),
+      [](const ActivityResult& result) {
+        if (!result.isCancelled) {
+          const auto& kb = std::get<KeyboardResult>(result.data);
+          BOOKORBIT_STORE.setDownloadFolder(normalizeDownloadFolder(kb.text));
+          BOOKORBIT_STORE.saveToFile();
+        }
+      });
+}
+
 void BookOrbitSettingsActivity::handleSelection() {
-  if (selectedIndex == 0) {
+  const int row = firstRow() + static_cast<int>(selectedIndex);
+  if (row == 0) {
     // Username
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_BOOKORBIT_USERNAME),
                                                                    BOOKORBIT_STORE.getUsername(), 64, InputType::Text),
@@ -190,7 +216,7 @@ void BookOrbitSettingsActivity::handleSelection() {
                                BOOKORBIT_STORE.saveToFile();
                              }
                            });
-  } else if (selectedIndex == 1) {
+  } else if (row == 1) {
     // Password
     startActivityForResult(std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_BOOKORBIT_PASSWORD),
                                                                    BOOKORBIT_STORE.getPassword(), 64, InputType::Text),
@@ -201,7 +227,7 @@ void BookOrbitSettingsActivity::handleSelection() {
                                BOOKORBIT_STORE.saveToFile();
                              }
                            });
-  } else if (selectedIndex == 2) {
+  } else if (row == 2) {
     // Server URL - prefill with https:// if empty to save typing
     const std::string currentUrl = BOOKORBIT_STORE.getServerUrl();
     const std::string prefillUrl = currentUrl.empty() ? "https://" : currentUrl;
@@ -216,7 +242,7 @@ void BookOrbitSettingsActivity::handleSelection() {
                                BOOKORBIT_STORE.saveToFile();
                              }
                            });
-  } else if (selectedIndex == 3) {
+  } else if (row == 3) {
     // Authenticate
     if (!BOOKORBIT_STORE.hasCredentials()) {
       // Can't authenticate without credentials - just show message briefly
@@ -225,36 +251,26 @@ void BookOrbitSettingsActivity::handleSelection() {
     // Replaces this screen rather than stacking on top of it, so the TLS handshake gets
     // the memory the settings stack was holding (see ActivityManager::goToBookOrbitAuth).
     activityManager.goToBookOrbitAuth();
-  } else if (selectedIndex == 4) {
+  } else if (row == 4) {
     // Browse Catalog
     if (!BOOKORBIT_STORE.hasCredentials()) {
       return;
     }
     activityManager.goToBookOrbitCatalog();
-  } else if (selectedIndex == 5) {
-    // Catalog download folder ("" = SD root); created on first download.
-    startActivityForResult(
-        std::make_unique<KeyboardEntryActivity>(renderer, mappedInput, tr(STR_OPDS_DOWNLOAD_FOLDER),
-                                                BOOKORBIT_STORE.getDownloadFolder(), 64, InputType::Text),
-        [this](const ActivityResult& result) {
-          if (!result.isCancelled) {
-            const auto& kb = std::get<KeyboardResult>(result.data);
-            BOOKORBIT_STORE.setDownloadFolder(normalizeDownloadFolder(kb.text));
-            BOOKORBIT_STORE.saveToFile();
-          }
-        });
-  } else if (selectedIndex == 6) {
+  } else if (row == 5) {
+    editDownloadFolder(*this, renderer, mappedInput);
+  } else if (row == 6) {
     const auto current = BOOKORBIT_STORE.getSyncBehavior();
     BOOKORBIT_STORE.setSyncBehavior(current == BookOrbitSyncBehavior::ASK_EVERY_TIME
                                         ? BookOrbitSyncBehavior::SMART
                                         : BookOrbitSyncBehavior::ASK_EVERY_TIME);
     BOOKORBIT_STORE.saveToFile();
     requestUpdate();
-  } else if (selectedIndex == 7) {
+  } else if (row == SYNC_ON_SLEEP_ROW) {
     BOOKORBIT_STORE.setSyncOnSleep(!BOOKORBIT_STORE.getSyncOnSleep());
     BOOKORBIT_STORE.saveToFile();
     requestUpdate();
-  } else if (selectedIndex == CHECK_ON_OPEN_ROW) {
+  } else if (row == CHECK_ON_OPEN_ROW) {
     BOOKORBIT_STORE.setCheckOnOpen(!BOOKORBIT_STORE.getCheckOnOpen());
     BOOKORBIT_STORE.saveToFile();
     requestUpdate();
@@ -277,36 +293,39 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   const int count = rowCount();
   std::vector<std::string> values(count);
   const bool hasCredentials = BOOKORBIT_STORE.hasCredentials();
-  for (int i = 0; i < count; i++) {
+  const int first = firstRow();
+  for (int k = 0; k < count; k++) {
+    const int i = first + k;
     if (i == 0) {
       const auto username = BOOKORBIT_STORE.getUsername();
-      values[i] = username.empty() ? tr(STR_NOT_SET) : username;
+      values[k] = username.empty() ? tr(STR_NOT_SET) : username;
     } else if (i == 1) {
-      values[i] = BOOKORBIT_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "******";
+      values[k] = BOOKORBIT_STORE.getPassword().empty() ? tr(STR_NOT_SET) : "******";
     } else if (i == 2) {
       const auto serverUrl = BOOKORBIT_STORE.getServerUrl();
-      values[i] = serverUrl.empty() ? tr(STR_NOT_SET) : serverUrl;
+      values[k] = serverUrl.empty() ? tr(STR_NOT_SET) : serverUrl;
     } else if (i == 5) {
       const std::string& folder = BOOKORBIT_STORE.getDownloadFolder();
-      values[i] = folder.empty() ? tr(STR_OPDS_SD_ROOT) : folder;
+      values[k] = folder.empty() ? tr(STR_OPDS_SD_ROOT) : folder;
     } else if (i == 6) {
-      values[i] = BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART ? tr(STR_SMART_SYNC)
+      values[k] = BOOKORBIT_STORE.getSyncBehavior() == BookOrbitSyncBehavior::SMART ? tr(STR_SMART_SYNC)
                                                                                     : tr(STR_ASK_EVERY_TIME);
     } else if (i == SYNC_ON_SLEEP_ROW || i == CHECK_ON_OPEN_ROW) {
       // Drawn as a switch (below).
     } else {
       // Authenticate and Browse Catalog both need credentials to do anything; with them,
       // each opens a screen.
-      values[i] = hasCredentials ? ">" : tr(STR_SET_CREDENTIALS_FIRST);
+      values[k] = hasCredentials ? ">" : tr(STR_SET_CREDENTIALS_FIRST);
     }
   }
 
   std::vector<fui::ListItem> items;
   items.reserve(count);
-  for (int i = 0; i < count; i++) {
+  for (int k = 0; k < count; k++) {
+    const int i = first + k;
     fui::ListItem item;
     item.label = I18N.get(menuNames[i]);
-    if (!values[i].empty()) item.value = values[i].c_str();
+    if (!values[k].empty()) item.value = values[k].c_str();
     uiNavigationCaret(item);
     // Without the OrbitInk chevron, a bare ">" would read as a value.
     if (item.value && item.value[0] == '>' && item.value[1] == '\0') item.value = nullptr;
@@ -318,7 +337,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
       item.toggle = true;
       item.toggleChecked = BOOKORBIT_STORE.getCheckOnOpen();
     }
-    item.actionValue = static_cast<int16_t>(i);
+    item.actionValue = static_cast<int16_t>(k);
     items.push_back(item);
   }
 
@@ -331,6 +350,7 @@ void BookOrbitSettingsActivity::buildListScreen(UiApp::ScreenType& screen) {
   props.valueInset = 8;               // air between the value and the row edge
   // Full labels on two lines rather than "Server U…" beside a long URL (0.1.0-beta.1 report).
   props.labelText = screen.theme().bodyText;
+  props.labelText.bold = true;  // as the other settings pages
   props.labelText.maxLines = 2;
   const auto rows = configureUiList(props, screen.theme(), screen.body());
   visibleRows = rows > 0 ? rows : 1;
@@ -350,7 +370,7 @@ void BookOrbitSettingsActivity::render(RenderLock&&) {
   // Header via GUI.drawHeader (already FreeInkUI-themed) for the battery
   // indicator; the rest of the screen renders through the app.
   const Rect header = TouchHeaderBackButton::headerRect(renderer, mappedInput);
-  const char* title = tr(STR_BOOKORBIT_SYNC);
+  const char* title = I18N.get(pageRows[static_cast<int>(page)].title);
   if (mappedInput.hasTouchHardware()) {
     TouchHeaderBackButton::draw(renderer, uiTarget, header, title, false);
   } else {
