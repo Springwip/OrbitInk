@@ -522,19 +522,26 @@ bool handleX4ProHomeKeyShortcuts() {
     return false;
   }
 
+  const auto dispatchSingleTap = [] {
+    if (SETTINGS.homeButtonTapAction == CrossPointSettings::HOME_BUTTON_BACK_HOME) {
+      // Keep reader menus and other overlays on their existing local Home route.
+      mappedInputManager.queueDeferredHomeGesture();
+      return false;
+    }
+    executeX4ProHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
+    return true;
+  };
+  // No second tap to wait for when it does nothing (CrossInk 5fe4039). A Quick Lock opened by a
+  // double tap has its own handler, called before this one.
+  const bool doubleTapIgnored = SETTINGS.homeButtonDoubleTapAction == CrossPointSettings::IGNORE;
+
   const unsigned long now = millis();
   bool completedPendingTap = false;
   if (x4ProHomeKeyTapPending && now - lastX4ProHomeKeyTapAt > X4PRO_HOME_KEY_DOUBLE_TAP_MS) {
     // A single-tap action must wait briefly so the reader does not navigate
     // away before a second capacitive-key tap can be recognized.
     x4ProHomeKeyTapPending = false;
-    if (SETTINGS.homeButtonTapAction == CrossPointSettings::HOME_BUTTON_BACK_HOME) {
-      // Keep reader menus and other overlays on their existing local Home route.
-      mappedInputManager.queueDeferredHomeGesture();
-    } else {
-      executeX4ProHomeButtonAction(SETTINGS.homeButtonTapAction, QuickLockTrigger::HomeTap);
-      completedPendingTap = true;
-    }
+    completedPendingTap = dispatchSingleTap();
   }
 
   if (wasX4ProHomeKeyLongPressed()) {
@@ -548,6 +555,11 @@ bool handleX4ProHomeKeyShortcuts() {
   }
 
   if (!wasX4ProHomeKeyTapped()) return completedPendingTap;
+
+  if (doubleTapIgnored) {
+    x4ProHomeKeyTapPending = false;
+    return dispatchSingleTap();
+  }
 
   if (!x4ProHomeKeyTapPending) {
     lastX4ProHomeKeyTapAt = now;

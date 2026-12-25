@@ -13827,8 +13827,10 @@ class SimulatorSmokeTest {
     if (mappedInputManager.hasHomeKey()) {
       for (const auto action : {ScriptActionType::HomeTap, ScriptActionType::HomeLongPress}) {
         inputScript.push_back({action, MappedInputManager::Button::Power, nullptr, 0, 0, 0});
+        // The double tap is set to Ignore here: a tap acts before the 300 ms a second one has.
+        const int limitMs = action == ScriptActionType::HomeTap ? 300 : 0;
         inputScript.push_back(
-            {ScriptActionType::WaitForChapterSelection, MappedInputManager::Button::Power, nullptr, 0, 0, 0});
+            {ScriptActionType::WaitForChapterSelection, MappedInputManager::Button::Power, nullptr, limitMs, 0, 0});
         inputScript.push_back(render("Select Chapter from Home key", 8));
         inputScript.push_back(assertActivity("EpubReaderChapterSelection"));
         addTap(MappedInputManager::Button::Back);
@@ -14454,6 +14456,8 @@ class SimulatorSmokeTest {
         if (!activityManager.isCurrentActivityNamed("EpubReaderChapterSelection")) {
           if (millis() - lastInjectedHomeAt > 1000) fail("Home shortcut did not open chapter selection");
           --scriptIndex;
+        } else if (action.x > 0 && millis() - lastInjectedHomeAt >= static_cast<uint32_t>(action.x)) {
+          fail("Home tap waited for a double tap that is ignored");
         }
         break;
       case ScriptActionType::ConfigureChapterShortcuts:

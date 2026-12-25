@@ -65,6 +65,8 @@ The development line that preceded OrbitInk is archived in
 - **Memory after opening a book**: a few small blocks that stayed allocated while a book was open,
   and split the free memory, are released or allocated earlier. The gain is not measured on a
   reader yet.
+- **Home key**: when its double tap is set to Ignore, a single tap acts at once instead of waiting
+  0.3 s for a second one. Checked on the simulator, not on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 
