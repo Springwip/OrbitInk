@@ -28,7 +28,6 @@ enum class SettingAction {
   ScreenCalibration,
   BookOrbitSync,
   OPDSBrowser,
-  Plugins,
   DisplaySleepScreen,
   DisplayFrontlight,
   ReaderFontOptions,
@@ -71,7 +70,7 @@ enum class SettingAction {
   TtfRendering,
   ClockSync,
   SystemFirmware,      // R3 Update: firmware, updates and release notes
-  SystemServices,      // R3 Services: OPDS catalogs, plugins
+  SystemServices,      // R3 Services: OPDS catalogs
   SystemLanguageTime,  // R3 Language and time: language, keyboards, fallback font, clock
   ReaderDictionaries,  // R3 Reading / Dictionaries
   ReaderInformation,   // R3 Reading / Reading information

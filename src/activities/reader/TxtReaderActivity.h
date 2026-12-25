@@ -8,7 +8,6 @@
 #include "BookLoadingFeedback.h"
 #include "CrossPointSettings.h"
 #include "DeferredGrayscale.h"
-#include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressSaveDebouncer.h"
 #include "activities/Activity.h"
@@ -16,7 +15,6 @@
 #include "components/OptionPopup.h"
 
 class TxtReaderActivity final : public Activity {
-  PluginReaderEvents pluginEvents;
   ReaderUtils::DeferredGrayscalePlanes deferredGrayscalePlanes;
 #ifdef SIMULATOR
   friend struct ReaderMenuOrientationSmokeTest;
@@ -121,11 +119,6 @@ class TxtReaderActivity final : public Activity {
         openingFeedback(openingFeedback) {}
   void onEnter() override;
   void onExit() override;
-  void prepareForSleep() override {
-    if (!flushQueuedProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");
-    pluginEvents.poll(getCurrentBookPath());
-    pluginEvents.flush(getCurrentBookPath());
-  }
   void loop() override;
   void render(RenderLock&&) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;

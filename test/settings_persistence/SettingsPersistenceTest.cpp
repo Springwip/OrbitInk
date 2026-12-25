@@ -12,11 +12,9 @@
 #include <vector>
 
 #include "SettingsList.h"
-#include "util/PluginLocations.h"
 
 // Collaborators of CrossPointSettings.cpp that the load and migration paths do not exercise.
 const char* AppVersion::version() { return "2.1.0-beta.5"; }
-bool PluginLocations::anyPluginInstalledOnDisk() { return false; }
 int scalableBuiltinReaderFontId(unsigned, unsigned) { return 0; }
 void forEachBaseSetting(SettingVisitor, void*) {}
 

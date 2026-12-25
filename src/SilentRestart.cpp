@@ -146,7 +146,6 @@ const char* silentRestartRouteName(const uint32_t target) {
     case static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS):
     case static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS):
     case static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_DICTIONARY):
-    case static_cast<uint32_t>(NetworkBootTarget::PLUGINS):
       return "RestartDownloads";
     case static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC):
       return "RestartSync";

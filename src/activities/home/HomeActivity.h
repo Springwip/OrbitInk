@@ -31,7 +31,6 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
  private:
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
-  friend struct PluginCatalogSmokeTest;
   friend struct ScreenCalibrationSmokeTest;
 #endif
   ButtonNavigator buttonNavigator;
@@ -50,7 +49,6 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   bool hasClippings = false;
   // hasBookmarks and hasClippings were read this entry (see ensureSavedItemsFlags()).
   bool savedItemsFlagsKnown = false;
-  bool hasPlugins = false;
   bool minimalMenuOpen = false;
   bool minimalSuppressInitialFrontRelease = false;
   bool homeBookSwapLongPressHandled = false;
@@ -108,7 +106,6 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   void onLibraryOpen();
   void onSettingsOpen();
   void onFileTransferOpen();
-  void onPluginsOpen();
   void onReadingStatsOpen();
   void onStatisticsOpen();
   void onSavedItemsOpen();

@@ -1,6 +1,5 @@
 #include "CrossPointWebServer.h"
 
-#include <BookKey.h>
 #include <FilePublication.h>
 #include <TransferWriteCheckpoint.h>
 #include <fcntl.h>
@@ -19,13 +18,9 @@
 
 #include <ArduinoJson.h>
 #include <BoardConfig.h>
-#include <DeviceSecret.h>
 #include <FontFileTypes.h>
-#include <wolfssl/options.h>
-#include <wolfssl/wolfcrypt/hash.h>
 
 #include "diagnostics/Diagnostics.h"
-#include "util/FirmwareIdentity.h"
 #ifdef SIMULATOR
 #include <ArduinoJsonStringCompat.h>
 #endif
@@ -66,7 +61,6 @@
 #include "html/FontsPageHtml.generated.h"
 #include "html/HomePageHtml.generated.h"
 #include "html/LogoPng.generated.h"
-#include "html/PluginHostJs.generated.h"
 #include "html/PortalFrJson.generated.h"
 #include "html/PortalI18nJs.generated.h"
 #include "html/SettingsPageHtml.generated.h"
@@ -411,54 +405,6 @@ void CrossPointWebServer::begin() {
   // the same PNG as the pages' <link rel="icon">, so no other firmware's icon lingers.
   server->on("/favicon.ico", HTTP_GET, [this] { handleLogo(); });
 
-  server->on("/plugin-host.js", HTTP_GET, [this] {
-    server->sendHeader("Content-Encoding", "gzip");
-    server->send_P(200, "application/javascript", PluginHostJs, PluginHostJsCompressedSize);
-  });
-  server->on("/api/plugins", HTTP_GET, [this] { handlePluginList(); });
-  server->on("/plugin", HTTP_GET, [this] { handlePluginFile(); });
-  server->on("/plugins-run", HTTP_GET, [this] { handlePluginRunnerPage(); });
-  server->on("/api/plugin-jobs", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handlePluginJobSubmit();
-  });
-  server->on("/api/plugin-jobs/claim", HTTP_GET, [this] { handlePluginJobClaim(); });
-  server->on("/api/plugin-jobs/complete", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handlePluginJobComplete();
-  });
-  server->on("/api/plugin-jobs/status", HTTP_GET, [this] { handlePluginJobStatus(); });
-  server->on("/api/relay", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleRelay();
-  });
-  server->on("/api/crypto", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleCrypto();
-  });
-  server->on("/api/fetch", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleFetch();
-  });
-  server->on("/api/book-key", HTTP_POST, [this] {
-    if (!webtransfer::rejectMutationDuringWebSocketUpload(*server)) handleBookKey();
-  });
-  server->on(
-      "/api/plugin-fs", HTTP_POST,
-      [this] {
-        if (webtransfer::rejectMutationDuringWebSocketUpload(*server)) {
-          pluginFsUpload.errorStatus = 423;
-          pluginFsUpload.error = "file transfer in progress";
-          return;
-        }
-        handlePluginFs();
-      },
-      [this] {
-        if (!webtransfer::isWebSocketUploadInProgress()) {
-          handlePluginFsUpload();
-          return;
-        }
-        if (server->upload().status == UPLOAD_FILE_START) pluginFsUpload.started = true;
-        if (pluginFsUpload.file.isOpen()) pluginFsUpload.file.close();
-        if (!pluginFsUpload.tmp.empty()) Storage.remove(pluginFsUpload.tmp.c_str());
-        pluginFsUpload.errorStatus = 423;
-        pluginFsUpload.error = "file transfer in progress";
-      });
   server->on("/api/status", HTTP_GET, [this] { handleStatus(); });
   server->on("/api/diagnostics", HTTP_GET, [this] { handleDiagnostics(); });
   server->on("/api/diagnostics/report", HTTP_POST, [this] { handleDiagnosticsReport(); });
@@ -557,7 +503,7 @@ void CrossPointWebServer::begin() {
 
   // Start WebSocket server for fast binary uploads
   // Without memory for it, uploads lose their WebSocket path for this session rather than
-  // the device aborting; resumeTransferServices() tries again.
+  // the device aborting.
   wsServer = makeUniqueNoThrow<WebSocketsServer>(wsPort);
   wsInstance = const_cast<CrossPointWebServer*>(this);
   std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
@@ -626,9 +572,6 @@ void CrossPointWebServer::stop() {
 
   if (upload.file) abortUpload(upload);
   if (fontUpload.file) abortFontUpload();
-  if (pluginFsUpload.file.isOpen()) pluginFsUpload.file.close();
-  if (!pluginFsUpload.tmp.empty()) Storage.remove(pluginFsUpload.tmp.c_str());
-  pluginFsUpload = PluginFsUploadState{};
   running = false;  // Set this FIRST to prevent handleClient from using server
 
   LOG_DBG("WEB", "[MEM] Free heap before stop: %d bytes", ESP.getFreeHeap());
@@ -656,7 +599,6 @@ void CrossPointWebServer::stop() {
   delay(10);
 
   server.reset();
-  pluginJobs.reset();
 
   // Note: Static upload variables (uploadFileName, uploadPath, uploadError) are declared
   // later in the file and will be cleared when they go out of scope or on next upload
@@ -948,9 +890,7 @@ void CrossPointWebServer::handleStatus() const {
 
   JsonDocument doc;
   doc["version"] = AppVersion::version();
-  doc["firmwareFamily"] = firmwareidentity::FAMILY;
-  doc["pluginApi"] = firmwareidentity::PLUGIN_API_VERSION;
-  doc["pluginCapabilities"] = firmwareidentity::PLUGIN_CAPABILITIES;
+  doc["firmwareFamily"] = "crosspoint";
   doc["ip"] = ipAddr;
   doc["mode"] = apMode ? "AP" : "STA";
   // The portal opens in the reader's language until its own switch says otherwise.
@@ -958,23 +898,6 @@ void CrossPointWebServer::handleStatus() const {
   doc["rssi"] = apMode ? 0 : WiFi.RSSI();
   doc["freeHeap"] = ESP.getFreeHeap();
   doc["uptime"] = millis() / 1000;
-  // ?plugin=<name> adds a stable device ID for that plugin: sha256(secret ||
-  // name). Not reversible to any hardware ID, and different per plugin.
-  std::string plugin = server->arg("plugin").c_str();
-  for (char& c : plugin) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-  uint8_t secret[32];
-  if (SETTINGS.pluginsEnabled && !plugin.empty() && plugin.length() <= 64 && deviceSecret(secret)) {
-    uint8_t input[32 + 64];
-    memcpy(input, secret, sizeof(secret));
-    memcpy(input + sizeof(secret), plugin.c_str(), plugin.length());
-    uint8_t hash[32];
-    if (wc_Sha256Hash(input, sizeof(secret) + plugin.length(), hash) == 0) {
-      char hex[65];
-      for (size_t i = 0; i < sizeof(hash); i++) snprintf(hex + 2 * i, 3, "%02x", hash[i]);
-      doc["deviceId"] = hex;
-    }
-  }
-
 #ifdef SIMULATOR
   doc["device"] = "Simulator";
 #else
@@ -3005,38 +2928,4 @@ void CrossPointWebServer::handleFontDelete() {
     server->send(500, "application/json", "{\"error\":\"Delete failed\"}");
     LOG_ERR("WEB", "Failed to delete font family: %s", familyName);
   }
-}
-
-void CrossPointWebServer::suspendTransferServices() {
-  // Leave the WebSocket server alone mid-upload; killing it would abort the
-  // transfer. The fetch just stalls that upload until it completes.
-  if (wsServer && !wsUploadInProgress) {
-    wsServer->close();
-    wsServer.reset();
-  }
-  closeDiscoverySocket();
-  LOG_DBG("WEB", "Transfer services suspended, heap %u, max block %u", (unsigned)ESP.getFreeHeap(),
-          (unsigned)ESP.getMaxAllocHeap());
-}
-
-void CrossPointWebServer::resumeTransferServices() {
-  if (!running) return;
-  if (!wsServer) {
-    auto* ws = new (std::nothrow) WebSocketsServer(wsPort);
-    if (ws) {
-      wsServer.reset(ws);
-      std::fill(std::begin(wsLastActivity), std::end(wsLastActivity), 0);
-      wsServer->begin();
-      wsServer->onEvent(wsEventCallback);
-    } else {
-      LOG_ERR("WEB", "OOM: WebSocket server restart");
-    }
-  }
-  openDiscoverySocket();
-  LOG_DBG("WEB", "Transfer services resumed, heap %u, max block %u", (unsigned)ESP.getFreeHeap(),
-          (unsigned)ESP.getMaxAllocHeap());
-}
-
-void CrossPointWebServer::releasePluginRequest() {
-  static_cast<CrossPointHttpServer*>(server.get())->releaseRequestArguments();
 }

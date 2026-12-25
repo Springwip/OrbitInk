@@ -62,7 +62,6 @@
 #include "InputFocus.h"
 #include "MappedInputManager.h"
 #include "OpdsCatalogSmokeTest.h"
-#include "PluginSmokeTest.h"
 #include "RecentBooksStore.h"
 #include "RedrawTouchSmokeTest.h"
 #include "ReleaseNotes.h"
@@ -11044,18 +11043,11 @@ class SimulatorSmokeTest {
     // be blocking on an SD card. Quick Resume should already be its final frame.
     struct SleepFeedbackProbe final : Activity {
       bool readerPage;
-      uint64_t& frameAtPreparation;
       uint64_t& frameAtExit;
-      SleepFeedbackProbe(bool readerPage, uint64_t& frameAtPreparation, uint64_t& frameAtExit)
+      SleepFeedbackProbe(bool readerPage, uint64_t& frameAtExit)
           : Activity("SleepFeedbackProbe", ::renderer, mappedInputManager),
             readerPage(readerPage),
-            frameAtPreparation(frameAtPreparation),
             frameAtExit(frameAtExit) {}
-      void prepareForSleep() override {
-        frameAtPreparation = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
-        if (readerPage && SETTINGS.sleepScreen == CrossPointSettings::CUSTOM)
-          captureStatusBarScreen("custom-before-plugins");
-      }
       bool canSnapshotForSleepOverlay() const override { return readerPage; }
       void onExit() override {
         frameAtExit = hashBytes(renderer.getFrameBuffer(), renderer.getBufferSize());
@@ -11065,17 +11057,14 @@ class SimulatorSmokeTest {
           captureStatusBarScreen("stats-popup-at-exit");
       }
     };
-    SETTINGS.pluginsEnabled = 1;
     for (const bool readerPage : {false, true}) {
       APP_STATE.lastSleepFromReader = readerPage;
       for (int mode = 0; mode < CrossPointSettings::SLEEP_SCREEN_MODE_COUNT; ++mode) {
         // Frames compared across goToSleep may show the clock.
         const SimulatorWallClock::Freeze sameMinute;
         SETTINGS.sleepScreen = mode;
-        uint64_t frameAtPreparation = 0;
         uint64_t frameAtExit = 0;
-        activityManager.replaceActivity(
-            std::make_unique<SleepFeedbackProbe>(readerPage, frameAtPreparation, frameAtExit));
+        activityManager.replaceActivity(std::make_unique<SleepFeedbackProbe>(readerPage, frameAtExit));
         activityManager.loop();
         uint64_t pageFrame;
         {
@@ -11092,12 +11081,11 @@ class SimulatorSmokeTest {
         // Transient popups on retained screens restore their pixels in the draw buffer
         // immediately after refreshing the panel. Other screens keep the popup until final paint.
         const bool needsCleanBackdrop = overlay || (quickResume && !readerPage);
-        if (!frameAtPreparation || !frameAtExit || (frameAtPreparation == pageFrame) != needsCleanBackdrop)
-          fail("Wrong sleep feedback or damaged backdrop at plugin preparation");
-        if (readerPage && quickResume && (frameAtPreparation != frameAtExit || finalFrame != frameAtExit))
+        if (!frameAtExit || (frameAtExit == pageFrame) != needsCleanBackdrop)
+          fail("Wrong sleep feedback or damaged backdrop at reader exit");
+        if (readerPage && quickResume && finalFrame != frameAtExit)
           fail("Quick Resume must retain its first frame through reader exit");
-        if (mode == CrossPointSettings::READING_STATS_SLEEP &&
-            (frameAtPreparation != frameAtExit || finalFrame == frameAtExit))
+        if (mode == CrossPointSettings::READING_STATS_SLEEP && finalFrame == frameAtExit)
           fail("Reading Stats must paint after reader saves");
         if (overlay && finalFrame != pageFrame) fail("Page Overlay retained the popup or lost its backdrop");
       }
@@ -11167,10 +11155,6 @@ class SimulatorSmokeTest {
     mappedInputManager.simulatorClearInputFrame();
     if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SLEEP_SCREEN_COLORS")) {
       tickSleepScreenColors();
-      return;
-    }
-    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_PLUGINS")) {
-      runPluginSmokeTestTick();
       return;
     }
     if (tickDataLayoutSmokeTest()) return;

@@ -106,7 +106,7 @@ class WebI18nTest(unittest.TestCase):
 
     def test_script_messages_translate(self):
         missing = []
-        for path in [*sorted((WEB / "pages").glob("*.js")), WEB / "assets" / "plugin-host.js"]:
+        for path in sorted((WEB / "pages").glob("*.js")):
             for match in MESSAGE_CALL.finditer(path.read_text(encoding="utf-8")):
                 text = match.group(2).replace("\\'", "'").replace('\\"', '"')
                 if needs_translation(text) and translate(text) is None:

@@ -25,9 +25,6 @@ test('HTTPS File Transfer uploads repaired EPUBs without changing valid chapters
       const path = new URL(request.url()).pathname;
       if (path === '/files') return route.fulfill({ contentType: 'text/html', body: portal });
       if (path === '/js/jszip.min.js') return route.fulfill({ contentType: 'application/javascript', body: jszip });
-      if (path === '/plugin-host.js') {
-        return route.fulfill({ contentType: 'application/javascript', body: 'function loadPlugins() {}' });
-      }
       if (path === '/upload') {
         const parts = new Response(request.postDataBuffer(), { headers: request.headers() });
         const part = (await parts.formData()).get('file');

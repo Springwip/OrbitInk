@@ -1217,7 +1217,7 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
                                                               const bool r3Categories = false) {
   std::vector<SettingInfo> systemSettings;
   // Upstream's twelve, plus BookOrbit Sync, Update Channel and Diagnostics.
-  systemSettings.reserve(15);
+  systemSettings.reserve(14);
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
@@ -1228,7 +1228,6 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
     systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
   }
   systemSettings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   if (r3Categories) {
     systemSettings.push_back(SettingInfo::Action(StrId::STR_SETTINGS_BACKUPS, SettingAction::SettingsBackups));
     return systemSettings;
@@ -1257,12 +1256,11 @@ inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vecto
   return settings;
 }
 
-// R3 Services (Connections): the catalog services other than BookOrbit, and plugins.
+// R3 Services (Connections): the catalog services other than BookOrbit.
 inline std::vector<SettingInfo> buildSystemServicesSettingsList() {
   std::vector<SettingInfo> settings;
-  settings.reserve(2);
+  settings.reserve(1);
   settings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
-  settings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   return settings;
 }
 

@@ -68,7 +68,6 @@ enum class HomeMenuAction {
   ContinueReading,
   Library,
   BookOrbitCatalog,
-  Plugins,
   ReadingStats,
   Bookmarks,
   FileTransfer,
@@ -166,14 +165,10 @@ const char* savedItemsLabel(bool hasBookmarks, bool hasClippings) {
   return tr(STR_BOOKMARKS);
 }
 
-void appendHomeMenuItems(HomeMenuEntries& items, bool hasPlugins, bool hasReadingStats, bool hasBookmarks,
-                         bool hasClippings) {
+void appendHomeMenuItems(HomeMenuEntries& items, bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
   items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
   items.push({tr(STR_LIBRARY), Library, HomeMenuAction::Library});
 
-  if (hasPlugins) {
-    items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
-  }
   if (BOOKORBIT_STORE.hasCredentials()) {
     items.push({tr(STR_BOOKORBIT), Library, HomeMenuAction::BookOrbitCatalog});
   }
@@ -188,13 +183,13 @@ void appendHomeMenuItems(HomeMenuEntries& items, bool hasPlugins, bool hasReadin
   items.push({tr(STR_SETTINGS_TITLE), Settings, HomeMenuAction::Settings});
 }
 
-HomeMenuEntries buildHomeMenuItems(bool hasPlugins, bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
+HomeMenuEntries buildHomeMenuItems(bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
   HomeMenuEntries items;
-  appendHomeMenuItems(items, hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+  appendHomeMenuItems(items, hasReadingStats, hasBookmarks, hasClippings);
   return items;
 }
 
-HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
+HomeMenuEntries buildMinimalMenuItems(bool hasReadingStats, bool hasBookmarks, bool hasClippings) {
   HomeMenuEntries items;
   // OrbitInk has no Browse or Settings hint to reach the rest, so its menu holds them too.
   const bool fullMenu = UITheme::hasBookOrbitHome();
@@ -213,7 +208,6 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
       items.push({tr(STR_MENU_FILES), Folder, HomeMenuAction::BrowseFiles});
     }
     items.push({tr(STR_MENU_TRANSFERS), Transfer, HomeMenuAction::FileTransfer});
-    if (hasPlugins) items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
     items.push({tr(STR_SYNC_HISTORY), Recent, HomeMenuAction::SyncHistory});
     return items;
   }
@@ -224,9 +218,6 @@ HomeMenuEntries buildMinimalMenuItems(bool hasPlugins, bool hasReadingStats, boo
     if (fullMenu) items.push({tr(STR_BROWSE_FILES), Folder, HomeMenuAction::BrowseFiles});
   }
 
-  if (hasPlugins) {
-    items.push({tr(STR_PLUGINS), UIIcon::Plugins, HomeMenuAction::Plugins});
-  }
   if (BOOKORBIT_STORE.hasCredentials()) {
     // Its own icon: the menu's tiles show icons, and Library already has this one.
     items.push({tr(STR_BOOKORBIT), UIIcon::BookOrbit, HomeMenuAction::BookOrbitCatalog});
@@ -259,8 +250,6 @@ const freeink::Icon& menuPageIcon(const HomeMenuAction action) {
       return ORBITINK_ICON(library);
     case HomeMenuAction::FileTransfer:
       return ORBITINK_ICON(transfer);
-    case HomeMenuAction::Plugins:
-      return ORBITINK_ICON(services);
     case HomeMenuAction::SyncHistory:
       return ORBITINK_ICON(clock);
     default:
@@ -286,13 +275,13 @@ void drawMenuPage(const GfxRenderer& renderer, const HomeMenuEntries& items, con
   MenuPage::drawRail(renderer, list, first);
 }
 
-HomeMenuEntries buildSelectableHomeMenuItems(bool hasPlugins, bool hasReadingStats, bool hasBookmarks,
-                                             bool hasClippings, bool includeContinueReading) {
+HomeMenuEntries buildSelectableHomeMenuItems(bool hasReadingStats, bool hasBookmarks, bool hasClippings,
+                                             bool includeContinueReading) {
   HomeMenuEntries items;
   if (includeContinueReading) {
     items.push({tr(STR_CONTINUE_READING), Book, HomeMenuAction::ContinueReading});
   }
-  appendHomeMenuItems(items, hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+  appendHomeMenuItems(items, hasReadingStats, hasBookmarks, hasClippings);
   return items;
 }
 
@@ -304,8 +293,6 @@ HomeMenuAction homeActionForInitialMenuItem(HomeMenuItem item) {
       return HomeMenuAction::Library;
     case HomeMenuItem::BOOKORBIT_BROWSER:
       return HomeMenuAction::BookOrbitCatalog;
-    case HomeMenuItem::PLUGINS:
-      return HomeMenuAction::Plugins;
     case HomeMenuItem::FILE_TRANSFER:
       return HomeMenuAction::FileTransfer;
     case HomeMenuItem::SETTINGS_MENU:
@@ -371,7 +358,7 @@ int HomeActivity::getMenuItemCount() const {
   const bool includeContinueReading = metrics.homeContinueReadingInMenu && !recentBooks.empty();
   const int bookRows = !metrics.homeContinueReadingInMenu && !recentBooks.empty() ? getVisibleRecentBookCount() : 0;
   const HomeMenuEntries menuItems =
-      buildSelectableHomeMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings, includeContinueReading);
+      buildSelectableHomeMenuItems(hasReadingStats, hasBookmarks, hasClippings, includeContinueReading);
   return bookRows + menuItems.size();
 }
 
@@ -477,7 +464,6 @@ void HomeActivity::onEnter() {
 
   Activity::onEnter();
 
-  hasPlugins = SETTINGS.pluginsEnabled != 0;
   if (UITheme::hasBookOrbitHome()) {
     bookOrbitUi = makeUniqueNoThrow<BookOrbitHomeUi>(renderer, mappedInput);
     if (!bookOrbitUi) LOG_ERR("HOME", "Cannot allocate BookOrbit Home; using Minimal");
@@ -536,18 +522,11 @@ void HomeActivity::onEnter() {
   if (initialMenuItem != HomeMenuItem::NONE && !bookOrbitUi) {
     const bool includeContinueReading = metrics.homeContinueReadingInMenu && !recentBooks.empty();
     const auto menuItems =
-        buildSelectableHomeMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings, includeContinueReading);
+        buildSelectableHomeMenuItems(hasReadingStats, hasBookmarks, hasClippings, includeContinueReading);
     const int menuIndex = findMenuActionIndex(menuItems, homeActionForInitialMenuItem(initialMenuItem));
     if (menuIndex >= 0) {
       selectorIndex = getHomeMenuSelectionOffset(recentBooks) + menuIndex;
     }
-  }
-
-  if (initialMenuItem == HomeMenuItem::PLUGINS && hasPlugins) {
-    ensureSavedItemsFlags();
-    minimalMenuOpen = true;
-    const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
-    minimalMenuIndex = findMenuActionIndex(menuItems, HomeMenuAction::Plugins);
   }
 
   if (!sheetOnEnter.empty()) {
@@ -740,7 +719,7 @@ void HomeActivity::ensureSavedItemsFlags() {
 
 void HomeActivity::openMinimalMenu() {
   ensureSavedItemsFlags();
-  const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+  const auto menuItems = buildMinimalMenuItems(hasReadingStats, hasBookmarks, hasClippings);
   minimalMenuOpen = true;
   minimalMenuIndex = std::max(0, findMenuActionIndex(menuItems, lastMinimalMenuAction));
   requestUpdate();
@@ -1098,7 +1077,7 @@ void HomeActivity::loop() {
   }
 
   if (minimalMenuOpen) {
-    const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+    const auto menuItems = buildMinimalMenuItems(hasReadingStats, hasBookmarks, hasClippings);
     const int menuCount = static_cast<int>(menuItems.size());
     if (menuCount <= 0) {
       minimalMenuOpen = false;
@@ -1119,9 +1098,6 @@ void HomeActivity::loop() {
           break;
         case HomeMenuAction::Library:
           onLibraryOpen();
-          break;
-        case HomeMenuAction::Plugins:
-          onPluginsOpen();
           break;
         case HomeMenuAction::BookOrbitCatalog:
           activityManager.goToBookOrbitCatalog();
@@ -1386,7 +1362,7 @@ void HomeActivity::render(RenderLock&&) {
   renderer.clearScreen();
 
   if (minimalMenuOpen) {
-    const auto menuItems = buildMinimalMenuItems(hasPlugins, hasReadingStats, hasBookmarks, hasClippings);
+    const auto menuItems = buildMinimalMenuItems(hasReadingStats, hasBookmarks, hasClippings);
     if (MenuPage::applies(renderer)) {
       drawMenuPage(renderer, menuItems, minimalMenuIndex);
       displayHomeBuffer();
@@ -1463,8 +1439,6 @@ void HomeActivity::onLibraryOpen() { activityManager.goToLibrary(); }
 void HomeActivity::onSettingsOpen() { activityManager.goToSettings(); }
 
 void HomeActivity::onFileTransferOpen() { activityManager.goToFileTransfer(); }
-
-void HomeActivity::onPluginsOpen() { activityManager.goToPlugins(); }
 
 void HomeActivity::openBookSheet(const std::string& path) {
   auto sheet = makeUniqueNoThrow<BookSheetActivity>(renderer, mappedInput, path);

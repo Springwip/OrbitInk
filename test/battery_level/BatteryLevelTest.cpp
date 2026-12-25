@@ -1,5 +1,5 @@
 // src/util/BatteryLevel.h: an unknown battery level (a silent fuel gauge, SDK-1-b) is shown
-// as "-" and blocks neither the BookOrbit sync before sleep nor the sleep plugins (BAT-t).
+// as "-" and does not block the BookOrbit sync before sleep (BAT-t).
 #include <BatteryLevel.h>
 #include <gtest/gtest.h>
 
@@ -32,9 +32,4 @@ TEST(BatteryLevel, OnlyAKnownLowLevelStopsTheSleepSync) {
   EXPECT_EQ(battery_level::sleepSync(true, 10, false, 10), SleepSync::Sync);
 }
 
-TEST(BatteryLevel, OnlyAKnownLowLevelSkipsTheSleepPlugins) {
-  EXPECT_TRUE(battery_level::sleepPluginsAllowed(false, 0));
-  EXPECT_FALSE(battery_level::sleepPluginsAllowed(true, 19));
-  EXPECT_TRUE(battery_level::sleepPluginsAllowed(true, 20));
-}
 }  // namespace

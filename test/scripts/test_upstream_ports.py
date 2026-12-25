@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run production masking, URL/connection and SD advance paths with bounded fixtures."""
+"""Run production masking and SD advance paths with bounded fixtures."""
 from pathlib import Path
 import subprocess
 import tempfile
@@ -17,7 +17,6 @@ def function(source, signature):
     return source[start:end]
 
 keyboard = (ROOT / 'src/activities/util/KeyboardEntryActivity.cpp').read_text()
-http = (ROOT / 'src/util/PluginHttp.cpp').read_text()
 gfx = (ROOT / 'lib/GfxRenderer/GfxRenderer.cpp').read_text()
 gfx_header = (ROOT / 'lib/GfxRenderer/GfxRenderer.h').read_text()
 source = r'''
@@ -45,28 +44,6 @@ class KeyboardEntryActivity {
 '''
 source += function(keyboard, 'size_t KeyboardEntryActivity::utf8Prev(')
 source += function(keyboard, 'std::string KeyboardEntryActivity::displayTextForCurrentState(')
-source += '\nnamespace pluginhttp {\n'
-source += 'using Headers = std::vector<std::pair<std::string, std::string>>;\nbool validHeaders(const Headers&) { return true; }\n'
-source += function(http, 'std::string urlEncodeQuery(')
-source += function(http, 'std::string escapeUrl(')
-source += r'''
-}
-namespace freeink {
-struct SecureHttpClient {
-  std::vector<std::string> calls;
-  bool connected = false, beginOk = true, connectOk = true;
-  void setUserAgent(const char*) {} void setInsecure() {} void setTimeout(uint32_t) {}
-  bool begin(const std::string&) { calls.push_back("begin"); return beginOk; }
-  bool connect(const std::function<bool()>& abort) {
-    calls.push_back("connect");
-    connected = connectOk && !(abort && abort());
-    return connected;
-  }
-  void addHeader(const std::string&, const std::string&) { assert(connected); calls.push_back("header"); }
-};
-}
-'''
-source += function(http, 'freeink::SecureHttpClient* openClient(')
 source += r'''
 namespace BidiUtils { bool isTransparentMark(uint32_t cp) { return cp == 0x05b0; } }
 struct EpdFontFamily {
@@ -122,19 +99,6 @@ int main() {
       assert(k.displayTextForCurrentState() == text);
     }
   }
-  assert(pluginhttp::urlEncodeQuery("a &/é?#%+") == "a%20%26%2F%C3%A9%3F%23%25%2B");
-  assert(pluginhttp::escapeUrl("https://x/a é?q=%20&b=+/#") == "https://x/a%20%C3%A9?q=%20&b=+/#");
-  assert(pluginhttp::escapeUrl("x\r\ny\t") == "x%0D%0Ay%09");
-  freeink::SecureHttpClient temporary, session;
-  const pluginhttp::Headers headers{{"Cookie", std::string(2000, 'a')}};
-  assert(openClient(&session, temporary, "https://x", headers, 42, [] {return false;}) == &session);
-  assert((session.calls == std::vector<std::string>{"begin", "connect", "header"}));
-  session.calls.clear(); session.connectOk = false;
-  assert(openClient(&session, temporary, "https://x", headers, 42, [] {return false;}) == nullptr);
-  assert(session.calls.size() == 2);
-  session.calls.clear(); session.connectOk = true;
-  assert(openClient(&session, temporary, "https://x", headers, 42, [] {return true;}) == nullptr);
-  assert(session.calls.empty());  // an expired budget opens no connection (CrossPoint #3908)
   assert(measure("aaaaaaaaaa") == 10); // Previously rounds 170/16 once, giving 11.
   assert(measure("aaaaaaaaaa", 17, EpdFontFamily::REGULAR, 0, 0, 0, 15) == 15);
   assert(measure("a\u0301\ufe0fb\u05b0c") == 3);
@@ -155,4 +119,4 @@ with tempfile.TemporaryDirectory(prefix='crossink-upstream-ports-') as directory
                     '-fno-omit-frame-pointer', '-I'+str(ROOT/'lib/Utf8'), '-I'+str(ROOT/'lib/EpdFont'),
                     str(cpp), str(ROOT/'lib/Utf8/Utf8.cpp'), '-o', str(exe)], check=True)
     subprocess.run([str(exe)], check=True)
-print('Production-path regression checks passed: UTF-8 masking, URL encoding, connection ordering/cancellation and SD advance rounding.')
+print('Production-path regression checks passed: UTF-8 masking and SD advance rounding.')

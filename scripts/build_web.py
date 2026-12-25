@@ -31,14 +31,13 @@ JS_OUT = os.path.join(OUT, "js")
 
 # slug -> (generated identifier, <title>, active nav, extra <head> markup)
 # Page heading under the shared "My device" eyebrow.
-HEADINGS = {"runner": "Plugin runner", "home": "Overview", "files": "Library / files", "settings": "Settings",
+HEADINGS = {"home": "Overview", "files": "Library / files", "settings": "Settings",
             "fonts": "Fonts",
             "diagnostics": "Diagnostics"}
 PAGES = {
-    "runner": ("RunnerPageHtml", "Plugins - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
     "home":     ("HomePageHtml",     "OrbitInk",                   "home",     ""),
-    "files":    ("FilesPageHtml",    "Files - OrbitInk",           "files",    '  <script src="/js/jszip.min.js"></script><script src="/plugin-host.js"></script>'),
-    "settings": ("SettingsPageHtml", "Settings - OrbitInk", "settings", '<script src="/plugin-host.js"></script>'),
+    "files":    ("FilesPageHtml",    "Files - OrbitInk",           "files",    '  <script src="/js/jszip.min.js"></script>'),
+    "settings": ("SettingsPageHtml", "Settings - OrbitInk", "settings", ''),
     "fonts":    ("FontsPageHtml",    "Fonts - OrbitInk",           "fonts",    ""),
     "diagnostics": ("DiagnosticsPageHtml", "Diagnostics - OrbitInk", "diagnostics", ""),
 }
@@ -190,5 +189,3 @@ print(f"{'LogoPng':18} {len(logo_png):>7}B raw")
 jszip = read(JS_OUT, "jszip.min.js")
 orig, comp = emit_gzip(os.path.join(JS_OUT, "jszip_minJs.generated.h"), "jszip_minJs", jszip)
 print(f"{'jszip_minJs':18} {orig:>7}B -> {comp:>6}B gz")
-
-orig, comp = emit_gzip(os.path.join(OUT, "PluginHostJs.generated.h"), "PluginHostJs", read(WEB, "assets", "plugin-host.js"))

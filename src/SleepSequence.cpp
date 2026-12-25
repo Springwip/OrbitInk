@@ -422,7 +422,7 @@ void completeSleepAfterSleepSync() {
   HalPowerManager::Lock powerLock;
   deepSleepInProgress = true;
   // NTP may have just corrected the clock; the checkpoint has to hold the time the
-  // device actually went to sleep at (see WallClock), and so does the plugins' trusted time.
+  // device actually went to sleep at (see WallClock), and so does the trusted time.
   trustedtime::note();
   WallClock::checkpoint();
   powerDownForDeepSleep(monochromeSleepFrame);

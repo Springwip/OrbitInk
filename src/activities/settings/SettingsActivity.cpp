@@ -53,7 +53,6 @@
 #include "TtfRenderOptionsActivity.h"
 #include "UpdatesR3.h"
 #include "activities/network/WifiSelectionActivity.h"
-#include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/IntervalSelectionActivity.h"
 #include "activities/util/KeyboardEntryActivity.h"
@@ -74,7 +73,6 @@
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
 #include "util/LocalTime.h"
-#include "util/PluginEvents.h"
 
 namespace fui = freeink::ui;
 
@@ -1560,19 +1558,6 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::BookOrbitSync:
         startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
-      case SettingAction::Plugins: {
-        static constexpr StrId OPTIONS[] = {StrId::STR_ENABLED, StrId::STR_DISABLED, StrId::STR_CANCEL};
-        optionPopup.show(StrId::STR_PLUGINS, OPTIONS, 3, SETTINGS.pluginsEnabled ? 0 : 1, [this](const int idx) {
-          if (idx == 2) return;
-          SETTINGS.pluginsEnabled = idx == 0 ? 1 : 0;
-          pluginevents::refreshSubscriptions();
-          if (SETTINGS.pluginsEnabled) SETTINGS.pluginHubPromptHidden = 0;
-          SETTINGS.saveToFile();
-          rebuildSettingsLists();
-        });
-        requestUpdate();
-        return;
-      }
       case SettingAction::OPDSBrowser:
         startActivityForResult(std::make_unique<OpdsServerListActivity>(renderer, mappedInput), resultHandler);
         break;
@@ -1816,7 +1801,6 @@ void SettingsActivity::openIdleTimeThresholdPicker() {
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   if (isPageGestureSettingDisabled(setting)) return tr(STR_DISABLED);
-  if (setting.action == SettingAction::Plugins) return SETTINGS.pluginsEnabled ? tr(STR_ENABLED) : tr(STR_DISABLED);
   if (settingShowsNavigationCaret(setting)) return ">";
   // R3: every row that opens another screen ends in a chevron (0.1.0-beta.2 control C7);
   // rows that run a command at once (back up, clear the cache…) have none.
@@ -1834,7 +1818,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::Network:
       case SettingAction::OPDSBrowser:
       case SettingAction::OrphanCaches:
-      case SettingAction::Plugins:
       case SettingAction::ReleaseNotes:
       case SettingAction::ScreenCalibration:
       case SettingAction::SdFirmwareUpdate:

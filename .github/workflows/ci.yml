@@ -425,11 +425,6 @@ jobs:
         if: ${{ !cancelled() }}
         run: ccache --show-stats
 
-      - name: Run the plugin smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
-        # Plugin delivery, on the simulator built above.
-        run: python3 scripts/run_plugin_smoke_test.py --output smoke-plugin
-
       - name: Run the What's New smoke test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # The notes show once over Home, open again from Settings, and page by touch.
@@ -720,17 +715,16 @@ jobs:
         run: python3 test/scripts/test_wifi_startup.py
 
       # Production code compiled against small fakes, on the pinned SDK and sources.
-      - name: Test bookmark memory, metadata batches, keyboard polling, tilt and Wi-Fi power
+      - name: Test bookmark memory, metadata batches, tilt and Wi-Fi power
         run: |
-          for test in bookmark_store_memory epub_size_batches keyboard_polling tilt_sensitivity wifi_transmit_power; do
+          for test in bookmark_store_memory epub_size_batches tilt_sensitivity wifi_transmit_power; do
             echo "::group::$test"
             python3 "test/scripts/test_$test.py"
             echo "::endgroup::"
           done
 
-      - name: Test the plugin host page, the font presets and the debugging monitor
+      - name: Test the font presets and the debugging monitor
         run: |
-          node --test test/plugin_host/PluginHostTest.mjs
           python3 test/scripts/test_latin_ext_combining.py
           python3 -m venv "$RUNNER_TEMP/monitor"
           "$RUNNER_TEMP/monitor/bin/pip" install -q "matplotlib>=3.10.9" "pyserial>=3.5" "colorama>=0.4.6"

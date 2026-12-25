@@ -30,7 +30,6 @@
 #include "fontIds.h"
 #include "network/FirmwareVersion.h"
 #include "util/FrontlightSchedule.h"
-#include "util/PluginLocations.h"
 #include "util/ReaderStatusBarJson.h"
 #include "util/TwoFingerSwipe.h"
 
@@ -596,8 +595,6 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["updateChannelSchema"] = 1;
   doc["clockDateHasBeenSynced"] = clockDateHasBeenSynced;
   doc["screenInverted"] = screenInverted;
-  doc["pluginsEnabled"] = pluginsEnabled;
-  doc["pluginHubPromptHidden"] = pluginHubPromptHidden;
 }
 
 uint8_t CrossPointSettings::defaultUpdateChannel() {
@@ -1152,14 +1149,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     keyboardLayouts = doc["keyboardLayouts"].as<uint16_t>();
   }
   clockDateHasBeenSynced = clamp(doc["clockDateHasBeenSynced"] | static_cast<uint8_t>(0), 2, 0);
-
-  if (doc["pluginsEnabled"].isNull()) {
-    pluginsEnabled = PluginLocations::anyPluginInstalledOnDisk() ? 1 : 0;
-    needsResave = true;
-  } else {
-    pluginsEnabled = clamp(doc["pluginsEnabled"] | uint8_t{0}, 2, 0);
-  }
-  pluginHubPromptHidden = clamp(doc["pluginHubPromptHidden"] | uint8_t{0}, 2, 0);
 
   if (bookOrbitShortcutsCarried) {
     LOG_INF("CPS", "Carried sync shortcuts over to BookOrbit Sync");

@@ -753,7 +753,7 @@ void SleepActivity::showSleepPopup() {
 }
 
 bool SleepActivity::rendersBeforeExit() const {
-  // Quick Resume handles a visible reader page before plugin preparation.
+  // Quick Resume handles a visible reader page before the reader exits.
   if (SETTINGS.usesQuickResumeSleep(fromTimeout)) return false;
   // Keep the reader's cleanup first on devices without PSRAM. Covers and custom
   // images can otherwise compete with the reader for scarce internal memory.

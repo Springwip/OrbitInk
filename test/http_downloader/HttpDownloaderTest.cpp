@@ -1199,7 +1199,7 @@ TEST_P(HttpDownloaderTest, MalformedAndUnfinishedFeedsAreNotConnectivityFailures
         OpdsFeedError::Other);
   }
 }
-TEST_P(HttpDownloaderTest, PluginHeadersStayOnTheOriginalOrigin) {
+TEST_P(HttpDownloaderTest, ExtraHeadersStayOnTheOriginalOrigin) {
   const std::vector<HttpDownloader::Header> headers{{"Authorization", "Bearer test-token"}, {"X-Api-Key", "secret"}};
   HttpDownloader::DownloadOptions options;
   options.transport = GetParam();

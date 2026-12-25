@@ -20,7 +20,6 @@
 #include "activities/ActivityManager.h"
 #include "activities/home/FileBrowserActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
-#include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/reader/ControlsOptionsActivity.h"
 #include "activities/reader/DictionarySuggestionsActivity.h"
 #include "activities/reader/EpubReaderFootnotesActivity.h"
@@ -97,8 +96,6 @@ const Screen kScreens[] = {
     {"FileBrowser", [] { return std::unique_ptr<Activity>(new FileBrowserActivity(renderer, mappedInputManager)); }},
     {"NetworkModeSelection",
      [] { return std::unique_ptr<Activity>(new NetworkModeSelectionActivity(renderer, mappedInputManager)); }},
-    {"PluginCatalog",
-     [] { return std::unique_ptr<Activity>(new PluginCatalogActivity(renderer, mappedInputManager)); }},
     {"EpubReaderFootnotes",
      [] {
        return std::unique_ptr<Activity>(new EpubReaderFootnotesActivity(renderer, mappedInputManager, footnotes()));

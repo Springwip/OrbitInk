@@ -1718,7 +1718,6 @@ void EpubReaderActivity::onExit() {
   if (!saveReadingProgress()) {
     LOG_ERR("ERS", "Failed to flush debounced reader progress on exit");
   }
-  pluginEvents.exit(getCurrentBookPath(), getScreenshotInfo().progressPercent);
 
   // Reset orientation back to portrait for the rest of the UI
   renderer.setOrientation(GfxRenderer::Orientation::Portrait);
@@ -2819,7 +2818,6 @@ void EpubReaderActivity::loop() {
     if (lock.ownsLock()) flushDeferredEntryStorage();
   }
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSession.deferSave(millis());
-  pluginEvents.pollWhenIdle(getCurrentBookPath());
   if (!hyphenationPackChecked && checkHyphenationPack()) return;
   syncStatsTrackingState();
   if (pendingTtfRenderRelayout && epub) {
@@ -5775,7 +5773,6 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
       pendingStableReadSpine = currentSpineIndex;
       pendingStableReadPage = section ? section->currentPage : nextPageNumber;
     }
-    pluginEvents.noteTurn(true);
     if (shouldRecordForwardRead) {
       if (!exitingChapter) {
         recordForwardPagePaceSample(forwardReadSeconds, source);
@@ -5787,7 +5784,6 @@ void EpubReaderActivity::pageTurn(bool isForwardTurn, const char* source) {
     }
   } else {
     recordCurrentPageReadingTime(source, /*deferStorage=*/true);
-    pluginEvents.noteTurn(false);
     hasStableTextPosition = false;
     pendingStableReadSeconds = 0;
     armReadingPaceWarmup("back_page");
@@ -6609,7 +6605,6 @@ bool EpubReaderActivity::drawLoadedPage(std::unique_ptr<Page> loadedPage, const 
   }
   if (!activeFootnotePreview) {
     const float progress = getCurrentBookProgressPercent();
-    pluginEvents.rendered(static_cast<int>(progress * 100));
     statsSession.noteShownProgress(progress);
   }
   pageShownAtMs = activeFootnotePreview ? 0UL : millis();

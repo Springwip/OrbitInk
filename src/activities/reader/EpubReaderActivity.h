@@ -32,7 +32,6 @@
 #include "FootnoteLinkTargets.h"
 #include "IdleTtfLookahead.h"
 #include "ManualPageTurnQueue.h"
-#include "PluginReaderEvents.h"
 #include "ReaderButtonShortcuts.h"
 #include "ReaderProgressKeeper.h"
 #include "ReaderStatsSession.h"
@@ -70,7 +69,6 @@ struct ToastRect {
 };
 
 class EpubReaderActivity final : public Activity {
-  PluginReaderEvents pluginEvents;
 #ifdef SIMULATOR
   friend struct BookmarkListSmokeTest;
   friend struct ReaderMenuOrientationSmokeTest;
@@ -816,11 +814,6 @@ class EpubReaderActivity final : public Activity {
         openingFeedback(openingFeedback) {}
   void onEnter() override;
   void onExit() override;
-  void prepareForSleep() override {
-    if (!saveReadingProgress()) LOG_ERR("PEVT", "Reader progress save failed before sleep");
-    pluginEvents.poll(getCurrentBookPath());
-    pluginEvents.flush(getCurrentBookPath());
-  }
   void loop() override;
   void render(RenderLock&& lock) override;
   bool handleTwoFingerSwipeAction(CrossPointSettings::TWO_FINGER_SWIPE_ACTION action) override;

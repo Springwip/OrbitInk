@@ -40,7 +40,6 @@
 #include "util/BatteryLevel.h"
 #include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
-#include "util/PluginEvents.h"
 #include "util/TouchPresence.h"
 
 #ifndef SIMULATOR
@@ -102,7 +101,6 @@
 #include "platform/UsbSerialJtagHandoff.h"
 #include "reading/ReadingStatsUtils.h"
 #include "reading/StatsBackup.h"
-#include "util/PluginBundle.h"
 #include "util/SleepTimer.h"
 #ifdef SIMULATOR
 #include <SimulatorLifecycle.h>
@@ -556,7 +554,6 @@ static bool initStorage(const bool recoveryFirmwareMode, const bool isSilentRebo
 
 // Settings and session state, with what depends on them first.
 static void loadSettingsAndState() {
-  if (!PluginBundle::recoverPending()) LOG_ERR("PLUG", "Plugin install recovery pending");
   // I2C light capabilities must be known before settings validate saved gestures.
   // Apply brightness and wake policy only after the saved settings are loaded.
   Frontlight.initializeHardware();
@@ -567,7 +564,6 @@ static void loadSettingsAndState() {
   // Up + Down resets EEGO, so every boot must restore touch as the recovery path.
   SETTINGS.disableReaderTouchscreen = 0;
 #endif
-  pluginevents::refreshSubscriptions();
   Storage.installDateTimeCallback(&SETTINGS.clockUtcOffsetQ);
   // Restore an approximate wall clock on cold boot (RTC-less devices) and track the
   // power era used to correct queued reading-stats timestamps at sync time.
@@ -669,9 +665,6 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
     }
     case NetworkBootTarget::OPDS:
       launched = activityManager.goToOpdsServer(snapshotPayload, true);
-      break;
-    case NetworkBootTarget::PLUGINS:
-      launched = activityManager.goToPlugins(true);
       break;
     case NetworkBootTarget::BOOKORBIT_SYNC:
       launched = startGlobalBookOrbitSync(true, snapshotPayload);
@@ -1328,12 +1321,6 @@ void loop() {
     }
   }
 
-  // Background delivery must not hold up text entry or wait for a screen
-  // refresh after input was sampled: a stale touch-down can become a false hold.
-  if (!activityManager.isReaderActivity() && !activityManager.hasActivityNamed("KeyboardEntry")) {
-    RenderLock lock(RenderLock::Mode::Try);
-    if (lock.ownsLock()) pluginevents::pollOnline();
-  }
   const unsigned long activityStartTime = millis();
   activityManager.loop();
   // A delayed Home event is valid for this activity dispatch only. If an

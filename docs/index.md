@@ -30,7 +30,6 @@ Please wait for hardware validation before installing it.
 - [EPUB Render Modes](https://github.com/Springwip/OrbitInk/wiki/Epub-render-modes)
 - [Data Cache](https://github.com/Springwip/OrbitInk/wiki/Data-cache)
 - [Languages](./languages.md)
-- [Plugins](https://github.com/Springwip/OrbitInk/wiki/Sd-plugins)
 - [Web Server Guide](https://github.com/Springwip/OrbitInk/wiki/Webserver)
 - [Troubleshooting](https://github.com/Springwip/OrbitInk/wiki/Troubleshooting)
 
@@ -43,5 +42,4 @@ Please wait for hardware validation before installing it.
 - [CrossPoint BookOrbit changelog (archive)](./history/crosspoint-bookorbit-changelog.md)
 
 - [Development guides](./development/README.md)
-- [Plugin Development Guide](./development/plugin-development.md)
 - [Translation reference](./translators.md)

@@ -249,7 +249,6 @@ enum UIIcon {
   Hotspot,
   Chart,
   BookCheck,
-  Plugins,
   BookOrbit,
 };
 

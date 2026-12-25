@@ -2,7 +2,7 @@
 
 // What a battery level means for the UI and the sleep policies, kept apart from the HAL so a
 // native test covers it (BAT-t). "Unknown" is a silent fuel gauge on an EEGO A4 whose SD card
-// is powered by GPIO6 (SDK-1-b): it is never shown as 0 % and never blocks a sync or plugin.
+// is powered by GPIO6 (SDK-1-b): it is never shown as 0 % and never blocks a sync.
 
 #include <cstddef>
 #include <cstdint>
@@ -30,12 +30,6 @@ constexpr SleepSync sleepSync(const bool known, const uint16_t percent, const bo
                               const uint16_t minPercent) {
   return !known ? SleepSync::SyncUnknownLevel
                 : (percent < minPercent && !usbConnected ? SleepSync::TooLow : SleepSync::Sync);
-}
-
-// Sleep plugins (downloaded artwork) need at least this much battery when it is known.
-constexpr uint16_t SLEEP_PLUGINS_MIN_PERCENT = 20;
-constexpr bool sleepPluginsAllowed(const bool known, const uint16_t percent) {
-  return !known || percent >= SLEEP_PLUGINS_MIN_PERCENT;
 }
 
 }  // namespace battery_level

@@ -12,7 +12,7 @@ Start with [Getting started](getting-started.md) to build OrbitInk locally. [Arc
 
 - [Project handbook](../project/README.md) — product contracts, architecture dossier, delivery rules, RFCs and decisions.
 - [Icons](icons.md) and [fonts](font-development.md)
-- [Dictionaries](../dictionary-development.md) and [plugins](plugin-development.md)
+- [Dictionaries](../dictionary-development.md)
 - [File formats](../file-formats.md), [safe writes on the SD card](safe-writes.md) and [web server endpoints](../webserver-endpoints.md)
 - [EEGO A4 hardware](eego-a4-hardware.md)
 - [Documentation policy](documentation-policy.md)

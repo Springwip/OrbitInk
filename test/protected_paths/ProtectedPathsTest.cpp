@@ -7,7 +7,6 @@
 
 #include "network/ProtectedPaths.h"
 
-using protectedpaths::isPluginPath;
 using protectedpaths::isSensitivePath;
 
 TEST(ProtectedPaths, CredentialStoresAreSensitive) {
@@ -22,7 +21,6 @@ TEST(ProtectedPaths, BookOrbitAccountIsSensitive) {
   for (const char* name : {"/.orbitink/bookorbit.json", "/.orbitink/bookorbit.json.bak",
                            "/.orbitink/bookorbit.json.damaged", "/.OrbitInk/BookOrbit.json"}) {
     EXPECT_TRUE(isSensitivePath(name)) << name;
-    EXPECT_FALSE(isPluginPath(name)) << name;
   }
   EXPECT_FALSE(isSensitivePath("/.orbitink/bookorbit_home.bin"));
 }
@@ -78,15 +76,6 @@ TEST(ProtectedPaths, EverythingElseStaysReachable) {
   EXPECT_FALSE(isSensitivePath("/Books/wifi.json"));
 }
 
-TEST(ProtectedPaths, PluginPathRules) {
-  EXPECT_FALSE(isPluginPath("/.orbitink/plugins/../wifi.json"));
-  EXPECT_FALSE(isPluginPath("/.orbitink/./koreader.json"));
-  EXPECT_FALSE(isPluginPath("relative/path"));
-  EXPECT_FALSE(isPluginPath("/"));
-  EXPECT_TRUE(isPluginPath("/.orbitink/month-wallpaper.json"));
-  EXPECT_TRUE(isPluginPath("/Books/new.epub"));
-}
-
 TEST(ProtectedPaths, LegacyStoresAndDirectoryMutationsStayProtected) {
   EXPECT_TRUE(isSensitivePath("/.orbitink/wifi.bin.bak"));
   EXPECT_TRUE(isSensitivePath("/.orbitink/plugin-install.txt.part"));
@@ -94,8 +83,7 @@ TEST(ProtectedPaths, LegacyStoresAndDirectoryMutationsStayProtected) {
   EXPECT_TRUE(isSensitivePath("/.orbitink", true));
   EXPECT_TRUE(isSensitivePath("/.orbitink/.", true));
   EXPECT_FALSE(isSensitivePath("/.orbitink/plugins", true));
-  EXPECT_FALSE(isPluginPath(std::string("/books/new.epub\0/other", 22)));
-  EXPECT_FALSE(isPluginPath("/books\\..\\.orbitink\\wifi.json"));
+  EXPECT_TRUE(isSensitivePath("/books\\..\\.orbitink\\wifi.json"));
 }
 
 TEST(ProtectedPaths, LegacySettingsAndHashedFatAliasesStayProtected) {
@@ -103,7 +91,6 @@ TEST(ProtectedPaths, LegacySettingsAndHashedFatAliasesStayProtected) {
                            "/.OrbitInk/crossink-settings.json.davold", "/ORB~A123/wifi.json", "/cro~fabc/opds.json",
                            "/.orbitink/SET~ABCD.JSO"}) {
     EXPECT_TRUE(isSensitivePath(name)) << name;
-    EXPECT_FALSE(isPluginPath(name)) << name;
   }
   EXPECT_FALSE(isSensitivePath("/Books/a~b.epub"));
   EXPECT_FALSE(isSensitivePath("/Books/Photos/ORB~A123.JPG"));

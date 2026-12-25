@@ -6,21 +6,6 @@ class CrossPointHttpServer final : public WebServer {
  public:
   explicit CrossPointHttpServer(uint16_t port) : WebServer(port) {}
 
-  void releaseRequestArguments() {
-#ifndef SIMULATOR
-    if (_currentArgs) {
-      delete[] _currentArgs;
-      _currentArgs = nullptr;
-    }
-    _currentArgCount = 0;
-
-    if (_postArgs) {
-      delete[] _postArgs;
-      _postArgs = nullptr;
-    }
-    _postArgsLen = 0;
-#endif
-  }
 #ifndef SIMULATOR
   bool hasUpload() const { return static_cast<bool>(_currentUpload); }
 

@@ -26,6 +26,16 @@ The development line that preceded OrbitInk is archived in
   the button turned gray, and the final message kept a trace of the Cancel button. Progress now
   redraws only what changes, and the result takes a complete refresh. Not tried on a reader yet.
 
+#### Removed
+
+Nothing is deleted from the SD card: plugin folders and everything plugins installed stay there.
+
+- **Plugins**: the Plugin Hub, the catalogs on the reader, the plugin pages of the web portal with
+  their endpoints (`/api/plugins`, `/api/relay`, `/api/fetch`, `/api/crypto`...), and the events
+  sent to plugins while reading or going to sleep. Dictionaries installed by a plugin keep working.
+  The French dictionary downloads from Settings; any other StarDict dictionary can be copied to
+  the dictionaries folder, by File Transfer or on a computer.
+
 ### 2.1.0-beta.9 (2026-12-25)
 
 The lighter beta, before the stable 2.1.0: Nearby, the KOReader Sync screen and Remap Buttons are
