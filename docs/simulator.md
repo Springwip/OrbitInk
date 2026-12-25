@@ -72,7 +72,8 @@ project `orbitink-gallery`, port 3999), seeds it with the invented books of
 `scripts/readme_gallery_data.py`, lets the firmware sync its Home from it, fills in the reading
 figures a fresh server lacks, then plays one input script per screen under `xvfb-run`. The web
 portal is captured with Node Playwright. `--reuse-card --only <shot>` retakes one screen from the
-last reference card. Everything shown is fictional and drawn by the firmware itself.
+last reference card. Everything shown is fictional and drawn by the firmware itself. EEGO A4 images
+are saved with each pixel doubled, so that browsers keep them sharp; show them 276 px wide.
 
 `docs/images/screenshots/` holds only the images both READMEs show. The other screens and
 `--language` captures are work captures: they need `--out` with a folder outside the repository.

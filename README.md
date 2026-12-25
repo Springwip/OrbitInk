@@ -9,7 +9,7 @@ I built **OrbitInk** for my **EEGO Reader A4** so I could put down my reader, op
 This is my personal E-Ink firmware. I share it with the community without a commitment to provide support.
 
 <p align="center">
-  <img src="docs/images/screenshots/home.png" alt="OrbitInk Home, with the current book, its progress and the last sync" width="340">
+  <img src="docs/images/screenshots/home.png" alt="OrbitInk Home, with the current book, its progress and the last sync" width="276">
 </p>
 
 **[Wiki](https://github.com/Springwip/OrbitInk/wiki/Home) · [Download for EEGO Reader A4](https://github.com/Springwip/OrbitInk/releases) · [Installation guide](docs/installation.md) · [User guide](https://github.com/Springwip/OrbitInk/wiki/User-guide)**

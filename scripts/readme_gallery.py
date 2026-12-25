@@ -300,8 +300,7 @@ def shots() -> list[Shot]:
     turns = [f"9000:TAP:{next_page}", f"11000:TAP:{previous_page}"]
     return [
         Shot("home", [], 6000),
-        Shot("stats", ["5000:RIGHT"], 8000),
-        Shot("my_reading", [f"3000:TAP:{details}"], 7000),
+        Shot("stats", [f"3000:TAP:{details}"], 7000),  # My reading, opened by Details on Home
         Shot("book", [f"3000:TAP:{cover}"], 7000),
         Shot("library", [BOOKS], 8000),
         Shot("catalog", [BOOKORBIT], 12000),
@@ -366,6 +365,12 @@ def select_shots(only: list[str], language: str, out: Path) -> set[str]:
     return set(only) or shown
 
 
+# A web page never shows a capture at its own size, and a browser blurs the A4's black and
+# white pixels when it rescales them. Drawn as 2 x 2 blocks, they stay sharp at 276 px wide on
+# ordinary, 2x and 3x screens. The 4 Plus's grays gain nothing from it.
+PIXEL_SCALE = 1 if METALIO else 2
+
+
 def to_png(bmp: Path, png: Path) -> None:
     from PIL import Image
 
@@ -373,6 +378,8 @@ def to_png(bmp: Path, png: Path) -> None:
     assert image.width < image.height, f"{bmp.name} is not a portrait capture: {image.size}"
     low, high = image.getextrema()
     assert low != high, f"{bmp.name} is one flat shade ({low}): the window was not read back"
+    if PIXEL_SCALE > 1:
+        image = image.resize((image.width * PIXEL_SCALE, image.height * PIXEL_SCALE), Image.Resampling.NEAREST)
     image.save(png, optimize=True)
 
 
