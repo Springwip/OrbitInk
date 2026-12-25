@@ -28,6 +28,8 @@ The development line that preceded OrbitInk is archived in
   After three crashes in a row at start-up the reader opens it by itself, so you can pick a
   working firmware from the SD card. It never changes the firmware on its own. Not tried on a
   reader yet.
+- **Metalio E-Ink 4 Plus, Home**: with a wide screen calibration, the sync line could run into the
+  page dots. It is now shorter in that case. Seen and checked on the simulator only.
 - **Web portal**: the BookOrbit account file can no longer be read or replaced through the portal,
   WebDAV or a plugin, and the portal no longer lets pages of other web sites read the card through
   your browser. The portal still has no password: open it only on a network you trust.

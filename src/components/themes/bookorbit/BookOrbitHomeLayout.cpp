@@ -73,7 +73,7 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     const int bandTop = hasBook ? shelfTop + shelfHeight : 0;
     const int bandHeight = hasBook ? kFocusBandHeight : 0;
     const int accountHeight = hasBook ? kFocusAccountHeight : 0;
-    const int accountWidth = kFocusAccountWidth;
+    const int designAccountWidth = kFocusAccountWidth;
 #else
     const int heroTop = r3(kFocusHeroTop);
     const int shelfTop = r3(kFocusShelfTop) + (hasBook ? (focusTitleLines(renderer, title) - 1) * kFocusTitleStep : 0);
@@ -90,8 +90,10 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     const int bandTop = hasBook ? shelfTop + shelfHeight + r3(kFocusBandGap) : 0;
     const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
     const int heroHeight = hasBook ? shelfTop - heroTop : bottom - heroTop;
-    const int accountWidth = r3(kFocusAccountWidth);
+    const int designAccountWidth = r3(kFocusAccountWidth);
 #endif
+    // Wide side insets shorten the sync line: the page dots keep the right end of its row.
+    const int accountWidth = std::min(designAccountWidth, out.contentWidth - r3(40));
     const int slots[4][4] = {{out.left, heroTop, out.contentWidth, heroHeight},
                              {out.left, bandTop, out.contentWidth, bandHeight},
                              {out.left, shelfTop, out.contentWidth, shelfHeight},
