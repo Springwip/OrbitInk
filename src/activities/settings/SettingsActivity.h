@@ -66,6 +66,8 @@ enum class SettingAction {
   FilenameFallbackFont,
   KeyboardLayouts,
   DownloadFonts,
+  DownloadDictionary,
+  DownloadDictionaryLight,
   TtfRendering,
   ClockSync,
   SystemFirmware,      // R3 Update: firmware, updates and release notes

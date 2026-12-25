@@ -88,6 +88,7 @@
 #include "activities/reader/bookorbit/BookOrbitSyncActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/BookOrbitSettingsActivity.h"
+#include "activities/settings/DictionaryDownloadActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
@@ -709,6 +710,17 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
         launched = true;
       } else {
         LOG_ERR("MAIN", "OOM: asset downloads after minimal boot");
+      }
+      break;
+    }
+    case NetworkBootTarget::DOWNLOAD_DICTIONARY: {
+      if (!DictionaryDownloadActivity::validBootPayload(snapshotPayload)) break;
+      auto download = makeUniqueNoThrow<DictionaryDownloadActivity>(renderer, mappedInputManager, snapshotPayload);
+      if (download) {
+        activityManager.replaceActivity(std::move(download));
+        launched = true;
+      } else {
+        LOG_ERR("MAIN", "OOM: dictionary download after minimal boot");
       }
       break;
     }

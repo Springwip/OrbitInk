@@ -13,6 +13,13 @@ The development line that preceded OrbitInk is archived in
 
 ### After 2.1.0-beta.9
 
+#### Added
+
+- **French dictionary**: Settings > Reading > Dictionaries downloads the French Wiktionnaire over
+  Wi-Fi, unpacks it on the card and selects it, without a plugin. Two sizes: complete (51 MB), or
+  light (27 MB) without proper nouns, examples and etymologies. The first lookup needs no
+  indexing. An interrupted download resumes.
+
 #### Removed
 
 A lighter firmware before the stable 2.1.0. Nothing is deleted from the SD card, and BookOrbit

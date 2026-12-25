@@ -74,7 +74,7 @@ TEST_F(SilentRestartTokenTest, SleepSyncWakeIsNotASilentRestart) {
 }
 
 TEST_F(SilentRestartTokenTest, UnknownTargetLandsHomeWithoutPayload) {
-  for (const uint32_t target : {10u, 31u, 37u, 0x3FFFFFFFu}) {
+  for (const uint32_t target : {4u, 5u, 10u, 31u, 38u, 0x3FFFFFFFu}) {
     armSilentRebootToken(SilentRebootKind::Restart, target, 5, false);
     const SilentRebootToken token = takeSilentRebootToken();
     EXPECT_TRUE(token.isSilentReboot) << target;

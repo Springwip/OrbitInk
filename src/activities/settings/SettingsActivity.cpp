@@ -28,6 +28,7 @@
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
 #include "DiagnosticsActivity.h"
+#include "DictionaryDownloadActivity.h"
 #include "DictionaryIndexActivity.h"
 #include "FilenameFontSystem.h"
 #include "FirmwareRollbackActivity.h"
@@ -1643,6 +1644,12 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::FilenameFallbackFont:
         openFilenameFontPicker();
         break;
+      case SettingAction::DownloadDictionary:
+        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_DICTIONARY, DictionaryDownloadActivity::FULL);
+        break;
+      case SettingAction::DownloadDictionaryLight:
+        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_DICTIONARY, DictionaryDownloadActivity::LIGHT);
+        break;
       case SettingAction::ManageHyphenation:
         if (auto manager = makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInput)) {
           startActivityForResult(std::move(manager), [](const ActivityResult&) {});
@@ -1819,6 +1826,8 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::BookOrbitSync:
       case SettingAction::CheckForUpdates:
       case SettingAction::DiagnosticsCenter:
+      case SettingAction::DownloadDictionary:
+      case SettingAction::DownloadDictionaryLight:
       case SettingAction::DownloadFonts:
       case SettingAction::KeyboardLayouts:
       case SettingAction::ManageHyphenation:
