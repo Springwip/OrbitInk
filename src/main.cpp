@@ -869,6 +869,11 @@ void setup() {
   restoreSilentRebootTokenAfterSimulatorRestart();
 #endif
   BoardConfig::holdPowerRails();
+#ifdef ORBITINK_PSRAM_MALLOC_THRESHOLD
+  // Before any other allocation: plain allocations of this size and above go to PSRAM first
+  // (platformio.ini says why, and on which reader).
+  heap_caps_malloc_extmem_enable(ORBITINK_PSRAM_MALLOC_THRESHOLD);
+#endif
 
   const esp_reset_reason_t rawResetReason = esp_reset_reason();
   startDiagnosticsCounters(rawResetReason);

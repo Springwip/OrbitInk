@@ -29,6 +29,7 @@ anew in OrbitInk's own code and documentation, and names them where they are use
 | --- | --- | --- |
 | [CrossMux](https://github.com/0x1abin/crossmux) | MIT | Metalio E-Ink 4 Plus values: 1-bit SD card at 20 MHz, Wi-Fi in 802.11 b/g/n at 15 dBm without modem power saving, 10 % frontlight duty ceiling; the backup and install order of `docs/metalio-4plus/` |
 | [Matcha Reader](https://github.com/eszter007/matcha-reader) | MIT (code) | Metalio I²C bus at 100 kHz |
+| [crossink-xray](https://github.com/glaucon1984/crossink-xray) | MIT | Metalio E-Ink 4 Plus: size from which plain allocations go to PSRAM, with its measurement on a reader |
 | RickyOS | Closed source since 1.2 | Idea only, from its public release notes: retry the board start-up after a failed first I²C access |
 | Doceink | Binaries only | Field findings from its release notes, used in the Metalio 4 Plus reception checks |
 

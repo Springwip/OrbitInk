@@ -67,6 +67,10 @@ The development line that preceded OrbitInk is archived in
   reader yet.
 - **Home key**: when its double tap is set to Ignore, a single tap acts at once instead of waiting
   0.3 s for a second one. Checked on the simulator, not on a reader yet.
+- **Metalio E-Ink 4 Plus downloads (never tried on the device)**: blocks from 1 KB up go to the
+  large external memory, instead of 4 KB, which leaves more internal memory to secure
+  connections. The EEGO A4 keeps its setting. A download that is tried again now logs the free
+  internal memory, on both readers.
 
 ### 2.1.0-beta.7 (2026-12-23)
 
