@@ -149,10 +149,8 @@ void resetEntry(PageEntry& entry, const Template origin) {
 // In place: GCC's ESP32 toolchains fail to compile the assignment of a Config{}
 // temporary, which would also take 1 KB of stack.
 void clear(Config& config) {
-  config.pageCount = 2;
-  constexpr Template kDefaults[kMaxPages] = {Template::Home, Template::Stats, Template::Empty, Template::Empty,
-                                             Template::Empty};
-  for (int i = 0; i < kMaxPages; i++) resetEntry(config.pages[i], kDefaults[i]);
+  config.pageCount = 1;
+  for (int i = 0; i < kMaxPages; i++) resetEntry(config.pages[i], i == 0 ? Template::Home : Template::Empty);
   std::fill(std::begin(config.shelves), std::end(config.shelves), BookOrbitHomeShelfSource{});
   std::fill(std::begin(config.layouts), std::end(config.layouts), CustomLayout{});
 }
@@ -190,13 +188,6 @@ Page defaultPage(const Template origin, const DefaultInputs& inputs) {
       library.shelves[0] = kDefaultTopShelf;
       library.shelves[1] = kDefaultBottomShelf;
       return library;
-    }
-    case Template::Stats: {
-      // The OrbitInk design system's statistics: the week first, with its total and its
-      // days, then the records, the year's heatmap, and the server's highlight of the day
-      // or this device's reading habits without one.
-      const W last = inputs.highlight ? W::Highlight : W::Activity;
-      return makePage(Layout::Reading, {W::Week, W::Records, W::Year, last});
     }
     case Template::Empty:
     case Template::Count:

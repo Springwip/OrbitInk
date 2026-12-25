@@ -43,7 +43,6 @@ void forSync(const GfxRenderer& renderer, const bool trackedStats, BookOrbitHome
     return;
   }
   BookOrbitHomePages::clear(*config);
-  // The badge and the highlight of the day only choose between widgets without covers.
   BookOrbitHomePages::DefaultInputs inputs;
   inputs.stats = trackedStats;
   const BookOrbitHomeLayout::Grid grid = BookOrbitHomeLayout::grid(renderer);
@@ -51,9 +50,6 @@ void forSync(const GfxRenderer& renderer, const bool trackedStats, BookOrbitHome
       BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials);
   const BookOrbitHomeLayout::Grid focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus);
   for (int page = 0; page < config->pageCount; page++) {
-    // A Library page shows once there is a snapshot, which the sync writes; a Stats page
-    // needs tracked reading (BookOrbitHomeUi::pageShown()).
-    if (config->pages[page].origin == BookOrbitHomePages::Template::Stats && !trackedStats) continue;
     const BookOrbitHomePages::Page shown = BookOrbitHomePages::shownPage(*config, page, inputs);
     const BookOrbitHomeLayout::Grid& used = shown.layout == BookOrbitHomePages::Layout::Essentials ? editorial
                                             : shown.layout == BookOrbitHomePages::Layout::Focus    ? focus

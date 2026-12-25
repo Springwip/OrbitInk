@@ -13,6 +13,12 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.10 (not yet released)
 
+#### Changed
+
+- **Home**: one page only. The second page, reached with a swipe, repeated most of "My reading",
+  which "Details" still opens; its year calendar, pages per session and highlight of the day are
+  gone. The two page dots and the side swipe go with it. No reading data is removed.
+
 #### Fixed
 
 - **SD card**: the reader leaves the card a short rest before deep sleep cuts its power, and the

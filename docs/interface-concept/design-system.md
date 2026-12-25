@@ -37,7 +37,7 @@ Both readers:
 - **Controls**: the segments become underlined tabs (Library, In progress, My reading). A
   secondary button has a small label; a primary or full-width one has the list title size.
 - **Home**: the date under the title, the current book with a larger cover, the other books, the
-  week's reading time and the finished books. The page dots share the sync line above the bar.
+  week's reading time and the finished books. The sync line sits just above the bar.
 - **Library**: sort, status and grid/list on one line. The pages turn with buttons and a swipe.
 - **BookOrbit**: sync state and button, the current book, recent additions, then Catalog and
   History side by side.

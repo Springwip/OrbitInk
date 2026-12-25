@@ -16,9 +16,7 @@ class BookOrbitHomeStops {
     OpenBook,         // arg: index into the recent books
     OpenCatalogBook,  // arg: see BookOrbitHomeModel::catalogBook()
     OpenLibrary,
-    OpenStats,
     OpenStatistics,  // R3: the week and streak cards open the Statistics screen
-    OpenSavedItems,
     OpenCatalog,
     OpenAuthors,
     OpenSeries,
@@ -70,7 +68,6 @@ class BookOrbitHomeStops {
   void moveSelection(int delta);
   // Selects the current page's stop at that offset, or its last one.
   void select(int offset);
-  void movePage(int delta);
 
  private:
   // No widget has more stops than grid cells, so a page holds at most 24: 1440 bytes for

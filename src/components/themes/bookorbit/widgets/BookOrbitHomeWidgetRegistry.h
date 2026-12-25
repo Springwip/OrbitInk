@@ -14,16 +14,12 @@ const BookOrbitHomeWidget* find(BookOrbitHomePages::Widget widget);
 const BookOrbitHomeWidget& currentBook();
 const BookOrbitHomeWidget& alsoReading();
 const BookOrbitHomeWidget& forecast();
-const BookOrbitHomeWidget& highlight();
 // stats/: reading habits and records.
 const BookOrbitHomeWidget& streak();
 const BookOrbitHomeWidget& week();
 const BookOrbitHomeWidget& goal();
-const BookOrbitHomeWidget& year();
 const BookOrbitHomeWidget& timeOfDay();
 const BookOrbitHomeWidget& weekdays();
-const BookOrbitHomeWidget& records();
-const BookOrbitHomeWidget& activity();
 const BookOrbitHomeWidget& badge();
 // library/: the server's books, what the card holds, and the sync that links them.
 const BookOrbitHomeWidget& shelf();

@@ -20,18 +20,10 @@ const BookOrbitHomeWidget* find(const BookOrbitHomePages::Widget widget) {
       return &goal();
     case Widget::Forecast:
       return &forecast();
-    case Widget::Year:
-      return &year();
     case Widget::TimeOfDay:
       return &timeOfDay();
     case Widget::Weekdays:
       return &weekdays();
-    case Widget::Records:
-      return &records();
-    case Widget::Activity:
-      return &activity();
-    case Widget::Highlight:
-      return &highlight();
     case Widget::Badge:
       return &badge();
     case Widget::Shelf:

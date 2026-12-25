@@ -39,8 +39,6 @@ class BookOrbitHomeUi final {
   using Source = BookOrbitHomeSource;
 
   static constexpr int MAX_BOOKS = BookOrbitHomeLayout::kHomeBooks;
-  static constexpr int TAP_PREVIOUS_PAGE = 100;
-  static constexpr int TAP_NEXT_PAGE = 101;
   // The main navigation bar (touch boards, R3): Home, Library, BookOrbit, Settings.
   static constexpr int TAP_NAV_HOME = 103;
   static constexpr int TAP_NAV_LIBRARY = 104;
@@ -62,7 +60,6 @@ class BookOrbitHomeUi final {
 
   // Moves through the current page's tiles, wrapping at either end.
   void moveSelection(const int delta) { stops.moveSelection(delta); }
-  void movePage(const int delta) { stops.movePage(delta); }
   // Null when the page has no stop to activate.
   const Stop* selectedStop() const { return stops.selectedStop(); }
   const Stop* stopAt(const int index) const { return stops.stopAt(index); }
@@ -107,13 +104,10 @@ class BookOrbitHomeUi final {
   void drawTitleRow(const BookOrbitHomeTiles& tiles, const char* title, const char* counter) const;
   bool navBarShown() const;
   void drawNavBar() const;
-  // The page dots' end of the book-first Home's sync line.
-  Rect focusDotsRect() const;
-  void drawPageDots(int y, bool atRight) const;
   void drawEditorialHeading() const;
   void paintPage(int page);
   void drawTopBar() const;
-  void drawNavigation(int page) const;
+  void drawNavigation() const;
   void drawRing(int stopIndex, bool state) const;
   void registerTouchTargets() const;
   uint32_t framebufferHash() const;

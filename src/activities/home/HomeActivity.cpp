@@ -728,19 +728,11 @@ void HomeActivity::openMinimalMenu() {
 void HomeActivity::loopBookOrbitHome() {
   if (waitingForInitialFrontRelease()) return;
 
-  const auto movePage = [this](const int delta) {
-    bookOrbitUi->movePage(delta);
-    requestUpdate();
-  };
   const auto openMenu = [this] { openMinimalMenu(); };
 
   int tapped = -1;
   if (mappedInput.wasItemTapped(tapped)) {
-    if (tapped == BookOrbitHomeUi::TAP_PREVIOUS_PAGE) {
-      movePage(-1);
-    } else if (tapped == BookOrbitHomeUi::TAP_NEXT_PAGE) {
-      movePage(1);
-    } else if (tapped == BookOrbitHomeUi::TAP_NAV_HOME) {
+    if (tapped == BookOrbitHomeUi::TAP_NAV_HOME) {
       bookOrbitUi->showPage(0);
       requestUpdate();
     } else if (tapped == BookOrbitHomeUi::TAP_NAV_LIBRARY) {
@@ -755,18 +747,14 @@ void HomeActivity::loopBookOrbitHome() {
     return;
   }
   switch (mappedInput.wasSwipe()) {
-    case MappedInputManager::SwipeDir::Left:
-      movePage(1);
-      return;
-    case MappedInputManager::SwipeDir::Right:
-      movePage(-1);
-      return;
     case MappedInputManager::SwipeDir::Up:
       openMenu();
       return;
     case MappedInputManager::SwipeDir::Down:
       onSettingsOpen();
       return;
+    case MappedInputManager::SwipeDir::Left:
+    case MappedInputManager::SwipeDir::Right:
     case MappedInputManager::SwipeDir::None:
       break;
   }
@@ -781,15 +769,7 @@ void HomeActivity::loopBookOrbitHome() {
     if (const auto* stop = bookOrbitUi->selectedStop()) activateBookOrbitStop(*stop);
     return;
   }
-  // Left and Right turn pages, as swipes do; Up and Down walk the tiles of the page.
-  if (mappedInput.wasPressed(MappedInputManager::Button::Left)) {
-    movePage(-1);
-    return;
-  }
-  if (mappedInput.wasPressed(MappedInputManager::Button::Right)) {
-    movePage(1);
-    return;
-  }
+  // Up and Down walk the tiles of the page.
   const auto moveSelection = [this](const int delta) {
     bookOrbitUi->moveSelection(delta);
     requestUpdate();
@@ -812,14 +792,8 @@ void HomeActivity::activateBookOrbitStop(const BookOrbitHomeUi::Stop& stop) {
     case BookOrbitHomeUi::Action::OpenLibrary:
       onLibraryOpen();
       break;
-    case BookOrbitHomeUi::Action::OpenStats:
-      onReadingStatsOpen();
-      break;
     case BookOrbitHomeUi::Action::OpenStatistics:
       onStatisticsOpen();
-      break;
-    case BookOrbitHomeUi::Action::OpenSavedItems:
-      onSavedItemsOpen();
       break;
     case BookOrbitHomeUi::Action::OpenCatalogBook: {
       const BookOrbitHomeBook* book = bookOrbitUi->catalogBook(stop.arg);

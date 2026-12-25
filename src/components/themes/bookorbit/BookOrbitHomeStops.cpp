@@ -74,7 +74,7 @@ const BookOrbitHomeStops::Stop* BookOrbitHomeStops::selectedStop() const {
 }
 
 void BookOrbitHomeStops::moveSelection(const int delta) {
-  // Wraps around the page: changing page is movePage()'s job.
+  // Wraps around the page.
   const int count = pageStopCount(currentPage);
   if (count <= 0) return;
   selection = ((selection + delta) % count + count) % count;
@@ -82,9 +82,4 @@ void BookOrbitHomeStops::moveSelection(const int delta) {
 
 void BookOrbitHomeStops::select(const int offset) {
   selection = std::clamp(offset, 0, std::max(0, pageStopCount(currentPage) - 1));
-}
-
-void BookOrbitHomeStops::movePage(const int delta) {
-  selection = 0;
-  currentPage = (currentPage + delta + availablePages) % availablePages;
 }

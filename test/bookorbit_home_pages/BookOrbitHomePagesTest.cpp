@@ -77,16 +77,12 @@ TEST_F(BookOrbitHomePagesTest, OutOfRangeSlotsAreEmpty) {
 TEST_F(BookOrbitHomePagesTest, DefaultsFillEverySlotOfTheirLayout) {
   const pages::Config config;
   for (const bool stats : {false, true}) {
-    for (const bool badge : {false, true}) {
-      for (const bool highlight : {false, true}) {
-        const pages::DefaultInputs inputs{stats, badge, highlight};
-        for (const Template origin : {Template::Home, Template::Library, Template::Stats}) {
-          const pages::Page page = pages::defaultPage(origin, inputs);
-          const int slots = pages::slotCount(config, page.layout);
-          EXPECT_EQ(widgetCount(page), slots) << "template " << static_cast<int>(origin);
-          for (int i = 0; i < slots; i++) EXPECT_NE(page.widgets[i], Widget::None);
-        }
-      }
+    const pages::DefaultInputs inputs{stats};
+    for (const Template origin : {Template::Home, Template::Library}) {
+      const pages::Page page = pages::defaultPage(origin, inputs);
+      const int slots = pages::slotCount(config, page.layout);
+      EXPECT_EQ(widgetCount(page), slots) << "template " << static_cast<int>(origin);
+      for (int i = 0; i < slots; i++) EXPECT_NE(page.widgets[i], Widget::None);
     }
   }
 }
@@ -94,14 +90,14 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFillEverySlotOfTheirLayout) {
 TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   // The book first (beta.4): the book, the week's figures, the other books being read, the
   // BookOrbit account.
-  const pages::Page home = pages::defaultPage(Template::Home, {true, false, false});
+  const pages::Page home = pages::defaultPage(Template::Home, {true});
   EXPECT_EQ(home.layout, Layout::Focus);
   EXPECT_EQ(home.widgets[0], Widget::CurrentBook);
   EXPECT_EQ(home.widgets[1], Widget::Week);
   EXPECT_EQ(home.widgets[2], Widget::AlsoReading);
   EXPECT_EQ(home.widgets[3], Widget::BookOrbit);
 
-  const pages::Page reading = pages::defaultPage(Template::Home, {false, false, false});
+  const pages::Page reading = pages::defaultPage(Template::Home, {false});
   EXPECT_EQ(reading.layout, Layout::Reading);
   EXPECT_EQ(reading.widgets[3], Widget::Card);
 
@@ -113,37 +109,23 @@ TEST_F(BookOrbitHomePagesTest, DefaultsFollowTodaysScreens) {
   EXPECT_EQ(library.widgets[1], Widget::Shelf);
   EXPECT_EQ(library.shelves[1], pages::kDefaultBottomShelf);
 
-  // The design system's statistics page: the week, the records, the year, then the
-  // highlight or this device's activity.
-  const pages::Page stats = pages::defaultPage(Template::Stats, {true, true, true});
-  EXPECT_EQ(stats.layout, Layout::Reading);
-  EXPECT_EQ(stats.widgets[0], Widget::Week);
-  EXPECT_EQ(stats.widgets[1], Widget::Records);
-  EXPECT_EQ(stats.widgets[2], Widget::Year);
-  EXPECT_EQ(stats.widgets[3], Widget::Highlight);
-
-  const pages::Page plain = pages::defaultPage(Template::Stats, {true, false, false});
-  EXPECT_EQ(plain.layout, Layout::Reading);
-  EXPECT_EQ(plain.widgets[3], Widget::Activity);
-
   const pages::Page empty = pages::defaultPage(Template::Empty, {});
   EXPECT_EQ(empty.layout, Layout::Mosaic);
   EXPECT_EQ(widgetCount(empty), 0);
 }
 
-TEST_F(BookOrbitHomePagesTest, TheHomeShowsHomeAndStatsOnly) {
-  // The Home cannot be customised: every page shows its template's screen.
+TEST_F(BookOrbitHomePagesTest, TheHomeIsOnePage) {
+  // The Home cannot be customised: it shows its template's screen, and nothing follows it.
   pages::Config config;
+  EXPECT_EQ(config.pageCount, 1);
   pages::clear(config);
-  EXPECT_EQ(config.pageCount, 2);
-  const pages::DefaultInputs inputs{true, false, false};
-  const Template origins[] = {Template::Home, Template::Stats};
-  for (int i = 0; i < 2; i++) {
-    const pages::Page shown = pages::shownPage(config, i, inputs);
-    const pages::Page expected = pages::defaultPage(origins[i], inputs);
-    EXPECT_EQ(shown.layout, expected.layout) << "page " << i;
-    for (int slot = 0; slot < pages::kMaxSlots; slot++) {
-      EXPECT_EQ(shown.widgets[slot], expected.widgets[slot]) << "page " << i << " slot " << slot;
-    }
+  EXPECT_EQ(config.pageCount, 1);
+  const pages::DefaultInputs inputs{true};
+  const pages::Page shown = pages::shownPage(config, 0, inputs);
+  const pages::Page expected = pages::defaultPage(Template::Home, inputs);
+  EXPECT_EQ(shown.layout, expected.layout);
+  for (int slot = 0; slot < pages::kMaxSlots; slot++) {
+    EXPECT_EQ(shown.widgets[slot], expected.widgets[slot]) << "slot " << slot;
   }
+  EXPECT_EQ(widgetCount(pages::shownPage(config, 1, inputs)), 0);
 }

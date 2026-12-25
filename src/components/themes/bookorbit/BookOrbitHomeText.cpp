@@ -120,8 +120,6 @@ void formatPageName(const BookOrbitHomePages::Config& config, const int page, ch
     snprintf(out, outSize, "%s", entry.name);
   } else if (entry.origin == Template::Library) {
     snprintf(out, outSize, "%s", tr(STR_LIBRARY));
-  } else if (entry.origin == Template::Stats) {
-    snprintf(out, outSize, "%s", tr(STR_HOME_STATS));
   } else {
     snprintf(out, outSize, tr(STR_HOME_PAGE_NUMBER_FORMAT), page + 1);
   }

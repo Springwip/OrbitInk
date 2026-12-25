@@ -5,8 +5,8 @@
 #include <cstdint>
 
 /**
- * The BookOrbit Home's pages: Home and Stats, each one of the layouts of its
- * grid of 4 columns by 6 rows with a widget in each of the layout's slots.
+ * The BookOrbit Home's page: one of the layouts of its grid of 4 columns by 6 rows with a
+ * widget in each of the layout's slots.
  *
  * Each page follows its template's screen (defaultPage()), which adapts to the reading
  * stats setting and to what the snapshot holds. The Home cannot be customised: nothing
@@ -33,12 +33,8 @@ enum class Widget : uint8_t {
   Week = 4,
   Goal = 5,
   Forecast = 6,
-  Year = 7,
   TimeOfDay = 8,
   Weekdays = 9,
-  Records = 10,
-  Activity = 11,
-  Highlight = 12,
   Badge = 13,
   Shelf = 14,  // lists the slot's source (Page::shelves)
   Catalog = 15,
@@ -75,7 +71,7 @@ int customLayoutIndex(Layout layout);
 
 // What a page started as: its default screen, and what Reset brings back. Home is the
 // first page's, and only its. Saved by number: append only.
-enum class Template : uint8_t { Home = 0, Library = 1, Stats = 2, Empty = 3, Count };
+enum class Template : uint8_t { Home = 0, Library = 1, Empty = 3, Count };
 
 // A rectangle of cells inside the grid, starting on any column it fits from.
 struct Slot {
@@ -113,21 +109,18 @@ struct PageEntry {
   Page page;                  // what the page shows once PAGE_CUSTOM
 };
 
-// About 1 KB. Starts as the default three pages, as clear() leaves it.
+// About 1 KB. Starts as the Home alone, as clear() leaves it.
 struct Config {
-  Config() {
-    pages[0].origin = Template::Home;
-    pages[1].origin = Template::Stats;
-  }
+  Config() { pages[0].origin = Template::Home; }
 
-  uint8_t pageCount = 2;
+  uint8_t pageCount = 1;
   PageEntry pages[kMaxPages];
   // Shelves of a page's own: none since the Home cannot be customised.
   BookOrbitHomeShelfSource shelves[kMaxShelves] = {};
   CustomLayout layouts[kMaxCustomLayouts] = {};
 };
 
-// Back to the two pages, no layout drawn.
+// Back to the Home alone, no layout drawn.
 void clear(Config& config);
 
 // A layout's slots, in reading order. None for an unknown layout or a free custom one.
@@ -136,9 +129,7 @@ Slot slotAt(const Config& config, Layout layout, int index);
 
 // What today's screens adapt to.
 struct DefaultInputs {
-  bool stats = true;       // reading stats tracked
-  bool badge = false;      // the snapshot names a next badge
-  bool highlight = false;  // the snapshot carries a highlight of the day
+  bool stats = true;  // reading stats tracked
 };
 
 // The template's screen. An Empty page is a mosaic left to fill.
