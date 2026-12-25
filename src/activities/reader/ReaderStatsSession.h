@@ -46,7 +46,10 @@ class ReaderStatsSession {
   void deferSave(const uint32_t now) { statsSaveDelay.defer(now); }
   bool saveDue(const uint32_t now) const { return statsSaveDelay.ready(now); }
   void checkpointJournalWhenDue();
-  void checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
+  // After a checkpoint of the book's statistics, also stores the day's minutes and the
+  // BookOrbit events read so far: a crash then costs every total the same few minutes.
+  void checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
+                          const std::string* cachePath);
   // Before a restart that skips onExit(); false when a file could not be written.
   bool checkpointBeforeRestart(const BookReadingStats& book, const GlobalReadingStats& global,
                                const std::string* cachePath);
@@ -59,7 +62,8 @@ class ReaderStatsSession {
   bool timeLeftPace(float& avgSeconds, const char*& source, uint16_t& sampleCount) const;
   void resetPaceSamples();
 
-  // BookOrbit page events, buffered in RAM and queued on the card once per session.
+  // BookOrbit page events, buffered in RAM and queued on the card at each statistics
+  // checkpoint and when the session ends, never once per page turn.
   void captureBookOrbitPageEvent(uint32_t dwellSeconds, uint32_t shownSeconds, float overallProgress);
   void queueBookOrbitEvents(const std::string& bookPath, bool trackingActive);
 
@@ -80,6 +84,8 @@ class ReaderStatsSession {
   uint32_t sessionStartPaceMillis = 0;
   uint32_t sessionPaceSampleSeconds = 0;
   uint32_t statsCheckpointRevision = 0;
+  uint32_t sideStoresRevision = 0;    // the checkpoint the day's minutes and events followed
+  uint32_t dailyMinutesRecorded = 0;  // part of sessionReadingSeconds the day already holds
   uint16_t sessionStartPaceSampleCount = 0;
   uint16_t sessionPaceSampleCount = 0;
   int16_t summaryStartProgressX10 = -1;
@@ -91,5 +97,9 @@ class ReaderStatsSession {
   ReadingSessionJournal::Session readingSessionJournal;
   std::vector<BookOrbitStatEvent> pendingBookOrbitEvents;
 
+  // Adds to the day what the session read since the last call. `closing` also hands over the
+  // seconds that do not fill one of the file's 10 s units, kept for the next call otherwise.
+  void recordDailyMinutes(bool closing);
+  void queuePendingEvents(const std::string& bookPath);
   void checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
 };

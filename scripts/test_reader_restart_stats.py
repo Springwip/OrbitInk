@@ -60,9 +60,13 @@ struct Manager {
 } activityManager;
 void armSilentRestartReaderPageBuild(const std::string&,uint16_t,uint16_t,bool){++armed;}
 bool silentRestartToReader(){if(restartFails)return false;++restarts;return true;}
-// ReaderStatsSession with the journal fake; checkpointBeforeRestart() is pasted from production.
+uint32_t daySeconds=0;
+namespace ReadingDailyMinutes { void recordSession(uint32_t seconds){assert(lockHeld);daySeconds+=seconds;} }
+// ReaderStatsSession with the journal fake; checkpointBeforeRestart() and recordDailyMinutes()
+// are pasted from production.
 struct ReaderStatsSession {
-  uint32_t sessionReadingSeconds=60;
+  uint32_t sessionReadingSeconds=60,dailyMinutesRecorded=0;
+  void recordDailyMinutes(bool closing);
   ReadingSessionDates readingSessionDates;
   Journal readingSessionJournal;
   bool checkpointBeforeRestart(const BookReadingStats& book, const GlobalReadingStats& global,
@@ -122,7 +126,7 @@ void reset(){
  bookFails=globalFails=dailyFails=journalFails=s_blockDestructiveSave=restartFails=false;
  bookWrites=globalWrites=dailyFlushes=restarts=armed=transfers=0;
  savedBook={};savedGlobal={};assert(!lockHeld);
- steps=buildFileReleaseStep=statsCheckpointStep=0;
+ steps=buildFileReleaseStep=statsCheckpointStep=0;daySeconds=0;
 }
 '''
 
@@ -135,7 +139,10 @@ template<class T> void checkpoints(){
  assert(savedGlobal.readingHistoryAnchorDay==readingStatsDayIndex({2026,10,23}));
  assert(r.stats.totalReadingSeconds==0 && r.globalStats.totalReadingSeconds==0);
  assert(r.sessionReadingSeconds==65);
+ // Home's day gets the session too, in whole 10 s units and once only.
+ assert(daySeconds==60);
  assert(r.saveProgressBeforeRestart());
+ assert(daySeconds==60);
  assert(savedGlobal.totalReadingSeconds==65 && savedGlobal.totalSessions==1);
  // A cancelled handoff followed by ordinary exit must not count the preview twice.
  commitReadingSession(r.stats,r.globalStats,r.sessionReadingSeconds,&r.readingSessionDates);
@@ -155,6 +162,9 @@ template<class T> void checkpoints(){
   assert(retry.saveProgressBeforeRestart());
   assert(savedGlobal.totalReadingSeconds==65 && savedGlobal.totalSessions==1);
  }
+ // A cancelled restart keeps the seconds short of a unit for the next one.
+ reset();T later;assert(later.saveProgressBeforeRestart());assert(daySeconds==60);
+ later.currentPageSeconds=8;assert(later.saveProgressBeforeRestart());assert(daySeconds==70);
  // Restart snapshots retain both dates when the current page crosses midnight.
  reset();T midnight;midnight.setReadingInterval({{2026,10,23},23,59,0},60);
  assert(midnight.saveProgressBeforeRestart());
@@ -240,6 +250,7 @@ def main():
                 methods += source[start:end] + "}}\n"
                 index += 1
     session = (ROOT / "src/activities/reader/ReaderStatsSession.cpp").read_text()
+    methods += method(session, "void ReaderStatsSession::recordDailyMinutes(")
     methods += method(session, "bool ReaderStatsSession::checkpointBeforeRestart(")
     global_stats = (ROOT / "src/reading/GlobalReadingStats.cpp").read_text()
     methods += method(global_stats, "bool GlobalReadingStats::save()")

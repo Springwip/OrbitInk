@@ -22,24 +22,39 @@ void ReaderStatsSession::open(const BookReadingStats& book) {
 
 void ReaderStatsSession::resetCounters() {
   sessionReadingSeconds = 0;
+  dailyMinutesRecorded = 0;
   statsCheckpointRevision = 0;
+  sideStoresRevision = 0;
   dailyReadingSession.reset();
   readingSessionDates.reset();
+}
+
+void ReaderStatsSession::recordDailyMinutes(const bool closing) {
+  constexpr uint32_t UNIT_SECONDS = 10;
+  uint32_t seconds = sessionReadingSeconds - dailyMinutesRecorded;
+  if (!closing) seconds -= seconds % UNIT_SECONDS;
+  if (seconds < UNIT_SECONDS) return;
+  ReadingDailyMinutes::recordSession(seconds);
+  dailyMinutesRecorded += seconds;
 }
 
 void ReaderStatsSession::commit(BookReadingStats& book, GlobalReadingStats& global) {
   readingSessionJournal.flush();
   commitReadingSession(book, global, sessionReadingSeconds, &readingSessionDates);
-  ReadingDailyMinutes::recordSession(sessionReadingSeconds);
+  recordDailyMinutes(/*closing=*/true);
   summarySecondsTotal += sessionReadingSeconds;
   sessionReadingSeconds = 0;
+  dailyMinutesRecorded = 0;
   readingSessionDates.reset();
   statsCheckpointRevision = 0;
+  sideStoresRevision = 0;
 }
 
 void ReaderStatsSession::discardAfterDelete() {
   sessionReadingSeconds = 0;
+  dailyMinutesRecorded = 0;
   statsCheckpointRevision = 0;
+  sideStoresRevision = 0;
   dailyReadingSession.reset();
   resetPaceSamples();
   readingSessionDates.reset();
@@ -88,8 +103,13 @@ void ReaderStatsSession::checkpointJournalWhenDue() {
 }
 
 void ReaderStatsSession::checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global,
-                                            const std::string* cachePath) {
+                                            const char* bookPath, const std::string* cachePath) {
   checkpointBook(book, global, cachePath);
+  if (statsCheckpointRevision != sideStoresRevision) {
+    sideStoresRevision = statsCheckpointRevision;
+    recordDailyMinutes(/*closing=*/false);
+    if (bookPath) queuePendingEvents(bookPath);
+  }
   if (!DailyReadingStats::checkpointIfDue()) LOG_ERR("DailyStats", "Reading counters checkpoint deferred");
 }
 
@@ -100,6 +120,8 @@ bool ReaderStatsSession::checkpointBeforeRestart(const BookReadingStats& book, c
       !saveReadingSessionCheckpoint(book, global, sessionReadingSeconds, &readingSessionDates, *cachePath)) {
     saved = false;
   }
+  // The restart skips commit(), the only other place the day gets the session's minutes.
+  recordDailyMinutes(/*closing=*/false);
   return saved;
 }
 
@@ -181,17 +203,22 @@ void ReaderStatsSession::captureBookOrbitPageEvent(const uint32_t dwellSeconds, 
 }
 
 void ReaderStatsSession::queueBookOrbitEvents(const std::string& bookPath, const bool trackingActive) {
-  // One batch for the whole session (never once per page turn); drained on the next
-  // BookOrbit sync of this book.
+  // What the last checkpoint left (never once per page turn); drained on the next BookOrbit
+  // sync of this book.
   if (!pendingBookOrbitEvents.empty()) {
-    // What the card refuses is held beyond this reader and retried, never dropped here.
-    BookOrbitStatsQueue::queueSession(BookContentId::bookStateDir(bookPath), pendingBookOrbitEvents);
-    pendingBookOrbitEvents.clear();
+    queuePendingEvents(bookPath);
   } else if (trackingActive && BOOKORBIT_STORE.hasCredentials()) {
     // A "vanished" session often never produced events at all: page turns only
     // qualify with real dwell time, like the reading-pace stats.
     LOG_INF("BookOrbit", "No qualifying page events to queue for this session");
   }
+}
+
+void ReaderStatsSession::queuePendingEvents(const std::string& bookPath) {
+  if (pendingBookOrbitEvents.empty()) return;
+  // What the card refuses is held beyond this reader and retried, never dropped here.
+  BookOrbitStatsQueue::queueSession(BookContentId::bookStateDir(bookPath), pendingBookOrbitEvents);
+  pendingBookOrbitEvents.clear();
 }
 
 void ReaderStatsSession::noteShownProgress(const float percent) {

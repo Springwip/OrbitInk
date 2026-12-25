@@ -949,7 +949,8 @@ void EpubReaderActivity::checkpointReadingStatsWhenIdle() {
     statsSession.deferSave(millis());
     return;
   }
-  statsSession.checkpointWhenIdle(stats, globalStats, epub ? &epub->getCachePath() : nullptr);
+  statsSession.checkpointWhenIdle(stats, globalStats, epub ? epub->getPath().c_str() : nullptr,
+                                  epub ? &epub->getCachePath() : nullptr);
 }
 
 void EpubReaderActivity::flushDeferredReadingStats(const bool allowCheckpoint) {

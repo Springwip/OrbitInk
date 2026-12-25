@@ -211,10 +211,13 @@ struct ReaderStatsSession {
   DeferredReadingStatsInterval deferredReadingStats;
   ReadingSessionJournalStub readingSessionJournal;
   uint32_t statsCheckpointRevision = 0;
+  uint32_t sideStoresRevision = 0;
+  uint32_t dailyMinutesRecorded = 0;
   uint32_t sessionReadingSeconds = 111;
   DailySession dailyReadingSession;
   bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }
   void resetCounters();
+  void recordDailyMinutes(bool closing);
   void commit(BookReadingStats& book, GlobalReadingStats& global);
   void startInterval(const ReadingStatsDateTime& local, uint8_t utcOffset);
   void acceptPageInterval(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds);
@@ -535,7 +538,7 @@ def main():
         methods += method(path, "void EpubReaderActivity::commitReadingStatsSession()")
         methods += method(path, "void EpubReaderActivity::onFrontlightPanelOpened()")
     stats_session = "src/activities/reader/ReaderStatsSession.cpp"
-    for name in ("resetCounters", "commit", "startInterval", "acceptPageInterval", "flushDeferred",
+    for name in ("resetCounters", "recordDailyMinutes", "commit", "startInterval", "acceptPageInterval", "flushDeferred",
                  "checkpointBook"):
         methods += method(stats_session, f"void ReaderStatsSession::{name}(")
     assert ("bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }"

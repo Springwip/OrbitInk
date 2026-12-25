@@ -84,7 +84,8 @@ struct RenderLock {
 // ReaderStatsSession with interval sinks in place of the daily and journal stores; its
 // storage methods are pasted from production below.
 struct ReaderStatsSession {
-  uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0;
+  uint32_t sessionReadingSeconds=0,statsCheckpointRevision=0,sideStoresRevision=0;
+  int sideStoreWrites=0;
   IntervalSink dailyReadingSession,readingSessionJournal;
   ReadingSessionDates readingSessionDates;
   DeferredReadingStatsInterval deferredReadingStats;
@@ -99,7 +100,10 @@ struct ReaderStatsSession {
   void checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
   void checkpointJournalWhenDue();
   void checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global,
-                          const std::string* cachePath);
+                          const char* bookPath, const std::string* cachePath);
+  // The day's minutes and the BookOrbit queue: idle work only, after a checkpoint.
+  void recordDailyMinutes(bool closing){assert(statsLocked && !closing);++sideStoreWrites;}
+  void queuePendingEvents(const std::string&){assert(statsLocked);}
 };
 struct Reader {
   std::atomic<bool> idleTtfReady{false};std::optional<int> idleTtfJob;

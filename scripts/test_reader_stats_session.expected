@@ -8,30 +8,35 @@
 [forward] tracking=1 session=148 summary=0 pages=6 reading=0 avgMs=23400 samples=5 estimate=0 paceDirty=1 pendingCommit=0 events=3 deferred=0 checkpointRev=0 journalRev=0 globalPages=6 globalReading=0 sessionPace=117/5 startPace=0/0 warmup=0
 [forward] tracking=1 session=148 summary=0 pages=7 reading=0 avgMs=23400 samples=5 estimate=0 paceDirty=1 pendingCommit=0 events=4 deferred=0 checkpointRev=0 journalRev=0 globalPages=7 globalReading=0 sessionPace=117/5 startPace=0/0 warmup=0
 [forward] tracking=1 session=201 summary=0 pages=8 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=5 deferred=0 checkpointRev=0 journalRev=1 globalPages=8 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
-[forward] tracking=1 session=240 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=6 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
-[back] tracking=1 session=261 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=7 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
-[menu] tracking=1 session=286 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=8 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
-[checkpoint] tracking=1 session=328 summary=0 pages=10 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=9 deferred=0 checkpointRev=2 journalRev=2 globalPages=10 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
-pace 1 28.333 blended_session_pace 6
-daily minutes record 330 s
-[tracking off] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=9 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
-[forward untracked] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=10 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
-[tracking on] tracking=1 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=10 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
-restart checkpoint 1
-[restart] tracking=1 session=43 summary=330 pages=11 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=12 deferred=0 checkpointRev=3 journalRev=4 globalPages=11 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
-daily minutes record 108 s
-sync pending mark /books/Example.epub bit=2
-session summary title=Example seconds=438 pages=12 start=-1 end=340 left=612 finished=0
-BookOrbit queue /.orbitink/state/books/Example.epub: 14 events
+daily minutes record 200 s
+BookOrbit queue /.orbitink/state/books/Example.epub: 5 events
   start=1797000100 duration=30 page=2750/10000 era=3 flags=0
   start=1797000130 duration=46 page=3000/10000 era=3 flags=0
   start=1797000186 duration=62 page=4250/10000 era=3 flags=0
   start=1797000248 duration=120 page=4500/10000 era=3 flags=0
   start=1797000649 duration=53 page=4750/10000 era=3 flags=0
+[forward] tracking=1 session=240 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=1 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
+[back] tracking=1 session=261 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=2 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
+[menu] tracking=1 session=286 summary=0 pages=9 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=3 deferred=0 checkpointRev=1 journalRev=1 globalPages=9 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=1
+daily minutes record 120 s
+BookOrbit queue /.orbitink/state/books/Example.epub: 4 events
   start=1797000702 duration=39 page=5000/10000 era=3 flags=0
   start=1797000741 duration=21 page=5000/10000 era=3 flags=0
   start=1797000762 duration=25 page=4750/10000 era=3 flags=0
   start=1797000877 duration=42 page=4750/10000 era=3 flags=0
+[checkpoint] tracking=1 session=328 summary=0 pages=10 reading=0 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=0 deferred=0 checkpointRev=2 journalRev=2 globalPages=10 globalReading=0 sessionPace=170/6 startPace=0/0 warmup=0
+pace 1 28.333 blended_session_pace 6
+daily minutes record 10 s
+[tracking off] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=0 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+[forward untracked] tracking=0 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=1 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+[tracking on] tracking=1 session=0 summary=330 pages=10 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=1 deferred=0 checkpointRev=0 journalRev=3 globalPages=10 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+daily minutes record 40 s
+restart checkpoint 1
+[restart] tracking=1 session=43 summary=330 pages=11 reading=330 avgMs=28333 samples=6 estimate=0 paceDirty=1 pendingCommit=0 events=3 deferred=0 checkpointRev=3 journalRev=4 globalPages=11 globalReading=330 sessionPace=170/6 startPace=0/0 warmup=1
+daily minutes record 68 s
+sync pending mark /books/Example.epub bit=2
+session summary title=Example seconds=438 pages=12 start=-1 end=340 left=612 finished=0
+BookOrbit queue /.orbitink/state/books/Example.epub: 5 events
   start=1797000921 duration=35 page=5000/10000 era=3 flags=0
   start=1797000956 duration=33 page=5000/10000 era=3 flags=0
   start=1797000989 duration=10 page=5000/10000 era=3 flags=0
