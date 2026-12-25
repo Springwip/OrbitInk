@@ -18,6 +18,8 @@ The development line that preceded OrbitInk is archived in
 - **Home**: one page only. The second page, reached with a swipe, repeated most of "My reading",
   which "Details" still opens; its year calendar, pages per session and highlight of the day are
   gone. The two page dots and the side swipe go with it. No reading data is removed.
+- **Home**: "My reading" keeps one place near the bottom of the screen, and "Other books" always
+  keeps the room of two books, even with one or none.
 
 #### Fixed
 

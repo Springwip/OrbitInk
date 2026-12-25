@@ -2701,10 +2701,10 @@ struct ScreenCalibrationSmokeTest {
         HomeActivity home(renderer, mappedInputManager);
         check("home", home);
         // D5: with a book open, every Essentials card (the sync line by its text) ends above
-        // the page dots, and no card starts before the previous one ends.
+        // the navigation bar, and no card starts before the previous one ends.
         using OrbitInkTokens::r3;
         const auto grid = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Essentials, true);
-        const int dotsTop = renderer.getScreenHeight() - BookOrbitHomeLayout::kNavBarHeight - r3(14);
+        const int footTop = renderer.getScreenHeight() - BookOrbitHomeLayout::kNavBarHeight - r3(14);
         int above = 0;
         for (int slot = 0; slot < 6; ++slot) {
           const int* r = grid.editorialSlots[slot];
@@ -2712,30 +2712,30 @@ struct ScreenCalibrationSmokeTest {
           const int top = r[1] + (slot == 5 ? r3(630) - r3(622) : 0);
           // The sync line's text: its baseline (655) and a descender's depth.
           const int bottom = slot == 5 ? r[1] + r3(660) - r3(622) : r[1] + r[3];
-          if (bottom > dotsTop || (slot != 2 && top < above)) {
-            LOG_ERR("SMOKE", "OrbitInk Home card under the page dots case=%u slot=%d top=%d bottom=%d dots=%d", index,
-                    slot, top, bottom, dotsTop);
+          if (bottom > footTop || (slot != 2 && top < above)) {
+            LOG_ERR("SMOKE", "OrbitInk Home card too low case=%u slot=%d top=%d bottom=%d foot=%d", index, slot, top,
+                    bottom, footTop);
             valid = false;
           }
           if (slot != 1) above = std::max(above, bottom);
         }
         // The book-first Home (the default): the card, the other books, "Reading stats" and
         // the sync line follow in that order, with the most rows the screen lists. The sync line
-        // sits on the navigation bar, at the left of the page dots.
+        // sits on the navigation bar, within the margins.
         const auto focus = BookOrbitHomeLayout::grid(renderer, BookOrbitHomePages::Layout::Focus, true);
         const int* hero = focus.editorialSlots[0];
         const int* stats = focus.editorialSlots[1];
         const int* row = focus.editorialSlots[2];
         const int* sync = focus.editorialSlots[3];
         const int navTop = renderer.getScreenHeight() - BookOrbitHomeLayout::kNavBarHeight;
-        const int dotsLeft = renderer.getScreenWidth() - OrbitInkTokens::kMargin - r3(40);
+        const int right = renderer.getScreenWidth() - OrbitInkTokens::kMargin;
         const Rect cover = BookOrbitHomeLayout::focusCoverRect(Rect{hero[0], hero[1], hero[2], hero[3]});
         if (cover.y + cover.height > hero[1] + hero[3] || hero[1] + hero[3] > row[1] || row[1] + row[3] > stats[1] ||
-            stats[1] + stats[3] > dotsTop ||
+            stats[1] + stats[3] > footTop ||
             (sync[3] > 0 &&
-             (stats[1] + stats[3] > sync[1] || sync[1] + sync[3] > navTop || sync[0] + sync[2] > dotsLeft))) {
-          LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d rows=%d..%d stats=%d sync=%d dots=%d",
-                  index, hero[1] + hero[3], row[1], row[1] + row[3], stats[1], sync[1] + sync[3], dotsTop);
+             (stats[1] + stats[3] > sync[1] || sync[1] + sync[3] > navTop || sync[0] + sync[2] > right))) {
+          LOG_ERR("SMOKE", "OrbitInk book-first Home overlaps case=%u hero=%d rows=%d..%d stats=%d sync=%d foot=%d",
+                  index, hero[1] + hero[3], row[1], row[1] + row[3], stats[1], sync[1] + sync[3], footTop);
           valid = false;
         }
       }

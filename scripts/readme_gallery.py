@@ -292,7 +292,7 @@ def shots() -> list[Shot]:
     """The current reader's shots: the tap positions are its own, in portrait pixels."""
     a4 = not METALIO
     cover = "492,335" if a4 else "540,360"  # the A4's info button, the 4 Plus's cover
-    details = "470,570" if a4 else "570,846"
+    details = "470,570" if a4 else "570,907"
     menu = "SWIPE:276,600,276,200,200" if a4 else "SWIPE:342,1000,342,400,200"
     text = "420,480" if a4 else "470,770"
     drawer = "SWIPE:276,3,276,400,200" if a4 else "SWIPE:342,3,342,600,200"

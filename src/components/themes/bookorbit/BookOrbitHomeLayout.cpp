@@ -40,8 +40,7 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
   out.contentWidth = renderer.getScreenWidth() - 2 * kMargin;
   out.cellWidth = (out.contentWidth - (kColumns - 1) * kGap) / kColumns;
   // Touch boards keep the main navigation bar at the bottom.
-  // Under the OrbitInk chrome the page dots sit just above the bar: the tiles stop short
-  // of them (0.1.0-beta.1 report: the dots overlapped the last tiles).
+  // Under the OrbitInk chrome the tiles stop short of the navigation bar.
   const int bottom = renderer.getScreenHeight() - (gpio.hasTouch() ? kNavBarHeight : kContentBottomInset) -
                      (OrbitInkUi::chromeApplies() ? OrbitInkTokens::r3(18) : 0);
   out.height = bottom - out.top;
@@ -70,10 +69,8 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     const bool shelf =
         hasBook && otherRows > 0 && shelfTop + kFocusShelfLabel + kFocusShelfRow + kFocusBandHeight <= accountTop;
     const int shelfHeight = shelf ? kFocusShelfLabel + kFocusShelfRow : 0;
-    const int bandTop = hasBook ? shelfTop + shelfHeight : 0;
     const int bandHeight = hasBook ? kFocusBandHeight : 0;
     const int accountHeight = hasBook ? kFocusAccountHeight : 0;
-    const int designAccountWidth = kFocusAccountWidth;
 #else
     const int heroTop = r3(kFocusHeroTop);
     const int shelfTop = r3(kFocusShelfTop) + (hasBook ? (focusTitleLines(renderer, title) - 1) * kFocusTitleStep : 0);
@@ -81,23 +78,22 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     // than run into the sync line.
     const int accountHeight = hasBook ? r3(kFocusAccountHeight) : 0;
     const int accountTop = renderer.getScreenHeight() - kNavBarHeight - r3(kFocusAccountHeight);
-    const int lines = r3(kFocusBandGap) + r3(kFocusBandHeight);
     int rows = hasBook ? std::clamp(otherRows, 0, focusShelfCount(out.focusList)) : 0;
     const auto shelfLines = [](const int books) { return (books + kFocusShelfColumns - 1) / kFocusShelfColumns; };
-    while (rows > 0 && shelfTop + r3(kFocusShelfLabel) + shelfLines(rows) * r3(kFocusShelfRow) + lines > accountTop)
+    while (rows > 0 &&
+           shelfTop + r3(kFocusShelfLabel) + shelfLines(rows) * r3(kFocusShelfRow) + r3(kFocusBandHeight) > accountTop)
       rows--;
     const int shelfHeight = rows > 0 ? r3(kFocusShelfLabel) + shelfLines(rows) * r3(kFocusShelfRow) : 0;
-    const int bandTop = hasBook ? shelfTop + shelfHeight + r3(kFocusBandGap) : 0;
     const int bandHeight = hasBook ? r3(kFocusBandHeight) : 0;
     const int heroHeight = hasBook ? shelfTop - heroTop : bottom - heroTop;
-    const int designAccountWidth = r3(kFocusAccountWidth);
 #endif
-    // Wide side insets shorten the sync line: the page dots keep the right end of its row.
-    const int accountWidth = std::min(designAccountWidth, out.contentWidth - r3(40));
+    // The figures keep one place near the bottom, under the room of two other books; only a
+    // shorter canvas brings them closer to the sync line.
+    const int bandTop = hasBook ? std::max(shelfTop + shelfHeight, accountTop - r3(kFocusBandFoot) - bandHeight) : 0;
     const int slots[4][4] = {{out.left, heroTop, out.contentWidth, heroHeight},
                              {out.left, bandTop, out.contentWidth, bandHeight},
                              {out.left, shelfTop, out.contentWidth, shelfHeight},
-                             {out.left, accountHeight > 0 ? accountTop : 0, accountWidth, accountHeight}};
+                             {out.left, accountHeight > 0 ? accountTop : 0, out.contentWidth, accountHeight}};
     for (int slot = 0; slot < 4; slot++) {
       for (int i = 0; i < 4; i++) out.editorialSlots[slot][i] = slots[slot][i];
     }
@@ -142,7 +138,7 @@ Grid grid(const GfxRenderer& renderer, const BookOrbitHomePages::Layout layout, 
     out.editorialSlots[slot][3] = r[3];
   }
   // A shorter canvas (a screen calibration taller than the default) would push the last
-  // sync line under the navigation bar and onto the page dots (0.1.0-beta.3 A4 report). The
+  // sync line under the navigation bar (0.1.0-beta.3 A4 report). The
   // cards keep their drawn contents, so the gaps between them close first, down to r3(6),
   // and the cards under each gap move up with it; when that is not enough room, the sync
   // line gives way, as without a book. The default canvas ends exactly at the sync line, so

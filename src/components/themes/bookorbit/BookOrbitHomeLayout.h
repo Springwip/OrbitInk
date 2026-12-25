@@ -39,8 +39,9 @@ constexpr int kRuleWidth = ORBITINK_UI_DENSITY_HIGH ? 2 : 1;
 constexpr int kTitleRowTop = ORBITINK_UI_PX(27);  // the page title, under the status bar
 
 // The book-first Home (Layout::Focus), in R3 reference px (OrbitInkTokens::r3): the date, the
-// current book's card, the other books, two reading figures, and the sync line with the page
-// dots just above the navigation bar. A two-line title moves what is under it down.
+// current book's card, the other books, two reading figures, and the sync line just above
+// the navigation bar. A two-line title moves the other books down; the figures
+// keep their place above the sync line, whatever the number of other books.
 #if ORBITINK_UI_DENSITY_HIGH
 // The Metalio (interface v10), in its own pixels: a large cover at the right of the text, the
 // other books two by two, then the reading strip.
@@ -51,7 +52,8 @@ constexpr int kFocusShelfLabel = 113;  // the heading, above the first row
 constexpr int kFocusShelfColumns = 2;
 constexpr int kFocusShelfRow = 109;      // up to the band
 constexpr int kFocusBandHeight = 192;    // its heading and the strip
-constexpr int kFocusAccountHeight = 62;  // the sync line and the page dots, on the navigation bar
+constexpr int kFocusBandFoot = 10;       // from the strip to the sync line
+constexpr int kFocusAccountHeight = 62;  // the sync line, on the navigation bar
 constexpr int kFocusTallRows = 2;        // other books: one line of two
 #else
 constexpr int kFocusHeroTop = 113;       // the date line, then the card
@@ -59,16 +61,15 @@ constexpr int kFocusTextLeft = 154;      // beside the cover
 constexpr int kFocusTitleStep = 32;      // each title line past the first moves the rest down
 constexpr int kFocusShelfTop = 326;      // "Other readings", under a one-line title
 constexpr int kFocusShelfLabel = 39;     // its heading, above the first row
-constexpr int kFocusAccountHeight = 42;  // the sync line and the page dots, on the navigation bar
+constexpr int kFocusAccountHeight = 42;  // the sync line, on the navigation bar
 constexpr int kFocusTallRows = 4;        // other books on a tall screen
 constexpr int kFocusShelfColumns = 1;
 constexpr int kFocusShelfRow = 75;
-constexpr int kFocusBandGap = 0;
 constexpr int kFocusBandHeight = 90;  // "My reading" and its two figures
+constexpr int kFocusBandFoot = 9;     // from the figures to the sync line
 #endif
-constexpr int kFocusAccountWidth = ORBITINK_UI_DENSITY_HIGH ? 505 : 390;  // the page dots take the rest
-constexpr int kFocusRows = 2;                                             // other books on the A4
-constexpr int kFocusTallScreen = 900;                                     // from this height (R3 px) the screen is tall
+constexpr int kFocusRows = 2;          // other books on the A4
+constexpr int kFocusTallScreen = 900;  // from this height (R3 px) the screen is tall
 // The recent books the Home reads: the current one and the most rows any page lists.
 constexpr int kHomeBooks = 1 + (kFocusTallRows > kMaxBooks - 1 ? kFocusTallRows : kMaxBooks - 1);
 
