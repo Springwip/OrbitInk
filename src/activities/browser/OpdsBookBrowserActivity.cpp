@@ -1129,7 +1129,7 @@ void OpdsBookBrowserActivity::downloadBook(DownloadRequest request, const std::s
 void OpdsBookBrowserActivity::finishDownload(DownloadRequest request, const HttpDownloader::DownloadError result,
                                              const std::string& resolvedPath) {
   if (result == HttpDownloader::OK) {
-    if (!clearBookCachePreservingUserState(resolvedPath, true)) {
+    if (!clearBookCachePreservingUserState(resolvedPath)) {
       LOG_ERR("OPDS", "File saved but cache refresh failed: %s", resolvedPath.c_str());
       RenderLock lock;
       state = BrowserState::ERROR;

@@ -128,12 +128,6 @@ jobs:
         # BookOrbit and Settings by touch; Back, Left and Right refused (beta.3 n° 39).
         run: python3 scripts/run_touch_only_smoke_test.py --env metalio-4plus-simulator
 
-      - name: Run the reading sync upload smoke test
-        if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
-        # Every sync mode against a local server; open-kept-accept checks that the page shown
-        # holds the kept text, whatever the layout (beta.3 n° 35, UPL-M-r).
-        run: python3 scripts/run_reading_upload_smoke_test.py --program .pio/build/metalio-4plus-simulator/program
-
       - name: Run the cover and overlay smoke test
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}
         # Same check as ci.yml on the Metalio screen.
@@ -189,12 +183,8 @@ jobs:
               clipping-selection dictionary-dictzip wifi-list-focus list-focus series-search; do
             python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --$mode
           done
-          # Drawer route: Sync Book on an EPUB never opened builds its metadata before Wi-Fi.
-          python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --file-browser-sync-return
-          for route in file-browser library home-drawer; do
-            python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --file-browser-sync-return \
-              --context-menu-sync-return $route
-          done
+          # BookOrbit sync started from the Home drawer: closing its book comes back to Home.
+          python3 scripts/run_simulator_smoke_test.py --env metalio-4plus-simulator --no-build --home-drawer-sync-return
 
       - name: Render the gallery
         if: ${{ !cancelled() && steps.simulator.outcome == 'success' && matrix.suite == 'integration' }}

@@ -72,8 +72,6 @@
 #include "html/SettingsPageHtml.generated.h"
 #include "html/StyleCss.generated.h"
 #include "html/js/jszip_minJs.generated.h"
-#include "sync/BookSyncFile.h"
-#include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookMoveUtils.h"
 #include "util/BuiltinFontLabel.h"
@@ -843,8 +841,6 @@ void CrossPointWebServer::handleDiagnostics() const {
   doc["battery"]["awakeTenthsPerHour"] = s.awakeTenthsPerHour;
   doc["battery"]["sleepTenthsPerDay"] = s.sleepTenthsPerDay;
   doc["sync"]["configured"] = s.bookOrbitConfigured;
-  doc["sync"]["booksWaiting"] = s.booksWaiting;
-  doc["sync"]["parked"] = s.parkedPositions;
   {
     static constexpr const char* VERDICTS[] = {"not_checked", "no_version_route", "partial", "compatible"};
     doc["sync"]["server"]["compatibility"] = VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(s.server))];
@@ -1411,7 +1407,7 @@ void CrossPointWebServer::handleUpload(UploadState& state) const {
         String filePath = state.path;
         if (!filePath.endsWith("/")) filePath += "/";
         filePath += state.fileName;
-        if (!clearBookCachePreservingUserState(filePath.c_str(), true)) {
+        if (!clearBookCachePreservingUserState(filePath.c_str())) {
           state.success = false;
           state.error = "File saved, but could not refresh cached reading/sync data";
           LOG_ERR("WEB", "%s: %s", state.error.c_str(), filePath.c_str());
@@ -1813,10 +1809,6 @@ void CrossPointWebServer::handleDelete() const {
       if (f) f.close();
       success = Storage.remove(itemPath.c_str());
       clearBookCache(itemPath.c_str());
-      if (success) {
-        SyncPending::removePath(std::string(itemPath.c_str()));
-        BookSyncFile::onDeleted(std::string(itemPath.c_str()));
-      }
     }
 
     if (!success) {
@@ -2088,12 +2080,11 @@ void CrossPointWebServer::handleGetSettings() const {
       }
       case SettingType::STRING: {
         doc["type"] = "string";
-        // Passwords are write-only in the web UI. Returning the KOReader or
-        // BookOrbit value can expose credentials and, for legacy invalid data,
-        // emit binary bytes that make the whole JSON response unparsable.
+        // Passwords are write-only in the web UI. Returning the
+        // value can expose credentials and, for legacy invalid data, emit binary
+        // bytes that make the whole JSON response unparsable.
         // BookOrbit's Cloudflare Access client secret is a credential too.
-        if (strcmp(s.key, "koPassword") == 0 || strcmp(s.key, "boPassword") == 0 ||
-            strcmp(s.key, "boCfClientSecret") == 0) {
+        if (strcmp(s.key, "boPassword") == 0 || strcmp(s.key, "boCfClientSecret") == 0) {
           doc["value"] = "";
         } else if (s.stringGetter) {
           doc["value"] = s.stringGetter();
@@ -2635,7 +2626,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
             wsLastCompleteSize = 0;
             wsLastCompleteAt = millis();
             LOG_DBG("WS", "Zero-byte upload complete: %s", filePath.c_str());
-            if (!clearBookCachePreservingUserState(filePath.c_str(), true)) {
+            if (!clearBookCachePreservingUserState(filePath.c_str())) {
               wsLastCompleteName = "";
               LOG_ERR("WS", "File saved but cache refresh failed: %s", filePath.c_str());
               wsServer->sendTXT(num, "ERROR:File saved, but could not refresh cached reading/sync data");
@@ -2719,7 +2710,7 @@ void CrossPointWebServer::onWebSocketEvent(uint8_t num, WStype_t type, uint8_t* 
                 elapsed, kbps);
 
         // Clear epub cache after publication.
-        if (!clearBookCachePreservingUserState(filePath.c_str(), true)) {
+        if (!clearBookCachePreservingUserState(filePath.c_str())) {
           wsLastCompleteName = "";
           LOG_ERR("WS", "File saved but cache refresh failed: %s", filePath.c_str());
           wsServer->sendTXT(num, "ERROR:File saved, but could not refresh cached reading/sync data");

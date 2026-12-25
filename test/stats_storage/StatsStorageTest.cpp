@@ -5,7 +5,6 @@
 #include "BookReadingStats.h"
 #include "DailyReadingStats.h"
 #include "GlobalReadingStats.h"
-#include "ReadingSessionJournal.h"
 #include "StatsBackup.h"
 #include "TwoSlotFile.h"
 #include "sync/SyncFiles.h"
@@ -41,22 +40,13 @@ void legacyBook(uint32_t seconds) {
   for (size_t i = 0; i < 4; ++i) bytes[3 + i] = seconds >> (i * 8);
   writeBytes(LEGACY_BOOK, bytes);
 }
-ReadingSessionJournal::Record session() {
-  ReadingSessionJournal::Record r;
-  strcpy(r.id, "0123456789abcdef0123456789abcdef");
-  strcpy(r.document, "abcdef0123456789abcdef0123456789");
-  r.startedAt = 1793491200;
-  r.endedAt = r.startedAt + 60;
-  r.seconds = 60;
-  return r;
+uint32_t dailySeconds(uint32_t day) {
+  uint32_t seconds = 0;
+  EXPECT_TRUE(DailyReadingStats::secondsFor(day, seconds));
+  return seconds;
 }
-bool collectSession(void* context, const ReadingSessionJournal::Record& r) {
-  static_cast<std::vector<ReadingSessionJournal::Record>*>(context)->push_back(r);
-  return true;
-}
-bool collectDay(void* context, uint32_t, uint32_t seconds) {
-  *static_cast<uint32_t*>(context) += seconds;
-  return true;
+bool dailyCounterId(StatsCounterId& id) {
+  return StatsStorage::directoryCounterId(StatsStorage::localPath(DailyReadingStats::DIRECTORY, true), id);
 }
 }  // namespace
 class StatsStorageTest : public ::testing::Test {
@@ -414,54 +404,17 @@ TEST_F(StatsStorageTest, VersionFourStatsAreFoundByTheWalkAndReadBack) {
   EXPECT_TRUE(loaded.isCompleted);
 }
 
-TEST_F(StatsStorageTest, PendingSessionsAreNotUploadedByTheReceivingReader) {
-  const auto record = session();
-  ASSERT_TRUE(ReadingSessionJournal::save(record));
-  switchReader(6);
-  std::vector<ReadingSessionJournal::Record> uploaded;
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &uploaded));
-  EXPECT_TRUE(uploaded.empty());
-  // Even the same session ID remains scoped to the original saved record.
-  switchReader(5);
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &uploaded));
-  ASSERT_EQ(uploaded.size(), 1u);
-  EXPECT_STREQ(uploaded[0].id, record.id);
-  EXPECT_EQ(uploaded[0].seconds, 60u);
-}
-TEST_F(StatsStorageTest, BothReadersCanKeepIndependentPendingSessions) {
-  ASSERT_TRUE(ReadingSessionJournal::save(session()));
-  switchReader(6);
-  auto b = session();
-  b.seconds = 30;
-  ASSERT_TRUE(ReadingSessionJournal::save(b));
-  std::vector<ReadingSessionJournal::Record> uploaded;
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &uploaded));
-  ASSERT_EQ(uploaded.size(), 1u);
-  EXPECT_EQ(uploaded[0].seconds, 30u);
-  uploaded.clear();
-  switchReader(5);
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &uploaded));
-  ASSERT_EQ(uploaded.size(), 1u);
-  EXPECT_EQ(uploaded[0].seconds, 60u);
-}
-TEST_F(StatsStorageTest, DailyHistoryAndAcknowledgementsAreDeviceLocal) {
+TEST_F(StatsStorageTest, DailyHistoryIsDeviceLocal) {
   const uint32_t day = readingStatsDayIndex({2026, 11, 1});
   ASSERT_TRUE(DailyReadingStats::record(day, 3600));
   ASSERT_TRUE(DailyReadingStats::flush());
   switchReader(6);
-  uint32_t uploaded = 0;
-  ASSERT_TRUE(DailyReadingStats::uploadPending(collectDay, &uploaded));
-  EXPECT_EQ(uploaded, 0u);
+  EXPECT_EQ(dailySeconds(day), 0u);
   ASSERT_TRUE(DailyReadingStats::record(day, 60));
-  ASSERT_TRUE(DailyReadingStats::uploadPending(collectDay, &uploaded));
-  EXPECT_EQ(uploaded, 60u);
+  ASSERT_TRUE(DailyReadingStats::flush());
+  EXPECT_EQ(dailySeconds(day), 60u);
   switchReader(5);
-  uploaded = 0;
-  ASSERT_TRUE(DailyReadingStats::uploadPending(collectDay, &uploaded));
-  EXPECT_EQ(uploaded, 3600u);
-  uploaded = 0;
-  ASSERT_TRUE(DailyReadingStats::uploadPending(collectDay, &uploaded));
-  EXPECT_EQ(uploaded, 0u);
+  EXPECT_EQ(dailySeconds(day), 3600u);
 }
 TEST_F(StatsStorageTest, GlobalMigrationRetainsBothSlotsAndInterruptedSaves) {
   for (const char* suffix : {"", ".bak", ".tmp"})
@@ -521,17 +474,6 @@ TEST_F(StatsStorageTest, ResetBookStatsPreservesOtherReadersHistory) {
   switchReader(5);
   EXPECT_EQ(BookReadingStats::load(CACHE).totalReadingSeconds, 3600u);
 }
-TEST_F(StatsStorageTest, LegacyDirectoryMovePreservesPendingSessions) {
-  const auto owned = StatsStorage::localPath("/.orbitink/reading_sessions", true);
-  ASSERT_TRUE(ReadingSessionJournal::save(session()));
-  ASSERT_TRUE(Storage.rename(owned.c_str(), "/.orbitink/reading_sessions"));
-  std::vector<ReadingSessionJournal::Record> uploaded;
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &uploaded));
-  ASSERT_EQ(uploaded.size(), 1u);
-  EXPECT_EQ(uploaded[0].seconds, 60u);
-  EXPECT_FALSE(Storage.exists("/.orbitink/reading_sessions"));
-}
-
 TEST_F(StatsStorageTest, LifetimeTotalsUseOnlyTheCurrentReaderAndResetIsScoped) {
   GlobalReadingStats a;
   a.totalReadingSeconds = 3600;
@@ -677,29 +619,16 @@ TEST_F(StatsStorageTest, ExistingLocalRecoverySlotKeepsLegacySlotsSeparate) {
   }
 }
 
-TEST_F(StatsStorageTest, RecreatedLegacyDailyAndSessionDirectoriesDoNotBlockLocalWrites) {
+TEST_F(StatsStorageTest, RecreatedLegacyDailyDirectoryDoesNotBlockLocalWrites) {
   const uint32_t day = readingStatsDayIndex({2026, 11, 1});
   ASSERT_TRUE(DailyReadingStats::record(day, 3600));
   ASSERT_TRUE(DailyReadingStats::flush());
-  ASSERT_TRUE(ReadingSessionJournal::save(session()));
   ASSERT_TRUE(Storage.mkdir("/.orbitink/daily_reading"));
-  ASSERT_TRUE(Storage.mkdir("/.orbitink/reading_sessions"));
   switchReader(5);
   ASSERT_TRUE(DailyReadingStats::record(day, 60));
   ASSERT_TRUE(DailyReadingStats::flush());
-  uint32_t uploaded = 0;
-  ASSERT_TRUE(DailyReadingStats::uploadPending(collectDay, &uploaded));
-  EXPECT_EQ(uploaded, 3660u);
-  auto record = session();
-  record.seconds = 120;
-  record.endedAt = record.startedAt + record.seconds;
-  ASSERT_TRUE(ReadingSessionJournal::save(record));
-  std::vector<ReadingSessionJournal::Record> sessions;
-  ASSERT_TRUE(ReadingSessionJournal::uploadPending(collectSession, &sessions));
-  ASSERT_EQ(sessions.size(), 1u);
-  EXPECT_EQ(sessions[0].seconds, 120u);
+  EXPECT_EQ(dailySeconds(day), 3660u);
   EXPECT_TRUE(Storage.exists("/.orbitink/daily_reading"));
-  EXPECT_TRUE(Storage.exists("/.orbitink/reading_sessions"));
 }
 
 TEST_F(StatsStorageTest, InterruptedMigrationStillRecoversTheNewerLegacyBackup) {
@@ -826,18 +755,18 @@ TEST_F(StatsStorageTest, UpgradingVersionThreeSlotsRetainsNewestCountersAndLegac
 
 TEST_F(StatsStorageTest, DailyIdentitySurvivesGlobalResetAndChangesForAFreshCard) {
   StatsCounterId before, after;
-  ASSERT_TRUE(DailyReadingStats::counterId(before));
+  ASSERT_TRUE(dailyCounterId(before));
   EXPECT_NE(before.bytes, StatsCounterId{}.bytes);
   const uint32_t day = readingStatsDayIndex({2026, 11, 1});
   ASSERT_TRUE(DailyReadingStats::record(day, 600));
   ASSERT_TRUE(DailyReadingStats::flush());
   ASSERT_TRUE(GlobalReadingStats::resetLocal());
   switchReader(5);
-  ASSERT_TRUE(DailyReadingStats::counterId(after));
+  ASSERT_TRUE(dailyCounterId(after));
   EXPECT_EQ(after.bytes, before.bytes);
   Storage.reset();  // fresh SD on the same hardware
   switchReader(5);
-  ASSERT_TRUE(DailyReadingStats::counterId(after));
+  ASSERT_TRUE(dailyCounterId(after));
   EXPECT_NE(after.bytes, before.bytes);
 }
 
@@ -849,32 +778,32 @@ TEST_F(StatsStorageTest, ExistingDailyHistoryAdoptsLegacyIdentityAndNeverChanges
   ASSERT_TRUE(Storage.remove(path.c_str()));  // simulate a pre-ID daily directory
   switchReader(5);
   StatsCounterId id;
-  ASSERT_TRUE(DailyReadingStats::counterId(id));
+  ASSERT_TRUE(dailyCounterId(id));
   EXPECT_EQ(id.bytes, StatsCounterId{}.bytes);
   uint32_t seconds = 0;
   ASSERT_TRUE(DailyReadingStats::secondsFor(day, seconds));
   EXPECT_EQ(seconds, 600u);
   switchReader(5);
-  ASSERT_TRUE(DailyReadingStats::counterId(id));
+  ASSERT_TRUE(dailyCounterId(id));
   EXPECT_EQ(id.bytes, StatsCounterId{}.bytes);
 }
 
 TEST_F(StatsStorageTest, UncertainDailyIdentityNeverStartsAnotherLifetime) {
   StatsCounterId id;
-  ASSERT_TRUE(DailyReadingStats::counterId(id));
+  ASSERT_TRUE(dailyCounterId(id));
   const auto path = StatsStorage::localPath(DailyReadingStats::DIRECTORY, true) + "/counter_id.bin";
   const auto bytes = Storage.files.at(path)->bytes;
   for (const auto& bad : {std::vector<uint8_t>{}, std::vector<uint8_t>{2}, std::vector<uint8_t>{1, 2, 3}}) {
     writeBytes(path, bad);
     switchReader(5);
-    EXPECT_FALSE(DailyReadingStats::counterId(id));
+    EXPECT_FALSE(dailyCounterId(id));
   }
   writeBytes(path, bytes);
   switchReader(5);
-  ASSERT_TRUE(DailyReadingStats::counterId(id));
+  ASSERT_TRUE(dailyCounterId(id));
   faults.failReadPath = path;
   switchReader(5);
-  EXPECT_FALSE(DailyReadingStats::counterId(id));
+  EXPECT_FALSE(dailyCounterId(id));
 }
 
 TEST_F(StatsStorageTest, DailyIdentityPublicationFailureKeepsReadingPending) {
@@ -883,17 +812,17 @@ TEST_F(StatsStorageTest, DailyIdentityPublicationFailureKeepsReadingPending) {
   EXPECT_FALSE(DailyReadingStats::record(readingStatsDayIndex({2026, 11, 1}), 60));
   faults.failOpenWrite = false;
   StatsCounterId id;
-  EXPECT_TRUE(DailyReadingStats::counterId(id));
+  EXPECT_TRUE(dailyCounterId(id));
   EXPECT_TRUE(DailyReadingStats::record(readingStatsDayIndex({2026, 11, 1}), 60));
 }
 
 TEST_F(StatsStorageTest, DailyIdentityRecoversACompleteUnpublishedMarker) {
   StatsCounterId before, after;
-  ASSERT_TRUE(DailyReadingStats::counterId(before));
+  ASSERT_TRUE(dailyCounterId(before));
   const auto path = StatsStorage::localPath(DailyReadingStats::DIRECTORY, true) + "/counter_id.bin";
   ASSERT_TRUE(Storage.rename(path.c_str(), (path + ".tmp").c_str()));
   switchReader(5);
-  ASSERT_TRUE(DailyReadingStats::counterId(after));
+  ASSERT_TRUE(dailyCounterId(after));
   EXPECT_EQ(after.bytes, before.bytes);
   EXPECT_TRUE(Storage.exists(path.c_str()));
 }
@@ -903,8 +832,8 @@ TEST_F(StatsStorageTest, FailedDailyDirectoryScanNeverInventsAnIdentity) {
   ASSERT_TRUE(Storage.mkdir(directory.c_str()));
   faults.failScan = true;
   StatsCounterId id;
-  EXPECT_FALSE(DailyReadingStats::counterId(id));
+  EXPECT_FALSE(dailyCounterId(id));
   EXPECT_FALSE(Storage.exists((directory + "/counter_id.bin").c_str()));
   faults.failScan = false;
-  EXPECT_TRUE(DailyReadingStats::counterId(id));
+  EXPECT_TRUE(dailyCounterId(id));
 }

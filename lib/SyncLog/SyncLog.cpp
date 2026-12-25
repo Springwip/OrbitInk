@@ -9,22 +9,12 @@
 #include <cstdio>
 #include <cstring>
 #include <ctime>
-#include <initializer_list>
 
 #include "SyncLogEntry.h"
 
 namespace {
 // Allowlist routes instead of logging arbitrary URLs, query values or hashes.
 const char* safeRoute(const char* endpoint) {
-  for (const char* route :
-       {"/api/v1/stats/counters/global", "/api/v1/stats/counters/books", "/api/v1/stats/global", "/api/v1/stats/books",
-        "/api/v1/stats/summary", "/api/v1/stats/sessions", "/api/v1/stats/streak", "/api/v1/progress/changes",
-        "/api/v1/progress/batch", "/users/auth", "/users/create"}) {
-    const size_t length = strlen(route);
-    if (strncmp(endpoint, route, length) == 0 && (endpoint[length] == '\0' || endpoint[length] == '?')) return route;
-  }
-  if (strncmp(endpoint, "/api/v1/clippings/", 18) == 0) return "/api/v1/clippings/:document";
-  if (strcmp(endpoint, "/api/v1/clippings") == 0) return "/api/v1/clippings";
   if (strncmp(endpoint, "/syncs/progress/", 16) == 0) return "/syncs/progress/:document";
   if (strcmp(endpoint, "/syncs/progress") == 0) return "/syncs/progress";
   return "sync";

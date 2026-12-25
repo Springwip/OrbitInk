@@ -269,8 +269,8 @@ bool HalClock::syncSystemTimeFromNTP() {
 
   LOG_INF("CLK", "Starting NTP sync...");
   _lastChipWriteOk = false;
-  // Every path that syncs (BookOrbit and KOReader syncs, clock settings, Wi-Fi, BookOrbit
-  // Home, statistics upload) feeds WallClock's correction, with the request time taken out.
+  // Every path that syncs (BookOrbit sync, clock settings, Wi-Fi, BookOrbit
+  // Home) feeds WallClock's correction, with the request time taken out.
   uint32_t epochBefore = 0;
   if (_ntpHooks.now) _ntpHooks.now(epochBefore);
   const unsigned long requestStartMs = millis();

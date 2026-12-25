@@ -24,7 +24,7 @@ FIXTURE = r'''
 #include <limits>
 #include "ReadingSessionStats.h"
 #define LOG_ERR(...) ((void)0)
-bool bookFails=false, globalFails=false, dailyFails=false, journalFails=false;
+bool bookFails=false, globalFails=false, dailyFails=false;
 bool s_blockDestructiveSave=false, lockHeld=false, restartFails=false;
 int bookWrites=0, globalWrites=0, dailyFlushes=0, restarts=0, armed=0, transfers=0;
 BookReadingStats savedBook;
@@ -32,7 +32,9 @@ GlobalReadingStats savedGlobal;
 constexpr char GLOBAL_STATS_PATH[]="global";
 namespace StatsStorage { std::string localPath(const std::string& path) { return path; } }
 namespace DailyReadingStats { bool flush(){++dailyFlushes;return !dailyFails;} }
+int steps=0, buildFileReleaseStep=0, statsCheckpointStep=0;
 bool BookReadingStats::save(const std::string&)const {
+  statsCheckpointStep=++steps;
   ++bookWrites; if(bookFails)return false; savedBook=*this; return true;
 }
 bool saveToFile(const GlobalReadingStats& stats,const char*,const char*) {
@@ -49,8 +51,6 @@ struct Book {
   std::string path="/book.epub",cachePath="/cache";
   const std::string& getPath()const{return path;} const std::string& getCachePath()const{return cachePath;}
 };
-int steps=0, buildFileReleaseStep=0, statsCheckpointStep=0;
-struct Journal {bool checkpoint(){assert(lockHeld);statsCheckpointStep=++steps;return !journalFails;}};
 // A chapter still being indexed: its files must be closed before the first checkpoint write.
 struct BuildingSection {void releaseBuildFile(){assert(lockHeld);buildFileReleaseStep=++steps;}};
 struct Manager {
@@ -62,13 +62,12 @@ void armSilentRestartReaderPageBuild(const std::string&,uint16_t,uint16_t,bool){
 bool silentRestartToReader(){if(restartFails)return false;++restarts;return true;}
 uint32_t daySeconds=0;
 namespace ReadingDailyMinutes { void recordSession(uint32_t seconds){assert(lockHeld);daySeconds+=seconds;} }
-// ReaderStatsSession with the journal fake; checkpointBeforeRestart() and recordDailyMinutes()
+// ReaderStatsSession with its counters; checkpointBeforeRestart() and recordDailyMinutes()
 // are pasted from production.
 struct ReaderStatsSession {
   uint32_t sessionReadingSeconds=60,dailyMinutesRecorded=0;
   void recordDailyMinutes(bool closing);
   ReadingSessionDates readingSessionDates;
-  Journal readingSessionJournal;
   bool checkpointBeforeRestart(const BookReadingStats& book, const GlobalReadingStats& global,
                                const std::string* cachePath);
 };
@@ -123,7 +122,7 @@ struct EpubReaderActivity:Reader {
  void network0();void network1();void network2();
 };
 void reset(){
- bookFails=globalFails=dailyFails=journalFails=s_blockDestructiveSave=restartFails=false;
+ bookFails=globalFails=dailyFails=s_blockDestructiveSave=restartFails=false;
  bookWrites=globalWrites=dailyFlushes=restarts=armed=transfers=0;
  savedBook={};savedGlobal={};assert(!lockHeld);
  steps=buildFileReleaseStep=statsCheckpointStep=0;daySeconds=0;
@@ -152,13 +151,13 @@ template<class T> void checkpoints(){
  resumed.setReadingInterval({{2026,10,23},12,1,5},10);
  assert(resumed.saveProgressBeforeRestart());
  assert(savedGlobal.totalReadingSeconds==80 && savedGlobal.totalSessions==1);
- for(int failure=0;failure<5;++failure){
+ for(int failure=0;failure<4;++failure){
   reset();T retry;
-  bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;journalFails=failure==3;
-  retry.progressFails=failure==4;
+  bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;
+  retry.progressFails=failure==3;
   assert(!retry.saveProgressBeforeRestart());
   assert(retry.sessionReadingSeconds==65 && retry.globalStats.totalReadingSeconds==0);
-  bookFails=globalFails=dailyFails=journalFails=false;retry.progressFails=false;
+  bookFails=globalFails=dailyFails=false;retry.progressFails=false;
   assert(retry.saveProgressBeforeRestart());
   assert(savedGlobal.totalReadingSeconds==65 && savedGlobal.totalSessions==1);
  }
@@ -183,17 +182,17 @@ int main(){
  reset();restartFails=true;EpubReaderActivity cancelled;
  {RenderLock held(cancelled);assert(!cancelled.retryLayout(1,0,20,"flush failed"));}
  assert(restarts==0 && savedGlobal.totalReadingSeconds==65);
- for(int failure=-1;failure<5;++failure){
+ for(int failure=-1;failure<4;++failure){
   reset();EpubReaderActivity reader;
-  bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;journalFails=failure==3;
-  reader.progressFails=failure==4;
+  bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;
+  reader.progressFails=failure==3;
   {RenderLock held(reader);
    const bool ok=reader.retryLayout(1,0,20,"test");
    assert(ok==(failure<0));assert(restarts==(failure<0));assert(armed==(failure<0));
   }
   if(failure>=0){
    assert(!reader.lowMemoryPartialRestartAttempted);
-   bookFails=globalFails=dailyFails=journalFails=false;reader.progressFails=false;
+   bookFails=globalFails=dailyFails=false;reader.progressFails=false;
    {RenderLock held(reader);assert(reader.retryLayout(1,0,20,"retry"));}
    assert(restarts==1 && armed==1);
   }
@@ -210,10 +209,10 @@ int main(){
  reset();dailyFails=true;GlobalReadingStats g;g.totalReadingSeconds=100;
  assert(!g.save());assert(globalWrites==1 && savedGlobal.totalReadingSeconds==100);
  reset();s_blockDestructiveSave=true;assert(!g.save());assert(globalWrites==0);
- for(int failure=-1;failure<4;++failure){
+ for(int failure=-1;failure<3;++failure){
   for(auto call:{&EpubReaderActivity::network0,&EpubReaderActivity::network1,&EpubReaderActivity::network2}){
    reset();EpubReaderActivity r;
-   bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;journalFails=failure==3;
+   bookFails=failure==0;globalFails=failure==1;dailyFails=failure==2;
    (r.*call)();assert(transfers==(failure<0));assert(r.resumes==(failure>=0));
   }
  }

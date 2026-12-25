@@ -43,11 +43,8 @@
 #include "reading/BookReadingStats.h"
 #include "reading/DailyReadingStats.h"
 #include "reading/GlobalReadingStats.h"
-#include "reading/ReadingSessionJournal.h"
 #include "reading/ReadingSessionStats.h"
 #include "reading/StableReadingPace.h"
-#include "sync/KeptPosition.h"
-#include "sync/SyncPending.h"
 #include "util/RecentPages.h"
 
 // Optional page prerender during the page-turn waveform (EEGO A4 only; the simulator runs
@@ -167,12 +164,6 @@ class EpubReaderActivity final : public Activity {
   QueuedTurnRenderingState queuedTurnRendering;
   bool hyphenationPackChecked = false;
   bool checkHyphenationPack();
-  // A position another reader left for this book (sync_parked.bin), offered
-  // once the first page is on screen. Allocated only when one is found.
-  std::unique_ptr<KeptPosition::Offer> keptOffer;
-  bool keptOfferShown = false;
-  bool offerKeptPosition();
-  void applyKeptPosition(const KeptPosition::Offer& offer);
   unsigned long pageShownAtMs = 0UL;
   unsigned long lastRenderCompleteMs = 0UL;
   // The page the last complete render() put on the panel (section instance and
@@ -391,12 +382,6 @@ class EpubReaderActivity final : public Activity {
   // from. Past MAX_DEFERRED_SAVE_RENDERS the save runs in render() again, as without PSRAM.
   ReaderProgressKeeper progressKeeper;
   void saveDueProgressWhenIdle();
-  // Records this book on the sync pending-push list once per reading session.
-  // saveProgress() can run on the render task (low-heap restart), so it only
-  // flags the mark; the main loop and onExit() write it.
-  SyncPending::SessionMarker pendingSync;
-  std::atomic<bool> pendingSyncDue{false};
-  void flushPendingSyncMark();
   bool progressSaveRequiredAfterRelayout = false;
   // Adapted from Sichroteph/YACP commit 3f3c5fc42e794c021edb9832856ef98c2d2065b9
   // (MIT): retain one render-only strip instead of reallocating it on every
@@ -751,8 +736,6 @@ class EpubReaderActivity final : public Activity {
   void onReaderMenuDeleteAction(EpubReaderMenuAction action, bool returnToReaderMenu);
   void onReaderMenuResetAction(EpubReaderMenuAction action, bool returnToReaderMenu);
   void onReaderMenuBookStatusAction(EpubReaderMenuAction action, bool returnToReaderMenu);
-  void onReaderMenuSyncAction(EpubReaderMenuAction action, bool returnToReaderMenu,
-                              const PendingOverlayResume* replacementResume);
   void onReaderMenuBookOrbitSyncAction(EpubReaderMenuAction action, bool returnToReaderMenu,
                                        const PendingOverlayResume* replacementResume);
   void onReaderMenuBookmarkAction(EpubReaderMenuAction action, bool returnToReaderMenu);
@@ -868,7 +851,6 @@ class EpubReaderActivity final : public Activity {
   bool isBookReaderActivity() const override { return true; }
   bool usesMenuButtonOrientation() const override;
   bool isEpubReaderActivity() const override { return true; }
-  bool checkpointForUsbSync() { return saveProgressBeforeRestart(); }
   void onInputLockChanged(bool locked) override;
   void onUserInput() override;
   bool handleQuickLockUnlock(QuickLockTrigger trigger) override;
@@ -896,7 +878,6 @@ class EpubReaderActivity final : public Activity {
   bool onFrontlightGlobalSettingsOpened() override { return beginGlobalSettingsEdit(); }
   void onFrontlightGlobalSettingsClosed() override { endGlobalSettingsEdit(); }
   bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
-  bool handleExternalReaderMenuAction(uint8_t action) override;
   bool restorePendingOverlay(const PendingOverlayResume& resume) override;
   void setAutoPageTurnIntervalSeconds(uint16_t seconds);
   uint16_t getAutoPageTurnIntervalSeconds() const;

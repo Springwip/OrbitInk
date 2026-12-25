@@ -41,7 +41,6 @@
 
 #include "../settings/BookOrbitSettingsActivity.h"
 #include "../settings/DictionarySelectActivity.h"
-#include "../settings/KOReaderSettingsActivity.h"
 #include "AnnotationsR3.h"
 #include "BookFontSystem.h"
 #include "BookOrbitAnnotationStore.h"
@@ -67,8 +66,6 @@
 #include "GlobalActions.h"
 #include "HyphenationPackStore.h"
 #include "ImagePageRefresh.h"
-#include "KOReaderCredentialStore.h"
-#include "KOReaderSyncActivity.h"
 #include "LookedUpWordsActivity.h"
 #include "MappedInputManager.h"
 #include "PageWordGeometry.h"
@@ -104,7 +101,6 @@
 #include "reading/ReadingPace.h"
 #include "reading/ReadingSessionStats.h"
 #include "reading/SessionSummary.h"
-#include "sync/BookSyncFile.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookContentId.h"
 #include "util/BookMoveUtils.h"
@@ -746,11 +742,7 @@ void EpubReaderActivity::finalizeReadingStatsOnExit() {
   if (statsTrackingActive || paceDirty || pendingStatsCommit || stats.estimatedTimeLeftSeconds != previousEstimate) {
     const bool bookSaved = stats.save(epub->getCachePath());
     const bool globalSaved = !(statsTrackingActive || pendingStatsCommit) || globalStats.save();
-    if (bookSaved && globalSaved) {
-      pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
-    } else {
-      LOG_ERR("ERS", "Could not finish saving reading history on exit");
-    }
+    if (!bookSaved || !globalSaved) LOG_ERR("ERS", "Could not finish saving reading history on exit");
   }
 }
 
@@ -942,12 +934,6 @@ void EpubReaderActivity::checkpointReadingStatsWhenIdle() {
   }
   if (!statsSession.saveDue(now) || (pageShownAtMs != 0 && uint32_t(now - pageShownAtMs) < 1000)) return;
   statsSession.deferSave(now);  // Failed writes retry at most once per quiet second.
-  statsSession.checkpointJournalWhenDue();
-  // A captured press during the journal write gets priority over the next file.
-  if (mappedInput.hasPendingActivity()) {
-    statsSession.deferSave(millis());
-    return;
-  }
   statsSession.checkpointWhenIdle(stats, globalStats, epub ? epub->getPath().c_str() : nullptr,
                                   epub ? &epub->getCachePath() : nullptr);
 }
@@ -955,8 +941,7 @@ void EpubReaderActivity::checkpointReadingStatsWhenIdle() {
 void EpubReaderActivity::flushDeferredReadingStats(const bool allowCheckpoint) {
   if (!statsSession.hasDeferredInterval()) return;
   const unsigned long startedAt = millis();
-  statsSession.flushDeferred(stats, globalStats, epub ? epub->getPath().c_str() : nullptr,
-                             epub ? &epub->getCachePath() : nullptr, allowCheckpoint);
+  statsSession.flushDeferred(stats, globalStats, epub ? &epub->getCachePath() : nullptr, allowCheckpoint);
   const unsigned long duration = millis() - startedAt;
   if (duration >= 20) LOG_DBG("SessionStats", "Reading stats storage took %lu ms", duration);
 }
@@ -1134,7 +1119,7 @@ void EpubReaderActivity::handleBookStatsReturn(const bool returnToReaderMenu) {
   }
   resumeReadingPaceTimer("book_stats_return");
   // Sync Reading Stats from the stats screen replaces the reader right after this.
-  if (returnToReaderMenu && !activityManager.hasDeferredReplace()) {
+  if (returnToReaderMenu) {
     openReaderMenu();
   } else {
     requestUpdate();
@@ -1641,17 +1626,6 @@ void EpubReaderActivity::onEnter() {
     }
   }
 
-  // Look up a kept remote position now, before the first page renders: a
-  // binary-matching id may need the book's bytes, and the render task must not
-  // be reading the EPUB meanwhile. Nothing kept costs one failed file open.
-  {
-    KeptPosition::Offer offer;
-    if (KeptPosition::find(epub->getPath(), offer)) {
-      keptOffer = makeUniqueNoThrow<KeptPosition::Offer>(std::move(offer));
-      if (!keptOffer) LOG_ERR("ERS", "OOM: kept position offer");
-    }
-  }
-
   loadLinkStack();
   loadRecentPages();
 
@@ -1754,7 +1728,6 @@ void EpubReaderActivity::onExit() {
 
   finalizeReadingStatsOnExit();
   offerSessionSummary();
-  flushPendingSyncMark();  // before a Read-folder move below renames the entry
   if (epub) {
     flushBookOrbitReadingEvents();
     // Reading sessions are the natural "last known good time" checkpoints for the
@@ -1944,21 +1917,7 @@ void EpubReaderActivity::openReaderMenu() {
       }
       const auto action = static_cast<EpubReaderMenuAction>(menu->action);
       const bool returnToReaderMenu = menu->reopenDrawer;
-      if (action == EpubReaderMenuAction::SYNC) {
-        PendingOverlayResume resume;
-        resume.origin = PendingOverlayOrigin::Reader;
-        resume.overlay = PendingOverlayType::ReaderDrawer;
-        resume.tab = static_cast<uint8_t>(menu->drawerState.tab);
-        resume.pane = static_cast<uint8_t>(menu->drawerState.pane);
-        resume.selectedIndex = menu->drawerState.selectedIndex;
-        resume.scrollPosition = menu->drawerState.pane == ReaderDrawerPane::Root
-                                    ? menu->drawerState.rootTopIndex[static_cast<size_t>(menu->drawerState.tab)]
-                                    : menu->drawerState.paneTopIndex;
-        resume.bookPath = epub->getPath();
-        onReaderMenuConfirm(action, returnToReaderMenu, &resume);
-      } else {
-        onReaderMenuConfirm(action, returnToReaderMenu);
-      }
+      onReaderMenuConfirm(action, returnToReaderMenu);
       if (menu->reopenDrawer &&
           (action == EpubReaderMenuAction::BOOKMARK_TOGGLE || action == EpubReaderMenuAction::TOGGLE_COMPLETED ||
            action == EpubReaderMenuAction::RESET_READING_PACE ||
@@ -2301,114 +2260,6 @@ bool EpubReaderActivity::checkHyphenationPack() {
     }
   });
   return true;
-}
-
-bool EpubReaderActivity::offerKeptPosition() {
-  static constexpr float SAME_PROGRESS_EPSILON = 0.001f;  // as Sync Book: 0.1 percentage points
-  float local = 0.0f;
-  {
-    RenderLock lock(*this, RenderLock::Mode::Try);
-    if (!lock.ownsLock() || !epub || !section || activeFootnotePreview || pageShownAtMs == 0) return false;
-    local = getCurrentBookProgressPercent() / 100.0f;
-  }
-  keptOfferShown = true;
-  const float remote = keptOffer->entry.percentage;
-  if (remote - local <= SAME_PROGRESS_EPSILON) {
-    // This reader is already there or further along: nothing to offer. When
-    // ahead, queue its position so the next sync sends it.
-    KeptPosition::resolve(epub->getPath(), *keptOffer, local - remote > SAME_PROGRESS_EPSILON);
-    keptOffer.reset();
-    return false;
-  }
-
-  char body[128];
-  const char* device = keptOffer->entry.device[0] ? keptOffer->entry.device : tr(STR_SYNC_REMOTE_TITLE);
-  snprintf(body, sizeof(body), tr(STR_KEPT_POSITION_FORMAT), static_cast<int>(remote * 100.0f + 0.5f), device);
-  auto confirmation =
-      makeUniqueNoThrow<ConfirmationActivity>(renderer, mappedInput, tr(STR_PROGRESS_FOUND), body, false, true);
-  if (!confirmation) {
-    // Kept for the next open or sync.
-    LOG_ERR("ERS", "OOM: kept position prompt");
-    keptOffer.reset();
-    return false;
-  }
-  confirmation->setOptionLabels(StrId::STR_STAY_HERE, StrId::STR_CONTINUE);
-  {
-    RenderLock lock(*this);
-    pauseReadingPaceTimer("kept_position_prompt");
-  }
-  startActivityForResult(std::move(confirmation), [this](const ActivityResult& result) {
-    const auto offer = std::move(keptOffer);
-    if (!offer || !epub) return;
-    if (!result.isCancelled) {
-      applyKeptPosition(*offer);
-      return;
-    }
-    // Declined (Stay here, Back, or a tap outside): this reader's position wins.
-    KeptPosition::resolve(epub->getPath(), *offer, true);
-    RenderLock lock(*this);
-    resumeReadingPaceTimer("kept_position_declined");
-    requestUpdate();
-  });
-  return true;
-}
-
-void EpubReaderActivity::applyKeptPosition(const KeptPosition::Offer& offer) {
-  clearPendingManualPageTurns(/*requestRecoveryRedraw=*/false);
-  RenderLock lock(*this);
-  resumeReadingPaceTimer("kept_position_applied");
-  // Mapping reads section caches: free a still-building section's file first.
-  if (section && section->isBuilding()) section->releaseBuildFile();
-  const int localPages = section ? std::max(1, static_cast<int>(section->estimatedTotalPages())) : 1;
-  const CrossPointPosition position =
-      KOReaderSyncActivity::mapRemotePosition(epub, renderer, offer.entry.toProgress(offer.document),
-                                              KOREADER_STORE.getMatchMethod(), currentSpineIndex, localPages);
-  if (!position.valid || position.spineIndex < 0 || position.spineIndex >= epub->getSpineItemsCount()) {
-    // Left kept: Sync Book reports why it can't be applied (re-optimize the EPUB).
-    LOG_ERR("ERS", "Cannot map kept position for %s", epub->getPath().c_str());
-    requestUpdate();
-    return;
-  }
-
-  const int pageCount = std::max(position.totalPages, position.pageNumber + 1);
-  const std::optional<uint32_t> visibleTextOffset =
-      position.hasVisibleTextOffset ? std::optional<uint32_t>(position.visibleTextOffset) : std::nullopt;
-  section.reset();
-  if (EpubReaderUtils::saveProgress(*epub, position.spineIndex, position.pageNumber, pageCount, visibleTextOffset)) {
-    RecentBookProgress::saveCachedEpubPercent(*epub, position.spineIndex, position.pageNumber, pageCount);
-  } else {
-    LOG_ERR("ERS", "Cannot save kept position; the reader saves it on the next page turn");
-  }
-  KeptPosition::resolve(epub->getPath(), offer, false);
-  LOG_INF("ERS", "Applied kept position: spine=%d page=%d/%d", position.spineIndex, position.pageNumber, pageCount);
-
-  // Reopen at the new position exactly as onEnter() resumes saved progress,
-  // which is what Sync Book's apply-and-reopen does.
-  clearFootnotePreviewState();
-  pendingPercentJump = false;
-  pendingPageJump.reset();
-  pendingParagraphIndex = UINT16_MAX;
-  pendingClippingIndex = UINT16_MAX;
-  pendingAnchor.clear();
-  currentSpineIndex = position.spineIndex;
-  nextPageNumber = position.pageNumber;
-  cachedSpineIndex = currentSpineIndex;
-  cachedChapterPageNumber = position.pageNumber;
-  cachedChapterTotalPageCount = pageCount;
-  cachedVisibleTextOffset = visibleTextOffset;
-  cachedPageParagraphIndex = UINT16_MAX;
-  cachedPageParagraphOffset = 0;
-  cachedPageParagraphSpan = 0;
-  pendingRelayoutReposition = visibleTextOffset.has_value();
-  armReadingPaceWarmup("kept_position");
-  requestUpdate();
-}
-
-void EpubReaderActivity::flushPendingSyncMark() {
-  if (!pendingSyncDue.exchange(false, std::memory_order_relaxed) || !epub) return;
-  // Reading moves the position and, only with tracking on, the book's stats.
-  pendingSync.mark(epub->getPath(),
-                   SyncPending::PROGRESS_BIT | (statsTrackingActive ? SyncPending::STATS_BIT : uint8_t{0}));
 }
 
 // loop() phase: resumes a partial chapter build near its watermark and drives the background
@@ -2969,8 +2820,6 @@ void EpubReaderActivity::loop() {
   }
   if (mappedInput.hasPendingActivity() || RenderLock::peek()) statsSession.deferSave(millis());
   pluginEvents.pollWhenIdle(getCurrentBookPath());
-  flushPendingSyncMark();
-  if (keptOffer && !keptOfferShown && offerKeptPosition()) return;
   if (!hyphenationPackChecked && checkHyphenationPack()) return;
   syncStatsTrackingState();
   if (pendingTtfRenderRelayout && epub) {
@@ -3488,9 +3337,6 @@ void EpubReaderActivity::onReaderMenuConfirm(EpubReaderMenuAction action, const 
     case EpubReaderMenuAction::TOGGLE_BOOK_STATS_TRACKING:
     case EpubReaderMenuAction::TOGGLE_COMPLETED:
       onReaderMenuBookStatusAction(action, returnToReaderMenu);
-      return;
-    case EpubReaderMenuAction::SYNC:
-      onReaderMenuSyncAction(action, returnToReaderMenu, replacementResume);
       return;
     case EpubReaderMenuAction::BOOKORBIT_SYNC:
       onReaderMenuBookOrbitSyncAction(action, returnToReaderMenu, replacementResume);
@@ -4044,66 +3890,6 @@ void EpubReaderActivity::onReaderMenuBookStatusAction(const EpubReaderMenuAction
   }
 }
 
-// Position sync with KOReader.
-void EpubReaderActivity::onReaderMenuSyncAction(const EpubReaderMenuAction action, const bool returnToReaderMenu,
-                                                const PendingOverlayResume* replacementResume) {
-  switch (action) {
-    case EpubReaderMenuAction::SYNC: {
-      if (KOREADER_STORE.sharesReservedServer()) {
-        // KOReader Sync points at the BookOrbit server, already served by BookOrbit Sync:
-        // sync this book through BookOrbit, never twice to the same server.
-        onReaderMenuConfirm(EpubReaderMenuAction::BOOKORBIT_SYNC, returnToReaderMenu,
-                            BOOKORBIT_STORE.hasCredentials() ? replacementResume : nullptr);
-        return;
-      }
-      if (!KOREADER_STORE.hasCredentials()) {
-        pauseReadingPaceTimer("koreader_settings");
-        if (!saveProgressBeforeRestart()) {
-          resumeReadingPaceTimer("restart_save_failed");
-          requestUpdate();
-          return;
-        }
-        startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput),
-                               [this, returnToReaderMenu](const ActivityResult&) {
-                                 resumeReadingPaceTimer("koreader_settings_return");
-                                 saveGlobalSettingsPreservingBookOverrides();
-                                 if (returnToReaderMenu)
-                                   openReaderMenu();
-                                 else
-                                   requestUpdate();
-                               });
-      } else {
-        // Persist current position so the reader resumes at the right page on return.
-        // goToReader() depends on this file, so abort the sync if the write fails.
-        const bool saved = saveProgressBeforeRestart();
-        if (!saved) {
-          LOG_ERR("KOSync", "Aborting sync because current progress could not be saved");
-          pendingSyncSaveError = true;
-          requestUpdate();
-          return;
-        }
-
-        // ActivityManager owns this one-shot handoff across deferred reader teardown.
-        auto restartActivity = makeUniqueNoThrow<KOReaderSyncActivity>(renderer, mappedInput, SETTINGS.orientation);
-        if (!restartActivity) {
-          LOG_ERR("KOSync", "OOM: restart handoff (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-          drawToast(renderer, tr(STR_KOREADER_SYNC_LOW_MEMORY));
-          delay(1200);
-          requestUpdate();
-          break;
-        }
-
-        if (replacementResume) APP_STATE.setPendingOverlayResume(*replacementResume);
-        pauseReadingPaceTimer("sync_progress");
-        activityManager.replaceActivity(std::move(restartActivity));
-      }
-      break;
-    }
-    default:
-      break;
-  }
-}
-
 // Position sync with BookOrbit.
 void EpubReaderActivity::onReaderMenuBookOrbitSyncAction(const EpubReaderMenuAction action,
                                                          const bool returnToReaderMenu,
@@ -4445,24 +4231,13 @@ bool EpubReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult
     handled = true;
   }
   if (result.action == FrontlightPanelAction::None) return handled;
-  if (result.action != FrontlightPanelAction::SyncProgress && result.action != FrontlightPanelAction::BookOrbitSync) {
-    return false;
-  }
+  if (result.action != FrontlightPanelAction::BookOrbitSync) return false;
 
   PendingOverlayResume resume;
   resume.origin = PendingOverlayOrigin::Reader;
   resume.overlay = PendingOverlayType::FrontlightDrawer;
   resume.selectedIndex = result.state.selectedAction;
   resume.bookPath = epub->getPath();
-  if (result.action == FrontlightPanelAction::SyncProgress) {
-    // The reader's SYNC action also routes a BookOrbit-owned server to BookOrbit Sync.
-    if (!KOREADER_STORE.hasCredentials() && !KOREADER_STORE.sharesReservedServer()) return startGlobalSyncProgress();
-    resume.readerOrientation = SETTINGS.orientation;
-    resume.preserveReaderOrientation = true;
-    // Use the reader's save-and-handoff path; a direct network restart skips onExit().
-    onReaderMenuConfirm(EpubReaderMenuAction::SYNC, false, &resume);
-    return true;
-  }
   resume.readerOrientation = SETTINGS.orientation;
   resume.preserveReaderOrientation = true;
   // The in-reader hand-off (save position under the render lock, restart with the
@@ -4471,13 +4246,6 @@ bool EpubReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult
   // the settings open instead, there is nothing to hand over.
   onReaderMenuConfirm(EpubReaderMenuAction::BOOKORBIT_SYNC, false,
                       BOOKORBIT_STORE.hasCredentials() ? &resume : nullptr);
-  return true;
-}
-
-bool EpubReaderActivity::handleExternalReaderMenuAction(const uint8_t action) {
-  // READING_STATS: a sync started there returns to that screen.
-  if (action != static_cast<uint8_t>(EpubReaderMenuAction::READING_STATS)) return false;
-  onReaderMenuConfirm(static_cast<EpubReaderMenuAction>(action));
   return true;
 }
 
@@ -4934,7 +4702,6 @@ void EpubReaderActivity::resetReadingPaceData() {
 }
 
 void EpubReaderActivity::resetCurrentBookStatsAfterDelete() {
-  statsSession.flushJournal();
   // remove() already published the new counter identity with the empty snapshot.
   stats = epub ? BookReadingStats::load(epub->getCachePath()) : BookReadingStats{};
   stableReadingPace = {};
@@ -4983,9 +4750,6 @@ void EpubReaderActivity::executeReaderQuickAction(CrossPointSettings::LONG_PRESS
     case CrossPointSettings::LONG_MENU_REFRESH_SCREEN:
       prepareManualRefresh();
       requestUpdate();
-      break;
-    case CrossPointSettings::LONG_MENU_SYNC_PROGRESS:
-      onReaderMenuConfirm(EpubReaderMenuAction::SYNC);
       break;
     case CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC:
       onReaderMenuConfirm(EpubReaderMenuAction::BOOKORBIT_SYNC);
@@ -5128,9 +4892,6 @@ bool EpubReaderActivity::handleShortcutAction(const uint8_t rawAction) {
     case CrossPointSettings::SHORT_PWRBTN::TOGGLE_BOOKMARK:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
       return true;
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
-      executeReaderQuickAction(CrossPointSettings::LONG_MENU_SYNC_PROGRESS);
-      return true;
     case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC);
       return true;
@@ -5230,9 +4991,6 @@ bool EpubReaderActivity::handleShortcutAction(const CrossPointSettings::SHORT_PW
     case CrossPointSettings::SHORT_PWRBTN::TOGGLE_BOOKMARK:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
       return true;
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
-      executeReaderQuickAction(CrossPointSettings::LONG_MENU_SYNC_PROGRESS);
-      return true;
     case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC);
       return true;
@@ -5306,10 +5064,6 @@ void EpubReaderActivity::openQuickActionsPopup() {
           // the reader page instead of reusing the popup framebuffer.
           executeReaderQuickAction(CrossPointSettings::LONG_MENU_LOOKUP_WORD,
                                    /*dictionaryLookupFramebufferContainsPage=*/false);
-          return;
-        }
-        if (action == CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS) {
-          onReaderMenuConfirm(EpubReaderMenuAction::SYNC);
           return;
         }
         dispatchShortcutAction(action);
@@ -5442,9 +5196,6 @@ bool EpubReaderActivity::executeShortPowerButtonAction() {
     case CrossPointSettings::SHORT_PWRBTN::TOGGLE_BOOKMARK:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
       return true;
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
-      executeReaderQuickAction(CrossPointSettings::LONG_MENU_SYNC_PROGRESS);
-      return true;
     case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC);
       return true;
@@ -5561,10 +5312,6 @@ bool EpubReaderActivity::executeLongPowerButtonAction() {
     case CrossPointSettings::SHORT_PWRBTN::TOGGLE_BOOKMARK:
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK);
       return true;
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
-      mappedInput.suppressNextPowerConfirmRelease();
-      executeReaderQuickAction(CrossPointSettings::LONG_MENU_SYNC_PROGRESS);
-      return true;
     case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
       mappedInput.suppressNextPowerConfirmRelease();
       executeReaderQuickAction(CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC);
@@ -5663,8 +5410,6 @@ void EpubReaderActivity::setBookCompleted(bool isCompleted) {
   }
   refreshCachedTimeLeftEstimate();
   if (!stats.save(epub->getCachePath())) return;
-  pendingSync.mark(epub->getPath(), SyncPending::STATS_BIT);
-  BookSyncFile::onFinishedChanged(epub->getPath(), isCompleted);
   BookOrbitBookStates::onFinishedChanged(epub->getPath());
   if (statsTrackingActive) {
     if (isCompleted) {
@@ -7424,7 +7169,6 @@ bool EpubReaderActivity::saveProgress(int spineIndex, int currentPage, int pageC
     // in sync with the position file written above.
     RecentBookProgress::saveCachedEpubPercent(*epub, spineIndex, currentPage, pageCount);
     progressKeeper.markSaved(spineIndex, currentPage, pageCount, observedPageCount);
-    pendingSyncDue.store(true, std::memory_order_relaxed);
   }
   return saved;
 }
@@ -9506,7 +9250,5 @@ bool EpubReaderActivity::saveProgressBeforeRestart() {
   // The session's BookOrbit reading events live in RAM until onExit(), which such a
   // restart never reaches.
   flushBookOrbitReadingEvents();
-  // The restart skips loop() and onExit(), so queue the book for sync now.
-  flushPendingSyncMark();
   return saved;
 }

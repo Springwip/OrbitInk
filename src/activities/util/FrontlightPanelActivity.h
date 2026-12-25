@@ -2,17 +2,16 @@
 
 #include <FreeInkApp.h>
 #include <FreeInkUIGfxRenderer.h>
+#include <Icon.h>
 
 #include <atomic>
 #include <vector>
 
 #include "FrontlightPanelModel.h"
 #include "activities/Activity.h"
-#include "components/OptionPopup.h"
 #include "components/RedrawTouchQueue.h"
+#include "components/themes/BaseTheme.h"
 #include "util/ButtonNavigator.h"
-
-struct Rect;
 
 // Frontlight quick panel (boards with a frontlight + home key, e.g. X4 Pro).
 // Opened globally by the top-edge down-swipe: a top-anchored drop-down (only the
@@ -37,7 +36,6 @@ class FrontlightPanelActivity final : public Activity {
   bool observedLightOn = false;  // redraw tracking only; the HAL owns live on/off state
   FrontlightPanelContext context;
   FrontlightDrawerState drawerState{};
-  OptionPopup optionPopup;
   bool initialInversion = false;
   bool initialTouchscreenDisabled = false;
   bool ttfRenderingChanged = false;
@@ -92,8 +90,7 @@ class FrontlightPanelActivity final : public Activity {
   void toggleReaderTouchscreen();
   void close();
   void activateQuickAction(int index);
-  void openSyncDialog();
-  void closeSyncDialog();
+  void startBookOrbitSync();
   void openReadingStats();
   void openGlobalSettings();
   void drawHeader();
@@ -126,8 +123,6 @@ class FrontlightPanelActivity final : public Activity {
   bool simulatorShowsChapterLine() const { return showChapterLine; }
   bool simulatorShowsReaderDetails() const { return context.showReaderDetails; }
   Rect simulatorHomeButtonRect() const { return homeButtonRect(); }
-  Rect simulatorSyncOptionRect(const int index) const { return optionPopup.simulatorOptionRect(index); }
-  bool simulatorSyncOptionDisabled(const int index) const { return optionPopup.simulatorOptionDisabled(index); }
   int simulatorContentBottom = 0;
   int simulatorActionBarTop = 0;
   void simulatorActivateQuickAction(int index) { activateQuickAction(index); }

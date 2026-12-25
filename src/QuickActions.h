@@ -45,7 +45,7 @@ inline constexpr std::array<StrId, CrossPointSettings::QUICK_ACTION_SLOT_ACTION_
     StrId::STR_GUIDE_READING,
     StrId::STR_FOCUS_READING,
     StrId::STR_TOGGLE_BOOKMARK,
-    StrId::STR_SYNC_BOOK,
+    StrId::STR_BOOKORBIT_SYNC,  // 8, retired: saved values are read as BOOKORBIT_SYNC
     StrId::STR_MARK_FINISHED,
     StrId::STR_READING_STATS,
     StrId::STR_SCREENSHOT_BUTTON,
@@ -63,7 +63,7 @@ inline constexpr std::array<StrId, CrossPointSettings::QUICK_ACTION_SLOT_ACTION_
 
 // Shared display order for shortcut pickers. The values remain the persisted
 // SHORT_PWRBTN IDs; only their presentation order is centralized here.
-inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 36> shortcutActionOrder = {
+inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 35> shortcutActionOrder = {
     CrossPointSettings::IGNORE,
     CrossPointSettings::SLEEP,
     CrossPointSettings::PAGE_TURN,
@@ -79,7 +79,6 @@ inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 36> shortcutAction
     CrossPointSettings::TOGGLE_FOCUS_READING,
     CrossPointSettings::CYCLE_PAGE_TURN,
     CrossPointSettings::TOGGLE_TILT_PAGE_TURN,
-    CrossPointSettings::SYNC_PROGRESS,
     CrossPointSettings::BOOKORBIT_SYNC,
     CrossPointSettings::LIBRARY,
     CrossPointSettings::FILE_TRANSFER,
@@ -105,6 +104,7 @@ inline constexpr std::array<CrossPointSettings::SHORT_PWRBTN, 36> shortcutAction
 inline bool supportsTiltPageTurn() { return halTiltSensor.isAvailable(); }
 
 inline bool isActionAvailable(const uint8_t action) {
+  if (action == CrossPointSettings::RETIRED_SYNC_PROGRESS) return false;
   if (action == CrossPointSettings::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
   if (action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::LIBRARY ||
       action == CrossPointSettings::SELECT_CHAPTER || action == CrossPointSettings::ROTATE_FLIP)

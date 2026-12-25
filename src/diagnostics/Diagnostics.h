@@ -60,8 +60,6 @@ struct Snapshot {
   bool charging = false;
   bool chargingKnown = false;
   bool bookOrbitConfigured = false;
-  uint32_t booksWaiting = 0;  // books with unsent progress, highlights or statistics
-  uint32_t parkedPositions = 0;
   BookOrbitServerInfo::Info server;  // last /plugin/version answer kept on the card
   char lastSync[96]{};               // last line of /.orbitink/sync.log, anonymized ("" when none)
   char lastBench[192]{};             // last row of bench.csv ("" when none)
@@ -76,7 +74,7 @@ struct Snapshot {
   uint32_t sleepMinutes = 0;
   uint16_t wakes = 0;
 };
-// Reads the card (sync queues, logs): call from the main task, never while rendering.
+// Reads the card (logs): call from the main task, never while rendering.
 void capture(Snapshot& out);
 const char* resetReasonName(uint8_t reason);
 // One-line English summary of the VCOM state (report, web portal).

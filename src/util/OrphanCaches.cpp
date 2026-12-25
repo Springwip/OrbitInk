@@ -8,7 +8,7 @@
 #include <string>
 
 #include "BookCacheUtils.h"
-#include "sync/ProgressBookIterator.h"
+#include "sync/ProgressBookPath.h"
 
 namespace {
 constexpr char CACHE_ROOT[] = ORBITINK_DATA_DIR;
@@ -56,7 +56,7 @@ bool walk(OrphanCaches::Summary& out, const bool clean) {
     entry.close();
     if (!candidate) continue;
     cachePath = std::string(CACHE_ROOT) + "/" + name;
-    if (!ProgressBookIterator::recordedPath(cachePath, bookPath)) continue;  // no record: not ours to judge
+    if (!ProgressBookPath::recorded(cachePath, bookPath)) continue;  // no record: not ours to judge
     if (Storage.exists(bookPath.c_str())) continue;
     const uint64_t bytes = derivedBytes(cachePath, true);
     if (bytes == 0) continue;  // already cleaned: only the reading state is left

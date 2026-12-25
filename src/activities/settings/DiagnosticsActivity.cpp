@@ -406,9 +406,7 @@ void DiagnosticsActivity::provideRow(void* user, uint16_t index, fui::ListItem& 
       if (!s.bookOrbitConfigured) {
         item.subtitle = tr(STR_DIAG_SYNC_NO_ACCOUNT);
       } else {
-        snprintf(buf, size, tr(STR_DIAG_SYNC_QUEUE_FORMAT), static_cast<unsigned long>(s.booksWaiting),
-                 static_cast<unsigned long>(s.parkedPositions));
-        item.subtitle = buf;
+        item.subtitle = self.r3SyncFailed() ? tr(STR_DIAG_R3_ERROR) : tr(STR_DIAG_R3_UP_TO_DATE);
       }
       break;
     case ServerInfo:
@@ -787,7 +785,7 @@ void DiagnosticsActivity::renderR3() {
   }
   drawStateRow(renderer, kRowTop[0], *vcomIcon, tr(STR_DIAG_R3_VCOM), vcom);
 
-  // BookOrbit: no account, the last sync failed, books still to send, or up to date.
+  // BookOrbit: no account, the last sync failed, or up to date.
   char sync[48];
   const freeink::Icon* syncIcon = &ORBITINK_ICON(sync);
   if (!s.bookOrbitConfigured) {
@@ -795,8 +793,6 @@ void DiagnosticsActivity::renderR3() {
   } else if (failed) {
     syncIcon = &ORBITINK_ICON(error);
     snprintf(sync, sizeof(sync), "%s", tr(STR_DIAG_R3_ERROR));
-  } else if (s.booksWaiting > 0) {
-    snprintf(sync, sizeof(sync), tr(STR_DIAG_R3_WAITING_FORMAT), static_cast<unsigned long>(s.booksWaiting));
   } else {
     snprintf(sync, sizeof(sync), "%s", tr(STR_DIAG_R3_UP_TO_DATE));
   }

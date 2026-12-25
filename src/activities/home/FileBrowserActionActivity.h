@@ -30,8 +30,6 @@ enum class FileBrowserAction : int {
   Rename = 18,
   ReadingStats = 19,
   ToggleBookStatsTracking = 20,
-  UploadFolderProgress = 21,
-  SyncProgress = 22,
   // BookOrbit catalog book rows. This fork's actions start at 64 so that upstream's next
   // ones never take their numbers; the values only travel within one menu result.
   Open = 64,

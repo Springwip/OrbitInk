@@ -34,23 +34,14 @@ struct RouteLabel {
   StrId label;
 };
 constexpr RouteLabel ROUTES[] = {
-    {"GET", "/api/v1/progress/changes", StrId::STR_SYNC_HIST_PROGRESS_DOWN},
-    {nullptr, "/api/v1/progress/batch", StrId::STR_SYNC_HIST_PROGRESS_UP},
     {"GET", "/syncs/progress/:document", StrId::STR_SYNC_HIST_BOOK_DOWN},
     {nullptr, "/syncs/progress", StrId::STR_SYNC_HIST_BOOK_UP},
-    {nullptr, "/users/auth", StrId::STR_SYNC_HIST_SIGN_IN},
-    {nullptr, "/users/create", StrId::STR_SYNC_HIST_ACCOUNT},
-    {nullptr, "/api/v1/clippings", StrId::STR_SYNC_HIST_CLIPPINGS},
-    {nullptr, "/api/v1/clippings/:document", StrId::STR_SYNC_HIST_CLIPPINGS},
-    // Run summaries (StatsUploadActivity, ReadingSyncUpload): "sync" is the whole Sync Now run.
-    {"STATS", "sync", StrId::STR_SYNC_HIST_STATS},
 };
 
 StrId routeLabel(const SyncLogEntry& entry) {
   for (const auto& r : ROUTES) {
     if (strcmp(entry.route, r.route) == 0 && (!r.method || strcmp(entry.method, r.method) == 0)) return r.label;
   }
-  if (strncmp(entry.route, "/api/v1/stats/", 14) == 0) return StrId::STR_SYNC_HIST_STATS;
   return StrId::STR_SYNC_HIST_OTHER;
 }
 
@@ -58,43 +49,30 @@ struct ResultLabel {
   const char* result;
   StrId label;
 };
-// The outcomes the sync clients write (StatsUploadClient, KOReaderSyncClient, SyncLog).
+// The outcomes the sync client writes (BookOrbitSyncClient, SyncLog).
 constexpr ResultLabel RESULTS[] = {
     {"ok", StrId::STR_SYNC_HIST_OK},
-    {"complete", StrId::STR_SYNC_HIST_OK},
     {"connection-failed", StrId::STR_SYNC_HIST_NO_CONNECTION},
     {"authentication-failed", StrId::STR_SYNC_HIST_AUTH},
-    {"unsupported", StrId::STR_SYNC_HIST_UNSUPPORTED},
     {"low-memory", StrId::STR_SYNC_HIST_LOW_MEMORY},
-    {"skipped", StrId::STR_SYNC_HIST_SKIPPED},
     {"server-error", StrId::STR_SYNC_HIST_SERVER},
     {"no-remote-progress", StrId::STR_SYNC_HIST_NO_REMOTE},
-    {"storage-error", StrId::STR_SYNC_HIST_STORAGE},
     {"no-credentials", StrId::STR_SYNC_HIST_NO_ACCOUNT},
     {"incomplete", StrId::STR_SYNC_HIST_INTERRUPTED},
-    {"sync-stopped", StrId::STR_SYNC_HIST_INTERRUPTED},
 };
-
-bool endsWith(const char* text, const char* suffix) {
-  const size_t n = strlen(text), m = strlen(suffix);
-  return n >= m && strcmp(text + n - m, suffix) == 0;
-}
 
 const char* resultLabel(const SyncLogEntry& entry) {
   for (const auto& r : RESULTS) {
     if (strcmp(entry.result, r.result) == 0) return I18N.get(r.label);
   }
-  // "book-incomplete", "totals-incomplete", "daily-incomplete"...: a run that stopped part-way.
-  if (endsWith(entry.result, "-incomplete")) return I18N.get(StrId::STR_SYNC_HIST_INTERRUPTED);
   return I18N.get(StrId::STR_SYNC_HIST_INVALID);
 }
 
-// Nothing to do is not a failure: "skipped" and "nothing on the server" only inform.
+// Nothing on the server is not a failure: it only informs.
 enum class ResultKind { Done, Neutral, Error };
 ResultKind resultKind(const SyncLogEntry& entry) {
-  if (strcmp(entry.result, "ok") == 0 || strcmp(entry.result, "complete") == 0) return ResultKind::Done;
-  if (strcmp(entry.result, "skipped") == 0 || strcmp(entry.result, "no-remote-progress") == 0)
-    return ResultKind::Neutral;
+  if (strcmp(entry.result, "ok") == 0) return ResultKind::Done;
+  if (strcmp(entry.result, "no-remote-progress") == 0) return ResultKind::Neutral;
   return ResultKind::Error;
 }
 }  // namespace

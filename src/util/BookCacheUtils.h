@@ -8,9 +8,8 @@ void clearBookCache(const std::string& path);
 
 // Clears derived reading cache files while preserving user-owned state such as
 // progress and per-book stats. Returns false if the cache clear or state
-// preservation fails. Set sourceChanged after a file replacement to invalidate
-// the cached sync document id while keeping its sync history.
-bool clearBookCachePreservingUserState(const std::string& path, bool sourceChanged = false);
+// preservation fails.
+bool clearBookCachePreservingUserState(const std::string& path);
 
 // Clears a known book cache directory while preserving dictionary lookup
 // history, per-book stats and sync history.

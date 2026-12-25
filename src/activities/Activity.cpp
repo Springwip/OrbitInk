@@ -39,9 +39,8 @@ void Activity::finish() { activityManager.popActivity(); }
 
 bool Activity::handleFrontlightPanelResult(const FrontlightPanelResult& result) {
   if (result.bookPath.empty() || result.action == FrontlightPanelAction::None) return false;
-  // Book syncs restart into the synced book. Reopening the drawer from there would wait for
+  // The sync restarts into the synced book. Reopening the drawer from there would wait for
   // the next visit to Home, long after the sync.
-  if (result.action == FrontlightPanelAction::SyncProgress) return startGlobalSyncProgress();
   if (result.action == FrontlightPanelAction::BookOrbitSync) return startGlobalBookOrbitSync();
   return false;
 }

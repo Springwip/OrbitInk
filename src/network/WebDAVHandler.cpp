@@ -477,7 +477,7 @@ void WebDAVHandler::handlePut(WebServer& s) {
     return;
   }
 
-  if (!clearBookCachePreservingUserState(path.c_str(), true)) {
+  if (!clearBookCachePreservingUserState(path.c_str())) {
     LOG_ERR("DAV", "File saved but cache refresh failed: %s", path.c_str());
     s.send(500, "text/plain", "File saved, but could not refresh cached reading/sync data");
     return;
@@ -697,7 +697,7 @@ void WebDAVHandler::handleMove(WebServer& s) {
                         : bookkey::moveFile(srcPath.c_str(), dstPath.c_str());
     if (success) {
       clearBookCache(srcPath.c_str());
-      if (!clearBookCachePreservingUserState(dstPath.c_str(), true)) {
+      if (!clearBookCachePreservingUserState(dstPath.c_str())) {
         LOG_ERR("DAV", "File moved but cache refresh failed: %s", dstPath.c_str());
         s.send(500, "text/plain", "File moved, but could not refresh cached reading/sync data");
         return;
@@ -839,7 +839,7 @@ void WebDAVHandler::handleCopy(WebServer& s) {
   copyOk = copyOk && synced && sourceClosed && destinationClosed;
 
   if (copyOk && FilePublication::publish(stagedPath.c_str(), dstPath.c_str(), true, false)) {
-    if (!clearBookCachePreservingUserState(dstPath.c_str(), true)) {
+    if (!clearBookCachePreservingUserState(dstPath.c_str())) {
       LOG_ERR("DAV", "File copied but cache refresh failed: %s", dstPath.c_str());
       s.send(500, "text/plain", "File copied, but could not refresh cached reading/sync data");
       return;

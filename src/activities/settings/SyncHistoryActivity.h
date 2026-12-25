@@ -10,9 +10,9 @@
 #include "components/MenuPage.h"
 #include "util/ButtonNavigator.h"
 
-// Settings > System > Diagnostics > Sync History: the last BookOrbit and KOReader sync
+// Settings > System > Diagnostics > Sync History: the last BookOrbit sync
 // requests from /.orbitink/sync.log, newest first, as what was done and how it ended.
-// Read-only; the log itself is written by the sync clients (lib/SyncLog).
+// Read-only; the log itself is written by the sync client (lib/SyncLog).
 class SyncHistoryActivity final : public Activity {
  public:
   SyncHistoryActivity(GfxRenderer& renderer, MappedInputManager& mappedInput);

@@ -23,7 +23,7 @@ class ButtonShortcutController {
     ToggleGuideDots = 12,
     ToggleFocusReading = 13,
     CyclePageTurn = 14,
-    SyncProgress = 15,
+    // 15 is retired (see CrossPointSettings::POWER_CHORD_ACTION).
     FileTransfer = 16,
     CalibreWireless = 17,
     JoinNetwork = 18,

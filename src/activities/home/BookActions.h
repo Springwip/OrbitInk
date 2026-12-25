@@ -17,9 +17,6 @@ namespace BookActions {
 
 std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std::string& fullPath,
                                                                       bool includeRemoveFromRecents);
-// Reboots into progress sync for this EPUB book.
-void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
-                  PendingOverlayResume returnResume);
 bool hasClearableBookCache(const std::string& path);
 void clearFileMetadata(const std::string& fullPath);
 bool clearBookCache(const std::string& fullPath);

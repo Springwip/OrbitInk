@@ -284,7 +284,8 @@ uint8_t defaultEnumRawValue(const SettingInfo& info, const uint8_t fieldDefault)
 bool isSleepScreenSetting(const SettingInfo& info) { return info.key && strcmp(info.key, "sleepScreen") == 0; }
 
 bool isValidQuickActionSlot(const uint8_t action) {
-  return action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT ||
+  return (action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT &&
+          action != CrossPointSettings::RETIRED_SYNC_PROGRESS) ||
          action == CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER ||
          action == CrossPointSettings::TOGGLE_FRONTLIGHT || action == CrossPointSettings::TOGGLE_TOUCHSCREEN ||
          action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::LIBRARY ||
@@ -319,12 +320,12 @@ const BookOrbitShortcutNumbers* savedBookOrbitShortcutNumbers(JsonVariantConst d
   return nullptr;
 }
 
-// Carries a shortcut saved as BookOrbit Sync under an older numbering over to the current
-// one. It must run before the value is checked against today's options: there the old
-// number names an upstream action, or none at all on the Home key, whose Back Home is 23.
+// Carries a shortcut saved as BookOrbit Sync under an older numbering, or as the KOReader
+// sync removed in 2.1.0, over to the current BookOrbit Sync. It must run before the value is checked against today's
+// options: there the old number names an upstream action, or none at all on the Home key, whose Back Home is 23.
 uint8_t carryBookOrbitShortcut(const char* const key, const uint8_t value, const BookOrbitShortcutNumbers* const saved,
                                bool& carried) {
-  if (!saved || !key) return value;
+  if (!key) return value;
   static constexpr const char* POWER_KEYS[] = {"shortPwrBtn",
                                                "longPwrBtn",
                                                "homeButtonTapAction",
@@ -341,21 +342,25 @@ uint8_t carryBookOrbitShortcut(const char* const key, const uint8_t value, const
   const auto listed = [key](const auto& keys) {
     return std::any_of(std::begin(keys), std::end(keys), [key](const char* k) { return strcmp(k, key) == 0; });
   };
-  uint8_t legacy;
+  uint8_t retired;
+  int legacy = -1;
   uint8_t current;
   if (listed(POWER_KEYS)) {
-    legacy = saved->power;
+    if (saved) legacy = saved->power;
+    retired = CrossPointSettings::RETIRED_SYNC_PROGRESS;
     current = CrossPointSettings::BOOKORBIT_SYNC;
   } else if (listed(CHORD_KEYS)) {
-    legacy = saved->chord;
+    if (saved) legacy = saved->chord;
+    retired = CrossPointSettings::RETIRED_CHORD_SYNC_PROGRESS;
     current = CrossPointSettings::CHORD_BOOKORBIT_SYNC;
   } else if (listed(LONG_MENU_KEYS)) {
-    legacy = saved->longMenu;
+    if (saved) legacy = saved->longMenu;
+    retired = CrossPointSettings::RETIRED_LONG_MENU_SYNC_PROGRESS;
     current = CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC;
   } else {
     return value;
   }
-  if (value != legacy) return value;
+  if (value != legacy && value != retired) return value;
   carried = true;
   return current;
 }
@@ -1181,7 +1186,7 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   if (!quickActionSlotsJson.isNull()) {
     for (size_t i = 0; i < std::size(quickActionSlots); ++i) {
       uint8_t action = quickActionSlotsJson[i] | static_cast<uint8_t>(IGNORE);
-      if (savedBookOrbitNumbers && action == savedBookOrbitNumbers->power) {
+      if (action == RETIRED_SYNC_PROGRESS || (savedBookOrbitNumbers && action == savedBookOrbitNumbers->power)) {
         action = BOOKORBIT_SYNC;
         bookOrbitShortcutsCarried = true;
       }
@@ -1248,7 +1253,10 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   }
   pluginHubPromptHidden = clamp(doc["pluginHubPromptHidden"] | uint8_t{0}, 2, 0);
 
-  if (bookOrbitShortcutsCarried) LOG_INF("CPS", "Carried BookOrbit Sync shortcuts over to their new numbers");
+  if (bookOrbitShortcutsCarried) {
+    LOG_INF("CPS", "Carried sync shortcuts over to BookOrbit Sync");
+    needsResave = true;
+  }
   if ((doc["bookOrbitShortcutIds"] | static_cast<uint8_t>(0)) != BOOKORBIT_SHORTCUT_IDS_CURRENT) needsResave = true;
   if (needsResave) requestResave();
   WifiTransmitPower::setLimit(wifiTransmitPower);

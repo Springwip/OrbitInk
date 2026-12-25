@@ -667,15 +667,7 @@ void ActivityManager::loop() {
 }
 
 void ActivityManager::processPendingActivities() {
-  // A deferred full-stack replace waits until its requester has popped and every
-  // result handler has settled, then runs as an ordinary Replace.
-  while (pendingAction != PendingAction::None || (afterReturnActivity && afterReturnOwnerExited)) {
-    if (pendingAction == PendingAction::None) {
-      afterReturnOwnerExited = false;
-      TouchRegistry::getInstance().clear();
-      pendingActivity = std::move(afterReturnActivity);
-      pendingAction = PendingAction::Replace;
-    }
+  while (pendingAction != PendingAction::None) {
     if (pendingAction == PendingAction::Pop) {
       RenderLock lock;
 
@@ -688,10 +680,6 @@ void ActivityManager::processPendingActivities() {
 
       const bool closedFrontlightPanel = currentActivity->name == "FrontlightPanel";
       ActivityResult pendingResult = std::move(currentActivity->result);
-      if (afterReturnActivity && currentActivity.get() == afterReturnOwner) {
-        afterReturnOwnerExited = true;
-        afterReturnOwner = nullptr;
-      }
 
       // Destroy the current activity
       exitActivity(lock);
@@ -760,16 +748,6 @@ void ActivityManager::processPendingActivities() {
 
       if (pendingAction == PendingAction::Replace) {
         pendingHomeReaderTarget = nullptr;
-        // A full-stack navigation while the requester is still open (Home
-        // gesture, sleep) cancels the deferred one. After the requester has
-        // exited (e.g. its pop fell back to Home) the deferred one still runs.
-        if (afterReturnActivity && !afterReturnOwnerExited) {
-          LOG_INF("ACT", "Dropping deferred %s for %s", afterReturnActivity->name.c_str(),
-                  pendingActivity->name.c_str());
-          afterReturnActivity.reset();
-          afterReturnOwner = nullptr;
-          afterReturnOwnerExited = false;
-        }
         // Destroy the current activity
         exitActivity(lock);
         // Clear the stack
@@ -787,13 +765,6 @@ void ActivityManager::processPendingActivities() {
 
       lock.unlock();  // onEnter may acquire its own lock or synchronously render a loading screen.
       enterCurrentActivity();
-
-      if (pendingAction == PendingAction::None && pendingReaderMenuAction >= 0 &&
-          currentActivity->isEpubReaderActivity()) {
-        const uint8_t action = static_cast<uint8_t>(pendingReaderMenuAction);
-        pendingReaderMenuAction = -1;
-        currentActivity->handleExternalReaderMenuAction(action);
-      }
 
       if (pendingAction == PendingAction::None && APP_STATE.pendingOverlayResume.valid()) {
         const PendingOverlayResume resume = APP_STATE.pendingOverlayResume;
@@ -1252,11 +1223,6 @@ void ActivityManager::openBook(std::string path) {
   goToReader(std::move(path));
 }
 
-void ActivityManager::goToReaderAndRunMenuAction(std::string path, const uint8_t action) {
-  pendingReaderMenuAction = action;
-  goToReader(std::move(path));
-}
-
 bool ActivityManager::goToSleep(bool fromTimeout, bool recordForRedraw) {
   // Hold the visible page steady from the first sleep indication through reader saves.
   RenderLock lock;
@@ -1299,9 +1265,6 @@ bool ActivityManager::goToSleep(bool fromTimeout, bool recordForRedraw) {
     stackActivities.pop_back();
   }
   pendingHomeReaderTarget = nullptr;
-  afterReturnActivity.reset();
-  afterReturnOwner = nullptr;
-  afterReturnOwnerExited = false;
   pendingActivity.reset();
   pendingAction = PendingAction::None;
   auto* sleepScreen = sleepActivity.get();
@@ -1370,13 +1333,6 @@ void ActivityManager::pushActivity(std::unique_ptr<Activity>&& activity) {
   pendingAction = PendingAction::Push;
 }
 
-void ActivityManager::replaceAfterReturn(std::unique_ptr<Activity>&& activity) {
-  // Main-loop only, like replaceActivity(): no lock.
-  afterReturnActivity = std::move(activity);
-  afterReturnOwner = currentActivity.get();
-  afterReturnOwnerExited = false;
-}
-
 void ActivityManager::popActivity() {
   if (pendingActivity) {
     // Should never happen in practice
@@ -1396,19 +1352,6 @@ bool ActivityManager::requiresExclusiveStorageLoop() const {
 bool ActivityManager::blocksGlobalInput() const { return currentActivity && currentActivity->blocksGlobalInput(); }
 
 bool ActivityManager::isHomeActivity() const { return currentActivity && currentActivity->name == "Home"; }
-
-bool ActivityManager::canSyncOpenEpubOverUsb() const {
-  return pendingAction == PendingAction::None && currentActivity && currentActivity->isEpubReaderActivity();
-}
-
-bool ActivityManager::closeOpenEpubForUsbSync(std::string& path) {
-  if (!canSyncOpenEpubOverUsb()) return false;
-  auto& reader = static_cast<EpubReaderActivity&>(*currentActivity);
-  path = reader.getCurrentBookPath();
-  if (path.empty() || !reader.checkpointForUsbSync()) return false;
-  goHome();
-  return true;
-}
 
 bool ActivityManager::isReaderActivity() const {
   if (currentActivity && currentActivity->isReaderActivity()) {

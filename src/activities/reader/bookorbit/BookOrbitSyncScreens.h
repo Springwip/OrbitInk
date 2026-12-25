@@ -12,11 +12,6 @@ struct ThemeMetrics;
  * The BookOrbit sync's screens below the title band, drawn from plain values: the activity
  * decides which one shows and with what, these say how it looks. Each layout here serves
  * both the draw and the hit test, so a translated label cannot make the two drift apart.
- *
- * The result screen mirrors KOReaderSyncActivity's: the progress cards and their "Ahead"
- * badge arrived there with CrossInk v1.6.1. The two screens ask the same question with the
- * same two answers; a shared helper would have to live in KOReaderSyncActivity.cpp, which
- * is upstream's, and would conflict on every sync.
  */
 namespace BookOrbitSyncScreens {
 

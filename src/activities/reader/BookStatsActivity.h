@@ -14,7 +14,7 @@ class BookStatsActivity final : public Activity {
 
   std::string bookTitle;
   std::string bookCachePath;
-  std::string syncBookPath;  // the book, for the sync pending-push list; empty when unknown
+  std::string syncBookPath;  // the book, for its finished mark in BookOrbit; empty when unknown
   BookReadingStats stats;
   bool savedCompleted = false;  // finished state last written, to spot a change on save
   GlobalReadingStats globalStats;
@@ -55,12 +55,9 @@ class BookStatsActivity final : public Activity {
   bool showPreviousStatsPage();
   bool showNextStatsPage();
   bool selectEditFieldFromTouchTarget(int touchTarget);
-  // "This Device" totals sync from here; needs a configured sync account.
-  bool canSyncReadingStats() const;
-  void startSyncReadingStats();
 
  public:
-  // The book these stats belong to, so date edits are queued for the next sync.
+  // The book these stats belong to, so a finished mark set by a date edit reaches BookOrbit.
   void setSyncBookPath(std::string path) { syncBookPath = std::move(path); }
   BookStatsActivity(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& title,
                     const std::string& bookCachePath, const BookReadingStats& stats, float progressPercent,

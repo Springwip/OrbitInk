@@ -19,7 +19,6 @@
 #include <HalScalableFont.h>
 #include <HalScreenCalibration.h>
 #include <HalStorage.h>
-#include <KOReaderCredentialStore.h>
 #include <LibraryBuilder.h>
 #include <LibraryIndexFile.h>
 #include <Logging.h>
@@ -64,7 +63,6 @@
 #include "MappedInputManager.h"
 #include "OpdsCatalogSmokeTest.h"
 #include "PluginSmokeTest.h"
-#include "ReadingUploadSmokeTest.h"
 #include "RecentBooksStore.h"
 #include "RedrawTouchSmokeTest.h"
 #include "ReleaseNotes.h"
@@ -72,7 +70,6 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "SimulatorWallClock.h"
-#include "StatsUploadSmokeTest.h"
 #include "SupportInfoExport.h"
 #include "TtfRenderProfileStore.h"
 #include "UpstreamFeatureSmokeTest.h"
@@ -90,7 +87,6 @@
 #include "activities/library/LibraryActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
-#include "activities/network/StatsUploadActivity.h"
 #include "activities/network/UsbDriveActivity.h"
 #include "activities/network/WifiSelectionActivity.h"
 #include "activities/reader/BookLoadingFeedback.h"
@@ -107,7 +103,6 @@
 #include "activities/reader/EpubReaderFootnotesActivity.h"
 #include "activities/reader/EpubReaderPercentSelectionActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
-#include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/QrDisplayActivity.h"
 #include "activities/reader/ReaderButtonShortcuts.h"
 #include "activities/reader/ReaderFontLoading.h"
@@ -123,7 +118,6 @@
 #include "activities/settings/FontSelectionActivity.h"
 #include "activities/settings/FrontlightTimePickerActivity.h"
 #include "activities/settings/HyphenationManagerActivity.h"
-#include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/KeyboardLayoutsActivity.h"
 #include "activities/settings/OpdsServerListActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
@@ -151,11 +145,6 @@
 #include "reading/BookReadingStats.h"
 #include "reading/ProgressRecord.h"
 #include "simulator/SimulatorHomeKeyInput.h"
-#include "sync/BookSyncFile.h"
-#include "sync/SyncIds.h"
-#include "sync/SyncParked.h"
-#include "sync/SyncPending.h"
-#include "sync/SyncState.h"
 #include "util/BookContentId.h"
 #include "util/ButtonShortcutController.h"
 #include "util/Dictionary.h"
@@ -837,33 +826,6 @@ struct EpubReaderCompletionSmokeTest {
         page + 1 < reader.section->pageCount ? reader.section->getVisibleTextOffsetForPage(page + 1) : std::nullopt;
     return !statusAnchor || (start && *start <= *statusAnchor && (!next || *next > *statusAnchor));
   }
-  // UPL-M-r (beta.3 n° 35): logs the page shown after accepting a kept position and the
-  // words it holds. The script checks them against its own reading of the kept XPointer in
-  // the fixture EPUB (no firmware mapper involved) and against the saved record.
-  static bool logKeptPageShown(EpubReaderActivity& reader) {
-    RenderLock lock;
-    if (!reader.section || reader.section->isBuilding()) return false;
-    const int page = reader.section->currentPage;
-    const auto shown = reader.section->loadPage(page);
-    if (!shown) return false;
-    std::string words;
-    shown->forEachTextLine(
-        [](const PageTextLine& line, void* raw) {
-          auto& out = *static_cast<std::string*>(raw);
-          for (uint16_t i = 0; i < line.block->wordCount(); ++i) {
-            if (!out.empty()) out += ' ';
-            out += line.block->wordText(i);
-          }
-          return true;
-        },
-        &words);
-    LOG_INF("SMOKE", "Kept position shown on spine %d page %d of %d", reader.currentSpineIndex, page,
-            reader.section->pageCount);
-    // In pieces: a log line is cut past a couple of hundred bytes.
-    for (size_t at = 0; at < words.size(); at += 120)
-      LOG_INF("SMOKE", "Kept page words: %s", words.substr(at, 120).c_str());
-    return !words.empty();
-  }
   static bool readingPace(EpubReaderActivity& reader) {
     for (const uint32_t sample : {20U, 40U}) {
       reader.stats.setAverageForwardPageMillis(30000);
@@ -1026,8 +988,9 @@ struct EpubReaderCompletionSmokeTest {
                               CrossPointSettings::LONG_MENU_TOGGLE_BOOKMARK}) {
       if (!ReaderUtils::actsOnCoveredPage(action)) return false;
     }
-    for (const auto action : {CrossPointSettings::LONG_MENU_SLEEP, CrossPointSettings::LONG_MENU_LIBRARY,
-                              CrossPointSettings::LONG_MENU_SYNC_PROGRESS, CrossPointSettings::LONG_MENU_HOME_READER}) {
+    for (const auto action :
+         {CrossPointSettings::LONG_MENU_SLEEP, CrossPointSettings::LONG_MENU_LIBRARY,
+          CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC, CrossPointSettings::LONG_MENU_HOME_READER}) {
       if (ReaderUtils::actsOnCoveredPage(action)) return false;
     }
     std::filesystem::create_directories("fs_/eob-shortcuts");
@@ -3912,15 +3875,6 @@ enum class SmokeStep : uint8_t {
   FileBrowser,
   FileBrowserSettings,
   Library,
-  StatsUploadEntry,
-  SyncServerCaptureBottom,
-  SyncServerCaptureUnsupported,
-  SyncServerCaptureStats,
-  SyncServerCaptureFileTransfer,
-  StatsUploadReturn,
-  StatsUploadEmptyDone,
-  KeptPositionDone,
-  MatchingChangeDone,
   RecentLibrary,
   Settings,
   SideButtons,
@@ -3955,36 +3909,6 @@ class HomeReaderSmokeActivity final : public Activity {
  private:
   bool reader;
   bool bookReader;
-};
-
-// Stands in for a reader hosting Reading Stats: its result handler must run
-// before the sync replaces the stack, even when it pushes another screen.
-bool statsParentHandlerRan = false;
-bool secondSyncStarted = false;
-
-class StatsParentSmokeActivity final : public Activity {
- public:
-  StatsParentSmokeActivity(GfxRenderer& renderer, MappedInputManager& input)
-      : Activity("StatsParent", renderer, input) {}
-
-  void onEnter() override {
-    Activity::onEnter();
-    startActivityForResult(
-        std::make_unique<BookStatsActivity>(renderer, mappedInput, "Fixture", std::string{}, BookReadingStats{}, -1.0f,
-                                            false, 0, GlobalReadingStats{}),
-        [this](const ActivityResult&) {
-          // Same as EpubReaderActivity importing edits, then reopening its menu.
-          statsParentHandlerRan = activityManager.hasDeferredReplace();
-          startActivityForResult(
-              std::make_unique<ConfirmationActivity>(renderer, mappedInput, "Pushed by parent", "Pushed by parent"),
-              [](const ActivityResult&) {});
-        });
-  }
-  void loop() override {}
-  void render(RenderLock&&) override {
-    renderer.clearScreen();
-    renderer.displayBuffer();
-  }
 };
 
 class EntryRenderSmokeActivity final : public Activity {
@@ -4252,7 +4176,6 @@ class SimulatorSmokeTest {
     ClearFrontlightSyncBook,
     PrepareFrontlightSync,
     OpenFrontlightSync,
-    CheckFrontlightSync,
     DisableReadingStats,
     EnableReadingStats,
     DisableReaderTouch,
@@ -6370,6 +6293,22 @@ class SimulatorSmokeTest {
           SETTINGS.quickActionSlots[0] != CrossPointSettings::BOOKORBIT_SYNC) {
         fail("BookOrbit Sync shortcuts saved by v1.6.1+bookorbit were not carried over");
       }
+      // The KOReader sync removed in 2.1.0 was 8, 15 and 7: the only sync left takes its place.
+      JsonDocument withKOReaderSync;
+      withKOReaderSync.set(current);
+      withKOReaderSync["longPwrBtn"] = 8;
+      withKOReaderSync["sideButtonUpShort"] = 8;
+      withKOReaderSync["powerChordAction"] = 15;
+      withKOReaderSync["longPressMenuAction"] = 7;
+      withKOReaderSync["quickActionSlots"][0] = 8;
+      smokeFromJson(withKOReaderSync.as<JsonVariantConst>());
+      if (SETTINGS.longPwrBtn != CrossPointSettings::BOOKORBIT_SYNC ||
+          SETTINGS.sideButtonUpShort != CrossPointSettings::BOOKORBIT_SYNC ||
+          SETTINGS.powerChordAction != CrossPointSettings::CHORD_BOOKORBIT_SYNC ||
+          SETTINGS.longPressMenuAction != CrossPointSettings::LONG_MENU_BOOKORBIT_SYNC ||
+          SETTINGS.quickActionSlots[0] != CrossPointSettings::BOOKORBIT_SYNC) {
+        fail("KOReader sync shortcuts were not carried over to BookOrbit Sync");
+      }
       JsonDocument upstream;
       upstream.set(current);
       upstream.remove("bookOrbitShortcutIds");
@@ -6679,35 +6618,6 @@ class SimulatorSmokeTest {
         lock.isQuickLocked())
       fail("Side-button long Quick Lock did not unlock on a fresh hold");
     LOG_INF("SMOKE", "Side-button migration and press/release checks passed");
-  }
-
-  // Keeps remote-progress.json (first.epub at page 7 of 10) for `bookPath`,
-  // as a pull that could not apply it would.
-  static bool parkRemoteFixture(const char* bookPath, const float scale = 1.0f) {
-    JsonDocument remote;
-    if (deserializeJson(remote, Storage.readFile("/remote-progress.json").c_str())) return false;
-    KOReaderProgressChange parked;
-    parked.document = BookSyncFile::documentId(bookPath);
-    parked.percentage = remote["percentage"].as<float>() * scale;
-    parked.progress = remote["progress"].as<const char*>();
-    parked.device = "Phone";
-    parked.timestamp = 2;
-    return !parked.document.empty() && SyncParked::park(parked);
-  }
-
-  static bool writeProgressSnapshot(const char* bookPath, const char* outputPath = "/progress-result.json") {
-    const Epub epub(bookPath, ORBITINK_DATA_DIR);
-    EpubReaderUtils::Progress progress;
-    if (!EpubReaderUtils::loadProgress(epub, progress, "SMOKE")) return false;
-    JsonDocument snapshot;
-    snapshot["spine"] = progress.spineIndex;
-    snapshot["page"] = progress.pageNumber;
-    snapshot["pages"] = progress.pageCount;
-    snapshot["offset"] = progress.visibleTextOffset;
-    snapshot["hasOffset"] = progress.hasVisibleTextOffset;
-    std::string serialized;
-    serializeJson(snapshot, serialized);
-    return Storage.writeFile(outputPath, serialized.c_str());
   }
 
   [[noreturn]] static void fail(const char* message) {
@@ -8128,210 +8038,83 @@ class SimulatorSmokeTest {
     LOG_INF("SMOKE", "Bitmap size snapping, page cache and selection passed");
   }
 
-  void tickFileBrowserSyncReturn() {
-    const char* contextMenu = std::getenv("ORBITINK_SIMULATOR_SMOKE_CONTEXT_MENU_SYNC_RETURN");
-    const bool fromLibrary = contextMenu && std::string_view(contextMenu) == "library";
-    const bool fromHomeDrawer = contextMenu && std::string_view(contextMenu) == "home-drawer";
-    const char* phase = std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE");
-    if (!phase) {
+  // Home drawer > BookOrbit Sync: restarts into the sync, then into the synced book. The
+  // drawer must not come back over Home once that book is closed.
+  void tickHomeDrawerSyncReturn() {
+    static constexpr const char* PHASE = "ORBITINK_SIMULATOR_SMOKE_HOME_DRAWER_SYNC_PHASE";
+    const char* savedPhase = std::getenv(PHASE);
+    const std::string_view phase = savedPhase ? savedPhase : "";
+    if (phase.empty()) {
       const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
-      if (!bookPath || !Storage.exists(bookPath)) fail("Browser sync book fixture missing");
-      for (int row = 0; row < 24; ++row) {
-        const std::string path = "/books/a-sync-fixture-" + std::to_string(row) + ".txt";
-        if (!Storage.writeFile(path.c_str(), "Fixture")) fail("Cannot create browser row fixture");
-      }
-      APP_STATE.openEpubPath = bookPath;
-      if (!APP_STATE.saveToFile()) fail("Cannot save browser sync book path");
-      KOREADER_STORE.setCredentials("smoke", "smoke");
-      // This fork has no default KOReader server: without one, Sync Book opens its settings.
-      KOREADER_STORE.setServerUrl("http://kosync.invalid");
-      if (!KOREADER_STORE.saveToFile()) fail("Cannot save browser sync credentials");
-      if (fromLibrary) {
-        RECENT_BOOKS.addOrUpdateBook(bookPath, "Sync EPUB", "", "");
-        for (int row = 0; row < 12; ++row) {
-          const std::string path = "/books/a-sync-fixture-" + std::to_string(row) + ".txt";
-          RECENT_BOOKS.addOrUpdateBook(path, "Sync fixture", "", "");
-        }
-        if (!RECENT_BOOKS.saveToFile()) fail("Cannot save Library sync fixture");
-        activityManager.goToLibrary();
-      } else if (fromHomeDrawer) {
-        // The drawer syncs the last opened book: open it once, as a reader would have.
-        RECENT_BOOKS.addOrUpdateBook(bookPath, "Sync EPUB", "", "");
-        activityManager.goToReader(bookPath);
-      } else {
-        activityManager.goToFileBrowser(bookPath);
-      }
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", fromHomeDrawer ? "warm-book" : "launch", 1);
+      if (!bookPath || !Storage.exists(bookPath)) fail("Drawer sync book fixture missing");
+      BOOKORBIT_STORE.setCredentials("smoke", "smoke");
+      BOOKORBIT_STORE.setServerUrl("http://bookorbit.invalid");
+      if (!BOOKORBIT_STORE.saveToFile()) fail("Cannot save drawer sync credentials");
+      // The drawer syncs the last opened book: open it once, as a reader would have.
+      RECENT_BOOKS.addOrUpdateBook(bookPath, "Sync EPUB", "", "");
+      activityManager.goToReader(bookPath);
+      setenv(PHASE, "warm-book", 1);
       settleFrames = 4;
       return;
     }
-    if (std::string_view(phase) == "warm-book") {
+    if (phase == "warm-book") {
       if (!activityManager.isCurrentActivityNamed("EpubReader") ||
           activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
         fail("Cannot open the book before the Home drawer sync");
       activityManager.goHome();
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "launch", 1);
+      setenv(PHASE, "launch", 1);
       settleFrames = 4;
       return;
     }
-    if (std::string_view(phase) == "launch" && fromLibrary) {
-      auto* library = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
-      if (!library) fail("Expected Library before menu sync");
-      {
-        RenderLock lock;
-        library->simulatorSetView(4, true, "Sync");
-        library->simulatorSelectRow(12);
-        // Restore the view even if saved global preferences differ.
-        SETTINGS.librarySortMethod = 1;
-        SETTINGS.librarySortDescending = false;
-        if (!SETTINGS.saveToFile()) fail("Cannot save Library sync settings fixture");
-        library->requestUpdate();
-      }
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "library-view", 1);
-      settleFrames = 4;
-      return;
-    }
-    if (std::string_view(phase) == "library-view") {
-      auto* library = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
-      if (!library) fail("Expected settled Library before menu sync");
-      {
-        RenderLock lock;
-        const std::string selection = std::to_string(library->simulatorSelection());
-        const std::string scroll = std::to_string(library->simulatorTopIndex());
-        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
-        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
-        // As if buttons had been used before: the finger must hide the focus ring.
-        InputFocus::buttonsInUse() = true;
-      }
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
-      // A real long press on the selected book row opens its menu (no direct menu call).
-      inputScript.clear();
-      addListRowLongPress(library->simulatorSelectedRow());
-      inputScript.push_back(render("Library context menu opened", 4));
-      inputScript.push_back(assertListLongPressMenu());
-      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));  // shows the focus on row 0
-      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      inputScript.push_back(press(MappedInputManager::Button::Confirm));
-      scriptIndex = 0;
-      return;
-    }
-    if (std::string_view(phase) == "launch") {
-      if (fromHomeDrawer) {
-        if (!activityManager.isCurrentActivityNamed("Home")) fail("Expected Home before the drawer sync");
-      } else {
-        auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-        if (!browser || browser->simulatorFolderPath() != "/books" || browser->simulatorSelectedIndex() == 0)
-          fail("Expected a selected book inside its folder before sync");
-        const std::string selection = std::to_string(browser->simulatorSelectedIndex());
-        const std::string scroll = std::to_string(browser->simulatorTopIndex());
-        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION", selection.c_str(), 1);
-        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL", scroll.c_str(), 1);
-      }
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "drawer", 1);
-      if (contextMenu && !fromHomeDrawer) {
-        auto* browser = static_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-        // A Confirm press first shows the focused entry (and scrolls it into view); then a real
-        // long press on that entry opens its menu (no direct menu call) and hides the focus ring.
-        inputScript.clear();
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Confirm));
-        inputScript.push_back(render("Browser focus shown", 4));
-        addListRowLongPress(static_cast<int>(browser->simulatorSelectedIndex()));
-        inputScript.push_back(render("Browser context menu opened", 4));
-        inputScript.push_back(assertListLongPressMenu());
-        // The first Down only shows the focus on row 0; three more reach Sync.
-        for (int row = 0; row < 4; ++row) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(press(MappedInputManager::Button::Confirm));
-        scriptIndex = 0;
-        return;
-      }
+    if (phase == "launch") {
+      if (!activityManager.isCurrentActivityNamed("Home")) fail("Expected Home before the drawer sync");
+      setenv(PHASE, "drawer", 1);
       const int width = renderer.getScreenWidth();
       const int height = renderer.getScreenHeight();
       inputScript = {touchDown(width / 2, 8),
                      touchMove(width / 2, height / 4),
                      touchRelease(width / 2, height / 4),
                      render("Sync drawer opened", 4),
-                     {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0},
-                     render("Sync choices opened", 4)};
-      // BookOrbit Sync leads the list; the KOReader credentials above serve Sync Book, next.
-      // Opened by touch: the first key only shows the focus.
-      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-      inputScript.push_back(press(MappedInputManager::Button::Confirm));
+                     {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0}};
       scriptIndex = 0;
       return;
     }
-    if (std::string_view(phase) == "drawer") {
-      if (scriptIndex + 1 == inputScript.size())
-        setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "network", 1);
+    if (phase == "drawer") {
+      // The last action restarts the simulator, which keeps only the environment.
+      if (scriptIndex + 1 == inputScript.size()) setenv(PHASE, "network", 1);
       runReaderInputScript();
       return;
     }
-    if (std::string_view(phase) == "network") {
+    if (phase == "network") {
       if (!activityManager.isCurrentActivityNamed("WifiSelection")) {
-        // KOReader sync enters first and opens Wi-Fi selection on its next step.
+        // The sync enters first and opens Wi-Fi selection on its next step.
         static int syncTicks = 0;
-        if (activityManager.isCurrentActivityNamed("KOReaderSync") && ++syncTicks < 100) return;
+        if (activityManager.isCurrentActivityNamed("BookOrbitSync") && ++syncTicks < 100) return;
         fail("Expected Wi-Fi selection after reboot");
       }
-      const auto expectedOrigin = fromLibrary ? PendingOverlayOrigin::Library : PendingOverlayOrigin::FileBrowser;
-      if (!fromHomeDrawer && (APP_STATE.pendingOverlayResume.origin != expectedOrigin ||
-                              (!fromLibrary && APP_STATE.pendingOverlayResume.fileBrowserPath != "/books") ||
-                              (fromLibrary && APP_STATE.pendingOverlayResume.libraryQuery != "Sync")))
-        fail("Book list return route was lost across network reboot");
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "returned", 1);
+      setenv(PHASE, "returned", 1);
       inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back)};
       scriptIndex = 0;
       return;
     }
-    // The Back input exits Wi-Fi selection and sync, then performs the cleanup
-    // reboot. Until that happens, keep feeding the real activity input loop.
-    if (std::string_view(phase) == "returned" && fromHomeDrawer && inputScript.empty()) {
+    // Back leaves Wi-Fi selection and the sync, which restarts into the book. Until then,
+    // keep feeding the real activity input loop.
+    if (phase == "returned" && inputScript.empty()) {
       if (!activityManager.isCurrentActivityNamed("EpubReader")) fail("Drawer sync did not return to the book");
-      setenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_PHASE", "closed-book", 1);
+      setenv(PHASE, "closed-book", 1);
       inputScript = {press(MappedInputManager::Button::Back), release(MappedInputManager::Button::Back),
                      render("Closed the synced book", 4)};
       scriptIndex = 0;
       return;
     }
-    if (!inputScript.empty()) {
-      if (scriptIndex < inputScript.size()) {
-        runReaderInputScript();
-        return;
-      }
-      if (std::string_view(phase) != "closed-book") return;
+    if (scriptIndex < inputScript.size()) {
+      runReaderInputScript();
+      return;
     }
-    if (fromHomeDrawer) {
-      if (!activityManager.isCurrentActivityNamed("Home") || APP_STATE.pendingOverlayResume.valid())
-        fail("Lighting drawer reopened on Home after closing the synced book");
-      LOG_INF("SMOKE", "Simulator smoke test passed: a sync from the Home drawer leaves it closed");
-      std::_Exit(0);
-    }
-    if (fromLibrary) {
-      auto* library = dynamic_cast<LibraryActivity*>(activityManager.simulatorCurrentActivity());
-      if (!library || library->simulatorQuery() != "Sync" || library->simulatorSort() != 4 ||
-          !library->simulatorDescending())
-        fail("Sync did not restore the Library view");
-      if (library->simulatorSelection() !=
-              std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION")) ||
-          library->simulatorTopIndex() != std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"))) {
-        LOG_ERR("SMOKE", "Library actual selection=%d scroll=%d expected=%s/%s rows=%d", library->simulatorSelection(),
-                library->simulatorTopIndex(), std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"),
-                std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL"), library->simulatorRowCount());
-        fail("Library selection or scroll changed after sync");
-      }
-      if (APP_STATE.pendingOverlayResume.valid()) fail("Library sync return route was not consumed");
-      LOG_INF("SMOKE", "Simulator smoke test passed: Library menu sync returns through both reboots");
-      std::_Exit(0);
-    }
-    auto* browser = dynamic_cast<FileBrowserActivity*>(activityManager.simulatorCurrentActivity());
-    if (!browser || browser->simulatorFolderPath() != "/books") fail("Sync did not return to the original folder");
-    if (browser->simulatorSelectedIndex() !=
-            static_cast<size_t>(std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SELECTION"))) ||
-        browser->simulatorTopIndex() != std::atoi(std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_SCROLL")))
-      fail("Browser selection or scroll changed after sync");
-    if (APP_STATE.pendingOverlayResume.valid()) fail("Browser sync return route was not consumed");
-    LOG_INF("SMOKE", "Simulator smoke test passed: browser sync returns through both reboots");
+    if (phase != "closed-book") return;
+    if (!activityManager.isCurrentActivityNamed("Home") || APP_STATE.pendingOverlayResume.valid())
+      fail("Lighting drawer reopened on Home after closing the synced book");
+    LOG_INF("SMOKE", "Simulator smoke test passed: a sync from the Home drawer leaves it closed");
     std::_Exit(0);
   }
 
@@ -8541,7 +8324,7 @@ class SimulatorSmokeTest {
         RenderLock lock;
         captureStatusBarScreen("filename-library");
         activityManager.simulatorCurrentActivity()->startActivityForResult(
-            std::make_unique<StatsUploadActivity>(renderer, mappedInputManager), [](const ActivityResult&) {});
+            std::make_unique<NetworkModeSelectionActivity>(renderer, mappedInputManager), [](const ActivityResult&) {});
         queueStep("UI font remains available to network child", SmokeStep::Start, 5);
         break;
       }
@@ -9122,11 +8905,51 @@ class SimulatorSmokeTest {
         if (!bookOrbit || bookOrbit->simulatorTopIndex() != 0)
           fail("A swipe down did not bring BookOrbit settings back to the top (top %d)",
                bookOrbit ? bookOrbit->simulatorTopIndex() : -1);
+        const char* bookPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
+        if (!bookPath || !Storage.exists(bookPath)) fail("Long-press book fixture missing");
+        RECENT_BOOKS.addOrUpdateBook(bookPath, "Long-press EPUB", "", "");
+        activityManager.goToFileBrowser(bookPath);
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      }
+      case 19: {
+        if (!waitFor("FileBrowser")) return;
+        auto* browser = dynamic_cast<FileBrowserActivity*>(current);
+        if (!browser) fail("File browser missing before the long press");
+        // Confirm shows the focused entry; then a real long press on it opens its menu (no direct
+        // menu call) and hides the ring.
+        InputFocus::buttonsInUse() = false;
+        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Confirm));
+        inputScript.push_back(render("Browser focus shown", 4));
+        addListRowLongPress(static_cast<int>(browser->simulatorSelectedIndex()));
+        inputScript.push_back(render("Browser context menu opened", 4));
+        inputScript.push_back(assertListLongPressMenu());
+        ++listFocusPhase;
+        return;
+      }
+      case 20:
+        activityManager.goToLibrary();
+        listFocusWaitTicks = 0;
+        ++listFocusPhase;
+        return;
+      case 21: {
+        if (!waitFor("Library")) return;
+        auto* library = dynamic_cast<LibraryActivity*>(current);
+        if (!library || activityManager.requestUpdateAndWait() != RequestUpdateResult::Rendered)
+          fail("Library missing before the long press");
+        InputFocus::buttonsInUse() = true;  // As if buttons had been used before.
+        addListRowLongPress(library->simulatorSelectedRow());
+        inputScript.push_back(render("Library context menu opened", 4));
+        inputScript.push_back(assertListLongPressMenu());
+        ++listFocusPhase;
+        return;
+      }
+      case 22:
         LOG_INF("SMOKE",
                 "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions and "
-                "Quick Actions; BookOrbit settings scroll by touch");
+                "Quick Actions; BookOrbit settings scroll by touch; long presses open the book menus");
         std::_Exit(0);
-      }
       default:
         fail("Unexpected list focus phase");
     }
@@ -11453,8 +11276,8 @@ class SimulatorSmokeTest {
       tickReleaseNotes();
       return;
     }
-    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_FILE_BROWSER_SYNC_RETURN")) {
-      tickFileBrowserSyncReturn();
+    if (std::getenv("ORBITINK_SIMULATOR_SMOKE_HOME_DRAWER_SYNC_RETURN")) {
+      tickHomeDrawerSyncReturn();
       return;
     }
 
@@ -11491,339 +11314,15 @@ class SimulatorSmokeTest {
           step = SmokeStep::ReaderInput;
           break;
         }
-        if (std::getenv("ORBITINK_KOSYNC_SETTINGS_UI")) {
-          KOREADER_STORE.setCustomHeader(0, "CF-Access-Client-Id", "fixture-id");
-          activityManager.replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
-          inputScript.clear();
-          scriptIndex = 0;
-          inputCompletionStep = SmokeStep::Done;
-          inputScript.push_back(render("Sync settings", 100));
-          // The first Down only shows the focus (opened without a button press), then three
-          // reach Server Type.
-          for (int i = 0; i < 4; ++i) addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-          addTap(MappedInputManager::Button::Confirm);
-          inputScript.push_back(render("Sync server types", 200));
-          step = SmokeStep::ReaderInput;
-          break;
-        }
         if (std::getenv("ORBITINK_SIMULATOR_SMOKE_APP_NOTES")) {
           activityManager.replaceActivity(std::make_unique<EntryRenderSmokeActivity>(renderer, mappedInputManager));
           queueStep("Entry render isolation and short note", SmokeStep::Done, 8);
           break;
         }
-        if (std::getenv("ORBITINK_READING_TEST_MENU") && Storage.exists("/expected-progress.json")) {
-          if (Storage.exists("/menu-network-checked")) {
-            if (!activityManager.isCurrentActivityNamed("Library") || APP_STATE.pendingOverlayResume.valid())
-              fail("Completed menu sync did not return to Library");
-            // Sync Book reconciled the book, so the position kept for it is gone.
-            if (std::getenv("ORBITINK_READING_TEST_MENU_KEPT") && !SyncParked::empty())
-              fail("Sync Book left the book's kept position");
-            if (std::getenv("ORBITINK_READING_TEST_COLD")) {
-              const bool expected = !std::getenv("ORBITINK_READING_TEST_RECOVERY_CANCEL") &&
-                                    !std::getenv("ORBITINK_READING_TEST_PERCENT_ONLY") &&
-                                    !std::getenv("ORBITINK_READING_TEST_NO_REMOTE");
-              if (writeProgressSnapshot("/read/unread.epub", "/unread-progress.json") != expected)
-                fail("Unread-book recovery must save only after a valid, confirmed remote position");
-            }
-            LOG_INF("SMOKE", "Stats upload transport smoke passed");
-            std::_Exit(0);
-          }
-          if (!Storage.writeFile("/menu-network-checked", "checked")) fail("Cannot mark menu sync reboot");
-          const char* selectedBook =
-              std::getenv("ORBITINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub";
-          if (APP_STATE.openEpubPath != selectedBook || !activityManager.hasActivityNamed(KOReaderSyncActivity::NAME))
-            fail("Book menu did not reboot into selected book sync");
-          inputScript.clear();
-          scriptIndex = 0;
-          inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-          inputScript.push_back(render("Selected book combined sync", 100));
-          if (std::getenv("ORBITINK_READING_TEST_COLD") && !std::getenv("ORBITINK_READING_TEST_PERCENT_ONLY") &&
-              !std::getenv("ORBITINK_READING_TEST_NO_REMOTE")) {
-            if (std::getenv("ORBITINK_READING_TEST_RECOVERY_CANCEL")) addTap(MappedInputManager::Button::Down);
-            addTap(MappedInputManager::Button::Confirm);
-            inputScript.push_back(render("Explicit remote progress recovery", 100));
-          }
-          step = SmokeStep::ReaderInput;
-          break;
-        }
-        // Applying remote progress intentionally reboots into the reader. The
-        // isolated fixture marks re-entry so this test cannot repeat uploads.
-        if (std::getenv("ORBITINK_READING_TEST_CURRENT") && Storage.exists("/expected-progress.json")) {
-          LOG_INF("SMOKE", "Stats upload transport smoke passed");
-          std::_Exit(0);
-        }
         if (std::getenv("ORBITINK_STATS_TEST_READER_RESET")) {
           if (!ReaderMenuOrientationSmokeTest::resetCounters()) fail("Live reader reset lost its counter identity");
           LOG_INF("SMOKE", "EPUB live reader counter reset passed");
           std::_Exit(0);
-        }
-        if (std::getenv("ORBITINK_SYNC_DIAGNOSTICS_CAPTURES") || std::getenv("ORBITINK_PROGRESS_DISCOVERY_TEST"))
-          verifySyncDiagnosticsScreens(renderer, mappedInputManager);
-        verifyStatsUploadContract();
-        if (prepareReadingUploadSmokeTest()) {
-          WiFi.mode(WIFI_STA);
-          WiFi.begin("reading-smoke");
-          if (const char* matching = std::getenv("ORBITINK_READING_TEST_MATCHING")) {
-            // Sync state keyed by Filename ids: a recorded book, a prepared
-            // folder and a kept position, all dropped by a confirmed change.
-            if (!SyncState::load().save()) fail("Cannot save sync state fixture");
-            SyncScope scope;
-            scope.path = "/read";
-            scope.prepared = true;
-            scope.cursor = 5;
-            if (!SyncState::putScope(scope)) fail("Cannot prepare the sync scope fixture");
-            if (!parkRemoteFixture("/read/first.epub") || SyncIds::generation() == 0)
-              fail("Cannot record sync ids and a kept position");
-            inputScript.clear();
-            scriptIndex = 0;
-            inputCompletionStep = SmokeStep::MatchingChangeDone;
-            if (std::strcmp(matching, "web") == 0) {
-              // The web settings page saves through the settings list (after its own warning).
-              for (const auto& setting : getSettingsList())
-                if (setting.key && std::strcmp(setting.key, "koMatchMethod") == 0)
-                  setting.valueSetter(static_cast<uint8_t>(DocumentMatchMethod::BINARY));
-              inputScript.push_back(render("Web Document Matching change", 2));
-              step = SmokeStep::ReaderInput;
-              break;
-            }
-            activityManager.replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
-            inputScript.push_back(render("Sync Server settings", 10));
-            // Opened without a button press, no row is highlighted (R3): the first Up only shows
-            // the focus. Then Up wraps to Send Metadata, then Document Matching.
-            addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
-            addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
-            addTap(mappedInputManager.menuButton(MappedInputManager::Button::Up));
-            addTap(MappedInputManager::Button::Confirm);
-            inputScript.push_back(render("Document Matching warning", 10));
-            inputScript.push_back(assertActivity("Confirmation"));
-            // Cancel is selected first; Confirm is the second option.
-            if (std::strcmp(matching, "confirm") == 0)
-              addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-            addTap(MappedInputManager::Button::Confirm);
-            inputScript.push_back(render("Sync Server after the warning", 10));
-            inputScript.push_back(assertActivity("KOReaderSettings"));
-            step = SmokeStep::ReaderInput;
-            break;
-          }
-          if (const char* kept = std::getenv("ORBITINK_READING_TEST_OPEN_KEPT")) {
-            // Another reader left first.epub further ahead (page 7 of 10 vs 2), or
-            // well behind it.
-            const bool prepared = std::strcmp(kept, "unprepared") != 0;
-            const bool behind = std::strcmp(kept, "behind") == 0;
-            if (!SyncState::load().save()) fail("Cannot save sync state fixture");
-            SyncScope scope;
-            scope.path = prepared ? "/read" : "/read-sibling";
-            scope.prepared = true;
-            if (!SyncState::putScope(scope)) fail("Cannot prepare the sync scope fixture");
-            if (behind) {
-              Epub book("/read/first.epub", ORBITINK_DATA_DIR);
-              if (!EpubReaderUtils::saveProgress(book, 1, 0, 4)) fail("Cannot move the local position to chapter 2");
-            }
-            if (!parkRemoteFixture("/read/first.epub", behind ? 0.1f : 1.0f)) fail("Cannot keep a remote position");
-            activityManager.goToReader("/read/first.epub");
-            inputScript.clear();
-            scriptIndex = 0;
-            inputCompletionStep = SmokeStep::KeptPositionDone;
-            inputScript.push_back(render("Reader with a kept position", 80));
-            if (prepared && !behind) {
-              inputScript.push_back(assertActivity("Confirmation"));
-              // Stay here is selected first; Continue is the second option.
-              if (std::strcmp(kept, "accept") == 0)
-                addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-              addTap(MappedInputManager::Button::Confirm);
-              inputScript.push_back(render("Reader after the kept position choice", 80));
-            }
-            inputScript.push_back(assertActivity("EpubReader"));
-            step = SmokeStep::ReaderInput;
-            break;
-          }
-          if (std::getenv("ORBITINK_READING_TEST_MENU")) {
-            for (const auto* path : {"/read/first.epub", "/read/notes.txt", "/read/book.xtc"}) {
-              const auto actions = BookActions::buildBookActionItems(path, true);
-              const auto count = std::count_if(actions.begin(), actions.end(), [](const auto& item) {
-                return item.action == FileBrowserAction::SyncProgress;
-              });
-              // A leftover XTC file is no longer a book: no Sync Book entry.
-              if (count != (std::string(path) == "/read/first.epub" ? 1 : 0))
-                fail("Book menu sync availability mismatch");
-            }
-            if (!WIFI_STORE.addCredential("reading-smoke", "")) fail("Cannot save test Wi-Fi");
-            WIFI_STORE.setLastConnectedSsid("reading-smoke");
-            APP_STATE.openEpubPath = "/read/sub/second.EPUB";
-            if (!APP_STATE.saveToFile() || !KOREADER_STORE.saveToFile()) fail("Cannot save menu sync fixture");
-            PendingOverlayResume resume;
-            resume.origin = PendingOverlayOrigin::Library;
-            resume.tab = 4;
-            resume.pane = true;
-            if (std::getenv("ORBITINK_READING_TEST_MENU_KEPT") && !parkRemoteFixture("/read/first.epub"))
-              fail("Cannot keep a remote position");
-            if (std::getenv("ORBITINK_READING_TEST_UNCACHED")) {
-              // The Home drawer's Sync Book route (startGlobalSyncProgress) on a book with no
-              // cache (never opened, or after Clear cache): unlike the file browser's Sync
-              // Book, nothing builds it before the network reboot, so the sync must build it
-              // before Wi-Fi to place the remote position.
-              Epub unread("/read/unread.epub", ORBITINK_DATA_DIR);
-              if (!unread.clearCache() || Storage.exists(unread.getCachePath().c_str()))
-                fail("Cannot remove the never-opened book's cache");
-              APP_STATE.openEpubPath = "/read/unread.epub";
-              APP_STATE.setPendingOverlayResume(std::move(resume));
-              if (!APP_STATE.saveToFile() || !startGlobalSyncProgress()) fail("Cannot start the drawer sync");
-              break;
-            }
-            BookActions::syncProgress(
-                renderer, mappedInputManager,
-                std::getenv("ORBITINK_READING_TEST_COLD") ? "/read/unread.epub" : "/read/first.epub",
-                std::move(resume));
-            break;
-          }
-          const bool currentBook = std::getenv("ORBITINK_READING_TEST_CURRENT");
-          // Earlier checks leave Lyra on; ORBITINK_SIMULATOR_SMOKE_THEME=8 shows the sync screens
-          // under the OrbitInk theme for the gallery. Unset, nothing changes.
-          applyRequestedTheme();
-          if (currentBook)
-            activityManager.replaceActivity(std::make_unique<KOReaderSyncActivity>(
-                renderer, mappedInputManager, "/read/first.epub", DocumentMatchMethod::FILENAME, SETTINGS.orientation));
-          else if (std::getenv("ORBITINK_READING_TEST_CLIPPINGS_ONLY")) {
-            // Sync Clippings lists the clippings folder; no overall stats, stats, or progress.
-            // Started as if from File Transfer opened inside a book: leaving reopens it.
-            auto sync = std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, std::string{},
-                                                              StatsUploadActivity::Scope::Clippings, true);
-            sync->setReturnToFileTransfer("/read/first.epub", false);
-            activityManager.replaceActivity(std::move(sync));
-            inputScript.clear();
-            scriptIndex = 0;
-            inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-            inputScript.push_back(render("Sync Clippings result", 100));
-            inputScript.push_back(assertActivity("StatsUpload"));
-            addTap(MappedInputManager::Button::Back);
-            inputScript.push_back(render("Back to the book", 60));
-            inputScript.push_back(assertActivity("EpubReader"));
-            step = SmokeStep::ReaderInput;
-            break;
-          } else if (std::getenv("ORBITINK_READING_TEST_ALL")) {
-            // Sync Books walks the Library index, not a folder.
-            library::BuildStats stats;
-            if (!library::buildLibraryIndex("/", stats)) fail("Cannot build Sync Books Library fixture");
-            // An indexed book deleted afterwards is skipped, not a failure.
-            if (!Storage.remove("/read-sibling/outside.epub")) fail("Cannot remove indexed fixture book");
-            if (std::getenv("ORBITINK_READING_TEST_STATS_ENTRY")) {
-              // Reading Stats asks first, closes, then Sync Reading Stats replaces the stack.
-              activityManager.pushActivity(std::make_unique<StatsParentSmokeActivity>(renderer, mappedInputManager));
-              inputScript.clear();
-              scriptIndex = 0;
-              inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-              inputScript.push_back(render("Reading stats before Sync Reading Stats", 5));
-              addTap(MappedInputManager::Button::Confirm);
-              inputScript.push_back(render("Sync Reading Stats confirmation", 5));
-              inputScript.push_back(assertActivity("Confirmation"));
-              addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-              addTap(MappedInputManager::Button::Confirm);
-              inputScript.push_back(render("Sync Reading Stats from Reading Stats", 100));
-              inputScript.push_back(assertActivity("StatsUpload"));
-              addTap(MappedInputManager::Button::Back);
-              inputScript.push_back(assertActivity("Home"));
-              step = SmokeStep::ReaderInput;
-              break;
-            }
-            activityManager.replaceActivity(std::make_unique<StatsUploadActivity>(renderer, mappedInputManager));
-          } else {
-            // Bulk sync screens follow the reader orientation setting.
-            if (std::getenv("ORBITINK_READING_TEST_LANDSCAPE"))
-              SETTINGS.orientation = CrossPointSettings::LANDSCAPE_CCW;
-            activityManager.replaceActivity(
-                std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, "/read"));
-          }
-          inputScript.clear();
-          scriptIndex = 0;
-          inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-          if (currentBook) {
-            inputScript.push_back(render("Current book combined sync", 40));
-            step = SmokeStep::ReaderInput;
-            break;
-          }
-          inputScript.push_back(render("Folder upload confirmation", 5));
-          if (std::getenv("ORBITINK_READING_TEST_EXIT_HELD")) {
-            // Smart sync with no prompts: holding Exit once the run starts stops it.
-            addTap(MappedInputManager::Button::Confirm);
-            inputScript.push_back(press(MappedInputManager::Button::Back));
-            inputScript.push_back(render("Folder sync held Exit while running", 25));
-            inputScript.push_back(release(MappedInputManager::Button::Back));
-            inputScript.push_back(render("After held Exit", 5));
-            inputScript.push_back(assertActivity("Home"));
-            step = SmokeStep::ReaderInput;
-            break;
-          }
-          if (!std::getenv("ORBITINK_READING_TEST_CANCEL")) {
-            addTap(MappedInputManager::Button::Confirm);
-            if (std::getenv("ORBITINK_READING_TEST_ASK")) {
-              // Ask on conflicts: only first.epub's differing remote position asks, after
-              // the run; second.EPUB has no remote position and uploads without asking.
-              for (int book = 0; book < 1; ++book) {
-                inputScript.push_back(render("Folder sync choice", 60));
-                inputScript.push_back(assertActivity("KOReaderSync"));
-                if (std::getenv("ORBITINK_READING_TEST_ASK_CANCEL")) break;
-                if (std::getenv("ORBITINK_READING_TEST_ASK_SKIP")) {
-                  // Skip book is one step up from the default.
-                  addTap(MappedInputManager::Button::Up);
-                  inputScript.push_back(render("Folder sync Skip book selected", 5));
-                  addTap(MappedInputManager::Button::Confirm);
-                  continue;
-                }
-                if (std::getenv("ORBITINK_READING_TEST_ASK_EXIT_HELD")) {
-                  // Upload local while Exit is held: the upload checkpoint stops the batch.
-                  addTap(MappedInputManager::Button::Down);
-                  inputScript.push_back(press(MappedInputManager::Button::Back));
-                  addTap(MappedInputManager::Button::Confirm);
-                  inputScript.push_back(render("Folder sync held Exit", 25));
-                  inputScript.push_back(release(MappedInputManager::Button::Back));
-                  break;
-                }
-                addTap(MappedInputManager::Button::Confirm);
-              }
-            }
-            inputScript.push_back(render("Folder upload result", 100));
-            if (std::getenv("ORBITINK_READING_TEST_SKIP_FAILED") || std::getenv("ORBITINK_READING_TEST_ERROR")) {
-              // Failed books never stop the run: it ends on the summary, which lists them.
-              inputScript.push_back(assertActivity("StatsUpload"));
-            }
-          }
-          if (std::getenv("ORBITINK_READING_TEST_DONE_TOUCH")) {
-            if (!mappedInputManager.hasTouchHardware()) fail("Touch Back test requires a touch simulator");
-            const auto area = UITheme::getInstance().getScreenSafeArea(renderer, true, false);
-            const int x = area.x + area.width / 2;
-            const int y = area.y + area.height - 52;
-            inputScript.push_back(touchDown(x, y));
-            inputScript.push_back(touchRelease(x, y));
-          } else {
-            addTap(std::getenv("ORBITINK_READING_TEST_DONE_CONFIRM") ? MappedInputManager::Button::Confirm
-                                                                     : MappedInputManager::Button::Back);
-          }
-          inputScript.push_back(assertActivity("Home"));
-          step = SmokeStep::ReaderInput;
-          break;
-        }
-        if (std::getenv("ORBITINK_STATS_TEST_EMPTY_LIBRARY")) {
-          library::BuildStats stats;
-          if (!Storage.mkdir("/empty-stats-library") || !library::buildLibraryIndex("/empty-stats-library", stats) ||
-              stats.books || stats.folders)
-            fail("Cannot build empty Library fixture");
-          SETTINGS.trackReadingStats = 1;
-          WiFi.mode(WIFI_STA);
-          WiFi.begin("stats-smoke");
-          activityManager.replaceActivity(std::make_unique<StatsUploadActivity>(
-              renderer, mappedInputManager, std::string{}, StatsUploadActivity::Scope::ReadingStats));
-          inputScript.clear();
-          scriptIndex = 0;
-          inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-          inputScript.push_back(render("Empty Library stats upload confirmation", 5));
-          addTap(MappedInputManager::Button::Confirm);
-          inputScript.push_back(render("Empty Library stats upload result", 100));
-          inputScript.push_back({ScriptActionType::CaptureMenuNavigation, MappedInputManager::Button::Down,
-                                 "all-time-stats-result", 0, 0, 0});
-          addTap(MappedInputManager::Button::Back);
-          inputScript.push_back(assertActivity("Home"));
-          step = SmokeStep::ReaderInput;
-          break;
         }
         if (std::getenv("ORBITINK_SIMULATOR_SMOKE_READER_FONT_LAYOUT")) {
           sdFontSystem.ensureRegistry();
@@ -12722,212 +12221,10 @@ class SimulatorSmokeTest {
         if (mappedInputManager.hasHomeKey()) {
           renderer.setOrientation(GfxRenderer::Orientation::LandscapeCounterClockwise);
         }
-        KOREADER_STORE.setCredentials("smoke", "smoke-password");
-        activityManager.replaceActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
-        queueStep("Sync Settings", SmokeStep::StatsUploadEntry);
-        break;
-      }
-
-      case SmokeStep::StatsUploadEntry:
-        inputScript.clear();
-        scriptIndex = 0;
-        if (std::getenv("ORBITINK_SIMULATOR_SMOKE_SYNC_SERVER_CAPTURES")) {
-          // Capture-only pass: top of the list, the scrolled sync groups, then a KOSync-only server.
-          {
-            RenderLock lock;
-            captureStatusBarScreen("sync-server-1-top");
-          }
-          inputCompletionStep = SmokeStep::SyncServerCaptureBottom;
-          for (int i = 0; i < 6; ++i) addTap(MappedInputManager::Button::Down);
-          inputScript.push_back(render("Sync Server scrolled", 6));
-          step = SmokeStep::ReaderInput;
-          break;
-        }
-        inputCompletionStep = SmokeStep::StatsUploadReturn;
-        // Sync actions live in File Transfer. With stats and clippings sync off,
-        // Sync Books is the last row of the list.
-        activityManager.goToFileTransfer();
-        inputScript.push_back(render("File Transfer", 10));
-        inputScript.push_back(assertActivity("NetworkModeSelection"));
-        addTap(MappedInputManager::Button::Up);
-        inputScript.push_back(render("File Transfer row up", 5));
-        inputScript.push_back(render("Sync Books selected", 5));
-        addTap(MappedInputManager::Button::Confirm);
-        inputScript.push_back(assertActivity("StatsUpload"));
-        inputScript.push_back(render("Sync Books confirmation", 10));
-        addTap(MappedInputManager::Button::Back);  // Opening does not upload.
-        inputScript.push_back(assertActivity("Home"));
-        step = SmokeStep::ReaderInput;
-        break;
-
-      case SmokeStep::SyncServerCaptureBottom: {
-        {
-          RenderLock lock;
-          captureStatusBarScreen("sync-server-2-what-to-sync");
-        }
-        KOREADER_STORE.setServerUrl("http://kosync.invalid");
-        KOREADER_STORE.setServerSupport(SyncServerSupport::UNSUPPORTED);
-        activityManager.requestUpdate();
-        queueStep("Sync Server progress-only", SmokeStep::SyncServerCaptureUnsupported, 6);
-        break;
-      }
-
-      case SmokeStep::SyncServerCaptureUnsupported: {
-        {
-          RenderLock lock;
-          captureStatusBarScreen("sync-server-3-progress-only");
-        }
-        // Reading Stats "This Device" page offers Sync Reading Stats once the server accepts stats.
-        GlobalReadingStats device;
-        device.totalSessions = 12;
-        device.totalReadingSeconds = 3456;
-        activityManager.replaceActivity(std::make_unique<BookStatsActivity>(
-            renderer, mappedInputManager, "Fixture", std::string{}, BookReadingStats{}, -1.0f, false, 0, device));
-        queueStep("Reading stats sync action", SmokeStep::SyncServerCaptureStats, 6);
-        break;
-      }
-
-      case SmokeStep::SyncServerCaptureStats: {
-        {
-          RenderLock lock;
-          captureStatusBarScreen("sync-server-4-stats-page");
-        }
-        // File Transfer's Sync Server rows, with stats and clippings sync on.
-        KOREADER_STORE.setServerUrl("");
-        KOREADER_STORE.setSyncStats(true);
-        KOREADER_STORE.setSyncClippings(true);
-        SETTINGS.trackReadingStats = 1;
-        activityManager.goToFileTransfer();
-        inputScript.clear();
-        scriptIndex = 0;
-        inputCompletionStep = SmokeStep::SyncServerCaptureFileTransfer;
-        inputScript.push_back(render("File Transfer", 10));
-        // Sync Clippings is the last row of the list.
-        addTap(MappedInputManager::Button::Up);
-        inputScript.push_back(render("File Transfer row up", 5));
-        inputScript.push_back(render("File Transfer Sync Server rows", 6));
-        step = SmokeStep::ReaderInput;
-        break;
-      }
-
-      case SmokeStep::SyncServerCaptureFileTransfer: {
-        {
-          RenderLock lock;
-          captureStatusBarScreen("sync-server-5-file-transfer");
-        }
-        LOG_INF("SMOKE", "Simulator smoke test passed: Sync Server captures");
-        std::_Exit(0);
-      }
-
-      case SmokeStep::StatsUploadEmptyDone:
-        if (std::getenv("ORBITINK_READING_TEST_TWICE") && !secondSyncStarted) {
-          // A later sync of the same card: the catch-up is done, so only books
-          // changed since (marked pending) are sent.
-          secondSyncStarted = true;
-          LOG_INF("SMOKE", "Starting second sync");
-          if (std::getenv("ORBITINK_READING_TEST_FEED")) {
-            // Incremental Sync Folder: the first walk prepared /read, so this run
-            // pulls the change feed and pushes only the book marked pending.
-            if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") &&
-                !writeProgressSnapshot("/read/first.epub", "/progress-before-pull.json"))
-              fail("Cannot read the progress slot before change-feed pull");
-            if (!Storage.writeFile("/second-sync-started", "1")) fail("Cannot mark second sync");
-            if (!SyncPending::mark("/read/sub/second.EPUB", SyncPending::PROGRESS_BIT))
-              fail("Cannot mark book progress pending");
-            // first.epub also gets a pulled change: its pending stats must survive the apply.
-            if (!SyncPending::mark("/read/first.epub", SyncPending::STATS_BIT)) fail("Cannot mark book stats pending");
-            if (std::getenv("ORBITINK_READING_TEST_PARKED")) {
-              // A remote position parked for second.EPUB (further ahead): the push
-              // must compare with it (Smart applies it) instead of uploading.
-              if (!parkRemoteFixture("/read/sub/second.EPUB")) fail("Cannot park a remote position");
-            }
-            activityManager.replaceActivity(std::make_unique<StatsUploadActivity>(
-                renderer, mappedInputManager, "/read", StatsUploadActivity::Scope::Folder, true));
-            inputScript.clear();
-            scriptIndex = 0;
-            inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-            inputScript.push_back(render("Incremental sync result", 100));
-            inputScript.push_back(assertActivity("StatsUpload"));
-            step = SmokeStep::ReaderInput;
-            break;
-          }
-          const bool clippingsOnly = std::getenv("ORBITINK_READING_TEST_CLIPPINGS_ONLY");
-          if (clippingsOnly) {
-            // Save a clipping the way the reader does; the store queues the book itself.
-            if (!CLIPPINGS.loadForBook("/read/first.epub", "Fixture", "Writer", "epub") ||
-                CLIPPINGS.addClipping(0, 3, 3, 10, 1, 3, 4, "Chapter", UINT16_MAX, "A later clipping", UINT16_MAX,
-                                      1234) != ClippingStore::AddResult::Added)
-              fail("Cannot add a clipping between syncs");
-            CLIPPINGS.unload();
-          } else if (const char* changed = std::getenv("ORBITINK_READING_TEST_MARK_PENDING")) {
-            if (!SyncPending::mark(changed, SyncPending::STATS_BIT)) fail("Cannot mark book pending");
-          }
-          const auto scope =
-              clippingsOnly ? StatsUploadActivity::Scope::Clippings : StatsUploadActivity::Scope::ReadingStats;
-          activityManager.replaceActivity(
-              std::make_unique<StatsUploadActivity>(renderer, mappedInputManager, std::string{}, scope, true));
-          inputScript.clear();
-          scriptIndex = 0;
-          inputCompletionStep = SmokeStep::StatsUploadEmptyDone;
-          inputScript.push_back(render("Second sync result", 100));
-          inputScript.push_back(assertActivity("StatsUpload"));
-          step = SmokeStep::ReaderInput;
-          break;
-        }
-        if (std::getenv("ORBITINK_READING_TEST_STATS_ENTRY") && !statsParentHandlerRan)
-          fail("Reading Stats parent handler did not run before the sync replaced the stack");
-        if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
-          fail("Cannot read the winning saved progress slot");
-        LOG_INF("SMOKE", "Stats upload transport smoke passed");
-        std::_Exit(0);
-
-      case SmokeStep::KeptPositionDone: {
-        if (std::getenv("ORBITINK_READING_TEST_PROGRESS_SNAPSHOT") && !writeProgressSnapshot("/read/first.epub"))
-          fail("Cannot read the winning saved progress slot");
-        const bool prepared = std::strcmp(std::getenv("ORBITINK_READING_TEST_OPEN_KEPT"), "unprepared") != 0;
-        // Offered (and settled either way) only inside a prepared scope.
-        if (SyncParked::empty() != prepared) fail("Kept position not settled as expected");
-        const char* kept = std::getenv("ORBITINK_READING_TEST_OPEN_KEPT");
-        if (std::strcmp(kept, "accept") == 0) {
-          auto* reader = dynamic_cast<EpubReaderActivity*>(activityManager.simulatorCurrentActivity());
-          if (!reader || !EpubReaderCompletionSmokeTest::logKeptPageShown(*reader))
-            fail("Cannot read the page shown after accepting the kept position");
-        }
-        if (std::strcmp(kept, "decline") == 0 || std::strcmp(kept, "behind") == 0) {
-          // Staying here, or being further along already, queues this reader's
-          // position for the next sync.
-          SyncPending::Cursor cursor;
-          std::string path;
-          uint8_t mask = 0;
-          bool queued = false;
-          if (!cursor.begin()) fail("Cannot read pending books");
-          while (cursor.next(path, mask) == SyncPending::Cursor::Step::Entry)
-            queued |= path == "/read/first.epub" && (mask & SyncPending::PROGRESS_BIT);
-          if (!queued) fail("Declined kept position did not queue local progress");
-        }
-        LOG_INF("SMOKE", "Stats upload transport smoke passed");
-        std::_Exit(0);
-      }
-
-      case SmokeStep::MatchingChangeDone: {
-        const bool changed = std::strcmp(std::getenv("ORBITINK_READING_TEST_MATCHING"), "cancel") != 0;
-        SyncScope scope;
-        const bool prepared = SyncState::findScope("/read", scope) && scope.prepared && scope.cursor == 5;
-        if ((KOREADER_STORE.getMatchMethod() == DocumentMatchMethod::BINARY) != changed)
-          fail("Document Matching was not saved as chosen");
-        // Changed: ids, kept positions and scope progress start over. Cancelled: untouched.
-        if (SyncParked::empty() != changed || (SyncIds::generation() == 0) != changed || prepared == changed)
-          fail("Sync state does not match the Document Matching choice");
-        LOG_INF("SMOKE", "Stats upload transport smoke passed");
-        std::_Exit(0);
-      }
-
-      case SmokeStep::StatsUploadReturn:
-        KOREADER_STORE.setCredentials("", "");
-        LOG_INF("SMOKE", "Sync Books entry and cancellation passed");
         activityManager.goToSettings();
         queueStep(mappedInputManager.hasHomeKey() ? "Settings landscape" : "Settings", SmokeStep::Settings);
         break;
+      }
 
       case SmokeStep::StatusBarEditor: {
         {
@@ -13934,11 +13231,11 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Frontlight Panel reopened after Global Settings", 4));
         inputScript.push_back(assertActivity("FrontlightPanel"));
         inputScript.push_back(touchFrontlightQuickAction(1));
-        inputScript.push_back(render("Sync dialog opened from Frontlight Panel", 4));
-        inputScript.push_back(assertActivity("FrontlightPanel"));
-        inputScript.push_back(touchDown(width / 2, height - 60));
-        inputScript.push_back(touchRelease(width / 2, height - 60));
-        inputScript.push_back(render("Reader restored after dismissing Frontlight sync dialog", 4));
+        // No BookOrbit account yet: the sync asks for one.
+        inputScript.push_back(render("BookOrbit settings opened from Frontlight Panel sync", 4));
+        inputScript.push_back(assertActivity("BookOrbitSettings"));
+        addTap(MappedInputManager::Button::Back);
+        inputScript.push_back(render("Reader restored after Frontlight Panel sync", 4));
         inputScript.push_back(assertActivity("EpubReader"));
         inputScript.push_back(homeLongPress());
         inputScript.push_back(render("Reader Menu opened from simulated Home key hold", 4));
@@ -14272,12 +13569,7 @@ class SimulatorSmokeTest {
       inputScript.push_back(touchRelease(width / 2, height / 4));
       inputScript.push_back(render("Frontlight without last-read book", 4));
       inputScript.push_back({ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0});
-      inputScript.push_back(render("Unavailable transfer actions rendered", 4));
-      inputScript.push_back(
-          {ScriptActionType::CheckFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 1, 0});
-      inputScript.push_back(press(MappedInputManager::Button::Confirm));
-      inputScript.push_back(release(MappedInputManager::Button::Confirm));
-      inputScript.push_back(render("Unavailable transfer action cannot activate", 4));
+      inputScript.push_back(render("Sync without a book does nothing", 4));
       inputScript.push_back(assertActivity("FrontlightPanel"));
       inputScript.push_back(press(MappedInputManager::Button::Back));
       inputScript.push_back(release(MappedInputManager::Button::Back));
@@ -14295,13 +13587,7 @@ class SimulatorSmokeTest {
         inputScript.push_back(render("Frontlight sync from File Browser", 4));
         inputScript.push_back(
             {ScriptActionType::OpenFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0});
-        inputScript.push_back(render("Frontlight sync menu rendered", 4));
-        inputScript.push_back(
-            {ScriptActionType::CheckFrontlightSync, MappedInputManager::Button::Back, nullptr, 0, 0, 0});
-        inputScript.push_back(press(MappedInputManager::Button::Confirm));
-        inputScript.push_back(release(MappedInputManager::Button::Confirm));
         inputScript.push_back(render("Frontlight sync opens account settings", 4));
-        // This fork lists BookOrbit Sync first: its account screen is the one an unset sync opens.
         inputScript.push_back(assertActivity("BookOrbitSettings"));
         inputScript.push_back(press(MappedInputManager::Button::Back));
         inputScript.push_back(release(MappedInputManager::Button::Back));
@@ -14351,39 +13637,8 @@ class SimulatorSmokeTest {
         break;
       case ScriptActionType::OpenFrontlightSync: {
         auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity());
-        if (!panel) fail("Expected frontlight drawer before opening sync menu");
+        if (!panel) fail("Expected frontlight drawer before syncing");
         panel->simulatorActivateQuickAction(1);
-        break;
-      }
-      case ScriptActionType::CheckFrontlightSync: {
-        auto* panel = dynamic_cast<FrontlightPanelActivity*>(activityManager.simulatorCurrentActivity());
-        if (!panel) fail("Expected frontlight sync menu");
-        const bool unavailable = action.x != 0;
-        for (int index = 0; index < 3; ++index) {
-          if (panel->simulatorSyncOptionDisabled(index) != unavailable)
-            fail("Unexpected transfer availability outside reader");
-          const auto row = panel->simulatorSyncOptionRect(index);
-          // Sample inside the row background, away from its centered label and rounded corners.
-          if (unavailable || index > 0) {
-            for (int offset = 0; offset < 8; ++offset)
-              if (renderer.isPixelBlack(row.x + row.width / 2 + offset, row.y + 4))
-                fail("Unselected sync option is highlighted");
-          }
-        }
-        if (const char* outputDir = std::getenv("ORBITINK_SIMULATOR_SMOKE_FRONTLIGHT_CAPTURES")) {
-          const auto path = std::filesystem::path(outputDir) / (unavailable                  ? "sync-no-book.pgm"
-                                                                : SETTINGS.trackReadingStats ? "sync-stats-on.pgm"
-                                                                                             : "sync-stats-off.pgm");
-          FILE* image = std::fopen(path.c_str(), "wb");
-          if (!image) fail("Cannot create sync menu capture");
-          RenderLock lock;
-          const int width = renderer.getScreenWidth();
-          const int height = renderer.getScreenHeight();
-          std::fprintf(image, "P5\n%d %d\n255\n", width, height);
-          for (int y = 0; y < height; ++y)
-            for (int x = 0; x < width; ++x) std::fputc(renderer.isPixelBlack(x, y) ? 0 : 255, image);
-          std::fclose(image);
-        }
         break;
       }
       case ScriptActionType::OpenFrontlightSettings: {

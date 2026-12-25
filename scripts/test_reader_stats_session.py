@@ -2,7 +2,7 @@
 """T-STATS: replay a reading session through the EPUB reader's production statistics code.
 
 The reader's statistics methods are compiled against the real statistics modules (book,
-global, daily and journal stores, session commit and checkpoint) on an in-memory card,
+global and daily stores, session commit and checkpoint) on an in-memory card,
 with a fake clock and fakes for the rest of the reader. A scripted session (pages read
 forward and back, short and idle pages, menus, idle checkpoints, tracking switched off
 and on, a restart checkpoint, exit, a second session that resets the pace and deletes
@@ -114,7 +114,6 @@ FIXTURE = r'''
 #include "GlobalReadingStats.h"
 #include "DailyReadingStats.h"
 #include "ReadingDailyMinutes.h"
-#include "ReadingSessionJournal.h"
 #include "ReadingSessionStats.h"
 #include "ReadingStatsUtils.h"
 #include "harness_support.h"
@@ -147,10 +146,6 @@ struct Section { int pageCount = 10; int currentPage = 0; };
 struct Input { bool pending = false; bool hasPendingActivity() const { return pending; } };
 struct TurnQueue { bool hasPending() const { return false; } };
 struct StablePace {};
-struct SyncMarks {
-  void mark(const std::string& path, int bit) { std::printf("sync pending mark %s bit=%d\n", path.c_str(), bit); }
-};
-namespace SyncPending { constexpr int STATS_BIT = 2; }
 
 class EpubReaderActivity;
 bool renderLockHeld = false;
@@ -174,7 +169,6 @@ class EpubReaderActivity {
   Input mappedInput; TurnQueue pendingManualPageTurns;
   StablePace stableReadingPace; uint32_t lastBookTimeLeftSeconds = 0; uint32_t pendingStableReadSeconds = 0;
   bool pendingReadFolderMove = false;
-  SyncMarks pendingSync;
   std::atomic<bool> idleTtfReady{false};
   std::optional<int> idleTtfJob;
   int panelPage = -1;
@@ -223,8 +217,7 @@ SCENARIO = r'''
 struct ReaderStatsSessionProbe {
   static const ReaderStatsSession& of(const EpubReaderActivity& r) { return r.statsSession; }
   static uint32_t deferred(const EpubReaderActivity& r) { return of(r).deferredReadingStats.seconds; }
-  static uint32_t checkpointRevision(const EpubReaderActivity& r) { return of(r).statsCheckpointRevision; }
-  static uint32_t journalRevision(const EpubReaderActivity& r) { return of(r).readingSessionJournal.revision(); }
+  static uint32_t checkpointed(const EpubReaderActivity& r) { return of(r).checkpointedSeconds; }
   static size_t events(const EpubReaderActivity& r) { return of(r).pendingBookOrbitEvents.size(); }
   static uint32_t sessionPaceSeconds(const EpubReaderActivity& r) { return of(r).sessionPaceSampleSeconds; }
   static unsigned sessionPaceCount(const EpubReaderActivity& r) { return of(r).sessionPaceSampleCount; }
@@ -236,12 +229,12 @@ using Probe = ReaderStatsSessionProbe;
 void state(const char* step, EpubReaderActivity& r) {
   std::printf("[%s] tracking=%d session=%" PRIu32 " summary=%" PRIu32 " pages=%" PRIu32 " reading=%" PRIu32
               " avgMs=%" PRIu32 " samples=%u estimate=%" PRIu32 " paceDirty=%d pendingCommit=%d events=%zu"
-              " deferred=%" PRIu32 " checkpointRev=%" PRIu32 " journalRev=%" PRIu32 " globalPages=%" PRIu32
+              " deferred=%" PRIu32 " checkpointed=%" PRIu32 " globalPages=%" PRIu32
               " globalReading=%" PRIu32 " sessionPace=%" PRIu32 "/%u startPace=%" PRIu32 "/%u warmup=%d\n",
               step, r.statsTrackingActive, r.statsSession.sessionSeconds(), r.statsSession.summarySeconds(),
               r.stats.totalPagesTurned, r.stats.totalReadingSeconds, r.stats.averageForwardPageMillis(),
               r.stats.paceSampleCount, r.stats.estimatedTimeLeftSeconds, r.paceDirty, r.pendingStatsCommit,
-              Probe::events(r), Probe::deferred(r), Probe::checkpointRevision(r), Probe::journalRevision(r),
+              Probe::events(r), Probe::deferred(r), Probe::checkpointed(r),
               r.globalStats.totalPagesTurned, r.globalStats.totalReadingSeconds, Probe::sessionPaceSeconds(r),
               Probe::sessionPaceCount(r), Probe::startPaceMillis(r), Probe::startPaceCount(r),
               r.statsSession.paceWarmupPending());
@@ -374,7 +367,7 @@ def build_and_run(work):
     cpp.write_text(FIXTURE + production() + SCENARIO)
     binary = work / "stats_session"
     stubs = ROOT / "test/reader_stats_session/stubs"
-    includes = [stubs, ROOT / "test/stats_storage/stubs", ROOT / "test/reading_session_journal/stubs",
+    includes = [stubs, ROOT / "test/stats_storage/stubs",
                 ROOT / "test/book_reading_stats_atomic/stubs", ROOT / "test/daily_reading_stats/stubs",
                 ROOT / "test/sync_files/stubs", ROOT / "lib/uzlib/src", ROOT / "lib/Memory", ROOT / "src",
                 ROOT / "src/activities/reader", ROOT / "src/reading", ROOT / "lib/StoragePaths", ROOT / "lib/BookOrbitSync", ROOT,
@@ -382,7 +375,7 @@ def build_and_run(work):
     sources = ["src/reading/GlobalReadingStats.cpp", "src/reading/StatsBackup.cpp",
                "src/util/StatsStorage.cpp", "src/reading/StatsCounterId.cpp",
                "src/reading/BookReadingStats.cpp", "src/reading/DailyReadingStats.cpp",
-               "src/reading/ReadingSessionJournal.cpp", "src/reading/ReadingStatsUtils.cpp",
+               "src/reading/ReadingStatsUtils.cpp",
                "src/reading/ReadingSessionStats.cpp", "src/sync/SyncFiles.cpp",
                "src/reading/BookStatsTracking.cpp",
                "src/activities/reader/ReaderStatsSession.cpp"]

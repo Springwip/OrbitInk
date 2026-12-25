@@ -268,47 +268,16 @@ void FrontlightPanelActivity::openGlobalSettings() {
   });
 }
 
-void FrontlightPanelActivity::openSyncDialog() {
-  // BookOrbit is this fork's sync provider; KOReader-compatible sync is offered
-  // through Sync Book.
-  static constexpr std::array<StrId, 2> OPTIONS = {StrId::STR_BOOKORBIT_SYNC_ENTRY, StrId::STR_SYNC_BOOK};
-  static constexpr std::array<FrontlightPanelAction, 2> ACTIONS = {FrontlightPanelAction::BookOrbitSync,
-                                                                   FrontlightPanelAction::SyncProgress};
-  drawerState.syncDialogOpen = true;
-  // Upstream keeps every row visible and greys out what the context cannot serve;
-  // the fork's row set differs (BookOrbit first, KOReader behind its build switch),
-  // so the flags are derived from ACTIONS instead of hard-coded by index. Book-bound
-  // actions need a book path (the reader passes its own, the other screens the
-  // highlighted book's); the KOReader sync additionally needs that book to
-  // be an EPUB.
-  const bool hasBook = !context.bookPath.empty();
-  const bool canSyncBookProgress = FsHelpers::hasEpubExtension(context.bookPath);
-  std::vector<bool> disabled;
-  disabled.reserve(ACTIONS.size());
-  for (const FrontlightPanelAction action : ACTIONS) {
-    const bool needsEpub = action == FrontlightPanelAction::SyncProgress;
-    disabled.push_back(needsEpub ? !canSyncBookProgress : !hasBook);
-  }
-  optionPopup.show(StrId::STR_SYNC_AND_TRANSFER, OPTIONS.data(), OPTIONS.size(), -1, [this](const int index) {
-    drawerState.syncDialogOpen = false;
-    FrontlightPanelResult panelResult;
-    panelResult.state = drawerState;
-    panelResult.activeEpub = context.activeEpub;
-    panelResult.bookPath = context.bookPath;
-    if (index >= 0 && index < static_cast<int>(ACTIONS.size())) panelResult.action = ACTIONS[index];
-    setResult(ActivityResult(std::move(panelResult)));
-    finish();
-  });
-  optionPopup.setDisabledOptions(std::move(disabled));
-  // In the order of ACTIONS.
-  optionPopup.setIcons({&ORBITINK_ICON(bookorbit), &ORBITINK_ICON(sync)});
-  optionPopup.setCancelCallback([this] { closeSyncDialog(); });
-  requestUpdate();
-}
-
-void FrontlightPanelActivity::closeSyncDialog() {
-  drawerState.syncDialogOpen = false;
-  close();
+void FrontlightPanelActivity::startBookOrbitSync() {
+  // The reader passes its own book, the other screens the highlighted one: nothing to sync without.
+  if (context.bookPath.empty()) return;
+  FrontlightPanelResult panelResult;
+  panelResult.action = FrontlightPanelAction::BookOrbitSync;
+  panelResult.state = drawerState;
+  panelResult.activeEpub = context.activeEpub;
+  panelResult.bookPath = context.bookPath;
+  setResult(ActivityResult(std::move(panelResult)));
+  finish();
 }
 
 void FrontlightPanelActivity::activateQuickAction(const int index) {
@@ -320,7 +289,7 @@ void FrontlightPanelActivity::activateQuickAction(const int index) {
       openReadingStats();
       return;
     case 1:
-      openSyncDialog();
+      startBookOrbitSync();
       return;
     case 2:
       SETTINGS.screenInverted = SETTINGS.screenInverted ? 0 : 1;
@@ -346,8 +315,6 @@ bool FrontlightPanelActivity::handleHomeGesture() {
 }
 
 void FrontlightPanelActivity::loop() {
-  if (optionPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;
-
   // A power-button shortcut can change the light globally while this panel is
   // open. Keep the panel's state and eventual persistence in sync.
   if (!context.showReaderDetails && observedLightOn != Frontlight.isOn()) {
@@ -755,7 +722,7 @@ void FrontlightPanelActivity::buildR3Panel(UiApp::ScreenType& screen) {
   const freeink::Icon& nightIcon = ORBITINK_SMALL_ICON(display);
 #define QUICK_ICON(name) ORBITINK_SMALL_ICON(name)
 #endif
-  const Item sync{1, StrId::STR_SYNC_AND_TRANSFER, QUICK_ICON(sync), false};
+  const Item sync{1, StrId::STR_BOOKORBIT_SYNC_ENTRY, QUICK_ICON(sync), false};
   const Item night{2, StrId::STR_NIGHT_MODE, nightIcon, SETTINGS.screenInverted != 0};
   const Item settings{3, StrId::STR_SETTINGS_TITLE, QUICK_ICON(controls), false};
   const Item touch{4, StrId::STR_TOUCH_LOCK, QUICK_ICON(touch), SETTINGS.disableReaderTouchscreen != 0};
@@ -1024,9 +991,6 @@ void FrontlightPanelActivity::render(RenderLock&&) {
   uiReady = true;
   drawHeader();
   drawBookProgress();
-
-  // The dialog is the topmost layer.
-  if (optionPopup.isActive()) optionPopup.render(renderer);
 
   renderer.displayBuffer();
 }

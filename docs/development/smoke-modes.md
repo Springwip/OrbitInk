@@ -48,18 +48,15 @@ main smoke and these modes:
   `font-recovery`, `reader-top-drawer`, `frontlight-sync`, `frontlight-layout`,
   `support-export`, `bookmarks`, `clipping-metadata`, `about`, `interval-layout`,
   `menu-orientation`, `home-swipe`, `home-themes`, `opds-catalog`, and
-  `file-browser-sync-return` on its four routes: the reader drawer (no option, an EPUB
-  never opened) and `--context-menu-sync-return file-browser`, `library` and `home-drawer`.
-  The two menu routes open the book menu with a real finger held on the row
-  (`addListRowLongPress`, row rectangles from `src/simulator/SimulatorRowRects.h`), then
-  check the menu is open, the focus ring hidden and the pressed row still selected.
-  `home-drawer` syncs from the drawer on Home, closes the book the sync opened, and checks
+  `home-drawer-sync-return`.
+  `home-drawer-sync-return` syncs with BookOrbit from the drawer on Home, closes the book the sync opened, and checks
   that Home comes back without the drawer.
 - `clipping-selection`, `dictionary-dictzip`, `status-bar-feature`,
   `touch-availability`, `wifi-list-focus` (Wi-Fi networks opened by touch: no focus
   ring, saved and secured status in words) and `list-focus` (option picker, OPDS servers,
-  Settings Backups, book actions, Quick Actions and Nearby receive opened by touch: no ring,
-  the first button only shows it, a suppressed Confirm picks nothing) on both.
+  Settings Backups, book actions and Quick Actions opened by touch: no ring,
+  the first button only shows it, a suppressed Confirm picks nothing; a finger held on a
+  Files or Library row opens its menu) on both.
 - `series-search` (beta.3 n° 3) on both: generated volumes whose title and author do
   not name their series; a Library search and a Recently opened search find them by the
   series name, case folded, and a near name finds nothing. Volume 3 is missing and volume 4

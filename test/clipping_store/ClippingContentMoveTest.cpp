@@ -9,7 +9,6 @@
 
 bool ReadingStatsDate::isValid() const { return false; }
 uint32_t readingStatsDayIndex(const ReadingStatsDate&) { return 0; }
-void SyncPending::SessionMarker::mark(const std::string&, uint8_t) {}
 
 namespace {
 constexpr char BOOK[] = "/books/book.epub";

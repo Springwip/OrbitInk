@@ -13,7 +13,6 @@ bool isBookAction(const FileBrowserAction action) {
     case FileBrowserAction::RemoveFromRecents:
     case FileBrowserAction::EpubRenderMode:
     case FileBrowserAction::ReadingStats:
-    case FileBrowserAction::SyncProgress:
     case FileBrowserAction::Download:
     case FileBrowserAction::Redownload:
     case FileBrowserAction::RateBook:
@@ -60,10 +59,6 @@ const freeink::Icon& actionIcon(const FileBrowserAction action) {
       return ORBITINK_ICON(transfer);
     case FileBrowserAction::Rename:
       return ORBITINK_ICON(keyboard);
-    case FileBrowserAction::UploadFolderProgress:
-      return ORBITINK_ICON(upload);
-    case FileBrowserAction::SyncProgress:
-      return ORBITINK_ICON(sync);
     case FileBrowserAction::Open:
       return ORBITINK_ICON(book);
     case FileBrowserAction::Download:

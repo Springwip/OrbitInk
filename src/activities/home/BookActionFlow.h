@@ -29,7 +29,6 @@ class Host {
   virtual void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) = 0;
   virtual void onBookActionDone(const std::string& path, Outcome outcome) = 0;
   // Where "Sync progress" returns after the reboot into the sync.
-  virtual PendingOverlayResume bookSyncReturn() = 0;
 };
 
 // The book at `path` as the actions need it: its Recents entry, else its file name as title.

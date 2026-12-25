@@ -44,10 +44,6 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
   const std::string& simulatorQuery() const { return query; }
   uint8_t simulatorSort() const { return static_cast<uint8_t>(sort); }
   bool simulatorDescending() const { return descending; }
-  void simulatorSelectRow(int row) {
-    selection = CONTROL_COUNT + row;
-    reloadAfterBookAction();
-  }
   bool simulatorReadBook(int row, RecentBook& book) { return readBook(row, book); }
   void simulatorSetView(uint8_t method, bool reverse, const std::string& search = "") {
     // The smoke checks address books one per row: the Books tab.
@@ -362,5 +358,4 @@ class LibraryActivity final : public Activity, private BookActionFlow::Host {
     openDialog(std::move(child), std::move(handler));
   }
   void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
-  PendingOverlayResume bookSyncReturn() override;
 };

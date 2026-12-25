@@ -130,7 +130,7 @@ void BookOrbitSettingsActivity::loop() {
   }
 
   const int count = rowCount();
-  // A vertical swipe pages the list, as in KOReader Sync; the focus stays where it was.
+  // A vertical swipe pages the list; the focus stays where it was.
   const auto swipe = mappedInput.wasSwipe();
   if (swipe == MappedInputManager::SwipeDir::Up || swipe == MappedInputManager::SwipeDir::Down) {
     {

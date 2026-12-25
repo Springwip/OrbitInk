@@ -49,7 +49,6 @@ class FileBrowserActivity final : public Activity {
   void pinBootFavorite(const std::string& fullPath);
   void unpinBootFavorite();
   bool isPinnedBootFavorite(const std::string& fullPath) const;
-  PendingOverlayResume syncReturnResume() const;
   void showFileActionMenu(const std::string& entry, bool ignoreInitialConfirmRelease = false);
   void startRenameFile(const std::string& fullPath, const std::string& entry);
   void renameFile(const std::string& oldPath, const std::string& oldEntry, const std::string& newStem,
@@ -189,7 +188,6 @@ class FileBrowserActivity final : public Activity {
     pickerTitle = title;
     pickerConfirm = confirm;
   }
-  bool handleFrontlightPanelResult(const FrontlightPanelResult& result) override;
   void onFrontlightPanelClosed() override;
   void onEnter() override;
   void onExit() override;

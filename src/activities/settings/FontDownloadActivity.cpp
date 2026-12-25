@@ -187,7 +187,7 @@ void FontDownloadActivity::onEnter() {
   // network + manifest work. With many families installed the registry, the
   // parsed manifest, and the catalog tables would otherwise all be resident at
   // once and exhaust the heap, aborting during manifest parse. Matches the
-  // pre-network release done by the KOReader sync/auth activities.
+  // pre-network release done by the BookOrbit sync.
   sdFontSystem.releaseForNetwork(renderer);
   uiReady_ = false;
   visibleRows_ = 1;

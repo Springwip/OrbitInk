@@ -20,7 +20,6 @@
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
 #include "DeviceCapabilities.h"
-#include "KOReaderCredentialStore.h"
 #include "QuickActions.h"
 #include "activities/settings/SettingsActivity.h"
 #include "components/UITheme.h"
@@ -427,8 +426,6 @@ inline uint8_t shortcutRawValue(const ShortcutOptionCatalog catalog, const Cross
           return Chord::CHORD_TOGGLE_FOCUS_READING;
         case Action::CYCLE_PAGE_TURN:
           return Chord::CHORD_CYCLE_PAGE_TURN;
-        case Action::SYNC_PROGRESS:
-          return Chord::CHORD_SYNC_PROGRESS;
         case Action::LIBRARY:
           return Chord::CHORD_LIBRARY;
         case Action::SELECT_CHAPTER:
@@ -503,8 +500,6 @@ inline uint8_t shortcutRawValue(const ShortcutOptionCatalog catalog, const Cross
           return LongPress::LONG_MENU_CYCLE_PAGE_TURN;
         case Action::TOGGLE_TILT_PAGE_TURN:
           return LongPress::LONG_MENU_TOGGLE_TILT_PAGE_TURN;
-        case Action::SYNC_PROGRESS:
-          return LongPress::LONG_MENU_SYNC_PROGRESS;
         case Action::FILE_TRANSFER:
           return LongPress::LONG_MENU_FILE_TRANSFER;
         case Action::CALIBRE_WIRELESS:
@@ -643,15 +638,13 @@ inline SettingInfo buildSideButtonActionSetting(const StrId nameId, uint8_t Cros
 // ACTION-type entries and entries without a key are device-only.
 //
 // UI consumers own their descriptors; persistence visits and releases each entry.
-// The count is this fork's: upstream's 112 common entries less its five two-finger and
-// eight Sync Server account entries and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
+// The count is this fork's: upstream's 112 common entries less its five two-finger
+// entries, the sync server's account and the UI theme choice (OrbitInk is the only theme), plus the seven BookOrbit
 // ones, the clock latch toggle and the release-candidate update toggle, less the Diagnostics journal level
 // and size (the journal keeps every line, 4 MB), plus the detailed trace switch and its duration, and the time zone.
 // Publisher Fonts is compiled only on scalable-font builds; nineteen entries (nine two-finger and edge gestures, the
-// nine tap zones and Word Hold Action) only for touch devices; the eight Sync Server account entries only with its
-// build switch; Two-tone Text AA only on the EEGO A4. getBaseSettingsCapacity() adds the four persisted IMU entries and
-// the slide switch.
-inline constexpr size_t BASE_SETTINGS_KOREADER_ENTRIES = 8;
+// nine tap zones and Word Hold Action) only for touch devices; Two-tone Text AA only on the EEGO A4.
+// getBaseSettingsCapacity() adds the four persisted IMU entries and the slide switch.
 inline constexpr size_t BASE_SETTINGS_SCALABLE_FONT_ENTRIES = 1;
 #if FREEINK_DEVICE_EEGO_A4
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
@@ -659,7 +652,7 @@ inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 1;
 inline constexpr size_t BASE_SETTINGS_EEGO_ENTRIES = 0;
 #endif
 inline constexpr size_t BASE_SETTINGS_CAPACITY =
-    110 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 19 + BASE_SETTINGS_KOREADER_ENTRIES + BASE_SETTINGS_EEGO_ENTRIES;
+    109 + BASE_SETTINGS_SCALABLE_FONT_ENTRIES + 19 + BASE_SETTINGS_EEGO_ENTRIES;
 
 inline constexpr size_t SLIDE_SWITCH_SETTINGS_COUNT = 0;
 
@@ -1225,14 +1218,13 @@ inline std::vector<SettingInfo> buildSystemSettingsParentList(const std::vector<
                                                               const bool r3Categories = false) {
   std::vector<SettingInfo> systemSettings;
   // Upstream's twelve, plus BookOrbit Sync, Update Channel and Diagnostics.
-  systemSettings.reserve(16);
+  systemSettings.reserve(15);
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_DEVICE, SettingAction::SystemDevice));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_FILES_CACHE, SettingAction::SystemFilesCache));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_READING_STATS, SettingAction::SystemReadingStats));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_SYSTEM_ADVANCED, SettingAction::SystemAdvanced));
   systemSettings.push_back(SettingInfo::Submenu(StrId::STR_DIAGNOSTICS, SettingAction::SystemDiagnostics));
   systemSettings.push_back(SettingInfo::Action(StrId::STR_WIFI_NETWORKS, SettingAction::Network));
-  systemSettings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
   if (!r3Categories) {
     systemSettings.push_back(SettingInfo::Action(StrId::STR_BOOKORBIT_SYNC, SettingAction::BookOrbitSync));
   }
@@ -1266,11 +1258,10 @@ inline std::vector<SettingInfo> buildSystemFirmwareSettingsList(const std::vecto
   return settings;
 }
 
-// R3 Services (Connections): the sync and catalog services other than BookOrbit, and plugins.
+// R3 Services (Connections): the catalog services other than BookOrbit, and plugins.
 inline std::vector<SettingInfo> buildSystemServicesSettingsList() {
   std::vector<SettingInfo> settings;
-  settings.reserve(3);
-  settings.push_back(SettingInfo::Action(StrId::STR_SYNC_SERVER, SettingAction::KOReaderSync));
+  settings.reserve(2);
   settings.push_back(SettingInfo::Action(StrId::STR_OPDS_SERVERS, SettingAction::OPDSBrowser));
   settings.push_back(SettingInfo::Action(StrId::STR_PLUGINS, SettingAction::Plugins));
   return settings;
@@ -1285,10 +1276,9 @@ inline std::vector<SettingInfo> buildSystemAdvancedSettingsList(const std::vecto
 
 inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(7);
+  settings.reserve(6);
   settings.push_back(SettingInfo::Action(StrId::STR_DIAG_CENTER, SettingAction::DiagnosticsCenter));
   settings.push_back(SettingInfo::Action(StrId::STR_SYNC_HISTORY, SettingAction::SyncHistory));
-  settings.push_back(SettingInfo::Action(StrId::STR_SYNC_CHECK, SettingAction::SyncCheck));
   addSettingByKey(settings, allSettings, "diagLogEnabled");
   addSettingByKey(settings, allSettings, "diagAnonymize");
   addSettingByKey(settings, allSettings, "diagTrace");

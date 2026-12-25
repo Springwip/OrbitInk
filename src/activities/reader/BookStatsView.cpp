@@ -143,17 +143,9 @@ int statsAvailableHeight(const GfxRenderer& renderer, const bool showButtonHints
 }
 
 void drawStatsHeader(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* title,
-                     const bool showButtonHints, const bool showDate = false, const bool showSyncAction = false) {
+                     const bool showButtonHints, const bool showDate = false) {
   if (mappedInput && mappedInput->hasTouchHardware()) {
-    TouchHeaderBackButton::drawCompact(renderer, title, false, showDate, TouchHeaderBackButton::TITLE_VERTICAL_OFFSET,
-                                       showSyncAction ? TouchHeaderBackButton::TRAILING_ACTION_RESERVE : 0);
-    if (showSyncAction) {
-      // Touch has no Confirm hint, so Sync Reading Stats sits opposite the back button.
-      const Rect header = TouchHeaderBackButton::compactHeaderRect(renderer);
-      TouchHeaderBackButton::drawTrailingIcon(renderer, header, icon_cloud_upload_32);
-      TouchRegistry::getInstance().add(TouchHeaderBackButton::trailingTouchRect(header), BookStatsTouchTarget::SyncAll,
-                                       TouchRegistry::Item);
-    }
+    TouchHeaderBackButton::drawCompact(renderer, title, false, showDate, TouchHeaderBackButton::TITLE_VERTICAL_OFFSET);
   } else {
     const auto safe = statsSafeArea(renderer, showButtonHints);
     const auto& metrics = UITheme::getInstance().getMetrics();
@@ -631,14 +623,14 @@ void renderPerBookStatsPage(GfxRenderer& renderer, const MappedInputManager* map
 
 void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mappedInput, const char* screenTitle,
                            const GlobalReadingStats& stats, const bool showButtonHints, const bool showMoreButton,
-                           const DailyReadingStats::Summary* daily, const bool showSyncAction) {
+                           const DailyReadingStats::Summary* daily) {
   renderer.clearScreen();
   const bool showRtcStats = shouldShowRtcBasedStats();
   // With the daily row the card has three data rows, so it is sized exactly like the per-book card.
   const bool showDailyRow = showRtcStats && daily != nullptr;
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& layout = getStatsLayout(renderer, mappedInput, !showDailyRow, showButtonHints, showRtcStats);
-  drawStatsHeader(renderer, mappedInput, screenTitle, showButtonHints, false, showSyncAction);
+  drawStatsHeader(renderer, mappedInput, screenTitle, showButtonHints);
   const auto safe = statsSafeArea(renderer, showButtonHints);
   const int cardX = safe.x + metrics.contentSidePadding;
   const int cardW = safe.width - metrics.contentSidePadding * 2;
@@ -704,8 +696,8 @@ void renderGlobalStatsPage(GfxRenderer& renderer, const MappedInputManager* mapp
 
   if (showButtonHints && mappedInput) {
     const auto labels =
-        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_EXIT)), showSyncAction ? tr(STR_SYNC) : "",
-                               mappedInput->withBackArrow(tr(STR_BACK)), showMoreButton ? tr(STR_MORE) : "");
+        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_EXIT)), "", mappedInput->withBackArrow(tr(STR_BACK)),
+                               showMoreButton ? tr(STR_MORE) : "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
 }
@@ -714,12 +706,11 @@ void renderNoRtcCombinedStatsPage(GfxRenderer& renderer, const MappedInputManage
                                   const std::string& bookTitle, const BookReadingStats& bookStats,
                                   const float progressPercent, const bool hasEstimatedTimeLeft,
                                   const uint32_t estimatedTimeLeftSeconds, const GlobalReadingStats& deviceStats,
-                                  const GlobalReadingStats* allDevicesStats, const bool showButtonHints,
-                                  const bool showSyncAction) {
+                                  const GlobalReadingStats* allDevicesStats, const bool showButtonHints) {
   renderer.clearScreen();
   const auto& metrics = UITheme::getInstance().getMetrics();
   const auto& layout = getNoRtcCombinedLayout(renderer, mappedInput, showButtonHints, allDevicesStats != nullptr);
-  drawStatsHeader(renderer, mappedInput, tr(STR_READING_STATS), showButtonHints, false, showSyncAction);
+  drawStatsHeader(renderer, mappedInput, tr(STR_READING_STATS), showButtonHints);
   const auto safe = statsSafeArea(renderer, showButtonHints);
   const int cardX = safe.x + metrics.contentSidePadding;
   const int cardW = safe.width - metrics.contentSidePadding * 2;
@@ -766,8 +757,7 @@ void renderNoRtcCombinedStatsPage(GfxRenderer& renderer, const MappedInputManage
   }
 
   if (showButtonHints && mappedInput) {
-    const auto labels =
-        mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_BACK)), showSyncAction ? tr(STR_SYNC) : "", "", "");
+    const auto labels = mappedInput->mapLabels(mappedInput->withBackArrow(tr(STR_BACK)), "", "", "");
     GUI.drawButtonHints(renderer, labels.btn1, labels.btn2, labels.btn3, labels.btn4, true);
   }
 }

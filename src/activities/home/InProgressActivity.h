@@ -52,7 +52,6 @@ class InProgressActivity final : public Activity, private BookActionFlow::Host {
   // BookActionFlow::Host: "More" on a book's detail.
   void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) override;
   void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
-  PendingOverlayResume bookSyncReturn() override { return {}; }
 
   std::vector<Entry> entries;
   int localCount = 0;  // the card's books come first in `entries`

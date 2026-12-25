@@ -35,7 +35,6 @@
 #include "FontSelectionActivity.h"
 #include "FrontlightTimePickerActivity.h"
 #include "HyphenationManagerActivity.h"
-#include "KOReaderSettingsActivity.h"
 #include "KeyboardLayoutsActivity.h"
 #include "MappedInputManager.h"
 #include "OpdsServerListActivity.h"
@@ -50,7 +49,6 @@
 #include "SettingsList.h"
 #include "SilentRestart.h"
 #include "StatusBarSettingsActivity.h"
-#include "SyncCheckActivity.h"
 #include "SyncHistoryActivity.h"
 #include "TtfRenderOptionsActivity.h"
 #include "UpdatesR3.h"
@@ -1536,15 +1534,6 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(history), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
-      case SettingAction::SyncCheck: {
-        auto check = makeUniqueNoThrow<SyncCheckActivity>(renderer, mappedInput);
-        if (!check) {
-          LOG_ERR("SET", "OOM: Sync check activity");
-          return;
-        }
-        startActivityForResult(std::move(check), [this](const ActivityResult&) { requestUpdate(); });
-        break;
-      }
       case SettingAction::About: {
         // The bounded activity owns its snapshot and UI host only while open.
         auto about = makeUniqueNoThrow<AboutActivity>(renderer, mappedInput);
@@ -1573,9 +1562,6 @@ void SettingsActivity::toggleCurrentSetting() {
       case SettingAction::CustomiseStatusBar:
         startActivityForResult(std::make_unique<StatusBarSettingsActivity>(renderer, mappedInput),
                                statusBarResultHandler);
-        break;
-      case SettingAction::KOReaderSync:
-        startActivityForResult(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInput), resultHandler);
         break;
       case SettingAction::BookOrbitSync:
         startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInput), resultHandler);
@@ -1842,7 +1828,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::DiagnosticsCenter:
       case SettingAction::DownloadFonts:
       case SettingAction::KeyboardLayouts:
-      case SettingAction::KOReaderSync:
       case SettingAction::ManageHyphenation:
       case SettingAction::Network:
       case SettingAction::OPDSBrowser:

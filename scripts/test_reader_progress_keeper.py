@@ -125,7 +125,6 @@ class EpubReaderActivity {
   Input mappedInput; TurnQueue pendingManualPageTurns;
   unsigned long lastRenderCompleteMs = 0UL;
   bool pendingSyncSaveError = false;
-  std::atomic<bool> pendingSyncDue{false};
   bool exactTotal = true;
   // The progress state, as EpubReaderActivity.h declares it.
   ReaderProgressKeeper progressKeeper;
@@ -147,14 +146,14 @@ class EpubReaderActivity {
 SCENARIO = r'''
 void state(const char* step, EpubReaderActivity& r) {
   std::printf("[%s] at=%d/%d lastSaved=%d/%d/%d pending=%d observed=%u/%u idleDue=%d deferred=%u relayout=%d"
-              " syncDue=%d saveError=%d\n",
+              " saveError=%d\n",
               step, r.currentSpineIndex, r.section ? r.section->currentPage : -1, r.progressKeeper.savedSpineIndex(),
               r.progressKeeper.savedPage(), r.progressKeeper.savedPageCount(),
               r.progressKeeper.saveDebouncer().hasPending(),
               static_cast<unsigned>(r.progressKeeper.saveDebouncer().lastObservedPosition()),
               static_cast<unsigned>(r.progressKeeper.saveDebouncer().lastObservedMetadata()),
               r.progressKeeper.idleSavePending(), static_cast<unsigned>(r.progressKeeper.deferredRenderCount()),
-              r.progressSaveRequiredAfterRelayout, r.pendingSyncDue.exchange(false), r.pendingSyncSaveError);
+              r.progressSaveRequiredAfterRelayout, r.pendingSyncSaveError);
   r.pendingSyncSaveError = false;
 }
 void show(EpubReaderActivity& r, const char* step) {

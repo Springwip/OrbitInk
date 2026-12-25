@@ -104,7 +104,7 @@ struct Fonts {
 namespace ImageFolderIndex {
 void invalidateForPath(const char*) {}
 }  // namespace ImageFolderIndex
-bool clearBookCachePreservingUserState(const char*, bool) {
+bool clearBookCachePreservingUserState(const char*) {
   ++io.cacheClears;
   return true;
 }

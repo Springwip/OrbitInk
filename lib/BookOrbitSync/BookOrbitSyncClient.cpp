@@ -15,7 +15,7 @@
 #include <esp_mac.h>
 #ifdef SIMULATOR
 // With the SDK HTTP stack (CROSSPOINT_SIM_USE_SDK_HTTP), WiFi.h no longer brings
-// WiFiClient; the SecureHttpClient shim does, as in KOReaderSyncClient.
+// WiFiClient; the SecureHttpClient shim does.
 #include <SecureHttpClient.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
@@ -39,11 +39,6 @@
 #include "BookOrbitPluginVersion.h"
 #include "BookOrbitServerInfo.h"
 #include "StreamingJsonParser.h"
-
-// This file intentionally mirrors lib/KOReaderSync/KOReaderSyncClient.cpp rather than
-// sharing its HTTP plumbing. BookOrbit was added as a separate, non-breaking sync
-// provider (see SCOPE.md): keeping the two clients independent
-// means BookOrbit support cannot regress the existing generic KOReader sync path.
 
 int BookOrbitSyncClient::lastHttpCode = 0;
 int BookOrbitSyncClient::lastTransportError = 0;
@@ -206,7 +201,7 @@ BookOrbitSyncClient::Error transportFailure() {
   return BookOrbitSyncClient::NETWORK_ERROR;
 }
 
-// See the identical comment in KOReaderSyncClient.cpp: TLS handshakes on the ESP32-C3
+// TLS handshakes on the ESP32-C3
 // collectively consume tens of KB of heap, so we refuse to even attempt one below this
 // floor rather than risk an aggregate-exhaustion allocation failure mid-handshake.
 constexpr uint32_t MIN_HEAP_FOR_TLS = 55000;
@@ -581,7 +576,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::authenticate() {
 }
 
 namespace {
-// The sync log's words for a request's outcome, as the KOReader client writes them.
+// The sync log's words for a request's outcome.
 const char* syncLogOutcome(const BookOrbitSyncClient::Error result) {
   switch (result) {
     case BookOrbitSyncClient::OK:
@@ -674,7 +669,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::s
 
     outProgress.document = documentHash;
     // null for a copy of the book the server cannot place positions in (another edition or
-    // an older file): a percentage-only record, as KOReaderSyncClient reads it, not "null".
+    // an older file): a percentage-only record, not "null".
     outProgress.progress = doc["progress"] | "";
     outProgress.percentage = doc["percentage"].as<float>();
     outProgress.device = doc["device"].as<std::string>();
@@ -712,7 +707,7 @@ BookOrbitSyncClient::Error BookOrbitSyncClient::getProgressUnlogged(const std::s
 
     outProgress.document = documentHash;
     // null for a copy of the book the server cannot place positions in (another edition or
-    // an older file): a percentage-only record, as KOReaderSyncClient reads it, not "null".
+    // an older file): a percentage-only record, not "null".
     outProgress.progress = doc["progress"] | "";
     outProgress.percentage = doc["percentage"].as<float>();
     outProgress.device = doc["device"].as<std::string>();

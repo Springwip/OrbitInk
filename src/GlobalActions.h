@@ -19,7 +19,6 @@ inline bool isPowerButtonActionAvailableOutsideReader(const CrossPointSettings::
     case CrossPointSettings::SHORT_PWRBTN::WAKE_ONLY:
     case CrossPointSettings::SHORT_PWRBTN::QUICK_LOCK:
     case CrossPointSettings::SHORT_PWRBTN::FORCE_REFRESH:
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
     case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
     case CrossPointSettings::SHORT_PWRBTN::SCREENSHOT:
     case CrossPointSettings::SHORT_PWRBTN::FILE_TRANSFER:
@@ -60,8 +59,6 @@ void enterDeepSleep(bool fromTimeout = false);
 bool handleGlobalPowerButtonAction(CrossPointSettings::SHORT_PWRBTN action,
                                    QuickLockTrigger quickLockTrigger = QuickLockTrigger::None);
 bool dispatchShortcutAction(CrossPointSettings::SHORT_PWRBTN action);
-bool startGlobalSyncProgress(bool networkBootReady = false,
-                             uint8_t readerOrientation = CrossPointSettings::ORIENTATION_COUNT);
-// This fork's provider. The payload is the BOOKORBIT_SYNC restart payload
+// The payload is the BOOKORBIT_SYNC restart payload
 // (paragraph anchor); callers outside the restart flow leave it at 0.
 bool startGlobalBookOrbitSync(bool networkBootReady = false, uint32_t payload = 0, bool sleepSync = false);

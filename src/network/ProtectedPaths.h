@@ -9,8 +9,8 @@
 // Credential stores no web request (file manager, plugin endpoints) or plugin
 // manifest may read or write: their passwords are obfuscated with a device
 // key, so the files must stay on the device. Mirrors the getFilePath() of
-// WifiCredentialStore, OpdsServerStore, KOReaderCredentialStore and
-// BookOrbitCredentialStore. Prefix match, so the stores' temp, backup and damaged
+// WifiCredentialStore, OpdsServerStore and BookOrbitCredentialStore, plus the
+// KOReader account file of earlier versions. Prefix match, so the stores' temp, backup and damaged
 // siblings are covered too. test/protected_paths fails when a store that hides its
 // secrets (obfuscation::) is missing here.
 namespace protectedpaths {

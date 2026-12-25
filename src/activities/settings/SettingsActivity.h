@@ -28,7 +28,6 @@ enum class SettingAction {
   CustomiseStatusBar,
   DisplayStatusBar,
   ScreenCalibration,
-  KOReaderSync,
   BookOrbitSync,
   OPDSBrowser,
   Plugins,
@@ -52,7 +51,6 @@ enum class SettingAction {
   SystemDiagnostics,
   DiagnosticsCenter,
   SyncHistory,
-  SyncCheck,
   SystemFilesCache,
   SystemReadingStats,
   SystemGlobalStats,
@@ -73,7 +71,7 @@ enum class SettingAction {
   TtfRendering,
   ClockSync,
   SystemFirmware,      // R3 Update: firmware, updates and release notes
-  SystemServices,      // R3 Services: KOReader sync, OPDS catalogs, plugins
+  SystemServices,      // R3 Services: OPDS catalogs, plugins
   SystemLanguageTime,  // R3 Language and time: language, keyboards, fallback font, clock
   ReaderDictionaries,  // R3 Reading / Dictionaries
   ReaderInformation,   // R3 Reading / Reading information
@@ -105,7 +103,7 @@ struct SettingInfo {
   size_t stringOffset = 0;
   size_t stringMaxLen = 0;
 
-  // Dynamic accessors (for settings stored outside CrossPointSettings, e.g. KOReaderCredentialStore)
+  // Dynamic accessors (for settings stored outside CrossPointSettings, e.g. BookOrbitCredentialStore)
   std::function<uint8_t()> valueGetter;
   std::function<void(uint8_t)> valueSetter;
   std::function<std::string()> stringGetter;

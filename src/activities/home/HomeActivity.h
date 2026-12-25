@@ -100,7 +100,6 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   // BookActionFlow::Host: "More" on a book's detail.
   void openBookDialog(std::unique_ptr<Activity>&& child, ActivityResultHandler handler) override;
   void onBookActionDone(const std::string& path, BookActionFlow::Outcome outcome) override;
-  PendingOverlayResume bookSyncReturn() override { return {}; }
   // A screen pushed over Home (In progress, the sync history); Home redraws on return.
   void openChild(std::unique_ptr<Activity> child, const char* what);
   void onFileBrowserOpen();

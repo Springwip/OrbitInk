@@ -13,7 +13,6 @@
 
 #include "BookOrbitCredentialStore.h"
 #include "EpubReaderDrawerActivity.h"
-#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "ReaderFontLoading.h"
 #include "ReaderFontSizeStep.h"
@@ -128,12 +127,7 @@ void EpubReaderDrawerActivity::activateR3(const R3Action action) {
       closeAndReturn(false, EpubReaderMenuAction::GO_HOME, false);
       return;
     case R3Action::Sync:
-      // BookOrbit when it is set up (or nothing is: its settings open), else KOReader Sync.
-      closeAndReturn(false,
-                     BOOKORBIT_STORE.hasCredentials() || !KOREADER_STORE.hasCredentials()
-                         ? EpubReaderMenuAction::BOOKORBIT_SYNC
-                         : EpubReaderMenuAction::SYNC,
-                     false);
+      closeAndReturn(false, EpubReaderMenuAction::BOOKORBIT_SYNC, false);
       return;
     case R3Action::Light:
       closeAndReturn(false, EpubReaderMenuAction::OPEN_LIGHT_PANEL, false);

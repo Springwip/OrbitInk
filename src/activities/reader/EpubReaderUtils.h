@@ -9,7 +9,7 @@
 #include <string>
 
 #include "reading/ProgressRecord.h"
-#include "sync/ProgressBookIterator.h"
+#include "sync/ProgressBookPath.h"
 #include "util/BookContentId.h"
 #include "util/InPlaceFileWrite.h"
 
@@ -142,7 +142,7 @@ inline bool saveProgress(const Epub& epub, int spineIndex, int pageNumber, int p
   bool pathWritten = false;
   const bool pathOk = saveProgressPath(epub.getCachePath() + "/progress.bin", fields, &pathWritten);
   // Lets progress sync find the book from its cache without walking the card.
-  if (pathWritten) ProgressBookIterator::rememberPath(epub.getPath(), epub.getCachePath());
+  if (pathWritten) ProgressBookPath::remember(epub.getPath(), epub.getCachePath());
   bool stateOk = true;
   const std::string stateDir = BookContentId::bookStateDir(epub.getPath());
   if (!stateDir.empty()) {

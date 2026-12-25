@@ -522,11 +522,9 @@ void EpubReaderDrawerActivity::onEnter() {
   }
   if (mappedInput.hasTouchHardware()) mappedInput.setReaderTouchscreenOverride(true);
 
-  // Preprocessor-only: the build switch is not defined in every environment.
-  constexpr bool hasKOReaderSync = true;
   const ReaderDrawerCatalog catalog = makeReaderDrawerCatalog(
       {hasFootnotes, hasDictionary, hasBookmarks, hasClippings, showReadingPaceReset, stablePageCount > 0,
-       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasKOReaderSync, true, hasRecentPages});
+       !mappedInput.hasTouchHardware(), globalStatsEnabled, bookStatsEnabled, hasRecentPages});
   for (size_t tab = 0; tab < rootRows.size(); ++tab) {
     rootRows[tab].reserve(catalog[tab].count);
     rootRows[tab].assign(catalog[tab].items.begin(), catalog[tab].items.begin() + catalog[tab].count);
@@ -1805,9 +1803,6 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::MaintenancePage:
       openMenuPage(ReaderMenuPage::Maintenance);
       return;
-    case RowId::SyncPage:
-      openMenuPage(ReaderMenuPage::Sync);
-      return;
     case RowId::RefreshPage:
       closeAndReturn(false, EpubReaderMenuAction::REFRESH_SCREEN, false);
       return;
@@ -1975,9 +1970,6 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::ReadingStats:
       action = EpubReaderMenuAction::READING_STATS;
       reopen = returnHere;
-      break;
-    case RowId::SyncProgress:
-      action = EpubReaderMenuAction::SYNC;
       break;
     case RowId::BookOrbitSync:
       action = EpubReaderMenuAction::BOOKORBIT_SYNC;
@@ -3280,8 +3272,6 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_SLEEP_TIMER);
     case RowId::ReadingStats:
       return tr(STR_BOOK_STATISTICS);
-    case RowId::SyncProgress:
-      return tr(STR_SYNC_BOOK);
     case RowId::BookOrbitSync:
       return tr(STR_BOOKORBIT_SYNC);
     case RowId::SavedPage:
@@ -3292,8 +3282,6 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_READER_PAGE_OPTIONS);
     case RowId::MaintenancePage:
       return tr(STR_READER_MAINTENANCE);
-    case RowId::SyncPage:
-      return tr(STR_SYNC_AND_TRANSFER);
     case RowId::RefreshPage:
       return tr(STR_READER_REFRESH_PAGE);
     case RowId::BookSheet:
@@ -3478,7 +3466,6 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::DeleteBookmarks:
     case RowId::DeleteCache:
     case RowId::DeleteStats:
-    case RowId::SyncProgress:
     case RowId::BookOrbitSync:
       return false;
     default:

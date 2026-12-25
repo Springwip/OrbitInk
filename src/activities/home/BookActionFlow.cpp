@@ -20,8 +20,6 @@
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/util/ConfirmationActivity.h"
 #include "activities/util/OptionSelectionActivity.h"
-#include "sync/BookSyncFile.h"
-#include "sync/SyncPending.h"
 
 namespace BookActionFlow {
 namespace {
@@ -70,9 +68,6 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
       host.onBookActionDone(book.path, Outcome::Changed);
       return;
     }
-    case FileBrowserAction::SyncProgress:
-      BookActions::syncProgress(renderer, mappedInput, book.path, host.bookSyncReturn());
-      return;
     case FileBrowserAction::ReadingStats:
       host.openBookDialog(BookActions::createReadingStatsActivity(renderer, mappedInput, book.path, book.title),
                           [](const ActivityResult&) {});
@@ -182,7 +177,6 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
     case FileBrowserAction::UnpinFavorite:
     case FileBrowserAction::PinBootFavorite:
     case FileBrowserAction::UnpinBootFavorite:
-    case FileBrowserAction::UploadFolderProgress:
     case FileBrowserAction::SetSleepFolder:
     case FileBrowserAction::ClearSleepFolder:
     case FileBrowserAction::ViewBookmarks:
@@ -207,9 +201,6 @@ void confirmDelete(Host& host, GfxRenderer& renderer, MappedInputManager& mapped
       LOG_ERR("BKACT", "Failed to delete file: %s", path.c_str());
       return;
     }
-    // A deleted book has nothing left to upload or pull.
-    SyncPending::removePath(path);
-    BookSyncFile::onDeleted(path);
     library::invalidateLibraryIndex();
     RECENT_BOOKS.removeByPath(path);
     host.onBookActionDone(path, Outcome::Deleted);

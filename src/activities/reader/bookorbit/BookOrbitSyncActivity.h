@@ -19,9 +19,7 @@ struct ThemeMetrics;
 /**
  * Activity for syncing reading progress with a BookOrbit server.
  *
- * Mirrors KOReaderSyncActivity's flow exactly (see that file for the detailed
- * rationale); the only protocol difference is the BookOrbit-specific client/store
- * and that BookOrbit always identifies documents by the binary partial-MD5 hash.
+ * BookOrbit always identifies documents by the binary partial-MD5 hash.
  *
  * Flow:
  * 1. Connect to WiFi (if not connected)
@@ -98,7 +96,7 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   bool networkBoot = false;
   // The reader can use a book-specific orientation that its teardown restores before
   // this activity gets control. Keep that one value through the lightweight network
-  // reboot so every sync screen matches the book. (Mirrors KOReaderSyncActivity.)
+  // reboot so every sync screen matches the book.
   uint8_t readerOrientation = CrossPointSettings::ORIENTATION_COUNT;
 
   // The sync that runs behind the sleep screen (NetworkBootTarget::BOOKORBIT_SLEEP_SYNC).
@@ -154,8 +152,8 @@ class BookOrbitSyncActivity final : public Activity, private BookOrbitSyncReport
   BookOrbitHighlightSync highlights{epubPath, documentHash};
   BookOrbitBookmarkSync bookmarks{epubPath, documentHash};
 
-  // See KOReaderSyncActivity for why this tracking exists (esp_wifi_stop() during
-  // performUpload() makes WiFi.getMode() unreliable for the onExit() decision).
+  // esp_wifi_stop() during performUpload() makes WiFi.getMode() unreliable for the
+  // onExit() decision, so the activity remembers it.
   bool wifiActivated = false;
   bool lockInitialConfirmRelease = false;
   bool touchOverrideActive = false;

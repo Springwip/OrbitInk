@@ -129,6 +129,25 @@ TEST_F(SettingsLoad, BinarySettingsAreMigratedWithOneSave) {
   EXPECT_FALSE(has(LANG));
 }
 
+// The retired front-button layout and assignments are skipped, and the fields after them stay aligned.
+TEST_F(SettingsLoad, RetiredFrontButtonFieldsAreSkipped) {
+  auto bytes = settingsBin();
+  bytes[2 + 5] = 2;
+  for (const auto [field, value] : {std::pair{21, 1}, {22, 2}, {23, 0}, {24, 3}}) bytes[2 + field] = value;
+  Storage.put(BIN, bytes);
+  EXPECT_TRUE(SETTINGS.loadFromFile());
+  EXPECT_EQ(SETTINGS.refreshFrequency, 3);
+  EXPECT_EQ(SETTINGS.embeddedStyle, 0);
+}
+
+TEST_F(SettingsLoad, RetiredKOReaderSyncQuickActionStartsBookOrbitSync) {
+  const std::string json = R"({"quickActionSlots":[8,3]})";
+  Storage.put(JSON, std::vector<uint8_t>{json.begin(), json.end()});
+  EXPECT_TRUE(SETTINGS.loadFromFile());
+  EXPECT_EQ(SETTINGS.quickActionSlots[0], CrossPointSettings::BOOKORBIT_SYNC);
+  EXPECT_NE(SETTINGS.quickActionSlots[1], CrossPointSettings::BOOKORBIT_SYNC);
+}
+
 TEST_F(SettingsLoad, BinaryFilesStayWhenTheSaveFails) {
   Storage.put(BIN, settingsBin());
   Storage.put(LANG, {1, FRENCH_V1});

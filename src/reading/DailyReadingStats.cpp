@@ -67,7 +67,7 @@ bool monthFor(uint32_t day, uint32_t& first, uint8_t& count) {
 }
 // A corrupt slot can fall back; I/O errors and unknown versions must never be overwritten.
 bool readSlot(uint32_t first, uint8_t count, int slot, bool& exists, bool& valid, uint32_t& generation,
-              Counter* counters = nullptr, const Counter* synced = nullptr) {
+              Counter* counters = nullptr) {
   char path[64];
   monthPath(path, first, slot);
   exists = Storage.exists(path);
@@ -104,8 +104,6 @@ bool readSlot(uint32_t first, uint8_t count, int slot, bool& exists, bool& valid
     hash = hashBytes(hash, data, 8);
     const Counter counter{le32(data), le32(data + 4)};
     ok = ok && counter.uploaded <= counter.seconds && (i < count || (!counter.seconds && !counter.uploaded));
-    // Cleanup also proves that the newest acknowledgments cover every older total.
-    if (synced && counter.seconds > synced[i].uploaded) ok = false;
     if (counters) counters[i] = counter;
   }
   if (ok && file.read(data, 4) != 4) {
@@ -229,62 +227,6 @@ bool readLegacy(uint32_t day, Counter& counter, uint8_t& validMask) {
   if (exists && !valid) LOG_ERR("DailyStats", "No valid legacy counter");
   return !exists || valid;
 }
-bool digits(const char* name, size_t n, uint32_t& value) {
-  value = 0;
-  for (size_t i = 0; i < n; ++i) {
-    if (name[i] < '0' || name[i] > '9') return false;
-    value = value * 10 + name[i] - '0';
-  }
-  return true;
-}
-bool fileMonth(const char* name, uint32_t& first) {
-  const size_t length = strlen(name);
-  uint32_t day;
-  if (((length == 9 && strcmp(name + 5, ".bin") == 0) ||
-       (length == 13 && (strcmp(name + 5, ".bin.bak") == 0 || strcmp(name + 5, ".bin.tmp") == 0))) &&
-      digits(name, 5, day)) {
-    uint8_t count;
-    return monthFor(day, first, count);
-  }
-  uint32_t year, month;
-  if (length != 13 || name[4] != '-' || name[7] != '.' || (name[8] != 'a' && name[8] != 'b') ||
-      strcmp(name + 9, ".bin") != 0 || !digits(name, 4, year) || !digits(name + 5, 2, month))
-    return false;
-  const ReadingStatsDate date{static_cast<uint16_t>(year), static_cast<uint8_t>(month), 1};
-  if (!date.isValid()) return false;
-  first = readingStatsDayIndex(date);
-  return true;
-}
-// Close the directory before migration, writes, or network work. Rescanning by month
-// keeps memory bounded and avoids invalidating a directory cursor during conversion.
-bool nextMonth(uint32_t after, uint32_t& first) {
-  first = UINT32_MAX;
-  if (!Storage.exists(localDirectory.c_str())) return true;
-  FsFile dir = Storage.open(localDirectory.c_str());
-  if (!dir || !dir.isDirectory()) {
-    dir.close();
-    LOG_ERR("DailyStats", "Cannot open daily stats directory");
-    return false;
-  }
-  bool ok = true;
-  for (FsFile file = dir.openNextFile(); file; file = dir.openNextFile()) {
-    char name[32]{};
-    const bool regular = !file.isDirectory();
-    const size_t length = file.getName(name, sizeof(name));
-    file.close();
-    if (!regular) continue;
-    if (!length) {
-      ok = false;
-      break;
-    }
-    uint32_t candidate;
-    if (fileMonth(name, candidate) && (after == UINT32_MAX || candidate > after)) first = std::min(first, candidate);
-  }
-  ok = ok && !FsHelpers::directoryIterationFailed(dir);
-  dir.close();
-  if (!ok) LOG_ERR("DailyStats", "Daily stats directory scan failed");
-  return ok;
-}
 bool migrateMonth(uint32_t first, uint8_t count) {
   if (migratedMonths[0] == first || migratedMonths[1] == first) return true;
   bool anyLegacy = false;
@@ -330,43 +272,6 @@ bool migrateMonth(uint32_t first, uint8_t count) {
   }
   migratedMonths[1] = migratedMonths[0];
   migratedMonths[0] = first;
-  return true;
-}
-bool pruneMonth(uint32_t first, uint8_t count) {
-  if (!migrateMonth(first, count)) return false;
-  Month month;
-  if (!loadMonth(first, count, month)) return false;
-  if (month.slot < 0) return true;
-  if (std::any_of(std::begin(month.days), std::end(month.days),
-                  [](const Counter& counter) { return counter.seconds != counter.uploaded; }))
-    return true;
-  // A corrupt sibling could hide a newer unsynced checkpoint. Unlike normal
-  // recovery reads, deletion requires every existing slot to be valid and covered.
-  for (int slot = 0; slot < 2; ++slot) {
-    bool exists, valid;
-    uint32_t generation = 0;
-    if (!readSlot(first, count, slot, exists, valid, generation, nullptr, month.days)) return false;
-    if (exists && !valid) {
-      LOG_ERR("DailyStats", "Retaining uncertain monthly history");
-      return false;
-    }
-  }
-  // Keep the newest fully acknowledged copy until last. A failed delete or reboot
-  // leaves enough information to retry, without reviving an older unacknowledged copy.
-  // Deletion order preserves the newest copy if an earlier remove fails.
-  // cppcheck-suppress useStlAlgorithm
-  for (int slot : {1 - month.slot, month.slot}) {
-    char path[64];
-    monthPath(path, first, slot);
-    if (Storage.exists(path) && !Storage.remove(path)) {
-      LOG_ERR("DailyStats", "Monthly cleanup deferred: %s", path);
-      return false;
-    }
-  }
-  std::replace_if(
-      std::begin(cache), std::end(cache),
-      [first, count](const Cache& c) { return c.day >= first && c.day - first < count; }, Cache{});
-  std::replace(std::begin(migratedMonths), std::end(migratedMonths), first, UINT32_MAX);
   return true;
 }
 bool save(Cache& c) {
@@ -428,58 +333,6 @@ bool write(uint32_t day, const Counter& counter) {
   return true;
 }
 
-bool uploadPending(bool (*upload)(void*, uint32_t, uint32_t), void* context) {
-  if (!prepareDirectory() || !flush()) return false;
-  uint32_t after = UINT32_MAX;
-  for (;;) {
-    uint32_t first;
-    if (!nextMonth(after, first)) return false;
-    if (first == UINT32_MAX) return true;
-    uint8_t count;
-    uint32_t unused;
-    if (!monthFor(first, unused, count)) return false;
-    for (uint8_t i = 0; i < count; ++i) {
-      Counter counter;
-      if (!read(first + i, counter)) return false;
-      if (counter.seconds == counter.uploaded) continue;
-      if (!upload(context, first + i, counter.seconds)) return false;
-      counter.uploaded = counter.seconds;
-      if (!write(first + i, counter)) return false;
-    }
-    after = first;
-  }
-}
-
-bool pruneSyncedMonths(const ReadingStatsDate& today) {
-  if (!today.isValid()) {
-    LOG_ERR("DailyStats", "Skipping cleanup without a valid local date");
-    return false;
-  }
-  ReadingStatsDate previous{today.year, today.month, 1};
-  if (previous.month == 1) {
-    if (previous.year == 2000) return true;
-    --previous.year;
-    previous.month = 12;
-  } else {
-    --previous.month;
-  }
-  const uint32_t keepFrom = readingStatsDayIndex(previous);
-  // Accepted but uncheckpointed time must participate in the retention decision.
-  if (!prepareDirectory() || !flush()) return false;
-  bool ok = true;
-  uint32_t after = UINT32_MAX;
-  for (;;) {
-    uint32_t first;
-    if (!nextMonth(after, first)) return false;
-    if (first == UINT32_MAX || first >= keepFrom) return ok;
-    uint8_t count;
-    uint32_t unused;
-    if (!monthFor(first, unused, count)) return false;
-    if (!pruneMonth(first, count)) ok = false;
-    after = first;
-  }
-}
-
 bool record(uint32_t day, uint32_t seconds, bool allowCheckpoint) {
   const auto found = std::find_if(std::rbegin(cache), std::rend(cache), [day](const Cache& c) { return c.day == day; });
   Cache* chosen = found == std::rend(cache) ? nullptr : &*found;
@@ -514,12 +367,6 @@ bool flush() {
   for (auto& c : cache)
     if (!save(c)) ok = false;
   return ok;
-}
-
-bool counterId(StatsCounterId& id) {
-  if (!prepareDirectory()) return false;
-  id = directoryId;
-  return true;
 }
 
 bool secondsFor(uint32_t day, uint32_t& seconds) {

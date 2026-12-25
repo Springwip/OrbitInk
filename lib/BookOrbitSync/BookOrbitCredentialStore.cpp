@@ -193,8 +193,7 @@ std::string BookOrbitCredentialStore::getBaseUrl() const {
   std::string url;
   if (serverUrl.find("://") == std::string::npos) {
     // Normalize URL: add https:// if no protocol specified (BookOrbit servers are self-hosted
-    // and typically run behind TLS; unlike KOReaderCredentialStore we don't default to http://
-    // since there's no well-known plaintext deployment convention to fall back to).
+    // and typically run behind TLS).
     url = "https://" + serverUrl;
   } else {
     url = serverUrl;

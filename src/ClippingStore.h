@@ -10,8 +10,6 @@
 #include <utility>
 #include <vector>
 
-#include "sync/SyncPending.h"
-
 inline constexpr size_t CLIPPING_CHAPTER_TITLE_MAX = 48;
 // Clipping text lives on the SD card rather than in every in-memory clipping
 // record. Match the reader's bounded selection-text budget so previews retain
@@ -217,23 +215,8 @@ class ClippingStore {
   // show a one-line snippet, and reading a 2 KB text to display its first line -- once per
   // visible row, on every scroll step -- is what made the clippings list slow to open.
 
-  // Read a single saved record for upload without loading the book's full index.
-  // Missing files/end of records are successful with done=true; corrupt data fails.
-  static bool readForUpload(const std::string& filePath, size_t ordinal, Clipping& clipping, std::string& text,
-                            bool& done, std::string* key = nullptr);
-  static bool readDeletionForUpload(const std::string& path, size_t ordinal, std::string& id, bool& done);
-  static std::string syncStatePath(const std::string& path);
-  static bool prepareUploads(const std::string& path, const std::string& scope);
-  static bool acknowledgeDeletions(const std::string& path, const std::string& scope);
-  static bool mergeFromSync(const std::string& path, const Clipping& clipping, const std::string& text,
-                            const std::string& key, bool deleted, bool* full = nullptr);
   static bool hasAnyClippings();
   static bool getAllClippedBooks(std::vector<ClippedBookEntry>& out);
-  enum class ClippedBookStep : uint8_t { Book, Skip, Done, Error };
-  // Streams the clippings folder one file per call, with no list in RAM and no
-  // handle held between calls. `position` starts at 0 and is advanced here.
-  // Book: an EPUB with saved clippings that still exists at `bookPath`.
-  static ClippedBookStep nextClippedEpub(uint64_t& position, std::string& bookPath);
   static void deleteForFilePath(const std::string& filePath, const std::string& bookType);
   static bool migrateForFilePath(const std::string& oldFilePath, const std::string& newFilePath,
                                  const std::string& title, const std::string& author, const std::string& bookType);
@@ -263,28 +246,18 @@ class ClippingStore {
   std::string bookAuthor;
   std::string storeFilePath;
   bool dirty = false;
-  std::vector<std::string> deletedIds;  // At most 256 pending deletions, persisted with the live records.
-  bool loaded = false;                  // Failed or partial loads must never authorize writes.
-  // Queues the book for the next Sync Clippings, once per load.
-  SyncPending::SessionMarker pendingSync;
+  // Deletions an older version kept for its sync server: written back as they were read.
+  std::vector<std::string> deletedIds;
+  bool loaded = false;  // Failed or partial loads must never authorize writes.
 
   bool readTextSpan(const Clipping& clipping, uint16_t length, std::string& out) const;
-  bool readKey(const Clipping& clip, std::string& key) const;
   bool loadForBook(const std::string& filePath, const std::string& title, const std::string& author,
                    const std::string& bookType, size_t spare, bool checkHeap = false);
-  static bool loadForSync(const std::string& path, ClippingStore& store, bool reserveImportSlot = false);
-  bool readFromFile(const std::string& path, ClippingRecords& out, size_t onlyIndex = SIZE_MAX, size_t spare = 0,
-                    bool checkHeap = false);
-  struct UploadBinding {
-    const std::string& scope;
-    std::vector<std::string> legacyIds;
-  };
+  bool readFromFile(const std::string& path, ClippingRecords& out, size_t spare = 0, bool checkHeap = false);
   struct Rewrite {
     size_t index = SIZE_MAX;
     const std::string* text = nullptr;
-    const std::string* key = nullptr;
     const std::string* sourcePath = nullptr;
-    UploadBinding* binding = nullptr;
   };
   bool writeToFile(const Rewrite& rewrite);
 };

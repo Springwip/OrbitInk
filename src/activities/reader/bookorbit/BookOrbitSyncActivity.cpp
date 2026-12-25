@@ -51,15 +51,9 @@
 #include "reading/ReadingResetFile.h"
 #include "util/BookContentId.h"
 
-// This file mirrors src/activities/reader/KOReaderSyncActivity.cpp; see that file's
-// comments for the rationale behind the heap/TLS-related steps. Kept as a separate,
-// independent activity (rather than parameterizing the KOReader one) so BookOrbit
-// support cannot regress the existing generic KOReader sync path.
-
 namespace {
 // The SNTP client lives behind halClock, whose esp-netif implementation routes every lwIP
-// interaction through the core-lock-safe execution path -- this file and KOReaderSyncActivity
-// used to carry hand-rolled copies of that discipline.
+// interaction through the core-lock-safe execution path.
 void syncTimeWithNTP() {
 #ifndef SIMULATOR
   // The chip keeps time to the second: a sync shortly after the previous one skips NTP.
@@ -209,7 +203,7 @@ void BookOrbitSyncActivity::saveProgressAndReturn(const CrossPointPosition& posi
     LOG_DBG("BookOrbit", "Adjusted remote page count before save: page=%d count=%d -> %d", position.pageNumber,
             position.totalPages, pageCount);
   }
-  // Persist the content coordinate too, as KOReaderSyncActivity does. The page number alone
+  // Persist the content coordinate too. The page number alone
   // is a fraction of an *estimated* chapter total; the reader can only rescale it once the
   // chapter is fully laid out, and with incremental indexing it opens the chapter before
   // that, so the raw page was shown as-is and landed behind whenever the estimate ran short.
@@ -864,7 +858,7 @@ void BookOrbitSyncActivity::onEnter() {
 
   // Sync is a reader-originated activity, but its decision prompts are not
   // reader content. Keep their touch actions available even when the reader's
-  // tap controls are disabled. (Mirrors KOReaderSyncActivity.)
+  // tap controls are disabled.
   if (mappedInput.hasTouchHardware()) {
     mappedInput.setReaderTouchscreenOverride(true);
     touchOverrideActive = true;
@@ -887,7 +881,7 @@ void BookOrbitSyncActivity::onEnter() {
     return;
   }
 
-  // Restart into a minimal network boot first exactly like the KOReader sync flow.
+  // Restart into a minimal network boot first.
   // By the time onEnter() runs, the reader has already exited cleanly:
   // progress is saved and the reading-session stats are queued, so nothing is lost to the restart.
   // The paragraph anchor is the one piece of the position that lives only in RAM

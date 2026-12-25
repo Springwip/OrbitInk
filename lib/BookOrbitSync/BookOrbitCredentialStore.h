@@ -15,13 +15,11 @@
  *
  * BookOrbit is self-hosted only (no public default server), and always
  * identifies documents by the binary partial-MD5 hash (see KOReaderDocumentId),
- * so unlike KOReaderCredentialStore there is no document matching method to store.
+ * so there is no document matching method to store.
  *
- * Like KOReaderCredentialStore, it loads on first use rather than at boot: every accessor
+ * It loads on first use rather than at boot: every accessor
  * and mutator calls ensureLoaded(), so a resume straight into a book skips the SD read.
  */
-// Mirrors KOReaderSyncBehavior; declared here so this fork-owned store does
-// not pull upstream's KOReader headers in.
 enum class BookOrbitSyncBehavior : uint8_t {
   ASK_EVERY_TIME = 0,  // Always show the apply/upload choice screen.
   SMART = 1,           // Auto-resolve when progress order and sync dates agree.

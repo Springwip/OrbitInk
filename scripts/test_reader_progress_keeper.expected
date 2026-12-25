@@ -1,172 +1,172 @@
 === session psram=0
-[open] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[re-render same page] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/1 lastSaved=-1/-1/-1 pending=1 observed=131073/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/2 lastSaved=-1/-1/-1 pending=1 observed=131074/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/3 lastSaved=-1/-1/-1 pending=1 observed=131075/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/4 lastSaved=-1/-1/-1 pending=1 observed=131076/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/5 lastSaved=-1/-1/-1 pending=1 observed=131077/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/6 lastSaved=-1/-1/-1 pending=1 observed=131078/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/7 lastSaved=-1/-1/-1 pending=1 observed=131079/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/8 lastSaved=-1/-1/-1 pending=1 observed=131080/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[open] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[re-render same page] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/1 lastSaved=-1/-1/-1 pending=1 observed=131073/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/2 lastSaved=-1/-1/-1 pending=1 observed=131074/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/3 lastSaved=-1/-1/-1 pending=1 observed=131075/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/4 lastSaved=-1/-1/-1 pending=1 observed=131076/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/5 lastSaved=-1/-1/-1 pending=1 observed=131077/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/6 lastSaved=-1/-1/-1 pending=1 observed=131078/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/7 lastSaved=-1/-1/-1 pending=1 observed=131079/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/8 lastSaved=-1/-1/-1 pending=1 observed=131080/30 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=9 count=30 offset=3250
   write home percent spine=2 page=9 count=30
-[turn] at=2/9 lastSaved=2/9/30 pending=0 observed=131081/30 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[turn] at=2/10 lastSaved=2/9/30 pending=1 observed=131082/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle inside the quiet window] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle with input pending] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle with a queued turn] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle while rendering] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[re-render after save] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[estimated total grows] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/32 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[turn] at=2/9 lastSaved=2/9/30 pending=0 observed=131081/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/10 lastSaved=2/9/30 pending=1 observed=131082/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle inside the quiet window] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle with input pending] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle with a queued turn] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle while rendering] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[re-render after save] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[estimated total grows] at=2/11 lastSaved=2/9/30 pending=1 observed=131083/32 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=11 count=34 offset=3750
   write home percent spine=2 page=11 count=34
-[relayout] at=2/11 lastSaved=2/11/34 pending=0 observed=131083/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[turn] at=2/12 lastSaved=2/11/34 pending=1 observed=131084/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/13 lastSaved=2/11/34 pending=1 observed=131085/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/14 lastSaved=2/11/34 pending=1 observed=131086/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[relayout] at=2/11 lastSaved=2/11/34 pending=0 observed=131083/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/12 lastSaved=2/11/34 pending=1 observed=131084/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/13 lastSaved=2/11/34 pending=1 observed=131085/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/14 lastSaved=2/11/34 pending=1 observed=131086/34 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=15 count=34 offset=4750
   write home percent spine=2 page=15 count=34
-[turn after five minutes] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[idle] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[preview shown] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[turn after five minutes] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[preview shown] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   write progress spine=2 page=15 count=34 offset=none
   write home percent spine=2 page=15 count=34
   saveReadingProgress=1
-[flush during preview] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[back from preview] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/16 lastSaved=2/15/34 pending=1 observed=131088/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/17 lastSaved=2/15/34 pending=1 observed=131089/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/18 lastSaved=2/15/34 pending=1 observed=131090/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/19 lastSaved=2/15/34 pending=1 observed=131091/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/20 lastSaved=2/15/34 pending=1 observed=131092/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/21 lastSaved=2/15/34 pending=1 observed=131093/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/22 lastSaved=2/15/34 pending=1 observed=131094/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/23 lastSaved=2/15/34 pending=1 observed=131095/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/24 lastSaved=2/15/34 pending=1 observed=131096/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[flush during preview] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[back from preview] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/16 lastSaved=2/15/34 pending=1 observed=131088/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/17 lastSaved=2/15/34 pending=1 observed=131089/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/18 lastSaved=2/15/34 pending=1 observed=131090/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/19 lastSaved=2/15/34 pending=1 observed=131091/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/20 lastSaved=2/15/34 pending=1 observed=131092/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/21 lastSaved=2/15/34 pending=1 observed=131093/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/22 lastSaved=2/15/34 pending=1 observed=131094/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/23 lastSaved=2/15/34 pending=1 observed=131095/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/24 lastSaved=2/15/34 pending=1 observed=131096/34 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=25 count=34 offset=7250 FAILED
-[turn, writes fail] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=1
-[idle, write fails] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[turn, writes fail] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 saveError=1
+[idle, write fails] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=26 count=34 offset=7500
   write home percent spine=2 page=26 count=34
-[turn] at=2/26 lastSaved=2/26/34 pending=0 observed=131098/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[turn] at=2/27 lastSaved=2/26/34 pending=1 observed=131099/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/21 lastSaved=2/26/34 pending=1 observed=655381/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/22 lastSaved=2/26/34 pending=1 observed=655382/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/23 lastSaved=2/26/34 pending=1 observed=655383/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/24 lastSaved=2/26/34 pending=1 observed=655384/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/25 lastSaved=2/26/34 pending=1 observed=655385/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/26 lastSaved=2/26/34 pending=1 observed=655386/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/27 lastSaved=2/26/34 pending=1 observed=655387/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/28 lastSaved=2/26/34 pending=1 observed=655388/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[turn] at=2/26 lastSaved=2/26/34 pending=0 observed=131098/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/27 lastSaved=2/26/34 pending=1 observed=131099/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/21 lastSaved=2/26/34 pending=1 observed=655381/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/22 lastSaved=2/26/34 pending=1 observed=655382/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/23 lastSaved=2/26/34 pending=1 observed=655383/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/24 lastSaved=2/26/34 pending=1 observed=655384/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/25 lastSaved=2/26/34 pending=1 observed=655385/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/26 lastSaved=2/26/34 pending=1 observed=655386/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/27 lastSaved=2/26/34 pending=1 observed=655387/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/28 lastSaved=2/26/34 pending=1 observed=655388/22 idleDue=0 deferred=0 relayout=0 saveError=0
   release build file
   write progress spine=10 page=29 count=31 offset=8250
   write home percent spine=10 page=29 count=31
-[last chapter turn] at=10/29 lastSaved=10/29/31 pending=0 observed=655389/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[last chapter turn] at=10/30 lastSaved=10/29/31 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle] at=10/30 lastSaved=10/29/31 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=10/31 lastSaved=10/29/31 pending=1 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[last chapter turn] at=10/29 lastSaved=10/29/31 pending=0 observed=655389/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/30 lastSaved=10/29/31 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle] at=10/30 lastSaved=10/29/31 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=10/31 lastSaved=10/29/31 pending=1 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   write progress spine=10 page=31 count=22 offset=8750
   write home percent spine=10 page=31 count=22
   saveReadingProgress=1
-[exit] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
+[exit] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   saveReadingProgress=1
-[exit again] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[exit again] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=11 page=0 count=2 offset=none
   write home percent spine=11 page=0 count=2
   saveProgress=1
-[save without section] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
+[save without section] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   saveProgress=0
-[save without book] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[save without book] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
 === session psram=1
-[open] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[re-render same page] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/1 lastSaved=-1/-1/-1 pending=1 observed=131073/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/2 lastSaved=-1/-1/-1 pending=1 observed=131074/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/3 lastSaved=-1/-1/-1 pending=1 observed=131075/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/4 lastSaved=-1/-1/-1 pending=1 observed=131076/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/5 lastSaved=-1/-1/-1 pending=1 observed=131077/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/6 lastSaved=-1/-1/-1 pending=1 observed=131078/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/7 lastSaved=-1/-1/-1 pending=1 observed=131079/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/8 lastSaved=-1/-1/-1 pending=1 observed=131080/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/9 lastSaved=-1/-1/-1 pending=1 observed=131081/30 idleDue=1 deferred=1 relayout=0 syncDue=0 saveError=0
-[turn] at=2/10 lastSaved=-1/-1/-1 pending=1 observed=131082/30 idleDue=1 deferred=2 relayout=0 syncDue=0 saveError=0
-[turn] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
-[idle inside the quiet window] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
-[idle with input pending] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
-[idle with a queued turn] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
-[idle while rendering] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
+[open] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[re-render same page] at=2/0 lastSaved=-1/-1/-1 pending=1 observed=131072/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/1 lastSaved=-1/-1/-1 pending=1 observed=131073/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/2 lastSaved=-1/-1/-1 pending=1 observed=131074/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/3 lastSaved=-1/-1/-1 pending=1 observed=131075/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/4 lastSaved=-1/-1/-1 pending=1 observed=131076/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/5 lastSaved=-1/-1/-1 pending=1 observed=131077/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/6 lastSaved=-1/-1/-1 pending=1 observed=131078/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/7 lastSaved=-1/-1/-1 pending=1 observed=131079/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/8 lastSaved=-1/-1/-1 pending=1 observed=131080/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/9 lastSaved=-1/-1/-1 pending=1 observed=131081/30 idleDue=1 deferred=1 relayout=0 saveError=0
+[turn] at=2/10 lastSaved=-1/-1/-1 pending=1 observed=131082/30 idleDue=1 deferred=2 relayout=0 saveError=0
+[turn] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 saveError=0
+[idle inside the quiet window] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 saveError=0
+[idle with input pending] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 saveError=0
+[idle with a queued turn] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 saveError=0
+[idle while rendering] at=2/11 lastSaved=-1/-1/-1 pending=1 observed=131083/30 idleDue=1 deferred=3 relayout=0 saveError=0
   entry storage flushed
   write progress spine=2 page=11 count=30 offset=3750
   write home percent spine=2 page=11 count=30
-[idle] at=2/11 lastSaved=2/11/30 pending=0 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[re-render after save] at=2/11 lastSaved=2/11/30 pending=0 observed=131083/30 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[estimated total grows] at=2/11 lastSaved=2/11/30 pending=1 observed=131083/32 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[idle] at=2/11 lastSaved=2/11/30 pending=0 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[re-render after save] at=2/11 lastSaved=2/11/30 pending=0 observed=131083/30 idleDue=0 deferred=0 relayout=0 saveError=0
+[estimated total grows] at=2/11 lastSaved=2/11/30 pending=1 observed=131083/32 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=2 page=11 count=34 offset=3750
   write home percent spine=2 page=11 count=34
-[relayout] at=2/11 lastSaved=2/11/34 pending=0 observed=131083/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[turn] at=2/12 lastSaved=2/11/34 pending=1 observed=131084/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/13 lastSaved=2/11/34 pending=1 observed=131085/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=2/14 lastSaved=2/11/34 pending=1 observed=131086/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn after five minutes] at=2/15 lastSaved=2/11/34 pending=1 observed=131087/34 idleDue=1 deferred=1 relayout=0 syncDue=0 saveError=0
+[relayout] at=2/11 lastSaved=2/11/34 pending=0 observed=131083/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/12 lastSaved=2/11/34 pending=1 observed=131084/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/13 lastSaved=2/11/34 pending=1 observed=131085/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=2/14 lastSaved=2/11/34 pending=1 observed=131086/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn after five minutes] at=2/15 lastSaved=2/11/34 pending=1 observed=131087/34 idleDue=1 deferred=1 relayout=0 saveError=0
   entry storage flushed
   write progress spine=2 page=15 count=34 offset=4750
   write home percent spine=2 page=15 count=34
-[idle] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[preview shown] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[idle] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[preview shown] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   write progress spine=2 page=15 count=34 offset=none
   write home percent spine=2 page=15 count=34
   saveReadingProgress=1
-[flush during preview] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[back from preview] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/16 lastSaved=2/15/34 pending=1 observed=131088/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/17 lastSaved=2/15/34 pending=1 observed=131089/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/18 lastSaved=2/15/34 pending=1 observed=131090/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/19 lastSaved=2/15/34 pending=1 observed=131091/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/20 lastSaved=2/15/34 pending=1 observed=131092/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/21 lastSaved=2/15/34 pending=1 observed=131093/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/22 lastSaved=2/15/34 pending=1 observed=131094/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/23 lastSaved=2/15/34 pending=1 observed=131095/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/24 lastSaved=2/15/34 pending=1 observed=131096/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn, writes fail] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=1 deferred=1 relayout=0 syncDue=0 saveError=0
+[flush during preview] at=9/4 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[back from preview] at=2/15 lastSaved=2/15/34 pending=0 observed=131087/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/16 lastSaved=2/15/34 pending=1 observed=131088/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/17 lastSaved=2/15/34 pending=1 observed=131089/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/18 lastSaved=2/15/34 pending=1 observed=131090/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/19 lastSaved=2/15/34 pending=1 observed=131091/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/20 lastSaved=2/15/34 pending=1 observed=131092/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/21 lastSaved=2/15/34 pending=1 observed=131093/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/22 lastSaved=2/15/34 pending=1 observed=131094/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/23 lastSaved=2/15/34 pending=1 observed=131095/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/24 lastSaved=2/15/34 pending=1 observed=131096/34 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn, writes fail] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=1 deferred=1 relayout=0 saveError=0
   entry storage flushed
   write progress spine=2 page=25 count=34 offset=7250 FAILED
   log ERS: Failed to save debounced reader progress while idle
-[idle, write fails] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=1
-[turn] at=2/26 lastSaved=2/15/34 pending=1 observed=131098/34 idleDue=1 deferred=1 relayout=0 syncDue=0 saveError=0
-[turn] at=2/27 lastSaved=2/15/34 pending=1 observed=131099/34 idleDue=1 deferred=2 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/21 lastSaved=2/15/34 pending=1 observed=655381/22 idleDue=1 deferred=3 relayout=0 syncDue=0 saveError=0
+[idle, write fails] at=2/25 lastSaved=2/15/34 pending=1 observed=131097/34 idleDue=0 deferred=0 relayout=0 saveError=1
+[turn] at=2/26 lastSaved=2/15/34 pending=1 observed=131098/34 idleDue=1 deferred=1 relayout=0 saveError=0
+[turn] at=2/27 lastSaved=2/15/34 pending=1 observed=131099/34 idleDue=1 deferred=2 relayout=0 saveError=0
+[last chapter turn] at=10/21 lastSaved=2/15/34 pending=1 observed=655381/22 idleDue=1 deferred=3 relayout=0 saveError=0
   release build file
   write progress spine=10 page=22 count=24 offset=6500
   write home percent spine=10 page=22 count=24
-[last chapter turn] at=10/22 lastSaved=10/22/24 pending=0 observed=655382/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
-[last chapter turn] at=10/23 lastSaved=10/22/24 pending=1 observed=655383/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/24 lastSaved=10/22/24 pending=1 observed=655384/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/25 lastSaved=10/22/24 pending=1 observed=655385/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/26 lastSaved=10/22/24 pending=1 observed=655386/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/27 lastSaved=10/22/24 pending=1 observed=655387/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/28 lastSaved=10/22/24 pending=1 observed=655388/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/29 lastSaved=10/22/24 pending=1 observed=655389/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[last chapter turn] at=10/30 lastSaved=10/22/24 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[idle] at=10/30 lastSaved=10/22/24 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
-[turn] at=10/31 lastSaved=10/22/24 pending=1 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[last chapter turn] at=10/22 lastSaved=10/22/24 pending=0 observed=655382/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/23 lastSaved=10/22/24 pending=1 observed=655383/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/24 lastSaved=10/22/24 pending=1 observed=655384/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/25 lastSaved=10/22/24 pending=1 observed=655385/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/26 lastSaved=10/22/24 pending=1 observed=655386/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/27 lastSaved=10/22/24 pending=1 observed=655387/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/28 lastSaved=10/22/24 pending=1 observed=655388/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/29 lastSaved=10/22/24 pending=1 observed=655389/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[last chapter turn] at=10/30 lastSaved=10/22/24 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[idle] at=10/30 lastSaved=10/22/24 pending=1 observed=655390/22 idleDue=0 deferred=0 relayout=0 saveError=0
+[turn] at=10/31 lastSaved=10/22/24 pending=1 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   write progress spine=10 page=31 count=22 offset=8750
   write home percent spine=10 page=31 count=22
   saveReadingProgress=1
-[exit] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
+[exit] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   entry storage flushed
   saveReadingProgress=1
-[exit again] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[exit again] at=10/31 lastSaved=10/31/22 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   write progress spine=11 page=0 count=2 offset=none
   write home percent spine=11 page=0 count=2
   saveProgress=1
-[save without section] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=1 saveError=0
+[save without section] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0
   saveProgress=0
-[save without book] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 syncDue=0 saveError=0
+[save without book] at=10/-1 lastSaved=11/0/2 pending=0 observed=655391/22 idleDue=0 deferred=0 relayout=0 saveError=0

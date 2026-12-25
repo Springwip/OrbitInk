@@ -46,7 +46,6 @@
 #include "components/icons/libraryIcons.h"
 #include "components/icons/listIcons.h"
 #include "fontIds.h"
-#include "sync/KeptPosition.h"
 #include "util/ListFocus.h"
 
 namespace fui = freeink::ui;
@@ -1563,13 +1562,6 @@ void BookOrbitCatalogBrowserActivity::transferBook(const int64_t bookId, const i
     }
     if (detailAfter) {
       showDownloadedDetail(finalPath);
-      return;
-    }
-    // Reading continuity: where another reader left this book, kept for the first open,
-    // which offers it. A book tapped on Home and being read elsewhere opens straight away.
-    if (KeptPosition::fetchForNewBook(finalPath) && downloadFromHome) {
-      LOG_INF("BookOrbit", "Opening %s at its position on another reader", finalPath.c_str());
-      openLocalBook(finalPath);
       return;
     }
   } else if (result == HttpDownloader::ABORTED) {

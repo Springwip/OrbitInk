@@ -264,7 +264,7 @@ struct {
 struct ImageFolderIndex {
   static void invalidateForPath(const char*) {}
 };
-bool clearBookCachePreservingUserState(const char*, bool) { return true; }
+bool clearBookCachePreservingUserState(const char*) { return true; }
 void clearBookCache(const char*) {}
 namespace bookkey {
 std::set<std::string> sidecars;

@@ -142,12 +142,7 @@ struct ReadingSessionDates {
   }
   const Date& firstReadingDate() const { return first; }
 };
-struct ReadingSessionJournalStub {
-  void start(const ReadingStatsDateTime&, uint8_t) {}
-  bool accept(const char*, const ReadingStatsDateTime&, uint8_t, uint32_t, bool = true) { return true; }
-  bool flush() { return true; }
-  uint32_t revision() const { return 0; }
-};
+constexpr uint32_t READING_STATS_CHECKPOINT_SECONDS = 5 * 60;
 bool saveReadingSessionCheckpoint(const BookReadingStats&, const GlobalReadingStats&, uint32_t,
                                   const ReadingSessionDates*, const std::string&) { return true; }
 struct Renderer {} renderer;
@@ -196,8 +191,6 @@ constexpr int STR_NO_CHAPTERS = 0;
 const char* tr(int) { return "No chapters"; }
 void drawToast(Renderer&, const char*) {}
 void delay(unsigned long duration) { now += duration; }
-struct SyncPending { static constexpr uint8_t STATS_BIT = 1; };
-struct PendingSync { void mark(const std::string&, uint8_t) {} };
 // Daily minutes (R3 Statistics) and the end-of-session summary each get every committed
 // session once; their storage is covered by their own tests.
 namespace ReadingDailyMinutes {
@@ -209,9 +202,8 @@ struct ReaderStatsSession {
   uint32_t summarySecondsTotal = 0;
   ReadingSessionDates readingSessionDates;
   DeferredReadingStatsInterval deferredReadingStats;
-  ReadingSessionJournalStub readingSessionJournal;
-  uint32_t statsCheckpointRevision = 0;
-  uint32_t sideStoresRevision = 0;
+  uint32_t checkpointedSeconds = 0;
+  bool sideStoresDue = false;
   uint32_t dailyMinutesRecorded = 0;
   uint32_t sessionReadingSeconds = 111;
   DailySession dailyReadingSession;
@@ -221,19 +213,17 @@ struct ReaderStatsSession {
   void commit(BookReadingStats& book, GlobalReadingStats& global);
   void startInterval(const ReadingStatsDateTime& local, uint8_t utcOffset);
   void acceptPageInterval(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds);
-  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
-                     const std::string* cachePath, bool allowCheckpoint);
+  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath,
+                     bool allowCheckpoint);
   void checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath);
 };
 struct ReaderState {
-  PendingSync pendingSync;
   ReaderStatsSession statsSession;
   // The session counters the cases drive, as the reader held them before the extraction.
   uint32_t& summarySeconds = statsSession.summarySecondsTotal;
   ReadingSessionDates& readingSessionDates = statsSession.readingSessionDates;
   DeferredReadingStatsInterval& deferredReadingStats = statsSession.deferredReadingStats;
-  ReadingSessionJournalStub& readingSessionJournal = statsSession.readingSessionJournal;
-  uint32_t& statsCheckpointRevision = statsSession.statsCheckpointRevision;
+  uint32_t& checkpointedSeconds = statsSession.checkpointedSeconds;
   uint32_t& sessionReadingSeconds = statsSession.sessionReadingSeconds;
   DailySession& dailyReadingSession = statsSession.dailyReadingSession;
   Book* epub = &book;

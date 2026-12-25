@@ -50,9 +50,7 @@
           diagnosticsRow('VCOM', d.vcom),
           diagnosticsRow('Battery', d.battery.known ? d.battery.percent + '%' + (d.battery.millivolts ? ', ' + d.battery.millivolts + ' mV' : '') : 'N/A'),
           diagnosticsRow('Battery use', batteryUse(d.battery)),
-          diagnosticsRow('BookOrbit sync', d.sync.configured
-            ? d.sync.booksWaiting + ' book(s) waiting, ' + d.sync.parked + ' position(s) parked'
-            : 'No account'),
+          diagnosticsRow('BookOrbit sync', d.sync.configured ? 'Account set up' : 'No account'),
           diagnosticsRow('BookOrbit server', serverCompatibility(d.sync.server)),
           diagnosticsRow('Last start', d.start.reset + (d.start.wake ? ', wake ' + d.start.wake : '')),
           diagnosticsRow('Last benchmark', d.lastBenchmark || 'None')

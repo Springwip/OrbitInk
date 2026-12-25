@@ -23,8 +23,8 @@ void ReaderStatsSession::open(const BookReadingStats& book) {
 void ReaderStatsSession::resetCounters() {
   sessionReadingSeconds = 0;
   dailyMinutesRecorded = 0;
-  statsCheckpointRevision = 0;
-  sideStoresRevision = 0;
+  checkpointedSeconds = 0;
+  sideStoresDue = false;
   dailyReadingSession.reset();
   readingSessionDates.reset();
 }
@@ -39,22 +39,21 @@ void ReaderStatsSession::recordDailyMinutes(const bool closing) {
 }
 
 void ReaderStatsSession::commit(BookReadingStats& book, GlobalReadingStats& global) {
-  readingSessionJournal.flush();
   commitReadingSession(book, global, sessionReadingSeconds, &readingSessionDates);
   recordDailyMinutes(/*closing=*/true);
   summarySecondsTotal += sessionReadingSeconds;
   sessionReadingSeconds = 0;
   dailyMinutesRecorded = 0;
   readingSessionDates.reset();
-  statsCheckpointRevision = 0;
-  sideStoresRevision = 0;
+  checkpointedSeconds = 0;
+  sideStoresDue = false;
 }
 
 void ReaderStatsSession::discardAfterDelete() {
   sessionReadingSeconds = 0;
   dailyMinutesRecorded = 0;
-  statsCheckpointRevision = 0;
-  sideStoresRevision = 0;
+  checkpointedSeconds = 0;
+  sideStoresDue = false;
   dailyReadingSession.reset();
   resetPaceSamples();
   readingSessionDates.reset();
@@ -64,7 +63,6 @@ void ReaderStatsSession::discardAfterDelete() {
 void ReaderStatsSession::startInterval(const ReadingStatsDateTime& local, const uint8_t utcOffset) {
   dailyReadingSession.start(local, utcOffset);
   readingSessionDates.start(local, utcOffset);
-  readingSessionJournal.start(local, utcOffset);
 }
 
 void ReaderStatsSession::acceptPageInterval(const ReadingStatsDateTime& end, const uint8_t utcOffset,
@@ -75,14 +73,10 @@ void ReaderStatsSession::acceptPageInterval(const ReadingStatsDateTime& end, con
 }
 
 void ReaderStatsSession::flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global,
-                                       const char* bookPath, const std::string* cachePath, const bool allowCheckpoint) {
+                                       const std::string* cachePath, const bool allowCheckpoint) {
   if (deferredReadingStats.seconds == 0) return;
   const auto interval = deferredReadingStats;
   deferredReadingStats = {};
-  if (bookPath &&
-      !readingSessionJournal.accept(bookPath, interval.end, interval.utcOffset, interval.seconds, allowCheckpoint)) {
-    LOG_ERR("SessionStats", "Reading session checkpoint deferred");
-  }
   if (allowCheckpoint) checkpointBook(book, global, cachePath);
   if (!dailyReadingSession.accept(interval.end, interval.utcOffset, interval.seconds, sessionReadingSeconds,
                                   allowCheckpoint)) {
@@ -92,21 +86,18 @@ void ReaderStatsSession::flushDeferred(const BookReadingStats& book, const Globa
 
 void ReaderStatsSession::checkpointBook(const BookReadingStats& book, const GlobalReadingStats& global,
                                         const std::string* cachePath) {
-  if (cachePath && readingSessionJournal.revision() != statsCheckpointRevision &&
+  if (cachePath && sessionReadingSeconds - checkpointedSeconds >= READING_STATS_CHECKPOINT_SECONDS &&
       saveReadingSessionCheckpoint(book, global, sessionReadingSeconds, &readingSessionDates, *cachePath)) {
-    statsCheckpointRevision = readingSessionJournal.revision();
+    checkpointedSeconds = sessionReadingSeconds;
+    sideStoresDue = true;
   }
-}
-
-void ReaderStatsSession::checkpointJournalWhenDue() {
-  if (!readingSessionJournal.checkpointIfDue()) LOG_ERR("SessionStats", "Reading session checkpoint deferred");
 }
 
 void ReaderStatsSession::checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global,
                                             const char* bookPath, const std::string* cachePath) {
   checkpointBook(book, global, cachePath);
-  if (statsCheckpointRevision != sideStoresRevision) {
-    sideStoresRevision = statsCheckpointRevision;
+  if (sideStoresDue) {
+    sideStoresDue = false;
     recordDailyMinutes(/*closing=*/false);
     if (bookPath) queuePendingEvents(bookPath);
   }
@@ -115,11 +106,8 @@ void ReaderStatsSession::checkpointWhenIdle(const BookReadingStats& book, const 
 
 bool ReaderStatsSession::checkpointBeforeRestart(const BookReadingStats& book, const GlobalReadingStats& global,
                                                  const std::string* cachePath) {
-  bool saved = readingSessionJournal.checkpoint();
-  if (cachePath &&
-      !saveReadingSessionCheckpoint(book, global, sessionReadingSeconds, &readingSessionDates, *cachePath)) {
-    saved = false;
-  }
+  const bool saved =
+      !cachePath || saveReadingSessionCheckpoint(book, global, sessionReadingSeconds, &readingSessionDates, *cachePath);
   // The restart skips commit(), the only other place the day gets the session's minutes.
   recordDailyMinutes(/*closing=*/false);
   return saved;

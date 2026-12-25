@@ -7,7 +7,7 @@
 
 #include "EpubReaderUtils.h"
 
-void ProgressBookIterator::rememberPath(const std::string&, const std::string&) {}
+void ProgressBookPath::remember(const std::string&, const std::string&) {}
 
 namespace {
 const std::string SLOT = "/epub/progress.bin";

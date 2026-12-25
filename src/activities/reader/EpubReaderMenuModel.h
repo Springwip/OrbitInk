@@ -14,8 +14,7 @@ enum class EpubReaderMenuAction : uint8_t {
   SCREENSHOT,
   DISPLAY_QR,
   GO_HOME,
-  SYNC,
-  BOOKORBIT_SYNC,  // this fork's provider, alongside upstream's KOReader SYNC
+  BOOKORBIT_SYNC,
   DELETE_STATS,
   DELETE_CACHE,
   RESET_READING_PACE,
@@ -157,17 +156,15 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ResetBookReaderSettings,
   ReadingStats,
   TrackBookStats,
-  SyncProgress,
   BookWordHoldAction,
-  BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
-  SleepTimer,     // OrbitInk Next: sleep after N minutes or at the end of the chapter
-  RecentPages,    // the places last read in this book, newest first
+  BookOrbitSync,
+  SleepTimer,   // OrbitInk Next: sleep after N minutes or at the end of the chapter
+  RecentPages,  // the places last read in this book, newest first
   // Full-page menus only (ReaderMenuPage): a page of its own, or an action the tabs never had.
   SavedPage,
   TextFontPage,
   PageLayoutPage,
   MaintenancePage,
-  SyncPage,
   RefreshPage,
   BookSheet,
 };
@@ -182,10 +179,6 @@ struct ReaderDrawerAvailability {
   bool buttonDevice = false;
   bool globalStatsEnabled = true;
   bool bookStatsEnabled = true;
-  // This fork's sync providers. The defaults are upstream's catalog, so the model's
-  // tests keep describing it; the reader drawer sets both from the build.
-  bool hasKOReaderSync = true;
-  bool hasBookOrbitSync = false;
   // At least one place read before the page on screen (RecentPages).
   bool hasRecentPages = false;
   // The reading font is a scalable file: it has rendering options.
@@ -252,8 +245,7 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   location.add(ReaderDrawerCatalogItem::SaveClipping);
   if (available.hasClippings) location.add(ReaderDrawerCatalogItem::ViewClippings);
   if (available.buttonDevice) {
-    if (available.hasBookOrbitSync) location.add(ReaderDrawerCatalogItem::BookOrbitSync);
-    if (available.hasKOReaderSync) location.add(ReaderDrawerCatalogItem::SyncProgress);
+    location.add(ReaderDrawerCatalogItem::BookOrbitSync);
   }
   location.add(ReaderDrawerCatalogItem::Screenshot);
   location.add(ReaderDrawerCatalogItem::DisplayQr);
@@ -274,9 +266,9 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   return catalog;
 }
 
-// The full-page menus of the OrbitInk reading menu in portrait: "More actions", its five
+// The full-page menus of the OrbitInk reading menu in portrait: "More actions", its four
 // subpages and the Text page. The tabs above hold the same settings and stay for landscape.
-enum class ReaderMenuPage : uint8_t { None = 0, More, Saved, TextFont, PageLayout, Maintenance, Sync, Text, Count };
+enum class ReaderMenuPage : uint8_t { None = 0, More, Saved, TextFont, PageLayout, Maintenance, Text, Count };
 constexpr size_t READER_MENU_PAGE_COUNT = static_cast<size_t>(ReaderMenuPage::Count);
 
 struct ReaderMenuPageCatalog {
@@ -327,7 +319,7 @@ constexpr ReaderMenuPageCatalog makeReaderMenuPage(const ReaderMenuPage page,
       menu.startGroup(3);
       menu.add(Item::Screenshot);
       menu.add(Item::DisplayQr);
-      menu.add(Item::SyncPage);
+      menu.add(Item::BookOrbitSync);
       break;
     case ReaderMenuPage::Saved:
       menu.add(Item::BookmarkToggle);
@@ -367,10 +359,6 @@ constexpr ReaderMenuPageCatalog makeReaderMenuPage(const ReaderMenuPage page,
       menu.add(Item::ResetBookReaderSettings);
       menu.add(Item::IndexingMethod);
       menu.add(Item::BookWordHoldAction);
-      break;
-    case ReaderMenuPage::Sync:
-      if (available.hasBookOrbitSync) menu.add(Item::BookOrbitSync);
-      if (available.hasKOReaderSync) menu.add(Item::SyncProgress);
       break;
     case ReaderMenuPage::None:
     case ReaderMenuPage::Text:

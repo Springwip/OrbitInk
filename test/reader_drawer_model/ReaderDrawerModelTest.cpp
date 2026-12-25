@@ -218,7 +218,7 @@ TEST(ReaderDrawerModel, ButtonDevicesRestoreStatsAndTransfersInTheirTabs) {
 
   const auto& location = catalog[static_cast<size_t>(ReaderDrawerTab::Location)];
   EXPECT_EQ(location.count, 5);
-  EXPECT_EQ(location.items[2], ReaderDrawerCatalogItem::SyncProgress);
+  EXPECT_EQ(location.items[2], ReaderDrawerCatalogItem::BookOrbitSync);
   EXPECT_EQ(location.items[3], ReaderDrawerCatalogItem::Screenshot);
   EXPECT_EQ(location.items[4], ReaderDrawerCatalogItem::DisplayQr);
 
@@ -227,7 +227,7 @@ TEST(ReaderDrawerModel, ButtonDevicesRestoreStatsAndTransfersInTheirTabs) {
   const ReaderDrawerCatalog fullCatalog = makeReaderDrawerCatalog(available);
   const auto& fullLocation = fullCatalog[static_cast<size_t>(ReaderDrawerTab::Location)];
   EXPECT_EQ(fullLocation.count, 8);
-  EXPECT_EQ(fullLocation.items[5], ReaderDrawerCatalogItem::SyncProgress);
+  EXPECT_EQ(fullLocation.items[5], ReaderDrawerCatalogItem::BookOrbitSync);
 }
 
 TEST(ReaderDrawerModel, ChangeMaskSeparatesPreviewRelayoutAndOrientation) {
@@ -344,21 +344,18 @@ TEST(PendingOverlayResume, ConsumptionIsOneShot) {
   EXPECT_FALSE(consumePendingOverlayResumeOnce(stored, second));
 }
 
-TEST(PendingOverlayResume, FileBrowserReturnPreservesLargeListPosition) {
-  PendingOverlayResume stored;
-  stored.origin = PendingOverlayOrigin::FileBrowser;
-  EXPECT_FALSE(stored.valid());
-  stored.fileBrowserPath = "/books";
-  stored.selectedIndex = 40000;
-  stored.scrollPosition = 39990;
+// A state file written before 2.1.0 can still name a book list a KOReader sync returned to.
+TEST(PendingOverlayResume, RetiredBookListOriginsAreIgnored) {
+  for (const uint8_t retired : {3, 4}) {
+    PendingOverlayResume stored;
+    stored.origin = static_cast<PendingOverlayOrigin>(retired);
+    stored.overlay = PendingOverlayType::ReaderDrawer;
+    stored.selectedIndex = 40;
 
-  PendingOverlayResume consumed;
-  ASSERT_TRUE(consumePendingOverlayResumeOnce(stored, consumed));
-  EXPECT_EQ(consumed.fileBrowserPath, "/books");
-  EXPECT_EQ(consumed.selectedIndex, 40000);
-  EXPECT_EQ(consumed.scrollPosition, 39990);
-  EXPECT_FALSE(stored.valid());
-  EXPECT_TRUE(stored.fileBrowserPath.empty());
+    PendingOverlayResume consumed;
+    EXPECT_FALSE(consumePendingOverlayResumeOnce(stored, consumed));
+    EXPECT_EQ(consumed.origin, PendingOverlayOrigin::None);
+  }
 }
 
 TEST(ReaderDrawerModelTest, CharacterSpacingUsesSliderInput) {
@@ -372,7 +369,7 @@ TEST(ReaderDrawerModelTest, MenuPagesKeepEveryTabItem) {
   using Item = ReaderDrawerCatalogItem;
   ReaderDrawerAvailability all;
   all.hasFootnotes = all.hasDictionary = all.hasBookmarks = all.hasClippings = true;
-  all.showReadingPaceReset = all.hasStablePageNumbers = all.hasBookOrbitSync = true;
+  all.showReadingPaceReset = all.hasStablePageNumbers = true;
   all.hasRecentPages = all.hasScalableFont = true;
 
   std::vector<Item> found{

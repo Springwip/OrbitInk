@@ -4,7 +4,6 @@
 #include <gtest/gtest.h>
 
 #include "DailyReadingStats.h"
-#include "StatsUploadPayload.h"
 using namespace DailyReadingStats;
 namespace DailyReadingStats {
 void resetForTest();
@@ -149,99 +148,6 @@ TEST_F(DailyReading, LocalOffsetAndDateValidation) {
   EXPECT_FALSE((ReadingStatsDateTime{{2026, 1, 1}, 24, 0, 0}.isValid()));
   EXPECT_TRUE((ReadingStatsDateTime{{2028, 2, 29}, 23, 59, 59}.isValid()));
 }
-TEST_F(DailyReading, BoundedPayloadWithOptionalDailySeconds) {
-  char payload[StatsUploadPayload::CAPACITY];
-  GlobalReadingStats g;
-  g.totalReadingSeconds = 12345;
-  ASSERT_TRUE(StatsUploadPayload::global(payload, sizeof(payload), "crossink-test", g, dayOf(21), 61));
-  EXPECT_NE(std::string(payload).find("\"daily\":[{\"date\":\"2026-10-21\",\"seconds\":61,\"counter_id\":"),
-            std::string::npos);
-  ASSERT_TRUE(StatsUploadPayload::global(payload, sizeof(payload), "crossink-test", g));
-  EXPECT_EQ(std::string(payload).find("daily"), std::string::npos);
-  EXPECT_FALSE(StatsUploadPayload::global(payload, 20, "crossink-test", g, dayOf(21), 61));
-}
-
-TEST_F(DailyReading, HistoryFlagsNeverReplaceOrInventDailyTime) {
-  GlobalReadingStats global;
-  global.totalReadingSeconds = 7200;
-  global.totalPagesTurned = 123;
-  global.readingHistoryAnchorDay = dayOf(21);
-  global.readingHistoryBits[0] = 7;  // Three read days, only one with a measured daily counter.
-  ASSERT_TRUE(write(dayOf(20), {600, 0}));
-
-  char payload[StatsUploadPayload::CAPACITY];
-  ASSERT_TRUE(StatsUploadPayload::global(payload, sizeof(payload), "crossink-test", global));
-  EXPECT_EQ(std::string(payload).find("\"daily\""), std::string::npos);
-  EXPECT_NE(std::string(payload).find("\"seconds\":7200"), std::string::npos);
-  EXPECT_NE(std::string(payload).find("\"pages\":123"), std::string::npos);
-
-  unsigned uploads = 0;
-  ASSERT_TRUE(uploadPending(
-      [](void* context, uint32_t day, uint32_t seconds) {
-        ++*static_cast<unsigned*>(context);
-        EXPECT_EQ(day, dayOf(20));
-        EXPECT_EQ(seconds, 600u);
-        return true;
-      },
-      &uploads));
-  EXPECT_EQ(uploads, 1u);
-  Counter counter;
-  ASSERT_TRUE(read(dayOf(20), counter));
-  EXPECT_EQ(counter.seconds, 600u);
-  EXPECT_EQ(counter.uploaded, 600u);
-  // An overlapping bitmap-only snapshot after acknowledgment still sends no zero-time rows.
-  ASSERT_TRUE(StatsUploadPayload::global(payload, sizeof(payload), "crossink-test", global));
-  EXPECT_EQ(std::string(payload).find("\"daily\""), std::string::npos);
-  EXPECT_EQ(secondsOn(20), 600u);
-  EXPECT_EQ(secondsOn(19), 0u);
-  EXPECT_EQ(secondsOn(21), 0u);
-}
-
-TEST_F(DailyReading, BookBatchMatchesSingleBookPayloadAndRollsBackOverflow) {
-  BookReadingStats book;
-  book.sessionCount = 3;
-  book.totalReadingSeconds = 900;
-  const char* first = "0123456789abcdef0123456789abcdef";
-  const char* second = "fedcba9876543210fedcba9876543210";
-  char single[StatsUploadPayload::CAPACITY];
-  ASSERT_TRUE(StatsUploadPayload::book(single, sizeof(single), "crossink-test", first, book));
-
-  char buffer[StatsUploadPayload::CAPACITY];
-  StatsUploadPayload::BookBatch batch(buffer, sizeof(buffer));
-  ASSERT_TRUE(batch.begin("crossink-test"));
-  ASSERT_TRUE(batch.add(first, book));
-  ASSERT_TRUE(batch.finish());
-  EXPECT_STREQ(buffer, single);  // one item is byte-for-byte the single-book request
-
-  ASSERT_TRUE(batch.begin("crossink-test"));
-  ASSERT_TRUE(batch.add(first, book));
-  ASSERT_TRUE(batch.add(second, book));
-  EXPECT_FALSE(batch.add("not-a-document-id", book));
-  size_t added = batch.count();
-  while (batch.add(second, book)) ++added;  // fill until the buffer refuses an item
-  EXPECT_EQ(batch.count(), added);
-  ASSERT_TRUE(batch.finish());
-  const std::string json(buffer);
-  EXPECT_LE(json.size() + 1, sizeof(buffer));
-  EXPECT_EQ(json.substr(json.size() - 3), "}]}");
-  EXPECT_NE(json.find(std::string("},{\"document\":\"") + second), std::string::npos);
-  size_t items = 0;
-  for (size_t at = json.find("\"document\""); at != std::string::npos; at = json.find("\"document\"", at + 1)) ++items;
-  EXPECT_EQ(items, batch.count());
-  EXPECT_LE(batch.count(), StatsUploadPayload::BookBatch::MAX_ITEMS);
-}
-
-TEST_F(DailyReading, BookBatchCapsItemsPerRequest) {
-  BookReadingStats book;
-  static char buffer[16384];
-  StatsUploadPayload::BookBatch batch(buffer, sizeof(buffer));
-  ASSERT_TRUE(batch.begin("crossink-test"));
-  for (size_t i = 0; i < StatsUploadPayload::BookBatch::MAX_ITEMS; ++i)
-    ASSERT_TRUE(batch.add("0123456789abcdef0123456789abcdef", book));
-  EXPECT_FALSE(batch.add("0123456789abcdef0123456789abcdef", book));
-  EXPECT_TRUE(batch.finish());
-}
-
 TEST_F(DailyReading, KeepsDeferredShortSecondsAfterTransientStorageFault) {
   Session s;
   ASSERT_TRUE(record(dayOf(22), 11));
@@ -483,13 +389,8 @@ TEST_F(DailyReading, StorageFailuresPreserveExistingCheckpoint) {
   Counter c;
   ASSERT_TRUE(read(dayOf(1), c));
   EXPECT_GE(c.seconds, 100u);
-  faults.failScan = true;
-  resetForTest();
-  EXPECT_FALSE(uploadPending([](void*, uint32_t, uint32_t) { return true; }, nullptr));
-  reboot();
-  ASSERT_TRUE(read(dayOf(1), c));
 }
-TEST_F(DailyReading, RetainsYearsOfflineAndAcknowledgesOnlyAcceptedDays) {
+TEST_F(DailyReading, RetainsYearsOfReading) {
   std::map<uint32_t, uint32_t> expected;
   for (uint16_t year : {2000, 2024, 2026, 2028, 2099}) {
     for (uint8_t month : {1, 2, 12}) {
@@ -498,45 +399,13 @@ TEST_F(DailyReading, RetainsYearsOfflineAndAcknowledgesOnlyAcceptedDays) {
       expected[day] = 100;
     }
   }
-  std::map<uint32_t, uint32_t> received;
-  auto accept = [](void* ctx, uint32_t day, uint32_t seconds) {
-    (*static_cast<std::map<uint32_t, uint32_t>*>(ctx))[day] = seconds;
-    return true;
-  };
-  EXPECT_FALSE(uploadPending([](void*, uint32_t, uint32_t) { return false; }, nullptr));
-  ASSERT_TRUE(uploadPending(accept, &received));
-  EXPECT_EQ(received, expected);
-  received.clear();
-  ASSERT_TRUE(uploadPending(accept, &received));
-  EXPECT_TRUE(received.empty());
   reboot();
-  ASSERT_TRUE(uploadPending(accept, &received));
-  EXPECT_TRUE(received.empty());
+  for (const auto& [day, seconds] : expected) {
+    Counter c;
+    ASSERT_TRUE(read(day, c));
+    EXPECT_EQ(c.seconds, seconds);
+  }
 }
-TEST_F(DailyReading, InterruptedAcknowledgmentRetriesCumulativeTotal) {
-  ASSERT_TRUE(write(dayOf(1), {100, 0}));
-  EXPECT_FALSE(uploadPending(
-      [](void*, uint32_t, uint32_t) {
-        faults.bytesUntilFailure = 20;
-        return true;
-      },
-      nullptr));
-  reboot();
-  Counter c;
-  ASSERT_TRUE(read(dayOf(1), c));
-  EXPECT_EQ(c.uploaded, 0u);
-  uint32_t total = 0;
-  ASSERT_TRUE(uploadPending(
-      [](void* ctx, uint32_t, uint32_t seconds) {
-        *static_cast<uint32_t*>(ctx) = seconds;
-        return true;
-      },
-      &total));
-  EXPECT_EQ(total, 100u);
-  ASSERT_TRUE(read(dayOf(1), c));
-  EXPECT_EQ(c.uploaded, 100u);
-}
-
 TEST_F(DailyReading, FirstEverCheckpointCanRetryAfterEveryInterruption) {
   for (int cut = 0; cut < 528; ++cut) {
     SCOPED_TRACE(cut);
@@ -625,7 +494,6 @@ TEST_F(DailyReading, DamagedLegacyMonthDoesNotBlockUnrelatedReading) {
   ASSERT_TRUE(read(dayOf(1), c));
   EXPECT_EQ(c.seconds, 60u);
   EXPECT_TRUE(Storage.exists(legacyFile(oldDay, ".tmp").c_str()));
-  EXPECT_FALSE(uploadPending([](void*, uint32_t, uint32_t) { return true; }, nullptr));
 }
 TEST_F(DailyReading, ReadErrorsNeverOverwriteTheNewerSnapshot) {
   for (bool shortRead : {false, true}) {
@@ -679,164 +547,6 @@ static uint32_t dateDay(uint16_t year, uint8_t month, uint8_t day = 1) {
 static bool hasMonth(const char* month) {
   return Storage.exists(monthFile(month, 'a').c_str()) || Storage.exists(monthFile(month, 'b').c_str());
 }
-TEST_F(DailyReading, CleanupKeepsRecentFutureAndUnsyncedMonths) {
-  ASSERT_TRUE(write(dateDay(2026, 5), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2026, 6), {100, 0}));
-  ASSERT_TRUE(write(dateDay(2026, 7), {100, 99}));
-  ASSERT_TRUE(write(dateDay(2026, 8), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2026, 8, 31), {1, 0}));
-  ASSERT_TRUE(write(dateDay(2026, 9), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2026, 10), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2026, 11), {100, 100}));
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_FALSE(hasMonth("2026-05"));
-  for (const char* month : {"2026-06", "2026-07", "2026-08", "2026-09", "2026-10", "2026-11"})
-    EXPECT_TRUE(hasMonth(month));
-  ASSERT_TRUE(uploadPending([](void*, uint32_t, uint32_t) { return true; }, nullptr));
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  for (const char* month : {"2026-06", "2026-07", "2026-08"}) EXPECT_FALSE(hasMonth(month));
-  for (const char* month : {"2026-09", "2026-10", "2026-11"}) EXPECT_TRUE(hasMonth(month));
-}
-TEST_F(DailyReading, CleanupUsesCalendarMonthsAcrossYearAndLeapBoundaries) {
-  ASSERT_TRUE(write(dateDay(2027, 11, 30), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2027, 12, 31), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2028, 1), {100, 100}));
-  ASSERT_TRUE(pruneSyncedMonths({2028, 1, 1}));
-  EXPECT_FALSE(hasMonth("2027-11"));
-  EXPECT_TRUE(hasMonth("2027-12"));
-  EXPECT_TRUE(hasMonth("2028-01"));
-  ASSERT_TRUE(write(dateDay(2028, 2, 29), {100, 100}));
-  ASSERT_TRUE(pruneSyncedMonths({2028, 3, 1}));
-  EXPECT_FALSE(hasMonth("2027-12"));
-  EXPECT_FALSE(hasMonth("2028-01"));
-  EXPECT_TRUE(hasMonth("2028-02"));
-}
-TEST_F(DailyReading, CleanupWithoutValidDateChangesNothing) {
-  ASSERT_TRUE(write(dateDay(2000, 1), {100, 100}));
-  const size_t writes = faults.writes;
-  for (ReadingStatsDate date : {ReadingStatsDate{}, {2026, 2, 29}, {1999, 12, 31}, {2100, 1, 1}}) {
-    EXPECT_FALSE(pruneSyncedMonths(date));
-    EXPECT_TRUE(hasMonth("2000-01"));
-  }
-  EXPECT_TRUE(pruneSyncedMonths({2000, 1, 1}));
-  EXPECT_TRUE(pruneSyncedMonths({2000, 2, 29}));
-  EXPECT_TRUE(hasMonth("2000-01"));
-  EXPECT_EQ(faults.writes, writes);
-}
-TEST_F(DailyReading, CleanupFlushesUnsyncedCachedSecondsAndClearsDeletedCache) {
-  const uint32_t day = dateDay(2026, 8);
-  ASSERT_TRUE(record(day, 60));
-  ASSERT_TRUE(write(day, {60, 60}));
-  ASSERT_TRUE(record(day, 5));  // accepted, but not checkpointed
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  Counter c;
-  ASSERT_TRUE(read(day, c));
-  EXPECT_EQ(c.seconds, 65u);
-  EXPECT_EQ(c.uploaded, 60u);
-  ASSERT_TRUE(write(day, {65, 65}));
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_FALSE(hasMonth("2026-08"));
-  uint32_t seconds;
-  ASSERT_TRUE(secondsFor(day, seconds));
-  EXPECT_EQ(seconds, 0u);
-  ASSERT_TRUE(flush());
-  EXPECT_FALSE(hasMonth("2026-08"));
-}
-TEST_F(DailyReading, FailedFlushPreventsCleanup) {
-  ASSERT_TRUE(write(dateDay(2026, 7), {100, 100}));
-  ASSERT_TRUE(record(dateDay(2026, 8), 5));
-  faults.failOpenWrite = true;
-  EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_TRUE(hasMonth("2026-07"));
-  faults.failOpenWrite = false;
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_FALSE(hasMonth("2026-07"));
-  EXPECT_TRUE(hasMonth("2026-08"));
-}
-TEST_F(DailyReading, CleanupRetriesEitherDeletionWithoutLosingNewestAcknowledgment) {
-  for (bool newestIsA : {false, true}) {
-    for (bool failNewest : {false, true}) {
-      Storage.reset();
-      reboot();
-      const uint32_t day = dateDay(2026, 8);
-      ASSERT_TRUE(write(day, {100, 0}));
-      ASSERT_TRUE(write(day, {100, 100}));
-      if (newestIsA) ASSERT_TRUE(write(day, {200, 200}));
-      const char newest = newestIsA ? 'a' : 'b';
-      const char older = newestIsA ? 'b' : 'a';
-      Storage.failNextRemove(monthFile("2026-08", failNewest ? newest : older));
-      EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-      EXPECT_TRUE(Storage.exists(monthFile("2026-08", newest).c_str()));
-      EXPECT_EQ(Storage.exists(monthFile("2026-08", older).c_str()), !failNewest);
-      reboot();
-      Counter c;
-      ASSERT_TRUE(read(day, c));
-      EXPECT_EQ(c.seconds, newestIsA ? 200u : 100u);
-      EXPECT_EQ(c.uploaded, c.seconds);
-      ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-      EXPECT_FALSE(hasMonth("2026-08"));
-    }
-  }
-}
-TEST_F(DailyReading, CleanupPreservesCorruptOrUnknownSnapshotsAndContinuesOtherMonths) {
-  for (bool futureVersion : {false, true}) {
-    Storage.reset();
-    reboot();
-    const uint32_t day = dateDay(2026, 7);
-    ASSERT_TRUE(write(day, {100, 100}));
-    ASSERT_TRUE(write(day, {200, 0}));
-    auto& bytes = Storage.files.at(monthFile("2026-07", 'b'))->bytes;
-    if (futureVersion)
-      bytes[0] = 3;
-    else
-      bytes[20] ^= 1;
-    ASSERT_TRUE(write(dateDay(2026, 8), {100, 100}));
-    EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-    EXPECT_TRUE(Storage.exists(monthFile("2026-07", 'a').c_str()));
-    EXPECT_TRUE(Storage.exists(monthFile("2026-07", 'b').c_str()));
-    EXPECT_FALSE(hasMonth("2026-08"));
-  }
-}
-TEST_F(DailyReading, CleanupPreservesReadErrorsAndStopsOnDirectoryErrors) {
-  ASSERT_TRUE(write(dateDay(2026, 7), {100, 100}));
-  ASSERT_TRUE(write(dateDay(2026, 8), {100, 100}));
-  faults.failScan = true;
-  EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_TRUE(hasMonth("2026-07"));
-  EXPECT_TRUE(hasMonth("2026-08"));
-  faults.failScan = false;
-  faults.readErrorPath = monthFile("2026-07", 'a');
-  faults.readErrorAfter = 12;
-  EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_TRUE(hasMonth("2026-07"));
-  EXPECT_FALSE(hasMonth("2026-08"));
-}
-TEST_F(DailyReading, CleanupRequiresAcknowledgmentsToCoverBothCopies) {
-  const uint32_t day = dateDay(2026, 8);
-  ASSERT_TRUE(write(day, {100, 100}));
-  ASSERT_TRUE(write(day, {200, 200}));
-  // A valid but inconsistent older generation contains additional unacknowledged time.
-  snapshotWord(Storage.files.at(monthFile("2026-08", 'a'))->bytes, 12, 300);
-  EXPECT_FALSE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_TRUE(Storage.exists(monthFile("2026-08", 'a').c_str()));
-  EXPECT_TRUE(Storage.exists(monthFile("2026-08", 'b').c_str()));
-}
-TEST_F(DailyReading, CleanupConvertsLegacyWithoutDeletingUnsyncedHistory) {
-  seedLegacy(dateDay(2026, 7), {100, 100});
-  seedLegacy(dateDay(2026, 8), {200, 100}, ".tmp");
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_FALSE(Storage.exists(legacyFile(dateDay(2026, 7)).c_str()));
-  EXPECT_FALSE(hasMonth("2026-07"));
-  EXPECT_TRUE(hasMonth("2026-08"));
-  Counter c;
-  ASSERT_TRUE(read(dateDay(2026, 8), c));
-  EXPECT_EQ(c.seconds, 200u);
-  EXPECT_EQ(c.uploaded, 100u);
-  const size_t writes = faults.writes;
-  ASSERT_TRUE(pruneSyncedMonths({2026, 10, 19}));
-  EXPECT_EQ(faults.writes, writes);
-}
-
 TEST_F(DailyReading, PeriodicCheckpointsWaitForFiveMinutesAndExplicitFlushSavesTheRemainder) {
   const auto day = dayOf(17);
   ASSERT_TRUE(record(day, 299));

@@ -4,7 +4,6 @@
 #include <AtomicFile.h>
 #include <BookOrbitCredentialStore.h>
 #include <HalStorage.h>
-#include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <Memory.h>
 
@@ -39,7 +38,8 @@ const char* settingsFiles(const size_t index) {
     case 3:
       return OpdsServerStore::getFilePath();
     case 4:
-      return KOReaderCredentialStore::getFilePath();
+      // The KOReader account of versions before 2.1.0: kept, never read.
+      return ORBITINK_DATA_DIR "/koreader.json";
     case 5:
       return BookOrbitCredentialStore::getFilePath();
     default:

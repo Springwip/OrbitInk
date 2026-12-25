@@ -23,10 +23,8 @@
 #include "CrossPointState.h"
 #include "FileBrowserActionActivity.h"
 #include "FilenameFontSystem.h"
-#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
-#include "activities/network/StatsUploadActivity.h"
 #include "activities/reader/EpubReaderActivity.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/util/ConfirmationActivity.h"
@@ -43,10 +41,6 @@
 #include "components/icons/listIcons.h"
 #include "components/themes/minimal/MinimalTheme.h"
 #include "fontIds.h"
-#include "network/ReadingSyncUpload.h"
-#include "sync/BookSyncFile.h"
-#include "sync/SyncIds.h"
-#include "sync/SyncPending.h"
 #include "util/BookMoveUtils.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FileBatchOps.h"
@@ -419,23 +413,6 @@ const char* FileBrowserActivity::entryNameAt(size_t row) {
   return indexCachedNames[cacheSlot].c_str();
 }
 
-PendingOverlayResume FileBrowserActivity::syncReturnResume() const {
-  PendingOverlayResume resume;
-  resume.origin = PendingOverlayOrigin::FileBrowser;
-  resume.fileBrowserPath = basepath;
-  resume.selectedIndex = static_cast<int32_t>(selectorIndex);
-  resume.scrollPosition = topIndex;
-  return resume;
-}
-
-bool FileBrowserActivity::handleFrontlightPanelResult(const FrontlightPanelResult& result) {
-  if (mode == Mode::Books && result.action == FrontlightPanelAction::SyncProgress && KOREADER_STORE.hasCredentials() &&
-      FsHelpers::hasEpubExtension(result.bookPath) && Storage.exists(result.bookPath.c_str())) {
-    APP_STATE.setPendingOverlayResume(syncReturnResume());
-  }
-  return Activity::handleFrontlightPanelResult(result);
-}
-
 void FileBrowserActivity::onEnter() {
   redrawTouches.reset();
   {
@@ -444,10 +421,6 @@ void FileBrowserActivity::onEnter() {
   }
 
   Activity::onEnter();
-
-  PendingOverlayResume resume;
-  const bool restoreSyncReturn = APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::FileBrowser &&
-                                 APP_STATE.consumePendingOverlayResume(resume);
 
   fileNameBuffer = makeUniqueNoThrow<char[]>(NAME_BUFFER_SIZE);
   if (!fileNameBuffer) {
@@ -492,11 +465,6 @@ void FileBrowserActivity::onEnter() {
   uiReady = false;
   visibleRows = 1;
   topIndex = followListSelection(static_cast<int>(selectorIndex), 0, visibleRows, static_cast<int>(entryCount()));
-  if (restoreSyncReturn && resume.fileBrowserPath == basepath) {
-    const int count = static_cast<int>(entryCount());
-    selectorIndex = static_cast<size_t>(std::clamp<int>(resume.selectedIndex, 0, std::max(0, count - 1)));
-    topIndex = std::clamp<int>(resume.scrollPosition, 0, std::max(0, count - 1));
-  }
   listNav.reset(static_cast<int>(selectorIndex));
   listNav.top = topIndex;
   listNav.visibleRows = visibleRows;
@@ -837,9 +805,6 @@ bool FileBrowserActivity::deleteFileNow(const std::string& fullPath) {
     LOG_ERR("FileBrowser", "Failed to delete file: %s", fullPath.c_str());
     return false;
   }
-  // A deleted book has nothing left to upload or pull.
-  SyncPending::removePath(fullPath);
-  BookSyncFile::onDeleted(fullPath);
   ImageFolderIndex::invalidateForPath(fullPath.c_str());
   sdFontSystem.markRegistryDirtyForPath(fullPath.c_str());
   dictionaryRegistry.markDirty();  // Settings keeps its dictionary scan otherwise
@@ -866,11 +831,8 @@ bool FileBrowserActivity::deleteDirectoryNow(const std::string& dirPath) {
   sdFontSystem.markRegistryDirtyForPath(dirPath.c_str());
   dictionaryRegistry.markDirty();
 
-  // One id-map rewrite for the whole folder, not one per book.
-  SyncIds::removeUnder(dirPath);
   for (const auto& metadataPath : metadataPaths) {
     BookActions::clearFileMetadata(metadataPath);
-    SyncPending::removePath(metadataPath);
   }
 
   const std::string favoritePrefix = dirPath + "/";
@@ -936,9 +898,6 @@ void FileBrowserActivity::showDirectoryActionMenu(const std::string& entry, bool
   std::vector<FileBrowserActionActivity::MenuItem> items;
   items.push_back({useDefaultFolders ? FileBrowserAction::ClearSleepFolder : FileBrowserAction::SetSleepFolder,
                    useDefaultFolders ? StrId::STR_USE_DEFAULT_SLEEP_FOLDERS : StrId::STR_SET_AS_SLEEP_FOLDER});
-  if (ReadingSyncUpload::syncEntriesOffered()) {
-    items.push_back({FileBrowserAction::UploadFolderProgress, StrId::STR_FOLDER_SYNC});
-  }
   items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE});
   if (entrySelectable(entry)) items.push_back({FileBrowserAction::SelectItems, StrId::STR_FILES_SELECT});
 
@@ -953,15 +912,6 @@ void FileBrowserActivity::showDirectoryActionMenu(const std::string& entry, bool
                            const auto action =
                                static_cast<FileBrowserAction>(std::get<FileBrowserActionResult>(result.data).action);
                            switch (action) {
-                             case FileBrowserAction::UploadFolderProgress: {
-                               auto upload = makeUniqueNoThrow<StatsUploadActivity>(renderer, mappedInput, fullPath);
-                               if (!upload) {
-                                 LOG_ERR("ReadingSync", "Cannot allocate folder upload activity");
-                                 return;
-                               }
-                               activityManager.replaceActivity(std::move(upload));
-                               return;
-                             }
                              case FileBrowserAction::Delete:
                                promptDeleteDirectory(fullPath, entry);
                                return;
@@ -971,7 +921,6 @@ void FileBrowserActivity::showDirectoryActionMenu(const std::string& entry, bool
                              case FileBrowserAction::ClearSleepFolder:
                                clearPreferredSleepFolder();
                                return;
-                             case FileBrowserAction::SyncProgress:
                              case FileBrowserAction::DeleteCache:
                              case FileBrowserAction::ToggleBookStatsTracking:
                              case FileBrowserAction::ReadingStats:
@@ -1139,10 +1088,6 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
 
         const auto action = static_cast<FileBrowserAction>(std::get<FileBrowserActionResult>(result.data).action);
         switch (action) {
-          case FileBrowserAction::SyncProgress:
-            BookActions::syncProgress(renderer, mappedInput, fullPath, syncReturnResume());
-            requestUpdate();
-            return;
           case FileBrowserAction::ToggleBookStatsTracking: {
             bool enabled = false;
             {
@@ -1300,7 +1245,6 @@ void FileBrowserActivity::showFileActionMenu(const std::string& entry, bool igno
           case FileBrowserAction::UnpinBootFavorite:
             unpinBootFavorite();
             return;
-          case FileBrowserAction::UploadFolderProgress:
           case FileBrowserAction::SetSleepFolder:
           case FileBrowserAction::ClearSleepFolder:
           case FileBrowserAction::RemoveFromRecents:

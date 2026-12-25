@@ -198,9 +198,7 @@ add_subdirectory(glyph_bitmap)
 add_subdirectory(daily_reading_stats)
 add_subdirectory(stats_storage)
 add_subdirectory(sync_files)
-add_subdirectory(sync_pending)
-add_subdirectory(sync_ids)
-add_subdirectory(sync_parked)
+add_subdirectory(sync_log)
 add_subdirectory(opds_server_store)
 add_subdirectory(support_info)
 add_subdirectory(log_retention)
@@ -270,7 +268,6 @@ add_subdirectory(asset_companion_index)
 add_subdirectory(asset_companion_store)
 add_subdirectory(asset_catalog_signature)
 add_subdirectory(tls_trust)
-add_subdirectory(http_header)
 add_subdirectory(swipe_delete)
 add_subdirectory(touch_action_buttons)
 add_test(NAME HyphenationAssetPublicationRegression
@@ -278,7 +275,6 @@ add_test(NAME HyphenationAssetPublicationRegression
 add_test(NAME DisplaySdkCompatibilityRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_display_sdk_compatibility.py)
 
-add_subdirectory(reading_session_journal)
 add_subdirectory(reading_session_checkpoint)
 add_subdirectory(protected_paths)
 add_subdirectory(plugin_manifest_classification)
@@ -311,7 +307,6 @@ add_test(NAME UpstreamPortRegressions
 add_test(NAME SharedBuiltinFontTables
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_shared_builtin_font_tables.py)
 add_subdirectory(gif_support)
-add_subdirectory(clipping_sync)
 add_subdirectory(progress_slots)
 add_test(NAME PluginNetworkBootRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_plugin_network_boot.py)
@@ -324,8 +319,6 @@ if(NODE_EXECUTABLE)
   add_test(NAME TransferWebSocketRegression
     COMMAND ${NODE_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_transfer_websocket.cjs)
 endif()
-add_subdirectory(progress_sync)
-add_subdirectory(sync_server_url)
 add_test(NAME WebDavCredentialsRegression
   COMMAND ${Python3_EXECUTABLE} ${REPO_ROOT}/test/scripts/test_webdav_credentials.py)
 add_test(NAME TlsFragmentConfigRegression

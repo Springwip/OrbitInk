@@ -31,7 +31,6 @@
 #include "activities/settings/DiagnosticsActivity.h"
 #include "activities/settings/DictionarySelectActivity.h"
 #include "activities/settings/FontSelectionActivity.h"
-#include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/KeyboardLayoutsActivity.h"
 #include "activities/settings/SettingsActivity.h"
 #include "activities/settings/StatusBarSettingsActivity.h"
@@ -79,8 +78,6 @@ const Screen kScreens[] = {
     {"About", [] { return std::unique_ptr<Activity>(new AboutActivity(renderer, mappedInputManager)); }},
     {"Diagnostics", [] { return std::unique_ptr<Activity>(new DiagnosticsActivity(renderer, mappedInputManager)); },
      [](Activity& activity) { static_cast<DiagnosticsActivity&>(activity).simulatorShowDetails(); }},
-    {"KOReaderSettings",
-     [] { return std::unique_ptr<Activity>(new KOReaderSettingsActivity(renderer, mappedInputManager)); }},
     {"BookOrbitSettings",
      [] { return std::unique_ptr<Activity>(new BookOrbitSettingsActivity(renderer, mappedInputManager)); }},
     {"KeyboardLayouts",

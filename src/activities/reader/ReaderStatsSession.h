@@ -9,7 +9,6 @@
 #include "reading/BookReadingStats.h"
 #include "reading/DailyReadingStats.h"
 #include "reading/GlobalReadingStats.h"
-#include "reading/ReadingSessionJournal.h"
 #include "reading/ReadingSessionStats.h"
 
 // What one reading session of a book accumulates before it reaches the book's statistics:
@@ -29,7 +28,6 @@ class ReaderStatsSession {
 
   // Adds the session to the book and global totals, then starts a new one.
   void commit(BookReadingStats& book, GlobalReadingStats& global);
-  bool flushJournal() { return readingSessionJournal.flush(); }
   // The book's statistics were deleted: forget the session's time, pace and events.
   void discardAfterDelete();
 
@@ -38,16 +36,15 @@ class ReaderStatsSession {
   // A page view of `seconds` ended at `end`: counted now, stored by flushDeferred().
   void acceptPageInterval(const ReadingStatsDateTime& end, uint8_t utcOffset, uint32_t seconds);
   bool hasDeferredInterval() const { return deferredReadingStats.seconds != 0; }
-  // Stores the last accepted interval. bookPath and cachePath are null without a book.
-  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
-                     const std::string* cachePath, bool allowCheckpoint);
+  // Stores the last accepted interval. cachePath is null without a book.
+  void flushDeferred(const BookReadingStats& book, const GlobalReadingStats& global, const std::string* cachePath,
+                     bool allowCheckpoint);
 
   // Idle checkpoints: at most one storage attempt per quiet second.
   void deferSave(const uint32_t now) { statsSaveDelay.defer(now); }
   bool saveDue(const uint32_t now) const { return statsSaveDelay.ready(now); }
-  void checkpointJournalWhenDue();
-  // After a checkpoint of the book's statistics, also stores the day's minutes and the
-  // BookOrbit events read so far: a crash then costs every total the same few minutes.
+  // Saves the book's statistics every READING_STATS_CHECKPOINT_SECONDS of reading, then the day's
+  // minutes and the BookOrbit events: a crash costs every total the same few minutes.
   void checkpointWhenIdle(const BookReadingStats& book, const GlobalReadingStats& global, const char* bookPath,
                           const std::string* cachePath);
   // Before a restart that skips onExit(); false when a file could not be written.
@@ -83,18 +80,17 @@ class ReaderStatsSession {
   uint32_t summaryStartPageCount = 0;
   uint32_t sessionStartPaceMillis = 0;
   uint32_t sessionPaceSampleSeconds = 0;
-  uint32_t statsCheckpointRevision = 0;
-  uint32_t sideStoresRevision = 0;    // the checkpoint the day's minutes and events followed
+  uint32_t checkpointedSeconds = 0;   // part of sessionReadingSeconds the saved statistics hold
   uint32_t dailyMinutesRecorded = 0;  // part of sessionReadingSeconds the day already holds
   uint16_t sessionStartPaceSampleCount = 0;
   uint16_t sessionPaceSampleCount = 0;
   int16_t summaryStartProgressX10 = -1;
   bool paceSampleWarmupPending = true;
+  bool sideStoresDue = false;  // a checkpoint the day's minutes and events have not followed yet
   DailyReadingStats::Session dailyReadingSession;
   ReadingSessionDates readingSessionDates;
   DeferredReadingStatsInterval deferredReadingStats;
   ReadingStatsSaveDelay statsSaveDelay;
-  ReadingSessionJournal::Session readingSessionJournal;
   std::vector<BookOrbitStatEvent> pendingBookOrbitEvents;
 
   // Adds to the day what the session read since the last call. `closing` also hands over the

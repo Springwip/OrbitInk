@@ -19,7 +19,6 @@ void operator delete[](void* bytes) noexcept { std::free(bytes); }
 void operator delete[](void* bytes, const std::nothrow_t&) noexcept { std::free(bytes); }
 bool ReadingStatsDate::isValid() const { return false; }
 uint32_t readingStatsDayIndex(const ReadingStatsDate&) { return 0; }
-void SyncPending::SessionMarker::mark(const std::string&, uint8_t) {}
 
 namespace {
 constexpr char BOOK[] = "/book.epub";
@@ -106,6 +105,13 @@ int main() {
     assert(load());
     assert(store.clippingCount() == 3);
   }
+  // Deletions queued by the removed CrossPoint sync survive a rewrite.
+  reset();
+  fake::add(path(), fixture());
+  assert(load());
+  assert(add() == ClippingStore::AddResult::Added);
+  store.unload();
+  assert(bytes(path()).find("0123456789abcdefdeleted") != std::string::npos);
   reset();
   assert(load());
   assert(store.addClipping(0, 1, 2, 3, 0, 5, 6, "Chapter", 1, "same passage", UINT16_MAX, 123, 100, 180) ==

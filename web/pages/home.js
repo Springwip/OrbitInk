@@ -108,9 +108,6 @@ function renderStatus(data) {
       const lastNote = last ? 'Last sync ' + syncTime(last.utc) : checked ? 'Last sync ' + syncTime(checked) : 'Never synced';
       if (!d.sync.configured) {
         setSummary('bookorbit', 'No account', 'Sign in under Settings, BookOrbit');
-      } else if (d.sync.booksWaiting || d.sync.parked) {
-        const waiting = d.sync.booksWaiting + d.sync.parked;
-        setSummary('bookorbit', waiting + ' waiting', lastNote);
       } else if (last && !syncSucceeded(last.result)) {
         setSummary('bookorbit', 'Last sync failed', syncResultLabel(last.result) + ', ' + syncTime(last.utc));
       } else {

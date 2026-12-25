@@ -1,6 +1,7 @@
 #include "GlobalInputRouter.h"
 
 #include <Arduino.h>
+#include <FreeInkUIGfxRenderer.h>
 #include <FreeInkUIIcon.h>
 #include <GfxRenderer.h>
 #include <HalDisplay.h>
@@ -19,7 +20,6 @@
 #include "activities/ActivityManager.h"
 #include "activities/home/BookActions.h"
 #include "activities/reader/ReaderUtils.h"
-#include "activities/settings/KOReaderSettingsActivity.h"
 #include "components/icons/tablerFilledIcons.h"
 #include "util/QuickLockTrigger.h"
 #include "util/ScreenshotUtil.h"
@@ -187,7 +187,7 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
       ScreenshotUtil::takeScreenshot(renderer);
       return true;
     }
-    case CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS:
+    case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
       if (activityManager.canSnapshotForSleepOverlay()) {
         return false;
       }
@@ -195,15 +195,6 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
       // reader beneath them still holds its epub and section, so pushing a sync
       // on top would bring WiFi up with far too little heap. The reader runs
       // this shortcut itself, with its release choreography, when it is current.
-      if (activityManager.isReaderActivity()) {
-        return false;
-      }
-      return startGlobalSyncProgress();
-    case CrossPointSettings::SHORT_PWRBTN::BOOKORBIT_SYNC:
-      if (activityManager.canSnapshotForSleepOverlay()) {
-        return false;
-      }
-      // Same reader-children guard as SYNC_PROGRESS above.
       if (activityManager.isReaderActivity()) {
         return false;
       }
@@ -266,12 +257,6 @@ bool handleGlobalPowerButtonAction(const CrossPointSettings::SHORT_PWRBTN action
 
 bool dispatchShortcutAction(const CrossPointSettings::SHORT_PWRBTN action) {
   if (action == CrossPointSettings::SHORT_PWRBTN::READING_STATS && !SETTINGS.shouldTrackReadingStats()) return false;
-  // An EPUB reader may have a per-book orientation that is restored during
-  // teardown. Let it hand off Sync Progress before the global restart drops
-  // that transient setting.
-  if (action == CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS && activityManager.handleShortcutAction(action)) {
-    return true;
-  }
   return handleGlobalPowerButtonAction(action) || activityManager.handleShortcutAction(action);
 }
 
@@ -317,8 +302,6 @@ CrossPointSettings::SHORT_PWRBTN chordPowerAction(const ButtonShortcutController
       return Power::TOGGLE_FOCUS_READING;
     case Chord::CyclePageTurn:
       return Power::CYCLE_PAGE_TURN;
-    case Chord::SyncProgress:
-      return Power::SYNC_PROGRESS;
     case Chord::Library:
       return Power::LIBRARY;
     case Chord::HomeReader:
@@ -417,10 +400,6 @@ bool executeX4ProHomeButtonAction(const uint8_t action,
   }
 
   const auto powerAction = static_cast<CrossPointSettings::SHORT_PWRBTN>(action);
-  if (powerAction == CrossPointSettings::SHORT_PWRBTN::SYNC_PROGRESS) {
-    dispatchShortcutAction(powerAction);
-    return true;
-  }
   if (handleGlobalPowerButtonAction(powerAction, quickLockTrigger)) {
     return true;
   }

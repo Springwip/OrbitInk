@@ -26,9 +26,6 @@
 #include "BookOrbitStatsQueue.h"
 #include "CrossPointSettings.h"
 #include "Trace.h"
-#include "sync/SyncCheck.h"
-#include "sync/SyncParked.h"
-#include "sync/SyncPending.h"
 #include "util/BatteryDiagnosticLog.h"
 #include "util/CardSpace.h"
 
@@ -393,8 +390,6 @@ void capture(Snapshot& out) {
 #endif
   out.bookOrbitConfigured = BOOKORBIT_STORE.hasCredentials();
   if (out.hardware.sdReady) {
-    out.booksWaiting = SyncPending::count();
-    out.parkedPositions = SyncParked::count();
     BookOrbitServerInfo::load(out.server);
     lastLineOf(SyncLog::PATH, out.lastSync, sizeof(out.lastSync));
     lastLineOf(BENCH_PATH, out.lastBench, sizeof(out.lastBench));
@@ -650,8 +645,7 @@ ExportResult exportReport() {
          s.sleepTenthsPerDay, s.wakes);
   w.line("");
   w.line("[bookorbit_sync]");
-  w.line("account_configured=%d books_waiting=%lu parked_positions=%lu", s.bookOrbitConfigured ? 1 : 0,
-         static_cast<unsigned long>(s.booksWaiting), static_cast<unsigned long>(s.parkedPositions));
+  w.line("account_configured=%d", s.bookOrbitConfigured ? 1 : 0);
   {
     static constexpr const char* VERDICTS[] = {"not_checked", "no_version_route", "partial", "compatible"};
     const auto& server = s.server;
@@ -659,22 +653,6 @@ ExportResult exportReport() {
            VERDICTS[static_cast<uint8_t>(BookOrbitServerInfo::verdict(server))], server.version,
            static_cast<unsigned>(server.capabilityCount), server.sidecarState ? 1 : 0,
            static_cast<long long>(server.checkedUtc));
-  }
-  {
-    // Same check as Settings > System > Diagnostics > Check Sync Data, without the repair.
-    SyncCheck::Report check;
-    if (SyncCheck::run(check)) {
-      w.line(
-          "sync_data problems=%lu state=%s pending=%s ids=%s ids_entries=%lu ids_stale=%lu ids_damaged=%lu "
-          "parked_damaged=%lu book_records=%lu book_records_unreadable=%lu",
-          static_cast<unsigned long>(check.problems()), SyncCheck::stateName(check.state),
-          SyncCheck::stateName(check.pending), SyncCheck::stateName(check.ids),
-          static_cast<unsigned long>(check.idsEntries), static_cast<unsigned long>(check.idsStale),
-          static_cast<unsigned long>(check.idsDamaged), static_cast<unsigned long>(check.parkedDamaged),
-          static_cast<unsigned long>(check.bookRecords), static_cast<unsigned long>(check.bookRecordsUnreadable));
-    } else {
-      w.line("sync_data not_checked");
-    }
   }
   w.line("-- last requests (%s)", SyncLog::PATH);
   w.tail(SyncLog::PATH, 2048, tailBuffer, TAIL_BYTES);

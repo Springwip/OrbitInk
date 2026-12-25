@@ -7,7 +7,6 @@
 #include <GfxRenderer.h>
 #include <HalStorage.h>
 #include <I18n.h>
-#include <KOReaderCredentialStore.h>
 #include <Logging.h>
 #include <Memory.h>
 #include <StoragePaths.h>
@@ -31,15 +30,11 @@
 #include "activities/reader/EpubReaderUtils.h"
 #include "components/UITheme.h"
 #include "fontIds.h"
-#include "network/ReadingSyncUpload.h"
 #include "reading/BookReadingStats.h"
 #include "reading/BookStatsTracking.h"
 #include "reading/GlobalReadingStats.h"
 #include "reading/ReadHistoryFile.h"
 #include "reading/ReadingResetFile.h"
-#include "sync/BookSyncFile.h"
-#include "sync/KeptPosition.h"
-#include "sync/SyncPending.h"
 #include "util/BookCacheUtils.h"
 #include "util/BookContentId.h"
 #include "util/BookMoveUtils.h"
@@ -61,13 +56,10 @@ std::string bookStatsCachePath(const std::string& path) {
 std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std::string& fullPath,
                                                                       const bool includeRemoveFromRecents) {
   std::vector<FileBrowserActionActivity::MenuItem> items;
-  items.reserve(includeRemoveFromRecents ? 11 : 10);
+  items.reserve(includeRemoveFromRecents ? 10 : 9);
   items.push_back({FileBrowserAction::Delete, StrId::STR_DELETE_FILE_ACTION});
   if (hasClearableBookCache(fullPath)) {
     items.push_back({FileBrowserAction::DeleteCache, StrId::STR_DELETE_CACHE});
-  }
-  if (FsHelpers::hasEpubExtension(fullPath) && ReadingSyncUpload::syncEntriesOffered()) {
-    items.push_back({FileBrowserAction::SyncProgress, StrId::STR_SYNC_BOOK});
   }
   if (FsHelpers::hasEpubExtension(fullPath)) {
     items.push_back({FileBrowserAction::EpubRenderMode, StrId::STR_EPUB_RENDER_MODE});
@@ -91,51 +83,6 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
     items.push_back({FileBrowserAction::RemoveFromRecents, StrId::STR_REMOVE_FROM_RECENTS_ACTION});
   }
   return items;
-}
-
-void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
-                  PendingOverlayResume returnResume) {
-  if (!FsHelpers::hasEpubExtension(fullPath) || !Storage.exists(fullPath.c_str())) {
-    LOG_ERR("BookActions", "Cannot sync missing or unsupported book: %s", fullPath.c_str());
-    drawToast(renderer, tr(STR_SYNC_FAILED_MSG));
-    return;
-  }
-  if (KOREADER_STORE.sharesReservedServer()) {
-    drawToast(renderer, tr(STR_KOSYNC_SHARED_WITH_BOOKORBIT));
-    return;
-  }
-  if (!KOREADER_STORE.hasCredentials()) {
-    startGlobalSyncProgress();  // Opens account settings without changing the current book.
-    return;
-  }
-
-  drawToast(renderer, tr(STR_LOADING));
-  {
-    // A never-opened book needs its spine/TOC cache for progress mapping.
-    // Keep parsing off the network boot and release this fallible allocation
-    // before TLS; no CSS, page layout, or resident location tables are needed.
-    auto epub = makeUniqueNoThrow<Epub>(fullPath, ORBITINK_DATA_DIR);
-    if (!epub || !epub->load(true, true, Epub::XLocationLoadMode::Skip, true)) {
-      LOG_ERR("BookActions", "Could not prepare sync metadata: %s", fullPath.c_str());
-      drawToast(renderer, tr(STR_SYNC_FAILED_MSG));
-      return;
-    }
-  }
-
-  // The existing network reboot resumes from this saved path. Persist the
-  // selected book before rebooting so a menu action never syncs the previous book.
-  std::string previousPath = APP_STATE.openEpubPath;
-  auto previousOverlay = std::move(APP_STATE.pendingOverlayResume);
-  APP_STATE.openEpubPath = fullPath;
-  APP_STATE.pendingOverlayResume = std::move(returnResume);
-  if (!APP_STATE.saveToFile()) {
-    APP_STATE.openEpubPath = std::move(previousPath);
-    APP_STATE.pendingOverlayResume = std::move(previousOverlay);
-    LOG_ERR("BookActions", "Could not save sync target: %s", fullPath.c_str());
-    drawToast(renderer, tr(STR_SAVE_PROGRESS_FAILED));
-    return;
-  }
-  startGlobalSyncProgress();
 }
 
 bool hasClearableBookCache(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
@@ -306,8 +253,6 @@ bool toggleBookCompleted(const std::string& fullPath, const std::string& display
     LOG_ERR("BookActions", "Could not save completion for: %s", fullPath.c_str());
     return false;
   }
-  SyncPending::mark(fullPath, SyncPending::STATS_BIT);
-  BookSyncFile::onFinishedChanged(fullPath, completed);
   BookOrbitBookStates::onFinishedChanged(fullPath);
   if (trackStats) {
     GlobalReadingStats globalStats = GlobalReadingStats::load();
@@ -386,8 +331,6 @@ bool startNewRead(const Epub& epub, const std::string& stateDir) {
     return false;
   }
   // The finished count keeps the finished read; the new one counts once it is finished too.
-  SyncPending::mark(epub.getPath(), SyncPending::STATS_BIT);
-  BookSyncFile::onFinishedChanged(epub.getPath(), false);
   // BookOrbit learns of the new read at the next sync (back to "reading"), not the other way.
   BookOrbitBookStates::onFinishedChanged(epub.getPath());
   LOG_INF("BookActions", "New read %d of %s", history.currentReadNumber(), epub.getPath().c_str());
@@ -417,8 +360,6 @@ bool applyCompletedFromBookOrbit(const std::string& fullPath, const bool complet
     LOG_ERR("BookActions", "Could not save BookOrbit's finished mark for: %s", fullPath.c_str());
     return false;
   }
-  SyncPending::mark(fullPath, SyncPending::STATS_BIT);
-  BookSyncFile::onFinishedChanged(fullPath, completed);
   if (completed && trackStats) {
     GlobalReadingStats globalStats = GlobalReadingStats::load();
     globalStats.completedBooks++;
@@ -465,10 +406,6 @@ bool resetReading(const std::string& fullPath, const std::string& displayName) {
 
   if (!EpubReaderUtils::clearProgress(epub)) ok = false;
   RecentBookProgress::clearCachedEpubPercent(epub.getCachePath());
-
-  // A remote position kept for the next opening ("Continue from 45 %?") would undo the reset.
-  KeptPosition::Offer offer;
-  if (KeptPosition::find(fullPath, offer)) KeptPosition::resolve(fullPath, offer, false);
 
   // Recents list books being read; a reset book is to read again until it is opened.
   RECENT_BOOKS.removeByPath(fullPath);

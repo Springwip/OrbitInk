@@ -8,8 +8,6 @@ class Activity;
 
 enum class FrontlightPanelAction : uint8_t {
   None = 0,
-  SyncProgress,
-  // This fork's own provider, appended after upstream's actions.
   BookOrbitSync,
 };
 
@@ -48,7 +46,6 @@ struct FrontlightPanelBookDetails {
 
 struct FrontlightDrawerState {
   int8_t selectedAction = 0;
-  bool syncDialogOpen = false;
 };
 
 struct FrontlightPanelResult {

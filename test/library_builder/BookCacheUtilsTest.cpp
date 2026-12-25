@@ -4,27 +4,14 @@
 
 #include "../../src/reading/BookReadingStats.h"
 #include "../../src/reading/BookStatsTracking.h"
-#include "../../src/sync/BookSyncFile.h"
-#include "../../src/sync/SyncIds.h"
-#include "../../src/sync/SyncPending.h"
 #include "../../src/util/BookCacheUtils.h"
 #include "CrossPointSettings.h"
 #include "Epub.h"
 #include "HalStorage.h"
-#include "KOReaderDocumentId.h"
 #include "LibraryBuilder.h"
 #include "Txt.h"
 
-// Stub only the content hash and completion peek; persistence and sync tracking
-// use the production implementations below.
-unsigned documentHashCalls = 0;
-std::string KOReaderDocumentId::calculate(const std::string& path, uint32_t* sampledSize) {
-  ++documentHashCalls;
-  const auto& bytes = fake::files.at(path)->bytes;
-  if (sampledSize) *sampledSize = bytes.size();
-  return std::string(32, bytes.empty() ? '0' : static_cast<char>(bytes[0]));
-}
-std::string KOReaderDocumentId::calculateFromFilename(const std::string&) { return std::string(32, 'f'); }
+// Stub only the completion peek; persistence uses the production implementation.
 bool BookReadingStats::peekCompleted(const std::string&) { return false; }
 
 namespace {
@@ -35,8 +22,6 @@ class BookCacheUtilsTest : public ::testing::Test {
 
   void SetUp() override {
     fake::reset();
-    KOREADER_STORE = {};
-    documentHashCalls = 0;
     SETTINGS.trackReadingStats = 1;
     cachePath = Epub("/a.epub", "/.orbitink").getCachePath();
     fake::add(cachePath + "/progress.bin", "progress");
@@ -47,28 +32,15 @@ class BookCacheUtilsTest : public ::testing::Test {
     fake::add("/a.epub", "aaaa");
   }
 
+  // Written by earlier versions for a KOReader server. Nothing reads it now, but it stays on the card.
   void seedSyncHistory() {
-    BookSyncFile record;
-    record.hasId = true;
-    record.method = DocumentMatchMethod::BINARY;
-    std::fill(std::begin(record.id), std::end(record.id), 0xaa);
-    record.fileSize = 4;
-    record.statsStamp = 11;
-    record.clippingsStamp = 12;
-    record.walkStamp = 13;
-    record.idsGeneration = SyncIds::record("/a.epub", record.id);
-    ASSERT_NE(record.idsGeneration, 0u);
-    ASSERT_TRUE(BookSyncFile::write(cachePath, record));
-    ASSERT_TRUE(BookSyncFile::write(cachePath, record));
+    fake::add(cachePath + "/sync.bin", "sync");
+    fake::add(cachePath + "/sync.bin.bak", "sync backup");
   }
 
-  BookSyncFile expectSyncHistoryIntact() {
-    BookSyncFile record;
-    EXPECT_TRUE(BookSyncFile::read(cachePath, record));
-    EXPECT_EQ(record.statsStamp, 11u);
-    EXPECT_EQ(record.clippingsStamp, 12u);
-    EXPECT_EQ(record.walkStamp, 13u);
-    return record;
+  void expectSyncHistoryIntact() {
+    const auto& bytes = fake::files.at(cachePath + "/sync.bin")->bytes;
+    EXPECT_EQ(std::string(bytes.begin(), bytes.end()), "sync");
   }
 
   void expectUserStateIntact() {
@@ -157,7 +129,7 @@ TEST_F(BookCacheUtilsTest, SourceReplacementKeepsNewestStatsSlot) {
   seedSyncHistory();
   fake::add(cachePath + "/stats_v6.bin.bak", "newest");
   fake::add("/a.epub", "updated content");
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
+  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub"));
   ASSERT_TRUE(Storage.exists((cachePath + "/stats_v6.bin.bak").c_str()));
   const auto& latest = fake::files.at(cachePath + "/stats_v6.bin.bak")->bytes;
   EXPECT_EQ(std::string(latest.begin(), latest.end()), "newest");
@@ -211,7 +183,7 @@ TEST_F(BookCacheUtilsTest, CacheClearsPreserveSyncMainBackupAndInterruptedWrite)
   EXPECT_EQ(fake::files.at(cachePath + "/sync.bin")->bytes, main);
   EXPECT_EQ(fake::files.at(cachePath + "/sync.bin.bak")->bytes, backup);
   EXPECT_TRUE(Storage.exists((cachePath + "/sync.bin.tmp").c_str()));
-  EXPECT_TRUE(expectSyncHistoryIntact().hasId);
+  expectSyncHistoryIntact();
   ASSERT_TRUE(clearBookCacheDirectoryPreservingStats(cachePath));
   EXPECT_EQ(fake::files.at(cachePath + "/sync.bin")->bytes, main);
   EXPECT_EQ(fake::files.at(cachePath + "/sync.bin.bak")->bytes, backup);
@@ -222,7 +194,7 @@ TEST_F(BookCacheUtilsTest, CacheClearKeepsRecoverableSyncBackupWithoutMain) {
   seedSyncHistory();
   ASSERT_TRUE(Storage.remove((cachePath + "/sync.bin").c_str()));
   ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub"));
-  EXPECT_TRUE(expectSyncHistoryIntact().hasId);
+  EXPECT_TRUE(Storage.exists((cachePath + "/sync.bin.bak").c_str()));
 }
 
 TEST_F(BookCacheUtilsTest, RetryRecoversSyncAfterFailedRestore) {
@@ -231,197 +203,42 @@ TEST_F(BookCacheUtilsTest, RetryRecoversSyncAfterFailedRestore) {
   ASSERT_FALSE(clearBookCachePreservingUserState("/a.epub"));
   EXPECT_TRUE(Storage.exists((cachePath + ".upload_preserve_sync.bin").c_str()));
   ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub"));
-  EXPECT_TRUE(expectSyncHistoryIntact().hasId);
-}
-
-TEST_F(BookCacheUtilsTest, SameSizeReplacementRecalculatesBinaryIdAndQueuesSavedData) {
-  KOREADER_STORE.method = DocumentMatchMethod::BINARY;
-  seedSyncHistory();
-  ASSERT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'a'));
-  ASSERT_EQ(documentHashCalls, 1u);
-  // Web deletion removes the file and its pending/map entries, keeping user state.
-  ASSERT_TRUE(SyncPending::mark("/a.epub", SyncPending::STATS_BIT));
-  ASSERT_TRUE(Storage.remove("/a.epub"));
-  clearBookCache("/a.epub");
-  ASSERT_TRUE(SyncPending::removePath("/a.epub"));
-  BookSyncFile::onDeleted("/a.epub");
-  fake::add("/a.epub", "bbbb");
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  const auto invalidated = expectSyncHistoryIntact();
-  EXPECT_FALSE(invalidated.hasId);
-  EXPECT_EQ(invalidated.idsGeneration, 0u);
-  unsigned mapped = 0;
-  ASSERT_TRUE(SyncIds::forEach(
-      [](const uint8_t (&)[16], const std::string&, void* context) {
-        ++*static_cast<unsigned*>(context);
-        return true;
-      },
-      &mapped));
-  EXPECT_EQ(mapped, 0u);
-  SyncPending::Cursor pending;
-  ASSERT_TRUE(pending.begin());
-  std::string path;
-  uint8_t bits = 0;
-  ASSERT_EQ(pending.next(path, bits), SyncPending::Cursor::Step::Entry);
-  EXPECT_EQ(path, "/a.epub");
-  EXPECT_EQ(bits, SyncPending::PROGRESS_BIT | SyncPending::STATS_BIT | SyncPending::CLIPPINGS_BIT);
-  pending.end();
-  // The fallback must also carry the invalidated id, not the old same-size id.
-  const auto main = fake::files.at(cachePath + "/sync.bin")->bytes;
-  ASSERT_TRUE(Storage.remove((cachePath + "/sync.bin").c_str()));
-  EXPECT_FALSE(expectSyncHistoryIntact().hasId);
-  fake::add(cachePath + "/sync.bin");
-  fake::files.at(cachePath + "/sync.bin")->bytes = main;
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'b'));
-  EXPECT_EQ(documentHashCalls, 2u);
-  EXPECT_TRUE(expectSyncHistoryIntact().hasId);
-  expectUserStateIntact();
-}
-
-TEST_F(BookCacheUtilsTest, FilenameReplacementKeepsDocumentIdentityAndHistory) {
-  seedSyncHistory();
-  const auto before = BookSyncFile::documentId("/a.epub");
-  fake::add("/a.epub", "different length");
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), before);
-  EXPECT_EQ(documentHashCalls, 0u);
   expectSyncHistoryIntact();
-}
-
-TEST_F(BookCacheUtilsTest, FailedSyncInvalidationAbortsBeforeRemovingDerivedCache) {
-  seedSyncHistory();
-  fake::failRenameToPath = cachePath + "/sync.bin";
-  EXPECT_FALSE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_TRUE(Storage.exists((cachePath + "/book.bin").c_str()));
-  expectSyncHistoryIntact();
-  expectUserStateIntact();
 }
 
 // The library index reaches the cache clear through the handler it declares.
-TEST_F(BookCacheUtilsTest, LibraryReplacementHandlerKeepsReadingStateAndIdentity) {
+TEST_F(BookCacheUtilsTest, LibraryReplacementHandlerKeepsReadingState) {
   seedSyncHistory();
-  const auto before = BookSyncFile::documentId("/a.epub");
   fake::add("/a.epub", "different length");
   ASSERT_TRUE(library::clearReplacedBookCache("/a.epub"));
   EXPECT_FALSE(Storage.exists((cachePath + "/book.bin").c_str()));
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), before);
   expectSyncHistoryIntact();
   expectUserStateIntact();
 }
 
-// Same as FailedSyncInvalidationAbortsBeforeRemovingDerivedCache: the handler
-// takes the replacement path, which invalidates the sync identity first.
-TEST_F(BookCacheUtilsTest, LibraryReplacementHandlerTreatsTheFileAsReplaced) {
-  seedSyncHistory();
-  fake::failRenameToPath = cachePath + "/sync.bin";
-  EXPECT_FALSE(library::clearReplacedBookCache("/a.epub"));
-  EXPECT_TRUE(Storage.exists((cachePath + "/book.bin").c_str()));
-  expectSyncHistoryIntact();
-  expectUserStateIntact();
-}
-
-TEST_F(BookCacheUtilsTest, UnreadableSyncHistoryIsKeptAndReported) {
-  fake::add(cachePath + "/sync.bin", "corrupt");
-  EXPECT_FALSE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_TRUE(Storage.exists((cachePath + "/book.bin").c_str()));
-  EXPECT_TRUE(Storage.exists((cachePath + "/sync.bin").c_str()));
-}
-
-TEST_F(BookCacheUtilsTest, FreshUploadDoesNotCreateBookSyncStateOrPendingEntry) {
+TEST_F(BookCacheUtilsTest, FreshUploadDoesNotCreateBookState) {
   fake::reset();
   fake::add("/a.epub", "new book");
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_FALSE(Storage.exists(cachePath.c_str()));
-  EXPECT_EQ(SyncPending::count(), 0u);
-}
-
-TEST_F(BookCacheUtilsTest, DirectSameSizeReplacementDropsOldIdMapBeforeRehashing) {
-  KOREADER_STORE.method = DocumentMatchMethod::BINARY;
-  seedSyncHistory();
-  fake::add("/a.epub", "bbbb");
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  unsigned mapped = 0;
-  ASSERT_TRUE(SyncIds::forEach(
-      [](const uint8_t (&)[16], const std::string&, void* context) {
-        ++*static_cast<unsigned*>(context);
-        return true;
-      },
-      &mapped));
-  EXPECT_EQ(mapped, 0u);
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'b'));
-  EXPECT_EQ(documentHashCalls, 1u);
   ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub"));
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'b'));
-  EXPECT_EQ(documentHashCalls, 2u);
-  EXPECT_TRUE(expectSyncHistoryIntact().hasId);
-}
-
-TEST_F(BookCacheUtilsTest, ReplacementRecoversCompletedSyncTempBeforeInvalidatingId) {
-  seedSyncHistory();
-  ASSERT_TRUE(Storage.rename((cachePath + "/sync.bin").c_str(), (cachePath + "/sync.bin.tmp").c_str()));
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_FALSE(expectSyncHistoryIntact().hasId);
-}
-
-TEST_F(BookCacheUtilsTest, ReplacementHonorsDisabledSyncTypes) {
-  seedSyncHistory();
-  KOREADER_STORE.stats = false;
-  KOREADER_STORE.clippings = false;
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  SyncPending::Cursor pending;
-  ASSERT_TRUE(pending.begin());
-  std::string path;
-  uint8_t bits = 0;
-  ASSERT_EQ(pending.next(path, bits), SyncPending::Cursor::Step::Entry);
-  EXPECT_EQ(bits, SyncPending::PROGRESS_BIT);
-  expectSyncHistoryIntact();
-}
-
-TEST_F(BookCacheUtilsTest, ReplacementWithoutAccountKeepsHistoryWithoutQueuingUploads) {
-  seedSyncHistory();
-  KOREADER_STORE.credentials = false;
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_EQ(SyncPending::count(), 0u);
-  expectSyncHistoryIntact();
+  EXPECT_FALSE(Storage.exists(cachePath.c_str()));
 }
 
 TEST_F(BookCacheUtilsTest, NonBookUploadHasNoCacheToRefresh) {
-  ASSERT_TRUE(clearBookCachePreservingUserState("/cover.jpg", true));
-  EXPECT_EQ(SyncPending::count(), 0u);
+  ASSERT_TRUE(clearBookCachePreservingUserState("/cover.jpg"));
 }
 
-TEST_F(BookCacheUtilsTest, MovingNewBytesOntoDeletedPathPreservesDestinationHistoryWithFreshId) {
-  KOREADER_STORE.method = DocumentMatchMethod::BINARY;
+TEST_F(BookCacheUtilsTest, MovingNewBytesOntoDeletedPathPreservesDestinationHistory) {
   seedSyncHistory();
   ASSERT_TRUE(Storage.remove("/a.epub"));
   clearBookCache("/a.epub");
-  BookSyncFile::onDeleted("/a.epub");
   fake::add("/Inbox/a.epub", "bbbb");
   ASSERT_TRUE(Storage.rename("/Inbox/a.epub", "/a.epub"));
-  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub", true));
-  EXPECT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'b'));
-  EXPECT_EQ(documentHashCalls, 1u);
+  ASSERT_TRUE(clearBookCachePreservingUserState("/a.epub"));
   expectUserStateIntact();
   expectSyncHistoryIntact();
 }
 
 }  // namespace
-
-TEST_F(BookCacheUtilsTest, ExternalSameSizeReplacementUpdatesTheMappedId) {
-  KOREADER_STORE.method = DocumentMatchMethod::BINARY;
-  seedSyncHistory();
-  fake::add("/a.epub", "bbbb");
-  ASSERT_EQ(BookSyncFile::documentId("/a.epub"), std::string(32, 'b'));
-  unsigned count = 0;
-  ASSERT_TRUE(SyncIds::forEach(
-      [](const uint8_t (&id)[16], const std::string&, void* context) {
-        EXPECT_TRUE(std::all_of(std::begin(id), std::end(id), [](uint8_t byte) { return byte == 0xbb; }));
-        ++*static_cast<unsigned*>(context);
-        return true;
-      },
-      &count));
-  EXPECT_EQ(count, 1u);
-}
 
 TEST_F(BookCacheUtilsTest, CacheCleanupKeepsEveryDeviceStatsFileAndLegacyOrigin) {
   for (const char* name : {"stats_v6_crossink-000102030405.bin", "stats_v6_crossink-000102030405.bin.bak",

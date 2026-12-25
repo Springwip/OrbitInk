@@ -55,7 +55,6 @@ void EpubReaderDrawerActivity::loadMenuRows() {
   available.hasStablePageNumbers = stablePageCount > 0;
   available.globalStatsEnabled = globalStatsEnabled;
   available.bookStatsEnabled = bookStatsEnabled;
-  available.hasBookOrbitSync = true;
   available.hasRecentPages = hasRecentPages;
   available.hasScalableFont = sdFontSystem.isScalableFamily(draft.sdFontFamilyName.data());
   const auto menu = makeReaderMenuPage(state.menuPage, available);
@@ -177,8 +176,6 @@ const char* EpubReaderDrawerActivity::menuTitle() const {
       return tr(STR_READER_PAGE_OPTIONS);
     case ReaderMenuPage::Maintenance:
       return tr(STR_READER_MAINTENANCE);
-    case ReaderMenuPage::Sync:
-      return tr(STR_SYNC_AND_TRANSFER);
     default:
       return "";
   }
@@ -240,9 +237,6 @@ const freeink::Icon* EpubReaderDrawerActivity::menuIcon(const RowId row) const {
       return &ORBITINK_ICON(storage);
     case RowId::DisplayQr:
       return &ORBITINK_ICON(web);
-    case RowId::SyncPage:
-    case RowId::SyncProgress:
-      return &ORBITINK_ICON(sync);
     case RowId::BookOrbitSync:
       return &ORBITINK_ICON(bookorbit);
     case RowId::Focus:

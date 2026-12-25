@@ -12,8 +12,7 @@
 enum class NetworkBootTarget : uint32_t {
   OTA = 2,
   OPDS = 3,
-  KOREADER_SYNC = 4,
-  KOREADER_AUTH = 5,
+  // 4 and 5 were the KOReader sync and sign-in, removed in 2.1.0.
   FILE_TRANSFER = 6,
   MANAGE_FONTS = 7,
   DOWNLOAD_ASSETS = 8,
@@ -45,7 +44,6 @@ constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_HAS_PARAGRAPH = 1u << 16;
 // override). A per-book orientation lives in SETTINGS only while the reader is open
 // and its teardown restores the global value, so without this the sync screens would
 // come back from the minimal network reboot in the global orientation.
-// (Mirrors the KOReader sync orientation payload.)
 constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT = 17u;
 constexpr uint32_t BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_MASK = 0x7u << BOOKORBIT_SYNC_PAYLOAD_ORIENTATION_SHIFT;
 // BOOKORBIT_SYNC payload: the sync checks a book being opened from a list (Check when opening).
@@ -71,8 +69,6 @@ constexpr bool isNetworkBootTargetValue(const uint32_t value) {
   switch (static_cast<NetworkBootTarget>(value)) {
     case NetworkBootTarget::OTA:
     case NetworkBootTarget::OPDS:
-    case NetworkBootTarget::KOREADER_SYNC:
-    case NetworkBootTarget::KOREADER_AUTH:
     case NetworkBootTarget::FILE_TRANSFER:
     case NetworkBootTarget::MANAGE_FONTS:
     case NetworkBootTarget::DOWNLOAD_ASSETS:
@@ -89,8 +85,6 @@ constexpr bool isNetworkBootTargetValue(const uint32_t value) {
 
 static_assert(isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::OTA)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::OPDS)) &&
-                  isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC)) &&
-                  isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS)) &&
                   isNetworkBootTargetValue(static_cast<uint32_t>(NetworkBootTarget::DOWNLOAD_ASSETS)) &&

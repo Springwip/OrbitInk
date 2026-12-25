@@ -141,9 +141,6 @@ const char* silentRestartRouteName(const uint32_t target) {
       return "RestartOTA";
     case static_cast<uint32_t>(NetworkBootTarget::OPDS):
       return "RestartOPDS";
-    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC):
-    case static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH):
-      return "RestartKOReader";
     case static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER):
       return "RestartTransfer";
     case static_cast<uint32_t>(NetworkBootTarget::MANAGE_FONTS):

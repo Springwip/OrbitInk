@@ -19,9 +19,7 @@
 #include "ClippingStore.h"
 #include "CrossPointState.h"
 #include "RecentBooksStore.h"
-#include "sync/BookSyncFile.h"
-#include "sync/ProgressBookIterator.h"
-#include "sync/SyncPending.h"
+#include "sync/ProgressBookPath.h"
 
 namespace {
 constexpr char READ_FOLDER[] = "/Read";
@@ -43,10 +41,9 @@ bool getCachePath(const std::string& bookPath, const char* bookType, std::string
   }
   return true;
 }
-void updateSyncAfterRename(const std::string& oldPath, const std::string& newPath) {
-  BookSyncFile::onRenamed(oldPath, newPath);
+void updateProgressPath(const std::string& newPath) {
   if (FsHelpers::hasEpubExtension(newPath)) {
-    ProgressBookIterator::updateMovedPath(newPath, Epub::cachePathForFilePath(newPath, ORBITINK_DATA_DIR));
+    ProgressBookPath::updateMoved(newPath, Epub::cachePathForFilePath(newPath, ORBITINK_DATA_DIR));
   }
 }
 }  // namespace
@@ -218,8 +215,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
     commitMetadata();
     BookOrbitDownloadIndex::relocate(oldPath, newPath);
     library::relocateSeriesOverride(oldPath, newPath);
-    if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
-    updateSyncAfterRename(oldPath, newPath);
+    updateProgressPath(newPath);
     return RenameMigrationResult::KeepRenamed;
   };
 
@@ -293,9 +289,7 @@ RenameMigrationResult migrateRenamedBookState(const std::string& oldPath, const 
   commitMetadata();
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
   library::relocateSeriesOverride(oldPath, newPath);
-  // A not-yet-uploaded book keeps its place in the next sync's push.
-  if (!SyncPending::renamePath(oldPath, newPath)) LOG_ERR("BookMove", "Pending sync entry not renamed (non-fatal)");
-  updateSyncAfterRename(oldPath, newPath);
+  updateProgressPath(newPath);
 
   return RenameMigrationResult::Success;
 }
@@ -339,11 +333,7 @@ bool migrateMovedEpubState(const std::string& oldPath, const std::string& newPat
   BookOrbitDownloadIndex::relocate(oldPath, newPath);
 
   library::relocateSeriesOverride(oldPath, newPath);
-  if (!SyncPending::renamePath(oldPath, newPath)) {
-    LOG_ERR("BookMove", "Failed to move pending sync entry %s -> %s", oldPath.c_str(), newPath.c_str());
-    ok = false;
-  }
-  updateSyncAfterRename(oldPath, newPath);
+  updateProgressPath(newPath);
 
   return ok;
 }

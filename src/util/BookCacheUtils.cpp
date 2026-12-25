@@ -14,8 +14,6 @@
 #include <string_view>
 #include <vector>
 
-#include "sync/BookSyncFile.h"
-
 namespace {
 
 struct PreservedCacheFile {
@@ -448,12 +446,12 @@ bool isBookCacheDirectoryName(const char* name) {
 
 void clearBookCache(const std::string& path) { clearBookCachePreservingUserState(path); }
 
-bool clearBookCachePreservingUserState(const std::string& path, const bool sourceChanged) {
+bool clearBookCachePreservingUserState(const std::string& path) {
   size_t preservedCount = 0;
   const PreservedCacheFile* preservedFiles = preservedFilesForPath(path, preservedCount);
   if (!preservedFiles || preservedCount == 0) {
-    // Non-book uploads have no reader cache or sync identity to invalidate.
-    return sourceChanged || clearBookCacheForPath(path);
+    // Other files have no reader cache to clear.
+    return true;
   }
 
   const std::string cachePath = getBookCachePath(path);
@@ -464,7 +462,6 @@ bool clearBookCachePreservingUserState(const std::string& path, const bool sourc
   const bool includeStatsFiles = FsHelpers::hasEpubExtension(path);
   if (!recoverInterruptedPreservation(cachePath, preservedFiles, preservedCount, includeStatsFiles, "upload_preserve_"))
     return false;
-  if (sourceChanged && !BookSyncFile::onFileChanged(path)) return false;
 
   std::vector<ResolvedPreservedCacheFile> resolvedFiles;
   if (!resolvePreservedFiles(cachePath, preservedFiles, preservedCount, includeStatsFiles, "upload_preserve_",
@@ -498,5 +495,5 @@ bool clearBookCacheDirectoryPreservingStats(const std::string& cachePath) {
 
 namespace library {
 // Declared by the library index (LibraryBuilder.h), which calls it for a replaced book.
-bool clearReplacedBookCache(const std::string& path) { return clearBookCachePreservingUserState(path, true); }
+bool clearReplacedBookCache(const std::string& path) { return clearBookCachePreservingUserState(path); }
 }  // namespace library

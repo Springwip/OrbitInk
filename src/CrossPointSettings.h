@@ -263,7 +263,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     TOGGLE_GUIDE_DOTS = 5,
     TOGGLE_FOCUS_READING = 6,
     TOGGLE_BOOKMARK = 7,
-    SYNC_PROGRESS = 8,
     MARK_FINISHED = 9,
     READING_STATS = 10,
     SCREENSHOT = 11,
@@ -328,7 +327,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     CHORD_TOGGLE_GUIDE_DOTS = 12,
     CHORD_TOGGLE_FOCUS_READING = 13,
     CHORD_CYCLE_PAGE_TURN = 14,
-    CHORD_SYNC_PROGRESS = 15,
     CHORD_FILE_TRANSFER = 16,
     CHORD_CALIBRE_WIRELESS = 17,
     CHORD_JOIN_NETWORK = 18,
@@ -367,6 +365,10 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   };
 
   static constexpr uint8_t QUICK_ACTION_SLOT_ACTION_COUNT = 23;
+  // The KOReader sync's numbers before 2.1.0, now read as BookOrbit Sync. Never reuse them.
+  static constexpr uint8_t RETIRED_SYNC_PROGRESS = 8;
+  static constexpr uint8_t RETIRED_CHORD_SYNC_PROGRESS = 15;
+  static constexpr uint8_t RETIRED_LONG_MENU_SYNC_PROGRESS = 7;
 
   // Legacy Hide Battery % values (migration only)
   enum HIDE_BATTERY_PERCENTAGE { HIDE_NEVER = 0, HIDE_READER = 1, HIDE_ALWAYS = 2, HIDE_BATTERY_PERCENTAGE_COUNT };
@@ -434,7 +436,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     LONG_MENU_TOGGLE_FOCUS = 4,
     LONG_MENU_TOGGLE_BOOKMARK = 5,
     LONG_MENU_REFRESH_SCREEN = 6,
-    LONG_MENU_SYNC_PROGRESS = 7,
     LONG_MENU_MARK_FINISHED = 8,
     LONG_MENU_READING_STATS = 9,
     LONG_MENU_SCREENSHOT = 10,
@@ -838,7 +839,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // Enabled keyboard layouts. Zero derives a default from the UI language;
   // non-zero bits follow KeyboardLayoutSet::ALL table order.
   uint16_t keyboardLayouts = 0;
-  // Custom KOReader sync device display name. Empty means use the hardware default.
+  // Custom device display name, sent with BookOrbit sync. Empty means use the hardware default.
   char deviceName[21] = "";
   // Quick Resume: keep current content visible with moon icon instead of showing a static sleep screen.
   uint8_t quickResumeSleepScreen = QUICK_RESUME_NEVER;

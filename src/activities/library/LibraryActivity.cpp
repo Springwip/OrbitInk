@@ -188,9 +188,6 @@ void LibraryActivity::onEnter() {
   inputOverflow = false;
   touchTracking = false;
   confirmLongPressCaptured = false;
-  PendingOverlayResume resume;
-  const bool restoreSyncReturn = APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library &&
-                                 APP_STATE.consumePendingOverlayResume(resume);
   {
     RenderLock lock;
     Activity::onEnter();
@@ -217,17 +214,12 @@ void LibraryActivity::onEnter() {
       sort = Sort::Title;
       descending = false;
     }
-    if (restoreSyncReturn) {
-      if (resume.tab <= static_cast<uint8_t>(Sort::Genre)) sort = static_cast<Sort>(resume.tab);
-      descending = resume.pane != 0;
-      query = std::move(resume.libraryQuery);
-    }
     // R3 tabs: a grouped tab reads the index in series order; the Books sort is kept for
-    // the Books tab. A sync return restores a Books position.
+    // the Books tab.
     booksSort = sort;
     booksDescending = descending;
     seriesOpen = false;
-    view = r3Layout && !restoreSyncReturn && SETTINGS.libraryView <= static_cast<uint8_t>(View::Series)
+    view = r3Layout && SETTINGS.libraryView <= static_cast<uint8_t>(View::Series)
                ? static_cast<View>(SETTINGS.libraryView)
                : View::Books;
     if (grouped()) {
@@ -264,17 +256,6 @@ void LibraryActivity::onEnter() {
     refreshIndexIfNeeded();
     initialScanPending = false;
     resetViewport();
-    if (restoreSyncReturn && rowCount() > 0) {
-      selection = std::clamp<int>(resume.selectedIndex, CONTROL_COUNT, CONTROL_COUNT + rowCount() - 1);
-      topIndex = std::clamp<int>(resume.scrollPosition, 0, rowCount() - 1);
-      listNav.selected = selection - CONTROL_COUNT;
-      listNav.top = topIndex;
-      // Touch lists hide selection, so reset()'s first-build follow would
-      // otherwise discard the restored scroll position.
-      listNav.followOnBuild = false;
-      gridPageStart = ((selection - CONTROL_COUNT) / gridPageSize()) * gridPageSize();
-      loadGridProgress();
-    }
     if (!pendingSeries.empty()) {
       openSeriesNamed(pendingSeries);
       pendingSeries.clear();
@@ -3453,15 +3434,4 @@ void LibraryActivity::onBookActionDone(const std::string&, const BookActionFlow:
     cacheDeletedFeedbackShowTime = millis();
   }
   reloadAfterBookAction();
-}
-
-PendingOverlayResume LibraryActivity::bookSyncReturn() {
-  PendingOverlayResume resume;
-  resume.origin = PendingOverlayOrigin::Library;
-  resume.tab = static_cast<uint8_t>(sort);
-  resume.pane = descending;
-  resume.selectedIndex = selection;
-  resume.scrollPosition = topIndex;
-  resume.libraryQuery = query;
-  return resume;
 }

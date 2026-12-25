@@ -36,7 +36,7 @@
 
 #include "AppCapabilities.h"
 #include "platform/metalio/WifiPolicy.h"
-#include "sync/ProgressBookIterator.h"
+#include "sync/ProgressBookPath.h"
 #include "util/BatteryLevel.h"
 #include "util/DataFolderMigration.h"
 #include "util/LocalTime.h"
@@ -69,7 +69,6 @@
 #include "GlobalActions.h"
 #include "GlobalInputRouter.h"
 #include "HyphenationPackStore.h"
-#include "KOReaderCredentialStore.h"
 #include "MappedInputManager.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -85,14 +84,11 @@
 #include "activities/home/BookActions.h"
 #include "activities/network/BookOrbitHomeRefreshActivity.h"
 #include "activities/reader/EpubReaderUtils.h"
-#include "activities/reader/KOReaderSyncActivity.h"
 #include "activities/reader/ReaderUtils.h"
 #include "activities/reader/bookorbit/BookOrbitSyncActivity.h"
 #include "activities/settings/AssetDownloadActivity.h"
 #include "activities/settings/BookOrbitSettingsActivity.h"
 #include "activities/settings/FontDownloadActivity.h"
-#include "activities/settings/KOReaderAuthActivity.h"
-#include "activities/settings/KOReaderSettingsActivity.h"
 #include "activities/settings/OtaUpdateActivity.h"
 #include "activities/settings/SdFirmwareUpdateActivity.h"
 #include "components/UITheme.h"
@@ -211,7 +207,6 @@ static bool restartWithSilentToken(const uint32_t target, const uint32_t payload
   if (deepSleepInProgress) return false;
   std::optional<RenderLock> lock;
   if (!RenderLock::heldByCurrentTask()) lock.emplace();
-  if (target == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC)) renderer.clearScreen();
   GUI.drawPopup(renderer, tr(STR_LOADING));
   delay(50);
   // Reading events held after a refused append live in RAM: last attempt before the reset.
@@ -278,58 +273,9 @@ bool silentRestartToNetwork(const NetworkBootTarget target, const uint32_t paylo
 
 bool silentRestartToManageFonts() { return silentRestartToNetwork(NetworkBootTarget::MANAGE_FONTS); }
 
-static uint32_t encodeKOReaderSyncOrientation(const uint8_t orientation) {
-  return orientation < CrossPointSettings::ORIENTATION_COUNT ? static_cast<uint32_t>(orientation) + 1 : 0;
-}
-
-static uint8_t decodeKOReaderSyncOrientation(const uint32_t payload) {
-  return payload > 0 && payload <= CrossPointSettings::ORIENTATION_COUNT ? static_cast<uint8_t>(payload - 1)
-                                                                         : CrossPointSettings::ORIENTATION_COUNT;
-}
-
-bool startGlobalSyncProgress(const bool networkBootReady, const uint8_t readerOrientation) {
-  if (activityManager.hasActivityNamed(KOReaderSyncActivity::NAME)) {
-    LOG_DBG("MAIN", "Ignoring KOReader sync shortcut while sync is already active");
-    return true;
-  }
-
-  if (!KOREADER_STORE.hasCredentials()) {
-    if (networkBootReady) return false;
-    // KOReader Sync points at the BookOrbit server, which BookOrbit Sync already serves:
-    // sync through BookOrbit rather than open a settings page where sync is off.
-    if (KOREADER_STORE.sharesReservedServer()) return startGlobalBookOrbitSync();
-    activityManager.pushActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
-    return true;
-  }
-
-  std::string epubPath = APP_STATE.openEpubPath;
-  if (epubPath.empty() || !FsHelpers::hasEpubExtension(epubPath) || !Storage.exists(epubPath.c_str())) {
-    if (networkBootReady) return false;
-    LOG_DBG("MAIN", "No syncable EPUB open, opening KOReader settings instead");
-    activityManager.pushActivity(std::make_unique<KOReaderSettingsActivity>(renderer, mappedInputManager));
-    return true;
-  }
-
-  if (!networkBootReady) {
-    return silentRestartToNetwork(NetworkBootTarget::KOREADER_SYNC, encodeKOReaderSyncOrientation(readerOrientation));
-  }
-
-  const DocumentMatchMethod matchMethod = KOREADER_STORE.getMatchMethod();
-  auto syncActivity = makeUniqueNoThrow<KOReaderSyncActivity>(renderer, mappedInputManager, std::move(epubPath),
-                                                              matchMethod, readerOrientation);
-  if (!syncActivity) {
-    LOG_ERR("MAIN", "OOM: KOReader sync activity (free=%u maxAlloc=%u)", ESP.getFreeHeap(), ESP.getMaxAllocHeap());
-    return false;
-  }
-  activityManager.replaceActivity(std::move(syncActivity));
-  return true;
-}
-
-// Mirrors startGlobalSyncProgress() for the BookOrbit provider (kept separate, like the
-// sync activities themselves, so BookOrbit support cannot regress the KOReader path).
-// networkBootReady mirrors the KOReader flow: false is a live request, which restarts
-// into a minimal network boot like KOReader does; true is the resume after that
-// restart. The payload is the BOOKORBIT_SYNC restart payload. sleepSync starts the
+// Starts BookOrbit Sync for the open book. networkBootReady false is a live request, which
+// restarts into a minimal network boot; true is the resume after that restart. The payload
+// is the BOOKORBIT_SYNC restart payload. sleepSync starts the
 // sync that runs behind the sleep screen; it always comes from its own network boot.
 bool startGlobalBookOrbitSync(const bool networkBootReady, const uint32_t payload, const bool sleepSync) {
   if (!BOOKORBIT_STORE.hasCredentials()) {
@@ -639,17 +585,10 @@ static void loadBootStores(const bool isNetworkResume, const uint32_t snapshotTa
   // Normal boot store deferral adapted from Sichroteph/YACP commit
   // 20af8aee8d3e1d560456753b08d1f52e5488621f (MIT). Accessors load these
   // stores when Home, reader bookkeeping, or sync actually need them.
-  // KOReader Sync never targets the server BookOrbit Sync already sends positions to.
-  KOREADER_STORE.setReservedServer([] { return BOOKORBIT_STORE.getBaseUrl(); });
   if (!isNetworkResume) {
     Dictionary::isValidDictionary();
   } else {
     // Network sessions load the stores they read before Wi-Fi claims the heap.
-    if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_SYNC) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::KOREADER_AUTH) ||
-        snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::FILE_TRANSFER)) {
-      KOREADER_STORE.loadFromFile();
-    }
     if (snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SYNC) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC) ||
         snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_DOWNLOAD) ||
@@ -733,9 +672,6 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
     case NetworkBootTarget::PLUGINS:
       launched = activityManager.goToPlugins(true);
       break;
-    case NetworkBootTarget::KOREADER_SYNC:
-      launched = startGlobalSyncProgress(true, decodeKOReaderSyncOrientation(snapshotPayload));
-      break;
     case NetworkBootTarget::BOOKORBIT_SYNC:
       launched = startGlobalBookOrbitSync(true, snapshotPayload);
       break;
@@ -758,19 +694,6 @@ static bool launchNetworkBootTarget(const uint32_t snapshotTarget, const uint32_
         launched = true;
       } else {
         LOG_ERR("MAIN", "OOM: BookOrbit Home refresh after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
-                ESP.getMaxAllocHeap());
-      }
-      break;
-    }
-    case NetworkBootTarget::KOREADER_AUTH: {
-      const auto mode =
-          snapshotPayload == 1 ? KOReaderAuthActivity::Mode::SIGN_UP : KOReaderAuthActivity::Mode::AUTHENTICATE;
-      auto authActivity = makeUniqueNoThrow<KOReaderAuthActivity>(renderer, mappedInputManager, mode);
-      if (authActivity) {
-        activityManager.replaceActivity(std::move(authActivity));
-        launched = true;
-      } else {
-        LOG_ERR("MAIN", "OOM: KOReader auth activity after minimal boot (free=%u maxAlloc=%u)", ESP.getFreeHeap(),
                 ESP.getMaxAllocHeap());
       }
       break;
@@ -836,13 +759,6 @@ static void routeFirstScreen(const bool recoveryFirmwareMode, const bool reboote
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
              snapshotPayload == static_cast<uint32_t>(SilentLanding::BookOrbit)) {
     activityManager.goToBookOrbitHub();
-  } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_HOME &&
-             APP_STATE.pendingOverlayResume.returnsToBookList()) {
-    if (APP_STATE.pendingOverlayResume.origin == PendingOverlayOrigin::Library) {
-      activityManager.goToLibrary();
-    } else {
-      activityManager.goToFileBrowser(APP_STATE.pendingOverlayResume.fileBrowserPath);
-    }
   } else if (resume == BootResume::Silent && snapshotTarget == SILENT_REBOOT_TARGET_READER &&
              !APP_STATE.openEpubPath.empty()) {
     activityManager.goToReader(APP_STATE.openEpubPath, false, false, cleanImageBaseOnEntry);
@@ -886,7 +802,7 @@ void setup() {
   const uint32_t crashesInARow = BootRescue::noteBoot(bootCrashRecord, isCrashReset(rawResetReason));
   startDiagnosticsCounters(rawResetReason);
   if (rawResetReason != ESP_RST_DEEPSLEEP && !(rawResetReason == ESP_RST_SW && silentRebootTokenArmed())) {
-    ProgressBookIterator::resetLegacyLookups();
+    library::resetLibraryPathRevision();
   }
   const esp_sleep_wakeup_cause_t rawWakeupCause = esp_sleep_get_wakeup_cause();
   if (libraryScanSleepToken.consume(rawResetReason == ESP_RST_DEEPSLEEP ||
@@ -926,8 +842,8 @@ void setup() {
   const bool isNetworkResume = snapshotTarget >= static_cast<uint32_t>(NetworkBootTarget::OTA);
   sleepSyncBoot = snapshotTarget == static_cast<uint32_t>(NetworkBootTarget::BOOKORBIT_SLEEP_SYNC);
   // Network screens need the reader-sized render stack on S3, including OTA
-  // and KOReader Auth after their Wi-Fi child completes. C3 retains the smaller
-  // network stack to preserve internal RAM.
+  // after its Wi-Fi child completes. C3 retains the smaller network stack to
+  // preserve internal RAM.
   const bool useReaderRenderStack = !isNetworkResume || FREEINK_MCU_S3 || FREEINK_MCU_S31;
   if (!isSilentReboot || snapshotTarget != SILENT_REBOOT_TARGET_READER) {
     clearSilentRestartReaderPageBuild();
@@ -1196,7 +1112,7 @@ void loop() {
   static unsigned long lastActivityTime = millis();
   const bool transitionWasAborted = storageTransitionAborted.exchange(false, std::memory_order_relaxed);
   if (userInputReceived || activityManager.preventAutoSleep() || transitionWasAborted ||
-      usbResult == UsbSerialFileTransfer::ProcessResult::SyncActivity) {
+      usbResult == UsbSerialFileTransfer::ProcessResult::HostActivity) {
     lastActivityTime = millis();         // Reset inactivity timer
     powerManager.setPowerSaving(false);  // Restore normal CPU frequency on user activity
   }

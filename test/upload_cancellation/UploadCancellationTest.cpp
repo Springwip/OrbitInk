@@ -75,8 +75,7 @@ struct ImageFolderIndex {
 };
 unsigned cacheClears = 0;
 bool cacheRefreshSucceeds = true;
-bool clearBookCachePreservingUserState(const char*, bool sourceChanged) {
-  assert(sourceChanged);
+bool clearBookCachePreservingUserState(const char*) {
   ++cacheClears;
   return cacheRefreshSucceeds;
 }

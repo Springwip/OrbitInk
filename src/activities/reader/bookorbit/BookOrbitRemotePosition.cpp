@@ -20,12 +20,11 @@ CrossPointPosition toLocal(const std::shared_ptr<Epub>& epub, GfxRenderer& rende
   // Refine page using section cache LUTs: visible text offset first, then li index, anchor
   // or paragraph index. The offset is exact: a page that starts inside a paragraph goes out
   // as that paragraph plus a character offset, and the paragraph LUT alone gives the page
-  // where the paragraph starts, one page early (A4 logs N3: 31 -> 30, 19 -> 18). The
-  // KOReader sync path already refines this way (KOReaderSyncActivity).
+  // where the paragraph starts, one page early (A4 logs N3: 31 -> 30, 19 -> 18).
   if (remotePosition.hasVisibleTextOffset || remotePosition.hasLiIndex || remotePosition.xpathAnchorId[0] != '\0' ||
       remotePosition.hasParagraphIndex) {
-    // The book's own render mode picks its section cache, as the reader and the KOReader
-    // sync path do: with Balanced or Light the default cache does not exist.
+    // The book's own render mode picks its section cache, as the reader
+    // does: with Balanced or Light the default cache does not exist.
     const auto renderMode = static_cast<EpubRenderMode>(EpubReaderActivity::loadBookRenderMode(*epub));
     Section tempSection(epub, remotePosition.spineIndex, renderer, sectionCacheSuffixForRenderMode(renderMode));
     bool refined = false;

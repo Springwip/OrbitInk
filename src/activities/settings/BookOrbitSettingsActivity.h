@@ -14,7 +14,7 @@
  * Submenu for BookOrbit Sync settings.
  * Shows username, password, server URL, and an authenticate option.
  *
- * Unlike KOReaderSettingsActivity there is no document-matching toggle: BookOrbit
+ * There is no document-matching toggle: BookOrbit
  * always identifies documents by the binary partial-MD5 hash.
  */
 class BookOrbitSettingsActivity final : public Activity {
