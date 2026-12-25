@@ -937,10 +937,9 @@ inline std::vector<SettingInfo> buildReaderPageLayoutSettingsList(const std::vec
 // The OrbitInk Reading / Dictionaries sub-page.
 inline std::vector<SettingInfo> buildReaderDictionarySettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(5);
+  settings.reserve(4);
   addSettingByName(settings, allSettings, StrId::STR_DICTIONARY);
-  settings.push_back(SettingInfo::Action(StrId::STR_FRENCH_DICTIONARY_FULL, SettingAction::DownloadDictionary));
-  settings.push_back(SettingInfo::Action(StrId::STR_FRENCH_DICTIONARY_LIGHT, SettingAction::DownloadDictionaryLight));
+  settings.push_back(SettingInfo::Action(StrId::STR_DOWNLOAD_DICTIONARY, SettingAction::DownloadDictionary));
   addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT);
   addSettingByName(settings, allSettings, StrId::STR_DICTIONARY_FONT_SIZE);
   return settings;

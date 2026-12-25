@@ -13,6 +13,14 @@ The development line that preceded OrbitInk is archived in
 
 ### 2.1.0-beta.10 (not yet released)
 
+#### Added
+
+- **Dictionaries**: Settings > Reading > Dictionaries > Download a dictionary opens a list. Besides
+  the two French ones, it offers Portuguese, English, Portuguese explained in French and English
+  explained in French, with the size of each and those already installed. The English one keeps the
+  definitions only. A word that is also a form of another one, such as "went", points to it. Not
+  tried on a reader yet.
+
 #### Changed
 
 - **Home**: one page only. The second page, reached with a swipe, repeated most of "My reading",
@@ -49,7 +57,7 @@ Nothing is deleted from the SD card: plugin folders and everything plugins insta
 - **Plugins**: the Plugin Hub, the catalogs on the reader, the plugin pages of the web portal with
   their endpoints (`/api/plugins`, `/api/relay`, `/api/fetch`, `/api/crypto`...), and the events
   sent to plugins while reading or going to sleep. Dictionaries installed by a plugin keep working.
-  The French dictionary downloads from Settings; any other StarDict dictionary can be copied to
+  Settings downloads the most useful ones; any other StarDict dictionary can be copied to
   the dictionaries folder, by File Transfer or on a computer.
 - **Copy-protected books** (Adobe ADEPT and Readium LCP): opening them needed a plugin. The reader
   now says that the book is protected instead of asking to unlock it, even for a book unlocked

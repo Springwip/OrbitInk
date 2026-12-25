@@ -19,27 +19,18 @@
 #include "network/AssetDownloadTransport.h"
 #include "network/HttpDownloader.h"
 #include "util/Dictionary.h"
+#include "util/DictionaryCatalog.h"
 #include "util/DictionaryRegistry.h"
 #include "util/ProgressFramePacer.h"
 #include "util/StringUtils.h"
 
-// The archives are fixed files on OrbitInk's own GitHub Pages site. The firmware carries their
-// size and SHA-256, so a changed or damaged file is refused; a new edition gets a new folder.
-// They are made by scripts/build_french_dictionary.py.
 #ifndef DICTIONARY_DOWNLOAD_BASE_URL
 #define DICTIONARY_DOWNLOAD_BASE_URL "https://springwip.github.io/OrbitInk/dictionaries/20261201/"
 #endif
 
 namespace {
-struct Edition {
-  const char* name;  // folder, file stem and archive name
-  size_t bytes;
-  const char* sha256;
-};
-constexpr Edition EDITIONS[] = {
-    {"wiktionnaire-fr", 50617852, "df38b447c626e8dfd2c104af4caff4438c0c9b83060725516de2e79b673e5730"},
-    {"wiktionnaire-fr-leger", 26906641, "8e3437394da2c471ed70fdeefe2e27c20b954729731f634aeb33b73decd91130"},
-};
+using DictionaryCatalog::Edition;
+using DictionaryCatalog::EDITIONS;
 // The .idx comes last: a folder without it is not offered as a dictionary.
 constexpr const char* FILES[] = {".dict.dz", ".syn", ".syn.oft", ".idx.oft", ".ifo", ".txt", ".idx"};
 std::string baseUrl() {
@@ -54,7 +45,7 @@ constexpr size_t HASH_CHUNK = 4096;
 
 DictionaryDownloadActivity::DictionaryDownloadActivity(GfxRenderer& renderer, MappedInputManager& input,
                                                        const uint32_t payload)
-    : Activity("DictionaryDownload", renderer, input), edition_(validBootPayload(payload) ? payload : FULL) {}
+    : Activity("DictionaryDownload", renderer, input), edition_(validBootPayload(payload) ? payload : 0) {}
 
 void DictionaryDownloadActivity::onEnter() {
   Activity::onEnter();
@@ -137,7 +128,7 @@ void DictionaryDownloadActivity::showResult(const StrId message, const bool retr
   popup_.show(
       StrId::STR_DICTIONARY, options, retry ? 2 : 1, -1,
       [this](const int index) { pending_ = index == 1 ? Pending::Install : Pending::Exit; },
-      OptionPopup::Note(EDITIONS[edition_].name, I18N.get(message)));
+      OptionPopup::Note(EDITIONS[edition_].label, I18N.get(message)));
   popup_.setCancelCallback([this] { pending_ = Pending::Exit; });
   requestUpdate();
 }

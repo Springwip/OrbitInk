@@ -2,13 +2,15 @@
 
 #include <I18n.h>
 
+#include <iterator>
 #include <string>
 
 #include "activities/Activity.h"
 #include "activities/ScreenTransitionRefresh.h"
 #include "components/OptionPopup.h"
+#include "util/DictionaryCatalog.h"
 
-// Downloads one of OrbitInk's French dictionaries (Wiktionnaire) over Wi-Fi, unpacks it into the
+// Downloads one of OrbitInk's dictionaries (DictionaryCatalog) over Wi-Fi, unpacks it into the
 // dictionaries folder and selects it. Runs from its own network boot, like the hyphenation packs.
 class DictionaryDownloadActivity final : public Activity {
  public:
@@ -21,10 +23,8 @@ class DictionaryDownloadActivity final : public Activity {
   bool requiresFreshBackdrop() const override { return true; }
   bool allowPowerAsConfirmInReaderMode() const override { return true; }
 
-  // Network boot payloads: which edition to install.
-  static constexpr uint32_t FULL = 0;
-  static constexpr uint32_t LIGHT = 1;
-  static bool validBootPayload(const uint32_t payload) { return payload <= LIGHT; }
+  // The network boot payload: the edition to install, by its place in the catalog.
+  static bool validBootPayload(const uint32_t payload) { return payload < std::size(DictionaryCatalog::EDITIONS); }
 
  private:
   enum class Pending { None, Install, Exit };

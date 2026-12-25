@@ -66,7 +66,6 @@ enum class SettingAction {
   KeyboardLayouts,
   DownloadFonts,
   DownloadDictionary,
-  DownloadDictionaryLight,
   TtfRendering,
   ClockSync,
   SystemFirmware,      // R3 Update: firmware, updates and release notes
@@ -316,6 +315,7 @@ class SettingsActivity final : public Activity {
   OptionPopup optionPopup;
   // A built-in language picked in the popup, applied on the next loop (_COUNT: none).
   Language pendingLanguage = Language::_COUNT;
+  int pendingDictionary = -1;  // the DictionaryCatalog edition picked in the popup, likewise (-1: none)
   std::vector<FilenameFontSystem::Family> filenameFontNames;
   char pendingFilenameFont[64] = {};
   bool filenameFontSelectionPending = false;
@@ -357,6 +357,7 @@ class SettingsActivity final : public Activity {
   void openWordSpacingPicker();
   void openCharacterSpacingPicker();
   void openLanguagePicker();
+  void openDictionaryDownloads();
   void openFilenameFontPicker();
   struct BuiltinLanguages {
     static constexpr size_t CAPACITY = 8;

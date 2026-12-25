@@ -28,7 +28,6 @@
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
 #include "DiagnosticsActivity.h"
-#include "DictionaryDownloadActivity.h"
 #include "DictionaryIndexActivity.h"
 #include "FilenameFontSystem.h"
 #include "FirmwareRollbackActivity.h"
@@ -70,9 +69,11 @@
 #include "fontIds.h"
 #include "reading/GlobalReadingStats.h"
 #include "util/Dictionary.h"
+#include "util/DictionaryCatalog.h"
 #include "util/DictionaryRegistry.h"
 #include "util/FrontlightSchedule.h"
 #include "util/LocalTime.h"
+#include "util/StringUtils.h"
 
 namespace fui = freeink::ui;
 
@@ -931,6 +932,32 @@ void SettingsActivity::openLanguagePicker() {
   requestUpdate();
 }
 
+void SettingsActivity::openDictionaryDownloads() {
+  dictionaryRegistry.discoverIfNeeded();
+  const auto& installed = dictionaryRegistry.getEntries();
+  RenderLock lock(*this);
+  optionPopup.clear();
+  const bool page = MenuPage::applies(renderer);
+  std::vector<std::string> labels;
+  std::vector<std::string> values;
+  labels.reserve(std::size(DictionaryCatalog::EDITIONS));
+  values.reserve(std::size(DictionaryCatalog::EDITIONS));
+  for (const auto& edition : DictionaryCatalog::EDITIONS) {
+    char size[16];
+    StringUtils::formatByteSize(edition.bytes, size, sizeof(size));
+    const bool present = std::any_of(installed.begin(), installed.end(),
+                                     [&edition](const auto& entry) { return entry.name == edition.name; });
+    values.emplace_back(present ? tr(STR_INSTALLED) : size);
+    labels.emplace_back(edition.label);
+    if (!page) labels.back() += " (" + values.back() + ")";
+  }
+  optionPopup.show(StrId::STR_DOWNLOAD_DICTIONARY, labels, OptionPopup::startAt(0),
+                   [this](const int index) { pendingDictionary = index; });
+  optionPopup.setRowValues(std::move(values));
+  optionPopup.hideFocusWhenTouchOpened();
+  requestUpdate();
+}
+
 SettingsActivity::BuiltinLanguages SettingsActivity::builtinLanguages() {
   BuiltinLanguages languages;
   for (uint8_t i = 0; i < getLanguageCount() && languages.count < BuiltinLanguages::CAPACITY; ++i) {
@@ -1167,6 +1194,12 @@ void SettingsActivity::loop() {
     const auto selected = pendingLanguage;
     pendingLanguage = Language::_COUNT;
     applyLanguage(selected);
+    return;
+  }
+  if (pendingDictionary >= 0) {
+    const auto edition = static_cast<uint32_t>(pendingDictionary);
+    pendingDictionary = -1;
+    silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_DICTIONARY, edition);
     return;
   }
   // Defer replacing the popup callback until its previous invocation has returned.
@@ -1630,10 +1663,7 @@ void SettingsActivity::toggleCurrentSetting() {
         openFilenameFontPicker();
         break;
       case SettingAction::DownloadDictionary:
-        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_DICTIONARY, DictionaryDownloadActivity::FULL);
-        break;
-      case SettingAction::DownloadDictionaryLight:
-        silentRestartToNetwork(NetworkBootTarget::DOWNLOAD_DICTIONARY, DictionaryDownloadActivity::LIGHT);
+        openDictionaryDownloads();
         break;
       case SettingAction::ManageHyphenation:
         if (auto manager = makeUniqueNoThrow<HyphenationManagerActivity>(renderer, mappedInput)) {
@@ -1813,7 +1843,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::CheckForUpdates:
       case SettingAction::DiagnosticsCenter:
       case SettingAction::DownloadDictionary:
-      case SettingAction::DownloadDictionaryLight:
       case SettingAction::DownloadFonts:
       case SettingAction::KeyboardLayouts:
       case SettingAction::ManageHyphenation:
