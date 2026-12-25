@@ -11,7 +11,12 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
-### 2.1.0-beta.8 (not yet released)
+### 2.1.0-beta.8 (2026-12-25)
+
+The interface beta: every main screen is redrawn after the accepted mockup, chapters that stopped
+at their first special character are shown in full, and fixes from the upstream watch make Wi-Fi,
+OPDS catalogs, PNG covers and SD card read errors more reliable. No entry was tried on a reader
+before publication: this beta is the device test.
 
 #### Changed
 
