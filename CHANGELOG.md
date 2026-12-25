@@ -35,6 +35,8 @@ The development line that preceded OrbitInk is archived in
 - **Dictionary and hyphenation downloads on the EEGO A4**: during a long download the title and
   the button turned gray, and the final message kept a trace of the Cancel button. Progress now
   redraws only what changes, and the result takes a complete refresh. Not tried on a reader yet.
+- **Settings**: a row that follows another setting, such as the clock's UTC offset with a time zone
+  chosen, no longer loses its bold label. Its value says that it is automatic or off.
 
 #### Removed
 

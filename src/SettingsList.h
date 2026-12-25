@@ -104,7 +104,7 @@ inline bool isClockUtcOffsetDisabled(const SettingInfo& setting) {
   return SETTINGS.clockTimeZone != 0 && setting.valuePtr == &CrossPointSettings::clockUtcOffsetQ;
 }
 
-// Settings drawn disabled (item.enabled = false): a tap or Confirm does nothing.
+// Settings that another one governs: a tap or Confirm does nothing.
 inline bool isSettingDisabled(const SettingInfo& setting) {
   return isPageGestureSettingDisabled(setting) || isFrontlightScheduleTimeDisabled(setting) ||
          isClockUtcOffsetDisabled(setting);

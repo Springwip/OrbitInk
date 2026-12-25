@@ -1800,7 +1800,9 @@ void SettingsActivity::openIdleTimeThresholdPicker() {
 }
 
 std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
-  if (isPageGestureSettingDisabled(setting)) return tr(STR_DISABLED);
+  if (isClockUtcOffsetDisabled(setting))
+    return formatSettingValue(setting) + " (auto)";  // the same word in both languages
+  if (isSettingDisabled(setting)) return tr(STR_DISABLED);
   if (settingShowsNavigationCaret(setting)) return ">";
   // R3: every row that opens another screen ends in a chevron (0.1.0-beta.2 control C7);
   // rows that run a command at once (back up, clear the cache…) have none.
@@ -2031,7 +2033,8 @@ void SettingsActivity::buildSettingsScreen(UiApp::ScreenType& screen) {
     values[i] = settingValueText(settings[i]);
     const bool isSectionHeader = settings[i].type == SettingType::SECTION_HEADER;
     fui::ListItem item;
-    item.enabled = !isSettingDisabled(settings[i]);
+    // A setting that another one governs keeps the weight of the other rows: its value says so,
+    // and a tap does nothing (settingRowSkipsFocus()).
     const fui::BitmapRef directionIcon = swipeActionIcon(settings[i].nameId);
     const fui::BitmapRef endpointIcon = frontlightScheduleEndpointIcon(settings[i]);
     const fui::BitmapRef submenuIcon = r3Layout ? r3SubmenuIcon(settings[i]) : fui::BitmapRef{};
