@@ -14,6 +14,7 @@
 #include <utility>
 #include <vector>
 
+#include "ChapterXmlFeed.h"
 #include "XPathBuildCommon.h"
 
 namespace {
@@ -60,6 +61,7 @@ class ParagraphTextCounter final : public Print {
     XML_SetUserData(parser, this);
     XML_SetElementHandler(parser, &ParagraphTextCounter::startElement, &ParagraphTextCounter::endElement);
     XML_SetCharacterDataHandler(parser, &ParagraphTextCounter::characterData);
+    XML_SetDefaultHandlerExpand(parser, &ParagraphTextCounter::entity);
   }
 
   ~ParagraphTextCounter() override { destroyXmlParser(parser); }
@@ -85,7 +87,7 @@ class ParagraphTextCounter final : public Print {
       return size;
     }
 
-    if (XML_Parse(parser, reinterpret_cast<const char*>(buffer), static_cast<int>(size), XML_FALSE) != XML_STATUS_OK) {
+    if (parseChapterChunk(parser, firstChunk, buffer, size) != XML_STATUS_OK) {
       const enum XML_Error error = XML_GetErrorCode(parser);
       if (error != XML_ERROR_ABORTED) {
         LOG_ERR("KOX", "XML parse error: %s", XML_ErrorString(error));
@@ -115,6 +117,11 @@ class ParagraphTextCounter final : public Print {
   static void XMLCALL characterData(void* userData, const XML_Char* data, const int len) {
     auto* self = static_cast<ParagraphTextCounter*>(userData);
     self->onCharacterData(data, len);
+  }
+
+  static void XMLCALL entity(void* userData, const XML_Char* data, const int len) {
+    const std::string_view text = entityText(data, len);
+    if (!text.empty()) characterData(userData, text.data(), static_cast<int>(text.size()));
   }
 
   void onStartElement(const XML_Char* rawName) {
@@ -165,6 +172,7 @@ class ParagraphTextCounter final : public Print {
 
  private:
   XML_Parser parser = nullptr;
+  bool firstChunk = true;
   bool parseOk = true;
   bool insideBody = false;
   bool stopped = false;
@@ -216,7 +224,7 @@ class XPathElementResolver final : public Print {
       return size;
     }
 
-    if (XML_Parse(parser, reinterpret_cast<const char*>(buffer), static_cast<int>(size), XML_FALSE) != XML_STATUS_OK) {
+    if (parseChapterChunk(parser, firstChunk, buffer, size) != XML_STATUS_OK) {
       const enum XML_Error error = XML_GetErrorCode(parser);
       if (error != XML_ERROR_ABORTED) {
         LOG_ERR("KOX", "XML parse error: %s", XML_ErrorString(error));
@@ -293,6 +301,7 @@ class XPathElementResolver final : public Print {
   }
 
   XML_Parser parser = nullptr;
+  bool firstChunk = true;
   const int targetElement;
   const char* targetTag;
   bool parseOk = true;
@@ -323,6 +332,7 @@ class XPathProgressResolver final : public Print {
     XML_SetUserData(parser, this);
     XML_SetElementHandler(parser, &XPathProgressResolver::startElement, &XPathProgressResolver::endElement);
     XML_SetCharacterDataHandler(parser, &XPathProgressResolver::characterData);
+    XML_SetDefaultHandlerExpand(parser, &XPathProgressResolver::entity);
     XML_SetCommentHandler(parser, &XPathProgressResolver::comment);
     XML_SetProcessingInstructionHandler(parser, &XPathProgressResolver::processingInstruction);
     XML_SetCdataSectionHandler(parser, &XPathProgressResolver::startCdataSection,
@@ -358,7 +368,7 @@ class XPathProgressResolver final : public Print {
       return size;
     }
 
-    if (XML_Parse(parser, reinterpret_cast<const char*>(buffer), static_cast<int>(size), XML_FALSE) != XML_STATUS_OK) {
+    if (parseChapterChunk(parser, firstChunk, buffer, size) != XML_STATUS_OK) {
       const enum XML_Error error = XML_GetErrorCode(parser);
       if (error != XML_ERROR_ABORTED) {
         LOG_ERR("KOX", "XML parse error: %s", XML_ErrorString(error));
@@ -385,6 +395,11 @@ class XPathProgressResolver final : public Print {
   static void XMLCALL characterData(void* userData, const XML_Char* data, const int len) {
     auto* self = static_cast<XPathProgressResolver*>(userData);
     self->onCharacterData(data, len);
+  }
+
+  static void XMLCALL entity(void* userData, const XML_Char* data, const int len) {
+    const std::string_view text = entityText(data, len);
+    if (!text.empty()) characterData(userData, text.data(), static_cast<int>(text.size()));
   }
 
   static void XMLCALL comment(void* userData, const XML_Char*) {
@@ -523,6 +538,7 @@ class XPathProgressResolver final : public Print {
   }
 
   XML_Parser parser = nullptr;
+  bool firstChunk = true;
   const size_t targetVisibleChar;
   const BoundaryMode boundaryMode;
   const uint8_t minimumPathDepth;

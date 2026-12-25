@@ -13,6 +13,7 @@
 #include <string_view>
 #include <vector>
 
+#include "ChapterXmlFeed.h"
 #include "XPathBuildCommon.h"
 
 namespace {
@@ -91,6 +92,7 @@ class CollapsedParagraphStream final : public Print {
     XML_SetUserData(parser, this);
     XML_SetElementHandler(parser, &CollapsedParagraphStream::startElement, &CollapsedParagraphStream::endElement);
     XML_SetCharacterDataHandler(parser, &CollapsedParagraphStream::characterData);
+    XML_SetDefaultHandlerExpand(parser, &CollapsedParagraphStream::entity);
   }
 
   ~CollapsedParagraphStream() override { destroyXmlParser(parser); }
@@ -114,7 +116,7 @@ class CollapsedParagraphStream final : public Print {
     if (!parser || !parseOk || stopped) {
       return size;
     }
-    if (XML_Parse(parser, reinterpret_cast<const char*>(buffer), static_cast<int>(size), XML_FALSE) != XML_STATUS_OK) {
+    if (parseChapterChunk(parser, firstChunk, buffer, size) != XML_STATUS_OK) {
       const enum XML_Error error = XML_GetErrorCode(parser);
       if (error != XML_ERROR_ABORTED) {
         LOG_ERR("KOX", "XML parse error: %s", XML_ErrorString(error));
@@ -133,6 +135,11 @@ class CollapsedParagraphStream final : public Print {
   }
   static void XMLCALL characterData(void* userData, const XML_Char* data, const int len) {
     static_cast<CollapsedParagraphStream*>(userData)->onCharacterData(data, len);
+  }
+
+  static void XMLCALL entity(void* userData, const XML_Char* data, const int len) {
+    const std::string_view text = entityText(data, len);
+    if (!text.empty()) characterData(userData, text.data(), static_cast<int>(text.size()));
   }
 
   void onStartElement(const XML_Char* rawName) {
@@ -234,6 +241,7 @@ class CollapsedParagraphStream final : public Print {
 
   Consumer& consumer;
   XML_Parser parser = nullptr;
+  bool firstChunk = true;
   bool parseOk = true;
   bool insideBody = false;
   bool stopped = false;

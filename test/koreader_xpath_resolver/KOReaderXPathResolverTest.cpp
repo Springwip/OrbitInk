@@ -621,3 +621,42 @@ TEST(KOReaderBookEnd, ABookEndingWithTextKeepsItsLastChapter) {
   big += "</body></html>";
   EXPECT_EQ(ProgressMapper::lastContentSpineIndex(std::make_shared<Epub>(std::vector<std::string>{chapter, big})), 1);
 }
+
+// An HTML entity counts as the characters it stands for, with or without a DOCTYPE that declares
+// it (Matcha 3a3078d): positions after it were one character late, or could not be resolved.
+TEST(KOReaderXPathResolver, CountsHtmlEntitiesAsTheLayoutDoes) {
+  const std::string body =
+      "<html><head><title>x&nbsp;</title></head><body><p>A&nbsp;b &mdash; c&unknown;</p><p>&nbsp;</p>"
+      "<p>Charlie &amp; delta</p></body></html>";
+  for (const char* prolog :
+       {"", "<!DOCTYPE html>", "<!doctype html>",
+        "\xEF\xBB\xBF<?xml version=\"1.0\"?>\n<!-- a > b -->\n<!DOCTYPE html>\n",
+        "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd\">"}) {
+    SCOPED_TRACE(prolog);
+    const auto epub = epubWith(prolog + body);
+    // A, the space, b, the dash with its spaces, c, the unknown name as written.
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 2),
+              "/body/DocFragment[1]/body/p[1]/text()[1].2");
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 6),
+              "/body/DocFragment[1]/body/p[1]/text()[1].6");
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(epub, 0, 25),
+              "/body/DocFragment[1]/body/p[3]/text()[1].8");
+    EXPECT_EQ(ChapterXPathResolver::findXPathForParagraph(epub, 0, 3), "/body/DocFragment[1]/body/p[3]");
+    EXPECT_EQ(ChapterXPathResolver::findXPathForProgress(epub, 0, 1.0f), "/body/DocFragment[1]/body/p[3]/text()[1].15");
+    EXPECT_EQ(ChapterXPathResolver::spineItemHasContent(epub, 0), std::optional<bool>(true));
+  }
+}
+
+// A start that cannot be decided is parsed as it stands: no second DOCTYPE, no broken prolog.
+TEST(KOReaderXPathResolver, LeavesAnUndecidablePrologAlone) {
+  const std::string body = "<html><body><p>Alpha</p><p>Bravo</p></body></html>";
+  const std::string anchor = "/body/DocFragment[1]/body/p[2]/text()[1].2";
+  const auto split = epubWith("<?xml version='1.0'?><!DOCTYPE html>" + body);
+  for (const size_t chunk : {1, 5, 24, 30}) {
+    SCOPED_TRACE(chunk);
+    split->streamChunkSize = chunk;
+    EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(split, 0, 7), anchor);
+  }
+  const auto subset = epubWith("<!DOCTYPE html [<!ELEMENT br EMPTY>]>" + body);
+  EXPECT_EQ(ChapterXPathResolver::findXPathForVisibleTextOffset(subset, 0, 7), anchor);
+}

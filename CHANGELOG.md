@@ -57,6 +57,11 @@ The development line that preceded OrbitInk is archived in
   on a reader yet.
 - **JPEG pictures**: enlarging a JPEG no longer reads just outside the block being decoded, which
   could put wrong dots at block edges. Covered by an automated test, not tried on a reader yet.
+- **Sync positions after special characters**: in books that write characters such as the
+  non-breaking space or the dash as HTML names (`&nbsp;`, `&mdash;`), the position sent to
+  KOReader and BookOrbit was late by one character for each, and could not be sent at all from
+  some chapters. Highlights with such characters are now found too. Covered by automated tests,
+  not tried on a reader yet.
 
 ### 2.1.0-beta.7 (2026-12-23)
 

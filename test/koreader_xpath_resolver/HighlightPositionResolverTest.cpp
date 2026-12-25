@@ -106,3 +106,18 @@ TEST(HighlightPositionResolver, PrefersTheOccurrenceNearestTheParagraphHint) {
 TEST(HighlightPositionResolver, RejectsUnknownParagraphHint) {
   EXPECT_FALSE(resolve(kBlockquoteChapter, UINT16_MAX, "A paper lantern").ok);
 }
+
+// The rendered words carry the characters, the source their entities.
+TEST(HighlightPositionResolver, FindsAHighlightWrittenWithHtmlEntities) {
+  const std::string body =
+      "<html><body><p>Il dit&nbsp;: &laquo;&nbsp;Oui&nbsp;&raquo; &mdash; puis rien.</p></body></html>";
+  for (const char* doctype :
+       {"", "<!DOCTYPE html>",
+        "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd\">"}) {
+    SCOPED_TRACE(doctype);
+    const auto r = resolve((doctype + body).c_str(), 1, "« Oui » — puis");
+    ASSERT_TRUE(r.ok);
+    EXPECT_EQ(r.pos0, "/body/DocFragment[1]/body/p[1]/text()[1].9");
+    EXPECT_EQ(r.pos1, "/body/DocFragment[1]/body/p[1]/text()[1].23");
+  }
+}
