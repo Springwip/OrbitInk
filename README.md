@@ -43,6 +43,16 @@ You can read books from your SD card without a server. To sync, use the **same E
 
 **Metalio E-Ink 4 Plus** is experimental. I haven’t validated it on physical hardware yet. Please don’t install it on this device.
 
+<table>
+  <tr>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/metalio_home.png" alt="Home on the Metalio E-Ink 4 Plus simulator" width="100%"></td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/metalio_library.png" alt="Library on the Metalio E-Ink 4 Plus simulator" width="100%"></td>
+    <td width="33%" valign="top"><img src="docs/images/screenshots/metalio_book.png" alt="Book details on the Metalio E-Ink 4 Plus simulator" width="100%"></td>
+  </tr>
+</table>
+
+*Metalio E-Ink 4 Plus simulator screenshots with sample books.*
+
 ## More information
 
 [Release notes](CHANGELOG.md) · [Troubleshooting](https://github.com/Springwip/OrbitInk/wiki/Troubleshooting) · [Build from source on `develop`](docs/development/getting-started.md)

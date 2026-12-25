@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Capture the README's interface gallery from the EEGO A4 simulator.
+"""Capture the README's interface gallery from the simulators.
 
-Every image is what the firmware itself drew: the eego-a4-simulator build runs
-the real renderer, theme and BookOrbit code against a throwaway BookOrbit
-server. Only the data is invented (scripts/readme_gallery_data.py): the books,
-their covers, the text on the reader page, the dictionary and the account's
-reading figures.
+Every image is what the firmware itself drew: the eego-a4-simulator build (or
+metalio-4plus-simulator, picked with ORBITINK_SIM_ENV) runs the real renderer,
+theme and BookOrbit code against a throwaway BookOrbit server. Only the data
+is invented (scripts/readme_gallery_data.py): the books, their covers, the text
+on the reader page, the dictionary and the account's reading figures.
 
 Steps:
   1. A private BookOrbit server (docker compose project "orbitink-gallery", on
@@ -17,15 +17,19 @@ Steps:
   4. The web portal is captured from the simulator's own HTTP server with a
      headless browser (Node Playwright).
 
+The Metalio E-Ink 4 Plus images take the reference card the A4 run left, and
+their names start with "metalio_".
+
 Usage:
   python3 scripts/readme_gallery.py                 # the images README.md shows, into docs/images/screenshots
   python3 scripts/readme_gallery.py --reuse-card --only reader   # one shot from the last reference card
+  ORBITINK_SIM_ENV=metalio-4plus-simulator python3 scripts/readme_gallery.py --reuse-card   # the 4 Plus images
   python3 scripts/readme_gallery.py --only settings --language FR --out /tmp/shots   # work captures, elsewhere
   python3 scripts/readme_gallery.py --check         # READMEs, shots and folder agree (no simulator, used by CI)
   python3 scripts/readme_gallery.py --down          # stop and delete the gallery server
 
 Needs: docker, xvfb-run, Pillow, Node with Playwright, and
-`pio run -e eego-a4-simulator` (after test/integration/ci/patch_simulator_package.py).
+`pio run -e eego-a4-simulator` or `-e metalio-4plus-simulator` (after test/integration/ci/patch_simulator_package.py).
 """
 
 from __future__ import annotations
@@ -52,7 +56,7 @@ os.environ.setdefault("ORBITINK_SIM_ENV", "eego-a4-simulator")
 import readme_gallery_data as data  # noqa: E402
 from kosync import BASE_URL, ENV, AdminClient, KosyncDevice, partial_md5  # noqa: E402
 from formats import write_progress_bin  # noqa: E402
-from sim import (HOME_TILE_SYNC, PANEL, PROGRAM, SimFs, file_transfer_portal,  # noqa: E402
+from sim import (HOME_TILE_SYNC, PANEL, PROGRAM, SIM_ENV, SimFs, file_transfer_portal,  # noqa: E402
                  run_simulator)
 
 WORK = ROOT / ".pio" / "readme-gallery"
@@ -278,28 +282,45 @@ class Shot:
 READING_TYPE = {"fontSize": 11}  # points: a page closer to a printed book than the 14-point default
 
 # The navigation bar at the foot of every main screen: Home, Books, BookOrbit, Settings.
-NAV_Y = 728
-BOOKS = f"3000:TAP:213,{NAV_Y}"
-BOOKORBIT = f"3000:TAP:339,{NAV_Y}"
-SETTINGS = f"3000:TAP:465,{NAV_Y}"
+METALIO = SIM_ENV == "metalio-4plus-simulator"
+METALIO_PREFIX = "metalio_"
+NAV_Y = 1166 if METALIO else 728
+BOOKS, BOOKORBIT, SETTINGS = (f"3000:TAP:{x},{NAV_Y}" for x in ((264, 420, 576) if METALIO else (213, 339, 465)))
 
 
 def shots() -> list[Shot]:
+    """The current reader's shots: the tap positions are its own, in portrait pixels."""
+    a4 = not METALIO
+    cover = "492,335" if a4 else "540,360"  # the A4's info button, the 4 Plus's cover
+    details = "470,570" if a4 else "570,846"
+    menu = "SWIPE:276,600,276,200,200" if a4 else "SWIPE:342,1000,342,400,200"
+    text = "420,480" if a4 else "470,770"
+    drawer = "SWIPE:276,3,276,400,200" if a4 else "SWIPE:342,3,342,600,200"
+    next_page, previous_page = ("500,400", "40,400") if a4 else ("640,600", "40,600")
+    turns = [f"9000:TAP:{next_page}", f"11000:TAP:{previous_page}"]
     return [
         Shot("home", [], 6000),
         Shot("stats", ["5000:RIGHT"], 8000),
-        Shot("book", ["4000:TAP:496,315"], 8000),
+        Shot("my_reading", [f"3000:TAP:{details}"], 7000),
+        Shot("book", [f"3000:TAP:{cover}"], 7000),
         Shot("library", [BOOKS], 8000),
-        Shot("catalog", [BOOKORBIT], 20000),
+        Shot("catalog", [BOOKORBIT], 12000),
         Shot("settings", [SETTINGS], 7000),
-        Shot("reader", ["9000:TAP:500,400", "11000:TAP:40,400"], 14000, reading=True, settings=READING_TYPE),
-        Shot("reader_menu", ["9000:CONFIRM"], 12000, reading=True, settings=READING_TYPE),
+        Shot("quick", [f"3000:{drawer}"], 7000),
+        Shot("reader", turns, 14000, reading=True, settings=READING_TYPE),
+        Shot("reader_menu", [f"9000:{menu}"], 12000, reading=True, settings=READING_TYPE),
+        Shot("text", [f"8000:{menu}", f"10000:TAP:{text}"], 13500, reading=True, settings=READING_TYPE),
         Shot("dictionary", ["9000:TAP:352,226,1500"], 13000, reading=True, settings=READING_TYPE),
     ]
 
 
 def shot_names() -> set[str]:
-    return {shot.name for shot in shots()} | {"portal"}
+    return {shot.name for shot in shots()} | (set() if METALIO else {"portal"})
+
+
+def image_name(shot: str) -> str:
+    """A shot's file name, without extension: the 4 Plus images carry a prefix."""
+    return f"{METALIO_PREFIX}{shot}" if METALIO else shot
 
 
 def readme_images(readme: str) -> set[str]:
@@ -311,7 +332,8 @@ def readme_images(readme: str) -> set[str]:
 def check_images() -> list[str]:
     """What disagrees between the READMEs, the shots and docs/images/screenshots."""
     english, french = (readme_images(name) for name in READMES)
-    available = {f"{name}.png" for name in shot_names()}
+    names = {shot.name for shot in shots()}
+    available = {f"{name}.png" for name in names | {"portal"} | {METALIO_PREFIX + name for name in names}}
     stored = {path.name for path in OUT.iterdir()}
     problems = []
     if not english:
@@ -333,7 +355,8 @@ def select_shots(only: list[str], language: str, out: Path) -> set[str]:
     unknown = set(only) - shot_names()
     if unknown:
         raise ValueError(f"unknown shot: {', '.join(sorted(unknown))}")
-    shown = {Path(name).stem for name in readme_images(READMES[0])}
+    readme = {Path(name).stem for name in readme_images(READMES[0])}
+    shown = {name for name in shot_names() if image_name(name) in readme}
     if out.resolve() == OUT.resolve():
         extra = set(only) - shown
         if extra:
@@ -381,7 +404,7 @@ def run_shot(reference: Path, shot: Shot, out: Path, language: str = "") -> None
         run_simulator_wrapped(card, script, env, timeout_s=quit_ms // 1000 + 20, xvfb=xvfb,
                               wake=shot.reading)
         assert bmp.exists(), f"{shot.name}: no screenshot (see {root / 'simulator.log'})"
-        to_png(bmp, out / f"{shot.name}.png")
+        to_png(bmp, out / f"{image_name(shot.name)}.png")
 
 
 def run_simulator_wrapped(card: SimFs, script: str, extra_env: dict[str, str], timeout_s: int,
@@ -435,10 +458,12 @@ def main() -> int:
     except ValueError as error:
         parser.error(str(error))
     if not PROGRAM.is_file():
-        sys.exit(f"{PROGRAM} missing: build eego-a4-simulator first")
+        sys.exit(f"{PROGRAM} missing: build {SIM_ENV} first")
     args.out.mkdir(parents=True, exist_ok=True)
     files = library_files()
     reference = WORK / "card"
+    if METALIO and not (args.reuse_card and reference.exists()):
+        parser.error("the 4 Plus takes the card of an EEGO A4 run: run that first, then add --reuse-card")
     if not (args.reuse_card and reference.exists()):
         compose("up", "-d", "--wait")
         seed_server(files)

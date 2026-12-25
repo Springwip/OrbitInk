@@ -56,11 +56,14 @@ The mouse drives the touchscreen.
 ## README Gallery
 
 The screenshots in the README's Screenshots section (`docs/images/screenshots/`) come from this
-profile. To regenerate them after a UI change:
+profile, and those whose name starts with `metalio_` from `metalio-4plus-simulator`. To regenerate
+them after a UI change:
 
 ```sh
 pio run -e eego-a4-simulator   # after test/integration/ci/patch_simulator_package.py eego-a4-simulator
 python3 scripts/readme_gallery.py          # only the images README.md shows
+pio run -e metalio-4plus-simulator         # same preparation; then its images, from the same card
+ORBITINK_SIM_ENV=metalio-4plus-simulator python3 scripts/readme_gallery.py --reuse-card
 python3 scripts/readme_gallery.py --down   # remove the throwaway BookOrbit server
 ```
 
