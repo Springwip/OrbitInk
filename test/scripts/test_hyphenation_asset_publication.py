@@ -183,6 +183,40 @@ class ReleaseWorkflowTest(unittest.TestCase):
         self.assertIn('release-firmware/orbitink-hyphenation-${{ env.ASSET_VERSION }}.zip', text)
         self.assertFalse((ROOT / '.github/workflows/publish-language-assets.yml').exists())
 
+    def test_release_needs_a_green_ci_run_on_its_commit(self):
+        # The step's own script, with a fake gh that answers with the given runs.
+        job = self.jobs()['prepare-release']
+        step = job.split('      - name: Check that CI passed on this commit\n', 1)[1].split('\n      - name:', 1)[0]
+        script = textwrap.dedent(step.split('        run: |\n', 1)[1])
+
+        def run(number, conclusion, event='push', branch='develop'):
+            return {'run_number': number, 'status': 'completed' if conclusion else 'in_progress',
+                    'conclusion': conclusion, 'event': event, 'head_branch': branch}
+
+        cases = (
+            ('green', [run(7, 'success')], True),
+            ('green after a failed run', [run(7, 'failure'), run(8, 'success')], True),
+            ('failed', [run(7, 'failure')], False),
+            ('failed after a green run', [run(8, 'failure'), run(7, 'success')], False),
+            ('cancelled', [run(7, 'cancelled')], False),
+            ('still running', [run(7, None)], False),
+            ('never run', [], False),
+            ('pull request only', [run(7, 'success', event='pull_request')], False),
+            ('other branch only', [run(7, 'success', branch='hotfix/2.1.1')], False),
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            gh = Path(tmp) / 'gh'
+            gh.write_text('#!/bin/sh\ncase "$2" in *"head_sha=abc123"*) cat "$RUNS" ;; *) exit 1 ;; esac\n')
+            gh.chmod(0o755)
+            answer = Path(tmp) / 'runs.json'
+            env = dict(os.environ, PATH=f"{tmp}:{os.environ['PATH']}", RUNS=str(answer), GITHUB_SHA='abc123',
+                       GITHUB_REPOSITORY='owner/repo', GITHUB_REF_NAME='develop')
+            for name, runs, accepted in cases:
+                with self.subTest(ci=name):
+                    answer.write_text(json.dumps({'workflow_runs': runs}))
+                    result = subprocess.run(['bash', '-c', script], env=env, capture_output=True, text=True)
+                    self.assertEqual(result.returncode == 0, accepted, result.stdout + result.stderr)
+
     def test_release_builds_and_drafts_from_the_run_commit_only(self):
         # release.yml has no source-commit input: every job checks out the commit the run
         # was started on, and the draft and its tag point at that same commit.
