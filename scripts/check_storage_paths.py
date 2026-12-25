@@ -35,10 +35,7 @@ ALIAS = {"CRO", "ORB"}
 LITERAL = re.compile(r'"((?:[^"\\]|\\.)*)"')
 WEB_FOLDER = re.compile(r'(^|[/"\'`])\.(crosspoint|crossink|orbitink)(?=$|[/\-"\'`])')
 WEB_SUFFIXES = (".html", ".js", ".css")
-ALLOWED = {
-    # Host file of the simulator next to its SD image, never on the card.
-    ("lib/DeviceSecret/DeviceSecret.cpp", ".orbitink-device-secret"),
-}
+ALLOWED: set[tuple[str, str]] = set()
 
 
 def is_comment(line: str) -> bool:

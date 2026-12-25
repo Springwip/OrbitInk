@@ -13,7 +13,6 @@ foreach(target SectionPersistenceTest SectionPersistencePageTableTest)
   )
 
   target_include_directories(${target} PRIVATE
-    ${REPO_ROOT}/freeink-sdk/libs/book/ContentProtection/include
     ${REPO_ROOT}/src
     ${REPO_ROOT}/lib/InflateReader
     ${REPO_ROOT}/lib/uzlib/src

@@ -277,6 +277,7 @@ add_test(NAME DisplaySdkCompatibilityRegression
 
 add_subdirectory(reading_session_checkpoint)
 add_subdirectory(protected_paths)
+add_subdirectory(book_key)
 add_subdirectory(ipc_task_stack)
 add_subdirectory(hal_power_manager)
 add_subdirectory(hal_frontlight)

@@ -4,7 +4,7 @@
 
 #include "EncryptionManifestProbe.h"
 
-TEST(EncryptionManifestProbe, FontOnlyAndEmptyManifestsDoNotNeedProtection) {
+TEST(EncryptionManifestProbe, FontOnlyAndEmptyManifestsAreReadable) {
   // Same algorithms and references as Foundryside's retained font manifest.
   for (
       const std::string xml : {
@@ -21,11 +21,11 @@ TEST(EncryptionManifestProbe, FontOnlyAndEmptyManifestsDoNotNeedProtection) {
     ASSERT_TRUE(probe.setup());
     for (const unsigned char byte : xml) ASSERT_EQ(probe.write(byte), 1u);
     ASSERT_TRUE(probe.finish());
-    EXPECT_FALSE(probe.needsProtectionCheck());
+    EXPECT_FALSE(probe.hasEncryptedContent());
   }
 }
 
-TEST(EncryptionManifestProbe, AesStillRequiresSdkValidation) {
+TEST(EncryptionManifestProbe, Aes128ContentIsRefused) {
   EncryptionManifestProbe probe;
   ASSERT_TRUE(probe.setup());
   const std::string xml = R"(<encryption xmlns:e="http://www.w3.org/2001/04/xmlenc#"><e:EncryptedData>
@@ -33,10 +33,10 @@ TEST(EncryptionManifestProbe, AesStillRequiresSdkValidation) {
     <e:CipherData><e:CipherReference URI="chapter.xhtml"/></e:CipherData></e:EncryptedData></encryption>)";
   for (const unsigned char byte : xml) ASSERT_EQ(probe.write(byte), 1u);
   ASSERT_TRUE(probe.finish());
-  EXPECT_TRUE(probe.needsProtectionCheck());
+  EXPECT_TRUE(probe.hasEncryptedContent());
 }
 
-TEST(EncryptionManifestProbe, Aes256StillRequiresSdkValidation) {
+TEST(EncryptionManifestProbe, Aes256ContentIsRefused) {
   EncryptionManifestProbe probe;
   ASSERT_TRUE(probe.setup());
   const std::string xml = R"(<encryption xmlns:e="http://www.w3.org/2001/04/xmlenc#"><e:EncryptedData>
@@ -44,7 +44,7 @@ TEST(EncryptionManifestProbe, Aes256StillRequiresSdkValidation) {
     <e:CipherData><e:CipherReference URI="chapter.xhtml"/></e:CipherData></e:EncryptedData></encryption>)";
   for (const unsigned char byte : xml) ASSERT_EQ(probe.write(byte), 1u);
   ASSERT_TRUE(probe.finish());
-  EXPECT_TRUE(probe.needsProtectionCheck());
+  EXPECT_TRUE(probe.hasEncryptedContent());
 }
 
 TEST(EncryptionManifestProbe, TruncatedManifestFailsValidation) {

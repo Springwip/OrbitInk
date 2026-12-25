@@ -29,11 +29,11 @@ class EncryptionManifestProbe : public Print {
   }
 
   bool finish() { return parser && XML_Parse(parser, "", 0, XML_TRUE) == XML_STATUS_OK; }
-  bool needsProtectionCheck() const { return aes128; }
+  bool hasEncryptedContent() const { return aes; }
 
  private:
   XML_Parser parser = nullptr;
-  bool aes128 = false;
+  bool aes = false;
 
   static bool xmlLocalNameEquals(const char* name, const char* local) {
     const char* colon = std::strrchr(name, ':');
@@ -43,10 +43,10 @@ class EncryptionManifestProbe : public Print {
   static void XMLCALL onStartElement(void* context, const XML_Char* name, const XML_Char** attributes) {
     if (!xmlLocalNameEquals(name, "EncryptionMethod")) return;
     for (size_t i = 0; attributes[i]; i += 2) {
-      // Match the SDK's supported algorithm; it validates resource references.
+      // ADEPT uses AES-128, LCP AES-256. Font obfuscation has its own algorithm names.
       if (xmlLocalNameEquals(attributes[i], "Algorithm") &&
           (std::strstr(attributes[i + 1], "aes128-cbc") || std::strstr(attributes[i + 1], "aes256-cbc"))) {
-        static_cast<EncryptionManifestProbe*>(context)->aes128 = true;
+        static_cast<EncryptionManifestProbe*>(context)->aes = true;
       }
     }
   }

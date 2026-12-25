@@ -35,6 +35,10 @@ Nothing is deleted from the SD card: plugin folders and everything plugins insta
   sent to plugins while reading or going to sleep. Dictionaries installed by a plugin keep working.
   The French dictionary downloads from Settings; any other StarDict dictionary can be copied to
   the dictionaries folder, by File Transfer or on a computer.
+- **Copy-protected books** (Adobe ADEPT and Readium LCP): opening them needed a plugin. The reader
+  now says that the book is protected instead of asking to unlock it, even for a book unlocked
+  before. The book, its key file and its reading progress stay on the card. Books that only
+  protect their embedded fonts open as before.
 
 ### 2.1.0-beta.9 (2026-12-25)
 
