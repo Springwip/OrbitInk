@@ -8,7 +8,6 @@
 #include <cstdio>
 
 #include "AnnotationsR3.h"
-#include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "ReaderUtils.h"
 #include "components/OrbitInkTokens.h"
@@ -31,10 +30,6 @@ EpubReaderBookmarkListActivity::EpubReaderBookmarkListActivity(GfxRenderer& rend
 
 void EpubReaderBookmarkListActivity::onEnter() {
   Activity::onEnter();
-  {
-    RenderLock lock(*this);
-    filenameFontSystem.ensureLoaded(renderer);
-  }
   selectedIndex = 0;
   topIndex = 0;
   visibleRows = 1;
@@ -215,7 +210,6 @@ void EpubReaderBookmarkListActivity::buildListScreen(UiApp::ScreenType& screen) 
     screen.centeredText(tr(STR_NO_BOOKMARKS), screen.theme().bodyText);
     return;
   }
-  FilenameUiFontScope fonts(uiTarget, renderer);
   fui::ListProps props;
   props.rowProvider = &EpubReaderBookmarkListActivity::provideRow;
   props.rowProviderCtx = this;

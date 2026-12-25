@@ -152,7 +152,6 @@ struct Runtime {
   Runtime() { liveRuntime = this; }
   ~Runtime() { liveRuntime = nullptr; }
   HeapByteBuffer workspace;
-  FontLoadError beginError = FontLoadError::None;
   HeapByteBuffer pixels;
   FixedArenaAllocator allocator;
   PixelEntry* pixelEntries = nullptr;
@@ -340,7 +339,6 @@ struct Runtime {
 
   bool begin() {
     if (workspace) return true;
-    beginError = FontLoadError::Memory;
     // Persistent PSRAM arenas bound all FreeType scratch and cached coverage;
     // neither belongs on the render stack or in scarce internal DRAM.
     HeapByteBuffer w;
@@ -388,13 +386,11 @@ struct Runtime {
     freeink::font::FtFont::MemoryCallbacks memory{&allocator, FixedArenaAllocator::allocate,
                                                   FixedArenaAllocator::deallocate, FixedArenaAllocator::reallocate};
     if (!freeink::font::FtFont::configureMemory(&memory)) {
-      beginError = FontLoadError::Read;
       LOG_ERR("TTF", "Cannot configure bounded font allocator");
       workspace.reset();
       return false;
     }
     pixels = std::move(p);
-    beginError = FontLoadError::None;
     pixelEntries = reinterpret_cast<PixelEntry*>(pixels.get());
     metricEntries = reinterpret_cast<MetricEntry*>(pixels.get() + pixelTableBytes(tier));
     kerningEntries = reinterpret_cast<KerningEntry*>(pixels.get() + pixelTableBytes(tier) + metricTableBytes(tier));
@@ -412,9 +408,10 @@ truetype::Result inspectFormat(HalFile& file, size_t size) {
     return file.seekSet(offset) && file.read(bytes, count) == static_cast<int>(count);
   });
 }
-bool validFileSize(const char* path, size_t size, size_t limit = HalScalableFont::MaxFileBytes) {
-  if (size >= 12 && size <= limit) return true;
-  LOG_ERR("TTF", "Unsupported TTF file size: %s (%u bytes; limit=%u)", path, unsigned(size), unsigned(limit));
+bool validFileSize(const char* path, size_t size) {
+  if (size >= 12 && size <= HalScalableFont::MaxFileBytes) return true;
+  LOG_ERR("TTF", "Unsupported TTF file size: %s (%u bytes; limit=%u)", path, unsigned(size),
+          unsigned(HalScalableFont::MaxFileBytes));
   return false;
 }
 struct FontByteSummary {
@@ -465,7 +462,6 @@ bool HalScalableFont::openMemory(const uint8_t* bytes, size_t size) {
 
 bool HalScalableFont::openMemory(const uint8_t* bytes, size_t size,
                                  const freeink::font::FtFont::RenderOptions& options) {
-  lastLoadError_ = FontLoadError::Unsupported;
   if (!bytes || truetype::inspect(size, [&](size_t offset, uint8_t* dest, size_t count) {
                   std::memcpy(dest, bytes + offset, count);
                   return true;
@@ -486,11 +482,9 @@ bool HalScalableFont::openSource(const uint8_t* bytes, size_t size, const bool s
   ScalableFontAccess access;
   if (font_.ready()) {
     LOG_ERR("TTF", "Cannot open an already loaded font");
-    lastLoadError_ = FontLoadError::Read;
     return false;
   }
   if (!runtime().begin()) {
-    lastLoadError_ = runtime().beginError;
     return false;
   }
   // One bounded PSRAM allocation per face; descriptors stay stable while registered.
@@ -500,7 +494,6 @@ bool HalScalableFont::openSource(const uint8_t* bytes, size_t size, const bool s
   if (sizes_)
     for (size_t i = 0; i < SizeCount; ++i) new (sizes_ + i) Size{};
   if (!sizes_) {
-    lastLoadError_ = FontLoadError::Memory;
     LOG_ERR("TTF", "Cannot allocate size descriptors");
     return false;
   }
@@ -509,9 +502,6 @@ bool HalScalableFont::openSource(const uint8_t* bytes, size_t size, const bool s
       streamed ? font_.initStream(streamRead, this, size, 1) : font_.init(bytes, static_cast<uint32_t>(size), 1);
   const bool optionsAccepted = opened && font_.setRenderOptions(options);
   if (!optionsAccepted) {
-    lastLoadError_ = streamFailureLogged_                      ? FontLoadError::Read
-                     : runtime().allocator.lastFailedRequest() ? FontLoadError::Memory
-                                                               : FontLoadError::Unsupported;
     const auto initFailure = font_.lastInitFailure();
     const int initError = font_.lastInitError();
     fontDataFailure_ = !streamFailureLogged_ && runtime().allocator.lastFailedRequest() == 0 &&
@@ -558,7 +548,6 @@ bool HalScalableFont::openSource(const uint8_t* bytes, size_t size, const bool s
   hashOption(options.stemDarkening ? 1u : 0u);
   // Streamed faces skip GPOS: their layout identity must reflect that.
   hashOption(streamed_ ? 1u : 0u);
-  lastLoadError_ = FontLoadError::None;
   return true;
 }
 bool HalScalableFont::setRenderOptions(const freeink::font::FtFont::RenderOptions& options) {
@@ -586,21 +575,16 @@ bool HalScalableFont::setRenderOptions(const freeink::font::FtFont::RenderOption
   hashOption(streamed_ ? 1u : 0u);
   return true;
 }
-bool HalScalableFont::fileSize(const char* path, size_t& size, size_t limit, FontLoadError* error) {
-  // open() preserves wrapper-allocation failures; openFileForRead() only returns a bool.
-  if (error) *error = FontLoadError::Read;
+bool HalScalableFont::fileSize(const char* path, size_t& size) {
   HalFile file = Storage.open(path);
   if (!file) {
-    if (error && file.allocationFailed()) *error = FontLoadError::Memory;
     LOG_ERR("TTF", "Cannot read font size: %s", path);
     file.close();
     return false;
   }
   size = file.size();
   file.close();
-  const bool valid = validFileSize(path, size, limit);
-  if (error) *error = valid ? FontLoadError::None : size > limit ? FontLoadError::TooLarge : FontLoadError::Unsupported;
-  return valid;
+  return validFileSize(path, size);
 }
 bool HalScalableFont::prepareFamily(size_t bytes, size_t faces) {
   ScalableFontAccess access;
@@ -633,29 +617,22 @@ bool HalScalableFont::openFile(const char* path, size_t remainingBytes,
   fontDataFailure_ = false;
   integrityMismatch_ = false;
   integrityChecksum_ = 0;
-  lastLoadError_ = FontLoadError::Read;
   if (!runtime().begin()) {
-    lastLoadError_ = runtime().beginError;
     return false;
   }
   HalFile file = Storage.open(path);
   if (!file) {
-    if (file.allocationFailed()) lastLoadError_ = FontLoadError::Memory;
     LOG_ERR("TTF", "Cannot open font: %s", path);
     file.close();
     return false;
   }
   const size_t size = file.size();
-  if (!validFileSize(path, size, mode == FileMode::Filename ? MaxFilenameFileBytes : MaxFileBytes)) {
-    lastLoadError_ = size > (mode == FileMode::Filename ? MaxFilenameFileBytes : MaxFileBytes)
-                         ? FontLoadError::TooLarge
-                         : FontLoadError::Unsupported;
+  if (!validFileSize(path, size)) {
     file.close();
     return false;
   }
   const auto format = inspectFormat(file, size);
   if (format != truetype::Result::Supported || !file.seekSet(0)) {
-    lastLoadError_ = format == truetype::Result::Unsupported ? FontLoadError::Unsupported : FontLoadError::Read;
     LOG_ERR("TTF", "Unsupported or malformed static outline font: %s", path);
     file.close();
     return false;
@@ -663,7 +640,6 @@ bool HalScalableFont::openFile(const char* path, size_t remainingBytes,
   std::strncpy(streamPath_, path, sizeof(streamPath_) - 1);
   streamPath_[sizeof(streamPath_) - 1] = '\0';
   if (size > remainingBytes) {
-    lastLoadError_ = FontLoadError::TooLarge;
     LOG_ERR("TTF", "TTF family data budget exceeded: %s (%u bytes; remaining=%u)", path, unsigned(size),
             unsigned(remainingBytes));
     file.close();
@@ -674,14 +650,12 @@ bool HalScalableFont::openFile(const char* path, size_t remainingBytes,
   // Keep descriptors and stream buffers available for the remaining styles.
   // Prefer resident regular text even when the complete family cannot fit.
   if (pendingFaces > 3) {
-    lastLoadError_ = FontLoadError::Unsupported;
     LOG_ERR("TTF", "Invalid pending face count: %u", unsigned(pendingFaces));
     file.close();
     return false;
   }
   const size_t reserve = ReaderReserveBytes + (pendingFaces + 1) * (sizeof(Size) * SizeCount + StreamBufferBytes);
   if (heap.free < reserve) {
-    lastLoadError_ = FontLoadError::Memory;
     LOG_ERR("TTF", "Insufficient memory for TTF face: %s (free=%u required=%u)", path, unsigned(heap.free),
             unsigned(reserve));
     file.close();
@@ -691,8 +665,7 @@ bool HalScalableFont::openFile(const char* path, size_t remainingBytes,
   // tiny glyph reads. Cap temporary residency at 256 KiB per style (1 MiB per
   // family); large dictionary fonts should not scan megabytes before opening.
   constexpr size_t TemporaryResidentLimit = 256 * 1024;
-  const bool allowResident = mode == FileMode::Auto || ((mode == FileMode::Temporary || mode == FileMode::Filename) &&
-                                                        size <= TemporaryResidentLimit);
+  const bool allowResident = mode == FileMode::Auto || (mode == FileMode::Temporary && size <= TemporaryResidentLimit);
   const bool canReside = allowResident && size <= heap.free - reserve && heap.largest >= size;
   if (canReside) {
     auto bytes = makeAlignedByteBufferNoThrow(size, Pool);
@@ -732,7 +705,6 @@ bool HalScalableFont::openFile(const char* path, size_t remainingBytes,
   // four-face family perform tens of thousands of locked SD reads at startup.
   auto chunk = makeAlignedByteBufferNoThrow(StreamBufferBytes, Pool);
   if (!chunk) {
-    lastLoadError_ = FontLoadError::Memory;
     LOG_ERR("TTF", "Cannot allocate %u-byte streamed font buffer: %s", unsigned(StreamBufferBytes), path);
     file.close();
     return false;
@@ -894,25 +866,23 @@ bool HalScalableFont::copyFamilyName(char* name, const size_t capacity) {
   return true;
 }
 
-bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailable, size_t limit, FontLoadError* error) {
-  const auto failed = [&](FontLoadError reason) {
-    if (error) *error = reason;
-    if (unavailable) *unavailable = reason == FontLoadError::Memory || reason == FontLoadError::Read;
+bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailable) {
+  // `retry`: the card or memory failed, not the font itself.
+  const auto failed = [&](const bool retry) {
+    if (unavailable) *unavailable = retry;
     return false;
   };
   if (unavailable) *unavailable = false;
-  if (error) *error = FontLoadError::None;
   HalFile file = Storage.open(path);
   if (!file) {
-    const auto reason = file.allocationFailed() ? FontLoadError::Memory : FontLoadError::Read;
     LOG_ERR("TTF", "Cannot inspect font: %s", path);
     file.close();
-    return failed(reason);
+    return failed(true);
   }
   const size_t size = file.size();
-  if (!validFileSize(path, size, limit)) {
+  if (!validFileSize(path, size)) {
     file.close();
-    return failed(size > limit ? FontLoadError::TooLarge : FontLoadError::Unsupported);
+    return failed(false);
   }
   info = Info{};
   const auto format = inspectFormat(file, size);
@@ -924,11 +894,11 @@ bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailabl
             path, unsigned(format), unsigned(truetype::kCffEnabled), unsigned(size), unsigned(signature[0]),
             unsigned(signature[1]), unsigned(signature[2]), unsigned(signature[3]), unsigned(signatureRead));
     file.close();
-    return failed(format == truetype::Result::Unavailable ? FontLoadError::Read : FontLoadError::Unsupported);
+    return failed(format == truetype::Result::Unavailable);
   }
   if (!runtime().begin()) {
     file.close();
-    return failed(runtime().beginError);
+    return failed(true);
   }
   freeink::font::FtFont::FaceInfo details;
   struct Source {
@@ -948,14 +918,12 @@ bool HalScalableFont::inspectFile(const char* path, Info& info, bool* unavailabl
   file.close();
   if (result != freeink::font::FtFont::InspectResult::Ok) {
     LOG_ERR("TTF", "Unsupported or unavailable font: %s", path);
-    return failed(source.failed                                                 ? FontLoadError::Read
-                  : runtime().allocator.lastFailedRequest()                     ? FontLoadError::Memory
-                  : result == freeink::font::FtFont::InspectResult::Unsupported ? FontLoadError::Unsupported
-                                                                                : FontLoadError::Read);
+    return failed(source.failed || runtime().allocator.lastFailedRequest() ||
+                  result != freeink::font::FtFont::InspectResult::Unsupported);
   }
   if (!details.familyLength || details.familyLength >= sizeof(info.family)) {
     LOG_ERR("TTF", "TTF family name exceeds %u bytes: %s", unsigned(sizeof(info.family) - 1), path);
-    return failed(FontLoadError::Unsupported);
+    return failed(false);
   }
   info.style = (details.weight >= 600 ? 1 : 0) | (details.italic ? 2 : 0);
   return info.family[0] != '\0';

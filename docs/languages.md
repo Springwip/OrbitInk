@@ -154,41 +154,6 @@ in a book's text still appear.
 Books adjust automatically after a pack changes. You do not need to clear the
 book cache, and your bookmarks and reading position are kept.
 
-<a id="add-missing-characters-with-ui-font"></a>
-
-## Add missing characters with UI Fallback Font
-
-**UI Fallback Font** can fill in characters missing from the built-in font, such as Chinese characters
-in menu text or book titles.
-It also applies to filenames, dialogs, keyboards, chapter lists, bookmarks, and
-other interface text. It keeps characters the built-in font already supports
-and does not change your reading font.
-
-1. Copy a static `.ttf` or `.otf` font into a family folder, for example
-   `/.orbitink/languages/fonts/Noto Sans SC/`.
-2. Include one regular face and, optionally, one bold face. Each file can be up
-   to **32 MiB**. Italic faces, variable fonts, font collections, and bitmap
-   `.cpfont` files are not supported here.
-3. Open **Settings > System > Device > UI Fallback Font** and select the folder's name.
-   Select **None** to turn this fallback off.
-
-The picker also lists families it cannot load. Highlight a family to see the
-reason, such as insufficient font memory, unsupported font data, or a folder
-with no regular face or duplicate styles. Selecting it retries the load; if it
-still fails, your previous choice is kept. Empty folders and folders containing
-only bitmap fonts or macOS metadata files are not listed.
-
-Some large fonts may still be too demanding to open. If the picker reports
-insufficient font memory, try a smaller or prepared static font.
-
-Keep fonts for book text in `/fonts` or `/.fonts`. A UI fallback font's first use can take
-longer than later redraws. If a font is missing or unreadable, OrbitInk uses its
-built-in font while keeping your saved choice. After changing font files on a
-computer, select the family again or restart the reader.
-
-File Transfer and USB Drive temporarily use built-in fonts. Your selected UI
-font returns when you leave those screens.
-
 ## SD cards and recovery
 
 The EEGO A4 keeps

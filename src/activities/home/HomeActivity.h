@@ -85,7 +85,6 @@ class HomeActivity final : public Activity, private BookActionFlow::Host {
   // OrbitInk or button screens (only the simulator's smokes switch them).
   bool screensBeforeFrontlightPanel = true;
   uint8_t scaleBeforeFrontlightPanel = 0;
-  uint32_t filenameFontBeforeFrontlightPanel = 0;
   uint8_t statusSizeBeforeFrontlightPanel = 0;
 
   std::vector<RecentBook> recentBooks;

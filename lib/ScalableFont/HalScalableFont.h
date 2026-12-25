@@ -11,7 +11,6 @@
 #include <memory>
 #include <vector>
 
-#include "FontLoadError.h"
 #include "ScalableFontSizing.h"
 
 // Borrows the app's render mutex when already held; otherwise owns it for
@@ -49,7 +48,6 @@ class HalScalableFont {
   // Under IdlePrewarmScope: refusal is expected cache pressure, not a font error.
   static BitmapPreparation prepareIdleBitmap(const EpdFontData* data, const EpdGlyph* glyph);
   static constexpr size_t MaxFileBytes = 2 * 1024 * 1024;
-  static constexpr size_t MaxFilenameFileBytes = 32 * 1024 * 1024;
   static constexpr size_t MaxFamilyBytes = 6 * 1024 * 1024;
   static constexpr size_t ReaderReserveBytes = 1024 * 1024;
   struct Info {
@@ -59,7 +57,7 @@ class HalScalableFont {
   };
   // Temporary uses a per-open identity and streams large faces; never persist
   // its layouts. Auto and Stream retain content-based reader cache identities.
-  enum class FileMode { Auto, Stream, Temporary, Filename };
+  enum class FileMode { Auto, Stream, Temporary };
   HalScalableFont() = default;
   ~HalScalableFont();
   HalScalableFont(const HalScalableFont&) = delete;
@@ -72,18 +70,16 @@ class HalScalableFont {
   // The caller must unregister every EpdFont returned by atSize() before
   // changing options because their cached metrics are rebuilt in place.
   bool setRenderOptions(const freeink::font::FtFont::RenderOptions& options);
-  static bool fileSize(const char* path, size_t& size, size_t limit = MaxFileBytes, FontLoadError* error = nullptr);
+  static bool fileSize(const char* path, size_t& size);
   static bool prepareFamily(size_t bytes, size_t faces);
   size_t fileBytes() const { return fileBytes_; }
   // OpenType's whole-file checksum is advisory: some usable fonts ship with
   // stale checksums, so callers must combine this with a real load failure.
   bool integrityMismatch() const { return integrityMismatch_; }
   bool lastFailureLooksLikeFontData() const { return fontDataFailure_; }
-  FontLoadError lastLoadError() const { return lastLoadError_; }
   bool hasCodepoint(uint32_t cp);
   bool probeGlyph(uint32_t cp, uint8_t points);
-  static bool inspectFile(const char* path, Info& info, bool* unavailable = nullptr, size_t limit = MaxFileBytes,
-                          FontLoadError* error = nullptr);
+  static bool inspectFile(const char* path, Info& info, bool* unavailable = nullptr);
   static uint32_t renderingRevision();
   uint32_t fingerprint() const { return hash_; }
   // Reads metadata through the already-owned source; never reopens an SD reader.
@@ -149,7 +145,6 @@ class HalScalableFont {
   bool streamFailureLogged_ = false;
   bool integrityMismatch_ = false;
   bool fontDataFailure_ = false;
-  FontLoadError lastLoadError_ = FontLoadError::None;
   uint32_t integrityChecksum_ = 0;
   uint32_t ligatureGlyphs_[5] = {};
   uint32_t hash_ = 0;

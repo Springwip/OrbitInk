@@ -33,7 +33,6 @@
 #include "ClippingStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
-#include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "InProgressActivity.h"
 #include "InputFocus.h"
@@ -457,11 +456,6 @@ void HomeActivity::loadRecentCovers(int coverHeight) {
 }
 
 void HomeActivity::onEnter() {
-  {
-    RenderLock lock(*this);
-    filenameFontSystem.ensureLoaded(renderer);
-  }
-
   Activity::onEnter();
 
   if (UITheme::hasBookOrbitHome()) {
@@ -619,7 +613,6 @@ void HomeActivity::onFrontlightPanelOpened() {
   insetsBeforeFrontlightPanel = renderer.getCalibrationInsets();
   screensBeforeFrontlightPanel = UITheme::hasBookOrbitHome();
   scaleBeforeFrontlightPanel = SETTINGS.uiScale;
-  filenameFontBeforeFrontlightPanel = filenameFontSystem.fingerprint();
   statusSizeBeforeFrontlightPanel = SETTINGS.displayStatusBarTextSize;
   // Save the selection before changed theme metrics can reinterpret its index.
   initialBookPath = getCurrentBookPath();
@@ -627,7 +620,6 @@ void HomeActivity::onFrontlightPanelOpened() {
 
 void HomeActivity::onFrontlightPanelClosed() {
   if (screensBeforeFrontlightPanel != UITheme::hasBookOrbitHome() || scaleBeforeFrontlightPanel != SETTINGS.uiScale ||
-      filenameFontBeforeFrontlightPanel != filenameFontSystem.fingerprint() ||
       statusSizeBeforeFrontlightPanel != SETTINGS.displayStatusBarTextSize ||
       insetsBeforeFrontlightPanel != renderer.getCalibrationInsets()) {
     // Drawer Settings keeps Home alive. Recreate its theme-specific controls,

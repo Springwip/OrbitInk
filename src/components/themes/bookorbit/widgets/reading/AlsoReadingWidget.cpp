@@ -226,8 +226,8 @@ void drawFocusCell(const GfxRenderer& renderer, const Rect& item, const Rect& co
   drawLucideIcon(renderer, action, button.x + 17, button.y + (button.height - action.h) / 2);
   const int x = cover.x + cover.width + 9;
   const int width = button.x - 5 - x;
-  const int titleFont = renderer.filenameFontId(uiFont(UiFace::Title700, 26));
-  const int authorFont = renderer.filenameFontId(uiFont(UiFace::Sans500, 21));
+  const int titleFont = uiFont(UiFace::Title700, 26);
+  const int authorFont = uiFont(UiFace::Sans500, 21);
   const auto lines = [&](const int font, const char* text) {
     return text[0] ? static_cast<int>(renderer.wrappedText(font, text, width, 2).size()) : 0;
   };

@@ -64,7 +64,6 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "DeviceCapabilities.h"
-#include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "GlobalInputRouter.h"
 #include "HyphenationPackStore.h"
@@ -422,8 +421,6 @@ void setupDisplayAndFonts(const bool seamless, const bool loadReaderResources, c
   if (!loadReaderResources) {
     LOG_DBG("MAIN", "Deferring SD reader fonts for minimal network boot");
   }
-  // Startup notices and minimal-network screens use translated UI text too.
-  filenameFontSystem.ensureLoaded(renderer);
 }
 
 // Serial logging, with the USB CDC queues that Web Serial transfers rely on.

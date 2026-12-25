@@ -586,7 +586,6 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   }
   doc["quickActionsTrigger"] = quickActionsTrigger;
   doc["bookOrbitShortcutIds"] = BOOKORBIT_SHORTCUT_IDS_CURRENT;
-  doc["filenameFallbackFont"] = filenameFallbackFont;
   doc["language"] = languageCode;
   if (keyboardLayouts != 0) doc["keyboardLayouts"] = keyboardLayouts;
   doc["tiltPageTurnDirectionSchema"] = TILT_DIRECTION_SCHEMA_CURRENT;
@@ -1139,11 +1138,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
   } else if (doc["language"].is<uint8_t>()) {
     const auto legacy = doc["language"].as<uint8_t>();
     if (legacy < getLanguageCount()) std::strcpy(languageCode, LANGUAGE_CODES[legacy]);
-  }
-  const char* filenameFont = doc["filenameFallbackFont"] | "";
-  if (std::strlen(filenameFont) < sizeof(filenameFallbackFont) && !std::strchr(filenameFont, '/') &&
-      !std::strchr(filenameFont, '\\') && std::strcmp(filenameFont, ".") != 0 && std::strcmp(filenameFont, "..") != 0) {
-    std::strcpy(filenameFallbackFont, filenameFont);
   }
   if (doc["keyboardLayouts"].is<uint16_t>()) {
     keyboardLayouts = doc["keyboardLayouts"].as<uint16_t>();

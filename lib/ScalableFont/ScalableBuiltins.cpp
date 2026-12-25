@@ -111,10 +111,7 @@ void registerFamily(GfxRenderer& renderer, unsigned family) {
 void registerRecovery(GfxRenderer& renderer, unsigned family) {
   const auto it = renderer.getFontMap().find(UI_12_FONT_ID);
   if (it == renderer.getFontMap().end()) return;
-  for (unsigned size = 0; size < 4; ++size)
-    // Recovery reader fonts must not borrow the selected UI font: the
-    // latter can be released independently for selection/storage changes.
-    renderer.insertFont(ids[family][size], it->second.withFallbackFonts(nullptr));
+  for (unsigned size = 0; size < 4; ++size) renderer.insertFont(ids[family][size], it->second);
 }
 
 void resetFaces(unsigned family) {

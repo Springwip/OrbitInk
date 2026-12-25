@@ -522,7 +522,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Download() {
   OrbitInkUi::drawWrapped(renderer, OrbitInkType::sectionTitle(),
                           Rect{stateX, band.y, columnX - 14 - stateX, 2 * kBandStateStep}, band.y + kBandStateBase,
                           kBandStateStep, tr(STR_CATALOG_DOWNLOADING), 2);
-  OrbitInkUi::drawWrapped(renderer, renderer.filenameFontId(note), column, band.y + 75, 28, statusMessage.c_str(), 2);
+  OrbitInkUi::drawWrapped(renderer, note, column, band.y + 75, 28, statusMessage.c_str(), 2);
   OrbitInkUi::drawText(renderer, note, column, band.y + 147, figure);
   if (!batchLabel.empty()) OrbitInkUi::drawText(renderer, note, column, band.y + 175, batchLabel.c_str());
   OrbitInkUi::drawArrowLink(
@@ -533,8 +533,7 @@ void BookOrbitCatalogBrowserActivity::renderR3Download() {
   const Rect line{kMargin, kDownloadTitleBase, width, 28};
   OrbitInkUi::drawText(renderer, TITLE_FONT_ID, line, kDownloadTitleBase, tr(STR_CATALOG_DOWNLOADING),
                        OrbitInkUi::Align::Start, EpdFontFamily::BOLD);
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), line, kDownloadBookBase,
-                       statusMessage.c_str());
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadBookBase, statusMessage.c_str());
   if (downloadTotal > 0) OrbitInkUi::drawProgress(renderer, Rect{kMargin, kDownloadBar, width, kTrack}, permille);
   // "Book 3 of 12" while Download missing books runs, at the figure's right.
   OrbitInkUi::drawText(renderer, SMALL_FONT_ID, line, kDownloadFigureBase, figure);
@@ -579,8 +578,8 @@ void BookOrbitCatalogBrowserActivity::renderR3DownloadError() {
   OrbitInkUi::drawWrapped(renderer, OrbitInkType::sectionTitle(),
                           Rect{stateX, band.y, retry.x - 14 - stateX, 2 * kBandStateStep}, band.y + kBandStateBase,
                           kBandStateStep, tr(STR_CATALOG_DOWNLOAD_STOPPED), 2);
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(note), Rect{retry.x, band.y, retry.width, band.height},
-                       band.y + 75, downloadTitle.c_str());
+  OrbitInkUi::drawText(renderer, note, Rect{retry.x, band.y, retry.width, band.height}, band.y + 75,
+                       downloadTitle.c_str());
   OrbitInkUi::drawWrapped(renderer, note, Rect{left, band.y, retry.x - 14 - left, band.height}, band.y + 151, 28,
                           tr(STR_CATALOG_DOWNLOAD_STOPPED_HINT), 2);
   renderer.fillRoundedRect(retry.x, retry.y, retry.width, retry.height, kButtonRadius, Color::Black);
@@ -707,7 +706,7 @@ void BookOrbitCatalogBrowserActivity::buildGridScreen(UiApp::ScreenType& screen)
   int top = std::max(0, topIndex) / page * page;
   if (top < window.start()) top = window.start();
   const bool showFocus = !mappedInput.hasTouchHardware() || r3FocusVisible;
-  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
+  const int titleFont = UI_10_FONT_ID;
 
   for (int slot = 0; slot < page; slot++) {
     const int row = top + slot;

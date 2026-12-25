@@ -11,7 +11,6 @@
 #include <cstring>
 
 #include "CrossPointSettings.h"
-#include "FilenameFontSystem.h"
 #include "TtfRenderProfileStore.h"
 #include "fontIds.h"
 
@@ -305,9 +304,6 @@ void SdCardFontSystem::releaseRegistry() {
 void SdCardFontSystem::releaseForNetwork(GfxRenderer& renderer) {
   ScalableFontAccess access;
   releaseLoadedFont(renderer);
-  // UI fallback is shared by translated network screens too. It uses the
-  // existing S3/PSRAM font budget; storage-ownership flows suspend it explicitly.
-
   releaseRegistry();
   registryDirty_.store(true, std::memory_order_release);
 }
@@ -523,7 +519,6 @@ int SdCardFontSystem::restoreReaderFont(GfxRenderer& renderer, const bool retryC
 }
 
 void SdCardFontSystem::markRegistryDirtyForPath(const char* path) {
-  filenameFontSystem.invalidateForPath(path);
   if (!path) return;
   for (const char* root : {SdCardFontRegistry::FONTS_DIR_HIDDEN, SdCardFontRegistry::FONTS_DIR_VISIBLE}) {
     const size_t length = std::strlen(root);

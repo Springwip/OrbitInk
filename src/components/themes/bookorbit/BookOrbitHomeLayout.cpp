@@ -205,7 +205,7 @@ FocusCopy focusCopy(const GfxRenderer& renderer, const char* title, const char* 
   copy.width = kColumn - 199 - 23;
   copy.titlePixels = I18N.getLanguage() == Language::EN ? 49 : 57;
   copy.titleFont = uiFont(UiFace::Title670, copy.titlePixels, -33);
-  copy.authorFont = renderer.filenameFontId(OrbitInkType::meta());
+  copy.authorFont = OrbitInkType::meta();
   if (title && title[0]) {
     copy.titleLines = static_cast<int>(renderer.wrappedText(copy.titleFont, title, copy.width, 3).size());
     if (copy.titleLines > 2) {

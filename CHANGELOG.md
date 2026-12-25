@@ -63,6 +63,11 @@ Nothing is deleted from the SD card: plugin folders and everything plugins insta
   now says that the book is protected instead of asking to unlock it, even for a book unlocked
   before. The book, its key file and its reading progress stay on the card. Books that only
   protect their embedded fonts open as before.
+- **UI Fallback Font** (Settings > Language and time): the setting and its loading code. No font
+  came with it, so its list was empty unless you copied one to the card. Titles in a script the
+  interface fonts lack, such as Chinese, Japanese or Arabic, show a replacement sign in lists and
+  menus. Reading fonts are a separate setting and do not change. An old choice is ignored; your
+  other settings are kept.
 
 ### 2.1.0-beta.9 (2026-12-25)
 

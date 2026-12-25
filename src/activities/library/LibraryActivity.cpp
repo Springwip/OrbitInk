@@ -24,7 +24,6 @@
 #include <functional>
 
 #include "CrossPointState.h"
-#include "FilenameFontSystem.h"
 #include "activities/browser/bookorbit/BookOrbitCatalogLink.h"
 #include "activities/home/BookActions.h"
 #include "activities/home/BookSheetActivity.h"
@@ -179,11 +178,6 @@ LibraryActivity::LibraryActivity(GfxRenderer& renderer, MappedInputManager& mapp
       app(uiTarget, uiTarget.deviceContext()) {}
 
 void LibraryActivity::onEnter() {
-  {
-    RenderLock lock(*this);
-    filenameFontSystem.ensureLoaded(renderer);
-  }
-
   pendingInput.clear();
   inputOverflow = false;
   touchTracking = false;
@@ -2301,7 +2295,6 @@ void LibraryActivity::buildListScreen(UiApp::ScreenType& screen) {
   listNav.syncToProps(screen.body(), props.rowHeight, props.rowGap, rowCount(), props);
   topIndex = listNav.top;
   {
-    FilenameUiFontScope fonts(uiTarget, renderer);
     screen.list(props);
   }
 #ifdef SIMULATOR
@@ -2670,8 +2663,8 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
   const int tileHeight = gridTileHeight();  // shorter when a wide calibration keeps a row
   int coverHeight = dy(kGridCoverRef) - std::max(0, dy(kGridTileRef + kGridGapRef) - tileHeight);
   int coverWidth = r3Span(93, kGridCoverWidthRef) * coverHeight / dy(kGridCoverRef);
-  const int titleFont = renderer.filenameFontId(UI_10_FONT_ID);
-  const int authorFont = renderer.filenameFontId(SMALL_FONT_ID);
+  const int titleFont = UI_10_FONT_ID;
+  const int authorFont = SMALL_FONT_ID;
   // Text lines under the cover, from the fonts' own metrics: where a UI font grows more than
   // the layout scale, the cover gives up the height the text needs, never the text its lines.
   const int titleAscent = renderer.getFontAscenderSize(titleFont);
@@ -2754,7 +2747,7 @@ void LibraryActivity::buildR3Grid(UiApp::ScreenType& screen) {
     const int titleLines =
         OrbitInkUi::drawWrapped(renderer, OrbitInkUi::bookTitleFont(renderer, title, OrbitInkType::strong()), text,
                                 titleTop + kTitleBaseline, kTitleStep, title, 2);
-    const int authorFont = renderer.filenameFontId(uiFont(UiFace::Sans530, 23));
+    const int authorFont = uiFont(UiFace::Sans530, 23);
     const int baseline = titleTop + kTitleBaseline + (std::max(1, titleLines) - 1) * kTitleStep + kAuthorStep;
     const Rect line{text.x, baseline - 22, text.width, 28};
 #else
@@ -2865,7 +2858,7 @@ void LibraryActivity::buildPageRow(UiApp::ScreenType& screen) {
     // The search after the page, with the word that clears it.
     constexpr int kQueryGap = 14;
     constexpr int kClearGap = 6;
-    const int queryFont = renderer.filenameFontId(uiFont(UiFace::Sans530, 23));
+    const int queryFont = uiFont(UiFace::Sans530, 23);
     const int clearFont = uiFont(UiFace::Sans700, 23);
     const int clearWidth = renderer.getTextWidth(clearFont, tr(STR_LIBRARY_CLEAR_SEARCH));
     const int queryWidth = std::min(renderer.getTextWidth(queryFont, query.c_str()),
@@ -3042,7 +3035,7 @@ int LibraryActivity::seriesTitleFont() const {
 #else
   if (display_charset::fits(seriesTitle.c_str())) return TITLE_FONT_ID;
 #endif
-  return renderer.filenameFontId(UI_12_FONT_ID);
+  return UI_12_FONT_ID;
 }
 
 int LibraryActivity::seriesTitleLines() const {
@@ -3079,14 +3072,14 @@ LibraryActivity::ListRow LibraryActivity::listRow(const int top, const int spare
   row.x = stack ? kMargin + ORBITINK_ICON(series).w + kGap : cover.x + cover.width + kGap;
   row.right = renderer.getScreenWidth() - kMargin - ORBITINK_SMALL_ICON(chevron_right).w - kGap;
 #if ORBITINK_UI_DENSITY_HIGH
-  row.titleFont = display_charset::fits(title) ? uiFont(UiFace::Title700, seriesOpen ? 32 : 31)
-                                               : renderer.filenameFontId(OrbitInkType::strong());
+  row.titleFont =
+      display_charset::fits(title) ? uiFont(UiFace::Title700, seriesOpen ? 32 : 31) : OrbitInkType::strong();
   row.textGap = seriesOpen ? 2 : stack ? 5 : 0;  // a book's title holds the gap in its own leading
 #else
-  row.titleFont = renderer.filenameFontId(UI_12_FONT_ID);
+  row.titleFont = UI_12_FONT_ID;
   row.textGap = stack || seriesOpen ? 10 : 2;
 #endif
-  row.subtitleFont = renderer.filenameFontId(OrbitInkType::meta());
+  row.subtitleFont = OrbitInkType::meta();
   row.stateWidth = state[0] ? renderer.getTextWidth(OrbitInkType::meta(), state) : 0;
   const int width = row.right - (row.stateWidth ? row.stateWidth + kGap : 0) - row.x;
   const auto lines = [&](const int font, const char* text) {
@@ -3191,7 +3184,6 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
     const bool hasProgress = gridProgressRow == selectedRow && RecentBookProgress::hasPercent(gridProgress);
     subtitleScratch.clear();
     if (hasProgress) subtitleScratch.assign("  ·  ").append(RecentBookProgress::formatPercent(gridProgress));
-    FilenameUiFontScope fonts(uiTarget, renderer);
     auto style = screen.theme().bodyText;
     style.maxLines = 1;
     // Center the whole title row between the sort divider and the first cover.
@@ -3204,7 +3196,7 @@ void LibraryActivity::buildGrid(UiApp::ScreenType& screen) {
         hasProgress ? uiTarget.measureText(style.font, subtitleScratch.c_str(), style).width : 0;
     const int16_t titleWidth = std::max<int16_t>(0, textBand.width - suffixWidth);
     const std::string visibleTitle =
-        renderer.truncatedText(renderer.filenameFontId(uiScaleSpec().bodyFontId), rowScratch.title.c_str(), titleWidth,
+        renderer.truncatedText(uiScaleSpec().bodyFontId, rowScratch.title.c_str(), titleWidth,
                                style.bold ? EpdFontFamily::BOLD : EpdFontFamily::REGULAR);
     const int16_t drawnTitleWidth = uiTarget.measureText(style.font, visibleTitle.c_str(), style).width;
     uiTarget.text(fui::Rect{textBand.x, textBand.y, titleWidth, textBand.height}, visibleTitle.c_str(), style);

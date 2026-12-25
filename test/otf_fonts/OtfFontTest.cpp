@@ -103,8 +103,8 @@ int main(int argc, char** argv) {
     HalScalableFont::Info info;
     assert(HalScalableFont::inspectFile(path, info));
     assert(FontInstaller::validateCpfontFile(path));
-    for (auto mode : {HalScalableFont::FileMode::Auto, HalScalableFont::FileMode::Stream,
-                      HalScalableFont::FileMode::Temporary, HalScalableFont::FileMode::Filename}) {
+    for (auto mode :
+         {HalScalableFont::FileMode::Auto, HalScalableFont::FileMode::Stream, HalScalableFont::FileMode::Temporary}) {
       HalScalableFont font;
       assert(font.openFile(path, HalScalableFont::MaxFileBytes, {}, mode));
       assert(font.probeGlyph(0xF000, 16));
@@ -116,8 +116,8 @@ int main(int argc, char** argv) {
   }
   for (const auto& file : family->files) {
     assert(FontInstaller::validateCpfontFile(file.path.c_str()));
-    for (auto mode : {HalScalableFont::FileMode::Auto, HalScalableFont::FileMode::Stream,
-                      HalScalableFont::FileMode::Temporary, HalScalableFont::FileMode::Filename}) {
+    for (auto mode :
+         {HalScalableFont::FileMode::Auto, HalScalableFont::FileMode::Stream, HalScalableFont::FileMode::Temporary}) {
       HalScalableFont font;
       assert(font.openFile(file.path.c_str(), HalScalableFont::MaxFileBytes, {}, mode));
       for (unsigned size : {8, 12, 22}) {

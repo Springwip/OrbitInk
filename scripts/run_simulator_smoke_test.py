@@ -435,14 +435,6 @@ def run_smoke(args: argparse.Namespace) -> int:
             env["ORBITINK_HYPHENATION_SMOKE_UI"] = "EN"
         if args.hyphenation_captures:
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.hyphenation_captures).resolve())
-        if args.filename_font_dir:
-            shutil.copytree(Path(args.filename_font_dir), temp_root / "fs_" / ".orbitink" / "languages" / "fonts", dirs_exist_ok=True)
-        if args.filename_font_family:
-            env["ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT"] = args.filename_font_family
-        if args.filename_font_error_family:
-            env["ORBITINK_SIMULATOR_SMOKE_FILENAME_FONT_ERROR"] = args.filename_font_error_family
-        if args.filename_font_captures:
-            env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.filename_font_captures).resolve())
         if args.detailed_trace:
             env["ORBITINK_SIMULATOR_SMOKE_DETAILED_TRACE"] = "1"
         if args.pagination_fingerprint:
@@ -639,7 +631,7 @@ def run_smoke(args: argparse.Namespace) -> int:
             text=True,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
-            timeout=args.timeout if args.timeout is not None else (300 if args.asset_downloads or args.frontlight_layout else 180 if args.about or args.support_export or args.filename_font_family else 120),
+            timeout=args.timeout if args.timeout is not None else (300 if args.asset_downloads or args.frontlight_layout else 180 if args.about or args.support_export else 120),
         )
 
         if factory_flash and factory_flash.read_bytes() != b"\xa5" * 0x14000:
@@ -804,17 +796,13 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--font-size-book", action="store_true", help="Also render every page of --book with C3 fonts, checking its opening drop cap")
     parser.add_argument("--font-size-initial", default="R", help="Expected drop-cap text in --font-size-book (default: R)")
     parser.add_argument("--font-dir", help="Font fixtures copied into isolated /fonts")
-    parser.add_argument("--filename-font-dir", help="TTF family fixtures copied into /.orbitink/languages/fonts")
-    parser.add_argument("--filename-font-family", help="Check filename font picker, mixed glyphs and storage lifecycle (S3)")
-    parser.add_argument("--filename-font-error-family", help="Family that must remain visible with a load error and preserve the previous choice")
-    parser.add_argument("--filename-font-captures", help="Directory for filename font framebuffer captures (PGM)")
     parser.add_argument("--ruled-lines", action="store_true", help="Check line shades on the same EPUB or TXT page; captures via --about-captures")
     parser.add_argument("--text-darkness", action="store_true", help="Check text darkness persistence, reader menu and bitmap/TTF shading (S3); captures via --about-captures")
     parser.add_argument("--font-recovery", action="store_true", help="Check reader selection recovery after font catalog memory pressure")
     parser.add_argument("--font-browser-return", action="store_true", help="Check SD font lookup and book rendering after leaving a minimal-network font browser boot")
     parser.add_argument("--font-family", help="Exercise custom-font size and dictionary lifecycle")
     parser.add_argument("--reader-font-layout", action="store_true", help="Check Reader Font row bounds, scrolling and TTF touch navigation across orientations and UI sizes (X4 Pro; requires --font-dir and --font-family)")
-    parser.add_argument("--timeout", type=int, help="Seconds before the simulator run is treated as hung (default: 120; 180 for about, support export or filename fonts; 300 for frontlight layout or asset downloads)")
+    parser.add_argument("--timeout", type=int, help="Seconds before the simulator run is treated as hung (default: 120; 180 for about or support export; 300 for frontlight layout or asset downloads)")
     parser.add_argument("--page-turns", type=int, default=2, help="Number of EPUB page-forward taps to run")
     parser.add_argument("--theme", choices=sorted(THEMES), help="UI theme to use during the smoke test")
     parser.add_argument("--home-drawer-sync-return", action="store_true", help="Check that a sync from the Home drawer returns to the book across network reboots")

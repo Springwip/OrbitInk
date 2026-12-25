@@ -29,7 +29,6 @@
 #include "DeviceCapabilities.h"
 #include "DiagnosticsActivity.h"
 #include "DictionaryIndexActivity.h"
-#include "FilenameFontSystem.h"
 #include "FirmwareRollbackActivity.h"
 #include "FontSelectionActivity.h"
 #include "FrontlightTimePickerActivity.h"
@@ -82,21 +81,6 @@ namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 constexpr fui::ActionId ACTION_TAB = 2;
 constexpr int16_t TOUCH_TAB_BAR_HEIGHT = 50;
-StrId uiFontErrorString(const FontLoadError error) {
-  switch (error) {
-    case FontLoadError::Memory:
-      return StrId::STR_UI_FONT_MEMORY_ERROR;
-    case FontLoadError::Unsupported:
-      return StrId::STR_UI_FONT_UNSUPPORTED;
-    case FontLoadError::TooLarge:
-      return StrId::STR_UI_FONT_TOO_LARGE;
-    case FontLoadError::InvalidFamily:
-    case FontLoadError::NoFont:
-      return StrId::STR_UI_FONT_FAMILY_ERROR;
-    default:
-      return StrId::STR_FONT_DATA_UNREADABLE;
-  }
-}
 }  // namespace
 
 const StrId SettingsActivity::categoryNames[categoryCount] = {StrId::STR_CAT_DISPLAY, StrId::STR_CAT_READER,
@@ -852,47 +836,6 @@ void SettingsActivity::openCharacterSpacingPicker() {
       });
 }
 
-void SettingsActivity::openFilenameFontPicker() {
-  RenderLock lock(*this);
-  optionPopup.clear();
-  if (!filenameFontSystem.discover(filenameFontNames)) {
-    optionPopup.show(
-        StrId::STR_FILENAME_FALLBACK_FONT, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
-        OptionPopup::Note(I18N.get(uiFontErrorString(filenameFontSystem.lastError())), tr(STR_FILENAME_FONT_HINT)));
-    requestUpdate();
-    return;
-  }
-  filenameFontNames.insert(filenameFontNames.begin(), {tr(STR_NONE_OPT), FontLoadError::None});
-  int selected = 0;
-  for (size_t i = 1; i < filenameFontNames.size(); ++i) {
-    if (filenameFontNames[i].name == SETTINGS.filenameFallbackFont) selected = static_cast<int>(i);
-  }
-  optionPopup.showBorrowed(
-      StrId::STR_FILENAME_FALLBACK_FONT,
-      OptionLabels(&filenameFontNames, filenameFontNames.size(),
-                   [](const void* owner, size_t i) {
-                     return (*static_cast<const std::vector<FilenameFontSystem::Family>*>(owner))[i].name.c_str();
-                   }),
-      selected,
-      [this](int index) {
-        if (index < 0 || static_cast<size_t>(index) >= filenameFontNames.size()) return;
-        std::strncpy(pendingFilenameFont, index ? filenameFontNames[index].name.c_str() : "",
-                     sizeof(pendingFilenameFont) - 1);
-        filenameFontSelectionPending = true;
-      },
-      OptionPopup::Note("", tr(STR_FILENAME_FONT_HINT)));
-  // At most 65 borrowed-text notes (~2 KiB), allocated once on this cold path
-  // and owned/reused by the popup; too large for the render-task stack.
-  std::vector<OptionPopup::Note> notes;
-  notes.reserve(filenameFontNames.size());
-  for (const auto& family : filenameFontNames) {
-    notes.emplace_back(family.error == FontLoadError::None ? "" : I18N.get(uiFontErrorString(family.error)),
-                       family.error == FontLoadError::None ? tr(STR_FILENAME_FONT_HINT) : "");
-  }
-  optionPopup.setOptionNotes(std::move(notes));
-  requestUpdate();
-}
-
 void SettingsActivity::openNetworkSettings() {
   startActivityForResult(std::make_unique<WifiSelectionActivity>(renderer, mappedInput, false),
                          [this](const ActivityResult&) {
@@ -1167,29 +1110,6 @@ void SettingsActivity::applyUiSettingChange(uint8_t CrossPointSettings::* valueP
 }
 
 void SettingsActivity::loop() {
-  if (filenameFontSelectionPending) {
-    filenameFontSelectionPending = false;
-    RenderLock lock(*this);
-    char previous[sizeof(SETTINGS.filenameFallbackFont)];
-    std::strcpy(previous, SETTINGS.filenameFallbackFont);
-    std::strcpy(SETTINGS.filenameFallbackFont, pendingFilenameFont);
-    filenameFontSystem.invalidate();
-    if (pendingFilenameFont[0]) GUI.drawPopup(renderer, tr(STR_LOADING), true);
-    const bool loaded = filenameFontSystem.ensureLoaded(renderer);
-    if (loaded && SETTINGS.saveToFile()) {
-      // The selected font and persisted setting are ready together.
-    } else {
-      // Restoring the previous family resets the loader's last failure.
-      const StrId error = loaded ? StrId::STR_UI_FONT_SAVE_ERROR : uiFontErrorString(filenameFontSystem.lastError());
-      std::strcpy(SETTINGS.filenameFallbackFont, previous);
-      filenameFontSystem.ensureLoaded(renderer);
-      optionPopup.show(
-          StrId::STR_FILENAME_FALLBACK_FONT, {tr(STR_OK)}, 0, [this](int) { requestUpdate(); },
-          OptionPopup::Note(I18N.get(error), ""));
-    }
-    requestUpdate();
-    return;
-  }
   if (pendingLanguage != Language::_COUNT) {
     const auto selected = pendingLanguage;
     pendingLanguage = Language::_COUNT;
@@ -1659,9 +1579,6 @@ void SettingsActivity::toggleCurrentSetting() {
         });
         break;
       }
-      case SettingAction::FilenameFallbackFont:
-        openFilenameFontPicker();
-        break;
       case SettingAction::DownloadDictionary:
         openDictionaryDownloads();
         break;
@@ -1871,9 +1788,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
   }
   if (setting.type == SettingType::VALUE && (setting.valuePtr != nullptr || setting.value16Ptr != nullptr)) {
     return formatSettingValue(setting);
-  }
-  if (setting.type == SettingType::ACTION && setting.action == SettingAction::FilenameFallbackFont) {
-    return SETTINGS.filenameFallbackFont[0] ? SETTINGS.filenameFallbackFont : tr(STR_NONE_OPT);
   }
   if (setting.type == SettingType::ACTION && setting.action == SettingAction::Language) {
     return I18N.getName();

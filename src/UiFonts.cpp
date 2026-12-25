@@ -18,7 +18,6 @@
 #include <esp_heap_caps.h>
 #endif
 
-#include "FilenameFontSystem.h"
 #include "fontIds.h"
 #if ORBITINK_UI_DENSITY_HIGH
 #include <HalScalableFont.h>
@@ -276,7 +275,6 @@ int uiFont(const UiFace face, const int pixels, const int trackingThousandths, c
     const EpdFont* font = interfaceFont(face, pixels, tracking16, tabular);
     fontRenderer->insertFont(
         id, font ? EpdFontFamily(font, font, nullptr, nullptr, &uiSymbols10Font) : emergencyFontFamily);
-    filenameFontSystem.extendInterfaceFont(*fontRenderer, id, pixels);
   }
   return id;
 }

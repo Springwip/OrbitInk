@@ -158,48 +158,6 @@ void BaseTheme::drawProgressBar(const GfxRenderer& renderer, Rect rect, const si
   renderer.drawCenteredText(UI_10_FONT_ID, rect.y + rect.height + 15, percentText);
 }
 
-namespace {
-// Keep FreeInkUI's header props/theme scratch off the status-bar call chain.
-// On C3 this frame is ~4.5 KiB; nesting the status formatter under it can
-// overflow the 8 KiB network render task. A scope alone does not split frames.
-[[gnu::noinline]] void drawHeaderBand(const GfxRenderer& renderer, Rect rect, const char* title, const char* subtitle,
-                                      const bool filenameTitle) {
-  namespace fui = freeink::ui;
-  const auto spec = uiScaleSpec();
-  fui::GfxRendererFrame<1> ui(renderer, spec.smallFontId, spec.bodyFontId, spec.titleFontId);
-  const fui::ThemeTokens tokens = uiThemeTokens(ui.target);
-  ui.target.setFont(fui::GfxRendererTarget::FONT_SMALL, SMALL_FONT_ID);
-  const ThemeMetrics& metrics = UITheme::getInstance().getMetrics();
-  const fui::Rect band{static_cast<int16_t>(rect.x), static_cast<int16_t>(rect.y), static_cast<int16_t>(rect.width),
-                       static_cast<int16_t>(rect.height)};
-
-  fui::HeaderProps props;
-  if (filenameTitle) ui.target.setFont(fui::GfxRendererTarget::FONT_TITLE, renderer.filenameFontId(spec.titleFontId));
-  props.title = title;
-  props.rightLabel = subtitle;
-  props.borderEdges = fui::EdgeBottom;
-  props.titleText = tokens.titleText;
-  props.titleText.align = tokens.headerTitleAlign;
-  props.subtitleText = tokens.smallText;
-  props.styles = tokens.popup;
-  props.sidePadding = tokens.headerSidePadding;
-  // Extend the decoration to the panel edges without moving safe-area content.
-  props.bleed.left = static_cast<int16_t>(rect.x);
-  props.bleed.right = static_cast<int16_t>(renderer.getScreenWidth() - rect.x - rect.width);
-  const bool batteryDetached = metrics.headerBatteryDetached;
-  if (batteryDetached) {
-    const int titleLineHeight = ui.target.lineHeight(fui::GfxRendererTarget::FONT_TITLE);
-    const int titleTop = static_cast<int>(band.height) - tokens.headerUnderline - tokens.spaceMd - titleLineHeight;
-    props.titleOffsetY = static_cast<int16_t>(titleTop - (static_cast<int>(band.height) - titleLineHeight) / 2);
-  }
-  if (title != nullptr && props.styles.normal.border.kind == fui::PaintKind::None && tokens.headerUnderline > 0) {
-    props.styles.normal.border = fui::Paint::solid(fui::Color::Black);
-    props.styles.normal.borderWidth = tokens.headerUnderline;
-  }
-  fui::header(ui.frame, band, props);
-}
-}  // namespace
-
 int BaseTheme::getMenuRowHeight(const GfxRenderer&) const { return UITheme::getInstance().getMetrics().menuRowHeight; }
 
 Rect BaseTheme::drawPopup(const GfxRenderer& renderer, const char* message, const bool preserveBackdrop) const {

@@ -367,8 +367,8 @@ void StatisticsActivity::drawCurrentBook() const {
   const int textWidth = right - percentWidth - kLinkGap - kTextX;
   OrbitInkUi::drawText(renderer, OrbitInkType::rowLabel(), Rect{kTextX, row.y, textWidth, 40}, row.y + kLabelBase,
                        tr(STR_STATS_IN_PROGRESS));
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(OrbitInkType::meta()), Rect{kTextX, row.y + 38, textWidth, 34},
-                       row.y + kBookTitleBase, data.currentTitle.c_str());
+  OrbitInkUi::drawText(renderer, OrbitInkType::meta(), Rect{kTextX, row.y + 38, textWidth, 34}, row.y + kBookTitleBase,
+                       data.currentTitle.c_str());
   OrbitInkUi::drawText(renderer, percentFont, Rect{right - percentWidth, row.y, percentWidth, row.height},
                        OrbitInkUi::middleBaseline(renderer, percentFont, row.y, row.height), percent.c_str());
 #else
@@ -379,10 +379,10 @@ void StatisticsActivity::drawCurrentBook() const {
   const int percentWidth = renderer.getTextWidth(UI_12_FONT_ID, percent.c_str(), EpdFontFamily::BOLD);
   const int percentX = right - chevron.w - 12 - percentWidth;
   const int textWidth = percentX - 12 - row.x;
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(UI_12_FONT_ID), Rect{row.x, row.y, textWidth, 42},
-                       row.y + kBookTitleBase, data.currentTitle.c_str(), Align::Start, EpdFontFamily::BOLD);
-  OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), Rect{row.x, row.y + 40, textWidth, 28},
-                       row.y + kAuthorBase, data.currentAuthor.c_str());
+  OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{row.x, row.y, textWidth, 42}, row.y + kBookTitleBase,
+                       data.currentTitle.c_str(), Align::Start, EpdFontFamily::BOLD);
+  OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{row.x, row.y + 40, textWidth, 28}, row.y + kAuthorBase,
+                       data.currentAuthor.c_str());
   OrbitInkUi::drawText(renderer, UI_12_FONT_ID, Rect{percentX, row.y, percentWidth, row.height}, row.y + kPercentBase,
                        percent.c_str(), Align::Start, EpdFontFamily::BOLD);
 #endif

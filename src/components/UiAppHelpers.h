@@ -26,28 +26,6 @@ inline freeink::ui::GfxRendererTarget makeUiTarget(const GfxRenderer& renderer) 
   return target;
 }
 
-// Legacy metadata slots share the same per-glyph fallbacks as the base UI
-// families. Keep their aliases stable for existing screens and cached layouts.
-class FilenameUiFontScope {
- public:
-  FilenameUiFontScope(freeink::ui::GfxRendererTarget& target, const GfxRenderer& renderer) : target_(target) {
-    const auto spec = uiScaleSpec();
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_SMALL, renderer.filenameFontId(spec.smallFontId));
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_BODY, renderer.filenameFontId(spec.bodyFontId));
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, renderer.filenameFontId(spec.titleFontId));
-  }
-  ~FilenameUiFontScope() {
-    const auto spec = uiScaleSpec();
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_SMALL, spec.smallFontId);
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_BODY, spec.bodyFontId);
-    target_.setFont(freeink::ui::GfxRendererTarget::FONT_TITLE, spec.titleFontId);
-  }
-  FilenameUiFontScope(const FilenameUiFontScope&) = delete;
-  FilenameUiFontScope& operator=(const FilenameUiFontScope&) = delete;
-
- private:
-  freeink::ui::GfxRendererTarget& target_;
-};
 // Absolute content bounds always include calibration. Existing edge reserves
 // are minimum distances from the screen, so count each physical edge only once.
 template <size_t MaxInteractions>

@@ -283,7 +283,7 @@ void BookOrbitHubActivity::drawReading(const int top) const {
   const int x = cover.x + cover.width + 14;
   constexpr int kTitleStep = 36;
   constexpr int kProgressGap = 10;
-  const int font = renderer.filenameFontId(uiFont(UiFace::Sans650, 30));
+  const int font = uiFont(UiFace::Sans650, 30);
   const int lines =
       std::max(1, static_cast<int>(renderer.wrappedText(font, currentTitle.c_str(), textRight - x, 2).size()));
   const int height = lines * kTitleStep + (percent.empty() ? 0 : kProgressGap + kTrack);

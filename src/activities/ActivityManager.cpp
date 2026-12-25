@@ -26,7 +26,6 @@
 #include "BookOrbitCredentialStore.h"
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
-#include "FilenameFontSystem.h"
 #include "GlobalActions.h"
 #include "OpdsServerStore.h"
 #include "RecentBooksStore.h"
@@ -694,10 +693,6 @@ void ActivityManager::processPendingActivities() {
         Trace::setInputMasked(currentActivity->masksTraceInputs());
         mappedInput.setMenuMode(currentActivity->usesMenuButtonOrientation());
         restoredActivityNeedsRender = true;
-
-        // A file-transfer child may have released UI fonts. Restore them for
-        // any parent (including Settings) before its first measurement/redraw.
-        filenameFontSystem.ensureLoaded(renderer);
 
         if (closedFrontlightPanel) currentActivity->onFrontlightPanelClosed();
 

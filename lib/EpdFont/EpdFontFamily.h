@@ -35,13 +35,6 @@ class EpdFontFamily {
   }
   int sizeFamilyId() const { return sizeFamilyId_; }
   uint8_t pointSize() const { return pointSize_; }
-  // Missing glyphs retain their own font data and share the primary baseline.
-  EpdFontFamily withFallbackFonts(const EpdFont* regularFont, const EpdFont* boldFont = nullptr) const {
-    auto family = *this;
-    family.fallbackRegular = regularFont;
-    family.fallbackBold = boldFont;
-    return family;
-  }
   // Optional ink bounds use font coordinates, increasing upward from the baseline.
   void getTextDimensions(const char* string, int* w, int* h, Style style = REGULAR, int* inkMinY = nullptr,
                          int* inkMaxY = nullptr) const;
@@ -69,11 +62,5 @@ class EpdFontFamily {
   const EpdFont* boldItalic;
   // Optional shared glyphs keep their own bitmap size across font sizes/styles.
   const EpdFont* fallback;
-
-  const EpdFont* fallbackRegular = nullptr;
-  const EpdFont* fallbackBold = nullptr;
-  const EpdFont* getFallbackFont(Style style) const {
-    return (style & BOLD) && fallbackBold ? fallbackBold : fallbackRegular;
-  }
   const EpdFont* getFont(Style style) const;
 };

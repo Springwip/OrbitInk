@@ -77,7 +77,7 @@ main smoke and these modes:
 | `settings-back` | A4 | The check describes the tabbed Settings header of the Classic, Lyra and Minimal themes; the OrbitInk theme draws Settings and these screens with its own chrome, and fails it by design. An OrbitInk header check is due with the chrome work. |
 | `settings-back` | Metalio | Same OrbitInk-theme failure as on the A4, and the check's header sizes (81 and 80 px) are the A4's: the Classic, Lyra and Minimal headers are taller on the Metalio. |
 | `bitmap-font-sizes`, `c3-font-sizes`, `font-cache-identity`, `cpfont-heading-sizes`, `font-size-book`, `font-browser-return`, `reader-font-layout` | both | Need SD font fixtures (`--font-dir`, `--font-family`) that the CI does not build. |
-| `asset-snapshot`, `filename-font-*`, `*-captures` | both | Capture and fixture options, not checks of their own. |
+| `asset-snapshot`, `*-captures` | both | Capture and fixture options, not checks of their own. |
 | `pagination-fingerprint` | both | Writes page hashes and judges nothing; `scripts/pagination_fingerprint.py` runs it over a corpus and compares two commits (see below). |
 
 ## Pagination fingerprints (beta.5)

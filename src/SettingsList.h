@@ -1289,7 +1289,6 @@ inline std::vector<SettingInfo> buildSystemDiagnosticsSettingsList(const std::ve
 inline void addLanguageTimeSettings(std::vector<SettingInfo>& settings, const std::vector<SettingInfo>& allSettings) {
   settings.push_back(SettingInfo::Action(StrId::STR_LANGUAGE, SettingAction::Language));
   settings.push_back(SettingInfo::Action(StrId::STR_KEYBOARD_LAYOUTS, SettingAction::KeyboardLayouts));
-  settings.push_back(SettingInfo::Action(StrId::STR_FILENAME_FALLBACK_FONT, SettingAction::FilenameFallbackFont));
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_FORMAT);
   addSettingByName(settings, allSettings, StrId::STR_TIME_ZONE);
   addSettingByName(settings, allSettings, StrId::STR_CLOCK_UTC_OFFSET);

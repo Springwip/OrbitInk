@@ -22,7 +22,6 @@
 #include "CrossPointSettings.h"
 #include "CrossPointState.h"
 #include "FileBrowserActionActivity.h"
-#include "FilenameFontSystem.h"
 #include "MappedInputManager.h"
 #include "activities/boot_sleep/ImageFolderIndex.h"
 #include "activities/reader/EpubReaderActivity.h"
@@ -415,10 +414,6 @@ const char* FileBrowserActivity::entryNameAt(size_t row) {
 
 void FileBrowserActivity::onEnter() {
   redrawTouches.reset();
-  {
-    RenderLock lock(*this);
-    filenameFontSystem.ensureLoaded(renderer);
-  }
 
   Activity::onEnter();
 
@@ -1958,21 +1953,21 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
     const char* pathStr = basepath.c_str();
     const char* pathDisplay = pathStr;
     char leftTruncBuf[256];
-    if (renderer.getTextWidth(renderer.filenameFontId(SMALL_FONT_ID), pathStr) > pathMaxWidth) {
+    if (renderer.getTextWidth(SMALL_FONT_ID, pathStr) > pathMaxWidth) {
       const char ellipsis[] = "\xe2\x80\xa6";  // UTF-8 ellipsis (…)
-      const int ellipsisWidth = renderer.getTextWidth(renderer.filenameFontId(SMALL_FONT_ID), ellipsis);
+      const int ellipsisWidth = renderer.getTextWidth(SMALL_FONT_ID, ellipsis);
       const int available = pathMaxWidth - ellipsisWidth;
       // Walk forward from the start until the suffix fits, skipping UTF-8 continuation bytes
       const char* p = pathStr;
       while (*p) {
-        if (renderer.getTextWidth(renderer.filenameFontId(SMALL_FONT_ID), p) <= available) break;
+        if (renderer.getTextWidth(SMALL_FONT_ID, p) <= available) break;
         ++p;
         while (*p && (static_cast<unsigned char>(*p) & 0xC0) == 0x80) ++p;
       }
       snprintf(leftTruncBuf, sizeof(leftTruncBuf), "%s%s", ellipsis, p);
       pathDisplay = leftTruncBuf;
     }
-    renderer.drawText(renderer.filenameFontId(SMALL_FONT_ID), band.x + metrics.contentSidePadding, pathY, pathDisplay);
+    renderer.drawText(SMALL_FONT_ID, band.x + metrics.contentSidePadding, pathY, pathDisplay);
   }
 
   const size_t totalEntries = entryCount();
@@ -2078,7 +2073,6 @@ void FileBrowserActivity::buildListScreen(UiApp::ScreenType& screen) {
   // the consumed index.
   props.partialTrailingRow = false;
   {
-    FilenameUiFontScope fonts(uiTarget, renderer);
     screen.list(props);
   }
   if (usesVirtualList) topIndex = listNav.top;
@@ -2126,8 +2120,6 @@ void FileBrowserActivity::render(RenderLock&&) {
   }
   const bool filenameTitle = mode == Mode::Books && basepath != "/" && !selecting;
   if (mappedInput.hasTouchHardware()) {
-    const auto spec = uiScaleSpec();
-    if (filenameTitle) uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, renderer.filenameFontId(spec.titleFontId));
     // Select and Settings share the heading's right end outside selection.
     const int rightReserve =
         mode == Mode::Books && !selecting ? TouchHeaderBackButton::layout(header).iconRect.width * 2 + 8 : 0;
@@ -2135,7 +2127,6 @@ void FileBrowserActivity::render(RenderLock&&) {
     const bool showBack = !(showsNavBar() && basepath == "/");
     TouchHeaderBackButton::draw(renderer, uiTarget, header, folderName.c_str(), false, rightReserve, nullptr,
                                 TouchHeaderBackButton::TITLE_VERTICAL_OFFSET, true, showBack);
-    uiTarget.setFont(fui::GfxRendererTarget::FONT_TITLE, spec.titleFontId);
   } else {
     GUI.drawHeader(renderer, header, folderName.c_str(), nullptr, false, true, filenameTitle);
   }

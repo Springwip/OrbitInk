@@ -374,36 +374,6 @@ void GfxRenderer::removeFont(const int fontId) {
   sdCardFonts_.erase(fontId);
 }
 
-int GfxRenderer::filenameFontId(const int primaryFontId) const {
-  const auto it = filenameFontMap_.find(primaryFontId);
-  return it == filenameFontMap_.end() ? primaryFontId : it->second;
-}
-
-bool GfxRenderer::setFilenameFallback(const int primaryFontId, const int compositeFontId, const EpdFont* regular,
-                                      const EpdFont* bold) {
-  const auto it = fontMap.find(primaryFontId);
-  if (it == fontMap.end() || !regular || fontMap.count(compositeFontId)) {
-    LOG_ERR("GFX", "Cannot register filename fallback %d", compositeFontId);
-    return false;
-  }
-  insertFont(compositeFontId, it->second.withFallbackFonts(regular, bold));
-  filenameFontMap_[primaryFontId] = compositeFontId;
-  // Attach to the shared UI family too: every renderer path (including SDK
-  // widgets) then measures and draws the same per-glyph fallback. Reader font
-  // registrations are separate and retain their own glyphs.
-  it->second = it->second.withFallbackFonts(regular, bold);
-  return true;
-}
-
-void GfxRenderer::clearFilenameFallbacks() {
-  for (const auto& entry : filenameFontMap_) {
-    const auto primary = fontMap.find(entry.first);
-    if (primary != fontMap.end()) primary->second = primary->second.withFallbackFonts(nullptr);
-    removeFont(entry.second);
-  }
-  filenameFontMap_.clear();
-}
-
 // Translate logical (x,y) coordinates to physical panel coordinates based on current orientation
 // This should always be inlined for better performance
 static inline void rotateCoordinates(const GfxRenderer::Orientation orientation, const int x, const int y, int* phyX,

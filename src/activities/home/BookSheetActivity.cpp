@@ -794,8 +794,7 @@ void BookSheetActivity::formatState(char* out, const size_t size) const {
 #if ORBITINK_UI_DENSITY_HIGH
 // The title role is Latin only: a title it cannot set falls back to the interface face.
 int BookSheetActivity::titleFont() const {
-  return display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 52, -28)
-                                              : renderer.filenameFontId(OrbitInkType::strong());
+  return display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 52, -28) : OrbitInkType::strong();
 }
 
 // The cover over a soft light, with its shadow.
@@ -824,7 +823,7 @@ void BookSheetActivity::drawJacket() const {
 // A text link with its icon, centred as one group in `box`.
 void BookSheetActivity::drawCentredLink(const Rect& box, const char* label, const freeink::Icon* icon,
                                         const bool selected) const {
-  const int font = renderer.filenameFontId(OrbitInkType::link());
+  const int font = OrbitInkType::link();
   const int iconRoom = icon ? kLinkGap + icon->w : 0;
   const int width = std::min(box.width - iconRoom, renderer.getTextWidth(font, label));
   const int left = box.x + (box.width - width - iconRoom) / 2;
@@ -839,7 +838,7 @@ void BookSheetActivity::drawCard() const {
   drawJacket();
   OrbitInkUi::drawWrapped(renderer, titleFont(), Rect{kMargin, kTitleFirstBaseline - 45, width, 2 * kTitleLine},
                           kTitleFirstBaseline, kTitleLine, title.c_str(), 2, Align::Center);
-  const int metaFont = renderer.filenameFontId(OrbitInkType::meta());
+  const int metaFont = OrbitInkType::meta();
   const auto metaLine = [&](const int baseline, const char* text) {
     OrbitInkUi::drawText(renderer, metaFont, Rect{kMargin, baseline - 24, width, 31}, baseline, text, Align::Center);
   };
@@ -873,7 +872,7 @@ void BookSheetActivity::drawCard() const {
 #else
 // The book-title role is Latin only: a title it cannot set falls back to UI_12.
 int BookSheetActivity::titleFont() const {
-  return display_charset::fits(title.c_str()) ? TITLE_FONT_ID : renderer.filenameFontId(UI_12_FONT_ID);
+  return display_charset::fits(title.c_str()) ? TITLE_FONT_ID : UI_12_FONT_ID;
 }
 
 int BookSheetActivity::cardRise() const { return origin == Origin::Catalog ? kNoActionRise : 0; }
@@ -899,8 +898,7 @@ void BookSheetActivity::drawCard() const {
   baseline += titleDrop;
   const auto small = [&](const int step, const char* text) {
     baseline += step;
-    OrbitInkUi::drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), Rect{kColumnX, baseline - 17, kColumnW, 24},
-                         baseline, text);
+    OrbitInkUi::drawText(renderer, SMALL_FONT_ID, Rect{kColumnX, baseline - 17, kColumnW, 24}, baseline, text);
   };
   small(kAuthorStep, author.c_str());
   if (!seriesLine.empty()) {
@@ -1051,10 +1049,9 @@ void BookSheetActivity::renderFullSynopsis() {
   OrbitInkUi::drawHeader(renderer, tr(STR_SHEET_SYNOPSIS), true);
   const int width = renderer.getScreenWidth() - 2 * kMargin;
 #if ORBITINK_UI_DENSITY_HIGH
-  const int heading = display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 46, -20)
-                                                           : renderer.filenameFontId(OrbitInkType::strong());
+  const int heading = display_charset::fits(title.c_str()) ? uiFont(UiFace::Title660, 46, -20) : OrbitInkType::strong();
 #else
-  const int heading = display_charset::fits(title.c_str()) ? TITLE_FONT_ID : renderer.filenameFontId(UI_12_FONT_ID);
+  const int heading = display_charset::fits(title.c_str()) ? TITLE_FONT_ID : UI_12_FONT_ID;
 #endif
   OrbitInkUi::drawText(renderer, heading, Rect{kMargin, kFullTitleBaseline - r3(24), width, r3(35)}, kFullTitleBaseline,
                        title.c_str(), Align::Start, EpdFontFamily::BOLD);

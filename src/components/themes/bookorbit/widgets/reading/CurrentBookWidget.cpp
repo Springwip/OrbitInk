@@ -389,8 +389,8 @@ void drawBookFocus(const BookOrbitHomePageContext& context, const Rect& tile, co
     chapterWidth -= renderer.getTextWidth(font, percent) + 12;
   }
   if (data.chapterTitle != nullptr && !data.chapterTitle->empty()) {
-    OrbitInkUi::drawText(renderer, renderer.filenameFontId(OrbitInkType::status()),
-                         Rect{x, baseline - 24, chapterWidth, 32}, baseline, data.chapterTitle->c_str());
+    OrbitInkUi::drawText(renderer, OrbitInkType::status(), Rect{x, baseline - 24, chapterWidth, 32}, baseline,
+                         data.chapterTitle->c_str());
   }
   OrbitInkUi::drawButton(renderer, focusResumeRect(renderer, tile, book), tr(STR_HOME_RESUME), true, false,
                          &ORBITINK_SMALL_ICON(arrow_right), true);

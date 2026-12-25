@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "CrossPointSettings.h"
-#include "FilenameFontSystem.h"
 #include "UpdatesR3.h"
 #include "activities/Activity.h"
 #include "components/MenuNavigationNote.h"
@@ -62,7 +61,6 @@ enum class SettingAction {
   FirmwareRollback,
   Language,
   ManageHyphenation,
-  FilenameFallbackFont,
   KeyboardLayouts,
   DownloadFonts,
   DownloadDictionary,
@@ -316,9 +314,6 @@ class SettingsActivity final : public Activity {
   // A built-in language picked in the popup, applied on the next loop (_COUNT: none).
   Language pendingLanguage = Language::_COUNT;
   int pendingDictionary = -1;  // the DictionaryCatalog edition picked in the popup, likewise (-1: none)
-  std::vector<FilenameFontSystem::Family> filenameFontNames;
-  char pendingFilenameFont[64] = {};
-  bool filenameFontSelectionPending = false;
   StrId languageError = StrId::_COUNT;
   MenuNavigationNote menuNavigationNote;
 
@@ -358,7 +353,6 @@ class SettingsActivity final : public Activity {
   void openCharacterSpacingPicker();
   void openLanguagePicker();
   void openDictionaryDownloads();
-  void openFilenameFontPicker();
   struct BuiltinLanguages {
     static constexpr size_t CAPACITY = 8;
     Language items[CAPACITY] = {};
@@ -423,7 +417,6 @@ class SettingsActivity final : public Activity {
   int simulatorCategoryIndex() const { return selectedCategoryIndex; }
   int simulatorSelectedIndex() const { return selectedSettingIndex; }
   bool simulatorOptionPopupActive() const { return optionPopup.isActive(); }
-  const std::vector<FilenameFontSystem::Family>& simulatorFilenameFontNames() const { return filenameFontNames; }
   freeink::ui::Rect simulatorSafeRect() const { return app.device().safeRect(); }
   void simulatorOpenUpdates();
   bool simulatorUpdatesShown() const { return r3UpdatesShown(); }

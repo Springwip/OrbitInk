@@ -77,9 +77,6 @@ struct Screen {
     }
   }
 };
-struct FilenameUiFontScope {
-  FilenameUiFontScope(int, Renderer&) {}
-};
 void setUiContentMargin(Screen&, Renderer&, fui::Insets) {}
 enum class UiListRowType { WithSubtitle };
 int configureUiList(fui::ListProps&, const TestTheme&, fui::Rect, UiListRowType) { return 8; }

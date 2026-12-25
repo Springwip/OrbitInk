@@ -90,9 +90,8 @@ DashboardLayout layoutForContent(const GfxRenderer& renderer, Rect content) {
   // Tracking can change while Home retains its cover buffer. Keep the artwork
   // geometry stable; disabling stats only hides the footer, not its reserved space.
   const int textBottom = footer.y - kTitleChapterGap;
-  const int textH =
-      (kBookTitleMaxLines + kBookChapterMaxLines) * renderer.getLineHeight(renderer.filenameFontId(UI_12_FONT_ID)) +
-      kTitleTopGap + kTitleChapterGap;
+  const int textH = (kBookTitleMaxLines + kBookChapterMaxLines) * renderer.getLineHeight(UI_12_FONT_ID) + kTitleTopGap +
+                    kTitleChapterGap;
   const int blockH = std::max(0, std::min(DashboardMetrics::homeCoverImageHeight, textBottom - content.y - textH));
   const int statsW = std::min(content.width, isWideScreen(renderer) ? kStatsColumnWidthWide : kStatsColumnWidth);
   const Rect coverArea{content.x, content.y, std::max(0, content.width - statsW - kCoverStatsGap), blockH};
@@ -129,16 +128,15 @@ void drawMissingBookCover(const GfxRenderer& renderer, const Rect& coverRect, co
   constexpr int textPadding = 14;
   const int textW = coverRect.width - textPadding * 2;
   const char* title = book.title.empty() ? book.path.c_str() : book.title.c_str();
-  const int lineH = renderer.getLineHeight(renderer.filenameFontId(UI_12_FONT_ID));
+  const int lineH = renderer.getLineHeight(UI_12_FONT_ID);
   const int maxLines = std::max(0, std::min(4, (coverRect.height - 88) / lineH));
   if (maxLines == 0) return;
-  auto titleLines =
-      renderer.wrappedText(renderer.filenameFontId(UI_12_FONT_ID), title, textW, maxLines, EpdFontFamily::BOLD);
+  auto titleLines = renderer.wrappedText(UI_12_FONT_ID, title, textW, maxLines, EpdFontFamily::BOLD);
   int textY = coverRect.y + std::max(80, (coverRect.height - static_cast<int>(titleLines.size()) * lineH) / 2);
   for (const auto& line : titleLines) {
-    const int lineW = renderer.getTextWidth(renderer.filenameFontId(UI_12_FONT_ID), line.c_str(), EpdFontFamily::BOLD);
-    renderer.drawText(renderer.filenameFontId(UI_12_FONT_ID), coverRect.x + (coverRect.width - lineW) / 2, textY,
-                      line.c_str(), true, EpdFontFamily::BOLD);
+    const int lineW = renderer.getTextWidth(UI_12_FONT_ID, line.c_str(), EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, coverRect.x + (coverRect.width - lineW) / 2, textY, line.c_str(), true,
+                      EpdFontFamily::BOLD);
     textY += lineH;
   }
 }
@@ -552,25 +550,23 @@ void drawBookText(const GfxRenderer& renderer, const Rect& text, const RecentBoo
                   const char* currentChapterTitle, const bool black = true) {
   const int textW = text.width;
   const char* title = book.title.empty() ? book.path.c_str() : book.title.c_str();
-  auto titleLines = renderer.wrappedText(renderer.filenameFontId(UI_12_FONT_ID), title, textW, kBookTitleMaxLines,
-                                         EpdFontFamily::BOLD);
+  auto titleLines = renderer.wrappedText(UI_12_FONT_ID, title, textW, kBookTitleMaxLines, EpdFontFamily::BOLD);
   int textY = text.y;
-  const int titleLineH = renderer.getLineHeight(renderer.filenameFontId(UI_12_FONT_ID));
+  const int titleLineH = renderer.getLineHeight(UI_12_FONT_ID);
   for (const auto& line : titleLines) {
     if (textY + titleLineH > text.y + text.height) break;
-    renderer.drawText(renderer.filenameFontId(UI_12_FONT_ID), text.x, textY, line.c_str(), black, EpdFontFamily::BOLD);
+    renderer.drawText(UI_12_FONT_ID, text.x, textY, line.c_str(), black, EpdFontFamily::BOLD);
     textY += titleLineH;
   }
 
   const char* subtitle =
       (currentChapterTitle != nullptr && currentChapterTitle[0] != '\0') ? currentChapterTitle : book.author.c_str();
   if (subtitle != nullptr && subtitle[0] != '\0') {
-    auto subtitleLines =
-        renderer.wrappedText(renderer.filenameFontId(UI_12_FONT_ID), subtitle, textW, kBookChapterMaxLines);
+    auto subtitleLines = renderer.wrappedText(UI_12_FONT_ID, subtitle, textW, kBookChapterMaxLines);
     int subtitleY = textY + kTitleChapterGap;
     for (const auto& line : subtitleLines) {
       if (subtitleY + titleLineH > text.y + text.height) break;
-      renderer.drawText(renderer.filenameFontId(UI_12_FONT_ID), text.x, subtitleY, line.c_str(), black);
+      renderer.drawText(UI_12_FONT_ID, text.x, subtitleY, line.c_str(), black);
       subtitleY += titleLineH;
     }
   }

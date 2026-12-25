@@ -734,9 +734,9 @@ void drawBookRow(const GfxRenderer& renderer, const int top, const int height, c
   }
   const Rect text{x, top, right - x, height};
   const bool hasAuthor = author && author[0];
-  drawText(renderer, renderer.filenameFontId(UI_12_FONT_ID), text, middle + (hasAuthor ? -kTitleRise : kLoneTitleDrop),
-           title ? title : "", Align::Start, EpdFontFamily::BOLD);
-  if (hasAuthor) drawText(renderer, renderer.filenameFontId(SMALL_FONT_ID), text, middle + kAuthorDrop, author);
+  drawText(renderer, UI_12_FONT_ID, text, middle + (hasAuthor ? -kTitleRise : kLoneTitleDrop), title ? title : "",
+           Align::Start, EpdFontFamily::BOLD);
+  if (hasAuthor) drawText(renderer, SMALL_FONT_ID, text, middle + kAuthorDrop, author);
   drawRule(renderer, kMargin, top + height - kRule, renderer.getScreenWidth() - 2 * kMargin);
 }
 
@@ -812,7 +812,7 @@ int bookTitleFont(const GfxRenderer& renderer, const char* title, const int fall
 #if ORBITINK_UI_DENSITY_HIGH
   if (title && display_charset::fits(title)) return OrbitInkType::bookTitle();
 #endif
-  return renderer.filenameFontId(fallback);
+  return fallback;
 }
 
 int headingFont(const GfxRenderer& renderer, const char* title, const int width) {
