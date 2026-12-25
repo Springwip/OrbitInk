@@ -11,6 +11,32 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### 2.1.0-beta.9 (not yet released)
+
+#### Fixed
+
+- **Settings after an SD card error**: when the settings, the reading state or another small
+  settings file could not be read at start-up, the next save replaced it with default values. The
+  reader now tries again, and never writes over a file it could not read. A damaged file is kept
+  beside the new one with the ending `.damaged`. Covered by automated tests, not tried on a
+  reader yet.
+- **Today's minutes and BookOrbit statistics**: the minutes of the day and the reading events for
+  BookOrbit were stored only when the book was closed. A power cut, or the restart after a file
+  transfer, could lose them. They are now stored during reading, with the rest of the session.
+  Covered by automated tests, not tried on a reader yet.
+- **Rescue mode**: Up and Power now open it after a Reset or a crash as well, not only from sleep.
+  After three crashes in a row at start-up the reader opens it by itself, so you can pick a
+  working firmware from the SD card. It never changes the firmware on its own. Not tried on a
+  reader yet.
+- **Web portal**: the BookOrbit account file can no longer be read or replaced through the portal,
+  WebDAV or a plugin, and the portal no longer lets pages of other web sites read the card through
+  your browser. The portal still has no password: open it only on a network you trust.
+
+#### Changed
+
+- **Licenses**: [NOTICE.md](NOTICE.md) names wolfSSL (GPL) and WebSockets (LGPL), which are part of
+  the published firmware.
+
 ### 2.1.0-beta.8 (2026-12-25)
 
 The interface beta: every main screen is redrawn after the accepted mockup, chapters that stopped
