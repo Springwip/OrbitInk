@@ -384,10 +384,8 @@ void CrossPointWebServer::begin() {
     return;
   }
 
-  // Add Access-Control-Allow-* headers to every response so web-based clients
-  // and PWAs on other origins can use the HTTP API. Preflight OPTIONS requests
-  // are answered in handleNotFound().
-  server->enableCORS(true);
+  // No Access-Control-Allow-* header: the portal has no password, so a page from another
+  // site open on the same network must not read the card through the visitor's browser.
 
 #ifndef SIMULATOR
   // Run before WebDAV's catch-all GET handler; never redirect body methods.

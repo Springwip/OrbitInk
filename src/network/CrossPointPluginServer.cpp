@@ -262,7 +262,7 @@ void CrossPointWebServer::handleRelay() {
   server->send(200, "application/octet-stream", respBody);
 }
 
-// Reserved upstream APIs: fail explicitly until protected-book integration ships.
+// Cryptographic operations for plugins that open protected books.
 void CrossPointWebServer::handleCrypto() {
   if (rejectIfPluginsDisabled()) return;
   using namespace freeink::content;
