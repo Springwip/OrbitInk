@@ -1,6 +1,7 @@
 #include "SleepSequence.h"
 
 #include <Arduino.h>
+#include <BoardConfig.h>
 #include <FsHelpers.h>
 #include <GfxRenderer.h>
 #include <HalClock.h>
@@ -217,6 +218,22 @@ void enterDeepSleep(bool fromTimeout) {
   powerDownForDeepSleep(monochromeSleepFrame);
 }
 
+#ifndef SIMULATOR
+// Rest given to the SD card between its last write and the power cut of deep sleep. Two A4
+// field logs (December 2026) each lost a sector written in the sleep-sync boot, with no error
+// reported: a card may still be storing data it has already acknowledged. 250 ms is the write
+// time the SD specification allows a card, not a value measured on the A4.
+constexpr unsigned long SD_REST_BEFORE_POWER_CUT_MS = 250;
+
+// Only for boards that switch the card's power off. Counted from the end of storage, so the
+// display and touch shutdown done meanwhile is not added to it.
+static void restSdCardBeforePowerCut(const unsigned long storageStoppedAt) {
+  if (BoardConfig::ACTIVE.sd.powerEnable < 0) return;
+  const unsigned long elapsed = millis() - storageStoppedAt;
+  if (elapsed < SD_REST_BEFORE_POWER_CUT_MS) delay(SD_REST_BEFORE_POWER_CUT_MS - elapsed);
+}
+#endif
+
 // Everything that follows the sleep screen and the files written for it. Shared by an
 // ordinary sleep and by the one the BookOrbit sleep sync postponed.
 static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFrame) {
@@ -250,9 +267,15 @@ static void powerDownForDeepSleep([[maybe_unused]] const bool monochromeSleepFra
     return;
   }
 
+#ifndef SIMULATOR
+  const unsigned long storageStoppedAt = millis();
+#endif
   putTiltSensorToSleepForDeepSleep();
   display.deepSleep();
   mirrorWakeShortPressToNvs();
+#ifndef SIMULATOR
+  restSdCardBeforePowerCut(storageStoppedAt);
+#endif
   LOG_DBG("MAIN", "Entering deep sleep");
 
   powerManager.startDeepSleep(gpio, SETTINGS.keepClockInSleep != 0);
