@@ -157,6 +157,39 @@ jobs:
         continue-on-error: true
         run: python3 scripts/firmware_resource_report.py ".pio/build/${{ matrix.environment }}/firmware.elf" --summary "$GITHUB_STEP_SUMMARY"
 
+      - name: Restore the firmware size of the previous build
+        continue-on-error: true
+        uses: actions/cache/restore@v5
+        with:
+          path: firmware-size.txt
+          key: firmware-size-${{ matrix.environment }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: firmware-size-${{ matrix.environment }}-
+
+      - name: Show the firmware size change
+        # Informative: the reserve check only sees the ceiling. Growth over 10 KB since the last
+        # build of develop is a warning, to be explained in the commit or the changelog.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          size=$(stat -c %s ".pio/build/${{ matrix.environment }}/firmware.bin")
+          line="${{ matrix.environment }} firmware: ${size} bytes"
+          if [ -s firmware-size.txt ]; then
+            read -r before commit < firmware-size.txt
+            delta=$((size - before))
+            line="${line}, $(printf '%+d' "$delta") since ${commit}"
+            if [ "$delta" -gt 10240 ]; then echo "::warning title=Firmware size::${line}"; fi
+          fi
+          echo "$line" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "${size} $(git rev-parse --short HEAD)" > firmware-size.txt
+
+      - name: Keep the firmware size for the next build
+        if: github.ref == 'refs/heads/develop'
+        continue-on-error: true
+        uses: actions/cache/save@v5
+        with:
+          path: firmware-size.txt
+          key: firmware-size-${{ matrix.environment }}-${{ github.run_id }}-${{ github.run_attempt }}
+
       - name: Collect the Metalio test firmware
         # The only Metalio firmware build of a push (metalio.yml keeps the gallery).
         if: matrix.environment == 'metalio_eink4plus'
