@@ -154,7 +154,18 @@ ParsedVersion parseVersion(const char* version) {
   return parsed;
 }
 
+bool isFirstNumbering(const ParsedVersion& parsed) {
+  if (parsed.segments[0] == 0) return true;
+  return parsed.segments[0] == 2 && parsed.segments[1] == 1 && parsed.segments[2] == 0 && parsed.segments[3] == 0 &&
+         parsed.prereleaseRank != RANK_FINAL;
+}
+
 }  // namespace
+
+bool isFirstNumbering(const char* version) {
+  const ParsedVersion parsed = parseVersion(version);
+  return parsed.valid && isFirstNumbering(parsed);
+}
 
 bool isComparable(const char* version) { return parseVersion(version).valid; }
 
@@ -177,6 +188,11 @@ int compare(const char* latestVersion, const char* currentVersion) {
   const ParsedVersion latest = parseVersion(latestVersion);
   const ParsedVersion current = parseVersion(currentVersion);
   if (!latest.valid || !current.valid) return 0;
+
+  // The first numbering (see isFirstNumbering) comes before the current one, whatever the digits.
+  const bool latestFirst = isFirstNumbering(latest);
+  const bool currentFirst = isFirstNumbering(current);
+  if (latestFirst != currentFirst) return latestFirst ? -1 : 1;
 
   for (size_t i = 0; i < VERSION_SEGMENT_COUNT; ++i) {
     if (latest.segments[i] != current.segments[i]) {

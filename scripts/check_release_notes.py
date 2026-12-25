@@ -8,6 +8,8 @@ together, so the notes of 0.1.0-beta.2 stayed on screen up to 2.1.0-beta.6.
   check_release_notes.py --release X.Y.Z[-…]  the notes are the ones of that release
 
 A final X.Y.Z ships the commit of its release candidate, so it accepts the notes of X.Y.Z-rc.N.
+The first numbering (0.y.z and the 2.1.0 pre-releases) comes before 1.0.0-rc.1, as in
+src/network/FirmwareVersion.cpp.
 """
 
 from __future__ import annotations
@@ -22,12 +24,13 @@ VERSION = re.compile(r"(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?")
 RANK = {"alpha": 0, "beta": 1, "rc": 2, None: 3}
 
 
-def parse(version: str) -> tuple[int, int, int, int, int]:
+def parse(version: str) -> tuple[int, int, int, int, int, int]:
     match = VERSION.fullmatch(version)
     if not match:
         raise ValueError(f"'{version}' is not X.Y.Z or X.Y.Z-(alpha|beta|rc).N")
     major, minor, patch, channel, number = match.groups()
-    return int(major), int(minor), int(patch), RANK[channel], int(number or 0)
+    first = major == "0" or ((major, minor, patch) == ("2", "1", "0") and channel is not None)
+    return int(not first), int(major), int(minor), int(patch), RANK[channel], int(number or 0)
 
 
 def notes_version(root: Path) -> str:
@@ -61,7 +64,7 @@ def problem(notes: str, project: str, release: str | None) -> str | None:
 
 
 def final_of_candidate(described: tuple[int, ...], built: tuple[int, ...]) -> bool:
-    return built[3] == RANK[None] and described[3] == RANK["rc"] and described[:3] == built[:3]
+    return built[4] == RANK[None] and described[4] == RANK["rc"] and described[1:4] == built[1:4]
 
 
 def main() -> int:

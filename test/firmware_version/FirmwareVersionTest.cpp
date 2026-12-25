@@ -208,3 +208,41 @@ TEST(FirmwareVersionTest, OrdersTheMinorPerBetaNumberingAfterThePublishedTags) {
     }
   }
 }
+
+// The maintainer's numbering from 25/12: the stable release for the EEGO A4 is 1.0.0, after
+// candidates 1.0.0-rc.N, and the stable release with a working Metalio 4 Plus is 2.0.0. Every
+// version of the first numbering, the published 2.1.0 betas included, is offered it.
+TEST(FirmwareVersionTest, OrdersTheCurrentNumberingAfterTheFirstOne) {
+  using firmware_version::isFirstNumbering;
+  EXPECT_TRUE(isFirstNumbering("v0.1.0-beta.2"));
+  EXPECT_TRUE(isFirstNumbering("0.3.1-eego_a4"));
+  EXPECT_TRUE(isFirstNumbering("v2.1.0-beta.9"));
+  EXPECT_TRUE(isFirstNumbering("2.1.0-beta.10-dev-develop-2ab099b-eego_a4"));
+  EXPECT_TRUE(isFirstNumbering("v2.1.0-rc.1"));
+  EXPECT_FALSE(isFirstNumbering("v1.0.0-rc.1"));
+  EXPECT_FALSE(isFirstNumbering("1.0.0-eego_a4"));
+  EXPECT_FALSE(isFirstNumbering("v2.0.0"));
+  EXPECT_FALSE(isFirstNumbering("v2.1.0"));
+  EXPECT_FALSE(isFirstNumbering("rc-develop-4be8c60"));
+
+  EXPECT_EQ(compare("v1.0.0-rc.1", "2.1.0-beta.10-eego_a4"), 1);
+  EXPECT_EQ(compare("v1.0.0-rc.1", "2.1.0-beta.10-dev-develop-2ab099b-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.1.0-beta.10", "1.0.0-rc.1-eego_a4"), -1);
+  EXPECT_EQ(compare("v1.0.0-rc.1", "0.5.0-eego_a4"), 1);
+  EXPECT_EQ(compare("v1.0.0", "1.0.0-rc.2-eego_a4"), 1);
+  EXPECT_EQ(compare("v2.0.0-rc.1", "1.0.0-eego_a4"), 1);
+  EXPECT_EQ(compare("v1.0.0-rc.1", "1.0.0-rc.1-dev-develop-0123456-eego_a4"), 1);
+  EXPECT_EQ(firmware_version::releaseRank("v1.0.0-rc.1"), 3);
+  EXPECT_EQ(firmware_version::releaseRank("v1.0.0"), firmware_version::RANK_FINAL);
+
+  const std::vector<const char*> ascending = {"v0.1.0-alpha.1", "v0.1.0-beta.2",  "v0.3.0",        "v2.1.0-beta.3",
+                                              "v2.1.0-beta.9",  "v2.1.0-beta.10", "v1.0.0-rc.1",   "v1.0.0-rc.2",
+                                              "v1.0.0",         "v1.0.1",         "v1.1.0-beta.1", "v2.0.0-rc.1",
+                                              "v2.0.0",         "v2.1.0",         "v2.2.0-rc.1",   "v2.2.0"};
+  for (size_t i = 0; i < ascending.size(); ++i) {
+    for (size_t j = 0; j < ascending.size(); ++j) {
+      const int expected = i == j ? 0 : (i > j ? 1 : -1);
+      EXPECT_EQ(compare(ascending[i], ascending[j]), expected) << ascending[i] << " vs " << ascending[j];
+    }
+  }
+}

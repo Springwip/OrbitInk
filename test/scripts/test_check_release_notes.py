@@ -29,6 +29,17 @@ class ReleaseNotesTest(unittest.TestCase):
         self.assertIsNotNone(check.problem("2.1.0-beta.9", "2.1.0-rc.2", "2.1.0"))
         self.assertIsNotNone(check.problem("2.1.0-rc.2", "2.1.0-rc.2", "2.1.1"))
 
+    def test_current_numbering_follows_the_first(self):
+        # 1.0.0-rc.1 comes after the 2.1.0 betas, though its digits are smaller.
+        self.assertIsNotNone(check.problem("2.1.0-beta.10", "1.0.0-rc.1", None))
+        self.assertIsNone(check.problem("1.0.0-rc.1", "2.1.0-beta.10", None))
+        self.assertIsNotNone(check.problem("2.1.0-beta.10", "2.1.0-beta.10", "1.0.0-rc.1"))
+        self.assertIsNone(check.problem("1.0.0-rc.2", "1.0.0-rc.2", "1.0.0"))
+        self.assertIsNotNone(check.problem("1.0.0", "2.0.0-rc.1", None))
+        self.assertLess(check.parse("0.3.1"), check.parse("2.1.0-beta.3"))
+        self.assertLess(check.parse("2.1.0-rc.1"), check.parse("1.0.0-rc.1"))
+        self.assertLess(check.parse("2.0.0"), check.parse("2.1.0"))
+
     def test_invalid_version(self):
         with self.assertRaises(ValueError):
             check.parse("v2.1")

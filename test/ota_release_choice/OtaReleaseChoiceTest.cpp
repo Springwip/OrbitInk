@@ -80,6 +80,18 @@ TEST(OtaReleaseChoice, TheHighestVersionWinsWhateverTheListOrder) {
   EXPECT_EQ(pickFrom(list, firmware_version::RANK_BETA), "v2.1.0");
 }
 
+// The 1.0.0 candidates follow the 2.1.0 betas on the Beta channel, whatever the digits.
+TEST(OtaReleaseChoice, TheFirstCandidateOfTheNewNumberingFollowsTheLastBeta) {
+  const std::string list =
+      "[" + release("v2.1.0-beta.10") + "," + release("v1.0.0-rc.1") + "," + release("v2.1.0-beta.9") + "]";
+  EXPECT_EQ(pickFrom(list, firmware_version::RANK_BETA), "v1.0.0-rc.1");
+  EXPECT_EQ(pickFrom(list, firmware_version::RANK_FINAL), "");
+  const std::string withFinal =
+      "[" + release("v1.0.0") + "," + release("v1.0.0-rc.2") + "," + release("v2.1.0-beta.10") + "]";
+  EXPECT_EQ(pickFrom(withFinal, firmware_version::RANK_BETA), "v1.0.0");
+  EXPECT_EQ(pickFrom(withFinal, firmware_version::RANK_FINAL), "v1.0.0");
+}
+
 // The list holds ten releases, and every build reads OrbitInk's own releases, even one
 // built without the platformio.ini URLs.
 TEST(OtaReleaseChoice, TheReleaseFeedIsOrbitInksOwn) {

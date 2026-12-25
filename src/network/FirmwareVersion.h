@@ -20,6 +20,12 @@ constexpr int RANK_BETA = 2;
 constexpr int RANK_FINAL = 4;
 int releaseRank(const char* version);
 
+// True for a version from OrbitInk's first numbering: every 0.y.z, and the 2.1.0 alphas,
+// betas and release candidates (2.1.0-beta.3 to 2.1.0-beta.10). The current numbering starts
+// at 1.0.0-rc.1, then 1.0.0 for the EEGO A4 and 2.0.0 for the Metalio 4 Plus, and never
+// publishes a 2.1.0 pre-release, so compare() puts the whole first numbering before it.
+bool isFirstNumbering(const char* version);
+
 // 1 when `latest` is newer than `current`, -1 when it is older, 0 when they are the same
 // release or either one is not comparable.
 int compare(const char* latest, const char* current);
