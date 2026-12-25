@@ -98,7 +98,9 @@ bool CrossPointState::loadFromFile() {
     JsonDocument doc;
     if (PersistableStoreBase::readDocFromFile(STATE_FILE_JSON, doc)) {
       std::lock_guard<std::mutex> stateLock(_mutex);
-      return fromJson(doc.as<JsonVariantConst>());
+      if (fromJson(doc.as<JsonVariantConst>())) return true;
+      noteRejected(STATE_FILE_JSON);
+      return false;
     }
     if (hasStoreFile(STATE_FILE_JSON)) return false;
   }

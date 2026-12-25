@@ -1268,7 +1268,10 @@ bool CrossPointSettings::saveToFile() const {
 bool CrossPointSettings::loadFromFile() {
   // A settings file without the key (fresh card, older file) keeps this per-build default.
   otaIncludePrereleases = defaultUpdateChannel();
-  if (!PersistableStoreBase::recoverAtomicFile(SETTINGS_FILE_JSON)) return false;
+  if (!PersistableStoreBase::recoverAtomicFile(SETTINGS_FILE_JSON)) {
+    noteUnreadable(SETTINGS_FILE_JSON);
+    return false;
+  }
   enum class JsonLoadStatus : uint8_t { MissingOrEmpty, Loaded, Failed };
 
   auto loadJsonSettings = [this](const char* path, bool migrateToCurrentPath) -> JsonLoadStatus {
@@ -1304,6 +1307,7 @@ bool CrossPointSettings::loadFromFile() {
         archiveLegacyFile(LANG_FILE_BIN, LANG_FILE_BAK);
       }
       if (result && retiredThemeCleanupPending) removeRetiredThemeCaches();
+      if (!result) noteRejected(path);
       return result ? JsonLoadStatus::Loaded : JsonLoadStatus::Failed;
     }
     return JsonLoadStatus::MissingOrEmpty;

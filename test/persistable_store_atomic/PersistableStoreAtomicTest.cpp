@@ -76,10 +76,72 @@ TEST_F(PersistableStoreAtomicTest, RejectsOversizeRatherThanParsingValidPrefix) 
 
 TEST_F(PersistableStoreAtomicTest, FailedBulkReadIsNotParsedEvenIfOutputIsValid) {
   Storage.put(STORE_PATH, R"({"books":[{"path":"/partial.epub"}]})");
-  Storage.failNextBulkRead();
+  Storage.failNextBulkRead(3);
   JsonDocument loaded;
   EXPECT_FALSE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
   EXPECT_TRUE(loaded.isNull());
+}
+
+TEST_F(PersistableStoreAtomicTest, OneFailedReadIsRetried) {
+  Storage.put(STORE_PATH, R"({"books":[{"path":"/old.epub"}]})");
+  Storage.failNextBulkRead();
+  JsonDocument loaded;
+  ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_STREQ(firstPath(loaded), "/old.epub");
+  EXPECT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/new.epub")));
+}
+
+TEST_F(PersistableStoreAtomicTest, UnreadableStoreIsNeverReplacedUntilItIsRead) {
+  const std::string original = R"({"books":[{"path":"/old.epub"}]})";
+  Storage.put(STORE_PATH, original);
+  Storage.failNextBulkRead(3);
+  JsonDocument loaded;
+  ASSERT_FALSE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+
+  // The card answers again, but the store still holds its defaults.
+  EXPECT_FALSE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/default.epub")));
+  EXPECT_FALSE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/default.epub")));
+  EXPECT_EQ(Storage.readFile(STORE_PATH), original);
+
+  ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_STREQ(firstPath(loaded), "/old.epub");
+  EXPECT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/new.epub")));
+}
+
+TEST_F(PersistableStoreAtomicTest, DeletedUnreadableStoreCanBeSavedAgain) {
+  Storage.put(STORE_PATH, R"({"books":[]})");
+  Storage.failNextBulkRead(3);
+  JsonDocument loaded;
+  ASSERT_FALSE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  ASSERT_TRUE(Storage.remove(STORE_PATH));
+  EXPECT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/new.epub")));
+}
+
+TEST_F(PersistableStoreAtomicTest, DamagedStoreIsKeptBesideTheNewOne) {
+  const std::string kept = std::string(STORE_PATH) + ".damaged";
+  Storage.put(kept, "older damage");
+  Storage.put(STORE_PATH, R"({"books":[)");
+  JsonDocument loaded;
+  ASSERT_FALSE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_TRUE(Storage.exists(STORE_PATH)) << "nothing moves before a save";
+
+  Storage.failNextRenameFrom(STORE_PATH);
+  EXPECT_FALSE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/new.epub")));
+  EXPECT_EQ(Storage.readFile(STORE_PATH), R"({"books":[)");
+
+  ASSERT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/new.epub")));
+  EXPECT_EQ(Storage.readFile(kept.c_str()), R"({"books":[)");
+  ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_STREQ(firstPath(loaded), "/new.epub");
+}
+
+TEST_F(PersistableStoreAtomicTest, DocumentTooLargeToReadBackIsNotSaved) {
+  ASSERT_TRUE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath("/old.epub")));
+  const std::string longPath(50001, 'a');
+  EXPECT_FALSE(PersistableStoreBase::writeDocToFile(STORE_PATH, documentWithPath(longPath.c_str())));
+  JsonDocument loaded;
+  ASSERT_TRUE(PersistableStoreBase::readDocFromFile(STORE_PATH, loaded));
+  EXPECT_STREQ(firstPath(loaded), "/old.epub");
 }
 
 TEST_F(PersistableStoreAtomicTest, ReadsBackupDirectlyWhenRestoreRenameFails) {

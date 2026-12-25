@@ -17,6 +17,7 @@ class HalFile {
     const size_t remaining = content.size() - std::min(position, content.size());
     return static_cast<int>(std::min(remaining, static_cast<size_t>(std::numeric_limits<int>::max())));
   }
+  size_t fileSize() const { return content.size(); }
   int read(void* output, size_t length) {
     const size_t count = std::min(length, content.size() - position);
     memcpy(output, content.data() + position, count);
@@ -54,7 +55,7 @@ class HalStorage {
     failRenameFrom.clear();
     writeAttempts = 0;
     failWrite = false;
-    failBulkRead = false;
+    failBulkReads = 0;
     bulkReadAttempts = 0;
     lastReadCap = 0;
     lastReadPath.clear();
@@ -102,13 +103,13 @@ class HalStorage {
     out = file->second;
     // Return valid nonempty JSON even on failure, to ensure the caller honors
     // the HAL status rather than accidentally parsing a partial read.
-    if (failBulkRead) {
-      failBulkRead = false;
+    if (failBulkReads > 0) {
+      --failBulkReads;
       return false;
     }
     return true;
   }
-  void failNextBulkRead() { failBulkRead = true; }
+  void failNextBulkRead(const int count = 1) { failBulkReads = count; }
   size_t bulkReadAttempts = 0;
   size_t lastReadCap = 0;
   std::string lastReadPath;
@@ -133,7 +134,7 @@ class HalStorage {
   std::unordered_map<std::string, std::string> files;
   std::string failRenameFrom;
   bool failWrite = false;
-  bool failBulkRead = false;
+  int failBulkReads = 0;
 };
 
 inline HalStorage Storage;

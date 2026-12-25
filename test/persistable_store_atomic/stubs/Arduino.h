@@ -4,6 +4,8 @@
 #include <cstdint>
 #include <string>
 
+inline void delay(unsigned long) {}
+
 class String : public std::string {
  public:
   using std::string::string;

@@ -174,3 +174,18 @@ TEST_F(SettingsLoad, LegacyJsonAndLanguageFileSaveOnce) {
   EXPECT_EQ(writesOf(JSON_TMP), 1u) << "the combined migration saved the settings more than once";
   EXPECT_TRUE(has(LANG_BAK));
 }
+
+TEST_F(SettingsLoad, UnreadableSettingsSurviveTheNextSave) {
+  std::strcpy(SETTINGS.languageCode, "FR");
+  ASSERT_TRUE(SETTINGS.saveToFile());
+  std::strcpy(SETTINGS.languageCode, "EN");  // the default of a new boot
+
+  Storage.faults().failOpenRead.insert(JSON);
+  EXPECT_FALSE(SETTINGS.loadFromFile());
+  Storage.faults().failOpenRead.clear();
+  EXPECT_FALSE(SETTINGS.saveToFile()) << "defaults replaced settings that were never read";
+
+  EXPECT_TRUE(SETTINGS.loadFromFile());
+  EXPECT_STREQ(SETTINGS.languageCode, "FR");
+  EXPECT_TRUE(SETTINGS.saveToFile());
+}

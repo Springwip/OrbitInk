@@ -64,7 +64,14 @@ class PersistableStoreBase {
 
   // Reads path and parses it into doc. Returns false silently when the file
   // does not exist (expected on first boot); logs on read/parse failure.
+  // An existing file that could not be read is then never replaced by a save until a
+  // later read succeeds; one that was read but is damaged is kept as path.damaged.
   static bool readDocFromFile(const char* path, JsonDocument& doc);
+
+  // The same protection for a caller that gave up on path before reading it, or that
+  // refused the content of a valid document.
+  static void noteUnreadable(const char* path);
+  static void noteRejected(const char* path);
 };
 
 /**
@@ -131,6 +138,7 @@ class PersistableStore : public PersistableStoreBase {
         return false;
       }
       ok = static_cast<T*>(this)->fromJson(doc.as<JsonVariantConst>());
+      if (!ok) noteRejected(T::getFilePath());
       // Read the flag under the lock that guards the fromJson() that set it.
       doResave = resaveRequested;
       resaveRequested = false;

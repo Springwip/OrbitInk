@@ -5,7 +5,10 @@
 #include <ObfuscationUtils.h>
 #include <StoragePaths.h>
 
+#include <algorithm>
 #include <cctype>
+#include <mutex>
+#include <vector>
 
 #include "AtomicFile.h"
 
@@ -24,6 +27,70 @@ const atomic_file::Operations ATOMIC_OPS{
     [](void*, const char* path) { return Storage.remove(path); },
     [](void*, const char* from, const char* to) { return Storage.rename(from, to); },
 };
+
+// Largest store document, for reading and for writing: a bigger file could never be read back.
+constexpr size_t MAX_STORE_BYTES = 50000;
+constexpr int READ_ATTEMPTS = 3;
+constexpr unsigned long READ_RETRY_MS = 20;
+
+// Store files that exist but whose content never reached memory. The store then holds its
+// defaults, so a save must not replace the file (writeDocToFileAtomic).
+enum class LoadFailure : uint8_t {
+  Unreadable,  // card or memory error: the content may be fine, keep the file as it is
+  Damaged,     // read in full, but not a usable document: set aside before the next save
+};
+struct FailedStore {
+  std::string path;
+  LoadFailure failure = LoadFailure::Unreadable;
+};
+std::mutex failedStoresMutex;
+std::vector<FailedStore> failedStores;
+
+void recordLoadFailure(const char* path, const LoadFailure failure) {
+  std::lock_guard<std::mutex> lock(failedStoresMutex);
+  const auto known = std::find_if(failedStores.begin(), failedStores.end(),
+                                  [path](const FailedStore& entry) { return entry.path == path; });
+  if (known != failedStores.end()) {
+    known->failure = failure;
+  } else {
+    failedStores.push_back({path, failure});
+  }
+}
+
+void clearLoadFailure(const char* path) {
+  std::lock_guard<std::mutex> lock(failedStoresMutex);
+  std::erase_if(failedStores, [path](const FailedStore& entry) { return entry.path == path; });
+}
+
+bool findLoadFailure(const char* path, LoadFailure& failure) {
+  std::lock_guard<std::mutex> lock(failedStoresMutex);
+  const auto found = std::find_if(failedStores.begin(), failedStores.end(),
+                                  [path](const FailedStore& entry) { return entry.path == path; });
+  if (found == failedStores.end()) return false;
+  failure = found->failure;
+  return true;
+}
+
+// Whether a save may publish over path. A damaged file is kept beside it as path.damaged.
+bool releaseFailedStore(const char* path) {
+  LoadFailure failure;
+  if (!findLoadFailure(path, failure)) return true;
+  if (Storage.exists(path)) {
+    if (failure == LoadFailure::Unreadable) {
+      LOG_ERR("PERSIST", "Not saving %s: its content could not be read since start-up", path);
+      return false;
+    }
+    const std::string damaged = std::string(path) + ".damaged";
+    if ((Storage.exists(damaged.c_str()) && !Storage.remove(damaged.c_str())) ||
+        !Storage.rename(path, damaged.c_str())) {
+      LOG_ERR("PERSIST", "Not saving %s: the damaged file could not be set aside", path);
+      return false;
+    }
+    LOG_ERR("PERSIST", "Damaged %s kept as %s", path, damaged.c_str());
+  }
+  clearLoadFailure(path);
+  return true;
+}
 
 enum class OrphanTemporaryStatus { None, Recovered, DiscardedTorn, ValidNotPromoted, Unreadable };
 
@@ -72,7 +139,6 @@ OrphanTemporaryStatus recoverOrphanTemporary(const char* path) {
     return OrphanTemporaryStatus::None;
   }
 
-  constexpr size_t MAX_STORE_BYTES = 50000;
   std::string json;
   if (!Storage.readFileToString("PERSIST", temporary, MAX_STORE_BYTES, json)) {
     LOG_ERR("PERSIST", "Could not read interrupted temporary file %s", temporary.c_str());
@@ -108,6 +174,14 @@ OrphanTemporaryStatus recoverOrphanTemporary(const char* path) {
   return OrphanTemporaryStatus::Recovered;
 }
 
+bool isOversized(const char* path) {
+  HalFile file;
+  if (!Storage.openFileForRead("PERSIST", path, file)) return false;
+  const bool oversized = file.fileSize() > MAX_STORE_BYTES;
+  file.close();
+  return oversized;
+}
+
 bool canProceedAfterOrphanRecovery(const OrphanTemporaryStatus status) {
   return status != OrphanTemporaryStatus::Unreadable && status != OrphanTemporaryStatus::ValidNotPromoted;
 }
@@ -128,10 +202,14 @@ bool PersistableStoreBase::readDocFromFile(const char* path, JsonDocument& doc) 
       }
     } else {
       const auto tempStatus = recoverOrphanTemporary(path);
-      if (tempStatus == OrphanTemporaryStatus::Unreadable) return false;
+      if (tempStatus == OrphanTemporaryStatus::Unreadable) {
+        recordLoadFailure(path, LoadFailure::Unreadable);
+        return false;
+      }
       if (tempStatus == OrphanTemporaryStatus::ValidNotPromoted) {
         readPath = temporaryPath.c_str();
       } else if (!Storage.exists(path)) {
+        clearLoadFailure(path);
         return false;  // Expected on first boot or after discarding a torn save.
       }
     }
@@ -140,19 +218,32 @@ bool PersistableStoreBase::readDocFromFile(const char* path, JsonDocument& doc) 
   // instead of parsing a truncated prefix. The HAL sizes once and reads in bulk,
   // avoiding one String append and SD call per byte. This cold-path buffer is
   // bounded; a stack buffer of this size is unsafe on device tasks.
-  constexpr size_t MAX_STORE_BYTES = 50000;
   std::string json;
-  if (!Storage.readFileToString("PERSIST", readPath, MAX_STORE_BYTES, json) || json.empty()) {
-    LOG_ERR("PERSIST", "Failed to read %s (empty or incomplete)", path);
+  bool read = Storage.readFileToString("PERSIST", readPath, MAX_STORE_BYTES, json);
+  // One bad read of the card must not start the reader with default settings.
+  const bool oversized = !read && isOversized(readPath);
+  for (int attempt = 1; !read && !oversized && attempt < READ_ATTEMPTS; ++attempt) {
+    delay(READ_RETRY_MS);
+    read = Storage.readFileToString("PERSIST", readPath, MAX_STORE_BYTES, json);
+  }
+  if (!read) {
+    LOG_ERR("PERSIST", "Failed to read %s", path);
+    recordLoadFailure(path, oversized ? LoadFailure::Damaged : LoadFailure::Unreadable);
     return false;
   }
-  auto error = deserializeJson(doc, json);
+  const auto error = json.empty() ? DeserializationError::EmptyInput : deserializeJson(doc, json);
   if (error) {
     LOG_ERR("PERSIST", "JSON parse error in %s: %s", path, error.c_str());
+    recordLoadFailure(path, error == DeserializationError::NoMemory ? LoadFailure::Unreadable : LoadFailure::Damaged);
     return false;
   }
+  clearLoadFailure(path);
   return true;
 }
+
+void PersistableStoreBase::noteUnreadable(const char* path) { recordLoadFailure(path, LoadFailure::Unreadable); }
+
+void PersistableStoreBase::noteRejected(const char* path) { recordLoadFailure(path, LoadFailure::Damaged); }
 
 bool PersistableStoreBase::hasStoreFile(const char* path) {
   const std::string backup = std::string(path) + ".bak";
@@ -179,15 +270,19 @@ bool PersistableStoreBase::writeDocToFileAtomic(const char* path, const JsonDocu
     LOG_ERR("PERSIST", "Incomplete JSON document for %s", path);
     return false;
   }
-  if (!recoverAtomicFile(path)) return false;
+  if (!recoverAtomicFile(path) || !releaseFailedStore(path)) return false;
   Storage.mkdir(ORBITINK_DATA_DIR);
   // Two small cold-path names; stream the JSON instead of allocating its full
   // serialized representation alongside the document on C3.
   const std::string temporary = std::string(path) + ".tmp";
   const std::string backup = std::string(path) + ".bak";
+  const size_t expected = measureJson(doc);
+  if (expected > MAX_STORE_BYTES) {
+    LOG_ERR("PERSIST", "%s not saved: %u bytes could not be read back", path, static_cast<unsigned>(expected));
+    return false;
+  }
   HalFile file;
   if (!Storage.openFileForWrite("PERSIST", temporary.c_str(), file)) return false;
-  const size_t expected = measureJson(doc);
   const size_t written = serializeJson(doc, file);
   const bool synced = written == expected && file.sync();
   const bool closed = file.close();
