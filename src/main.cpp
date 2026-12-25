@@ -115,6 +115,7 @@
 #endif
 #include "util/BatteryDiagnosticLog.h"
 #include "util/BookUpdateMigration.h"
+#include "util/BootRescue.h"
 #include "util/ButtonNavigator.h"
 #include "util/ButtonShortcutController.h"
 #include "util/Dictionary.h"
@@ -149,6 +150,11 @@ static void logBootHeap(const char* stage) {
 // Library visit. Consume the pair on every boot, including resets that preserve
 // RTC memory.
 RTC_NOINIT_ATTR library::ScanSleepToken libraryScanSleepToken;
+
+// Crashes in a row at start-up (util/BootRescue.h).
+static RTC_NOINIT_ATTR BootRescue::CrashRecord bootCrashRecord;
+static unsigned long bootDoneAt = 0;
+static bool bootProvenWorking = false;
 
 #ifndef SIMULATOR
 // Counts every allocation the heap refuses, whoever asked. Runs in the failing caller's
@@ -876,6 +882,8 @@ void setup() {
 #endif
 
   const esp_reset_reason_t rawResetReason = esp_reset_reason();
+  // First thing after the reset reason: a crash anywhere later in this boot must count.
+  const uint32_t crashesInARow = BootRescue::noteBoot(bootCrashRecord, isCrashReset(rawResetReason));
   startDiagnosticsCounters(rawResetReason);
   if (rawResetReason != ESP_RST_DEEPSLEEP && !(rawResetReason == ESP_RST_SW && silentRebootTokenArmed())) {
     ProgressBookIterator::resetLegacyLookups();
@@ -947,10 +955,16 @@ void setup() {
 #endif
 
 #ifndef SIMULATOR
-  const bool recoveryFirmwareMode = wakeupReason == HalGPIO::WakeupReason::PowerButton && !BoardConfig::isPaperMono() &&
-                                    mappedInputManager.isPressed(MappedInputManager::Button::Up);
+  const bool wokenByPower = wakeupReason == HalGPIO::WakeupReason::PowerButton;
+  // Only the Power wake check above has read the keys so far.
+  if (!isSilentReboot && !wokenByPower) gpio.update();
+  const bool recoveryFirmwareMode =
+      BootRescue::crashedTooOften(crashesInARow) ||
+      (!BoardConfig::isPaperMono() &&
+       BootRescue::keysAskForRescue(isSilentReboot, wokenByPower, gpio.isPressed(HalGPIO::BTN_POWER),
+                                    mappedInputManager.isPressed(MappedInputManager::Button::Up)));
 #else
-  const bool recoveryFirmwareMode = false;
+  const bool recoveryFirmwareMode = BootRescue::crashedTooOften(crashesInARow);
 #endif
 
   halTiltSensor.begin();
@@ -990,7 +1004,8 @@ void setup() {
   Frontlight.begin(SETTINGS.frontlightBrightness, SETTINGS.frontlightWarmth, restoreLightOn);
 
   if (recoveryFirmwareMode) {
-    LOG_INF("MAIN", "Recovery firmware mode (UP + POWER held at boot)");
+    LOG_INF("MAIN", "Recovery firmware mode (%s)",
+            BootRescue::crashedTooOften(crashesInARow) ? "repeated crashes at boot" : "UP + POWER held at boot");
   }
 
   LOG_DBG("MAIN", "Starting OrbitInk version %s", AppVersion::version());
@@ -1077,7 +1092,8 @@ void setup() {
 #ifndef SIMULATOR
   gpio.startButtonCapture();
 #endif
-  allowSleepAt = millis() + 2000;
+  bootDoneAt = millis();
+  allowSleepAt = bootDoneAt + 2000;
 }
 
 // Adapted from Justin Mitchell, CrossPoint #4494. The A4 driver keeps panel
@@ -1098,6 +1114,11 @@ void loop() {
   static unsigned long maxLoopDuration = 0;
   const unsigned long loopStartTime = millis();
   static unsigned long lastMemPrint = 0;
+
+  if (!bootProvenWorking && loopStartTime - bootDoneAt >= BootRescue::WORKING_AFTER_MS) {
+    bootProvenWorking = true;
+    BootRescue::store(bootCrashRecord, 0);
+  }
 
   // The BookOrbit sleep sync runs whole inside its activity's first loop() and ends in
   // deep sleep or in a wake restart. None of the routing below applies to a device the

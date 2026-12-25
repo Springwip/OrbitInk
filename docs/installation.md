@@ -163,7 +163,13 @@ removed.
    update.
 
 If an update leaves the reader unable to start normally, put a working firmware file on
-the root of the SD card and use the recovery mode described in the
+the root of the SD card and open the rescue mode:
+
+- with the reader off or asleep, hold the Up side button and press Power, or
+- keep Up and Power held while the reader restarts (after a Reset, for example).
+
+After three crashes in a row at start-up, the reader opens it by itself. It does not
+choose or go back to a firmware on its own: you pick the file. See also the
 [user guide](https://github.com/Springwip/OrbitInk/wiki/User-guide#7-troubleshooting-issues--escaping-bootloop).
 
 ## Flashing over USB

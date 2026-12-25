@@ -50,6 +50,8 @@ inline esp_sleep_wakeup_cause_t esp_sleep_get_wakeup_cause() { return ESP_SLEEP_
 // Names the boot journal and Diagnostics give to why and how the device started, and the
 // memory line the log prints at boot and periodically. Pure lookups, no state.
 const char* resetReasonName(esp_reset_reason_t reason);
+// A panic or a watchdog restarted the reader.
+bool isCrashReset(esp_reset_reason_t reason);
 const char* wakeupCauseName(esp_sleep_wakeup_cause_t cause);
 const char* wakeupRouteName(HalGPIO::WakeupReason reason);
 void logMemoryStats(const char* phase);

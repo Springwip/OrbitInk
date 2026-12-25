@@ -3,6 +3,11 @@
 #include <Arduino.h>
 #include <Logging.h>
 
+bool isCrashReset(const esp_reset_reason_t reason) {
+  return reason == ESP_RST_PANIC || reason == ESP_RST_CPU_LOCKUP || reason == ESP_RST_INT_WDT ||
+         reason == ESP_RST_TASK_WDT || reason == ESP_RST_WDT;
+}
+
 const char* resetReasonName(const esp_reset_reason_t reason) {
   switch (reason) {
     case ESP_RST_POWERON:
