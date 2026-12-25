@@ -53,9 +53,18 @@ in the history of `lib/I18n/translations/` in this repository.
 | JSZip | MIT or GPLv3 (used under MIT) | `src/network/html/js/jszip.min.js` |
 | EPDiy, Metalio E-Ink 4 Plus port (`metalio_eink4plus` build only) | LGPL-3.0, MIT (CloudZao), Apache-2.0 (gray waveforms) | `freeink-sdk/libs/display/epdiy/` (Git submodule of the SDK; see its `FREEINK.md` and `LICENSE`), changed by `patches/freeink-sdk/0011-epdiy-refused-framebuffers.patch` |
 
-Libraries fetched at build time by PlatformIO (Arduino-ESP32, ESP-IDF, SdFat, wolfSSL,
-JPEGDEC, PNGdec, AnimatedGIF, ArduinoJson, WebSockets and others) keep their own
-licenses, listed in their packages.
+Libraries fetched at build time by PlatformIO (Arduino-ESP32, ESP-IDF, SdFat, JPEGDEC,
+PNGdec, AnimatedGIF, ArduinoJson and others) keep their own licenses, listed in their
+packages. Two of them are linked into the published firmware under copyleft licenses:
+
+| Library | License |
+| --- | --- |
+| [wolfSSL](https://github.com/wolfSSL/wolfssl) 5.7.2 | GPL-2.0-or-later (or a commercial license from wolfSSL) |
+| [WebSockets](https://github.com/Links2004/arduinoWebSockets) 2.7.3 | LGPL-2.1 |
+
+OrbitInk's own source stays under the MIT license; a firmware binary that contains these
+libraries is also subject to their terms. The matching source is this repository at the
+release tag, with the library versions set in `platformio.ini`.
 
 ## External services
 
