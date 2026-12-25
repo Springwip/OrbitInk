@@ -22,6 +22,8 @@ The development line that preceded OrbitInk is archived in
   keeps the room of two books, even with one or none.
 - **BookOrbit page**: the Catalog and History buttons stay just above the navigation bar, whatever
   the page shows.
+- **Status line (EEGO A4)**: the time and the battery sit 4 px lower, away from the edge of the
+  screen. The rule and the pages under it do not move.
 
 #### Fixed
 

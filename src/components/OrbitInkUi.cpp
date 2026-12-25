@@ -523,10 +523,11 @@ void drawStatusBand(const GfxRenderer& renderer) {
   mark(hasActiveStationWifiConnection() ? ORBITINK_STATUS_ICON(wifi) : ORBITINK_STATUS_ICON(wifi_off));
   if (gpio.isUsbConnected()) mark(ORBITINK_STATUS_ICON(battery_charging));
 #else
-  // beta4.json status: text boxes (y 6, 32 high) with the baseline at 28; battery 26/32 px
-  // at y 10; Wi-Fi 20/25 px at y 12.
+  // The A4's frame hides the first rows of the panel: the clock and the marks stand midway
+  // between the visible edge and the rule.
   constexpr int textFont = UI_10_FONT_ID;
-  constexpr int baseline = 30;
+  constexpr int baseline = 34;
+  constexpr int markTop = 15;
   const int textTop = kStatusTextTop;
 #ifdef SIMULATOR
   BaseTheme::noteDisplayStatusBarOriginY(textTop);
@@ -547,14 +548,14 @@ void drawStatusBand(const GfxRenderer& renderer) {
   }
   // From the right margin: the battery, a small gap, the percentage, then the marks.
   const int batteryLeft = rightX - kSmallIcon;
-  drawBattery(renderer, batteryLeft, 11, kSmallIcon, percent);
+  drawBattery(renderer, batteryLeft, markTop, kSmallIcon, percent);
   constexpr int gap = 9;
   const int percentWidth = renderer.getTextWidth(textFont, text);
   const int percentLeft = batteryLeft - gap - percentWidth;
   drawText(renderer, textFont, Rect{percentLeft, textTop, percentWidth, kStatusTextHeight}, baseline, text, Align::End);
   const int markRight = percentLeft - gap;
   if (gpio.isUsbConnected()) {
-    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), markRight - kSmallIcon, 11);
+    drawLucideIcon(renderer, ORBITINK_SMALL_ICON(battery_charging), markRight - kSmallIcon, markTop);
   }
   drawRule(renderer, kMargin, kStatusRuleY, screenWidth - 2 * kMargin);
 #endif
