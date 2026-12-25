@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="{lang}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[[OrbitInk, firmware pour liseuse EEGO Reader A4||OrbitInk, firmware for the EEGO Reader A4]]</title>
+<meta name="description" content="[[Un firmware indépendant et soigné pour liseuse E-Ink : bibliothèque, séries, mise en page, dictionnaires, statistiques, et synchronisation avec ton propre serveur BookOrbit.||An independent, carefully made firmware for E-Ink readers: library, series, page layout, dictionaries, reading statistics, and sync with your own BookOrbit server.]]">
+<link rel="canonical" href="{url}">
+<link rel="alternate" hreflang="en" href="{root}">
+<link rel="alternate" hreflang="fr" href="{root}fr/">
+<link rel="alternate" hreflang="x-default" href="{root}">
+<meta property="og:site_name" content="OrbitInk">
+<meta property="og:title" content="[[OrbitInk. Le livre d'abord.||OrbitInk. The book comes first.]]">
+<meta property="og:description" content="[[Un firmware indépendant pour l'EEGO Reader A4, qui se synchronise avec ton propre serveur BookOrbit.||An independent firmware for the EEGO Reader A4 that syncs with your own BookOrbit server.]]">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="[[fr_FR||en_US]]">
+<meta property="og:locale:alternate" content="[[en_US||fr_FR]]">
+<meta property="og:url" content="{url}">
+<meta property="og:image" content="{root}site/img/share-{lang}.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="[[L'accueil d'OrbitInk sur une liseuse, entouré de l'orbite du logo||OrbitInk's Home on a reader, inside the orbit of the logo]]">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#11111b">
+<link rel="icon" href="{base}site/img/orbitink-mark-color.svg" type="image/svg+xml">
+<link rel="icon" href="{base}site/img/orbitink-mark-64.png" sizes="64x64">
+<link rel="preload" href="{base}site/fonts/ChareInk7-Bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="{base}site/fonts/Inter-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{base}site/style.css">
+<script>{head_script}</script>
+</head>
+<body>
+<a class="skip" href="#main">[[Aller au contenu||Skip to content]]</a>
+<svg width="0" height="0" class="defs" aria-hidden="true"><defs><linearGradient id="orbit" x1="0" y1=".7" x2="1" y2=".15"><stop stop-color="#9185bd"/><stop offset=".28" stop-color="#b99bf7"/><stop offset=".52" stop-color="#d79cde"/><stop offset=".78" stop-color="#f4a1a1"/><stop offset="1" stop-color="#f9b494"/></linearGradient>
+<symbol id="arc" viewBox="6 14 246 220"><path fill="url(#orbit)" d="M46 218C17 192 6 154 17 115 32 53 83 21 143 23c43 1 77 25 96 59l-7 4C209 56 176 43 142 43 92 43 49 73 35 118c-11 36-4 72 20 98Z"/><path fill="#f9b494" d="M246 111c12 41-7 87-41 116 21-24 37-52 38-82 0-13-2-23-3-32Z"/><circle cx="235" cy="92" r="9" fill="#f9b494"/></symbol></defs></svg>
+
+<header class="top night"><div class="in">
+  <a class="brand" href="#main"><img src="{base}site/img/orbitink-mark-color.svg" alt="" width="36" height="36">OrbitInk</a>
+  <a class="btn small get" href="#install">[[Installer||Install]]</a>
+  <button class="burger" id="burger" aria-expanded="false" aria-controls="menu">Menu</button>
+  <nav id="menu" aria-label="[[Navigation principale||Main navigation]]">
+    <a href="#reading">[[Lecture||Reading]]</a>
+    <a href="#screens">[[Interface||Interface]]</a>
+    <a href="#bookorbit">BookOrbit</a>
+    <a href="#features">[[Fonctions||Features]]</a>
+    <a href="#devices">[[Appareils||Devices]]</a>
+    <a href="#faq">[[Questions||Questions]]</a>
+    <span class="langs"><a href="{base}fr/" lang="fr" hreflang="fr" data-lang="fr" {fr_current}><abbr title="Français">FR</abbr></a><a href="{en_href}" lang="en" hreflang="en" data-lang="en" {en_current}><abbr title="English">EN</abbr></a></span>
+  </nav>
+</div></header>
+
+<main id="main" tabindex="-1">
+<section class="hero night"><div class="in">
+  <div>
+    <h1>[[Le livre d'abord||The book comes first]]</h1>
+    <p class="lead">[[OrbitInk est un firmware indépendant pour liseuse E-Ink. Il range ta bibliothèque, met la page à ton goût et garde le fil de tes lectures, hors ligne ou avec ton propre serveur BookOrbit.||OrbitInk is an independent firmware for E-Ink readers. It keeps your library in order, sets the page the way you like it and remembers where you are, offline or with your own BookOrbit server.]]</p>
+    <div class="go">
+      <a class="btn" href="#install">[[Installer sur l'EEGO A4||Install on the EEGO A4]]</a>
+      <a class="quiet" href="#screens">[[Voir l'interface||See the interface]]</a>
+    </div>
+    <p class="note" data-release-line>[[Pour l'EEGO Reader A4. <a href="{gh}/releases">Versions publiées</a>||For the EEGO Reader A4. <a href="{gh}/releases">Published releases</a>]]</p>
+  </div>
+  <div class="sky"><svg aria-hidden="true"><use href="#arc"/></svg>
+    <div class="device"><img src="{base}site/img/a4-home-{lang}.webp" width="276" height="384" fetchpriority="high" alt="[[L'accueil d'OrbitInk : le livre en cours à 39 %, deux autres lectures et le temps de lecture de la semaine||OrbitInk's Home: the current book at 39%, two other books and this week's reading time]]"></div>
+  </div>
+</div></section>
+
+<section class="band" id="reading"><div class="in reading">
+  <div class="words">
+    <h2>[[Une page à ton goût||A page set your way]]</h2>
+    <p class="lead">[[Un roman dense le soir, un texte plus aéré quand tes yeux fatiguent. Police, taille, interligne, marges, espacement et alignement se règlent pour toute la liseuse ou pour un seul livre.||A dense novel in the evening, a roomier page when your eyes get tired. Font, size, line spacing, margins, letter spacing and alignment can be set for the whole reader or for a single book.]]</p>
+    <p>[[Tu peux aussi ajouter tes propres polices sur la carte SD, faire ressortir le début des mots avec la lecture focalisée ou suivre la ligne avec les points de guidage.||You can also add your own fonts to the SD card, bring out the start of each word with Focus Reading, or follow the line with guide dots.]]</p>
+    <p>[[Rien de tout cela ne demande de connexion. Les livres sont sur ta carte SD et s'ouvrent sans compte ni serveur.||None of this needs a connection. Your books live on the SD card and open without an account or a server.]]</p>
+  </div>
+  <div class="two">
+    <figure><img class="a4" loading="lazy" src="{base}site/img/a4-reader.webp" width="276" height="384" alt="[[Une page de roman en Bitter 11 points, justifiée||A page of a novel in Bitter, 11 points, justified]]"><figcaption>Bitter, 11 pt, [[texte justifié||justified]]</figcaption></figure>
+    <figure><img class="a4" loading="lazy" src="{base}site/img/a4-reader-large.webp" width="276" height="384" alt="[[La même page en Lexend Deca 16 points, alignée à gauche||The same page in Lexend Deca, 16 points, aligned left]]"><figcaption>Lexend Deca, 16 pt, [[aligné à gauche||aligned left]]</figcaption></figure>
+    <p class="note">[[Le même livre fictif sur l'EEGO Reader A4, au simulateur.||The same sample book on the EEGO Reader A4, in the simulator.]]</p>
+  </div>
+</div></section>
+
+<section class="band night gallery" id="screens">
+  <div class="in head">
+    <h2>[[Chaque liseuse a son interface||Each reader has its own interface]]</h2>
+    <p class="lead">[[Les mêmes fonctions, dessinées pour chaque écran : franches en noir et blanc sur l'A4, plus amples et en niveaux de gris sur la 4 Plus.||The same functions, drawn for each screen: crisp black and white on the A4, roomier and in shades of gray on the 4 Plus.]]</p>
+    <fieldset class="switch" hidden><legend class="vh">[[Liseuse affichée||Reader shown]]</legend>
+      <label><input type="radio" name="device" value="a4" checked><span>EEGO Reader A4</span></label><label><input type="radio" name="device" value="4plus"><span>Metalio E-Ink 4 Plus</span></label></fieldset>
+  </div>
+{gallery}
+  <div class="in"><p class="note end">[[Livres et chiffres fictifs. L'interface peut varier un peu selon la version installée.||Sample books and figures. The interface may differ slightly depending on the installed version.]]</p></div>
+</section>
+
+<section class="band sync" id="bookorbit"><div class="in">
+  <h2>[[Ton serveur garde le fil||Your server keeps your place]]</h2>
+  <p class="lead">[[<a href="https://github.com/bookorbit/bookorbit">BookOrbit</a> est une bibliothèque que tu héberges chez toi. OrbitInk y envoie ta progression, tes surlignages et tes signets, et récupère ceux que tu as faits dans le navigateur.||<a href="https://github.com/bookorbit/bookorbit">BookOrbit</a> is a library you host yourself. OrbitInk sends it your progress, highlights and bookmarks, and picks up the ones you made in the browser.]]</p>
+  <div class="demo" id="demo" hidden>
+    <p class="tag">[[Démonstration||Demonstration]]</p>
+    <p>[[Tourne des pages ou surligne un passage d'un côté, puis synchronise.||Turn some pages or highlight a passage on one side, then sync.]]</p>
+    <div class="pair">
+      <section class="side ereader" aria-labelledby="tr"><h3 id="tr">[[Sur la liseuse||On the reader]]</h3>
+        <div class="case"><div class="sheet" id="pr"></div><p class="foot" id="fr"></p></div>
+        <div class="acts"><button id="br" type="button">[[Page précédente||Previous page]]</button><button id="nr" type="button">[[Page suivante||Next page]]</button><button id="hr" type="button">[[Surligner||Highlight]]</button></div></section>
+      <section class="side browser" aria-labelledby="tw"><h3 id="tw">[[Dans le navigateur||In the browser]]</h3>
+        <div class="case"><p class="bar" aria-hidden="true"><i></i><i></i><i></i><span>[[ton-serveur||your-server]]</span></p><div class="sheet" id="pw"></div><p class="foot" id="fw"></p></div>
+        <div class="acts"><button id="bw" type="button">[[Page précédente||Previous page]]</button><button id="nw" type="button">[[Page suivante||Next page]]</button><button id="hw" type="button">[[Surligner||Highlight]]</button></div></section>
+    </div>
+    <div class="meet"><button class="btn dark" id="go" type="button">[[Synchroniser||Sync]]</button><p id="msg" role="status"></p><button class="plain" id="reset" type="button">[[Recommencer||Start over]]</button></div>
+    <p class="note">[[Simulation dans cette page, avec un livre fictif : rien n'est envoyé, et ce n'est pas l'interface de BookOrbit. Ici, la position la plus avancée l'emporte. Sur la liseuse, OrbitInk te laisse choisir, ou décide seul dans les cas clairs si tu actives la synchronisation intelligente.||A simulation inside this page, with a sample book: nothing is sent, and this is not the BookOrbit interface. Here the furthest position wins. On the reader, OrbitInk lets you choose, or settles the clear cases on its own if you turn on Smart sync.]]</p>
+  </div>
+  <div class="facts">
+    <div><h3>[[Le même fichier des deux côtés||The same file on both sides]]</h3><p>[[BookOrbit reconnaît un livre à son fichier EPUB. Si tu le télécharges depuis ton catalogue, c'est déjà le bon.||BookOrbit recognises a book by its EPUB file. If you download it from your catalog, it is already the right one.]]</p></div>
+    <div><h3>[[Des identifiants à part||Separate credentials]]</h3><p>[[Ton serveur génère des identifiants de synchronisation KOReader. Ton mot de passe habituel pour le site ne fonctionne pas sur la liseuse.||Your server creates KOReader sync credentials. Your regular web password won't work on the reader.]]</p></div>
+    <div><h3>[[Le catalogue sur la liseuse||The catalog on the reader]]</h3><p>[[Parcours ton serveur par auteur, série ou collection, et télécharge un livre sans passer par l'ordinateur. Un téléchargement coupé reprend où il en était.||Browse your server by author, series or collection, and download a book without going through a computer. An interrupted download picks up where it stopped.]]</p></div>
+  </div>
+  <p class="more-link"><a href="{gh}/wiki/Bookorbit-integration#setting-up-your-bookorbit-account">[[Configurer BookOrbit (guide en anglais)||Set up BookOrbit]]</a></p>
+</div></section>
+
+<section class="band white" id="features"><div class="in feat">
+  <h2>[[Tout ce qui entoure la lecture||Everything around the page]]</h2>
+  <dl>
+    <div><dt>[[Bibliothèque et séries||Library and series]]</dt><dd>[[Tes livres par couverture ou en liste, triés et filtrés par statut. Les tomes d'une série sont regroupés, et la liseuse signale ceux qui manquent.||Your books as covers or a list, sorted and filtered by status. Volumes of a series are grouped together, and the reader points out the missing ones.]]</dd></div>
+    <div><dt>[[Dictionnaires||Dictionaries]]</dt><dd>[[Garde le doigt sur un mot pour lire sa définition. Le Wiktionnaire français se télécharge depuis les réglages, et tout dictionnaire au format StarDict peut être copié sur la carte SD.||Hold a word to read its definition. Any StarDict dictionary can be copied to the SD card, and the French Wiktionnaire downloads from Settings.]] <span class="soon" data-until="v2.1.0-beta.9" hidden>[[Prévu dans la prochaine bêta : l'anglais, le portugais et deux dictionnaires vers le français.||Planned for the next beta: English, Portuguese, and two dictionaries into French.]]</span></dd></div>
+    <div><dt>[[Temps de lecture||Reading time]]</dt><dd>[[Tes minutes par semaine, par mois et par année, calculées sur la liseuse. Avec BookOrbit, tes sessions rejoignent ton serveur et ton objectif annuel s'affiche.||Your minutes by week, month and year, counted on the reader. With BookOrbit, your sessions reach your server and your yearly goal shows up.]]</dd></div>
+    <div><dt>[[Transferts||Transfers]]</dt><dd>[[En Wi-Fi depuis un navigateur ou Calibre, en USB depuis un ordinateur, ou depuis un catalogue OPDS.||Over Wi-Fi from a browser or Calibre, over USB from a computer, or from an OPDS catalog.]]</dd></div>
+    <div><dt>[[Mises à jour||Updates]]</dt><dd>[[Depuis la liseuse, sur le canal Stable ou Bêta, ou depuis un fichier sur la carte SD. Un fichier prévu pour une autre liseuse est refusé.||From the reader, on the Stable or Beta channel, or from a file on the SD card. A file meant for another reader is refused.]]</dd></div>
+  </dl>
+</div></section>
+
+<section class="band" id="devices"><div class="in">
+  <h2>[[Une liseuse prise en charge, une autre en préparation||One supported reader, another on the way]]</h2>
+  <div class="models">
+    <article class="yes"><h3>EEGO Reader A4</h3><p>[[La liseuse pour laquelle OrbitInk a été créé, et celle sur laquelle les bêtas sont mises à l'épreuve.||The reader OrbitInk was created for, and the one the betas are put to the test on.]]</p>
+      <dl><div><dt>[[Matériel||Hardware]]</dt><dd><span class="state ok">[[Pris en charge||Supported]]</span></dd></div>
+        <div><dt>[[Version||Release]]</dt><dd data-release-state><a href="{gh}/releases">[[Voir les versions publiées||See the published releases]]</a></dd></div>
+        <div><dt>[[Installation||Installation]]</dt><dd>[[Possible selon le firmware déjà présent. <a href="#install">Vérifier d'abord</a>||Depends on the firmware already on it. <a href="#install">Check first</a>]]</dd></div></dl></article>
+    <article class="no"><h3>Metalio E-Ink 4 Plus</h3><p>[[Le firmware compile et l'interface tourne au simulateur. Il n'a encore jamais été essayé sur une vraie 4 Plus.||The firmware builds and the interface runs in the simulator. It has never been tried on a real 4 Plus yet.]]</p>
+      <dl><div><dt>[[Matériel||Hardware]]</dt><dd><span class="state wait">[[En développement, non validé||In development, not validated]]</span></dd></div>
+        <div><dt>[[Version||Release]]</dt><dd>[[Aucune version publiée||No published release]]</dd></div>
+        <div><dt>[[Installation||Installation]]</dt><dd><strong>[[Déconseillée||Not recommended]]</strong></dd></div></dl></article>
+  </div>
+</div></section>
+
+<section class="band white" id="install"><div class="in">
+  <div class="inst-head">
+    <div><h2>[[Vérifier, puis installer||Check, then install]]</h2>
+      <p class="lead">[[Toutes les EEGO A4 ne peuvent pas recevoir OrbitInk : tout dépend du firmware qu'elles ont déjà. Commence par ces deux questions.||Not every EEGO A4 can take OrbitInk: it depends on the firmware already on it. Start with these two questions.]]</p></div>
+    <aside class="rel" aria-labelledby="rel-t"><h3 id="rel-t">[[Version disponible||Available version]]</h3>
+      <div data-release-card><p>[[La liste des versions est sur GitHub, avec leur date, leur statut et leurs notes.||The list of versions is on GitHub, with their dates, status and notes.]]</p><p><a href="{gh}/releases">[[Voir les versions||See the releases]]</a></p></div></aside>
+  </div>
+  <ol class="path" id="path">
+    <li><h3 id="q1">[[Quelle liseuse as-tu ?||Which reader do you have?]]</h3>
+      <div class="opts" role="radiogroup" aria-labelledby="q1">
+        <label><input type="radio" name="model" value="a4"><span>EEGO Reader A4</span></label>
+        <label><input type="radio" name="model" value="4plus"><span>Metalio E-Ink 4 Plus</span></label>
+        <label><input type="radio" name="model" value="other"><span>[[Une autre||Another one]]</span></label></div></li>
+    <li data-when="a4"><h3 id="q2">[[Quel firmware tourne dessus ?||What firmware does it run?]]</h3>
+      <p>[[Son nom se trouve en général dans les réglages, à la page « À propos ».||Its name is usually in the settings, on the About page.]]</p>
+      <div class="opts" role="radiogroup" aria-labelledby="q2">
+        <label><input type="radio" name="fw" value="orbitink"><span>OrbitInk</span></label>
+        <label><input type="radio" name="fw" value="cross"><span>[[CrossPoint BookOrbit, CrossPoint ou CrossInk||CrossPoint BookOrbit, CrossPoint or CrossInk]]</span></label>
+        <label><input type="radio" name="fw" value="factory"><span>[[Le firmware d'usine EEGO, ou Newt||The EEGO factory firmware, or Newt]]</span></label>
+        <label><input type="radio" name="fw" value="unknown"><span>[[Un autre, ou je ne sais pas||Another one, or I don't know]]</span></label></div></li>
+    <li class="verdicts"><h3>[[Le résultat||The result]]</h3>
+      <div role="status" id="verdict">
+        <p data-v="none">[[Réponds aux questions ci-dessus : la suite s'affichera ici.||Answer the questions above and the next steps will show up here.]]</p>
+        <div data-v="update" class="v go-on"><strong>[[Tu peux mettre à jour||You can update]]</strong><p>[[Ta liseuse a déjà OrbitInk. La mise à jour se fait depuis ses réglages, sans ordinateur.||Your reader already runs OrbitInk. You update from its settings, without a computer.]]</p></div>
+        <div data-v="first" class="v check"><strong>[[Possible, mais à confirmer||Possible, but it needs confirming]]</strong><p>[[Le nom du firmware ne suffit pas. Il faut encore vérifier comment la mémoire de ta liseuse est organisée, avec l'outil décrit plus bas. Tant qu'il n'a pas répondu, n'installe rien.||The name of the firmware is not enough. You still need to check how your reader's memory is laid out, with the tool described below. Until it has answered, don't install anything.]]</p></div>
+        <div data-v="factory" class="v stop"><strong>[[N'installe pas OrbitInk||Don't install OrbitInk]]</strong><p>[[Ces firmwares réservent trop peu de place : OrbitInk n'y entre pas, et il n'existe pas de méthode validée pour agrandir cet espace. Forcer l'installation toucherait à des données d'usine.||These firmwares set aside too little space: OrbitInk does not fit, and there is no validated way to enlarge it. Forcing the installation would touch factory data.]]</p></div>
+        <div data-v="unknown" class="v stop"><strong>[[Arrête-toi ici pour l'instant||Stop here for now]]</strong><p>[[Sans savoir ce qui est installé, personne ne peut dire si OrbitInk convient. <a href="{gh}/blob/develop/docs/installation.md#check-the-reader-first-read-only">L'outil de vérification</a> (en anglais) lit la liseuse sans rien y écrire. S'il ne la reconnaît pas, n'installe pas OrbitInk.||Without knowing what is installed, nobody can tell whether OrbitInk fits. <a href="{gh}/blob/develop/docs/installation.md#check-the-reader-first-read-only">The check tool</a> reads the reader and writes nothing. If it does not recognise it, don't install OrbitInk.]]</p></div>
+        <div data-v="4plus" class="v stop"><strong>[[Attends encore||Wait a little longer]]</strong><p>[[OrbitInk n'a jamais été essayé sur une vraie 4 Plus. Il n'y a pas de version publiée pour elle, et je déconseille d'installer une version de test.||OrbitInk has never been tried on a real 4 Plus. There is no published release for it, and I advise against installing a test build.]]</p></div>
+        <div data-v="other" class="v stop"><strong>[[OrbitInk n'est pas fait pour ta liseuse||OrbitInk isn't made for your reader]]</strong><p>[[Il existe pour l'EEGO Reader A4 uniquement. Un fichier prévu pour une liseuse ne doit pas être installé sur une autre.||It exists for the EEGO Reader A4 only. A file made for one reader must not be installed on another.]]</p></div>
+      </div></li>
+    <li data-path="update first"><h3>[[Sauvegarde ta carte SD||Back up your SD card]]</h3>
+      <p>[[Copie tout son contenu sur un ordinateur, dossiers cachés compris. Le dossier <code>.orbitink</code> (ou <code>.crosspoint</code> et <code>.crossink</code>) contient ta progression, tes annotations et tes réglages.||Copy all of it to a computer, hidden folders included. The <code>.orbitink</code> folder (or <code>.crosspoint</code> and <code>.crossink</code>) holds your progress, annotations and settings.]]</p></li>
+    <li data-path="update"><h3 data-label="[[Si tu as déjà OrbitInk||If you already run OrbitInk]]">[[Choisis la version||Choose the version]]</h3>
+      <p>[[Sur la liseuse, ouvre <b>Réglages &gt; Mise à jour</b>. Le canal Stable ne propose que les versions finales. Pour recevoir les bêtas, passe sur le canal Bêta.||On the reader, open <b>Settings &gt; Update</b>. The Stable channel only offers final versions. To get the betas, switch to the Beta channel.]]</p><p data-release-notes></p></li>
+    <li data-path="first"><h3 data-label="[[Première installation||First installation]]">[[Télécharge, puis vérifie la liseuse||Download, then check the reader]]</h3>
+      <div class="get-file" data-release-file><p><a href="{gh}/releases">[[Télécharger depuis les versions publiées||Download from the published releases]]</a></p><p class="note">[[Prends le fichier <code>orbitink-eego_a4-v….bin</code>.||Take the <code>orbitink-eego_a4-v….bin</code> file.]]</p></div>
+      <p>[[L'outil compare ce fichier à la mémoire de ta liseuse. Il demande Python, une copie du dépôt et la liseuse branchée en USB, en mode téléchargement. Il ne fait que lire.||The tool compares this file with your reader's memory. It needs Python, a copy of the repository and the reader plugged in over USB, in download mode. It only reads.]]</p>
+      <pre tabindex="0" aria-label="[[Commande de vérification||Check command]]"><code>python3 scripts/a4_install_check.py --port &lt;port&gt; <span data-release-bin>orbitink-eego_a4-v….bin</span></code></pre>
+      <p>[[Continue seulement s'il annonce <code>orbitink</code> et un chemin qualifié. S'il répond <code>eego-factory</code> ou <code>not recognised</code>, arrête-toi. <a href="{gh}/blob/develop/docs/installation.md#check-the-reader-first-read-only">Le détail de cette vérification (en anglais)</a>||Go on only if it reports <code>orbitink</code> and a qualified path. If it answers <code>eego-factory</code> or <code>not recognised</code>, stop. <a href="{gh}/blob/develop/docs/installation.md#check-the-reader-first-read-only">More about this check</a>]]</p></li>
+    <li data-path="update"><h3 data-label="[[Si tu as déjà OrbitInk||If you already run OrbitInk]]">[[Installe||Install]]</h3>
+      <p>[[Lance la recherche en Wi-Fi et confirme. Garde la liseuse chargée et ne l'éteins pas pendant l'écriture. Tu peux aussi choisir <b>Installer depuis la carte SD</b>, avec un fichier téléchargé depuis les <a href="{gh}/releases">versions publiées</a>.||Start the check over Wi-Fi and confirm. Keep the reader charged and don't switch it off while it writes. You can also pick <b>Install from SD card</b>, with a file from the <a href="{gh}/releases">published releases</a>.]]</p></li>
+    <li data-path="first"><h3 data-label="[[Première installation||First installation]]">[[Installe depuis la carte SD||Install from the SD card]]</h3>
+      <p>[[Copie le fichier <code>.bin</code> sur la carte. Sur la liseuse, ouvre <b>Settings &gt; About &gt; SD Card Firmware Update</b>, choisis le fichier et confirme. Au premier démarrage, OrbitInk regroupe tes données dans le dossier <code>.orbitink</code>. Redémarre une fois avant de remettre la carte dans un ordinateur.||Copy the <code>.bin</code> file to the card. On the reader, open <b>Settings &gt; About &gt; SD Card Firmware Update</b>, choose the file and confirm. On its first start, OrbitInk moves your data into the <code>.orbitink</code> folder. Restart once before you put the card back in a computer.]]</p></li>
+  </ol>
+  <div class="after">
+    <h3>[[Et si ça se passe mal ?||What if something goes wrong?]]</h3>
+    <details><summary>[[La liseuse ne démarre plus après une mise à jour||The reader won't start after an update]]</summary><p>[[Mets un firmware qui marche à la racine de la carte SD. Liseuse éteinte ou en veille, maintiens <b>Haut</b> et appuie sur <b>Power</b> : le mode secours te laisse choisir le fichier. Il s'ouvre aussi tout seul après trois plantages de suite au démarrage. Il ne revient jamais à un firmware sans toi, et il ne peut pas garantir de récupérer toutes les pannes.||Put a working firmware on the root of the SD card. With the reader off or asleep, hold <b>Up</b> and press <b>Power</b>: the rescue mode lets you pick the file. It also opens by itself after three crashes in a row at start-up. It never goes back to a firmware without you, and it cannot promise to recover from every failure.]]</p></details>
+    <details><summary>[[Revenir à un firmware plus ancien||Going back to an older firmware]]</summary><p>[[Depuis les mises à jour, la carte SD ou le mode secours, OrbitInk remet d'abord les données à la place que l'ancien firmware attend. Si ce n'est pas possible, il n'installe rien. Revenir en arrière ne rend pas les données d'avant : c'est ta sauvegarde qui les garde. Avant un passage par l'USB, lis d'abord <a href="{gh}/blob/develop/docs/installation.md#going-back-to-an-older-firmware">le guide (en anglais)</a>.||From Updates, the SD card or the rescue mode, OrbitInk first puts the data back where the older firmware expects it. If it can't, it installs nothing. Going back does not bring back earlier data: that is what your backup is for. Before using USB, read <a href="{gh}/blob/develop/docs/installation.md#going-back-to-an-older-firmware">the guide</a>.]]</p></details>
+    <details><summary>[[Ce que deviennent tes livres et ta progression||What happens to your books and progress]]</summary><p>[[Une installation depuis la carte SD garde les mêmes fichiers : livres, progression, annotations, statistiques et réglages. C'est le comportement prévu, pas une garantie : une carte abîmée ou une coupure peut toujours poser problème. La sauvegarde reste indispensable.||An installation from the SD card keeps the same files: books, progress, annotations, statistics and settings. That is how it is designed to work, not a guarantee: a damaged card or a power cut can always cause trouble. The backup is still essential.]]</p></details>
+    <p><a href="{gh}/blob/develop/docs/installation.md">[[Guide d'installation complet (en anglais)||Full installation guide]]</a></p>
+  </div>
+</div></section>
+
+<section class="band" id="faq"><div class="in faq">
+  <h2>[[Questions fréquentes||Common questions]]</h2>
+  <div>
+    <details><summary>[[Faut-il un serveur BookOrbit ?||Do I need a BookOrbit server?]]</summary><p>[[Non. La lecture, la bibliothèque, les dictionnaires et les statistiques fonctionnent sans. BookOrbit ajoute la synchronisation et l'accès à ton catalogue.||No. Reading, the library, dictionaries and statistics work without one. BookOrbit adds sync and access to your catalog.]]</p></details>
+    <details><summary>[[Quels livres puis-je lire ?||Which books can I read?]]</summary><p>[[Des EPUB avant tout. Les fichiers TXT et Markdown s'ouvrent aussi, avec moins de réglages. Les livres protégés par Adobe ou Readium LCP, courants dans les prêts de bibliothèque, ne peuvent pas être ouverts, et le format XTC n'est plus pris en charge.||EPUBs first of all. TXT and Markdown files open too, with fewer settings. Books protected by Adobe or Readium LCP, common in library loans, can't be opened, and the XTC format is no longer supported.]]</p></details>
+    <details><summary>[[Où vont mes données de lecture ?||Where does my reading data go?]]</summary><p>[[Elles restent sur ta carte SD, et partent vers ton serveur BookOrbit si tu en configures un. La liseuse se connecte aussi à GitHub pour les mises à jour, les dictionnaires et les règles de césure.||It stays on your SD card, and goes to your BookOrbit server if you set one up. The reader also connects to GitHub for updates, dictionaries and hyphenation rules.]]</p></details>
+    <details><summary>[[Qu'est-ce qu'une version bêta ?||What is a beta version?]]</summary><p>[[Une version publiée pour être mise à l'épreuve sur la liseuse. Elle peut contenir des bugs, et certaines nouveautés n'ont été vues qu'au simulateur. Ses notes disent ce qui a été vérifié. Si ta liseuse te sert tous les jours, préfère une version stable quand il y en a une.||A version published to be put to the test on the reader. It may contain bugs, and some of what's new has only been seen in the simulator. Its notes say what was checked. If you rely on your reader every day, prefer a stable version when there is one.]]</p></details>
+    <details><summary>[[Dans quelles langues ?||Which languages?]]</summary><p>[[L'interface existe en français et en anglais. Tes livres peuvent être dans d'autres langues, avec des règles de césure à télécharger pour plusieurs d'entre elles.||The interface comes in English and French. Your books can be in other languages, with hyphenation rules to download for several of them.]]</p></details>
+    <details><summary>[[Y a-t-il un support ?||Is there any support?]]</summary><p>[[OrbitInk est un projet personnel que je partage volontiers, sans m'engager à fournir un support. Le <a href="{gh}/wiki/Troubleshooting">guide de dépannage (en anglais)</a> couvre les problèmes courants.||OrbitInk is a personal project I'm happy to share, without a commitment to provide support. The <a href="{gh}/wiki/Troubleshooting">troubleshooting guide</a> covers the common problems.]]</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer class="band night"><div class="in">
+  <div class="sig"><a class="brand" href="#main"><img src="{base}site/img/orbitink-mark-color.svg" alt="" width="36" height="36">OrbitInk</a><p class="motto" lang="en">Your reading. In sync.</p>
+    <p class="note">[[Projet personnel de Springwip, partagé sans engagement de support. Sans lien avec EEGO, Metalio ni BookOrbit.||A personal project by Springwip, shared without a commitment to provide support. Not affiliated with EEGO, Metalio or BookOrbit.]]</p></div>
+  <div><h2>[[Documentation||Documentation]]</h2><ul>
+    <li><a href="{gh}/wiki/[[Accueil||Home]]">[[Guides de la liseuse||Reader guides]]</a></li>
+    <li><a href="{gh}/wiki/User-guide">[[Guide d'utilisation (en anglais)||User guide]]</a></li>
+    <li><a href="{gh}/blob/develop/docs/installation.md">[[Installation (en anglais)||Installation]]</a></li>
+    <li><a href="{gh}/blob/develop/CHANGELOG.md">[[Notes de version (en anglais)||Changelog]]</a></li></ul></div>
+  <div><h2>[[Projet||Project]]</h2><ul>
+    <li><a href="[[{gh}/blob/develop/README.fr.md||{gh}]]">[[Code source sur GitHub||Source code on GitHub]]</a></li>
+    <li><a href="{gh}/releases">[[Versions publiées||Releases]]</a></li>
+    <li><a href="{gh}/blob/develop/LICENSE">[[Licence MIT||MIT License]]</a></li>
+    <li><a href="{gh}/blob/develop/NOTICE.md">[[Crédits et licences tierces||Credits and third-party licenses]]</a></li></ul></div>
+  <div><h2>[[OrbitInk s'appuie sur||OrbitInk builds on]]</h2><ul>
+    <li><a href="https://github.com/crosspoint-reader/crosspoint-reader">CrossPoint Reader</a></li>
+    <li><a href="https://github.com/uxjulia/CrossInk">CrossInk</a></li>
+    <li><a href="https://github.com/agosez/CrossInk-Bookorbit">CrossInk BookOrbit</a></li>
+    <li><a href="https://github.com/bookorbit/bookorbit">BookOrbit</a></li></ul></div>
+  <p class="note fonts">[[Polices du site : <a href="{base}site/fonts/ChareInk7-OFL.txt">ChareInk7</a> et <a href="{base}site/fonts/Inter-OFL.txt">Inter</a>, sous licence OFL.||Site fonts: <a href="{base}site/fonts/ChareInk7-OFL.txt">ChareInk7</a> and <a href="{base}site/fonts/Inter-OFL.txt">Inter</a>, under the OFL.]]</p>
+</div></footer>
+
+<dialog id="zoom" aria-labelledby="zt"><div class="zbar"><p id="zt"></p><button type="button" id="zp">←<span class="vh">[[Écran précédent||Previous screen]]</span></button><button type="button" id="zn">→<span class="vh">[[Écran suivant||Next screen]]</span></button><button type="button" id="zx" autofocus>[[Fermer||Close]]</button></div><div class="zview" tabindex="0" role="group" aria-label="[[Capture agrandie||Enlarged screenshot]]"><img id="zi" alt=""></div></dialog>
+<script src="{base}site/site.js" defer></script>
+</body>
+</html>
