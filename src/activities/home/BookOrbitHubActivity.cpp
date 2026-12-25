@@ -43,7 +43,7 @@ using OrbitInkUi::Align;
 // From the top: the account band (119 to 203), the book being read, then
 // "Recently added" and its book rows down to the two buttons above the navigation.
 #if ORBITINK_UI_DENSITY_HIGH
-// Native px (interface v10): the two links follow the last row.
+// Native px (interface v10): the two links stay on the navigation bar.
 constexpr int kBandTop = 164;
 constexpr int kStateStep = 41;
 constexpr int kDetailStep = 28;
@@ -53,7 +53,8 @@ constexpr int kReadingTop = 73;
 constexpr int kReadingRow = 96;
 constexpr int kRecentHeading = 49;  // baseline, from the end of the row above
 constexpr int kRecentRows = 70;
-constexpr int kLinksGap = 15;
+constexpr int kLinksGap = 15;  // at least, under the last row
+constexpr int kLinksFoot = 0;  // their touch height already keeps the text clear of the bar
 constexpr int kLinkHeight = 64;
 constexpr int kSectionPixels = 35;
 #else
@@ -66,7 +67,8 @@ constexpr int kReadingPercent = 115;  // the percentage's column
 constexpr int kRecentHeading = 31;    // baseline, from the end of the row above
 constexpr int kRecentRows = 44;
 constexpr int kRecentShown = 2;
-constexpr int kLinksGap = 8;
+constexpr int kLinksGap = 8;  // at least, under the last row
+constexpr int kLinksFoot = 8;
 constexpr int kLinkHeight = 72;
 #endif
 
@@ -196,20 +198,10 @@ int BookOrbitHubActivity::rowHeight(const int index) const {
 }
 
 int BookOrbitHubActivity::downloadRowsThatFit() const {
-  int room = OrbitNavBar::top(renderer) - kLinkHeight - kLinksGap - recentTop() - kRecentRows;
+  int room = linksTop() - kLinksGap - recentTop() - kRecentRows;
   int rows = 0;
   while (rows < downloadCount && (room -= rowHeight(rows)) >= 0) rows++;
   return rows;
-}
-
-int BookOrbitHubActivity::linksTop() const {
-  if (recentState == RecentState::NoAccount) return recentTop() + kLinksGap;
-  // Without a row, the note's three lines at most.
-  constexpr int kNoteHeight = 108;
-  const int rows = downloadRowsThatFit();
-  int bottom = recentTop() + kRecentRows + (rows > 0 ? 0 : kNoteHeight);
-  for (int i = 0; i < rows; i++) bottom += rowHeight(i);
-  return bottom + kLinksGap;
 }
 
 BookOrbitHubActivity::AccountText BookOrbitHubActivity::accountText() const {
@@ -307,21 +299,17 @@ void BookOrbitHubActivity::drawReading(const int top) const {
 #else
 Rect BookOrbitHubActivity::readingCover(const int top) const { return Rect{kMargin, top + 5, 42, 63}; }
 
-int BookOrbitHubActivity::linksTop() const {
-  if (recentState == RecentState::NoAccount) return recentTop() + kLinksGap;
-  const int rows = std::max(1, downloadRowsThatFit());
-  return recentTop() + kRecentRows + rows * kBookRow + kLinksGap;
-}
-
 int BookOrbitHubActivity::recentTop() const {
   return kAccountEnd + (currentPath.empty() ? 0 : kReadingTop + kReadingRow);
 }
 
 int BookOrbitHubActivity::downloadRowsThatFit() const {
-  const int room = OrbitNavBar::top(renderer) - kLinkHeight - kLinksGap - recentTop() - kRecentRows;
+  const int room = linksTop() - kLinksGap - recentTop() - kRecentRows;
   return std::clamp(room / kBookRow, 0, std::min(downloadCount, kRecentShown));
 }
 #endif
+
+int BookOrbitHubActivity::linksTop() const { return OrbitNavBar::top(renderer) - kLinksFoot - kLinkHeight; }
 
 void BookOrbitHubActivity::render(RenderLock&&) {
   if (menu.processRender(renderer, mappedInput)) return;
@@ -495,7 +483,7 @@ void BookOrbitHubActivity::render(RenderLock&&) {
     }
   }
 
-  // Catalog and sync history, under the rows.
+  // Catalog and sync history, always just above the navigation bar.
   {
     constexpr int kGapBetween = ORBITINK_UI_DENSITY_HIGH ? 15 : 8;
     const int half = (lineWidth - kGapBetween) / 2;

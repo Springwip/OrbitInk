@@ -95,8 +95,8 @@ def scenario_home_also_reading_link() -> None:
             f"snapshot counts {home_snapshot_continue_total(fs)} books in progress, the server {reading_total}"
 
         # The navigation bar's third cell (R3: 276-402 x 688-768 on the A4), then the
-        # BookOrbit page's Catalog button, under the two recent books (409-481).
-        script = ";".join(["3000:TAP:339,728", "3800:TAP:150,445", "14000:QUIT"])
+        # BookOrbit page's Catalog button, just above the navigation bar (608-680).
+        script = ";".join(["3000:TAP:339,728", "3800:TAP:150,645", "14000:QUIT"])
         run_simulator(fs, input_script=script, choice="none", timeout_s=40)
 
         caches = fs.list_caches()

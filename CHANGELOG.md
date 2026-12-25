@@ -20,6 +20,8 @@ The development line that preceded OrbitInk is archived in
   gone. The two page dots and the side swipe go with it. No reading data is removed.
 - **Home**: "My reading" keeps one place near the bottom of the screen, and "Other books" always
   keeps the room of two books, even with one or none.
+- **BookOrbit page**: the Catalog and History buttons stay just above the navigation bar, whatever
+  the page shows.
 
 #### Fixed
 
