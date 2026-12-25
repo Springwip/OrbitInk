@@ -242,12 +242,9 @@ const freeink::Icon* EpubReaderDrawerActivity::menuIcon(const RowId row) const {
       return &ORBITINK_ICON(web);
     case RowId::SyncPage:
     case RowId::SyncProgress:
-    case RowId::NearbyPositionSync:
       return &ORBITINK_ICON(sync);
     case RowId::BookOrbitSync:
       return &ORBITINK_ICON(bookorbit);
-    case RowId::SendNearbyBook:
-      return &ORBITINK_ICON(transfer);
     case RowId::Focus:
     case RowId::GuideDots:
       return &ORBITINK_ICON(reading);

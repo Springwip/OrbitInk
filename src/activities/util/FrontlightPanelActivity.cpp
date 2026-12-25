@@ -271,25 +271,22 @@ void FrontlightPanelActivity::openGlobalSettings() {
 void FrontlightPanelActivity::openSyncDialog() {
   // BookOrbit is this fork's sync provider; KOReader-compatible sync is offered
   // through Sync Book.
-  static constexpr std::array<StrId, 4> OPTIONS = {StrId::STR_BOOKORBIT_SYNC_ENTRY, StrId::STR_SYNC_BOOK,
-                                                   StrId::STR_NEARBY_POSITION_SYNC_ENTRY, StrId::STR_SEND_NEARBY_BOOK};
-  static constexpr std::array<FrontlightPanelAction, 4> ACTIONS = {
-      FrontlightPanelAction::BookOrbitSync, FrontlightPanelAction::SyncProgress,
-      FrontlightPanelAction::NearbyPositionSync, FrontlightPanelAction::SendNearbyBook};
+  static constexpr std::array<StrId, 2> OPTIONS = {StrId::STR_BOOKORBIT_SYNC_ENTRY, StrId::STR_SYNC_BOOK};
+  static constexpr std::array<FrontlightPanelAction, 2> ACTIONS = {FrontlightPanelAction::BookOrbitSync,
+                                                                   FrontlightPanelAction::SyncProgress};
   drawerState.syncDialogOpen = true;
   // Upstream keeps every row visible and greys out what the context cannot serve;
   // the fork's row set differs (BookOrbit first, KOReader behind its build switch),
   // so the flags are derived from ACTIONS instead of hard-coded by index. Book-bound
   // actions need a book path (the reader passes its own, the other screens the
-  // highlighted book's); the KOReader and Nearby position syncs additionally need
-  // that book to be an EPUB.
+  // highlighted book's); the KOReader sync additionally needs that book to
+  // be an EPUB.
   const bool hasBook = !context.bookPath.empty();
   const bool canSyncBookProgress = FsHelpers::hasEpubExtension(context.bookPath);
   std::vector<bool> disabled;
   disabled.reserve(ACTIONS.size());
   for (const FrontlightPanelAction action : ACTIONS) {
-    const bool needsEpub =
-        action == FrontlightPanelAction::SyncProgress || action == FrontlightPanelAction::NearbyPositionSync;
+    const bool needsEpub = action == FrontlightPanelAction::SyncProgress;
     disabled.push_back(needsEpub ? !canSyncBookProgress : !hasBook);
   }
   optionPopup.show(StrId::STR_SYNC_AND_TRANSFER, OPTIONS.data(), OPTIONS.size(), -1, [this](const int index) {
@@ -304,8 +301,7 @@ void FrontlightPanelActivity::openSyncDialog() {
   });
   optionPopup.setDisabledOptions(std::move(disabled));
   // In the order of ACTIONS.
-  optionPopup.setIcons(
-      {&ORBITINK_ICON(bookorbit), &ORBITINK_ICON(sync), &ORBITINK_ICON(sync), &ORBITINK_ICON(transfer)});
+  optionPopup.setIcons({&ORBITINK_ICON(bookorbit), &ORBITINK_ICON(sync)});
   optionPopup.setCancelCallback([this] { closeSyncDialog(); });
   requestUpdate();
 }

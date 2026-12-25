@@ -16,8 +16,6 @@ enum class EpubReaderMenuAction : uint8_t {
   GO_HOME,
   SYNC,
   BOOKORBIT_SYNC,  // this fork's provider, alongside upstream's KOReader SYNC
-  NEARBY_POSITION_SYNC,
-  SEND_NEARBY_BOOK,
   DELETE_STATS,
   DELETE_CACHE,
   RESET_READING_PACE,
@@ -160,8 +158,6 @@ enum class ReaderDrawerCatalogItem : uint8_t {
   ReadingStats,
   TrackBookStats,
   SyncProgress,
-  NearbyPositionSync,
-  SendNearbyBook,
   BookWordHoldAction,
   BookOrbitSync,  // this fork's provider, alongside upstream's KOReader SyncProgress
   SleepTimer,     // OrbitInk Next: sleep after N minutes or at the end of the chapter
@@ -258,8 +254,6 @@ constexpr ReaderDrawerCatalog makeReaderDrawerCatalog(const ReaderDrawerAvailabi
   if (available.buttonDevice) {
     if (available.hasBookOrbitSync) location.add(ReaderDrawerCatalogItem::BookOrbitSync);
     if (available.hasKOReaderSync) location.add(ReaderDrawerCatalogItem::SyncProgress);
-    location.add(ReaderDrawerCatalogItem::NearbyPositionSync);
-    location.add(ReaderDrawerCatalogItem::SendNearbyBook);
   }
   location.add(ReaderDrawerCatalogItem::Screenshot);
   location.add(ReaderDrawerCatalogItem::DisplayQr);
@@ -377,8 +371,6 @@ constexpr ReaderMenuPageCatalog makeReaderMenuPage(const ReaderMenuPage page,
     case ReaderMenuPage::Sync:
       if (available.hasBookOrbitSync) menu.add(Item::BookOrbitSync);
       if (available.hasKOReaderSync) menu.add(Item::SyncProgress);
-      menu.add(Item::NearbyPositionSync);
-      menu.add(Item::SendNearbyBook);
       break;
     case ReaderMenuPage::None:
     case ReaderMenuPage::Text:

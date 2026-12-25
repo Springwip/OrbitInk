@@ -319,8 +319,6 @@ CrossPointSettings::SHORT_PWRBTN chordPowerAction(const ButtonShortcutController
       return Power::CYCLE_PAGE_TURN;
     case Chord::SyncProgress:
       return Power::SYNC_PROGRESS;
-    case Chord::NearbyPositionSync:
-      return Power::NEARBY_POSITION_SYNC;
     case Chord::Library:
       return Power::LIBRARY;
     case Chord::HomeReader:

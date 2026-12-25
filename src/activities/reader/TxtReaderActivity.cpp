@@ -199,12 +199,6 @@ void TxtReaderActivity::onExit() {
   txt.reset();
 }
 
-bool TxtReaderActivity::handleFrontlightPanelResult(const FrontlightPanelResult& result) {
-  if (result.action != FrontlightPanelAction::SendNearbyBook || !txt) return false;
-  saveProgress(currentPage);
-  return activityManager.goToNearbyBookSend(txt->getPath(), true);
-}
-
 void TxtReaderActivity::loop() {
   pluginEvents.pollWhenIdle(getCurrentBookPath());
   if (quickActionsPopup.handleInput(mappedInput, [this] { requestUpdate(); })) return;

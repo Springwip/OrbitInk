@@ -19,7 +19,6 @@
 
 #include "activities/ActivityManager.h"
 #include "activities/home/FileBrowserActivity.h"
-#include "activities/network/NearbyBookTransferActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/plugins/PluginCatalogActivity.h"
 #include "activities/reader/ControlsOptionsActivity.h"
@@ -122,11 +121,6 @@ const Screen kScreens[] = {
        Storage.mkdir("/redraw-touches");
        LookupHistory::addWord("/redraw-touches", "orbit", LookupHistory::Status::Direct);
        return std::unique_ptr<Activity>(new LookedUpWordsActivity(renderer, mappedInputManager, "/redraw-touches"));
-     }},
-    {"NearbyBookTransfer",
-     [] {
-       return std::unique_ptr<Activity>(
-           new NearbyBookTransferActivity(renderer, mappedInputManager, NearbyBookTransferActivity::Mode::Receive));
      }},
 };
 

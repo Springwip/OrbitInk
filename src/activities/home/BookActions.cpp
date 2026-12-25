@@ -140,11 +140,6 @@ void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const 
 
 bool hasClearableBookCache(const std::string& path) { return FsHelpers::hasEpubExtension(path); }
 
-bool canSendNearby(const std::string& path) {
-  return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path) || FsHelpers::hasPngExtension(path) ||
-         FsHelpers::hasBmpExtension(path);
-}
-
 void clearFileMetadata(const std::string& fullPath) {
   if (FsHelpers::hasEpubExtension(fullPath)) {
     Epub(fullPath, ORBITINK_DATA_DIR).clearCache();

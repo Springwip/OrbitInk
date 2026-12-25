@@ -50,8 +50,6 @@
 #include "home/RecentBookProgress.h"
 #include "library/LibraryActivity.h"
 #include "network/CrossPointWebServerActivity.h"
-#include "network/NearbyBookTransferActivity.h"
-#include "network/NearbyStatsSyncActivity.h"
 #include "network/UsbDriveActivity.h"
 #include "reader/BookStatsActivity.h"
 #include "reader/EpubReaderActivity.h"
@@ -118,7 +116,7 @@ std::string fileNameFromPath(const std::string& path) {
   return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
-bool isNearbyTransferFile(const std::string& path) {
+bool isReaderBookFile(const std::string& path) {
   return FsHelpers::hasEpubExtension(path) || FsHelpers::hasTxtExtension(path);
 }
 
@@ -127,7 +125,7 @@ FrontlightPanelContext buildFrontlightPanelContext(Activity& activity, GfxRender
   FrontlightPanelContext context;
   context.sourceActivity = &activity;
   const std::string currentPath = activity.getCurrentBookPath();
-  const bool currentBookValid = isNearbyTransferFile(currentPath) && Storage.exists(currentPath.c_str());
+  const bool currentBookValid = isReaderBookFile(currentPath) && Storage.exists(currentPath.c_str());
   const bool currentEpubValid = FsHelpers::hasEpubExtension(currentPath) && currentBookValid;
   const bool lastValid = !APP_STATE.openEpubPath.empty() && FsHelpers::hasEpubExtension(APP_STATE.openEpubPath) &&
                          Storage.exists(APP_STATE.openEpubPath.c_str());
@@ -799,14 +797,6 @@ void ActivityManager::processPendingActivities() {
 
       if (pendingAction == PendingAction::None && APP_STATE.pendingOverlayResume.valid()) {
         const PendingOverlayResume resume = APP_STATE.pendingOverlayResume;
-        if (resume.returnHomeAfterReaderFlow && currentActivity->isEpubReaderActivity() &&
-            (resume.bookPath.empty() || resume.bookPath == currentActivity->getCurrentBookPath())) {
-          PendingOverlayResume homeResume = resume;
-          homeResume.returnHomeAfterReaderFlow = false;
-          APP_STATE.setPendingOverlayResume(std::move(homeResume));
-          goHome();
-          continue;
-        }
         const bool readerReady = resume.origin == PendingOverlayOrigin::Reader &&
                                  currentActivity->isEpubReaderActivity() &&
                                  (resume.bookPath.empty() || resume.bookPath == currentActivity->getCurrentBookPath());
@@ -1043,27 +1033,6 @@ void ActivityManager::goToFileTransfer(std::string returnBookPath) {
   replaceActivity(std::make_unique<CrossPointWebServerActivity>(renderer, mappedInput, std::move(returnBookPath)));
 }
 
-bool ActivityManager::goToNearbyBookSend(std::string path, const bool returnToReader) {
-  auto activity = makeUniqueNoThrow<NearbyBookTransferActivity>(
-      renderer, mappedInput, NearbyBookTransferActivity::Mode::Send, std::move(path), returnToReader);
-  if (!activity) {
-    LOG_ERR("ACT", "OOM: nearby file sender");
-    return false;
-  }
-  replaceActivity(std::move(activity));
-  return true;
-}
-
-void ActivityManager::goToNearbyBookReceive() {
-  auto activity =
-      makeUniqueNoThrow<NearbyBookTransferActivity>(renderer, mappedInput, NearbyBookTransferActivity::Mode::Receive);
-  if (!activity) {
-    LOG_ERR("ACT", "OOM: nearby file receiver");
-    return;
-  }
-  replaceActivity(std::move(activity));
-}
-
 void ActivityManager::goToCalibreWireless(const std::string& returnBookPath) {
   restartToFileTransfer(NetworkMode::CONNECT_CALIBRE, returnBookPath);
 }
@@ -1117,11 +1086,6 @@ bool ActivityManager::resumeFileTransferFromNetworkBoot(const uint32_t payload) 
 
   replaceActivity(std::move(activity));
   return true;
-}
-
-void ActivityManager::goToNearbyStatsSync() {
-  if (!SETTINGS.shouldTrackReadingStats()) return;
-  replaceActivity(std::make_unique<NearbyStatsSyncActivity>(renderer, mappedInput));
 }
 
 void ActivityManager::goToSettings(const bool dismissOnUpSwipe) {
@@ -1374,8 +1338,6 @@ void ActivityManager::goHome(HomeMenuItem initialMenuItem, const HalDisplay::Ref
     } else if (activityName == "BookOrbitCatalogBrowser") {
       initialMenuItem = HomeMenuItem::BOOKORBIT_BROWSER;
     } else if (activityName == "CrossPointWebServer") {
-      initialMenuItem = HomeMenuItem::FILE_TRANSFER;
-    } else if (activityName == "NearbyStatsSync") {
       initialMenuItem = HomeMenuItem::FILE_TRANSFER;
     } else if (activityName == "Settings") {
       initialMenuItem = HomeMenuItem::SETTINGS_MENU;

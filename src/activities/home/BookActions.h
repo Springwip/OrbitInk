@@ -21,7 +21,6 @@ std::vector<FileBrowserActionActivity::MenuItem> buildBookActionItems(const std:
 void syncProgress(GfxRenderer& renderer, MappedInputManager& mappedInput, const std::string& fullPath,
                   PendingOverlayResume returnResume);
 bool hasClearableBookCache(const std::string& path);
-bool canSendNearby(const std::string& path);
 void clearFileMetadata(const std::string& fullPath);
 bool clearBookCache(const std::string& fullPath);
 bool deleteBookStats(const std::string& fullPath);

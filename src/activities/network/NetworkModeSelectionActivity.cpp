@@ -21,7 +21,7 @@ namespace fui = freeink::ui;
 namespace {
 constexpr fui::ActionId ACTION_ROW = 1;
 
-enum class MenuSection : uint8_t { None, Nearby, SyncServer };
+enum class MenuSection : uint8_t { None, SyncServer };
 
 struct MenuEntry {
   NetworkMode mode;
@@ -48,18 +48,12 @@ constexpr MenuEntry MENU_ENTRIES[] = {
      MenuSection::SyncServer},
     {NetworkMode::SYNC_CLIPPINGS, StrId::STR_SYNC_CLIPPINGS, StrId::STR_SYNC_CLIPPINGS_DESC, UIIcon::BookmarkIcon,
      MenuSection::SyncServer},
-    {NetworkMode::NEARBY_BOOK_RECEIVE, StrId::STR_RECEIVE_NEARBY_BOOK, StrId::STR_RECEIVE_NEARBY_BOOK_DESC,
-     UIIcon::Transfer, MenuSection::Nearby},
-    {NetworkMode::NEARBY_STATS_SYNC, StrId::STR_NEARBY_STATS_SYNC, StrId::STR_NEARBY_STATS_SYNC_DESC, UIIcon::Transfer,
-     MenuSection::Nearby},
 };
 constexpr int MENU_ENTRY_COUNT = sizeof(MENU_ENTRIES) / sizeof(MENU_ENTRIES[0]);
 static_assert(MENU_ENTRY_COUNT <= NetworkModeSelectionActivity::MAX_MENU_ROWS, "Raise MAX_MENU_ROWS");
 
 bool entryVisible(const NetworkMode mode) {
   switch (mode) {
-    case NetworkMode::NEARBY_STATS_SYNC:
-      return SETTINGS.shouldTrackReadingStats();
     case NetworkMode::SYNC_BOOKS:
       return ReadingSyncUpload::syncEntriesOffered();
     case NetworkMode::SYNC_READING_STATS:
@@ -71,9 +65,6 @@ bool entryVisible(const NetworkMode mode) {
   }
 }
 
-StrId sectionHeading(const MenuSection section) {
-  return section == MenuSection::Nearby ? StrId::STR_NEARBY_DEVICE : StrId::STR_SYNC_SERVER;
-}
 }  // namespace
 
 NetworkModeSelectionActivity::NetworkModeSelectionActivity(GfxRenderer& renderer, MappedInputManager& mappedInput)
@@ -231,7 +222,7 @@ void NetworkModeSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
     const auto& entry = MENU_ENTRIES[menuEntries[i]];
     if (entry.section != MenuSection::None && entry.section != previous) {
       fui::ListItem header;
-      header.label = I18N.get(sectionHeading(entry.section));
+      header.label = tr(STR_SYNC_SERVER);
       header.isHeader = true;
       items.push_back(header);
     }
@@ -242,9 +233,7 @@ void NetworkModeSelectionActivity::buildListScreen(UiApp::ScreenType& screen) {
     item.subtitle = I18N.get(entry.description);
     if (entry.mode == NetworkMode::USB_DRIVE) {
       item.icon = fui::bitmapFromIcon(icon_usb_32);
-    } else if (entry.mode == NetworkMode::NEARBY_BOOK_RECEIVE) {
-      item.icon = fui::bitmapFromIcon(icon_chevrons_left_right_ellipsis_32);
-    } else if (entry.mode == NetworkMode::NEARBY_STATS_SYNC || entry.mode == NetworkMode::SYNC_READING_STATS) {
+    } else if (entry.mode == NetworkMode::SYNC_READING_STATS) {
       item.icon = fui::bitmapFromIcon(icon_reading_stats_32);
     } else if (entry.mode == NetworkMode::SYNC_BOOKS) {
       item.icon = fui::bitmapFromIcon(icon_cloud_upload_32);

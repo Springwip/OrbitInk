@@ -325,9 +325,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   // the on-device editor lives under System > OPDS Servers.
   add(SettingInfo::String(StrId::STR_OPDS_DEFAULT_FOLDER, SETTINGS.opdsDownloadFolder,
                           sizeof(SETTINGS.opdsDownloadFolder), "opdsDownloadFolder"));
-  // Persisted here, but edited from the nearby receive screen's folder picker.
-  add(SettingInfo::String(StrId::STR_NEARBY_RECEIVE_FOLDER, SETTINGS.nearbyReceiveFolder,
-                          sizeof(SETTINGS.nearbyReceiveFolder), "nearbyReceiveFolder"));
   add(SettingInfo::Value(StrId::STR_IDLE_TIME_THRESHOLD, &CrossPointSettings::readingIdleTimeThresholdUnits,
                          {CrossPointSettings::MIN_READING_IDLE_TIME_THRESHOLD_UNITS,
                           CrossPointSettings::MAX_READING_IDLE_TIME_THRESHOLD_UNITS, 1},
@@ -366,8 +363,6 @@ void forEachBaseSetting(SettingVisitor visitor, void* context) {
   add(SettingInfo::Toggle(StrId::STR_FRONTLIGHT, &CrossPointSettings::frontlightOn, "frontlightOn"));
 
   // --- KOReader Sync (web-only, uses KOReaderCredentialStore) ---
-  // Account and server only: koMatchMethod below stays in every build because
-  // Nearby Position Sync reads it to choose its coordinate space.
   add(SettingInfo::DynamicEnum(
       StrId::STR_SERVER_TYPE, {StrId::STR_CROSSPOINT, StrId::STR_KOSYNC_SERVER, StrId::STR_OTHER},
       [] { return static_cast<uint8_t>(KOREADER_STORE.getServerType()); },

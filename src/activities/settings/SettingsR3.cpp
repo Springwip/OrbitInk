@@ -305,7 +305,7 @@ void SettingsActivity::openR3Row(const int row) {
       return;
     }
     case RowTransfers:
-      // The transfer hub (web portal, Calibre, hotspot, USB, OPDS, nearby books and stats).
+      // The transfer hub (web portal, Calibre, hotspot, USB, OPDS).
       SETTINGS.saveToFile();
       activityManager.goToFileTransfer();
       return;

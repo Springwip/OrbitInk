@@ -1982,12 +1982,6 @@ void EpubReaderDrawerActivity::activateRow(const RowId row) {
     case RowId::BookOrbitSync:
       action = EpubReaderMenuAction::BOOKORBIT_SYNC;
       break;
-    case RowId::NearbyPositionSync:
-      action = EpubReaderMenuAction::NEARBY_POSITION_SYNC;
-      break;
-    case RowId::SendNearbyBook:
-      action = EpubReaderMenuAction::SEND_NEARBY_BOOK;
-      break;
     case RowId::ViewBookmarks:
       action = EpubReaderMenuAction::VIEW_BOOKMARKS;
       reopen = returnHere;
@@ -3304,10 +3298,6 @@ const char* EpubReaderDrawerActivity::rowLabel(const RowId row) const {
       return tr(STR_READER_REFRESH_PAGE);
     case RowId::BookSheet:
       return tr(STR_READER_BOOK_DETAILS);
-    case RowId::NearbyPositionSync:
-      return tr(STR_NEARBY_POSITION_SYNC_ENTRY);
-    case RowId::SendNearbyBook:
-      return tr(STR_SEND_NEARBY_BOOK);
     case RowId::FontFamily:
       return tr(STR_FONT_FAMILY);
     case RowId::CharacterSpacing:
@@ -3490,8 +3480,6 @@ bool EpubReaderDrawerActivity::rowShowsNavigationCaret(const RowId row) const {
     case RowId::DeleteStats:
     case RowId::SyncProgress:
     case RowId::BookOrbitSync:
-    case RowId::NearbyPositionSync:
-    case RowId::SendNearbyBook:
       return false;
     default:
       return true;

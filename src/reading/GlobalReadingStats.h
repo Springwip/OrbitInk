@@ -27,7 +27,7 @@ struct GlobalReadingStats {
   // receives a fresh identity; unreadable existing slots protect future saves.
   static GlobalReadingStats load();
 
-  // Checked local export, never includes nearby-device snapshots.
+  // Checked local export, never includes snapshots received from another reader.
   static bool exportLocal(uint8_t* data, size_t capacity);
   static bool loadForUpload(GlobalReadingStats& stats);
   // A failed read is not an empty history. Only explicit backup recovery (or
@@ -62,6 +62,6 @@ struct GlobalReadingStats {
   uint16_t currentReadingStreak(const ReadingStatsDate* today) const;
   uint16_t displayLongestReadingStreak() const;
 
-  // Separate server calendar; never included in loadForUpload() or nearby exports.
+  // Separate server calendar; never included in loadForUpload().
   static bool saveServerStreak(const GlobalReadingStats& streak);
 };

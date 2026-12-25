@@ -5,7 +5,7 @@
 class GfxRenderer;
 struct ThemeMetrics;
 
-// Shared comparison cards for server and Nearby progress sync.
+// Shared comparison cards for server progress sync.
 namespace ProgressSyncComparison {
 
 struct Card {

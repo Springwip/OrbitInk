@@ -19,7 +19,6 @@ struct PendingOverlayResume {
   std::string bookPath;
   std::string fileBrowserPath;
   std::string libraryQuery;
-  bool returnHomeAfterReaderFlow = false;
   // A book can override global orientation. Preserve that layout while a
   // reader-originated sync restarts through the network boot flow.
   uint8_t readerOrientation = 0;

@@ -290,7 +290,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     // Shortcut values are persisted. Append new actions; never reuse removed
     // raw values or they can silently change an existing binding's behavior.
     PREVIOUS_PAGE = 31,
-    NEARBY_POSITION_SYNC = 32,
+    // 32 was Nearby Position Sync, removed in 2.1.0: never reuse it.
     LIBRARY = 33,
     // Power-only choices. Keep SLEEP=1 as the existing Sleep/Wake setting.
     SLEEP_ONLY = 34,
@@ -343,7 +343,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     CHORD_TOGGLE_FRONTLIGHT = 27,
     CHORD_TOGGLE_TOUCHSCREEN = 28,
     CHORD_PREVIOUS_PAGE = 29,
-    CHORD_NEARBY_POSITION_SYNC = 30,
+    // 30 was Nearby Position Sync, removed in 2.1.0: never reuse it.
     CHORD_LIBRARY = 31,
     CHORD_HOME_READER = 32,
     CHORD_BACK_HOME = 33,
@@ -724,8 +724,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   char opdsPassword[64] = "";
   // OPDS download destination (empty = SD root). Edited from the OPDS server list.
   char opdsDownloadFolder[64] = "";
-  // Nearby file receive destination (empty = SD root).
-  char nearbyReceiveFolder[64] = "";
   // Legacy Hide Battery % choice, read only to migrate into per-bar battery styles.
   uint8_t hideBatteryPercentage = HIDE_NEVER;
   // Long-press page turn button behavior

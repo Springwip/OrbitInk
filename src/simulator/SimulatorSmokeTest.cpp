@@ -89,7 +89,6 @@
 #include "activities/home/SavedItemsHomeActivity.h"
 #include "activities/library/LibraryActivity.h"
 #include "activities/network/CrossPointWebServerActivity.h"
-#include "activities/network/NearbyBookTransferActivity.h"
 #include "activities/network/NetworkModeSelectionActivity.h"
 #include "activities/network/StatsUploadActivity.h"
 #include "activities/network/UsbDriveActivity.h"
@@ -2015,8 +2014,6 @@ struct ListFocusSmokeTest {
   static bool shown(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorFocusShown(); }
   static int selected(const FileBrowserActionActivity& menu) { return menu.optionPopup.simulatorSelectedIndex(); }
   static bool chose(const FileBrowserActionActivity& menu) { return menu.selectionMade; }
-  static bool shown(const NearbyBookTransferActivity& screen) { return screen.listFocus_.isShown(); }
-  static int selected(const NearbyBookTransferActivity& screen) { return screen.selectedIndex_; }
 };
 
 struct StatusBarFeatureSmokeTest {
@@ -9083,38 +9080,6 @@ class SimulatorSmokeTest {
         if (!menu || ListFocusSmokeTest::selected(*menu) != 1)
           fail("The first Down in book actions opened with a button did not move the focus (%d)",
                menu ? ListFocusSmokeTest::selected(*menu) : -1);
-        // Receiving a file from a nearby reader, opened with a finger (File transfer list).
-        InputFocus::buttonsInUse() = false;
-        current->startActivityForResult(std::make_unique<NearbyBookTransferActivity>(
-                                            renderer, mappedInputManager, NearbyBookTransferActivity::Mode::Receive),
-                                        [](const ActivityResult&) {});
-        listFocusWaitTicks = 0;
-        ++listFocusPhase;
-        return;
-      }
-      case 16: {
-        if (!waitFor("NearbyBookTransfer")) return;
-        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
-        if (!nearby) fail("Nearby receive screen missing");
-        if (ListFocusSmokeTest::shown(*nearby)) fail("Nearby receive opened by touch shows a focus ring");
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(render("Nearby receive first Down", 4));
-        ++listFocusPhase;
-        return;
-      }
-      case 17: {
-        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
-        if (!nearby || !ListFocusSmokeTest::shown(*nearby) || ListFocusSmokeTest::selected(*nearby) != 0)
-          fail("The first Down on Nearby receive did not only show the ring on Start receiving");
-        addTap(mappedInputManager.menuButton(MappedInputManager::Button::Down));
-        inputScript.push_back(render("Nearby receive second Down", 4));
-        ++listFocusPhase;
-        return;
-      }
-      case 18: {
-        auto* nearby = dynamic_cast<NearbyBookTransferActivity*>(current);
-        if (!nearby || ListFocusSmokeTest::selected(*nearby) != 1)
-          fail("The second Down on Nearby receive did not move the ring to Change folder");
         // Settings > BookOrbit is longer than the screen: a finger swipe must page it.
         InputFocus::buttonsInUse() = false;
         current->startActivityForResult(std::make_unique<BookOrbitSettingsActivity>(renderer, mappedInputManager),
@@ -9123,7 +9088,7 @@ class SimulatorSmokeTest {
         ++listFocusPhase;
         return;
       }
-      case 19: {
+      case 16: {
         if (!waitFor("BookOrbitSettings")) return;
         auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
         if (!bookOrbit || bookOrbit->simulatorTopIndex() != 0) fail("BookOrbit settings did not open at the top");
@@ -9136,7 +9101,7 @@ class SimulatorSmokeTest {
         ++listFocusPhase;
         return;
       }
-      case 20: {
+      case 17: {
         auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
         if (!bookOrbit) fail("BookOrbit settings missing after the swipe");
         // A page that holds every row has nothing to scroll; one that does not must move.
@@ -9152,14 +9117,14 @@ class SimulatorSmokeTest {
         ++listFocusPhase;
         return;
       }
-      case 21: {
+      case 18: {
         auto* bookOrbit = dynamic_cast<BookOrbitSettingsActivity*>(current);
         if (!bookOrbit || bookOrbit->simulatorTopIndex() != 0)
           fail("A swipe down did not bring BookOrbit settings back to the top (top %d)",
                bookOrbit ? bookOrbit->simulatorTopIndex() : -1);
         LOG_INF("SMOKE",
-                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions, "
-                "Quick Actions and Nearby receive; BookOrbit settings scroll by touch");
+                "Simulator smoke test passed: list focus on the option picker, OPDS servers, backups, book actions and "
+                "Quick Actions; BookOrbit settings scroll by touch");
         std::_Exit(0);
       }
       default:
@@ -11102,7 +11067,6 @@ class SimulatorSmokeTest {
           std::strcpy(SETTINGS.sdFontFamilyName, "PRIVATE_SUPPORT_SENTINEL_FONT");
           std::strcpy(SETTINGS.dictionarySdFontFamilyName, "PRIVATE_SUPPORT_SENTINEL_DICT");
           std::strcpy(SETTINGS.opdsDownloadFolder, "PRIVATE_SUPPORT_SENTINEL_FOLDER");
-          std::strcpy(SETTINGS.nearbyReceiveFolder, "PRIVATE_SUPPORT_SENTINEL_NEARBY");
         }
         APP_STATE.openEpubPath = std::getenv("ORBITINK_SIMULATOR_SMOKE_BOOK");
         const auto cache = Epub::cachePathForFilePath(APP_STATE.openEpubPath, ORBITINK_DATA_DIR);
@@ -12781,15 +12745,12 @@ class SimulatorSmokeTest {
         }
         inputCompletionStep = SmokeStep::StatsUploadReturn;
         // Sync actions live in File Transfer. With stats and clippings sync off,
-        // Sync Books is the last Sync Server row, just above the Nearby rows that
-        // end the list.
+        // Sync Books is the last row of the list.
         activityManager.goToFileTransfer();
         inputScript.push_back(render("File Transfer", 10));
         inputScript.push_back(assertActivity("NetworkModeSelection"));
-        for (int i = 0; i < nearbyFileTransferRows() + 1; ++i) {
-          addTap(MappedInputManager::Button::Up);
-          inputScript.push_back(render("File Transfer row up", 5));
-        }
+        addTap(MappedInputManager::Button::Up);
+        inputScript.push_back(render("File Transfer row up", 5));
         inputScript.push_back(render("Sync Books selected", 5));
         addTap(MappedInputManager::Button::Confirm);
         inputScript.push_back(assertActivity("StatsUpload"));
@@ -12841,11 +12802,9 @@ class SimulatorSmokeTest {
         scriptIndex = 0;
         inputCompletionStep = SmokeStep::SyncServerCaptureFileTransfer;
         inputScript.push_back(render("File Transfer", 10));
-        // Sync Clippings sits just above the Nearby rows that end the list.
-        for (int i = 0; i < nearbyFileTransferRows() + 1; ++i) {
-          addTap(MappedInputManager::Button::Up);
-          inputScript.push_back(render("File Transfer row up", 5));
-        }
+        // Sync Clippings is the last row of the list.
+        addTap(MappedInputManager::Button::Up);
+        inputScript.push_back(render("File Transfer row up", 5));
         inputScript.push_back(render("File Transfer Sync Server rows", 6));
         step = SmokeStep::ReaderInput;
         break;
@@ -13645,9 +13604,6 @@ class SimulatorSmokeTest {
     inputScript.push_back(press(button));
     inputScript.push_back(release(button));
   }
-
-  // File Transfer ends with Receive Nearby Book, plus Nearby Stats Sync when reading stats are tracked.
-  static int nearbyFileTransferRows() { return SETTINGS.shouldTrackReadingStats() ? 2 : 1; }
 
   unsigned statusBarReaderPass = 0;
 

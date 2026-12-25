@@ -287,11 +287,10 @@ bool isValidQuickActionSlot(const uint8_t action) {
   return action < CrossPointSettings::QUICK_ACTION_SLOT_ACTION_COUNT ||
          action == CrossPointSettings::TOGGLE_HOME_BUTTON_IN_READER ||
          action == CrossPointSettings::TOGGLE_FRONTLIGHT || action == CrossPointSettings::TOGGLE_TOUCHSCREEN ||
-         action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::NEARBY_POSITION_SYNC ||
-         action == CrossPointSettings::LIBRARY || action == CrossPointSettings::HOME_READER ||
-         action == CrossPointSettings::BACK_HOME || action == CrossPointSettings::SELECT_CHAPTER ||
-         action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES || action == CrossPointSettings::ROTATE_FLIP ||
-         action == CrossPointSettings::BOOKORBIT_SYNC;
+         action == CrossPointSettings::PREVIOUS_PAGE || action == CrossPointSettings::LIBRARY ||
+         action == CrossPointSettings::HOME_READER || action == CrossPointSettings::BACK_HOME ||
+         action == CrossPointSettings::SELECT_CHAPTER || action == CrossPointSettings::TOGGLE_PAGE_TURN_GESTURES ||
+         action == CrossPointSettings::ROTATE_FLIP || action == CrossPointSettings::BOOKORBIT_SYNC;
 }
 
 // The numbers BookOrbit Sync was saved under before the current numbering. Upstream

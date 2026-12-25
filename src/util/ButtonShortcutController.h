@@ -38,7 +38,7 @@ class ButtonShortcutController {
     ToggleFrontlight = 27,
     ToggleTouchscreen = 28,
     PreviousPage = 29,
-    NearbyPositionSync = 30,
+    // 30 was Nearby Position Sync: never reuse it.
     Library = 31,
     HomeReader = 32,
     BackHome = 33,

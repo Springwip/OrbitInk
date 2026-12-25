@@ -16,10 +16,9 @@
 //
 // global_stats.bin could not carry this: its history and time buckets are only recorded
 // on boards with a clock chip, because getCurrentLocalReadingStatsDateTime() ignores the
-// system clock, and the file doubles as the nearby stats sync's payload. This store also
-// runs on the system clock a board without a chip sets over Wi-Fi: its drift is harmless
-// at the scale of a day. Single entries are read and written in place, so no call holds
-// the year in RAM.
+// system clock. This store also runs on the system clock a board without a chip sets over
+// Wi-Fi: its drift is harmless at the scale of a day. Single entries are read and written
+// in place, so no call holds the year in RAM.
 namespace ReadingDailyMinutes {
 
 constexpr size_t DAYS = 371;  // 53 weeks: the Home heatmap's 52 and a little margin

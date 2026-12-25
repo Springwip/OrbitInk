@@ -56,7 +56,6 @@ const freeink::Icon& actionIcon(const FileBrowserAction action) {
       return ORBITINK_ICON(display);
     case FileBrowserAction::ResetReaderSettings:
       return ORBITINK_ICON(controls);
-    case FileBrowserAction::SendNearby:
     case FileBrowserAction::MoveSelection:
       return ORBITINK_ICON(transfer);
     case FileBrowserAction::Rename:

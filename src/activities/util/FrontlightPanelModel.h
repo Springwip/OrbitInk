@@ -9,8 +9,6 @@ class Activity;
 enum class FrontlightPanelAction : uint8_t {
   None = 0,
   SyncProgress,
-  NearbyPositionSync,
-  SendNearbyBook,
   // This fork's own provider, appended after upstream's actions.
   BookOrbitSync,
 };

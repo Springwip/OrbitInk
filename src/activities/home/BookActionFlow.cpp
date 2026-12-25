@@ -178,9 +178,6 @@ void run(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, con
     case FileBrowserAction::RemoveFromRecents:
       promptRemoveFromRecents(host, renderer, mappedInput, book);
       return;
-    case FileBrowserAction::SendNearby:
-      activityManager.goToNearbyBookSend(book.path, false);
-      return;
     case FileBrowserAction::PinFavorite:
     case FileBrowserAction::UnpinFavorite:
     case FileBrowserAction::PinBootFavorite:
@@ -244,9 +241,6 @@ void show(Host& host, GfxRenderer& renderer, MappedInputManager& mappedInput, co
                                                                : StrId::STR_MARK_ABANDONED});
     }
     items.push_back({FileBrowserAction::RateBook, StrId::STR_RATE_BOOK});
-  }
-  if (BookActions::canSendNearby(book.path)) {
-    items.push_back({FileBrowserAction::SendNearby, StrId::STR_SEND_NEARBY_BOOK});
   }
 
   host.openBookDialog(makeUniqueNoThrow<FileBrowserActionActivity>(renderer, mappedInput, book.title, std::move(items),
