@@ -15,6 +15,9 @@ The development line that preceded OrbitInk is archived in
 
 #### Fixed
 
+- **SD card**: the reader leaves the card a short rest before deep sleep cuts its power, and the
+  EEGO A4 now checks its exchanges with the card with checksums. This targets rare lost writes
+  seen in the logs; their cause is not proven, and the effect on a reader is not verified yet.
 - **Library covers**: the first display of books never opened is faster. A cover no longer waits for
   the whole book index, which is built at the first opening instead, and it is copied from the book
   in larger blocks. The journal now gives the time of each copy. The gain on a reader is not
