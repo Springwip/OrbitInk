@@ -34,10 +34,13 @@
 #include "Epub/htmlEntities.h"
 #include "Epub/tables/TableColumnLayout.h"
 #include "PreviewBlockLocator.h"
+#include "XhtmlDoctype.h"
 
 // Minimum file size (in bytes) to show indexing popup - smaller chapters don't benefit from it
 constexpr size_t MIN_SIZE_FOR_POPUP = 10 * 1024;  // 10KB
 constexpr size_t PARSE_BUFFER_SIZE = 1024;
+// The first chunk of a chapter may get a DOCTYPE in front of its root element.
+constexpr size_t FIRST_PARSE_BUFFER_SIZE = PARSE_BUFFER_SIZE + EXTERNAL_DOCTYPE.size();
 // Initial slab for the parse arena. Covers both style stacks (~2 KB) with headroom for growth.
 constexpr size_t PARSE_ARENA_SLAB_SIZE = 4 * 1024;
 constexpr size_t DEFAULT_BUFFERED_WORDS_BEFORE_LAYOUT = 350;
@@ -994,7 +997,7 @@ void ChapterHtmlSlimParser::locatePreviewBlockStart() {
 
   // Heap rather than stack: PARSE_BUFFER_SIZE is a quarter of the parsing task's stack. The buffer
   // is released before the render pass opens the file, so the two never overlap.
-  auto buf = makeUniqueNoThrow<char[]>(PARSE_BUFFER_SIZE);
+  auto buf = makeUniqueNoThrow<char[]>(FIRST_PARSE_BUFFER_SIZE);
   if (!buf) {
     LOG_ERR("EHP", "Couldn't allocate buffer to locate preview block");
     return;
@@ -1005,14 +1008,17 @@ void ChapterHtmlSlimParser::locatePreviewBlockStart() {
     return;
   }
 
+  bool firstChunk = true;
   while (!locator.done()) {
     // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
-    const int len = file.read(buf.get(), PARSE_BUFFER_SIZE);
+    int len = file.read(buf.get(), PARSE_BUFFER_SIZE);
     const bool isFinal = file.available() == 0;
     if (len < 0 || (len == 0 && !isFinal)) {
       LOG_ERR("EHP", "File read error while locating preview block");
       break;
     }
+    if (firstChunk) len = static_cast<int>(insertExternalDoctype(buf.get(), static_cast<size_t>(len)));
+    firstChunk = false;
     if (!locator.feed(buf.get(), len, isFinal) || isFinal) {
       break;
     }
@@ -4678,19 +4684,21 @@ bool ChapterHtmlSlimParser::scanBodyFont(XML_Parser parser, FsFile& file, const 
   probe->attach(parser);
   size_t consumed = 0;
   while (file.available() > 0 && consumed < BODY_FONT_SCAN_BYTES) {
-    void* const buffer = XML_GetBuffer(parser, PARSE_BUFFER_SIZE);
+    const bool firstChunk = consumed == 0;
+    void* const buffer = XML_GetBuffer(parser, firstChunk ? FIRST_PARSE_BUFFER_SIZE : PARSE_BUFFER_SIZE);
     if (!buffer) {
       LOG_ERR("EHP", "OOM: body font scan buffer");
       return false;
     }
     // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
-    const int length = file.read(buffer, PARSE_BUFFER_SIZE);
+    int length = file.read(buffer, PARSE_BUFFER_SIZE);
     if (length <= 0) {
       LOG_ERR("EHP", "Body font scan read failed");
       readFailed = true;
       return false;
     }
     consumed += static_cast<size_t>(length);
+    if (firstChunk) length = static_cast<int>(insertExternalDoctype(static_cast<char*>(buffer), length));
     if (XML_ParseBuffer(parser, length, file.available() == 0) == XML_STATUS_ERROR) {
       // The layout pass reports malformed XML and handles tolerated trailing data.
       break;
@@ -4844,20 +4852,23 @@ ChapterHtmlSlimParser::ParseStatus ChapterHtmlSlimParser::parseStep() {
     return ParseStatus::Error;
   }
 
-  void* const buf = XML_GetBuffer(activeParser, PARSE_BUFFER_SIZE);
+  const bool firstChunk = parseFileOffset_ == 0;
+  void* const buf = XML_GetBuffer(activeParser, firstChunk ? FIRST_PARSE_BUFFER_SIZE : PARSE_BUFFER_SIZE);
   if (!buf) {
     LOG_ERR("EHP", "Couldn't allocate memory for buffer");
     return ParseStatus::Error;
   }
 
   // read() returns -1 on an SD error: keep it signed so it never becomes a huge length.
-  const int len = parseFile_.read(buf, PARSE_BUFFER_SIZE);
+  int len = parseFile_.read(buf, PARSE_BUFFER_SIZE);
   parseFileOffset_ = parseFile_.position();
   if (len < 0 || (len == 0 && parseFile_.available() > 0)) {
     LOG_ERR("EHP", "File read error");
     inputReadFailed = true;
     return ParseStatus::Error;
   }
+
+  if (firstChunk) len = static_cast<int>(insertExternalDoctype(static_cast<char*>(buf), static_cast<size_t>(len)));
 
   const bool done = parseFile_.available() == 0;
   const XML_Status parseStatus = XML_ParseBuffer(activeParser, len, done);

@@ -2824,6 +2824,61 @@ TEST_F(ChapterHtmlSlimParserTest, PreviewBlockSearchStopsOnSdReadError) {
   EXPECT_EQ(parser.previewStartOrdinal, 0u);
 }
 
+// Expat ends the chapter at &nbsp; unless the document names an external DTD: every start of a
+// chapter must show the same text as the one with a full DOCTYPE.
+TEST_F(ChapterHtmlSlimParserTest, HtmlEntitiesDoNotCutTheChapterWhateverItsDoctype) {
+  const std::string body =
+      "<html><body><p>abc&nbsp;def&mdash;ghi</p><p>" + std::string(3000, 'x') + "&nbsp;end</p></body></html>";
+  const std::string external =
+      "<!DOCTYPE html PUBLIC \"-//W3C//DTD XHTML 1.1//EN\" \"http://www.w3.org/TR/xhtml11/DTD/xhtml11.dtd\">";
+  const std::string declaration = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n";
+  uint32_t expected = 0;
+  for (const std::string& start :
+       {external, std::string(), std::string("<!DOCTYPE html>\n"), declaration, declaration + "<!DOCTYPE html>",
+        std::string("\xEF\xBB\xBF<!-- a note --><!doctype HTML>"), declaration + external}) {
+    SCOPED_TRACE(start);
+    Storage.files[filepath] = start + body;
+    parser.visibleTextOffset = 0;
+    ASSERT_TRUE(parser.beginParse());
+    auto status = ChapterHtmlSlimParser::ParseStatus::More;
+    while (status == ChapterHtmlSlimParser::ParseStatus::More) {
+      status = parser.parseStep();
+      parser.releaseInputFile();  // a suspended build reopens the chapter at its offset
+    }
+    EXPECT_EQ(status, ChapterHtmlSlimParser::ParseStatus::Done);
+    EXPECT_FALSE(parser.malformedMarkupTruncated);
+    parser.abortParse();
+    if (expected == 0) expected = parser.visibleTextOffset;
+    EXPECT_GT(parser.visibleTextOffset, 3000u);
+    EXPECT_EQ(parser.visibleTextOffset, expected);
+  }
+}
+
+TEST_F(ChapterHtmlSlimParserTest, BrokenMarkupStillEndsTheChapterEarly) {
+  Storage.files[filepath] = "<html><body><p>abc&nbsp;def</div></body></html>";
+  ASSERT_TRUE(parser.beginParse());
+  EXPECT_EQ(parser.parseStep(), ChapterHtmlSlimParser::ParseStatus::Done);
+  EXPECT_TRUE(parser.malformedMarkupTruncated);
+  parser.abortParse();
+}
+
+TEST_F(ChapterHtmlSlimParserTest, PreviewBlockIsFoundAfterAnHtmlEntity) {
+  Storage.files[filepath] = "<!DOCTYPE html><html><body><p>One&nbsp;two.</p><p><a id='note'/>Note.</p></body></html>";
+  parser.previewAnchor = "note";
+  parser.locatePreviewBlockStart();
+  EXPECT_EQ(parser.previewStartOrdinal, 4u);  // html, body, p, p
+}
+
+TEST_F(ChapterHtmlSlimParserTest, BodyFontProbeReadsPastAnHtmlEntity) {
+  cssParser.rulesBySelector_["p"] = CssParser::parseInlineStyle("font-family: Body");
+  cssParser.rulesBySelector_["h1"] = CssParser::parseInlineStyle("font-family: Accent");
+  parser.parseFile_.setContents("<html><body><h1>Part&nbsp;1</h1><p>Normal text of the book.</p></body></html>");
+  parser.activeParser = XML_ParserCreate(nullptr);
+  ASSERT_NE(parser.activeParser, nullptr);
+  ASSERT_TRUE(parser.detectBodyFont());
+  EXPECT_EQ(parser.bodyFontFamily, CssParser::hashFontFamily("Body"));
+}
+
 // Section caches write both footnote arrays whole: a new entry must not carry old heap
 // bytes past its text, even where it reuses dirty memory (CrossPoint 2.1 36bd50d).
 TEST(FootnoteEntryTest, EveryByteWrittenToTheSectionCacheStartsAtZero) {

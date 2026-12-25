@@ -57,6 +57,10 @@ The development line that preceded OrbitInk is archived in
   on a reader yet.
 - **JPEG pictures**: enlarging a JPEG no longer reads just outside the block being decoded, which
   could put wrong dots at block edges. Covered by an automated test, not tried on a reader yet.
+- **Chapters cut short**: a chapter with no DOCTYPE, or only the short HTML5 one, stopped at its
+  first special character written as an HTML name (`&nbsp;`, `&mdash;`) and ended on the
+  "chapter incomplete" page. It is now shown in full. Each chapter is laid out again once, the
+  first time it is opened. Covered by automated tests, not tried on a reader yet.
 - **Sync positions after special characters**: in books that write characters such as the
   non-breaking space or the dash as HTML names (`&nbsp;`, `&mdash;`), the position sent to
   KOReader and BookOrbit was late by one character for each, and could not be sent at all from

@@ -1880,7 +1880,11 @@ removed; the current revision made for other levels stays.
 
 ## `section.bin`
 
-### Version 119 (current release)
+### Version 120
+
+Complete sections use version 120 and partial sections use `0xE9`. The binary layout matches version 119. A chapter without a DOCTYPE, or with `<!DOCTYPE html>` alone, no longer ends at its first HTML entity such as `&nbsp;`, so layouts cut there rebuild.
+
+### Version 119 (2.1.0-beta.7)
 
 Complete sections use version 119 and partial sections use `0xE8`. The binary layout matches version 118. A drop cap whose font lacks the letter `H` (a subset publisher font) is scaled from its own letter, and no drop cap rises above the first line it spans, so layouts built with an oversized cap rebuild.
 
