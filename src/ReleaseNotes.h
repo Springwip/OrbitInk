@@ -8,10 +8,10 @@
 // Bump RELEASE_NOTES_REVISION whenever the notes table below changes for a new release.
 // Everyone whose saved revision is lower (including fresh installs) sees What's New once.
 // Revision 1 held OrbitInk 2.0.0's notes; 2 is OrbitInk Next's first set.
-constexpr uint16_t RELEASE_NOTES_REVISION = 6;
+constexpr uint16_t RELEASE_NOTES_REVISION = 7;
 // The version the notes were written for. scripts/check_release_notes.py compares it with
 // platformio.ini in CI and with the version being released: rewrite the notes, then change both.
-constexpr char RELEASE_NOTES_VERSION[] = "2.1.0-beta.9";
+constexpr char RELEASE_NOTES_VERSION[] = "2.1.0-beta.10";
 // The header shows the installed OrbitInk version (AppVersion::version()), which these notes
 // describe: ORBITINK_VERSION reaches BuildInfo.cpp only, so a version bump rebuilds one file.
 // This repository's releases page, where over-the-air updates come from. It is private:

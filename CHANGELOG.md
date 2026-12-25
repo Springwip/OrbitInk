@@ -1,17 +1,23 @@
 # Changelog
 
 All notable changes to OrbitInk are documented here. OrbitInk follows
-[Semantic Versioning](https://semver.org) and, since the third beta, takes the version numbers
-of CrossPoint, which it is based on: this cycle is aligned on CrossPoint 2.1.0 (betas
-2.1.0-beta.N, release candidates 2.1.0-rc.N, then the stable 2.1.0). The first test builds
-kept their earlier names (0.1.0-alpha.1, 0.1.0-beta.1, 0.1.0-beta.2).
+[Semantic Versioning](https://semver.org) with its own numbers: the stable release for the
+EEGO A4 is 1.0.0, after release candidates 1.0.0-rc.N, and the stable release with a working
+Metalio E-Ink 4 Plus will be 2.0.0. The betas before it took CrossPoint's numbers
+(2.1.0-beta.3 to 2.1.0-beta.10) and the first test builds their earlier names (0.1.0-alpha.1,
+0.1.0-beta.1, 0.1.0-beta.2); the updater places all of them before 1.0.0-rc.1.
 
 The development line that preceded OrbitInk is archived in
 [docs/history/crosspoint-bookorbit-changelog.md](docs/history/crosspoint-bookorbit-changelog.md).
 
 ## [Unreleased]
 
-### 2.1.0-beta.10 (not yet released)
+### 2.1.0-beta.10 (2026-12-25)
+
+The last beta before the 1.0 release candidate: plugins, copy-protected books and the interface
+fallback font are removed, Settings downloads six dictionaries from a list, Home keeps a single
+page, and the SD card gets a rest before deep sleep. No entry was tried on a reader before
+publication: this beta is the device test.
 
 #### Added
 
@@ -34,6 +40,12 @@ The development line that preceded OrbitInk is archived in
   screen. The rule and the pages under it do not move.
 - **BookOrbit > Account and sync**: each row opens its own page: account and server, sync policy,
   download folder. The "BookOrbit hub" row, which only went back, is removed.
+- **Version numbers**: the next release is 1.0.0-rc.1, then the stable 1.0.0. The updater offers it
+  to a reader on 2.1.0-beta.10, although its number is smaller; a reader on an older beta first
+  receives 2.1.0-beta.10.
+- **BookOrbit device page**: the reader reports the version of the KOReader plugin that the
+  server ships, followed by its own (for example `2.7.0-oi.2.1.0`), so BookOrbit no longer shows
+  it as needing an update. The plugin version is read once per start and kept on the card.
 
 #### Fixed
 
