@@ -284,6 +284,18 @@ def make_anchor_fixture(source: Path, out_dir: Path) -> Path:
     return target
 
 
+def lengthen_first_chapter(book: Path) -> None:
+    """The clipping checks need a second page in the first chapter, whatever the screen."""
+    with zipfile.ZipFile(book) as archive:
+        entries = [(info, archive.read(info)) for info in archive.infolist()]
+    filler = b"<p>One more paragraph fills the page to the bottom, so that the chapter runs onto another.</p>\n" * 12
+    with zipfile.ZipFile(book, "w") as archive:
+        for info, data in entries:
+            if info.filename.endswith("chapter1.xhtml"):
+                data = data.replace(b"</body>", filler + b"</body>")
+            archive.writestr(info, data)
+
+
 def run_smoke(args: argparse.Namespace) -> int:
     book = Path(args.book).resolve()
     if args.reader_anchors:
@@ -500,6 +512,7 @@ def run_smoke(args: argparse.Namespace) -> int:
         if args.status_bar_captures:
             env["ORBITINK_SIMULATOR_SMOKE_STATUS_BAR_CAPTURES"] = str(Path(args.status_bar_captures).resolve())
         if args.clipping_selection:
+            lengthen_first_chapter(temp_root / "fs_" / simulator_book_path.lstrip("/"))
             env["ORBITINK_SIMULATOR_SMOKE_CLIPPING_SELECTION"] = "1"
         if args.dictionary or args.clipping_selection:
             dictionary = temp_root / "fs_" / "dictionary-smoke"

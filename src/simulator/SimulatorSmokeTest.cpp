@@ -3737,11 +3737,12 @@ struct ScreenCalibrationSmokeTest {
     keyboard->onExit();
     auto fonts = std::make_unique<FontSelectionActivity>(renderer, mappedInputManager, nullptr);
     fonts->updateLayoutMetrics();
-    const int customTop = fonts->afterHeader;
+    // Panel coordinates: the canvas itself moves with insets over the model's own.
+    const int customTop = fonts->afterHeader + panelFrame().y;
     const int customHeight = fonts->usableHeight;
     renderer.setViewableInsets(ScreenInsets{});
     fonts->updateLayoutMetrics();
-    valid &= fonts->afterHeader < customTop && fonts->usableHeight > customHeight;
+    valid &= fonts->afterHeader + panelFrame().y < customTop && fonts->usableHeight > customHeight;
     renderer.setViewableInsets(original);
     renderer.setOrientation(orientation);
     LOG_INF("SMOKE", "Calibration front/side hints, keyboard edge keys, font picker resume: %s",

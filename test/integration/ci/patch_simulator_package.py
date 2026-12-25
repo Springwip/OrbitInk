@@ -573,8 +573,8 @@ def patch_env(env: str) -> None:
     #    EEGO A4, 768x552; the Metalio E-Ink 4 Plus, 1216x684):
     #    -DSIMULATOR_DISPLAY_WIDTH/HEIGHT. The package's own Metalio profile
     #    (d32dbe7, SIMULATOR_DEVICE_METALIO_EINK4_PLUS) is not used: OrbitInk's 4 Plus
-    #    simulator keeps the A4 profile (Back, Left and Right keys, Home key) on the
-    #    4 Plus panel. The frame buffer offsets are already size_t upstream (d32dbe7).
+    #    simulator keeps the A4's host profile (Back, Left and Right keys, Home key; see 7)
+    #    on the 4 Plus panel. The frame buffer offsets are already size_t upstream (d32dbe7).
     if patch(src / "EInkDisplay.h", "SIMULATOR_DISPLAY_WIDTH", lambda t: t.replace(
             "#if defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)\n  static constexpr uint16_t DISPLAY_WIDTH = 1216;",
             "#if defined(SIMULATOR_DISPLAY_WIDTH) && defined(SIMULATOR_DISPLAY_HEIGHT)\n"
@@ -605,13 +605,21 @@ def patch_env(env: str) -> None:
     #    ESP32-S3 with PSRAM, touch with a Home key, LM3630A frontlight with
     #    warmth, PCF8563 clock, CW2015 gauge, USB Drive, SPI SD (not SDMMC), no
     #    tilt sensor. The panel size and window title come from the env flags.
+    #    The 4 Plus simulator uses the same host keys and Home key, but passes
+    #    -DFREEINK_DEVICE_METALIO_EINK4_PLUS=1 like its device build: the firmware then
+    #    sees that model alone, with its own margins, defaults and settings.
     if patch(src / "BoardConfig.h", "SIMULATOR_DEVICE_EEGO_A4", lambda t: replace_all(t, (
             ("#if defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)\n#define FREEINK_DEVICE_X4 0",
              "#if defined(SIMULATOR_DEVICE_EEGO_A4)\n"
              "#define FREEINK_DEVICE_X4 0\n#define FREEINK_DEVICE_X3 0\n"
              "#define FREEINK_DEVICE_X4PRO 0\n#define FREEINK_DEVICE_X4CLASSIC 0\n"
-             "#define FREEINK_DEVICE_STICKY 0\n#define FREEINK_DEVICE_EEGO_A4 1\n"
+             "#define FREEINK_DEVICE_STICKY 0\n"
+             "#if FREEINK_DEVICE_METALIO_EINK4_PLUS\n#define FREEINK_DEVICE_EEGO_A4 0\n"
+             "#else\n#define FREEINK_DEVICE_EEGO_A4 1\n#endif\n"
              "#elif defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)\n#define FREEINK_DEVICE_X4 0"),
+            ("#ifdef SIMULATOR_DEVICE_METALIO_EINK4_PLUS\n#define FREEINK_DEVICE_METALIO_EINK4_PLUS 1\n#else\n",
+             "#if FREEINK_DEVICE_METALIO_EINK4_PLUS\n// Given by the build flags, as in the device build.\n"
+             "#elif defined(SIMULATOR_DEVICE_METALIO_EINK4_PLUS)\n#define FREEINK_DEVICE_METALIO_EINK4_PLUS 1\n#else\n"),
             ("// Keep the simulator's BoardConfig contract aligned with the FreeInk SDK.",
              "#ifndef FREEINK_DEVICE_EEGO_A4\n#define FREEINK_DEVICE_EEGO_A4 0\n#endif\n\n"
              "// Keep the simulator's BoardConfig contract aligned with the FreeInk SDK."),
