@@ -1104,10 +1104,7 @@ inline std::vector<SettingInfo> buildControlsPowerSettingsList(const std::vector
 
 inline std::vector<SettingInfo> buildControlsFrontButtonSettingsList(const std::vector<SettingInfo>& allSettings) {
   std::vector<SettingInfo> settings;
-  settings.reserve(7);
-  settings.push_back(SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS, SettingAction::RemapFrontButtons));
-  settings.push_back(
-      SettingInfo::Action(StrId::STR_REMAP_FRONT_BUTTONS_READER, SettingAction::RemapFrontButtonsReader));
+  settings.reserve(5);
   addSettingByKey(settings, allSettings, "frontButtonOrientationAware");
   addSettingByKey(settings, allSettings, "frontButtonLeftLong");
   addSettingByKey(settings, allSettings, "frontButtonRightLong");

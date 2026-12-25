@@ -23,8 +23,6 @@ enum class SettingType { TOGGLE, ENUM, ACTION, VALUE, STRING, SECTION_HEADER, SU
 
 enum class SettingAction {
   None,
-  RemapFrontButtons,
-  RemapFrontButtonsReader,
   CustomiseStatusBar,
   DisplayStatusBar,
   ScreenCalibration,

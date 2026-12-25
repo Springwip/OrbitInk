@@ -4823,111 +4823,91 @@ class SimulatorSmokeTest {
       input.update();
     };
     size_t checks = 0;
-    // Include custom front slots and reader-specific assignments, not just the defaults.
-    for (const bool custom : {false, true}) {
-      SETTINGS.frontButtonBack = custom ? HalGPIO::BTN_CONFIRM : HalGPIO::BTN_BACK;
-      SETTINGS.frontButtonConfirm = custom ? HalGPIO::BTN_BACK : HalGPIO::BTN_CONFIRM;
-      SETTINGS.frontButtonLeft = HalGPIO::BTN_LEFT;
-      SETTINGS.frontButtonRight = HalGPIO::BTN_RIGHT;
-      SETTINGS.readerFrontButtonBack = HalGPIO::BTN_LEFT;
-      SETTINGS.readerFrontButtonConfirm = HalGPIO::BTN_RIGHT;
-      SETTINGS.readerFrontButtonLeft = HalGPIO::BTN_BACK;
-      SETTINGS.readerFrontButtonRight = HalGPIO::BTN_CONFIRM;
-      for (const bool reader : {false, true}) {
-        input.setReaderMode(reader);
-        for (const bool readerMapping : {false, true}) {
-          SETTINGS.readerFrontButtonsEnabled = readerMapping;
-          for (const uint8_t aware : {C::FRONT_ORIENTATION_AWARE_OFF, C::FRONT_ORIENTATION_AWARE_NAV_BUTTONS,
-                                      C::FRONT_ORIENTATION_AWARE_ALL_BUTTONS}) {
-            SETTINGS.frontButtonOrientationAware = aware;
-            for (const bool sideAware : {false, true}) {
-              SETTINGS.sideButtonOrientationAware = sideAware;
-              for (int rotation = 0; rotation < 4; ++rotation) {
-                SETTINGS.orientation = (rotation + 1) % 4;  // A menu may rotate independently of the book.
-                renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-                input.setMenuMode(true);
-                // Reproduce a theme's temporary portrait hint pass while input is dispatched.
-                renderer.setOrientation(GfxRenderer::Portrait);
-                const bool swap =
-                    rotation == GfxRenderer::LandscapeCounterClockwise || rotation == GfxRenderer::PortraitInverted;
-                const bool useReader = reader && readerMapping;
-                const uint8_t back = useReader ? SETTINGS.readerFrontButtonBack : SETTINGS.frontButtonBack;
-                const uint8_t confirm = useReader ? SETTINGS.readerFrontButtonConfirm : SETTINGS.frontButtonConfirm;
-                const uint8_t left = useReader ? SETTINGS.readerFrontButtonLeft : SETTINGS.frontButtonLeft;
-                const uint8_t right = useReader ? SETTINGS.readerFrontButtonRight : SETTINGS.frontButtonRight;
-                const uint8_t expected[] = {back, confirm, swap ? right : left, swap ? left : right};
-                const auto labels = input.mapLabels("Back", "Confirm", "Up", "Down");
-                const char* physicalLabels[] = {labels.btn1, labels.btn2, labels.btn3, labels.btn4};
-                constexpr const char* names[] = {"Back", "Confirm", "Up", "Down"};
-                constexpr B logical[] = {B::Back, B::Confirm, B::Left, B::Right};
-                for (size_t i = 0; i < 4; ++i) {
-                  if (std::strcmp(physicalLabels[expected[i]], names[i]) != 0) fail("Menu label rotation mismatch");
-                  for (const bool pressed : {true, false}) {
-                    edge(expected[i], pressed);
-                    for (size_t j = 0; j < 4; ++j) {
-                      const bool actual = pressed ? input.wasPressed(logical[j]) : input.wasReleased(logical[j]);
-                      if (actual != (i == j)) fail("Menu action disagrees with its physical hint");
-                      ++checks;
-                    }
-                  }
+    for (const bool reader : {false, true}) {
+      input.setReaderMode(reader);
+      for (const uint8_t aware : {C::FRONT_ORIENTATION_AWARE_OFF, C::FRONT_ORIENTATION_AWARE_NAV_BUTTONS,
+                                  C::FRONT_ORIENTATION_AWARE_ALL_BUTTONS}) {
+        SETTINGS.frontButtonOrientationAware = aware;
+        for (const bool sideAware : {false, true}) {
+          SETTINGS.sideButtonOrientationAware = sideAware;
+          for (int rotation = 0; rotation < 4; ++rotation) {
+            SETTINGS.orientation = (rotation + 1) % 4;  // A menu may rotate independently of the book.
+            renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
+            input.setMenuMode(true);
+            // Reproduce a theme's temporary portrait hint pass while input is dispatched.
+            renderer.setOrientation(GfxRenderer::Portrait);
+            const bool swap =
+                rotation == GfxRenderer::LandscapeCounterClockwise || rotation == GfxRenderer::PortraitInverted;
+            constexpr uint8_t back = HalGPIO::BTN_BACK;
+            constexpr uint8_t confirm = HalGPIO::BTN_CONFIRM;
+            constexpr uint8_t left = HalGPIO::BTN_LEFT;
+            constexpr uint8_t right = HalGPIO::BTN_RIGHT;
+            const uint8_t expected[] = {back, confirm, swap ? right : left, swap ? left : right};
+            const auto labels = input.mapLabels("Back", "Confirm", "Up", "Down");
+            const char* physicalLabels[] = {labels.btn1, labels.btn2, labels.btn3, labels.btn4};
+            constexpr const char* names[] = {"Back", "Confirm", "Up", "Down"};
+            constexpr B logical[] = {B::Back, B::Confirm, B::Left, B::Right};
+            for (size_t i = 0; i < 4; ++i) {
+              if (std::strcmp(physicalLabels[expected[i]], names[i]) != 0) fail("Menu label rotation mismatch");
+              for (const bool pressed : {true, false}) {
+                edge(expected[i], pressed);
+                for (size_t j = 0; j < 4; ++j) {
+                  const bool actual = pressed ? input.wasPressed(logical[j]) : input.wasReleased(logical[j]);
+                  if (actual != (i == j)) fail("Menu action disagrees with its physical hint");
+                  ++checks;
                 }
-                const bool landscape =
-                    rotation == GfxRenderer::LandscapeClockwise || rotation == GfxRenderer::LandscapeCounterClockwise;
-                const bool horizontalSide = deviceUsesHorizontalSideButtonsForMenus(gpio);
-                if ((input.menuButton(B::Up) == B::Left) != (horizontalSide || landscape))
-                  fail("Front menu Up/Down roles changed on rotation");
-                const bool sideSwap = rotation == GfxRenderer::PortraitInverted ||
-                                      rotation == (horizontalSide ? GfxRenderer::LandscapeCounterClockwise
-                                                                  : GfxRenderer::LandscapeClockwise);
-                for (const B direction : {B::Up, B::Down}) {
-                  const bool physicalUp = (direction == B::Up) != sideSwap;
-                  edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, true);
-                  if (!input.wasPressed(direction)) fail("Side menu press did not rotate");
-                  edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, false);
-                  if (!input.wasReleased(direction)) fail("Side menu release did not rotate");
-                  edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, true);
-                  input.suppressNextSideRelease(direction);
-                  edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, false);
-                  if (input.wasReleased(direction)) fail("Rotated side-button release escaped suppression");
-                  checks += 2;
-                }
-                // Returning from a menu must restore the existing reader preference.
-                renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
-                input.setMenuMode(false);
-                SETTINGS.orientation = rotation;
-                const bool readerSideSwap = reader && sideAware && rotation != GfxRenderer::Portrait;
-                edge(readerSideSwap ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP, true);
-                if (!input.wasPressed(B::Up)) fail("Reader side-button preference changed");
-                edge(readerSideSwap ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP, false);
-                if (!input.wasReleased(B::Up)) fail("Reader side-button release changed");
-                checks += 2;
-                const auto pageLabels = input.mapLabels("Back", "Confirm", "Previous", "Next");
-                const char* pagePhysical[] = {pageLabels.btn1, pageLabels.btn2, pageLabels.btn3, pageLabels.btn4};
-                uint8_t pageLeft = left;
-                if (reader && aware == C::FRONT_ORIENTATION_AWARE_ALL_BUTTONS &&
-                    rotation == GfxRenderer::PortraitInverted) {
-                  constexpr uint8_t inverted[] = {3, 2, 1, 0};
-                  pageLeft = inverted[left];
-                } else if (reader && aware != C::FRONT_ORIENTATION_AWARE_OFF &&
-                           (landscape || rotation == GfxRenderer::PortraitInverted)) {
-                  pageLeft = right;
-                }
-                if (std::strcmp(pagePhysical[pageLeft], "Previous") != 0) fail("Reader page-turn preference changed");
-                ++checks;
               }
             }
+            const bool landscape =
+                rotation == GfxRenderer::LandscapeClockwise || rotation == GfxRenderer::LandscapeCounterClockwise;
+            const bool horizontalSide = deviceUsesHorizontalSideButtonsForMenus(gpio);
+            if ((input.menuButton(B::Up) == B::Left) != (horizontalSide || landscape))
+              fail("Front menu Up/Down roles changed on rotation");
+            const bool sideSwap =
+                rotation == GfxRenderer::PortraitInverted ||
+                rotation == (horizontalSide ? GfxRenderer::LandscapeCounterClockwise : GfxRenderer::LandscapeClockwise);
+            for (const B direction : {B::Up, B::Down}) {
+              const bool physicalUp = (direction == B::Up) != sideSwap;
+              edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, true);
+              if (!input.wasPressed(direction)) fail("Side menu press did not rotate");
+              edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, false);
+              if (!input.wasReleased(direction)) fail("Side menu release did not rotate");
+              edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, true);
+              input.suppressNextSideRelease(direction);
+              edge(physicalUp ? HalGPIO::BTN_UP : HalGPIO::BTN_DOWN, false);
+              if (input.wasReleased(direction)) fail("Rotated side-button release escaped suppression");
+              checks += 2;
+            }
+            // Returning from a menu must restore the existing reader preference.
+            renderer.setOrientation(static_cast<GfxRenderer::Orientation>(rotation));
+            input.setMenuMode(false);
+            SETTINGS.orientation = rotation;
+            const bool readerSideSwap = reader && sideAware && rotation != GfxRenderer::Portrait;
+            edge(readerSideSwap ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP, true);
+            if (!input.wasPressed(B::Up)) fail("Reader side-button preference changed");
+            edge(readerSideSwap ? HalGPIO::BTN_DOWN : HalGPIO::BTN_UP, false);
+            if (!input.wasReleased(B::Up)) fail("Reader side-button release changed");
+            checks += 2;
+            const auto pageLabels = input.mapLabels("Back", "Confirm", "Previous", "Next");
+            const char* pagePhysical[] = {pageLabels.btn1, pageLabels.btn2, pageLabels.btn3, pageLabels.btn4};
+            uint8_t pageLeft = left;
+            if (reader && aware == C::FRONT_ORIENTATION_AWARE_ALL_BUTTONS &&
+                rotation == GfxRenderer::PortraitInverted) {
+              constexpr uint8_t inverted[] = {3, 2, 1, 0};
+              pageLeft = inverted[left];
+            } else if (reader && aware != C::FRONT_ORIENTATION_AWARE_OFF &&
+                       (landscape || rotation == GfxRenderer::PortraitInverted)) {
+              pageLeft = right;
+            }
+            if (std::strcmp(pagePhysical[pageLeft], "Previous") != 0) fail("Reader page-turn preference changed");
+            ++checks;
           }
         }
       }
     }
     // Quick Actions is embedded in all three readers rather than pushed as an activity.
     SETTINGS.frontButtonOrientationAware = C::FRONT_ORIENTATION_AWARE_OFF;
-    SETTINGS.readerFrontButtonsEnabled = false;
     SETTINGS.sideButtonOrientationAware = false;
-    SETTINGS.frontButtonBack = HalGPIO::BTN_BACK;
-    SETTINGS.frontButtonConfirm = HalGPIO::BTN_CONFIRM;
-    SETTINGS.frontButtonLeft = HalGPIO::BTN_LEFT;
-    SETTINGS.frontButtonRight = HalGPIO::BTN_RIGHT;
     SETTINGS.orientation = C::LANDSCAPE_CCW;
     renderer.setOrientation(GfxRenderer::LandscapeCounterClockwise);
     SETTINGS.quickActionSlots[0] = C::FORCE_REFRESH;
@@ -5020,11 +5000,11 @@ class SimulatorSmokeTest {
           };
           if (tap(bottom) != EndOfBookOptions::Action::Redraw) fail("Bottom side key did not move suggestions");
           std::string selected;
-          if (tap(SETTINGS.frontButtonConfirm, &selected) != EndOfBookOptions::Action::OpenBook ||
+          if (tap(HalGPIO::BTN_CONFIRM, &selected) != EndOfBookOptions::Action::OpenBook ||
               selected != "/menu-end/c.epub")
             fail("Bottom side key did not select the next suggestion");
           if (tap(top) != EndOfBookOptions::Action::Redraw) fail("Top side key did not move suggestions");
-          if (tap(SETTINGS.frontButtonConfirm, &selected) != EndOfBookOptions::Action::OpenBook ||
+          if (tap(HalGPIO::BTN_CONFIRM, &selected) != EndOfBookOptions::Action::OpenBook ||
               selected != "/menu-end/b.epub")
             fail("Top side key did not select the previous suggestion");
           checks += 4;
@@ -5052,8 +5032,8 @@ class SimulatorSmokeTest {
         };
         const bool oppositeEdges = deviceUsesHorizontalSideButtonsForMenus(gpio);
         const bool ccw = orientation == GfxRenderer::LandscapeCounterClockwise;
-        const uint8_t frontNext = ccw ? SETTINGS.frontButtonLeft : SETTINGS.frontButtonRight;
-        const uint8_t frontPrevious = ccw ? SETTINGS.frontButtonRight : SETTINGS.frontButtonLeft;
+        const uint8_t frontNext = ccw ? HalGPIO::BTN_LEFT : HalGPIO::BTN_RIGHT;
+        const uint8_t frontPrevious = ccw ? HalGPIO::BTN_RIGHT : HalGPIO::BTN_LEFT;
         const int category = menu.simulatorCategoryIndex();
         tapPhysical(frontNext);
         tapPhysical(frontNext);
@@ -5113,7 +5093,7 @@ class SimulatorSmokeTest {
         };
         const auto initialTab = drawer.simulatorState().tab;
         if (input.hasTouchHardware()) {
-          tapDrawer(SETTINGS.frontButtonConfirm);
+          tapDrawer(HalGPIO::BTN_CONFIRM);
           if (drawer.simulatorState().tab != initialTab || drawer.simulatorState().pane != ReaderDrawerPane::ReaderFont)
             fail("Confirm did not activate the selected touch drawer row");
           const auto nextTab = adjacentReaderDrawerTab(initialTab, true);
@@ -5128,7 +5108,7 @@ class SimulatorSmokeTest {
           input.simulatorClearInputFrame();
           if (drawer.simulatorState().tab != nextTab) fail("Touch could not navigate reader tabs");
         } else {
-          tapDrawer(SETTINGS.frontButtonConfirm);
+          tapDrawer(HalGPIO::BTN_CONFIRM);
           if (drawer.simulatorState().tab == initialTab) fail("Confirm can no longer navigate reader tabs");
         }
         const auto tab = drawer.simulatorState().tab;
@@ -5184,11 +5164,6 @@ class SimulatorSmokeTest {
     }
     // Slider value direction is independent of menu row direction and reader preferences.
     smokeFromJson(original.as<JsonVariantConst>());
-    SETTINGS.frontButtonBack = HalGPIO::BTN_BACK;
-    SETTINGS.frontButtonConfirm = HalGPIO::BTN_CONFIRM;
-    SETTINGS.frontButtonLeft = HalGPIO::BTN_LEFT;
-    SETTINGS.frontButtonRight = HalGPIO::BTN_RIGHT;
-    SETTINGS.readerFrontButtonsEnabled = false;
     for (const auto orientation : {GfxRenderer::Portrait, GfxRenderer::LandscapeClockwise,
                                    GfxRenderer::PortraitInverted, GfxRenderer::LandscapeCounterClockwise}) {
       renderer.setOrientation(orientation);
@@ -5271,8 +5246,8 @@ class SimulatorSmokeTest {
         if (!aware) {
           const bool swapFront =
               orientation == GfxRenderer::PortraitInverted || orientation == GfxRenderer::LandscapeCounterClockwise;
-          const uint8_t frontDecrease = swapFront ? SETTINGS.frontButtonRight : SETTINGS.frontButtonLeft;
-          const uint8_t frontIncrease = swapFront ? SETTINGS.frontButtonLeft : SETTINGS.frontButtonRight;
+          const uint8_t frontDecrease = swapFront ? HalGPIO::BTN_RIGHT : HalGPIO::BTN_LEFT;
+          const uint8_t frontIncrease = swapFront ? HalGPIO::BTN_LEFT : HalGPIO::BTN_RIGHT;
           const int stableBefore = SliderOrientationSmokeTest::value(stableSlider);
           tap(stableSlider, frontDecrease);
           if (SliderOrientationSmokeTest::value(stableSlider) != stableBefore - 1)
@@ -5308,7 +5283,7 @@ class SimulatorSmokeTest {
               checks += 2;
             }
             if (pane != ReaderDrawerPane::Percent && pane != ReaderDrawerPane::AutoPageTurn)
-              tap(drawer, SETTINGS.frontButtonConfirm);  // Enter value editing through the real loop.
+              tap(drawer, HalGPIO::BTN_CONFIRM);  // Enter value editing through the real loop.
             checkDirections(drawer, pane == ReaderDrawerPane::Spacing && focus == 0);
             if (!aware && pane == ReaderDrawerPane::Spacing && focus == 0) {
               drawer.render(std::move(lock));

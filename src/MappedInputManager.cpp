@@ -323,13 +323,12 @@ bool MappedInputManager::mapButton(const Button button, bool (HalGPIO::*fn)(uint
 }
 
 uint8_t MappedInputManager::mappedFrontButtonFor(const Button button) const {
-  const bool useReaderMapping = readerMode && SETTINGS.readerFrontButtonsEnabled;
-  const ButtonIndex btnBack = useReaderMapping ? SETTINGS.readerFrontButtonBack : SETTINGS.frontButtonBack;
-  const ButtonIndex btnConfirm = useReaderMapping ? SETTINGS.readerFrontButtonConfirm : SETTINGS.frontButtonConfirm;
-  const ButtonIndex btnLeft = useReaderMapping ? SETTINGS.readerFrontButtonLeft : SETTINGS.frontButtonLeft;
-  const ButtonIndex btnRight = useReaderMapping ? SETTINGS.readerFrontButtonRight : SETTINGS.frontButtonRight;
+  constexpr ButtonIndex btnBack = HalGPIO::BTN_BACK;
+  constexpr ButtonIndex btnConfirm = HalGPIO::BTN_CONFIRM;
+  constexpr ButtonIndex btnLeft = HalGPIO::BTN_LEFT;
+  constexpr ButtonIndex btnRight = HalGPIO::BTN_RIGHT;
   // In CCW landscape the right end of the front row is the upper end.
-  // In inverted portrait it is the left end. Keep Back/Confirm in their configured slots.
+  // In inverted portrait it is the left end. Keep Back/Confirm in their slots.
   const uint8_t context = navigationContext.load(std::memory_order_relaxed);
   if (context & MENU_MODE) {
     const bool swap = shouldSwapMenuFrontButtons(static_cast<GfxRenderer::Orientation>(context & (MENU_MODE - 1)));
@@ -1259,7 +1258,7 @@ MappedInputManager::Labels MappedInputManager::mapLabels(const Label back, const
   const char* resolvedPrevious = resolveLabelToBuffer(previous, 2);
   const char* resolvedNext = resolveLabelToBuffer(next, 3);
 
-  // Build the label order based on the configured hardware mapping.
+  // Build the label order based on the hardware mapping.
   auto labelForHardware = [&](ButtonIndex hw) -> const char* {
     if (hw == mappedBack) return resolvedBack;
     if (hw == mappedConfirm) return resolvedConfirm;

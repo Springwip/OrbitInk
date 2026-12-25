@@ -21,7 +21,6 @@
 #include "AssetDownloadActivity.h"
 #include "BackupStatsActivity.h"
 #include "BookOrbitSettingsActivity.h"
-#include "ButtonRemapActivity.h"
 #include "ClearCacheActivity.h"
 #include "ClockOffsetActivity.h"
 #include "ClockSyncActivity.h"
@@ -1544,12 +1543,6 @@ void SettingsActivity::toggleCurrentSetting() {
         startActivityForResult(std::move(about), [this](const ActivityResult&) { requestUpdate(); });
         break;
       }
-      case SettingAction::RemapFrontButtons:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput, false), resultHandler);
-        break;
-      case SettingAction::RemapFrontButtonsReader:
-        startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput, true), resultHandler);
-        break;
       case SettingAction::DisplayStatusBar: {
         auto activity = makeUniqueNoThrow<StatusBarSettingsActivity>(renderer, mappedInput, false, false, true);
         if (!activity) {
@@ -1834,8 +1827,6 @@ std::string SettingsActivity::settingValueText(const SettingInfo& setting) {
       case SettingAction::OrphanCaches:
       case SettingAction::Plugins:
       case SettingAction::ReleaseNotes:
-      case SettingAction::RemapFrontButtons:
-      case SettingAction::RemapFrontButtonsReader:
       case SettingAction::ScreenCalibration:
       case SettingAction::SdFirmwareUpdate:
       case SettingAction::SettingsBackups:

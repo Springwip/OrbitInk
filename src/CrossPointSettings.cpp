@@ -184,37 +184,6 @@ CrossPointSettings::FONT_SIZE firstAvailableReaderFontSize() {
   return (it != std::end(READER_FONT_SIZE_STORAGE_ORDER)) ? *it : CrossPointSettings::TINY;
 }
 
-// Convert legacy front button layout into explicit logical->hardware mapping.
-void applyLegacyFrontButtonLayout(CrossPointSettings& settings) {
-  switch (static_cast<CrossPointSettings::FRONT_BUTTON_LAYOUT>(settings.frontButtonLayout)) {
-    case CrossPointSettings::LEFT_RIGHT_BACK_CONFIRM:
-      settings.frontButtonBack = CrossPointSettings::FRONT_HW_LEFT;
-      settings.frontButtonConfirm = CrossPointSettings::FRONT_HW_RIGHT;
-      settings.frontButtonLeft = CrossPointSettings::FRONT_HW_BACK;
-      settings.frontButtonRight = CrossPointSettings::FRONT_HW_CONFIRM;
-      break;
-    case CrossPointSettings::LEFT_BACK_CONFIRM_RIGHT:
-      settings.frontButtonBack = CrossPointSettings::FRONT_HW_CONFIRM;
-      settings.frontButtonConfirm = CrossPointSettings::FRONT_HW_LEFT;
-      settings.frontButtonLeft = CrossPointSettings::FRONT_HW_BACK;
-      settings.frontButtonRight = CrossPointSettings::FRONT_HW_RIGHT;
-      break;
-    case CrossPointSettings::BACK_CONFIRM_RIGHT_LEFT:
-      settings.frontButtonBack = CrossPointSettings::FRONT_HW_BACK;
-      settings.frontButtonConfirm = CrossPointSettings::FRONT_HW_CONFIRM;
-      settings.frontButtonLeft = CrossPointSettings::FRONT_HW_RIGHT;
-      settings.frontButtonRight = CrossPointSettings::FRONT_HW_LEFT;
-      break;
-    case CrossPointSettings::BACK_CONFIRM_LEFT_RIGHT:
-    default:
-      settings.frontButtonBack = CrossPointSettings::FRONT_HW_BACK;
-      settings.frontButtonConfirm = CrossPointSettings::FRONT_HW_CONFIRM;
-      settings.frontButtonLeft = CrossPointSettings::FRONT_HW_LEFT;
-      settings.frontButtonRight = CrossPointSettings::FRONT_HW_RIGHT;
-      break;
-  }
-}
-
 // Hide Battery % (Never / In Reader / Always) predates per-bar battery styles.
 // In Reader hid the percentage only in reader bars, so the UI header kept it.
 ReaderStatusBarBatteryStyle legacyBatteryStyle(const uint8_t hideBatteryPercentage, const bool displayBar) {
@@ -395,22 +364,6 @@ const char* CrossPointSettings::getEffectiveDeviceName() const {
   return isValidDeviceName(deviceName) ? deviceName : getDefaultDeviceName();
 }
 
-void CrossPointSettings::validateFrontButtonMapping(CrossPointSettings& settings) {
-  const uint8_t mapping[] = {settings.frontButtonBack, settings.frontButtonConfirm, settings.frontButtonLeft,
-                             settings.frontButtonRight};
-  for (size_t i = 0; i < 4; i++) {
-    for (size_t j = i + 1; j < 4; j++) {
-      if (mapping[i] == mapping[j]) {
-        settings.frontButtonBack = FRONT_HW_BACK;
-        settings.frontButtonConfirm = FRONT_HW_CONFIRM;
-        settings.frontButtonLeft = FRONT_HW_LEFT;
-        settings.frontButtonRight = FRONT_HW_RIGHT;
-        return;
-      }
-    }
-  }
-}
-
 bool CrossPointSettings::isTwoFingerSwipeActionAvailable(const uint8_t action, const bool frontlightPresent,
                                                          const bool hasColorTemperature) {
   switch (static_cast<TWO_FINGER_SWIPE_ACTION>(action)) {
@@ -465,22 +418,6 @@ bool CrossPointSettings::normalizeTwoFingerSwipeActions(CrossPointSettings& sett
   settings.twoFingerSwipeLeft = actions[2];
   settings.twoFingerSwipeRight = actions[3];
   return changed;
-}
-
-void CrossPointSettings::validateReaderFrontButtonMapping(CrossPointSettings& settings) {
-  const uint8_t mapping[] = {settings.readerFrontButtonBack, settings.readerFrontButtonConfirm,
-                             settings.readerFrontButtonLeft, settings.readerFrontButtonRight};
-  for (size_t i = 0; i < 4; i++) {
-    for (size_t j = i + 1; j < 4; j++) {
-      if (mapping[i] == mapping[j]) {
-        settings.readerFrontButtonBack = FRONT_HW_BACK;
-        settings.readerFrontButtonConfirm = FRONT_HW_CONFIRM;
-        settings.readerFrontButtonLeft = FRONT_HW_LEFT;
-        settings.readerFrontButtonRight = FRONT_HW_RIGHT;
-        return;
-      }
-    }
-  }
 }
 
 uint8_t CrossPointSettings::defaultUiScale() { return UI_SCALE_SMALL; }
@@ -640,15 +577,6 @@ void CrossPointSettings::toJson(JsonDocument& doc) const {
   doc["libraryListTabs"] = libraryListTabs;
 
   doc["disablePageTurnGestures"] = disablePageTurnGestures;
-  doc["frontButtonBack"] = frontButtonBack;
-  doc["frontButtonConfirm"] = frontButtonConfirm;
-  doc["frontButtonLeft"] = frontButtonLeft;
-  doc["frontButtonRight"] = frontButtonRight;
-  doc["readerFrontButtonsEnabled"] = readerFrontButtonsEnabled;
-  doc["readerFrontButtonBack"] = readerFrontButtonBack;
-  doc["readerFrontButtonConfirm"] = readerFrontButtonConfirm;
-  doc["readerFrontButtonLeft"] = readerFrontButtonLeft;
-  doc["readerFrontButtonRight"] = readerFrontButtonRight;
   doc["fontFamily"] = fontFamily;
   if (sdFontFamilyName[0] != '\0') doc["sdFontFamilyName"] = sdFontFamilyName;
   if (dictionarySdFontFamilyName[0] != '\0') doc["dictionaryFont"] = dictionarySdFontFamilyName;
@@ -1153,26 +1081,6 @@ bool CrossPointSettings::fromJson(JsonVariantConst doc, bool importingCrossPoint
     needsResave = true;
   }
 
-  frontButtonBack =
-      clamp(doc["frontButtonBack"] | static_cast<uint8_t>(FRONT_HW_BACK), FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_BACK);
-  frontButtonConfirm = clamp(doc["frontButtonConfirm"] | static_cast<uint8_t>(FRONT_HW_CONFIRM),
-                             FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_CONFIRM);
-  frontButtonLeft =
-      clamp(doc["frontButtonLeft"] | static_cast<uint8_t>(FRONT_HW_LEFT), FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_LEFT);
-  frontButtonRight = clamp(doc["frontButtonRight"] | static_cast<uint8_t>(FRONT_HW_RIGHT), FRONT_BUTTON_HARDWARE_COUNT,
-                           FRONT_HW_RIGHT);
-  validateFrontButtonMapping(*this);
-  readerFrontButtonsEnabled = clamp(doc["readerFrontButtonsEnabled"] | static_cast<uint8_t>(0), 2, 0);
-  readerFrontButtonBack = clamp(doc["readerFrontButtonBack"] | static_cast<uint8_t>(FRONT_HW_BACK),
-                                FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_BACK);
-  readerFrontButtonConfirm = clamp(doc["readerFrontButtonConfirm"] | static_cast<uint8_t>(FRONT_HW_CONFIRM),
-                                   FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_CONFIRM);
-  readerFrontButtonLeft = clamp(doc["readerFrontButtonLeft"] | static_cast<uint8_t>(FRONT_HW_LEFT),
-                                FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_LEFT);
-  readerFrontButtonRight = clamp(doc["readerFrontButtonRight"] | static_cast<uint8_t>(FRONT_HW_RIGHT),
-                                 FRONT_BUTTON_HARDWARE_COUNT, FRONT_HW_RIGHT);
-  validateReaderFrontButtonMapping(*this);
-
   const uint8_t storedFontFamily = doc["fontFamily"] | static_cast<uint8_t>(0);
   fontFamily = clamp(storedFontFamily, BUILTIN_FONT_COUNT, 0);
   const char* sdFamily = doc["sdFontFamilyName"] | "";
@@ -1439,7 +1347,6 @@ CrossPointSettings::LegacyFileRead CrossPointSettings::loadFromBinaryFile() {
   const uint8_t fileSettingsCount = header[1];
 
   uint8_t settingsRead = 0;
-  bool frontButtonMappingRead = false;
   do {
     uint8_t storedSleepScreen = sleepScreenModeToStorage(sleepScreen);
     readAndValidate(inputFile, storedSleepScreen, SLEEP_SCREEN_STORAGE_ORDER_COUNT);
@@ -1453,7 +1360,7 @@ CrossPointSettings::LegacyFileRead CrossPointSettings::loadFromBinaryFile() {
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, orientation, ORIENTATION_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
-    readAndValidate(inputFile, frontButtonLayout, FRONT_BUTTON_LAYOUT_COUNT);
+    inputFile.take();  // retired front-button layout: skipped to keep later fields aligned
     if (++settingsRead >= fileSettingsCount) break;
     readAndValidate(inputFile, sideButtonLayout, SIDE_BUTTON_LAYOUT_COUNT);
     if (++settingsRead >= fileSettingsCount) break;
@@ -1504,26 +1411,20 @@ CrossPointSettings::LegacyFileRead CrossPointSettings::loadFromBinaryFile() {
       if (isRetiredUiTheme(rawTheme)) retiredThemeCleanupPending = true;
     }
     if (++settingsRead >= fileSettingsCount) break;
-    readAndValidate(inputFile, frontButtonBack, FRONT_BUTTON_HARDWARE_COUNT);
+    // The four retired front-button assignments, one counted field each.
+    inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
-    readAndValidate(inputFile, frontButtonConfirm, FRONT_BUTTON_HARDWARE_COUNT);
+    inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
-    readAndValidate(inputFile, frontButtonLeft, FRONT_BUTTON_HARDWARE_COUNT);
+    inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
-    readAndValidate(inputFile, frontButtonRight, FRONT_BUTTON_HARDWARE_COUNT);
-    frontButtonMappingRead = true;
+    inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
     inputFile.take();  // retired Xteink-only sunlight fix: skipped to keep later fields aligned
     if (++settingsRead >= fileSettingsCount) break;
     embeddedStyle = inputFile.take();
     if (++settingsRead >= fileSettingsCount) break;
   } while (false);
-
-  if (frontButtonMappingRead) {
-    CrossPointSettings::validateFrontButtonMapping(*this);
-  } else {
-    applyLegacyFrontButtonLayout(*this);
-  }
 
   switch (sideButtonLayout) {
     case NEXT_PREV:

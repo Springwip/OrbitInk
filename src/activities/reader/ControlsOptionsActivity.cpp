@@ -11,7 +11,6 @@
 #include "MappedInputManager.h"
 #include "QuickActions.h"
 #include "SettingsList.h"
-#include "activities/settings/ButtonRemapActivity.h"
 #include "activities/settings/QuickActionsActivity.h"
 #include "components/TouchHeaderBackButton.h"
 #include "components/UITheme.h"
@@ -282,16 +281,6 @@ void ControlsOptionsActivity::toggleCurrentSetting() {
   } else if (setting.type == SettingType::ACTION) {
     if (setting.action == SettingAction::QuickActions) {
       startActivityForResult(std::make_unique<QuickActionsActivity>(renderer, mappedInput),
-                             [](const ActivityResult&) { SETTINGS.saveToFile(); });
-      return;
-    }
-    if (setting.action == SettingAction::RemapFrontButtons) {
-      startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput, false, true),
-                             [](const ActivityResult&) { SETTINGS.saveToFile(); });
-      return;
-    }
-    if (setting.action == SettingAction::RemapFrontButtonsReader) {
-      startActivityForResult(std::make_unique<ButtonRemapActivity>(renderer, mappedInput, true, true),
                              [](const ActivityResult&) { SETTINGS.saveToFile(); });
       return;
     }

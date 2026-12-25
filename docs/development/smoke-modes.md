@@ -34,8 +34,8 @@ main smoke and these modes:
   package's default keys, marked "A4 buttons". Passing this inventory does not show the
   screens can be used with the 4 Plus keys: only `run_touch_only_smoke_test.py` drives the
   screens through the 4 Plus keys and touch, as a user would.
-  - `menu-orientation` checks that each of the four front buttons follows its remapping
-    and the menu rotation. The 4 Plus has no front Back, Left or Right key, so the check has
+  - `menu-orientation` checks that each of the four front buttons keeps its role
+    through the menu rotation. The 4 Plus has no front Back, Left or Right key, so the check has
     no 4 Plus meaning; its remaining keys are covered by `run_touch_only_smoke_test.py`.
   - `run_home_cover_failure_test.py` leaves the reader with Back to reach Home. Its subject
     (an unreadable cover on Home) does not depend on the keys, and leaving the reader for

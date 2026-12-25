@@ -125,27 +125,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
     ORIENTATION_COUNT
   };
 
-  // Front button layout options (legacy)
-  // Default: Back, Confirm, Left, Right
-  // Swapped: Left, Right, Back, Confirm
   enum MENU_NAVIGATION : uint8_t { MENU_NAV_DIRECTIONAL = 0, MENU_NAV_CLASSIC = 1 };
-
-  enum FRONT_BUTTON_LAYOUT {
-    BACK_CONFIRM_LEFT_RIGHT = 0,
-    LEFT_RIGHT_BACK_CONFIRM = 1,
-    LEFT_BACK_CONFIRM_RIGHT = 2,
-    BACK_CONFIRM_RIGHT_LEFT = 3,
-    FRONT_BUTTON_LAYOUT_COUNT
-  };
-
-  // Front button hardware identifiers (for remapping)
-  enum FRONT_BUTTON_HARDWARE {
-    FRONT_HW_BACK = 0,
-    FRONT_HW_CONFIRM = 1,
-    FRONT_HW_LEFT = 2,
-    FRONT_HW_RIGHT = 3,
-    FRONT_BUTTON_HARDWARE_COUNT
-  };
 
   // Side button layout options
   // Default: Up = Previous, Down = Next
@@ -666,8 +646,7 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   // EPUB reading orientation settings
   // 0 = portrait (default), 1 = landscape clockwise, 2 = inverted, 3 = landscape counter-clockwise
   uint8_t orientation = PORTRAIT;
-  // Legacy layouts are retained for migration only.
-  uint8_t frontButtonLayout = BACK_CONFIRM_LEFT_RIGHT;
+  // Legacy layout, retained for migration only.
   uint8_t sideButtonLayout = PREV_NEXT;
   uint8_t frontButtonOrientationAware = FRONT_ORIENTATION_AWARE_OFF;
   uint8_t menuNavigation = MENU_NAV_DIRECTIONAL;
@@ -678,19 +657,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   uint8_t sideButtonUpLong = SIDE_PREVIOUS_CHAPTER;
   uint8_t sideButtonDownShort = PAGE_TURN;
   uint8_t sideButtonDownLong = SIDE_NEXT_CHAPTER;
-  // Front button remap (logical -> hardware)
-  // Used by MappedInputManager to translate logical buttons into physical front buttons.
-  uint8_t frontButtonBack = FRONT_HW_BACK;
-  uint8_t frontButtonConfirm = FRONT_HW_CONFIRM;
-  uint8_t frontButtonLeft = FRONT_HW_LEFT;
-  uint8_t frontButtonRight = FRONT_HW_RIGHT;
-  // Reader-specific front button remap (overrides system mapping while in reader activities).
-  // readerFrontButtonsEnabled = 0 means the reader uses the system mapping above.
-  uint8_t readerFrontButtonsEnabled = 0;
-  uint8_t readerFrontButtonBack = FRONT_HW_BACK;
-  uint8_t readerFrontButtonConfirm = FRONT_HW_CONFIRM;
-  uint8_t readerFrontButtonLeft = FRONT_HW_LEFT;
-  uint8_t readerFrontButtonRight = FRONT_HW_RIGHT;
   // Reader font settings
   uint8_t fontFamily = LEXENDDECA;
   // The physical reader size selected by the user. Built-in and SD-card font
@@ -934,8 +900,6 @@ class CrossPointSettings : public PersistableStore<CrossPointSettings> {
   ReaderRenderSpec readerRenderSpec(uint16_t viewportWidth, uint16_t viewportHeight,
                                     EpubRenderMode renderMode = EpubRenderMode::OrbitInkDefault) const;
 
-  static void validateFrontButtonMapping(CrossPointSettings& settings);
-  static void validateReaderFrontButtonMapping(CrossPointSettings& settings);
   static bool isTwoFingerSwipeActionAvailable(uint8_t action, bool frontlightPresent, bool hasColorTemperature);
   static bool normalizeTwoFingerSwipeActions(CrossPointSettings& settings,
                                              uint8_t CrossPointSettings::* editedField = nullptr);
