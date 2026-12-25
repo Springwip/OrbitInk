@@ -5,6 +5,7 @@
 #include <string>
 
 #include "activities/Activity.h"
+#include "activities/ScreenTransitionRefresh.h"
 #include "components/OptionPopup.h"
 
 // Downloads one of OrbitInk's French dictionaries (Wiktionnaire) over Wi-Fi, unpacks it into the
@@ -30,6 +31,7 @@ class DictionaryDownloadActivity final : public Activity {
   uint32_t edition_;
   Pending pending_ = Pending::None;
   bool busy_ = false;
+  ScreenTransitionRefresh refresh_;
   bool cancelled_ = false;
   OptionPopup popup_;
   StrId phase_ = StrId::STR_LOADING;

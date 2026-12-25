@@ -452,5 +452,5 @@ void AssetDownloadActivity::loop() {
 void AssetDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
   TouchHeaderBackButton::drawCompact(renderer, I18N.get(title()));
-  if (popup_.isActive()) popup_.processRender(renderer, mappedInput);
+  if (popup_.isActive()) popup_.processTaskRender(renderer, mappedInput, refresh_, busy_);
 }

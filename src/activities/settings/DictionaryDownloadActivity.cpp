@@ -274,5 +274,5 @@ void DictionaryDownloadActivity::loop() {
 void DictionaryDownloadActivity::render(RenderLock&&) {
   renderer.clearScreen();
   TouchHeaderBackButton::drawCompact(renderer, tr(STR_DICTIONARY));
-  if (popup_.isActive()) popup_.processRender(renderer, mappedInput);
+  if (popup_.isActive()) popup_.processTaskRender(renderer, mappedInput, refresh_, busy_);
 }

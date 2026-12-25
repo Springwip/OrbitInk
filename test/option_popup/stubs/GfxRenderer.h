@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "EpdFontFamily.h"
+#include "HalDisplay.h"
 
 class GfxRenderer {
  public:
@@ -20,7 +21,11 @@ class GfxRenderer {
     if (maxLines <= 0 || text == nullptr || text[0] == '\0') return {};
     return {text};
   }
-  void displayBuffer() const {}
+  void displayBuffer(const HalDisplay::RefreshMode mode = HalDisplay::FAST_REFRESH) const {
+    frames += mode == HalDisplay::HALF_REFRESH ? 'H' : 'F';
+  }
+  void displayProgressFrame() const { frames += 'P'; }
+  mutable std::string frames;  // one letter per refresh: Half, Fast or Progress
   void fillRect(int, int, int, int, bool = true) const {}
   void drawLine(int, int, int, int) const { ++drawnLines; }
   void fillPolygon(const int*, const int*, int, bool) const { ++drawnTriangles; }

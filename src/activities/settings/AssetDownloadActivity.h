@@ -5,6 +5,7 @@
 #include <Memory.h>
 
 #include "activities/Activity.h"
+#include "activities/ScreenTransitionRefresh.h"
 #include "components/OptionPopup.h"
 #include "network/AssetDownloadService.h"
 
@@ -37,6 +38,7 @@ class AssetDownloadActivity final : public Activity {
   OptionPopup popup_;
   Pending pending_ = Pending::None;
   bool busy_ = false;
+  ScreenTransitionRefresh refresh_;
   bool catalogReady_ = false;
   bool cancelled_ = false;
   bool overwriteApproved_ = false;

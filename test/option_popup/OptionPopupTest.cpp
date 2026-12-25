@@ -443,3 +443,18 @@ TEST(OptionPopup, DetailedTraceSeesEachOpenAndCloseOnce) {
   EXPECT_EQ(Trace::screenEvents().opened, 1);
   EXPECT_EQ(Trace::screenEvents().closed, 1);
 }
+
+// A long task on the A4: only its start and its result redraw the unchanged black; the frames
+// between them hold it. A plain fast refresh every two seconds turned the title gray.
+TEST(OptionPopup, TaskFramesHoldThePageBetweenItsStartAndItsResult) {
+  GfxRenderer renderer;
+  MappedInputManager input(gpio, renderer);
+  ScreenTransitionRefresh transition;
+  OptionPopup popup;
+  EXPECT_FALSE(popup.processTaskRender(renderer, input, transition, true));
+  const char* options[] = {"Cancel"};
+  popup.show("Download", options, 1, 0, [](int) {});
+  for (int frame = 0; frame < 3; ++frame) popup.processTaskRender(renderer, input, transition, true);
+  for (int frame = 0; frame < 2; ++frame) popup.processTaskRender(renderer, input, transition, false);
+  EXPECT_EQ(renderer.frames, "HPPHF");
+}

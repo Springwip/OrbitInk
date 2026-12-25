@@ -22,6 +22,9 @@ The development line that preceded OrbitInk is archived in
   the whole book index, which is built at the first opening instead, and it is copied from the book
   in larger blocks. The journal now gives the time of each copy. The gain on a reader is not
   measured yet.
+- **Dictionary and hyphenation downloads on the EEGO A4**: during a long download the title and
+  the button turned gray, and the final message kept a trace of the Cancel button. Progress now
+  redraws only what changes, and the result takes a complete refresh. Not tried on a reader yet.
 
 ### 2.1.0-beta.9 (2026-12-25)
 

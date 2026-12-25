@@ -10,6 +10,7 @@
 
 #include "GfxRenderer.h"
 #include "MappedInputManager.h"
+#include "activities/ScreenTransitionRefresh.h"
 #include "components/MenuPage.h"
 #include "components/OptionLabels.h"
 #include "components/OrbitInkUi.h"
@@ -384,13 +385,23 @@ class OptionPopup {
   }
 
   bool processRender(GfxRenderer& renderer, const MappedInputManager& input) const {
-    if (!active) return false;
-    const auto popupLabels = input.mapLabels(
-        confirmationMode ? MappedInputManager::Label(tr(STR_CANCEL)) : input.withBackArrow(tr(STR_BACK)),
-        confirmationMode && footerFocused ? tr(STR_SAVE) : tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
-    GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4, true);
-    render(renderer);
+    if (!drawWithHints(renderer, input)) return false;
     renderer.displayBuffer();
+    return true;
+  }
+
+  // The same for a popup that reports a long task. `transition` sees the task start and end: the
+  // screen changes there and takes a complete refresh. Between them only the figures move: a
+  // plain fast refresh drives the unchanged black again at each frame, and it turns gray (A4).
+  bool processTaskRender(GfxRenderer& renderer, const MappedInputManager& input, ScreenTransitionRefresh& transition,
+                         const bool busy) const {
+    if (!drawWithHints(renderer, input)) return false;
+    const auto mode = transition.modeFor(busy);
+    if (busy && mode == HalDisplay::FAST_REFRESH) {
+      renderer.displayProgressFrame();
+    } else {
+      renderer.displayBuffer(mode);
+    }
     return true;
   }
 
@@ -433,6 +444,16 @@ class OptionPopup {
   }
 
  private:
+  bool drawWithHints(GfxRenderer& renderer, const MappedInputManager& input) const {
+    if (!active) return false;
+    const auto popupLabels = input.mapLabels(
+        confirmationMode ? MappedInputManager::Label(tr(STR_CANCEL)) : input.withBackArrow(tr(STR_BACK)),
+        confirmationMode && footerFocused ? tr(STR_SAVE) : tr(STR_SELECT), tr(STR_DIR_UP), tr(STR_DIR_DOWN));
+    GUI.drawButtonHints(renderer, popupLabels.btn1, popupLabels.btn2, popupLabels.btn3, popupLabels.btn4, true);
+    render(renderer);
+    return true;
+  }
+
   struct Layout {
     Rect dialog{0, 0, 0, 0};
     std::vector<Rect> options;
