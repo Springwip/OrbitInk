@@ -19,7 +19,7 @@ SDK.
 | EPUB engine | `lib/Epub/Epub.{h,cpp}`, `lib/Epub/Epub/` | ZIP/OPF/HTML/CSS parsing, layout, page model, hyphenation, images, and SD cache serialization. |
 | UI and input | `src/components/UITheme.{h,cpp}`, `src/MappedInputManager.{h,cpp}`, `src/QuickActions.{h,cpp}` | App theme policy, logical buttons/gestures, shortcuts, and app-specific touch components. |
 | Hardware boundary | `lib/hal/`, `include/AppCapabilities.h`, `include/DeviceCapabilities.h`, then `freeink-sdk/` | OrbitInk HAL wrappers and capability gating; display, storage, input, power, and board drivers live in the SDK. |
-| Network and transfers | `src/activities/network/`, `src/network/CrossPointWebServer.{h,cpp}` | Wi-Fi flow, web/WebDAV/WebSocket transfer, OTA, Calibre, Nearby, and USB Drive activities. |
+| Network and transfers | `src/activities/network/`, `src/network/CrossPointWebServer.{h,cpp}` | Wi-Fi flow, web/WebDAV/WebSocket transfer, OTA, Calibre, and USB Drive activities. |
 | Persistence | `lib/Serialization/`, `src/*Store.*`, `src/clippings/`, [Data cache](https://github.com/Springwip/OrbitInk/wiki/Data-cache) | Settings/session data plus per-feature SD stores; EPUB cache is a separate layout/cache concern. |
 
 ### Runtime Boundaries

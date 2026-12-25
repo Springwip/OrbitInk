@@ -11,6 +11,21 @@ The development line that preceded OrbitInk is archived in
 
 ## [Unreleased]
 
+### After 2.1.0-beta.9
+
+#### Removed
+
+A lighter firmware before the stable 2.1.0. Nothing is deleted from the SD card, and BookOrbit
+keeps working as before, KOReader on another device included.
+
+- **Nearby**: sending books, positions and statistics straight to another reader.
+- **KOReader Sync screen**: sync with a CrossPoint Sync server or a second KOReader server, with
+  its bulk syncs, clipping exchange and Inky progress over USB. File transfer over USB stays.
+- **Remap Buttons**: the front buttons keep their normal places. A saved custom layout is
+  ignored. Long-press actions and side-button choices stay.
+- A shortcut or quick action set to the KOReader sync now starts the BookOrbit sync; one set to
+  Nearby goes back to its default.
+
 ### 2.1.0-beta.9 (not yet released)
 
 #### Fixed

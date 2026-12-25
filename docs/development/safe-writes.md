@@ -74,8 +74,8 @@ fixes above cover them without per-caller changes:
 - staged file (`.part` or a staging path), then published (`FilePublication`, file swaps):
   plugin tokens (`PluginHttp::saveTokenToFile`, the CrossPoint 2.1 `b32f907` case: the old
   token stays if the write fails), plugin events and outbox, plugin bundles, asset packs
-  (`AssetCompanionStore`), downloads (`HttpDownloader`), web and WebDAV uploads, Nearby
-  statistics, screenshots;
+  (`AssetCompanionStore`), downloads (`HttpDownloader`), web and WebDAV uploads,
+  screenshots;
 - rewritten in place with `O_TRUNC` (no temporary file, so a cut can leave the file empty or
   partial, by design for these small notes): `BookOrbitServerInfo`, `BookOrbitSyncMarkerFile`;
   `ReadingDailyMinutes` is created with `O_TRUNC` and then updated slot by slot;

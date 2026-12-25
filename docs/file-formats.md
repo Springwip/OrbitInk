@@ -17,8 +17,8 @@ anchor minus N days, LSB first), and longest streak (`uint16_t`). The shared
 
 This is a replaceable server snapshot. Streak displays combine it with local
 history when Reading Stats sync is enabled for the matching account. It is never
-merged into `global_stats.bin`, uploaded as device history, or exported through
-Nearby. Existing stats/cache versions stay unchanged; no cache reset is needed.
+merged into `global_stats.bin` or uploaded as device history. Existing stats/cache
+versions stay unchanged; no cache reset is needed.
 
 ## Settings stores that cannot be read
 
@@ -733,10 +733,11 @@ these stored fields or override bits. **Display** uses `(0, 1)` and
 **Display (B&W)** uses `(0, 0)`. The global settings JSON retains the same pair;
 web settings expose the combined choices in display order.
 
-## Sync files
+## Checked small files
 
-`sync_pending.bin`, `sync_state.bin` and each book's `sync.bin` share one
-crash-safe pattern (`src/sync/SyncFiles.cpp`). A change writes `<name>.tmp`,
+`counter_id.bin`, `stats_origin.bin`, `progress-path.bin` and the other small records
+written through `src/sync/SyncFiles.cpp` share one crash-safe pattern. A change writes
+`<name>.tmp`,
 closes it, renames the current file to `<name>.bak`, then renames the temp file
 into place. When there is no current file (first write, or recovering from the
 backup) the temp file is renamed straight into place and `.bak` is kept. Every
@@ -744,130 +745,22 @@ file ends with a little-endian `uint32` CRC32 (`uzlib_crc32`) of all bytes
 before it. A reader checks the CRC first. If the main file is missing but a
 CRC-valid `.tmp` exists (power lost between the two renames), that newest copy
 is renamed into place and used; otherwise it falls back to `.bak`. If nothing
-valid remains the file starts fresh (see below). Integers are little-endian.
+valid remains the file starts fresh. Integers are little-endian.
 
-### `/.orbitink/sync_pending.bin` (version 1)
+## Files of the removed exchanges
 
-Books whose local state changed since their last successful upload.
+The exchanges with a CrossPoint server, with a second KOReader server and with nearby
+readers were removed after 2.1.0-beta.9. Their files are no longer read or written. They are
+not deleted either, so an older firmware finds them again:
 
-| Field | Type | Notes |
-| --- | --- | --- |
-| version | `uint8` | `1` |
-| entries | repeated | until the CRC |
-| entry.mask | `uint8` | `1` progress, `2` reading stats, `4` clippings |
-| entry.path | `uint16` length + bytes | absolute book path, at most 1024 bytes |
-| crc | `uint32` | |
+- `/.orbitink/koreader.json` (account; still private in the web portal and still copied by the
+  settings backup);
+- `/.orbitink/sync_pending.bin`, `sync_state.bin`, `sync_ids.bin`, `sync_parked.bin`, the
+  `sync-prepared/` and `clipping-sync/` folders, and `<book cache>/sync.bin`;
+- `/.orbitink/reading_sessions_<reader>/`, the measured sessions waiting for that server.
 
-Entries are only added while a sync account exists, and stats/clippings bits
-only while their What to Sync toggle is on. An entry is removed when its mask is
-empty. The file is never deleted; an empty list is just the version byte. If it
-and its backup are both unreadable after a catch-up has completed, the catch-ups
-in `sync_state.bin` are reset so they run again.
-
-### `/.orbitink/sync_state.bin` (version 2)
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| version | `uint8` | `1` |
-| baseUrl | `uint16` length + bytes | account this state belongs to |
-| username | `uint16` length + bytes | |
-| flags | `uint8` | bit 0 stats caught up, bit 1 clippings caught up |
-| statsCatchupId | `uint32` | non-zero while a stats catch-up is unfinished |
-| clippingsCatchupId | `uint32` | same for clippings |
-| nextStampId | `uint32` | next catch-up/walk id; random start, never reused |
-| scopes | repeated | version 2: prepared sync scopes, until the CRC |
-| scope.path | `uint16` length + bytes | folder, or `/` for the whole card; at most 255 bytes |
-| scope.flags | `uint8` | bit 0 prepared, bit 1 stats caught up, bit 2 clippings caught up |
-| scope.cursor | `uint32` | change feed cursor for this scope |
-| scope.lastSynced | `uint32` | stamp id of the last sync; the oldest is dropped beyond 32 scopes |
-| scope.walkId | `uint32` | non-zero while the scope's first walk is unfinished |
-| scope.statsCatchupId | `uint32` | unfinished stats catch-up for this scope |
-| scope.clippingsCatchupId | `uint32` | unfinished clippings catch-up for this scope |
-| crc | `uint32` | |
-
-Version 1 files (no scopes) are read and rewritten as version 2. A different
-base URL or username reads as a fresh state (catch-ups and first walks run
-again). Scopes are streamed one at a time, so RAM use does not grow with the
-list.
-
-### `/.orbitink/sync_ids.bin` (version 1)
-
-Document id -> book path for books with saved progress, stats or clippings on
-this reader, read by the progress pull. Finished books (and XTC books, from
-older firmware) are never recorded. Unlike the other sync files it is appended to, so each record carries
-its own CRC and there is no trailing file CRC; rewrites (rename, removal,
-compaction) still use the `.tmp` swap. A confirmed Document Matching change
-deletes it, together with `sync_parked.bin` and every scope's cursor, first walk
-and catch-ups in `sync_state.bin`.
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| version | `uint8` | `1` |
-| method | `uint8` | `DocumentMatchMethod`; another method reads as an empty map |
-| generation | `uint32` | changes whenever the file is created anew, compacted, or rebuilt after a corrupt entry |
-| headerCrc | `uint32` | CRC32 of the 6 bytes above |
-| entry.id | 16 bytes | raw KOReader document MD5 |
-| entry.path | `uint8` length + bytes | absolute book path, at most 255 bytes |
-| entry.crc | `uint32` | CRC32 of the entry's id, length and path |
-
-A torn append only loses that entry: the next record finds the partial tail and
-rewrites the file before appending. If the main file is missing after a crash
-between the two renames, a `.tmp` with a valid header is promoted, else the
-`.bak`. Copies of a file in binary mode share an id, so an id can map to several
-paths.
-
-### `/.orbitink/sync_parked.bin` (slot version 1)
-
-Remote positions from the change feed that the pull could not apply: books not
-on this reader (or not in `sync_ids.bin`), books never opened here, failed
-applies, and Ask on conflicts' Skip book. At most 32 fixed 384-byte slots; a
-change sharing a hash with a parked one replaces it in place, else the first
-empty slot is used, else the oldest (by remote timestamp) is overwritten. A slot
-whose CRC does not match (torn write, or zeroed by a removal) is empty. There is
-no file header or file CRC. Removing the last valid entry deletes the file, so
-opening a book with nothing kept stops at the missing file.
-
-| Offset | Field | Type | Notes |
-| --- | --- | --- | --- |
-| 0 | version | `uint8` | `1`; `0` = empty slot |
-| 1 | hashCount | `uint8` | 1-4 |
-| 2 | flags | `uint8` | bit 0: rich position present |
-| 3 | reserved | `uint8` | |
-| 4 | hashes | 4 x 16 bytes | raw document MD5s: canonical first, then aliases |
-| 68 | percentage | `float` | |
-| 72 | timestamp | `int64` | remote write time |
-| 80 | pctQ | `uint32` | rich position |
-| 84 | spine, page, pages, paragraph | 4 x `uint16` | rich position; paragraph 0 = none |
-| 92 | device | 32 bytes | remote device name, NUL-padded |
-| 124 | xpath length | `uint16` | at most 252; longer positions are not parked |
-| 126 | xpath | 252 bytes | |
-| 380 | crc | `uint32` | CRC32 of bytes 0-379 |
-
-### `<book cache>/sync.bin` (version 2)
-
-In the book's `epub_<hash>/` folder (older firmware also wrote it in `xtc_<hash>/`);
-only written when that folder already exists.
-
-| Field | Type | Notes |
-| --- | --- | --- |
-| version | `uint8` | `1` |
-| hasId | `uint8` | `1` when `id` is valid |
-| method | `uint8` | `DocumentMatchMethod` the id was computed with |
-| id | 16 bytes | raw KOReader document MD5 |
-| fileSize | `uint32` | book size when `id` was recorded; binary matching samples the current file at lookup |
-| statsStamp | `uint32` | stats catch-up id that last sent this book |
-| clippingsStamp | `uint32` | clippings catch-up id that last sent this book |
-| walkStamp | `uint32` | version 2: first-walk id that finished this book |
-| idsGeneration | `uint32` | version 2: `sync_ids.bin` generation the book was recorded in; 0 = not recorded |
-| crc | `uint32` | |
-
-Version 1 records are read with both new fields 0.
-
-Cache clears preserve `sync.bin` and its `.bak`/`.tmp` recovery files. File
-replacements clear the cached document id and map generation in both the main
-record and backup, retaining the catch-up and first-walk stamps. Saved data is
-queued for sync again; the next document lookup recalculates the id even when
-the replacement has the same file size. No binary format version changes.
+Their layouts are described in this file as of 2.1.0-beta.9. BookOrbit keeps its own files,
+which did not change: `bookorbit_*.bin`, `reads.bin` and `reading_reset.bin`.
 
 ## `/.orbitink/clippings/<bookType>_<contentHash>.bin`
 
@@ -967,12 +860,10 @@ The two new fields cost eight bytes per clipping record (up to 2 KiB for 256
 records). Word source ranges share each rendered line's existing arena, at eight
 bytes per word, and selection metadata carries the same two integers.
 
-Version 6 binds each selection to its server, account and document when first
-prepared for upload or imported. A new local selection gets a random 128-bit
-ID before its first upload. The reader keeps the ID on SD alongside the text.
-Two selections of identical text have independent IDs. A deletion travels only
-to its original destination and stays queued across account switches and book
-moves until that destination accepts it. A book can hold up to 256 pending deletions.
+Version 6 binds each selection to the server, account and document it was exchanged with
+by the removed CrossPoint sync. IDs, scopes and pending deletions already in a file are kept
+when it is rewritten, but nothing adds or sends them any more: BookOrbit keeps its own
+records (`bookorbit_annotations.bin`).
 
 Versions 1–5 remain readable. For previously uploaded local selections,
 migration preserves the recorded ID or the legacy timestamp/text hash. If
@@ -981,32 +872,11 @@ new IDs. An unscoped v5 import can be bound by a matching live ID and passage.
 V5 deletion records contain no destination, so upgrading skips these entries.
 A remote highlight deleted offline before the upgrade may reappear on replay.
 
-Version 7 exchanges stable ranges through the existing optional `start_offset`
-and `end_offset` API fields, preserving source positions across devices without
-trusting another device's page layout. Missing offsets remain unknown.
-
-Two-way sync exchanges these per-book records, including tombstones, through
-`/api/v1/clippings/:document?cursor=…&limit=1&format=reader`. The v2 revision
-cursor pages even changes made in the same second. Each applied page checkpoints a cursor in a CRC-protected
-`/.orbitink/clipping-sync/epub_<crc32(path)>.bin` sidecar (version `uint8_t=2`, 16 ASCII hex bytes of scope
-fingerprint, `uint64_t` revision, trailing CRC32). Its scope hashes the server
-URL, username and document ID; changed accounts/servers/documents or lost sidecars
-restart at zero. Failed writes replay safely by ID; Back is checked between
-requests. A full book defers additions and replays once after later deletions,
-without skipping an unhandled addition. Sidecars are optional download caches;
-losing one only repeats the merge. Bulk Sync Books,
-Sync Folder and Sync Clippings check local EPUBs even if they have no clippings
-yet. Downloads are applied one record at a time after TLS is released, retain
-local selections, respect the 256 live-selection limit and resolve highlights
-against saved text when device layouts differ. Imported selections are not
-uploaded again, preserving server-only notes, colors and source offsets.
-
 Creating a clipping also appends a Kindle-style export entry to
 `/My Clippings.txt` on the SD-card root. That text export can keep up to `2000`
 bytes of the selected text and is append-only. Removing a clipping from the
 reader deletes or rewrites only the binary clipping file; it does not remove
-previous entries from `/My Clippings.txt`. Downloading or deleting synced
-clippings never reads, appends to, rewrites or imports that text export.
+previous entries from `/My Clippings.txt`. Nothing reads that text export back.
 
 When OrbitInk moves an EPUB through its built-in move-to-Read flow, it rewrites
 the clipping file under the new path-derived name and removes the old one. If a
@@ -1074,13 +944,11 @@ MAC digits. Only the current reader's paths are read, updated, reset, or uploade
 - Per-book `stats_v7_<reader>.bin`, older versioned variants, and
   `stats_<reader>.bin` inside the book cache directory.
 - `/.orbitink/daily_reading_<reader>/` for daily counters.
-- `/.orbitink/reading_sessions_<reader>/` for the session outbox.
 
 Ownership is carried by the path, including when just one device-qualified file is copied.
 Copied files remain stored for their original reader; the receiving reader starts
 its own local counters. This prevents stale copied totals from replacing or
-adding to the original reader's totals on the server. Foreign pending sessions
-are retained rather than uploaded under the receiving reader's identity.
+adding to the original reader's totals.
 
 For pre-ownership firmware, `stats_origin.bin` records the legacy owner at the
 `.orbitink` root, and in a book cache when its legacy stats are encountered.
@@ -1088,7 +956,7 @@ Its SyncFiles payload is version 1 (`uint8_t`) followed by the zero-padded
 32-byte reader ID and the standard trailing CRC32. The root claim protects legacy
 books not opened yet; the per-book claim also survives a cache-folder-only copy.
 Claims are committed before moving legacy files. The owner migrates primary,
-backup, and temporary files by rename, or the whole daily/outbox directory.
+backup, and temporary files by rename, or the whole daily directory.
 An incomplete initial claim can retry before any legacy file has moved; read
 errors and corrupt published claims remain protected. A failed or conflicting
 migration blocks further stats writes until restart so
@@ -1100,8 +968,7 @@ Upgrade and open a book on the original reader before copying its card to anothe
 reader. Old files copied before ownership was recorded cannot be attributed
 reliably; their first upgraded reader claims them. This migration does not repair
 existing duplicated server totals. Keep both slots and origin files in backups.
-No EPUB layout-cache reset is required. Reset-aware uploads described below
-require an updated Sync server.
+No EPUB layout-cache reset is required.
 
 ## Reading-stat save slots
 
@@ -1113,7 +980,7 @@ validate the entire record before choosing its sequence. The first migration
 preserves the legacy primary. Previous per-book versions and recoverable
 legacy `.tmp` files are still accepted by the migration loader.
 
-Nearby sharing and stats backups export the payload without the slot trailer.
+Stats backups export the payload without the slot trailer.
 Updated readers can read older global payloads, including version 3; older readers
 cannot read the new version 4 payload. Both local slots must be included
 in raw SD backups. Reset deletes
@@ -1135,25 +1002,9 @@ daily history. `daily_reading_<reader>/counter_id.bin` has SyncFiles payload
 `u8 version=1`, 16 identity bytes and CRC32 (21 bytes total). It is immutable and
 published before daily records. Existing nonempty directories without an ID
 adopt the zero legacy identity. Unreadable, corrupt or newer markers block daily
-recording/upload rather than inventing another identity for the same history.
+recording rather than inventing another identity for the same history.
 Monthly counter payloads remain version 2 and their sequence field is unrelated
 to the counter identity. Include this marker in daily-directory backups.
-
-Uploads retain the hardware `device_id` and send `counter_id` as 32 lowercase
-hex digits on each snapshot and each daily item. New firmware writes through
-`/api/v1/stats/counters/global` and `/api/v1/stats/counters/books`, requiring
-`counter_ids: 1` in acknowledgments. There is no fallback to legacy write URLs:
-an old server cannot silently overwrite history after dropping an unknown ID.
-The server combines lifetimes within each hardware reader, protects counters
-against stale retries, and preserves separate daily lifetimes across card resets.
-It does not download these combined totals into local upload counters.
-
-Each book/global stats instance grows by 16 bytes. Daily identity caching uses
-16 bytes plus a readiness flag; the two-slot scratch buffers grow by 32 bytes
-in total. Upload buffers remain fixed at 1536 bytes, with a 33-byte stack buffer
-for hex serialization and no new device heap allocation for identities.
-The optional nearby-sharing activity also grows by 144 bytes (eight queued
-snapshots and its local export); its existing activity allocation gate is unchanged.
 
 ## `stats_v7.bin`
 
@@ -1718,7 +1569,7 @@ each cut to 255 bytes on a UTF-8 character boundary). Those label the book in th
 
 Reading time per calendar day for the BookOrbit Home theme. Written whichever theme is
 active, so the theme has a history from the moment it is chosen. Kept out of
-`global_stats.bin` because that file is also the nearby stats sync's payload, and its
+`global_stats.bin` because its
 history and time buckets are only recorded on boards with a clock chip: this file also
 runs on the system clock that a board without one sets over Wi-Fi. Entries are updated in
 place. A file of another size or with another magic is replaced.
@@ -2667,7 +2518,7 @@ are preserved and rejected. Unchanged counters do not cause writes. A complete
 write whose sync/close reports failure may be recovered on retry.
 
 Tester v1 files (`NNNNN.bin`, `.bin.bak`, `.bin.tmp`) are converted when their month is first
-accessed for reading or sync, using fixed memory. A damaged legacy month blocks
+accessed, using fixed memory. A damaged legacy month blocks
 that month only; unrelated months can continue recording. Each v1 file is 13 bytes: version
 1; uint32 cumulative seconds at offset 1; uint32 acknowledged seconds at offset 5;
 uint32 FNV-1a checksum at offset 9, seeded with `2166136261 XOR day_index` over bytes
@@ -2680,24 +2531,12 @@ errors stop the operation rather than selecting older data or deleting sources. 
 converted, normal operation only reads/writes monthly snapshots. Do not downgrade
 to firmware that only understands v1 after conversion.
 
-Directory scans close before conversion or uploads. Months are visited in date
-order by rescanning filenames, avoiding an unbounded file list and directory
-cursor invalidation during migration. Checkpoint work uses one 256-byte month
+Directory scans close before conversion. Checkpoint work uses one 256-byte month
 buffer plus small serialized chunks, with no new heap allocation or retained
-history buffer. The sync payload and server API are unchanged.
+history buffer.
 
-After successful daily stats sync, the reader removes fully acknowledged months
-older than the previous calendar month. Current, previous, and future months stay,
-as does any month with unuploaded seconds. Cleanup requires a valid local date,
-flushes accepted in-memory time first, and validates every existing snapshot;
-corrupt, unknown, or unreadable data is retained. The newest acknowledgments must
-cover every total in either snapshot. Older snapshots are deleted first so an
-interrupted cleanup retains the newest acknowledged copy for retry. Cleanup errors
-are logged and retried on a later successful sync without marking the completed
-upload as failed. This only removes local daily-time files: uploaded server history,
-book progress, and separate global/book statistics are unchanged. Deleted local
-history is not downloaded again, so it cannot be re-uploaded to a different server
-or account later. Unsynced offline history has no age-based cutoff.
+Nothing uploads these counters any more: acknowledged seconds keep the value an older
+firmware wrote, and months are never removed.
 
 Only accepted page intervals in the existing EPUB stats paths contribute.
 Idle intervals over the configured threshold are rejected in full; menus,
@@ -2715,24 +2554,12 @@ No historical duration is inferred from global totals, buckets, or history bits.
 RAM is bounded: two day counters plus at most nine seconds of pending short-session
 intervals per reader. Saves are debounced to 300 accepted seconds (five minutes),
 with periodic checkpoints waiting for one second of quiet reader input/rendering.
-Explicit global-stat saves, reader exits and sync still flush immediately. A sudden power loss can
+Explicit global-stat saves and reader exits still flush immediately. A sudden power loss can
 lose uncheckpointed accepted seconds (normally under 300, but longer while paging), plus the current page
 interval that has not yet been accepted. Normal sleep commits through reader exit.
 Daily counters survive book/global-total resets and book moves/merges; they are
-monotonic device history for sync, independent of those resettable totals. Deleting
+monotonic device history, independent of those resettable totals. Deleting
 this directory manually destroys that history; it cannot be reconstructed.
-
-Stats sync extends `PUT /api/v1/stats/global` with an optional `daily` array:
-`[{"date":"2026-10-01","seconds":61}]`. Dates are local calendar dates, not UTC
-timestamps. Firmware streams one changed day per request in the existing 1536-byte
-buffer; it marks that counter uploaded only after `accepted_daily: 1`. Old servers
-can still accept aggregate stats, but cannot silently discard daily history and
-acknowledge it. Failed requests remain eligible for retry, including recovered
-`.tmp`/`.bak` records. Nearby-device snapshots are never uploaded as local history.
-The global `history_b64` bitmap carries read-day flags only: it must not replace
-existing page estimates or measured daily time on the server. A missing `daily`
-field means no daily measurements in that request, not zero time for its flagged
-dates. Old aggregate totals cannot recover unknown historical daily durations.
 
 ## Reserved former language slots
 
@@ -2831,63 +2658,12 @@ binary settings version change is required.
 
 `/.orbitink/opds.json` stores an optional `downloadFolder` string on each entry in `servers`. Missing or empty means inherit the global `opdsDownloadFolder` setting; `/` explicitly selects SD root. Other values are normalized absolute SD folder paths (at most 63 UTF-8 bytes). Existing files need no migration. No EPUB cache or settings binary format change is required.
 
-### KOReader server configuration v3
-
-`/.orbitink/koreader.json` adds `serverType` (0: CrossPoint, 1: KOSync, 2: Other) and up to two `headers` entries with `name` and device-obfuscated `value_obf`. Version 2 configurations retain their URL and opt-ins; the hosted default maps to CrossPoint and custom URLs to KOSync. The pre-v2 legacy-server migration remains separate. No EPUB cache layout changes.
-
 ### EPUB explicit-dash wrapping
 
 Section cache version 96 (partial version `0xD1`) adds breakable, space-free token boundaries after visible hyphens and dashes. Both complete and suspended caches from earlier versions rebuild automatically.
 
 Section cache version 97 (partial version `0xD2`) prevents justification from stretching boundaries inside hyphenated words. Complete and suspended layouts from earlier versions rebuild automatically; the binary payload is unchanged.
 
-
-## Reading session outbox
-
-New measured sessions supplement the existing book/global counters and daily
-history; no existing stats file or EPUB cache format changes. Each tracking
-session keeps a random 128-bit ID and cumulative active seconds, checkpointed
-after another 300 accepted reading seconds (five minutes) and on normal reader
-exit or tracking disable. Periodic writes wait until reader input/rendering have been quiet for
-one second; explicit saves bypass that delay. Matching previews of the existing book/global counters are saved without
-consuming the live session, including temporary overlays and restart handoffs. A checkpoint excludes idle page intervals using the existing timer.
-Intervals with an unavailable/corrected clock remain in the existing counters
-but do not produce fabricated dated sessions. The outbox is independent of book
-cache cleanup and follows the configured KOReader document identity at capture.
-
-`/.orbitink/reading_sessions/<32-lowercase-hex-id>.bin` uses SyncFiles atomic
-writes, CRC validation, and `.tmp`/`.bak` recovery. Fields are written separately
-in the firmware's little-endian integer representation, without struct padding:
-
-| Field | Bytes |
-|---|---:|
-| Format version (1) | 1 |
-| Session ID, ASCII hex without terminator | 32 |
-| Document ID, ASCII hex without terminator | 32 |
-| UTC start timestamp, seconds | 8 |
-| UTC end timestamp, seconds | 8 |
-| Cumulative active reading seconds | 4 |
-| Signed UTC offset, minutes | 2 |
-| CRC32 over preceding bytes | 4 |
-
-Session IDs remain unchanged as checkpoints grow and across upload retries.
-Uploads use the existing stats credentials and privacy switches, with at most
-20 records per network pass. A specific `accepted_session_ids` acknowledgment is
-required before deleting the local file and its recovery copies. An older server
-without `/api/v1/stats/sessions` leaves the outbox intact and does not invalidate
-support for the older stats endpoints. Corrupt/unreadable records and failed
-uploads are retained. Reading fragments under ten seconds are not exported,
-matching the current BookOrbit minimum; existing counters keep their own rules.
-
-This adds future session detail only. Old totals, daily time, and streak history
-are retained without guessing historical sessions. Clock/offset changes and gaps between accepted active intervals start a
-new session identity, so a paused reader does not spread reading time across
-unread hours or dates. Future-dated records are retained after clock correction
-while other valid sessions continue to upload. Device display continues to use the existing counters;
-imported aggregate stats never enter this local measured-session outbox.
-
-Automatic BookOrbit export requires a resolved book match. EPUB progress normally
-supplies the matching metadata.
 
 ## Protected EPUB `<book>.key`
 
@@ -2931,12 +2707,6 @@ Existing v1/v2 files are preserved as `/battery_log_v1.csv` or
 `/battery_log_v2.csv`, adding a numbered suffix if needed. Unknown headers are
 left untouched. Appending stops at the existing 128 KiB cap. RTC estimate state
 is versioned and validated in retained RAM; it adds no SD/NVS file format.
-
-### Temporary bulk-sync preparation
-
-`/.orbitink/sync-prepared/` holds disposable version-1 records for one explicit Sync Books/Folder run. It is cleared before preparation and when the activity finishes. A path-CRC filename is checked against the full stored book path. Each record uses the SyncFiles trailing CRC, starts with a version byte and path string16, then the saved spine/page/page-count (u16), visible offset (u32), offset-present byte, document/XPath strings16, percentage (float), device string16, and optional metadata. Metadata has a presence byte, filename/title/authors/ISBN/ASIN/series strings16, and optional series index (presence byte plus float). Reading validates the saved-position fields against current progress; these files never replace pending flags or acknowledge an upload.
-
-Clipping uploads use `/.orbitink/clipping-sync/upload.tmp` as a disposable JSON body. It is fully written and closed before TLS, read in bounded chunks, and removed on every exit. Existing persistent progress and clipping formats are unchanged.
 
 ## OrbitInk Diagnostics files
 
